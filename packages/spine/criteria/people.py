@@ -37,6 +37,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone as _tz
+import unicodedata
 
 _UTC = _tz.utc
 
@@ -330,12 +331,14 @@ def parse_relation_law(definition: str) -> tuple[str, ...]:
                 f"{item!r}. Dropping it would make `coverage_gap` silent "
                 "about that class")
         token = one.group(1)
-        if not has_visible_character(token) or any(ch.isspace() for ch in token):
+        if not token or any(not ch.isprintable() or ch.isspace()
+                            for ch in token):
             raise ValueError(
                 f"a member of the relation law is empty or contains "
-                f"whitespace: {item!r}. Accepting a blank class token would "
-                "corrupt `coverage_gap`")
-        key = token.casefold()
+                f"whitespace, control, or non-printable characters: {item!r}. "
+                "Accepting a malformed class token would corrupt "
+                "`coverage_gap`")
+        key = unicodedata.normalize("NFKC", token).casefold()
         if key in seen:
             raise ValueError(
                 f"the relation law repeats class {token!r} "
@@ -451,24 +454,28 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
     # same half-open validity [valid_from, valid_to) × closed window
     # [window_start, window_end] predicate used for recipients ensures
     # expired prior-term or pre-loaded future-term rows cannot disguise
-    # missing current-term coverage, and scopes `mirroring_began` to
-    # live in-window rows of ratified classes.
+    # missing current-term coverage. `mirroring_began` stays monotonic
+    # across this tenant's ratified-class mirror history (no
+    # `superseded_at` or validity-window filter) so nightly 0051
+    # re-mirrors never reset §5.5's Floor-4 escalation clock and a
+    # total term-rollover / feed outage never erases `since` to `None`.
     classes = _relation_classes(cur)
+    class_list = list(classes)
     cur.execute(
-        "SELECT relation, min(mirrored_at) FROM spine.memberships "
+        "SELECT DISTINCT relation FROM spine.memberships "
         "WHERE tenant_id = %s "
         "  AND superseded_at IS NULL "
         "  AND relation = ANY(%s) "
         "  AND valid_from <= %s "
         "  AND (valid_to IS NULL OR valid_to > %s) "
-        "GROUP BY relation "
         "ORDER BY relation",
-        (tenant_id, list(classes), window_end, window_start))
-    class_mirror_start = {rel: since for rel, since in cur.fetchall()}
-    populated = set(class_mirror_start)
-    mirroring_began = min(
-        (since for since in class_mirror_start.values() if since is not None),
-        default=None)
+        (tenant_id, class_list, window_end, window_start))
+    populated = {r[0] for r in cur.fetchall()}
+    cur.execute(
+        "SELECT min(mirrored_at) FROM spine.memberships "
+        "WHERE tenant_id = %s AND relation = ANY(%s)",
+        (tenant_id, class_list))
+    mirroring_began = cur.fetchone()[0]
     return Audience(
         recipients=tuple(recipients),
         coverage_gap=tuple((c, mirroring_began) for c in classes

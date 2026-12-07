@@ -1,16 +1,16 @@
 # Issue #2285 — Silent zero coverage_gap on out-of-window membership classes,
-# unscoped mirroring_began, and empty/duplicate relation-law tokens.
+# monotonic Floor-4 mirroring_began clock, and strict relation-law token parsing.
 #
 # Fail-first witnesses:
 # 1. Zero-DB contract tests for `parse_relation_law()` (empty, whitespace,
-#    invisible, and duplicate exact/case-variant class tokens refused while
-#    the real `0050` CHECK constraint shape passes).
+#    invisible Cf / control Cc anywhere in a token, and exact/case/NFKC/NFC-NFD
+#    duplicate class tokens refused while the real `0050` CHECK shape passes).
 # 2. Zero-DB faithful-cursor contract tests driving `resolve_people()` through
-#    its public entry point on expired prior-term, future-term, boundary, and
-#    superseded rows.
+#    its public entry point on expired prior-term, future-term, boundary,
+#    nightly re-mirror, total term-rollover outage, and brand-new tenant cases.
 # 3. Live PG18 integration tests under restricted `spine_app` + `FORCE RLS`
 #    verifying `resolve_people()` and `seal_assessment()` seal non-empty
-#    `coverage_gap` instead of a §5.5 silent zero.
+#    `coverage_gap` with a monotonic Floor-4 `since` clock.
 import pathlib
 import re
 import sys
@@ -65,8 +65,8 @@ class _Row:
 
 class _FakeMembershipsCursor:
     """Faithful in-memory cursor evaluating the SQL predicates `resolve_people`
-    actually sends, so pre-fix unscoped coverage/mirroring queries fail for the
-    exact real-DB reason and post-fix window-scoped queries pass."""
+    actually sends, so pre-fix queries fail for the exact real-DB reason and
+    cured queries pass."""
 
     def __init__(self, rows: list[_Row], *, tenant_id: str, card_id: str,
                  relation_law: str = _DEFAULT_RELATION_LAW):
@@ -146,16 +146,47 @@ class _FakeMembershipsCursor:
             self._result = [(rel,) for rel in rels]
             return
 
-        # Pre-fix query shape: global min(mirrored_at) with NO supersession or window.
+        # Cured populated query shape: DISTINCT relation with tenant,
+        # supersession, ratified-class, and impact-window predicates.
+        if (norm.startswith("SELECT DISTINCT relation FROM spine.memberships")
+                and "superseded_at IS NULL" in norm
+                and "relation = ANY(%s)" in norm
+                and "valid_from <= %s" in norm
+                and "(valid_to IS NULL OR valid_to > %s)" in norm):
+            tid, rel_list, w_end, w_start = params
+            rel_set = set(rel_list)
+            rels = sorted({
+                r.relation for r in self.rows
+                if r.tenant_id == tid
+                and r.superseded_at is None
+                and r.relation in rel_set
+                and r.valid_from <= w_end
+                and (r.valid_to is None or r.valid_to > w_start)
+            })
+            self._result = [(rel,) for rel in rels]
+            return
+
+        # Monotonic mirroring_began query: tenant-scoped, optionally filtered
+        # by ratified classes, WITHOUT supersession or validity-window filters.
         if (norm.startswith("SELECT min(mirrored_at) FROM spine.memberships")
-                and "valid_from" not in norm):
-            (tid,) = params
-            times = [r.mirrored_at for r in self.rows if r.tenant_id == tid]
+                and "valid_from" not in norm
+                and "superseded_at" not in norm):
+            if "relation = ANY(%s)" in norm:
+                tid, rel_list = params
+                rel_set = set(rel_list)
+                times = [
+                    r.mirrored_at for r in self.rows
+                    if r.tenant_id == tid and r.relation in rel_set
+                ]
+            else:
+                (tid,) = params
+                times = [r.mirrored_at for r in self.rows if r.tenant_id == tid]
             self._result = [(min(times) if times else None,)]
             return
 
-        # Post-fix query shape: grouped per-relation min(mirrored_at) with
-        # tenant, supersession, ratified-class, and impact-window predicates.
+        # Round-1 query shape (09f4588d): grouped per-relation min(mirrored_at)
+        # filtered by superseded_at IS NULL and window — resets Floor-4 clock
+        # on nightly re-mirror and collapses to None during total outage.
         if ("SELECT relation, min(mirrored_at) FROM spine.memberships" in norm
                 and "superseded_at IS NULL" in norm
                 and "valid_from <= %s" in norm
@@ -213,7 +244,7 @@ def _expansion(*nodes: str, release_id: str = "meridian-ridge-graph/v0") -> Expa
 class ParseRelationLaw2285ContractTest(unittest.TestCase):
     """Zero-DB contract tests for `parse_relation_law()` (#2285)."""
 
-    def test_empty_and_whitespace_and_invisible_class_tokens_are_refused(self):
+    def test_empty_and_whitespace_and_invisible_and_control_tokens_are_refused(self):
         bad_defs = (
             ("empty literal alone",
              "CHECK ((relation = ANY (ARRAY[''::text])))"),
@@ -223,7 +254,7 @@ class ParseRelationLaw2285ContractTest(unittest.TestCase):
              "CHECK ((relation = ANY (ARRAY['   '::text])))"),
             ("tab-only literal",
              "CHECK ((relation = ANY (ARRAY['\t'::text])))"),
-            ("invisible zero-width space literal",
+            ("invisible zero-width space literal alone",
              "CHECK ((relation = ANY (ARRAY['\u200b'::text])))"),
             ("leading and trailing whitespace around token",
              "CHECK ((relation = ANY (ARRAY[' residence '::text])))"),
@@ -231,6 +262,24 @@ class ParseRelationLaw2285ContractTest(unittest.TestCase):
              "CHECK ((relation = ANY (ARRAY['residence'::text, 'role '::text])))"),
             ("embedded whitespace inside token",
              "CHECK ((relation = ANY (ARRAY['student role'::text])))"),
+            ("trailing ZWSP Cf inside non-empty token",
+             "CHECK ((relation = ANY (ARRAY['residence\u200b'::text])))"),
+            ("leading BOM Cf inside non-empty token",
+             "CHECK ((relation = ANY (ARRAY['\ufeffresidence'::text])))"),
+            ("embedded ZWJ Cf inside non-empty token",
+             "CHECK ((relation = ANY (ARRAY['res\u200didence'::text])))"),
+            ("embedded bidi RLO Cf inside non-empty token",
+             "CHECK ((relation = ANY (ARRAY['res\u202eidence'::text])))"),
+            ("embedded NUL Cc inside non-empty token",
+             "CHECK ((relation = ANY (ARRAY['res\x00idence'::text])))"),
+            ("embedded BEL Cc inside non-empty token",
+             "CHECK ((relation = ANY (ARRAY['res\x07idence'::text])))"),
+            ("embedded ESC Cc inside non-empty token",
+             "CHECK ((relation = ANY (ARRAY['res\x1bidence'::text])))"),
+            ("embedded DEL Cc inside non-empty token",
+             "CHECK ((relation = ANY (ARRAY['res\x7fidence'::text])))"),
+            ("duplicate via trailing ZWSP Cf",
+             "CHECK ((relation = ANY (ARRAY['residence'::text, 'residence\u200b'::text])))"),
         )
         for label, definition in bad_defs:
             with self.subTest(case=label), self.assertRaises(ValueError):
@@ -242,7 +291,7 @@ class ParseRelationLaw2285ContractTest(unittest.TestCase):
             ("registration", "residence", "role"),
         )
 
-    def test_duplicate_class_tokens_exact_and_case_variants_are_refused(self):
+    def test_duplicate_class_tokens_exact_case_and_unicode_variants_are_refused(self):
         bad_defs = (
             ("exact duplicate pair",
              "CHECK ((relation = ANY (ARRAY['residence'::text, 'residence'::text])))"),
@@ -252,6 +301,10 @@ class ParseRelationLaw2285ContractTest(unittest.TestCase):
              "CHECK ((relation = ANY (ARRAY['residence'::text, 'Residence'::text])))"),
             ("case-variant duplicate UPPER",
              "CHECK ((relation = ANY (ARRAY['ROLE'::text, 'role'::text])))"),
+            ("NFKC fullwidth duplicate",
+             "CHECK ((relation = ANY (ARRAY['role'::text, '\uff52\uff4f\uff4c\uff45'::text])))"),
+            ("NFC vs NFD canonical duplicate",
+             "CHECK ((relation = ANY (ARRAY['r\u00e9sidence'::text, 're\u0301sidence'::text])))"),
         )
         for label, definition in bad_defs:
             with self.subTest(case=label):
@@ -289,7 +342,7 @@ class ParseRelationLaw2285ContractTest(unittest.TestCase):
 
 class ResolvePeople2285CoverageGapContractTest(unittest.TestCase):
     """Zero-DB public-entry tests for `resolve_people()` coverage_gap and
-    mirroring_began scoping (#2285)."""
+    monotonic Floor-4 `mirroring_began` scoping (#2285)."""
 
     def _row(self, entity: str, member: str, relation: str, *,
              tenant_id: str = _T_UNIT_1,
@@ -355,14 +408,15 @@ class ResolvePeople2285CoverageGapContractTest(unittest.TestCase):
         self.assertEqual([r.member_ref for r in aud.recipients], ["member-res-1"])
         self.assertEqual(
             aud.coverage_gap,
-            (("registration", t_live), ("role", t_live)),
+            (("registration", t_old), ("role", t_old)),
             "expired prior-term and pre-loaded future-term rows must not "
-            "hide missing current-term coverage or drag mirroring_began back "
-            "to out-of-window rows",
+            "hide missing current-term coverage, and mirroring_began must "
+            "stay monotonic across this tenant's mirror history",
         )
 
     def test_window_boundary_semantics_match_recipient_query(self):
         t_live = NOW - timedelta(hours=2)
+        t_early = t_live - timedelta(days=5)
         rows = [
             # valid_to IS NULL -> in-window
             self._row("space-edge", "member-res", "residence",
@@ -373,7 +427,7 @@ class ResolvePeople2285CoverageGapContractTest(unittest.TestCase):
             self._row("space-edge", "member-reg-end", "registration",
                       source="sis.registrar",
                       valid_from=W0 - timedelta(days=10), valid_to=W0,
-                      mirrored_at=t_live - timedelta(days=5),
+                      mirrored_at=t_early,
                       mid="00000000-0000-4000-8000-00000000b002"),
             # valid_from == window_end -> closed window, INCLUDED
             self._row("space-edge", "member-role-start", "role",
@@ -400,13 +454,14 @@ class ResolvePeople2285CoverageGapContractTest(unittest.TestCase):
         )
         self.assertEqual(
             aud.coverage_gap,
-            (("registration", t_live),),
+            (("registration", t_early),),
             "valid_to == window_start is excluded by half-open validity; "
             "valid_from == window_end and valid_to IS NULL are included",
         )
 
         # Flip both boundaries by 1 microsecond: registration now overlaps,
         # role now starts strictly after window_end.
+        t_role_early = t_live - timedelta(days=3)
         rows_flipped = [
             rows[0],
             self._row("space-edge", "member-reg-in", "registration",
@@ -419,7 +474,7 @@ class ResolvePeople2285CoverageGapContractTest(unittest.TestCase):
                       source="sis.hr",
                       valid_from=W1 + timedelta(microseconds=1),
                       valid_to=None,
-                      mirrored_at=t_live - timedelta(days=3),
+                      mirrored_at=t_role_early,
                       mid="00000000-0000-4000-8000-00000000b005"),
         ]
         cur2 = _FakeMembershipsCursor(
@@ -438,20 +493,32 @@ class ResolvePeople2285CoverageGapContractTest(unittest.TestCase):
             {r.relation for r in aud2.recipients},
             {"residence", "registration"},
         )
-        self.assertEqual(aud2.coverage_gap, (("role", t_live),))
+        self.assertEqual(aud2.coverage_gap, (("role", t_role_early),))
 
-    def test_superseded_row_does_not_satisfy_coverage_or_pollute_mirroring_began(self):
-        t_sup = NOW - timedelta(days=45)
-        t_live = NOW - timedelta(hours=1)
+    def test_nightly_remirror_preserves_monotonic_floor4_clock_for_unpopulated_classes(self):
+        """Per 0051, nightly SIS refreshes supersede old rows and insert fresh
+        live rows. A nightly refresh of `residence` MUST NOT reset the Floor-4
+        `since` clock of unpopulated `registration` / `role` from 180d ago to ~1h ago."""
+        t_180d = NOW - timedelta(days=180)
+        t_1h = NOW - timedelta(hours=1)
         rows = [
-            self._row("space-sup", "member-res", "residence",
-                      mirrored_at=t_live,
+            # Historical superseded residence row from 180 days ago
+            self._row("space-sup", "member-res-old", "residence",
+                      valid_from=W0 - timedelta(days=180),
+                      mirrored_at=t_180d,
+                      superseded_at=t_1h,
                       mid="00000000-0000-4000-8000-00000000c001"),
+            # Fresh nightly live residence row
+            self._row("space-sup", "member-res-new", "residence",
+                      valid_from=W0 - timedelta(days=30),
+                      mirrored_at=t_1h,
+                      mid="00000000-0000-4000-8000-00000000c002"),
+            # Superseded registration row must still leave registration unpopulated
             self._row("space-sup", "member-reg-sup", "registration",
                       source="sis.registrar",
-                      mirrored_at=t_sup,
-                      superseded_at=t_sup + timedelta(hours=2),
-                      mid="00000000-0000-4000-8000-00000000c002"),
+                      mirrored_at=NOW - timedelta(days=45),
+                      superseded_at=NOW - timedelta(days=44),
+                      mid="00000000-0000-4000-8000-00000000c003"),
         ]
         cur = _FakeMembershipsCursor(
             rows, tenant_id=_T_UNIT_1, card_id=_CARD_UNIT)
@@ -465,17 +532,25 @@ class ResolvePeople2285CoverageGapContractTest(unittest.TestCase):
             now=NOW,
             freshness_threshold=FRESH,
         )
+        self.assertEqual([r.member_ref for r in aud.recipients], ["member-res-new"])
         self.assertEqual(
             aud.coverage_gap,
-            (("registration", t_live), ("role", t_live)),
+            (("registration", t_180d), ("role", t_180d)),
+            "nightly SIS re-mirror must not reset unpopulated classes' Floor-4 "
+            "`since` clock from 180d ago to 1h ago",
         )
 
-    def test_no_live_in_window_rows_anywhere_reports_all_classes_with_none_since(self):
+    def test_total_term_rollover_outage_on_established_tenant_keeps_monotonic_since(self):
+        """When an established campus experiences a total term-rollover / full
+        feed outage (all 3 classes have 0 live in-window rows), `coverage_gap`
+        must report all 3 classes with the tenant's historical `mirroring_began`
+        (NOT `None`, which would disable §5.5's Floor-4 escalation clock)."""
+        t0 = NOW - timedelta(days=80)
         rows = [
             self._row("space-none", "member-res-exp", "residence",
                       valid_from=W0 - timedelta(days=90),
                       valid_to=W0 - timedelta(days=1),
-                      mirrored_at=NOW - timedelta(days=80),
+                      mirrored_at=t0,
                       mid="00000000-0000-4000-8000-00000000d001"),
             self._row("space-none", "member-reg-fut", "registration",
                       source="sis.registrar",
@@ -495,6 +570,39 @@ class ResolvePeople2285CoverageGapContractTest(unittest.TestCase):
             tenant_id=_T_UNIT_1,
             card_id=_CARD_UNIT,
             expansion=_expansion("space-none"),
+            window_start=W0,
+            window_end=W1,
+            now=NOW,
+            freshness_threshold=FRESH,
+        )
+        self.assertEqual(aud.recipients, ())
+        self.assertEqual(
+            aud.coverage_gap,
+            (("registration", t0), ("residence", t0), ("role", t0)),
+            "total outage on an established tenant must keep monotonic "
+            "mirroring_began T0 rather than erasing it to None",
+        )
+
+    def test_brand_new_tenant_with_no_ratified_mirror_history_reports_none_since(self):
+        """Only a tenant that has genuinely never mirrored any ratified class
+        has `since = None` (and another tenant's rows never bleed in)."""
+        rows = [
+            self._row("space-new", "member-t2", "residence",
+                      tenant_id=_T_UNIT_2,
+                      mirrored_at=NOW - timedelta(days=90),
+                      mid="00000000-0000-4000-8000-00000000d101"),
+            self._row("space-other", "member-other-rel", "non_ratified_class",
+                      tenant_id=_T_UNIT_1,
+                      mirrored_at=NOW - timedelta(days=60),
+                      mid="00000000-0000-4000-8000-00000000d102"),
+        ]
+        cur = _FakeMembershipsCursor(
+            rows, tenant_id=_T_UNIT_1, card_id=_CARD_UNIT)
+        aud = resolve_people(
+            cur,
+            tenant_id=_T_UNIT_1,
+            card_id=_CARD_UNIT,
+            expansion=_expansion("space-new"),
             window_start=W0,
             window_end=W1,
             now=NOW,
@@ -539,23 +647,36 @@ class ResolvePeople2285CoverageGapContractTest(unittest.TestCase):
             freshness_threshold=FRESH,
         )
         self.assertEqual(aud.coverage_gap, ())
-        # Verify the coverage SQL itself carries tenant, supersession, class,
-        # and impact-window predicates.
+        # Verify BOTH coverage SQL statements carry strict tenant_id and
+        # relation = ANY(%s) scoping: populated adds supersession + window;
+        # mirroring_began omits supersession + window to stay monotonic.
         cov_stmts = [
             (sql, params) for sql, params in cur.executed
             if "FROM spine.memberships" in sql
             and "entity_ref" not in sql
         ]
-        self.assertEqual(len(cov_stmts), 1)
-        cov_sql, cov_params = cov_stmts[0]
-        self.assertIn("tenant_id = %s", cov_sql)
-        self.assertIn("superseded_at IS NULL", cov_sql)
-        self.assertIn("relation = ANY(%s)", cov_sql)
-        self.assertIn("valid_from <= %s", cov_sql)
-        self.assertIn("(valid_to IS NULL OR valid_to > %s)", cov_sql)
+        self.assertEqual(len(cov_stmts), 2)
+        pop_sql, pop_params = cov_stmts[0]
+        self.assertIn("SELECT DISTINCT relation FROM spine.memberships", pop_sql)
+        self.assertIn("tenant_id = %s", pop_sql)
+        self.assertIn("superseded_at IS NULL", pop_sql)
+        self.assertIn("relation = ANY(%s)", pop_sql)
+        self.assertIn("valid_from <= %s", pop_sql)
+        self.assertIn("(valid_to IS NULL OR valid_to > %s)", pop_sql)
         self.assertEqual(
-            cov_params,
+            pop_params,
             (_T_UNIT_1, ["registration", "residence", "role"], W1, W0),
+        )
+        mir_sql, mir_params = cov_stmts[1]
+        self.assertIn("SELECT min(mirrored_at) FROM spine.memberships", mir_sql)
+        self.assertIn("tenant_id = %s", mir_sql)
+        self.assertIn("relation = ANY(%s)", mir_sql)
+        self.assertNotIn("superseded_at", mir_sql)
+        self.assertNotIn("valid_from", mir_sql)
+        self.assertNotIn("valid_to", mir_sql)
+        self.assertEqual(
+            mir_params,
+            (_T_UNIT_1, ["registration", "residence", "role"]),
         )
 
 
@@ -677,9 +798,9 @@ class ResolvePeople2285LivePg18Test(unittest.TestCase):
                          ["member-2285-res"])
         self.assertEqual(
             aud.coverage_gap,
-            (("registration", t_live), ("role", t_live)),
+            (("registration", t_old), ("role", t_old)),
             "PG18 + spine_app must report coverage_gap for expired/future "
-            "classes and scope mirroring_began to live in-window rows",
+            "classes and keep monotonic mirroring_began isolated from T2",
         )
 
         # Seal under spine_app and verify immutable impact.assessed carries
@@ -705,32 +826,30 @@ class ResolvePeople2285LivePg18Test(unittest.TestCase):
         self.assertEqual(payload["snapshot_id"], snap_id)
         self.assertEqual(payload["coverage_gap"], ["registration", "role"])
 
-    def test_spine_app_window_boundaries_and_superseded_rows_for_coverage_gap(self):
+    def test_spine_app_nightly_remirror_and_window_boundaries_preserve_floor4_clock(self):
         t_edge = "00000000-0000-4000-8000-000000002283"
         card_edge = "00000000-0000-4000-8000-00002285c003"
-        t_live = NOW - timedelta(hours=3)
-        t_early = NOW - timedelta(days=40)
+        t_180d = NOW - timedelta(days=180)
+        t_live = NOW - timedelta(hours=1)
 
         self._seed_tenant_and_card(t_edge, "alder-brook-2285",
                                    "Alder Brook College", card_edge)
 
-        # residence: valid_to IS NULL -> in-window
+        # residence: superseded 180d-old row + fresh nightly live row (valid_to IS NULL)
         self._seed_member(
-            t_edge, "member-edge-res", "space-edge-2285", "residence",
+            t_edge, "member-edge-res-old", "space-edge-2285", "residence",
+            source="sis.housing", valid_from=W0 - timedelta(days=180),
+            valid_to=None, mirrored_at=t_180d, superseded_at=t_live)
+        self._seed_member(
+            t_edge, "member-edge-res-live", "space-edge-2285", "residence",
             source="sis.housing", valid_from=W0 - timedelta(days=5),
             valid_to=None, mirrored_at=t_live)
         # registration: valid_to == window_start -> excluded (half-open)
         self._seed_member(
             t_edge, "member-edge-reg", "space-edge-2285", "registration",
             source="sis.registrar", valid_from=W0 - timedelta(days=30),
-            valid_to=W0, mirrored_at=t_early)
-        # role: valid_from == window_end -> included (closed window), plus an
-        # earlier superseded row that must not drag mirroring_began back.
-        self._seed_member(
-            t_edge, "member-edge-role-sup", "space-edge-2285", "role",
-            source="sis.hr", valid_from=W0 - timedelta(days=30),
-            valid_to=None, mirrored_at=t_early,
-            superseded_at=t_early + timedelta(hours=1))
+            valid_to=W0, mirrored_at=NOW - timedelta(days=25))
+        # role: valid_from == window_end -> included (closed window)
         self._seed_member(
             t_edge, "member-edge-role-live", "space-edge-2285", "role",
             source="sis.hr", valid_from=W1,
@@ -755,42 +874,80 @@ class ResolvePeople2285LivePg18Test(unittest.TestCase):
             {r.relation for r in aud.recipients},
             {"residence", "role"},
         )
-        self.assertEqual(aud.coverage_gap, (("registration", t_live),))
+        self.assertEqual(
+            aud.coverage_gap,
+            (("registration", t_180d),),
+            "nightly re-mirror of residence must not reset registration's "
+            "Floor-4 clock from 180d ago to 1h ago",
+        )
 
-    def test_spine_app_all_out_of_window_reports_all_classes_with_none_since(self):
-        t_empty = "00000000-0000-4000-8000-000000002284"
-        card_empty = "00000000-0000-4000-8000-00002285c004"
+    def test_spine_app_total_outage_keeps_monotonic_since_and_new_tenant_is_none(self):
+        t_outage = "00000000-0000-4000-8000-000000002284"
+        card_outage = "00000000-0000-4000-8000-00002285c004"
+        t0 = NOW - timedelta(days=50)
 
-        self._seed_tenant_and_card(t_empty, "birch-ridge-2285",
-                                   "Birch Ridge College", card_empty)
+        self._seed_tenant_and_card(t_outage, "birch-ridge-2285",
+                                   "Birch Ridge College", card_outage)
         self._seed_member(
-            t_empty, "member-empty-res", "space-empty-2285", "residence",
+            t_outage, "member-outage-res", "space-outage-2285", "residence",
             source="sis.housing", valid_from=W0 - timedelta(days=60),
-            valid_to=W0 - timedelta(days=1),
-            mirrored_at=NOW - timedelta(days=50))
+            valid_to=W0 - timedelta(days=1), mirrored_at=t0)
         self._seed_member(
-            t_empty, "member-empty-reg", "space-empty-2285", "registration",
+            t_outage, "member-outage-reg", "space-outage-2285", "registration",
             source="sis.registrar", valid_from=W1 + timedelta(days=1),
             valid_to=None, mirrored_at=NOW - timedelta(days=2))
+        self._seed_member(
+            t_outage, "member-outage-role", "space-outage-2285", "role",
+            source="sis.hr", valid_from=W0 - timedelta(days=20),
+            valid_to=None, mirrored_at=NOW - timedelta(days=15),
+            superseded_at=NOW - timedelta(days=10))
 
         with self.app.cursor() as cur:
             self._assert_restricted_role(cur)
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (t_empty,))
-            aud = resolve_people(
+                        (t_outage,))
+            aud_outage = resolve_people(
                 cur,
-                tenant_id=t_empty,
-                card_id=card_empty,
-                expansion=_expansion("space-empty-2285"),
+                tenant_id=t_outage,
+                card_id=card_outage,
+                expansion=_expansion("space-outage-2285"),
                 window_start=W0,
                 window_end=W1,
                 now=NOW,
                 freshness_threshold=FRESH,
             )
 
-        self.assertEqual(aud.recipients, ())
+        self.assertEqual(aud_outage.recipients, ())
         self.assertEqual(
-            aud.coverage_gap,
+            aud_outage.coverage_gap,
+            (("registration", t0), ("residence", t0), ("role", t0)),
+            "established tenant in total feed outage must retain monotonic T0 "
+            "so §5.5's Floor-4 clock never erases to None",
+        )
+
+        # Brand-new tenant with zero mirror rows reports since = None.
+        t_brand_new = "00000000-0000-4000-8000-000000002285"
+        card_new = "00000000-0000-4000-8000-00002285c005"
+        self._seed_tenant_and_card(t_brand_new, "maple-vale-2285",
+                                   "Maple Vale College", card_new)
+        with self.app.cursor() as cur:
+            self._assert_restricted_role(cur)
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (t_brand_new,))
+            aud_new = resolve_people(
+                cur,
+                tenant_id=t_brand_new,
+                card_id=card_new,
+                expansion=_expansion("space-new-2285"),
+                window_start=W0,
+                window_end=W1,
+                now=NOW,
+                freshness_threshold=FRESH,
+            )
+
+        self.assertEqual(aud_new.recipients, ())
+        self.assertEqual(
+            aud_new.coverage_gap,
             (("registration", None), ("residence", None), ("role", None)),
         )
 
