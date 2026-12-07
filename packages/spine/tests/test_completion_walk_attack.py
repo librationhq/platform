@@ -53,16 +53,20 @@ class TheCureAttackedRoundThree(unittest.TestCase):
                        "refused page; the walk compares each refusal only "
                        "with the product's own refused page")
 
-    @unittest.expectedFailure
     def test_4c_her_page_shows_another_answer_than_the_one_given(self):
-        """EXPECTED_FAILURE: #812, outside #635's mark, step 4c asserts that the answer her page shows is the answer the seat gave.
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_completion_walk.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/walk_case.py
+        """#812 (cured with #635): step 4c asserts that the answer her page
+        shows is the exact handling answer the seat gave; no longer marked as
+        an expected failure now that step 4c walks and checks the rendered
+        answer.
         """
-        self.assertIn("you should have been covered", self.run_.tb.get(
-            "4c", ""), "the break did not reach her page")
-        self.assertRed("4c", "the seat answered covered and her page tells "
-                       "her a correction follows; that is not #635's gap")
+        tb = self.run_.tb.get("4c", "")
+        self.assertIn("the way your report was handled was wrong", tb,
+                      "the break did not reach her page")
+        self.assertIn("her page does not show the handling answer the seat "
+                      "gave", tb,
+                      "step 4c failed, but not on the exact-answer check")
+        self.assertRed("4c", "the seat answered handling_stands and her page "
+                       "tells her the way her report was handled was wrong")
 
     @unittest.expectedFailure
     def test_R4_a_filed_delivery_answered_not_yet_processed(self):

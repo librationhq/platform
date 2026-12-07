@@ -2405,7 +2405,7 @@ class CompletionWalk(unittest.TestCase):
                  f"{case.DRAFT_WHY_HANDLING_STANDS} {case.DRAFT_MARK}")
         self.assertEqual(contest, shown,
                          "her page does not show the handling answer the "
-                         "seat gave")
+                         f"seat gave: {contest!r}")
 
     def appeals_as(self, seat):
         """The open appeals as `seat`'s own signed-in session reads them
