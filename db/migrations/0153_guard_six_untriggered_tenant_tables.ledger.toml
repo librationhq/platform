@@ -1,0 +1,11 @@
+# Issue #2338 (logical slot 0163 under #564 Option A, numbered 0153 on this base):
+# adds row and TRUNCATE ENABLE ALWAYS triggers (12 total) across six active
+# tenant tables previously lacking DB triggers under 0116's blanket spine_app
+# UPDATE grant: spine.ai_prose, spine.report_media, spine.intake_overflow,
+# spine.oncall_contacts, spine.workorder_projections, and
+# spine.workorder_create_leases. Expand-only: removes, replaces, and grants no
+# object or privilege, and widens no vocabulary, so weakenings is empty and
+# enable_rls is 0.
+weakenings = []
+always_triggers = 12
+enable_rls = 0
