@@ -479,6 +479,70 @@ assert seen == [(424246, signal.SIGTERM), (424246, 0), (424246, 0)], seen
                                 capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_late_killpg_retry_after_slow_wait_gets_fresh_drain_deadline(self):
+        script = r"""
+from unittest.mock import MagicMock, patch
+import os, signal, sys
+sys.path.insert(0, sys.argv[1])
+import bridge
+
+clock = [100.0]
+
+def monotonic():
+    return clock[0]
+
+def sleep(seconds):
+    clock[0] += seconds
+
+child = MagicMock()
+child.pid = 424247
+child.returncode = None
+
+def slow_wait(timeout=None):
+    assert timeout is not None and 0 < timeout <= 5.0, timeout
+    # Consume 4.95s of the 5s wait budget before the leader is reaped.
+    clock[0] += 4.95
+    child.returncode = 0
+    return 0
+
+child.wait.side_effect = slow_wait
+seen = []
+
+def killpg(pid, signum):
+    seen.append((pid, signum, round(clock[0], 3)))
+    if len(seen) == 1:
+        # Initial SIGTERM hits P_LEXIT EPERM -> falls back to os.kill(child.pid, SIGTERM).
+        assert signum == signal.SIGTERM
+        raise PermissionError("fictional leader P_LEXIT EPERM")
+    if len(seen) == 2:
+        # First drain probe after slow wait sees live descendant out of P_LEXIT -> triggers late SIGTERM.
+        assert signum == 0
+        return None
+    if len(seen) == 3:
+        # Late SIGTERM retry refreshes drain_deadline by a fresh 5.0s.
+        assert signum == signal.SIGTERM
+        return None
+    if clock[0] < 107.0:
+        # Descendant takes 2.05s past the late SIGTERM (well past the original 105.0s deadline).
+        assert signum == 0
+        return None
+    raise ProcessLookupError
+
+with patch.object(bridge.time, "monotonic", side_effect=monotonic), \
+     patch.object(bridge.time, "sleep", side_effect=sleep), \
+     patch.object(os, "killpg", side_effect=killpg), \
+     patch.object(os, "kill", return_value=None) as kill_pid:
+    bridge.stop_child(child)
+
+kill_pid.assert_called_once_with(424247, signal.SIGTERM)
+assert seen[:3] == [(424247, signal.SIGTERM, 100.0), (424247, 0, 104.95), (424247, signal.SIGTERM, 104.95)], seen[:3]
+assert clock[0] >= 107.0, clock[0]
+assert all(sig != signal.SIGKILL for _, sig, _ in seen), "should drain cleanly under refreshed SIGTERM deadline"
+"""
+        result = subprocess.run([sys.executable, "-I", "-c", script, str(HERE)],
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_real_surviving_grandchildren_are_drained_and_vm_lock_released(self):
         script = r"""
 from contextlib import contextmanager, redirect_stderr, redirect_stdout

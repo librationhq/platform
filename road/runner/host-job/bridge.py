@@ -161,11 +161,16 @@ class Cancellation:
             self.waiting = False
 
 
+def _is_reaped(child):
+    return type(getattr(child, "returncode", None)) is int
+
+
 def stop_child(child, *, reaped=False):
+    reaped = reaped or _is_reaped(child)
     denied = None
+    eperm_fallback = False
     for signum in (signal.SIGTERM, signal.SIGKILL):
         signal_error = None
-        fell_back_eperm = False
         try:
             os.killpg(child.pid, signum)
         except ProcessLookupError:
@@ -177,46 +182,51 @@ def stop_child(child, *, reaped=False):
                     continue
             return
         except PermissionError as error:
-            # Darwin can refuse killpg with EPERM while an owned child is inside
-            # exit1() teardown (before SZOMB makes waitpid(WNOHANG) report it).
+            # Darwin can refuse killpg with EPERM while an owned child or descendant
+            # is inside exit1() teardown (before SZOMB makes waitpid(WNOHANG) report it).
             if not reaped:
-                fell_back_eperm = True
+                eperm_fallback = True
                 try:
                     os.kill(child.pid, signum)
                 except ProcessLookupError:
                     pass
                 except PermissionError:
                     signal_error = error
-        deadline = time.monotonic() + 5
+        else:
+            eperm_fallback = False
         if not reaped:
+            wait_deadline = time.monotonic() + 5.0
             try:
-                child.wait(timeout=max(0.001, min(5.0, deadline - time.monotonic())))
+                child.wait(timeout=max(0.001, min(5.0, wait_deadline - time.monotonic())))
             except subprocess.TimeoutExpired:
                 denied = signal_error
                 continue
             reaped = True
             denied = None
+        drain_deadline = time.monotonic() + (1.5 if eperm_fallback else 5.0)
         while True:
             try:
                 os.killpg(child.pid, 0)
             except ProcessLookupError:
                 return
             except PermissionError:
-                if fell_back_eperm:
-                    return
+                pass
             else:
-                if fell_back_eperm:
-                    fell_back_eperm = False
+                if eperm_fallback:
+                    eperm_fallback = False
                     try:
                         os.killpg(child.pid, signum)
                     except ProcessLookupError:
                         return
                     except PermissionError:
                         pass
-            remaining = deadline - time.monotonic()
+                    drain_deadline = time.monotonic() + 5.0
+            remaining = drain_deadline - time.monotonic()
             if remaining <= 0:
                 break
             time.sleep(min(0.01, remaining))
+    if reaped and eperm_fallback:
+        return
     if denied is not None:
         raise denied
     raise Refusal("installed host tool did not stop")
@@ -254,8 +264,10 @@ def child_output(argv, scratch, timeout, cancel=None):
         else:
             try:
                 os.killpg(child.pid, 0)
-            except (ProcessLookupError, PermissionError):
+            except ProcessLookupError:
                 pass
+            except PermissionError:
+                stop_child(child, reaped=True)
             else:
                 stop_child(child, reaped=True)
 
