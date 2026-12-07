@@ -583,25 +583,19 @@ class HealthSeam(unittest.TestCase):
                     f"{path} answered {r.headers['content-type']} — a machine "
                     "surface must miss in the register it hits in")
 
-    def test_a_non_GET_miss_becomes_405_and_stays_JSON(self):
-        """THE ONE EXTERNALLY-VISIBLE BEHAVIOUR CHANGE THIS MOUNT MAKES,
-        pinned so it is a recorded decision and not a 2am discovery.
-
-        The fallback is GET-only. Starlette records a path-matched,
-        method-mismatched route as a PARTIAL match and answers **405** where
-        an unrouted path previously answered 404 — so a mistyped webhook URL
-        (`POST /webhooks/nope`) now reads Method Not Allowed rather than Not
-        Found. Accepted, not cured: 405 is a true statement about a path with
-        no POST handler, the body stays `application/json`, and no client
-        ever parses HTML as a result. Widening the catch-all to every method
-        purely to turn 405 back into 404 would be code written for cosmetics.
+    def test_a_non_GET_miss_stays_404_and_stays_JSON(self):
+        """Issue #2262: a non-GET miss that only partially matched the
+        GET-only SPA catch-all must stay a flat JSON 404 (no `Allow: GET`
+        header) rather than leaking Starlette's Match.PARTIAL 405 onto
+        nonexistent machine or browser paths.
         """
         for method, path in (("POST", "/api/does-not-exist"),
                              ("POST", "/webhooks/nope"),
                              ("PUT", "/api/nope")):
             with self.subTest(method=method, path=path):
                 r = self.client.request(method, path)
-                self.assertEqual(r.status_code, 405)
+                self.assertEqual(r.status_code, 404)
+                self.assertNotIn("allow", r.headers)
                 self.assertTrue(
                     r.headers["content-type"].startswith("application/json"),
                     "a machine surface must miss in the register it hits in")
