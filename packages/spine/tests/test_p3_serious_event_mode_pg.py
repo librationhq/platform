@@ -303,7 +303,7 @@ class SeriousEventModePGTest(unittest.TestCase):
                     "INSERT INTO spine.approval_tokens "
                     "(tenant_id, approval_id, kind, digest, policy) "
                     "VALUES (%s, %s, 'case', decode('00', 'hex'), NULL)",
-                    (T1, approved["approval_id"]),
+                    (T1, approved),
                 )
             cur.execute(
                 "INSERT INTO spine.outbox (tenant_id, side_effect_type, payload_ref, created_at) "
