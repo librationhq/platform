@@ -97,6 +97,8 @@ class Attack1688(unittest.TestCase):
 
         def darwin_exiting_killpg(pgid, signum):
             if spawned and pgid == spawned[0].pid:
+                if spawned[0].returncode is not None:
+                    raise ProcessLookupError(errno.ESRCH, "No such process")
                 raise PermissionError(errno.EPERM, "Operation not permitted")
             return real_killpg(pgid, signum)
 

@@ -126,6 +126,11 @@ class Attack1688DarwinStop(unittest.TestCase):
                 output, error = StringIO(), StringIO()
                 denied = PermissionError(errno.EPERM, "Operation not permitted")
 
+                def darwin_exiting_killpg(_pgid, _signum):
+                    if child.returncode is not None:
+                        raise ProcessLookupError(errno.ESRCH, "No such process")
+                    raise denied
+
                 with patch.multiple(
                         bridge,
                         SLOT=slot_dir,
@@ -138,7 +143,7 @@ class Attack1688DarwinStop(unittest.TestCase):
                      patch.dict(sys.modules, {"runner_shadow": object()}), \
                      patch.object(subprocess, "Popen", return_value=child), \
                      patch.object(bridge.selectors, "DefaultSelector", return_value=watch), \
-                     patch.object(os, "killpg", side_effect=denied), \
+                     patch.object(os, "killpg", side_effect=darwin_exiting_killpg), \
                      patch.object(os, "kill", return_value=None), \
                      redirect_stdout(output), redirect_stderr(error):
                     status = bridge.main()

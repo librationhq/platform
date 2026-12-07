@@ -168,9 +168,9 @@ def _is_reaped(child):
 def stop_child(child, *, reaped=False):
     reaped = reaped or _is_reaped(child)
     denied = None
-    eperm_fallback = False
     for signum in (signal.SIGTERM, signal.SIGKILL):
         signal_error = None
+        group_signaled = False
         try:
             os.killpg(child.pid, signum)
         except ProcessLookupError:
@@ -185,7 +185,6 @@ def stop_child(child, *, reaped=False):
             # Darwin can refuse killpg with EPERM while an owned child or descendant
             # is inside exit1() teardown (before SZOMB makes waitpid(WNOHANG) report it).
             if not reaped:
-                eperm_fallback = True
                 try:
                     os.kill(child.pid, signum)
                 except ProcessLookupError:
@@ -193,7 +192,7 @@ def stop_child(child, *, reaped=False):
                 except PermissionError:
                     signal_error = error
         else:
-            eperm_fallback = False
+            group_signaled = True
         if not reaped:
             wait_deadline = time.monotonic() + 5.0
             try:
@@ -203,7 +202,7 @@ def stop_child(child, *, reaped=False):
                 continue
             reaped = True
             denied = None
-        drain_deadline = time.monotonic() + (1.5 if eperm_fallback else 5.0)
+        drain_deadline = time.monotonic() + 5.0
         while True:
             try:
                 os.killpg(child.pid, 0)
@@ -212,21 +211,20 @@ def stop_child(child, *, reaped=False):
             except PermissionError:
                 pass
             else:
-                if eperm_fallback:
-                    eperm_fallback = False
+                if not group_signaled:
                     try:
                         os.killpg(child.pid, signum)
                     except ProcessLookupError:
                         return
                     except PermissionError:
                         pass
-                    drain_deadline = time.monotonic() + 5.0
+                    else:
+                        group_signaled = True
+                        drain_deadline = time.monotonic() + 5.0
             remaining = drain_deadline - time.monotonic()
             if remaining <= 0:
                 break
             time.sleep(min(0.01, remaining))
-    if reaped and eperm_fallback:
-        return
     if denied is not None:
         raise denied
     raise Refusal("installed host tool did not stop")
@@ -304,20 +302,40 @@ def load_state(path):
         return None
 
 
-def save_state(path, value):
+def save_state(path, value, cancel=None):
     raw = json.dumps(value, separators=(",", ":")).encode("utf-8")
     require(len(raw) <= STATE_LIMIT, "screened phase state exceeds its bound")
+    if cancel is not None:
+        cancel.check()
     temporary = path.with_name(".state.tmp")
     if os.path.lexists(temporary):
         with regular(temporary, os.geteuid(), mode=0o600, bound=STATE_LIMIT):
             pass
         temporary.unlink()
     fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, "wb") as output:
-        output.write(raw)
-        output.flush()
-        os.fsync(output.fileno())
-    temporary.replace(path)
+    try:
+        output = os.fdopen(fd, "wb")
+    except BaseException:
+        os.close(fd)
+        try:
+            temporary.unlink()
+        except FileNotFoundError:
+            pass
+        raise
+    try:
+        with output:
+            output.write(raw)
+            output.flush()
+            os.fsync(output.fileno())
+        if cancel is not None:
+            cancel.check()
+        temporary.replace(path)
+    except BaseException:
+        try:
+            temporary.unlink()
+        except FileNotFoundError:
+            pass
+        raise
 
 
 def clear_work(work):
@@ -391,8 +409,14 @@ def job_step(args, config, reader, slot_fd, cancel=None):
             require_idle(slot_fd)
             clear_work(work)
         cancel.check()
-        save_state(state, {"binding": binding, "phases": phases, "next": 0})
-        print(checkout, flush=True)
+        save_state(state, {"binding": binding, "phases": phases, "next": 0}, cancel=cancel)
+        try:
+            cancel.check()
+            print(checkout, flush=True)
+            cancel.check()
+        except BaseException:
+            save_state(state, {"binding": binding, "phases": None, "next": 0})
+            raise
         return 0
     require(old and old["binding"] == binding, "host step does not match the staged job attempt")
     if args.command == "cleanup":
@@ -405,16 +429,19 @@ def job_step(args, config, reader, slot_fd, cancel=None):
     phase, status, lines = phases[step]
     require(phase == args.phase and status in (0, 1), "host phase is skipped, out of order or mismatched")
     try:
+        cancel.check()
         require(isinstance(lines, list) and all(isinstance(line, str) for line in lines), "phase evidence is incomplete")
         publish = project(phase, status, "\n".join(lines).encode("utf-8"), args.group, reader)
+        cancel.check()
+        old["next"] = step + 1
+        save_state(state, old, cancel=cancel)
+        for line in publish:
+            cancel.check()
+            print(line)
+        cancel.check()
     except Refusal:
         save_state(state, {"binding": binding, "phases": None, "next": 0})
         raise
-    cancel.check()
-    old["next"] = step + 1
-    save_state(state, old)
-    for line in publish:
-        print(line)
     return status
 
 

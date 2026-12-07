@@ -370,11 +370,20 @@ for exiting in (True, False):
         child, watch = MagicMock(), MagicMock()
         child.pid = 424244
         child.poll.return_value = None
+        child.returncode = None
         denied = PermissionError("fictional stop request denied")
         if exiting:
-            child.wait.return_value = 0
+            def finish_exit(timeout=None):
+                child.returncode = 0
+                return 0
+            child.wait.side_effect = finish_exit
         else:
             child.wait.side_effect = subprocess.TimeoutExpired("fictional-tool", 5)
+
+        def killpg_side_effect(_pgid, _signum):
+            if child.returncode is not None:
+                raise ProcessLookupError
+            raise denied
         control = bridge.Cancellation()
 
         def select(_timeout):
@@ -385,7 +394,7 @@ for exiting in (True, False):
         watch.__enter__.return_value.select.side_effect = select
         with patch.object(subprocess, "Popen", return_value=child), \
              patch.object(bridge.selectors, "DefaultSelector", return_value=watch), \
-             patch.object(os, "killpg", side_effect=denied) as stop_pg, \
+             patch.object(os, "killpg", side_effect=killpg_side_effect) as stop_pg, \
              patch.object(os, "kill", side_effect=denied) as stop_pid:
             try:
                 bridge.child_output(["fictional-tool"], Path(sys.argv[2]), 30, control)
@@ -687,6 +696,121 @@ else:
 """
         result = subprocess.run([sys.executable, "-I", "-c", script, str(HERE), str(self.stage)], capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr.decode())
+
+    def test_save_state_cancel_removes_temp_file_and_rolls_back_post_replace_signals(self):
+        script = r"""
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
+import errno, io, json, os, signal, sys
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+sys.path.insert(0, sys.argv[1])
+import bridge
+
+stage = Path(sys.argv[2])
+sha = "a" * 40
+cfg = "b" * 64
+phases = [
+    ["oracle", 0, ["db-apply: GREEN — command completed", "ok   db-apply: $ python3 db/apply_harness.py: exit 0, 0.4s"]],
+    ["vitest", 0, [" Test Files  1 passed (1)", " Tests  2 passed (2)"]],
+]
+
+@contextmanager
+def fixture_directory(path, _root=None):
+    fd = os.open(path, bridge.DIR)
+    try:
+        yield fd
+    finally:
+        os.close(fd)
+
+# 1. Interruption during prepare's save_state fsync leaves no .state.tmp and phases=None.
+slot1 = stage / "tmp-clean"
+slot1.mkdir(mode=0o700)
+real_fsync = os.fsync
+fsync_n = [0]
+def fsync_cancel(fd):
+    fsync_n[0] += 1
+    res = real_fsync(fd)
+    if fsync_n[0] == 2:
+        os.kill(os.getpid(), signal.SIGTERM)
+    return res
+args1 = SimpleNamespace(run_id="501", attempt="1", job="fixed", group=None, sha=sha, config_sha256=cfg, command="prepare")
+out1, err1 = io.StringIO(), io.StringIO()
+with patch.multiple(bridge, SLOT=slot1, options=lambda: args1, installed=lambda _: {},
+                    directory=fixture_directory, no_acl=lambda _: True,
+                    run_job=lambda *_a: (sha, phases)), \
+     patch.dict(sys.modules, {"runner_shadow": object()}), \
+     patch.object(os, "fsync", side_effect=fsync_cancel), \
+     redirect_stdout(out1), redirect_stderr(err1):
+    assert bridge.main() == 70
+assert out1.getvalue() == ""
+assert "host job was interrupted" in err1.getvalue()
+assert not (slot1 / "bridge/.state.tmp").exists(), ".state.tmp leaked after cancelled save_state"
+assert json.loads((slot1 / "bridge/state.json").read_text())["phases"] is None
+
+# 2. Interruption right after prepare's save_state (inside stdout.write) still wipes phases=None.
+slot2 = stage / "post-replace-prepare"
+slot2.mkdir(mode=0o700)
+args2 = SimpleNamespace(run_id="502", attempt="1", job="fixed", group=None, sha=sha, config_sha256=cfg, command="prepare")
+class CancelOnWrite(io.StringIO):
+    def write(self, s):
+        os.kill(os.getpid(), signal.SIGTERM)
+        return super().write(s)
+out2, err2 = CancelOnWrite(), io.StringIO()
+with patch.multiple(bridge, SLOT=slot2, options=lambda: args2, installed=lambda _: {},
+                    directory=fixture_directory, no_acl=lambda _: True,
+                    run_job=lambda *_a: (sha, phases)), \
+     patch.dict(sys.modules, {"runner_shadow": object()}), \
+     redirect_stdout(out2), redirect_stderr(err2):
+    assert bridge.main() == 70
+assert "host job was interrupted" in err2.getvalue()
+assert json.loads((slot2 / "bridge/state.json").read_text())["phases"] is None
+
+# 3. Interruption mid-stdout during emit oracle halts further printing and wipes remaining vitest phase.
+slot3 = stage / "mid-emit"
+slot3.mkdir(mode=0o700)
+args3p = SimpleNamespace(run_id="503", attempt="1", job="fixed", group=None, sha=sha, config_sha256=cfg, command="prepare")
+with patch.multiple(bridge, SLOT=slot3, options=lambda: args3p, installed=lambda _: {},
+                    directory=fixture_directory, no_acl=lambda _: True,
+                    run_job=lambda *_a: (sha, phases)), \
+     patch.dict(sys.modules, {"runner_shadow": object()}), \
+     redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+    assert bridge.main() == 0
+args3o = SimpleNamespace(run_id="503", attempt="1", job="fixed", group=None, sha=sha, config_sha256=cfg, command="emit", phase="oracle")
+out3, err3 = CancelOnWrite(), io.StringIO()
+with patch.multiple(bridge, SLOT=slot3, options=lambda: args3o, installed=lambda _: {},
+                    directory=fixture_directory, no_acl=lambda _: True), \
+     patch.dict(sys.modules, {"runner_shadow": object()}), \
+     redirect_stdout(out3), redirect_stderr(err3):
+    assert bridge.main() == 70
+assert "host job was interrupted" in err3.getvalue()
+assert "ok   db-apply" not in out3.getvalue(), "emit continued printing lines after interruption"
+assert json.loads((slot3 / "bridge/state.json").read_text())["phases"] is None
+
+# 4. Repeated EPERM on late killpg(signum) retries never extends drain_deadline unboundedly.
+clock = [500.0]
+child = MagicMock()
+child.pid = 424299
+child.returncode = 0
+def flaky_killpg(_pgid, signum):
+    if signum == 0:
+        return None
+    raise PermissionError(errno.EPERM, "persistent late signal EPERM")
+with patch.object(bridge.time, "monotonic", side_effect=lambda: clock[0]), \
+     patch.object(bridge.time, "sleep", side_effect=lambda dt: clock.__setitem__(0, clock[0] + dt)), \
+     patch.object(os, "killpg", side_effect=flaky_killpg):
+    try:
+        bridge.stop_child(child, reaped=True)
+    except bridge.Refusal as err:
+        assert "did not stop" in str(err)
+    else:
+        raise AssertionError("expected Refusal when late killpg retries keep hitting EPERM")
+assert 9.9 <= clock[0] - 500.0 <= 10.5, f"unexpected elapsed drain duration: {clock[0] - 500.0}"
+"""
+        result = subprocess.run([sys.executable, "-I", "-c", script, str(HERE), str(self.stage)],
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":
