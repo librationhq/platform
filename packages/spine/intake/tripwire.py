@@ -619,11 +619,33 @@ def _alternation(exact, stems) -> str:
 _PATTERN = re.compile(_alternation(
     _EXACT, _STEMS + _SELF_HARM_STEMS + _SEXUAL_VIOLENCE_STEMS))
 
+# Issue #2293: Unicode hyphens and dashes common on iOS/macOS/Word/PDFs fold to
+# ASCII `-` for lexicon matching only, never inside `_fold()` — `_fold()` also
+# feeds `_THREAT_PUNCT` (`—`, `–`), where folding em/en dashes to ASCII `-`
+# would turn `-` into a clause barrier in `_threat_words`, and `_PATTERN.pattern`
+# is pinned by `test_tripwire_spanish.py::test_P3`.
+_LEXICON_DASHES = str.maketrans({
+    "\u2010": "-",  # HYPHEN
+    "\u2011": "-",  # NON-BREAKING HYPHEN (also NFKD -> U+2010)
+    "\u2012": "-",  # FIGURE DASH
+    "\u2013": "-",  # EN DASH
+    "\u2014": "-",  # EM DASH
+    "\u2015": "-",  # HORIZONTAL BAR
+    "\u2212": "-",  # MINUS SIGN
+})
+
+
+def _fold_lexicon(text: str) -> str:
+    """Fold text for lexicon matching (`_PATTERN` / `_SPANISH_PATTERN`),
+    normalizing Unicode hyphens and dashes to ASCII `-` without altering
+    `_fold()`'s `_THREAT_PUNCT` clause barriers."""
+    return _fold(text).translate(_LEXICON_DASHES)
+
 
 def tripwire_hit(content_text: str) -> bool:
     """The entries' expression, or the rule above (issue 1068); nothing
     else."""
-    return (_PATTERN.search(_fold(content_text)) is not None
+    return (_PATTERN.search(_fold_lexicon(content_text)) is not None
             or next(_threats(content_text), None) is not None)
 
 
@@ -675,7 +697,7 @@ def spanish_entry_hit(content_text: str) -> bool:
     """A Spanish entry, or a Spanish clause of the rule (issue 1068): what
     the SMS reply reads to add ruling 348's bilingual DRAFT. True only for
     a text `tripwire_hit` holds."""
-    return (_SPANISH_PATTERN.search(_fold(content_text)) is not None
+    return (_SPANISH_PATTERN.search(_fold_lexicon(content_text)) is not None
             or any(lang == "es" for _c, _a, lang in _threats(content_text)))
 
 
