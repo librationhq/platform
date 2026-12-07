@@ -122,8 +122,6 @@ def oracle_ref(contents, shared):
         None,
     )
     is_literal = isinstance(node, ast.Constant) and isinstance(node.value, str)
-    if is_literal and sys_path_index is None:
-        return node.value
     assign_index = next(
         i for i, stmt in enumerate(tree.body)
         if (isinstance(stmt, ast.Assign) and stmt.value is node) or

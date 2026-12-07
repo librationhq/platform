@@ -519,6 +519,85 @@ class ProvisionImageTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     provision.oracle_ref(attack.encode(), pinned)
 
+    def test_closed_positive_ast_allowlist_blocks_metaprogramming_and_allows_real_patterns(self):
+        pinned = 'pgvector/pgvector:pg18@sha256:' + 'a' * 64
+        literal = f'IMAGE = {pinned!r}\n'
+
+        # Positive checks on real repository files and permitted patterns.
+        repo = Path(__file__).resolve().parents[3]
+        real_db = provision.database_ref((repo / 'packages/spine/tests/db_util.py').read_bytes())
+        self.assertTrue(real_db.startswith('pgvector/pgvector:pg18@sha256:'))
+        self.assertEqual(provision.oracle_ref((repo / 'db/apply_harness.py').read_bytes(), real_db), real_db)
+
+        permitted = (
+            literal + 'def ok(xs):\n    return all(type(v) is int for v in xs)\n',
+            literal + 'def ok(xs):\n    return "".join(str(x) for x in xs)\n',
+            literal + 'def ok(s):\n    return s.replace("a", "b", 1)\n',
+        )
+        for src in permitted:
+            with self.subTest(permitted=src):
+                self.assertEqual(provision.database_ref(src.encode()), pinned)
+                self.assertEqual(provision.oracle_ref(src.encode(), pinned), pinned)
+
+        blocked_both = (
+            # GeneratorExp escape and .gi_code extraction
+            literal + 'def f():\n    g = (x for x in [1])\n    return g.gi_code\n',
+            literal + 'def f():\n    return (x for x in [1]).gi_code\n',
+            literal + 'def f(cb):\n    return cb((x for x in [1]))\n',
+            literal + 'def f():\n    def holder(): pass\n    def steal(g): return g\n    holder.join = steal\n    return holder.join(x for x in [1])\n',
+            literal + 'def f():\n    def all(g):\n        return g\n    return all(x for x in [1])\n',
+            # type() non-identity abuse
+            literal + 'def f():\n    T = type(f)\n    return T\n',
+            literal + 'def f():\n    return type(f)(None, {})\n',
+            literal + 'def f():\n    return type("Meta", (type,), {})\n',
+            literal + 'def f(args):\n    return type(*args) is int\n',
+            literal + 'def f():\n    def type(x):\n        return int\n    return type(1) is int\n',
+            # .replace() keyword argument ban (CodeType.replace(co_names=...))
+            literal + 'def f(c):\n    return c.replace(co_names=())\n',
+            literal + 'def f(c, kw):\n    return c.replace(**kw)\n',
+            # Decorated top-level and nested functions
+            literal + 'def dec(fn):\n    return fn\n@dec\ndef f():\n    pass\n',
+            literal + 'def outer(dec):\n    @dec\n    def inner():\n        pass\n',
+            # Banned AST node families: ClassDef, AsyncFunctionDef, Yield, YieldFrom, Lambda, Match, NamedExpr, Nonlocal, Delete
+            literal + 'def f():\n    class Inner:\n        pass\n',
+            literal + 'def f():\n    async def inner():\n        return 1\n',
+            literal + 'def f():\n    yield 1\n',
+            literal + 'def f():\n    yield from [1]\n',
+            literal + 'def f():\n    return (lambda x: x)(1)\n',
+            literal + 'def f(x):\n    match x:\n        case 1:\n            return 1\n',
+            literal + 'def f():\n    return (x := 1)\n',
+            literal + 'def f():\n    x = 1\n    def inner():\n        nonlocal x\n        x = 2\n',
+            literal + 'def f():\n    x = 1\n    del x\n',
+        )
+        for attack in blocked_both:
+            with self.subTest(attack=attack):
+                with self.assertRaises(ValueError):
+                    provision.database_ref(attack.encode())
+                with self.assertRaises(ValueError):
+                    provision.oracle_ref(attack.encode(), pinned)
+
+        # Finding 3: top-level test_database_image(...) outside direct IMAGE RHS must be rejected in oracle_ref().
+        oracle_only_blocked = (
+            'from pathlib import Path\n'
+            + literal +
+            'ROOT = Path(__file__).resolve().parent\n'
+            'def test_database_image(_):\n    return "ignored"\n'
+            'RAN = test_database_image(ROOT.parent)\n',
+            'from pathlib import Path\n'
+            + literal +
+            'ROOT = Path(__file__).resolve().parent\n'
+            'def test_database_image(_):\n    return "ignored"\n'
+            'RAN = [test_database_image(ROOT.parent)]\n',
+            # Poisoned ROOT on literal IMAGE even without sys.path.insert
+            'from pathlib import Path\n'
+            + literal +
+            'ROOT = Path("/tmp/fictional")\n',
+        )
+        for attack in oracle_only_blocked:
+            with self.subTest(oracle_attack=attack):
+                with self.assertRaises(ValueError):
+                    provision.oracle_ref(attack.encode(), pinned)
+
 
 if __name__ == '__main__':
     unittest.main()
