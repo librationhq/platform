@@ -773,7 +773,8 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"{'harm_correction' if harm_correction else 'ordinary'} "
                 f"lineage: §5.6 binds the approval to the recipient SET, "
                 f"and there is no set of this notice's kind")
-        snapshot_id, recipient_count = str(snap[0]), snap[1]
+        snapshot_id = str(snap[0])
+        recipient_count = snap[1] if len(snap) > 1 else None
         if state not in ("draft", "pending_approval"):
             # `pending_approval` is approvable too (Q-19 door F3): after a
             # reassess re-touch/invalidation the approval was CLEARED and
