@@ -1991,8 +1991,10 @@ def console_approve_notice(
         conflict, carrying its own sentence: a notice already in flight (the
         CAS — an approval MOVES a `draft` or a re-touched `pending_approval`,
         and re-signing what already flew would record a ceremony that did not
-        happen), a lineage with no sealed assessment to bind, a confession
-        under a live send-freeze, a draft on a card whose protect track has
+        happen), a lineage with no sealed assessment to bind or a zero-recipient
+        assessment (`require_recipients=True`, #2369), a confession
+        under a live send-freeze or missing `authorized_by`, a draft on a card
+        whose protect track has
         COMPLETED (U11f's `_prog` — that draft may be withdrawn or rejected,
         never approved toward dispatch), or a draft on a card that has LEFT
         the live span (U11h — `resolved_pending_proof` or a terminal, where
@@ -2030,7 +2032,8 @@ def console_approve_notice(
         try:
             approval_id = record_approval(
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
-                approver_ref=operator.handle, reason=body.reason)
+                approver_ref=operator.handle, reason=body.reason,
+                require_recipients=True)
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
     # The witnessed name rides back so the surface can say who signed without

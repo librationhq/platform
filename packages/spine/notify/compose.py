@@ -106,9 +106,10 @@ K_THRESHOLD = 5
 #: statement, for the reason `URGENCY_FLOOR` is one: ONE reading, never a copy
 #: to keep true. **The lineage filter is load-bearing** (0086) — dropping it
 #: restores P1-1 from the read side.
-#: `recipient_count` rides along unused by `record_approval` (it re-reads the
-#: whole snapshot through `rendering_artifact`); selecting it here is what lets
-#: the console read the SAME row rather than a second one.
+#: `recipient_count` rides along for the console read and for
+#: `record_approval(..., require_recipients=True)` (direct callers with
+#: `require_recipients=False` tolerate a 1-tuple stub); selecting it here is
+#: what lets the console read the SAME row rather than a second one.
 NEWEST_SNAPSHOT = (
     "SELECT snapshot_id, recipient_count FROM spine.impact_snapshots "
     "WHERE tenant_id = %s AND card_id = %s AND harm_correction = %s "
@@ -575,7 +576,8 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
 def record_approval(conn, *, tenant_id: str, notice_id: str,
                     approver_ref: str, reason: str,
                     authorized_by: Mapping[str, str] | None = None,
-                    expiry: datetime | None = None) -> str:
+                    expiry: datetime | None = None,
+                    require_recipients: bool = False) -> str:
     """A named human's approval, and the notice's only lawful way to fly.
 
     §5.6's schema lock: the approval row carries *"the approver's
@@ -773,6 +775,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"lineage: §5.6 binds the approval to the recipient SET, "
                 f"and there is no set of this notice's kind")
         snapshot_id = str(snap[0])
+        recipient_count = snap[1] if len(snap) > 1 else None
         if state not in ("draft", "pending_approval"):
             # `pending_approval` is approvable too (Q-19 door F3): after a
             # reassess re-touch/invalidation the approval was CLEARED and
@@ -785,6 +788,20 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"draft or a re-touched pending_approval, and re-signing "
                 f"something already in flight would record a ceremony "
                 f"that did not happen")
+        if require_recipients and (recipient_count is None or recipient_count <= 0):
+            # Issue #2369: `POST /api/console/notices/{id}/approve` binds the
+            # console's §5.2 consequence-in-people ("N phones will ring") and
+            # refuses a zero-recipient snapshot with 409 in exact parity with
+            # `console/notice_read.py::console_approvability` (`no_recipients`).
+            # Lower-producer direct callers default to `require_recipients=False`
+            # so `reassess.py`'s known-zero baseline ceremony stays intact.
+            raise ValueError(
+                f"card {card_id!r}'s newest assessment in the "
+                f"{'harm_correction' if harm_correction else 'ordinary'} "
+                f"lineage has {recipient_count or 0} recipients: §5.2 has "
+                f"a console signature bind an audience of people, never a "
+                f"zero-recipient assessment — reject or withdraw notice "
+                f"{notice_id!r} instead")
     artifact = rendering_artifact(conn, tenant_id=tenant_id,
                                   snapshot_id=snapshot_id,
                                   notice_id=notice_id)
