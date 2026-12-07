@@ -69,10 +69,42 @@ must come from the same collection, at or after the deadline and no later than t
 GitHub can report an online and idle runner even while no job is assigned. The diagnostic reports that
 state without attributing a cause. [GitHub routing rules](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#routing-precedence-for-self-hosted-runners)
 
+## Collect one observation
+
+Run the operator collector from a separately trusted checkout, on a machine independent of the
+trial Mac. It needs a previously approved policy with the actual group and runner IDs. Select
+the run and attempt independently. The collector makes the exact-attempt jobs GET and the
+latest-run GET in that order using an authorized wrapper with repository **Actions (read)**.
+If an existing wrapper already has organization **Self-hosted runners (read)** for the selected
+group, add `--inventory-app "$inventory_app"` to read that group first. Without this option
+the collector makes zero organization requests. Denial, stale inventory or a different runner
+produces `inventory: null`. The queue can still establish that no assignment was observed.
+[Sourced fields and GitHub endpoints](#policy-and-collection)
+
+```sh
+set -eu
+umask 077
+python3 -I tools/runner_availability_collect.py --gh-app "$repo_app" \
+  --policy "$policy" --run-id "$run_id" --attempt "$attempt" > "$out/sample.pending"
+mv "$out/sample.pending" "$out/sample.json"
+evaluated_at=$(jq -er .evaluated_at "$out/sample.json")
+python3 -I tools/runner_availability.py --policy "$policy" --run-id "$run_id" \
+  --attempt "$attempt" --evaluated-at "$evaluated_at" "$out/sample.json"
+```
+
+Use a fresh private output directory per observation. The collector validates the supplied policy,
+uses the GitHub response Dates and records the observer's UTC time after the final read. Both
+queue responses must be ordered and at most sixty seconds old. A successful export exits zero;
+an unverifiable queue exits two with an empty standard output. The separate reader emits the
+diagnostic on exit one. Job steps, logs, actor details, credentials and candidate code are outside
+the sample. The approved wrappers belong only to the trusted collector. The collector has no
+polling, notification or deduplication state. Actual timing and delivery need the trials below.
+
 ## Reproduce and qualify
 
 ```sh
 python3.14 tools/runner_availability_test.py -v
+python3.14 tools/runner_availability_collect_test.py -v
 ```
 
 The tests use fictional data through the public command. Before using it for delivery, independently
@@ -84,3 +116,31 @@ that polling or delivery begins while the suite is stalled, meets the actual ten
 deduplicates by run and attempt, and respects progress and cancellation in the race between the
 last read and delivery. Verify busy and offline delivery without altering the hosted decision or
 launching a hosted replacement. [Operational dependency](https://github.com/librationhq/platform/issues/657)
+
+## Original PR occurrence
+
+The optional hosted watcher needs the protected policy plus `caller_sha256`, the digest of the
+approved rendered regular caller in the protected operator checkout. The regular caller exposes a bounded run name
+made from the PR number, activity, PR update second and head SHA. The current PR comparison accepts independent changes to main or the prospective merge. Use the
+reviewed two workflow templates together. Pin the entire operator/caller/policy checkout to an already landed immutable SHA when publishing the observer. The native job stays advisory and runs only the
+protected operator on GitHub. Its repository token needs Actions read, contents read for the
+trusted checkout, and pull requests read for the current PR and lifecycle. The published job
+passes no group inventory wrapper. It can report a stalled queue with the runner state unknown.
+
+With the original GitHub-generated PR-target context and its projected scalar environment in the
+reviewed workflow, run:
+
+```sh
+python3 -I tools/runner_availability_watch.py --gh-app "$(command -v gh)" \
+  --policy tools/runner_availability_policy.json --caller .github/workflows/runner-shadow.yml
+```
+
+Once bound, the observer reads the exact job attempt and latest run with a deadline-aware backoff. Only a primary queue diagnostic triggers the final current PR, unique original source, lifecycle and fresh optional inventory recheck. One fixed GraphQL read requests only the last two relevant lifecycle nodes. Comment and review volume cannot hide later closure or reopening.
+It suppresses a closed or superseded checkout, source and observer reruns, cancellation, and
+ordinary job progress. Missing evidence, tied lifecycle changes and incomplete pages exit 2.
+A verified diagnostic exits 1 and emits a native error annotation, with a summary carrying the
+attempt and measured clocks. Verified inventory adds its response Date, group and runner IDs, status and busy flag to that line. Any unusable or absent inventory is recorded as unknown. GitHub's job completion timestamp supplies the later delivery
+measurement. The evaluator first permits a warning *after* ten minutes of recorded queue age.
+Read latency, runner scheduling and check publication are additional. A rerun of the source
+alone does not dispatch a new PR event. Verifying that attempt requires a separately approved
+trigger. `tools/runner_availability_watch_test.py` exercises the operator with fictional GETs.
