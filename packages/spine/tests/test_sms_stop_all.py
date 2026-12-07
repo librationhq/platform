@@ -447,12 +447,20 @@ class StopAllWebhook(unittest.TestCase):
 
     def test_on_a_campus_that_is_not_fictional_stop_all_is_handled_as_on_main(
             self):
-        """T8. Failure: an unseated DRAFT reaches a real campus, or the
-        capability is half on. Construction: the campus's `synthetic` flag
-        off for the test (restored in `finally`, as `test_appeals` does).
-        Surfaces: the answer; the reports; her live rows; the suppressions.
-        GREEN ON MAIN. Sabotage: drop the `synthetic` check. First assertion
-        expected to fail: the disposition (`consent`)."""
+        """T8 (#532, updated by #2322). Failure: an unseated DRAFT or cross-channel
+        email stop reaches a real campus, OR `STOP ALL` falls through to report
+        intake with 0 SMS opt-outs recorded (TCPA/CTIA breach).
+
+        #2322 upgraded non-fictional `STOP ALL` from the old intake fall-through
+        to seated SMS STOP (`MAIN_STOP`, SMS opted out, SMS suppression recorded,
+        0 reports filed) while still withholding the unseated `SMS_STOP_ALL_REPLY`
+        DRAFT and email opt-out (Ruling 201).
+
+        Construction: the campus's `synthetic` flag off for the test (restored in
+        `finally`, as `test_appeals` does). Surfaces: the answer; the reports;
+        her live rows; the suppressions. Sabotage: drop the `synthetic` check.
+        First assertion expected to fail: the exact seated reply (`MAIN_STOP`,
+        no `DRAFT` / `by email`), followed by email opted out and `sms_stop_all`."""
         ref, number = self._member()
         before = self._live(ref)
         self._q("UPDATE spine.tenants SET synthetic = false WHERE "
@@ -462,13 +470,15 @@ class StopAllWebhook(unittest.TestCase):
         finally:
             self._q("UPDATE spine.tenants SET synthetic = true WHERE "
                     "tenant_id = %s RETURNING tenant_id", T1)
-        self.assertIn(out["disposition"], ("admitted", "queued"))
-        self.assertIs(out["emergency_redirect"], False)
-        self.assertTrue(out["reply"].startswith("Your report was received"))
+        self.assertEqual(out, {"reply": MAIN_STOP, "disposition": "consent",
+                               "emergency_redirect": False})
         self.assertNotIn("DRAFT", out["reply"])
-        self.assertEqual(self._filed(number), 1)
-        self.assertEqual(self._live(ref), before)
-        self.assertEqual(self._suppressed(number), [])
+        self.assertNotIn("by email", out["reply"])
+        self.assertEqual(self._filed(number), 0)
+        live = self._live(ref)
+        self.assertEqual(live["sms"][2:], (True, "member_sms_stop"))
+        self.assertEqual(live["email"], before["email"])
+        self.assertEqual(self._suppressed(number), [(True, "sms_stop")])
 
     def test_every_other_carrier_keyword_answers_as_on_main(self):
         """Failure: the new branch reaches the other carrier keywords: STOP
