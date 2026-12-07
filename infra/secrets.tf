@@ -23,7 +23,7 @@
 # written".)
 
 locals {
-  # 7-day recovery window on all five: a deleted name can be un-deleted
+  # 7-day recovery window on all six: a deleted name can be un-deleted
   # inside a week; 0 (immediate) is a one-way door this text refuses to own.
   secret_recovery_days = 7
 }
@@ -58,10 +58,20 @@ resource "aws_secretsmanager_secret" "page_base_url" {
   recovery_window_in_days = local.secret_recovery_days
 }
 
+# Separate schema-owner migration credential (D-116 Q8 seam; infra/migrate.sh):
+# name-only, value seated by his hand. Deliberately NOT in local.spine_env_secrets
+# so neither App Runner nor Fargate runtimes can ever read the schema-owner DSN.
+resource "aws_secretsmanager_secret" "migrate_database_url" {
+  name                    = "SPINE_MIGRATE_DATABASE_URL"
+  description             = "Schema-owner RDS connection string for the gated migration runner only (infra/migrate.sh). Deliberately separate from SPINE_DATABASE_URL and never exposed to app or worker runtimes."
+  recovery_window_in_days = local.secret_recovery_days
+}
+
 locals {
-  # The one env contract, used verbatim by BOTH runtimes (App Runner and the
-  # heartbeat task definition): env-var name -> secret ARN, by resource
+  # The one runtime env contract, used verbatim by BOTH runtimes (App Runner
+  # and the heartbeat task definition): env-var name -> secret ARN, by resource
   # reference only - no literal ARN exists anywhere in this tree.
+  # SPINE_MIGRATE_DATABASE_URL is intentionally excluded.
   spine_env_secrets = {
     SPINE_SESSION_SECRET = aws_secretsmanager_secret.session_secret.arn
     FIREWORKS_API_KEY    = aws_secretsmanager_secret.fireworks_api_key.arn

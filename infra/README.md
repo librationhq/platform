@@ -129,8 +129,18 @@ per-crossing go (§IV-C).
 
 ## What is deliberately NOT here
 
-- **Secret values** — five NAMES exist in `secrets.tf`; every value is his
-  hand (§II.3). No `aws_secretsmanager_secret_version` may ever be added.
+- **Secret values** — five runtime secret NAMES (`local.spine_env_secrets`)
+  plus the separate migration-owner secret NAME (`SPINE_MIGRATE_DATABASE_URL`,
+  never exposed to runtimes) exist in `secrets.tf`; every value is his hand
+  (§II.3). No `aws_secretsmanager_secret_version` may ever be added.
+- **GitHub OIDC subject customization** — `infra/iam.tf` binds the deploy
+  role's `token.actions.githubusercontent.com:sub` trust condition to
+  `repo`, `ref` (`refs/heads/main`), `job_workflow_ref`
+  (`deploy-gate-a.yml@refs/heads/main`), and `event_name`
+  (`workflow_dispatch`) because AWS STS only evaluates standard OIDC claims
+  (`sub`, `aud`, `oaud`, `amr`). Before the first `deploy-gate-a.yml`
+  dispatch at §IV-A, run the one-time repository OIDC subject template API
+  call documented in `infra/iam.tf`.
 - **The TSA names** — his §II.5. Q7 rules the COUNT (two, independent
   roots); the candidate pair is PROPOSED in `GATE_A_REVIEW_SHEET.md` for his
   ratification and wired into NOTHING.
