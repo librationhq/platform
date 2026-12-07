@@ -1607,11 +1607,13 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
                 "    WHERE q.tenant_id = s.tenant_id "
                 "      AND q.staging_row->>'staging_id' = s.staging_id::text"
                 "  ) "
-                "ORDER BY s.created_at DESC, s.staging_id DESC "
+                "ORDER BY s.created_at ASC, s.staging_seq ASC "
                 "LIMIT 1",
                 (str(notice_id), tenant_id, approval_id))
             recorded = cur.fetchone()
-            if recorded is None or recorded[1] is None:
+            if (recorded is None
+                    or not has_visible_character(recorded[0])
+                    or not has_visible_character(recorded[1])):
                 raise RuntimeError(
                     f"confession {notice_id!r} was approved with no recorded "
                     f"authorizer in its notice.approved")

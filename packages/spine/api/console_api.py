@@ -2932,7 +2932,8 @@ def console_authorize_confession(
                             "handle": operator.handle})
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
-    if not authorized.approved_by or not authorized.authorized_by:
+    if (not has_visible_character(authorized.approved_by)
+            or not has_visible_character(authorized.authorized_by)):
         raise RuntimeError(
             f"confession {authorized.notice_id!r} was approved with no "
             f"recorded authorizer in its notice.approved")

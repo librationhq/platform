@@ -336,6 +336,71 @@ class Confession2370PostCommitPG(unittest.TestCase):
             )
             self.assertEqual(cur.fetchone()[0], 0)
 
+    def test_later_duplicate_staging_row_cannot_hijack_authorized_by(self):
+        """Earliest-wins ordering (ORDER BY s.created_at ASC, s.staging_seq ASC)
+        ensures a later unquarantined duplicate notice.approved staging row
+        cannot override the authentic recorded authorized_by handle."""
+        self._assert_non_superuser_spine_app()
+        card, _, correction = self._corrected_card(
+            "North-west stair lamp out in Loop Hall (duplicate staging row)."
+        )
+        self._sign_in(B)
+        expiry = self._future_expiry()
+        real_c1b = confession_mod.compose_and_approve_confession
+
+        def c1b_then_append_duplicate(*args, **kwargs):
+            notice_id = real_c1b(*args, **kwargs)
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "SELECT card_id, payload, created_at "
+                    "FROM spine.event_staging "
+                    "WHERE tenant_id = %s AND literal = 'notice.approved' "
+                    "  AND payload->>'notice_id' = %s "
+                    "ORDER BY created_at ASC, staging_seq ASC LIMIT 1",
+                    (T1, notice_id),
+                )
+                cid, payload, orig_created = cur.fetchone()
+                spurious = dict(payload)
+                spurious["authorized_by"] = {
+                    **dict(payload["authorized_by"]),
+                    "handle": "spurious-hijacker",
+                }
+                # Insert a later duplicate row (same created_at, higher staging_seq)
+                # AND a strictly later duplicate row to prove both tie-break legs.
+                cur.execute(
+                    "INSERT INTO spine.event_staging "
+                    "(tenant_id, card_id, literal, payload, created_at) "
+                    "VALUES (%s, %s, 'notice.approved', %s, %s)",
+                    (T1, cid, json.dumps(spurious), orig_created),
+                )
+                cur.execute(
+                    "INSERT INTO spine.event_staging "
+                    "(tenant_id, card_id, literal, payload, created_at) "
+                    "VALUES (%s, %s, 'notice.approved', %s, %s)",
+                    (T1, cid, json.dumps(spurious), orig_created + timedelta(seconds=1)),
+                )
+            return notice_id
+
+        with (
+            patch.dict(os.environ, {"SPINE_DATABASE_URL": self.app_dsn}),
+            patch.object(
+                confession_mod,
+                "compose_and_approve_confession",
+                side_effect=c1b_then_append_duplicate,
+            ),
+        ):
+            r = self.client.post(
+                f"/api/console/cards/{card}/confessions",
+                json={
+                    "correction_event_id": correction,
+                    "expiry": expiry.isoformat(),
+                },
+            )
+
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["approved_by"], A)
+        self.assertEqual(r.json()["authorized_by"], B)
+
     def test_concurrent_withdraw_before_arming_returns_409_and_arms_nothing(self):
         """A concurrent withdraw between C1b commit and Step 6 expiry/arming
         causes Step 6's CAS to refuse with 409 and zero outbox rows."""

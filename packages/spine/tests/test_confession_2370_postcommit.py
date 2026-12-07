@@ -169,22 +169,37 @@ class ConsoleAuthorizeConfessionNoPostCommitRead(unittest.TestCase):
                 )
 
     def test_missing_recorded_authorizer_fails_closed_without_session_echo(self):
-        """Even if a stub returns an empty authorized_by, the route must raise
-        (500) rather than echo the session handle."""
-        from packages.spine.notify.confession import AuthorizedConfession
+        """Empty, None, whitespace-only, or zero-width approved_by or
+        authorized_by must all fail closed (500) rather than echo the session."""
+        from types import SimpleNamespace
 
-        self.cur.fetchone.side_effect = [(TENANT,), (1,)]
-        with patch.object(
-            console_api,
-            "authorize_confession_send_record",
-            return_value=AuthorizedConfession(
-                notice_id=NOTICE,
-                approved_by=APPROVER,
-                authorized_by="",
-            ),
+        for label, approved_by, authorized_by in (
+            ("empty-authorized", APPROVER, ""),
+            ("none-authorized", APPROVER, None),
+            ("whitespace-authorized", APPROVER, "   "),
+            ("zwsp-authorized", APPROVER, "\u200b"),
+            ("empty-approver", "", "recorded-ops"),
+            ("none-approver", None, "recorded-ops"),
+            ("whitespace-approver", "   ", "recorded-ops"),
+            ("zwsp-approver", "\u200b", "recorded-ops"),
         ):
-            response = self._post()
-        self.assertEqual(response.status_code, 500)
+            with self.subTest(case=label):
+                self.cur.fetchone.side_effect = [(TENANT,), (1,)]
+                with patch.object(
+                    console_api,
+                    "authorize_confession_send_record",
+                    return_value=SimpleNamespace(
+                        notice_id=NOTICE,
+                        approved_by=approved_by,
+                        authorized_by=authorized_by,
+                    ),
+                ):
+                    response = self._post()
+                self.assertEqual(
+                    response.status_code,
+                    500,
+                    f"expected 500 for {label}, got {response.status_code}: {response.text}",
+                )
 
     def test_route_returns_404_when_correction_missing_after_tenant_check(self):
         """A lawful session tenant with no matching folded correction still
@@ -275,16 +290,29 @@ class AuthorizeConfessionInTransactionRead(unittest.TestCase):
         self.assertIn("RETURNING approval_id", executed[update_idx])
         self.assertIn("spine.staging_quarantine", executed[read_idx])
         self.assertIn("NOT EXISTS", executed[read_idx])
-        self.assertIn("ORDER BY", executed[read_idx])
+        self.assertIn("ORDER BY s.created_at ASC, s.staging_seq ASC LIMIT 1", executed[read_idx])
+        self.assertNotIn("s.staging_id DESC", executed[read_idx])
         # assert_session_tenant ran inside Step 6's transaction too (2nd current_tenant check)
         tenant_checks = [i for i, q in enumerate(executed) if "spine.current_tenant()" in q]
         self.assertGreaterEqual(len(tenant_checks), 2)
         self.assertLess(tenant_checks[-1], update_idx)
 
     def test_missing_or_quarantined_authorizer_raises_before_outbox_insert(self):
+        """None, empty, whitespace-only, or zero-width values in either
+        approved_by or authorized_by must all fail closed BEFORE outbox arming."""
         from packages.spine.notify import confession
 
-        for bad_row in (None, (APPROVER, None)):
+        for bad_row in (
+            None,
+            (APPROVER, None),
+            (APPROVER, ""),
+            (APPROVER, "   "),
+            (APPROVER, "\u200b"),
+            (None, "recorded-ops"),
+            ("", "recorded-ops"),
+            ("   ", "recorded-ops"),
+            ("\u200b", "recorded-ops"),
+        ):
             with self.subTest(recorded_row=bad_row):
                 conn, cur = self._mock_committing_conn(recorded_row=bad_row)
                 # On RuntimeError inside Step 6, finally still runs pg_advisory_unlock -> (True,)
@@ -305,7 +333,7 @@ class AuthorizeConfessionInTransactionRead(unittest.TestCase):
                 executed = [c.args[0] for c in cur.execute.call_args_list]
                 self.assertFalse(
                     any(q.startswith("INSERT INTO spine.outbox") for q in executed),
-                    "outbox must not be armed when recorded authorizer is missing or quarantined",
+                    f"outbox must not be armed for bad recorded_row={bad_row!r}",
                 )
 
     def test_authorize_confession_send_preserves_str_return_type(self):
