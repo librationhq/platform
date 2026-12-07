@@ -13,6 +13,7 @@ the restart of the walk's own database container (and, for the attack
 module only, its crash), and the tables the module prints. The test results are
 the source of truth for the tables; this file only renders them.
 """
+import html as html_lib
 import json
 import os
 import pathlib
@@ -133,6 +134,126 @@ REFUSED_BODY = ("This link does not open a report here. Check that the whole "
                 "link was copied. To tell the campus about a problem, make a "
                 "new report.")
 REFUSED_WORDS = [SAFETY_LINE, REFUSED_TITLE, REFUSED_BODY, RIDE_BACK_MARK]
+REFUSED_BODY_STYLE = (
+    "font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem;"
+    "overflow-wrap:anywhere")
+
+#: Canonical structural event stream of the minimal refusal HTML shell
+#: (`api/receipt_door.py::refused_page` / `ride_back.py::_html`): balanced,
+#: non-duplicate tags, exact attributes, and exact text runs (#812).
+_EXPECTED_REFUSED_EVENTS = [
+    ("decl", "doctype html"),
+    ("start", "html", frozenset({("lang", "en")})),
+    ("start", "meta", frozenset({("charset", "utf-8")})),
+    ("start", "meta", frozenset({
+        ("name", "viewport"),
+        ("content", "width=device-width,initial-scale=1"),
+    })),
+    ("start", "title", frozenset()),
+    ("data", REFUSED_TITLE),
+    ("end", "title"),
+    ("start", "body", frozenset({("style", REFUSED_BODY_STYLE)})),
+    ("start", "p", frozenset()),
+    ("data", SAFETY_LINE),
+    ("end", "p"),
+    ("start", "h1", frozenset()),
+    ("data", REFUSED_TITLE),
+    ("end", "h1"),
+    ("start", "p", frozenset()),
+    ("data", REFUSED_BODY),
+    ("end", "p"),
+    ("start", "p", frozenset()),
+    ("start", "small", frozenset()),
+    ("data", RIDE_BACK_MARK),
+    ("end", "small"),
+    ("end", "p"),
+    ("end", "body"),
+    ("end", "html"),
+]
+_REFUSED_NO_ATTR_TAGS = frozenset({"title", "p", "h1", "small"})
+
+
+def check_refused_page(html_text, *, secrets=()):
+    """Strict structural & content validator for the refused page (#812).
+
+    Returns a list of violation descriptions (empty when `html_text` matches
+    the minimal refusal shell with no extra markup, end-tag payload, unclosed
+    EOF fragment, comment, duplicate/stray tag, or leaked secret)."""
+    from html.parser import HTMLParser
+
+    violations = []
+    if "<!--" in html_text:
+        violations.append("HTML comment marker present")
+    if "<?" in html_text:
+        violations.append("processing instruction marker present")
+    for m in re.finditer(r"</[^>]*>?", html_text):
+        raw_end = m.group(0)
+        if not re.fullmatch(r"</[a-z0-9]+>", raw_end):
+            violations.append(f"malformed closing tag: {raw_end!r}")
+
+    class _Parser(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.events = []
+
+        def handle_decl(self, decl):
+            self.events.append(("decl", " ".join(decl.lower().split())))
+
+        def handle_comment(self, data):
+            violations.append(f"HTML comment present: {data!r}")
+
+        def handle_pi(self, data):
+            violations.append(f"processing instruction present: {data!r}")
+
+        def unknown_decl(self, data):
+            violations.append(f"unknown declaration: {data!r}")
+
+        def handle_starttag(self, tag, attrs):
+            tag_l = tag.lower()
+            norm = frozenset((k.lower(), v) for k, v in attrs)
+            if len(norm) != len(attrs):
+                violations.append(f"duplicate attributes on <{tag_l}>: {attrs!r}")
+            raw_start = self.get_starttag_text() or ""
+            if tag_l in _REFUSED_NO_ATTR_TAGS and not re.fullmatch(
+                    rf"<{tag_l}>", raw_start, flags=re.IGNORECASE):
+                violations.append(
+                    f"unexpected raw start tag for <{tag_l}>: {raw_start!r}")
+            self.events.append(("start", tag_l, norm))
+
+        def handle_startendtag(self, tag, attrs):
+            violations.append(
+                f"unexpected self-closing tag <{tag.lower()}/>: {attrs!r}")
+            self.events.append(("startend", tag.lower(),
+                                frozenset((k.lower(), v) for k, v in attrs)))
+
+        def handle_endtag(self, tag):
+            self.events.append(("end", tag.lower()))
+
+        def handle_data(self, data):
+            text = " ".join(data.split())
+            if text:
+                if self.events and self.events[-1][0] == "data":
+                    self.events[-1] = ("data", self.events[-1][1] + " " + text)
+                else:
+                    self.events.append(("data", text))
+
+    parser = _Parser()
+    parser.feed(html_text)
+    if parser.rawdata:
+        violations.append(
+            f"unclosed trailing HTML at EOF: {parser.rawdata!r}")
+    parser.close()
+    if parser.rawdata:
+        violations.append(
+            f"unparsed trailing HTML after close: {parser.rawdata!r}")
+    if parser.events != _EXPECTED_REFUSED_EVENTS:
+        violations.append(
+            f"structural mismatch: got {parser.events!r}")
+    unescaped = html_lib.unescape(html_text)
+    for secret in secrets:
+        if secret and (secret in html_text or secret in unescaped):
+            violations.append(f"refused page carries secret: {secret!r}")
+    return violations
 
 # ── names the walk holds for what it tests (never the product's constants) ──
 #: The console's reduced reader (`db/migrations/0015_console_read_path.sql`
@@ -282,6 +403,62 @@ def _split_top_level(text):
     return parts
 
 
+def _find_top_level(text, target):
+    """First index of `target` in `text` outside nested `{...}`, `(...)`,
+    `[...]`, or -1 if absent."""
+    depth = 0
+    for i, ch in enumerate(text):
+        if ch in "{([":
+            depth += 1
+        elif ch in "})]":
+            depth = max(0, depth - 1)
+        elif ch == target and depth == 0:
+            return i
+    return -1
+
+
+def _strip_top_level(text, target):
+    """Prefix of `text` before the first top-level `target`."""
+    idx = _find_top_level(text, target)
+    return text[:idx] if idx >= 0 else text
+
+
+def _pattern_locals(pattern_masked):
+    """Recursively collect every local identifier bound by a JS/TS binding
+    pattern (simple identifier, nested `{ ... }` object destructuring, nested
+    `[ ... ]` array destructuring, rest, defaults, and TS `: Type`)."""
+    s = pattern_masked.strip()
+    if not s:
+        return set()
+    if s.startswith("..."):
+        s = s[3:].strip()
+    s = _strip_top_level(s, "=").strip()
+    if s.startswith("{"):
+        close_b = _match_delim(s, 0, "{", "}")
+        names = set()
+        for part in _split_top_level(s[1:close_b]):
+            part = _strip_top_level(part.strip(), "=").strip()
+            if not part:
+                continue
+            if part.startswith("..."):
+                names |= _pattern_locals(part[3:])
+                continue
+            colon = _find_top_level(part, ":")
+            if colon >= 0:
+                names |= _pattern_locals(part[colon + 1:])
+            elif part.isidentifier():
+                names.add(part)
+        return names
+    if s.startswith("["):
+        close_b = _match_delim(s, 0, "[", "]")
+        names = set()
+        for part in _split_top_level(s[1:close_b]):
+            names |= _pattern_locals(part)
+        return names
+    lhs = _strip_top_level(s, ":").strip().rstrip("?").strip()
+    return {lhs} if lhs.isidentifier() else set()
+
+
 def _prop_bindings(params_masked):
     """Props a component's first parameter destructures: [(prop_name, local)]."""
     stripped = params_masked.lstrip()
@@ -291,34 +468,49 @@ def _prop_bindings(params_masked):
     close_b = _match_delim(params_masked, open_b, "{", "}")
     bindings = []
     for part in _split_top_level(params_masked[open_b + 1:close_b]):
-        part = part.strip()
+        part = _strip_top_level(part.strip(), "=").strip()
         if not part or part.startswith("..."):
             continue
-        lhs = part.split("=", 1)[0].strip()
-        if ":" in lhs:
-            prop, alias = [s.strip() for s in lhs.split(":", 1)]
+        colon = _find_top_level(part, ":")
+        if colon >= 0:
+            prop = part[:colon].strip()
+            alias = _strip_top_level(part[colon + 1:].strip(), "=").strip()
             if prop.isidentifier() and alias.isidentifier():
                 bindings.append((prop, alias))
-        elif lhs.isidentifier():
-            bindings.append((lhs, lhs))
+        elif part.isidentifier():
+            bindings.append((part, part))
     return bindings
 
 
 def _param_locals(params_masked):
     """Local identifier names bound by a function's parameter list."""
-    names = {local for _prop, local in _prop_bindings(params_masked)}
+    names = set()
     for part in _split_top_level(params_masked):
-        lhs = part.strip().lstrip(".").split("=", 1)[0].split(":", 1)[0].strip()
-        if lhs.isidentifier():
-            names.add(lhs)
+        names |= _pattern_locals(part)
     return names
 
 
-def _arrow_expr_end(masked, start):
-    """End index of an expression-bodied arrow (`=> expr`) starting at
-    `start`."""
+def _match_angle(masked, open_pos):
+    """Index of the `>` matching `<` at `open_pos` in a TS type parameter
+    list (ignoring `=>` inside function types), or `len(masked)`."""
+    depth, j, n = 0, open_pos, len(masked)
+    while j < n:
+        ch = masked[j]
+        if ch == "<":
+            depth += 1
+        elif ch == ">" and (j == 0 or masked[j - 1] != "="):
+            depth -= 1
+            if depth == 0:
+                return j
+        j += 1
+    return n
+
+
+def _stmt_end(masked, start, *, stop_on_comma=False):
+    """End index of a single expression/statement starting at `start`."""
     n = len(masked)
     depth, j = 0, start
+    stop_chars = ";," if stop_on_comma else ";"
     while j < n:
         ch = masked[j]
         if ch in "([{":
@@ -328,8 +520,8 @@ def _arrow_expr_end(masked, start):
                 return j
             depth -= 1
         elif depth == 0:
-            if ch in ";,":
-                return j
+            if ch in stop_chars:
+                return j + (1 if not stop_on_comma and ch == ";" else 0)
             if ch == "\n":
                 p = j - 1
                 while p >= start and masked[p] in " \t\r":
@@ -340,9 +532,9 @@ def _arrow_expr_end(masked, start):
                 prev_ch = masked[p] if p >= start else ""
                 next_ch = masked[q] if q < n else ""
                 continues = (
-                    prev_ch in "+-*/%&|^?:=.<"
+                    (bool(prev_ch) and prev_ch in "+-*/%&|^?:=.<")
                     or (p >= start + 1 and masked[p - 1:p + 1] == "=>")
-                    or next_ch in ".?:&|+-*/"
+                    or (bool(next_ch) and next_ch in ".?:&|+-*/")
                 )
                 if not continues:
                     return j
@@ -350,10 +542,16 @@ def _arrow_expr_end(masked, start):
     return n
 
 
+def _arrow_expr_end(masked, start):
+    """End index of an expression-bodied arrow (`=> expr`) starting at
+    `start`."""
+    return _stmt_end(masked, start, stop_on_comma=True)
+
+
 def _all_functions(masked):
-    """Every function or arrow (named or anonymous, block- or expression-bodied)
-    in `masked`: [(name_or_None, params_masked, decl_pos, body_start,
-    body_end)]."""
+    """Every function or arrow (named or anonymous, generic or plain, block-
+    or expression-bodied) in `masked`:
+    [(name_or_None, params_masked, decl_pos, body_start, body_end)]."""
     n = len(masked)
 
     def skip_ws(j):
@@ -389,11 +587,38 @@ def _all_functions(masked):
             j += 1
         return j
 
+    def arrow_binding(before_start, pos):
+        """If `masked[before_start:pos]` ends with `const/let/var name =
+        [async] [<T>]`, return `(name, decl_pos)`, else `(None, pos)`."""
+        seg = masked[before_start:pos].rstrip()
+        if seg.endswith(">"):
+            # Walk back past optional generic `<T, ...>` on arrow functions
+            depth, k = 0, len(seg) - 1
+            while k >= 0:
+                if seg[k] == ">" and (k == 0 or seg[k - 1] != "="):
+                    depth += 1
+                elif seg[k] == "<":
+                    depth -= 1
+                    if depth == 0:
+                        seg = seg[:k].rstrip()
+                        break
+                k -= 1
+        nm = re.search(r"\b(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?$",
+                       seg)
+        if nm:
+            return nm.group(1), before_start + nm.start()
+        return None, pos
+
     found = []
     fn_parens = set()
-    # 1. `function [name](...) { ... }` (named or anonymous)
-    for m in re.finditer(r"\bfunction\b(?:\s+(\w+))?\s*\(", masked):
-        open_p = m.end() - 1
+    # 1. `function [name][<T>](...) { ... }` (named or anonymous, generic ok)
+    for m in re.finditer(r"\bfunction\b(?:\s+(\w+))?", masked):
+        j = skip_ws(m.end())
+        if j < n and masked[j] == "<":
+            j = skip_ws(_match_angle(masked, j) + 1)
+        if j >= n or masked[j] != "(":
+            continue
+        open_p = j
         fn_parens.add(open_p)
         close_p = _match_delim(masked, open_p, "(", ")")
         body_open = skip_return_type(close_p + 1, "{")
@@ -402,7 +627,7 @@ def _all_functions(masked):
             found.append((m.group(1), masked[open_p + 1:close_p],
                           m.start(), body_open, min(n, body_close + 1)))
 
-    # 2. Parenthesized arrows: `(...) [: ret] => { ... }` or `=> expr`
+    # 2. Parenthesized arrows: `[<T>](...) [: ret] => { ... }` or `=> expr`
     for open_p, ch in enumerate(masked):
         if ch != "(" or open_p in fn_parens:
             continue
@@ -419,13 +644,7 @@ def _all_functions(masked):
             body_close = min(n, _match_delim(masked, body_open, "{", "}") + 1)
         else:
             body_close = _arrow_expr_end(masked, body_open)
-        before = masked[max(0, open_p - 120):open_p]
-        nm = re.search(r"\b(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s+)?$",
-                       before)
-        if nm:
-            name, decl_pos = nm.group(1), max(0, open_p - 120) + nm.start()
-        else:
-            name, decl_pos = None, open_p
+        name, decl_pos = arrow_binding(max(0, open_p - 160), open_p)
         found.append((name, masked[open_p + 1:close_p],
                       decl_pos, body_open, body_close))
 
@@ -443,46 +662,112 @@ def _all_functions(masked):
             body_close = min(n, _match_delim(masked, body_open, "{", "}") + 1)
         else:
             body_close = _arrow_expr_end(masked, body_open)
-        before = masked[max(0, m.start(1) - 120):m.start(1)]
-        nm = re.search(r"\b(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s+)?$",
-                       before)
-        if nm:
-            name, decl_pos = nm.group(1), max(0, m.start(1) - 120) + nm.start()
-        else:
-            name, decl_pos = None, m.start(1)
+        name, decl_pos = arrow_binding(max(0, m.start(1) - 120), m.start(1))
         found.append((name, m.group(1), decl_pos, body_open, body_close))
 
     return found
 
 
 def _local_var_decls(masked):
-    """Every `const`/`let`/`var` binding in `masked`: [(decl_pos, {names})]."""
+    """Every `const`/`let`/`var` binding in `masked`:
+    [(decl_pos, kind, {names})], supporting nested `{ ... }` and `[ ... ]`
+    destructuring."""
     decls = []
     n = len(masked)
-    for m in re.finditer(r"\b(?:const|let|var)\s+", masked):
-        j = m.end()
+    for m in re.finditer(r"\b(const|let|var)\s+", masked):
+        kind, j = m.group(1), m.end()
         if j >= n:
             continue
         if masked[j] == "{":
             close_b = _match_delim(masked, j, "{", "}")
-            names = {local for _p, local in _prop_bindings(
-                masked[j:min(n, close_b + 1)])}
+            names = _pattern_locals(masked[j:min(n, close_b + 1)])
             if names:
-                decls.append((m.start(), names))
+                decls.append((m.start(), kind, names))
         elif masked[j] == "[":
             close_b = _match_delim(masked, j, "[", "]")
-            names = set()
-            for part in _split_top_level(masked[j + 1:close_b]):
-                lhs = part.strip().lstrip(".").split("=", 1)[0].strip()
-                if lhs.isidentifier():
-                    names.add(lhs)
+            names = _pattern_locals(masked[j:min(n, close_b + 1)])
             if names:
-                decls.append((m.start(), names))
+                decls.append((m.start(), kind, names))
         else:
             im = re.match(r"([A-Za-z_]\w*)\b", masked[j:])
             if im:
-                decls.append((m.start(), {im.group(1)}))
+                decls.append((m.start(), kind, {im.group(1)}))
     return decls
+
+
+def _rhs_value_position(masked, eq_pos, start, end):
+    """True iff the literal at `[start, end)` sits in a value-producing
+    position of the RHS starting right after `=` at `eq_pos`: at grouping
+    level (never inside `[...]`, `{...}`, or a call `fn(...)`), preceded by
+    `=`, `?`, `:` (matching a `?`), `||`, `&&`, or `??`, and not consumed as
+    the left operand of a comparison, member/index/call, ternary `?`, or
+    comma."""
+    gap = masked[eq_pos + 1:start]
+    stack = []
+    ternary = [0]
+    i, m = 0, len(gap)
+    while i < m:
+        ch = gap[i]
+        if ch == "(":
+            k = i - 1
+            while k >= 0 and gap[k] in " \t\r\n":
+                k -= 1
+            prev = gap[k] if k >= 0 else ""
+            kind = "call" if (prev and (prev.isalnum() or prev in "_)]")) else "group"
+            stack.append(kind)
+            if kind == "group":
+                ternary.append(0)
+        elif ch == ")":
+            if not stack or stack[-1] not in ("group", "call"):
+                return False
+            if stack.pop() == "group":
+                ternary.pop()
+        elif ch in "[{":
+            stack.append(ch)
+        elif ch in "]}":
+            want = "[" if ch == "]" else "{"
+            if not stack or stack[-1] != want:
+                return False
+            stack.pop()
+        elif all(s == "group" for s in stack):
+            if ch == "?":
+                nxt = gap[i + 1] if i + 1 < m else ""
+                if nxt == "?":
+                    i += 2
+                    continue
+                if nxt != ".":
+                    ternary[-1] += 1
+            elif ch == ":":
+                if ternary[-1] <= 0:
+                    return False
+                ternary[-1] -= 1
+        i += 1
+    if any(s != "group" for s in stack):
+        return False
+    k = m - 1
+    while k >= 0 and gap[k] in " \t\r\n(":
+        k -= 1
+    if k >= 0:
+        tail = gap[:k + 1]
+        if tail.endswith(("||", "&&", "??")):
+            pass
+        elif tail.endswith("?") and not tail.endswith("?."):
+            pass
+        elif tail.endswith(":"):
+            pass
+        else:
+            return False
+    after = masked[end:].lstrip()
+    if not after:
+        return True
+    if after.startswith(("===", "!==", "==", "!=", "<=", ">=", "<", ">",
+                         ".", "?.", "[", "(", ",")):
+        return False
+    if after.startswith("?") and not after.startswith("??"):
+        return False
+    if re.match(r"(?:in|instanceof)\b", after):
+        return False
+    return True
 
 
 def screen_calls(text):
@@ -492,10 +777,11 @@ def screen_calls(text):
     that itself fetches its `url` parameter (its method read from that
     fetch); a prop passed to a component of the file whose own body fetches
     that prop (never a display prop on another component); an `<a href={...}>`
-    link (GET); or a literal assigned to a local variable fetched in its own
-    enclosing scope. A fetch's method is its options' `method: '...'`, else
-    GET. Anything else (a literal in a comment, a constant never fetched, a
-    display prop, a non-fetching call) is no call."""
+    link (GET); or a literal in a value-producing position of a local
+    variable fetched in its own enclosing scope. A fetch's method is its
+    options' `method: '...'`, else GET. Anything else (a literal in a comment,
+    a constant never fetched, a display prop, a non-fetching call) is no
+    call."""
     code, lits = _scan(text)
     masked = _mask_literals(code, lits)
     n = len(masked)
@@ -525,6 +811,19 @@ def screen_calls(text):
                 if (be - bs) < (best[1] - best[0]):
                     best = (bs, be)
         return best
+
+    for_loops = []
+    for fm in re.finditer(r"\bfor\s*(?:await\s*)?\(", masked):
+        p_open = fm.end() - 1
+        p_close = _match_delim(masked, p_open, "(", ")")
+        j = p_close + 1
+        while j < n and masked[j] in " \t\r\n":
+            j += 1
+        if j < n and masked[j] == "{":
+            loop_end = min(n, _match_delim(masked, j, "{", "}") + 1)
+        else:
+            loop_end = _stmt_end(masked, j)
+        for_loops.append((fm.start(), p_open, p_close, loop_end))
 
     all_fns = _all_functions(masked)
     decls = _local_var_decls(masked)
@@ -560,9 +859,10 @@ def screen_calls(text):
     def body_without_shadow(scope_start, scope_end, var, *,
                             ignore_decl_at=None):
         """Slice of `masked[scope_start:scope_end]` with every inner function
-        or arrow that rebinds `var` as a parameter, and every inner block (or
-        same-scope tail) that redeclares `var` via `const`/`let`/`var`,
-        blanked to spaces."""
+        or arrow that rebinds `var` as a parameter, every `for` loop header
+        declaring `const`/`let` `var`, every inner block (or same-scope tail)
+        redeclaring `var`, and every `catch` clause binding `var`, blanked to
+        spaces."""
         chars = list(masked[scope_start:scope_end])
 
         def blank(a, b):
@@ -576,10 +876,22 @@ def screen_calls(text):
             if inner_s > scope_start and inner_e <= scope_end and (
                     var in _param_locals(p_m)):
                 blank(inner_s, inner_e)
-        for decl_pos, names in decls:
+        for decl_pos, kind, names in decls:
             if not (scope_start < decl_pos < scope_end) or var not in names:
                 continue
             if ignore_decl_at is not None and decl_pos == ignore_decl_at:
+                continue
+            # A `const`/`let` in a `for (...)` header scopes only to that
+            # `for` loop's header + body, never to the rest of `scope_end`.
+            loop_span = None
+            if kind in ("const", "let"):
+                for f_s, p_o, p_c, l_e in for_loops:
+                    if p_o < decl_pos < p_c and f_s >= scope_start:
+                        if loop_span is None or (l_e - f_s) < (
+                                loop_span[1] - loop_span[0]):
+                            loop_span = (f_s, min(scope_end, l_e))
+            if loop_span is not None:
+                blank(*loop_span)
                 continue
             bs, be = enclosing_block(decl_pos, outer_start=scope_start,
                                      outer_end=scope_end)
@@ -587,12 +899,17 @@ def screen_calls(text):
                 blank(bs, be)
             else:
                 blank(decl_pos, scope_end)
-        for cm in re.finditer(
-                rf"\bcatch\s*\(\s*{re.escape(var)}\s*\)\s*\{{",
-                masked[scope_start:scope_end]):
-            c_open = scope_start + cm.end() - 1
-            c_close = min(scope_end, _match_delim(masked, c_open, "{", "}") + 1)
-            blank(c_open, c_close)
+        for cm in re.finditer(r"\bcatch\s*\(", masked[scope_start:scope_end]):
+            p_open = scope_start + cm.end() - 1
+            p_close = _match_delim(masked, p_open, "(", ")")
+            if var not in _pattern_locals(masked[p_open + 1:p_close]):
+                continue
+            j = p_close + 1
+            while j < scope_end and masked[j] in " \t\r\n":
+                j += 1
+            if j < scope_end and masked[j] == "{":
+                c_close = min(scope_end, _match_delim(masked, j, "{", "}") + 1)
+                blank(j, c_close)
         return "".join(chars)
 
     def fetch_method_for(scope_start, scope_end, expr, var_for_shadow,
@@ -600,12 +917,17 @@ def screen_calls(text):
         body = body_without_shadow(scope_start, scope_end, var_for_shadow,
                                    ignore_decl_at=ignore_decl_at)
         pat = re.escape(expr)
-        f = re.search(rf"\bfetch\(\s*{pat}\s*,", body)
+        f = re.search(
+            rf"(?<![.\w])(?:(?:window|globalThis)\.)?fetch\(\s*{pat}\s*,",
+            body)
         if f:
             return method_after(scope_start + f.end())
-        if re.search(rf"\bfetch\(\s*{pat}\s*\)", body):
+        if re.search(
+                rf"(?<![.\w])(?:(?:window|globalThis)\.)?fetch\(\s*{pat}\s*\)",
+                body):
             return "GET"
-        for m in re.finditer(rf"\b([A-Za-z_]\w*)\(\s*{pat}\s*[,)]", body):
+        for m in re.finditer(
+                rf"(?<![.\w])([A-Za-z_]\w*)\(\s*{pat}\s*[,)]", body):
             call_pos = scope_start + m.start(1)
             callee = m.group(1)
             if callee in reads_at(call_pos):
@@ -660,11 +982,13 @@ def screen_calls(text):
             continue
         before = masked[:start].rstrip()
         method = None
-        if before.endswith("fetch("):
+        if re.search(r"(?<![.\w])(?:(?:window|globalThis)\.)?fetch\($",
+                     before):
             method = method_after(end)
-        elif m := re.search(r"\b(\w+)\($", before):
-            # Direct argument of a function call: count only when that callee
-            # is a read hook or fetching helper in scope (never fall through).
+        elif m := re.search(r"(?<![.\w])([A-Za-z_]\w*)\($", before):
+            # Direct argument of an unqualified function call: count only when
+            # that callee is a read hook or fetching helper in scope (never
+            # fall through).
             callee = m.group(1)
             call_pos = m.start(1)
             if callee in reads_at(call_pos):
@@ -673,6 +997,11 @@ def screen_calls(text):
                 fn_id = resolve_fn(callee, call_pos)
                 if fn_id is not None:
                     method = helpers.get(fn_id)
+        elif re.search(r"(?:\?\.|\.)\s*[A-Za-z_]\w*\($", before):
+            # Direct argument of a property/method call (`logger.post(...)`,
+            # `clipboard.read(...)`, `logger.fetch(...)`): never a bare
+            # helper or read hook, and never falls through.
+            method = None
         else:
             jm = re.search(r"\b(\w+)\s*=\s*\{?$", before)
             tag = (_enclosing_jsx_tag(code, masked, jm.start(1))
@@ -691,12 +1020,14 @@ def screen_calls(text):
             else:
                 # Local variable assignment in the same statement (scanned on
                 # `masked` so string contents never match, stopped at `;`,
-                # ASI statement breaks, or new keywords), counted only when
-                # that variable is fetched in its own enclosing scope.
+                # ASI statement breaks, or new keywords, and only when the
+                # literal is in a value-producing RHS position), counted only
+                # when that variable is fetched in its own enclosing scope.
                 found = list(re.finditer(r"\b(?:const|let|var)\s+(\w+)\s*=",
                                          before))
                 if found:
                     last = found[-1]
+                    eq_pos = last.end() - 1
                     gap = before[last.end():]
                     same_stmt = (
                         len(gap) < 300
@@ -707,23 +1038,20 @@ def screen_calls(text):
                         and not re.search(r"(?<![=!<>])=(?![=>])", gap)
                     )
                     if same_stmt and "\n" in gap:
-                        # A newline inside the RHS must continue the
-                        # expression (e.g. ternary `?` / `:`, binary op,
-                        # open paren, or right after `=`), never start a
-                        # new statement by ASI.
                         lines = gap.split("\n")
                         for i in range(len(lines) - 1):
                             prev_s = lines[i].rstrip()
                             next_s = lines[i + 1].lstrip()
                             if i == 0 and not prev_s:
-                                continue  # newline immediately after `=`
+                                continue
                             if not (
                                 (prev_s and prev_s[-1] in "?:+-*/%&|=(,")
                                 or (next_s and next_s[0] in "?:+-*/%&|")
                             ):
                                 same_stmt = False
                                 break
-                    if same_stmt:
+                    if same_stmt and _rhs_value_position(
+                            masked, eq_pos, start, end):
                         var = last.group(1)
                         scope_s, scope_e = enclosing_block(last.start())
                         method = fetch_method_for(
