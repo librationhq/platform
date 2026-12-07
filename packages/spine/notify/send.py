@@ -128,6 +128,7 @@ import json
 import logging
 import os
 import secrets
+import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -141,7 +142,8 @@ from packages.spine.notify.cascade import plan_channels
 from packages.spine.notify.compose import artifact_hash
 from packages.spine.notify.dispatch import (
     NOTICE_IN_FORCE, NOTICE_OPEN_FOR_HANDOFF, NOTICE_UNEXPIRED, EpochStale,
-    claim_for_send, proceed_to_wire, verify_hold_epoch)
+    claim_for_send, clear_notice_thaw, proceed_to_wire, renew_notice_thaw,
+    verify_hold_epoch)
 from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.notify.provider import SendNotAttempted, opened
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
@@ -1239,9 +1241,53 @@ def record_unsendable(conn, *, tenant_id: str, notice_id: str,
         return cur.rowcount > 0
 
 
+def _has_drivable_due_rows(conn, *, tenant_id: str, notice_id: str,
+                           adapters: dict, send_clock: datetime,
+                           budget) -> bool:
+    """True iff the beat budget has room and at least one due queued row has a
+    configured adapter on this pass (so a thaw lease is only stamped when wire
+    work can actually run)."""
+    if budget is not None and budget.spent():
+        return False
+    routable_channels = [ch for ch, seam in adapters.items()
+                         if seam is not None]
+    if not routable_channels:
+        return False
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT EXISTS (SELECT 1 FROM spine.delivery_projections "
+            "WHERE tenant_id = %s AND notice_id = %s "
+            "AND state = 'queued' "
+            "AND (deferred_until IS NULL OR deferred_until <= %s) "
+            "AND channel = ANY(%s))",
+            (tenant_id, notice_id, send_clock, routable_channels))
+        return bool(cur.fetchone()[0])
+
+
+def _release_thaw_lease(conn, *, tenant_id: str, notice_id: str,
+                        lease_id: str | None) -> None:
+    """Clear this worker's thaw lease in `finally:` without ever masking an
+    active unwinding exception (such as `psycopg.OperationalError` for the
+    worker's reconnect contract)."""
+    if lease_id is None:
+        return
+    if sys.exc_info()[0] is not None:
+        try:
+            clear_notice_thaw(conn, tenant_id=tenant_id,
+                              notice_id=notice_id, lease_id=lease_id)
+        except Exception as exc:  # noqa: BLE001 — never mask active unwind
+            _LOG.warning(
+                "thaw lease cleanup skipped during unwind for notice %s: %s",
+                notice_id, exc)
+    else:
+        clear_notice_thaw(conn, tenant_id=tenant_id,
+                          notice_id=notice_id, lease_id=lease_id)
+
+
 def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                   adapters, send_clock: datetime | None = None,
-                  budget=None) -> dict:
+                  budget=None, thaw_lease_id: str | None = None) -> dict:
     """The wire loop: every DUE queued row → one adapter call → one
     honest outcome, each move sealed. A mid-loop freeze raises typed out
     of `_move` and leaves the remainder honestly queued for
@@ -1459,6 +1505,10 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                   **({"subject": subject} if channel == "email" else {})}
         wire_open, refused = None, None
         if unreachable is None:
+            if thaw_lease_id is not None:
+                renew_notice_thaw(conn, tenant_id=tenant_id,
+                                  notice_id=str(notice_id),
+                                  lease_id=thaw_lease_id)
             try:
                 wire_open = opened(seam, **kwargs)
             except SendRefused as exc:
@@ -1595,12 +1645,22 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     # whose fence ran long ago — same hold, same gap, same law.** A
     # single-notice operator act refuses LOUDLY rather than in a return
     # value; the rows stay queued and recoverable.
-    verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
-    counts = _drive_queued(conn, tenant_id=tenant_id, card_id=str(card_id),
-                           notice_id=notice_id,
-                           adapters={"sms": adapter,
-                                     "email": email_adapter},
-                           send_clock=send_clock, budget=budget)
+    adapters = {"sms": adapter, "email": email_adapter}
+    has_drivable = _has_drivable_due_rows(
+        conn, tenant_id=tenant_id, notice_id=notice_id,
+        adapters=adapters, send_clock=send_clock, budget=budget)
+    thaw_lease_id = verify_hold_epoch(
+        conn, tenant_id=tenant_id, notice_id=notice_id,
+        stamp_thaw=has_drivable)
+    try:
+        counts = _drive_queued(conn, tenant_id=tenant_id, card_id=str(card_id),
+                               notice_id=notice_id,
+                               adapters=adapters,
+                               send_clock=send_clock, budget=budget,
+                               thaw_lease_id=thaw_lease_id)
+    finally:
+        _release_thaw_lease(conn, tenant_id=tenant_id,
+                            notice_id=notice_id, lease_id=thaw_lease_id)
     _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
     # **NO FALSE ZEROS (the door's P3).** ~~A resumer never re-computes
     # suppression — the dispatch transaction already recorded it per
@@ -1690,6 +1750,7 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             "ORDER BY due_since ASC NULLS FIRST, d.notice_id",
             (tenant_id, send_clock))
         due = [(n, c) for n, c, _ in cur.fetchall()]
+    adapters = {"sms": adapter, "email": email_adapter}
     released = []
     for notice_id, card_id in due:
         # **Q-33: THE EPOCH MUST SURVIVE THE HOLD.** The fence ran hours
@@ -1698,9 +1759,14 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         # and continue: one notice's stop order must not silence another
         # notice's morning release, and the rows stay queued because an
         # epoch refusal is recoverable, never an ending.
+        thaw_lease_id = None
         try:
-            verify_hold_epoch(conn, tenant_id=tenant_id,
-                              notice_id=str(notice_id))
+            has_drivable = _has_drivable_due_rows(
+                conn, tenant_id=tenant_id, notice_id=str(notice_id),
+                adapters=adapters, send_clock=send_clock, budget=budget)
+            thaw_lease_id = verify_hold_epoch(
+                conn, tenant_id=tenant_id, notice_id=str(notice_id),
+                stamp_thaw=has_drivable)
             # #873: the epoch FIRST, then the words. A notice whose words
             # waiting never cures is recorded once on its rows and passed:
             # one notice that cannot be sent never keeps another from being
@@ -1717,9 +1783,9 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             counts = _drive_queued(conn, tenant_id=tenant_id,
                                    card_id=str(card_id),
                                    notice_id=str(notice_id),
-                                   adapters={"sms": adapter,
-                                             "email": email_adapter},
-                                   send_clock=send_clock, budget=budget)
+                                   adapters=adapters,
+                                   send_clock=send_clock, budget=budget,
+                                   thaw_lease_id=thaw_lease_id)
         except EpochStale as exc:
             # The refusal — whether at the head or raised by `_move`
             # mid-drive (a freeze thrown between the check and a row, or
@@ -1757,6 +1823,10 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             released.append({"notice_id": str(notice_id),
                              "epoch_refused": str(exc)})
             continue
+        finally:
+            _release_thaw_lease(conn, tenant_id=tenant_id,
+                                notice_id=str(notice_id),
+                                lease_id=thaw_lease_id)
         # Same no-false-zeros rule as `resume_send`: ~~suppression was
         # recorded per person in the dispatch transaction and is NOT
         # re-derived here~~ — AMENDED 2026-09-02 (D-24 / F-22): CONSENT
