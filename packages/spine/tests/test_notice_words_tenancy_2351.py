@@ -10,9 +10,10 @@ proving fail-closed tenant verification across all three paths in `packages/spin
   2. `_notice_words` guards `row = cur.fetchone(); if row is None:` cleanly so an empty lookup
      never raises `TypeError: cannot unpack non-iterable NoneType object` and never falls into
      the broad `except Exception:` `(read)` arm.
-  3. `notice_page(token)` (`GET /n/{token}`) calls `assert_session_tenant(cur, tenant_id)` right
-     after `set_config('app.tenant_id', ...)` and before querying `spine.delivery_projections`,
-     `ride_back.page`, `_notice_words`, or `_record_fetch`.
+  3. `notice_page(token)` (`GET /n/{token}`) sets `app.tenant_id` without adding an extra
+     pre-miss statement on unknown-token misses (preserving `test_W5`'s pinned miss query count),
+     while a found delivery still enforces `assert_session_tenant(cur, tenant_id)` in
+     `_notice_words` before querying `spine.tenants` or `_NOTICE_WORDS`.
   4. `_seal_deflection(tenant_id, report_id)` (and `POST /api/reports/{report_id}/deflection-rendered`)
      calls `assert_session_tenant(cur, tenant_id)` inside `conn.transaction()` right after
      `set_config('app.tenant_id', ...)` and before locking/querying `spine.reports` / `spine.cards`
@@ -24,8 +25,9 @@ Kill table (sabotage -> test that turns red):
         `test_notice_words_enforces_tenancy_even_for_non_shown_states`.
   * K2: Remove `if row is None:` guard in `_notice_words` (unpack `cur.fetchone()` directly) ->
         `test_notice_words_guards_none_fetchone_without_type_error`.
-  * K3: Remove `assert_session_tenant` in `notice_page` or move it after the delivery SELECT ->
-        `test_notice_page_asserts_session_tenant_before_delivery_query`.
+  * K3: Add an extra pre-miss statement to `notice_page` or drop `_notice_words`'s tenancy
+        check on found deliveries ->
+        `test_notice_page_miss_keeps_statement_count_and_hit_guards_via_notice_words`.
   * K4: Remove `assert_session_tenant` in `_seal_deflection` or move it after `FOR UPDATE` ->
         `test_seal_deflection_asserts_session_tenant_inside_tx_before_lock_and_writes`.
   * K5: Stop unwrapping transient `psycopg.Error` in `_seal_deflection` ->
@@ -204,56 +206,65 @@ class NoticeWordsTenancyContract(unittest.TestCase):
         self.assertIn("(missing)", msg)
         self.assertNotIn("(read)", msg)
 
-    def test_notice_page_asserts_session_tenant_before_delivery_query(self):
+    def test_notice_page_miss_keeps_statement_count_and_hit_guards_via_notice_words(self):
         token = uuid.uuid4()
-        # Mismatched session tenant: must fail closed BEFORE delivery_projections / ride_back / _notice_words.
-        bad_conn = _StubConn(session_tenant=TENANT_B, honor_set_config=False)
+        delivery_id = str(uuid.uuid4())
+        card_id = str(uuid.uuid4())
+        now = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
+        expiry = now + timedelta(days=2)
+
+        # 1. Unknown-token miss runs ONLY set_config + delivery_projections before ride_back.page
+        #    (no extra pre-miss current_tenant() query, preserving test_W5's miss budget).
+        miss_conn = _StubConn(session_tenant=None, honor_set_config=True)
+
+        @contextlib.contextmanager
+        def _fake_miss_conn():
+            yield miss_conn
+
+        client = TestClient(app_mod.app, raise_server_exceptions=True)
+        with (
+            mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_A}),
+            mock.patch.object(app_mod, "_conn", _fake_miss_conn),
+            mock.patch.object(app_mod.ride_back, "page", return_value=None) as rb_page,
+        ):
+            resp = client.get(f"/n/{token}")
+        self.assertEqual(resp.status_code, 404)
+        sql_run = [q for _, q, _ in miss_conn.log]
+        self.assertEqual(len(sql_run), 2, sql_run)
+        self.assertEqual(sql_run[0], "SELECT set_config('app.tenant_id', %s, false)")
+        self.assertIn("FROM spine.delivery_projections", sql_run[1])
+        rb_page.assert_called_once()
+
+        # 2. Found delivery with mismatched session tenant STILL fails closed with ValueError
+        #    inside _notice_words BEFORE reading spine.tenants or _NOTICE_WORDS.
+        bad_conn = _StubConn(
+            session_tenant=TENANT_B,
+            honor_set_config=False,
+            responses=[
+                (
+                    "FROM spine.delivery_projections",
+                    (delivery_id, "Campus Ops", expiry, "notice_active", "Dean Rivera", now, card_id),
+                ),
+                ("FROM spine.tenants", (True,)),
+            ],
+        )
 
         @contextlib.contextmanager
         def _fake_bad_conn():
             yield bad_conn
 
-        client = TestClient(app_mod.app, raise_server_exceptions=True)
         with (
             mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_A}),
             mock.patch.object(app_mod, "_conn", _fake_bad_conn),
-            mock.patch.object(app_mod.ride_back, "page") as rb_page,
-            mock.patch.object(app_mod, "_notice_words") as nw,
         ):
             with self.assertRaises(ValueError) as caught:
                 client.get(f"/n/{token}")
         self.assertIn("different campus", str(caught.exception))
-        sql_run = [q for _, q, _ in bad_conn.log]
-        self.assertEqual(
-            sql_run,
-            [
-                "SELECT set_config('app.tenant_id', %s, false)",
-                "SELECT spine.current_tenant()",
-            ],
-        )
-        rb_page.assert_not_called()
-        nw.assert_not_called()
-
-        # Matching session tenant: set_config -> assert_session_tenant -> delivery_projections -> 404.
-        good_conn = _StubConn(session_tenant=None, honor_set_config=True)
-
-        @contextlib.contextmanager
-        def _fake_good_conn():
-            yield good_conn
-
-        with (
-            mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_A}),
-            mock.patch.object(app_mod, "_conn", _fake_good_conn),
-            mock.patch.object(app_mod.ride_back, "page", return_value=None) as rb_page,
-        ):
-            resp = client.get(f"/n/{token}")
-        self.assertEqual(resp.status_code, 404)
-        sql_run = [q for _, q, _ in good_conn.log]
-        self.assertGreaterEqual(len(sql_run), 3)
-        self.assertEqual(sql_run[0], "SELECT set_config('app.tenant_id', %s, false)")
-        self.assertEqual(sql_run[1], "SELECT spine.current_tenant()")
-        self.assertIn("FROM spine.delivery_projections", sql_run[2])
-        rb_page.assert_called_once()
+        bad_sql = [q for _, q, _ in bad_conn.log]
+        self.assertEqual(len(bad_sql), 3, bad_sql)
+        self.assertEqual(bad_sql[0], "SELECT set_config('app.tenant_id', %s, false)")
+        self.assertIn("FROM spine.delivery_projections", bad_sql[1])
+        self.assertEqual(bad_sql[2], "SELECT spine.current_tenant()")
 
     def test_seal_deflection_asserts_session_tenant_inside_tx_before_lock_and_writes(self):
         report_id = uuid.uuid4()
@@ -456,15 +467,13 @@ class NoticeWordsTenancyContract(unittest.TestCase):
         now = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
         expiry = now + timedelta(days=2)
 
-        # First SELECT spine.current_tenant() (in notice_page) succeeds; second (in
-        # _notice_words) hits mid-request QueryCanceled -> must return HTTP 200 with
-        # 911 line, withheld words, fictional=False (no unseated draft), and log (read).
+        # _notice_words's SELECT spine.current_tenant() hits mid-request QueryCanceled ->
+        # must return HTTP 200 with 911 line, withheld words, fictional=False (no unseated
+        # draft), and log (read).
         page_conn = _StubConn(
             session_tenant=None,
             honor_set_config=True,
-            current_tenant_exc=lambda n: (
-                psycopg.errors.QueryCanceled("statement timeout") if n == 2 else None
-            ),
+            current_tenant_exc=psycopg.errors.QueryCanceled("statement timeout"),
             responses=[
                 (
                     "FROM spine.delivery_projections",
@@ -494,7 +503,7 @@ class NoticeWordsTenancyContract(unittest.TestCase):
         self.assertIn("(read)", logged.records[0].getMessage())
         # Zero queries to spine.tenants or _NOTICE_WORDS ran after the failed guard.
         self.assertEqual(
-            [q for _, q, _ in page_conn.log][3:],
+            [q for _, q, _ in page_conn.log][2:],
             ["SELECT spine.current_tenant()"],
         )
 

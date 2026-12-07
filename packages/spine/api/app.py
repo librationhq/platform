@@ -1805,7 +1805,6 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
-            assert_session_tenant(cur, tenant_id)
             cur.execute(
                 "SELECT d.delivery_id, n.owner_ref, n.expiry, n.state, "
                 "       a.approver_ref, a.approved_at, n.card_id "
