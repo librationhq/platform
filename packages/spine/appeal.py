@@ -476,6 +476,42 @@ _NON_FOLD_BREAKING_ACTS = frozenset({
 })
 _FOLD_IGNORED_ACTS = [*_NON_CONTESTED_ACTS, *sorted(_NON_FOLD_BREAKING_ACTS)]
 
+
+def _is_appeal_page_coord_sql(alias: str = "s") -> str:
+    """SQL boolean predicate over `%(t)s` and staged-event alias `alias`:
+    True iff the staged row is a `page.acknowledged` or
+    `page.manual_fallback_recorded` coordination act for an
+    `appeal_unanswered` page belonging to this tenant and card (issue #2232).
+
+    Answering or recording manual fallback for an unanswered-appeal pager is
+    appeal-queue coordination, never a decision or substantive handling act on
+    her report: it must neither break #809 calm burst folding nor self-poison
+    the uncontested reviewer as contested on a subsequent appeal. Non-appeal
+    card pages (`escalation_task`, `emergency_handoff`,
+    `restore_reach_high_need`) stay outside this predicate so #651's D5
+    (`test_C10`, `test_C13`) continues to treat them as contested/handling
+    acts.
+
+    `page.manual_fallback_recorded` payloads carry `page_id` without
+    `subject_kind`, so both literals resolve the authoritative page row in
+    `spine.pages` (comparing `ap_page.page_id::text` so non-UUID JSON text
+    never raises). Every nullable JSONB extraction lives inside `EXISTS (...)`
+    so the predicate is always strict boolean TRUE or FALSE (never SQL
+    UNKNOWN under negation)."""
+    return (
+        f"({alias}.literal IN ('page.acknowledged', "
+        f"'page.manual_fallback_recorded') "
+        f"AND EXISTS (SELECT 1 FROM spine.pages ap_page "
+        f"  WHERE ap_page.tenant_id = %(t)s "
+        f"  AND ap_page.page_id::text = {alias}.payload->>'page_id' "
+        f"  AND ap_page.card_id = {alias}.card_id "
+        f"  AND ap_page.subject_kind = 'appeal_unanswered' "
+        f"  AND ({alias}.literal <> 'page.acknowledged' "
+        f"    OR ({alias}.payload->>'subject_kind' = 'appeal_unanswered' "
+        f"      AND ap_page.subject_id::text = "
+        f"{alias}.payload->>'subject_id'))))"
+    )
+
 #: A seat's act on a card that is recorded on a ROW and nowhere else: no
 #: act is staged on the card in the seat's name, so the reading of the seats
 #: she contests reads the row itself (issue #651, round two's D1: "a seat's
@@ -563,8 +599,12 @@ def _contested_sql(card: str, since: str, seq: str) -> str:
     three seats a mirrored assignment names), by that row's moment. Every
     kind of human decision/handling act counts, by the actor, never by a list
     of literals, so a new human act on a card is read the day it is staged;
-    the member's own acts (`_MEMBER_ACTS`) and E10.2 read-only access seals
-    (`READ_ACCESS_ACTS`) are left out (`_NON_CONTESTED_ACTS`). The staged copy
+    the member's own acts (`_MEMBER_ACTS`), E10.2 read-only access seals
+    (`READ_ACCESS_ACTS`), and `appeal_unanswered` pager-coordination acts
+    (`_is_appeal_page_coord_sql`: `page.acknowledged` and
+    `page.manual_fallback_recorded` bound to an `appeal_unanswered` row of
+    `spine.pages`, issue #2232) are left out (`_NON_CONTESTED_ACTS` plus
+    `_is_appeal_page_coord_sql`). The staged copy
     is kept for good (0131) and carries the act's own moment (`created_at`,
     its transaction's start, or for a take-over or an answer its moment under
     the appeal's lock).
@@ -608,6 +648,7 @@ def _contested_sql(card: str, since: str, seq: str) -> str:
         + " "
         "AND s.payload->'_actor'->>'type' = 'human' "
         "AND s.literal <> ALL(%(non_contested)s) "
+        "AND NOT " + _is_appeal_page_coord_sql("s") + " "
         "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
         "  WHERE q.tenant_id = %(t)s "
         "  AND q.staging_row->>'staging_id' = s.staging_id::text) "
@@ -648,6 +689,10 @@ def _acted_after_appeal_sql(card: str, since: str, seq: str,
       - `_NON_CONTESTED_ACTS` (member acts and read-only access seals);
       - `_NON_FOLD_BREAKING_ACTS` (`card.reopened` for correction,
         preserving #669's `test_B2`);
+      - `appeal_unanswered` pager-coordination acts
+        (`_is_appeal_page_coord_sql`: `page.acknowledged` and
+        `page.manual_fallback_recorded` bound to an `appeal_unanswered` row of
+        `spine.pages`, issue #2232);
       - a human take-over (`appeal.routed`) of this same open appeal; and
       - acts by a seat that is ALREADY contested on `appeal` (already
         barred from answering or taking over `appeal`)."""
@@ -666,6 +711,7 @@ def _acted_after_appeal_sql(card: str, since: str, seq: str,
         "AND s.literal <> ALL(%(fold_ignored)s) "
         f"AND NOT (s.literal = 'appeal.routed' "
         f"AND s.payload->>'appeal_id' = {appeal}) "
+        "AND NOT " + _is_appeal_page_coord_sql("s") + " "
         "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
         "  WHERE q.tenant_id = %(t)s "
         "  AND q.staging_row->>'staging_id' = s.staging_id::text) "
