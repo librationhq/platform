@@ -394,8 +394,8 @@ class SmsInbound486ContractTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": T1}), \
                 mock.patch.object(api, "_conn", fake_conn), \
                 mock.patch.object(api, "submit_report", fake_submit), \
-                mock.patch.object(api, "_safety_line_elevated_on",
-                                  lambda _conn: elevated_flag[0]), \
+                mock.patch.object(api, "_safety_line_elevated",
+                                  lambda _conn=None: elevated_flag[0]), \
                 mock.patch.object(api, "record_endpoint_suppression",
                                   fake_suppression), \
                 mock.patch.object(api.consent_commands, "record_endpoint_suppression",
@@ -419,9 +419,9 @@ class SmsInbound486ContractTest(unittest.TestCase):
                                     "idempotent intake must run inside outer transaction")
             self.assertIn((T1, "SM-486-zero-1"), db.locks_taken)
 
-            # 1b. Non-canonical UUID forms (uppercase & 32-hex) canonicalize to
-            #     the same advisory lock key and hit the same dedup row.
-            with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": T_RACE.upper()}):
+            # 1b. Non-canonical UUID forms (whitespace-padded uppercase & 32-hex)
+            #     canonicalize to the same advisory lock key and hit the same dedup row.
+            with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": f"  {T_RACE.upper()}  "}):
                 rc1 = client.post("/webhooks/sms/inbound", json={
                     "from_number": "+12015550174",
                     "body": "Canonical lock test message",
@@ -810,7 +810,7 @@ class SmsInbound486LivePg18Test(unittest.TestCase):
         self.assertEqual(staged_before, 1)
 
         # Retry with same message_id even after breaker flips open and body alters
-        with mock.patch.object(api, "_safety_line_elevated_on", return_value=True):
+        with mock.patch.object(api, "_safety_line_elevated", return_value=True):
             again = self._post(num, "there is a fire in the south gate", msg_id)
         self.assertEqual(again.status_code, 200, again.text)
         self.assertEqual(again.json(), first.json())

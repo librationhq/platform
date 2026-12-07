@@ -286,7 +286,7 @@ def _conn():
         conn.close()
 
 
-def _safety_line_elevated() -> bool:
+def _safety_line_elevated(conn: psycopg.Connection | None = None) -> bool:
     """§5.1a(iv): whether the standing 911 line is to be ELEVATED — true
     under an OPEN provider breaker, because a degraded understanding
     pipeline cannot be trusted to triage, so every reporter should see the
@@ -302,6 +302,10 @@ def _safety_line_elevated() -> bool:
     (piece 1) — a GLOBAL table this owner connection may read directly, no
     tenant scope.
 
+    When `conn` is supplied, reads `spine.provider_health` on the caller's
+    existing connection inside a savepoint so no secondary/nested DB
+    connection opens while holding a caller transaction or advisory lock.
+
     **FAIL TOWARD OPEN (the piece-1 door's rule):** ANY error reading the
     breaker ELEVATES. A person in crisis must never miss the crisis line on
     OUR uncertainty; a spurious interstitial costs a moment, a missed one can
@@ -309,16 +313,26 @@ def _safety_line_elevated() -> bool:
     and turns it into the safe answer, never a silent "closed".
     """
     try:
+        if conn is not None:
+            with conn.transaction():
+                provider = health_provider(conn)
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT opened_at IS NOT NULL FROM spine.provider_health "
+                        "WHERE provider = %s",
+                        (provider,))
+                    row = cur.fetchone()
+            return bool(row[0]) if row else False
         # The key is stated, not defaulted: reader and writer share the ONE
         # symbol (the piece-2 door's P1 — drift kills the signal silently),
-        # and since D-094 the symbol is a CALL — `health_provider(conn)`,
+        # and since D-094 the symbol is a CALL — `health_provider(c)`,
         # the ROUTED provider, the same key `worker.durable_health` writes
         # under. The route read rides this one short connection; the breaker
         # keeps its own factory (each op wants its own transaction).
-        with _conn() as conn:
+        with _conn() as c:
             return DbProviderHealth(
                 lambda: psycopg.connect(_dsn(), autocommit=True),
-                provider=health_provider(conn)).is_open
+                provider=health_provider(c)).is_open
     except Exception:  # noqa: BLE001 — uncertainty elevates, never hides
         return True
 
@@ -1051,24 +1065,6 @@ def console_card_evidence(
         return served
 
 
-def _safety_line_elevated_on(conn: psycopg.Connection) -> bool:
-    """Read the durable provider breaker on the caller's existing connection
-    without opening any secondary DB connection. Runs inside a savepoint so
-    a read error never aborts an open caller transaction; fails toward open."""
-    try:
-        with conn.transaction():
-            provider = health_provider(conn)
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT opened_at IS NOT NULL FROM spine.provider_health "
-                    "WHERE provider = %s",
-                    (provider,))
-                row = cur.fetchone()
-        return bool(row[0]) if row else False
-    except Exception:  # noqa: BLE001 — uncertainty elevates, never hides
-        return True
-
-
 class _OrdinaryWebOutcome(NamedTuple):
     response: ReportOut
     # The queue's internal locator lets a caller bind its own record in the
@@ -1090,10 +1086,7 @@ def create_report(body: ReportIn) -> ReportOut:
     # §5.1a(iii): read the durable breaker after the admission transaction
     # commits so no secondary connection opens while holding the intake
     # transaction or tenant advisory lock.
-    # Read the durable breaker on the caller's existing connection inside a
-    # savepoint so no nested/secondary DB connection opens while holding the
-    # inbound transaction or advisory lock.
-    elevated = _safety_line_elevated_on(conn)
+    elevated = _safety_line_elevated()
     return outcome.response.model_copy(
         update={"safety_line_elevated": elevated})
 
@@ -1160,7 +1153,7 @@ def _receive_ordinary_web_report(
         # §5.1a(iii): when no pre-computed posture was supplied, read the
         # durable breaker on the caller's own connection inside a savepoint so
         # no secondary DB connection opens while holding the caller's tx lock.
-        elevated = (_safety_line_elevated_on(conn)
+        elevated = (_safety_line_elevated(conn)
                     if safety_line_elevated is None
                     else safety_line_elevated)
         if out["disposition"] == "overflowed":
@@ -1389,11 +1382,13 @@ class _ActiveDeliveryConflict(Exception):
 
 def _canonical_tenant_id(tenant_id: str) -> str:
     """Canonical lowercase RFC 4122 UUID text so distinct textual spellings
-    (uppercase, 32-hex) of one tenant hash to the same advisory lock key."""
+    (uppercase, 32-hex, whitespace-padded) of one tenant hash to the same
+    advisory lock key."""
+    raw = str(tenant_id).strip()
     try:
-        return str(uuid.UUID(str(tenant_id)))
+        return str(uuid.UUID(raw))
     except (ValueError, AttributeError, TypeError):
-        return str(tenant_id)
+        return raw
 
 
 @app.post("/webhooks/sms/inbound", response_model=SmsInboundOut, responses={
@@ -1659,7 +1654,7 @@ def _execute_sms_report_in_tx(conn, *, tenant_id: str, body: SmsInboundIn,
     # Read the durable breaker on the caller's existing connection inside a
     # savepoint so no nested/secondary DB connection opens while holding the
     # inbound transaction or advisory lock.
-    elevated = _safety_line_elevated_on(conn)
+    elevated = _safety_line_elevated(conn)
     received = ("Your report was received."
                 if disposition == "admitted" else
                 "Your report was received and is queued — not yet "
