@@ -172,6 +172,17 @@ def _report_form_available(request: Request) -> bool:
 
 @app.exception_handler(StarletteHTTPException)
 async def browser_http_error(request: Request, exc: StarletteHTTPException):
+    # Issue #2262: `console_spa` is a GET-only `/{spa_path:path}` catch-all
+    # registered last so real routes match first and the route census keeps
+    # seeing one stock APIRoute. When no earlier route matched and a non-GET
+    # request falls through to `console_spa`, Starlette records Match.PARTIAL
+    # and raises 405 + `Allow: GET` before `console_spa` runs. Turn that
+    # catch-all-only partial match back into a plain 404 (no `Allow` header)
+    # so machine misses stay flat JSON 404 and browser misses stay 404.
+    if (exc.status_code == HTTPStatus.METHOD_NOT_ALLOWED
+            and exc.detail == HTTPStatus.METHOD_NOT_ALLOWED.phrase
+            and getattr(request.scope.get("endpoint"), "_console_index", None) is not None):
+        exc = StarletteHTTPException(status_code=404)
     headlines = {
         HTTPStatus.NOT_FOUND: "That page does not exist",
         HTTPStatus.METHOD_NOT_ALLOWED: "This page does not support that action",
@@ -2541,6 +2552,10 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
         return FileResponse(index)
 
     console_spa._console_index = index
+    if target.exception_handlers.get(StarletteHTTPException) in (None, http_exception_handler):
+        target.exception_handlers[StarletteHTTPException] = browser_http_error
+        if target.middleware_stack is not None:
+            target.middleware_stack = None
 
 
 # **THE LAST STATEMENT IN THIS MODULE, BY LAW OF THE PARAGRAPH ABOVE.** Adding
