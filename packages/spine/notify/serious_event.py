@@ -49,6 +49,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Iterable, Sequence
 
+from psycopg.errors import UniqueViolation
+
 from packages.spine import roles
 from packages.spine.notify.cascade import ChannelPlan, plan_channels
 from packages.spine.notify.freeze import send_frozen
@@ -61,6 +63,13 @@ from packages.spine.tenancy import _canonical, assert_session_tenant
 MIN_TTL_MINUTES = 5
 MAX_TTL_MINUTES = 240
 DEFAULT_TTL_MINUTES = 60
+
+#: Strict renewal chain caps: a serious-event mode episode chain may be renewed
+#: at most `MAX_RENEWALS_PER_CHAIN` times (4 total episodes including initial
+#: activation) and may span at most `MAX_CHAIN_DURATION_MINUTES` cumulatively
+#: from the root activation to the renewed episode's expiry.
+MAX_RENEWALS_PER_CHAIN = 3
+MAX_CHAIN_DURATION_MINUTES = 480
 
 #: Maximum length of a recorded operational reason (matches 0083 / 0153).
 MAX_REASON_LENGTH = 512
@@ -108,6 +117,8 @@ _BIDI_RE = re.compile(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 _NON_VISIBLE_EXTRA = frozenset(
     {
         0x034F,  # COMBINING GRAPHEME JOINER
+        0x17B4,  # KHMER VOWEL INHERENT AQ
+        0x17B5,  # KHMER VOWEL INHERENT AA
         0x2800,  # BRAILLE PATTERN BLANK
         0x115F,  # HANGUL CHOSEONG FILLER
         0x1160,  # HANGUL JUNGSEONG FILLER
@@ -304,6 +315,73 @@ def _validate_uuid(value: object, *, name: str) -> str:
         raise SeriousEventError(f"{name} is not a valid UUID: {value!r}") from exc
 
 
+def _require_bool(value: object, *, name: str) -> bool:
+    if not isinstance(value, bool):
+        raise SeriousEventError(
+            f"{name} must be a strict bool, got {type(value).__name__}"
+        )
+    return value
+
+
+def _require_int_in_range(
+    value: object,
+    *,
+    name: str,
+    minimum: int,
+    maximum: int | None = None,
+) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise SeriousEventError(
+            f"{name} must be an integer, got {type(value).__name__}"
+        )
+    if value < minimum or (maximum is not None and value > maximum):
+        bound = f"{minimum}..{maximum}" if maximum is not None else f">= {minimum}"
+        raise SeriousEventError(f"{name}={value} is outside allowed bounds ({bound})")
+    return value
+
+
+def validate_renewal_chain(
+    *,
+    prior_episode_count: int,
+    root_activated_at: datetime,
+    existing_activated_at: datetime,
+    now: datetime,
+    ttl_minutes: int,
+) -> None:
+    """Enforce strictly positive elapsed time, renewal count cap, and
+    cumulative chain duration cap on serious-event mode renewals.
+    """
+    prior_count = _require_int_in_range(
+        prior_episode_count, name="prior_episode_count", minimum=1
+    )
+    now_utc = require_aware_utc(now, name="now")
+    existing_utc = require_aware_utc(existing_activated_at, name="existing_activated_at")
+    root_utc = require_aware_utc(root_activated_at, name="root_activated_at")
+    ttl = validate_ttl_minutes(ttl_minutes)
+
+    if now_utc <= existing_utc:
+        raise SeriousEventError(
+            f"renewal clock {now_utc.isoformat()} must be strictly later than "
+            f"episode activated_at {existing_utc.isoformat()} (zero-elapsed "
+            "and backwards renewals are refused)"
+        )
+    renewals_so_far = prior_count - 1
+    if renewals_so_far >= MAX_RENEWALS_PER_CHAIN:
+        raise SeriousEventRefused(
+            f"serious-event mode renewal chain reached its cap of "
+            f"{MAX_RENEWALS_PER_CHAIN} renewals ({prior_count} episodes): "
+            "stand down and perform a fresh review before activating anew"
+        )
+    proposed_expiry = now_utc + timedelta(minutes=ttl)
+    cumulative = proposed_expiry - root_utc
+    if cumulative > timedelta(minutes=MAX_CHAIN_DURATION_MINUTES):
+        raise SeriousEventRefused(
+            f"renewed serious-event mode chain would span {cumulative} from "
+            f"root activation {root_utc.isoformat()}, exceeding the bounded "
+            f"{MAX_CHAIN_DURATION_MINUTES}-minute cumulative ceiling"
+        )
+
+
 # ── Pure classification, scope, channel posture, and scheduling ─────────────
 
 def classify_notice_lane(
@@ -321,21 +399,27 @@ def classify_notice_lane(
     flags) stays `ordinary` — and explicitly claiming serious-event privilege on
     an ordinary notice is refused loudly.
     """
-    if urgency is not None and urgency not in VALID_URGENCIES:
-        raise SeriousEventError(
-            f"unknown urgency {urgency!r}; expected one of {sorted(VALID_URGENCIES)} or None"
-        )
-    is_serious = (
-        bool(harm_correction)
-        or bool(safety_adjacent)
-        or urgency in SERIOUS_EVENT_URGENCIES
-    )
+    if urgency is not None:
+        if not isinstance(urgency, str):
+            raise SeriousEventError(
+                f"urgency must be a string or None, got {type(urgency).__name__}"
+            )
+        if urgency not in VALID_URGENCIES:
+            raise SeriousEventError(
+                f"unknown urgency {urgency!r}; expected one of "
+                f"{sorted(VALID_URGENCIES)} or None"
+            )
+    is_safety = _require_bool(safety_adjacent, name="safety_adjacent")
+    is_harm = _require_bool(harm_correction, name="harm_correction")
+    claims = _require_bool(claim_serious_event, name="claim_serious_event")
+
+    is_serious = is_harm or is_safety or urgency in SERIOUS_EVENT_URGENCIES
     if is_serious:
         return LANE_SERIOUS_EVENT
-    if claim_serious_event:
+    if claims:
         raise SeriousEventRefused(
-            f"ordinary notice (urgency={urgency!r}, safety_adjacent={bool(safety_adjacent)}, "
-            f"harm_correction={bool(harm_correction)}) cannot claim serious-event mode "
+            f"ordinary notice (urgency={urgency!r}, safety_adjacent={is_safety}, "
+            f"harm_correction={is_harm}) cannot claim serious-event mode "
             "privileges — ordinary notices stay strictly bounded"
         )
     return LANE_ORDINARY
@@ -350,13 +434,14 @@ def is_mode_active_for_notice(
 ) -> bool:
     """True iff `mode` is live for `tenant_id` at `now` and covers `notice_zone`."""
     now_utc = require_aware_utc(now)
+    zone = validate_scope_zone(notice_zone)
     if mode is None:
         return False
     if _canonical(mode.tenant_id) != _canonical(tenant_id):
         return False
     if not mode.is_live_at(now_utc):
         return False
-    if mode.scope_zone is not None and notice_zone != mode.scope_zone:
+    if mode.scope_zone is not None and zone != mode.scope_zone:
         return False
     return True
 
@@ -385,21 +470,59 @@ def plan_channels_under_mode(
     """Compute notify-channel posture and channel plans under serious-event mode.
 
     Inviolable fences checked FIRST (fail-closed):
-      1. Gate-6 send freeze (global OR tenant) -> always refused.
-      2. Aware timestamp `now` -> naive timestamps refused.
+      1. Strict input types: booleans (`safety_adjacent`, `harm_correction`,
+         `claim_serious_event`, `global_frozen`, `tenant_frozen`,
+         `recipient_opted_out`), aware `now`, bounded `blast_radius_cap`
+         (`1..150`), non-negative `ordinary_cap` / `cascade_window_minutes`,
+         valid `quiet_hours` dict, and valid `notice_zone`.
+      2. Gate-6 send freeze (global OR tenant) -> always refused.
       3. Lane classification + anti-smuggling -> ordinary notice claiming
          serious-event privileges is refused.
       4. Recipient caps:
          - Ordinary notices stay strictly bounded (`<= min(blast_radius_cap, ordinary_cap)`).
          - Serious-event notices still obey E9.2's single-human `blast_radius_cap`.
-      5. Member STOP / opt-out consent suppression:
-         - Ordinary notices NEVER override opt-out (`consent_suppressed=True`, all channels refused).
-         - Serious-event mode NEVER grants any new STOP-bypass (`stop_override_granted=False`).
+      5. Member STOP / opt-out consent suppression (Ruling R1 + 0153):
+         - Whenever `recipient_opted_out` is True, unconditionally suppress ALL
+           notices here (`consent_suppressed=True`, all channels `refused=True`,
+           `mode_applied=False`, `stop_override_granted=False`), including
+           `harm_correction=True` and serious-event notices. Serious-event mode
+           never overrides member STOP opt-out.
     """
     now_utc = require_aware_utc(now)
+    is_global_frozen = _require_bool(global_frozen, name="global_frozen")
+    is_tenant_frozen = _require_bool(tenant_frozen, name="tenant_frozen")
+    is_opted_out = _require_bool(recipient_opted_out, name="recipient_opted_out")
+    is_safety = _require_bool(safety_adjacent, name="safety_adjacent")
+    is_harm = _require_bool(harm_correction, name="harm_correction")
+    claims = _require_bool(claim_serious_event, name="claim_serious_event")
+    zone = validate_scope_zone(notice_zone)
+    checked_cap = _require_int_in_range(
+        blast_radius_cap,
+        name="blast_radius_cap",
+        minimum=1,
+        maximum=DEFAULT_BLAST_RADIUS_CAP,
+    )
+    checked_ord_cap = _require_int_in_range(
+        ordinary_cap,
+        name="ordinary_cap",
+        minimum=0,
+    )
+    checked_cascade = _require_int_in_range(
+        cascade_window_minutes,
+        name="cascade_window_minutes",
+        minimum=0,
+    )
+    if (
+        not isinstance(quiet_hours, dict)
+        or not isinstance(quiet_hours.get("start"), str)
+        or not isinstance(quiet_hours.get("end"), str)
+    ):
+        raise SeriousEventError(
+            "quiet_hours must be a dict with string 'start' and 'end' times"
+        )
 
-    if global_frozen or tenant_frozen:
-        which = "GLOBAL" if global_frozen else "tenant"
+    if is_global_frozen or is_tenant_frozen:
+        which = "GLOBAL" if is_global_frozen else "tenant"
         raise SeriousEventRefused(
             f"the {which} send freeze is active (Gate 6): serious-event mode "
             "never overrides an active send freeze"
@@ -407,43 +530,42 @@ def plan_channels_under_mode(
 
     lane = classify_notice_lane(
         urgency=urgency,
-        safety_adjacent=safety_adjacent,
-        harm_correction=harm_correction,
-        claim_serious_event=claim_serious_event,
+        safety_adjacent=is_safety,
+        harm_correction=is_harm,
+        claim_serious_event=claims,
     )
 
     if recipient_count is not None:
-        if isinstance(recipient_count, bool) or not isinstance(recipient_count, int) or recipient_count < 0:
-            raise SeriousEventError("recipient_count must be a non-negative integer")
+        _require_int_in_range(recipient_count, name="recipient_count", minimum=0)
         if lane == LANE_ORDINARY:
-            effective_ordinary_cap = min(blast_radius_cap, ordinary_cap)
+            effective_ordinary_cap = min(checked_cap, checked_ord_cap)
             if recipient_count > effective_ordinary_cap:
                 raise SeriousEventRefused(
                     f"ordinary notice recipient_count={recipient_count} exceeds "
                     f"bounded ordinary cap {effective_ordinary_cap} — serious-event "
                     "mode never loosens ordinary notice bounds"
                 )
-        elif recipient_count > blast_radius_cap:
+        elif recipient_count > checked_cap:
             raise SeriousEventRefused(
                 f"recipient_count={recipient_count} exceeds E9.2 blast_radius_cap "
-                f"{blast_radius_cap}: serious-event mode never unilaterally "
+                f"{checked_cap}: serious-event mode never unilaterally "
                 "bypasses the two-approver cap"
             )
 
-    if lane == LANE_ORDINARY and recipient_opted_out:
+    if is_opted_out:
         suppressed_plans = tuple(
             ChannelPlan(
                 ch,
-                reason="suppressed by member STOP / opt-out (ordinary notices stay bounded)",
+                reason="suppressed by member STOP / opt-out (serious-event mode never overrides STOP)",
                 refused=True,
             )
             for ch in channels
         )
         return SeriousEventDispatchPlan(
-            lane=LANE_ORDINARY,
+            lane=lane,
             mode_applied=False,
             serious_event_mode_id=None,
-            priority_rank=1,
+            priority_rank=0 if lane == LANE_SERIOUS_EVENT else 1,
             channels=suppressed_plans,
             consent_suppressed=True,
             stop_override_granted=False,
@@ -456,7 +578,7 @@ def plan_channels_under_mode(
             mode,
             tenant_id=tenant_id,
             now=now_utc,
-            notice_zone=notice_zone,
+            notice_zone=zone,
         )
     )
 
@@ -467,12 +589,12 @@ def plan_channels_under_mode(
     planned = tuple(
         plan_channels(
             urgency=urgency,
-            safety_adjacent=safety_adjacent,
-            harm_correction=harm_correction,
+            safety_adjacent=is_safety,
+            harm_correction=is_harm,
             channels=list(channels),
             tenant_timezone=tenant_timezone,
             quiet_hours=quiet_hours,
-            cascade_window_minutes=cascade_window_minutes,
+            cascade_window_minutes=checked_cascade,
             now=now,
         )
     )
@@ -535,7 +657,12 @@ def schedule_pending_notices(
     items = list(notices)
     classified: list[tuple[NoticeScheduleItem, str]] = []
     for item in items:
+        if not isinstance(item, NoticeScheduleItem):
+            raise SeriousEventError(
+                f"schedule item must be a NoticeScheduleItem, got {type(item).__name__}"
+            )
         require_aware_utc(item.created_at, name="item.created_at")
+        validate_scope_zone(item.notice_zone)
         lane = classify_notice_lane(
             urgency=item.urgency,
             safety_adjacent=item.safety_adjacent,
@@ -626,6 +753,39 @@ def require_serious_event_authority(
     )
 
 
+def _require_any_serious_event_role(
+    conn,
+    *,
+    tenant_id: str,
+    actor_ref: str,
+) -> None:
+    """Verify `actor_ref` holds at least one active serious-event authority
+    role (`approver` or `shield_officer`, campus-wide or zoned) on `tenant_id`
+    BEFORE looking up a `mode_id`, eliminating any unauthorized existence or
+    scope-zone oracle.
+    """
+    tid = _validate_uuid(tenant_id, name="tenant_id")
+    handle = _validate_actor_ref(actor_ref)
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT EXISTS ("
+            "  SELECT 1 FROM spine.operator_roles r "
+            "  JOIN spine.operators o "
+            "    ON o.tenant_id = r.tenant_id AND o.handle = r.handle "
+            "  WHERE r.tenant_id = %s AND o.tenant_id = %s "
+            "    AND r.handle = %s AND o.active "
+            "    AND r.role IN ('approver', 'shield_officer')"
+            ")",
+            (tid, tid, handle),
+        )
+        if not cur.fetchone()[0]:
+            raise SeriousEventUnauthorized(
+                f"seat {handle!r} does not hold active serious-event authority "
+                f"({', '.join(AUTHORIZED_ROLES)}) on tenant {tid!r}"
+            )
+
+
 # ── Durable PostgreSQL lifecycle & queries ──────────────────────────────────
 
 _EPISODE_COLS = (
@@ -682,42 +842,47 @@ def activate_serious_event_mode(
     zone = validate_scope_zone(scope_zone)
     expires_at = now_utc + timedelta(minutes=ttl)
 
-    require_serious_event_authority(
-        conn, tenant_id=tid, actor_ref=actor, scope_zone=zone
-    )
-
-    with conn.transaction(), conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            f"SELECT {_EPISODE_COLS} FROM spine.serious_event_modes "
-            "WHERE tenant_id = %s AND ended_at IS NULL FOR UPDATE",
-            (tid,),
-        )
-        live_row = cur.fetchone()
-        if live_row is not None:
-            existing = _row_to_episode(live_row)
-            if now_utc < existing.expires_at.astimezone(timezone.utc):
-                raise SeriousEventRefused(
-                    f"serious-event mode {existing.mode_id!r} is already live "
-                    f"until {existing.expires_at.isoformat()} — stand it down "
-                    "or renew it explicitly instead of overwriting"
+    try:
+        with conn.transaction(), conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            require_serious_event_authority(
+                conn, tenant_id=tid, actor_ref=actor, scope_zone=zone
+            )
+            cur.execute(
+                f"SELECT {_EPISODE_COLS} FROM spine.serious_event_modes "
+                "WHERE tenant_id = %s AND ended_at IS NULL FOR UPDATE",
+                (tid,),
+            )
+            live_row = cur.fetchone()
+            if live_row is not None:
+                existing = _row_to_episode(live_row)
+                if now_utc < existing.expires_at.astimezone(timezone.utc):
+                    raise SeriousEventRefused(
+                        f"serious-event mode {existing.mode_id!r} is already live "
+                        f"until {existing.expires_at.isoformat()} — stand it down "
+                        "or renew it explicitly instead of overwriting"
+                    )
+                cur.execute(
+                    "UPDATE spine.serious_event_modes "
+                    "SET ended_at = expires_at, ended_reason = 'expired', "
+                    "    ended_by = NULL, end_reason_text = NULL "
+                    "WHERE tenant_id = %s AND mode_id = %s AND ended_at IS NULL",
+                    (tid, existing.mode_id),
                 )
             cur.execute(
-                "UPDATE spine.serious_event_modes "
-                "SET ended_at = expires_at, ended_reason = 'expired', "
-                "    ended_by = NULL, end_reason_text = NULL "
-                "WHERE tenant_id = %s AND mode_id = %s AND ended_at IS NULL",
-                (tid, existing.mode_id),
+                "INSERT INTO spine.serious_event_modes "
+                "(tenant_id, activated_by, reason, scope_zone, activated_at, "
+                " ttl_minutes, expires_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s) "
+                f"RETURNING {_EPISODE_COLS}",
+                (tid, actor, checked_reason, zone, now_utc, ttl, expires_at),
             )
-        cur.execute(
-            "INSERT INTO spine.serious_event_modes "
-            "(tenant_id, activated_by, reason, scope_zone, activated_at, "
-            " ttl_minutes, expires_at) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s) "
-            f"RETURNING {_EPISODE_COLS}",
-            (tid, actor, checked_reason, zone, now_utc, ttl, expires_at),
-        )
-        return _row_to_episode(cur.fetchone())
+            return _row_to_episode(cur.fetchone())
+    except UniqueViolation as exc:
+        raise SeriousEventRefused(
+            f"another live serious-event mode episode was concurrently activated "
+            f"for tenant {tid!r}"
+        ) from exc
 
 
 def renew_serious_event_mode(
@@ -734,6 +899,9 @@ def renew_serious_event_mode(
 
     Ends the live episode once (`ended_reason='renewed'`) and appends a new
     bounded episode linked via `supersedes_mode_id` in one atomic transaction.
+    Enforces strictly positive elapsed time (`now > activated_at`), at most
+    `MAX_RENEWALS_PER_CHAIN` renewals, and at most `MAX_CHAIN_DURATION_MINUTES`
+    cumulative duration from the root activation.
     """
     tid = _validate_uuid(tenant_id, name="tenant_id")
     mid = _validate_uuid(mode_id, name="mode_id")
@@ -743,66 +911,94 @@ def renew_serious_event_mode(
     ttl = validate_ttl_minutes(ttl_minutes)
     expires_at = now_utc + timedelta(minutes=ttl)
 
-    with conn.transaction(), conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            f"SELECT {_EPISODE_COLS} FROM spine.serious_event_modes "
-            "WHERE tenant_id = %s AND mode_id = %s FOR UPDATE",
-            (tid, mid),
-        )
-        row = cur.fetchone()
-        if row is None:
-            raise SeriousEventRefused(
-                f"no serious-event mode episode {mid!r} found for tenant {tid!r}"
+    try:
+        with conn.transaction(), conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            _require_any_serious_event_role(
+                conn, tenant_id=tid, actor_ref=actor
             )
-        existing = _row_to_episode(row)
-        require_serious_event_authority(
-            conn, tenant_id=tid, actor_ref=actor, scope_zone=existing.scope_zone
-        )
-        if existing.ended_at is not None:
-            raise SeriousEventRefused(
-                f"serious-event mode {mid!r} already ended ({existing.ended_reason}) "
-                "and cannot be renewed"
+            cur.execute(
+                f"SELECT {_EPISODE_COLS} FROM spine.serious_event_modes "
+                "WHERE tenant_id = %s AND mode_id = %s FOR UPDATE",
+                (tid, mid),
             )
-        if now_utc < existing.activated_at.astimezone(timezone.utc):
-            raise SeriousEventError(
-                f"renewal clock {now_utc.isoformat()} precedes episode "
-                f"activated_at {existing.activated_at.isoformat()}"
+            row = cur.fetchone()
+            if row is None:
+                raise SeriousEventRefused(
+                    f"no serious-event mode episode {mid!r} found for tenant {tid!r}"
+                )
+            existing = _row_to_episode(row)
+            require_serious_event_authority(
+                conn, tenant_id=tid, actor_ref=actor, scope_zone=existing.scope_zone
             )
-        if now_utc >= existing.expires_at.astimezone(timezone.utc):
-            raise SeriousEventRefused(
-                f"serious-event mode {mid!r} already expired at "
-                f"{existing.expires_at.isoformat()} — activate a new episode instead"
+            if existing.ended_at is not None:
+                raise SeriousEventRefused(
+                    f"serious-event mode {mid!r} already ended ({existing.ended_reason}) "
+                    "and cannot be renewed"
+                )
+            if now_utc >= existing.expires_at.astimezone(timezone.utc):
+                raise SeriousEventRefused(
+                    f"serious-event mode {mid!r} already expired at "
+                    f"{existing.expires_at.isoformat()} — activate a new episode instead"
+                )
+            cur.execute(
+                "WITH RECURSIVE chain AS ("
+                "  SELECT tenant_id, mode_id, supersedes_mode_id, activated_at, 1 AS depth "
+                "  FROM spine.serious_event_modes "
+                "  WHERE tenant_id = %s AND mode_id = %s "
+                "  UNION ALL "
+                "  SELECT m.tenant_id, m.mode_id, m.supersedes_mode_id, m.activated_at, "
+                "         c.depth + 1 "
+                "  FROM spine.serious_event_modes m "
+                "  JOIN chain c "
+                "    ON m.tenant_id = c.tenant_id "
+                "   AND m.mode_id = c.supersedes_mode_id "
+                "  WHERE m.tenant_id = %s AND c.depth < %s"
+                ") "
+                "SELECT count(*), min(activated_at) FROM chain",
+                (tid, mid, tid, MAX_RENEWALS_PER_CHAIN + 2),
             )
-        cur.execute(
-            "UPDATE spine.serious_event_modes "
-            "SET ended_at = %s, ended_reason = 'renewed', "
-            "    ended_by = %s, end_reason_text = %s "
-            "WHERE tenant_id = %s AND mode_id = %s AND ended_at IS NULL",
-            (now_utc, actor, checked_reason, tid, mid),
-        )
-        if cur.rowcount != 1:
-            raise SeriousEventRefused(
-                f"serious-event mode {mid!r} could not be renewed (no longer live)"
+            chain_count, root_activated_at = cur.fetchone()
+            validate_renewal_chain(
+                prior_episode_count=int(chain_count),
+                root_activated_at=root_activated_at,
+                existing_activated_at=existing.activated_at,
+                now=now_utc,
+                ttl_minutes=ttl,
             )
-        cur.execute(
-            "INSERT INTO spine.serious_event_modes "
-            "(tenant_id, activated_by, reason, scope_zone, activated_at, "
-            " ttl_minutes, expires_at, supersedes_mode_id) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
-            f"RETURNING {_EPISODE_COLS}",
-            (
-                tid,
-                actor,
-                checked_reason,
-                existing.scope_zone,
-                now_utc,
-                ttl,
-                expires_at,
-                mid,
-            ),
-        )
-        return _row_to_episode(cur.fetchone())
+            cur.execute(
+                "UPDATE spine.serious_event_modes "
+                "SET ended_at = %s, ended_reason = 'renewed', "
+                "    ended_by = %s, end_reason_text = %s "
+                "WHERE tenant_id = %s AND mode_id = %s AND ended_at IS NULL",
+                (now_utc, actor, checked_reason, tid, mid),
+            )
+            if cur.rowcount != 1:
+                raise SeriousEventRefused(
+                    f"serious-event mode {mid!r} could not be renewed (no longer live)"
+                )
+            cur.execute(
+                "INSERT INTO spine.serious_event_modes "
+                "(tenant_id, activated_by, reason, scope_zone, activated_at, "
+                " ttl_minutes, expires_at, supersedes_mode_id) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+                f"RETURNING {_EPISODE_COLS}",
+                (
+                    tid,
+                    actor,
+                    checked_reason,
+                    existing.scope_zone,
+                    now_utc,
+                    ttl,
+                    expires_at,
+                    mid,
+                ),
+            )
+            return _row_to_episode(cur.fetchone())
+    except UniqueViolation as exc:
+        raise SeriousEventRefused(
+            f"serious-event mode {mid!r} was concurrently renewed or superseded"
+        ) from exc
 
 
 def stand_down_serious_event_mode(
@@ -823,6 +1019,9 @@ def stand_down_serious_event_mode(
 
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        _require_any_serious_event_role(
+            conn, tenant_id=tid, actor_ref=actor
+        )
         cur.execute(
             f"SELECT {_EPISODE_COLS} FROM spine.serious_event_modes "
             "WHERE tenant_id = %s AND mode_id = %s FOR UPDATE",
@@ -954,24 +1153,32 @@ def evaluate_notice_dispatch_posture(
 ) -> SeriousEventDispatchPlan:
     """Evaluate a stored notice's dispatch posture against live freeze switches,
     send policy, blast-radius cap, tenant timezone, and live serious-event mode.
+
+    Fails closed if the notice has no approval or signed impact snapshot
+    `recipient_count`, or if any required `spine.send_policy` row is missing or
+    malformed.
     """
     tid = _validate_uuid(tenant_id, name="tenant_id")
     nid = _validate_uuid(notice_id, name="notice_id")
     now_utc = require_aware_utc(now)
     zone = validate_scope_zone(notice_zone)
+    claims = _require_bool(claim_serious_event, name="claim_serious_event")
+    checked_ord_cap = _require_int_in_range(
+        ordinary_cap, name="ordinary_cap", minimum=0
+    )
 
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         global_frozen, tenant_frozen = send_frozen(cur, tid)
         cur.execute(
-            "SELECT n.urgency, n.safety_adjacent, n.harm_correction, "
-            "       s.recipient_count "
+            "SELECT n.approval_id, n.urgency, n.safety_adjacent, "
+            "       n.harm_correction, s.recipient_count "
             "FROM spine.notices n "
             "LEFT JOIN spine.approvals a "
             "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
             "LEFT JOIN spine.impact_snapshots s "
             "  ON s.tenant_id = n.tenant_id "
-            " AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+            " AND s.snapshot_id::text = a.artifact->>'snapshot_id' "
             "WHERE n.tenant_id = %s AND n.notice_id = %s",
             (tid, nid),
         )
@@ -980,7 +1187,17 @@ def evaluate_notice_dispatch_posture(
             raise SeriousEventRefused(
                 f"no notice {nid!r} found for tenant {tid!r}"
             )
-        urgency, safety_adjacent, harm_correction, recipient_count = nrow
+        approval_id, urgency, safety_adjacent, harm_correction, recipient_count = nrow
+        if approval_id is None:
+            raise SeriousEventRefused(
+                f"notice {nid!r} has no approval_id — failing closed rather "
+                "than evaluating dispatch posture without a signed audience"
+            )
+        if recipient_count is None:
+            raise SeriousEventRefused(
+                f"notice {nid!r} has no signed impact snapshot recipient_count "
+                "— failing closed on E9.2 blast-radius cap"
+            )
 
         cur.execute(
             "SELECT policy_key, value FROM spine.send_policy "
@@ -996,9 +1213,30 @@ def evaluate_notice_dispatch_posture(
             raise SeriousEventRefused(
                 "required spine.send_policy rows are missing — failing closed"
             )
-        cap_val = policy["blast_radius_cap"].get("cap") if isinstance(policy["blast_radius_cap"], dict) else None
-        if isinstance(cap_val, bool) or not isinstance(cap_val, int):
+        cap_obj = policy["blast_radius_cap"]
+        cap_val = cap_obj.get("cap") if isinstance(cap_obj, dict) else None
+        if (
+            isinstance(cap_val, bool)
+            or not isinstance(cap_val, int)
+            or cap_val < 1
+            or cap_val > DEFAULT_BLAST_RADIUS_CAP
+        ):
             raise SeriousEventRefused("blast_radius_cap policy row is malformed")
+
+        fcw_obj = policy["fallback_cascade_window"]
+        fcw_minutes = fcw_obj.get("minutes") if isinstance(fcw_obj, dict) else None
+        if isinstance(fcw_minutes, bool) or not isinstance(fcw_minutes, int) or fcw_minutes < 0:
+            raise SeriousEventRefused(
+                "fallback_cascade_window policy row is malformed"
+            )
+
+        qh_obj = policy["quiet_hours"]
+        if (
+            not isinstance(qh_obj, dict)
+            or not isinstance(qh_obj.get("start"), str)
+            or not isinstance(qh_obj.get("end"), str)
+        ):
+            raise SeriousEventRefused("quiet_hours policy row is malformed")
 
         cur.execute(
             "SELECT timezone FROM spine.tenants WHERE tenant_id = %s",
@@ -1014,18 +1252,18 @@ def evaluate_notice_dispatch_posture(
         harm_correction=bool(harm_correction),
         channels=channels,
         tenant_timezone=tenant_tz,
-        quiet_hours=policy["quiet_hours"],
-        cascade_window_minutes=int(policy["fallback_cascade_window"]["minutes"]),
+        quiet_hours=qh_obj,
+        cascade_window_minutes=fcw_minutes,
         now=now,
         mode=mode,
         tenant_id=tid,
         notice_zone=zone,
-        claim_serious_event=claim_serious_event,
+        claim_serious_event=claims,
         global_frozen=bool(global_frozen),
         tenant_frozen=bool(tenant_frozen),
-        recipient_count=int(recipient_count) if recipient_count is not None else None,
+        recipient_count=int(recipient_count),
         blast_radius_cap=cap_val,
-        ordinary_cap=ordinary_cap,
+        ordinary_cap=checked_ord_cap,
     )
 
 
@@ -1042,7 +1280,12 @@ def order_pending_outbox_items(
     """
     tid = _validate_uuid(tenant_id, name="tenant_id")
     now_utc = require_aware_utc(now)
-    zones = notice_zones or {}
+    if notice_zones is None:
+        zones: dict[str, str | None] = {}
+    else:
+        if not isinstance(notice_zones, dict):
+            raise SeriousEventError("notice_zones must be a dict or None")
+        zones = {str(k): validate_scope_zone(v) for k, v in notice_zones.items()}
 
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -1052,7 +1295,7 @@ def order_pending_outbox_items(
             "FROM spine.outbox o "
             "JOIN spine.notices n "
             "  ON n.tenant_id = o.tenant_id "
-            " AND n.notice_id = (o.payload_ref->>'notice_id')::uuid "
+            " AND n.notice_id::text = o.payload_ref->>'notice_id' "
             "WHERE o.tenant_id = %s "
             "  AND o.state = 'pending' "
             "  AND o.side_effect_type = 'notice.dispatch' "

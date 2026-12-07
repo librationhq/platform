@@ -65,7 +65,7 @@ CREATE TABLE spine.serious_event_modes (
             AND reason !~ '[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]'
             AND regexp_replace(
                 reason,
-                '[\u0000-\u0020\u007F-\u00A0\u00AD\u034F\u0600-\u0605\u061C\u06DD\u070F\u0890-\u0891\u08E2\u115F\u1160\u1680\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u2064\u2066-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF9-\uFFFB\U000E0100-\U000E01EF]',
+                '[\u0000-\u0020\u007F-\u00A0\u00AD\u034F\u0600-\u0605\u061C\u06DD\u070F\u0890-\u0891\u08E2\u115F\u1160\u1680\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u2064\u2066-\u206F\u2800\u3000\u3164\uE000-\uF8FF\uFE00-\uFE0F\uFEFF\uFFA0\uFFF9-\uFFFB\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0001\U000E0020-\U000E007F\U000E0100-\U000E01EF\U000F0000-\U000FFFFD\U00100000-\U0010FFFD]',
                 '',
                 'g'
             ) <> ''
@@ -101,7 +101,7 @@ CREATE TABLE spine.serious_event_modes (
                 AND end_reason_text !~ '[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]'
                 AND regexp_replace(
                     end_reason_text,
-                    '[\u0000-\u0020\u007F-\u00A0\u00AD\u034F\u0600-\u0605\u061C\u06DD\u070F\u0890-\u0891\u08E2\u115F\u1160\u1680\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u2064\u2066-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF9-\uFFFB\U000E0100-\U000E01EF]',
+                    '[\u0000-\u0020\u007F-\u00A0\u00AD\u034F\u0600-\u0605\u061C\u06DD\u070F\u0890-\u0891\u08E2\u115F\u1160\u1680\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u2064\u2066-\u206F\u2800\u3000\u3164\uE000-\uF8FF\uFE00-\uFE0F\uFEFF\uFFA0\uFFF9-\uFFFB\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0001\U000E0020-\U000E007F\U000E0100-\U000E01EF\U000F0000-\U000FFFFD\U00100000-\U0010FFFD]',
                     '',
                     'g'
                 ) <> ''
@@ -120,6 +120,10 @@ COMMENT ON TABLE spine.serious_event_modes IS
 CREATE UNIQUE INDEX serious_event_modes_one_live_per_tenant
     ON spine.serious_event_modes (tenant_id)
     WHERE ended_at IS NULL;
+
+CREATE UNIQUE INDEX serious_event_modes_linear_supersession
+    ON spine.serious_event_modes (tenant_id, supersedes_mode_id)
+    WHERE supersedes_mode_id IS NOT NULL;
 
 CREATE INDEX serious_event_modes_tenant_activated
     ON spine.serious_event_modes (tenant_id, activated_at DESC, mode_id DESC);

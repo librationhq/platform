@@ -379,17 +379,19 @@ class SeriousEventModePGTest(unittest.TestCase):
                 now=self.now + timedelta(minutes=5),
                 ttl_minutes=30,
             )
-        # Backwards clock on renew/stand-down is refused
-        with self.assertRaises(se.SeriousEventError):
-            se.renew_serious_event_mode(
-                self.app,
-                tenant_id=T1,
-                mode_id=ep1.mode_id,
-                actor_ref="dean-rivera",
-                reason="Backwards renewal",
-                now=self.now - timedelta(minutes=1),
-                ttl_minutes=30,
-            )
+        # Backwards and zero-elapsed clock on renew are refused
+        for bad_t in (self.now - timedelta(minutes=1), self.now):
+            with self.subTest(bad_t=bad_t):
+                with self.assertRaises(se.SeriousEventError):
+                    se.renew_serious_event_mode(
+                        self.app,
+                        tenant_id=T1,
+                        mode_id=ep1.mode_id,
+                        actor_ref="dean-rivera",
+                        reason="Non-advancing renewal",
+                        now=bad_t,
+                        ttl_minutes=30,
+                    )
         # Explicit renewal links ep2 -> ep1 atomically
         t_renew = self.now + timedelta(minutes=20)
         ep2 = se.renew_serious_event_mode(
@@ -485,8 +487,19 @@ class SeriousEventModePGTest(unittest.TestCase):
                     "WHERE tenant_id = %s AND mode_id = %s",
                     (T1, ep.mode_id),
                 )
-            # Bare SQL CHECKs refuse Braille-blank, variation-selector, bidi, and unbounded TTL
-            for bad_reason in ("\u2800", "\ufe0f", "Real \u202e text", "Line1\nLine2"):
+            # Bare SQL CHECKs refuse Braille-blank, variation-selector, bidi, split-regex 2-char, Khmer, and unbounded TTL
+            for bad_reason in (
+                "\u2800",
+                "\ufe0f",
+                "Real \u202e text",
+                "Line1\nLine2",
+                "\u2800\U000e0020",
+                "\u3164\U000e0020",
+                "\ufe0f\U0001bca0",
+                "\u180b\U000e0020",
+                "\u17b4",
+                "\u17b5",
+            ):
                 with self.subTest(bad_reason=repr(bad_reason)):
                     with self.assertRaises(psycopg.errors.CheckViolation):
                         cur.execute(
@@ -660,6 +673,158 @@ class SeriousEventModePGTest(unittest.TestCase):
         )
         self.assertFalse(post_plan.mode_applied)
         self.assertIsNone(post_plan.serious_event_mode_id)
+
+    # ── 6. Surgical cure witnesses: renewal caps, linear index, unapproved notice, existence oracle ─
+
+    def test_renewal_chain_caps_and_linear_supersession_and_existence_oracle_under_spine_app(self):
+        # Cure #6: unauthorized actor probing non-existent mode_id gets SeriousEventUnauthorized
+        missing_mode = "00000000-0000-4000-8000-000000000999"
+        for actor in ("r-okafor", "shield-backup", "retired-approver"):
+            with self.subTest(oracle_actor=actor):
+                with self.assertRaises(se.SeriousEventUnauthorized):
+                    se.renew_serious_event_mode(
+                        self.app,
+                        tenant_id=T1,
+                        mode_id=missing_mode,
+                        actor_ref=actor,
+                        reason="Unauthorized probe of missing mode",
+                        now=self.now,
+                        ttl_minutes=30,
+                    )
+                with self.assertRaises(se.SeriousEventUnauthorized):
+                    se.stand_down_serious_event_mode(
+                        self.app,
+                        tenant_id=T1,
+                        mode_id=missing_mode,
+                        actor_ref=actor,
+                        reason="Unauthorized probe of missing mode",
+                        now=self.now,
+                    )
+
+        # Cure #4: enforce MAX_RENEWALS_PER_CHAIN = 3 (4th renewal refused)
+        cur_ep = se.activate_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            actor_ref="dean-rivera",
+            reason="Initial chain episode",
+            now=self.now,
+            ttl_minutes=60,
+        )
+        root_ep_id = cur_ep.mode_id
+        for idx in range(1, se.MAX_RENEWALS_PER_CHAIN + 1):
+            cur_ep = se.renew_serious_event_mode(
+                self.app,
+                tenant_id=T1,
+                mode_id=cur_ep.mode_id,
+                actor_ref="dean-rivera",
+                reason=f"Lawful renewal #{idx}",
+                now=self.now + timedelta(minutes=10 * idx),
+                ttl_minutes=60,
+            )
+        with self.assertRaisesRegex(se.SeriousEventRefused, "renewal chain"):
+            se.renew_serious_event_mode(
+                self.app,
+                tenant_id=T1,
+                mode_id=cur_ep.mode_id,
+                actor_ref="dean-rivera",
+                reason="Excess renewal #4 must fail",
+                now=self.now + timedelta(minutes=10 * (se.MAX_RENEWALS_PER_CHAIN + 1)),
+                ttl_minutes=60,
+            )
+
+        # Stand down the 4-episode chain, then verify linear supersession unique index refuses forks
+        se.stand_down_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            mode_id=cur_ep.mode_id,
+            actor_ref="dean-rivera",
+            reason="End chain before fork probe",
+            now=self.now + timedelta(minutes=45),
+        )
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            with self.assertRaises(psycopg.errors.UniqueViolation):
+                cur.execute(
+                    "INSERT INTO spine.serious_event_modes "
+                    "(tenant_id, activated_by, reason, activated_at, ttl_minutes, "
+                    " expires_at, supersedes_mode_id) "
+                    "VALUES (%s, 'dean-rivera', 'Fork attempt', %s, 30, %s, %s)",
+                    (
+                        T1,
+                        self.now + timedelta(minutes=50),
+                        self.now + timedelta(minutes=80),
+                        root_ep_id,
+                    ),
+                )
+
+        # Cure #4: cumulative chain duration ceiling (> MAX_CHAIN_DURATION_MINUTES) refused
+        long_root = se.activate_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            actor_ref="dean-rivera",
+            reason="Long chain root episode",
+            now=self.now + timedelta(hours=2),
+            ttl_minutes=240,
+        )
+        long_r1 = se.renew_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            mode_id=long_root.mode_id,
+            actor_ref="dean-rivera",
+            reason="First 240m extension reaches 470m total",
+            now=self.now + timedelta(hours=2, minutes=230),
+            ttl_minutes=240,
+        )
+        with self.assertRaisesRegex(se.SeriousEventRefused, "cumulative"):
+            se.renew_serious_event_mode(
+                self.app,
+                tenant_id=T1,
+                mode_id=long_r1.mode_id,
+                actor_ref="dean-rivera",
+                reason="Would exceed 480m cumulative chain cap",
+                now=self.now + timedelta(hours=2, minutes=260),
+                ttl_minutes=240,
+            )
+
+        # Cure #3: unapproved draft notice fails closed in evaluate_serious_event_posture
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'triaged') "
+                "RETURNING card_id",
+                (T1,),
+            )
+            card_id = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, mirrored_at) "
+                "VALUES (%s, %s, 'space-p3-ord1', 'residence', %s, 'sis.housing', %s, %s) "
+                "ON CONFLICT DO NOTHING",
+                (
+                    T1,
+                    f"p3-unapproved-{self._clock_day}",
+                    self.now - timedelta(days=30),
+                    self.now - timedelta(hours=1),
+                    self.now,
+                ),
+            )
+        unapproved = assess_and_draft(
+            self.conn,
+            tenant_id=T1,
+            card_id=card_id,
+            entities=["space-p3-ord1"],
+            owner_ref="ops-lead",
+            urgency="urgent",
+            safety_adjacent=True,
+            now=self.now,
+        )
+        with self.assertRaisesRegex(se.SeriousEventRefused, "approval"):
+            dispatch.evaluate_serious_event_posture(
+                self.app,
+                tenant_id=T1,
+                notice_id=unapproved["notice_id"],
+                now=self.now + timedelta(hours=2, minutes=235),
+            )
 
 
 if __name__ == "__main__":

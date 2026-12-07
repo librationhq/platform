@@ -86,7 +86,45 @@ class ReasonAndBoundsValidationTest(unittest.TestCase):
         raw = "  Confirmed chemical spill in Aspen Hall lab 204  "
         self.assertEqual(se.validate_serious_event_reason(raw), raw)
         accented = "Incidente grave en edificio café norte"
-        self.assertEqual(se.validate_serious_event_reason(accented), accented)
+        self.assertEqual(
+            se.validate_serious_event_reason(accented), accented
+        )
+
+    def test_split_regex_and_khmer_invisible_reasons_are_refused(self):
+        """Cure #5: split 2-char invisible payloads and Khmer U+17B4/U+17B5 are refused."""
+        split_payloads = {
+            "braille_plus_tag_space": "\u2800\U000e0020",
+            "hangul_filler_plus_tag": "\u3164\U000e0020",
+            "vs16_plus_shorthand_fmt": "\ufe0f\U0001bca0",
+            "mongolian_fvs_plus_tag": "\u180b\U000e0020",
+            "khmer_aq": "\u17b4",
+            "khmer_aa": "\u17b5",
+            "khmer_plus_pua": "\u17b4\ue000",
+        }
+        for label, value in split_payloads.items():
+            with self.subTest(label=label):
+                with self.assertRaises(se.SeriousEventError):
+                    se.validate_serious_event_reason(value)
+
+    def test_0153_sql_visibility_regex_covers_0107_and_extra_invisible_ranges(self):
+        """Cure #5: 0153 SQL CHECK regex unifies 0107 ranges + extra non-visible code points."""
+        sql_text = (REPO / "db" / "migrations" / "0153_serious_event_mode.sql").read_text(
+            encoding="utf-8"
+        )
+        for token in (
+            r"\u17B4\u17B5",
+            r"\uE000-\uF8FF",
+            r"\U000110BD\U000110CD",
+            r"\U00013430-\U0001343F",
+            r"\U0001BCA0-\U0001BCA3",
+            r"\U0001D173-\U0001D17A",
+            r"\U000E0001\U000E0020-\U000E007F",
+            r"\U000F0000-\U000FFFFD",
+            r"\U00100000-\U0010FFFD",
+            "serious_event_modes_linear_supersession",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, sql_text)
 
     def test_invisible_control_bidi_variation_braille_reasons_are_refused(self):
         bad_reasons = {
@@ -192,6 +230,59 @@ class ClassificationAndAntiSmugglingTest(unittest.TestCase):
                 safety_adjacent=False,
                 harm_correction=False,
             )
+
+    def test_non_bool_flags_and_unhashable_urgency_are_refused(self):
+        """Cure #1: strict bool & str validation (never truthy strings or raw TypeError)."""
+        for bad_urgency in (["urgent"], {"urgent": True}, 123, True):
+            with self.subTest(bad_urgency=bad_urgency):
+                with self.assertRaises(se.SeriousEventError):
+                    se.classify_notice_lane(
+                        urgency=bad_urgency,
+                        safety_adjacent=False,
+                        harm_correction=False,
+                    )
+        for bad_flag in ("false", "0", "yes", 1, 0, None, []):
+            with self.subTest(flag="safety_adjacent", bad_flag=bad_flag):
+                with self.assertRaises(se.SeriousEventError):
+                    se.classify_notice_lane(
+                        urgency="routine",
+                        safety_adjacent=bad_flag,
+                        harm_correction=False,
+                    )
+            with self.subTest(flag="harm_correction", bad_flag=bad_flag):
+                with self.assertRaises(se.SeriousEventError):
+                    se.classify_notice_lane(
+                        urgency="routine",
+                        safety_adjacent=False,
+                        harm_correction=bad_flag,
+                    )
+            with self.subTest(flag="claim_serious_event", bad_flag=bad_flag):
+                with self.assertRaises(se.SeriousEventError):
+                    se.classify_notice_lane(
+                        urgency="routine",
+                        safety_adjacent=False,
+                        harm_correction=False,
+                        claim_serious_event=bad_flag,
+                    )
+        mode = _active_mode()
+        for kw in ("global_frozen", "tenant_frozen", "recipient_opted_out"):
+            for bad_flag in ("false", "0", "yes", 1, 0):
+                with self.subTest(kw=kw, bad_flag=bad_flag):
+                    with self.assertRaises(se.SeriousEventError):
+                        se.plan_channels_under_mode(
+                            urgency="routine",
+                            safety_adjacent=False,
+                            harm_correction=False,
+                            channels=("sms",),
+                            tenant_timezone=CAMPUS_TZ,
+                            quiet_hours=QUIET_HOURS,
+                            cascade_window_minutes=CASCADE_MIN,
+                            now=DAY_NOW,
+                            mode=mode,
+                            tenant_id=T_A,
+                            recipient_count=1,
+                            **{kw: bad_flag},
+                        )
 
 
 class ModeWindowTenantAndZoneScopeTest(unittest.TestCase):
@@ -402,6 +493,102 @@ class ChannelPostureAndBoundsTest(unittest.TestCase):
         self.assertFalse(plan.mode_applied)
         self.assertTrue(all(c.refused for c in plan.channels))
 
+    def test_member_stop_opt_out_unconditionally_suppresses_all_classes_including_serious_and_harm_correction(self):
+        """Cure #2: Ruling R1 & serious-event mode NEVER override member STOP opt-out."""
+        mode = _active_mode()
+        for label, kwargs in (
+            ("urgent", dict(urgency="urgent", safety_adjacent=False, harm_correction=False)),
+            ("critical_safety", dict(urgency="critical", safety_adjacent=True, harm_correction=False)),
+            ("harm_correction", dict(urgency="urgent", safety_adjacent=True, harm_correction=True)),
+        ):
+            with self.subTest(label=label):
+                plan = se.plan_channels_under_mode(
+                    channels=("sms", "email"),
+                    tenant_timezone=CAMPUS_TZ,
+                    quiet_hours=QUIET_HOURS,
+                    cascade_window_minutes=CASCADE_MIN,
+                    now=QUIET_NOW,
+                    mode=mode,
+                    tenant_id=T_A,
+                    recipient_count=5,
+                    recipient_opted_out=True,
+                    **kwargs,
+                )
+                self.assertTrue(plan.consent_suppressed)
+                self.assertFalse(plan.stop_override_granted)
+                self.assertFalse(plan.mode_applied)
+                self.assertIsNone(plan.serious_event_mode_id)
+                self.assertTrue(all(c.refused for c in plan.channels))
+
+    def test_invalid_caps_notice_zone_and_policy_inputs_are_refused(self):
+        """Cure #3 & #6: strict cap, cascade_window_minutes, quiet_hours, and notice_zone checks."""
+        mode = _active_mode()
+        for bad_cap in (0, -1, True, False, 151, "150", None):
+            with self.subTest(bad_blast_radius_cap=bad_cap):
+                with self.assertRaises(se.SeriousEventError):
+                    se.plan_channels_under_mode(
+                        urgency="urgent",
+                        safety_adjacent=False,
+                        channels=("sms",),
+                        tenant_timezone=CAMPUS_TZ,
+                        quiet_hours=QUIET_HOURS,
+                        cascade_window_minutes=CASCADE_MIN,
+                        now=DAY_NOW,
+                        mode=mode,
+                        tenant_id=T_A,
+                        recipient_count=1,
+                        blast_radius_cap=bad_cap,
+                    )
+        for bad_ord_cap in (-1, True, False, "10", None):
+            with self.subTest(bad_ordinary_cap=bad_ord_cap):
+                with self.assertRaises(se.SeriousEventError):
+                    se.plan_channels_under_mode(
+                        urgency="routine",
+                        safety_adjacent=False,
+                        channels=("sms",),
+                        tenant_timezone=CAMPUS_TZ,
+                        quiet_hours=QUIET_HOURS,
+                        cascade_window_minutes=CASCADE_MIN,
+                        now=DAY_NOW,
+                        mode=mode,
+                        tenant_id=T_A,
+                        recipient_count=1,
+                        ordinary_cap=bad_ord_cap,
+                    )
+        for bad_zone in ("", "bad zone", "zone\x7fname", 123):
+            with self.subTest(bad_zone=bad_zone):
+                with self.assertRaises(se.SeriousEventError):
+                    se.is_mode_active_for_notice(
+                        mode, tenant_id=T_A, now=QUIET_NOW, notice_zone=bad_zone
+                    )
+                with self.assertRaises(se.SeriousEventError):
+                    se.plan_channels_under_mode(
+                        urgency="urgent",
+                        safety_adjacent=False,
+                        channels=("sms",),
+                        tenant_timezone=CAMPUS_TZ,
+                        quiet_hours=QUIET_HOURS,
+                        cascade_window_minutes=CASCADE_MIN,
+                        now=DAY_NOW,
+                        mode=mode,
+                        tenant_id=T_A,
+                        notice_zone=bad_zone,
+                    )
+        for bad_cascade in (-1, True, "15", None):
+            with self.subTest(bad_cascade=bad_cascade):
+                with self.assertRaises(se.SeriousEventError):
+                    se.plan_channels_under_mode(
+                        urgency="routine",
+                        safety_adjacent=False,
+                        channels=("sms",),
+                        tenant_timezone=CAMPUS_TZ,
+                        quiet_hours=QUIET_HOURS,
+                        cascade_window_minutes=bad_cascade,
+                        now=DAY_NOW,
+                        mode=mode,
+                        tenant_id=T_A,
+                    )
+
     def test_blast_radius_and_ordinary_caps_remain_strictly_bounded(self):
         mode = _active_mode()
         # Ordinary notice exceeding ordinary_cap (even below 150) is refused
@@ -542,6 +729,56 @@ class PrioritySchedulingAndOrdinaryRateBoundTest(unittest.TestCase):
         with self.assertRaises(se.SeriousEventRefused):
             se.schedule_pending_notices(items, mode=mode, tenant_id=T_A, now=QUIET_NOW)
 
+    def test_non_schedule_item_and_bad_zone_in_schedule_are_refused(self):
+        """Cure #6: reject non-NoticeScheduleItem objects and malformed item.notice_zone."""
+        mode = _active_mode()
+        for bad_item in ({"notice_id": "x"}, "not-an-item", 42, None):
+            with self.subTest(bad_item=bad_item):
+                with self.assertRaises(se.SeriousEventError):
+                    se.schedule_pending_notices([bad_item], mode=mode, tenant_id=T_A, now=QUIET_NOW)
+        bad_zone_item = self._item("ord-bad-zone", 10, "routine", zone="bad zone")
+        with self.assertRaises(se.SeriousEventError):
+            se.schedule_pending_notices([bad_zone_item], mode=mode, tenant_id=T_A, now=QUIET_NOW)
+
+    def test_renewal_chain_bounds_enforce_positive_elapsed_count_and_cumulative_duration(self):
+        """Cure #4: pure renewal chain bounds reject zero-elapsed spin, >MAX_RENEWALS, and >MAX_CHAIN_DURATION."""
+        root = QUIET_NOW
+        # Zero-elapsed renewal (now == existing.activated_at) refused
+        with self.assertRaises(se.SeriousEventError):
+            se.validate_renewal_chain(
+                prior_episode_count=1,
+                root_activated_at=root,
+                existing_activated_at=root,
+                now=root,
+                ttl_minutes=30,
+            )
+        # Valid renewal within count and duration passes
+        se.validate_renewal_chain(
+            prior_episode_count=se.MAX_RENEWALS_PER_CHAIN,
+            root_activated_at=root,
+            existing_activated_at=root + timedelta(minutes=60),
+            now=root + timedelta(minutes=90),
+            ttl_minutes=30,
+        )
+        # Exceeding MAX_RENEWALS_PER_CHAIN refused
+        with self.assertRaises(se.SeriousEventRefused):
+            se.validate_renewal_chain(
+                prior_episode_count=se.MAX_RENEWALS_PER_CHAIN + 1,
+                root_activated_at=root,
+                existing_activated_at=root + timedelta(minutes=60),
+                now=root + timedelta(minutes=90),
+                ttl_minutes=30,
+            )
+        # Exceeding MAX_CHAIN_DURATION_MINUTES refused
+        with self.assertRaises(se.SeriousEventRefused):
+            se.validate_renewal_chain(
+                prior_episode_count=1,
+                root_activated_at=root,
+                existing_activated_at=root,
+                now=root + timedelta(minutes=se.MAX_CHAIN_DURATION_MINUTES - 10),
+                ttl_minutes=60,
+            )
+
 
 class AuthorityAndStaticClockAuditTest(unittest.TestCase):
     """FM-1 & FM-12: role authorization check & zero wall-clock calls in serious_event.py."""
@@ -576,6 +813,149 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
             with self.assertRaises(se.SeriousEventUnauthorized):
                 se.require_serious_event_authority(
                     fake_conn, tenant_id=T_A, actor_ref="r-okafor", scope_zone=None
+                )
+
+    def test_evaluate_posture_fails_closed_on_missing_approval_or_snapshot_or_malformed_policy(self):
+        """Cure #3: unapproved notice, NULL recipient_count, or malformed policy fail closed."""
+        nid = "00000000-0000-4000-8000-000000000201"
+        src = SERIOUS_EVENT_MOD.read_text(encoding="utf-8")
+        # Must use safe ::text comparison rather than raw ::uuid cast on untrusted JSONB
+        self.assertNotIn("a.artifact->>'snapshot_id')::uuid", src)
+        self.assertNotIn("o.payload_ref->>'notice_id')::uuid", src)
+
+        def _make_conn(notice_row, policy_rows):
+            cur = mock.MagicMock()
+            cur.__enter__.return_value = cur
+            cur.fetchone.side_effect = [notice_row, (CAMPUS_TZ,)]
+            cur.fetchall.return_value = policy_rows
+            conn = mock.MagicMock()
+            conn.cursor.return_value = cur
+            return conn
+
+        valid_policy = [
+            ("quiet_hours", QUIET_HOURS),
+            ("fallback_cascade_window", {"minutes": 15}),
+            ("blast_radius_cap", {"cap": 150}),
+        ]
+        # Missing approval_id -> SeriousEventRefused
+        conn_unapproved = _make_conn((None, "urgent", True, False, 5), valid_policy)
+        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"), mock.patch(
+            "packages.spine.notify.serious_event.send_frozen", return_value=(False, False)
+        ):
+            with self.assertRaisesRegex(se.SeriousEventRefused, "approval"):
+                se.evaluate_notice_dispatch_posture(
+                    conn_unapproved, tenant_id=T_A, notice_id=nid, now=QUIET_NOW
+                )
+
+        # Missing recipient_count -> SeriousEventRefused
+        conn_no_snap = _make_conn(
+            ("00000000-0000-4000-8000-000000000301", "urgent", True, False, None),
+            valid_policy,
+        )
+        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"), mock.patch(
+            "packages.spine.notify.serious_event.send_frozen", return_value=(False, False)
+        ):
+            with self.assertRaisesRegex(se.SeriousEventRefused, "recipient_count"):
+                se.evaluate_notice_dispatch_posture(
+                    conn_no_snap, tenant_id=T_A, notice_id=nid, now=QUIET_NOW
+                )
+
+        # Malformed fallback_cascade_window -> SeriousEventRefused
+        for bad_fcw in ("bad", {"minutes": True}, {"minutes": -1}, {"minutes": "15"}, {}):
+            with self.subTest(bad_fcw=bad_fcw):
+                bad_policy = [
+                    ("quiet_hours", QUIET_HOURS),
+                    ("fallback_cascade_window", bad_fcw),
+                    ("blast_radius_cap", {"cap": 150}),
+                ]
+                conn_bad_pol = _make_conn(
+                    ("00000000-0000-4000-8000-000000000301", "urgent", True, False, 5),
+                    bad_policy,
+                )
+                with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"), mock.patch(
+                    "packages.spine.notify.serious_event.send_frozen", return_value=(False, False)
+                ):
+                    with self.assertRaises(se.SeriousEventRefused):
+                        se.evaluate_notice_dispatch_posture(
+                            conn_bad_pol, tenant_id=T_A, notice_id=nid, now=QUIET_NOW
+                        )
+
+    def test_activate_checks_authority_inside_transaction_and_maps_unique_violation(self):
+        """Cure #6: transactional authority check + UniqueViolation -> SeriousEventRefused."""
+        import psycopg.errors
+
+        events = []
+
+        class _TxCtx:
+            def __enter__(self):
+                events.append("tx_enter")
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                events.append("tx_exit")
+                return False
+
+        cur = mock.MagicMock()
+        cur.__enter__.return_value = cur
+        cur.fetchone.return_value = None
+
+        def _exec(sql, params=None):
+            if "INSERT INTO spine.serious_event_modes" in sql:
+                raise psycopg.errors.UniqueViolation("duplicate live mode")
+
+        cur.execute.side_effect = _exec
+        conn = mock.MagicMock()
+        conn.transaction.side_effect = _TxCtx
+        conn.cursor.return_value = cur
+
+        def _auth(*args, **kwargs):
+            events.append("auth_check")
+            return "approver"
+
+        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"), mock.patch(
+            "packages.spine.notify.serious_event.require_serious_event_authority", side_effect=_auth
+        ):
+            with self.assertRaises(se.SeriousEventRefused):
+                se.activate_serious_event_mode(
+                    conn,
+                    tenant_id=T_A,
+                    actor_ref="dean-rivera",
+                    reason="Concurrent activation witness",
+                    now=QUIET_NOW,
+                    ttl_minutes=30,
+                )
+        self.assertEqual(events[:2], ["tx_enter", "auth_check"])
+
+    def test_renew_and_stand_down_reject_unauthorized_actor_before_mode_existence(self):
+        """Cure #6: unauthorized actor gets SeriousEventUnauthorized even for missing mode_id."""
+        missing_id = "00000000-0000-4000-8000-000000000999"
+        cur = mock.MagicMock()
+        cur.__enter__.return_value = cur
+        # First query checks role existence -> False; mode lookup must never even execute
+        cur.fetchone.return_value = (False,)
+        conn = mock.MagicMock()
+        conn.transaction.return_value.__enter__.return_value = None
+        conn.cursor.return_value = cur
+
+        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+            with self.assertRaises(se.SeriousEventUnauthorized):
+                se.renew_serious_event_mode(
+                    conn,
+                    tenant_id=T_A,
+                    mode_id=missing_id,
+                    actor_ref="r-okafor",
+                    reason="Unauthorized probe of missing mode",
+                    now=QUIET_NOW,
+                    ttl_minutes=30,
+                )
+            with self.assertRaises(se.SeriousEventUnauthorized):
+                se.stand_down_serious_event_mode(
+                    conn,
+                    tenant_id=T_A,
+                    mode_id=missing_id,
+                    actor_ref="r-okafor",
+                    reason="Unauthorized probe of missing mode",
+                    now=QUIET_NOW,
                 )
 
     def test_serious_event_module_never_reads_wall_clock_or_sql_now(self):
