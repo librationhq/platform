@@ -1073,7 +1073,7 @@ function extractHumanCandidates(src) {
             (function collectPreambleStrings(node) {
               if (node.getStart(sf) >= preambleEnd) return;
               if (isStringOrTemplate(node)) {
-                if (node.end <= preambleEnd) pushLitNode(node, propFound);
+                if (node.end <= preambleEnd) pushLitNode(node, jsxFound);
                 return;
               }
               ts.forEachChild(node, collectPreambleStrings);
