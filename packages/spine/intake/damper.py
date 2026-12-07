@@ -109,6 +109,20 @@ BURST = {
     "window_seconds": 60,
 }
 
+#: Durable throttle log constants (founder ruling 165, 2026-09-30 — "every
+#: throttling is logged"; issue #2368). Rides the registered card-free system
+#: literal `degrade.entered` (0002; 0127 `card_scope`: `card_id IS NULL AND
+#: payload ? 'scope'`), so every damper throttle enters the insert-only,
+#: hash-chained, FORCE-RLS proof log (`spine.event_staging` -> `spine.events`)
+#: atomically with `spine.intake_overflow`, carries zero reporter PII or
+#: content words, and survives `_FINISH_SQL` scrubbing (ruling 160) and
+#: maintenance purge (ruling 172).
+THROTTLE_EVENT_LITERAL = "degrade.entered"
+THROTTLE_EVENT_SCOPE = "intake.damper"
+THROTTLE_CAUSE_BURST = "burst_collapse"
+THROTTLE_CAUSE_CAP = "channel_cap"
+THROTTLE_CAUSES = frozenset({THROTTLE_CAUSE_BURST, THROTTLE_CAUSE_CAP})
+
 _PUNCT_EDGE = re.compile(r"^\W+|\W+$", re.UNICODE)
 _SPACE = re.compile(r"\s+")
 
@@ -589,7 +603,7 @@ _ADMISSION_COUNT_SQL = (
 # freezes every other channel's queue. Nine cures oscillated between
 # those horns before the axis was fixed here instead.
 _CLAIM_SQL = (
-    "SELECT overflow_id, payload, priority, enqueued_at "
+    "SELECT overflow_id, payload, priority, enqueued_at, not_before "
     "FROM spine.intake_overflow "
     "WHERE tenant_id = %s AND source_channel = %s AND " + ACTIVE + " "
     "AND (not_before IS NULL OR not_before <= now()) "
@@ -867,6 +881,104 @@ def headroom(conn, *, tenant_id: str, source_channel: str) -> int:
     return ADMISSION["unverified_per_window"] - landed
 
 
+def _build_throttle_payload(*, cause: str, channel: str, priority_lane: str,
+                            deferred: bool, deferral_seconds: int,
+                            window_seconds: int, overflow_id,
+                            throttled_at=None, not_before=None) -> dict:
+    """Build the strictly non-PII throttle event payload (Ruling 165, #2368).
+
+    Carries only structural damper metadata (`scope`, `window`, `cause`,
+    `channel`, `priority_lane`, `deferred`, `deferral_seconds`, `overflow_id`,
+    `not_before`, `throttled_at`) and system actor — never `reporter_ref`,
+    `content_text`, or `content_key`.
+    """
+    if cause not in THROTTLE_CAUSES:
+        raise ValueError(f"unknown throttle cause {cause!r}")
+    if channel not in ALLOWED_CHANNELS:
+        raise ValueError(f"unknown source_channel {channel!r}")
+    if priority_lane not in PRIORITY_ORDER:
+        raise ValueError(f"unknown priority_lane {priority_lane!r}")
+    if not isinstance(deferred, bool):
+        raise ValueError("deferred must be a bool")
+    if (not isinstance(deferral_seconds, int)
+            or isinstance(deferral_seconds, bool) or deferral_seconds < 0):
+        raise ValueError("deferral_seconds must be a non-negative int")
+    if (not isinstance(window_seconds, int)
+            or isinstance(window_seconds, bool) or window_seconds <= 0):
+        raise ValueError("window_seconds must be a positive int")
+    return {
+        "scope": THROTTLE_EVENT_SCOPE,
+        "window": window_seconds,
+        "cause": cause,
+        "channel": channel,
+        "priority_lane": priority_lane,
+        "deferred": deferred,
+        "deferral_seconds": deferral_seconds,
+        "overflow_id": str(uuid.UUID(str(overflow_id))),
+        "not_before": (not_before.isoformat()
+                       if hasattr(not_before, "isoformat")
+                       else not_before),
+        "throttled_at": (throttled_at.isoformat()
+                         if hasattr(throttled_at, "isoformat")
+                         else throttled_at),
+        "_actor": {"type": "system_job", "ref": THROTTLE_EVENT_SCOPE},
+    }
+
+
+def read_throttle_log(conn, *, tenant_id: str, limit: int = 100) -> list[dict]:
+    """Read durable damper throttle log entries for `tenant_id` (Ruling 165, #2368).
+
+    Reads both sealed (`spine.events`) and awaiting-fold (`spine.event_staging`
+    where `NOT folded`) card-free `degrade.entered` records whose `scope` is
+    `intake.damper`, newest first, with zero reporter PII. Fails closed if the
+    session's `app.tenant_id` does not match `tenant_id`.
+    """
+    if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
+        raise ValueError("limit must be a positive integer")
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT event_id::text, seq, true AS sealed, recorded_at, payload "
+            "FROM spine.events "
+            "WHERE tenant_id = %s AND card_id IS NULL "
+            "AND literal = %s AND payload->>'scope' = %s "
+            "UNION ALL "
+            "SELECT staging_id::text, NULL::bigint AS seq, false AS sealed, "
+            "created_at AS recorded_at, payload "
+            "FROM spine.event_staging "
+            "WHERE tenant_id = %s AND NOT folded AND card_id IS NULL "
+            "AND literal = %s AND payload->>'scope' = %s "
+            "ORDER BY recorded_at DESC, seq DESC NULLS FIRST "
+            "LIMIT %s",
+            (tenant_id, THROTTLE_EVENT_LITERAL, THROTTLE_EVENT_SCOPE,
+             tenant_id, THROTTLE_EVENT_LITERAL, THROTTLE_EVENT_SCOPE,
+             limit),
+        )
+        rows = cur.fetchall()
+    out = []
+    for record_id, seq, sealed, recorded_at, payload in rows:
+        body = payload if isinstance(payload, dict) else json.loads(payload)
+        out.append({
+            "id": record_id,
+            "seq": seq,
+            "sealed": bool(sealed),
+            "recorded_at": (recorded_at.isoformat()
+                            if hasattr(recorded_at, "isoformat")
+                            else recorded_at),
+            "scope": body.get("scope"),
+            "window": body.get("window"),
+            "cause": body.get("cause"),
+            "channel": body.get("channel"),
+            "priority_lane": body.get("priority_lane"),
+            "deferred": body.get("deferred"),
+            "deferral_seconds": body.get("deferral_seconds"),
+            "overflow_id": body.get("overflow_id"),
+            "not_before": body.get("not_before"),
+            "throttled_at": body.get("throttled_at"),
+        })
+    return out
+
+
 def submit_report(conn, *, tenant_id: str, source_channel: str,
                   reporter_ref, verification_tier: str,
                   content_text: str, provenance: dict,
@@ -932,6 +1044,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
     cap = ADMISSION["unverified_per_window"]
     with conn.transaction():
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                         (f"{tenant_id}:{source_channel}",))
 
@@ -1031,9 +1144,9 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # — carried no tier at all and §5.1a(iv)'s floor had nothing to
         # sort by. Two call sites on two branches can also disagree.
         priority = priority_of(content_text, source_channel=source_channel)
+        is_burst = burst > BURST["identical_tolerance"]
         damped = (verification_tier == "unverified"
-                  and (landed + queued >= cap
-                       or burst > BURST["identical_tolerance"]))
+                  and (landed + queued >= cap or is_burst))
         if not damped:
             out = intake_report(
                 conn, tenant_id=tenant_id, source_channel=source_channel,
@@ -1044,13 +1157,16 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                 report_id=report_id)
             return {"disposition": "admitted", **out}
 
-        payload = {
-            "source_channel": source_channel, "reporter_ref": reporter_ref,
-            "verification_tier": verification_tier,
-            "content_text": content_text, "provenance": provenance,
-            "occurred_at": occurred_at.isoformat() if hasattr(
-                occurred_at, "isoformat") else occurred_at,
-        }
+        # Ruling 165 ("every throttling is logged"; issue #2368): classify the
+        # exact structural throttle cause (`burst_collapse` vs `channel_cap`)
+        # before enqueuing so burst-collapsed `lep_low_confidence` submissions
+        # (carved out of deferral so LEP never starves) stay distinct from
+        # cap-overflow rows, and stage a durable card-free `degrade.entered`
+        # throttle log event in the same transaction.
+        throttle_cause = (THROTTLE_CAUSE_BURST if is_burst
+                          else THROTTLE_CAUSE_CAP)
+        window_seconds = (BURST["window_seconds"] if is_burst
+                          else ADMISSION["window_seconds"])
         # A row the BURST collapsed is not claimable until that burst
         # expires (0012); a row the CAP queued is claimable at once.
         # Without this the throttle shed exactly one report ever,
@@ -1062,8 +1178,28 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # lost to five later `normal` rows. A tripwire row is already
         # carved out of the burst count entirely; this carves out the
         # other protected lane from the DEFERRAL.
-        deferred = (burst > BURST["identical_tolerance"]
-                    and priority == "normal")
+        deferred = is_burst and priority == "normal"
+        deferral_seconds = BURST["window_seconds"] if deferred else 0
+
+        payload = {
+            "source_channel": source_channel, "reporter_ref": reporter_ref,
+            "verification_tier": verification_tier,
+            "content_text": content_text, "provenance": provenance,
+            "occurred_at": occurred_at.isoformat() if hasattr(
+                occurred_at, "isoformat") else occurred_at,
+            # Transient non-PII throttle metadata carried while active so
+            # `_drain_locked` seals it onto `report.received`; `_FINISH_SQL`
+            # scrubs `intake_overflow.payload` down to `source_channel` on
+            # drain (ruling 160 / PR #2366).
+            "throttle": {
+                "cause": throttle_cause,
+                "channel": source_channel,
+                "priority_lane": priority,
+                "deferred": deferred,
+                "deferral_seconds": deferral_seconds,
+                "window": window_seconds,
+            },
+        }
         # #485: the id her report will be filed under, fixed now (see the
         # docstring). Only a fresh web filing reserves one and keys its row
         # by it; a re-admission carries the id it already holds.
@@ -1081,10 +1217,27 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                 "(overflow_id, tenant_id, payload, priority, not_before) "
                 "VALUES (COALESCE(%s::uuid, gen_random_uuid()), %s, %s, %s, "
                 "CASE WHEN %s THEN now() + make_interval(secs => %s) END) "
-                "RETURNING overflow_id",
+                "RETURNING overflow_id, enqueued_at, not_before",
                 (key, tenant_id, json.dumps(payload), priority, deferred,
                  BURST["window_seconds"]))
-            overflow_id = cur.fetchone()[0]
+            overflow_id, enqueued_at, not_before = cur.fetchone()
+            throttle_event = _build_throttle_payload(
+                cause=throttle_cause,
+                channel=source_channel,
+                priority_lane=priority,
+                deferred=deferred,
+                deferral_seconds=deferral_seconds,
+                window_seconds=window_seconds,
+                overflow_id=overflow_id,
+                throttled_at=enqueued_at,
+                not_before=not_before,
+            )
+            cur.execute(
+                "INSERT INTO spine.event_staging "
+                "(tenant_id, card_id, literal, payload) "
+                "VALUES (%s, NULL, %s, %s)",
+                (tenant_id, THROTTLE_EVENT_LITERAL,
+                 json.dumps(throttle_event)))
     # For a fresh web filing, `overflow_id` is the reserved report id.
     return {"disposition": "overflowed", "overflow_id": str(overflow_id)}
 
@@ -1158,7 +1311,7 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                 if row is None:
                     claimed["empty"] = True
                 else:
-                    overflow_id, payload, priority, queued_at = row
+                    overflow_id, payload, priority, queued_at, not_before = row
                     claimed["id"] = overflow_id
                     claimed["payload"] = payload
                     if "appeal" in payload:
@@ -1167,6 +1320,16 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                         out = _open_queued_appeal(conn, tenant_id, payload,
                                                   queued_at)
                     else:
+                        throttle_meta = payload.get("throttle")
+                        throttle_for_seal = (
+                            {
+                                **throttle_meta,
+                                "overflow_id": str(overflow_id),
+                                "throttled_at": queued_at,
+                                "not_before": not_before,
+                            }
+                            if isinstance(throttle_meta, dict) else None
+                        )
                         out = intake_report(
                             conn, tenant_id=tenant_id,
                             source_channel=payload["source_channel"],
@@ -1208,7 +1371,8 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                             intake_priority=priority,
                             # #485: the id the row reserved when it was
                             # queued; a row queued before then has none.
-                            report_id=payload.get("queued_report_id"))
+                            report_id=payload.get("queued_report_id"),
+                            throttle=throttle_for_seal)
                     with conn.cursor() as cur:
                         # census W1 — MARKED AND SCRUBBED, never deleted
                         # (ruling 160), in the same transaction as the
