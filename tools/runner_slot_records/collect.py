@@ -19,24 +19,61 @@ JOB = ('{id,run_id,run_attempt,name,status,conclusion,created_at,started_at,comp
 PAGE = "?per_page=100&page=1"
 
 
+MAX_RESPONSE_BYTES = 4 * 1024 * 1024
+REL_PARAM_RE = re.compile(r'(?i)(?:^|[;\s,])rel\s*=\s*(?:"([^"]*)"|([^\s;,]+))')
+
+
+def _has_next_link(headers):
+    for quoted, bare in REL_PARAM_RE.findall(",".join(headers)):
+        if "next" in (quoted or bare).lower().split():
+            return True
+    return False
+
+
+def _reject_json_constant(token):
+    raise ValueError(f"non-finite JSON number: {token}")
+
+
+def _unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate JSON field")
+    return fields
+
+
 def get(app, path, query):
     command = [str(app), "api", "--method", "GET", "--include", "--header", "Cache-Control: no-cache",
                path, "--jq", query]
+    return response(command)
+
+
+def response(command):
+    """Require one fresh HTTP 200 and a complete JSON response from the scoped command."""
     result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=45, check=True)
-    head, body = re.split(rb"\r?\n\r?\n", result.stdout, maxsplit=1)
+    if len(result.stdout) > MAX_RESPONSE_BYTES:
+        raise ValueError("response exceeds bound")
+    parts = re.split(rb"\r?\n\r?\n", result.stdout, maxsplit=1)
+    if len(parts) != 2:
+        raise ValueError("malformed HTTP response")
+    head, body = parts
     status, headers = head.decode("ascii").split("\n", maxsplit=1)
     if not re.fullmatch(r"HTTP/\S+\s+200(?:\s+[^\r\n]+)?\s*", status):
         raise ValueError("expected fresh 200")
     fields = Parser().parsestr(headers)
-    if 'rel="next"' in ",".join(fields.get_all("link", [])):
+    if _has_next_link(fields.get_all("link", [])):
         raise ValueError("cohort exceeds one returned page")
     dates = fields.get_all("date", [])
     if len(dates) != 1 or (observed := parsedate_to_datetime(dates[0])).tzinfo is None:
         raise ValueError("expected one timezone-aware response Date")
-    return observed.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), json.loads(body)
+    parsed = json.loads(body, object_pairs_hook=_unique_fields, parse_constant=_reject_json_constant)
+    if not isinstance(parsed, dict):
+        raise ValueError("expected JSON object response")
+    return observed.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), parsed
 
 
 def rows(page, name):
+    if not isinstance(page, dict):
+        raise ValueError("incomplete page")
     values = page[name]
     if type(page["total_count"]) is not int or not isinstance(values, list) or page["total_count"] != len(values) or len(values) >= 100:
         raise ValueError("incomplete page")
@@ -77,7 +114,7 @@ def main():
         if not args.gh_app.is_absolute() or args.workflow_id <= 0:
             raise ValueError("invalid app path or workflow ID")
         value = collect(args.gh_app, args.workflow_id)
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, RecursionError):
         print("slot export: screened cohort could not be collected completely", file=sys.stderr)
         return 1
     print(json.dumps(value, indent=2))
