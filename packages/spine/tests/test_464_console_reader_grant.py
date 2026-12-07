@@ -323,6 +323,8 @@ class Mark464BurnedAndHarnessWiredTest(unittest.TestCase):
             "admin_option",
             "SET LOCAL ROLE spine_console_reader",
             "SET LOCAL ROLE spine_console_owner",
+            "GRANT spine_console_reader TO spine_console_owner",
+            "'default'",
             "spine.reports",
             "spine.cards",
             "console.queue",
@@ -330,6 +332,8 @@ class Mark464BurnedAndHarnessWiredTest(unittest.TestCase):
             'named="permission denied"',
         ):
             self.assertIn(token, probe_src, f"probe_0153 missing {token!r}")
+        self.assertNotIn("'standard'", probe_src)
+        self.assertNotIn("TO PUBLIC", probe_src)
 
 
 if __name__ == "__main__":

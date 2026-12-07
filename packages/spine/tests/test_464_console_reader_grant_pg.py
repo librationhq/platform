@@ -49,6 +49,7 @@ class ConsoleReaderGrantLivePGTest(unittest.TestCase):
     def setUpClass(cls):
         db_util.start_db()
         cls.admin = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.admin.close)
         cls.password = secrets.token_urlsafe(32)
         verifier = cls.admin.pgconn.encrypt_password(
             cls.password.encode(), b"spine_app", b"scram-sha-256"
@@ -58,20 +59,28 @@ class ConsoleReaderGrantLivePGTest(unittest.TestCase):
                 sql.Literal(verifier.decode())
             )
         )
+        cls.addClassCleanup(
+            cls.admin.execute, "ALTER ROLE spine_app NOLOGIN PASSWORD NULL"
+        )
         cls.app_dsn = make_conninfo(
             db_util.DSN, user="spine_app", password=cls.password
         )
         with cls.admin.transaction():
+            cls.admin.execute(
+                "SELECT set_config('app.tenant_id', %s, true)", (T2,)
+            )
             cls.admin.execute(
                 "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
                 "VALUES (%s, 'fictional-464-other', 'Fictional 464 Campus', true) "
                 "ON CONFLICT (tenant_id) DO NOTHING",
                 (T2,),
             )
-            for tid, cid, text in (
-                (T1, OWN_CARD, "fictional campus one opener fault"),
-                (T2, FOREIGN_CARD, "fictional campus two private report"),
-            ):
+        cls.addClassCleanup(cls._delete_tenant, T2)
+        for tid, cid, text in (
+            (T1, OWN_CARD, "fictional campus one opener fault"),
+            (T2, FOREIGN_CARD, "fictional campus two private report"),
+        ):
+            with cls.admin.transaction():
                 cls.admin.execute(
                     "SELECT set_config('app.tenant_id', %s, true)", (tid,)
                 )
@@ -85,34 +94,34 @@ class ConsoleReaderGrantLivePGTest(unittest.TestCase):
                     "(tenant_id, card_id, source_channel, verification_tier, "
                     " shield_level, reporter_ref, content_text, provenance, "
                     " intake_priority) "
-                    "VALUES (%s, %s, 'member_web', 'unverified', 'standard', "
+                    "VALUES (%s, %s, 'member_web', 'unverified', 'default', "
                     "        'fictional-member@example.edu', %s, '{}', 'normal')",
                     (tid, cid, text),
                 )
+            cls.addClassCleanup(cls._delete_card, tid, cid)
 
     @classmethod
-    def tearDownClass(cls):
-        try:
-            with cls.admin.transaction():
-                for tid, cid in ((T1, OWN_CARD), (T2, FOREIGN_CARD)):
-                    cls.admin.execute(
-                        "SELECT set_config('app.tenant_id', %s, true)", (tid,)
-                    )
-                    cls.admin.execute(
-                        "DELETE FROM spine.reports WHERE card_id = %s", (cid,)
-                    )
-                    cls.admin.execute(
-                        "DELETE FROM spine.cards WHERE card_id = %s", (cid,)
-                    )
-                cls.admin.execute(
-                    "SELECT set_config('app.tenant_id', %s, true)", (T2,)
-                )
-                cls.admin.execute(
-                    "DELETE FROM spine.tenants WHERE tenant_id = %s", (T2,)
-                )
-            cls.admin.execute("ALTER ROLE spine_app NOLOGIN PASSWORD NULL")
-        finally:
-            cls.admin.close()
+    def _delete_card(cls, tid: str, cid: str) -> None:
+        with cls.admin.transaction():
+            cls.admin.execute(
+                "SELECT set_config('app.tenant_id', %s, true)", (tid,)
+            )
+            cls.admin.execute(
+                "DELETE FROM spine.reports WHERE card_id = %s", (cid,)
+            )
+            cls.admin.execute(
+                "DELETE FROM spine.cards WHERE card_id = %s", (cid,)
+            )
+
+    @classmethod
+    def _delete_tenant(cls, tid: str) -> None:
+        with cls.admin.transaction():
+            cls.admin.execute(
+                "SELECT set_config('app.tenant_id', %s, true)", (tid,)
+            )
+            cls.admin.execute(
+                "DELETE FROM spine.tenants WHERE tenant_id = %s", (tid,)
+            )
 
     def _app_conn(self):
         conn = psycopg.connect(self.app_dsn, autocommit=True)
@@ -199,7 +208,7 @@ class ConsoleReaderGrantLivePGTest(unittest.TestCase):
                 conn.execute("SET LOCAL ROLE spine_console_owner")
         self.assertEqual(conn.execute("SELECT current_user").fetchone()[0], "spine_app")
 
-        for target in ("PUBLIC", "spine_console_owner"):
+        for target in ("spine_console_owner", "spine_routing_reader"):
             with self.subTest(target=target):
                 with self.assertRaises(psycopg.errors.InsufficientPrivilege):
                     with conn.transaction():

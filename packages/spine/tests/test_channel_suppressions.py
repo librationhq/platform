@@ -744,11 +744,16 @@ class FictionalRoleNonSuperuserOwner(_ClockHeld, unittest.TestCase):
             "VALUES (%s, 'real-campus', 'Real Campus', false)",
             (extra_tid,),
         )
+        before_members = self._reader_members()
         with self.assertRaisesRegex(Refused, "seeded synthetic campus"):
             enable_fictional_role(mconn, database=database)
         self.assertFalse(self._app_can_login())
         self.assertEqual(self._rls_flags(), (True, True))
-        self.assertNotIn("spine_app", [row[0] for row in self._reader_members()])
+        self.assertEqual(self._reader_members(), before_members)
+        self.assertEqual(
+            [row for row in before_members if row[0] == "spine_app"],
+            [("spine_app", True, False, False)],
+        )
 
     def test_extra_spine_app_membership_refuses_before_enabling_login(self):
         mconn, _dsn, database = self._non_superuser_owner()

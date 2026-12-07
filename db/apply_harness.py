@@ -687,7 +687,8 @@ def probe_0153_app_assumes_console_reader():
         transaction end.
     Negative:
       - spine_app is refused SET LOCAL ROLE spine_console_owner;
-      - spine_app is refused GRANT spine_console_reader TO PUBLIC (ADMIN FALSE);
+      - spine_app is refused GRANT spine_console_reader TO spine_console_owner
+        (ADMIN FALSE);
       - while SET LOCAL ROLE spine_console_reader, direct SELECT on
         spine.reports, spine.cards, spine.events and spine.event_staging is
         refused;
@@ -748,7 +749,7 @@ def probe_0153_app_assumes_console_reader():
             "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
             "verification_tier, shield_level, reporter_ref, content_text, "
             "provenance, intake_priority) VALUES "
-            f"('{tid}', '{cid}', 'member_web', 'unverified', 'standard', "
+            f"('{tid}', '{cid}', 'member_web', 'unverified', 'default', "
             f"'probe-0153@example.edu', '{body}', '{{}}', 'normal');",
             tenant=tid,
         )
@@ -813,7 +814,7 @@ def probe_0153_app_assumes_console_reader():
 
     # Negative 4: ADMIN FALSE refuses GRANT spine_console_reader by spine_app.
     psql(
-        "GRANT spine_console_reader TO PUBLIC;",
+        "GRANT spine_console_reader TO spine_console_owner;",
         tenant=TENANT,
         user="spine_app",
         expect_fail=True,
