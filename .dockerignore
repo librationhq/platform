@@ -10,23 +10,65 @@
 # checkout at all — and if a developer's stale build DID leak into the
 # context it would sit in the runtime stage's layer cache beside the one the
 # node stage just built. The image's console is built by the image, always.
+#
+# NOTE: `web/src/**/*.test.*` is deliberately NOT excluded because stage 1
+# (`console`) runs `tsc -b` across `web/src`. `packages/spine/requirements-runtime.txt`
+# is likewise retained for runtime dependency installation.
 
 .git
 .github
-.claude
+**/.claude
+**/.codex
+**/.mcp.json
 **/__pycache__
 **/*.pyc
 web/node_modules
 web/dist
 web/tsconfig.tsbuildinfo
 
-# The governance corpus — read by humans and by the oracle, never by a
-# running process.
-*.md
+# Secrets, credentials, and walled governance paths — case-insensitive via
+# Go filepath.Match character classes and recursive via `**/` (0+ directories)
+# so none can enter a Linux Docker build context or image layer at any depth.
+**/.[Ee][Nn][Vv]*
+**/*.[Ee][Nn][Vv]
+**/*.[Pp][Ee][Mm]
+**/*.[Kk][Ee][Yy]
+**/*.[Pp]12
+**/*.[Pp][Ff][Xx]
+**/[Ss][Hh][Ee][Ee][Tt][Ss]
+**/*[Dd][Oo][Ss][Ss][Ii][Ee][Rr]*
+
+# Test suite — zero runtime imports; keeps production image free of test
+# fixtures, fakes, and golden artifacts.
+packages/*/tests
+
+# Local caches, virtualenvs, compiled bytecode, and OS/loop artifacts.
+**/.venv*
+**/venv
+**/.pytest_cache
+web/.cache
+**/*.pyo
+**/*.pyd
+**/.DS_Store
+.loop_done
+
+# The governance corpus and non-runtime repository trees — read by humans,
+# migrations, infra, or evals, never by a running image process.
+**/*.[Mm][Dd]
 briefs
+crucible
+db
 design
 evals
+evidence
 exchange
+infra
 research
+road
+scripts
+session
 specs
+tools
+verifier
+work
 loop.sh
