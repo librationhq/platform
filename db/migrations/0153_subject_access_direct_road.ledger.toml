@@ -1,0 +1,14 @@
+# Issue #504 (phase 3, logical slot 0169, physical slot 0153):
+# Libration-direct subject-access fulfillment road when an institution
+# refuses, stalls past its statutory/policy deadline, or is unavailable.
+# Adds spine.subject_access_direct_fulfillments (append-only audit log
+# holding 32-byte commitments, bundle_sha256, trigger_kind, Libration-direct
+# actor, causal timestamps, and counts-only redaction_summary, zero PII),
+# ENABLE and FORCE ROW LEVEL SECURITY with its tenant_isolation policy, and
+# its own guard spine.subject_access_direct_is_append_only() as a row trigger
+# and a truncate trigger, each ENABLE ALWAYS. It drops, replaces, weakens and
+# widens nothing: no DROP, no restated CHECK, no new word in a landed
+# vocabulary, and no explicit GRANT (rides 0116 default privileges).
+weakenings = []
+always_triggers = 2
+enable_rls = 1

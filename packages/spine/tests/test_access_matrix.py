@@ -251,9 +251,18 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 95,
+            len(self.surfaces), 96,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (94→95 on 2026-12-01, measured "
+            "view entered or left the system. (95→96 on 2026-12-07 for issue "
+            "#504 phase 3's 0153_subject_access_direct_road: "
+            "spine.subject_access_direct_fulfillments, append-only audit log "
+            "for Libration-direct subject-access handovers when an institution "
+            "refuses, stalls past deadline, or is unavailable, tenant-scoped, "
+            "RLS-ENABLED and RLS-FORCED, no grant to any matrix role: the "
+            "migration writes no GRANT, and spine_app's reach rides 0116's "
+            "DEFAULT PRIVILEGES. Holds commitments, bundle_sha256, "
+            "trigger_kind, Libration-direct actor, and counts-only redaction "
+            "summary, zero PII. Before: 94→95 on 2026-12-01, measured "
             "on the merge of main 2045cc62 for issues #1041/#560's "
             "a_follow_up_names_the_seat_that_holds_it: "
             "spine.last_inch_holders, which seat holds a last-inch "

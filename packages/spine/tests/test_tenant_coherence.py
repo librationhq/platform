@@ -282,8 +282,14 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 64,
-            f"the governed foreign-key count moved to {governed} (61 → 64 "
+            governed, 65,
+            f"the governed foreign-key count moved to {governed} (64 → 65 "
+            "on 2026-12-07 for issue #504 phase 3's "
+            "0153_subject_access_direct_road: "
+            "spine.subject_access_direct_fulfillments adds one composite "
+            "tenancy-carrying edge (tenant_id, request_id) into "
+            "spine.record_requests per the law; its tenant_id→tenants edge is "
+            "the registry's own and is not counted here. Before: 61 → 64 "
             "on 2026-11-30, measured on base 16bb818c and again on "
             "2026-12-01 on the merge of main 2045cc62, for issues "
             "#1041/#560's a_follow_up_names_the_seat_that_holds_it: "
@@ -462,9 +468,13 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 536,
+            len(triggers), 544,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(520 → 536 on 2026-12-01, measured on the merge of main "
+            "(536 → 544 on 2026-12-07 for issue #504 phase 3's "
+            "0153_subject_access_direct_road: two FKs ×4 = +8 — "
+            "subject_access_direct_fulfillments→tenants and its composite "
+            "edge (tenant_id, request_id)→record_requests, each RI ENABLE "
+            "ALWAYS like all. Before: 520 → 536 on 2026-12-01, measured on the merge of main "
             "2045cc62 for issues #1041/#560's "
             "a_follow_up_names_the_seat_that_holds_it: four FKs ×4 = +16 — "
             "last_inch_holders→tenants and its three composite edges (the "
