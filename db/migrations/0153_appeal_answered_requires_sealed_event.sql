@@ -74,7 +74,7 @@ BEGIN
                  AND pg_catalog.jsonb_typeof(_ans.payload->'outcome') = 'string'
                  AND _ans.payload->>'outcome' = NEW.answer_class
                  AND pg_catalog.jsonb_typeof(_ans.payload->'_actor') = 'object'
-                 AND (_ans.payload->'_actor' - 'type' - 'ref') = '{}'::jsonb
+                 AND ((_ans.payload->'_actor') - 'type' - 'ref') = '{}'::jsonb
                  AND pg_catalog.jsonb_typeof(_ans.payload->'_actor'->'type') = 'string'
                  AND _ans.payload->'_actor'->>'type' = 'human'
                  AND pg_catalog.jsonb_typeof(_ans.payload->'_actor'->'ref') = 'string'
