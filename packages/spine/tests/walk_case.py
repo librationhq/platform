@@ -358,9 +358,12 @@ function analyzeScreen(text, isTsx) {
       for (const p of n.properties) {
         if (ts.isPropertyAssignment(p)) collectContainerDeferred(p.initializer, fns, classes)
         else if (ts.isSpreadAssignment(p)) collectContainerDeferred(p.expression, fns, classes)
-        else if (ts.isMethodDeclaration(p) || ts.isGetAccessorDeclaration(p) || ts.isSetAccessorDeclaration(p)) fns.push(p)
+        else if (ts.isMethodDeclaration(p)) fns.push(p)
       }
       return
+    }
+    if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.CommaToken) {
+      collectContainerDeferred(n.right, fns, classes); return
     }
     if (ts.isArrayLiteralExpression(n)) {
       for (const el of n.elements) collectContainerDeferred(ts.isSpreadElement(el) ? el.expression : el, fns, classes)
@@ -383,6 +386,9 @@ function analyzeScreen(text, isTsx) {
     }
   }
   ;(function index(n) {
+    if (ts.isGetAccessorDeclaration(n) || ts.isSetAccessorDeclaration(n)) {
+      addViolation('accessor-declaration')
+    }
     if (ts.isFunctionDeclaration(n) && n.name && n.body) {
       const s = symbolAt(n.name); register(s, n, 'function', null)
       if (s) {
@@ -1008,6 +1014,18 @@ function analyzeScreen(text, isTsx) {
           found = true; return
         }
       }
+      if (ts.isShorthandPropertyAssignment(n)) {
+        const sv = checker.getShorthandAssignmentValueSymbol(n)
+        if (sv && (fetchAliases.has(sv) || readHooks.has(sv) || helperInfo.has(sv) || taintedCallables.has(sv) || fetchesAny.has(sv))) {
+          found = true; return
+        }
+      }
+      if (isValueRef(n)) {
+        const s = symbolAt(n)
+        if (s && (fetchAliases.has(s) || readHooks.has(s) || helperInfo.has(s) || taintedCallables.has(s) || fetchesAny.has(s))) {
+          found = true; return
+        }
+      }
       ts.forEachChild(n, scan)
     })(root)
     return found
@@ -1043,7 +1061,7 @@ function analyzeScreen(text, isTsx) {
         else if (ts.isVariableDeclaration(d) && d.initializer) {
           const init = unwrap(d.initializer), c = unwrapCompFn(init)
           if (ts.isFunctionExpression(c) || ts.isArrowFunction(c)) { fnNode = c; hits = astHasFetch(c) }
-          else hits = mentionsCallable(init)
+          else hits = mentionsCallable(init) || astHasFetch(init)
         }
         if (hits) {
           if (!fetchesAny.has(s)) { fetchesAny.add(s); changed = true }
@@ -1295,7 +1313,7 @@ function analyzeScreen(text, isTsx) {
       if (isGlobalFetch(t) || (tsSym && (fetchAliases.has(tsSym) || readHooks.has(tsSym)
           || helperInfo.has(tsSym) || taintedCallables.has(tsSym)))) addViolation('tagged-template-call')
     } else if ((ts.isPropertyAccessExpression(n) && n.name.text === 'constructor')
-        || (ts.isElementAccessExpression(n) && ts.isStringLiteral(n.argumentExpression) && n.argumentExpression.text === 'constructor')) {
+        || (ts.isElementAccessExpression(n) && resolveStrings(n.argumentExpression).values.includes('constructor'))) {
       addViolation('dynamic-eval')
     } else if ((ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n)) && isGlobalFetch(n)) {
       if (!isAllowedCallableUse(n, true)) addViolation('escaped-callable')

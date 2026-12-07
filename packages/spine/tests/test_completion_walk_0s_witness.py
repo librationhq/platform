@@ -1284,5 +1284,99 @@ class AttackerRound2RegressionsTest(unittest.TestCase):
                 self.assertFailsClosed(src, require_unverifiable=True)
 
 
+class AttackerRound3RegressionsTest(unittest.TestCase):
+    """Fail-first witness tests for attacker abafceb6 round-3 findings R3-1..R3-4."""
+
+    def assertFailsClosed(self, src, *, forbidden_credit=None, require_unverifiable=False):
+        got = case.screen_calls(src)
+        if forbidden_credit is not None:
+            self.assertNotIn(forbidden_credit, got, f"falsely credited {forbidden_credit}: {got}")
+        if require_unverifiable:
+            self.assertTrue(_has_unverifiable(got), f"expected UNVERIFIABLE, got {got}")
+        self.assertTrue(_fails_step_0s(got), f"escaped step 0s: {got}")
+        return got
+
+    def test_r3_1_accessor_declarations_fail_closed(self):
+        cases = [
+            (
+                "unused_destructured_getter",
+                "export function S() { const { dead } = { get dead() { return fetch('/api/does-not-exist') } }; return null }",
+            ),
+            (
+                "spread_getter",
+                "export function S() { const o = { ...{ get x() { return fetch('/api/does-not-exist') } } }; return o }",
+            ),
+            (
+                "object_setter",
+                "export function S() { const o = { set x(_v: any) { fetch('/api/does-not-exist') } }; o.x = 1 }",
+            ),
+            (
+                "class_getter",
+                "class C { get x() { return fetch('/api/does-not-exist') } }\nexport function S() { return new C().x }",
+            ),
+        ]
+        for name, src in cases:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src, require_unverifiable=True)
+
+    def test_r3_2_transitive_container_fetchesAny(self):
+        cases = [
+            (
+                "reassigned_wrapper_calling_obj_method_prop",
+                "function inner() { fetch('/api/reports', { method: 'POST' }) }\n"
+                "const obj = { run: inner }\n"
+                "let post = () => obj.run()\n"
+                "post = () => {}\n"
+                "export function S() { post() }",
+            ),
+            (
+                "reassigned_wrapper_calling_shorthand_obj_prop",
+                "function inner() { fetch('/api/reports', { method: 'POST' }) }\n"
+                "const obj = { inner }\n"
+                "let post = () => obj.inner()\n"
+                "post = () => {}\n"
+                "export function S() { post() }",
+            ),
+            (
+                "reassigned_wrapper_calling_array_elem",
+                "function inner() { fetch('/api/reports', { method: 'POST' }) }\n"
+                "const arr = [inner]\n"
+                "let post = () => arr[0]()\n"
+                "post = () => {}\n"
+                "export function S() { post() }",
+            ),
+        ]
+        for name, src in cases:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src, require_unverifiable=True)
+
+    def test_r3_3_comma_expression_in_unused_var(self):
+        dead_src = "export function S() { const dead = (0, () => fetch('/api/reports', { method: 'POST' })); return null }"
+        self.assertEqual(case.screen_calls(dead_src), [])
+
+        # Left side of comma MUST still be walked for immediate side effects
+        live_left = (
+            "export function S() {\n"
+            "  const dead = (fetch('/api/does-not-exist'), () => fetch('/api/reports', { method: 'POST' }))\n"
+            "  return null\n"
+            "}"
+        )
+        self.assertEqual(case.screen_calls(live_left), [("GET", "/api/does-not-exist")])
+
+        # Referenced var MUST still walk the right-side arrow
+        used_src = "export function S() { const live = (0, () => fetch('/api/does-not-exist')); live() }"
+        self.assertEqual(case.screen_calls(used_src), [("GET", "/api/does-not-exist")])
+
+    def test_r3_4_template_and_computed_constructor_access(self):
+        cases = [
+            ("template_constructor", "export function S() { (() => {})[`constructor`](\"fetch('/api/does-not-exist')\")() }"),
+            ("concat_constructor", "export function S() { (() => {})['con' + 'structor'](\"fetch('/api/does-not-exist')\")() }"),
+            ("const_alias_constructor", "export function S() { const k = 'constructor'; (() => {})[k](\"fetch('/api/does-not-exist')\")() }"),
+        ]
+        for name, src in cases:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src, require_unverifiable=True)
+
+
 if __name__ == "__main__":
     unittest.main()
