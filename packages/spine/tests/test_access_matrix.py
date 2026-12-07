@@ -251,9 +251,17 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 95,
+            len(self.surfaces), 96,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (94→95 on 2026-12-01, measured "
+            "view entered or left the system. (95→96 on 2026-12-06, measured "
+            "on base 47db9384 for issue #1522's counted_record_request_pages: "
+            "spine.record_request_page_items, append-only per-subject HMAC "
+            "commitment membership in a counted record_request_unanswered "
+            "page (zero raw request_id for 0147 post-scrub unlinkability), "
+            "tenant-scoped, RLS-ENABLED and RLS-FORCED, no grant to any "
+            "matrix role: the migration writes no GRANT, and spine_app's "
+            "reach rides 0116's DEFAULT PRIVILEGES. Commitments and instants "
+            "only, never a person, raw request_id, or words. Before: 94→95 on 2026-12-01, measured "
             "on the merge of main 2045cc62 for issues #1041/#560's "
             "a_follow_up_names_the_seat_that_holds_it: "
             "spine.last_inch_holders, which seat holds a last-inch "

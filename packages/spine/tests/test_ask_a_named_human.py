@@ -809,7 +809,9 @@ class Clock(_Door):
         hooked = []
 
         def answered_first(conn, **kw):
-            if kw.get("request_id") == rid:
+            if (kw.get("request_id") == rid
+                    or any(r == rid
+                           for r, _s in (kw.get("record_requests") or ()))):
                 hooked.append(1)
                 self.assertEqual(self._answer(rid, "not_proved").status_code,
                                  200)
@@ -820,6 +822,10 @@ class Clock(_Door):
         self.assertEqual(self._q(
             "SELECT count(*) FROM spine.pages WHERE tenant_id = %s AND "
             "subject_id = %s", T1, self._subject(rid)), [(0,)])
+        self.assertEqual(self._q(
+            "SELECT count(*) FROM spine.record_request_page_items WHERE "
+            "tenant_id = %s AND subject_id = %s", T1, self._subject(rid)),
+            [(0,)])
 
     def test_an_interim_request_past_its_maximum_age_has_no_words(self):
         """Item 5 (T0-8, AF-15): her words go at her request plus 90 days
@@ -1391,11 +1397,15 @@ class Seats(_Door):
         _token, rid, _ = self._asked(f"{WORDS} (nobody can read it)")
         wire = FakeWire()
         self._beat(BUSINESS, wire)
-        subject = self._subject(rid)
-        [(page_id,)] = self._q(
-            "SELECT page_id::text FROM spine.pages WHERE tenant_id = %s AND "
-            "subject_kind = 'record_request_unanswered' AND subject_id = %s",
-            T1, subject) or [(None,)]
+        [(page_id, subject)] = self._q(
+            "SELECT p.page_id::text, p.subject_id::text "
+            "FROM spine.pages p "
+            "JOIN spine.record_request_page_items i "
+            "  ON i.tenant_id = p.tenant_id AND i.page_id = p.page_id "
+            "WHERE p.tenant_id = %s "
+            "  AND p.subject_kind = 'record_request_unanswered' "
+            "  AND i.subject_id = %s",
+            T1, self._subject(rid)) or [(None, None)]
         self.assertIsNotNone(page_id, "nobody was paged")
         self.assertEqual([s[0] for s in wire.sent
                           if f"(ref {page_id})" in s[1]], [EP_ONCALL])

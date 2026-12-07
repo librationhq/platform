@@ -103,6 +103,7 @@ export type DispatchPage = {
   ack_deadline: string
   stale_sealed_at: string | null
   manual_required_at: string | null
+  item_count?: number | null
 }
 export type DispatchAssignment = {
   assignment_id: string
@@ -886,6 +887,15 @@ function PageRow(
       <div className="escwho" id={pageIds(p.page_id).who}>{p.subject_kind}</div>
       <div className="escmeta" id={pageIds(p.page_id).meta}>
         <span className="mono" id={pageIds(p.page_id).subject}>{p.subject_id}</span>
+        {/* ⚑ build-authored count label (issue 1522 / R12 A, DRAFT unseated). */}
+        {typeof p.item_count === 'number' && (
+          <>
+            {' · '}
+            {p.item_count === 1
+              ? '1 question waiting'
+              : `${p.item_count} questions waiting`}
+          </>
+        )}
         {p.card_id && (
           <> {'·'} card <span className="mono">{p.card_id}</span></>
         )}
@@ -1038,7 +1048,10 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
         const pagesCarryManualState = o && Array.isArray(o.pages) &&
           o.pages.every((p) => p &&
             (p.manual_required_at === null ||
-             typeof p.manual_required_at === 'string'))
+             typeof p.manual_required_at === 'string') &&
+            (p.item_count === undefined || p.item_count === null ||
+             (typeof p.item_count === 'number' && Number.isInteger(p.item_count) &&
+              p.item_count >= 1)))
         if (pagesCarryManualState && Array.isArray(o.assignments) &&
             Array.isArray(o.follow_ups) &&
             o.follow_ups.every((f) => followUpState(f) !== null)) {
