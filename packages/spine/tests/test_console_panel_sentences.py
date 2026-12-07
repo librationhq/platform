@@ -838,7 +838,8 @@ function parseAndStripTsxComments(src) {
     while (true) {
       const kind = lex.scan();
       if (kind === ts.SyntaxKind.EndOfFileToken) break;
-      if (kind === ts.SyntaxKind.SingleLineCommentTrivia || kind === ts.SyntaxKind.MultiLineCommentTrivia) {
+      if (kind === ts.SyntaxKind.SingleLineCommentTrivia ||
+          (kind === ts.SyntaxKind.MultiLineCommentTrivia && lex.getTokenText().endsWith('*/'))) {
         ranges.push([start + lex.getTokenPos(), start + lex.getTextPos()]);
         found = true;
       }
