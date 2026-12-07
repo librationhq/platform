@@ -373,8 +373,9 @@ class TightestGovernedByPolicyContractTest(unittest.TestCase):
 
     def test_F6_malformed_non_numeric_non_positive_attrs_never_crash_or_weaken(
             self):
-        """F6: malformed / boolean / zero / negative / NaN / Inf / overflow
-        attrs fail tight without crashing and never weaken clocks."""
+        """F6: malformed / boolean / float / zero / negative / NaN / Inf /
+        over-bound / overflow attrs fail tight without crashing and never
+        weaken clocks (single-policy, loose+bad, and super_tight+bad)."""
         bad_shapes = [
             ("empty", {}),
             ("non_dict_attrs", "not-a-dict"),
@@ -386,11 +387,31 @@ class TightestGovernedByPolicyContractTest(unittest.TestCase):
             ("bool_true", {"ack_minutes": {"urgent": True}, "sla_minutes": {"urgent": 30}}),
             ("bool_false", {"ack_minutes": {"urgent": False}, "sla_minutes": {"urgent": 30}}),
             ("str_num", {"ack_minutes": {"urgent": "15"}, "sla_minutes": {"urgent": "30"}}),
+            ("float_half", {"ack_minutes": {"urgent": 0.5}, "sla_minutes": {"urgent": 0.5}}),
+            ("float_tiny", {"ack_minutes": {"urgent": 1e-10}, "sla_minutes": {"urgent": 1e-10}}),
+            ("float_whole", {"ack_minutes": {"urgent": 2.0}, "sla_minutes": {"urgent": 10.0}}),
             ("nan_val", {"ack_minutes": {"urgent": float("nan")}, "sla_minutes": {"urgent": 30}}),
             ("inf_val", {"ack_minutes": {"urgent": float("inf")}, "sla_minutes": {"urgent": 30}}),
+            ("over_max_bound", {"ack_minutes": {"urgent": 525_601}, "sla_minutes": {"urgent": 525_601}}),
+            ("huge_5e9", {"ack_minutes": {"urgent": 5_000_000_000}, "sla_minutes": {"urgent": 5_000_000_000}}),
+            ("huge_1e12", {"ack_minutes": {"urgent": 10**12}, "sla_minutes": {"urgent": 10**12}}),
             ("overflow", {"ack_minutes": {"urgent": 10**20}, "sla_minutes": {"urgent": 10**20}}),
         ]
         for label, bad in bad_shapes:
+            with self.subTest(case="single_bad", label=label):
+                cur = self._graph([("policy-bad-only", bad)])
+                got = route_resolve.resolve(
+                    cur, tenant_id=T1, issue_class=CLASS,
+                    entities=[self.ASSET], urgency="urgent",
+                    calendar_window="business_hours", now=NOW)
+                self.assertIsInstance(got, Assignment)
+                self.assertEqual(got.ack_deadline, NOW + timedelta(minutes=5))
+                self.assertEqual(got.accepted_sla, timedelta(minutes=30))
+                self.assertEqual(
+                    owed.ack_window(_InMemoryConn(), cur, tenant_id=T1,
+                                    owner_ref=self.SEAT, urgency="urgent"),
+                    (5, "ungoverned", None))
+
             with self.subTest(case="loose+bad", label=label):
                 cur = self._graph([
                     ("policy-a-loose", _policy_attrs(120, 1440)),
@@ -424,6 +445,33 @@ class TightestGovernedByPolicyContractTest(unittest.TestCase):
                     owed.ack_window(_InMemoryConn(), cur, tenant_id=T1,
                                     owner_ref=self.SEAT, urgency="urgent"),
                     (2, "policy", "policy-z-2m"))
+
+        # Exact upper bound (1 year = 525_600 minutes) is accepted cleanly.
+        with self.subTest(case="max_bound_exact"):
+            cur_max = self._graph([
+                ("policy-max-year", _policy_attrs(120, 525_600)),
+            ])
+            got_max = route_resolve.resolve(
+                cur_max, tenant_id=T1, issue_class=CLASS,
+                entities=[self.ASSET], urgency="urgent",
+                calendar_window="business_hours", now=NOW)
+            self.assertEqual(got_max.ack_deadline, NOW + timedelta(minutes=120))
+            self.assertEqual(got_max.accepted_sla, timedelta(minutes=525_600))
+
+        # `now` near `datetime.max` never crashes `now + ack` with OverflowError.
+        with self.subTest(case="now_near_datetime_max"):
+            near_max = datetime.max.replace(tzinfo=timezone.utc) - timedelta(
+                minutes=10)
+            cur_loose = self._graph([
+                ("policy-a-loose", _policy_attrs(120, 1440)),
+            ])
+            got_near = route_resolve.resolve(
+                cur_loose, tenant_id=T1, issue_class=CLASS,
+                entities=[self.ASSET], urgency="urgent",
+                calendar_window="business_hours", now=near_max)
+            self.assertIsInstance(got_near, Assignment)
+            self.assertEqual(got_near.ack_deadline,
+                             near_max + timedelta(minutes=5))
 
     def test_F7_multi_policy_owed_monotonicity_and_explicit_policy_tie_credit(
             self):
@@ -460,11 +508,13 @@ class TightestGovernedByPolicyContractTest(unittest.TestCase):
                             owner_ref=self.SEAT, urgency="urgent"),
             (5, "policy", "policy-z-five"))
 
-    def test_F9_legacy_attack_1001_patch_and_half_named_contract_preserved(
+    def test_F9_legacy_attack_1001_patch_and_half_named_tight_policies_never_loosen(
             self):
         """F9: `_one_hop` patched to return a single string or None still works
-        in `resolve()`, `_clocks` receives a single `str | None`, and a single
-        half-named policy preserves the existing fallback contract."""
+        in `resolve()`, `_clocks` receives a single `str | None`, and tight
+        half-named policies (single or composed) are never loosened and agree
+        with `owed.ack_window()`, while loose half-named policies still fail
+        tight to 5m/30m and `sla >= ack` always holds."""
         cur = self._graph([("policy-a-loose", _policy_attrs(120, 1440))])
         seen_policies = []
         real_clocks = route_resolve._clocks
@@ -486,15 +536,87 @@ class TightestGovernedByPolicyContractTest(unittest.TestCase):
         self.assertEqual(got.ack_deadline, NOW + timedelta(minutes=120))
         self.assertEqual(seen_policies, ["policy-a-loose"])
 
-        # Single half-named policy keeps (5m, 30m) fallback (issue #1194).
-        cur_half = self._graph([
-            ("policy-half", {"ack_minutes": {"critical": 2}, "sla_minutes": {}}),
-        ])
-        got_half = route_resolve.resolve(
-            cur_half, tenant_id=T1, issue_class=CLASS, entities=[self.ASSET],
-            urgency="critical", calendar_window="business_hours", now=NOW)
-        self.assertEqual(got_half.ack_deadline, NOW + timedelta(minutes=5))
-        self.assertEqual(got_half.accepted_sla, timedelta(minutes=30))
+        # Single tight half-named policy (#1194): 2m ack is NEVER loosened to 5m.
+        with self.subTest("single_half_tight_ack"):
+            cur_half = self._graph([
+                ("policy-half-ack2",
+                 {"ack_minutes": {"critical": 2}, "sla_minutes": {}}),
+            ])
+            got_half = route_resolve.resolve(
+                cur_half, tenant_id=T1, issue_class=CLASS,
+                entities=[self.ASSET], urgency="critical",
+                calendar_window="business_hours", now=NOW)
+            self.assertEqual(got_half.ack_deadline, NOW + timedelta(minutes=2))
+            self.assertEqual(got_half.accepted_sla, timedelta(minutes=30))
+            self.assertEqual(
+                owed.ack_window(_InMemoryConn(), cur_half, tenant_id=T1,
+                                owner_ref=self.SEAT, urgency="critical"),
+                (2, "policy", "policy-half-ack2"))
+
+        # Multi-policy: full policy (15m/60m) + tight half-named (ack=2m, sla={}).
+        with self.subTest("full_plus_tight_half_ack"):
+            cur_comp = self._graph([
+                ("policy-a-full", _policy_attrs(15, 60)),
+                ("policy-z-ack2",
+                 {"ack_minutes": {"critical": 2}, "sla_minutes": {}}),
+            ])
+            got_comp = route_resolve.resolve(
+                cur_comp, tenant_id=T1, issue_class=CLASS,
+                entities=[self.ASSET], urgency="critical",
+                calendar_window="business_hours", now=NOW)
+            self.assertEqual(got_comp.ack_deadline, NOW + timedelta(minutes=2))
+            self.assertEqual(got_comp.accepted_sla, timedelta(minutes=30))
+            self.assertEqual(
+                owed.ack_window(_InMemoryConn(), cur_comp, tenant_id=T1,
+                                owner_ref=self.SEAT, urgency="critical"),
+                (2, "policy", "policy-z-ack2"))
+
+        # Complementary halves: ack=2m + sla=10m -> (2m, 10m).
+        with self.subTest("complementary_halves"):
+            cur_pair = self._graph([
+                ("policy-a-ack2",
+                 {"ack_minutes": {"critical": 2}, "sla_minutes": {}}),
+                ("policy-b-sla10",
+                 {"ack_minutes": {}, "sla_minutes": {"critical": 10}}),
+            ])
+            got_pair = route_resolve.resolve(
+                cur_pair, tenant_id=T1, issue_class=CLASS,
+                entities=[self.ASSET], urgency="critical",
+                calendar_window="business_hours", now=NOW)
+            self.assertEqual(got_pair.ack_deadline, NOW + timedelta(minutes=2))
+            self.assertEqual(got_pair.accepted_sla, timedelta(minutes=10))
+            self.assertEqual(
+                owed.ack_window(_InMemoryConn(), cur_pair, tenant_id=T1,
+                                owner_ref=self.SEAT, urgency="critical"),
+                (2, "policy", "policy-a-ack2"))
+
+        # Half-named SLA tighter than _UNGOVERNED_ACK (2m < 5m): keeps sla >= ack (p14).
+        with self.subTest("half_sla_under_fallback_ack_preserves_p14"):
+            cur_sla2 = self._graph([
+                ("policy-sla2",
+                 {"ack_minutes": {}, "sla_minutes": {"critical": 2}}),
+            ])
+            got_sla2 = route_resolve.resolve(
+                cur_sla2, tenant_id=T1, issue_class=CLASS,
+                entities=[self.ASSET], urgency="critical",
+                calendar_window="business_hours", now=NOW)
+            self.assertEqual(got_sla2.ack_deadline, NOW + timedelta(minutes=2))
+            self.assertEqual(got_sla2.accepted_sla, timedelta(minutes=2))
+            self.assertGreaterEqual(got_sla2.accepted_sla,
+                                    got_sla2.ack_deadline - NOW)
+
+        # Loose half-named policies still fail tight to 5m/30m (F11 preserved).
+        for label, attrs in (
+                ("ack_only_loose", {"ack_minutes": {"critical": 60}, "sla_minutes": {}}),
+                ("sla_only_loose", {"ack_minutes": {}, "sla_minutes": {"critical": 600}})):
+            with self.subTest(label):
+                cur_lh = self._graph([("policy-half-loose", attrs)])
+                got_lh = route_resolve.resolve(
+                    cur_lh, tenant_id=T1, issue_class=CLASS,
+                    entities=[self.ASSET], urgency="critical",
+                    calendar_window="business_hours", now=NOW)
+                self.assertEqual(got_lh.ack_deadline, NOW + timedelta(minutes=5))
+                self.assertEqual(got_lh.accepted_sla, timedelta(minutes=30))
 
     def test_contract_zero_LIMIT_1_on_governed_by_and_explicit_tenant_scope_in_owed(
             self):
@@ -624,6 +746,15 @@ class TightestGovernedByPolicyLivePG18Test(unittest.TestCase):
                 ("policy-2242-single", _policy_attrs(25, 360)),
                 ("policy-2242-malformed", {"ack_minutes": "bad",
                                            "sla_minutes": {"urgent": -5}}),
+                ("policy-2242-huge", {"ack_minutes": {"urgent": 5_000_000_000},
+                                      "sla_minutes": {"urgent": 5_000_000_000}}),
+                ("policy-2242-submin", {"ack_minutes": {"urgent": 0.5},
+                                        "sla_minutes": {"urgent": 0.5}}),
+                ("policy-2242-full-15", _policy_attrs(15, 60)),
+                ("policy-2242-half-ack2",
+                 {"ack_minutes": {"critical": 2}, "sla_minutes": {}}),
+                ("policy-2242-half-sla10",
+                 {"ack_minutes": {}, "sla_minutes": {"critical": 10}}),
             ):
                 cls._node(cur, T1, cls.release, pid, "escalation_policy",
                           attrs)
@@ -646,6 +777,14 @@ class TightestGovernedByPolicyLivePG18Test(unittest.TestCase):
                 ("asset-2242-none", "seat-2242-none", []),
                 ("asset-2242-bad", "seat-2242-bad",
                  ["policy-2242-a-loose", "policy-2242-malformed"]),
+                ("asset-2242-huge", "seat-2242-huge",
+                 ["policy-2242-a-loose", "policy-2242-huge"]),
+                ("asset-2242-submin", "seat-2242-submin",
+                 ["policy-2242-submin"]),
+                ("asset-2242-half-comp", "seat-2242-half-comp",
+                 ["policy-2242-full-15", "policy-2242-half-ack2"]),
+                ("asset-2242-half-pair", "seat-2242-half-pair",
+                 ["policy-2242-half-ack2", "policy-2242-half-sla10"]),
                 ("asset-2242-hyp", "seat-2242-hyp",
                  ["policy-2242-a-loose", "policy-2242-hyp-tight"]),
             ]
@@ -771,6 +910,41 @@ class TightestGovernedByPolicyLivePG18Test(unittest.TestCase):
         self.assertEqual(hyp["accepted_sla_minutes"], 1440)
         self.assertEqual(self._ack_window_as_app("seat-2242-hyp"),
                          (120, "policy", "policy-2242-a-loose"))
+
+    def test_pg18_overbound_subminute_and_tight_half_named_policies(self):
+        # P1-1: 5e9 fails tight to 5m/30m without OverflowError or INT4 breach.
+        huge = self._route_as_app("asset-2242-huge")
+        self.assertEqual(datetime.fromisoformat(huge["ack_deadline"]) - NOW,
+                         timedelta(minutes=5))
+        self.assertEqual(huge["accepted_sla_minutes"], 30)
+        self.assertEqual(self._ack_window_as_app("seat-2242-huge"),
+                         (5, "ungoverned", None))
+
+        # P1-3: sub-minute float 0.5 rejected -> fails tight to 5m/30m, never 0.
+        sub = self._route_as_app("asset-2242-submin")
+        self.assertEqual(datetime.fromisoformat(sub["ack_deadline"]) - NOW,
+                         timedelta(minutes=5))
+        self.assertEqual(sub["accepted_sla_minutes"], 30)
+        self.assertEqual(self._ack_window_as_app("seat-2242-submin"),
+                         (5, "ungoverned", None))
+
+        # P1-2: full 15m/60m + tight half-named ack=2m -> 2m/30m, matches owed.
+        comp = self._route_as_app("asset-2242-half-comp", urgency="critical")
+        self.assertEqual(datetime.fromisoformat(comp["ack_deadline"]) - NOW,
+                         timedelta(minutes=2))
+        self.assertEqual(comp["accepted_sla_minutes"], 30)
+        self.assertEqual(
+            self._ack_window_as_app("seat-2242-half-comp", urgency="critical"),
+            (2, "policy", "policy-2242-half-ack2"))
+
+        # P1-2: complementary halves ack=2m + sla=10m -> 2m/10m.
+        pair = self._route_as_app("asset-2242-half-pair", urgency="critical")
+        self.assertEqual(datetime.fromisoformat(pair["ack_deadline"]) - NOW,
+                         timedelta(minutes=2))
+        self.assertEqual(pair["accepted_sla_minutes"], 10)
+        self.assertEqual(
+            self._ack_window_as_app("seat-2242-half-pair", urgency="critical"),
+            (2, "policy", "policy-2242-half-ack2"))
 
 
 if __name__ == "__main__":

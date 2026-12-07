@@ -32,7 +32,6 @@ finding, and the design named it as this slice's most likely defect.
 """
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -206,9 +205,16 @@ def resolve(cur, *, tenant_id: str, issue_class: str,
     backups = _chain(cur, release_id, owner, "backup_to", walkable, path)
     policies = _one_hop(cur, release_id, owner, "governed_by", walkable, path)
     ack, sla = _tightest_clocks(cur, release_id, policies, urgency)
+    try:
+        ack_deadline = now + ack
+    except OverflowError:
+        try:
+            ack_deadline = now + _UNGOVERNED_ACK
+        except OverflowError:
+            ack_deadline = datetime.max.replace(tzinfo=now.tzinfo)
     return Assignment(
         owner_ref=owner, backups=tuple(backups), accepted_sla=sla,
-        ack_deadline=now + ack, release_id=release_id,
+        ack_deadline=ack_deadline, release_id=release_id,
         rule_path=tuple(path), reached=tuple(reached),
         unknown_entities=tuple(unknown))
 
@@ -393,12 +399,18 @@ _UNGOVERNED_ACK = timedelta(minutes=5)
 _UNGOVERNED_SLA = timedelta(minutes=30)
 
 
-def _positive_minutes(value) -> int | float | None:
-    """A positive finite number of minutes, rejecting booleans, strings,
-    zero, negatives, NaN/Inf, and anything else unreadable."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    if not math.isfinite(value) or value <= 0:
+#: Hard upper bound on any policy clock in whole minutes (1 year, matching
+#: `console_api.py`; safely below PostgreSQL `INT4` max and `datetime.max`
+#: overflow). Any value outside `[1, _MAX_POLICY_MINUTES]` fails tight.
+_MAX_POLICY_MINUTES = 525_600
+
+
+def _positive_minutes(value) -> int | None:
+    """An exact whole positive integer number of minutes in
+    `[1, _MAX_POLICY_MINUTES]`, matching `owed._named`'s whole-minute
+    discipline and rejecting booleans, floats, strings, zero, negatives,
+    and overflow/INT4-exceeding values."""
+    if type(value) is not int or value < 1 or value > _MAX_POLICY_MINUTES:
         return None
     return value
 
@@ -441,11 +453,14 @@ def _clocks(cur, release_id, policy, urgency):
     sla = _positive_minutes(
         sla_map.get(urgency) if isinstance(sla_map, dict) else None)
     if ack is None or sla is None:
-        # An urgency the policy does not name is not a reason to invent a
-        # generous clock. FAIL TOWARD THE SAFE DIRECTION and say which
-        # way: the tightest.
-        return _UNGOVERNED_ACK, _UNGOVERNED_SLA
-    try:
-        return timedelta(minutes=ack), timedelta(minutes=sla)
-    except OverflowError:
-        return _UNGOVERNED_ACK, _UNGOVERNED_SLA
+        # An urgency the policy omits on either axis is not a reason to invent
+        # a generous clock or loosen a tighter named one (#1194). FAIL TOWARD
+        # THE SAFE DIRECTION on each axis while keeping `sla >= ack`.
+        ack_td = (_UNGOVERNED_ACK if ack is None
+                  else min(timedelta(minutes=ack), _UNGOVERNED_ACK))
+        sla_td = (_UNGOVERNED_SLA if sla is None
+                  else min(timedelta(minutes=sla), _UNGOVERNED_SLA))
+        return min(ack_td, sla_td), sla_td
+    ack_td = timedelta(minutes=ack)
+    sla_td = timedelta(minutes=sla)
+    return min(ack_td, sla_td), sla_td
