@@ -1029,13 +1029,14 @@ class Retention854LivePgWitness(unittest.TestCase):
 
         # (6) [P0 #3] Life-safety: 60s policy NEVER shreds an active emergency
         #     report (`overlay = 'engaged'` or `'contact_attempted'`).
+        em_base = max(T0, base_c) + timedelta(days=32)
         retention.establish_retention_policy(
             app3,
             tenant_id=t3,
             policy_ref="campus-c-60s",
             retention_seconds=60,
             established_by="c-shield",
-            now=base_c + timedelta(days=32),
+            now=em_base,
         )
         em_out = intake_report(
             app3,
@@ -1046,7 +1047,7 @@ class Retention854LivePgWitness(unittest.TestCase):
             content_text="There is smoke in the stairwell and someone is trapped.",
             intake_priority="tripwire_lexicon",
             provenance={"source": "member_web", "chain": "direct"},
-            arrived_at=base_c + timedelta(days=32),
+            arrived_at=em_base,
         )
         em_card = em_out["card_id"]
         # Confirm overlay is 'engaged' and worker does NOT shred past 60s
@@ -1054,7 +1055,7 @@ class Retention854LivePgWitness(unittest.TestCase):
             app3,
             tenant_id=t3,
             sign=self.sign,
-            now=base_c + timedelta(days=32, minutes=10),
+            now=em_base + timedelta(minutes=10),
         )
         self.assertEqual(b_em["errors"], {}, b_em)
         self.assertFalse(self._queue_row(t3, em_card).content_shredded)
@@ -1065,15 +1066,15 @@ class Retention854LivePgWitness(unittest.TestCase):
 
         # (7) [P1 #5] Overlapping manual pauses [T+1d, T+10d] and [T+2d, T+10d]
         #     extend expires_at by +9d (NOT +17d).
+        ov_start = max(T0, base_c) + timedelta(days=33)
         retention.establish_retention_policy(
             app3,
             tenant_id=t3,
             policy_ref="campus-c-7d-overlap",
             retention_seconds=7 * 86400,
             established_by="c-shield",
-            now=base_c + timedelta(days=33),
+            now=ov_start,
         )
-        ov_start = base_c + timedelta(days=33)
         ov_out = intake_report(
             app3,
             tenant_id=t3,

@@ -1126,8 +1126,19 @@ def sweep_retention(
             with conn.cursor() as cur:
                 assert_session_tenant(cur, tid)
 
-                # 1. Lock slice DEKs in canonical `ORDER BY data_class ASC`
+                # 1. Lock ALL slice DEKs in canonical `ORDER BY data_class ASC`
                 #    (exact same lock order as `envelope.shred_envelope`).
+                cur.execute(
+                    "SELECT dek_id FROM spine.dek_registry "
+                    "WHERE tenant_id = %s AND person_ref = %s "
+                    "AND card_id = %s::uuid "
+                    "ORDER BY data_class ASC",
+                    (tid, person_ref, card_id),
+                )
+                expected_dek_ids = [str(r[0]) for r in cur.fetchall()]
+                if not expected_dek_ids:
+                    continue
+
                 cur.execute(
                     "SELECT dek_id, data_class, shredded_at "
                     "FROM spine.dek_registry "
@@ -1138,7 +1149,7 @@ def sweep_retention(
                     (tid, person_ref, card_id),
                 )
                 deks = cur.fetchall()
-                if not deks:
+                if len(deks) < len(expected_dek_ids):
                     skipped_locked += 1
                     continue
                 if any(sh_at is not None for _, _, sh_at in deks):
@@ -1243,6 +1254,10 @@ def sweep_retention(
                     state_only_paused = (
                         st == "paused" and not worker_pauses and not manual_pauses
                     )
+                    future_worker_pause = any(
+                        p_at.astimezone(timezone.utc) > at
+                        for _, _, p_at in worker_pauses
+                    )
                     clock_states.append({
                         "clock_id": cid_s,
                         "report_id": rid_s,
@@ -1255,6 +1270,7 @@ def sweep_retention(
                         "worker_pauses": worker_pauses,
                         "manual_pauses": manual_pauses,
                         "state_only_paused": state_only_paused,
+                        "future_worker_pause": future_worker_pause,
                         "projected_expires_at": projected_exp,
                     })
 
@@ -1280,20 +1296,27 @@ def sweep_retention(
                 any_not_yet_due = any(
                     cs["projected_expires_at"] > at for cs in clock_states
                 )
+                any_future_worker_pause = any(
+                    cs["future_worker_pause"] for cs in clock_states
+                )
 
-                # 6. Branch A: ANY hold, manual pause, unclocked sibling, or
-                #    not-yet-due sibling blocks shredding the shared slice.
+                # 6. Branch A: ANY hold, manual pause, unclocked sibling,
+                #    not-yet-due sibling, or future worker pause (`paused_at > now`)
+                #    blocks shredding the shared slice.
                 if (
                     ext_reasons
                     or any_manual_pause
                     or unclocked_sibling
                     or any_not_yet_due
+                    or any_future_worker_pause
                 ):
                     slice_block_reasons = list(ext_reasons)
                     if unclocked_sibling or any_not_yet_due:
                         slice_block_reasons.append("sibling_slice_report_not_due")
                     if any_manual_pause:
                         slice_block_reasons.append("sibling_slice_report_paused")
+                    if any_future_worker_pause:
+                        slice_block_reasons.append("worker_pause_after_clock_now")
 
                     for cs in clock_states:
                         cid_s = cs["clock_id"]
@@ -1345,6 +1368,7 @@ def sweep_retention(
                             and not ext_reasons
                             and not any_manual_pause
                             and not unclocked_sibling
+                            and not any_future_worker_pause
                             and cs["projected_expires_at"] > at
                         ):
                             # External holds cleared and this clock still has
