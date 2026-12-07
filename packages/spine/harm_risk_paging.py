@@ -46,6 +46,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import psycopg
+
 from packages.spine.notify.living_audience import PARK_KIND
 from packages.spine.notify.send import SEND_UNKNOWN_SECONDS
 from packages.spine.pii import addresses_a_person
@@ -115,8 +117,10 @@ _BANNED_METRIC_KEYS = frozenset({
 
 _MAX_METRIC_KEYS = 32
 _SAFE_TOKEN_RE = re.compile(r"^[A-Za-z0-9._:+/-]{1,64}$")
+_SAFE_DEDUP_KEY_RE = re.compile(r"^[A-Za-z0-9._:+/-]{1,128}$")
 _SAFE_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
 _PHONE_RUN_RE = re.compile(r"(?:\d[\s()._:/-]*){7,}")
+_DATED_TOKEN_RE = re.compile(r"^([A-Za-z][A-Za-z0-9._:/-]*)[-_]((?:19|20)\d{6})$")
 _ISO_STAMP_RE = re.compile(
     r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$"
 )
@@ -195,7 +199,7 @@ class HarmRiskSignal:
                 f"signal_class {self.signal_class!r} disagrees with "
                 f"signal_kind {self.signal_kind!r}"
             )
-        if not isinstance(self.dedup_key, str) or not _SAFE_TOKEN_RE.fullmatch(
+        if not isinstance(self.dedup_key, str) or not _SAFE_DEDUP_KEY_RE.fullmatch(
             self.dedup_key
         ):
             raise ValueError(f"unsafe harm-risk dedup_key: {self.dedup_key!r}")
@@ -213,6 +217,46 @@ def _require_utc(value: datetime, *, label: str = "now") -> datetime:
             "naive clocks are refused)"
         )
     return value.astimezone(timezone.utc)
+
+
+def _assert_connection_contract(conn) -> None:
+    """Require an open, idle, autocommit connection (same law as
+    `page_delivery.py` and `notify/dispatch.py`): each episode write must
+    commit independently and a failing detector must never leave a caller's
+    transaction in `INERROR`."""
+    if getattr(conn, "closed", False):
+        raise RuntimeError(
+            "harm_risk_paging needs an open idle autocommit connection"
+        )
+    if not getattr(conn, "autocommit", False):
+        raise RuntimeError(
+            "harm_risk_paging needs an idle autocommit connection: inside a "
+            "non-autocommit transaction a detector SQL error would poison "
+            "sibling detectors and leave episode writes uncommitted"
+        )
+    info = getattr(conn, "info", None)
+    if info is not None:
+        status = getattr(info, "transaction_status", None)
+        if status is not None and status != psycopg.pq.TransactionStatus.IDLE:
+            raise RuntimeError(
+                "harm_risk_paging needs an idle autocommit connection "
+                "(an open transaction is active on this connection)"
+            )
+
+
+def _is_valid_dated_token(val: str) -> bool:
+    """True when `val` is a safe named token suffixed with a real YYYYMMDD
+    calendar date (e.g. `fireworks-20261207`) whose prefix carries no phone
+    digit sequence."""
+    m = _DATED_TOKEN_RE.fullmatch(val)
+    if m is None:
+        return False
+    prefix, date_part = m.group(1), m.group(2)
+    try:
+        datetime.strptime(date_part, "%Y%m%d")
+    except ValueError:
+        return False
+    return not _PHONE_RUN_RE.search(prefix) and sum(ch.isdigit() for ch in prefix) < 7
 
 
 def sanitize_harm_risk_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
@@ -251,14 +295,16 @@ def sanitize_harm_risk_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
                 except ValueError:
                     is_valid_iso = False
             if not is_valid_iso:
-                if _PHONE_RUN_RE.search(val) or sum(ch.isdigit() for ch in val) >= 7:
-                    raise ValueError(
-                        f"phone-like digit sequence refused for metric {key!r}"
-                    )
                 if not _SAFE_TOKEN_RE.fullmatch(val):
                     raise ValueError(
                         f"free-text value refused for metric {key!r}: must be a "
                         "bounded safe token or ISO-8601 UTC timestamp"
+                    )
+                if not _is_valid_dated_token(val) and (
+                    _PHONE_RUN_RE.search(val) or sum(ch.isdigit() for ch in val) >= 7
+                ):
+                    raise ValueError(
+                        f"phone-like digit sequence refused for metric {key!r}"
                     )
             clean[key] = val
         else:
@@ -397,7 +443,9 @@ def evaluate_notify_send_freeze(
             since_utc = _require_utc(global_since, label="global_since")
             elapsed = max(0, int((now_utc - since_utc).total_seconds()))
             since_iso = since_utc.isoformat()
-        if global_policy_missing or elapsed >= policy.freeze_grace_seconds:
+        if (global_policy_missing
+                or global_since is None
+                or elapsed >= policy.freeze_grace_seconds):
             signals.append(
                 HarmRiskSignal(
                     signal_class="notify",
@@ -420,7 +468,7 @@ def evaluate_notify_send_freeze(
             since_utc = _require_utc(campus_since, label="campus_since")
             elapsed = max(0, int((now_utc - since_utc).total_seconds()))
             since_iso = since_utc.isoformat()
-        if elapsed >= policy.freeze_grace_seconds:
+        if campus_since is None or elapsed >= policy.freeze_grace_seconds:
             signals.append(
                 HarmRiskSignal(
                     signal_class="notify",
@@ -534,26 +582,59 @@ def evaluate_notify_dead_letter_surge(
 
 # ── Database collectors (strictly tenant-scoped, fail-closed) ────────────────
 def _collect_breaker_open(
-    conn, *, tenant_id: str, now: datetime, policy: HarmRiskPolicy
+    conn,
+    *,
+    tenant_id: str,
+    now: datetime,
+    policy: HarmRiskPolicy,
+    row_errors: list[str] | None = None,
 ) -> list[HarmRiskSignal]:
     # spine.provider_health is a GLOBAL upstream dependency table (0066);
     # assert_session_tenant still verifies the session before reading.
+    # Guard pg_catalog.isfinite(opened_at) + Python-representable bounds in
+    # SQL so a single non-finite/BC row never raises psycopg.DataError and
+    # silences healthy sibling providers across every campus.
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT provider, opened_at, outcomes "
+            "SELECT provider, "
+            "  opened_at IS NOT NULL AS is_open, "
+            "  CASE WHEN opened_at IS NOT NULL "
+            "        AND pg_catalog.isfinite(opened_at) "
+            "        AND opened_at >= '2000-01-01Z' "
+            "        AND opened_at < '2100-01-01Z' "
+            "       THEN opened_at ELSE NULL END AS safe_opened_at, "
+            "  outcomes "
             "FROM spine.provider_health ORDER BY provider"
         )
         rows = cur.fetchall()
     signals: list[HarmRiskSignal] = []
-    for provider, opened_at, outcomes in rows:
-        sig = evaluate_breaker_open(
-            provider=provider,
-            opened_at=opened_at,
-            outcomes=outcomes,
-            now=now,
-            policy=policy,
-        )
+    for provider, is_open, safe_opened_at, outcomes in rows:
+        if not is_open:
+            continue
+        try:
+            if safe_opened_at is None:
+                raise TelemetryMalformedError(
+                    "provider_health carries a non-finite or out-of-range opened_at"
+                )
+            sig = evaluate_breaker_open(
+                provider=provider,
+                opened_at=safe_opened_at,
+                outcomes=outcomes,
+                now=now,
+                policy=policy,
+            )
+        except Exception as exc:  # noqa: BLE001 — per-row isolation
+            err_name = type(exc).__name__
+            err_msg = (
+                f"{err_name}: {exc}"
+                if isinstance(exc, TelemetryMalformedError)
+                else err_name
+            )
+            if row_errors is None:
+                raise
+            row_errors.append(err_msg)
+            continue
         if sig is not None:
             signals.append(sig)
     return signals
@@ -703,8 +784,19 @@ def _collect_notify_cap_anomaly(
         cur.execute(
             "SELECT "
             "  count(DISTINCT n.notice_id) FILTER ("
-            "    WHERE n.state IN ('pending_approval', 'approved', 'dispatching') "
-            "      AND s.recipient_count > %(cap)s"
+            "    WHERE COALESCE(s.recipient_count, ls.recipient_count) > %(cap)s "
+            "      AND ("
+            "        n.state IN ('pending_approval', 'approved', 'dispatching') "
+            "        OR ("
+            "          n.state = 'notice_active' "
+            "          AND EXISTS ("
+            "            SELECT 1 FROM spine.delivery_projections dp "
+            "            WHERE dp.tenant_id = n.tenant_id "
+            "              AND dp.notice_id = n.notice_id "
+            "              AND dp.state = 'queued'"
+            "          )"
+            "        )"
+            "      )"
             "  ) AS over_cap_urgent, "
             "  count(DISTINCT n.notice_id) FILTER ("
             "    WHERE n.state = 'notice_active' "
@@ -717,15 +809,36 @@ def _collect_notify_cap_anomaly(
             "          AND t.resolved_at IS NULL"
             "      )"
             "  ) AS aggregate_hold_urgent, "
-            "  COALESCE(max(s.recipient_count) FILTER ("
-            "    WHERE n.state IN ('pending_approval', 'approved', 'dispatching') "
-            "      AND s.recipient_count > %(cap)s"
+            "  COALESCE(max(COALESCE(s.recipient_count, ls.recipient_count)) FILTER ("
+            "    WHERE COALESCE(s.recipient_count, ls.recipient_count) > %(cap)s "
+            "      AND ("
+            "        n.state IN ('pending_approval', 'approved', 'dispatching') "
+            "        OR ("
+            "          n.state = 'notice_active' "
+            "          AND EXISTS ("
+            "            SELECT 1 FROM spine.delivery_projections dp "
+            "            WHERE dp.tenant_id = n.tenant_id "
+            "              AND dp.notice_id = n.notice_id "
+            "              AND dp.state = 'queued'"
+            "          )"
+            "        )"
+            "      )"
             "  ), 0) AS max_blocked_audience "
             "FROM spine.notices n "
             "LEFT JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
             "  AND a.approval_id = n.approval_id "
             "LEFT JOIN spine.impact_snapshots s ON s.tenant_id = n.tenant_id "
             "  AND s.snapshot_id::text = a.artifact->>'snapshot_id' "
+            "LEFT JOIN LATERAL ("
+            "  SELECT snap.recipient_count "
+            "  FROM spine.impact_snapshots snap "
+            "  WHERE n.approval_id IS NULL "
+            "    AND snap.tenant_id = n.tenant_id "
+            "    AND snap.card_id = n.card_id "
+            "    AND snap.harm_correction = n.harm_correction "
+            "  ORDER BY snap.created_at DESC, snap.snapshot_id DESC "
+            "  LIMIT 1"
+            ") ls ON TRUE "
             "WHERE n.tenant_id = %(t)s "
             "  AND n.state IN ('pending_approval', 'approved', 'dispatching', 'notice_active') "
             "  AND (n.urgency IN ('urgent', 'critical') OR n.safety_adjacent)",
@@ -756,18 +869,27 @@ def _collect_notify_dead_letter_surge(
         cur.execute(
             "SELECT "
             "  count(*) FILTER ("
-            "    WHERE state = 'dead_letter' "
-            "      AND COALESCE(dead_lettered_at, created_at) >= %(since)s "
-            "      AND COALESCE(dead_lettered_at, created_at) <= %(now)s"
+            "    WHERE o.state = 'dead_letter' "
+            "      AND COALESCE(o.dead_lettered_at, o.created_at) >= %(since)s "
+            "      AND COALESCE(o.dead_lettered_at, o.created_at) <= %(now)s "
+            "      AND NOT ("
+            "        o.side_effect_type = 'notice.dispatch' "
+            "        AND EXISTS ("
+            "          SELECT 1 FROM spine.notices n "
+            "          WHERE n.tenant_id = o.tenant_id "
+            "            AND n.notice_id::text = o.payload_ref->>'notice_id' "
+            "            AND n.state IN ('withdrawn', 'rejected')"
+            "        )"
+            "      )"
             "  ) AS dead_letter_outbox, "
             "  count(*) FILTER ("
-            "    WHERE state = 'claimed' AND lease_expires_at < %(now)s"
+            "    WHERE o.state = 'claimed' AND o.lease_expires_at < %(now)s"
             "  ) AS stranded_claims, "
             "  count(*) FILTER ("
-            "    WHERE state = 'pending' AND attempt_count >= %(retry_attempts)s"
+            "    WHERE o.state = 'pending' AND o.attempt_count >= %(retry_attempts)s"
             "  ) AS retry_surge_outbox "
-            "FROM spine.outbox "
-            "WHERE tenant_id = %(t)s",
+            "FROM spine.outbox o "
+            "WHERE o.tenant_id = %(t)s",
             {
                 "t": tenant_id,
                 "since": window_start,
@@ -855,12 +977,15 @@ def _has_primary_roster(cur, tenant_id: str) -> bool:
 
 
 def _storm_count(cur, *, tenant_id: str, signal_kind: str, since: datetime, now: datetime) -> int:
+    # Lower-bound only (`paged_at >= since`) so a small NTP clock step-back
+    # never drops just-sent pages out of the storm window.
+    del now
     cur.execute(
         "SELECT count(*) FROM spine.harm_risk_episodes "
         "WHERE tenant_id = %(t)s AND signal_kind = %(kind)s "
         "  AND paged_at IS NOT NULL "
-        "  AND paged_at >= %(since)s AND paged_at <= %(now)s",
-        {"t": tenant_id, "kind": signal_kind, "since": since, "now": now},
+        "  AND paged_at >= %(since)s",
+        {"t": tenant_id, "kind": signal_kind, "since": since},
     )
     row = cur.fetchone()
     return int(row[0]) if row is not None else 0
@@ -967,6 +1092,7 @@ def sweep_harm_risk_pages(
     Returns counts and structured status keys only — never person data.
     """
     now_utc = _require_utc(now, label="now")
+    _assert_connection_contract(conn)
     tenant_id = _canonical(tenant_id)
     pol = policy if policy is not None else HarmRiskPolicy()
 
@@ -996,14 +1122,26 @@ def sweep_harm_risk_pages(
     if contact is None:
         out["unconfigured"] = "oncall_contact"
 
-    # 1. Run each detector in isolation (one failure never suppresses siblings)
+    # 1. Run each detector in isolation inside its own transaction boundary
+    #    (one failure never poisons or suppresses sibling detectors)
     active_by_key: dict[tuple[str, str], HarmRiskSignal] = {}
-    succeeded_kinds: list[str] = []
+    clean_kinds: list[str] = []
     for signal_kind, collector in _DETECTORS:
+        row_errors: list[str] = []
         try:
-            detected = collector(
-                conn, tenant_id=tenant_id, now=now_utc, policy=pol
-            )
+            with conn.transaction():
+                if signal_kind == BREAKER_OPEN:
+                    detected = collector(
+                        conn,
+                        tenant_id=tenant_id,
+                        now=now_utc,
+                        policy=pol,
+                        row_errors=row_errors,
+                    )
+                else:
+                    detected = collector(
+                        conn, tenant_id=tenant_id, now=now_utc, policy=pol
+                    )
         except Exception as exc:  # noqa: BLE001 — per-detector isolation
             err_name = type(exc).__name__
             log.warning(
@@ -1017,14 +1155,27 @@ def sweep_harm_risk_pages(
                 else err_name
             )
             continue
-        succeeded_kinds.append(signal_kind)
         for sig in detected:
             active_by_key[(sig.signal_kind, sig.dedup_key)] = sig
+        if row_errors:
+            log.warning(
+                "harm_risk_paging detector had row errors: signal_kind=%s count=%d",
+                signal_kind,
+                len(row_errors),
+            )
+            out["detector_errors"][signal_kind] = "; ".join(
+                dict.fromkeys(row_errors)
+            )
+        else:
+            clean_kinds.append(signal_kind)
 
-    if not succeeded_kinds:
+    load_kinds = sorted(
+        set(clean_kinds) | {sig.signal_kind for sig in active_by_key.values()}
+    )
+    if not load_kinds:
         return out
 
-    # 2. Load currently open episodes for detectors that SUCCEEDED
+    # 2. Load currently open episodes for detectors that succeeded or yielded signals
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -1034,7 +1185,7 @@ def sweep_harm_risk_pages(
             "WHERE tenant_id = %(t)s AND resolved_at IS NULL "
             "  AND signal_kind = ANY(%(kinds)s::text[]) "
             "ORDER BY opened_at, episode_id",
-            {"t": tenant_id, "kinds": succeeded_kinds},
+            {"t": tenant_id, "kinds": load_kinds},
         )
         open_rows = cur.fetchall()
 
@@ -1051,9 +1202,10 @@ def sweep_harm_risk_pages(
             "observation_count": int(obs_cnt),
         }
 
-    # 3. Resolve episodes whose signal cleared (ONLY for succeeded detectors!)
+    # 3. Resolve episodes whose signal cleared (ONLY for cleanly-succeeded detectors!)
+    clean_kinds_set = frozenset(clean_kinds)
     for key, ep in open_by_key.items():
-        if key in active_by_key:
+        if key in active_by_key or ep["signal_kind"] not in clean_kinds_set:
             continue
         with conn.transaction(), conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)

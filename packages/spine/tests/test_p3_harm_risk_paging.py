@@ -33,7 +33,10 @@ import sys
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from unittest.mock import DEFAULT, MagicMock, patch
+
+import psycopg  # noqa: E402
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -56,6 +59,9 @@ class _InMemoryHarmRiskDB:
     def __init__(self, *, session_tenant: str = T1):
         self.closed = False
         self.autocommit = True
+        self.info = SimpleNamespace(
+            transaction_status=psycopg.pq.TransactionStatus.IDLE
+        )
         self.session_tenant = session_tenant
         # Global tables
         self.provider_health: list[tuple[str, datetime | None, list]] = []
@@ -143,7 +149,19 @@ class _FakeCursor:
             return
 
         if "FROM spine.provider_health" in sql_norm:
-            self._rows = sorted(self.db.provider_health, key=lambda r: r[0])
+            rows = sorted(self.db.provider_health, key=lambda r: r[0])
+            if "opened_at IS NOT NULL AS is_open" in sql_norm:
+                out_rows = []
+                for provider, opened_at, outcomes in rows:
+                    is_open = opened_at is not None
+                    if opened_at in ("infinity", "-infinity", "bc"):
+                        safe_opened = None
+                    else:
+                        safe_opened = opened_at
+                    out_rows.append((provider, is_open, safe_opened, outcomes))
+                self._rows = out_rows
+            else:
+                self._rows = rows
             return
 
         if "FROM spine.ai_runs" in sql_norm:
@@ -231,14 +249,16 @@ class _FakeCursor:
             tid = str(params["t"]).lower()
             kind = params["kind"]
             since = params["since"]
-            now = params["now"]
+            now = params.get("now")
             if "paged_at IS NOT NULL" in sql_norm:
+                bounded_upper = "paged_at <= %(now)s" in sql_norm
                 cnt = sum(
                     1 for e in self.db.episodes
                     if e["tenant_id"] == tid
                     and e["signal_kind"] == kind
                     and e["paged_at"] is not None
-                    and since <= e["paged_at"] <= now
+                    and e["paged_at"] >= since
+                    and (not bounded_upper or (now is not None and e["paged_at"] <= now))
                 )
             else:
                 cnt = sum(
@@ -1099,14 +1119,15 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             hrp.HarmRiskPolicy(confidence_collapse_rate=float("inf"))
 
-    def test_cure_p1_7_worker_page_lane_mid_beat_contact_race_clears_unconfigured(self):
-        # sweep_pages saw no contact -> returned unconfigured='oncall_contact';
-        # by the time _page_lane runs harm_risk_paging, contact WAS configured!
+    def test_cure_p1_7_worker_page_lane_mid_beat_contact_race_keeps_unconfigured(self):
+        # sweep_pages saw no contact -> skipped arms 1-3 and returned
+        # unconfigured='oncall_contact'; even if contact appears mid-beat before
+        # harm_risk_paging runs, unconfigured MUST stay set because arms 1-3
+        # were skipped, while harm_risk_pages still fires honestly (P2#2).
         beat_db = _InMemoryHarmRiskDB(session_tenant=T1)
         beat_db.provider_health = [
             ("anthropic", NOW - timedelta(seconds=10), [[False, 25000]] * 4)
         ]
-        # Contact IS present in beat_db so harm_risk_paging succeeds and pages!
         with patch.object(
             worker,
             "sweep_pages",
@@ -1121,7 +1142,7 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             report = worker._page_lane(
                 beat_db, tenant_id=T1, window_at=BUSINESS_HOURS, now=NOW
             )
-        self.assertNotIn("unconfigured", report, report)
+        self.assertEqual(report.get("unconfigured"), "oncall_contact", report)
         self.assertEqual(report.get("harm_risk_pages"), 1, report)
 
     def test_brief_campus_freeze_does_not_page_before_default_grace_window(self):
@@ -1196,6 +1217,204 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
         self.assertIn("harm_risk_times_finite", mig_sql)
         self.assertIn("pg_catalog.isfinite(opened_at)", mig_sql)
         self.assertIn("pg_catalog.isfinite(last_observed_at)", mig_sql)
+
+    def test_r1_f1_worker_beat_runs_any_hour_harm_risk_when_window_at_is_none(self):
+        # F1: when calendar_window is unconfigured (window_at=None), worker.beat
+        # MUST still run any-hour harm-risk detection and deliver the page while
+        # preserving the honest unconfigured disclosure for after-hours arms.
+        beat_db = _InMemoryHarmRiskDB(session_tenant=T1)
+        beat_db.provider_health = [
+            ("anthropic", NOW - timedelta(seconds=20), [[False, 25000]] * 4)
+        ]
+        delivered_pages: list[str] = []
+
+        def fake_deliver(conn, *, tenant_id, wire, now=None, judgment=None):
+            for p in conn.pages:
+                if p["page_id"] not in delivered_pages:
+                    delivered_pages.append(p["page_id"])
+            return {"sent": len(delivered_pages), "accepted": len(delivered_pages),
+                    "refused": 0, "unknown": 0, "escalated": 0, "manual": 0,
+                    "failed": {}}
+
+        with patch.multiple(
+            worker,
+            _handoff=DEFAULT,
+            _expire=DEFAULT,
+            _sweep=DEFAULT,
+            _seal=DEFAULT,
+            _route_ratified=DEFAULT,
+            _draft_work_orders=DEFAULT,
+            sweep_stale=DEFAULT,
+            _appeal_clock=DEFAULT,
+            _record_request_clock=DEFAULT,
+            _mark_beat=DEFAULT,
+            _member_code=DEFAULT,
+        ), patch.object(page_delivery, "beat", side_effect=fake_deliver):
+            report = worker.beat(
+                beat_db, tenant_id=T1, window_at=None, now=NOW
+            )
+
+        self.assertEqual(report["errors"], {}, report)
+        self.assertEqual(
+            report["page"]["unconfigured"],
+            "calendar_window (the page fires after hours)",
+            report["page"],
+        )
+        self.assertEqual(report["page"].get("harm_risk_pages"), 1, report["page"])
+        self.assertEqual(len(beat_db.pages), 1)
+        self.assertEqual(delivered_pages, [beat_db.pages[0]["page_id"]])
+
+        # Quiet campus with window_at=None preserves exact legacy unconfigured dict
+        quiet_db = _InMemoryHarmRiskDB(session_tenant=T1)
+        with patch.multiple(
+            worker,
+            _handoff=DEFAULT,
+            _expire=DEFAULT,
+            _sweep=DEFAULT,
+            _seal=DEFAULT,
+            _route_ratified=DEFAULT,
+            _draft_work_orders=DEFAULT,
+            sweep_stale=DEFAULT,
+            _appeal_clock=DEFAULT,
+            _record_request_clock=DEFAULT,
+            _mark_beat=DEFAULT,
+            _member_code=DEFAULT,
+        ), patch.object(page_delivery, "beat", return_value={}):
+            quiet_rep = worker.beat(
+                quiet_db, tenant_id=T1, window_at=None, now=NOW
+            )
+        self.assertEqual(
+            quiet_rep["page"],
+            {"unconfigured": "calendar_window (the page fires after hours)"},
+        )
+
+    def test_r1_f2_breaker_long_dated_and_poisoned_rows_do_not_silence_anthropic(self):
+        # F2 (a): 60-char provider name produces a 69-char dedup_key (<= 128) cleanly
+        long_provider = "p" * 60
+        sig_long = hrp.evaluate_breaker_open(
+            provider=long_provider,
+            opened_at=NOW - timedelta(seconds=10),
+            outcomes=[[False, 25000]],
+            now=NOW,
+            policy=hrp.HarmRiskPolicy(),
+        )
+        self.assertIsNotNone(sig_long)
+        self.assertEqual(sig_long.dedup_key, f"provider:{long_provider}")
+
+        # F2 (b): dated provider token like fireworks-20261207 is admitted cleanly
+        sig_dated = hrp.evaluate_breaker_open(
+            provider="fireworks-20261207",
+            opened_at=NOW - timedelta(seconds=10),
+            outcomes=[[False, 25000]],
+            now=NOW,
+            policy=hrp.HarmRiskPolicy(),
+        )
+        self.assertIsNotNone(sig_dated)
+        self.assertEqual(sig_dated.metrics["provider"], "fireworks-20261207")
+        # Fake date with invalid month/day is still rejected by PII firewall
+        with self.assertRaises(ValueError):
+            hrp.sanitize_harm_risk_metrics({"provider": "fireworks-20261399"})
+
+        # F2 (c): poisoned infinity/malformed rows in global provider_health MUST
+        # NOT silence healthy sibling provider 'anthropic', and MUST NOT falsely
+        # resolve an already-open breaker episode!
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+        db.provider_health = [
+            ("anthropic", NOW - timedelta(seconds=30), [[False, 25000]] * 4),
+            ("broken-inf", "infinity", [[False, 25000]]),
+            ("bad provider with spaces", NOW - timedelta(seconds=10), [[False, 25000]]),
+            (long_provider, NOW - timedelta(seconds=15), [[False, 25000]]),
+            ("fireworks-20261207", NOW - timedelta(seconds=20), [[False, 25000]]),
+        ]
+        res = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=NOW)
+        self.assertIn(hrp.BREAKER_OPEN, res["detector_errors"])
+        self.assertEqual(res["harm_risk_pages"], 3, res)
+        opened_keys = {e["dedup_key"] for e in db.episodes}
+        self.assertEqual(
+            opened_keys,
+            {"provider:anthropic", f"provider:{long_provider}", "provider:fireworks-20261207"},
+        )
+
+    def test_r1_f3_and_p2_1_cap_and_recall_sql_shapes(self):
+        # F3: _collect_notify_cap_anomaly resolves pending_approval lineage
+        # snapshots (approval_id IS NULL + harm_correction) and notice_active
+        # queued delivery rows.
+        src = pathlib.Path(hrp.__file__).read_text(encoding="utf-8")
+        self.assertIn("LEFT JOIN LATERAL", src)
+        self.assertIn("snap.harm_correction = n.harm_correction", src)
+        self.assertIn("dp.state = 'queued'", src)
+        # P2#1: _collect_notify_dead_letter_surge excludes lawful recalled
+        # notices (withdrawn / rejected).
+        self.assertIn("n.state IN ('withdrawn', 'rejected')", src)
+
+    def test_r1_f4_connection_contract_refuses_non_autocommit_and_intrans(self):
+        # F4: sweep_harm_risk_pages enforces idle autocommit contract
+        db_no_ac = _InMemoryHarmRiskDB(session_tenant=T1)
+        db_no_ac.autocommit = False
+        with self.assertRaises(RuntimeError):
+            hrp.sweep_harm_risk_pages(db_no_ac, tenant_id=T1, now=NOW)
+
+        db_intrans = _InMemoryHarmRiskDB(session_tenant=T1)
+        db_intrans.info = SimpleNamespace(
+            transaction_status=psycopg.pq.TransactionStatus.INTRANS
+        )
+        with self.assertRaises(RuntimeError):
+            hrp.sweep_harm_risk_pages(db_intrans, tenant_id=T1, now=NOW)
+
+        db_closed = _InMemoryHarmRiskDB(session_tenant=T1)
+        db_closed.closed = True
+        with self.assertRaises(RuntimeError):
+            hrp.sweep_harm_risk_pages(db_closed, tenant_id=T1, now=NOW)
+
+    def test_r1_p2_2_worker_page_lane_redacts_raw_exception_text(self):
+        # P2#2: _page_lane must report only exception type name when
+        # sweep_harm_risk_pages raises, never raw DB DETAIL/PII text.
+        beat_db = _InMemoryHarmRiskDB(session_tenant=T1)
+        with patch.object(
+            hrp,
+            "sweep_harm_risk_pages",
+            side_effect=RuntimeError("DETAIL: student@example.edu +12015550171"),
+        ):
+            with self.assertRaises(worker._Partial) as caught:
+                worker._page_lane(
+                    beat_db, tenant_id=T1, window_at=None, now=NOW
+                )
+        self.assertEqual(str(caught.exception), "harm risk: RuntimeError")
+        self.assertNotIn("student@example.edu", str(caught.exception))
+        self.assertNotIn("555", str(caught.exception))
+
+    def test_r1_p2_3_freeze_none_since_fails_closed_and_storm_bound_survives_clock_step_back(self):
+        # P2#3 (a): active freeze with since=None fails closed under default 300s grace
+        default_policy = hrp.HarmRiskPolicy()
+        sigs = hrp.evaluate_notify_send_freeze(
+            global_frozen=True,
+            campus_frozen=True,
+            global_policy_missing=False,
+            global_since=None,
+            campus_since=None,
+            now=NOW,
+            policy=default_policy,
+        )
+        self.assertEqual([s.dedup_key for s in sigs], ["freeze:global", "freeze:campus"])
+
+        # P2#3 (b): NTP clock step-back by 10s must NOT bypass storm_bound!
+        policy = hrp.HarmRiskPolicy(max_pages_per_signal_window=2, storm_window_seconds=3600)
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+        for i in range(2):
+            t_open = NOW + timedelta(minutes=2 * i)
+            db.provider_health = [("anthropic", t_open, [[False, 25000]] * 4)]
+            r = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=t_open, policy=policy)
+            self.assertEqual(r["harm_risk_pages"], 1, (i, r))
+            db.provider_health = [("anthropic", None, [[True, 200]] * 4)]
+            hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=t_open + timedelta(seconds=30), policy=policy)
+
+        # Now clock steps backward 10s before the 2nd episode's paged_at
+        # (t_step_back = NOW + 1m50s, while episode 2 paged_at = NOW + 2m00s)
+        t_step_back = NOW + timedelta(minutes=1, seconds=50)
+        db.provider_health = [("anthropic", t_step_back, [[False, 25000]] * 4)]
+        r_storm = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=t_step_back, policy=policy)
+        self.assertEqual(r_storm["harm_risk_pages"], 0, r_storm)
+        self.assertEqual(r_storm["harm_risk_suppressed"], 1, r_storm)
 
 
 if __name__ == "__main__":

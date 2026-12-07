@@ -32,10 +32,16 @@ from packages.spine.understand.health_store import DbProviderHealth  # noqa: E40
 
 T1 = "00000000-0000-4000-8000-0000000008e1"
 T2 = "00000000-0000-4000-8000-0000000008e2"
+T3 = "00000000-0000-4000-8000-0000000008e3"
+T4 = "00000000-0000-4000-8000-0000000008e4"
 ONCALL_T1 = "warden-kofi"
 ONCALL_T2 = "warden-naomi"
+ONCALL_T3 = "warden-amara"
+ONCALL_T4 = "warden-tariq"
 EP_T1 = "+12015550171"
 EP_T2 = "+12015550172"
+EP_T3 = "+12015550173"
+EP_T4 = "+12015550174"
 RELEASE_REF = "synthetic-campus-ontology/v0"
 BUSINESS_HOURS = lambda _now: "business_hours"  # noqa: E731
 AFTER_HOURS = lambda _now: "after_hours"  # noqa: E731
@@ -65,6 +71,8 @@ class HarmRiskPagingPgTest(unittest.TestCase):
             for tid, slug, name, seat, ep in (
                 (T1, "harm-risk-alpha", "Harm Risk Alpha College", ONCALL_T1, EP_T1),
                 (T2, "harm-risk-beta", "Harm Risk Beta College", ONCALL_T2, EP_T2),
+                (T3, "harm-risk-gamma", "Harm Risk Gamma College", ONCALL_T3, EP_T3),
+                (T4, "harm-risk-delta", "Harm Risk Delta College", ONCALL_T4, EP_T4),
             ):
                 cur.execute(
                     "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
@@ -567,6 +575,316 @@ class HarmRiskPagingPgTest(unittest.TestCase):
                 (T2, hrp.NOTIFY_CAP_ANOMALY),
             )
             self.assertEqual(cur.fetchone()[0], 0)
+
+    # ── 6. Round 1 F1: window_at=None still runs any-hour harm-risk paging ───
+    def test_06_r1_f1_window_at_none_pages_and_delivers_harm_risk(self):
+        self._reset_global_signals()
+        self.addCleanup(self._reset_global_signals)
+
+        health = DbProviderHealth(
+            lambda: psycopg.connect(db_util.DSN, autocommit=True),
+            provider="anthropic",
+        )
+        for _ in range(4):
+            health.record(ok=False, latency_ms=25000)
+        self.assertTrue(health.is_open)
+
+        app3 = self._app_conn(T3)
+        wire = _FakeSmsWire()
+        t1 = self._db_now()
+
+        # Beat with window_at=None MUST still page & deliver harm-risk while
+        # preserving the honest calendar_window unconfigured disclosure.
+        rep = worker.beat(app3, tenant_id=T3, adapter=wire, window_at=None, now=t1)
+        self.assertNotIn("page", rep["errors"], rep["errors"])
+        self.assertNotIn("page_delivery", rep["errors"], rep["errors"])
+        self.assertEqual(
+            rep["page"].get("unconfigured"),
+            "calendar_window (the page fires after hours)",
+            rep["page"],
+        )
+        self.assertEqual(rep["page"].get("harm_risk_pages"), 1, rep["page"])
+        self.assertGreaterEqual(len(wire.sent), 1, wire.sent)
+        self.assertEqual(wire.sent[0][0], EP_T3)
+
+        # Close breaker -> resolves cleanly, and next quiet beat with
+        # window_at=None reports exact legacy unconfigured dict.
+        for _ in range(10):
+            health.record(ok=True, latency_ms=200)
+        rep_clear = worker.beat(
+            app3,
+            tenant_id=T3,
+            adapter=wire,
+            window_at=None,
+            now=t1 + timedelta(minutes=1),
+        )
+        self.assertEqual(rep_clear["page"].get("harm_risk_resolved"), 1, rep_clear["page"])
+        rep_quiet = worker.beat(
+            app3,
+            tenant_id=T3,
+            adapter=wire,
+            window_at=None,
+            now=t1 + timedelta(minutes=2),
+        )
+        self.assertEqual(
+            rep_quiet["page"],
+            {"unconfigured": "calendar_window (the page fires after hours)"},
+        )
+
+    # ── 7. Round 1 F2: poisoned global provider_health rows never silence ────
+    def test_07_r1_f2_poisoned_provider_health_rows_never_silence_anthropic(self):
+        self._reset_global_signals()
+        self.addCleanup(self._reset_global_signals)
+
+        app3 = self._app_conn(T3)
+        now = self._db_now()
+        long_provider = "p" * 60
+        dated_provider = "fireworks-20261207"
+
+        with self.admin.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.provider_health (provider, opened_at, outcomes) VALUES "
+                "('anthropic', %s, '[[false,25000]]'::jsonb), "
+                "(%s, %s, '[[false,25000]]'::jsonb), "
+                "(%s, %s, '[[false,25000]]'::jsonb), "
+                "('poison-inf', 'infinity'::timestamptz, '[[false,25000]]'::jsonb), "
+                "('poison bad token', %s, '[[false,25000]]'::jsonb)",
+                (
+                    now - timedelta(seconds=30),
+                    long_provider,
+                    now - timedelta(seconds=20),
+                    dated_provider,
+                    now - timedelta(seconds=15),
+                    now - timedelta(seconds=10),
+                ),
+            )
+
+        res = hrp.sweep_harm_risk_pages(app3, tenant_id=T3, now=now)
+        self.assertIn(hrp.BREAKER_OPEN, res["detector_errors"], res)
+        self.assertEqual(res["harm_risk_pages"], 3, res)
+
+        with app3.cursor() as cur:
+            cur.execute(
+                "SELECT dedup_key FROM spine.harm_risk_episodes "
+                "WHERE tenant_id = %s AND signal_kind = %s AND resolved_at IS NULL",
+                (T3, hrp.BREAKER_OPEN),
+            )
+            keys = {r[0] for r in cur.fetchall()}
+        self.assertEqual(
+            keys,
+            {
+                "provider:anthropic",
+                f"provider:{long_provider}",
+                f"provider:{dated_provider}",
+            },
+        )
+
+        # Cleanup global provider_health and resolve episodes cleanly
+        self._reset_global_signals()
+        res_clear = hrp.sweep_harm_risk_pages(
+            app3, tenant_id=T3, now=now + timedelta(minutes=1)
+        )
+        self.assertEqual(res_clear["harm_risk_resolved"], 3, res_clear)
+
+    # ── 8. Round 1 F3 & P2#1: pending_approval, notice_active queued, recalls
+    def test_08_r1_f3_cap_pending_and_active_queued_and_p2_1_lawful_recalls(self):
+        self._reset_global_signals()
+        app4 = self._app_conn(T4)
+        now = self._db_now()
+
+        # (a) P2#1: 3 lawful recalled notices (withdrawn/rejected) with
+        # dead_letter outbox items MUST NOT trigger notify_dead_letter_surge!
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T4,))
+            for recall_state in ("withdrawn", "withdrawn", "rejected"):
+                c_id = self._new_card(T4)
+                cur.execute(
+                    "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx) "
+                    "VALUES (%s, %s, 1)",
+                    (T4, c_id),
+                )
+                cur.execute(
+                    "INSERT INTO spine.notices ("
+                    "  tenant_id, card_id, audience_idx, state, owner_ref, urgency"
+                    ") VALUES (%s, %s, 1, %s, 'ops-lead', 'routine') RETURNING notice_id",
+                    (T4, c_id, recall_state),
+                )
+                n_id = str(cur.fetchone()[0])
+                cur.execute(
+                    "INSERT INTO spine.outbox ("
+                    "  tenant_id, side_effect_type, payload_ref, state, "
+                    "  attempt_count, dead_lettered_at"
+                    ") VALUES (%s, 'notice.dispatch', %s::jsonb, 'dead_letter', 1, %s)",
+                    (T4, json.dumps({"notice_id": n_id}), now - timedelta(seconds=10)),
+                )
+
+        res_recalls = hrp.sweep_harm_risk_pages(app4, tenant_id=T4, now=now)
+        self.assertEqual(res_recalls["harm_risk_pages"], 0, res_recalls)
+
+        # (b) F3 part 1: pending_approval urgent notice (approval_id IS NULL)
+        # over blast_radius_cap (300 > 150) resolved via lineage snapshot!
+        card_pa = self._new_card(T4)
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T4,))
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx) "
+                "VALUES (%s, %s, 1)",
+                (T4, card_pa),
+            )
+            cur.execute(
+                "INSERT INTO spine.impact_snapshots ("
+                "  tenant_id, card_id, criteria_version, graph_release_ref, "
+                "  memberships_digest, threshold_versions, recipient_count, harm_correction"
+                ") VALUES (%s, %s, 'v1', %s, '\\x05'::bytea, '{}'::jsonb, 300, false)",
+                (T4, card_pa, RELEASE_REF),
+            )
+            cur.execute(
+                "INSERT INTO spine.notices ("
+                "  tenant_id, card_id, audience_idx, state, owner_ref, "
+                "  approval_id, urgency, safety_adjacent, harm_correction"
+                ") VALUES (%s, %s, 1, 'pending_approval', 'ops-lead', "
+                "NULL, 'urgent', true, false) RETURNING notice_id",
+                (T4, card_pa),
+            )
+            pa_notice_id = str(cur.fetchone()[0])
+
+        res_pa = hrp.sweep_harm_risk_pages(
+            app4, tenant_id=T4, now=now + timedelta(seconds=10)
+        )
+        self.assertEqual(res_pa["harm_risk_pages"], 1, res_pa)
+        with app4.cursor() as cur:
+            cur.execute(
+                "SELECT metrics FROM spine.harm_risk_episodes "
+                "WHERE tenant_id = %s AND signal_kind = %s AND resolved_at IS NULL",
+                (T4, hrp.NOTIFY_CAP_ANOMALY),
+            )
+            pa_metrics = cur.fetchone()[0]
+        self.assertEqual(pa_metrics["over_cap_urgent_notices"], 1)
+        self.assertEqual(pa_metrics["max_blocked_audience"], 300)
+
+        # Withdraw pending_approval notice -> episode resolves cleanly
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T4,))
+            cur.execute(
+                "UPDATE spine.notices SET state = 'withdrawn' "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (T4, pa_notice_id),
+            )
+        res_pa_clear = hrp.sweep_harm_risk_pages(
+            app4, tenant_id=T4, now=now + timedelta(seconds=20)
+        )
+        self.assertEqual(res_pa_clear["harm_risk_resolved"], 1, res_pa_clear)
+
+        # (c) F3 part 2: notice_active urgent notice over cap (320 > 150) with
+        # a queued delivery_projections row triggers notify_cap_anomaly!
+        card_act = self._new_card(T4)
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T4,))
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx) "
+                "VALUES (%s, %s, 1)",
+                (T4, card_act),
+            )
+            cur.execute(
+                "INSERT INTO spine.impact_snapshots ("
+                "  tenant_id, card_id, criteria_version, graph_release_ref, "
+                "  memberships_digest, threshold_versions, recipient_count"
+                ") VALUES (%s, %s, 'v1', %s, '\\x06'::bytea, '{}'::jsonb, 320) "
+                "RETURNING snapshot_id",
+                (T4, card_act, RELEASE_REF),
+            )
+            snap_act = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.approvals ("
+                "  tenant_id, card_id, approver_ref, reason, rendering_hash, artifact"
+                ") VALUES (%s, %s, 'ops-lead', 'active notice cap witness', "
+                "'\\x07'::bytea, %s::jsonb) RETURNING approval_id",
+                (T4, card_act, json.dumps({"snapshot_id": snap_act})),
+            )
+            appr_act = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.notices ("
+                "  tenant_id, card_id, audience_idx, state, owner_ref, "
+                "  approval_id, expiry, urgency, safety_adjacent"
+                ") VALUES (%s, %s, 1, 'notice_active', 'ops-lead', %s, "
+                "%s, 'urgent', true) RETURNING notice_id",
+                (T4, card_act, appr_act, now + timedelta(hours=2)),
+            )
+            act_notice_id = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.delivery_projections ("
+                "  tenant_id, notice_id, recipient_ref, channel, state, updated_at"
+                ") VALUES (%s, %s, 'member-fictional-04', 'email', 'queued', %s)",
+                (T4, act_notice_id, now),
+            )
+
+        res_act = hrp.sweep_harm_risk_pages(
+            app4, tenant_id=T4, now=now + timedelta(seconds=30)
+        )
+        self.assertEqual(res_act["harm_risk_pages"], 1, res_act)
+        with app4.cursor() as cur:
+            cur.execute(
+                "SELECT metrics FROM spine.harm_risk_episodes "
+                "WHERE tenant_id = %s AND signal_kind = %s AND resolved_at IS NULL",
+                (T4, hrp.NOTIFY_CAP_ANOMALY),
+            )
+            act_metrics = cur.fetchone()[0]
+        self.assertEqual(act_metrics["max_blocked_audience"], 320)
+
+    # ── 9. Round 1 F4 & P2#3: connection contract & NTP clock step-back ─────
+    def test_09_r1_f4_connection_contract_and_p2_3_storm_clock_step_back(self):
+        self._reset_global_signals()
+        self.addCleanup(self._reset_global_signals)
+
+        # F4 (a): autocommit=False refused loudly before running detectors
+        no_ac = psycopg.connect(db_util.DSN, autocommit=False)
+        self.addCleanup(no_ac.close)
+        no_ac.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+        no_ac.execute("SET ROLE spine_app")
+        no_ac.commit()
+        with self.assertRaises(RuntimeError):
+            hrp.sweep_harm_risk_pages(no_ac, tenant_id=T3, now=self._db_now())
+
+        # F4 (b): autocommit=True inside an open transaction (INTRANS) refused
+        app3 = self._app_conn(T3)
+        with app3.transaction():
+            with self.assertRaises(RuntimeError):
+                hrp.sweep_harm_risk_pages(app3, tenant_id=T3, now=self._db_now())
+
+        # P2#3: NTP clock step-back does not bypass storm bound on PG18
+        # (use T4, which has 0 prior breaker_open pages in this storm window)
+        app4 = self._app_conn(T4)
+        now = self._db_now()
+        policy = hrp.HarmRiskPolicy(
+            max_pages_per_signal_window=1, storm_window_seconds=3600
+        )
+        with self.admin.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.provider_health (provider, opened_at, outcomes) "
+                "VALUES ('storm-prov', %s, '[[false,25000]]'::jsonb)",
+                (now,),
+            )
+        r1 = hrp.sweep_harm_risk_pages(app4, tenant_id=T4, now=now, policy=policy)
+        self.assertEqual(r1["harm_risk_pages"], 1, r1)
+
+        with self.admin.cursor() as cur:
+            cur.execute("DELETE FROM spine.provider_health")
+        r_res = hrp.sweep_harm_risk_pages(
+            app4, tenant_id=T4, now=now + timedelta(seconds=30), policy=policy
+        )
+        self.assertEqual(r_res["harm_risk_resolved"], 1, r_res)
+
+        with self.admin.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.provider_health (provider, opened_at, outcomes) "
+                "VALUES ('storm-prov', %s, '[[false,25000]]'::jsonb)",
+                (now - timedelta(seconds=10),),
+            )
+        r_step = hrp.sweep_harm_risk_pages(
+            app4, tenant_id=T4, now=now - timedelta(seconds=10), policy=policy
+        )
+        self.assertEqual(r_step["harm_risk_pages"], 0, r_step)
+        self.assertEqual(r_step["harm_risk_suppressed"], 1, r_step)
 
 
 if __name__ == "__main__":

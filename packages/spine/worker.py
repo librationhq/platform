@@ -1473,22 +1473,17 @@ def _appeal_clock(conn, *, tenant_id: str) -> dict:
 def _page_lane(conn, *, tenant_id: str, window_at, now=None) -> dict:
     """The page organ: `sweep_pages`, whose arms are each guarded (round two
     of #528), with its partial report kept beside the arms' errors. When the
-    campus has no `oncall_contacts` row, harm-risk triggers still evaluate so
-    unconfigured harm-risk episodes are recorded durably rather than dropped."""
+    campus has no `calendar_window` (`window_at is None`) or no
+    `oncall_contacts` row, any-hour harm-risk triggers still evaluate so
+    harm-risk episodes are recorded and paged rather than silently dropped,
+    while the honest `unconfigured` disclosure for skipped arms is preserved."""
     from packages.spine.paging import PageLanePartial  # ponytail: local; the import block is a hot file
     from packages.spine.harm_risk_paging import sweep_harm_risk_pages
-    report, lane_error = None, None
-    try:
-        report = sweep_pages(conn, tenant_id=tenant_id, window_at=window_at,
-                             now=now)
-    except PageLanePartial as exc:
-        report, lane_error = exc.report, str(exc)
-    if report is not None and report.get("unconfigured") == "oncall_contact":
+
+    def _run_harm_risk(report: dict, lane_error: str | None) -> str | None:
         moment = now if now is not None else datetime.now(timezone.utc)
         try:
             hr = sweep_harm_risk_pages(conn, tenant_id=tenant_id, now=moment)
-            if hr.get("unconfigured") is None:
-                report.pop("unconfigured", None)
             if hr["harm_risk_pages"]:
                 report["harm_risk_pages"] = hr["harm_risk_pages"]
             if hr["harm_risk_resolved"]:
@@ -1504,8 +1499,30 @@ def _page_lane(conn, *, tenant_id: str, window_at, now=None) -> dict:
                     f"{k}: {v}" for k, v in sorted(hr["detector_errors"].items()))
                 lane_error = hr_err if lane_error is None else f"{lane_error}; {hr_err}"
         except Exception as exc:  # noqa: BLE001 — isolated harm-risk sweep
-            hr_err = f"harm risk: {type(exc).__name__}: {exc}"
+            # Type name only (never raw DB DETAIL/PII text)
+            hr_err = f"harm risk: {type(exc).__name__}"
             lane_error = hr_err if lane_error is None else f"{lane_error}; {hr_err}"
+        return lane_error
+
+    if window_at is None:
+        report: dict = {
+            "unconfigured": "calendar_window (the page fires after hours)"
+        }
+        lane_error = _run_harm_risk(report, None)
+        if lane_error is not None:
+            raise _Partial(report, lane_error)
+        return report
+
+    report, lane_error = None, None
+    try:
+        report = sweep_pages(conn, tenant_id=tenant_id, window_at=window_at,
+                             now=now)
+    except PageLanePartial as exc:
+        report, lane_error = exc.report, str(exc)
+    if report is not None and report.get("unconfigured") == "oncall_contact":
+        # Keep report["unconfigured"] = "oncall_contact" intact because
+        # sweep_pages already skipped arms 1-3, while still running harm-risk.
+        lane_error = _run_harm_risk(report, lane_error)
     if lane_error is not None:
         raise _Partial(report, lane_error)
     return report
@@ -2297,14 +2314,12 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # AFTER the stale organ, deliberately: the breaches it pages are the
     # tasks that organ just opened, so paging before sweeping would
     # always run one beat behind the clock it serves. The window seam
-    # gates only the SENDING arms (after hours); the stale-page arm
-    # inside runs window-blind. An unconfigured window skips the organ
-    # whole — a campus that cannot say "after hours" cannot lawfully
-    # page on it.
+    # gates only the after-hours arms inside `_page_lane`; any-hour
+    # harm-risk triggers still run when `window_at is None` while keeping
+    # the honest `unconfigured` disclosure for after-hours paging.
     organ("page",
           lambda: _page_lane(conn, tenant_id=tenant_id,
-                             window_at=window_at, now=now),
-          window_at, "calendar_window (the page fires after hours)")
+                             window_at=window_at, now=now))
     # ── organ 11: page delivery (PG-1) ── AFTER the page lane, so a page
     # organ 8 wrote on this beat is delivered on this beat. No seam gate at
     # the organ: `page_delivery.beat` reports the missing SMS seam itself.
