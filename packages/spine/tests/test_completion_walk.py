@@ -313,6 +313,26 @@ def page_words(html):
     return reader.texts
 
 
+class _AllText(HTMLParser):
+    """Every visible text run in a served HTML document (title included)."""
+
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+
+    def handle_data(self, data):
+        text = " ".join(data.split())
+        if text:
+            self.parts.append(text)
+
+
+def document_text(html):
+    reader = _AllText()
+    reader.feed(html)
+    reader.close()
+    return " ".join(reader.parts)
+
+
 def _chain(exc):
     """An error, the errors it groups, and their causes, in order."""
     seen, todo = [], [exc]
@@ -374,7 +394,8 @@ STEPS = {
         "other failure of the read fails the step"),
     "test_15_a_stranger_cannot_reach_her_report": (
         "R1", "refusal: a stranger with no receipt, and with another "
-        "campus's receipt over her report, gets the one refused page and "
+        "campus's receipt over her report, gets the one refused page "
+        "(carrying only what the walk holds a refusal may show) and "
         "writes no contest; another report's receipt opens that report's "
         "page, never hers"),
     "test_16_no_session_a_forged_session_and_another_campus_are_refused": (
@@ -529,11 +550,12 @@ STEPS = {
         "step FAILED"),
     "test_87_the_answer_to_her_contest_is_true_of_what_she_contested": (
         "4c", "appeal: the seat the product routed her contest to answers it "
-        "(today's only answers speak of a notice); her page, as served, "
-        "shows an answer, and the answer says nothing about a notice she "
-        "never contested. This step cannot flip on #635's landing alone: "
-        "the change that lands #635 must have it give one of the answers "
-        "#635 defines for a contested handling"),
+        "(today's only answers speak of a notice); outside #635's mark, her "
+        "page, as served, shows the answer the seat gave; inside it, the "
+        "answer says nothing about a notice she never contested. This step "
+        "cannot flip on #635's landing alone: the change that lands #635 "
+        "must have it give one of the answers #635 defines for a contested "
+        "handling"),
     "test_88_a_second_contest_is_filed_and_listed": (
         "4b.1", "appeal: the witness contests card B's handling through her "
         "receipt page; every seat the routing order names, and the "
@@ -1457,6 +1479,22 @@ class CompletionWalk(unittest.TestCase):
         self.addCleanup(stranger.close)
         nowhere = stranger.get("/r/" + "A" * 43)
         self.assertEqual(nowhere.status_code, 404)
+        # the walk holds in its own words what a refused page may show (#812),
+        # so a refusal carrying her report's status is never compared only
+        # with the product's own refused page
+        self.assertEqual(page_words(nowhere.text), case.REFUSED_WORDS,
+                         "the refused page shows words outside what a "
+                         "refusal may show")
+        self.assertEqual(document_text(nowhere.text),
+                         " ".join([case.REFUSED_TITLE, *case.REFUSED_WORDS]),
+                         "the refused page carries text outside what a "
+                         "refusal may show")
+        self.assertNotIn("<form", nowhere.text.lower(),
+                         "the refused page offers a form")
+        for secret in (report, receipt, case.PLACE, case.AFTER_HOURS_ROLE,
+                       case.MEMBER):
+            self.assertNotIn(secret, nowhere.text,
+                             "the refused page carries her report's details")
         self.drafted(nowhere.text)
         for guess in (report, door.token(case.OTHER_TENANT, report)):
             r = stranger.get(f"/r/{guess}")
@@ -2379,8 +2417,8 @@ class CompletionWalk(unittest.TestCase):
         (Pins today's answer route and today's word `covered`, given by the
         seat the product routed her contest to; #635 names the answers a
         seat may give to a contested handling, and its change gives one of
-        them here. Before the promise, her page must show that an answer was
-        given: that is checked loudly, outside the mark.)
+        them here. Before the promise, her page must show the answer the
+        seat gave: that is checked loudly, outside the mark.)
         EXPECTED_FAILURE_PATH: packages/spine/appeal.py
         EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
         """
@@ -2391,10 +2429,21 @@ class CompletionWalk(unittest.TestCase):
             json={"outcome": "covered",
                   "reason": "the desk reopened the work at the west door"})
         self.assertEqual(answer.status_code, 200, answer.text)
+        self.assertEqual(answer.json(), {"appeal_id": appeal_id,
+                                         "outcome": "covered",
+                                         "answered_by": holder})
         said = self.page(receipt)
         [contest] = [p for p in said if p.startswith(case.DRAFT_HELD)]
         self.assertIn(case.DRAFT_ANSWERED_LEAD, contest,
                       "her page does not show the answer given")
+        # OUTSIDE THE PROMISE (#812): her page must show the answer the seat
+        # actually gave ("covered"), not another outcome; #635 owns only
+        # that today's answer speaks of a notice she never contested.
+        shown = (f"{case.DRAFT_HELD} {case.DRAFT_ANSWERED_COVERED} "
+                 f"{case.DRAFT_ABOUT_A_NOTICE[0]} {case.DRAFT_MARK}")
+        self.assertEqual(contest, shown,
+                         f"her page does not show the answer the seat gave: "
+                         f"{contest!r}")
         about_a_notice = [s for s in case.DRAFT_ABOUT_A_NOTICE
                           if s in contest] + (
             ["the word 'notice'"] if "notice" in contest.lower() else [])
