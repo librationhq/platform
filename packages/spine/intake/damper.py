@@ -76,9 +76,7 @@ from datetime import datetime
 
 import psycopg
 
-from packages.spine.intake.intake import (
-    PRIORITY_ORDER, _MAX_DEFERRAL_SECONDS, _iso_timestamp, engages,
-    intake_report)
+from packages.spine.intake.intake import PRIORITY_ORDER, engages, intake_report
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -125,6 +123,11 @@ THROTTLE_CAUSE_BURST = "burst_collapse"
 THROTTLE_CAUSE_CAP = "channel_cap"
 THROTTLE_CAUSES = frozenset({THROTTLE_CAUSE_BURST, THROTTLE_CAUSE_CAP})
 _MAX_THROTTLE_LOG_LIMIT = 10000
+_MAX_DEFERRAL_SECONDS = 86400 * 365
+_STRICT_ISO_TS = re.compile(
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}"
+    r"(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})\Z"
+)
 
 _PUNCT_EDGE = re.compile(r"^\W+|\W+$", re.UNICODE)
 _SPACE = re.compile(r"\s+")
@@ -606,7 +609,7 @@ _ADMISSION_COUNT_SQL = (
 # freezes every other channel's queue. Nine cures oscillated between
 # those horns before the axis was fixed here instead.
 _CLAIM_SQL = (
-    "SELECT overflow_id, payload, priority, enqueued_at, not_before "
+    "SELECT overflow_id, payload, priority, enqueued_at "
     "FROM spine.intake_overflow "
     "WHERE tenant_id = %s AND source_channel = %s AND " + ACTIVE + " "
     "AND (not_before IS NULL OR not_before <= now()) "
@@ -884,6 +887,47 @@ def headroom(conn, *, tenant_id: str, source_channel: str) -> int:
     return ADMISSION["unverified_per_window"] - landed
 
 
+def _canonical_tenant_id(tenant_id: str) -> str:
+    """Normalise UUID tenant ids to canonical lowercase so advisory lock keys
+    and SQL parameters treat uppercase and lowercase UUID spellings identically."""
+    try:
+        return str(uuid.UUID(str(tenant_id)))
+    except (ValueError, AttributeError, TypeError):
+        return str(tenant_id)
+
+
+def _iso_timestamp(value, *, field: str) -> str:
+    if isinstance(value, datetime):
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError(
+                f"throttle.{field} must be a timezone-aware timestamp"
+            )
+        return value.isoformat()
+    if isinstance(value, str):
+        if any(ord(c) < 32 or ord(c) == 127 for c in value):
+            raise ValueError(
+                f"throttle.{field} must not contain control characters"
+            )
+        if not _STRICT_ISO_TS.match(value):
+            raise ValueError(
+                f"throttle.{field} must be a strict timezone-aware ISO-8601 timestamp"
+            )
+        try:
+            parsed = datetime.fromisoformat(value)
+        except ValueError:
+            raise ValueError(
+                f"throttle.{field} must be a strict timezone-aware ISO-8601 timestamp"
+            ) from None
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError(
+                f"throttle.{field} must be a timezone-aware timestamp"
+            )
+        return parsed.isoformat()
+    raise ValueError(
+        f"throttle.{field} must be a timezone-aware datetime or strict ISO-8601 string"
+    )
+
+
 def _build_throttle_payload(*, cause: str, channel: str, priority_lane: str,
                             deferred: bool, deferral_seconds: int,
                             window_seconds: int, overflow_id,
@@ -910,9 +954,9 @@ def _build_throttle_payload(*, cause: str, channel: str, priority_lane: str,
         raise ValueError(
             f"deferral_seconds must be an int in 0..{_MAX_DEFERRAL_SECONDS}"
         )
-    if deferred and deferral_seconds <= 0:
+    if deferred and (deferral_seconds <= 0 or not_before is None):
         raise ValueError(
-            "deferral_seconds must be strictly positive when deferred is True"
+            "deferral_seconds must be strictly positive and not_before must be set when deferred is True"
         )
     if not deferred and (deferral_seconds != 0 or not_before is not None):
         raise ValueError(
@@ -925,6 +969,12 @@ def _build_throttle_payload(*, cause: str, channel: str, priority_lane: str,
         raise ValueError(
             f"window_seconds must be an int in 1..{_MAX_DEFERRAL_SECONDS}"
         )
+    if overflow_id is None:
+        raise ValueError("overflow_id must be a valid UUID")
+    try:
+        canonical_oid = str(uuid.UUID(str(overflow_id)))
+    except (TypeError, ValueError, AttributeError):
+        raise ValueError("overflow_id must be a valid UUID") from None
     return {
         "scope": THROTTLE_EVENT_SCOPE,
         "window": window_seconds,
@@ -933,7 +983,7 @@ def _build_throttle_payload(*, cause: str, channel: str, priority_lane: str,
         "priority_lane": priority_lane,
         "deferred": deferred,
         "deferral_seconds": deferral_seconds,
-        "overflow_id": str(uuid.UUID(str(overflow_id))),
+        "overflow_id": canonical_oid,
         "not_before": (_iso_timestamp(not_before, field="not_before")
                        if not_before is not None else None),
         "throttled_at": (_iso_timestamp(throttled_at, field="throttled_at")
@@ -958,6 +1008,7 @@ def read_throttle_log(conn, *, tenant_id: str, limit: int = 100) -> list[dict]:
         )
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        tenant_id = _canonical_tenant_id(tenant_id)
         cur.execute(
             "SELECT e.event_id::text AS id, e.seq, NULL::bigint AS staging_seq, "
             "true AS sealed, e.recorded_at, e.payload "
@@ -1074,6 +1125,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            tenant_id = _canonical_tenant_id(tenant_id)
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                         (f"{tenant_id}:{source_channel}",))
 
@@ -1216,18 +1268,6 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
             "content_text": content_text, "provenance": provenance,
             "occurred_at": occurred_at.isoformat() if hasattr(
                 occurred_at, "isoformat") else occurred_at,
-            # Transient non-PII throttle metadata carried while active so
-            # `_drain_locked` seals it onto `report.received`; `_FINISH_SQL`
-            # scrubs `intake_overflow.payload` down to `source_channel` on
-            # drain (ruling 160 / PR #2366).
-            "throttle": {
-                "cause": throttle_cause,
-                "channel": source_channel,
-                "priority_lane": priority,
-                "deferred": deferred,
-                "deferral_seconds": deferral_seconds,
-                "window": window_seconds,
-            },
         }
         # #485: the id her report will be filed under, fixed now (see the
         # docstring). Only a fresh web filing reserves one and keys its row
@@ -1340,7 +1380,7 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                 if row is None:
                     claimed["empty"] = True
                 else:
-                    overflow_id, payload, priority, queued_at, not_before = row
+                    overflow_id, payload, priority, queued_at = row
                     claimed["id"] = overflow_id
                     claimed["payload"] = payload
                     if "appeal" in payload:
@@ -1349,16 +1389,6 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                         out = _open_queued_appeal(conn, tenant_id, payload,
                                                   queued_at)
                     else:
-                        throttle_meta = payload.get("throttle")
-                        throttle_for_seal = (
-                            {
-                                **throttle_meta,
-                                "overflow_id": str(overflow_id),
-                                "throttled_at": queued_at,
-                                "not_before": not_before,
-                            }
-                            if isinstance(throttle_meta, dict) else None
-                        )
                         out = intake_report(
                             conn, tenant_id=tenant_id,
                             source_channel=payload["source_channel"],
@@ -1400,8 +1430,7 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                             intake_priority=priority,
                             # #485: the id the row reserved when it was
                             # queued; a row queued before then has none.
-                            report_id=payload.get("queued_report_id"),
-                            throttle=throttle_for_seal)
+                            report_id=payload.get("queued_report_id"))
                     with conn.cursor() as cur:
                         # census W1 — MARKED AND SCRUBBED, never deleted
                         # (ruling 160), in the same transaction as the

@@ -5,9 +5,7 @@
 # content itself lives in the domain row (per-column person-content
 # handling hardens at its own slices).
 from datetime import datetime, timezone
-import re
 from typing import Any
-import uuid
 
 from packages.spine.intake.tripwire import (
     RESERVED_WORD_VERSION, TRIPWIRE_VERSION, reserved_word_hit, tripwire_hit)
@@ -38,101 +36,6 @@ PRIORITY_ORDER = ("tripwire_lexicon", "lep_low_confidence", "normal")
 #: The one channel ruling 127 reaches: a text. The web has its own floor
 #: (the rendered deflection and the tripwire).
 RESERVED_WORD_CHANNEL = "member_sms"
-
-#: Structural damper throttle causes recorded on drained `report.received`
-#: events (founder ruling 165, issue #2368).
-_THROTTLE_CAUSES = frozenset({"burst_collapse", "channel_cap"})
-_MAX_DEFERRAL_SECONDS = 86400 * 365
-_STRICT_ISO_TS = re.compile(
-    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}"
-    r"(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})\Z"
-)
-
-
-def _iso_timestamp(value, *, field: str) -> str:
-    if isinstance(value, datetime):
-        if value.tzinfo is None or value.utcoffset() is None:
-            raise ValueError(
-                f"throttle.{field} must be a timezone-aware timestamp"
-            )
-        return value.isoformat()
-    if isinstance(value, str):
-        if any(ord(c) < 32 or ord(c) == 127 for c in value):
-            raise ValueError(
-                f"throttle.{field} must not contain control characters"
-            )
-        if not _STRICT_ISO_TS.match(value):
-            raise ValueError(
-                f"throttle.{field} must be a strict timezone-aware ISO-8601 timestamp"
-            )
-        try:
-            parsed = datetime.fromisoformat(value)
-        except ValueError:
-            raise ValueError(
-                f"throttle.{field} must be a strict timezone-aware ISO-8601 timestamp"
-            ) from None
-        if parsed.tzinfo is None or parsed.utcoffset() is None:
-            raise ValueError(
-                f"throttle.{field} must be a timezone-aware timestamp"
-            )
-        return parsed.isoformat()
-    raise ValueError(
-        f"throttle.{field} must be a timezone-aware datetime or strict ISO-8601 string"
-    )
-
-
-def _normalize_throttle(throttle: Any, *, source_channel: str,
-                        default_priority: str) -> dict[str, Any]:
-    """Validate and allowlist non-PII damper throttle metadata for sealing
-    onto `report.received` (Ruling 165, issue #2368). Extra keys are never
-    copied into the proof chain."""
-    if not isinstance(throttle, dict):
-        raise ValueError("throttle metadata must be a mapping")
-    cause = throttle.get("cause")
-    if cause not in _THROTTLE_CAUSES:
-        raise ValueError(f"unknown throttle cause {cause!r}")
-    deferred = throttle.get("deferred")
-    if not isinstance(deferred, bool):
-        raise ValueError("throttle.deferred must be a bool")
-    deferral_seconds = throttle.get("deferral_seconds")
-    if (not isinstance(deferral_seconds, int)
-            or isinstance(deferral_seconds, bool)
-            or deferral_seconds < 0
-            or deferral_seconds > _MAX_DEFERRAL_SECONDS):
-        raise ValueError(
-            f"throttle.deferral_seconds must be an int in 0..{_MAX_DEFERRAL_SECONDS}"
-        )
-    not_before_raw = throttle.get("not_before")
-    if deferred and deferral_seconds <= 0:
-        raise ValueError(
-            "throttle.deferral_seconds must be strictly positive when deferred is True"
-        )
-    if not deferred and (deferral_seconds != 0 or not_before_raw is not None):
-        raise ValueError(
-            "throttle.deferral_seconds must be 0 and not_before must be None when deferred is False"
-        )
-    priority_lane = throttle.get("priority_lane", default_priority)
-    if priority_lane not in PRIORITY_ORDER:
-        raise ValueError(f"unknown throttle priority_lane {priority_lane!r}")
-    record: dict[str, Any] = {
-        "cause": cause,
-        "channel": source_channel,
-        "priority_lane": priority_lane,
-        "deferred": deferred,
-        "deferral_seconds": deferral_seconds,
-    }
-    if throttle.get("overflow_id") is not None:
-        try:
-            record["overflow_id"] = str(uuid.UUID(str(throttle["overflow_id"])))
-        except (TypeError, ValueError, AttributeError):
-            raise ValueError("throttle.overflow_id must be a valid UUID") from None
-    if not_before_raw is not None:
-        record["not_before"] = _iso_timestamp(
-            not_before_raw, field="not_before")
-    if throttle.get("throttled_at") is not None:
-        record["throttled_at"] = _iso_timestamp(
-            throttle["throttled_at"], field="throttled_at")
-    return record
 
 
 def _verdicts(content_text: str | None,
@@ -165,8 +68,7 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
                   content_text: str | None, provenance: dict[str, Any],
                   intake_priority: str,
                   occurred_at=None, arrived_at=None,
-                  report_id=None,
-                  throttle: dict[str, Any] | None = None) -> dict[str, str]:
+                  report_id=None) -> dict[str, str]:
     # `report_id` (#485): the id a queued web report reserved when the damper
     # queued it, passed by the drain and by a re-admission so the report is
     # filed under it. Every other caller passes none and the database picks.
@@ -268,14 +170,6 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
     # tripwire or, on a text, a reserved word — so a text queued `normal`
     # before the rule landed drains into the emergency lane beside its
     # `engaged` overlay, never last (witnessed: `test_sms_inbound` W5).
-    throttle_record = (
-        _normalize_throttle(
-            throttle,
-            source_channel=source_channel,
-            default_priority=intake_priority,
-        )
-        if throttle is not None else None
-    )
     if held and intake_priority != "tripwire_lexicon":
         intake_priority = "tripwire_lexicon"
     payload = {
@@ -288,8 +182,6 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
         # columns ("actor is never nullable" — §5.7 store physics).
         "_actor": {"type": "human", "ref": reporter_ref or "anonymous"},
     }
-    if throttle_record is not None:
-        payload["throttle"] = throttle_record
     if source_channel == RESERVED_WORD_CHANNEL:
         # Why a text was held, as the tripwire's verdict is sealed: a
         # version and a boolean, never the word.

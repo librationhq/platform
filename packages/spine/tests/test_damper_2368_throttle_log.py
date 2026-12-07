@@ -1,9 +1,8 @@
 """Issue #2368 · Ruling 165 durable throttle logging for `intake/damper.py`.
 
 Zero-DB unit tests driving the public entry points (`damper.submit_report`,
-`damper.drain_overflow`, `damper.read_throttle_log`, `intake.intake_report`)
-through a deterministic in-memory store with an injected clock (never wall
-clock), verifying:
+`damper.drain_overflow`, `damper.read_throttle_log`) through a deterministic
+in-memory store with an injected clock (never wall clock), verifying:
 
 1. Normal burst-collapse (`burst > identical_tolerance`), LEP burst-collapse
    (`priority == 'lep_low_confidence'`, `deferred == False`, `not_before=None`),
@@ -17,16 +16,21 @@ clock), verifying:
 2. Durable throttle log records survive `drain_overflow()` (`_FINISH_SQL` scrub
    to `{'source_channel': ...}` under Ruling 160 / PR #2366), `fold_staging()`
    into `spine.events`, and Ruling 172 maintenance purge of finished
-   `spine.intake_overflow` rows; drained `report.received` events also seal
-   non-PII `throttle` metadata into the card's own proof chain.
-3. Non-throttled admissions write 0 throttle log entries and carry no
-   `throttle` key on `report.received`.
-4. Multi-tenant isolation (`T1` vs `T2`) and `assert_session_tenant`
-   fail-closed behavior on unset or mismatched `app.tenant_id`.
-5. `intake_report(..., throttle=...)` enforces a strict non-PII allowlist and
-   rejects malformed throttle metadata.
+   `spine.intake_overflow` rows.
+3. Drained `report.received` events add NO conditional `throttle` key, so
+   `console/ledger.py::_entry()` produces the exact same projection (including
+   `payload_keys`) for admitted and throttled-then-drained reports on both
+   `member_web` and `member_sms` (#675 / `test_B_no_value_links_one_persons_acts`).
+4. Non-throttled admissions write 0 throttle log entries.
+5. Multi-tenant isolation (`T1` vs `T2`), uppercase/mixed-case `tenant_id`
+   canonicalization (including the advisory lock key), and
+   `assert_session_tenant` fail-closed behavior on unset or mismatched
+   `app.tenant_id`.
+6. Strict validation of throttle payload timestamps, deferral invariants, and
+   `read_throttle_log` limit bounds, quarantine exclusion, and deterministic
+   tie-breaking.
 
-Fictional campus identities and 555-01xx numbers only (`example.edu`).
+Fictional campus identities and dialable fictional numbers only (`example.edu`).
 """
 from __future__ import annotations
 
@@ -41,6 +45,7 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+from packages.spine.console import ledger as console_ledger  # noqa: E402
 from packages.spine.intake import damper, intake  # noqa: E402
 from packages.spine.pii import non_fictional_pii  # noqa: E402
 
@@ -63,6 +68,7 @@ class _FakeStore:
         self.event_staging: list[dict] = []
         self.events: list[dict] = []
         self.quarantine: list[dict] = []
+        self.lock_keys: list[str] = []
         self._seq = 0
         self._staging_seq = 0
 
@@ -74,9 +80,10 @@ class _FakeStore:
 
     def fold_staging(self, tenant_id: str) -> int:
         """Minimal faithful fold enforcing 0127 card_scope for card-free rows."""
+        want = str(tenant_id).lower()
         sealed = 0
         for row in self.event_staging:
-            if row["tenant_id"] != tenant_id or row["folded"]:
+            if str(row["tenant_id"]).lower() != want or row["folded"]:
                 continue
             payload = dict(row["payload"])
             actor = payload.pop("_actor", None)
@@ -123,10 +130,14 @@ class _FakeCursor:
     def __exit__(self, exc_type, exc, tb):
         return False
 
+    @staticmethod
+    def _tid_eq(a, b) -> bool:
+        return str(a).lower() == str(b).lower()
+
     def _rls_ok(self, tenant_id: str) -> bool:
         return (
             self.store.guc_tenant is not None
-            and str(self.store.guc_tenant).lower() == str(tenant_id).lower()
+            and self._tid_eq(self.store.guc_tenant, tenant_id)
         )
 
     def execute(self, sql: str, params=()):
@@ -145,6 +156,8 @@ class _FakeCursor:
             return
 
         if "pg_advisory_xact_lock" in ql:
+            if params:
+                self.store.lock_keys.append(str(params[0]))
             self._rows = [(None,)]
             return
 
@@ -153,7 +166,7 @@ class _FakeCursor:
             cutoff = self.store.now - timedelta(seconds=secs)
             n = sum(
                 1 for r in self.store.reports
-                if r["tenant_id"] == tenant_id
+                if self._tid_eq(r["tenant_id"], tenant_id)
                 and self._rls_ok(r["tenant_id"])
                 and r["source_channel"] == source_channel
                 and r["verification_tier"] == "unverified"
@@ -167,7 +180,7 @@ class _FakeCursor:
             cutoff = self.store.now - timedelta(seconds=secs)
             n = sum(
                 1 for a in self.store.appeals
-                if a["tenant_id"] == tenant_id
+                if self._tid_eq(a["tenant_id"], tenant_id)
                 and self._rls_ok(a["tenant_id"])
                 and a["created_at"] > cutoff
             )
@@ -178,7 +191,7 @@ class _FakeCursor:
             tenant_id, cap = params
             n = sum(
                 1 for r in self.store.overflow
-                if r["tenant_id"] == tenant_id
+                if self._tid_eq(r["tenant_id"], tenant_id)
                 and self._rls_ok(r["tenant_id"])
                 and r["drained_at"] is None
             )
@@ -187,7 +200,7 @@ class _FakeCursor:
 
         if ql.startswith("insert into intake_meta.content_keys"):
             tenant_id, source_channel, key, secs_ins, secs_upd = params
-            k = (tenant_id, source_channel, bytes(key))
+            k = (str(tenant_id).lower(), source_channel, bytes(key))
             existing = self.store.content_keys.get(k)
             if existing is None or existing["expires_at"] < self.store.now:
                 seen = 1
@@ -284,7 +297,7 @@ class _FakeCursor:
             tenant_id, source_channel = params
             eligible = [
                 r for r in self.store.overflow
-                if r["tenant_id"] == tenant_id
+                if self._tid_eq(r["tenant_id"], tenant_id)
                 and self._rls_ok(r["tenant_id"])
                 and r["source_channel"] == source_channel
                 and r["drained_at"] is None
@@ -311,7 +324,7 @@ class _FakeCursor:
             tenant_id, overflow_id = params
             for r in self.store.overflow:
                 if (
-                    r["tenant_id"] == tenant_id
+                    self._tid_eq(r["tenant_id"], tenant_id)
                     and self._rls_ok(r["tenant_id"])
                     and str(r["overflow_id"]) == str(overflow_id)
                     and r["drained_at"] is None
@@ -331,13 +344,13 @@ class _FakeCursor:
             quarantined_ids = {
                 q["staging_row"].get("staging_id")
                 for q in self.store.quarantine
-                if q["tenant_id"] == t_st and self._rls_ok(q["tenant_id"])
+                if self._tid_eq(q["tenant_id"], t_st) and self._rls_ok(q["tenant_id"])
             }
             include_staging_seq = "staging_seq" in ql
             found = []
             for e in self.store.events:
                 if (
-                    e["tenant_id"] == t_ev
+                    self._tid_eq(e["tenant_id"], t_ev)
                     and self._rls_ok(e["tenant_id"])
                     and e["card_id"] is None
                     and e["literal"] == lit_ev
@@ -355,7 +368,7 @@ class _FakeCursor:
                         ))
             for s in self.store.event_staging:
                 if (
-                    s["tenant_id"] == t_st
+                    self._tid_eq(s["tenant_id"], t_st)
                     and self._rls_ok(s["tenant_id"])
                     and not s["folded"]
                     and s["card_id"] is None
@@ -450,7 +463,7 @@ class DamperThrottleLogUnitTest(unittest.TestCase):
 
     def test_normal_burst_collapse_writes_durable_throttle_event_with_zero_pii(self):
         secret_words = "The west hall radiator valve leaks near stairwell B."
-        secret_ref = "member-secret-555-0142@example.edu"
+        secret_ref = "member-secret-ref@example.edu"
         self.assertEqual(self._submit(secret_words, ref=secret_ref)["disposition"], "admitted")
         self.assertEqual(self._submit(secret_words, ref=secret_ref)["disposition"], "admitted")
         self.assertEqual(
@@ -485,7 +498,7 @@ class DamperThrottleLogUnitTest(unittest.TestCase):
         self.assertNotIn("radiator", blob)
         self.assertNotIn("stairwell", blob)
         self.assertNotIn(secret_ref, blob)
-        self.assertNotIn("555-0142", blob)
+        self.assertNotIn("member-secret", blob)
         self.assertEqual(non_fictional_pii(blob), [])
 
         # Queryable before fold AND deduplicated after fold.
@@ -590,7 +603,9 @@ class DamperThrottleLogUnitTest(unittest.TestCase):
             cap_out["overflow_id"]: "channel_cap",
         })
 
-        # Drained report.received events ALSO carry non-PII throttle metadata into the proof chain.
+        # Fold drained report.received events: NO conditional `throttle` key is
+        # added onto report.received, so card-ledger `payload_keys` remain
+        # identical between admitted and drained reports (#675).
         self.store.fold_staging(T1)
         received_by_card = {
             e["card_id"]: e["payload"]
@@ -598,26 +613,114 @@ class DamperThrottleLogUnitTest(unittest.TestCase):
             if e["literal"] == "report.received"
         }
         drained_by_oid = {d["overflow_id"]: d["card_id"] for d in drained}
-        burst_rcvd = received_by_card[drained_by_oid[burst_out["overflow_id"]]]
-        cap_rcvd = received_by_card[drained_by_oid[cap_out["overflow_id"]]]
-
-        self.assertEqual(burst_rcvd["throttle"]["cause"], "burst_collapse")
-        self.assertTrue(burst_rcvd["throttle"]["deferred"])
-        self.assertEqual(burst_rcvd["throttle"]["deferral_seconds"], damper.BURST["window_seconds"])
-        self.assertEqual(burst_rcvd["throttle"]["overflow_id"], burst_out["overflow_id"])
-        self.assertNotIn("locker", json.dumps(burst_rcvd["throttle"]))
-
-        self.assertEqual(cap_rcvd["throttle"]["cause"], "channel_cap")
-        self.assertFalse(cap_rcvd["throttle"]["deferred"])
-        self.assertEqual(cap_rcvd["throttle"]["deferral_seconds"], 0)
-        self.assertEqual(cap_rcvd["throttle"]["overflow_id"], cap_out["overflow_id"])
-        self.assertNotIn("corridor", json.dumps(cap_rcvd["throttle"]))
-
-        # Earlier admitted reports carry NO throttle key.
         admitted_cards = set(received_by_card) - set(drained_by_oid.values())
         self.assertEqual(len(admitted_cards), 2)
-        for cid in admitted_cards:
-            self.assertNotIn("throttle", received_by_card[cid])
+        admitted_keys = sorted(received_by_card[next(iter(admitted_cards))])
+        for cid, rcvd in received_by_card.items():
+            self.assertNotIn("throttle", rcvd)
+            self.assertEqual(
+                sorted(rcvd), admitted_keys,
+                f"card {cid} report.received keys diverged from admitted web report",
+            )
+
+    def test_drained_report_received_has_identical_ledger_projection_to_admitted_report(self):
+        """Regression for #675 (`test_B_no_value_links_one_persons_acts`):
+        `console/ledger.py::_entry()` projects every `report.received` entry
+        including `payload_keys=sorted(payload)`. Throttling must NEVER alter
+        `report.received` keys on either `member_web` or `member_sms`, so
+        admitted and throttled-then-drained reports project identically."""
+        def _ledger_projection(card_id: str) -> dict:
+            [ev] = [
+                e for e in self.store.events
+                if e["card_id"] == card_id and e["literal"] == "report.received"
+            ]
+            entry = console_ledger._entry(ev).model_dump()
+            return {
+                k: v for k, v in entry.items()
+                if k not in ("event_id", "seq", "recorded_at")
+            }
+
+        # Web: directly admitted, burst-collapsed, and cap-overflowed reports.
+        web_admitted = self._submit(
+            "West lounge light fixture flickers.",
+            channel="member_web", ref="member-a@example.edu",
+        )
+        self.assertEqual(web_admitted["disposition"], "admitted")
+        self.assertEqual(
+            self._submit(
+                "West lounge light fixture flickers.",
+                channel="member_web", ref="member-b@example.edu",
+            )["disposition"],
+            "admitted",
+        )
+        web_burst = self._submit(
+            "West lounge light fixture flickers.",
+            channel="member_web", ref="member-c@example.edu",
+        )
+        self.assertEqual(web_burst["disposition"], "overflowed")
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 0}):
+            web_cap = self._submit(
+                "East hall staircase railing is loose.",
+                channel="member_web", ref="member-d@example.edu",
+            )
+            self.assertEqual(web_cap["disposition"], "overflowed")
+
+        # SMS: directly admitted and cap-overflowed reports (dialable fictional numbers).
+        sms_admitted = self._submit(
+            "Annex north door latch sticks.",
+            channel="member_sms", ref="+12015550141",
+        )
+        self.assertEqual(sms_admitted["disposition"], "admitted")
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 0}):
+            sms_cap = self._submit(
+                "Annex loading dock gate is jammed.",
+                channel="member_sms", ref="+12015550143",
+            )
+            self.assertEqual(sms_cap["disposition"], "overflowed")
+
+        # Drain both channels and fold everything into spine.events.
+        self.store.advance(damper.BURST["window_seconds"] + 5)
+        drained_web = damper.drain_overflow(
+            self.conn, tenant_id=T1, source_channel="member_web", limit=10
+        )
+        drained_sms = damper.drain_overflow(
+            self.conn, tenant_id=T1, source_channel="member_sms", limit=10
+        )
+        self.assertEqual(len(drained_web), 2)
+        self.assertEqual(len(drained_sms), 1)
+        self.store.fold_staging(T1)
+
+        # All web projections (admitted + burst-drained + cap-drained) are identical.
+        web_projs = [
+            _ledger_projection(web_admitted["card_id"]),
+            *[_ledger_projection(d["card_id"]) for d in drained_web],
+        ]
+        self.assertTrue(
+            all(p == web_projs[0] for p in web_projs),
+            f"web ledger projections diverged: {web_projs}",
+        )
+        self.assertIsNone(web_projs[0]["actor_ref"])
+        self.assertEqual(web_projs[0]["actor_kind"], "member")
+
+        # All SMS projections (admitted + cap-drained) are identical.
+        sms_projs = [
+            _ledger_projection(sms_admitted["card_id"]),
+            _ledger_projection(drained_sms[0]["card_id"]),
+        ]
+        self.assertEqual(sms_projs[0], sms_projs[1])
+        self.assertIsNone(sms_projs[0]["actor_ref"])
+        self.assertEqual(sms_projs[0]["actor_kind"], "member")
+
+        # Durable throttle log still captured all 3 throttles cleanly.
+        logs = damper.read_throttle_log(self.conn, tenant_id=T1, limit=20)
+        self.assertEqual(
+            {r["overflow_id"]: r["cause"] for r in logs},
+            {
+                web_burst["overflow_id"]: "burst_collapse",
+                web_cap["overflow_id"]: "channel_cap",
+                sms_cap["overflow_id"]: "channel_cap",
+            },
+        )
 
     def test_non_throttled_admissions_write_zero_throttle_logs(self):
         with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 4}):
@@ -664,63 +767,84 @@ class DamperThrottleLogUnitTest(unittest.TestCase):
             self._submit("Unset GUC write attempt.", tenant_id=T1)
         self.assertIn("app.tenant_id", str(write_err.exception))
 
-    def test_intake_report_rejects_invalid_or_pii_laden_throttle_metadata(self):
-        base_kw = dict(
-            conn=self.conn,
-            tenant_id=T1,
-            source_channel="member_web",
-            reporter_ref="member-valid@example.edu",
-            verification_tier="unverified",
-            content_text="Ordinary campus bench needs a bolt.",
-            intake_priority="normal",
-            provenance={"source": "member_web", "chain": "direct"},
-        )
-        for bad in (
-            "not-a-dict",
-            {"cause": "invented_cause", "deferred": False, "deferral_seconds": 0},
-            {"cause": "channel_cap", "deferred": "yes", "deferral_seconds": 0},
-            {"cause": "channel_cap", "deferred": False, "deferral_seconds": -1},
-            {"cause": "channel_cap", "deferred": False, "deferral_seconds": True},
-            {"cause": "channel_cap", "deferred": False, "deferral_seconds": 0, "overflow_id": "not-a-uuid"},
-            {"cause": "channel_cap", "deferred": False, "deferral_seconds": 0, "not_before": "not-an-iso-time"},
-            {"cause": "channel_cap", "deferred": False, "deferral_seconds": 0, "priority_lane": "bogus_lane"},
-        ):
-            with self.subTest(bad=bad):
-                with self.assertRaises(ValueError):
-                    intake.intake_report(**base_kw, throttle=bad)
-
-        # Extra unallowlisted keys (e.g. accidental PII) are stripped by strict allowlist.
-        oid = str(uuid.uuid4())
-        out = intake.intake_report(
-            **base_kw,
-            throttle={
-                "cause": "burst_collapse",
-                "priority_lane": "normal",
-                "deferred": True,
-                "deferral_seconds": 60,
-                "overflow_id": oid,
-                "reporter_ref": "leaked-contact@example.edu",
-                "content_text": "leaked body text",
-            },
-        )
-        staged = [
-            s["payload"] for s in self.store.event_staging
-            if s["card_id"] == out["card_id"] and s["literal"] == "report.received"
-        ][0]
+    def test_uppercase_tenant_id_canonicalizes_advisory_lock_and_throttle_log_queries(self):
+        mixed = "00000000-0000-4000-8000-0000000000AB"
+        canonical = mixed.lower()
+        self.store.set_tenant(canonical)
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 0}):
+            out_lower = self._submit("Lowercase tenant report.", tenant_id=canonical)
+            out_upper = self._submit("Uppercase tenant report.", tenant_id=mixed)
+        self.assertEqual(out_lower["disposition"], "overflowed")
+        self.assertEqual(out_upper["disposition"], "overflowed")
+        # Both calls must serialize on the EXACT SAME advisory lock key.
         self.assertEqual(
-            staged["throttle"],
+            self.store.lock_keys,
+            [f"{canonical}:member_web", f"{canonical}:member_web"],
+        )
+        # Reading with uppercase or lowercase UUID returns both throttle entries.
+        logs_upper = damper.read_throttle_log(self.conn, tenant_id=mixed, limit=10)
+        logs_lower = damper.read_throttle_log(self.conn, tenant_id=canonical, limit=10)
+        self.assertEqual(
+            {r["overflow_id"] for r in logs_upper},
+            {out_lower["overflow_id"], out_upper["overflow_id"]},
+        )
+        self.assertEqual(logs_upper, logs_lower)
+
+    def test_build_throttle_payload_rejects_invalid_inputs_and_never_accepts_pii(self):
+        oid = str(uuid.uuid4())
+        t_nb = datetime(2026, 12, 7, 12, 1, 0, tzinfo=timezone.utc)
+        base = dict(
+            cause="channel_cap",
+            channel="member_web",
+            priority_lane="normal",
+            deferred=False,
+            deferral_seconds=0,
+            window_seconds=60,
+            overflow_id=oid,
+            not_before=None,
+            throttled_at=self.t0,
+        )
+        for overrides in (
+            {"cause": "invented_cause"},
+            {"channel": "unknown_channel"},
+            {"priority_lane": "bogus_lane"},
+            {"deferred": "yes"},
+            {"deferral_seconds": -1},
+            {"deferral_seconds": True},
+            {"window_seconds": 0},
+            {"window_seconds": True},
+            {"window_seconds": 86400 * 365 + 1},
+            {"overflow_id": "not-a-uuid"},
+            {"overflow_id": None},
+            {"deferred": True, "deferral_seconds": 60, "not_before": "not-an-iso-time"},
+        ):
+            with self.subTest(overrides=overrides):
+                with self.assertRaises(ValueError):
+                    damper._build_throttle_payload(**{**base, **overrides})
+
+        built = damper._build_throttle_payload(
+            cause="burst_collapse",
+            channel="member_web",
+            priority_lane="normal",
+            deferred=True,
+            deferral_seconds=60,
+            window_seconds=60,
+            overflow_id=oid,
+            not_before=t_nb,
+            throttled_at=self.t0,
+        )
+        self.assertEqual(
+            set(built),
             {
-                "cause": "burst_collapse",
-                "channel": "member_web",
-                "priority_lane": "normal",
-                "deferred": True,
-                "deferral_seconds": 60,
-                "overflow_id": oid,
+                "scope", "window", "cause", "channel", "priority_lane",
+                "deferred", "deferral_seconds", "overflow_id",
+                "not_before", "throttled_at", "_actor",
             },
         )
+        self.assertEqual(built["_actor"], {"type": "system_job", "ref": "intake.damper"})
 
     def test_sms_burst_collapse_never_logs_phone_number_and_legacy_row_drains_cleanly(self):
-        phone = "+1-555-0142"
+        phone = "+12015550142"
         sms_text = "The parking gate keypad blinks red on level two."
         self.assertEqual(
             self._submit(sms_text, channel="member_sms", ref=phone)["disposition"],
@@ -738,11 +862,13 @@ class DamperThrottleLogUnitTest(unittest.TestCase):
         self.assertEqual(logs[0]["cause"], "burst_collapse")
         self.assertEqual(logs[0]["channel"], "member_sms")
         blob = json.dumps(logs[0])
-        self.assertNotIn("555-0142", blob)
+        self.assertNotIn(phone, blob)
+        self.assertNotIn(phone.lstrip("+"), blob)
+        self.assertNotIn("0142", blob)
         self.assertNotIn("keypad", blob)
         self.assertEqual(non_fictional_pii(blob), [])
 
-        # Legacy overflow row (no `throttle` key in payload) drains cleanly with no invented cause.
+        # Legacy overflow row drains cleanly with unchanged report.received keys.
         legacy_oid = uuid.uuid4()
         self.store.overflow.append({
             "overflow_id": legacy_oid,
@@ -788,45 +914,37 @@ class DamperThrottleLogUnitTest(unittest.TestCase):
             12345,
             _FakeIsoObj(),
         )
-        base_intake = dict(
-            conn=self.conn,
-            tenant_id=T1,
-            source_channel="member_web",
-            reporter_ref="member-ts@example.edu",
-            verification_tier="unverified",
-            content_text="Ordinary campus bench needs paint.",
-            intake_priority="normal",
-            provenance={"source": "member_web", "chain": "direct"},
-        )
         oid = str(uuid.uuid4())
+        valid_nb = datetime(2026, 12, 7, 12, 1, 0, tzinfo=timezone.utc)
         for bad in bad_timestamps:
-            for field in ("not_before", "throttled_at"):
-                with self.subTest(target="intake_report", field=field, bad=bad):
-                    with self.assertRaises(ValueError):
-                        intake.intake_report(
-                            **base_intake,
-                            throttle={
-                                "cause": "burst_collapse",
-                                "deferred": True,
-                                "deferral_seconds": 60,
-                                "overflow_id": oid,
-                                field: bad,
-                            },
-                        )
-                with self.subTest(target="damper_payload", field=field, bad=bad):
-                    with self.assertRaises(ValueError):
-                        damper._build_throttle_payload(
-                            cause="burst_collapse",
-                            channel="member_web",
-                            priority_lane="normal",
-                            deferred=True,
-                            deferral_seconds=60,
-                            window_seconds=60,
-                            overflow_id=oid,
-                            **{field: bad},
-                        )
+            with self.subTest(field="not_before", bad=bad):
+                with self.assertRaises(ValueError):
+                    damper._build_throttle_payload(
+                        cause="burst_collapse",
+                        channel="member_web",
+                        priority_lane="normal",
+                        deferred=True,
+                        deferral_seconds=60,
+                        window_seconds=60,
+                        overflow_id=oid,
+                        not_before=bad,
+                        throttled_at=self.t0,
+                    )
+            with self.subTest(field="throttled_at", bad=bad):
+                with self.assertRaises(ValueError):
+                    damper._build_throttle_payload(
+                        cause="burst_collapse",
+                        channel="member_web",
+                        priority_lane="normal",
+                        deferred=True,
+                        deferral_seconds=60,
+                        window_seconds=60,
+                        overflow_id=oid,
+                        not_before=valid_nb,
+                        throttled_at=bad,
+                    )
 
-        # Space separator + Z suffix canonicalizes to parsed.isoformat() in both paths.
+        # Space separator + Z suffix canonicalizes to parsed.isoformat().
         non_canonical = "2026-12-07 12:01:00Z"
         expected_canonical = "2026-12-07T12:01:00+00:00"
         built = damper._build_throttle_payload(
@@ -843,24 +961,6 @@ class DamperThrottleLogUnitTest(unittest.TestCase):
         self.assertEqual(built["not_before"], expected_canonical)
         self.assertEqual(built["throttled_at"], expected_canonical)
 
-        out = intake.intake_report(
-            **base_intake,
-            throttle={
-                "cause": "burst_collapse",
-                "deferred": True,
-                "deferral_seconds": 60,
-                "overflow_id": oid,
-                "not_before": non_canonical,
-                "throttled_at": non_canonical,
-            },
-        )
-        staged = [
-            s["payload"] for s in self.store.event_staging
-            if s["card_id"] == out["card_id"] and s["literal"] == "report.received"
-        ][0]
-        self.assertEqual(staged["throttle"]["not_before"], expected_canonical)
-        self.assertEqual(staged["throttle"]["throttled_at"], expected_canonical)
-
     def test_deferral_contradictions_and_unbounded_deferral_seconds_refused(self):
         oid = str(uuid.uuid4())
         t_nb = datetime(2026, 12, 7, 12, 1, 0, tzinfo=timezone.utc)
@@ -869,33 +969,12 @@ class DamperThrottleLogUnitTest(unittest.TestCase):
             ("not_deferred_nonzero_secs", False, 999, None),
             ("not_deferred_with_not_before", False, 0, t_nb),
             ("deferred_zero_secs", True, 0, t_nb),
+            ("deferred_without_not_before", True, 60, None),
             ("huge_deferral_seconds", True, 10 ** 5000, t_nb),
             ("above_max_deferral_seconds", True, max_secs + 1, t_nb),
         )
-        base_intake = dict(
-            conn=self.conn,
-            tenant_id=T1,
-            source_channel="member_web",
-            reporter_ref="member-def@example.edu",
-            verification_tier="unverified",
-            content_text="Ordinary campus sign is tilted.",
-            intake_priority="normal",
-            provenance={"source": "member_web", "chain": "direct"},
-        )
         for label, deferred, secs, nb in bad_cases:
-            with self.subTest(target="intake_report", case=label):
-                with self.assertRaises(ValueError):
-                    intake.intake_report(
-                        **base_intake,
-                        throttle={
-                            "cause": "burst_collapse",
-                            "deferred": deferred,
-                            "deferral_seconds": secs,
-                            "overflow_id": oid,
-                            "not_before": nb,
-                        },
-                    )
-            with self.subTest(target="damper_payload", case=label):
+            with self.subTest(case=label):
                 with self.assertRaises(ValueError):
                     damper._build_throttle_payload(
                         cause="burst_collapse",

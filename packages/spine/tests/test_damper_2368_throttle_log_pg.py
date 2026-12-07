@@ -11,16 +11,18 @@ verifying:
 2. `fold_staging()` seals every staged throttle event into insert-only,
    hash-chained `spine.events` with `0` quarantined rows (0127 `card_scope`
    CHECK satisfied).
-3. Durable throttle logs and drained `report.received` throttle metadata
-   survive `drain_overflow()` (`_FINISH_SQL` scrub to `{'source_channel': ...}`,
-   Ruling 160 / PR #2366) AND maintenance purge (`DELETE FROM
-   spine.intake_overflow WHERE drained_at IS NOT NULL`, Ruling 172).
+3. Durable throttle logs survive `drain_overflow()` (`_FINISH_SQL` scrub to
+   `{'source_channel': ...}`, Ruling 160 / PR #2366) AND maintenance purge
+   (`DELETE FROM spine.intake_overflow WHERE drained_at IS NOT NULL`, Ruling
+   172), while drained `report.received` events keep the exact same top-level
+   payload keys as directly admitted reports (#675 ledger unlinkability).
 4. Non-throttled admissions (normal under cap, emergency burst carve-out under
    cap, verified tier past cap) write 0 throttle log entries.
-5. Multi-tenant isolation (`T1` vs `T2` under `spine_app` + `FORCE RLS`) and
-   `assert_session_tenant` fail-closed on unset or mismatched `app.tenant_id`.
+5. Multi-tenant isolation (`T1` vs `T2` under `spine_app` + `FORCE RLS`),
+   uppercase `tenant_id` canonicalization, and `assert_session_tenant`
+   fail-closed on unset or mismatched `app.tenant_id`.
 
-Fictional campus identities and 555-01xx numbers only (`example.edu`).
+Fictional campus identities and dialable fictional numbers only (`example.edu`).
 """
 from __future__ import annotations
 
@@ -153,8 +155,9 @@ class DamperThrottleLogPgTest(unittest.TestCase):
 
         # 1. Normal burst-collapse (tolerance=2 -> 3rd overflows with deferral).
         burst_words = "The north hall drinking fountain is dripping slowly."
-        burst_ref = "member-fountain-555-0191@example.edu"
-        self.assertEqual(self._submit(burst_words, ref=burst_ref)["disposition"], "admitted")
+        burst_ref = "member-fountain@example.edu"
+        admitted1 = self._submit(burst_words, ref=burst_ref)
+        self.assertEqual(admitted1["disposition"], "admitted")
         self.assertEqual(self._submit(burst_words, ref=burst_ref)["disposition"], "admitted")
         self.assertEqual(self._new_throttle_logs(), [])
         burst_out = self._submit(burst_words, ref=burst_ref)
@@ -167,12 +170,20 @@ class DamperThrottleLogPgTest(unittest.TestCase):
         lep_out = self._submit(lep_words)
         self.assertEqual(lep_out["disposition"], "overflowed")
 
-        # 3. Channel-cap overflow (including emergency past cap).
+        # 3. Channel-cap overflow (including emergency past cap + SMS with dialable number).
+        sms_phone = "+12015550191"
         with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 4}):
             cap_normal = self._submit("A distinct ordinary report past the cap.")
             cap_emergency = self._submit("There is a fire by the west exit door.")
             self.assertEqual(cap_normal["disposition"], "overflowed")
             self.assertEqual(cap_emergency["disposition"], "overflowed")
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 0}):
+            cap_sms = self._submit(
+                "The south gate keypad stopped responding.",
+                channel="member_sms",
+                ref=sms_phone,
+            )
+            self.assertEqual(cap_sms["disposition"], "overflowed")
 
         # Fold all staged events as spine_app — card_scope CHECK must pass with 0 quarantined.
         folded = fold_staging(self.app, tenant_id=T1)
@@ -187,6 +198,7 @@ class DamperThrottleLogPgTest(unittest.TestCase):
                 lep_out["overflow_id"],
                 cap_normal["overflow_id"],
                 cap_emergency["overflow_id"],
+                cap_sms["overflow_id"],
             },
         )
         self.assertEqual(by_oid[burst_out["overflow_id"]]["cause"], "burst_collapse")
@@ -207,10 +219,12 @@ class DamperThrottleLogPgTest(unittest.TestCase):
         self.assertFalse(by_oid[cap_normal["overflow_id"]]["deferred"])
         self.assertEqual(by_oid[cap_emergency["overflow_id"]]["cause"], "channel_cap")
         self.assertEqual(by_oid[cap_emergency["overflow_id"]]["priority_lane"], "tripwire_lexicon")
+        self.assertEqual(by_oid[cap_sms["overflow_id"]]["cause"], "channel_cap")
+        self.assertEqual(by_oid[cap_sms["overflow_id"]]["channel"], "member_sms")
 
         # Zero reporter PII or content words in any throttle record.
         blob = json.dumps(logs)
-        for forbidden in ("fountain", "laboratorio", "fire", burst_ref, "555-0191"):
+        for forbidden in ("fountain", "laboratorio", "fire", "keypad", burst_ref, sms_phone, sms_phone.lstrip("+"), "0191"):
             self.assertNotIn(forbidden, blob)
         self.assertEqual(non_fictional_pii(blob), [])
 
@@ -224,6 +238,10 @@ class DamperThrottleLogPgTest(unittest.TestCase):
             self.app, tenant_id=T1, source_channel="member_web", limit=10
         )
         self.assertEqual(len(drained), 4)
+        drained_sms = damper.drain_overflow(
+            self.app, tenant_id=T1, source_channel="member_sms", limit=10
+        )
+        self.assertEqual(len(drained_sms), 1)
 
         # Ruling 160 / PR #2366: drained overflow payload scrubbed strictly to {'source_channel': ...}.
         bad_scrub = self.owner.execute(
@@ -245,19 +263,29 @@ class DamperThrottleLogPgTest(unittest.TestCase):
         ).fetchone()[0]
         self.assertEqual(remaining, 0)
 
-        # Fold drained report.received events and verify BOTH throttle log & proof chain survived.
+        # Fold drained report.received events and verify throttle log survived
+        # while report.received payload keys remain identical to admitted reports (#675).
         folded2 = fold_staging(self.app, tenant_id=T1)
         self.assertEqual(folded2["quarantined"], 0)
 
         survived = {r["overflow_id"]: r for r in self._new_throttle_logs()}
         self.assertEqual(set(survived), set(by_oid))
 
+        admitted_row = self.app.execute(
+            "SELECT payload FROM spine.events "
+            "WHERE tenant_id = %s AND card_id = %s AND literal = 'report.received'",
+            (T1, admitted1["card_id"]),
+        ).fetchone()
+        self.assertIsNotNone(admitted_row)
+        expected_web_keys = sorted(admitted_row[0])
+        self.assertNotIn("throttle", expected_web_keys)
+
         drained_by_oid = {d["overflow_id"]: d["card_id"] for d in drained}
-        for oid, expected_cause in (
-            (burst_out["overflow_id"], "burst_collapse"),
-            (lep_out["overflow_id"], "burst_collapse"),
-            (cap_normal["overflow_id"], "channel_cap"),
-            (cap_emergency["overflow_id"], "channel_cap"),
+        for oid in (
+            burst_out["overflow_id"],
+            lep_out["overflow_id"],
+            cap_normal["overflow_id"],
+            cap_emergency["overflow_id"],
         ):
             row = self.app.execute(
                 "SELECT payload FROM spine.events "
@@ -265,8 +293,16 @@ class DamperThrottleLogPgTest(unittest.TestCase):
                 (T1, drained_by_oid[oid]),
             ).fetchone()
             self.assertIsNotNone(row)
-            self.assertEqual(row[0]["throttle"]["cause"], expected_cause)
-            self.assertEqual(row[0]["throttle"]["overflow_id"], oid)
+            self.assertNotIn("throttle", row[0])
+            self.assertEqual(sorted(row[0]), expected_web_keys)
+
+        # Uppercase tenant_id reads the exact same throttle log entries.
+        upper_oids = {
+            r["overflow_id"]
+            for r in damper.read_throttle_log(self.app, tenant_id=T1.upper(), limit=500)
+            if r["overflow_id"] not in self._seen_oids
+        }
+        self.assertEqual(upper_oids, set(by_oid))
 
     def test_non_throttled_admissions_write_zero_throttle_logs(self):
         with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 4}):
