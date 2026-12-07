@@ -83,6 +83,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from packages.spine.tenancy import assert_session_tenant
+
 
 def _month_window(now: datetime) -> tuple[datetime, datetime]:
     """[first-of-this-month 00:00, first-of-next-month 00:00) in `now`'s
@@ -146,7 +148,11 @@ def _priced_spend(conn, tenant_id: str, start: datetime, nxt: datetime,
     a BYPASSRLS role (a platform-admin console, a migration) silently
     reads EVERY tenant's rows through `ai_runs`' FORCE'd policy — a
     cross-tenant sum that would gate the wrong campus. RLS stays a second
-    fence under `spine_app`; this filter is the first. `coalesce(...,0)`
+    fence under `spine_app`; this filter is the first, and
+    `assert_session_tenant(cur, tenant_id)` guards entry so an unset or
+    mismatched `app.tenant_id` refuses loudly instead of failing open to
+    `$0.00` under FORCE RLS or leaking spend cross-tenant under BYPASSRLS.
+    `coalesce(...,0)`
     turns 'no rows' and 'all-NULL tokens' into `0`, never NULL.
     ~~"(an abstained run records no tokens)"~~ — RETIRED 2026-08-27 (H5):
     a TERMINATED run now records best-available tokens with
@@ -154,6 +160,7 @@ def _priced_spend(conn, tenant_id: str, start: datetime, nxt: datetime,
     is only the never-dispatched/skipped class the ceiling truly owes
     nothing for."""
     with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT coalesce(sum("
             "         coalesce(a.tokens_in, 0) / 1e6"
@@ -182,6 +189,8 @@ def spend_this_month_usd(conn, *, tenant_id: str,
     Returns `0.0` when no ceiling row exists (no price basis to value the
     tokens against). Public so the operator console can SHOW the figure,
     not only gate on it."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
     ceiling = _ceiling(conn)
     if ceiling is None:
         return 0.0
@@ -196,6 +205,8 @@ def spend_ceiling_reached(conn, *, tenant_id: str,
     ratified ceiling. `>=` makes the ceiling a wall — a pass that would
     land exactly on it does not run. No ceiling row → `False` (nothing to
     enforce)."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
     ceiling = _ceiling(conn)
     if ceiling is None:
         return False
