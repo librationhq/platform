@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 import recipe
 from artifact_metadata import REPOSITORY, WORKFLOW
-from database_image import database_ref, image_assignment
+from database_image import SYS_PATH_INSERT_DUMP, database_ref, image_assignment, module_bindings
 from recipe import GIT_ENV, checked, digest, git, sha, write_json
 
 
@@ -109,14 +109,99 @@ def prefetch(repo):
 
 
 def oracle_ref(contents, shared):
-    node, tree = image_assignment(contents)
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return node.value
-    call = ast.parse('test_database_image(ROOT.parent)', mode='eval').body
-    checked(ast.dump(node) == ast.dump(call) and any(isinstance(stmt, ast.ImportFrom) and stmt.module == 'road.suite' and
-            any(item.name == 'image' and item.asname == 'test_database_image' for item in stmt.names) for stmt in tree.body),
-            'expected the oracle to use the shared database reference reader')
-    return shared
+    node, tree = image_assignment(
+        contents,
+        allow_sys_path_insert=True,
+        allow_caller_frame=False,
+        allow_oracle_call=True,
+        allow_main_guard=True,
+    )
+    sys_path_index = next(
+        (i for i, stmt in enumerate(tree.body)
+         if isinstance(stmt, ast.Expr) and ast.dump(stmt.value) == SYS_PATH_INSERT_DUMP),
+        None,
+    )
+    is_literal = isinstance(node, ast.Constant) and isinstance(node.value, str)
+    assign_index = next(
+        i for i, stmt in enumerate(tree.body)
+        if (isinstance(stmt, ast.Assign) and stmt.value is node) or
+           (isinstance(stmt, ast.AnnAssign) and stmt.value is node)
+    )
+    import_index = None
+    if not is_literal:
+        call = ast.parse('test_database_image(ROOT.parent)', mode='eval').body
+        checked(ast.dump(node) == ast.dump(call),
+                'expected the oracle to use the shared database reference reader')
+        helper_bindings, helper_global = module_bindings(tree, 'test_database_image')
+        checked(len(helper_bindings) == 1 and not helper_global,
+                'expected one unshadowed shared database reference reader import')
+        alias, = helper_bindings
+        import_index = next(
+            (i for i, stmt in enumerate(tree.body)
+             if isinstance(stmt, ast.ImportFrom) and stmt.level == 0 and stmt.module == 'road.suite' and
+             alias in stmt.names and alias.name == 'image' and alias.asname == 'test_database_image'),
+            None,
+        )
+        checked(import_index is not None and import_index < assign_index,
+                'expected the oracle to use the shared database reference reader')
+    root_bindings, root_global = module_bindings(tree, 'ROOT')
+    checked(not root_global and len(root_bindings) <= 1, 'unexpected ROOT rebinding in oracle')
+    root_index = None
+    if root_bindings:
+        checked(module_bindings(tree, '__file__') == ([], False), 'unexpected __file__ rebinding in oracle')
+        root_target, = root_bindings
+        qualified_root = ast.dump(ast.parse('pathlib.Path(__file__).resolve().parent', mode='eval').body)
+        direct_root = ast.dump(ast.parse('Path(__file__).resolve().parent', mode='eval').body)
+        root_match = next(
+            ((i, ast.dump(stmt.value)) for i, stmt in enumerate(tree.body)
+             if ((isinstance(stmt, ast.Assign) and stmt.targets == [root_target]) or
+                 (isinstance(stmt, ast.AnnAssign) and stmt.target is root_target and stmt.value is not None))
+             and ast.dump(stmt.value) in {qualified_root, direct_root}),
+            None,
+        )
+        checked(root_match is not None and (is_literal or root_match[0] < assign_index),
+                'expected ROOT to be bound to the oracle file parent before IMAGE')
+        root_index, root_expr = root_match
+        if root_expr == qualified_root:
+            mod_bindings, mod_global = module_bindings(tree, 'pathlib')
+            checked(len(mod_bindings) == 1 and not mod_global, 'unexpected pathlib rebinding in oracle')
+            mod_alias, = mod_bindings
+            mod_index = next(
+                (i for i, stmt in enumerate(tree.body)
+                 if isinstance(stmt, ast.Import) and mod_alias in stmt.names and
+                 mod_alias.name == 'pathlib' and mod_alias.asname is None),
+                None,
+            )
+            checked(mod_index is not None and mod_index < root_index,
+                    'expected unshadowed import pathlib before ROOT')
+        else:
+            path_bindings, path_global = module_bindings(tree, 'Path')
+            checked(len(path_bindings) == 1 and not path_global, 'unexpected Path rebinding in oracle')
+            path_alias, = path_bindings
+            path_index = next(
+                (i for i, stmt in enumerate(tree.body)
+                 if isinstance(stmt, ast.ImportFrom) and stmt.level == 0 and stmt.module == 'pathlib' and
+                 path_alias in stmt.names and path_alias.name == 'Path' and path_alias.asname is None),
+                None,
+            )
+            checked(path_index is not None and path_index < root_index,
+                    'expected unshadowed from pathlib import Path before ROOT')
+    if sys_path_index is not None:
+        checked(root_index is not None and root_index < sys_path_index and
+                (import_index is None or sys_path_index < import_index),
+                'expected sys.path.insert(0, str(ROOT.parent)) between ROOT and test_database_image import')
+        sys_bindings, sys_global = module_bindings(tree, 'sys')
+        checked(len(sys_bindings) == 1 and not sys_global, 'unexpected sys rebinding in oracle')
+        sys_alias, = sys_bindings
+        sys_import_index = next(
+            (i for i, stmt in enumerate(tree.body)
+             if isinstance(stmt, ast.Import) and sys_alias in stmt.names and
+             sys_alias.name == 'sys' and sys_alias.asname is None),
+            None,
+        )
+        checked(sys_import_index is not None and sys_import_index < sys_path_index,
+                'expected unshadowed import sys before sys.path.insert')
+    return node.value if is_literal else shared
 
 
 def protected_inputs(repo, plan, build):
