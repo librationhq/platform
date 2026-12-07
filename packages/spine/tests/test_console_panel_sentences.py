@@ -870,7 +870,7 @@ function parseAndStripTsxComments(src) {
   }
   walk(sf);
   if (ranges.length === 0) {
-    return { sf, offset, out: src };
+    return { sf, offset, out: src, hasParseErrors: sf.parseDiagnostics.length > 0 };
   }
   const clipped = [];
   for (const [a, b] of ranges) {
@@ -895,7 +895,7 @@ function parseAndStripTsxComments(src) {
     cur = hi;
   }
   out += src.slice(cur);
-  return { sf, offset, out };
+  return { sf, offset, out, hasParseErrors: sf.parseDiagnostics.length > 0 };
 }
 
 function isJsxNode(n) {
@@ -937,7 +937,7 @@ function unwrapExpr(n) {
 }
 
 function extractHumanCandidates(src) {
-  const { sf, offset, out } = parseAndStripTsxComments(src);
+  const { sf, offset, out, hasParseErrors } = parseAndStripTsxComments(src);
   function sliceNode(lo, hi) {
     const a = Math.max(0, lo - offset);
     const b = Math.min(out.length, hi - offset);
@@ -961,11 +961,58 @@ function extractHumanCandidates(src) {
   const litFound = [];
   const propFound = [];
   const coveredRanges = [];
-  const attrCoveredRanges = [];
+  const seenAttrNodes = new Set();
   const pendingAttrNodes = [];
+
+  function queueAttrNode(attrs) {
+    if (!attrs) return;
+    const key = attrs.pos + ':' + attrs.end;
+    if (!seenAttrNodes.has(key)) {
+      seenAttrNodes.add(key);
+      pendingAttrNodes.push(attrs);
+    }
+  }
 
   function isCoveredIn(ranges, s, e) {
     return ranges.some(([a, b]) => s >= a && e <= b);
+  }
+
+  function isStringOrTemplate(n) {
+    return n && (
+      n.kind === ts.SyntaxKind.StringLiteral ||
+      n.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral ||
+      n.kind === ts.SyntaxKind.TemplateExpression
+    );
+  }
+  function templateLiteralOnlyText(node) {
+    const parts = [];
+    parts.push(sliceNode(node.head.getStart(sf) + 1, node.head.end - 2));
+    for (const span of node.templateSpans) {
+      const lit = span.literal;
+      const lStart = lit.getStart(sf);
+      if (lit.kind === ts.SyntaxKind.TemplateMiddle) {
+        parts.push(sliceNode(lStart + 1, lit.end - 2));
+      } else {
+        parts.push(sliceNode(lStart + 1, lit.end - 1));
+      }
+    }
+    return parts.join(' ');
+  }
+  function pushLitNode(node, dest) {
+    const raw = sliceNode(node.getStart(sf) + 1, node.end - 1);
+    if (node.kind === ts.SyntaxKind.TemplateExpression) {
+      dest.push([raw, templateLiteralOnlyText(node)]);
+      for (const span of node.templateSpans) collectAllStringsIn(span.expression, dest);
+    } else {
+      dest.push([raw, raw]);
+    }
+  }
+  function collectAllStringsIn(n, dest) {
+    if (isStringOrTemplate(n)) {
+      pushLitNode(n, dest);
+      return;
+    }
+    ts.forEachChild(n, c => collectAllStringsIn(c, dest));
   }
 
   function extractRegionsFromSubtree(rootNode, spanLo, spanHi, stopAtShallowJsxSemi) {
@@ -976,19 +1023,43 @@ function extractHumanCandidates(src) {
         const e = n.end;
         if (s >= spanLo && e <= spanHi) {
           barriers.push([s, e]);
-          if (n.attributes) pendingAttrNodes.push(n.attributes);
+          queueAttrNode(n.attributes);
         }
         return;
       }
       // Block-bodied callback inside JSX returning JSX (e.g. `fates.map((d) => { ... return (<li/>) })`):
-      // skip only the callback's JS-statement preamble up to its first JSX tag while keeping
-      // all JSX inside it and all sibling prose outside it.
+      // walk parameter defaults (never swallowing default-param JSX/strings), collect any
+      // early non-JSX string returns, and skip only the statement preamble inside `n.body`
+      // up to the first JSX return expression or first JSX tag.
       if ((n.kind === ts.SyntaxKind.ArrowFunction || n.kind === ts.SyntaxKind.FunctionExpression) &&
           n.body && n.body.kind === ts.SyntaxKind.Block) {
-        const s = n.getStart(sf);
+        const bodyStart = n.body.getStart(sf);
         const tagStart = firstJsxTagStart(n.body);
-        if (tagStart !== -1 && s >= spanLo && tagStart <= spanHi) {
-          barriers.push([s, tagStart]);
+        if (tagStart !== -1 && bodyStart >= spanLo && tagStart <= spanHi) {
+          if (n.parameters) {
+            for (const p of n.parameters) collectBarriers(p);
+          }
+          let firstJsxReturnExprStart = tagStart;
+          function walkBodyReturns(stmtNode) {
+            if (!stmtNode) return;
+            if (stmtNode.kind === ts.SyntaxKind.ArrowFunction ||
+                stmtNode.kind === ts.SyntaxKind.FunctionExpression ||
+                stmtNode.kind === ts.SyntaxKind.FunctionDeclaration) {
+              return;
+            }
+            if (stmtNode.kind === ts.SyntaxKind.ReturnStatement && stmtNode.expression) {
+              if (!hasJsx(stmtNode.expression)) {
+                collectAllStringsIn(stmtNode.expression, propFound);
+              } else {
+                const exprStart = stmtNode.expression.getStart(sf);
+                if (exprStart < firstJsxReturnExprStart) firstJsxReturnExprStart = exprStart;
+              }
+              return;
+            }
+            ts.forEachChild(stmtNode, walkBodyReturns);
+          }
+          ts.forEachChild(n.body, walkBodyReturns);
+          barriers.push([bodyStart, Math.min(tagStart, firstJsxReturnExprStart)]);
           ts.forEachChild(n.body, collectBarriers);
           return;
         }
@@ -1122,75 +1193,50 @@ function extractHumanCandidates(src) {
   walkReturnParen(sf);
   walkArrowJsx(sf);
   walkOtherJsx(sf, coveredRanges);
+  // Fresh covered-range list per queued `JsxAttributes` node so nested JSX 2+
+  // levels deep inside JSX props is never masked by its enclosing prop node.
   while (pendingAttrNodes.length > 0) {
     const attrs = pendingAttrNodes.shift();
-    walkOtherJsx(attrs, attrCoveredRanges);
+    walkOtherJsx(attrs, []);
   }
 
-  // Pass 4: AST-exact literals (`new Error(...)`, `*setRefused(...)`, `*aria-label=...`)
-  // and JSX attributes (`said=...`, `tier=...`).
-  function isStringOrTemplate(n) {
-    return n && (
-      n.kind === ts.SyntaxKind.StringLiteral ||
-      n.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral ||
-      n.kind === ts.SyntaxKind.TemplateExpression
-    );
-  }
-  function templateLiteralOnlyText(node) {
-    const parts = [];
-    parts.push(sliceNode(node.head.getStart(sf) + 1, node.head.end - 2));
-    for (const span of node.templateSpans) {
-      const lit = span.literal;
-      const lStart = lit.getStart(sf);
-      if (lit.kind === ts.SyntaxKind.TemplateMiddle) {
-        parts.push(sliceNode(lStart + 1, lit.end - 2));
+  // Pass 4: AST-exact literals (`new Error(...)`, `*setRefused(...)`, `*aria-label=...`),
+  // JSX attributes (`said=...`, `tier=...`, `dangerouslySetInnerHTML=...`), and `.innerHTML`.
+  function leftmostExpr(n) {
+    let cur = unwrapExpr(n);
+    while (cur) {
+      if (cur.kind === ts.SyntaxKind.BinaryExpression) {
+        cur = unwrapExpr(cur.left);
+      } else if (cur.kind === ts.SyntaxKind.ConditionalExpression) {
+        cur = unwrapExpr(cur.condition);
+      } else if (cur.kind === ts.SyntaxKind.PropertyAccessExpression ||
+                 cur.kind === ts.SyntaxKind.ElementAccessExpression) {
+        cur = unwrapExpr(cur.expression);
+      } else if (cur.kind === ts.SyntaxKind.CallExpression &&
+                 (cur.expression.kind === ts.SyntaxKind.PropertyAccessExpression ||
+                  cur.expression.kind === ts.SyntaxKind.ElementAccessExpression)) {
+        cur = unwrapExpr(cur.expression);
       } else {
-        parts.push(sliceNode(lStart + 1, lit.end - 1));
+        break;
       }
     }
-    return parts.join(' ');
-  }
-  function pushLitNode(node, dest) {
-    const raw = sliceNode(node.getStart(sf) + 1, node.end - 1);
-    if (node.kind === ts.SyntaxKind.TemplateExpression) {
-      dest.push([raw, templateLiteralOnlyText(node)]);
-    } else {
-      dest.push([raw, raw]);
-    }
-  }
-  function collectAllStringsIn(n, dest) {
-    if (isStringOrTemplate(n)) {
-      pushLitNode(n, dest);
-      if (n.kind === ts.SyntaxKind.TemplateExpression) {
-        for (const span of n.templateSpans) collectAllStringsIn(span.expression, dest);
-      }
-      return;
-    }
-    ts.forEachChild(n, c => collectAllStringsIn(c, dest));
+    return cur;
   }
   function extractCallFirstArg(arg0, dest) {
     const u = unwrapExpr(arg0);
     if (!u) return;
     if (isStringOrTemplate(u)) {
       pushLitNode(u, dest);
-      if (u.kind === ts.SyntaxKind.TemplateExpression) {
-        for (const span of u.templateSpans) collectAllStringsIn(span.expression, dest);
-      }
       return;
     }
-    if (u.kind === ts.SyntaxKind.BinaryExpression && u.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-      let cur = u;
-      while (cur.kind === ts.SyntaxKind.BinaryExpression && cur.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-        cur = unwrapExpr(cur.left);
-      }
-      if (isStringOrTemplate(cur)) {
-        const all = [];
-        collectAllStringsIn(u, all);
-        if (all.some(([raw]) => raw.includes('/*') || raw.includes('//'))) {
-          dest.push(...all);
-        } else {
-          pushLitNode(cur, dest);
-        }
+    const left = leftmostExpr(u);
+    if (isStringOrTemplate(left)) {
+      const all = [];
+      collectAllStringsIn(u, all);
+      if (all.some(([raw]) => raw.includes('/*') || raw.includes('//'))) {
+        dest.push(...all);
+      } else {
+        pushLitNode(left, dest);
       }
     }
   }
@@ -1214,19 +1260,31 @@ function extractHumanCandidates(src) {
           collectAllStringsIn(n.initializer.expression, litFound);
         }
       }
-      if (name === 'said' || name === 'tier') {
+      if (/(?:^|[^A-Za-z0-9_])(?:said|tier)$/.test(name) || name === 'dangerouslySetInnerHTML') {
         if (n.initializer.kind === ts.SyntaxKind.StringLiteral) {
           pushLitNode(n.initializer, propFound);
         } else if (n.initializer.kind === ts.SyntaxKind.JsxExpression && n.initializer.expression) {
           collectAllStringsIn(n.initializer.expression, propFound);
         }
       }
+    } else if (n.kind === ts.SyntaxKind.BinaryExpression &&
+               (n.operatorToken.kind === ts.SyntaxKind.EqualsToken ||
+                n.operatorToken.kind === ts.SyntaxKind.PlusEqualsToken)) {
+      const lhs = n.left;
+      const isInnerHtml =
+        (ts.isPropertyAccessExpression(lhs) && (lhs.name.text === 'innerHTML' || lhs.name.text === 'outerHTML')) ||
+        (ts.isElementAccessExpression(lhs) && lhs.argumentExpression &&
+         ts.isStringLiteral(lhs.argumentExpression) &&
+         (lhs.argumentExpression.text === 'innerHTML' || lhs.argumentExpression.text === 'outerHTML'));
+      if (isInnerHtml) {
+        collectAllStringsIn(n.right, propFound);
+      }
     }
     ts.forEachChild(n, walkLiteralsAndProps);
   }
   walkLiteralsAndProps(sf);
 
-  return jsxFound.concat(litFound, propFound);
+  return { candidates: jsxFound.concat(litFound, propFound), hasParseErrors };
 }
 
 function decodeStringLiteral(source) {
@@ -1327,14 +1385,48 @@ def _tsx_worker_call(op: str, text: str) -> str:
     return resp["out"]
 
 
-@lru_cache(maxsize=512)
+@lru_cache(maxsize=1024)
 def _strip_tsx_comments_cached(text: str) -> str:
     return _tsx_worker_call("strip", text)
 
 
-@lru_cache(maxsize=512)
-def _extract_tsx_candidates_cached(text: str) -> tuple[tuple[str, str | None], ...]:
-    return tuple((raw, bare) for raw, bare in _tsx_worker_call("extract", text))
+@lru_cache(maxsize=1024)
+def _extract_tsx_candidates_cached(
+    text: str,
+) -> tuple[tuple[tuple[str, str | None], ...], bool]:
+    res = _tsx_worker_call("extract", text)
+    return tuple((raw, bare) for raw, bare in res["candidates"]), bool(res["hasParseErrors"])
+
+
+# Fail-closed fallback regexes used ONLY when `ts.createSourceFile` reports
+# `parseDiagnostics.length > 0` (e.g. an unclosed `/*` block comment or
+# malformed TSX), so syntax errors can never silently pass Tooth 4.
+_CLOSED_COMMENTS_FALLBACK = re.compile(r"\{/\*.*?\*/\}|/\*.*?\*/|//[^\n]*", re.S)
+_LITERAL_FALLBACK = re.compile(
+    r"""new\s+Error\s*\(\s*(['"`])(.+?)\1"""
+    r"""|setRefused\s*\(\s*(['"`])(.+?)\3"""
+    r"""|aria-label\s*=\s*(")(.+?)\5""",
+    re.S,
+)
+_PROP_FALLBACK = re.compile(
+    r"\b(?:said|tier)\s*=\s*(?:\{(?:[^{}]|\{[^{}]*\})*\}|\"[^\"]*\")",
+    re.S,
+)
+
+
+def _malformed_tsx_fallback_candidates(text: str) -> list[tuple[str, str | None]]:
+    """Fail-closed scan over malformed TSX / unclosed block comments."""
+    body = _CLOSED_COMMENTS_FALLBACK.sub(" ", text)
+    cands: list[tuple[str, str | None]] = []
+    for m in _JSX_TEXT.finditer(body):
+        cands.append((m.group(1), None))
+    for m in _LITERAL_FALLBACK.finditer(body):
+        lit = m.group(2) or m.group(4) or m.group(6)
+        cands.append((lit, lit))
+    for prop in _PROP_FALLBACK.finditer(body):
+        for lit in _PROP_LITERAL.finditer(prop.group(0)):
+            cands.append((lit.group(2), lit.group(2)))
+    return cands
 
 
 def strip_tsx_comments(text: str) -> str:
@@ -1387,28 +1479,48 @@ def human_strings(text: str) -> list[str]:
     so real JS/TS comments are ignored structurally while literal comment shapes,
     escaped quotes, braces, `<`/`>`, template expressions, and regex literals
     never desync or truncate JSX regions, error/refusal literals, or ruled props.
+    When TypeScript reports parse diagnostics (e.g., an unclosed `/*` block
+    comment or malformed TSX), fails closed by unioning a closed-comment scan.
     """
+    candidates, has_parse_errors = _extract_tsx_candidates_cached(text)
     out = []
-    for raw, bare_override in _extract_tsx_candidates_cached(text):
-        if bare_override is None:
-            said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("", flat(raw))).strip()
-            if not said:
-                continue
-            # Strike the joining punctuation, then the lexicon's own words, then
-            # the machinery — and ask whether any WORD is left. `{' '}` answers
-            # no; `{loud ? 'emergency lane · destroyed' : 'destroyed'}` answers
-            # yes. The strikes are for the QUESTION only: what is stored is the
-            # string as the file writes it, so the row it is checked against is
-            # the row a reader would go and find.
-            bare = _MACHINERY.sub(
-                "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
-        else:
-            said = flat(raw).strip()
-            if not said:
-                continue
-            bare = flat(bare_override)
-        if re.search(r"[A-Za-z]{3,}", bare):
-            out.append(said)
+    seen_fallback: set[str] = set()
+
+    def _emit(cands: tuple[tuple[str, str | None], ...] | list[tuple[str, str | None]], dedupe: bool) -> None:
+        for raw, bare_override in cands:
+            if bare_override is None:
+                said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("", flat(raw))).strip()
+                if not said:
+                    continue
+                # Strike the joining punctuation, then the lexicon's own words, then
+                # the machinery — and ask whether any WORD is left. `{' '}` answers
+                # no; `{loud ? 'emergency lane · destroyed' : 'destroyed'}` answers
+                # yes. The strikes are for the QUESTION only: what is stored is the
+                # string as the file writes it, so the row it is checked against is
+                # the row a reader would go and find.
+                bare = _MACHINERY.sub(
+                    "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
+                has_word = bool(re.search(r"[A-Za-z]{3,}", bare))
+            else:
+                said = flat(raw).strip()
+                if not said:
+                    continue
+                bare_ast = flat(bare_override)
+                bare_main = _MACHINERY.sub(
+                    "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
+                has_word = bool(
+                    re.search(r"[A-Za-z]{3,}", bare_ast)
+                    or re.search(r"[A-Za-z]{3,}", bare_main)
+                )
+            if has_word:
+                if dedupe and said in seen_fallback:
+                    continue
+                seen_fallback.add(said)
+                out.append(said)
+
+    _emit(candidates, dedupe=False)
+    if has_parse_errors:
+        _emit(_malformed_tsx_fallback_candidates(text), dedupe=True)
     return out
 
 
@@ -3248,7 +3360,49 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             ('new Error("/* " + " */ ...")', f'\nfunction R2AstC() {{ throw new Error("/* " + " */ {planted_claim}") }}\n'),
             ('JSX prose before block-bodied arrow callback', f'\nfunction R2AstD(xs: number[]) {{ return (<p>{planted_claim} {{xs.map((x) => {{ const k = x; return <span key={{k}} /> }})}}</p>) }}\n'),
             ('JSX prose after simple arrow expression', f'\nfunction R2AstE() {{ return (<p>{{[1].map(x => x)}} {planted_claim}</p>) }}\n'),
+            # Differential Attacker R3 P0-1: JSX nested 2+ levels inside JSX props
+            ('nested JSX prop 2 levels', f'\nfunction R3P01a() {{ return (<Outer a={{<Inner b={{<p>{planted_claim}</p>}} />}} />) }}\n'),
+            ('modal div tooltip nested prop', f'\nfunction R3P01b() {{ return (<Modal body={{<div><Tooltip content={{<p>{planted_claim}</p>}} /></div>}} />) }}\n'),
+            ('nested spread JSX prop', f'\nfunction R3P01c() {{ return (<Outer {{...{{ a: <Inner {{...{{ b: <p>{planted_claim}</p> }}}} /> }}}} />) }}\n'),
+            ('block-bodied arrow JSX prop', f'\nfunction R3P01d() {{ return (<Outer render={{() => {{ const a = 1; return <Inner slot={{<p>{planted_claim}</p>}} /> }}}} />) }}\n'),
+            # Differential Attacker R3 P0-2: block-bodied callback default param JSX & early returns
+            ('block callback default-param JSX', f'\nfunction R3P02a(xs: unknown[]) {{ return (<div>{{xs.map((x = <p>{planted_claim}</p>) => {{ return <span /> }})}}</div>) }}\n'),
+            ('block callback early string return', f"\nfunction R3P02b(xs: number[]) {{ return (<div>{{xs.map((x) => {{ if (x > 0) return '{planted_claim}'; return <span /> }})}}</div>) }}\n"),
+            ('block callback ternary string+JSX return', f"\nfunction R3P02c(xs: number[]) {{ return (<div>{{xs.map((x) => {{ return x > 0 ? '{planted_claim}' : <span /> }})}}</div>) }}\n"),
+            ('block callback default-param string', f'\nfunction R3P02d(xs: unknown[]) {{ return (<div>{{xs.map((x = "{planted_claim}") => {{ return <span /> }})}}</div>) }}\n'),
+            # Differential Attacker R3 P0-3: leftmost call/member/binary/ternary Error/setRefused args
+            ('new Error("...".trim())', f'\nfunction R3P03a() {{ throw new Error("{planted_claim}".trim()) }}\n'),
+            ('new Error("...".slice(0))', f'\nfunction R3P03b() {{ throw new Error("{planted_claim}".slice(0)) }}\n'),
+            ('new Error("..." || fb)', f'\nfunction R3P03c(fb: string) {{ throw new Error("{planted_claim}" || fb) }}\n'),
+            ('new Error("..." ?? fb)', f'\nfunction R3P03d(fb: string) {{ throw new Error("{planted_claim}" ?? fb) }}\n'),
+            ('new Error("..." && other)', f'\nfunction R3P03e(other: string) {{ throw new Error("{planted_claim}" && other) }}\n'),
+            ('new Error("..." ? a : b)', f'\nfunction R3P03f(a: string, b: string) {{ throw new Error("{planted_claim}" ? a : b) }}\n'),
+            ("new Error(`${'...'}` + '!')", f"\nfunction R3P03g() {{ throw new Error(`${{'{planted_claim}'}}` + '!') }}\n"),
+            ('setRefused("...".trim())', f'\nfunction R3P03h(setRefused: (s: string) => void) {{ setRefused("{planted_claim}".trim()) }}\n'),
+            # Differential Attacker R3 P0-4: dangerouslySetInnerHTML & .innerHTML
+            ('dangerouslySetInnerHTML <p>', f"\nfunction R3P04a() {{ return (<div dangerouslySetInnerHTML={{{{ __html: '<p>{planted_claim}</p>' }}}} />) }}\n"),
+            ('dangerouslySetInnerHTML aria-label', f"""\nfunction R3P04b() {{ return (<div dangerouslySetInnerHTML={{{{ __html: '<span aria-label="{planted_claim}"></span>' }}}} />) }}\n"""),
+            ('el.innerHTML aria-label', f"""\nfunction R3P04c(el: HTMLElement) {{ el.innerHTML = '<span aria-label="{planted_claim}"></span>' }}\n"""),
+            ('el.innerHTML template <p>', f'\nfunction R3P04d(el: HTMLElement) {{ el.innerHTML = `<p>{planted_claim}</p>` }}\n'),
+            # Differential Attacker R3 P0-5: prefixed/namespaced said / tier attributes
+            ('data-said attribute', f'\nfunction R3P05a() {{ return (<Entry data-said="{planted_claim}" />) }}\n'),
+            ('data-tier attribute', f'\nfunction R3P05b() {{ return (<Entry data-tier="{planted_claim}" />) }}\n'),
+            ('ns:said attribute', f'\nfunction R3P05c() {{ return (<Entry ns:said="{planted_claim}" />) }}\n'),
+            ('ns:tier attribute', f'\nfunction R3P05d() {{ return (<Entry ns:tier="{planted_claim}" />) }}\n'),
+            # Fail-closed parse diagnostics / unclosed block comment
+            ('unclosed block comment before JSX', f'\n/* unclosed block comment\nfunction R3FailClosed() {{ return (<p>{planted_claim}</p>) }}\n'),
         )
+        # Differential Attacker R3 P0-3 (template-interpolation identifier parity with main)
+        template_id_cases = (
+            ("new Error template ternary", "function TplA(variableName: boolean) { throw new Error(`${variableName ? 'ok' : 'no'}`) }", "variableName"),
+            ("setRefused template or", "function TplB(setRefused: (s: string) => void, reason: string) { setRefused(`${reason || 'no'}`) }", "reason"),
+            ("said template ternary", "function TplC(variableName: boolean) { return (<Entry said={`${variableName ? 'ok' : 'no'}`} />) }", "variableName"),
+            ("tier template call", "function TplD(formatLabel: (s: string) => string) { return (<Entry tier={`${formatLabel('hi')}`} />) }", "formatLabel"),
+        )
+        for label, snippet, expected_tok in template_id_cases:
+            with self.subTest(template_parity=label):
+                scanned = human_strings(snippet)
+                self.assertTrue(any(expected_tok in s for s in scanned), scanned)
         surfaces = (QUARANTINE, ESCALATIONS, CASEROOM, SHELL, "LateDisposition.tsx")
         originals = {name: source(name) for name in surfaces}
         with tempfile.TemporaryDirectory() as folder:
