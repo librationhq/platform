@@ -34,7 +34,7 @@ CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _FAST_HINT = re.compile(r"[/\\~%]")
 _RAW_HINT = re.compile(r"~|users|home", re.IGNORECASE)
 
-# Stage 1: ANSI CSI/OSC/DCS/ESC sequences + C0/C1 controls + all Unicode Cf & Default-Ignorables
+# Stage 1: ANSI CSI/OSC/DCS/ESC/caret sequences + C0/C1 controls + all Unicode Cf & Default-Ignorables
 # (U+17B4..U+17B5, U+180B..U+180F, U+200B..U+200F, U+202A..U+202E, U+2060..U+206F, U+FE00..U+FE0F,
 # U+FEFF, U+1BCA0..U+1BCA3, U+E0001..U+E007F, U+E0100..U+E01EF, and remaining Cf codepoints).
 _ANSI_CSI_BODY = r"[\x30-\x3f]*+[\x20-\x2f]*+[\x40-\x7e]"
@@ -42,7 +42,8 @@ _ANSI_ESC_PAT = (
     rf"(?:\x1b(?:\[{_ANSI_CSI_BODY}|\][^\x07\x1b\x9c\r\n]*+(?:\x07|\x1b\\|\x9c)"
     rf"|[PX^_][^\x1b\x9c\r\n]*+(?:\x1b\\|\x9c)|[\x20-\x2f]*+[\x30-\x7e])"
     rf"|\x9b{_ANSI_CSI_BODY}|\x9d[^\x07\x1b\x90\x98\x9b-\x9f\r\n]*+(?:\x9c|\x07|\x1b\\)"
-    rf"|[\x90\x98\x9e\x9f][^\x1b\x90\x98\x9b-\x9f\r\n]*+(?:\x9c|\x1b\\))"
+    rf"|[\x90\x98\x9e\x9f][^\x1b\x90\x98\x9b-\x9f\r\n]*+(?:\x9c|\x1b\\)"
+    rf"|\^\[\[{_ANSI_CSI_BODY})"
 )
 _INVIS_CTRL_CLS = (
     r"\x00-\x08\x0b\x0c\x0e-\x1a\x1c-\x1f\x7f-\x84\x86-\x9f"
@@ -54,41 +55,50 @@ _INVIS_CTRL_CLS = (
 )
 _STRIP_ANY = re.compile(rf"(?:{_ANSI_ESC_PAT}|[{_INVIS_CTRL_CLS}])")
 _STRIP_RUN = re.compile(rf"(?:{_ANSI_ESC_PAT}|[{_INVIS_CTRL_CLS}])++")
-_ANSI_BOUNDARY = re.compile(r"(?:[/\\]|~|[A-Za-z]:[/\\]|(?i:file:))")
+_ANSI_BOUNDARY = re.compile(
+    r"(?:[\\/]{2,}|[\\/](?i:users|home|mnt|cygdrive|system|volumes|device|unc|volume)\b"
+    r"|[\\/][A-Za-z][\\/](?i:users)\b"
+    r"|[\\/]\?\?(?=[\\/])|~|[A-Za-z]:[\\/]|(?i:file:)|\.\.[\\/])"
+)
 
 # Stage 2: RFC 3986 UTF-8 percent-encoding + unified JSON/JS/Python string escapes.
 _PCT_RE = re.compile(r"%[0-9A-Fa-f]{2}")
-_HAS_ESC_RE = re.compile(r"\\(?:[uUxN/abfnrtv0-7])")
+_HAS_ESC_RE = re.compile(r"\\(?:[uUxN/abefnrtvE0-7])")
 _ESC_RE = re.compile(
     r"\\(?:u([dD][89abAB][0-9A-Fa-f]{2})\\u([dD][cdefCDEF][0-9A-Fa-f]{2})"
     r"|u([0-9A-Fa-f]{4})|u\{0*+([0-9A-Fa-f]{1,6})\}|U([0-9A-Fa-f]{8})|x([0-9A-Fa-f]{2})"
-    r"|N\{([A-Za-z0-9 -]{1,80})\}|([/\\abfnrtv])|([0-3][0-7]{2}|[0-7]{1,2}))"
+    r"|N\{([A-Za-z0-9 -]{1,80})\}|([/\\abefnrtvE])|([0-3][0-7]{2}|[0-7]{1,2}))"
 )
 _ESC_SIMPLE = {
-    "/": "/", "\\": "\\", "a": "\x07", "b": "\x08",
+    "/": "/", "\\": "\\", "a": "\x07", "b": "\x08", "e": "\x1b", "E": "\x1b",
     "f": "\x0c", "n": "\n", "r": "\r", "t": "\t", "v": "\x0b",
 }
 
 # Stage 3: Clean O(N) home-path matcher (linear/possessive quantifiers throughout).
 _WSEP = r"[\\/]++"
-_USER = r"(?:[A-Za-z0-9][A-Za-z0-9._-]*+|\.[A-Za-z0-9][A-Za-z0-9._-]*+)"
+_USER = r"(?:\.?[\w][\w.-]*+)"
 _APFS = r"(?i:System/+Volumes/+Data/+)"
 _VOLUMES = r"(?i:Volumes/+[^\s\"'<>|`\\/]++(?: [^\s\"'<>|`\\/]++)*+/+)"
-_WSL_MNT = r"(?i:(?:mnt|cygdrive)/+[a-z]/+)"
+_WSL_MNT = r"(?i:(?:(?:mnt|cygdrive)/+)?[a-z]/+)"
+_WSL_DISTRO = r"[^\s\"'<>|`\\/]++(?: [^\s\"'<>|`\\/]++)*+"
 _UNC_HOST = r"(?:\[[0-9A-Fa-f:.]++(?:%[A-Za-z0-9._-]++)?\]|[A-Za-z0-9._-]++)"
 _HOME_SHARE = r"(?i:users\$?|home[s\$]?)"
 _FILE_SCHEME = r"(?i:(?:[a-z0-9+.-]{1,15}-)?file:)"
+_FILE_STOP = r"(?i:file:(?:[\\/]|[a-z][:|]))"
 _NON_FILE_URL = (
     r"(?i:(?!file:|[a-z0-9+.-]{1,15}-file:)[a-z][a-z0-9+.-]{0,15}+://)"
     r"(?:[A-Za-z0-9._%+-]++(?::[A-Za-z0-9._%+-]*+)?@)?"
-    r"(?:\[[0-9A-Fa-f:.]++(?:%[A-Za-z0-9._-]++)?\]|[A-Za-z0-9._-]++)(?::\d++)?"
-    r"(?:/(?!file:|[a-z0-9+.-]{1,15}-file:)(?:(?![A-Za-z]:[\\/])[A-Za-z0-9._~%+@-])*+)*+"
+    rf"(?:\[[0-9A-Fa-f:.]++(?:%[A-Za-z0-9._-]++)?\]|(?:(?!{_FILE_STOP})[A-Za-z0-9.-]|_(?=[A-Za-z0-9.-])(?!{_FILE_STOP}))++)(?::\d++)?"
+    rf"(?:/(?:(?!{_FILE_STOP}|[A-Za-z]:[\\/])[A-Za-z0-9._~%+@-])*+)*+"
 )
+_NON_FILE_URL_RE = re.compile(_NON_FILE_URL)
 _FILE_URI_BODY = (
-    rf"(?:[\\/]{{2}}(?i:wsl(?:\.localhost|\$)){_WSEP}[^\s\"'<>|`\\/]++{_WSEP}"
+    rf"(?:[\\/]{{2}}(?i:wsl(?:\.localhost|\$)){_WSEP}{_WSL_DISTRO}{_WSEP}"
     rf"(?:(?i:mnt{_WSEP}[a-z]{_WSEP})?(?i:users)|(?i:home)){_WSEP}{_USER}"
     rf"|(?:[\\/]{{2}}[^/\s\"'<>|`\\]*+{_WSEP}|{_WSEP})"
-    rf"(?:(?:{_APFS}|{_VOLUMES}|{_WSL_MNT})?(?i:users|home){_WSEP}{_USER}"
+    rf"(?:(?:{_APFS}|{_VOLUMES})(?i:users|home){_WSEP}{_USER}"
+    rf"|(?:{_WSL_MNT})?(?i:users){_WSEP}{_USER}"
+    rf"|(?i:home){_WSEP}{_USER}"
     rf"|(?:(?:\?{{1,2}}|\.)[\\/]++)?[A-Za-z][:|]{_WSEP}(?i:users){_WSEP}{_USER}"
     rf"|(?:(?i:[a-z]\$){_WSEP})?{_HOME_SHARE}{_WSEP}{_USER}"
     rf"|(?:(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++)?{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?{_HOME_SHARE}{_WSEP}{_USER})"
@@ -104,21 +114,23 @@ _GHA_MACOS_RUNNER = "/".join(("", "Users", "runner"))
 _CI_WORK_PREFIX = "/".join(("", "home", "runner", "work", ""))
 
 PATH_START = re.compile(
-    rf"(?=[/\\~A-Za-z.])(?:(?<![\w./~])(?:"
-    rf"(?P<safe>(?:{_MACOS_RUNNER}|{_GHA_MACOS_RUNNER})(?=$|[\s/\"'<>|`;)&\]}}:,])|{_CI_WORK_PREFIX})"
+    rf"(?=[/\\~A-Za-z.])(?:(?:(?<![\w./~])|(?<=_)(?=[/\\])|(?<=~~)(?=[/\\]))(?:"
+    rf"(?P<safe>(?:{_MACOS_RUNNER}|{_GHA_MACOS_RUNNER})(?=$|[\s/\"'<>|`;)&\]}}:,\\])|{_CI_WORK_PREFIX})"
     rf"|(?P<home>"
-    rf"(?:(?<=:)/{{3,}}+|(?<!:)/++)(?:{_APFS}|{_VOLUMES}|{_WSL_MNT})?(?i:users|home)/+{_USER}"
+    rf"(?:(?<=:)/{{3,}}+|(?<!:)/++)(?:(?:{_APFS}|{_VOLUMES})(?i:users|home)|(?:{_WSL_MNT})?(?i:users)|(?i:home))/+{_USER}"
     rf"|(?:[\\/]++(?:\?{{1,2}}|\.)[\\/]++)?[A-Za-z]:{_WSEP}(?i:users){_WSEP}{_USER}"
     rf"|\\(?i:users){_WSEP}{_USER}"
     rf"|(?:(?<!:)[\\/]++(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++|(?<!:)[\\/]{{2,}}+)"
-    rf"(?:(?i:wsl(?:\.localhost|\$)){_WSEP}[^\s\"'<>|`\\/]++{_WSEP}(?:(?i:mnt{_WSEP}[a-z]{_WSEP})?(?i:users)|(?i:home))"
+    rf"(?:(?i:wsl(?:\.localhost|\$)){_WSEP}{_WSL_DISTRO}{_WSEP}(?:(?i:mnt{_WSEP}[a-z]{_WSEP})?(?i:users)|(?i:home))"
     rf"|{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?{_HOME_SHARE}){_WSEP}{_USER}"
     rf"|[\\/]++(?:(?:\?{{1,2}}|\.)[\\/]++)?(?:(?i:GLOBALROOT){_WSEP})?"
-    rf"(?:(?i:Device){_WSEP}[A-Za-z0-9._-]++{_WSEP}|(?i:Volume)\{{[0-9A-Fa-f-]++\}}{_WSEP}){_HOME_SHARE}{_WSEP}{_USER}"
+    rf"(?:(?i:Device){_WSEP}(?:(?i:Mup|LanmanRedirector){_WSEP}{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?|[A-Za-z0-9._-]++{_WSEP})"
+    rf"|(?i:Volume)\{{[0-9A-Fa-f-]++\}}{_WSEP}){_HOME_SHARE}{_WSEP}{_USER}"
     rf"|{_TILDE_HOME})"
     rf"|{_NON_FILE_URL})"
-    rf"|(?P<home_f>(?<![A-Za-z0-9_]){_FILE_SCHEME}{_FILE_URI_BODY})"
-    rf"|(?P<home_p>(?<![\w.~])\.\.{_WSEP}(?:{_APFS}|{_VOLUMES}|{_WSL_MNT})?(?i:users|home){_WSEP}{_USER}))"
+    rf"|(?P<home_f>(?<![A-Za-z0-9]){_FILE_SCHEME}{_FILE_URI_BODY})"
+    rf"|(?P<home_p>(?<![\w.~])\.\.{_WSEP}(?:(?:{_APFS}|{_VOLUMES})(?i:users|home)|(?:{_WSL_MNT})?(?i:users)|(?i:home)){_WSEP}{_USER})"
+    rf"|(?P<home_w>[\\/][A-Za-z]:{_WSEP}(?i:users){_WSEP}{_USER}))"
 )
 
 # Stage 4: Strict fail-closed standalone-literal exemption rules.
@@ -127,10 +139,40 @@ _SAFE_END_DELIM = frozenset(" \t\r\n\"'<>|`;)&]}:,")
 _SAFE_QUOTE_AFTER = frozenset(" \t\r\n,)]};:")
 _SAFE_QUOTE_BEFORE = frozenset(" \t\r\n([{=:,")
 _TRAVERSAL_SEG_RE = re.compile(r"(?:^|/)\.\.?(?:/|$)")
-_UNSAFE_EXEMPT_LINE_RE = re.compile(r'\.\.|\$\(|\$\{|\+|\?|\{|""|\'\'|"\'|\'"')
+_UNSAFE_EXEMPT_LINE_RE = re.compile(r'\.\.|\$\(|\$\{|\+|\?|\{(?![ \t]*"[A-Za-z0-9_.-]++"[ \t]*:)|""|\'\'|"\'|\'"')
 _MD_BOLD_RE = re.compile(r"(?<!/)\*\*[A-Za-z][A-Za-z0-9 \u2192&-]*+\*\*(?!/)")
 _MD_CODE_SPAN_RE = re.compile(r"(?:^|(?<=[\s(]))`[A-Za-z0-9._/@: -]++`(?=$|[\s.,;:)])")
 _UNSAFE_MD_CHARS_RE = re.compile(r'["$|;&<>\\`%]')
+
+
+class _ExemptCtx:
+    """Lazy O(N) per-line state for Stage 4 standalone-literal exemption checks."""
+
+    __slots__ = ("line_ok", "has_bt", "md_safe", "md_spans", "md_pos")
+
+    def __init__(self, text):
+        self.md_pos = 0
+        self.md_spans = ()
+        self.md_safe = False
+        if _UNSAFE_EXEMPT_LINE_RE.search(text) is not None:
+            self.line_ok = self.has_bt = False
+            return
+        no_bold = _MD_BOLD_RE.sub("", text) if "**" in text else text
+        self.line_ok = "*" not in no_bold
+        self.has_bt = "`" in text
+        if self.line_ok and self.has_bt:
+            self.md_spans = tuple((m.start(), m.end()) for m in _MD_CODE_SPAN_RE.finditer(text))
+            rem = _MD_CODE_SPAN_RE.sub("", no_bold)
+            if "://" in rem:
+                rem = _NON_FILE_URL_RE.sub("", rem)
+            self.md_safe = _UNSAFE_MD_CHARS_RE.search(rem) is None
+
+    def in_md_span(self, idx, end):
+        spans, p = self.md_spans, self.md_pos
+        while p < len(spans) and spans[p][1] <= idx:
+            p += 1
+        self.md_pos = p
+        return p < len(spans) and spans[p][0] < idx and end < spans[p][1]
 
 
 def _strip_variants(text):
@@ -156,12 +198,16 @@ def _strip_variants(text):
     spaced = _STRIP_RUN.sub(" ", work)
     if spaced != clean:
         out.append(spaced)
-    b_parts, prev = [], 0
+    b_parts, prev, skip_until = [], 0, 0
     for off in offsets:
+        if off < skip_until:
+            continue
         if prev < off < len(clean) and (clean[off - 1].isalnum() or clean[off - 1] in "_./\\~"):
-            if _ANSI_BOUNDARY.match(clean, off) is not None:
+            bm = _ANSI_BOUNDARY.match(clean, off)
+            if bm is not None:
                 b_parts.extend((clean[prev:off], " "))
                 prev = off
+                skip_until = bm.end()
     if prev > 0:
         b_parts.append(clean[prev:])
         b_text = "".join(b_parts)
@@ -172,17 +218,15 @@ def _strip_variants(text):
 
 def _decode_pct(text):
     """Stage 2a: Bounded RFC 3986 UTF-8 percent-decoding (up to 2 passes)."""
-    if "%" not in text or _PCT_RE.search(text) is None:
-        return []
     out, cur = [], text
     for _ in range(2):
+        if "%" not in cur or _PCT_RE.search(cur) is None:
+            break
         dec = unquote(cur, errors="replace")
         if dec == cur:
             break
         out.append(dec)
         cur = dec
-        if "%" not in cur or _PCT_RE.search(cur) is None:
-            break
     return out
 
 
@@ -201,75 +245,89 @@ def _decode_esc_match(m):
             return m.group(0)
     if m.group(8) is not None:
         return _ESC_SIMPLE[m.group(8)]
-    if m.group(9) is not None:
-        val = int(m.group(9), 8)
-        if val <= 0xFF:
-            return chr(val)
+    if m.group(9) is not None and (val := int(m.group(9), 8)) <= 0xFF:
+        return chr(val)
     return m.group(0)
 
 
 def _decode_escapes(text):
     """Stage 2b: Bounded JSON/JS/Python string-escape decoding (up to 3 passes)."""
-    if "\\" not in text or _HAS_ESC_RE.search(text) is None:
-        return []
     out, cur = [], text
     for _ in range(3):
+        if "\\" not in cur or _HAS_ESC_RE.search(cur) is None:
+            break
         dec = _ESC_RE.sub(_decode_esc_match, cur)
         if dec == cur:
             break
         out.append(dec)
         cur = dec
-        if "\\" not in cur or _HAS_ESC_RE.search(cur) is None:
-            break
     return out
 
 
-def _is_safe_exempt(text, match):
-    """Stage 4: Fail-closed standalone-literal check for safe CI/runner roots."""
+def _safe_match_end(text, match):
+    return _SAFE_TAIL_RE.match(text, match.end("safe")).end()
+
+
+def _is_safe_exempt(text, match, ctx, raw_safe_tokens=None):
+    """Stage 4: Fail-closed O(1)-amortized standalone-literal check for safe CI/runner roots."""
+    if not ctx.line_ok:
+        return False
     root = match.group("safe")
     idx = match.start("safe")
-    end = _SAFE_TAIL_RE.match(text, match.end("safe")).end()
-    if end < len(text) and text[end] not in _SAFE_END_DELIM:
+    end = _safe_match_end(text, match)
+    if raw_safe_tokens is not None and text[idx:end] not in raw_safe_tokens:
         return False
-    if end < len(text) and text[end] in ('"', "'") and end + 1 < len(text) and text[end + 1] not in _SAFE_QUOTE_AFTER:
-        return False
+    if end < len(text):
+        ch_end = text[end]
+        if ch_end == "\\":
+            if end + 1 >= len(text) or text[end + 1] not in "nrt":
+                return False
+        elif ch_end not in _SAFE_END_DELIM:
+            return False
+        elif ch_end in ('"', "'") and end + 1 < len(text) and text[end + 1] not in _SAFE_QUOTE_AFTER:
+            return False
     if idx >= 2 and text[idx - 1] in ('"', "'") and text[idx - 2] not in _SAFE_QUOTE_BEFORE:
         return False
     subpath = text[match.end("safe") : end]
     if subpath and _TRAVERSAL_SEG_RE.search(subpath) is not None:
         return False
-    if _UNSAFE_EXEMPT_LINE_RE.search(text) is not None:
-        return False
-    no_bold = _MD_BOLD_RE.sub("", text) if "**" in text else text
-    if "*" in no_bold:
-        return False
-    if "`" in text:
+    if ctx.has_bt:
         # Command substitution is forbidden for hosted CI/runner roots; only allow plain
         # Markdown inline-code spans wrapping the repo's documented macOS runner account.
-        if root != _MACOS_RUNNER:
-            return False
-        if not any(m.start() < idx and end < m.end() for m in _MD_CODE_SPAN_RE.finditer(text)):
-            return False
-        if _UNSAFE_MD_CHARS_RE.search(_MD_CODE_SPAN_RE.sub("", no_bold)) is not None:
+        if root != _MACOS_RUNNER or not ctx.md_safe or not ctx.in_md_span(idx, end):
             return False
     return True
 
 
-def _has_home_path_raw(text, allow_exempt=False):
+def _has_home_path_raw(text, allow_exempt=False, raw_safe_tokens=None):
     if not _RAW_HINT.search(text):
         return False
+    ctx = None
     for match in PATH_START.finditer(text):
         kind = match.lastgroup
         if kind is None:
             continue
-        if kind == "safe" and allow_exempt and _is_safe_exempt(text, match):
-            continue
+        if kind == "safe" and allow_exempt:
+            if ctx is None:
+                ctx = _ExemptCtx(text)
+            if _is_safe_exempt(text, match, ctx, raw_safe_tokens):
+                continue
         return True
     return False
 
 
-def _check_with_strips(text, allow_exempt=False):
-    if _has_home_path_raw(text, allow_exempt=allow_exempt):
+def _collect_raw_safe_tokens(text):
+    if not _RAW_HINT.search(text) or _UNSAFE_EXEMPT_LINE_RE.search(text) is not None:
+        return None
+    tokens = set()
+    for match in PATH_START.finditer(text):
+        if match.lastgroup == "safe":
+            tokens.add(text[match.start("safe") : _safe_match_end(text, match)])
+    return tokens or None
+
+
+def _check_with_strips(text, allow_exempt=False, raw_safe_tokens=None):
+    if _has_home_path_raw(text, allow_exempt=allow_exempt, raw_safe_tokens=raw_safe_tokens):
         return True
     return any(_has_home_path_raw(v, allow_exempt=False) for v in _strip_variants(text))
 
@@ -281,14 +339,20 @@ def has_home_path(text):
         return False
     if _check_with_strips(text, allow_exempt=True):
         return True
-    for pct_dec in _decode_pct(text):
-        if _check_with_strips(pct_dec, allow_exempt=False):
+    pct_decs = _decode_pct(text)
+    esc_decs = _decode_escapes(text)
+    if not pct_decs and not esc_decs:
+        return False
+    raw_safe = _collect_raw_safe_tokens(text)
+    allow_dec = raw_safe is not None
+    for pct_dec in pct_decs:
+        if _check_with_strips(pct_dec, allow_exempt=allow_dec, raw_safe_tokens=raw_safe):
             return True
-    for esc_dec in _decode_escapes(text):
-        if _check_with_strips(esc_dec, allow_exempt=False):
+    for esc_dec in esc_decs:
+        if _check_with_strips(esc_dec, allow_exempt=allow_dec, raw_safe_tokens=raw_safe):
             return True
         for pct_dec in _decode_pct(esc_dec):
-            if _check_with_strips(pct_dec, allow_exempt=False):
+            if _check_with_strips(pct_dec, allow_exempt=allow_dec, raw_safe_tokens=raw_safe):
                 return True
     return False
 
@@ -302,18 +366,17 @@ def _mask_ci_workspace(text):
         return text, text
     if _STRIP_ANY.search(text) is not None or "\x85" in text or "\\" in text or _PCT_RE.search(text) is not None:
         return None, None
-    display_out, check_out = [], []
-    pos = 0
+    display_out, check_out, pos, ctx = [], [], 0, None
     for match in PATH_START.finditer(text):
         kind = match.lastgroup
         if kind is None:
             continue
-        if kind != "safe" or not _is_safe_exempt(text, match):
+        if kind != "safe":
             return None, None
-        if match.group("safe") != _CI_WORK_PREFIX:
-            continue
-        idx = match.start("safe")
-        if idx < pos:
+        ctx = ctx or _ExemptCtx(text)
+        if not _is_safe_exempt(text, match, ctx):
+            return None, None
+        if match.group("safe") != _CI_WORK_PREFIX or (idx := match.start("safe")) < pos:
             continue
         display_out.append(text[pos:idx])
         check_out.append(text[pos:idx])

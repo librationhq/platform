@@ -295,6 +295,79 @@ class ScanHomePathE2(unittest.TestCase):
                     self.assertLess(dt200 / max(dt25, 0.001), 16.0,
                                     f"{name} superlinear: 25KB={dt25:.4f}s 100KB={dt100:.4f}s 200KB={dt200:.4f}s")
 
+    def test_prescreen_e2_cures_and_repeated_exempt_linear_scaling(self):
+        """Regression & O(N) tests for all 6 E2 pre-screen findings (P0-1..P0-5, P1-1)."""
+        u_path = "/".join(("", U, ACCT, "secret"))
+        h_path = "/".join(("", H, ACCT, "secret"))
+        must_reject = (
+            # P0-2: Unicode & underscore usernames
+            ("pct utf8 CJK user", f"{F}///{U}/%E5%BC%A0%E4%B8%89/notes.txt"),
+            ("raw CJK user", "/".join(("", U, "\u5f20\u4e09", "notes.txt"))),
+            ("Latin-ext user", "/".join(("", U, "\u00e9toile", "notes.txt"))),
+            ("underscore user", "/".join(("", U, "_" + ACCT, "notes.txt"))),
+            # P0-3: dual-ANSI prefix+mid-path split & \e[ / \E[ / caret ^[[
+            ("dual ANSI Users", f"foo\x1b[31m/{U}\x1b[0m/{ACCT}/secret"),
+            ("dual ANSI home", f"foo\x1b[31m/{H}\x1b[0m/{ACCT}/secret"),
+            ("dual ANSI tilde", f"foo\x1b[31m{TILDE}{ACCT}\x1b[0m/notes.txt"),
+            ("dual ANSI dotdot", f"foo\x1b[31m.\x1b[0m./{U}/{ACCT}/secret"),
+            ("escaped \\e[", f"{BS}e[31m{u_path}"),
+            ("escaped \\E[", f"{BS}E[31m{u_path}"),
+            ("caret ^[[", f"^[[31m{u_path}"),
+            # P0-4: case-insensitive FILE://, host/path -file:/_file:, Markdown ~~ / _ delimiters
+            ("URL uppercase FILE:// host", f"https://example.com/{F.upper()}//host{u_path}"),
+            ("URL uppercase FILE:// localhost", f"https://example.com/{F.upper()}//localhost{u_path}"),
+            ("URL long-prefix -file://", f"https://example.com/{'a' * 16}-{F}//host{u_path}"),
+            ("URL path foo_file://", f"https://example.com/foo_{F}//host{u_path}"),
+            ("URL host-file://", f"https://example.com-{F}//host{u_path}"),
+            ("URL host_file://", f"https://example.com_{F}//host{u_path}"),
+            ("Markdown ~~url~~/Users", f"~~https://example.com~~{u_path}"),
+            ("Markdown _url_/Users", f"_https://example.com_{u_path}"),
+            # P0-5: Git Bash /c/Users, WSL2 spaces, NT Device Mup/LanmanRedirector, slash-preceded drive
+            ("Git Bash /c/Users", "/".join(("", "c", U, ACCT, "secret"))),
+            ("WSL2 spaces distro", BS * 2 + BS.join(("wsl.localhost", "Ubuntu 24.04", H, ACCT, "secret"))),
+            ("NT Device Mup", BS + BS.join(("Device", "Mup", "server", U, ACCT, "secret"))),
+            ("NT Device LanmanRedirector", BS + BS.join(("Device", "LanmanRedirector", "server", U, ACCT, "secret"))),
+            ("slash-preceded drive", "/".join(("foo", "C:", U, ACCT, "secret"))),
+            # P1-1 fail-closed checks: encoded runner/dotdot must still reject
+            ("P1-1 fail-closed decoded dotdot", f'{{"p": "{LIB_MAC}/a{BS}u002f..{BS}u002f{ACCT}"}}'),
+            ("P1-1 fail-closed pct dotdot", f"See `{LIB_MAC}/a` and %2e%2e/{ACCT}"),
+            ("P1-1 fail-closed home after valid JSON", f'{{"p": "{LIB_MAC}/a{BS}n", "q": "{h_path}"}}'),
+        )
+        for label, sample in must_reject:
+            with self.subTest(reject=label):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.shown(sample), "[redacted home-directory path]")
+
+        # P1-1: benign unrelated \n/\t or https://...%20 on same line as clean runner path stays allowed.
+        for label, sample in (
+            ("JSON trailing \\n", f'{{"p": "{LIB_MAC}/stage-macos.sh{BS}n"}}'),
+            ("JSON trailing \\t", f'{{"p": "{LIB_MAC}/stage-macos.sh{BS}t"}}'),
+            ("Markdown + https %20", f"See `{LIB_MAC}/a` and https://example.com/a%20b"),
+        ):
+            with self.subTest(allow=label):
+                self.assertFalse(scan.has_home_path(sample), sample)
+
+        # P0-1: repeated-exempt O(N) scaling across 4KB -> 16KB -> 32KB -> 64KB.
+        for name, fn, unit in (
+            ("rep_runner", scan.has_home_path, f"{GHA_MAC}/a "),
+            ("rep_md_libci", scan.has_home_path, f"`{LIB_MAC}/a` "),
+            ("rep_shown_ci", lambda s: scan.shown(s, ""), f"{CI_WORK}a "),
+            ("rep_runner_pct", lambda s: scan.has_home_path(s + "%20"), f"{GHA_MAC}/a "),
+        ):
+            with self.subTest(perf=name):
+                ts = []
+                for kb in (4, 16, 32, 64):
+                    s = unit * max(1, (kb * 1024) // len(unit))
+                    t0 = time.perf_counter()
+                    fn(s)
+                    ts.append(time.perf_counter() - t0)
+                self.assertLess(ts[3], 0.5, f"{name} 64KB took {ts[3]:.3f}s")
+                if ts[3] > 0.005:
+                    self.assertLess(
+                        ts[3] / max(ts[1], 0.0002), 8.0,
+                        f"{name} superlinear: 4KB={ts[0]:.4f}s 16KB={ts[1]:.4f}s 32KB={ts[2]:.4f}s 64KB={ts[3]:.4f}s",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()
