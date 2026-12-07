@@ -870,8 +870,12 @@ function parseAndStripTsxComments(src) {
     for (const child of children) walk(child);
   }
   walk(sf);
+  let firstDiagPos = -1;
+  if (sf.parseDiagnostics.length > 0 && typeof sf.parseDiagnostics[0].start === 'number') {
+    firstDiagPos = Math.max(0, sf.parseDiagnostics[0].start - offset);
+  }
   if (ranges.length === 0) {
-    return { sf, offset, out: src, hasParseErrors: sf.parseDiagnostics.length > 0 };
+    return { sf, offset, out: src, firstDiagPos };
   }
   const clipped = [];
   for (const [a, b] of ranges) {
@@ -896,7 +900,7 @@ function parseAndStripTsxComments(src) {
     cur = hi;
   }
   out += src.slice(cur);
-  return { sf, offset, out, hasParseErrors: sf.parseDiagnostics.length > 0 };
+  return { sf, offset, out, firstDiagPos };
 }
 
 function isJsxNode(n) {
@@ -938,7 +942,7 @@ function unwrapExpr(n) {
 }
 
 function extractHumanCandidates(src) {
-  const { sf, offset, out, hasParseErrors } = parseAndStripTsxComments(src);
+  const { sf, offset, out, firstDiagPos } = parseAndStripTsxComments(src);
   function sliceNode(lo, hi) {
     const a = Math.max(0, lo - offset);
     const b = Math.min(out.length, hi - offset);
@@ -1285,7 +1289,7 @@ function extractHumanCandidates(src) {
   }
   walkLiteralsAndProps(sf);
 
-  return { candidates: jsxFound.concat(litFound, propFound), hasParseErrors };
+  return { candidates: jsxFound.concat(litFound, propFound), firstDiagPos };
 }
 
 function decodeStringLiteral(source) {
@@ -1394,15 +1398,16 @@ def _strip_tsx_comments_cached(text: str) -> str:
 @lru_cache(maxsize=1024)
 def _extract_tsx_candidates_cached(
     text: str,
-) -> tuple[tuple[tuple[str, str | None], ...], bool]:
+) -> tuple[tuple[tuple[str, str | None], ...], int]:
     res = _tsx_worker_call("extract", text)
-    return tuple((raw, bare) for raw, bare in res["candidates"]), bool(res["hasParseErrors"])
+    return tuple((raw, bare) for raw, bare in res["candidates"]), int(res["firstDiagPos"])
 
 
 # Fail-closed fallback regexes used ONLY when `ts.createSourceFile` reports
 # `parseDiagnostics.length > 0` (e.g. an unclosed `/*` block comment or
 # malformed TSX), so syntax errors can never silently pass Tooth 4.
 _CLOSED_COMMENTS_FALLBACK = re.compile(r"\{/\*.*?\*/\}|/\*.*?\*/|//[^\n]*", re.S)
+_ARROW_JSX_FALLBACK = re.compile(r"(?:=>|\breturn)\s*(?=<(?:[A-Za-z]|\s*>))")
 _LITERAL_FALLBACK = re.compile(
     r"""new\s+Error\s*\(\s*(['"`])(.+?)\1"""
     r"""|setRefused\s*\(\s*(['"`])(.+?)\3"""
@@ -1415,18 +1420,71 @@ _PROP_FALLBACK = re.compile(
 )
 
 
-def _malformed_tsx_fallback_candidates(text: str) -> list[tuple[str, str | None]]:
+def _malformed_rendered_blocks(body: str) -> list[str]:
+    out, i = [], 0
+    while (at := body.find("return (", i)) != -1:
+        j, depth, quote = at + len("return ("), 1, ""
+        while j < len(body) and depth:
+            ch = body[j]
+            if quote:
+                if ch == "\\":
+                    j += 1
+                elif ch == quote:
+                    quote = ""
+            elif ch in "'\"`":
+                quote = ch
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+            j += 1
+        out.append(body[at:j])
+        i = j
+    for m in _ARROW_JSX_FALLBACK.finditer(body):
+        at = m.end()
+        j, depth, quote = at, 0, ""
+        while j < len(body):
+            ch = body[j]
+            if quote:
+                if ch == "\\":
+                    j += 1
+                elif ch == quote:
+                    quote = ""
+            elif ch in "'\"`":
+                quote = ch
+            elif ch in "({[":
+                depth += 1
+            elif ch in ")}]":
+                if not depth:
+                    break
+                depth -= 1
+            elif ch == ";" and not depth:
+                if not re.match(r"\s*(?:const\b|return\s+<)", body[j + 1:]):
+                    break
+            j += 1
+        out.append(body[at:j])
+    return out
+
+
+def _malformed_tsx_fallback_candidates(
+    text: str, first_diag_pos: int,
+) -> list[tuple[str, str | None]]:
     """Fail-closed scan over malformed TSX / unclosed block comments."""
     body = _CLOSED_COMMENTS_FALLBACK.sub(" ", text)
     cands: list[tuple[str, str | None]] = []
-    for m in _JSX_TEXT.finditer(body):
-        cands.append((m.group(1), None))
+    for block in _malformed_rendered_blocks(body):
+        for m in _JSX_TEXT.finditer(block):
+            cands.append((m.group(1), None))
     for m in _LITERAL_FALLBACK.finditer(body):
         lit = m.group(2) or m.group(4) or m.group(6)
         cands.append((lit, lit))
     for prop in _PROP_FALLBACK.finditer(body):
         for lit in _PROP_LITERAL.finditer(prop.group(0)):
             cands.append((lit.group(2), lit.group(2)))
+    if first_diag_pos >= 0:
+        tail = _CLOSED_COMMENTS_FALLBACK.sub(" ", text[first_diag_pos:])
+        for m in _JSX_TEXT.finditer(tail):
+            cands.append((m.group(1), None))
     return cands
 
 
@@ -1483,7 +1541,7 @@ def human_strings(text: str) -> list[str]:
     When TypeScript reports parse diagnostics (e.g., an unclosed `/*` block
     comment or malformed TSX), fails closed by unioning a closed-comment scan.
     """
-    candidates, has_parse_errors = _extract_tsx_candidates_cached(text)
+    candidates, first_diag_pos = _extract_tsx_candidates_cached(text)
     out = []
     seen_fallback: set[str] = set()
 
@@ -1520,8 +1578,8 @@ def human_strings(text: str) -> list[str]:
                 out.append(said)
 
     _emit(candidates, dedupe=False)
-    if has_parse_errors:
-        _emit(_malformed_tsx_fallback_candidates(text), dedupe=True)
+    if first_diag_pos >= 0:
+        _emit(_malformed_tsx_fallback_candidates(text, first_diag_pos), dedupe=True)
     return out
 
 
