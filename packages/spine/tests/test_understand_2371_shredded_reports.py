@@ -25,7 +25,7 @@ Fictional data only (`@example.edu`). No database (`db_util` never imported).
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import pathlib
 import re
@@ -36,6 +36,8 @@ import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+from packages.spine import escalation  # noqa: E402
+from packages.spine import reasons  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.store import envelope as E  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
@@ -59,10 +61,29 @@ def _canonical_person(reporter_ref: str | None) -> str:
     return reporter_ref or "anonymous"
 
 
+def _pg_regex_to_python(pattern: str) -> str:
+    """Translate PostgreSQL ARE \\uXXXX / \\UXXXXXXXX escapes into Python regex."""
+    out = re.sub(
+        r"\\U([0-9A-Fa-f]{8})",
+        lambda m: chr(int(m.group(1), 16)),
+        pattern,
+    )
+    return re.sub(
+        r"\\u([0-9A-Fa-f]{4})",
+        lambda m: chr(int(m.group(1), 16)),
+        out,
+    )
+
+
 def _sql_content_filter_mode(sql: str) -> str:
-    """Distinguish PG POSIX regex `~ '\\S'` from 1-arg `btrim(...)` (ASCII space only)."""
+    """Distinguish 0107 clause-(1) regexp_replace, PG `~ '\\S'`, and 1-arg btrim."""
     norm = _norm_sql(sql)
     low = norm.lower()
+    if (
+        "regexp_replace(r.content_text, %s, '', 'g') <> ''" in low
+        or "regexp_replace(r.content_text, %s, '', 'g') != ''" in low
+    ):
+        return "regexp_replace_0107"
     if "r.content_text ~ '\\s'" in low or "content_text ~ '\\s'" in low:
         return "regex"
     if "btrim(r.content_text) <> ''" in low or "btrim(r.content_text) != ''" in low:
@@ -72,8 +93,14 @@ def _sql_content_filter_mode(sql: str) -> str:
     return "none"
 
 
-def _passes_content_filter(text: str | None, mode: str) -> bool:
+def _passes_content_filter(
+    text: str | None, mode: str, *, pattern: str | None = None
+) -> bool:
     val = text or ""
+    if mode == "regexp_replace_0107":
+        if pattern is None:
+            return False
+        return re.sub(_pg_regex_to_python(pattern), "", val) != ""
     if mode == "regex":
         return bool(re.search(r"\S", val))
     if mode == "btrim_ascii_space":
@@ -123,6 +150,11 @@ class _InMemorySpineConn:
         self.ai_runs: list[dict] = []
         self.ai_prose: list[dict] = []
         self.staged_events: list[dict] = []
+        self.appeals: list[dict] = []
+        self.escalation_tasks: list[dict] = []
+        self.advisory_locks: list[str] = []
+        self.on_advisory_lock = None
+        self.now: datetime = FIXED_TIME
         self.executed: list[tuple[str, tuple]] = []
         # Optional simulated concurrent shred_envelope holding FOR UPDATE:
         # maps (tenant_id, person_ref, card_id) -> shredded_at timestamp that
@@ -159,10 +191,22 @@ class _InMemoryCursor:
             self._rows = [(self._conn.session_tenant,)]
             return
 
+        if "pg_advisory_xact_lock(" in low:
+            key = params[0] if params else ""
+            self._conn.advisory_locks.append(key)
+            if self._conn.on_advisory_lock is not None:
+                self._conn.on_advisory_lock(key)
+            self._rows = [(None,)]
+            return
+
         # worker._pending_cards query
         if "from spine.cards c" in low and "join spine.reports r" in low:
-            tenant_id, limit = params
             content_mode = _sql_content_filter_mode(sql)
+            if content_mode == "regexp_replace_0107":
+                tenant_id, pattern_param, limit = params
+            else:
+                tenant_id, limit = params
+                pattern_param = None
             filter_shred = _sql_filters_shredded_report_dek(sql)
             grouped: dict[tuple[datetime, str], list[dict]] = {}
             for card in self._conn.cards:
@@ -175,7 +219,9 @@ class _InMemoryCursor:
                         continue
                     if rep["card_id"] != card["card_id"]:
                         continue
-                    if not _passes_content_filter(rep["content_text"], content_mode):
+                    if not _passes_content_filter(
+                        rep["content_text"], content_mode, pattern=pattern_param
+                    ):
                         continue
                     if filter_shred and self._has_shredded_dek(
                         tenant_id=rep["tenant_id"],
@@ -198,14 +244,20 @@ class _InMemoryCursor:
 
         # prompts._reports query
         if "from spine.reports" in low and "content_text" in low:
-            tenant_id, card_id = params
             content_mode = _sql_content_filter_mode(sql)
+            if content_mode == "regexp_replace_0107":
+                tenant_id, card_id, pattern_param = params
+            else:
+                tenant_id, card_id = params
+                pattern_param = None
             filter_shred = _sql_filters_shredded_report_dek(sql)
             matched = []
             for rep in self._conn.reports:
                 if rep["tenant_id"] != tenant_id or rep["card_id"] != card_id:
                     continue
-                if not _passes_content_filter(rep["content_text"], content_mode):
+                if not _passes_content_filter(
+                    rep["content_text"], content_mode, pattern=pattern_param
+                ):
                     continue
                 if filter_shred and self._has_shredded_dek(
                     tenant_id=rep["tenant_id"],
@@ -225,6 +277,119 @@ class _InMemoryCursor:
                 )
                 for r in matched
             ]
+            return
+
+        # escalation.sweep_stale queries
+        if "from spine.send_policy" in low:
+            key = params[0]
+            if key == "approval_escalation":
+                self._rows = [({"urgent_minutes": 30, "routine_minutes": 240},)]
+            elif key == "waiting_card_escalation":
+                self._rows = [({"minutes": 240},)]
+            else:
+                self._rows = []
+            return
+
+        if (
+            "from spine.notices n" in low
+            or "from spine.assignment_states a" in low
+            or "from spine.emergency_handoffs h" in low
+        ):
+            self._rows = []
+            return
+
+        if "from spine.cards c" in low and "c.resolve = 'owner_assigned'" in low:
+            self._rows = []
+            return
+
+        if "from spine.cards c" in low and "c.base = any(%s)" in low:
+            tenant_id, bases, mins = params
+            excludes_all_shredded_received = (
+                "c.base = 'received'" in low
+                and "c.overlay = 'none'" in low
+                and "from spine.reports r" in low
+                and "from spine.dek_registry d" in low
+                and "report_content" in low
+                and "shredded_at is not null" in low
+            )
+            matched = []
+            cutoff = self._conn.now - timedelta(minutes=mins)
+            for card in self._conn.cards:
+                if card["tenant_id"] != tenant_id:
+                    continue
+                if card["base"] not in bases:
+                    continue
+                if not (card["created_at"] < cutoff):
+                    continue
+                if any(
+                    a["tenant_id"] == card["tenant_id"]
+                    and a["card_id"] == card["card_id"]
+                    and "uncovered_claim" in a.get("concerns", {})
+                    for a in self._conn.appeals
+                ):
+                    continue
+                if excludes_all_shredded_received:
+                    overlay = card.get("overlay", "none")
+                    card_reps = [
+                        r
+                        for r in self._conn.reports
+                        if r["tenant_id"] == card["tenant_id"]
+                        and r["card_id"] == card["card_id"]
+                    ]
+                    if (
+                        card["base"] == "received"
+                        and overlay == "none"
+                        and card_reps
+                        and all(
+                            self._has_shredded_dek(
+                                tenant_id=r["tenant_id"],
+                                card_id=r["card_id"],
+                                person_ref=_canonical_person(r["reporter_ref"]),
+                                classes=("report_content",),
+                            )
+                            for r in card_reps
+                        )
+                    ):
+                        continue
+                matched.append((card["card_id"], card["base"], card["created_at"]))
+            self._rows = matched
+            return
+
+        if "from spine.cards" in low and "for no key update" in low:
+            self._rows = [(1,)]
+            return
+
+        if low.startswith("insert into spine.escalation_tasks"):
+            tenant_id, card_id, kind = params
+            exists = any(
+                t["tenant_id"] == tenant_id
+                and t["card_id"] == card_id
+                and t["kind"] == kind
+                and t["resolved_at"] is None
+                for t in self._conn.escalation_tasks
+            )
+            if exists:
+                self._rows = []
+            else:
+                tid = str(uuid.uuid4())
+                self._conn.escalation_tasks.append(
+                    {
+                        "task_id": tid,
+                        "tenant_id": tenant_id,
+                        "card_id": card_id,
+                        "kind": kind,
+                        "resolved_at": None,
+                    }
+                )
+                self._rows = [(tid,)]
+            return
+
+        if low.startswith("update spine.cards set stale_pending = true"):
+            tenant_id, card_id = params
+            for card in self._conn.cards:
+                if card["tenant_id"] == tenant_id and card["card_id"] == card_id:
+                    card["stale_pending"] = True
+            self._rows = []
             return
 
         # runs._prose_slice query
@@ -687,31 +852,104 @@ class PromptsShredFilterContract(unittest.TestCase):
             )
         self.assertIn(card_id, str(raised.exception))
 
-    def test_prompts_sql_uses_regex_non_whitespace_not_ascii_only_btrim(self):
-        """P1 PG btrim contract: SQL in prompts._reports must reject newline/tab
-        whitespace via `~ '\\S'`, matching Python str.strip()."""
+    def test_prompts_sql_uses_0107_clause_1_visibility_not_ascii_btrim_or_backslash_s(self):
+        """P1 visibility contract: SQL in prompts._reports and worker._pending_cards
+        must use 0107 clause (1) regexp_replace matching reasons.has_visible_character
+        so U+200B / U+202E never split Python vs SQL while lawful multi-line
+        reports remain accepted."""
         conn = _InMemorySpineConn(session_tenant=TENANT_A)
-        card_id = str(uuid.uuid4())
-        conn.reports.append(
-            {
-                "tenant_id": TENANT_A,
-                "card_id": card_id,
-                "report_id": str(uuid.uuid4()),
-                "reporter_ref": PERSON_A,
-                "content_text": "\t\n  \r",
-                "received_at": FIXED_TIME,
-                "source_channel": "member_web",
-                "verification_tier": "authenticated_member",
-            }
+        card_ws = str(uuid.uuid4())
+        card_zwsp = str(uuid.uuid4())
+        card_rlo = str(uuid.uuid4())
+        card_multiline = str(uuid.uuid4())
+        card_vis_plus_zwsp = str(uuid.uuid4())
+
+        for idx, (cid, text) in enumerate(
+            (
+                (card_ws, "\t\n  \r"),
+                (card_zwsp, "\u200b"),
+                (card_rlo, "\u202e"),
+                (card_multiline, "Smoke in north hall\nSecond floor doorway"),
+                (card_vis_plus_zwsp, "Door latch stuck\u200b"),
+            )
+        ):
+            conn.cards.append(
+                {
+                    "tenant_id": TENANT_A,
+                    "card_id": cid,
+                    "base": "received",
+                    "created_at": datetime(2026, 9, 15, 14, idx, tzinfo=timezone.utc),
+                }
+            )
+            conn.reports.append(
+                {
+                    "tenant_id": TENANT_A,
+                    "card_id": cid,
+                    "report_id": str(uuid.uuid4()),
+                    "reporter_ref": PERSON_A,
+                    "content_text": text,
+                    "received_at": FIXED_TIME,
+                    "source_channel": "member_web",
+                    "verification_tier": "authenticated_member",
+                }
+            )
+
+        # 0107 clause (1) constant must match migration 0107 byte for byte.
+        mig_0107 = (
+            pathlib.Path(__file__).resolve().parents[3]
+            / "db/migrations/0107_a_stated_line_must_be_visible.sql"
+        ).read_text(encoding="utf-8")
+        m = re.search(
+            r"SELECT regexp_replace\(t, '([^']+)', '', 'g'\) <> ''", mig_0107
         )
-        self.assertEqual(P._reports(conn, card_id), [])
+        self.assertIsNotNone(m)
+        self.assertEqual(
+            getattr(reasons, "SQL_INVISIBLE_CHARS_REGEX", None),
+            m.group(1),
+            "reasons.SQL_INVISIBLE_CHARS_REGEX must match 0107 clause (1) byte-for-byte",
+        )
+
+        # worker._pending_cards must exclude whitespace, ZWSP (\u200b), and RLO (\u202e),
+        # while keeping multi-line visible text and visible-plus-invisible text.
+        pending = dict(worker._pending_cards(conn, tenant_id=TENANT_A, limit=50))
+        self.assertNotIn(card_ws, pending)
+        self.assertNotIn(
+            card_zwsp,
+            pending,
+            "worker._pending_cards selected a ZWSP (\\u200b)-only report",
+        )
+        self.assertNotIn(
+            card_rlo,
+            pending,
+            "worker._pending_cards selected an RLO (\\u202e)-only report",
+        )
+        self.assertIn(card_multiline, pending)
+        self.assertIn(card_vis_plus_zwsp, pending)
+
+        # prompts._reports must apply the exact same 0107 clause-(1) SQL filter.
+        for invisible_card in (card_ws, card_zwsp, card_rlo):
+            self.assertEqual(P._reports(conn, invisible_card), [])
+            with self.assertRaises(ValueError):
+                P.prompts_for(
+                    conn,
+                    invisible_card,
+                    "u1",
+                    {},
+                    taxonomy_release="issue-taxonomy/v0",
+                    graph_release=None,
+                )
+        self.assertEqual(len(P._reports(conn, card_multiline)), 1)
+        self.assertEqual(len(P._reports(conn, card_vis_plus_zwsp)), 1)
+
         report_queries = [
             _norm_sql(sql).lower()
             for sql, _params in conn.executed
             if "from spine.reports" in sql.lower()
+            or ("from spine.cards c" in sql.lower() and "join spine.reports r" in sql.lower())
         ]
-        self.assertEqual(len(report_queries), 1)
-        self.assertEqual(_sql_content_filter_mode(report_queries[0]), "regex")
+        self.assertGreaterEqual(len(report_queries), 2)
+        for q in report_queries:
+            self.assertEqual(_sql_content_filter_mode(q), "regexp_replace_0107")
 
 
 class RunsPostErasureDekContract(unittest.TestCase):
@@ -970,6 +1208,9 @@ class RunsPostErasureDekContract(unittest.TestCase):
                 if "spine.current_tenant()" in low:
                     self._rows = [(TENANT_A,)]
                     return
+                if "pg_advisory_xact_lock(" in low:
+                    self._rows = [(None,)]
+                    return
                 if low.startswith("select person_ref, card_id from spine.dek_registry"):
                     self._rows = [(PERSON_A, card_id)]
                     return
@@ -1050,6 +1291,311 @@ class RunsPostErasureDekContract(unittest.TestCase):
                 dek_id=report_dek,
             )
         self.assertIn(report_dek, str(caught.exception))
+
+    def test_advisory_xact_lock_taken_before_dek_read_in_shred_runs_and_ensure(self):
+        """P0 MVCC LockRows shred-bypass contract:
+        shred_envelope, runs._slice_already_shredded, and envelope.ensure_envelope
+        must all acquire the SAME deterministic pg_advisory_xact_lock on
+        (tenant_id, canonical_person_ref, card_id) BEFORE reading spine.dek_registry,
+        so an in-flight record_step inserting a new ai_prose DEK commits before
+        shred_envelope takes its slice snapshot."""
+        card_id = str(uuid.uuid4())
+        report_dek = str(uuid.uuid4())
+        ai_prose_dek = str(uuid.uuid4())
+
+        # Simulate MVCC LockRows bypass: ai_prose DEK is uncommitted until the
+        # advisory lock is acquired (representing record_step committing first).
+        # If shred_envelope omits pg_advisory_xact_lock before its slice SELECT,
+        # it sees only report_content and leaves ai_prose unshredded!
+        committed_classes = [(report_dek, "report_content")]
+        scrubbed_classes: list[str] = []
+        shredded_ids: list[str] = []
+        shred_ops: list[tuple[str, tuple]] = []
+
+        class _MvccShredCursor:
+            def __init__(self):
+                self._rows: list[tuple] = []
+                self.rowcount = 0
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+            def execute(self, sql: str, params=()):
+                norm = _norm_sql(sql)
+                low = norm.lower()
+                shred_ops.append((low, tuple(params)))
+                if "spine.current_tenant()" in low:
+                    self._rows = [(TENANT_A,)]
+                    return
+                if "pg_advisory_xact_lock(" in low:
+                    # In-flight record_step finishes and commits ai_prose while
+                    # shred_envelope waits on the slice advisory lock.
+                    if (ai_prose_dek, "ai_prose") not in committed_classes:
+                        committed_classes.insert(0, (ai_prose_dek, "ai_prose"))
+                    self._rows = [(None,)]
+                    return
+                if low.startswith("select person_ref, card_id from spine.dek_registry"):
+                    self._rows = [(PERSON_A, card_id)]
+                    return
+                if low.startswith("select dek_id, data_class from spine.dek_registry"):
+                    self._rows = list(committed_classes)
+                    return
+                if low.startswith("update spine.reports"):
+                    scrubbed_classes.append("report_content")
+                    self.rowcount = 1
+                    self._rows = []
+                    return
+                if low.startswith("update spine.ai_prose"):
+                    scrubbed_classes.append("ai_prose")
+                    self.rowcount = 1
+                    self._rows = []
+                    return
+                if low.startswith("update spine.dek_registry"):
+                    shredded_ids.extend(params[2])
+                    self.rowcount = len(params[2])
+                    self._rows = []
+                    return
+                raise AssertionError(f"unexpected SQL in MVCC shred trace: {norm}")
+
+            def fetchone(self):
+                return self._rows[0] if self._rows else None
+
+            def fetchall(self):
+                return list(self._rows)
+
+        class _MvccShredConn:
+            def transaction(self):
+                return _FakeTransaction()
+
+            def cursor(self):
+                return _MvccShredCursor()
+
+        E.shred_envelope(_MvccShredConn(), tenant_id=TENANT_A, dek_id=report_dek)
+
+        lock_indices = [
+            i for i, (low, _p) in enumerate(shred_ops) if "pg_advisory_xact_lock(" in low
+        ]
+        slice_indices = [
+            i
+            for i, (low, _p) in enumerate(shred_ops)
+            if low.startswith("select dek_id, data_class from spine.dek_registry")
+        ]
+        self.assertEqual(
+            len(lock_indices),
+            1,
+            "shred_envelope must acquire pg_advisory_xact_lock on the slice",
+        )
+        self.assertLess(
+            lock_indices[0],
+            slice_indices[0],
+            "shred_envelope must acquire pg_advisory_xact_lock BEFORE reading dek_registry slice",
+        )
+        self.assertEqual(
+            scrubbed_classes,
+            ["ai_prose", "report_content"],
+            "shred_envelope missed ai_prose committed by concurrent record_step",
+        )
+        self.assertEqual(set(shredded_ids), {ai_prose_dek, report_dek})
+        shred_lock_key = shred_ops[lock_indices[0]][1][0]
+
+        # 2. runs._slice_already_shredded must take the EXACT same lock key
+        # BEFORE reading spine.dek_registry.
+        conn_runs = _InMemorySpineConn(session_tenant=TENANT_A)
+        R._slice_already_shredded(conn_runs, TENANT_A, PERSON_A, card_id)
+        runs_lock_idx = [
+            i
+            for i, (sql, _p) in enumerate(conn_runs.executed)
+            if "pg_advisory_xact_lock(" in sql.lower()
+        ]
+        runs_dek_idx = [
+            i
+            for i, (sql, _p) in enumerate(conn_runs.executed)
+            if "from spine.dek_registry" in sql.lower()
+        ]
+        self.assertEqual(
+            len(runs_lock_idx),
+            1,
+            "runs._slice_already_shredded must acquire pg_advisory_xact_lock",
+        )
+        self.assertLess(runs_lock_idx[0], runs_dek_idx[0])
+        self.assertEqual(
+            conn_runs.advisory_locks[0],
+            shred_lock_key,
+            "runs._slice_already_shredded and shred_envelope must lock the exact same slice key",
+        )
+
+        # 3. ensure_envelope must ALSO acquire the exact same slice advisory lock
+        # before reading/inserting spine.dek_registry.
+        ensure_ops: list[tuple[str, tuple]] = []
+
+        class _EnsureCursor:
+            def __init__(self):
+                self._rows: list[tuple] = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+            def execute(self, sql: str, params=()):
+                low = _norm_sql(sql).lower()
+                ensure_ops.append((low, tuple(params)))
+                if "pg_advisory_xact_lock(" in low:
+                    self._rows = [(None,)]
+                elif low.startswith("select dek_id, wrapped_dek from spine.dek_registry"):
+                    self._rows = [(ai_prose_dek, b"\x01" * 32)]
+                else:
+                    raise AssertionError(f"unexpected SQL in ensure_envelope trace: {low}")
+
+            def fetchone(self):
+                return self._rows[0] if self._rows else None
+
+        class _EnsureConn:
+            def cursor(self):
+                return _EnsureCursor()
+
+        E.ensure_envelope(
+            _EnsureConn(),
+            tenant_id=TENANT_A.upper(),
+            person_ref=PERSON_A,
+            data_class="ai_prose",
+            card_id=card_id.upper(),
+        )
+        ensure_lock_idx = [
+            i for i, (low, _p) in enumerate(ensure_ops) if "pg_advisory_xact_lock(" in low
+        ]
+        ensure_dek_idx = [
+            i
+            for i, (low, _p) in enumerate(ensure_ops)
+            if "from spine.dek_registry" in low
+        ]
+        self.assertEqual(len(ensure_lock_idx), 1)
+        self.assertLess(ensure_lock_idx[0], ensure_dek_idx[0])
+        self.assertEqual(
+            ensure_ops[ensure_lock_idx[0]][1][0],
+            shred_lock_key,
+            "ensure_envelope must lock the exact same normalized slice key (case-insensitive UUID)",
+        )
+
+        # 4. Anonymous sentinel normalization + isolation across persons/cards.
+        conn_anon = _InMemorySpineConn(session_tenant=TENANT_A)
+        for sentinel in (None, "", "anonymous"):
+            R._slice_already_shredded(conn_anon, TENANT_A, sentinel, card_id)
+        self.assertEqual(
+            len(set(conn_anon.advisory_locks)),
+            1,
+            "None, '', and 'anonymous' must share the exact same advisory lock key",
+        )
+        self.assertNotEqual(conn_anon.advisory_locks[0], shred_lock_key)
+
+
+class StaleClockShredExclusionContract(unittest.TestCase):
+    """P1 stale-clock loop contract: escalation.sweep_stale excludes all-shredded
+    received (overlay='none') cards past 240m while keeping non-shredded, mixed,
+    bare, and active-overlay cards on the waiting clock."""
+
+    def test_all_shredded_received_none_overlay_excluded_while_controls_escalate(self):
+        conn = _InMemorySpineConn(session_tenant=TENANT_A)
+        conn.now = FIXED_TIME
+        old_created = FIXED_TIME - timedelta(minutes=300)
+
+        card_all_shred_named = str(uuid.uuid4())
+        card_all_shred_anon = str(uuid.uuid4())
+        card_all_shred_multi = str(uuid.uuid4())
+        card_live_received = str(uuid.uuid4())
+        card_mixed_received = str(uuid.uuid4())
+        card_bare_received = str(uuid.uuid4())
+        card_shred_engaged = str(uuid.uuid4())
+
+        for cid, overlay in (
+            (card_all_shred_named, "none"),
+            (card_all_shred_anon, "none"),
+            (card_all_shred_multi, "none"),
+            (card_live_received, "none"),
+            (card_mixed_received, "none"),
+            (card_bare_received, "none"),
+            (card_shred_engaged, "engaged"),
+        ):
+            conn.cards.append(
+                {
+                    "tenant_id": TENANT_A,
+                    "card_id": cid,
+                    "base": "received",
+                    "overlay": overlay,
+                    "created_at": old_created,
+                    "stale_pending": False,
+                }
+            )
+
+        def add_rep(cid, reporter, text, shredded: bool):
+            conn.reports.append(
+                {
+                    "tenant_id": TENANT_A,
+                    "card_id": cid,
+                    "report_id": str(uuid.uuid4()),
+                    "reporter_ref": reporter,
+                    "content_text": text,
+                    "received_at": old_created,
+                    "source_channel": "member_web",
+                    "verification_tier": "authenticated_member" if reporter else "unverified",
+                }
+            )
+            conn.deks.append(
+                {
+                    "tenant_id": TENANT_A,
+                    "card_id": cid,
+                    "person_ref": reporter or "anonymous",
+                    "data_class": "report_content",
+                    "shredded_at": FIXED_TIME if shredded else None,
+                }
+            )
+
+        add_rep(card_all_shred_named, PERSON_A, "", shredded=True)
+        add_rep(card_all_shred_anon, None, "", shredded=True)
+        add_rep(card_all_shred_multi, PERSON_A, "", shredded=True)
+        add_rep(card_all_shred_multi, PERSON_B, "", shredded=True)
+        add_rep(card_live_received, PERSON_A, "West gate jammed.", shredded=False)
+        add_rep(card_mixed_received, PERSON_A, "", shredded=True)
+        add_rep(card_mixed_received, PERSON_B, "Water leak in lobby.", shredded=False)
+        add_rep(card_shred_engaged, PERSON_A, "", shredded=True)
+
+        out = escalation.sweep_stale(conn, tenant_id=TENANT_A, now=FIXED_TIME)
+        escalated_cards = {
+            t["card_id"]
+            for t in conn.escalation_tasks
+            if t["kind"] == "card_waiting_received"
+        }
+
+        self.assertNotIn(
+            card_all_shred_named,
+            escalated_cards,
+            "all-shredded received (overlay='none') named card opened card_waiting_received",
+        )
+        self.assertNotIn(
+            card_all_shred_anon,
+            escalated_cards,
+            "all-shredded received (overlay='none') anonymous card opened card_waiting_received",
+        )
+        self.assertNotIn(
+            card_all_shred_multi,
+            escalated_cards,
+            "multi-report all-shredded received card opened card_waiting_received",
+        )
+        self.assertEqual(
+            escalated_cards,
+            {
+                card_live_received,
+                card_mixed_received,
+                card_bare_received,
+                card_shred_engaged,
+            },
+            "non-shredded, mixed, bare, and active-overlay received cards must still escalate",
+        )
+        self.assertEqual(out["card_tasks"], 4)
 
 
 if __name__ == "__main__":

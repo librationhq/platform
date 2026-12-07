@@ -60,6 +60,8 @@ from __future__ import annotations
 
 import json
 
+from packages.spine.reasons import (
+    SQL_INVISIBLE_CHARS_REGEX, has_visible_character)
 from packages.spine.tenancy import session_tenant
 from packages.spine.understand.runs import Prompt, _withhold_prose
 from packages.spine.understand.taxonomy import load_release
@@ -757,7 +759,7 @@ def _reports(conn, card_id: str) -> list[str]:
             "SELECT r.received_at, r.source_channel, r.verification_tier, "
             "r.content_text FROM spine.reports r "
             "WHERE r.tenant_id = %s AND r.card_id = %s "
-            r"  AND r.content_text ~ '\S' "
+            "  AND regexp_replace(r.content_text, %s, '', 'g') <> '' "
             "  AND NOT EXISTS ("
             "    SELECT 1 FROM spine.dek_registry d "
             "    WHERE d.tenant_id = r.tenant_id "
@@ -768,8 +770,7 @@ def _reports(conn, card_id: str) -> list[str]:
             "      AND d.shredded_at IS NOT NULL"
             "  ) "
             "ORDER BY r.received_at, r.report_id",
-            (tenant, card_id))
+            (tenant, card_id, SQL_INVISIBLE_CHARS_REGEX))
         rows = cur.fetchall()
-    from packages.spine.reasons import has_visible_character
     return [render_report(received=r, channel=ch, verification=v, words=w)
             for r, ch, v, w in rows if w and has_visible_character(w)]

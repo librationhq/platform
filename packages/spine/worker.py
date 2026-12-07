@@ -272,6 +272,7 @@ from functools import partial
 import psycopg
 
 from packages.spine import ride_back
+from packages.spine.reasons import SQL_INVISIBLE_CHARS_REGEX
 from packages.spine.intake.damper import WORLD
 from packages.spine.escalation import (AppealClockPartial,
                                        sweep_appeal_clocks, sweep_stale)
@@ -494,12 +495,15 @@ def _pending_cards(conn, *, tenant_id: str, limit: int) -> list[tuple]:
             # to a human) and TIMED by the waiting clock.
             "WHERE c.tenant_id = %s AND c.base IN ('received', "
             "'understanding') "
-            # #2371: exclude erased/blanked reports so a member who
-            # exercised erasure before Organ 1 runs does not burn metered
+            # #2371: exclude erased/blanked/invisible-only reports so a member
+            # who exercised erasure before Organ 1 runs does not burn metered
             # LLM calls on blank input or seal empty-input classifications.
+            # Uses 0107 clause (1) (C* + Z*, matching reasons.has_visible_character
+            # while still admitting lawful multi-line reports) so SQL and Python
+            # never split on U+200B / U+202E / other invisibles.
             # Matches envelope._CONTENT_OF_CLASS's sentinel law for both
             # named reporters and NULL/empty/literal 'anonymous'.
-            r"  AND r.content_text ~ '\S' "
+            "  AND regexp_replace(r.content_text, %s, '', 'g') <> '' "
             "  AND NOT EXISTS ("
             "    SELECT 1 FROM spine.dek_registry d "
             "    WHERE d.tenant_id = r.tenant_id "
@@ -511,7 +515,7 @@ def _pending_cards(conn, *, tenant_id: str, limit: int) -> list[tuple]:
             "  ) "
             "GROUP BY c.card_id, c.created_at "
             "ORDER BY c.created_at, c.card_id LIMIT %s",
-            (tenant_id, limit))
+            (tenant_id, SQL_INVISIBLE_CHARS_REGEX, limit))
         return [(str(c), [f"report:{r}" for r in refs])
                 for c, refs in cur.fetchall()]
 

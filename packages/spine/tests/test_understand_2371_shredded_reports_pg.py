@@ -26,15 +26,21 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 from psycopg.conninfo import make_conninfo  # noqa: E402
 
+from packages.spine import escalation  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.intake.intake import intake_report  # noqa: E402
-from packages.spine.store.envelope import ensure_envelope, shred_envelope  # noqa: E402
+from packages.spine.store.envelope import (  # noqa: E402
+    content_commitment,
+    ensure_envelope,
+    shred_envelope,
+)
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand import prompts as P  # noqa: E402
 from packages.spine.understand.pipeline import ProviderHealth  # noqa: E402
 from packages.spine.understand.runs import (  # noqa: E402
     _slice_already_shredded,
+    prompt_hash,
     record_step,
     report_ref,
 )
@@ -676,6 +682,401 @@ class ShreddedReportsUnderstandLivePg(unittest.TestCase):
                     card_id,
                 ),
                 [("",)],
+            )
+
+    def test_concurrent_record_step_inflight_ai_prose_not_missed_by_shred_envelope_mvcc(
+        self,
+    ):
+        """P0 MVCC LockRows shred-bypass witness under PG18 READ COMMITTED +
+        spine_app + FORCE RLS:
+        When record_step holds the slice lock and inserts a brand-new ai_prose
+        DEK + plaintext spine.ai_prose (uncommitted), a concurrent real
+        shred_envelope(dek_id=report_content_dek) MUST block on the slice
+        advisory lock BEFORE taking its spine.dek_registry snapshot, wake after
+        record_step commits, observe the newly committed ai_prose row, and shred
+        BOTH DEKs + scrub plaintext spine.ai_prose (never returning success with
+        a surviving ai_prose DEK or plaintext paraphrase)."""
+        card_id, rep_id, report_dek = self._intake_and_dek(
+            reporter_ref=PERSON_A,
+            content_text="North elevator doors sticking between floors.",
+        )
+
+        conn_step = psycopg.connect(
+            make_conninfo(db_util.DSN, options="-c role=spine_app"),
+            autocommit=True,
+        )
+        self.addCleanup(conn_step.close)
+        conn_shred = psycopg.connect(
+            make_conninfo(db_util.DSN, options="-c role=spine_app"),
+            autocommit=True,
+        )
+        self.addCleanup(conn_shred.close)
+        for c in (conn_step, conn_shred):
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+        with conn_shred.cursor() as cur:
+            cur.execute("SELECT pg_backend_pid()")
+            shred_pid = cur.fetchone()[0]
+
+        shred_err: list[BaseException] = []
+        shred_done = threading.Event()
+
+        def run_shred():
+            try:
+                shred_envelope(conn_shred, tenant_id=T1, dek_id=report_dek)
+            except BaseException as exc:  # noqa: BLE001
+                shred_err.append(exc)
+            finally:
+                shred_done.set()
+
+        thread_shred = threading.Thread(target=run_shred, daemon=True)
+        blocked_on_advisory = False
+        finished_while_held = False
+
+        try:
+            with conn_step.transaction():
+                # Exact write sequence of runs.record_step before COMMIT:
+                # 1. Acquire slice lock + FOR SHARE via _slice_already_shredded
+                self.assertFalse(
+                    _slice_already_shredded(conn_step, T1, PERSON_A, card_id)
+                )
+                # 2. Mint brand-new uncommitted ai_prose DEK
+                ai_dek, ai_salt = ensure_envelope(
+                    conn_step,
+                    tenant_id=T1,
+                    person_ref=PERSON_A,
+                    data_class="ai_prose",
+                    card_id=card_id,
+                )
+                # 3. Insert uncommitted ai_runs + plaintext spine.ai_prose
+                prose_body = {
+                    "rationale": "paraphrase that shred_envelope MUST not miss under MVCC"
+                }
+                body = {
+                    "campus_relevant": True,
+                    "emergency_like": False,
+                    "person_implicating": False,
+                    "confidence": 0.9,
+                    "_prose_withheld": ["rationale"],
+                    "_prose_commitment": {
+                        **content_commitment(
+                            ai_salt, json.dumps(prose_body, sort_keys=True)
+                        ),
+                        "dek_ref": ai_dek,
+                    },
+                }
+                ref_list = [report_ref(rep_id)]
+                with conn_step.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.ai_runs (tenant_id, card_id, step, "
+                        "model_id, model_version, prompt_hash, input_refs, output, "
+                        "confidence, source_refs) "
+                        "VALUES (%s, %s::uuid, 'u1', 'm-fictional', 'v1', %s, %s, "
+                        "%s, 0.9, %s) RETURNING run_id",
+                        (
+                            T1,
+                            card_id,
+                            prompt_hash("prompt-mvcc-bypass"),
+                            json.dumps(ref_list),
+                            json.dumps(body),
+                            json.dumps(ref_list),
+                        ),
+                    )
+                    run_id = cur.fetchone()[0]
+                    cur.execute(
+                        "INSERT INTO spine.ai_prose (run_id, tenant_id, card_id, "
+                        "person_ref, prose) VALUES (%s, %s, %s::uuid, %s, %s)",
+                        (run_id, T1, card_id, PERSON_A, json.dumps(prose_body)),
+                    )
+
+                # Launch concurrent real shred_envelope while conn_step is still uncommitted!
+                thread_shred.start()
+
+                deadline = time.monotonic() + 5.0
+                while time.monotonic() < deadline:
+                    if shred_done.is_set():
+                        finished_while_held = True
+                        break
+                    row = self._q(
+                        "SELECT EXISTS ("
+                        "  SELECT 1 FROM pg_locks "
+                        "  WHERE pid = %s AND locktype = 'advisory' AND NOT granted"
+                        ")",
+                        shred_pid,
+                    )[0][0]
+                    if row:
+                        blocked_on_advisory = True
+                        break
+                    shred_done.wait(0.02)
+                # Exiting this block commits conn_step (publishing ai_prose DEK +
+                # plaintext spine.ai_prose and releasing the slice advisory lock).
+        finally:
+            if thread_shred.is_alive():
+                thread_shred.join(timeout=10.0)
+
+        self.assertFalse(thread_shred.is_alive(), "shred_envelope thread hung")
+        self.assertEqual(shred_err, [], f"shred_envelope raised: {shred_err!r}")
+        self.assertFalse(
+            finished_while_held,
+            "shred_envelope finished BEFORE concurrent record_step committed",
+        )
+        self.assertTrue(
+            blocked_on_advisory,
+            "shred_envelope did not block on slice pg_advisory_xact_lock BEFORE "
+            "taking its spine.dek_registry snapshot",
+        )
+
+        # BOTH report_content and newly committed ai_prose DEKs must exist and be shredded!
+        dek_rows = self._q(
+            "SELECT data_class, shredded_at IS NOT NULL, wrapped_dek "
+            "FROM spine.dek_registry "
+            "WHERE tenant_id = %s AND card_id = %s::uuid "
+            "ORDER BY data_class",
+            T1,
+            card_id,
+        )
+        self.assertEqual(
+            [(cls, is_shred, bytes(w)) for cls, is_shred, w in dek_rows],
+            [("ai_prose", True, b""), ("report_content", True, b"")],
+            "MVCC LockRows shred bypass: concurrent ai_prose DEK survived shred_envelope!",
+        )
+        surviving_prose = self._q(
+            "SELECT count(*) FROM spine.ai_prose "
+            "WHERE tenant_id = %s AND card_id = %s::uuid "
+            "AND prose <> '{}'::jsonb",
+            T1,
+            card_id,
+        )[0][0]
+        self.assertEqual(
+            surviving_prose,
+            0,
+            "MVCC LockRows shred bypass: plaintext spine.ai_prose survived shred_envelope!",
+        )
+        self.assertEqual(
+            self._q(
+                "SELECT content_text FROM spine.reports "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                T1,
+                card_id,
+            ),
+            [("",)],
+        )
+
+    def test_invisible_unicode_zwsp_and_rlo_reports_excluded_and_multiline_kept(self):
+        """P1 visibility alignment witness under PG18 + spine_app + FORCE RLS:
+        Reports containing only invisible Unicode characters (U+200B ZWSP,
+        U+202E RLO, BOM/ZWJ/whitespace mix) must be excluded identically by
+        worker._pending_cards and prompts._reports (no Python vs SQL split),
+        while lawful multi-line reports (containing \\n) and visible+invisible
+        reports remain admitted."""
+        card_zwsp, _rep_zwsp, _ = self._intake_and_dek(
+            reporter_ref=PERSON_A,
+            content_text="\u200b",
+        )
+        card_rlo, _rep_rlo, _ = self._intake_and_dek(
+            reporter_ref=PERSON_A,
+            content_text="\u202e",
+        )
+        card_mix_inv, _rep_mix_inv, _ = self._intake_and_dek(
+            reporter_ref=None,
+            content_text="\u200b\u202e\ufeff\u200d\t\n ",
+        )
+        card_multiline, rep_multiline, _ = self._intake_and_dek(
+            reporter_ref=PERSON_B,
+            content_text="North corridor smoke\nSecond floor stairwell",
+        )
+        card_vis_zwsp, rep_vis_zwsp, _ = self._intake_and_dek(
+            reporter_ref=PERSON_B,
+            content_text="South latch broken\u200b",
+        )
+        # Mixed card: invisible sibling reports alongside one visible report.
+        card_mixed, _rep_m_zwsp, _ = self._intake_and_dek(
+            reporter_ref=PERSON_A,
+            content_text="\u200b",
+        )
+        self._attach_report(
+            card_id=card_mixed,
+            reporter_ref=None,
+            content_text="\u202e",
+        )
+        rep_m_live, _ = self._attach_report(
+            card_id=card_mixed,
+            reporter_ref=PERSON_B,
+            content_text="Boiler room pipe dripping.",
+        )
+
+        pending = dict(worker._pending_cards(self.conn, tenant_id=T1, limit=1000))
+        for invisible_card in (card_zwsp, card_rlo, card_mix_inv):
+            self.assertNotIn(
+                invisible_card,
+                pending,
+                "worker._pending_cards admitted an invisible-only report",
+            )
+            self.assertEqual(P._reports(self.conn, invisible_card), [])
+            with self.assertRaises(ValueError):
+                P.prompts_for(
+                    self.conn,
+                    invisible_card,
+                    "u1",
+                    {},
+                    taxonomy_release="issue-taxonomy/v0",
+                    graph_release=None,
+                )
+
+        self.assertEqual(pending.get(card_multiline), [report_ref(rep_multiline)])
+        self.assertEqual(pending.get(card_vis_zwsp), [report_ref(rep_vis_zwsp)])
+        self.assertEqual(pending.get(card_mixed), [report_ref(rep_m_live)])
+
+        multiline_blocks = P._reports(self.conn, card_multiline)
+        self.assertEqual(len(multiline_blocks), 1)
+        self.assertIn("North corridor smoke", multiline_blocks[0])
+
+        vis_zwsp_blocks = P._reports(self.conn, card_vis_zwsp)
+        self.assertEqual(len(vis_zwsp_blocks), 1)
+        self.assertIn("South latch broken", vis_zwsp_blocks[0])
+
+        mixed_blocks = P._reports(self.conn, card_mixed)
+        self.assertEqual(len(mixed_blocks), 1)
+        self.assertIn("Boiler room pipe dripping.", mixed_blocks[0])
+
+    def test_all_shredded_received_card_past_240m_does_not_open_stale_task_or_page(
+        self,
+    ):
+        """P1 stale-clock loop regression witness under PG18 + spine_app + FORCE RLS:
+        An all-shredded received (overlay='none') card older than 240 minutes
+        must NOT open card_waiting_received, flip stale_pending, seal
+        report.stale_escalated, or surface in read_stale_tasks; meanwhile, a
+        non-shredded received card, a mixed (partially shredded) card, a bare
+        received card, and an all-shredded card with an active overlay STILL
+        escalate."""
+        shred_named_card, _, shred_named_dek = self._intake_and_dek(
+            reporter_ref=PERSON_A,
+            content_text="Named report erased before understanding.",
+        )
+        shred_anon_card, _, shred_anon_dek = self._intake_and_dek(
+            reporter_ref=None,
+            content_text="Anonymous report erased before understanding.",
+        )
+        live_card, _, _ = self._intake_and_dek(
+            reporter_ref=PERSON_B,
+            content_text="Live unshredded report waiting past 240m.",
+        )
+        mixed_card, _, mixed_shred_dek = self._intake_and_dek(
+            reporter_ref=PERSON_A,
+            content_text="First report erased on mixed card.",
+        )
+        self._attach_report(
+            card_id=mixed_card,
+            reporter_ref=PERSON_B,
+            content_text="Second report still live on mixed card.",
+        )
+        engaged_shred_card, _, engaged_shred_dek = self._intake_and_dek(
+            reporter_ref=PERSON_A,
+            content_text="Erased report on card with active overlay.",
+        )
+        bare_card = str(
+            self._q(
+                "INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'received') "
+                "RETURNING card_id",
+                T1,
+            )[0][0]
+        )
+
+        shred_envelope(self.conn, tenant_id=T1, dek_id=shred_named_dek)
+        shred_envelope(self.conn, tenant_id=T1, dek_id=shred_anon_dek)
+        shred_envelope(self.conn, tenant_id=T1, dek_id=mixed_shred_dek)
+        shred_envelope(self.conn, tenant_id=T1, dek_id=engaged_shred_dek)
+
+        self._q(
+            "UPDATE spine.cards SET overlay = 'engaged' "
+            "WHERE tenant_id = %s AND card_id = %s::uuid",
+            T1,
+            engaged_shred_card,
+        )
+
+        all_cards = (
+            shred_named_card,
+            shred_anon_card,
+            live_card,
+            mixed_card,
+            engaged_shred_card,
+            bare_card,
+        )
+        for cid in all_cards:
+            self._q(
+                "UPDATE spine.cards SET created_at = now() - interval '300 minutes' "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                T1,
+                cid,
+            )
+
+        escalation.sweep_stale(self.conn, tenant_id=T1, now=FIXED_NOW)
+        open_tasks = escalation.read_stale_tasks(self.conn, tenant_id=T1)
+        open_task_cards = {
+            t["card_id"] for t in open_tasks if t["kind"] == "card_waiting_received"
+        }
+
+        for erased_card in (shred_named_card, shred_anon_card):
+            self.assertNotIn(
+                erased_card,
+                open_task_cards,
+                "all-shredded received (overlay='none') card surfaced in read_stale_tasks",
+            )
+            self.assertEqual(
+                self._q(
+                    "SELECT count(*) FROM spine.escalation_tasks "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    T1,
+                    erased_card,
+                )[0][0],
+                0,
+                "all-shredded received card opened an escalation_tasks row",
+            )
+            self.assertFalse(
+                self._q(
+                    "SELECT stale_pending FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    T1,
+                    erased_card,
+                )[0][0],
+                "all-shredded received card flipped stale_pending=true",
+            )
+            self.assertEqual(
+                self._q(
+                    "SELECT count(*) FROM spine.event_staging "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid "
+                    "AND literal = 'report.stale_escalated'",
+                    T1,
+                    erased_card,
+                )[0][0],
+                0,
+                "all-shredded received card sealed report.stale_escalated",
+            )
+
+        for control_card in (live_card, mixed_card, engaged_shred_card, bare_card):
+            self.assertIn(
+                control_card,
+                open_task_cards,
+                f"control card {control_card} must still open card_waiting_received",
+            )
+            self.assertTrue(
+                self._q(
+                    "SELECT stale_pending FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    T1,
+                    control_card,
+                )[0][0],
+            )
+            self.assertGreaterEqual(
+                self._q(
+                    "SELECT count(*) FROM spine.event_staging "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid "
+                    "AND literal = 'report.stale_escalated'",
+                    T1,
+                    control_card,
+                )[0][0],
+                1,
             )
 
 

@@ -66,7 +66,8 @@ from typing import Any, NamedTuple
 
 from pydantic import ValidationError
 
-from packages.spine.store.envelope import content_commitment, ensure_envelope
+from packages.spine.store.envelope import (
+    _lock_slice, content_commitment, ensure_envelope)
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.contracts import (
     Abstained, CLAIM_TYPES, MODEL_DECLINABLE_CAUSES, STEPS,
@@ -541,6 +542,13 @@ def _slice_already_shredded(conn, tenant_id: str, person_ref: str | None,
     person = person_ref or "anonymous"
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        # Serialize on the (tenant, person, card) slice BEFORE reading
+        # `spine.dek_registry`, matching `shred_envelope` and `ensure_envelope`,
+        # so an in-flight `record_step` minting `ai_prose` commits before a
+        # racing `shred_envelope` takes its `FOR UPDATE` snapshot (curing the
+        # PostgreSQL READ COMMITTED `LockRows` MVCC shred bypass).
+        _lock_slice(cur, tenant_id=tenant_id, person_ref=person,
+                    card_id=card_id)
         cur.execute(
             "SELECT shredded_at FROM spine.dek_registry "
             "WHERE tenant_id = %s AND person_ref = %s "
