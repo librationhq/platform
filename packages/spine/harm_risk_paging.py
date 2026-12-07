@@ -46,6 +46,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from packages.spine.notify.living_audience import PARK_KIND
 from packages.spine.notify.send import SEND_UNKNOWN_SECONDS
 from packages.spine.pii import addresses_a_person
 from packages.spine.tenancy import _canonical, assert_session_tenant
@@ -112,12 +113,17 @@ _BANNED_METRIC_KEYS = frozenset({
     "thrown_by",
 })
 
+_MAX_METRIC_KEYS = 32
 _SAFE_TOKEN_RE = re.compile(r"^[A-Za-z0-9._:+/-]{1,64}$")
 _SAFE_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
-_PHONE_RUN_RE = re.compile(r"(?:\d[\s().-]*){7,}")
+_PHONE_RUN_RE = re.compile(r"(?:\d[\s()._:/-]*){7,}")
 _ISO_STAMP_RE = re.compile(
-    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$"
+    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$"
 )
+
+
+class _ConcurrentEpisodeState(Exception):
+    """Internal rollback signal when an episode row moved concurrently."""
 
 
 class TelemetryMalformedError(ValueError):
@@ -142,30 +148,33 @@ class HarmRiskPolicy:
     max_pages_per_signal_window: int = 5
 
     def __post_init__(self) -> None:
-        if self.confidence_window_seconds < 1:
-            raise ValueError("confidence_window_seconds must be >= 1")
-        if self.confidence_min_samples < 1:
-            raise ValueError("confidence_min_samples must be >= 1")
-        if not (0.0 < self.confidence_floor <= 1.0):
-            raise ValueError("confidence_floor must be in (0, 1]")
-        if not (0.0 < self.confidence_collapse_rate <= 1.0):
-            raise ValueError("confidence_collapse_rate must be in (0, 1]")
-        if self.freeze_grace_seconds < 0:
-            raise ValueError("freeze_grace_seconds must be >= 0")
-        if self.cap_retry_threshold < 1:
-            raise ValueError("cap_retry_threshold must be >= 1")
-        if self.dead_letter_window_seconds < 1:
-            raise ValueError("dead_letter_window_seconds must be >= 1")
-        if self.dead_letter_threshold < 1:
-            raise ValueError("dead_letter_threshold must be >= 1")
-        if self.outbox_retry_surge_attempts < 1:
-            raise ValueError("outbox_retry_surge_attempts must be >= 1")
-        if self.sending_stranded_seconds < 1:
-            raise ValueError("sending_stranded_seconds must be >= 1")
-        if self.storm_window_seconds < 1:
-            raise ValueError("storm_window_seconds must be >= 1")
-        if self.max_pages_per_signal_window < 1:
-            raise ValueError("max_pages_per_signal_window must be >= 1")
+        int_mins = (
+            ("confidence_window_seconds", self.confidence_window_seconds, 1),
+            ("confidence_min_samples", self.confidence_min_samples, 1),
+            ("freeze_grace_seconds", self.freeze_grace_seconds, 0),
+            ("cap_retry_threshold", self.cap_retry_threshold, 1),
+            ("dead_letter_window_seconds", self.dead_letter_window_seconds, 1),
+            ("dead_letter_threshold", self.dead_letter_threshold, 1),
+            ("outbox_retry_surge_attempts", self.outbox_retry_surge_attempts, 1),
+            ("sending_stranded_seconds", self.sending_stranded_seconds, 1),
+            ("storm_window_seconds", self.storm_window_seconds, 1),
+            ("max_pages_per_signal_window", self.max_pages_per_signal_window, 1),
+        )
+        for name, value, minimum in int_mins:
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise ValueError(f"{name} must be an int")
+            if value < minimum:
+                raise ValueError(f"{name} must be >= {minimum}")
+        for name, value in (
+            ("confidence_floor", self.confidence_floor),
+            ("confidence_collapse_rate", self.confidence_collapse_rate),
+        ):
+            if (isinstance(value, bool)
+                    or not isinstance(value, (int, float))
+                    or not math.isfinite(value)):
+                raise ValueError(f"{name} must be a finite float in (0, 1]")
+            if not (0.0 < float(value) <= 1.0):
+                raise ValueError(f"{name} must be in (0, 1]")
 
 
 @dataclass(frozen=True)
@@ -215,11 +224,15 @@ def sanitize_harm_risk_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
     """
     if not isinstance(metrics, dict):
         raise ValueError("harm-risk metrics must be a dict")
+    if len(metrics) > _MAX_METRIC_KEYS:
+        raise ValueError(
+            f"harm-risk metrics must carry at most {_MAX_METRIC_KEYS} keys"
+        )
     clean: dict[str, Any] = {}
     for key, val in metrics.items():
         if not isinstance(key, str) or not _SAFE_KEY_RE.fullmatch(key):
             raise ValueError(f"invalid harm-risk metric key: {key!r}")
-        if key in _BANNED_METRIC_KEYS:
+        if key in _BANNED_METRIC_KEYS or (set(key.split("_")) & _BANNED_METRIC_KEYS):
             raise ValueError(f"banned PII-bearing metric key: {key!r}")
         if val is None or isinstance(val, bool) or isinstance(val, int):
             clean[key] = val
@@ -230,8 +243,15 @@ def sanitize_harm_risk_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
         elif isinstance(val, str):
             if "@" in val or addresses_a_person(val):
                 raise ValueError(f"person-identifying value refused for metric {key!r}")
-            if not _ISO_STAMP_RE.fullmatch(val):
-                if _PHONE_RUN_RE.search(val):
+            is_valid_iso = False
+            if _ISO_STAMP_RE.fullmatch(val):
+                try:
+                    parsed = datetime.fromisoformat(val)
+                    is_valid_iso = parsed.tzinfo is not None and parsed.utcoffset() is not None
+                except ValueError:
+                    is_valid_iso = False
+            if not is_valid_iso:
+                if _PHONE_RUN_RE.search(val) or sum(ch.isdigit() for ch in val) >= 7:
                     raise ValueError(
                         f"phone-like digit sequence refused for metric {key!r}"
                     )
@@ -552,11 +572,11 @@ def _collect_model_confidence_collapse(
             "    WHERE confidence IS NULL OR confidence < %(floor)s"
             "  ) AS low_conf_runs, "
             "  count(*) FILTER ("
-            "    WHERE COALESCE((output->>'abstained')::boolean, false)"
+            "    WHERE output->'abstained' = 'true'::jsonb"
             "  ) AS abstained_runs, "
             "  count(*) FILTER ("
             "    WHERE confidence IS NULL OR confidence < %(floor)s "
-            "       OR COALESCE((output->>'abstained')::boolean, false)"
+            "       OR output->'abstained' = 'true'::jsonb"
             "  ) AS collapsed_runs, "
             "  min(confidence) AS min_conf "
             "FROM spine.ai_runs "
@@ -676,13 +696,23 @@ def _collect_notify_cap_anomaly(
         cur.execute(
             "SELECT "
             "  count(DISTINCT n.notice_id) FILTER ("
-            "    WHERE s.recipient_count > %(cap)s"
+            "    WHERE n.state IN ('pending_approval', 'approved', 'dispatching') "
+            "      AND s.recipient_count > %(cap)s"
             "  ) AS over_cap_urgent, "
             "  count(DISTINCT n.notice_id) FILTER ("
-            "    WHERE COALESCE(n.living_delta_parked, false)"
+            "    WHERE n.state = 'notice_active' "
+            "      AND COALESCE(n.living_delta_parked, false) "
+            "      AND EXISTS ("
+            "        SELECT 1 FROM spine.escalation_tasks t "
+            "        WHERE t.tenant_id = n.tenant_id "
+            "          AND t.card_id = n.card_id "
+            "          AND t.kind = %(park_kind)s "
+            "          AND t.resolved_at IS NULL"
+            "      )"
             "  ) AS aggregate_hold_urgent, "
             "  COALESCE(max(s.recipient_count) FILTER ("
-            "    WHERE s.recipient_count > %(cap)s"
+            "    WHERE n.state IN ('pending_approval', 'approved', 'dispatching') "
+            "      AND s.recipient_count > %(cap)s"
             "  ), 0) AS max_blocked_audience "
             "FROM spine.notices n "
             "LEFT JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
@@ -690,9 +720,9 @@ def _collect_notify_cap_anomaly(
             "LEFT JOIN spine.impact_snapshots s ON s.tenant_id = n.tenant_id "
             "  AND s.snapshot_id::text = a.artifact->>'snapshot_id' "
             "WHERE n.tenant_id = %(t)s "
-            "  AND n.state IN ('pending_approval', 'approved', 'dispatching') "
+            "  AND n.state IN ('pending_approval', 'approved', 'dispatching', 'notice_active') "
             "  AND (n.urgency IN ('urgent', 'critical') OR n.safety_adjacent)",
-            {"t": tenant_id, "cap": cap_val},
+            {"t": tenant_id, "cap": cap_val, "park_kind": PARK_KIND},
         )
         row = cur.fetchone()
 
@@ -821,8 +851,8 @@ def _storm_count(cur, *, tenant_id: str, signal_kind: str, since: datetime, now:
     cur.execute(
         "SELECT count(*) FROM spine.harm_risk_episodes "
         "WHERE tenant_id = %(t)s AND signal_kind = %(kind)s "
-        "  AND page_id IS NOT NULL "
-        "  AND opened_at >= %(since)s AND opened_at <= %(now)s",
+        "  AND paged_at IS NOT NULL "
+        "  AND paged_at >= %(since)s AND paged_at <= %(now)s",
         {"t": tenant_id, "kind": signal_kind, "since": since, "now": now},
     )
     row = cur.fetchone()
@@ -830,6 +860,7 @@ def _storm_count(cur, *, tenant_id: str, signal_kind: str, since: datetime, now:
 
 
 def _raise_episode_page(
+    conn,
     cur,
     *,
     tenant_id: str,
@@ -839,66 +870,78 @@ def _raise_episode_page(
     channel: str,
     ack_minutes: int,
     roster_configured: bool,
+    now: datetime,
 ) -> str | None:
     """Write the `spine.pages` row + `page.sent` seal (`scope='system'`, zero PII)
-    inside the caller's transaction and attach `page_id` to the episode."""
-    cur.execute(
-        "INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, "
-        "card_id, contact_ref, channel, ack_deadline) "
-        "VALUES (%s, %s, %s, %s, %s, %s, now() + make_interval(mins => %s)) "
-        "ON CONFLICT ON CONSTRAINT page_one_per_subject DO NOTHING "
-        "RETURNING page_id, ack_deadline",
-        (
-            tenant_id,
-            signal.subject_kind,
-            episode_id,
-            None,
-            contact_ref,
-            channel,
-            ack_minutes,
-        ),
-    )
-    row = cur.fetchone()
-    if row is None:
+    inside a nested savepoint and attach `page_id` + `paged_at` to the open
+    episode. Rolls back the savepoint cleanly if the episode was resolved or
+    paged concurrently so no orphan page row is left behind."""
+    try:
+        with conn.transaction():
+            cur.execute(
+                "INSERT INTO spine.pages (tenant_id, subject_kind, subject_id, "
+                "card_id, contact_ref, channel, ack_deadline) "
+                "VALUES (%s, %s, %s, %s, %s, %s, now() + make_interval(mins => %s)) "
+                "ON CONFLICT ON CONSTRAINT page_one_per_subject DO NOTHING "
+                "RETURNING page_id, ack_deadline",
+                (
+                    tenant_id,
+                    signal.subject_kind,
+                    episode_id,
+                    None,
+                    contact_ref,
+                    channel,
+                    ack_minutes,
+                ),
+            )
+            row = cur.fetchone()
+            if row is None:
+                return None
+            page_id, deadline = row
+            page_id_str = str(page_id)
+            payload = {
+                "page_id": page_id_str,
+                "subject_kind": signal.subject_kind,
+                "subject_id": episode_id,
+                "episode_id": episode_id,
+                "signal_class": signal.signal_class,
+                "signal_kind": signal.signal_kind,
+                "dedup_key": signal.dedup_key,
+                "metrics": sanitize_harm_risk_metrics(signal.metrics),
+                "roster_configured": bool(roster_configured),
+                "contact": contact_ref,
+                "channel": channel,
+                "ack_deadline": deadline.isoformat(),
+                "scope": "system",
+                "_actor": {"type": "system_job", "ref": "paging.sweep"},
+            }
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                "VALUES (%s, %s, %s, %s)",
+                (tenant_id, None, "page.sent", json.dumps(payload)),
+            )
+            suppression = None if roster_configured else "unconfigured:oncall_roster"
+            cur.execute(
+                "UPDATE spine.harm_risk_episodes "
+                "SET page_id = %(page_id)s, "
+                "    paged_at = GREATEST(opened_at, %(now)s), "
+                "    suppression_reason = %(suppression_reason)s "
+                "WHERE tenant_id = %(t)s AND episode_id = %(episode_id)s "
+                "  AND page_id IS NULL AND resolved_at IS NULL "
+                "RETURNING episode_id",
+                {
+                    "t": tenant_id,
+                    "episode_id": episode_id,
+                    "page_id": page_id_str,
+                    "now": now,
+                    "suppression_reason": suppression,
+                },
+            )
+            if cur.fetchone() is None:
+                raise _ConcurrentEpisodeState()
+            return page_id_str
+    except _ConcurrentEpisodeState:
         return None
-    page_id, deadline = row
-    page_id_str = str(page_id)
-    payload = {
-        "page_id": page_id_str,
-        "subject_kind": signal.subject_kind,
-        "subject_id": episode_id,
-        "episode_id": episode_id,
-        "signal_class": signal.signal_class,
-        "signal_kind": signal.signal_kind,
-        "dedup_key": signal.dedup_key,
-        "metrics": sanitize_harm_risk_metrics(signal.metrics),
-        "roster_configured": bool(roster_configured),
-        "contact": contact_ref,
-        "channel": channel,
-        "ack_deadline": deadline.isoformat(),
-        "scope": "system",
-        "_actor": {"type": "system_job", "ref": "paging.sweep"},
-    }
-    cur.execute(
-        "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
-        "VALUES (%s, %s, %s, %s)",
-        (tenant_id, None, "page.sent", json.dumps(payload)),
-    )
-    suppression = None if roster_configured else "unconfigured:oncall_roster"
-    cur.execute(
-        "UPDATE spine.harm_risk_episodes "
-        "SET page_id = %(page_id)s, suppression_reason = %(suppression_reason)s "
-        "WHERE tenant_id = %(t)s AND episode_id = %(episode_id)s "
-        "  AND page_id IS NULL "
-        "RETURNING episode_id",
-        {
-            "t": tenant_id,
-            "episode_id": episode_id,
-            "page_id": page_id_str,
-            "suppression_reason": suppression,
-        },
-    )
-    return page_id_str
 
 
 def sweep_harm_risk_pages(
@@ -1005,7 +1048,7 @@ def sweep_harm_risk_pages(
             assert_session_tenant(cur, tenant_id)
             cur.execute(
                 "UPDATE spine.harm_risk_episodes "
-                "SET resolved_at = %(now)s "
+                "SET resolved_at = GREATEST(opened_at, last_observed_at, %(now)s) "
                 "WHERE tenant_id = %(t)s AND episode_id = %(episode_id)s "
                 "  AND resolved_at IS NULL "
                 "RETURNING episode_id",
@@ -1026,12 +1069,12 @@ def sweep_harm_risk_pages(
                 assert_session_tenant(cur, tenant_id)
                 cur.execute(
                     "UPDATE spine.harm_risk_episodes "
-                    "SET last_observed_at = %(now)s, "
+                    "SET last_observed_at = GREATEST(last_observed_at, %(now)s), "
                     "    observation_count = observation_count + 1, "
                     "    metrics = %(metrics)s::jsonb "
                     "WHERE tenant_id = %(t)s AND episode_id = %(episode_id)s "
                     "  AND resolved_at IS NULL "
-                    "RETURNING episode_id",
+                    "RETURNING page_id",
                     {
                         "t": tenant_id,
                         "episode_id": existing["episode_id"],
@@ -1039,7 +1082,11 @@ def sweep_harm_risk_pages(
                         "metrics": metrics_json,
                     },
                 )
-                if existing["page_id"] is not None:
+                updated = cur.fetchone()
+                if updated is None:
+                    # Resolved concurrently; next beat opens a fresh episode if active.
+                    continue
+                if updated[0] is not None:
                     # Ongoing episode already paged -> deduplicated!
                     continue
                 if contact is None:
@@ -1055,7 +1102,7 @@ def sweep_harm_risk_pages(
                 ) >= pol.max_pages_per_signal_window:
                     cur.execute(
                         "UPDATE spine.harm_risk_episodes "
-                        "SET last_observed_at = %(now)s, "
+                        "SET last_observed_at = GREATEST(last_observed_at, %(now)s), "
                         "    metrics = %(metrics)s::jsonb, "
                         "    suppression_reason = %(suppression_reason)s "
                         "WHERE tenant_id = %(t)s AND episode_id = %(episode_id)s "
@@ -1072,6 +1119,7 @@ def sweep_harm_risk_pages(
                     out["harm_risk_suppressed"] += 1
                     continue
                 paged = _raise_episode_page(
+                    conn,
                     cur,
                     tenant_id=tenant_id,
                     episode_id=existing["episode_id"],
@@ -1080,6 +1128,7 @@ def sweep_harm_risk_pages(
                     channel=contact[1],
                     ack_minutes=ack_minutes,
                     roster_configured=roster_configured,
+                    now=now_utc,
                 )
                 if paged is not None:
                     out["harm_risk_pages"] += 1
@@ -1133,6 +1182,7 @@ def sweep_harm_risk_pages(
             episode_id = str(inserted[0])
             if should_page and contact is not None:
                 paged = _raise_episode_page(
+                    conn,
                     cur,
                     tenant_id=tenant_id,
                     episode_id=episode_id,
@@ -1141,6 +1191,7 @@ def sweep_harm_risk_pages(
                     channel=contact[1],
                     ack_minutes=ack_minutes,
                     roster_configured=roster_configured,
+                    now=now_utc,
                 )
                 if paged is not None:
                     out["harm_risk_pages"] += 1

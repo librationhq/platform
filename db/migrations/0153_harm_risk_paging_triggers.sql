@@ -40,6 +40,7 @@ CREATE TABLE spine.harm_risk_episodes (
     resolved_at        timestamptz,
     observation_count  integer NOT NULL DEFAULT 1,
     page_id            uuid,
+    paged_at           timestamptz,
     suppression_reason text,
     metrics            jsonb NOT NULL DEFAULT '{}'::jsonb,
     CONSTRAINT harm_risk_signal_class_check CHECK (
@@ -67,7 +68,10 @@ CREATE TABLE spine.harm_risk_episodes (
         observation_count >= 1),
     CONSTRAINT harm_risk_times_ordered CHECK (
         last_observed_at >= opened_at
-        AND (resolved_at IS NULL OR resolved_at >= opened_at)),
+        AND (resolved_at IS NULL OR resolved_at >= opened_at)
+        AND (paged_at IS NULL OR paged_at >= opened_at)),
+    CONSTRAINT harm_risk_page_and_paged_at_whole CHECK (
+        (page_id IS NULL) = (paged_at IS NULL)),
     CONSTRAINT harm_risk_metrics_is_object CHECK (
         jsonb_typeof(metrics) = 'object'),
     CONSTRAINT harm_risk_suppression_nonempty CHECK (
@@ -91,6 +95,10 @@ CREATE UNIQUE INDEX harm_risk_one_open_episode
 CREATE INDEX harm_risk_episodes_tenant_signal_opened
     ON spine.harm_risk_episodes (tenant_id, signal_kind, opened_at DESC);
 
+CREATE INDEX harm_risk_episodes_tenant_signal_paged
+    ON spine.harm_risk_episodes (tenant_id, signal_kind, paged_at DESC)
+    WHERE paged_at IS NOT NULL;
+
 ALTER TABLE spine.harm_risk_episodes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE spine.harm_risk_episodes FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON spine.harm_risk_episodes
@@ -104,8 +112,8 @@ SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     IF TG_OP IN ('DELETE', 'TRUNCATE') THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation',
-            MESSAGE = 'a harm-risk episode is kept: removing it would erase '
-                      'the audit record of a harm-risk trigger';
+            MESSAGE = 'a_harm_risk_episode_is_kept: removing a harm-risk '
+                      'episode would erase the audit record of a harm-risk trigger';
     END IF;
     IF TG_OP = 'INSERT' THEN
         RETURN NEW;
@@ -117,24 +125,25 @@ BEGIN
        OR NEW.dedup_key IS DISTINCT FROM OLD.dedup_key
        OR NEW.opened_at IS DISTINCT FROM OLD.opened_at THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation',
-            MESSAGE = 'a harm-risk episode identity is immutable once opened';
+            MESSAGE = 'a_harm_risk_episode_is_kept: episode identity is immutable once opened';
     END IF;
     IF OLD.resolved_at IS NOT NULL THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation',
-            MESSAGE = 'a resolved harm-risk episode is closed: a recurrence '
-                      'must open a new episode';
+            MESSAGE = 'a_harm_risk_episode_is_kept: a resolved episode is closed; '
+                      'a recurrence must open a new episode';
     END IF;
-    IF OLD.page_id IS NOT NULL AND NEW.page_id IS DISTINCT FROM OLD.page_id THEN
+    IF (OLD.page_id IS NOT NULL AND NEW.page_id IS DISTINCT FROM OLD.page_id)
+       OR (OLD.paged_at IS NOT NULL AND NEW.paged_at IS DISTINCT FROM OLD.paged_at) THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation',
-            MESSAGE = 'a harm-risk episode page_id is written once';
+            MESSAGE = 'a_harm_risk_episode_is_kept: page_id and paged_at are written once';
     END IF;
     IF NEW.observation_count < OLD.observation_count THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation',
-            MESSAGE = 'a harm-risk episode observation_count never decreases';
+            MESSAGE = 'a_harm_risk_episode_is_kept: observation_count never decreases';
     END IF;
     IF NEW.last_observed_at < OLD.last_observed_at THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation',
-            MESSAGE = 'a harm-risk episode last_observed_at never moves backward';
+            MESSAGE = 'a_harm_risk_episode_is_kept: last_observed_at never moves backward';
     END IF;
     RETURN NEW;
 END $$;

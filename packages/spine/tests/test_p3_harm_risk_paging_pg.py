@@ -25,6 +25,7 @@ import psycopg  # noqa: E402
 from packages.spine import harm_risk_paging as hrp  # noqa: E402
 from packages.spine import page_delivery, paging, worker  # noqa: E402
 from packages.spine.notify.freeze import set_freeze  # noqa: E402
+from packages.spine.notify.living_audience import PARK_KIND  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand.health_store import DbProviderHealth  # noqa: E402
@@ -168,29 +169,53 @@ class HarmRiskPagingPgTest(unittest.TestCase):
             )
             self.assertEqual(cur.fetchone()[0], 0)
 
-        # History guard refuses DELETE, identity mutation, and reopening resolved
-        with self.assertRaises(psycopg.Error):
+        # History guard under spine_app (InsufficientPrivilege on DELETE, CheckViolation on UPDATE)
+        with self.assertRaises(psycopg.errors.InsufficientPrivilege):
             app1.execute(
                 "DELETE FROM spine.harm_risk_episodes WHERE tenant_id = %s AND episode_id = %s",
                 (T1, eid),
             )
-        with self.assertRaises(psycopg.errors.CheckViolation):
+        with self.assertRaises(psycopg.errors.CheckViolation) as caught_id:
             app1.execute(
                 "UPDATE spine.harm_risk_episodes SET dedup_key = 'provider:tampered' "
                 "WHERE tenant_id = %s AND episode_id = %s",
                 (T1, eid),
             )
+        self.assertIn("a_harm_risk_episode_is_kept", str(caught_id.exception))
+
+        # Direct trigger proofs on superuser (not shadowed by 0116 InsufficientPrivilege):
+        # DELETE, TRUNCATE, and replica-mode UPDATE all hit ENABLE ALWAYS guard!
+        with self.assertRaises(psycopg.errors.CheckViolation) as caught_del:
+            self.admin.execute(
+                "DELETE FROM spine.harm_risk_episodes WHERE tenant_id = %s AND episode_id = %s",
+                (T1, eid),
+            )
+        self.assertIn("a_harm_risk_episode_is_kept", str(caught_del.exception))
+        with self.assertRaises(psycopg.errors.CheckViolation) as caught_trunc:
+            self.admin.execute("TRUNCATE spine.harm_risk_episodes")
+        self.assertIn("a_harm_risk_episode_is_kept", str(caught_trunc.exception))
+        with self.assertRaises(psycopg.errors.CheckViolation) as caught_rep:
+            with self.admin.transaction():
+                self.admin.execute("SET LOCAL session_replication_role = 'replica'")
+                self.admin.execute(
+                    "UPDATE spine.harm_risk_episodes SET dedup_key = 'provider:replica-tampered' "
+                    "WHERE tenant_id = %s AND episode_id = %s",
+                    (T1, eid),
+                )
+        self.assertIn("a_harm_risk_episode_is_kept", str(caught_rep.exception))
+
         app1.execute(
             "UPDATE spine.harm_risk_episodes SET resolved_at = %s "
             "WHERE tenant_id = %s AND episode_id = %s",
             (now + timedelta(seconds=5), T1, eid),
         )
-        with self.assertRaises(psycopg.errors.CheckViolation):
+        with self.assertRaises(psycopg.errors.CheckViolation) as caught_reopen:
             app1.execute(
                 "UPDATE spine.harm_risk_episodes SET resolved_at = NULL "
                 "WHERE tenant_id = %s AND episode_id = %s",
                 (T1, eid),
             )
+        self.assertIn("a_harm_risk_episode_is_kept", str(caught_reopen.exception))
 
         # pages_subject_kind_check still refuses unlisted subject_kind
         with self.assertRaises(psycopg.errors.CheckViolation) as caught:
@@ -433,6 +458,92 @@ class HarmRiskPagingPgTest(unittest.TestCase):
         blob = " ".join([r[1] for r in ep_rows] + [r[0] for r in staged_rows])
         for forbidden in ("student@example.edu", "+12015550179", "member-fictional-01", "Paused after call"):
             self.assertNotIn(forbidden, blob)
+
+    # ── 5. Class B: notice_active living-audience park pages & resolves ──────
+    def test_05_notice_active_living_audience_park_pages_and_resolves_on_task_resolution(self):
+        self._reset_global_signals()
+        app2 = self._app_conn(T2)
+        now = self._db_now()
+
+        # Seed a standing notice_active urgent notice with living_delta_parked = true
+        # and an open PARK_KIND escalation task on T2 (recipient_count <= cap so ONLY
+        # the living-audience aggregate hold triggers notify_cap_anomaly).
+        card = self._new_card(T2)
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T2,))
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx) "
+                "VALUES (%s, %s, 1)",
+                (T2, card),
+            )
+            cur.execute(
+                "INSERT INTO spine.impact_snapshots ("
+                "  tenant_id, card_id, criteria_version, graph_release_ref, "
+                "  memberships_digest, threshold_versions, recipient_count"
+                ") VALUES (%s, %s, 'v1', %s, '\\x03'::bytea, '{}'::jsonb, 40) "
+                "RETURNING snapshot_id",
+                (T2, card, RELEASE_REF),
+            )
+            snap_id = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.approvals ("
+                "  tenant_id, card_id, approver_ref, reason, rendering_hash, artifact"
+                ") VALUES (%s, %s, 'ops-lead', 'standing safety notice drill', "
+                "'\\x04'::bytea, %s::jsonb) RETURNING approval_id",
+                (T2, card, json.dumps({"snapshot_id": snap_id})),
+            )
+            approval_id = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.notices ("
+                "  tenant_id, card_id, audience_idx, state, owner_ref, "
+                "  approval_id, expiry, urgency, safety_adjacent, living_delta_parked"
+                ") VALUES (%s, %s, 1, 'notice_active', 'ops-lead', %s, "
+                "%s, 'urgent', true, true)",
+                (T2, card, approval_id, now + timedelta(hours=2)),
+            )
+            cur.execute(
+                "INSERT INTO spine.escalation_tasks (tenant_id, card_id, kind) "
+                "VALUES (%s, %s, %s) RETURNING task_id",
+                (T2, card, PARK_KIND),
+            )
+            task_id = str(cur.fetchone()[0])
+
+        res_open = hrp.sweep_harm_risk_pages(app2, tenant_id=T2, now=now)
+        self.assertGreaterEqual(res_open["harm_risk_pages"], 1, res_open)
+        with app2.cursor() as cur:
+            cur.execute(
+                "SELECT page_id, paged_at, metrics "
+                "FROM spine.harm_risk_episodes "
+                "WHERE tenant_id = %s AND signal_kind = %s AND resolved_at IS NULL",
+                (T2, hrp.NOTIFY_CAP_ANOMALY),
+            )
+            row = cur.fetchone()
+        self.assertIsNotNone(row)
+        self.assertIsNotNone(row[0])
+        self.assertIsNotNone(row[1])
+        self.assertEqual(row[2]["aggregate_hold_urgent_notices"], 1)
+
+        # Resolving the PARK_KIND escalation task clears the harm-risk episode!
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T2,))
+            cur.execute(
+                "UPDATE spine.escalation_tasks "
+                "SET resolved_at = %s, resolved_by = 'ops-lead', "
+                "    resolution_note = 'reviewed living audience delta' "
+                "WHERE tenant_id = %s AND task_id = %s",
+                (now + timedelta(minutes=1), T2, task_id),
+            )
+        res_clear = hrp.sweep_harm_risk_pages(
+            app2, tenant_id=T2, now=now + timedelta(minutes=2)
+        )
+        self.assertGreaterEqual(res_clear["harm_risk_resolved"], 1, res_clear)
+        with app2.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM spine.harm_risk_episodes "
+                "WHERE tenant_id = %s AND signal_kind = %s AND resolved_at IS NULL",
+                (T2, hrp.NOTIFY_CAP_ANOMALY),
+            )
+            self.assertEqual(cur.fetchone()[0], 0)
 
 
 if __name__ == "__main__":

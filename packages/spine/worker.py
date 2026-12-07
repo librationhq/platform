@@ -1487,10 +1487,18 @@ def _page_lane(conn, *, tenant_id: str, window_at, now=None) -> dict:
         moment = now if now is not None else datetime.now(timezone.utc)
         try:
             hr = sweep_harm_risk_pages(conn, tenant_id=tenant_id, now=moment)
-            if hr["harm_risk_unpaged"]:
-                report["harm_risk_unpaged"] = hr["harm_risk_unpaged"]
+            if hr.get("unconfigured") is None:
+                report.pop("unconfigured", None)
+            if hr["harm_risk_pages"]:
+                report["harm_risk_pages"] = hr["harm_risk_pages"]
             if hr["harm_risk_resolved"]:
                 report["harm_risk_resolved"] = hr["harm_risk_resolved"]
+            if hr["harm_risk_unpaged"]:
+                report["harm_risk_unpaged"] = hr["harm_risk_unpaged"]
+            if hr["harm_risk_suppressed"]:
+                report["harm_risk_suppressed"] = hr["harm_risk_suppressed"]
+            if hr["harm_risk_roster_unconfigured"]:
+                report["harm_risk_roster_unconfigured"] = True
             if hr["detector_errors"]:
                 hr_err = "harm risk: " + "; ".join(
                     f"{k}: {v}" for k, v in sorted(hr["detector_errors"].items()))

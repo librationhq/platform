@@ -232,13 +232,22 @@ class _FakeCursor:
             kind = params["kind"]
             since = params["since"]
             now = params["now"]
-            cnt = sum(
-                1 for e in self.db.episodes
-                if e["tenant_id"] == tid
-                and e["signal_kind"] == kind
-                and e["page_id"] is not None
-                and since <= e["opened_at"] <= now
-            )
+            if "paged_at IS NOT NULL" in sql_norm:
+                cnt = sum(
+                    1 for e in self.db.episodes
+                    if e["tenant_id"] == tid
+                    and e["signal_kind"] == kind
+                    and e["paged_at"] is not None
+                    and since <= e["paged_at"] <= now
+                )
+            else:
+                cnt = sum(
+                    1 for e in self.db.episodes
+                    if e["tenant_id"] == tid
+                    and e["signal_kind"] == kind
+                    and e["page_id"] is not None
+                    and since <= e["opened_at"] <= now
+                )
             self._rows = [(cnt,)]
             return
 
@@ -263,6 +272,7 @@ class _FakeCursor:
                 "resolved_at": None,
                 "observation_count": 1,
                 "page_id": None,
+                "paged_at": None,
                 "suppression_reason": params["suppression_reason"],
                 "metrics": json.loads(params["metrics"]),
             })
@@ -276,7 +286,15 @@ class _FakeCursor:
                 if (e["tenant_id"] == tid
                         and e["episode_id"] == eid
                         and e["resolved_at"] is None):
-                    e["resolved_at"] = params["now"]
+                    if "GREATEST(" in sql_norm:
+                        new_resolved = max(
+                            e["opened_at"], e["last_observed_at"], params["now"]
+                        )
+                    else:
+                        new_resolved = params["now"]
+                    if new_resolved < e["opened_at"]:
+                        raise ValueError("0153 CheckViolation: resolved_at < opened_at")
+                    e["resolved_at"] = new_resolved
                     self._rows = [(eid,)]
                     return
             self._rows = []
@@ -289,12 +307,24 @@ class _FakeCursor:
                 if (e["tenant_id"] == tid
                         and e["episode_id"] == eid
                         and e["resolved_at"] is None):
-                    e["last_observed_at"] = params["now"]
-                    e["observation_count"] += 1
+                    if "GREATEST(" in sql_norm:
+                        new_obs = max(e["last_observed_at"], params["now"])
+                    else:
+                        new_obs = params["now"]
+                    if new_obs < e["last_observed_at"]:
+                        raise ValueError(
+                            "0153 CheckViolation: last_observed_at moved backward"
+                        )
+                    e["last_observed_at"] = new_obs
+                    if "observation_count = observation_count + 1" in sql_norm:
+                        e["observation_count"] += 1
                     e["metrics"] = json.loads(params["metrics"])
                     if "suppression_reason" in params:
                         e["suppression_reason"] = params["suppression_reason"]
-                    self._rows = [(eid,)]
+                    if "RETURNING page_id" in sql_norm:
+                        self._rows = [(e["page_id"],)]
+                    else:
+                        self._rows = [(eid,)]
                     return
             self._rows = []
             return
@@ -302,11 +332,19 @@ class _FakeCursor:
         if sql_norm.startswith("UPDATE spine.harm_risk_episodes SET page_id ="):
             tid = str(params["t"]).lower()
             eid = str(params["episode_id"])
+            require_open = "resolved_at IS NULL" in sql_norm
             for e in self.db.episodes:
                 if (e["tenant_id"] == tid
                         and e["episode_id"] == eid
-                        and e["page_id"] is None):
+                        and e["page_id"] is None
+                        and (not require_open or e["resolved_at"] is None)):
                     e["page_id"] = str(params["page_id"])
+                    if "paged_at" in sql_norm:
+                        e["paged_at"] = (
+                            max(e["opened_at"], params["now"])
+                            if "GREATEST(" in sql_norm
+                            else params["now"]
+                        )
                     e["suppression_reason"] = params["suppression_reason"]
                     self._rows = [(eid,)]
                     return
@@ -925,6 +963,166 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
         )
         self.assertEqual(len(sustained), 1)
         self.assertEqual(sustained[0].dedup_key, "freeze:campus")
+
+    def test_cure_p0_2_and_hardening_1_cap_query_and_abstained_jsonb_sql(self):
+        # Verify _collect_notify_cap_anomaly SQL sees notice_active + PARK_KIND
+        # escalation_tasks, and _collect_model_confidence_collapse uses jsonb
+        # equality rather than ::boolean cast.
+        src = pathlib.Path(hrp.__file__).read_text(encoding="utf-8")
+        self.assertIn("'notice_active'", src)
+        self.assertIn("PARK_KIND", src)
+        self.assertIn("spine.escalation_tasks", src)
+        self.assertIn("output->'abstained' = 'true'::jsonb", src)
+        self.assertNotIn("(output->>'abstained')::boolean", src)
+
+    def test_cure_p1_3_clock_step_back_clamps_monotonically_without_crash(self):
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+        db.provider_health = [
+            ("anthropic", NOW - timedelta(seconds=10), [[False, 25000]] * 4)
+        ]
+        r1 = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=NOW)
+        self.assertEqual(r1["harm_risk_pages"], 1)
+
+        # NTP / clock step-back during ongoing observation MUST clamp, not crash!
+        step_back = NOW - timedelta(seconds=30)
+        r2 = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=step_back)
+        self.assertEqual(r2["detector_errors"], {}, r2)
+        self.assertEqual(r2["harm_risk_pages"], 0)
+        self.assertEqual(db.episodes[0]["last_observed_at"], NOW)
+
+        # NTP / clock step-back during resolution MUST clamp >= opened_at!
+        db.provider_health = [("anthropic", None, [[True, 200]] * 4)]
+        r3 = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=step_back)
+        self.assertEqual(r3["harm_risk_resolved"], 1, r3)
+        self.assertEqual(db.episodes[0]["resolved_at"], NOW)
+
+    def test_cure_p1_4_concurrent_resolve_and_concurrent_page_skip_cleanly(self):
+        # Case A: episode resolved concurrently between Step 2 and Step 4
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+        db.oncall_contacts.clear()
+        db.provider_health = [
+            ("anthropic", NOW - timedelta(seconds=10), [[False, 25000]] * 4)
+        ]
+        hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=NOW)
+        db.oncall_contacts[T1] = ONCALL_CONTACT
+
+        # Simulate concurrent worker resolving the episode right before Step 4 UPDATE
+        orig_execute = _FakeCursor.execute
+
+        def race_resolve(self_cur, sql, params=None):
+            if "SET last_observed_at =" in " ".join(sql.split()):
+                db.episodes[0]["resolved_at"] = NOW + timedelta(seconds=1)
+            return orig_execute(self_cur, sql, params)
+
+        with patch.object(_FakeCursor, "execute", race_resolve):
+            r = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=NOW + timedelta(seconds=5))
+        self.assertEqual(r["harm_risk_pages"], 0, r)
+        self.assertEqual(db.pages, [])
+
+        # Case B: episode paged concurrently between Step 2 and Step 4 -> no duplicate!
+        db2 = _InMemoryHarmRiskDB(session_tenant=T1)
+        db2.oncall_contacts.clear()
+        db2.provider_health = [
+            ("anthropic", NOW - timedelta(seconds=10), [[False, 25000]] * 4)
+        ]
+        hrp.sweep_harm_risk_pages(db2, tenant_id=T1, now=NOW)
+        db2.oncall_contacts[T1] = ONCALL_CONTACT
+
+        def race_page(self_cur, sql, params=None):
+            if "SET last_observed_at =" in " ".join(sql.split()):
+                db2.episodes[0]["page_id"] = str(uuid.uuid4())
+                db2.episodes[0]["paged_at"] = NOW + timedelta(seconds=1)
+            return orig_execute(self_cur, sql, params)
+
+        with patch.object(_FakeCursor, "execute", race_page):
+            r2 = hrp.sweep_harm_risk_pages(db2, tenant_id=T1, now=NOW + timedelta(seconds=5))
+        self.assertEqual(r2["harm_risk_pages"], 0, r2)
+        self.assertEqual(db2.pages, [])
+
+    def test_cure_p1_5_backlogged_catchup_pages_respect_paged_at_storm_bound(self):
+        policy = hrp.HarmRiskPolicy(
+            max_pages_per_signal_window=2, storm_window_seconds=3600
+        )
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+        db.oncall_contacts.clear()
+
+        # 4 distinct breaker episodes opened 2 hours ago while oncall was unconfigured
+        t_old = NOW - timedelta(hours=2)
+        providers = ["prov-a", "prov-b", "prov-c", "prov-d"]
+        db.provider_health = [
+            (p, t_old, [[False, 25000]] * 4) for p in providers
+        ]
+        r_old = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=t_old, policy=policy)
+        self.assertEqual(r_old["harm_risk_unpaged"], 4, r_old)
+        self.assertEqual(len(db.pages), 0)
+
+        # Now oncall is configured 2 hours later: opened_at is outside storm window,
+        # so storm bound MUST count by paged_at -> 2 paged, 2 storm_bound!
+        db.oncall_contacts[T1] = ONCALL_CONTACT
+        r_catchup = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=NOW, policy=policy)
+        self.assertEqual(r_catchup["harm_risk_pages"], 2, r_catchup)
+        self.assertEqual(r_catchup["harm_risk_suppressed"], 2, r_catchup)
+        self.assertEqual(len(db.pages), 2)
+        paged_eps = [e for e in db.episodes if e["page_id"] is not None]
+        self.assertTrue(all(e["paged_at"] == NOW for e in paged_eps))
+
+    def test_cure_p1_6_hardened_pii_firewall_and_policy_type_validation(self):
+        # Bogus ISO timestamp & >9 fractional digits smuggling phone digits
+        with self.assertRaises(ValueError):
+            hrp.sanitize_harm_risk_metrics({"window_start": "2026-99-99T99:99:99Z"})
+        with self.assertRaises(ValueError):
+            hrp.sanitize_harm_risk_metrics(
+                {"window_start": "2026-12-07T14:00:00." + "201" + "555" + "0171Z"}
+            )
+        # Non-ISO strings with >= 7 digits or underscore/colon-delimited digits
+        with self.assertRaises(ValueError):
+            hrp.sanitize_harm_risk_metrics({"provider": "p" + "201_555_" + "0171"})
+        with self.assertRaises(ValueError):
+            hrp.sanitize_harm_risk_metrics({"provider": "a1b2c3d4e5f6g7"})
+        # Substring token intersection with banned keys
+        for bad_key in ("student_email", "reporter_phone", "freeze_reason", "user_name"):
+            with self.subTest(key=bad_key), self.assertRaises(ValueError):
+                hrp.sanitize_harm_risk_metrics({bad_key: "clean_token"})
+        # Dict size cap (> 32 keys)
+        with self.assertRaises(ValueError):
+            hrp.sanitize_harm_risk_metrics({f"k_{i}": i for i in range(33)})
+
+        # Policy bool / float / NaN / inf rejection
+        with self.assertRaises(ValueError):
+            hrp.HarmRiskPolicy(confidence_min_samples=True)
+        with self.assertRaises(ValueError):
+            hrp.HarmRiskPolicy(freeze_grace_seconds=False)
+        with self.assertRaises(ValueError):
+            hrp.HarmRiskPolicy(confidence_floor=True)
+        with self.assertRaises(ValueError):
+            hrp.HarmRiskPolicy(confidence_floor=float("nan"))
+        with self.assertRaises(ValueError):
+            hrp.HarmRiskPolicy(confidence_collapse_rate=float("inf"))
+
+    def test_cure_p1_7_worker_page_lane_mid_beat_contact_race_clears_unconfigured(self):
+        # sweep_pages saw no contact -> returned unconfigured='oncall_contact';
+        # by the time _page_lane runs harm_risk_paging, contact WAS configured!
+        beat_db = _InMemoryHarmRiskDB(session_tenant=T1)
+        beat_db.provider_health = [
+            ("anthropic", NOW - timedelta(seconds=10), [[False, 25000]] * 4)
+        ]
+        # Contact IS present in beat_db so harm_risk_paging succeeds and pages!
+        with patch.object(
+            worker,
+            "sweep_pages",
+            return_value={
+                "stale_pages": 0,
+                "pages_sent": 0,
+                "quarantine_pages": 0,
+                "high_need_pages": 0,
+                "unconfigured": "oncall_contact",
+            },
+        ):
+            report = worker._page_lane(
+                beat_db, tenant_id=T1, window_at=BUSINESS_HOURS, now=NOW
+            )
+        self.assertNotIn("unconfigured", report, report)
+        self.assertEqual(report.get("harm_risk_pages"), 1, report)
 
 
 if __name__ == "__main__":
