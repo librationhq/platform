@@ -32,7 +32,8 @@
 --   2. `spine.report_media`:
 --      - INSERT: when the parent `spine.reports` row exists (letting
 --        `report_media_tenant_report_fkey` answer orphan inserts by name),
---        enforces non-empty `content_ref`, 32-byte `commitment`, and finite
+--        enforces `scan_state = 'pending'`, visible `content_ref`
+--        (`spine.is_visible_text`), 32-byte `commitment`, and finite
 --        `created_at`.
 --      - UPDATE: freezes `(media_id, tenant_id, report_id, content_ref,
 --        commitment, created_at)`; permits `scan_state` to move once from
@@ -41,15 +42,17 @@
 --
 --   3. `spine.intake_overflow`:
 --      - INSERT: `payload` is a jsonb object; `enqueued_at`, `not_before`,
---        and `drained_at` (when non-null) are finite.
+--        and `drained_at` (when non-null) are finite; non-superuser roles
+--        cannot insert pre-drained rows (`drained_at IS NOT NULL`).
 --      - UPDATE (all roles): freezes `(overflow_id, tenant_id, priority)`,
 --        enforces jsonb-object `payload` and finite clocks, and forbids
 --        un-stamping `drained_at` (`OLD.drained_at IS NOT NULL` -> NULL).
 --      - UPDATE (all non-superuser roles, including `spine_app`): also
 --        freezes `enqueued_at` and `not_before`, locks drained rows against
 --        any further update, requires an active row's update to stamp
---        `drained_at`, and restricts `payload` changes on drain to
---        monotonic key/value scrubbing (`OLD.payload @> NEW.payload`).
+--        `drained_at`, and restricts `payload` changes on drain to exact
+--        top-level key scrubbing (every surviving key must exist in
+--        `OLD.payload` with an identical JSONB value).
 --      - DELETE / TRUNCATE: refused for all non-superuser roles (while
 --        maintenance/superuser cleanup remains outside schema guards).
 --
@@ -62,21 +65,27 @@
 --      - DELETE: refused for all non-superuser roles.
 --
 --   5. `spine.workorder_projections`:
---      - INSERT: non-empty `idempotency_key` (and `external_ref` when set),
---        finite `created_at` / `updated_at`, `updated_at >= created_at`.
+--      - INSERT: visible `idempotency_key` (and visible `external_ref` when
+--        set), `external_ref IS NOT NULL` when `state IN ('linked',
+--        'status_synced')`, finite `created_at` / `updated_at`,
+--        `updated_at >= created_at`.
 --      - UPDATE: freezes `(projection_id, tenant_id, card_id,
 --        idempotency_key, created_at)`, locks terminal `state = 'closed'`,
---        freezes `external_ref` once bound, and enforces finite monotonic
+--        refuses regressing `state` back to `'draft'`, freezes
+--        `external_ref` once bound, enforces `external_ref IS NOT NULL` for
+--        `'linked'` / `'status_synced'`, and enforces finite monotonic
 --        `updated_at >= OLD.updated_at`.
 --      - DELETE / TRUNCATE: refused unconditionally.
 --
 --   6. `spine.workorder_create_leases`:
---      - INSERT: non-empty `claimed_by`, finite `claimed_at` and
+--      - INSERT: visible `claimed_by`, finite `claimed_at` and
 --        `expires_at`, and `expires_at > claimed_at`.
---      - UPDATE: freezes `(tenant_id, card_id)`, enforces non-empty
---        `claimed_by`, finite timestamps, `expires_at > claimed_at`, freezes
---        `claimed_at` while held by the same claimant, and refuses
---        reassignment to a new claimant before `OLD.expires_at`.
+--      - UPDATE: freezes `(tenant_id, card_id)`, enforces visible
+--        `claimed_by`, finite timestamps, `expires_at > claimed_at`; while
+--        active (`OLD.expires_at > now()`), freezes `claimed_by` and
+--        `claimed_at` and forbids shortening `expires_at`; once expired
+--        (`OLD.expires_at <= now()`), permits any claimant (including
+--        `OLD.claimed_by`) to re-acquire with `NEW.claimed_at >= OLD.expires_at`.
 --      - DELETE / TRUNCATE: refused unconditionally.
 --
 -- No table, column, constraint, policy, view, or grant is dropped, replaced,
@@ -192,9 +201,13 @@ BEGIN
         ) THEN
             RETURN NEW;
         END IF;
-        IF NEW.content_ref IS NULL OR pg_catalog.btrim(NEW.content_ref) = '' THEN
+        IF NEW.scan_state IS DISTINCT FROM 'pending'::pg_catalog.text THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-                MESSAGE = TG_NAME || ': spine.report_media.content_ref must be non-empty';
+                MESSAGE = TG_NAME || ': spine.report_media rows must enter in scan_state pending';
+        END IF;
+        IF NEW.content_ref IS NULL OR NOT spine.is_visible_text(NEW.content_ref) THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+                MESSAGE = TG_NAME || ': spine.report_media.content_ref must be visible text';
         END IF;
         IF NEW.commitment IS NULL OR pg_catalog.octet_length(NEW.commitment) <> 32 THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
@@ -279,6 +292,10 @@ BEGIN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
                 MESSAGE = TG_NAME || ': spine.intake_overflow.drained_at must be finite';
         END IF;
+        IF NOT is_super AND NEW.drained_at IS NOT NULL THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+                MESSAGE = TG_NAME || ': non-superuser roles may not insert pre-drained spine.intake_overflow rows';
+        END IF;
         RETURN NEW;
     END IF;
 
@@ -325,9 +342,14 @@ BEGIN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
                 MESSAGE = TG_NAME || ': runtime updates to spine.intake_overflow may only drain an active row';
         END IF;
-        IF NOT (OLD.payload OPERATOR(pg_catalog.@>) NEW.payload) THEN
+        IF EXISTS (
+            SELECT 1
+            FROM pg_catalog.jsonb_each(NEW.payload) AS e(k, v)
+            WHERE NOT (OLD.payload OPERATOR(pg_catalog.?) e.k)
+               OR (OLD.payload OPERATOR(pg_catalog.->) e.k) IS DISTINCT FROM e.v
+        ) THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-                MESSAGE = TG_NAME || ': spine.intake_overflow.payload may only scrub keys on drain, never inject or alter values';
+                MESSAGE = TG_NAME || ': spine.intake_overflow.payload may only scrub top-level keys on drain, never inject or alter values';
         END IF;
     END IF;
     RETURN NEW;
@@ -417,13 +439,17 @@ BEGIN
     END IF;
 
     IF TG_OP = 'INSERT' THEN
-        IF NEW.idempotency_key IS NULL OR pg_catalog.btrim(NEW.idempotency_key) = '' THEN
+        IF NEW.idempotency_key IS NULL OR NOT spine.is_visible_text(NEW.idempotency_key) THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-                MESSAGE = TG_NAME || ': spine.workorder_projections.idempotency_key must be non-empty';
+                MESSAGE = TG_NAME || ': spine.workorder_projections.idempotency_key must be visible text';
         END IF;
-        IF NEW.external_ref IS NOT NULL AND pg_catalog.btrim(NEW.external_ref) = '' THEN
+        IF NEW.external_ref IS NOT NULL AND NOT spine.is_visible_text(NEW.external_ref) THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-                MESSAGE = TG_NAME || ': spine.workorder_projections.external_ref must not be blank';
+                MESSAGE = TG_NAME || ': spine.workorder_projections.external_ref must be visible text';
+        END IF;
+        IF NEW.state IN ('linked', 'status_synced') AND NEW.external_ref IS NULL THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+                MESSAGE = TG_NAME || ': spine.workorder_projections in linked or status_synced state requires external_ref';
         END IF;
         IF NEW.created_at IS NULL OR NOT pg_catalog.isfinite(NEW.created_at) THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
@@ -440,7 +466,7 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    -- UPDATE: identity frozen, terminal 'closed' locked, external_ref write-once.
+    -- UPDATE: identity frozen, terminal 'closed' locked, no draft regression, external_ref write-once.
     IF NEW.projection_id IS DISTINCT FROM OLD.projection_id
        OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
        OR NEW.card_id IS DISTINCT FROM OLD.card_id
@@ -453,13 +479,21 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
             MESSAGE = TG_NAME || ': closed spine.workorder_projections rows are terminal and immutable';
     END IF;
+    IF OLD.state <> 'draft' AND NEW.state = 'draft' THEN
+        RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+            MESSAGE = TG_NAME || ': spine.workorder_projections.state may not regress to draft';
+    END IF;
     IF OLD.external_ref IS NOT NULL AND NEW.external_ref IS DISTINCT FROM OLD.external_ref THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
             MESSAGE = TG_NAME || ': spine.workorder_projections.external_ref is immutable once bound';
     END IF;
-    IF NEW.external_ref IS NOT NULL AND pg_catalog.btrim(NEW.external_ref) = '' THEN
+    IF NEW.external_ref IS NOT NULL AND NOT spine.is_visible_text(NEW.external_ref) THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-            MESSAGE = TG_NAME || ': spine.workorder_projections.external_ref must not be blank';
+            MESSAGE = TG_NAME || ': spine.workorder_projections.external_ref must be visible text';
+    END IF;
+    IF NEW.state IN ('linked', 'status_synced') AND NEW.external_ref IS NULL THEN
+        RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+            MESSAGE = TG_NAME || ': spine.workorder_projections in linked or status_synced state requires external_ref';
     END IF;
     IF NEW.updated_at IS NULL OR NOT pg_catalog.isfinite(NEW.updated_at) THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
@@ -495,9 +529,9 @@ BEGIN
             MESSAGE = TG_NAME || ': spine.workorder_create_leases rows are never deleted or truncated (issue #2338)';
     END IF;
 
-    IF NEW.claimed_by IS NULL OR pg_catalog.btrim(NEW.claimed_by) = '' THEN
+    IF NEW.claimed_by IS NULL OR NOT spine.is_visible_text(NEW.claimed_by) THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-            MESSAGE = TG_NAME || ': spine.workorder_create_leases.claimed_by must be non-empty';
+            MESSAGE = TG_NAME || ': spine.workorder_create_leases.claimed_by must be visible text';
     END IF;
     IF NEW.claimed_at IS NULL OR NOT pg_catalog.isfinite(NEW.claimed_at) THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
@@ -518,14 +552,21 @@ BEGIN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
                 MESSAGE = TG_NAME || ': spine.workorder_create_leases identity columns are immutable';
         END IF;
-        IF NEW.claimed_by IS DISTINCT FROM OLD.claimed_by THEN
-            IF OLD.expires_at > pg_catalog.now() OR NEW.claimed_at < OLD.expires_at THEN
+        IF OLD.expires_at > pg_catalog.now() THEN
+            IF NEW.claimed_by IS DISTINCT FROM OLD.claimed_by
+               OR NEW.claimed_at IS DISTINCT FROM OLD.claimed_at THEN
                 RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-                    MESSAGE = TG_NAME || ': an active spine.workorder_create_leases row cannot be reassigned before expiry';
+                    MESSAGE = TG_NAME || ': an active spine.workorder_create_leases row cannot change claimant or claimed_at before expiry';
             END IF;
-        ELSIF NEW.claimed_at IS DISTINCT FROM OLD.claimed_at THEN
-            RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-                MESSAGE = TG_NAME || ': spine.workorder_create_leases.claimed_at is immutable while held by the same claimant';
+            IF NEW.expires_at < OLD.expires_at THEN
+                RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+                    MESSAGE = TG_NAME || ': an active spine.workorder_create_leases.expires_at may not be shortened before expiry';
+            END IF;
+        ELSE
+            IF NEW.claimed_at < OLD.expires_at THEN
+                RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+                    MESSAGE = TG_NAME || ': re-acquiring an expired spine.workorder_create_leases row requires claimed_at >= prior expires_at';
+            END IF;
         END IF;
     END IF;
     RETURN NEW;
