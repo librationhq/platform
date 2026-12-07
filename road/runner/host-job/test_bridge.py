@@ -208,7 +208,7 @@ def fixture_directory(path, _root):
 
 bridge.directory = fixture_directory
 
-def already_produced(args, _config, _work, comparator):
+def already_produced(args, _config, _work, comparator, _cancel):
     sha, phases = bridge.unpack(payload, args.sha, args.job, 1)
     return sha, [[name, status, bridge.project(name, status, data, args.group, comparator)]
                  for name, status, data in phases]
@@ -265,6 +265,348 @@ with fixture_directory(bridge.SLOT, None) as slot, contextlib.redirect_stdout(io
         self.assertEqual(result.returncode, 70)
         self.assertEqual(result.stdout, "")
         self.assertIn("invalid host job arguments", result.stderr)
+
+    def test_cancellation_finishes_reaping_and_scratch_cleanup(self):
+        if not sys.flags.isolated:
+            command = [sys.executable, "-I", __file__, "Fixture." + self._testMethodName]
+            result = subprocess.run(command, capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return
+
+        from contextlib import contextmanager, redirect_stderr, redirect_stdout
+        from io import StringIO
+        import signal
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock, patch
+        sys.path.insert(0, str(HERE))
+        import bridge
+
+        @contextmanager
+        def directory(path, _root):
+            fd = os.open(path, bridge.DIR)
+            try:
+                yield fd
+            finally:
+                os.close(fd)
+
+        # Invoke the registered Python callbacks directly. Reaping uses a stub
+        # child and records each wait; no signals are sent to any process.
+        def request(number):
+            signal.getsignal(number)(number, None)
+
+        def run_job(args, _config, work, _reader, *control):
+            (work / "fictional.txt").touch()
+            if cause == "during cleanup":
+                return args.sha, []
+            bridge.child_output(["fictional-tool"], work, 30, *control)
+
+        def select(_seconds):
+            if cause == "cancelled":
+                request(signal.SIGINT)
+            return []  # ordinary tool timeout
+
+        def wait(timeout):
+            events.append("wait")
+            request(signal.SIGTERM)
+            if events.count("wait") == 1:
+                raise subprocess.TimeoutExpired("fictional-tool", timeout)
+            return 0
+
+        real_clear, real_idle = bridge.clear_work, bridge.require_idle
+        def clear(work):
+            if work.exists():
+                events.append("cleanup")
+                request(signal.SIGHUP)
+            real_clear(work)
+
+        def idle(slot):
+            events.append("idle")
+            real_idle(slot)
+
+        args = SimpleNamespace(attempt="1", job="suite", group=3, sha=self.sha,
+                               config_sha256="b" * 64, command="prepare")
+        signals = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+        previous = [signal.getsignal(number) for number in signals]
+        child, watch = MagicMock(), MagicMock()
+        child.pid = 424200
+        child.__enter__.return_value = child
+        child.poll.return_value = None
+        child.wait.side_effect = wait
+        watch.__enter__.return_value.select.side_effect = select
+        def killpg(_pid, signum):
+            if signum == 0:
+                raise ProcessLookupError
+            events.append(signum)
+
+        for number, cause in enumerate(("cancelled", "timed out", "during cleanup"), 1):
+            with self.subTest(cause=cause):
+                args.run_id = str(number)
+                events, output, error = [], StringIO(), StringIO()
+                with patch.multiple(bridge, SLOT=self.stage, options=lambda: args, installed=lambda _: {},
+                                    directory=directory, no_acl=lambda _: True, run_job=run_job,
+                                    clear_work=clear, require_idle=idle), \
+                     patch.object(subprocess, "Popen", return_value=child), \
+                     patch.object(bridge.selectors, "DefaultSelector", return_value=watch), \
+                     patch.object(os, "killpg", side_effect=killpg), \
+                     redirect_stdout(output), redirect_stderr(error):
+                    self.assertEqual(bridge.main(), 70)
+                self.assertEqual(output.getvalue(), "")
+                self.assertIn("timed out" if cause == "timed out" else "interrupted", error.getvalue())
+                stops = [] if cause == "during cleanup" else [signal.SIGTERM, "wait", signal.SIGKILL, "wait"]
+                self.assertEqual(events, ["idle", *stops, "idle", "cleanup"])
+                self.assertFalse((self.stage / "bridge/work").exists())
+                self.assertEqual([signal.getsignal(number) for number in signals], previous)
+
+    def test_stop_permission_waits_for_exiting_child_and_propagates_genuine_eperm(self):
+        script = r"""
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+import os, signal, subprocess, sys
+sys.path.insert(0, sys.argv[1])
+import bridge
+
+for exiting in (True, False):
+    for cancelled in (False, True):
+        child, watch = MagicMock(), MagicMock()
+        child.pid = 424244
+        child.poll.return_value = None
+        denied = PermissionError("fictional stop request denied")
+        if exiting:
+            child.wait.return_value = 0
+        else:
+            child.wait.side_effect = subprocess.TimeoutExpired("fictional-tool", 5)
+        control = bridge.Cancellation()
+
+        def select(_timeout):
+            if cancelled:
+                control.request(signal.SIGINT, None)
+            return []  # ordinary deadline reached
+
+        watch.__enter__.return_value.select.side_effect = select
+        with patch.object(subprocess, "Popen", return_value=child), \
+             patch.object(bridge.selectors, "DefaultSelector", return_value=watch), \
+             patch.object(os, "killpg", side_effect=denied) as stop_pg, \
+             patch.object(os, "kill", side_effect=denied) as stop_pid:
+            try:
+                bridge.child_output(["fictional-tool"], Path(sys.argv[2]), 30, control)
+            except PermissionError as error:
+                assert not exiting and error is denied
+            except bridge.Refusal as error:
+                assert exiting
+                assert str(error) == ("host job was interrupted" if cancelled else "installed host tool timed out")
+            else:
+                raise AssertionError("failed tool wait returned an ordinary result")
+        if exiting:
+            stop_pg.assert_any_call(child.pid, signal.SIGTERM)
+            stop_pg.assert_any_call(child.pid, 0)
+            stop_pid.assert_called_once_with(child.pid, signal.SIGTERM)
+            assert child.wait.call_count == 1
+        else:
+            assert stop_pg.call_count == 2
+            assert stop_pid.call_count == 2
+            assert child.wait.call_count == 2
+"""
+        result = subprocess.run([sys.executable, "-I", "-c", script, str(HERE), str(self.stage)],
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_stale_sigterm_permission_error_is_cleared_when_sigkill_succeeds(self):
+        script = r"""
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+import os, signal, subprocess, sys
+sys.path.insert(0, sys.argv[1])
+import bridge
+
+child, watch = MagicMock(), MagicMock()
+child.pid = 424245
+child.poll.return_value = None
+child.wait.side_effect = subprocess.TimeoutExpired("fictional-tool", 5)
+denied = PermissionError("fictional transient SIGTERM EPERM")
+watch.__enter__.return_value.select.return_value = []
+
+def killpg(_pid, signum):
+    if signum == signal.SIGTERM:
+        raise denied
+    return None
+
+def kill(_pid, signum):
+    if signum == signal.SIGTERM:
+        raise denied
+    return None
+
+with patch.object(subprocess, "Popen", return_value=child), \
+     patch.object(bridge.selectors, "DefaultSelector", return_value=watch), \
+     patch.object(os, "killpg", side_effect=killpg), \
+     patch.object(os, "kill", side_effect=kill):
+    try:
+        bridge.child_output(["fictional-tool"], Path(sys.argv[2]), 30, bridge.Cancellation())
+    except bridge.Refusal as error:
+        assert str(error) == "installed host tool did not stop", str(error)
+    else:
+        raise AssertionError("expected Refusal when SIGKILL succeeded but child did not stop")
+"""
+        result = subprocess.run([sys.executable, "-I", "-c", script, str(HERE), str(self.stage)],
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_reaped_stop_child_does_not_signal_reaped_pid_and_drains_grandchild_eperm(self):
+        script = r"""
+from unittest.mock import MagicMock, patch
+import os, signal, sys
+sys.path.insert(0, sys.argv[1])
+import bridge
+
+child = MagicMock()
+child.pid = 424246
+seen = []
+
+def killpg(pid, signum):
+    seen.append((pid, signum))
+    if len(seen) <= 2:
+        raise PermissionError("fictional grandchild P_LEXIT EPERM")
+    raise ProcessLookupError
+
+with patch.object(os, "killpg", side_effect=killpg), \
+     patch.object(os, "kill") as kill_pid:
+    bridge.stop_child(child, reaped=True)
+
+kill_pid.assert_not_called()
+child.wait.assert_not_called()
+assert seen == [(424246, signal.SIGTERM), (424246, 0), (424246, 0)], seen
+"""
+        result = subprocess.run([sys.executable, "-I", "-c", script, str(HERE)],
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_real_surviving_grandchildren_are_drained_and_vm_lock_released(self):
+        script = r"""
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
+import fcntl, io, os, signal, subprocess, sys, time
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+sys.path.insert(0, sys.argv[1])
+import bridge
+
+stage = Path(sys.argv[2])
+
+@contextmanager
+def fixture_directory(path, _root):
+    fd = os.open(path, bridge.DIR)
+    try:
+        yield fd
+    finally:
+        os.close(fd)
+
+# Attack A: child spawns grandchild holding .vm.lock + stdout, then leader exits immediately.
+# Attack J: leader dies on SIGTERM while grandchild ignores SIGTERM (must escalate to SIGKILL).
+# Attack K: leader dies in 1ms on SIGTERM while grandchild takes 200ms graceful teardown on SIGTERM.
+for idx, mode in enumerate(("A_exited_leader", "J_sigterm_ignored", "K_graceful_200ms"), 1):
+    slot_dir = stage / f"gc-{mode}"
+    slot_dir.mkdir(mode=0o700)
+    lock_path = slot_dir / ".vm.lock"
+    if mode == "A_exited_leader":
+        grandchild = (
+            "import fcntl, os, time\n"
+            f"fd = os.open({str(lock_path)!r}, os.O_CREAT | os.O_RDWR, 0o600)\n"
+            "fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+            "os.write(1, b'R')\n"
+            "time.sleep(30)\n"
+        )
+        leader = (
+            "import subprocess, sys\n"
+            f"subprocess.Popen([sys.executable, '-I', '-c', {grandchild!r}])\n"
+        )
+    elif mode == "J_sigterm_ignored":
+        grandchild = (
+            "import fcntl, os, signal, time\n"
+            "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+            f"fd = os.open({str(lock_path)!r}, os.O_CREAT | os.O_RDWR, 0o600)\n"
+            "fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+            "os.write(1, b'R')\n"
+            "time.sleep(30)\n"
+        )
+        leader = (
+            "import subprocess, sys, time\n"
+            f"subprocess.Popen([sys.executable, '-I', '-c', {grandchild!r}])\n"
+            "time.sleep(30)\n"
+        )
+    else:
+        grandchild = (
+            "import fcntl, os, signal, time\n"
+            f"fd = os.open({str(lock_path)!r}, os.O_CREAT | os.O_RDWR, 0o600)\n"
+            "fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+            "def slow_exit(_s, _f):\n"
+            "    time.sleep(0.2)\n"
+            "    os._exit(0)\n"
+            "signal.signal(signal.SIGTERM, slow_exit)\n"
+            "os.write(1, b'R')\n"
+            "time.sleep(30)\n"
+        )
+        leader = (
+            "import subprocess, sys, time\n"
+            f"subprocess.Popen([sys.executable, '-I', '-c', {grandchild!r}])\n"
+            "time.sleep(30)\n"
+        )
+
+    def run_job(_args, _config, work, _reader, cancel):
+        (work / "fictional.txt").write_text("fictional")
+        real_select_cls = bridge.selectors.DefaultSelector
+        class TriggerSelector(real_select_cls):
+            def __init__(self):
+                super().__init__()
+                self._ready = False
+            def select(self, timeout=None):
+                if not self._ready:
+                    events = super().select(timeout)
+                    self._ready = True
+                    return events
+                return []
+        with patch.object(bridge.selectors, "DefaultSelector", TriggerSelector):
+            bridge.child_output([sys.executable, "-I", "-c", leader], work, 30, cancel)
+        return _args.sha, []
+
+    args = SimpleNamespace(run_id=str(idx), attempt="1", job="suite", group=3,
+                           sha="a" * 40, config_sha256="b" * 64, command="prepare")
+    out, err = io.StringIO(), io.StringIO()
+    with patch.multiple(bridge, SLOT=slot_dir, options=lambda: args, installed=lambda _: {},
+                        directory=fixture_directory, no_acl=lambda _: True, run_job=run_job), \
+         patch.dict(sys.modules, {"runner_shadow": object()}), \
+         redirect_stdout(out), redirect_stderr(err):
+        rc = bridge.main()
+    assert rc == 70, (mode, rc, err.getvalue())
+    assert out.getvalue() == "", (mode, out.getvalue())
+    assert "installed host tool timed out" in err.getvalue(), (mode, err.getvalue())
+    assert not (slot_dir / "bridge/work").exists(), (mode, "bridge/work not cleaned")
+    lfd = os.open(lock_path, os.O_RDWR)
+    try:
+        fcntl.flock(lfd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    finally:
+        os.close(lfd)
+"""
+        result = subprocess.run([sys.executable, "-I", "-c", script, str(HERE), str(self.stage)],
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_real_child_timeout_after_stdout_eof_still_refuses_and_reaps(self):
+        script = r"""
+from pathlib import Path
+import sys
+sys.path.insert(0, sys.argv[1])
+import bridge
+code = "import os, time; os.close(1); time.sleep(5)"
+try:
+    bridge.child_output([sys.executable, "-I", "-c", code], Path(sys.argv[2]), 0.05)
+except bridge.Refusal as error:
+    assert "timed out" in str(error)
+else:
+    raise AssertionError("post-EOF timeout returned an ordinary exit code")
+"""
+        result = subprocess.run([sys.executable, "-I", "-c", script, str(HERE), str(self.stage)],
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_real_child_timeout_does_not_leave_an_ordinary_exit(self):
         script = r"""
