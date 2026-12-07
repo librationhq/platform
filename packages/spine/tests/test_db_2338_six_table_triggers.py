@@ -38,8 +38,10 @@ Kill table (every claim verified RED before migration 0153, GREEN after):
        `_w6_3_shield` to a non-object, payload key injection or JSONB array
        amplification (`["a"] -> ["a","a","a"]`) during drain, or un-stamping /
        mutating after `drained_at` under `spine_app` -> refused.
-     - Lawful active-row `_w6_3_shield` object update (PR #2233) and lawful
-       drain (`damper._FINISH_SQL`) under `spine_app` -> allowed.
+     - Lawful first-time active-row `_w6_3_shield` object attachment (PR #2233)
+       succeeds; second write attempting to overwrite/downgrade `_w6_3_shield`
+       or drain-time retention of `_w6_3_shield` -> refused (`23514`); lawful
+       drain (`damper._FINISH_SQL`) scrubbing `_w6_3_shield` -> allowed.
      - DELETE / TRUNCATE refused for non-superuser roles.
   4. `spine.oncall_contacts`:
      - Malformed `contact_ref` (empty, spaces, control chars, >64 chars) or
@@ -671,16 +673,7 @@ class SixTableTriggersLivePG(unittest.TestCase):
             )
             oid = cur.fetchone()[0]
 
-            # Lawful PR #2233 active-row `_w6_3_shield` JSON object update succeeds
-            cur.execute(
-                "UPDATE spine.intake_overflow "
-                "SET payload = payload || pg_catalog.jsonb_build_object('_w6_3_shield'::text, %s::jsonb) "
-                "WHERE tenant_id = %s AND overflow_id = %s AND drained_at IS NULL",
-                (json.dumps({"verdict": "hold", "version": 1}), T1, oid),
-            )
-            self.assertEqual(cur.rowcount, 1)
-
-            # Active-row update with non-object `_w6_3_shield`, extra key, or mutated sibling key refused
+            # Active-row updates on unshielded row: non-object `_w6_3_shield`, extra key, or mutated sibling key refused
             self._refused(
                 cur,
                 "UPDATE spine.intake_overflow "
@@ -702,6 +695,36 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 "UPDATE spine.intake_overflow "
                 "SET payload = payload || '{\"_w6_3_shield\":{\"ok\":true},\"content_text\":\"tampered\"}'::jsonb "
                 "WHERE tenant_id = %s AND overflow_id = %s",
+                (T1, oid),
+                constraint="intake_overflow_guard",
+            )
+
+            # Lawful PR #2233 first-time active-row `_w6_3_shield` JSON object attachment succeeds
+            cur.execute(
+                "UPDATE spine.intake_overflow "
+                "SET payload = payload || pg_catalog.jsonb_build_object('_w6_3_shield'::text, %s::jsonb) "
+                "WHERE tenant_id = %s AND overflow_id = %s AND drained_at IS NULL",
+                (json.dumps({"implicated_refs": ["dean-rivera"], "any_elevated": True}), T1, oid),
+            )
+            self.assertEqual(cur.rowcount, 1)
+
+            # Write-once `_w6_3_shield`: second write attempting to overwrite/downgrade shield refused
+            self._refused(
+                cur,
+                "UPDATE spine.intake_overflow "
+                "SET payload = payload || pg_catalog.jsonb_build_object('_w6_3_shield'::text, %s::jsonb) "
+                "WHERE tenant_id = %s AND overflow_id = %s AND drained_at IS NULL",
+                (json.dumps({"implicated_refs": [], "any_elevated": False}), T1, oid),
+                constraint="intake_overflow_guard",
+            )
+
+            # Post-drain smuggling: draining while retaining `_w6_3_shield` in NEW.payload refused
+            self._refused(
+                cur,
+                "UPDATE spine.intake_overflow SET drained_at = now(), "
+                "payload = jsonb_build_object('source_channel', source_channel, "
+                "'_w6_3_shield', payload->'_w6_3_shield') "
+                "WHERE tenant_id = %s AND overflow_id = %s AND drained_at IS NULL",
                 (T1, oid),
                 constraint="intake_overflow_guard",
             )
@@ -932,6 +955,13 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 (T1, card_id),
                 constraint="workorder_projections_guard",
             )
+            self._refused(
+                cur,
+                "INSERT INTO spine.workorder_projections (tenant_id, card_id, idempotency_key, state, external_ref) "
+                "VALUES (%s, %s, 'k-fail-ext', 'push_failed', 'WO-EARLY')",
+                (T1, card_id),
+                constraint="workorder_projections_guard",
+            )
             for bad_text in ("   ", "\t\n", "\u200b"):
                 self._refused(
                     cur,
@@ -977,10 +1007,18 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 (T1, card_id),
             )
             pid = cur.fetchone()[0]
-            # Setting external_ref while remaining in draft refused
+            # Setting external_ref while remaining in draft or abandoning draft -> closed refused
             self._refused(
                 cur,
                 "UPDATE spine.workorder_projections SET external_ref = 'WO-DRAFT', "
+                "updated_at = updated_at + interval '1 second' "
+                "WHERE tenant_id = %s AND projection_id = %s",
+                (T1, pid),
+                constraint="workorder_projections_guard",
+            )
+            self._refused(
+                cur,
+                "UPDATE spine.workorder_projections SET state = 'closed', external_ref = 'WO-FORGED', "
                 "updated_at = updated_at + interval '1 second' "
                 "WHERE tenant_id = %s AND projection_id = %s",
                 (T1, pid),
@@ -992,6 +1030,15 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 "updated_at = updated_at + interval '1 second' "
                 "WHERE tenant_id = %s AND projection_id = %s",
                 (T1, pid),
+            )
+            # Binding newly forged external_ref on pushed -> push_failed refused
+            self._refused(
+                cur,
+                "UPDATE spine.workorder_projections SET state = 'push_failed', external_ref = 'WO-FORGED', "
+                "updated_at = updated_at + interval '1 second' "
+                "WHERE tenant_id = %s AND projection_id = %s",
+                (T1, pid),
+                constraint="workorder_projections_guard",
             )
             # Regressing pushed -> draft, unbound linked / status_synced / sync_degraded, invisible external_ref refused
             self._refused(
@@ -1165,6 +1212,13 @@ class SixTableTriggersLivePG(unittest.TestCase):
             )
             self._refused(
                 cur,
+                "INSERT INTO spine.workorder_create_leases (tenant_id, card_id, claimed_by, expires_at) "
+                "VALUES (%s, %s, 'w-1', '9999-12-31T00:00:00Z')",
+                (T1, card_active),
+                constraint="workorder_create_leases_guard",
+            )
+            self._refused(
+                cur,
                 "INSERT INTO spine.workorder_create_leases (tenant_id, card_id, claimed_by, claimed_at, expires_at) "
                 "VALUES (%s, %s, 'w-1', now(), now())",
                 (T1, card_active),
@@ -1209,6 +1263,13 @@ class SixTableTriggersLivePG(unittest.TestCase):
             self._refused(
                 cur,
                 "UPDATE spine.workorder_create_leases SET expires_at = 'infinity' "
+                "WHERE tenant_id = %s AND card_id = %s",
+                (T1, card_active),
+                constraint="workorder_create_leases_guard",
+            )
+            self._refused(
+                cur,
+                "UPDATE spine.workorder_create_leases SET expires_at = '9999-12-31T00:00:00Z' "
                 "WHERE tenant_id = %s AND card_id = %s",
                 (T1, card_active),
                 constraint="workorder_create_leases_guard",

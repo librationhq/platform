@@ -59,12 +59,13 @@
 --      - UPDATE (all non-superuser roles, including `spine_app`): also
 --        freezes `enqueued_at` and `not_before`, locks drained rows against
 --        any further update; on an active row (`NEW.drained_at IS NULL`),
---        permits adding or updating ONLY the `_w6_3_shield` JSON object key
---        (preserving Floor-2 quarantine re-admission while keeping all other
---        keys/values byte-identical); on drain (`NEW.drained_at IS NOT NULL`),
---        restricts `payload` to exact top-level key scrubbing (every
---        surviving key must exist in `OLD.payload` with an identical JSONB
---        value).
+--        permits attaching the `_w6_3_shield` JSON object key ONCE (write-
+--        once, refusing overwrite when `OLD.payload` already carries
+--        `_w6_3_shield`, while keeping all other keys/values byte-identical);
+--        on drain (`NEW.drained_at IS NOT NULL`), forbids retaining
+--        `_w6_3_shield` and restricts `payload` to exact top-level key
+--        scrubbing (every surviving key must exist in `OLD.payload` with an
+--        identical JSONB value).
 --      - DELETE / TRUNCATE: refused for all non-superuser roles (while
 --        maintenance/superuser cleanup remains outside schema guards).
 --
@@ -77,34 +78,37 @@
 --      - DELETE: refused for all non-superuser roles.
 --
 --   5. `spine.workorder_projections`:
---      - INSERT: refuses direct `'closed'` insert, refuses `'draft'` with
---        `external_ref IS NOT NULL`, requires visible `idempotency_key` (and
---        visible `external_ref` when set), requires `external_ref IS NOT NULL`
---        when `state IN ('linked', 'status_synced', 'sync_degraded')`, finite
---        `created_at` / `updated_at`, `updated_at >= created_at`.
+--      - INSERT: refuses direct `'closed'` insert, refuses `'draft'` or
+--        `'push_failed'` with `external_ref IS NOT NULL`, requires visible
+--        `idempotency_key` (and visible `external_ref` when set), requires
+--        `external_ref IS NOT NULL` when `state IN ('linked',
+--        'status_synced', 'sync_degraded')`, finite `created_at` /
+--        `updated_at`, `updated_at >= created_at`.
 --      - UPDATE: freezes `(projection_id, tenant_id, card_id,
 --        idempotency_key, created_at)`, locks terminal `state = 'closed'`,
 --        enforces legal forward/recovery state transitions (refusing
 --        regressions such as `status_synced -> pushed` or `* -> draft`),
---        refuses `'draft'` with `external_ref IS NOT NULL`, freezes
---        `external_ref` once bound, requires visible `external_ref IS NOT NULL`
---        for `'linked'`, `'status_synced'`, and `'sync_degraded'`, and
---        enforces finite monotonic `updated_at >= OLD.updated_at`.
+--        refuses binding a new `external_ref` on transitions to `'draft'`,
+--        `'push_failed'`, or `'closed'`, freezes `external_ref` once bound,
+--        requires visible `external_ref IS NOT NULL` for `'linked'`,
+--        `'status_synced'`, and `'sync_degraded'`, and enforces finite
+--        monotonic `updated_at >= OLD.updated_at`.
 --      - DELETE / TRUNCATE: refused unconditionally.
 --
 --   6. `spine.workorder_create_leases`:
 --      - INSERT: visible `claimed_by`, finite `claimed_at` and `expires_at`,
---        `expires_at > claimed_at`, `claimed_at <= now() + 5 minutes`;
---        non-superuser roles cannot insert pre-expired leases
---        (`expires_at <= now()`).
+--        `expires_at > claimed_at`, `expires_at <= claimed_at + 1 day`,
+--        `claimed_at <= now() + 5 minutes`; non-superuser roles cannot
+--        insert pre-expired leases (`expires_at <= now()`).
 --      - UPDATE: freezes `(tenant_id, card_id)`, enforces visible
 --        `claimed_by`, finite timestamps, `expires_at > claimed_at`,
---        `claimed_at <= now() + 5 minutes`; while active
---        (`OLD.expires_at > now()`), freezes `claimed_by` and `claimed_at`
---        and forbids shortening `expires_at`; once expired
---        (`OLD.expires_at <= now()`), permits any claimant (including
---        `OLD.claimed_by`) to re-acquire with `NEW.claimed_at >= OLD.expires_at`
---        and (for non-superusers) `NEW.expires_at > now()`.
+--        `expires_at <= claimed_at + 1 day`, `claimed_at <= now() + 5
+--        minutes`; while active (`OLD.expires_at > now()`), freezes
+--        `claimed_by` and `claimed_at` and forbids shortening `expires_at`;
+--        once expired (`OLD.expires_at <= now()`), permits any claimant
+--        (including `OLD.claimed_by`) to re-acquire with
+--        `NEW.claimed_at >= OLD.expires_at` and (for non-superusers)
+--        `NEW.expires_at > now()`.
 --      - DELETE / TRUNCATE: refused unconditionally.
 --
 -- No table, column, constraint, policy, view, or grant is dropped, replaced,
@@ -380,20 +384,26 @@ BEGIN
                 MESSAGE = TG_NAME || ': drained spine.intake_overflow rows are terminal and immutable';
         END IF;
         IF NEW.drained_at IS NULL THEN
-            -- Active-row runtime update: only adding/updating the
-            -- `_w6_3_shield` JSON object key is permitted; every other
-            -- key/value in payload must remain identical to OLD.payload.
-            IF NOT (NEW.payload OPERATOR(pg_catalog.?) '_w6_3_shield'::pg_catalog.text)
+            -- Active-row runtime update: only one-time attachment of the
+            -- `_w6_3_shield` JSON object key is permitted (write-once); every
+            -- other key/value in payload must remain identical to OLD.payload.
+            IF (OLD.payload OPERATOR(pg_catalog.?) '_w6_3_shield'::pg_catalog.text)
+               OR NOT (NEW.payload OPERATOR(pg_catalog.?) '_w6_3_shield'::pg_catalog.text)
                OR pg_catalog.jsonb_typeof(NEW.payload OPERATOR(pg_catalog.->) '_w6_3_shield'::pg_catalog.text) <> 'object'
                OR (NEW.payload OPERATOR(pg_catalog.-) '_w6_3_shield'::pg_catalog.text)
                   IS DISTINCT FROM
                   (OLD.payload OPERATOR(pg_catalog.-) '_w6_3_shield'::pg_catalog.text) THEN
                 RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-                    MESSAGE = TG_NAME || ': active spine.intake_overflow rows may only update the _w6_3_shield object key or drain';
+                    MESSAGE = TG_NAME || ': active spine.intake_overflow rows may only attach _w6_3_shield once or drain';
             END IF;
         ELSE
-            -- Drain transition: every surviving top-level key must exist in
-            -- OLD.payload with an identical JSONB value.
+            -- Drain transition: `_w6_3_shield` must be scrubbed and every
+            -- surviving top-level key must exist in OLD.payload with an
+            -- identical JSONB value.
+            IF (NEW.payload OPERATOR(pg_catalog.?) '_w6_3_shield'::pg_catalog.text) THEN
+                RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+                    MESSAGE = TG_NAME || ': drained spine.intake_overflow rows may not retain _w6_3_shield';
+            END IF;
             IF EXISTS (
                 SELECT 1
                 FROM pg_catalog.jsonb_each(NEW.payload) AS e(k, v)
@@ -504,9 +514,9 @@ BEGIN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
                 MESSAGE = TG_NAME || ': spine.workorder_projections.external_ref must be visible text';
         END IF;
-        IF NEW.state = 'draft' AND NEW.external_ref IS NOT NULL THEN
+        IF NEW.state IN ('draft', 'push_failed') AND NEW.external_ref IS NOT NULL THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-                MESSAGE = TG_NAME || ': spine.workorder_projections in draft state may not carry external_ref';
+                MESSAGE = TG_NAME || ': spine.workorder_projections in ' || NEW.state || ' state may not carry external_ref';
         END IF;
         IF NEW.state IN ('linked', 'status_synced', 'sync_degraded') AND NEW.external_ref IS NULL THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
@@ -559,9 +569,11 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
             MESSAGE = TG_NAME || ': spine.workorder_projections.external_ref must be visible text';
     END IF;
-    IF NEW.state = 'draft' AND NEW.external_ref IS NOT NULL THEN
+    IF OLD.external_ref IS NULL
+       AND NEW.external_ref IS NOT NULL
+       AND NEW.state IN ('draft', 'push_failed', 'closed') THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-            MESSAGE = TG_NAME || ': spine.workorder_projections in draft state may not carry external_ref';
+            MESSAGE = TG_NAME || ': spine.workorder_projections may not bind external_ref on transition to ' || NEW.state;
     END IF;
     IF NEW.state IN ('linked', 'status_synced', 'sync_degraded') AND NEW.external_ref IS NULL THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
@@ -625,6 +637,10 @@ BEGIN
     IF NEW.expires_at <= NEW.claimed_at THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
             MESSAGE = TG_NAME || ': spine.workorder_create_leases.expires_at must be strictly after claimed_at';
+    END IF;
+    IF NEW.expires_at > NEW.claimed_at + pg_catalog.make_interval(days => 1) THEN
+        RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+            MESSAGE = TG_NAME || ': spine.workorder_create_leases.expires_at may not exceed 1 day past claimed_at';
     END IF;
     IF NEW.claimed_at > pg_catalog.now() + pg_catalog.make_interval(mins => 5) THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
