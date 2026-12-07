@@ -256,8 +256,8 @@ class AnswerWrittenByTheRole(_Attack):
         writes an appeal's answer columns directly (0112 admits
         opened/routed -> answered with a class and a name), no unsealed row
         write ends her escalation: she stays listed in the seat's open clocks
-        and paged until a named human seals `appeal.answered` through the
-        seat's route.
+        and paged because no sealed `appeal.answered` by a named human seat
+        backs the row.
         """
         app = self._app_login()
         mine, contest, _ = self._escalated("forged-answer")

@@ -1879,6 +1879,21 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
     return {"appeal_id": appeal_id, "held_by": by, "taken_from": routed_to}
 
 
+#: WHO HOLDS AN APPEAL ON HER RECEIPT PAGE (issue #696): an inactive
+#: `routed_to` seat is preserved via `a.state = 'answered'` ONLY when a
+#: matching sealed human `appeal.answered` act (`s.payload IS NOT NULL`) by a
+#: campus operator backs the row; an unsealed bare row write requires an
+#: active seat (`h.active`), matching `escalation.read_stale_tasks`.
+_RECEIPT_HOLDER_SQL = (
+    "CASE WHEN (a.state = 'answered' AND s.payload IS NOT NULL "
+    "AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
+    "  WHERE _ans_op.tenant_id = a.tenant_id "
+    "  AND _ans_op.handle = a.answered_by)) "
+    "OR EXISTS (SELECT 1 FROM spine.operators h "
+    "  WHERE h.tenant_id = a.tenant_id "
+    "  AND h.handle = a.routed_to AND h.active) THEN a.routed_to END")
+
+
 def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
     """The words an un-anchored appeal's own receipt shows of it
     (`receipt_door.appeal_said`), by `appeal_id`; None when there is none.
@@ -1890,7 +1905,7 @@ def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
     appeal anchored on her report"~~: her report's contests are read by
     `contests`, every one; this read is the un-anchored appeal's alone.)"""
     cur.execute(
-        "SELECT " + _HOLDER_SQL + ", "
+        "SELECT " + _RECEIPT_HOLDER_SQL + ", "
         "CASE WHEN a.state = 'answered' AND s.payload IS NOT NULL "
         "AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
         "  WHERE _ans_op.tenant_id = a.tenant_id "
@@ -1898,7 +1913,8 @@ def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
         "THEN a.answer_class END, s.payload "
         "FROM spine.appeals a LEFT JOIN LATERAL ("
         "  SELECT s.payload FROM spine.event_staging s "
-        "  WHERE " + _sealed_answer_row_sql("a", "s") + " "
+        "  WHERE s.tenant_id = a.tenant_id AND "
+        + _sealed_answer_row_sql("a", "s") + " "
         "  ORDER BY s.created_at, s.staging_seq LIMIT 1) s ON true "
         "WHERE a.tenant_id = %s AND a.appeal_id = %s "
         "AND a.concerns ? 'uncovered_claim'",
@@ -1932,7 +1948,7 @@ def contests(cur, *, tenant_id: str, report_id: str) -> tuple[str, ...]:
     after it is numbered one higher than before. The seat's list keeps
     `created_at`."""
     cur.execute(
-        "SELECT " + _HOLDER_SQL + ", "
+        "SELECT " + _RECEIPT_HOLDER_SQL + ", "
         "CASE WHEN a.state = 'answered' AND s.payload IS NOT NULL "
         "AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
         "  WHERE _ans_op.tenant_id = a.tenant_id "
@@ -1941,7 +1957,8 @@ def contests(cur, *, tenant_id: str, report_id: str) -> tuple[str, ...]:
         "a.created_at "
         "FROM spine.appeals a LEFT JOIN LATERAL ("
         "  SELECT s.payload FROM spine.event_staging s "
-        "  WHERE " + _sealed_answer_row_sql("a", "s") + " "
+        "  WHERE s.tenant_id = a.tenant_id AND "
+        + _sealed_answer_row_sql("a", "s") + " "
         "  ORDER BY s.created_at, s.staging_seq LIMIT 1) s ON true "
         "LEFT JOIN LATERAL ("
         "  SELECT o.payload->'provenance'->>'time' AS sent "

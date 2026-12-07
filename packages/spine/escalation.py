@@ -59,6 +59,7 @@ here.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 
 from packages.spine.reasons import has_visible_character
@@ -589,7 +590,7 @@ def read_stale_tasks(conn, *, tenant_id: str) -> list[dict]:
             "LEFT JOIN spine.operators o ON o.tenant_id = a.tenant_id "
             "  AND o.handle = a.routed_to AND o.active "
             "WHERE k.tenant_id = %s AND k.escalated_at IS NOT NULL "
-            f"  AND {appeal_unanswered_sql('a')} "
+            "  AND " + appeal_unanswered_sql("a") + " "
             "ORDER BY k.escalated_at, a.appeal_id",
             (*APPEAL_INSTANTS, *APPEAL_INSTANTS, tenant_id))
         rows += [(o, {"task_id": None, "card_id": str(c) if c else None,
@@ -639,66 +640,135 @@ APPEAL_CLOCK_BOUNDS = (1, 1440)
 _NAMED_IN_SENTENCE = 10
 
 
+#: Canonical SQL predicate tying a staged `appeal.answered` row (`_ans`) to
+#: `spine.appeals` (`a`) as a valid, non-quarantined, genuinely sealed (or
+#: still-pending-fold) human answer (issue #696). Written as ONE contiguous
+#: plain string literal so `test_tenancy_guard`'s AST scan sees every tenant
+#: join-leg beside its `FROM spine.<table>`.
+#:
+#: Defense against the `0131` ceiling (`folded = true` set without folding):
+#: when `_ans.folded` is true, a matching sealed human `appeal.answered` row
+#: must exist in `spine.events`, so marking a staged row folded without
+#: sealing it onto the chain never closes her escalation.
+_SEALED_ANSWER_ROW_SQL = (
+    "_ans.tenant_id = a.tenant_id "
+    "AND _ans.card_id IS NOT DISTINCT FROM a.card_id "
+    "AND _ans.literal = 'appeal.answered' "
+    "AND jsonb_typeof(_ans.payload->'appeal_id') = 'string' "
+    "AND _ans.payload->>'appeal_id' = a.appeal_id::text "
+    "AND jsonb_typeof(_ans.payload->'outcome') = 'string' "
+    "AND _ans.payload->>'outcome' = a.answer_class "
+    "AND jsonb_typeof(_ans.payload->'_actor') = 'object' "
+    "AND jsonb_typeof(_ans.payload->'_actor'->'type') = 'string' "
+    "AND _ans.payload->'_actor'->>'type' = 'human' "
+    "AND jsonb_typeof(_ans.payload->'_actor'->'ref') = 'string' "
+    "AND _ans.payload->'_actor'->>'ref' = a.answered_by "
+    "AND spine.is_visible_text(_ans.payload->'_actor'->>'ref') "
+    "AND jsonb_typeof(_ans.payload->'reason') = 'string' "
+    "AND spine.is_visible_text(_ans.payload->>'reason') "
+    "AND (a.answer_class <> 'record_expired' "
+    "  OR (jsonb_typeof(_ans.payload->'policy') = 'string' "
+    "      AND spine.is_visible_text(_ans.payload->>'policy'))) "
+    "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine _ans_q "
+    "  WHERE _ans_q.tenant_id = _ans.tenant_id "
+    "  AND _ans_q.staging_row->>'staging_id' = _ans.staging_id::text) "
+    "AND (NOT _ans.folded OR EXISTS (SELECT 1 FROM spine.events _ans_ev "
+    "  WHERE _ans_ev.tenant_id = _ans.tenant_id "
+    "  AND _ans_ev.card_id IS NOT DISTINCT FROM _ans.card_id "
+    "  AND _ans_ev.literal = 'appeal.answered' "
+    "  AND _ans_ev.actor_type = 'human' "
+    "  AND _ans_ev.actor_ref = a.answered_by "
+    "  AND jsonb_typeof(_ans_ev.payload->'appeal_id') = 'string' "
+    "  AND _ans_ev.payload->>'appeal_id' = a.appeal_id::text "
+    "  AND jsonb_typeof(_ans_ev.payload->'outcome') = 'string' "
+    "  AND _ans_ev.payload->>'outcome' = a.answer_class "
+    "  AND jsonb_typeof(_ans_ev.payload->'reason') = 'string' "
+    "  AND spine.is_visible_text(_ans_ev.payload->>'reason')))"
+)
+
+#: Canonical SQL predicate for `sealed_appeal_answer_sql("a")` (issue #696).
+#: Contiguous plain string literal so every `FROM spine.<table>` keeps its
+#: tenant join-leg in the same AST constant.
+_SEALED_APPEAL_ANSWER_SQL = (
+    "(a.state = 'answered' "
+    "AND a.answer_class IS NOT NULL "
+    "AND a.answered_by IS NOT NULL "
+    "AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
+    "  WHERE _ans_op.tenant_id = a.tenant_id "
+    "  AND _ans_op.handle = a.answered_by) "
+    "AND EXISTS (SELECT 1 FROM spine.event_staging _ans "
+    "  WHERE _ans.tenant_id = a.tenant_id "
+    "  AND _ans.card_id IS NOT DISTINCT FROM a.card_id "
+    "  AND _ans.literal = 'appeal.answered' "
+    "  AND jsonb_typeof(_ans.payload->'appeal_id') = 'string' "
+    "  AND _ans.payload->>'appeal_id' = a.appeal_id::text "
+    "  AND jsonb_typeof(_ans.payload->'outcome') = 'string' "
+    "  AND _ans.payload->>'outcome' = a.answer_class "
+    "  AND jsonb_typeof(_ans.payload->'_actor') = 'object' "
+    "  AND jsonb_typeof(_ans.payload->'_actor'->'type') = 'string' "
+    "  AND _ans.payload->'_actor'->>'type' = 'human' "
+    "  AND jsonb_typeof(_ans.payload->'_actor'->'ref') = 'string' "
+    "  AND _ans.payload->'_actor'->>'ref' = a.answered_by "
+    "  AND spine.is_visible_text(_ans.payload->'_actor'->>'ref') "
+    "  AND jsonb_typeof(_ans.payload->'reason') = 'string' "
+    "  AND spine.is_visible_text(_ans.payload->>'reason') "
+    "  AND (a.answer_class <> 'record_expired' "
+    "    OR (jsonb_typeof(_ans.payload->'policy') = 'string' "
+    "        AND spine.is_visible_text(_ans.payload->>'policy'))) "
+    "  AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine _ans_q "
+    "    WHERE _ans_q.tenant_id = _ans.tenant_id "
+    "    AND _ans_q.staging_row->>'staging_id' = _ans.staging_id::text) "
+    "  AND (NOT _ans.folded OR EXISTS (SELECT 1 FROM spine.events _ans_ev "
+    "    WHERE _ans_ev.tenant_id = _ans.tenant_id "
+    "    AND _ans_ev.card_id IS NOT DISTINCT FROM _ans.card_id "
+    "    AND _ans_ev.literal = 'appeal.answered' "
+    "    AND _ans_ev.actor_type = 'human' "
+    "    AND _ans_ev.actor_ref = a.answered_by "
+    "    AND jsonb_typeof(_ans_ev.payload->'appeal_id') = 'string' "
+    "    AND _ans_ev.payload->>'appeal_id' = a.appeal_id::text "
+    "    AND jsonb_typeof(_ans_ev.payload->'outcome') = 'string' "
+    "    AND _ans_ev.payload->>'outcome' = a.answer_class "
+    "    AND jsonb_typeof(_ans_ev.payload->'reason') = 'string' "
+    "    AND spine.is_visible_text(_ans_ev.payload->>'reason')))))"
+)
+
+
 def _sealed_answer_row_sql(appeal_alias: str = "a",
                            stage_alias: str = "_ans") -> str:
     """WHERE predicate tying a staged `appeal.answered` row (`stage_alias`)
     to `spine.appeals` (`appeal_alias`) as a valid, non-quarantined human
     answer (issue #696). Shared by `sealed_appeal_answer_sql` and the member
     receipt readers (`appeal.receipt`, `appeal.contests`)."""
-    a, s = appeal_alias, stage_alias
-    q = f"{s}_q"
-    return (
-        f"{s}.tenant_id = {a}.tenant_id "
-        f"AND {s}.card_id IS NOT DISTINCT FROM {a}.card_id "
-        f"AND {s}.literal = 'appeal.answered' "
-        f"AND jsonb_typeof({s}.payload->'appeal_id') = 'string' "
-        f"AND {s}.payload->>'appeal_id' = {a}.appeal_id::text "
-        f"AND jsonb_typeof({s}.payload->'outcome') = 'string' "
-        f"AND {s}.payload->>'outcome' = {a}.answer_class "
-        f"AND jsonb_typeof({s}.payload->'_actor') = 'object' "
-        f"AND jsonb_typeof({s}.payload->'_actor'->'type') = 'string' "
-        f"AND {s}.payload->'_actor'->>'type' = 'human' "
-        f"AND jsonb_typeof({s}.payload->'_actor'->'ref') = 'string' "
-        f"AND {s}.payload->'_actor'->>'ref' = {a}.answered_by "
-        f"AND spine.is_visible_text({s}.payload->'_actor'->>'ref') "
-        f"AND jsonb_typeof({s}.payload->'reason') = 'string' "
-        f"AND spine.is_visible_text({s}.payload->>'reason') "
-        f"AND ({a}.answer_class <> 'record_expired' "
-        f"  OR (jsonb_typeof({s}.payload->'policy') = 'string' "
-        f"      AND spine.is_visible_text({s}.payload->>'policy'))) "
-        f"AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine {q} "
-        f"  WHERE {q}.tenant_id = {s}.tenant_id "
-        f"  AND {q}.staging_row->>'staging_id' = {s}.staging_id::text)"
-    )
+    sql = _SEALED_ANSWER_ROW_SQL
+    if appeal_alias != "a":
+        sql = re.sub(r"\ba\.", f"{appeal_alias}.", sql)
+    if stage_alias != "_ans":
+        sql = re.sub(r"\b_ans\.", f"{stage_alias}.", sql)
+        sql = re.sub(r"\b_ans_q\b", f"{stage_alias}_q", sql)
+        sql = re.sub(r"\b_ans_ev\b", f"{stage_alias}_ev", sql)
+    return sql
 
 
 def sealed_appeal_answer_sql(alias: str = "a") -> str:
     """SQL boolean predicate over a `spine.appeals` row aliased `alias`
     (issue #696): True iff the appeal is marked `'answered'` together with a
     matching, non-quarantined sealed human `appeal.answered` event in
-    `spine.event_staging` by a named seat of this campus.
+    `spine.event_staging` (and in `spine.events` whenever `folded = true`) by
+    a named seat of this campus.
 
     A bare row write (`UPDATE spine.appeals SET state = 'answered', ...`)
     without its sealed human `appeal.answered` act evaluates False, so no
     unsealed row write ends her escalation, silences the appeal clock, drops
     her from the page lane, or shows a forged answer on her receipt page."""
-    a = alias
-    return (
-        f"({a}.state = 'answered' "
-        f"AND {a}.answer_class IS NOT NULL "
-        f"AND {a}.answered_by IS NOT NULL "
-        f"AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
-        f"  WHERE _ans_op.tenant_id = {a}.tenant_id "
-        f"  AND _ans_op.handle = {a}.answered_by) "
-        f"AND EXISTS (SELECT 1 FROM spine.event_staging _ans "
-        f"  WHERE {_sealed_answer_row_sql(a, '_ans')}))"
-    )
+    if alias == "a":
+        return _SEALED_APPEAL_ANSWER_SQL
+    return re.sub(r"\ba\.", f"{alias}.", _SEALED_APPEAL_ANSWER_SQL)
 
 
 def appeal_unanswered_sql(alias: str = "a") -> str:
     """SQL boolean predicate (issue #696): True iff appeal `alias` has NO
     sealed human `appeal.answered` act (`NOT sealed_appeal_answer_sql`)."""
-    return f"(NOT {sealed_appeal_answer_sql(alias)})"
+    return "(NOT " + sealed_appeal_answer_sql(alias) + ")"
 
 
 class AppealClockPartial(Exception):
@@ -804,7 +874,7 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
             "SELECT a.appeal_id, a.card_id "
             "FROM spine.appeals a LEFT JOIN spine.appeal_clocks k "
             "  ON k.tenant_id = a.tenant_id AND k.appeal_id = a.appeal_id "
-            f"WHERE a.tenant_id = %s AND {appeal_unanswered_sql('a')} "
+            "WHERE a.tenant_id = %s AND " + appeal_unanswered_sql("a") + " "
             "  AND k.escalated_at IS NULL "
             "  AND LEAST(k.started_at, a.created_at) "
             "      <= now() - make_interval(mins => %s::integer) "
@@ -815,12 +885,22 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
     for appeal_id, card_id in due:
         try:
             with conn.transaction(), conn.cursor() as cur:
-                # her answer takes this row FOR UPDATE: under this share
-                # lock an answer either committed before (no row) or waits
+                # her answer takes this row FOR UPDATE: take FOR SHARE first
+                # so any in-flight answer commits before we evaluate
+                # `event_staging` in a fresh READ COMMITTED snapshot (avoids
+                # PG18 EvalPlanQual evaluating EXISTS against the pre-wait
+                # snapshot; issue #696).
                 cur.execute(
                     "SELECT a.routed_to FROM spine.appeals a "
                     "WHERE a.tenant_id = %s AND a.appeal_id = %s "
-                    f"AND {appeal_unanswered_sql('a')} FOR SHARE OF a",
+                    "FOR SHARE OF a",
+                    (tenant_id, appeal_id))
+                if cur.fetchone() is None:
+                    continue
+                cur.execute(
+                    "SELECT a.routed_to FROM spine.appeals a "
+                    "WHERE a.tenant_id = %s AND a.appeal_id = %s "
+                    "AND " + appeal_unanswered_sql("a"),
                     (tenant_id, appeal_id))
                 held = cur.fetchone()
                 if held is None:

@@ -106,8 +106,23 @@ class SealedAppealAnswerContract(unittest.TestCase):
             "spine.is_visible_text(_ans.payload->>'policy')",
             "spine.staging_quarantine _ans_q",
             "_ans_q.staging_row->>'staging_id' = _ans.staging_id::text",
+            "NOT _ans.folded OR EXISTS (SELECT 1 FROM spine.events _ans_ev",
+            "_ans_ev.tenant_id = _ans.tenant_id",
+            "_ans_ev.card_id IS NOT DISTINCT FROM _ans.card_id",
+            "_ans_ev.literal = 'appeal.answered'",
+            "_ans_ev.actor_type = 'human'",
+            "_ans_ev.actor_ref = a.answered_by",
+            "_ans_ev.payload->>'appeal_id' = a.appeal_id::text",
+            "_ans_ev.payload->>'outcome' = a.answer_class",
+            "spine.is_visible_text(_ans_ev.payload->>'reason')",
         ):
             self.assertIn(needle, pred, f"predicate missing binding: {needle}")
+        # Non-default alias rewriting keeps quarantine/events aliases distinct.
+        custom = escalation._sealed_answer_row_sql("ap", "s")
+        self.assertIn("s.tenant_id = ap.tenant_id", custom)
+        self.assertIn("FROM spine.staging_quarantine s_q", custom)
+        self.assertIn("FROM spine.events s_ev", custom)
+        self.assertNotIn("_ans", custom)
 
     def test_answer_appeal_stages_sealed_act_BEFORE_marking_row_answered(self):
         """`appeal.answer_appeal` writes the sealed `appeal.answered` event
@@ -167,13 +182,16 @@ class SealedAppealAnswerContract(unittest.TestCase):
 
     def test_sweep_appeal_clocks_uses_sealed_answer_predicate_in_both_reads(self):
         """`escalation.sweep_appeal_clocks` checks the sealed-answer predicate
-        both when selecting due appeals and in the `FOR SHARE OF a` re-check
-        so a forged row update before clock expiry cannot silence escalation."""
+        when selecting due appeals, then acquires `FOR SHARE OF a` in a first
+        statement before re-checking the predicate in a second statement
+        (fresh READ COMMITTED snapshot after any racing `answer_appeal`
+        commits, avoiding PG18 EvalPlanQual stale-snapshot reads)."""
         from decimal import Decimal
         cur = _RecordingCursor(
             ones=[
                 (Decimal(240), 1),  # _appeal_clock_row
-                (SEAT,),            # FOR SHARE OF a re-check
+                (SEAT,),            # Statement 1: FOR SHARE OF a lock
+                (SEAT,),            # Statement 2: fresh snapshot re-check
                 (1,),               # INSERT/ON CONFLICT appeal_clocks
             ],
             alls=[[(APPEAL_ID, CARD_ID)]],
@@ -183,18 +201,27 @@ class SealedAppealAnswerContract(unittest.TestCase):
             out = escalation.sweep_appeal_clocks(conn, tenant_id=T1)
         self.assertEqual(out, {"escalated": 1})
         due_sql = cur.calls[1][0]
-        recheck_sql = cur.calls[2][0]
+        lock_sql = cur.calls[2][0]
+        recheck_sql = cur.calls[3][0]
         pred = escalation.appeal_unanswered_sql("a")
         self.assertIn(pred, due_sql)
         self.assertNotIn("a.state <> 'answered'", due_sql)
+        self.assertIn("FOR SHARE OF a", lock_sql)
+        self.assertNotIn("spine.event_staging", lock_sql)
         self.assertIn(pred, recheck_sql)
-        self.assertIn("FOR SHARE OF a", recheck_sql)
+        self.assertNotIn("FOR SHARE", recheck_sql)
         self.assertNotIn("state <> 'answered'", recheck_sql)
 
     def test_paging_appeal_arm_and_page_recheck_use_sealed_answer_predicate(self):
-        """Both `paging._page` (for `appeal_unanswered`) and `_appeal_arm`
-        require a sealed human answer before suppressing pages."""
-        cur = _RecordingCursor(ones=[None])
+        """Both `paging._page` (two-statement lock-then-recheck via
+        `_appeal_page_recipient` in a fresh READ COMMITTED snapshot) and
+        `_appeal_arm` require a sealed human answer before suppressing pages,
+        while still returning `fallback` when unanswered with no active
+        non-shield seat."""
+        # Statement 1 locks the appeal row (FOR SHARE OF a), Statement 2
+        # (`_appeal_page_recipient`) evaluates `appeal_unanswered_sql("a")`
+        # in a fresh snapshot and returns None when answered -> 0 (no page).
+        cur = _RecordingCursor(ones=[(1,), None])
         conn = _RecordingConn(cur)
         n = paging._page(
             conn, tenant_id=T1, subject_kind=escalation.APPEAL_KIND,
@@ -202,11 +229,24 @@ class SealedAppealAnswerContract(unittest.TestCase):
             channel="seam", ack_minutes=15,
             extra={"kind": escalation.APPEAL_KIND})
         self.assertEqual(n, 0)
-        recheck_sql = cur.calls[0][0]
+        self.assertEqual(len(cur.calls), 2)
+        lock_sql = cur.calls[0][0]
+        recheck_sql = cur.calls[1][0]
         pred = escalation.appeal_unanswered_sql("a")
+        self.assertIn("FOR SHARE OF a", lock_sql)
+        self.assertNotIn("spine.event_staging", lock_sql)
         self.assertIn(pred, recheck_sql)
-        self.assertIn("FOR SHARE OF a", recheck_sql)
+        self.assertNotIn("FOR SHARE", recheck_sql)
         self.assertNotIn("state <> 'answered'", recheck_sql)
+        self.assertIn("JOIN ap ON true", recheck_sql)
+
+        # Unanswered with zero active non-shield seats: sentinel row `(None,)`
+        # preserves `fallback` rather than treating it as answered.
+        fb_cur = _RecordingCursor(ones=[(None,)])
+        self.assertEqual(
+            paging._appeal_page_recipient(
+                fb_cur, tenant_id=T1, appeal_id=APPEAL_ID, fallback=SEAT),
+            SEAT)
 
         # Also inspect `_appeal_arm` via `sweep_pages` in after-hours window.
         arm_cur = _RecordingCursor(
@@ -249,23 +289,30 @@ class SealedAppealAnswerContract(unittest.TestCase):
             f"{appeal.HELD} Answered: the record has expired under "
             f"90-day-retention. {appeal.WHY_NOT['record_expired']}")
 
-        # `receipt()` SQL joins via `_sealed_answer_row_sql` and guards outcome.
-        rcur = _RecordingCursor(ones=[(SEAT, None, None)])
+        # `receipt()` SQL joins via `_sealed_answer_row_sql` and uses
+        # `_RECEIPT_HOLDER_SQL` so an unsealed bare write with an inactive
+        # holder never claims `HELD` on her receipt page.
+        rcur = _RecordingCursor(ones=[(None, None, None)])
         self.assertEqual(
             appeal.receipt(rcur, tenant_id=T1, appeal_id=APPEAL_ID),
-            appeal.HELD)
+            appeal.UNHELD)
         rsql = rcur.calls[0][0]
         self.assertIn(escalation._sealed_answer_row_sql("a", "s"), rsql)
+        self.assertIn(appeal._RECEIPT_HOLDER_SQL, rsql)
+        self.assertNotIn(appeal._HOLDER_SQL, rsql)
         self.assertIn("spine.operators _ans_op", rsql)
 
-        # `contests()` SQL joins via `_sealed_answer_row_sql` and guards outcome.
+        # `contests()` SQL joins via `_sealed_answer_row_sql` and uses
+        # `_RECEIPT_HOLDER_SQL` too.
         now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
-        ccur = _RecordingCursor(alls=[[(SEAT, None, None, None, now)]])
+        ccur = _RecordingCursor(alls=[[(None, None, None, None, now)]])
         self.assertEqual(
             appeal.contests(ccur, tenant_id=T1, report_id=REPORT_ID),
-            (appeal.HELD,))
+            (appeal.UNHELD,))
         csql = ccur.calls[0][0]
         self.assertIn(escalation._sealed_answer_row_sql("a", "s"), csql)
+        self.assertIn(appeal._RECEIPT_HOLDER_SQL, csql)
+        self.assertNotIn(appeal._HOLDER_SQL, csql)
         self.assertIn("spine.operators _ans_op", csql)
 
 
