@@ -27,13 +27,134 @@ the flip cannot happen otherwise. The log is INSERT-only (0083) —
 unfreezing is a new episode, never an erasure.
 """
 from __future__ import annotations
+from datetime import datetime
 import json
 
+from packages.spine import dual_control as _dual_control
 from packages.spine.reasons import has_visible_character
+
+#: Canonical `target_ref` for platform-wide `global_send_freeze` dual-control requests.
+GLOBAL_FREEZE_TARGET_REF = "policy:global_send_freeze"
+
+
+def build_global_freeze_change_payload(*, frozen: bool) -> tuple[str, dict]:
+    """Build canonical `(target_ref, payload)` bound to a global send-freeze state change."""
+    if not isinstance(frozen, bool):
+        raise ValueError("frozen must be a boolean")
+    return (
+        GLOBAL_FREEZE_TARGET_REF,
+        {"policy_key": "global_send_freeze", "frozen": frozen},
+    )
+
+
+def initiate_global_freeze_change(
+    conn,
+    *,
+    tenant_id: str,
+    frozen: bool,
+    first_actor_ref: str,
+    reason: str,
+    ttl_seconds: int,
+    now: datetime,
+) -> _dual_control.DualControlRequest:
+    """Initiate a campus-wide two-human dual-control request to change `global_send_freeze`."""
+    target_ref, payload = build_global_freeze_change_payload(frozen=frozen)
+    return _dual_control.initiate_dual_control(
+        conn,
+        tenant_id=tenant_id,
+        power_kind=_dual_control.POWER_OVER_CAP_SEND,
+        target_ref=target_ref,
+        action_payload=payload,
+        first_actor_ref=first_actor_ref,
+        reason=reason,
+        ttl_seconds=ttl_seconds,
+        now=now,
+        zone=None,
+    )
+
+
+def authorize_global_freeze_change(
+    conn,
+    *,
+    tenant_id: str,
+    request_id: str,
+    frozen: bool,
+    executed_by_ref: str,
+    now: datetime,
+    consume: bool = True,
+) -> _dual_control.DualControlRequest:
+    """Verify (and optionally consume) a countersigned dual-control grant for `global_send_freeze`."""
+    target_ref, payload = build_global_freeze_change_payload(frozen=frozen)
+    validated_executor = _dual_control.validate_target_ref(executed_by_ref)
+    if consume:
+        return _dual_control.consume_dual_control(
+            conn,
+            tenant_id=tenant_id,
+            request_id=request_id,
+            power_kind=_dual_control.POWER_OVER_CAP_SEND,
+            target_ref=target_ref,
+            action_payload=payload,
+            executed_by_ref=validated_executor,
+            now=now,
+            zone=None,
+        )
+    return _dual_control.require_dual_control(
+        conn,
+        tenant_id=tenant_id,
+        request_id=request_id,
+        power_kind=_dual_control.POWER_OVER_CAP_SEND,
+        target_ref=target_ref,
+        action_payload=payload,
+        now=now,
+        zone=None,
+    )
+
+
+def lift_global_freeze(
+    conn,
+    *,
+    tenant_id: str,
+    request_id: str,
+    actor_ref: str,
+    reason: str,
+    now: datetime,
+) -> _dual_control.DualControlRequest:
+    """Lift `global_send_freeze` (`frozen=False`) under a countersigned two-human dual-control grant.
+
+    Validates actor/reason and confirms the global switch is currently frozen
+    before consuming the single-use grant, then flips `global_send_freeze`
+    attributably via `set_freeze`.
+    """
+    if not (has_visible_character(actor_ref) and has_visible_character(reason)):
+        raise ValueError("a freeze needs a named human and a reason — "
+                         "the gravest switch is never anonymous")
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT COALESCE((SELECT (p.value->>'frozen')::boolean "
+            "                 FROM spine.send_policy p "
+            "                 WHERE p.policy_key = 'global_send_freeze'), true)"
+        )
+        currently_frozen = cur.fetchone()[0]
+    if not currently_frozen:
+        raise ValueError("global_send_freeze is already unfrozen — refusing to burn dual-control grant on a no-op")
+    consumed = authorize_global_freeze_change(
+        conn,
+        tenant_id=tenant_id,
+        request_id=request_id,
+        frozen=False,
+        executed_by_ref=actor_ref,
+        now=now,
+        consume=True,
+    )
+    set_freeze(conn, actor_ref=actor_ref, reason=reason, frozen=False, tenant_id=None)
+    return consumed
 
 
 def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
-               tenant_id: str | None = None) -> None:
+               tenant_id: str | None = None,
+               dual_control_request_id: str | None = None,
+               dual_control_tenant_id: str | None = None,
+               dual_control_now: datetime | None = None) -> None:
     """Throw or lift a send freeze, attributably. Global when
     `tenant_id` is None. Refuses an unnamed actor or an empty reason —
     'a named human always in the loop' applies most exactly here, and
@@ -67,6 +188,42 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
         # really did stop the campus).
         raise ValueError("a freeze needs a named human and a reason — "
                          "the gravest switch is never anonymous")
+    if dual_control_request_id is not None:
+        if tenant_id is not None:
+            raise ValueError(
+                "dual_control_request_id on set_freeze is scoped to platform "
+                "global_send_freeze (tenant_id=None)"
+            )
+        if dual_control_tenant_id is None:
+            raise ValueError(
+                "dual_control_tenant_id is required when dual_control_request_id is provided"
+            )
+        dc_now = dual_control_now
+        if dc_now is None:
+            with conn.cursor() as cur:
+                cur.execute("SELECT now()")
+                dc_now = cur.fetchone()[0]
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT COALESCE((SELECT (p.value->>'frozen')::boolean "
+                "                 FROM spine.send_policy p "
+                "                 WHERE p.policy_key = 'global_send_freeze'), true)"
+            )
+            currently_frozen = cur.fetchone()[0]
+        if currently_frozen is bool(frozen):
+            raise ValueError(
+                "this switch is already where you are putting it — refusing "
+                "to consume a dual-control grant on a no-op"
+            )
+        authorize_global_freeze_change(
+            conn,
+            tenant_id=dual_control_tenant_id,
+            request_id=dual_control_request_id,
+            frozen=bool(frozen),
+            executed_by_ref=actor_ref,
+            now=dc_now,
+            consume=True,
+        )
     with conn.transaction(), conn.cursor() as cur:
         # LOCAL: the name governs this flip and dies with the
         # transaction, so the next statement on this connection cannot

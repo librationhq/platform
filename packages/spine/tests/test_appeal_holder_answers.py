@@ -656,11 +656,15 @@ class Contested(_Campus):
             READ_ACCESS_ACTS,
             frozenset({"access.export_generated", "access.member_view"}),
             "READ_ACCESS_ACTS must contain only the two E10.2 read-only seals")
+        # RE-MEASURED 2026-12-07 (Phase 3 P0 two-human dual control, 0153):
+        # 7 mixed (`access.holder_registered` joined `MIXED_ACTOR_LITERALS`
+        # for dual-control lifecycle seals), so the contested act kinds staged
+        # on her card move to 30 (31 + 7 - 3 - 3 - 2).
         self.assertEqual(
             (len(HUMAN_ACT_LITERALS), len(census.MIXED_ACTOR_LITERALS),
              len(census._CARD_FREE_HUMAN_ACTS), len(MEMBER_ACT_LITERALS),
              len(READ_ACCESS_ACTS), len(kinds), len(ROW_ONLY_SEAT_ACTS)),
-            (31, 6, 3, 3, 2, 29, 2), "the census moved: count it again")
+            (31, 7, 3, 3, 2, 30, 2), "the census moved: count it again")
         self.assertEqual([t for t, _c, _m in ROW_ONLY_SEAT_ACTS],
                          ["spine.escalation_tasks", "spine.assignment_states"])
         self._on_call(OPS)

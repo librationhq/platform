@@ -37,16 +37,28 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import json
-import math
 import re
 from types import MappingProxyType
 from typing import Any
 import unicodedata
 from uuid import UUID
 
+import psycopg
+
 from packages.spine import roles
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
+
+#: Closed-table event literal staged atomically into `spine.event_staging` for
+#: every dual-control lifecycle transition (`initiated`, `countersigned`,
+#: `refused`, `revoked`, `consumed`). Card-free under `0136`'s `card_scope`
+#: (`card_id IS NULL AND payload ? 'scope'`).
+DUAL_CONTROL_EVENT_LITERAL = "access.holder_registered"
+_HUMAN_ACTOR_TYPE = "human"
+_SYSTEM_ACTOR_TYPE = "system_job"
+
+#: Shield roles that `0137` requires to be campus-wide (`zone IS NULL`).
+SHIELD_ROLES: frozenset[str] = frozenset({"shield_officer", "shield_backup"})
 
 #: Domain separation tag for length-prefixed SHA-256 commitments.
 COMMITMENT_DOMAIN = "libration.dual_control.v1"
@@ -120,7 +132,8 @@ _SELECT_COLUMNS = (
     "reason, created_at, ttl_seconds, expires_at, second_actor_ref, "
     "second_operator_id, second_reason, countersigned_at, refused_by_ref, "
     "refused_operator_id, refusal_reason, refused_at, consumed_at, "
-    "consumed_by_ref"
+    "consumed_by_ref, revoked_by_ref, revoked_operator_id, revoked_reason, "
+    "revoked_at"
 )
 
 
@@ -152,6 +165,10 @@ class DualControlRequest:
     refused_at: datetime | None = None
     consumed_at: datetime | None = None
     consumed_by_ref: str | None = None
+    revoked_by_ref: str | None = None
+    revoked_operator_id: str | None = None
+    revoked_reason: str | None = None
+    revoked_at: datetime | None = None
 
     @property
     def action_commitment_hex(self) -> str:
@@ -277,7 +294,10 @@ def validate_ttl_seconds(ttl_seconds: int) -> int:
 def validate_clock(now: datetime) -> datetime:
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be a timezone-aware datetime")
-    return now.astimezone(timezone.utc)
+    try:
+        return now.astimezone(timezone.utc)
+    except OverflowError as exc:
+        raise ValueError("now overflows UTC datetime range") from exc
 
 
 def _normalize_digest_bytes(value: bytes | bytearray | memoryview | str, *, field_name: str) -> bytes:
@@ -302,9 +322,11 @@ def _validate_json_value(value: Any, *, _depth: int = 0) -> Any:
     if value is None or isinstance(value, (bool, int)):
         return value
     if isinstance(value, float):
-        if not math.isfinite(value):
-            raise ValueError("action_payload cannot contain NaN or Infinity")
-        return value
+        raise ValueError(
+            "action_payload cannot contain floating-point numbers (PostgreSQL "
+            "jsonb numeric normalization breaks commitment round-trip); use an "
+            "exact int or decimal str instead"
+        )
     if isinstance(value, str):
         _assert_no_forbidden_chars(value, field_name="action_payload")
         return value
@@ -388,6 +410,108 @@ def _parse_optional_uuid(text: str) -> str | None:
         return None
 
 
+def _assert_connection_contract(conn) -> None:
+    """Enforce `dispatch.py`'s connection contract (`autocommit=True`, `IDLE`,
+    and `READ COMMITTED`) across dual-control live-reverification and mutation
+    paths so snapshot isolation cannot hide a concurrent deactivation/revocation
+    and an enclosing caller transaction cannot roll back a consumption or
+    permanent refusal/revocation.
+    """
+    try:
+        autocommit = bool(conn.autocommit)
+        status = conn.info.transaction_status
+    except AttributeError as exc:
+        raise ValueError(
+            "dual-control requires a psycopg-compatible autocommit IDLE "
+            "READ COMMITTED connection"
+        ) from exc
+    if not autocommit or status != psycopg.pq.TransactionStatus.IDLE:
+        raise ValueError(
+            f"dual-control requires an autocommit connection with no "
+            f"transaction open (autocommit={autocommit}, status={status!r}): "
+            "an enclosing transaction could roll back single-use consumption "
+            "or permanent refusal/revocation"
+        )
+    with conn.cursor() as cur:
+        cur.execute("SHOW transaction_isolation")
+        row = cur.fetchone()
+    level = row[0] if row else None
+    if level != "read committed":
+        raise ValueError(
+            f"dual-control requires READ COMMITTED and this connection is "
+            f"{level!r}: snapshot isolation would read stale operator/role "
+            "rows after deactivation or revocation"
+        )
+
+
+def _stage_dual_control_event(
+    cur,
+    *,
+    tenant_id: str,
+    act: str,
+    record: DualControlRequest,
+    actor_type: str,
+    actor_ref: str,
+    reason: str | None,
+    now_utc: datetime,
+) -> None:
+    """Atomically stage a proof-chain event in `spine.event_staging` inside the
+    caller's open transaction.
+    """
+    payload: dict[str, Any] = {
+        "scope": "dual_control",
+        "act": act,
+        "request_id": record.request_id,
+        "power_kind": record.power_kind,
+        "target_ref": record.target_ref,
+        "action_commitment": record.action_commitment_hex,
+        "zone": record.zone,
+        "state": record.state,
+        "at": now_utc.isoformat(),
+        "_actor": {"type": actor_type, "ref": actor_ref},
+    }
+    if reason is not None:
+        payload["reason"] = reason
+    cur.execute(
+        "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+        "VALUES (%s, NULL, %s, %s::jsonb)",
+        (
+            tenant_id,
+            DUAL_CONTROL_EVENT_LITERAL,
+            json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True),
+        ),
+    )
+
+
+def _resolve_executor_actor(conn, *, tenant_id: str, executor: str) -> tuple[str, str]:
+    """Return `(actor_type, actor_ref)` for a dual-control consumer.
+
+    If `executor` uniquely matches an active operator seat in `spine.operators`,
+    attributes the seal to that human seat; otherwise records it honestly as a
+    `system_job` (e.g. `dispatch-worker`, `export-worker`).
+    """
+    canonical_ref = canonicalize_actor_ref(executor, field_name="executed_by_ref")
+    as_uuid = _parse_optional_uuid(canonical_ref)
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        if as_uuid is not None:
+            cur.execute(
+                "SELECT operator_id, handle, active FROM spine.operators "
+                "WHERE tenant_id = %s AND (lower(handle) = %s OR operator_id = %s::uuid)",
+                (tenant_id, canonical_ref, as_uuid),
+            )
+        else:
+            cur.execute(
+                "SELECT operator_id, handle, active FROM spine.operators "
+                "WHERE tenant_id = %s AND lower(handle) = %s",
+                (tenant_id, canonical_ref),
+            )
+        rows = cur.fetchall()
+    if len(rows) == 1 and rows[0][2]:
+        return (_HUMAN_ACTOR_TYPE, str(rows[0][1]))
+    return (_SYSTEM_ACTOR_TYPE, executor)
+
+
 def _row_to_request(row: tuple[Any, ...]) -> DualControlRequest:
     (
         request_id, tenant_id, power_kind, target_ref, action_commitment,
@@ -395,7 +519,8 @@ def _row_to_request(row: tuple[Any, ...]) -> DualControlRequest:
         reason, created_at, ttl_seconds, expires_at, second_actor_ref,
         second_operator_id, second_reason, countersigned_at, refused_by_ref,
         refused_operator_id, refusal_reason, refused_at, consumed_at,
-        consumed_by_ref,
+        consumed_by_ref, revoked_by_ref, revoked_operator_id, revoked_reason,
+        revoked_at,
     ) = row
     payload_obj = (
         json.loads(action_payload) if isinstance(action_payload, str)
@@ -435,6 +560,14 @@ def _row_to_request(row: tuple[Any, ...]) -> DualControlRequest:
             consumed_at.astimezone(timezone.utc) if consumed_at is not None else None
         ),
         consumed_by_ref=consumed_by_ref,
+        revoked_by_ref=revoked_by_ref,
+        revoked_operator_id=(
+            str(revoked_operator_id) if revoked_operator_id is not None else None
+        ),
+        revoked_reason=revoked_reason,
+        revoked_at=(
+            revoked_at.astimezone(timezone.utc) if revoked_at is not None else None
+        ),
     )
 
 
@@ -448,16 +581,14 @@ def _check_zone_for_power(power_kind: str, zone: str | None) -> str | None:
     return zone
 
 
-def _resolve_authorized_operator(
+def _resolve_active_operator(
     conn,
     *,
     tenant_id: str,
     actor_ref: str,
-    power_kind: str,
-    zone: str | None,
     field_name: str = "actor_ref",
 ) -> tuple[str, str]:
-    """Resolve an active operator in `spine.operators` and verify role authority.
+    """Resolve an active operator in `spine.operators` without checking roles.
 
     Matches by canonical handle OR operator UUID so handle-vs-UUID tricks map
     to the exact same underlying `(operator_id, handle)` identity.
@@ -483,12 +614,33 @@ def _resolve_authorized_operator(
         rows = cur.fetchall()
 
     if not rows:
-        raise PermissionError("operator seat is not registered in this tenant")
+        raise PermissionError(f"{field_name} seat is not registered in this tenant")
     if len(rows) > 1:
-        raise PermissionError("ambiguous operator reference matches multiple seats")
+        raise PermissionError(f"ambiguous {field_name} reference matches multiple seats")
     operator_id, handle, active = rows[0]
     if not active:
-        raise PermissionError("operator seat is inactive and cannot exercise dual-control authority")
+        raise PermissionError(
+            f"{field_name} seat is inactive and cannot participate in dual-control"
+        )
+    return (str(operator_id), str(handle))
+
+
+def _resolve_authorized_operator(
+    conn,
+    *,
+    tenant_id: str,
+    actor_ref: str,
+    power_kind: str,
+    zone: str | None,
+    field_name: str = "actor_ref",
+) -> tuple[str, str]:
+    """Resolve an active operator in `spine.operators` and verify role authority."""
+    operator_id, handle = _resolve_active_operator(
+        conn,
+        tenant_id=tenant_id,
+        actor_ref=actor_ref,
+        field_name=field_name,
+    )
 
     required_roles, allow_zone_scope = _POWER_AUTHORITY[power_kind]
     effective_zone = zone if allow_zone_scope else None
@@ -506,7 +658,45 @@ def _resolve_authorized_operator(
         raise PermissionError(
             f"operator seat lacks required authority for {power_kind}"
         )
-    return (str(operator_id), str(handle))
+    return (operator_id, handle)
+
+
+def _verify_capability_grant_policy(
+    conn,
+    *,
+    tenant_id: str,
+    action_payload: Mapping[str, Any],
+    zone: str | None,
+    signer_operator_ids: tuple[str, ...],
+) -> None:
+    """Enforce D5 invariants for `privileged_capability_grant`:
+    - `capability_name` in `SHIELD_ROLES` must have `zone is None` (`0137` parity)
+    - `grantee_ref` must resolve to an active same-tenant `spine.operators` row
+    - Neither signer may self-grant (`grantee_operator_id not in signer_operator_ids`)
+    """
+    capability_name = action_payload.get("capability_name")
+    if not isinstance(capability_name, str) or not _CAPABILITY_RE.fullmatch(capability_name):
+        raise ValueError("privileged_capability_grant requires a valid capability_name")
+    payload_zone = action_payload.get("zone")
+    if capability_name in SHIELD_ROLES and (zone is not None or payload_zone is not None):
+        raise ValueError(
+            f"{capability_name} is a campus-wide shield role and does not accept a zone scope"
+        )
+    grantee_ref = action_payload.get("grantee_ref")
+    if not isinstance(grantee_ref, str):
+        raise ValueError("privileged_capability_grant requires a valid grantee_ref")
+    grantee_operator_id, _grantee_handle = _resolve_active_operator(
+        conn,
+        tenant_id=tenant_id,
+        actor_ref=grantee_ref,
+        field_name="grantee_ref",
+    )
+    grantee_uuid = validate_request_id(grantee_operator_id)
+    for signer_id in signer_operator_ids:
+        if grantee_uuid == validate_request_id(signer_id):
+            raise PermissionError(
+                "an operator cannot initiate or countersign a privileged capability grant for themselves"
+            )
 
 
 def _assert_distinct_actors(
@@ -542,6 +732,11 @@ def _verify_countersigned_record(
     zone: str | None,
     now_utc: datetime,
 ) -> None:
+    # D1: Re-validate persisted text fields against invisible / bidi smuggling
+    # so pre-existing or forged rows can never be consumed.
+    validate_target_ref(record.target_ref)
+    validate_visible_reason(record.reason, field_name="reason")
+
     if record.power_kind != power_kind:
         raise ValueError("dual-control request power_kind does not match requested action")
     if record.target_ref != target_ref:
@@ -555,10 +750,16 @@ def _verify_countersigned_record(
         raise PermissionError("dual-control request lacks a second operator countersignature")
     if record.state == "refused":
         raise PermissionError("dual-control request was explicitly refused")
+    if record.state == "revoked":
+        raise PermissionError("dual-control request was revoked")
     if record.state == "consumed":
         raise PermissionError("dual-control request has already been consumed")
     if record.state != "countersigned":
         raise PermissionError("dual-control request is not in countersigned state")
+
+    if record.second_reason is None:
+        raise ValueError("dual-control request is missing countersignature reason")
+    validate_visible_reason(record.second_reason, field_name="second_reason")
 
     if record.countersigned_at is None:
         raise ValueError("dual-control request is missing countersignature timestamp")
@@ -608,6 +809,14 @@ def _verify_countersigned_record(
         second_operator_id=second_op_id,
         act_name="authorize",
     )
+    if power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
+        _verify_capability_grant_policy(
+            conn,
+            tenant_id=tenant_id,
+            action_payload=record.action_payload,
+            zone=record.zone,
+            signer_operator_ids=(first_op_id, second_op_id),
+        )
 
 
 # ── Public Dual-Control State Machine API ──────────────────────────────
@@ -642,7 +851,11 @@ def initiate_dual_control(
         action_payload=action_payload,
         zone=zone,
     )
-    expires_at = now_utc + timedelta(seconds=ttl_seconds)
+    try:
+        expires_at = now_utc + timedelta(seconds=ttl_seconds)
+    except OverflowError as exc:
+        raise ValueError("now + ttl_seconds overflows datetime range") from exc
+    _assert_connection_contract(conn)
 
     with conn.transaction():
         first_operator_id, first_handle = _resolve_authorized_operator(
@@ -653,6 +866,14 @@ def initiate_dual_control(
             zone=zone,
             field_name="first_actor_ref",
         )
+        if power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
+            _verify_capability_grant_policy(
+                conn,
+                tenant_id=tenant_id,
+                action_payload=action_payload,
+                zone=zone,
+                signer_operator_ids=(first_operator_id,),
+            )
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             cur.execute(
@@ -678,9 +899,20 @@ def initiate_dual_control(
                 ),
             )
             row = cur.fetchone()
-    if row is None:
-        raise RuntimeError("failed to persist dual-control request")
-    return _row_to_request(row)
+            if row is None:
+                raise RuntimeError("failed to persist dual-control request")
+            record = _row_to_request(row)
+            _stage_dual_control_event(
+                cur,
+                tenant_id=tenant_id,
+                act="initiated",
+                record=record,
+                actor_type=_HUMAN_ACTOR_TYPE,
+                actor_ref=first_handle,
+                reason=reason,
+                now_utc=now_utc,
+            )
+    return record
 
 
 def countersign_dual_control(
@@ -708,6 +940,7 @@ def countersign_dual_control(
     canonicalize_actor_ref(second_actor_ref, field_name="second_actor_ref")
     reason = validate_visible_reason(reason, field_name="reason")
     now_utc = validate_clock(now)
+    _assert_connection_contract(conn)
 
     with conn.transaction():
         with conn.cursor() as cur:
@@ -722,9 +955,8 @@ def countersign_dual_control(
             raise ValueError("dual-control request not found in this tenant")
         record = _row_to_request(row)
 
-        if not hmac.compare_digest(record.action_commitment, expected_bytes):
-            raise ValueError("dual-control action_commitment mismatch")
-
+        # D8(1): Authorize and verify distinctness BEFORE comparing the
+        # commitment so unauthorized callers cannot use this as a digest oracle.
         second_operator_id, second_handle = _resolve_authorized_operator(
             conn,
             tenant_id=tenant_id,
@@ -741,8 +973,13 @@ def countersign_dual_control(
             act_name="countersign",
         )
 
+        if not hmac.compare_digest(record.action_commitment, expected_bytes):
+            raise ValueError("dual-control action_commitment mismatch")
+
         if record.state == "refused":
             raise PermissionError("dual-control request was explicitly refused")
+        if record.state == "revoked":
+            raise PermissionError("dual-control request was revoked")
         if record.state == "consumed":
             raise PermissionError("dual-control request has already been consumed")
         if now_utc < record.created_at:
@@ -757,6 +994,10 @@ def countersign_dual_control(
                 == canonicalize_actor_ref(second_handle)
             )
             if same_second:
+                if record.countersigned_at is None or now_utc < record.countersigned_at:
+                    raise ValueError(
+                        "dual-control countersign retry timestamp precedes recorded countersignature"
+                    )
                 if now_utc >= record.expires_at:
                     raise PermissionError("dual-control request has expired")
                 first_op_id, _first_handle = _resolve_authorized_operator(
@@ -772,6 +1013,14 @@ def countersign_dual_control(
                 ):
                     raise PermissionError(
                         "initiating operator identity changed after initiation"
+                    )
+                if record.power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
+                    _verify_capability_grant_policy(
+                        conn,
+                        tenant_id=tenant_id,
+                        action_payload=record.action_payload,
+                        zone=record.zone,
+                        signer_operator_ids=(first_op_id, second_operator_id),
                     )
                 return record
             raise ValueError(
@@ -798,6 +1047,14 @@ def countersign_dual_control(
             raise PermissionError(
                 "initiating operator identity changed after initiation"
             )
+        if record.power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
+            _verify_capability_grant_policy(
+                conn,
+                tenant_id=tenant_id,
+                action_payload=record.action_payload,
+                zone=record.zone,
+                signer_operator_ids=(first_op_id, second_operator_id),
+            )
 
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -817,9 +1074,20 @@ def countersign_dual_control(
                 ),
             )
             updated = cur.fetchone()
-    if updated is None:
-        raise ValueError("dual-control request state changed concurrently")
-    return _row_to_request(updated)
+            if updated is None:
+                raise ValueError("dual-control request state changed concurrently")
+            updated_record = _row_to_request(updated)
+            _stage_dual_control_event(
+                cur,
+                tenant_id=tenant_id,
+                act="countersigned",
+                record=updated_record,
+                actor_type=_HUMAN_ACTOR_TYPE,
+                actor_ref=second_handle,
+                reason=reason,
+                now_utc=now_utc,
+            )
+    return updated_record
 
 
 def refuse_dual_control(
@@ -841,6 +1109,7 @@ def refuse_dual_control(
     canonicalize_actor_ref(refused_by_ref, field_name="refused_by_ref")
     reason = validate_visible_reason(reason, field_name="reason")
     now_utc = validate_clock(now)
+    _assert_connection_contract(conn)
 
     with conn.transaction():
         with conn.cursor() as cur:
@@ -874,6 +1143,8 @@ def refuse_dual_control(
         if now_utc < record.created_at:
             raise ValueError("dual-control refusal timestamp precedes request creation")
 
+        if record.state == "revoked":
+            raise PermissionError("dual-control request was revoked")
         if record.state == "refused":
             same_refuser = (
                 record.refused_operator_id is not None
@@ -884,6 +1155,10 @@ def refuse_dual_control(
                 == canonicalize_actor_ref(refuser_handle)
             )
             if same_refuser:
+                if record.refused_at is None or now_utc < record.refused_at:
+                    raise ValueError(
+                        "dual-control refusal retry timestamp precedes recorded refusal"
+                    )
                 return record
             raise ValueError("dual-control request was already refused by another operator")
         if record.state != "pending":
@@ -909,9 +1184,133 @@ def refuse_dual_control(
                 ),
             )
             updated = cur.fetchone()
-    if updated is None:
-        raise ValueError("dual-control request state changed concurrently")
-    return _row_to_request(updated)
+            if updated is None:
+                raise ValueError("dual-control request state changed concurrently")
+            updated_record = _row_to_request(updated)
+            _stage_dual_control_event(
+                cur,
+                tenant_id=tenant_id,
+                act="refused",
+                record=updated_record,
+                actor_type=_HUMAN_ACTOR_TYPE,
+                actor_ref=refuser_handle,
+                reason=reason,
+                now_utc=now_utc,
+            )
+    return updated_record
+
+
+def revoke_dual_control(
+    conn,
+    *,
+    tenant_id: str,
+    request_id: str,
+    revoked_by_ref: str,
+    reason: str,
+    now: datetime,
+) -> DualControlRequest:
+    """Permanently revoke a `pending` or live `countersigned` dual-control request.
+
+    Allows the initiator to retract a pending request, OR either signer /
+    another active authorized operator for `(power_kind, zone)` to revoke a
+    pending or live countersigned grant before execution. Terminal once
+    revoked; idempotent when retried by the same revoker at `now >= revoked_at`.
+    """
+    tenant_id = validate_tenant_id(tenant_id)
+    request_id = validate_request_id(request_id)
+    canonicalize_actor_ref(revoked_by_ref, field_name="revoked_by_ref")
+    reason = validate_visible_reason(reason, field_name="reason")
+    now_utc = validate_clock(now)
+    _assert_connection_contract(conn)
+
+    with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT " + _SELECT_COLUMNS + " FROM spine.dual_control_requests "
+                "WHERE tenant_id = %s AND request_id = %s FOR UPDATE",
+                (tenant_id, request_id),
+            )
+            row = cur.fetchone()
+        if row is None:
+            raise ValueError("dual-control request not found in this tenant")
+        record = _row_to_request(row)
+
+        revoker_operator_id, revoker_handle = _resolve_authorized_operator(
+            conn,
+            tenant_id=tenant_id,
+            actor_ref=revoked_by_ref,
+            power_kind=record.power_kind,
+            zone=record.zone,
+            field_name="revoked_by_ref",
+        )
+
+        if now_utc < record.created_at:
+            raise ValueError("dual-control revocation timestamp precedes request creation")
+
+        if record.state == "revoked":
+            same_revoker = (
+                record.revoked_operator_id is not None
+                and record.revoked_by_ref is not None
+                and validate_request_id(record.revoked_operator_id)
+                == validate_request_id(revoker_operator_id)
+                and canonicalize_actor_ref(record.revoked_by_ref)
+                == canonicalize_actor_ref(revoker_handle)
+            )
+            if same_revoker:
+                if record.revoked_at is None or now_utc < record.revoked_at:
+                    raise ValueError(
+                        "dual-control revocation retry timestamp precedes recorded revocation"
+                    )
+                return record
+            raise ValueError("dual-control request was already revoked by another operator")
+        if record.state == "consumed":
+            raise PermissionError("dual-control request has already been consumed")
+        if record.state == "refused":
+            raise ValueError("dual-control request was already refused")
+        if record.state not in ("pending", "countersigned"):
+            raise ValueError("only a pending or countersigned dual-control request can be revoked")
+        if record.state == "countersigned":
+            if record.countersigned_at is None or now_utc < record.countersigned_at:
+                raise ValueError(
+                    "dual-control revocation timestamp precedes countersignature"
+                )
+        if now_utc >= record.expires_at:
+            raise PermissionError("dual-control request has expired")
+
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "UPDATE spine.dual_control_requests "
+                "SET state = 'revoked', revoked_by_ref = %s, "
+                "revoked_operator_id = %s, revoked_reason = %s, revoked_at = %s "
+                "WHERE tenant_id = %s AND request_id = %s "
+                "AND state IN ('pending', 'countersigned') "
+                "RETURNING " + _SELECT_COLUMNS,
+                (
+                    revoker_handle,
+                    revoker_operator_id,
+                    reason,
+                    now_utc,
+                    tenant_id,
+                    request_id,
+                ),
+            )
+            updated = cur.fetchone()
+            if updated is None:
+                raise ValueError("dual-control request state changed concurrently")
+            updated_record = _row_to_request(updated)
+            _stage_dual_control_event(
+                cur,
+                tenant_id=tenant_id,
+                act="revoked",
+                record=updated_record,
+                actor_type=_HUMAN_ACTOR_TYPE,
+                actor_ref=revoker_handle,
+                reason=reason,
+                now_utc=now_utc,
+            )
+    return updated_record
 
 
 def require_dual_control(
@@ -939,6 +1338,7 @@ def require_dual_control(
         action_payload=action_payload,
         zone=zone,
     )
+    _assert_connection_contract(conn)
 
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -991,6 +1391,7 @@ def consume_dual_control(
         action_payload=action_payload,
         zone=zone,
     )
+    _assert_connection_contract(conn)
 
     with conn.transaction():
         with conn.cursor() as cur:
@@ -1014,6 +1415,9 @@ def consume_dual_control(
             zone=zone,
             now_utc=now_utc,
         )
+        actor_type, actor_ref = _resolve_executor_actor(
+            conn, tenant_id=tenant_id, executor=executor
+        )
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             cur.execute(
@@ -1024,9 +1428,20 @@ def consume_dual_control(
                 (now_utc, executor, tenant_id, request_id),
             )
             updated = cur.fetchone()
-    if updated is None:
-        raise PermissionError("dual-control request has already been consumed")
-    return _row_to_request(updated)
+            if updated is None:
+                raise PermissionError("dual-control request has already been consumed")
+            updated_record = _row_to_request(updated)
+            _stage_dual_control_event(
+                cur,
+                tenant_id=tenant_id,
+                act="consumed",
+                record=updated_record,
+                actor_type=actor_type,
+                actor_ref=actor_ref,
+                reason=None,
+                now_utc=now_utc,
+            )
+    return updated_record
 
 
 # ── Explicit Typed Enforcement Entry Points for All Four Gravest Powers ─
@@ -1108,6 +1523,7 @@ def authorize_over_cap_send(
         artifact_hash=artifact_hash,
         zone=zone,
     )
+    validated_executor = validate_target_ref(executed_by_ref)
     if consume:
         return consume_dual_control(
             conn,
@@ -1116,7 +1532,7 @@ def authorize_over_cap_send(
             power_kind=POWER_OVER_CAP_SEND,
             target_ref=target_ref,
             action_payload=payload,
-            executed_by_ref=executed_by_ref,
+            executed_by_ref=validated_executor,
             now=now,
             zone=zone,
         )
@@ -1193,6 +1609,7 @@ def authorize_structural_graph_edit(
         graph_id=graph_id,
         release_hash=release_hash,
     )
+    validated_executor = validate_target_ref(executed_by_ref)
     if consume:
         return consume_dual_control(
             conn,
@@ -1201,7 +1618,7 @@ def authorize_structural_graph_edit(
             power_kind=POWER_STRUCTURAL_GRAPH_EDIT,
             target_ref=target_ref,
             action_payload=payload,
-            executed_by_ref=executed_by_ref,
+            executed_by_ref=validated_executor,
             now=now,
             zone=None,
         )
@@ -1286,6 +1703,7 @@ def authorize_bulk_person_export(
         subject_count=subject_count,
         query_hash=query_hash,
     )
+    validated_executor = validate_target_ref(executed_by_ref)
     if consume:
         return consume_dual_control(
             conn,
@@ -1294,7 +1712,7 @@ def authorize_bulk_person_export(
             power_kind=POWER_BULK_PERSON_EXPORT,
             target_ref=target_ref,
             action_payload=payload,
-            executed_by_ref=executed_by_ref,
+            executed_by_ref=validated_executor,
             now=now,
             zone=None,
         )
@@ -1316,7 +1734,12 @@ def build_privileged_capability_grant_payload(
     capability_name: str,
     zone: str | None = None,
 ) -> tuple[str, dict[str, Any]]:
-    """Build canonical `(target_ref, payload)` bound to `(grantee_ref, capability_name, zone)`."""
+    """Build canonical `(target_ref, payload)` bound to `(grantee_ref, capability_name, zone)`.
+
+    Enforces `0137`'s campus-wide law for shield roles (`zone is None`) and uses
+    length-prefixed target framing so `zone=None` vs `zone='*'` and colon-split
+    handle/capability names can never collide.
+    """
     canonical_grantee = canonicalize_actor_ref(grantee_ref, field_name="grantee_ref")
     if not isinstance(capability_name, str):
         raise ValueError("capability_name must be a non-empty string")
@@ -1326,7 +1749,18 @@ def build_privileged_capability_grant_payload(
             "capability_name must match ^[a-z0-9_.:-]{1,64}$"
         )
     validated_zone = validate_zone(zone)
-    target_ref = f"{canonical_grantee}:{capability_name}:{validated_zone or '*'}"
+    if capability_name in SHIELD_ROLES and validated_zone is not None:
+        raise ValueError(
+            f"{capability_name} is a campus-wide shield role and does not accept a zone scope"
+        )
+    grantee_part = f"{len(canonical_grantee)}:{canonical_grantee}"
+    cap_part = f"{len(capability_name)}:{capability_name}"
+    zone_part = (
+        "campus"
+        if validated_zone is None
+        else f"zone:{len(validated_zone)}:{validated_zone}"
+    )
+    target_ref = f"capgrant|{grantee_part}|{cap_part}|{zone_part}"
     return (
         validate_target_ref(target_ref),
         {
@@ -1385,6 +1819,7 @@ def authorize_privileged_capability_grant(
         capability_name=capability_name,
         zone=zone,
     )
+    validated_executor = validate_target_ref(executed_by_ref)
     if consume:
         return consume_dual_control(
             conn,
@@ -1393,7 +1828,7 @@ def authorize_privileged_capability_grant(
             power_kind=POWER_PRIVILEGED_CAPABILITY_GRANT,
             target_ref=target_ref,
             action_payload=payload,
-            executed_by_ref=executed_by_ref,
+            executed_by_ref=validated_executor,
             now=now,
             zone=zone,
         )

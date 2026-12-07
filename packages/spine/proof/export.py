@@ -63,8 +63,10 @@ now carries its `checkpoint_id`, so a verdict can NAME one that fails.
 from __future__ import annotations
 
 import base64
+from datetime import datetime
 import json
 
+from packages.spine import dual_control as _dual_control
 from packages.spine.proof.verify import FORMAT_VERSION, MAX_DEPTH
 from packages.spine.tenancy import assert_session_tenant
 
@@ -150,6 +152,39 @@ def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
             "nothing; refusing to mint a proof that proves nothing")
     return {"format_version": FORMAT_VERSION, "events": events,
             "card_merkle": card_merkle, "checkpoints": checkpoints}
+
+
+def export_bulk_with_dual_control(
+    conn,
+    *,
+    tenant_id: str,
+    card_id: str,
+    request_id: str,
+    export_scope: str,
+    subject_count: int,
+    query_hash: bytes | bytearray | memoryview | str,
+    executed_by_ref: str,
+    now: datetime,
+) -> dict:
+    """Export a tenant's sealed proof bundle only after verifying and atomically
+    consuming a countersigned `bulk_person_export` two-human dual-control grant.
+
+    Fails closed before reading `spine.events` if the dual-control request is
+    pending, refused, revoked, expired, tampered, already consumed, or held by
+    deactivated/unauthorized signers.
+    """
+    _dual_control.authorize_bulk_person_export(
+        conn,
+        tenant_id=tenant_id,
+        request_id=request_id,
+        export_scope=export_scope,
+        subject_count=subject_count,
+        query_hash=query_hash,
+        executed_by_ref=executed_by_ref,
+        now=now,
+        consume=True,
+    )
+    return export_card(conn, tenant_id=tenant_id, card_id=card_id)
 
 
 def _tenant_path(row_hashes: list[bytes], m: int) -> list[list[str]]:

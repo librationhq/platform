@@ -22,10 +22,12 @@
 --         - privileged_capability_grant
 --       Carries deterministic 32-byte SHA-256 `action_commitment`, canonical
 --       JSONB `action_payload`, optional `zone`, bounded TTL (1..86400s),
---       first/second/refusing operator handles + UUIDs (composite FKs into
---       spine.operators(tenant_id, handle)), explicit reasons, and monotonic
---       state machine (`pending` -> `countersigned` | `refused`,
---       `countersigned` -> `consumed`).
+--       first/second/refusing/revoking operator handles + UUIDs (composite FKs
+--       into spine.operators(tenant_id, handle) and spine.operators(tenant_id,
+--       operator_id) plus trigger verification of (operator_id, handle)
+--       binding), explicit visible reasons (`spine.is_visible_text`, 0107/0109),
+--       and monotonic state machine (`pending` -> `countersigned` | `refused` |
+--       `revoked`, `countersigned` -> `consumed` | `revoked`).
 --   (2) ENABLE + FORCE ROW LEVEL SECURITY with `tenant_isolation` policy.
 --   (3) Row-keeper + TRUNCATE `ENABLE ALWAYS` triggers with pinned
 --       `SET search_path = pg_catalog, pg_temp`: refuses DELETE/TRUNCATE,
@@ -62,17 +64,36 @@ CREATE TABLE spine.dual_control_requests (
     refused_at          timestamptz,
     consumed_at         timestamptz,
     consumed_by_ref     text,
+    revoked_by_ref      text,
+    revoked_operator_id uuid,
+    revoked_reason      text,
+    revoked_at          timestamptz,
     CONSTRAINT dual_control_tenant_request_unique
         UNIQUE (tenant_id, request_id),
     CONSTRAINT dual_control_first_actor_seat
         FOREIGN KEY (tenant_id, first_actor_ref)
         REFERENCES spine.operators (tenant_id, handle),
+    CONSTRAINT dual_control_first_operator_seat
+        FOREIGN KEY (tenant_id, first_operator_id)
+        REFERENCES spine.operators (tenant_id, operator_id),
     CONSTRAINT dual_control_second_actor_seat
         FOREIGN KEY (tenant_id, second_actor_ref)
         REFERENCES spine.operators (tenant_id, handle),
+    CONSTRAINT dual_control_second_operator_seat
+        FOREIGN KEY (tenant_id, second_operator_id)
+        REFERENCES spine.operators (tenant_id, operator_id),
     CONSTRAINT dual_control_refused_by_seat
         FOREIGN KEY (tenant_id, refused_by_ref)
         REFERENCES spine.operators (tenant_id, handle),
+    CONSTRAINT dual_control_refused_operator_seat
+        FOREIGN KEY (tenant_id, refused_operator_id)
+        REFERENCES spine.operators (tenant_id, operator_id),
+    CONSTRAINT dual_control_revoked_by_seat
+        FOREIGN KEY (tenant_id, revoked_by_ref)
+        REFERENCES spine.operators (tenant_id, handle),
+    CONSTRAINT dual_control_revoked_operator_seat
+        FOREIGN KEY (tenant_id, revoked_operator_id)
+        REFERENCES spine.operators (tenant_id, operator_id),
     CONSTRAINT dual_control_power_kind_known CHECK (
         power_kind IN (
             'over_cap_send',
@@ -81,19 +102,19 @@ CREATE TABLE spine.dual_control_requests (
             'privileged_capability_grant'
         )),
     CONSTRAINT dual_control_state_known CHECK (
-        state IN ('pending', 'countersigned', 'refused', 'consumed')),
+        state IN ('pending', 'countersigned', 'refused', 'revoked', 'consumed')),
     CONSTRAINT dual_control_commitment_is_sha256 CHECK (
         octet_length(action_commitment) = 32),
     CONSTRAINT dual_control_payload_is_object CHECK (
         jsonb_typeof(action_payload) = 'object'),
     CONSTRAINT dual_control_target_ref_present CHECK (
-        length(btrim(target_ref)) >= 1 AND length(target_ref) <= 256),
+        spine.is_visible_text(target_ref) AND length(target_ref) <= 256),
     CONSTRAINT dual_control_zone_is_a_name CHECK (
         zone IS NULL OR zone ~ '^[!-~]{1,64}$'),
     CONSTRAINT dual_control_campus_wide_has_no_zone CHECK (
         zone IS NULL OR power_kind IN ('over_cap_send', 'privileged_capability_grant')),
     CONSTRAINT dual_control_reason_present CHECK (
-        length(btrim(reason)) >= 1 AND length(reason) <= 1024),
+        spine.is_visible_text(reason) AND length(reason) <= 1024),
     -- two comparisons, never BETWEEN (test_hardener_names_its_catalogs)
     CONSTRAINT dual_control_ttl_in_bounds CHECK (
         ttl_seconds >= 1 AND ttl_seconds <= 86400),
@@ -115,34 +136,61 @@ CREATE TABLE spine.dual_control_requests (
             AND second_reason IS NULL AND countersigned_at IS NULL
             AND refused_by_ref IS NULL AND refused_operator_id IS NULL
             AND refusal_reason IS NULL AND refused_at IS NULL
+            AND revoked_by_ref IS NULL AND revoked_operator_id IS NULL
+            AND revoked_reason IS NULL AND revoked_at IS NULL
             AND consumed_at IS NULL AND consumed_by_ref IS NULL)),
     CONSTRAINT dual_control_countersigned_shape CHECK (
         state <> 'countersigned'
         OR (second_actor_ref IS NOT NULL AND second_operator_id IS NOT NULL
-            AND second_reason IS NOT NULL AND length(btrim(second_reason)) >= 1
+            AND second_reason IS NOT NULL AND spine.is_visible_text(second_reason)
             AND length(second_reason) <= 1024
             AND countersigned_at IS NOT NULL
             AND refused_by_ref IS NULL AND refused_operator_id IS NULL
             AND refusal_reason IS NULL AND refused_at IS NULL
+            AND revoked_by_ref IS NULL AND revoked_operator_id IS NULL
+            AND revoked_reason IS NULL AND revoked_at IS NULL
             AND consumed_at IS NULL AND consumed_by_ref IS NULL)),
     CONSTRAINT dual_control_refused_shape CHECK (
         state <> 'refused'
         OR (refused_by_ref IS NOT NULL AND refused_operator_id IS NOT NULL
-            AND refusal_reason IS NOT NULL AND length(btrim(refusal_reason)) >= 1
+            AND refusal_reason IS NOT NULL AND spine.is_visible_text(refusal_reason)
             AND length(refusal_reason) <= 1024
             AND refused_at IS NOT NULL
             AND second_actor_ref IS NULL AND second_operator_id IS NULL
             AND second_reason IS NULL AND countersigned_at IS NULL
+            AND revoked_by_ref IS NULL AND revoked_operator_id IS NULL
+            AND revoked_reason IS NULL AND revoked_at IS NULL
             AND consumed_at IS NULL AND consumed_by_ref IS NULL)),
+    CONSTRAINT dual_control_revoked_shape CHECK (
+        state <> 'revoked'
+        OR (revoked_by_ref IS NOT NULL AND revoked_operator_id IS NOT NULL
+            AND revoked_reason IS NOT NULL AND spine.is_visible_text(revoked_reason)
+            AND length(revoked_reason) <= 1024
+            AND revoked_at IS NOT NULL
+            AND refused_by_ref IS NULL AND refused_operator_id IS NULL
+            AND refusal_reason IS NULL AND refused_at IS NULL
+            AND consumed_at IS NULL AND consumed_by_ref IS NULL
+            AND (
+                (second_actor_ref IS NULL AND second_operator_id IS NULL
+                 AND second_reason IS NULL AND countersigned_at IS NULL)
+                OR
+                (second_actor_ref IS NOT NULL AND second_operator_id IS NOT NULL
+                 AND second_reason IS NOT NULL AND spine.is_visible_text(second_reason)
+                 AND length(second_reason) <= 1024 AND countersigned_at IS NOT NULL)
+            ))),
     CONSTRAINT dual_control_consumed_shape CHECK (
         state <> 'consumed'
         OR (second_actor_ref IS NOT NULL AND second_operator_id IS NOT NULL
-            AND second_reason IS NOT NULL AND countersigned_at IS NOT NULL
+            AND second_reason IS NOT NULL AND spine.is_visible_text(second_reason)
+            AND length(second_reason) <= 1024
+            AND countersigned_at IS NOT NULL
             AND consumed_at IS NOT NULL AND consumed_by_ref IS NOT NULL
-            AND length(btrim(consumed_by_ref)) >= 1
+            AND spine.is_visible_text(consumed_by_ref)
             AND length(consumed_by_ref) <= 256
             AND refused_by_ref IS NULL AND refused_operator_id IS NULL
-            AND refusal_reason IS NULL AND refused_at IS NULL))
+            AND refusal_reason IS NULL AND refused_at IS NULL
+            AND revoked_by_ref IS NULL AND revoked_operator_id IS NULL
+            AND revoked_reason IS NULL AND revoked_at IS NULL))
 );
 
 COMMENT ON TABLE spine.dual_control_requests IS
@@ -176,6 +224,15 @@ BEGIN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
                 MESSAGE = 'a dual-control request must be initiated in pending state';
         END IF;
+        IF NOT EXISTS (
+            SELECT 1 FROM spine.operators o
+            WHERE o.tenant_id = NEW.tenant_id
+              AND o.operator_id = NEW.first_operator_id
+              AND o.handle = NEW.first_actor_ref
+        ) THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'dual-control first_operator_id does not match first_actor_ref in spine.operators';
+        END IF;
         RETURN NEW;
     END IF;
     -- UPDATE: initiation columns are immutable at rest
@@ -195,8 +252,17 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = 'check_violation',
             MESSAGE = 'dual-control initiation fields are immutable once recorded';
     END IF;
-    -- Transition 1: pending -> countersigned (causal & strictly before expiry)
+    -- Transition 1: pending -> countersigned (causal, strictly before expiry, operator-bound)
     IF OLD.state = 'pending' AND NEW.state = 'countersigned' THEN
+        IF NOT EXISTS (
+            SELECT 1 FROM spine.operators o
+            WHERE o.tenant_id = NEW.tenant_id
+              AND o.operator_id = NEW.second_operator_id
+              AND o.handle = NEW.second_actor_ref
+        ) THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'dual-control second_operator_id does not match second_actor_ref in spine.operators';
+        END IF;
         IF NEW.countersigned_at < OLD.created_at
            OR NEW.countersigned_at >= OLD.expires_at THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
@@ -204,8 +270,17 @@ BEGIN
         END IF;
         RETURN NEW;
     END IF;
-    -- Transition 2: pending -> refused (causal & strictly before expiry)
+    -- Transition 2: pending -> refused (causal, strictly before expiry, operator-bound)
     IF OLD.state = 'pending' AND NEW.state = 'refused' THEN
+        IF NOT EXISTS (
+            SELECT 1 FROM spine.operators o
+            WHERE o.tenant_id = NEW.tenant_id
+              AND o.operator_id = NEW.refused_operator_id
+              AND o.handle = NEW.refused_by_ref
+        ) THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'dual-control refused_operator_id does not match refused_by_ref in spine.operators';
+        END IF;
         IF NEW.refused_at < OLD.created_at
            OR NEW.refused_at >= OLD.expires_at THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
@@ -213,7 +288,51 @@ BEGIN
         END IF;
         RETURN NEW;
     END IF;
-    -- Transition 3: countersigned -> consumed (causal, strictly before expiry, co-sign immutable)
+    -- Transition 3: pending -> revoked (retraction: causal, strictly before expiry, operator-bound)
+    IF OLD.state = 'pending' AND NEW.state = 'revoked' THEN
+        IF NOT EXISTS (
+            SELECT 1 FROM spine.operators o
+            WHERE o.tenant_id = NEW.tenant_id
+              AND o.operator_id = NEW.revoked_operator_id
+              AND o.handle = NEW.revoked_by_ref
+        ) THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'dual-control revoked_operator_id does not match revoked_by_ref in spine.operators';
+        END IF;
+        IF NEW.revoked_at < OLD.created_at
+           OR NEW.revoked_at >= OLD.expires_at THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'revocation timestamp must lie within [created_at, expires_at)';
+        END IF;
+        RETURN NEW;
+    END IF;
+    -- Transition 4: countersigned -> revoked (countersigned authorization revocation: causal, co-sign immutable, operator-bound)
+    IF OLD.state = 'countersigned' AND NEW.state = 'revoked' THEN
+        IF NEW.second_actor_ref IS DISTINCT FROM OLD.second_actor_ref
+           OR NEW.second_operator_id IS DISTINCT FROM OLD.second_operator_id
+           OR NEW.second_reason IS DISTINCT FROM OLD.second_reason
+           OR NEW.countersigned_at IS DISTINCT FROM OLD.countersigned_at THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'dual-control countersignature is immutable once recorded';
+        END IF;
+        IF NOT EXISTS (
+            SELECT 1 FROM spine.operators o
+            WHERE o.tenant_id = NEW.tenant_id
+              AND o.operator_id = NEW.revoked_operator_id
+              AND o.handle = NEW.revoked_by_ref
+        ) THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'dual-control revoked_operator_id does not match revoked_by_ref in spine.operators';
+        END IF;
+        IF NEW.revoked_at < OLD.countersigned_at
+           OR NEW.revoked_at < OLD.created_at
+           OR NEW.revoked_at >= OLD.expires_at THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'revocation timestamp must lie within [countersigned_at, expires_at)';
+        END IF;
+        RETURN NEW;
+    END IF;
+    -- Transition 5: countersigned -> consumed (causal, strictly before expiry, co-sign immutable)
     IF OLD.state = 'countersigned' AND NEW.state = 'consumed' THEN
         IF NEW.second_actor_ref IS DISTINCT FROM OLD.second_actor_ref
            OR NEW.second_operator_id IS DISTINCT FROM OLD.second_operator_id

@@ -36,7 +36,10 @@ import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+import psycopg  # noqa: E402
 from packages.spine import dual_control as dc  # noqa: E402
+from packages.spine.notify import freeze as freeze_mod  # noqa: E402
+from packages.spine.proof import export as proof_export  # noqa: E402
 
 T1 = "00000000-0000-4000-8000-000000000001"
 T2 = "00000000-0000-4000-8000-000000000002"
@@ -57,6 +60,9 @@ class _FakeDB:
         self.operators: dict[tuple[str, str], dict] = {}
         self.roles: list[dict] = []
         self.requests: dict[str, dict] = {}
+        self.staged_events: list[dict] = []
+        self.global_frozen: bool = False
+        self.freeze_episodes: list[dict] = []
         self._seed_default()
 
     def _seed_default(self) -> None:
@@ -116,8 +122,31 @@ class _FakeDB:
                 self._row_locks[request_id] = threading.Lock()
             return self._row_locks[request_id]
 
-    def open_session(self, tenant_id: str | None = T1) -> "_FakeConn":
-        return _FakeConn(self, tenant_id)
+    def open_session(
+        self,
+        tenant_id: str | None = T1,
+        *,
+        autocommit: bool = True,
+        isolation_level: str = "read committed",
+    ) -> "_FakeConn":
+        return _FakeConn(
+            self,
+            tenant_id,
+            autocommit=autocommit,
+            isolation_level=isolation_level,
+        )
+
+
+class _FakeConnInfo:
+    def __init__(self, conn: "_FakeConn") -> None:
+        self._conn = conn
+
+    @property
+    def transaction_status(self):
+        if self._conn._tx_depth > 0 or not self._conn.autocommit:
+            if self._conn._tx_depth > 0 or self._conn._in_implicit_tx:
+                return psycopg.pq.TransactionStatus.INTRANS
+        return psycopg.pq.TransactionStatus.IDLE
 
 
 class _FakeTransaction:
@@ -125,12 +154,18 @@ class _FakeTransaction:
         self._conn = conn
         self._outer = False
         self._snapshot: dict[str, dict] | None = None
+        self._staged_len: int = 0
+        self._frozen_before: bool = False
+        self._episodes_len: int = 0
 
     def __enter__(self):
         if self._conn._tx_depth == 0:
             self._outer = True
             with self._conn.db._lock:
                 self._snapshot = {k: dict(v) for k, v in self._conn.db.requests.items()}
+                self._staged_len = len(self._conn.db.staged_events)
+                self._frozen_before = self._conn.db.global_frozen
+                self._episodes_len = len(self._conn.db.freeze_episodes)
         self._conn._tx_depth += 1
         return self
 
@@ -141,6 +176,9 @@ class _FakeTransaction:
                 if exc_type is not None and self._snapshot is not None:
                     with self._conn.db._lock:
                         self._conn.db.requests = self._snapshot
+                        del self._conn.db.staged_events[self._staged_len:]
+                        self._conn.db.global_frozen = self._frozen_before
+                        del self._conn.db.freeze_episodes[self._episodes_len:]
             finally:
                 for lk in reversed(self._conn._held_locks):
                     lk.release()
@@ -149,11 +187,22 @@ class _FakeTransaction:
 
 
 class _FakeConn:
-    def __init__(self, db: _FakeDB, session_tenant: str | None) -> None:
+    def __init__(
+        self,
+        db: _FakeDB,
+        session_tenant: str | None,
+        *,
+        autocommit: bool = True,
+        isolation_level: str = "read committed",
+    ) -> None:
         self.db = db
         self.session_tenant = session_tenant
+        self.autocommit = autocommit
+        self.isolation_level = isolation_level
         self._tx_depth = 0
+        self._in_implicit_tx = False
         self._held_locks: list[threading.Lock] = []
+        self.info = _FakeConnInfo(self)
 
     def transaction(self) -> _FakeTransaction:
         return _FakeTransaction(self)
@@ -186,8 +235,8 @@ class _FakeCursor:
         self._idx = len(self._rows)
         return rows
 
-    def _row_tuple(self, rec: dict) -> tuple:
-        return (
+    def _row_tuple(self, rec: dict, *, with_revoked: bool = False) -> tuple:
+        base = (
             rec["request_id"],
             rec["tenant_id"],
             rec["power_kind"],
@@ -213,14 +262,66 @@ class _FakeCursor:
             rec["consumed_at"],
             rec["consumed_by_ref"],
         )
+        if with_revoked:
+            return base + (
+                rec.get("revoked_by_ref"),
+                rec.get("revoked_operator_id"),
+                rec.get("revoked_reason"),
+                rec.get("revoked_at"),
+            )
+        return base
 
     def execute(self, sql: str, params=None) -> None:
         norm = " ".join(sql.split())
         self._rows = []
         self._idx = 0
+        self.rowcount = 0
+        if not self.conn.autocommit:
+            self.conn._in_implicit_tx = True
+
+        if norm == "SHOW transaction_isolation":
+            self._rows = [(self.conn.isolation_level,)]
+            return
+
+        if norm == "SELECT now()":
+            self._rows = [(BASE_NOW,)]
+            return
 
         if norm == "SELECT spine.current_tenant()":
             self._rows = [(self.conn.session_tenant,)]
+            return
+
+        if norm.startswith("SELECT set_config('app.freeze_actor'"):
+            self._freeze_gucs = params
+            self._rows = [(params[0], params[1])]
+            return
+
+        if "FROM spine.send_policy" in norm and "global_send_freeze" in norm and norm.startswith("SELECT"):
+            self._rows = [(self.conn.db.global_frozen,)]
+            return
+
+        if norm.startswith("UPDATE spine.send_policy SET value = %s WHERE policy_key = 'global_send_freeze'"):
+            val = json.loads(params[0])["frozen"]
+            if val is self.conn.db.global_frozen:
+                raise ValueError("this switch is already where you are putting it")
+            self.conn.db.global_frozen = val
+            self.conn.db.freeze_episodes.append({"frozen": val, "gucs": getattr(self, "_freeze_gucs", None)})
+            self.rowcount = 1
+            return
+
+        if norm.startswith("INSERT INTO spine.event_staging"):
+            tenant_id, literal, payload_json = params
+            if self.conn.session_tenant != tenant_id:
+                raise RuntimeError("RLS WITH CHECK violation on event_staging")
+            payload_obj = json.loads(payload_json) if isinstance(payload_json, str) else dict(payload_json)
+            with self.conn.db._lock:
+                self.conn.db.staged_events.append({
+                    "tenant_id": tenant_id,
+                    "card_id": None,
+                    "literal": literal,
+                    "payload": payload_obj,
+                })
+            self.rowcount = 1
             return
 
         if "FROM spine.operator_roles r JOIN spine.operators o" in norm:
@@ -299,10 +400,14 @@ class _FakeCursor:
                 "refused_at": None,
                 "consumed_at": None,
                 "consumed_by_ref": None,
+                "revoked_by_ref": None,
+                "revoked_operator_id": None,
+                "revoked_reason": None,
+                "revoked_at": None,
             }
             with self.conn.db._lock:
                 self.conn.db.requests[req_id] = rec
-            self._rows = [self._row_tuple(rec)]
+            self._rows = [self._row_tuple(rec, with_revoked="revoked_by_ref" in norm)]
             return
 
         if "FROM spine.dual_control_requests" in norm and norm.startswith("SELECT "):
@@ -317,7 +422,7 @@ class _FakeCursor:
             with self.conn.db._lock:
                 rec = self.conn.db.requests.get(request_id)
                 if rec is not None and rec["tenant_id"] == tenant_id:
-                    self._rows = [self._row_tuple(rec)]
+                    self._rows = [self._row_tuple(rec, with_revoked="revoked_by_ref" in norm)]
             return
 
         if norm.startswith("UPDATE spine.dual_control_requests SET state = 'countersigned'"):
@@ -334,7 +439,7 @@ class _FakeCursor:
                     rec["second_reason"] = second_reason
                     rec["countersigned_at"] = countersigned_at
                     self.conn.db.requests[request_id] = rec
-                    self._rows = [self._row_tuple(rec)]
+                    self._rows = [self._row_tuple(rec, with_revoked="revoked_by_ref" in norm)]
             return
 
         if norm.startswith("UPDATE spine.dual_control_requests SET state = 'refused'"):
@@ -351,7 +456,24 @@ class _FakeCursor:
                     rec["refusal_reason"] = refusal_reason
                     rec["refused_at"] = refused_at
                     self.conn.db.requests[request_id] = rec
-                    self._rows = [self._row_tuple(rec)]
+                    self._rows = [self._row_tuple(rec, with_revoked="revoked_by_ref" in norm)]
+            return
+
+        if norm.startswith("UPDATE spine.dual_control_requests SET state = 'revoked'"):
+            revoked_by_ref, revoked_operator_id, revoked_reason, revoked_at, tenant_id, request_id = params
+            if self.conn.session_tenant != tenant_id:
+                return
+            with self.conn.db._lock:
+                rec = self.conn.db.requests.get(request_id)
+                if rec and rec["tenant_id"] == tenant_id and rec["state"] in ("pending", "countersigned"):
+                    rec = dict(rec)
+                    rec["state"] = "revoked"
+                    rec["revoked_by_ref"] = revoked_by_ref
+                    rec["revoked_operator_id"] = revoked_operator_id
+                    rec["revoked_reason"] = revoked_reason
+                    rec["revoked_at"] = revoked_at
+                    self.conn.db.requests[request_id] = rec
+                    self._rows = [self._row_tuple(rec, with_revoked="revoked_by_ref" in norm)]
             return
 
         if norm.startswith("UPDATE spine.dual_control_requests SET state = 'consumed'"):
@@ -366,7 +488,7 @@ class _FakeCursor:
                     rec["consumed_at"] = consumed_at
                     rec["consumed_by_ref"] = consumed_by_ref
                     self.conn.db.requests[request_id] = rec
-                    self._rows = [self._row_tuple(rec)]
+                    self._rows = [self._row_tuple(rec, with_revoked="revoked_by_ref" in norm)]
             return
 
         raise AssertionError(f"Unhandled SQL in fake DB: {norm}")
@@ -1673,6 +1795,823 @@ class DualControlUnitTest(unittest.TestCase):
                 reason="Pending co-sign after initiator UUID changed",
                 now=BASE_NOW + timedelta(seconds=25),
             )
+
+    # ── 12. Round 2 Hardening Witnesses (D1–D8) ─────────────────────────
+
+    def test_d1_0153_uses_is_visible_text_and_verify_refuses_invisible_bidi_rows(self):
+        sql = (
+            pathlib.Path(__file__).resolve().parents[3]
+            / "db" / "migrations" / "0153_two_human_dual_control.sql"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn("btrim(", sql.lower(), "0153 must not regress to btrim()")
+        for col in (
+            "target_ref",
+            "reason",
+            "second_reason",
+            "refusal_reason",
+            "revoked_reason",
+            "consumed_by_ref",
+        ):
+            self.assertIn(f"spine.is_visible_text({col})", sql)
+
+        # Even if a forged row sits in storage with invisible/bidi reason or
+        # second_reason, require/consume MUST refuse to consume it.
+        req = dc.initiate_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            graph_id="campus-graph-d1",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Initial valid reason",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Valid countersign reason",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        for bad_field, bad_val in (
+            ("reason", "\u200b"),
+            ("reason", "approved \u202e reversed"),
+            ("second_reason", "\u200b"),
+            ("second_reason", "co-signed \u202e reversed"),
+            ("second_reason", "   "),
+        ):
+            with self.subTest(field=bad_field, val=repr(bad_val)):
+                orig = self.db.requests[req.request_id][bad_field]
+                self.db.requests[req.request_id][bad_field] = bad_val
+                try:
+                    with self.assertRaises(ValueError):
+                        dc.authorize_structural_graph_edit(
+                            self.conn,
+                            tenant_id=T1,
+                            request_id=req.request_id,
+                            graph_id="campus-graph-d1",
+                            release_hash=HASH_A,
+                            executed_by_ref="dean-rivera",
+                            now=BASE_NOW + timedelta(seconds=20),
+                            consume=False,
+                        )
+                    with self.assertRaises(ValueError):
+                        dc.authorize_structural_graph_edit(
+                            self.conn,
+                            tenant_id=T1,
+                            request_id=req.request_id,
+                            graph_id="campus-graph-d1",
+                            release_hash=HASH_A,
+                            executed_by_ref="dean-rivera",
+                            now=BASE_NOW + timedelta(seconds=20),
+                            consume=True,
+                        )
+                    self.assertEqual(self.db.requests[req.request_id]["state"], "countersigned")
+                finally:
+                    self.db.requests[req.request_id][bad_field] = orig
+
+    def test_d2_connection_contract_refuses_repeatable_read_and_non_autocommit(self):
+        rr_conn = self.db.open_session(T1, autocommit=True, isolation_level="repeatable read")
+        non_ac_conn = self.db.open_session(T1, autocommit=False, isolation_level="read committed")
+
+        req = dc.initiate_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            graph_id="campus-graph-d2",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Connection contract witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+
+        # initiate refused under REPEATABLE READ and autocommit=False
+        for bad_conn in (rr_conn, non_ac_conn):
+            with self.assertRaises(ValueError):
+                dc.initiate_structural_graph_edit(
+                    bad_conn,
+                    tenant_id=T1,
+                    graph_id="campus-graph-d2-bad",
+                    release_hash=HASH_A,
+                    first_actor_ref="dean-rivera",
+                    reason="Bad connection initiate",
+                    ttl_seconds=600,
+                    now=BASE_NOW,
+                )
+            with self.assertRaises(ValueError):
+                dc.countersign_dual_control(
+                    bad_conn,
+                    tenant_id=T1,
+                    request_id=req.request_id,
+                    expected_commitment=req.action_commitment,
+                    second_actor_ref="provost-chen",
+                    reason="Bad connection countersign",
+                    now=BASE_NOW + timedelta(seconds=5),
+                )
+            with self.assertRaises(ValueError):
+                dc.refuse_dual_control(
+                    bad_conn,
+                    tenant_id=T1,
+                    request_id=req.request_id,
+                    refused_by_ref="provost-chen",
+                    reason="Bad connection refuse",
+                    now=BASE_NOW + timedelta(seconds=5),
+                )
+            with self.assertRaises(ValueError):
+                dc.revoke_dual_control(
+                    bad_conn,
+                    tenant_id=T1,
+                    request_id=req.request_id,
+                    revoked_by_ref="dean-rivera",
+                    reason="Bad connection revoke",
+                    now=BASE_NOW + timedelta(seconds=5),
+                )
+
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Lawful co-sign",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        for bad_conn in (rr_conn, non_ac_conn):
+            with self.assertRaises(ValueError):
+                dc.authorize_structural_graph_edit(
+                    bad_conn,
+                    tenant_id=T1,
+                    request_id=req.request_id,
+                    graph_id="campus-graph-d2",
+                    release_hash=HASH_A,
+                    executed_by_ref="dean-rivera",
+                    now=BASE_NOW + timedelta(seconds=20),
+                    consume=True,
+                )
+        # Also refused inside an open caller transaction (INTRANS)
+        with self.conn.transaction():
+            with self.assertRaises(ValueError):
+                dc.authorize_structural_graph_edit(
+                    self.conn,
+                    tenant_id=T1,
+                    request_id=req.request_id,
+                    graph_id="campus-graph-d2",
+                    release_hash=HASH_A,
+                    executed_by_ref="dean-rivera",
+                    now=BASE_NOW + timedelta(seconds=20),
+                    consume=True,
+                )
+
+    def test_d3_0153_binds_all_operator_ids_and_verifies_handle_binding(self):
+        sql = (
+            pathlib.Path(__file__).resolve().parents[3]
+            / "db" / "migrations" / "0153_two_human_dual_control.sql"
+        ).read_text(encoding="utf-8")
+        for col in (
+            "first_operator_id",
+            "second_operator_id",
+            "refused_operator_id",
+            "revoked_operator_id",
+        ):
+            self.assertIn(f"FOREIGN KEY (tenant_id, {col})", sql)
+            self.assertIn("REFERENCES spine.operators (tenant_id, operator_id)", sql)
+            self.assertIn(f"o.operator_id = NEW.{col}", sql)
+
+    def test_d4_atomic_event_staging_and_live_freeze_and_export_doors(self):
+        # Lifecycle 1: initiate -> countersign -> idempotent retry -> consume
+        req = dc.initiate_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            graph_id="campus-graph-d4",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Atomic staging witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        self.assertEqual(len(self.db.staged_events), 1)
+        ev0 = self.db.staged_events[0]
+        self.assertEqual(ev0["literal"], "access.holder_registered")
+        self.assertIsNone(ev0["card_id"])
+        self.assertEqual(ev0["payload"]["scope"], "dual_control")
+        self.assertEqual(ev0["payload"]["act"], "initiated")
+        self.assertEqual(ev0["payload"]["_actor"], {"type": "human", "ref": "dean-rivera"})
+
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-signed for staging witness",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        self.assertEqual(len(self.db.staged_events), 2)
+        self.assertEqual(self.db.staged_events[1]["payload"]["act"], "countersigned")
+        self.assertEqual(
+            self.db.staged_events[1]["payload"]["_actor"],
+            {"type": "human", "ref": "provost-chen"},
+        )
+
+        # Idempotent retry MUST NOT stage a duplicate event
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Idempotent retry",
+            now=BASE_NOW + timedelta(seconds=12),
+        )
+        self.assertEqual(len(self.db.staged_events), 2)
+
+        dc.authorize_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            graph_id="campus-graph-d4",
+            release_hash=HASH_A,
+            executed_by_ref="graph-deployer",
+            now=BASE_NOW + timedelta(seconds=20),
+        )
+        self.assertEqual(len(self.db.staged_events), 3)
+        self.assertEqual(self.db.staged_events[2]["payload"]["act"], "consumed")
+        self.assertEqual(
+            self.db.staged_events[2]["payload"]["_actor"],
+            {"type": "system_job", "ref": "graph-deployer"},
+        )
+
+        # Lifecycle 2: refuse stages 'refused'
+        req_ref = dc.initiate_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            graph_id="campus-graph-d4-ref",
+            release_hash=HASH_B,
+            first_actor_ref="dean-rivera",
+            reason="Refusal staging witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.refuse_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req_ref.request_id,
+            refused_by_ref="provost-chen",
+            reason="Refused for staging witness",
+            now=BASE_NOW + timedelta(seconds=5),
+        )
+        self.assertEqual(self.db.staged_events[-1]["payload"]["act"], "refused")
+        self.assertEqual(
+            self.db.staged_events[-1]["payload"]["_actor"],
+            {"type": "human", "ref": "provost-chen"},
+        )
+
+        # Live Freeze Door: throw freeze, require dual control to lift via lift_global_freeze
+        self.db.global_frozen = True
+        frz_req = freeze_mod.initiate_global_freeze_change(
+            self.conn,
+            tenant_id=T1,
+            frozen=False,
+            first_actor_ref="dean-rivera",
+            reason="Audience join audited; request global freeze lift",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        # Un-countersigned lift fails closed and leaves global freeze ON
+        with self.assertRaises(PermissionError):
+            freeze_mod.lift_global_freeze(
+                self.conn,
+                tenant_id=T1,
+                request_id=frz_req.request_id,
+                actor_ref="dean-rivera",
+                reason="Attempt lift before countersign",
+                now=BASE_NOW + timedelta(seconds=5),
+            )
+        self.assertTrue(self.db.global_frozen)
+
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=frz_req.request_id,
+            expected_commitment=frz_req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Verified freeze lift safety",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        lifted = freeze_mod.lift_global_freeze(
+            self.conn,
+            tenant_id=T1,
+            request_id=frz_req.request_id,
+            actor_ref="dean-rivera",
+            reason="Lifting global freeze under dual control",
+            now=BASE_NOW + timedelta(seconds=15),
+        )
+        self.assertEqual(lifted.state, "consumed")
+        self.assertFalse(self.db.global_frozen)
+
+        # Live Proof Bulk Export Door: un-countersigned fails closed before export_card
+        exp_req = dc.initiate_bulk_person_export(
+            self.conn,
+            tenant_id=T1,
+            export_scope="exit-bulk-d4",
+            subject_count=200,
+            query_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Bulk proof export dual-control witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        with self.assertRaises(PermissionError):
+            proof_export.export_bulk_with_dual_control(
+                self.conn,
+                tenant_id=T1,
+                card_id=NOTICE_1,
+                request_id=exp_req.request_id,
+                export_scope="exit-bulk-d4",
+                subject_count=200,
+                query_hash=HASH_A,
+                executed_by_ref="export-worker",
+                now=BASE_NOW + timedelta(seconds=5),
+            )
+
+    def test_d5_privileged_capability_grant_hardening(self):
+        # 1. Self-grant by initiator refused
+        with self.assertRaises(PermissionError):
+            dc.initiate_privileged_capability_grant(
+                self.conn,
+                tenant_id=T1,
+                grantee_ref="dean-rivera",
+                capability_name="approver",
+                zone=None,
+                first_actor_ref="dean-rivera",
+                reason="Self-grant attempt by initiator",
+                ttl_seconds=600,
+                now=BASE_NOW,
+            )
+
+        # 2. Ghost (nonexistent) and inactive grantees refused
+        for bad_grantee in ("ghost-user", "former-dean"):
+            with self.subTest(grantee=bad_grantee):
+                with self.assertRaises(PermissionError):
+                    dc.initiate_privileged_capability_grant(
+                        self.conn,
+                        tenant_id=T1,
+                        grantee_ref=bad_grantee,
+                        capability_name="approver",
+                        zone="zone-north",
+                        first_actor_ref="ops-lead",
+                        reason="Ghost/inactive grantee probe",
+                        ttl_seconds=600,
+                        now=BASE_NOW,
+                    )
+
+        # 3. Zoned shield_officer / shield_backup refused (0137 parity)
+        for shield_role in ("shield_officer", "shield_backup"):
+            with self.subTest(shield_role=shield_role):
+                with self.assertRaises(ValueError):
+                    dc.build_privileged_capability_grant_payload(
+                        grantee_ref="r-okafor",
+                        capability_name=shield_role,
+                        zone="zone-north",
+                    )
+                with self.assertRaises(ValueError):
+                    dc.initiate_privileged_capability_grant(
+                        self.conn,
+                        tenant_id=T1,
+                        grantee_ref="r-okafor",
+                        capability_name=shield_role,
+                        zone="zone-north",
+                        first_actor_ref="ops-lead",
+                        reason="Zoned shield grant attempt",
+                        ttl_seconds=600,
+                        now=BASE_NOW,
+                    )
+
+        # 4. Self-grant by countersigner refused (even via UUID)
+        provost_uuid = self.db.operators[(T1, "provost-chen")]["operator_id"]
+        req_self2 = dc.initiate_privileged_capability_grant(
+            self.conn,
+            tenant_id=T1,
+            grantee_ref="provost-chen",
+            capability_name="on_call",
+            zone=None,
+            first_actor_ref="dean-rivera",
+            reason="Grant targeting provost-chen",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        for self_trick in ("provost-chen", provost_uuid):
+            with self.assertRaises(PermissionError):
+                dc.countersign_dual_control(
+                    self.conn,
+                    tenant_id=T1,
+                    request_id=req_self2.request_id,
+                    expected_commitment=req_self2.action_commitment,
+                    second_actor_ref=self_trick,
+                    reason="Countersigner trying to approve own grant",
+                    now=BASE_NOW + timedelta(seconds=10),
+                )
+
+        # 5. Grantee deactivated after signing -> consume refused
+        req_deact = dc.initiate_privileged_capability_grant(
+            self.conn,
+            tenant_id=T1,
+            grantee_ref="r-okafor",
+            capability_name="approver",
+            zone="zone-north",
+            first_actor_ref="ops-lead",
+            reason="Grantee deactivation probe",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req_deact.request_id,
+            expected_commitment=req_deact.action_commitment,
+            second_actor_ref="dean-rivera",
+            reason="Valid countersign before grantee leaves",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        self.db.set_active(T1, "r-okafor", False)
+        with self.assertRaises(PermissionError):
+            dc.authorize_privileged_capability_grant(
+                self.conn,
+                tenant_id=T1,
+                request_id=req_deact.request_id,
+                grantee_ref="r-okafor",
+                capability_name="approver",
+                zone="zone-north",
+                executed_by_ref="dean-rivera",
+                now=BASE_NOW + timedelta(seconds=20),
+            )
+        self.db.set_active(T1, "r-okafor", True)
+
+        # 6. target_ref collision immunity: zone=None vs zone="*", and colons
+        t_none, _ = dc.build_privileged_capability_grant_payload(
+            grantee_ref="r-okafor", capability_name="approver", zone=None,
+        )
+        t_star, _ = dc.build_privileged_capability_grant_payload(
+            grantee_ref="r-okafor", capability_name="approver", zone="*",
+        )
+        self.assertNotEqual(t_none, t_star)
+        t_colon_1, _ = dc.build_privileged_capability_grant_payload(
+            grantee_ref="a:b", capability_name="c", zone=None,
+        )
+        t_colon_2, _ = dc.build_privileged_capability_grant_payload(
+            grantee_ref="a", capability_name="b:c", zone=None,
+        )
+        self.assertNotEqual(t_colon_1, t_colon_2)
+
+    def test_d6_float_payloads_rejected_and_exact_types_stable(self):
+        for bad_payload in (
+            {"ratio": 1.0},
+            {"ratio": 0.5},
+            {"ratio": -0.0},
+            {"ratio": 1e20},
+            {"nested": {"deep": [1, 2.5]}},
+            {"items": [True, None, 0.0]},
+            {"bad": float("nan")},
+            {"bad": float("inf")},
+        ):
+            with self.subTest(payload=bad_payload):
+                with self.assertRaises(ValueError):
+                    dc.canonical_payload_json(bad_payload)
+                with self.assertRaises(ValueError):
+                    dc.initiate_dual_control(
+                        self.conn,
+                        tenant_id=T1,
+                        power_kind=dc.POWER_STRUCTURAL_GRAPH_EDIT,
+                        target_ref="graph-float-reject",
+                        action_payload=bad_payload,
+                        first_actor_ref="dean-rivera",
+                        reason="Float payload rejection witness",
+                        ttl_seconds=600,
+                        now=BASE_NOW,
+                    )
+        # Valid non-float nested JSON values serialize and commit stably
+        good_payload = {
+            "count": 42,
+            "zero": 0,
+            "neg": -7,
+            "flag": True,
+            "off": False,
+            "none": None,
+            "decimal_str": "1.50",
+            "nested": {"list": [1, "two", None, False]},
+        }
+        c1 = dc.compute_action_commitment(
+            tenant_id=T1,
+            power_kind=dc.POWER_STRUCTURAL_GRAPH_EDIT,
+            target_ref="graph-exact-ok",
+            action_payload=good_payload,
+        )
+        round_tripped = json.loads(dc.canonical_payload_json(good_payload))
+        c2 = dc.compute_action_commitment(
+            tenant_id=T1,
+            power_kind=dc.POWER_STRUCTURAL_GRAPH_EDIT,
+            target_ref="graph-exact-ok",
+            action_payload=round_tripped,
+        )
+        self.assertEqual(c1, c2)
+
+    def test_d7_revoke_pending_and_countersigned_requests(self):
+        # 1. Initiator retracts own pending request
+        req_p = dc.initiate_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            graph_id="graph-d7-retract",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Pending request to retract",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        # Unauthorized actor cannot revoke
+        with self.assertRaises(PermissionError):
+            dc.revoke_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req_p.request_id,
+                revoked_by_ref="r-okafor",
+                reason="Unauthorized revoke attempt",
+                now=BASE_NOW + timedelta(seconds=5),
+            )
+        revoked_p = dc.revoke_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req_p.request_id,
+            revoked_by_ref="dean-rivera",
+            reason="Withdrawing pending edit before countersign",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        self.assertEqual(revoked_p.state, "revoked")
+        self.assertEqual(revoked_p.revoked_by_ref, "dean-rivera")
+        self.assertEqual(self.db.staged_events[-1]["payload"]["act"], "revoked")
+        staged_after_revoke = len(self.db.staged_events)
+
+        # Idempotent retry by same revoker succeeds without duplicating event
+        retried_p = dc.revoke_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req_p.request_id,
+            revoked_by_ref="dean-rivera",
+            reason="Idempotent revoke retry",
+            now=BASE_NOW + timedelta(seconds=12),
+        )
+        self.assertEqual(retried_p.state, "revoked")
+        self.assertEqual(len(self.db.staged_events), staged_after_revoke)
+
+        # Competing revoker refused; countersign / refuse / consume all refused
+        with self.assertRaises(ValueError):
+            dc.revoke_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req_p.request_id,
+                revoked_by_ref="provost-chen",
+                reason="Second revoker",
+                now=BASE_NOW + timedelta(seconds=15),
+            )
+        with self.assertRaises(PermissionError):
+            dc.countersign_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req_p.request_id,
+                expected_commitment=req_p.action_commitment,
+                second_actor_ref="provost-chen",
+                reason="Countersign after revoke",
+                now=BASE_NOW + timedelta(seconds=15),
+            )
+        with self.assertRaises(PermissionError):
+            dc.refuse_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req_p.request_id,
+                refused_by_ref="provost-chen",
+                reason="Refuse after revoke",
+                now=BASE_NOW + timedelta(seconds=15),
+            )
+
+        # 2. Live countersigned grant revoked before execution
+        req_c = dc.initiate_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            graph_id="graph-d7-live-revoke",
+            release_hash=HASH_B,
+            first_actor_ref="dean-rivera",
+            reason="Live grant to revoke",
+            ttl_seconds=3600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req_c.request_id,
+            expected_commitment=req_c.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-signed before revocation",
+            now=BASE_NOW + timedelta(seconds=20),
+        )
+        # Backdated revocation before countersignature refused
+        with self.assertRaises(ValueError):
+            dc.revoke_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req_c.request_id,
+                revoked_by_ref="provost-chen",
+                reason="Backdated revoke",
+                now=BASE_NOW + timedelta(seconds=19),
+            )
+        revoked_c = dc.revoke_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req_c.request_id,
+            revoked_by_ref="provost-chen",
+            reason="Discovered broken routing edge; revoking live grant",
+            now=BASE_NOW + timedelta(seconds=30),
+        )
+        self.assertEqual(revoked_c.state, "revoked")
+        self.assertEqual(revoked_c.second_actor_ref, "provost-chen")
+        self.assertEqual(revoked_c.revoked_by_ref, "provost-chen")
+        with self.assertRaises(PermissionError):
+            dc.authorize_structural_graph_edit(
+                self.conn,
+                tenant_id=T1,
+                request_id=req_c.request_id,
+                graph_id="graph-d7-live-revoke",
+                release_hash=HASH_B,
+                executed_by_ref="dean-rivera",
+                now=BASE_NOW + timedelta(seconds=35),
+            )
+
+    def test_d8_oracle_monotonic_retry_overflow_and_consume_false_executor(self):
+        # (1) Unauthorized actor with WRONG commitment gets PermissionError (no oracle!)
+        req = dc.initiate_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            graph_id="graph-d8-oracle",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Oracle elimination probe",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        wrong_digest = b"\x00" * 32
+        for bad_actor in ("r-okafor", "ops-lead", "former-dean", "dean-rivera"):
+            with self.subTest(bad_actor=bad_actor):
+                with self.assertRaises(PermissionError):
+                    dc.countersign_dual_control(
+                        self.conn,
+                        tenant_id=T1,
+                        request_id=req.request_id,
+                        expected_commitment=wrong_digest,
+                        second_actor_ref=bad_actor,
+                        reason="Probing commitment digest",
+                        now=BASE_NOW + timedelta(seconds=5),
+                    )
+
+        # (2) Idempotent retry MUST refuse now < countersigned_at / refused_at / revoked_at
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Countersigned at +30s",
+            now=BASE_NOW + timedelta(seconds=30),
+        )
+        with self.assertRaises(ValueError):
+            dc.countersign_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                expected_commitment=req.action_commitment,
+                second_actor_ref="provost-chen",
+                reason="Backdated idempotent retry at +20s",
+                now=BASE_NOW + timedelta(seconds=20),
+            )
+
+        req_r = dc.initiate_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            graph_id="graph-d8-ref-retry",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Refusal monotonic retry probe",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.refuse_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req_r.request_id,
+            refused_by_ref="provost-chen",
+            reason="Refused at +30s",
+            now=BASE_NOW + timedelta(seconds=30),
+        )
+        with self.assertRaises(ValueError):
+            dc.refuse_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req_r.request_id,
+                refused_by_ref="provost-chen",
+                reason="Backdated refusal retry at +20s",
+                now=BASE_NOW + timedelta(seconds=20),
+            )
+
+        req_v = dc.initiate_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            graph_id="graph-d8-rev-retry",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Revocation monotonic retry probe",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.revoke_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req_v.request_id,
+            revoked_by_ref="dean-rivera",
+            reason="Revoked at +30s",
+            now=BASE_NOW + timedelta(seconds=30),
+        )
+        with self.assertRaises(ValueError):
+            dc.revoke_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req_v.request_id,
+                revoked_by_ref="dean-rivera",
+                reason="Backdated revocation retry at +20s",
+                now=BASE_NOW + timedelta(seconds=20),
+            )
+
+        # (3) OverflowError from datetime.max + ttl_seconds mapped to ValueError
+        with self.assertRaises(ValueError):
+            dc.initiate_structural_graph_edit(
+                self.conn,
+                tenant_id=T1,
+                graph_id="graph-d8-overflow",
+                release_hash=HASH_A,
+                first_actor_ref="dean-rivera",
+                reason="Datetime overflow probe",
+                ttl_seconds=60,
+                now=datetime.max.replace(tzinfo=timezone.utc),
+            )
+
+        # (4) executed_by_ref validated even when consume=False on all four authorize_* doors
+        for bad_exec in ("", "   ", "\u200b", "has space"):
+            with self.subTest(bad_exec=repr(bad_exec)):
+                with self.assertRaises(ValueError):
+                    dc.authorize_over_cap_send(
+                        self.conn,
+                        tenant_id=T1,
+                        request_id=req.request_id,
+                        notice_id=NOTICE_1,
+                        recipient_count=200,
+                        artifact_hash=HASH_A,
+                        executed_by_ref=bad_exec,
+                        now=BASE_NOW + timedelta(seconds=35),
+                        consume=False,
+                    )
+                with self.assertRaises(ValueError):
+                    dc.authorize_structural_graph_edit(
+                        self.conn,
+                        tenant_id=T1,
+                        request_id=req.request_id,
+                        graph_id="graph-d8-oracle",
+                        release_hash=HASH_A,
+                        executed_by_ref=bad_exec,
+                        now=BASE_NOW + timedelta(seconds=35),
+                        consume=False,
+                    )
+                with self.assertRaises(ValueError):
+                    dc.authorize_bulk_person_export(
+                        self.conn,
+                        tenant_id=T1,
+                        request_id=req.request_id,
+                        export_scope="scope-d8",
+                        subject_count=50,
+                        query_hash=HASH_A,
+                        executed_by_ref=bad_exec,
+                        now=BASE_NOW + timedelta(seconds=35),
+                        consume=False,
+                    )
+                with self.assertRaises(ValueError):
+                    dc.authorize_privileged_capability_grant(
+                        self.conn,
+                        tenant_id=T1,
+                        request_id=req.request_id,
+                        grantee_ref="r-okafor",
+                        capability_name="approver",
+                        zone="zone-north",
+                        executed_by_ref=bad_exec,
+                        now=BASE_NOW + timedelta(seconds=35),
+                        consume=False,
+                    )
 
 
 if __name__ == "__main__":

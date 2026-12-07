@@ -282,12 +282,15 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 67,
-            f"the governed foreign-key count moved to {governed} (64 → 67 "
+            governed, 72,
+            f"the governed foreign-key count moved to {governed} (64 → 72 "
             "on 2026-12-07, for Phase 3 P0 two_human_dual_control (0153): "
-            "spine.dual_control_requests adds three tenancy-carrying edges, "
-            "each composite (tenant_id, …) into spine.operators(tenant_id, "
-            "handle) — first_actor_ref, second_actor_ref, and refused_by_ref; "
+            "spine.dual_control_requests adds eight tenancy-carrying edges, "
+            "four composite (tenant_id, …) into spine.operators(tenant_id, "
+            "handle) (first_actor_ref, second_actor_ref, refused_by_ref, "
+            "revoked_by_ref) and four composite (tenant_id, …) into "
+            "spine.operators(tenant_id, operator_id) (first_operator_id, "
+            "second_operator_id, refused_operator_id, revoked_operator_id); "
             "its tenant_id→tenants edge is the registry's own and is not "
             "counted here. Before: 61 → 64 "
             "on 2026-11-30, measured on base 16bb818c and again on "
@@ -468,13 +471,13 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 552,
+            len(triggers), 572,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(536 → 552 on 2026-12-07, for Phase 3 P0 two_human_dual_control "
-            "(0153): four FKs ×4 = +16 — dual_control_requests→tenants and "
-            "its three composite edges into spine.operators (first_actor_ref, "
-            "second_actor_ref, refused_by_ref), each RI ENABLE ALWAYS like "
-            "all. Before: 520 → 536 on 2026-12-01, measured on the merge of main "
+            "(536 → 572 on 2026-12-07, for Phase 3 P0 two_human_dual_control "
+            "(0153): nine FKs ×4 = +36 — dual_control_requests→tenants and "
+            "its eight composite edges into spine.operators (four handles + "
+            "four operator_ids for first, second, refused, revoked), each RI "
+            "ENABLE ALWAYS like all. Before: 520 → 536 on 2026-12-01, measured on the merge of main "
             "2045cc62 for issues #1041/#560's "
             "a_follow_up_names_the_seat_that_holds_it: four FKs ×4 = +16 — "
             "last_inch_holders→tenants and its three composite edges (the "

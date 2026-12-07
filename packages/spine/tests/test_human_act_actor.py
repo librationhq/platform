@@ -228,6 +228,12 @@ MIXED_ACTOR_LITERALS = frozenset({
     # 4b/4c re-seat with their producer and evidence. Both words now sit
     # in the refusing set (`fold.py`) and are named below by a witness
     # tooth one cannot grow.**
+    # Phase 3 [P0] dual_control.py (2026-12-07): two-human dual-control
+    # lifecycle acts (`initiated`, `countersigned`, `refused`, `revoked`) seal
+    # with the acting seat (`human`); single-use `consumed` seals `human` when
+    # executed by an active seat and `system_job` when executed by a worker
+    # (`dispatch-fence` / `export-worker`). Card-free under 0136's card_scope.
+    "access.holder_registered",
 })
 
 #: **`notify/lifecycle.py`'S LITERALS ARE DERIVED FROM `_ACTS` ITSELF, NEVER
@@ -425,6 +431,11 @@ HUMAN_ACTOR_SITES = {
     # seat handles from phone-PII false positives. The export's word is
     # HUMAN (`fold.py`), the member view MIXED (above).
     "access.py": (2, ("access.export_generated", "access.member_view")),
+    # Phase 3 [P0] dual_control.py (2026-12-07): ONE mention (`_HUMAN_ACTOR_TYPE`),
+    # sealing `access.holder_registered` (card-free under 0136's `card_scope`,
+    # MIXED above: human on initiate/countersign/refuse/revoke, human or
+    # system_job on consume).
+    "dual_control.py": (1, ("access.holder_registered",)),
     # `api/console_api.py` is ABSENT on purpose: its only mention is inside
     # a DOCSTRING, and an AST scan reads the docstring as one constant whose
     # value is the whole paragraph. Prose about a seal seals nothing.
