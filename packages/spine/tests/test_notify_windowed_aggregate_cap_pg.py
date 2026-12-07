@@ -1749,7 +1749,7 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
                 "(tenant_id, notice_id, recipient_ref, channel, endpoint, "
                 "state, receipt_ref, created_at, updated_at, accepted_at) "
                 "VALUES (%s, %s, %s, 'sms', %s, 'dispatched', %s, %s, %s, %s)",
-                (tid, n_old, "f3old-sms-000", "+1201" + "5550100",
+                (tid, n_old, "f3old-sms-000", "+12015550100",
                  "SM-f3-r2f2-000", old_ts, old_ts, old_ts),
             )
         try:
