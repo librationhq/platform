@@ -217,6 +217,19 @@ class HarmRiskPagingPgTest(unittest.TestCase):
             )
         self.assertIn("a_harm_risk_episode_is_kept", str(caught_reopen.exception))
 
+        # harm_risk_times_finite refuses infinity and BC timestamps
+        for bad_stamp in ("infinity", "0001-01-01 00:00:00+00 BC"):
+            with self.assertRaises(psycopg.errors.CheckViolation) as caught_ts:
+                app1.execute(
+                    "INSERT INTO spine.harm_risk_episodes ("
+                    "  tenant_id, signal_class, signal_kind, dedup_key, "
+                    "  opened_at, last_observed_at, observation_count, metrics"
+                    ") VALUES (%s, 'model', 'breaker_open', 'provider:bad-ts', "
+                    "%s, %s, 1, '{}'::jsonb)",
+                    (T1, bad_stamp, bad_stamp),
+                )
+            self.assertIn("harm_risk_times_finite", str(caught_ts.exception))
+
         # pages_subject_kind_check still refuses unlisted subject_kind
         with self.assertRaises(psycopg.errors.CheckViolation) as caught:
             app1.execute(
@@ -361,7 +374,6 @@ class HarmRiskPagingPgTest(unittest.TestCase):
     def test_04_notify_freeze_cap_and_dead_letter_anomalies_zero_pii(self):
         self._reset_global_signals()
         app1 = self._app_conn(T1)
-        now = self._db_now()
 
         # (a) Campus send freeze with PII-bearing free-text reason
         set_freeze(
@@ -380,6 +392,14 @@ class HarmRiskPagingPgTest(unittest.TestCase):
                 tenant_id=T1,
             )
         )
+        t_freeze = self._db_now()
+
+        # Brief freeze (< default 300s freeze_grace_seconds) MUST NOT page yet
+        brief = hrp.sweep_harm_risk_pages(app1, tenant_id=T1, now=t_freeze)
+        self.assertEqual(brief["harm_risk_pages"], 0, brief)
+
+        # Advance past default 5-minute freeze grace window (sustained freeze)
+        now = t_freeze + timedelta(minutes=6)
 
         # (b) Urgent notice blocked by blast_radius_cap (300 > 150)
         card = self._new_card(T1)
@@ -425,13 +445,13 @@ class HarmRiskPagingPgTest(unittest.TestCase):
                     "  tenant_id, side_effect_type, payload_ref, state, "
                     "  attempt_count, dead_lettered_at"
                     ") VALUES (%s, 'notice.dispatch', %s::jsonb, 'dead_letter', 5, %s)",
-                    (T1, json.dumps({"notice_id": dl_notice_id}), now - timedelta(seconds=20)),
+                    (T1, json.dumps({"notice_id": dl_notice_id}), t_freeze - timedelta(seconds=20)),
                 )
             cur.execute(
                 "INSERT INTO spine.delivery_projections ("
                 "  tenant_id, notice_id, recipient_ref, channel, state, updated_at"
                 ") VALUES (%s, %s, 'member-fictional-01', 'sms', 'failed', %s)",
-                (T1, notice_id, now - timedelta(seconds=15)),
+                (T1, notice_id, t_freeze - timedelta(seconds=15)),
             )
 
         res = hrp.sweep_harm_risk_pages(app1, tenant_id=T1, now=now)

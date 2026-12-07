@@ -745,7 +745,7 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
 
         # Distinct notify signal STILL pages immediately (not starved by breaker_open storm!)
         t_notify = NOW + timedelta(minutes=10)
-        db.tenant_freeze[T1] = (True, t_notify - timedelta(seconds=5))
+        db.tenant_freeze[T1] = (True, t_notify - timedelta(seconds=360))
         r_notify = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=t_notify, policy=policy)
         self.assertEqual(r_notify["harm_risk_pages"], 1, r_notify)
 
@@ -757,7 +757,7 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             for _ in range(6)
         ]
         db.outbox_stats[T2] = (5, 0, 0)
-        db.tenant_freeze[T2] = (True, NOW - timedelta(seconds=10))
+        db.tenant_freeze[T2] = (True, NOW - timedelta(seconds=360))
         db.cap_anomalies[T2] = (2, 0, 500)
 
         # T1 (passed as uppercase non-canonical UUID) MUST see ZERO pages!
@@ -1123,6 +1123,79 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
             )
         self.assertNotIn("unconfigured", report, report)
         self.assertEqual(report.get("harm_risk_pages"), 1, report)
+
+    def test_brief_campus_freeze_does_not_page_before_default_grace_window(self):
+        # Regression witness for F12/F14: a brief operator freeze (e.g. checking
+        # wording for < 5 minutes) MUST NOT mint a stale harm_risk_notify page
+        # that later fires on the wire after the freeze is lifted, whereas a
+        # prolonged freeze (>= 300s) and a missing global policy (0s, fail-closed)
+        # MUST still page automatically.
+        default_policy = hrp.HarmRiskPolicy()
+        self.assertEqual(default_policy.freeze_grace_seconds, 300)
+
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+        # Freeze thrown at NOW (0s elapsed) and checked at NOW + 60s (< 300s)
+        db.tenant_freeze[T1] = (True, NOW)
+        r_immediate = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=NOW)
+        self.assertEqual(r_immediate["harm_risk_pages"], 0, r_immediate)
+        self.assertEqual(db.pages, [])
+        self.assertEqual(db.episodes, [])
+
+        r_one_min = hrp.sweep_harm_risk_pages(
+            db, tenant_id=T1, now=NOW + timedelta(minutes=1)
+        )
+        self.assertEqual(r_one_min["harm_risk_pages"], 0, r_one_min)
+        self.assertEqual(db.pages, [])
+
+        # Freeze held past default 300s grace -> fires notify_send_freeze once!
+        r_prolonged = hrp.sweep_harm_risk_pages(
+            db, tenant_id=T1, now=NOW + timedelta(seconds=300)
+        )
+        self.assertEqual(r_prolonged["harm_risk_pages"], 1, r_prolonged)
+        self.assertEqual(len(db.pages), 1)
+        self.assertEqual(db.pages[0]["subject_kind"], hrp.NOTIFY_SUBJECT_KIND)
+
+        # Missing global_send_freeze policy STILL fails closed immediately (0s)!
+        db_missing = _InMemoryHarmRiskDB(session_tenant=T1)
+        del db_missing.send_policy["global_send_freeze"]
+        r_missing = hrp.sweep_harm_risk_pages(db_missing, tenant_id=T1, now=NOW)
+        self.assertEqual(r_missing["harm_risk_pages"], 1, r_missing)
+        self.assertEqual(db_missing.episodes[0]["dedup_key"], "freeze:global")
+        self.assertTrue(db_missing.episodes[0]["metrics"]["missing_policy"])
+
+    def test_detector_error_redacts_non_telemetry_exception_text_and_0153_isfinite(self):
+        # Arbitrary DB/runtime exceptions must never leak row data into
+        # detector_errors (type name only); TelemetryMalformedError fixed
+        # messages are preserved.
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+        with patch.object(
+            hrp,
+            "_collect_breaker_open",
+            side_effect=RuntimeError("DETAIL: student@example.edu +12015550171"),
+        ), patch.object(
+            hrp,
+            "_DETECTORS",
+            ((hrp.BREAKER_OPEN, hrp._collect_breaker_open),),
+        ):
+            res = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=NOW)
+        err_val = res["detector_errors"][hrp.BREAKER_OPEN]
+        self.assertEqual(err_val, "RuntimeError")
+        self.assertNotIn("student@example.edu", err_val)
+        self.assertNotIn("555", err_val)
+
+        # Confidence collapse SQL handles PostgreSQL NaN/Infinity real values
+        src = pathlib.Path(hrp.__file__).read_text(encoding="utf-8")
+        self.assertIn("confidence = 'NaN'::real", src)
+
+        # Migration 0153 enforces pg_catalog.isfinite and bounded timestamps
+        mig_path = (
+            pathlib.Path(hrp.__file__).resolve().parents[2]
+            / "db" / "migrations" / "0153_harm_risk_paging_triggers.sql"
+        )
+        mig_sql = mig_path.read_text(encoding="utf-8")
+        self.assertIn("harm_risk_times_finite", mig_sql)
+        self.assertIn("pg_catalog.isfinite(opened_at)", mig_sql)
+        self.assertIn("pg_catalog.isfinite(last_observed_at)", mig_sql)
 
 
 if __name__ == "__main__":

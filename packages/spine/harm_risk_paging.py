@@ -138,7 +138,7 @@ class HarmRiskPolicy:
     confidence_min_samples: int = 5
     confidence_floor: float = float(BUDGETS["min_confidence"])
     confidence_collapse_rate: float = 0.5
-    freeze_grace_seconds: int = 0
+    freeze_grace_seconds: int = 300
     cap_retry_threshold: int = 1
     dead_letter_window_seconds: int = 900
     dead_letter_threshold: int = 3
@@ -569,16 +569,23 @@ def _collect_model_confidence_collapse(
             "SELECT "
             "  count(*) AS total_runs, "
             "  count(*) FILTER ("
-            "    WHERE confidence IS NULL OR confidence < %(floor)s"
+            "    WHERE confidence IS NULL OR confidence = 'NaN'::real "
+            "       OR confidence < %(floor)s"
             "  ) AS low_conf_runs, "
             "  count(*) FILTER ("
             "    WHERE output->'abstained' = 'true'::jsonb"
             "  ) AS abstained_runs, "
             "  count(*) FILTER ("
-            "    WHERE confidence IS NULL OR confidence < %(floor)s "
+            "    WHERE confidence IS NULL OR confidence = 'NaN'::real "
+            "       OR confidence < %(floor)s "
             "       OR output->'abstained' = 'true'::jsonb"
             "  ) AS collapsed_runs, "
-            "  min(confidence) AS min_conf "
+            "  min(confidence) FILTER ("
+            "    WHERE confidence IS NOT NULL "
+            "      AND confidence <> 'NaN'::real "
+            "      AND confidence <> 'Infinity'::real "
+            "      AND confidence <> '-Infinity'::real"
+            "  ) AS min_conf "
             "FROM spine.ai_runs "
             "WHERE tenant_id = %(t)s "
             "  AND created_at >= %(since)s "
@@ -1004,7 +1011,11 @@ def sweep_harm_risk_pages(
                 signal_kind,
                 err_name,
             )
-            out["detector_errors"][signal_kind] = f"{err_name}: {exc}"
+            out["detector_errors"][signal_kind] = (
+                f"{err_name}: {exc}"
+                if isinstance(exc, TelemetryMalformedError)
+                else err_name
+            )
             continue
         succeeded_kinds.append(signal_kind)
         for sig in detected:

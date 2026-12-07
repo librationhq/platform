@@ -70,6 +70,22 @@ CREATE TABLE spine.harm_risk_episodes (
         last_observed_at >= opened_at
         AND (resolved_at IS NULL OR resolved_at >= opened_at)
         AND (paged_at IS NULL OR paged_at >= opened_at)),
+    -- two comparisons, never BETWEEN (test_hardener_names_its_catalogs);
+    -- finite + Python-representable bounds match 0142 so poisoned infinity
+    -- or BC stamps can never break sweep deserialization.
+    CONSTRAINT harm_risk_times_finite CHECK (
+        pg_catalog.isfinite(opened_at)
+        AND pg_catalog.isfinite(last_observed_at)
+        AND (resolved_at IS NULL OR pg_catalog.isfinite(resolved_at))
+        AND (paged_at IS NULL OR pg_catalog.isfinite(paged_at))
+        AND opened_at >= '2000-01-01Z'
+        AND opened_at < '2100-01-01Z'
+        AND last_observed_at >= '2000-01-01Z'
+        AND last_observed_at < '2100-01-01Z'
+        AND (resolved_at IS NULL
+             OR (resolved_at >= '2000-01-01Z' AND resolved_at < '2100-01-01Z'))
+        AND (paged_at IS NULL
+             OR (paged_at >= '2000-01-01Z' AND paged_at < '2100-01-01Z'))),
     CONSTRAINT harm_risk_page_and_paged_at_whole CHECK (
         (page_id IS NULL) = (paged_at IS NULL)),
     CONSTRAINT harm_risk_metrics_is_object CHECK (
