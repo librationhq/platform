@@ -1891,6 +1891,90 @@ class QuarantineW63Contract(unittest.TestCase):
             [("q", [q1_id, q2_id]), ("c", [c_low_in, c_high_in])],
             f"[P2-1b] INTRANS batch must pre-lock [Q1, Q2] ASC then [C_low, C_high] ASC: {in_locks}")
 
+        # (5) Mixed INTRANS batch: O1 (_w6_3_shield -> C_high, Q1) + O2 (queued
+        # anchored appeal -> R_low -> C_low < C_high) MUST acquire `T:appeal`
+        # advisory lock BEFORE staging_quarantine/spine.cards, then pre-lock
+        # `[C_low, C_high]` ASC `FOR NO KEY UPDATE` BEFORE landing Row 1.
+        r_low_id = "00000000-0000-4000-8000-000000000701"
+        mixed_rows = [
+            (str(uuid.uuid4()), {
+                "source_channel": "member_web",
+                "reporter_ref": "mix1@example.edu",
+                "verification_tier": "unverified",
+                "content_text": "Fictional mixed 1.",
+                "provenance": {"source": "member_web", "chain": "direct"},
+                damper._W6_3_SHIELD_KEY: {
+                    "implicated_refs": [], "any_elevated": False,
+                    "linked_card_ids": [c_high_in],
+                    "source_quarantine_ids": [q1_id]},
+            }, "normal", FIXED_NOW),
+            (str(uuid.uuid4()), {
+                "source_channel": "member_web",
+                "reporter_ref": "mix2@example.edu",
+                "verification_tier": "unverified",
+                "content_text": "Fictional mixed appeal.",
+                "provenance": {"source": "member_web", "chain": "direct"},
+                "appeal": {"where": "west hall", "when": "now",
+                           "report_id": r_low_id},
+            }, "tripwire_lexicon", FIXED_NOW),
+        ]
+        mix_events: list[tuple[str, object]] = []
+
+        def mixed_handler(sql, params):
+            low = sql.lower()
+            if "from spine.intake_overflow" in low and "for update skip locked" in low:
+                n = params[2] if isinstance(params, tuple) and len(params) == 3 else 1
+                batch = mixed_rows[:n]
+                del mixed_rows[:n]
+                return batch
+            if "pg_advisory_xact_lock" in low:
+                mix_events.append(("adv", params))
+                return [(None,)]
+            if "from spine.reports" in low and "report_id = any" in low:
+                return [(c_low_in,)]
+            if "from spine.staging_quarantine" in low and "for update" in low:
+                mix_events.append(("q", params[1]))
+                return [(1,)]
+            if "from spine.cards" in low and "for no key update" in low:
+                mix_events.append(("c_nku", (params or {}).get("card_ids", [])))
+                return [(c_low_in,), (c_high_in,)]
+            if "from spine.cards" in low and "for share" in low:
+                mix_events.append(("c_share", (params or {}).get("card_ids", [])))
+                return []
+            if low.strip().startswith("update spine.intake_overflow"):
+                return [(params[1],)]
+            return []
+
+        mconn = _IntransConn(mixed_handler, autocommit=False)
+        with (
+            mock.patch.object(
+                damper, "intake_report",
+                side_effect=lambda *a, **kw: (
+                    mix_events.append(("land_report", kw.get("content_text")))
+                    or {"card_id": str(uuid.uuid4()), "report_id": str(uuid.uuid4())}),
+            ),
+            mock.patch.object(
+                damper, "_open_queued_appeal",
+                side_effect=lambda *a, **kw: (
+                    mix_events.append(("land_appeal", None))
+                    or {"card_id": c_low_in, "appeal_id": str(uuid.uuid4())}),
+            ),
+        ):
+            drained_mix = damper.drain_overflow(
+                mconn, tenant_id=T1, source_channel="member_web", limit=10)
+        self.assertEqual(len(drained_mix), 2)
+        self.assertEqual(
+            mix_events[:4],
+            [("adv", (f"{T1}:appeal",)),
+             ("q", [q1_id]),
+             ("c_nku", [c_low_in, c_high_in]),
+             ("c_share", [c_high_in])],
+            f"mixed appeal+shield batch must lock T:appeal -> Q ASC -> [C_low, C_high] FOR NO KEY UPDATE before landing: {mix_events}")
+        self.assertLess(
+            mix_events.index(("c_nku", [c_low_in, c_high_in])),
+            mix_events.index(("land_report", "Fictional mixed 1.")),
+            f"batch FOR NO KEY UPDATE pre-lock must precede Row 1 landing: {mix_events}")
+
 
 if __name__ == "__main__":
     unittest.main()

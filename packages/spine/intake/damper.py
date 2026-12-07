@@ -1454,9 +1454,12 @@ def _drain_batch_in_tx(conn, *, tenant_id: str, source_channel: str,
             return []
         all_src_qids: set[str] = set()
         all_linked_cids: set[str] = set()
+        has_appeal = False
+        appeal_report_ids: set[str] = set()
         for _oid, raw_payload, _prio, _qat in rows:
-            if (isinstance(raw_payload, dict)
-                    and _W6_3_SHIELD_KEY in raw_payload):
+            if not isinstance(raw_payload, dict):
+                continue
+            if _W6_3_SHIELD_KEY in raw_payload:
                 meta = raw_payload.get(_W6_3_SHIELD_KEY)
                 all_src_qids.update(_extract_source_quarantine_ids(meta))
                 if isinstance(meta, dict):
@@ -1467,6 +1470,34 @@ def _drain_batch_in_tx(conn, *, tenant_id: str, source_channel: str,
                                 canon = _canonical_uuid(item)
                                 if canon is not None:
                                     all_linked_cids.add(canon)
+            if "appeal" in raw_payload:
+                has_appeal = True
+                said = raw_payload.get("appeal")
+                if isinstance(said, dict):
+                    raw_rid = said.get("report_id")
+                    if isinstance(raw_rid, str):
+                        canon = _canonical_uuid(raw_rid)
+                        if canon is not None:
+                            appeal_report_ids.add(canon)
+        if has_appeal:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT pg_catalog.pg_advisory_xact_lock("
+                    "pg_catalog.hashtext(%s))",
+                    (f"{tenant_id}:appeal",))
+        has_appeal_cards = False
+        if appeal_report_ids:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT card_id::text FROM spine.reports "
+                    "WHERE tenant_id = %s AND report_id = ANY (%s::uuid[])",
+                    (tenant_id, sorted(appeal_report_ids)))
+                for (cid,) in cur.fetchall():
+                    if isinstance(cid, str):
+                        canon = _canonical_uuid(cid)
+                        if canon is not None:
+                            all_linked_cids.add(canon)
+                            has_appeal_cards = True
         if all_src_qids:
             with conn.cursor() as cur:
                 cur.execute(
@@ -1478,9 +1509,20 @@ def _drain_batch_in_tx(conn, *, tenant_id: str, source_channel: str,
                     (tenant_id, sorted(all_src_qids)))
         if all_linked_cids:
             with conn.cursor() as cur:
-                cur.execute(
-                    _RECHECK_LINKED_CARDS_SQL,
-                    {"t": tenant_id, "card_ids": sorted(all_linked_cids)})
+                if has_appeal_cards:
+                    cur.execute(
+                        "SELECT c.card_id FROM spine.cards c "
+                        "WHERE c.tenant_id = %(t)s "
+                        "  AND c.card_id::text = ANY (%(card_ids)s::text[]) "
+                        "ORDER BY c.card_id "
+                        "FOR NO KEY UPDATE OF c",
+                        {"t": tenant_id,
+                         "card_ids": sorted(all_linked_cids)})
+                else:
+                    cur.execute(
+                        _RECHECK_LINKED_CARDS_SQL,
+                        {"t": tenant_id,
+                         "card_ids": sorted(all_linked_cids)})
                 cur.fetchall()
     drained = []
     for overflow_id, payload, priority, queued_at in rows:
