@@ -369,9 +369,8 @@ STEPS = {
         "words naming the place, addressed to the case's four people"),
     "test_14_the_operator_reads_her_queue_in_her_own_session": (
         "1.3", "report to proof: the approver's own session reads her queue "
-        "(GET /api/console/queue) and finds card A; #464's gap is only the "
-        "server's own refusal to assume the console's reader role, and any "
-        "other failure of the read fails the step"),
+        "(GET /api/console/queue) as spine_console_reader and finds card A "
+        "(#464)"),
     "test_15_a_stranger_cannot_reach_her_report": (
         "R1", "refusal: a stranger with no receipt, and with another "
         "campus's receipt over her report, gets the one refused page and "
@@ -1408,39 +1407,13 @@ class CompletionWalk(unittest.TestCase):
                          "the draft is not addressed to the people who use "
                          "the opener")
 
-    @unittest.expectedFailure
     def test_14_the_operator_reads_her_queue_in_her_own_session(self):
-        """EXPECTED_FAILURE: #464 the console's queue answers under the app login.
-        (#464: the app login is made the reduced reader's grantee, by a grant
-        in a new migration and the harness's login; the queue assumes that
-        reader at console/queue.py _assume_reader.)
-        EXPECTED_FAILURE_PATH: db/apply_harness.py
-        EXPECTED_FAILURE_PATH: packages/spine/console/queue.py
+        """#464: the console's queue answers under the app login (spine_app),
+        assuming the reduced reader role spine_console_reader via SET LOCAL ROLE.
         """
         card, = self.need("a_card")
-        refused = None
         with RolesSeen(case.QUEUE_VIEW) as seen:
-            try:
-                queue = self.seat(case.APPROVER).get("/api/console/queue")
-            except Exception as exc:  # noqa: BLE001 — only #464's is kept
-                # #464's gap is ONLY the database's refusal of the product's
-                # own statement `SET LOCAL ROLE spine_console_reader`, the
-                # reduced reader named by the walk from 0015 (never the
-                # product's constant); any other error is not the mark's
-                ran = [(q, e) for q, e in statements_refused(exc)]
-                owned = f"SET LOCAL ROLE {case.READER_ROLE}"
-                if not ran or any(
-                        not isinstance(e, psycopg.errors.InsufficientPrivilege)
-                        or " ".join(q.split()) != owned for q, e in ran):
-                    raise AssertionError(
-                        "the queue's read failed, and not on the database's "
-                        f"refusal of {owned!r}: " + "; ".join(
-                            f"{q!r}: {type(e).__name__}: {e}"
-                            for q, e in ran) or repr(exc)) from exc
-                refused = "; ".join(f"{q!r}: {type(e).__name__}: "
-                                    f"{str(e).strip()}" for q, e in ran)
-        self.promise("#464", refused is None,
-                     f"her queue was refused by the server: {refused}")
+            queue = self.seat(case.APPROVER).get("/api/console/queue")
         self.assertEqual(queue.status_code, 200, queue.text)
         # the queue's read was made AS the reduced reader: the role each
         # statement on the queue's view ran as, asked of the database in

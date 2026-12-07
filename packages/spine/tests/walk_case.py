@@ -541,27 +541,32 @@ BECOME = (
     "ORDER BY 1), "
     "ARRAY(SELECT b.rolname::text FROM pg_auth_members m JOIN pg_roles b ON "
     "b.oid = m.roleid WHERE m.member = r.oid ORDER BY 1), "
+    "ARRAY(SELECT b.rolname::text FROM pg_auth_members m JOIN pg_roles b ON "
+    "b.oid = m.roleid WHERE m.member = r.oid "
+    "AND (m.inherit_option OR m.admin_option) ORDER BY 1), "
     "ARRAY(SELECT n.nspname::text FROM pg_namespace n WHERE "
     "has_schema_privilege(r.oid, n.oid, 'CREATE') ORDER BY 1), "
     "has_database_privilege(r.oid, current_database(), 'CREATE'), "
     "(SELECT count(*) FROM pg_shdepend d WHERE d.refclassid = "
     "'pg_authid'::regclass AND d.refobjid = r.oid AND d.deptype = 'o')::int "
     "FROM pg_roles r WHERE r.rolname = %s")
-#: Exactly what 0116 (`db/migrations/0116_the_role_that_rls_binds.sql`)
-#: gives it, and the one thing the walk's fixture adds (LOGIN, as
+#: Exactly what 0116 (`db/migrations/0116_the_role_that_rls_binds.sql`) and
+#: 0153 (`db/migrations/0153_spine_app_can_assume_console_reader.sql`, #464)
+#: give it, and the one thing the walk's fixture adds (LOGIN, as
 #: `db/apply_harness.py:972` does): NOSUPERUSER, INHERIT (CREATE ROLE's
 #: default), NOCREATEROLE, NOCREATEDB, LOGIN (the fixture's), NOREPLICATION,
-#: NOBYPASSRLS; a member of NO role (0116's `GRANT spine_app TO
-#: CURRENT_USER` makes the owner a member of spine_app, never the reverse),
-#: so it can SET ROLE to none, superuser or not; USAGE and never CREATE on
-#: its schemas, so CREATE in no schema; no CREATE on the database; owner of
-#: nothing.
+#: NOBYPASSRLS; a direct SET-only member of `spine_console_reader` alone
+#: (`ADMIN FALSE, INHERIT FALSE, SET TRUE`), never any superuser/bypassing
+#: role, never `spine_console_owner`, and zero inherited or admin memberships;
+#: USAGE and never CREATE on its schemas, so CREATE in no schema; no CREATE on
+#: the database; owner of nothing.
 BECOME_EXPECTED = [False, True, False, False, True, False, False,
-                   [], [], [], [], False, 0]
+                   [READER_ROLE], [], [READER_ROLE], [], [], False, 0]
 BECOME_NAMES = ("superuser", "inherits", "creates roles", "creates databases",
                 "logs in", "replicates", "bypasses row security",
                 "roles it can become", "superuser or bypassing roles it can "
-                "become", "direct memberships", "schemas it can create in",
+                "become", "direct memberships",
+                "inherited or admin memberships", "schemas it can create in",
                 "creates in the database", "objects it owns")
 
 
