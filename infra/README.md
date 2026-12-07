@@ -234,10 +234,12 @@ Before an authorized release act, the host needs:
   options such as `keepalives*` or `tcp_user_timeout`) are intentionally
   refused rather than silently dropped. Before `execvp`, all ambient `PG*`
   variables are scrubbed fail-closed except strictly TLS-strengthening ambient
-  settings (`PGSSLMODE` in `{require, verify-ca, verify-full}`,
-  `PGSSLROOTCERT`, `PGCHANNELBINDING=require`, `PGREQUIREAUTH` in
-  `{scram-sha-256, gss, sspi}`, `PGSSLMINPROTOCOLVERSION` in
-  `{TLSv1.2, TLSv1.3}`) when omitted from the DSN.
+  settings (`PGSSLMODE` in `{require, verify-ca, verify-full}`, valid non-empty
+  `PGSSLROOTCERT`, `PGCHANNELBINDING=require`, comma-separated `PGREQUIREAUTH`
+  whose methods are all in `{scram-sha-256, gss, sspi}`, and
+  `PGSSLMINPROTOCOLVERSION` in `{TLSv1.2, TLSv1.3}`) when omitted from the DSN;
+  malformed or unrecognized ambient values on those five TLS variables fail
+  closed before connecting.
 - **The explicit release gate:** only for the authorized act, the runner
   requires `RUN_GATED_MIGRATE=I-AM-THE-GATED-RELEASE-STEP`. It is a separate
   release step, never an app or worker boot step; the word does not replace

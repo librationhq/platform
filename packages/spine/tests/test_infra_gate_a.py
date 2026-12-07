@@ -27,6 +27,7 @@ import ipaddress
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -447,7 +448,7 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
         # [P1-3] RFC 3986 query decoding preserves literal '+' verbatim (never unquote_plus).
         plus_env = self.migrate.dsn_env(
             'postgresql://owner@rds.example.edu/spine'
-            '?password=a+b%2Bc&application_name=rel+1%20gate&options=-c%20statement_timeout%3D5000+extra'
+            '?password=a+b%2Bc&application_name=rel+1%20gate&options=-c%20timezone%3DUTC+5'
         )
         self.assertEqual(
             plus_env,
@@ -457,8 +458,27 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
                 'PGDATABASE': 'spine',
                 'PGPASSWORD': 'a+b+c',
                 'PGAPPNAME': 'rel+1 gate',
-                'PGOPTIONS': '-c statement_timeout=5000+extra',
+                'PGOPTIONS': '-c timezone=UTC+5',
             },
+        )
+
+        # Valid ?host= (Unix socket dir + multi-host) and conninfo IPv6 zone host.
+        self.assertEqual(
+            self.migrate.dsn_env('postgresql://owner@/spine?host=/run/postgresql'),
+            {'PGUSER': 'owner', 'PGDATABASE': 'spine', 'PGHOST': '/run/postgresql'},
+        )
+        self.assertEqual(
+            self.migrate.dsn_env('postgresql://owner@/spine?host=h1.example.edu,h2.example.edu'),
+            {'PGUSER': 'owner', 'PGDATABASE': 'spine', 'PGHOST': 'h1.example.edu,h2.example.edu'},
+        )
+        self.assertEqual(
+            self.migrate.dsn_env('host=fe80::1%eth0 dbname=spine'),
+            {'PGHOST': 'fe80::1%eth0', 'PGDATABASE': 'spine'},
+        )
+        # Percent-encoded Unix domain socket in URI authority remains supported.
+        self.assertEqual(
+            self.migrate.dsn_env('postgresql://owner@%2Fvar%2Frun%2Fpostgresql/spine'),
+            {'PGUSER': 'owner', 'PGHOST': '/var/run/postgresql', 'PGDATABASE': 'spine'},
         )
 
         kv_env = self.migrate.dsn_env(
@@ -530,6 +550,43 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
             'postgresql://owner:topsecret%2@rds.example.edu/spine',
             'postgresql://owner:topsecret%@rds.example.edu/spine',
             'postgresql://owner:topsecret@rds.example.edu/spine?application_name=bad%ff',
+            # [P2-2] Lone surrogates rejected upfront across URI and conninfo.
+            'postgresql://owner:topsecret\udcff@rds.example.edu/spine',
+            'host=rds.example.edu dbname=spine\ud800',
+            # [P1-1] Duplicate/colliding keys and immediate validation before overwrites.
+            'postgresql://owner@rds.example.edu/spine?password=topsecret&password=other',
+            'postgresql://owner@rds.example.edu/spine?sslmode=verify-full&sslmode=disable',
+            'postgresql://owner@rds.example.edu/spine?port=5432&port=5432',
+            'postgresql://owner:topsecret%00@rds.example.edu/spine?password=clean',
+            'postgresql://owner@rds.example.edu/spine?host=evil.example.edu',
+            'postgresql://owner@rds.example.edu/spine?dbname=other',
+            'postgresql://owner:topsecret@rds.example.edu/spine?user=other',
+            'postgresql://owner:topsecret@rds.example.edu/spine?password=other',
+            'postgresql://owner@rds.example.edu:5432/spine?port=5433',
+            'postgresql://owner@:5432,h2.example.edu:5433/spine',
+            'postgresql://owner@rds.example.edu/%20%20%20?dbname=spine',
+            'host=rds.example.edu port=notaport port=5432 dbname=spine',
+            'host=rds.example.edu password=topsecret password=other dbname=spine',
+            'host=rds.example.edu password=topsecret\x00 password=clean dbname=spine',
+            # [P1-2] Strict RFC 3986 '@' and '=' matching PG18 libpq 180000.
+            'postgresql://user@evil.example.edu@rds.example.edu/spine',
+            'postgresql://owner:p@ss@rds.example.edu/spine',
+            'postgresql://owner@rds.example.edu/spine?options=-c%20search_path=evil',
+            'postgresql://owner@rds.example.edu/spine?sslmode=verify-full;dbname=other',
+            'postgresql://owner@rds.example.edu/spine?password=a=b=c',
+            # [P2-3] Strict ?host=, conninfo host=, and percent-decoded URI authority host validation.
+            'postgresql://owner@%5B%3A%3A1%5D/spine',
+            'postgresql://owner@h%5B1%5D.example.edu/spine',
+            'postgresql://owner@rds%3Aexample.edu/spine',
+            'postgresql://owner@rds%25example.edu/spine',
+            'postgresql://owner@/spine?host=h1.example.edu%2Cevil.example.edu',
+            'postgresql://owner@/spine?host=::1%25%2Cevil.example.edu',
+            'postgresql://owner@/spine?host=',
+            'postgresql://owner@/spine?host=rds.example.edu:5432',
+            'postgresql://owner@/spine?host=[::1]',
+            'host=fe80::1%bad!zone dbname=spine',
+            'host=rds.example.edu:5432 dbname=spine',
+            'host=[::1] dbname=spine',
             'postgresql://owner:topsecret@h/d#',
             'postgresql://owner:topsecret@h/d#fragment',
             'postgresql://owner:topsecret@h/d?sslmode',
@@ -672,7 +729,7 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
                 'PGSSLMODE': 'verify-full',
                 'PGSSLROOTCERT': '/etc/ssl/rds-ca.pem',
                 'PGCHANNELBINDING': 'require',
-                'PGREQUIREAUTH': 'scram-sha-256',
+                'PGREQUIREAUTH': 'scram-sha-256,gss',
                 'PGSSLMINPROTOCOLVERSION': 'TLSv1.3',
             }
             child_env = run_with_env({
@@ -696,6 +753,8 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
                 ('allow', 'TLSv1.1', 'password'),
                 ('prefer', 'TLSv1.1', 'md5'),
                 ('prefer', 'TLSv1', '!scram-sha-256'),
+                ('prefer', 'TLSv1.1', 'scram-sha-256,md5'),
+                ('prefer', 'TLSv1.1', 'oauth'),
             ):
                 with self.subTest(weak_sslmode=weak_mode, weak_tls=weak_tls, weak_auth=weak_auth):
                     weak_env = run_with_env({
@@ -712,6 +771,72 @@ class TestMigrateSafePsqlEnv(unittest.TestCase):
                     self.assertNotIn('PGSSLMINPROTOCOLVERSION', weak_env)
                     self.assertNotIn('PGREQUIREAUTH', weak_env)
                     self.assertNotIn('PGPASSFILE', weak_env)
+
+            # [P1-3] + [P2-1] Malformed/unrecognized ambient TLS settings MUST fail closed before execvp.
+            bad_ambient_cases = [
+                {'PGSSLMODE': 'VERIFY-FULL'},
+                {'PGSSLMODE': 'verify_full'},
+                {'PGSSLMODE': ' verify-full'},
+                {'PGCHANNELBINDING': 'REQUIRE'},
+                {'PGCHANNELBINDING': 'invalid'},
+                {'PGSSLMINPROTOCOLVERSION': 'tlsv1.3'},
+                {'PGSSLMINPROTOCOLVERSION': 'TLSv2.0'},
+                {'PGREQUIREAUTH': 'SCRAM-SHA-256'},
+                {'PGREQUIREAUTH': 'scram-sha-256,'},
+                {'PGREQUIREAUTH': ',scram-sha-256'},
+                {'PGREQUIREAUTH': 'scram-sha-256,,gss'},
+                {'PGREQUIREAUTH': 'scram-sha-256, gss'},
+                {'PGREQUIREAUTH': '!unknown'},
+                {'PGREQUIREAUTH': 'scram-sha-256,!md5'},
+                {'PGREQUIREAUTH': '!scram-sha-256,md5'},
+                {'PGREQUIREAUTH': 'scram-sha-256,scram-sha-256'},
+                {'PGREQUIREAUTH': '!none,!none'},
+                {'PGREQUIREAUTH': 'scram-sha-256,!scram-sha-256'},
+                {'PGSSLROOTCERT': '   '},
+                {'PGSSLROOTCERT': '/etc/ssl/ca.pem\n'},
+                {'PGSSLROOTCERT': '/etc/ssl/ca.pem\x1b'},
+                {'PGSSLROOTCERT': '/etc/ssl/ca\udcff.pem'},
+            ]
+            for bad_ambient in bad_ambient_cases:
+                with self.subTest(bad_ambient=bad_ambient):
+                    with (
+                        mock.patch.dict(
+                            os.environ,
+                            {
+                                'RUN_GATED_MIGRATE': 'I-AM-THE-GATED-RELEASE-STEP',
+                                'SPINE_MIGRATE_DATABASE_URL': dsn_no_ssl,
+                                **bad_ambient,
+                            },
+                            clear=True,
+                        ),
+                        mock.patch.object(sys, 'argv', ['migrate.py', str(mig_dir)]),
+                        mock.patch.object(os, 'execvp') as mock_exec,
+                    ):
+                        with self.assertRaises(ValueError):
+                            self.migrate.main()
+                        mock_exec.assert_not_called()
+
+            # CLI __main__ refusal on invalid ambient PGREQUIREAUTH exits 1 with
+            # empty stdout, static REFUSED stderr, and zero value echo.
+            cli_res = subprocess.run(
+                [sys.executable, '-I', '-B', str(INFRA / 'migrate.py'), str(mig_dir)],
+                env={
+                    'PATH': os.environ.get('PATH', os.defpath),
+                    'RUN_GATED_MIGRATE': 'I-AM-THE-GATED-RELEASE-STEP',
+                    'SPINE_MIGRATE_DATABASE_URL': dsn_no_ssl,
+                    'PGREQUIREAUTH': 'scram-sha-256,!md5',
+                },
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(cli_res.returncode, 1)
+            self.assertEqual(cli_res.stdout, '')
+            self.assertTrue(cli_res.stderr.startswith('migrate: REFUSED: '), cli_res.stderr)
+            self.assertNotIn('scram-sha-256', cli_res.stderr)
+            self.assertNotIn('!md5', cli_res.stderr)
+            self.assertNotIn('super_secret_pw', cli_res.stderr)
+            self.assertNotIn('Traceback', cli_res.stderr)
 
     def test_main_refuses_flag_injection_before_execvp(self):
         with tempfile.TemporaryDirectory() as tmp:
