@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import time
+import tracemalloc
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -524,6 +525,91 @@ class ScanHomePathE2(unittest.TestCase):
                 t4 = _cpu_time_min(scan.has_home_path, s4)
                 t64 = _cpu_time_min(scan.has_home_path, s64)
                 self.assertLess(t64, 0.5, f"{name} 64KB took {t64:.3f}s")
+                if t64 > 0.005:
+                    self.assertLess(
+                        t64 / max(t4, 0.0002), 32.0,
+                        f"{name} superlinear: 4KB={t4:.4f}s 64KB={t64:.4f}s",
+                    )
+
+    def test_r3_final_architecture_ram_saturation_and_edge_cases(self):
+        """Round 3 final architecture regressions: O(N) RAM, saturation immunity, and edge cases."""
+        u_path = "/".join(("", U, ACCT, "secret"))
+        decoy = (
+            "\x85\u200b\x07\x9ca\x1b[3\x1b[3\x1b[3\x1b[31m1m1m1m\x1b[0mx\x1b"
+            + (f"{BS * 4}x1b[31m{BS * 4}u200b%25255cx1b%25255b0m%252507%252585" * 10)
+        )
+        must_reject = (
+            # Worklist saturation immunity: deep payloads after kitchen-sink decoy prefix
+            ("sat_pct_zwsp_pct2f", decoy + f" %2%E2%80%8Bf{U}%2%E2%80%8Bf{ACCT}%2%E2%80%8Bfsecret"),
+            ("sat_esc_zwsp_surr", decoy + f" /{U[0]}{BS}udb40{BS}u200b{BS}udc01{U[1:]}/{ACCT}/secret"),
+            ("sat_pct_zwsp_surr", decoy + f" /{U[0]}{BS}udb40%E2%80%8B{BS}udc01{U[1:]}/{ACCT}/secret"),
+            ("sat_esc_bs_zwsp", decoy + f" {BS}x5c{BS}u200bu002f{U}/{ACCT}/secret"),
+            ("sat_ansi_pct_zwsp", f"foo\x1b[31m%2%E2%80%8Bf{U}/{ACCT}/secret"),
+            ("sat_ansi_esc_zwsp", f"foo\x1b[31m{BS}u00{BS}u200b2f{U}/{ACCT}/secret"),
+            # Stage 4 span-masking & adjacent boundary fail-closed checks
+            ("gha_dash_personal", f"{GHA_MAC}/-{u_path}"),
+            ("ciw_at_personal", f"{CI_WORK}@{u_path}"),
+            ("lib_under_personal", f"{LIB_MAC}/_{u_path}"),
+            ("ciw_drive_bs", f"{CI_WORK}C:{BS}{U}{BS}{ACCT}"),
+            ("gha_drive_rel", f"{GHA_MAC}/C:{U}/{ACCT}"),
+            ("lib_cr_plus_personal", f"{LIB_MAC}/a\r{u_path}"),
+            ("lib_plus_ansi_on_line", f"{LIB_MAC}/a \x1b[31mfoo"),
+            # Stage 1 & Stage 3 additional cross-platform cases
+            ("osc_tab", f"/{U[0]}\x1b]0;a\tb\x07{U[1:]}/{ACCT}/secret"),
+            ("dual_ansi_tab_csi", f"foo\x1b[31m/{U[0]}\x1b[31\tm{U[1:]}/{ACCT}/secret"),
+            ("dual_ansi_bel_csi", f"foo\x1b[31m/{U[0]}\x1b[31\x07m{U[1:]}/{ACCT}/secret"),
+            ("asym_csi_3deep", f"foo\x1b[31m/{U[0]}\x1b[3\x1b[3\x1b[31m1m1m{U[1:]}/{ACCT}/secret"),
+            ("file_localhost_tilde", f"{F}//localhost/{TILDE}{ACCT}/secret.txt"),
+            ("webdav_port", f"{BS * 2}fileserver@8080{BS}{U}{BS}{ACCT}{BS}secret"),
+            ("webdav_ssl_port", f"{BS * 2}fileserver@SSL@443{BS}{U}{BS}{ACCT}{BS}secret"),
+            ("colon_wsl_dollar", f"PATH=/bin://wsl$/Ubuntu/{H}/{ACCT}/bin"),
+            ("url_unc_wsl", f"https://example.com/a/{BS * 2}wsl.localhost{BS}Ubuntu{BS}{H}{BS}{ACCT}"),
+            ("url_root_unc", f"https://example.com/{BS * 2}server{BS}{U}{BS}{ACCT}"),
+            ("url_nt_unc", f"https://example.com/a/{BS * 2}?{BS}UNC{BS}server{BS}{U}{BS}{ACCT}"),
+            ("nel_sep_users", f"foo\x85{u_path}"),
+            ("cr_sep_users", f"foo\r{u_path}"),
+            ("bs_home_n_user", f"{BS}{H}{BS}nora{BS}secret"),
+            ("ansi_md_tilde", f"foo\x1b[31m{BS}{TILDE}{ACCT}/secret.txt"),
+        )
+        for label, sample in must_reject:
+            with self.subTest(reject=label):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.shown(sample, ""), "[redacted home-directory path]")
+
+        # Benign safe controls & shown() masking preservation
+        self.assertEqual(scan.shown(f"{CI_WORK}a-b/c_d/e@f", ""), "[ci-workspace]/a-b/c_d/e@f")
+        self.assertFalse(scan.has_home_path(f"{LIB_MAC}/stage-macos.sh\r"))
+        self.assertFalse(scan.has_home_path(f"/{H}{BS}r"))
+        self.assertFalse(scan.has_home_path(f"/{H}{BS}t"))
+
+        # Strict O(N) RAM (< 5 MB peak on 64KB & 200KB repeated CI tokens)
+        for name, unit, target in (
+            ("runner_space_64k", f"{GHA_MAC}/a ", 65536),
+            ("runner_space_200k", f"{GHA_MAC}/a ", 200000),
+            ("ciwork_at_200k", f"{CI_WORK}@", 200000),
+        ):
+            with self.subTest(ram=name):
+                s = unit * (target // len(unit)) + " %20"
+                tracemalloc.start()
+                scan.has_home_path(s)
+                _cur, peak = tracemalloc.get_traced_memory()
+                tracemalloc.stop()
+                self.assertLess(peak, 5 * 1024 * 1024, f"{name} peaked at {peak / (1024 * 1024):.2f}MB")
+
+        # Strict O(N) CPU on 4KB -> 64KB combined Stage 1 x Stage 2 kitchen-sink & flood probes
+        ks_prefix = f"\x85\u200b\x07\x9ca\x1b[3\x1b[3\x1b[3\x1b[31m1m1m1m/{U}\x1b[0mx\x1b"
+        ks_unit = f"{BS * 4}x1b[31m{BS * 4}u200b%25255cx1b%25255b0m%252507%252585"
+        for name, gen in (
+            ("kitchen_sink", lambda n: (ks_prefix + ks_unit * (n // len(ks_unit) + 1))[:n]),
+            ("bs_ansi_flood", lambda n: (f"\u200b\x1b[31m{BS}" * (n // 6 + 1))[:n]),
+            ("c_dot_ansi_flood", lambda n: ("\x1b[31m/c/./" * (n // 9 + 1))[:n]),
+            ("webdav_unc_flood", lambda n: f"{BS * 2}host" + ("@SSL" * (n // 4))),
+        ):
+            with self.subTest(perf=name):
+                s4, s64 = gen(4096), gen(65536)
+                t4 = _cpu_time_min(scan.has_home_path, s4)
+                t64 = _cpu_time_min(scan.has_home_path, s64)
+                self.assertLess(t64, 0.4, f"{name} 64KB took {t64:.3f}s")
                 if t64 > 0.005:
                     self.assertLess(
                         t64 / max(t4, 0.0002), 32.0,
