@@ -181,6 +181,11 @@ SEAT_ACT_LITERALS = frozenset({
     # list is the card's rows); the export, which carries the whole chain,
     # names the seat, as it names every seat's act.
     "access.door_answered",
+    # Phase 3 [P0] dual_control.py (2026-12-07): two-human dual-control
+    # authorization lifecycle acts (`initiated`, `countersigned`, `refused`,
+    # `revoked`, `consumed`), card-less under 0136's card_scope. Seat's own
+    # acts (or machine worker on consume); carries no member PII.
+    "access.holder_registered",
 })
 
 #: 0002's CHECK vocabulary for `spine.events.actor_type`, less the person:

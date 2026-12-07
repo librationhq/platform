@@ -1,0 +1,2663 @@
+"""Phase 3 [P0] Two-Human Dual Control for Gravest Powers — live PG18 integration tests.
+
+Exercises `packages.spine.dual_control` and migration `0153_two_human_dual_control.sql`
+on a live PostgreSQL 18 database as the runtime `spine_app` role (NOSUPERUSER,
+NOBYPASSRLS, FORCE RLS bound):
+
+  - All four gravest powers end-to-end (`over_cap_send`, `structural_graph_edit`,
+    `bulk_person_export`, `privileged_capability_grant`)
+  - Self-countersign rejection across direct, case, NFKC fullwidth, and
+    handle-vs-UUID evasions
+  - Unauthorized seat refusal (`on_call` only, zoned approver on campus-wide
+    power) and post-signing seat deactivation refusal
+  - Action commitment mismatch, parameter tampering, cross-power replay, and
+    single-use consumption replay refusal
+  - Explicit refusal by a second eligible human permanently closing the request
+  - Exact expiry boundary enforcement (both Python and DB trigger)
+  - Idempotent retry by the same second signer
+  - True concurrent second-signers AND concurrent consumers behind
+    `threading.Barrier(2)` across separate `spine_app` PG connections
+  - Cross-tenant isolation under `FORCE RLS` + `assert_session_tenant`
+  - DB-level immutability & trigger checks (direct `countersigned` INSERT
+    refused, DELETE/TRUNCATE refused under ordinary AND `replica` mode,
+    `SET search_path = pg_catalog, pg_temp` pinned on trigger function)
+"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
+import os
+import pathlib
+import shutil
+import sys
+import tempfile
+import threading
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine import dual_control as dc  # noqa: E402
+from packages.spine.notify.compose import record_approval  # noqa: E402
+from packages.spine.notify.dispatch import (  # noqa: E402
+    EpochStale,
+    claim_for_send,
+    current_epoch,
+    proceed_to_wire,
+    verify_hold_epoch,
+)
+from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.notify import freeze as freeze_mod  # noqa: E402
+from packages.spine.proof.export import (  # noqa: E402
+    export_bulk_with_dual_control,
+    export_card,
+    read_export,
+    write_export,
+)
+from packages.spine.proof.verify import verify_export  # noqa: E402
+from packages.spine.store.anchor import (  # noqa: E402
+    checkpoint_card,
+    checkpoint_tenant,
+    local_tsa_signer,
+)
+from packages.spine.store.fold import fold_staging  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402
+
+T1 = db_util.TENANT
+T2 = "00000000-0000-4000-8000-0000000000d2"
+T3 = "00000000-0000-4000-8000-0000000000d3"
+T3_RELEASE = "dc-proof-graph/v1"
+BASE_NOW = datetime(2026, 12, 7, 15, 0, 0, tzinfo=timezone.utc)
+
+HASH_A = hashlib.sha256(b"pg-artifact-alpha").digest()
+HASH_B = hashlib.sha256(b"pg-artifact-beta").digest()
+NOTICE_1 = "11111111-1111-4111-8111-111111111111"
+NOTICE_2 = "22222222-2222-4222-8222-222222222222"
+
+
+class DualControlPGTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.admin = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.admin.cursor() as cur:
+            # Seed a second and third campus-wide approver + an inactive approver on T1,
+            # plus a second synthetic tenant T2 with its own approvers.
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+                "password_hash, active) VALUES "
+                "(%s, 'provost-chen', 'Provost Chen', crypt('meridian-sandbox', gen_salt('bf')), true), "
+                "(%s, 'vp-safety', 'VP Safety', crypt('meridian-sandbox', gen_salt('bf')), true), "
+                "(%s, 'former-dean', 'Former Dean', crypt('meridian-sandbox', gen_salt('bf')), false) "
+                "ON CONFLICT (tenant_id, handle) DO NOTHING",
+                (T1, T1, T1),
+            )
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) VALUES "
+                "(%s, 'provost-chen', 'approver', NULL, 'test:p3-dual-control'), "
+                "(%s, 'vp-safety', 'approver', NULL, 'test:p3-dual-control'), "
+                "(%s, 'former-dean', 'approver', NULL, 'test:p3-dual-control') "
+                "ON CONFLICT DO NOTHING",
+                (T1, T1, T1),
+            )
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
+                "VALUES (%s, 'dual-control-rival', 'Dual Control Rival Campus', true) "
+                "ON CONFLICT (tenant_id) DO NOTHING",
+                (T2,),
+            )
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T2,))
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+                "password_hash, active) VALUES "
+                "(%s, 'rival-dean', 'Rival Dean', crypt('meridian-sandbox', gen_salt('bf')), true), "
+                "(%s, 'rival-provost', 'Rival Provost', crypt('meridian-sandbox', gen_salt('bf')), true) "
+                "ON CONFLICT (tenant_id, handle) DO NOTHING",
+                (T2, T2),
+            )
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) VALUES "
+                "(%s, 'rival-dean', 'approver', NULL, 'test:p3-dual-control'), "
+                "(%s, 'rival-provost', 'approver', NULL, 'test:p3-dual-control') "
+                "ON CONFLICT DO NOTHING",
+                (T2, T2),
+            )
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.admin.close()
+        db_util.stop_db()
+
+    def _app_conn(self, tenant_id: str | None = T1) -> psycopg.Connection:
+        """Open a real `spine_app` (NOSUPERUSER, NOBYPASSRLS) connection."""
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        with conn.cursor() as cur:
+            cur.execute("SET ROLE spine_app")
+            if tenant_id is not None:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+            else:
+                cur.execute("SELECT set_config('app.tenant_id', '', false)")
+        return conn
+
+    # ── 1. All four gravest powers under `spine_app` + FORCE RLS ────────
+
+    def test_all_four_gravest_powers_under_spine_app(self):
+        conn = self._app_conn(T1)
+
+        # (1) over_cap_send (campus-wide: dean-rivera + provost-chen)
+        req1 = dc.initiate_over_cap_send(
+            conn,
+            tenant_id=T1,
+            notice_id=NOTICE_1,
+            recipient_count=260,
+            artifact_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Over-cap campus heat advisory",
+            ttl_seconds=600,
+            now=BASE_NOW,
+            zone=None,
+        )
+        dc.countersign_dual_control(
+            conn,
+            tenant_id=T1,
+            request_id=req1.request_id,
+            expected_commitment=req1.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Verified audience count and notice wording",
+            now=BASE_NOW + timedelta(seconds=15),
+        )
+        # Tampered recipient count fails closed
+        with self.assertRaises(ValueError):
+            dc.authorize_over_cap_send(
+                conn,
+                tenant_id=T1,
+                request_id=req1.request_id,
+                notice_id=NOTICE_1,
+                recipient_count=261,
+                artifact_hash=HASH_A,
+                executed_by_ref="dispatch-worker",
+                now=BASE_NOW + timedelta(seconds=20),
+                zone=None,
+            )
+        consumed1 = dc.authorize_over_cap_send(
+            conn,
+            tenant_id=T1,
+            request_id=req1.request_id,
+            notice_id=NOTICE_1,
+            recipient_count=260,
+            artifact_hash=HASH_A,
+            executed_by_ref="dispatch-worker",
+            now=BASE_NOW + timedelta(seconds=25),
+            zone=None,
+        )
+        self.assertEqual(consumed1.state, "consumed")
+        # Single-use replay refused
+        with self.assertRaises(PermissionError):
+            dc.authorize_over_cap_send(
+                conn,
+                tenant_id=T1,
+                request_id=req1.request_id,
+                notice_id=NOTICE_1,
+                recipient_count=260,
+                artifact_hash=HASH_A,
+                executed_by_ref="dispatch-worker",
+                now=BASE_NOW + timedelta(seconds=30),
+                zone=None,
+            )
+
+        # (2) structural_graph_edit (campus-wide: dean-rivera + provost-chen)
+        req2 = dc.initiate_structural_graph_edit(
+            conn,
+            tenant_id=T1,
+            graph_id="meridian-graph-2026-12",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Add emergency shelter node and routing edges",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            conn,
+            tenant_id=T1,
+            request_id=req2.request_id,
+            expected_commitment=req2.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Verified structural diff",
+            now=BASE_NOW + timedelta(seconds=20),
+        )
+        consumed2 = dc.authorize_structural_graph_edit(
+            conn,
+            tenant_id=T1,
+            request_id=req2.request_id,
+            graph_id="meridian-graph-2026-12",
+            release_hash=HASH_A,
+            executed_by_ref="dean-rivera",
+            now=BASE_NOW + timedelta(seconds=30),
+        )
+        self.assertEqual(consumed2.state, "consumed")
+
+        # (3) bulk_person_export (campus-wide: dean-rivera + shield-officer)
+        req3 = dc.initiate_bulk_person_export(
+            conn,
+            tenant_id=T1,
+            export_scope="exit-portability-2026q4",
+            subject_count=510,
+            query_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Annual exit portability drill export",
+            ttl_seconds=900,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            conn,
+            tenant_id=T1,
+            request_id=req3.request_id,
+            expected_commitment=req3.action_commitment,
+            second_actor_ref="shield-officer",
+            reason="Verified reporter shield exclusion",
+            now=BASE_NOW + timedelta(seconds=20),
+        )
+        consumed3 = dc.authorize_bulk_person_export(
+            conn,
+            tenant_id=T1,
+            request_id=req3.request_id,
+            export_scope="exit-portability-2026q4",
+            subject_count=510,
+            query_hash=HASH_A,
+            executed_by_ref="export-worker",
+            now=BASE_NOW + timedelta(seconds=30),
+        )
+        self.assertEqual(consumed3.state, "consumed")
+
+        # (4) privileged_capability_grant (zone-north: ops-lead + dean-rivera)
+        req4 = dc.initiate_privileged_capability_grant(
+            conn,
+            tenant_id=T1,
+            grantee_ref="r-okafor",
+            capability_name="approver",
+            zone="zone-north",
+            first_actor_ref="ops-lead",
+            reason="Temporary break coverage in zone-north",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            conn,
+            tenant_id=T1,
+            request_id=req4.request_id,
+            expected_commitment=req4.action_commitment,
+            second_actor_ref="dean-rivera",
+            reason="Confirmed time-bounded delegation",
+            now=BASE_NOW + timedelta(seconds=20),
+        )
+        consumed4 = dc.authorize_privileged_capability_grant(
+            conn,
+            tenant_id=T1,
+            request_id=req4.request_id,
+            grantee_ref="r-okafor",
+            capability_name="approver",
+            zone="zone-north",
+            executed_by_ref="dean-rivera",
+            now=BASE_NOW + timedelta(seconds=30),
+        )
+        self.assertEqual(consumed4.state, "consumed")
+
+    # ── 2. Self-countersign evasions, unauthorized & inactive seats ─────
+
+    def test_self_countersign_unauthorized_and_deactivated_seats(self):
+        conn = self._app_conn(T1)
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT operator_id FROM spine.operators "
+                "WHERE tenant_id = %s AND handle = 'dean-rivera'",
+                (T1,),
+            )
+            dean_uuid = str(cur.fetchone()[0])
+
+        req = dc.initiate_structural_graph_edit(
+            conn,
+            tenant_id=T1,
+            graph_id="meridian-graph-self",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Self-countersign PG guard test",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        for trick in (
+            "dean-rivera",
+            "DEAN-RIVERA",
+            "\uff44\uff45\uff41\uff4e\uff0d\uff52\uff49\uff56\uff45\uff52\uff41",
+            dean_uuid,
+            dean_uuid.upper(),
+        ):
+            with self.subTest(trick=trick):
+                with self.assertRaises(PermissionError):
+                    dc.countersign_dual_control(
+                        conn,
+                        tenant_id=T1,
+                        request_id=req.request_id,
+                        expected_commitment=req.action_commitment,
+                        second_actor_ref=trick,
+                        reason="Self-sign attempt",
+                        now=BASE_NOW + timedelta(seconds=5),
+                    )
+
+        # Unauthorized seats refused
+        for bad_actor in ("r-okafor", "ops-lead", "former-dean"):
+            with self.subTest(bad_actor=bad_actor):
+                with self.assertRaises(PermissionError):
+                    dc.countersign_dual_control(
+                        conn,
+                        tenant_id=T1,
+                        request_id=req.request_id,
+                        expected_commitment=req.action_commitment,
+                        second_actor_ref=bad_actor,
+                        reason="Unauthorized actor attempt",
+                        now=BASE_NOW + timedelta(seconds=5),
+                    )
+
+        # Countersign lawfully, then deactivate second signer -> consume MUST refuse
+        dc.countersign_dual_control(
+            conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="vp-safety",
+            reason="Countersign before seat deactivation",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        try:
+            with self.admin.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.operators SET active = false "
+                    "WHERE tenant_id = %s AND handle = 'vp-safety'",
+                    (T1,),
+                )
+            with self.assertRaises(PermissionError):
+                dc.authorize_structural_graph_edit(
+                    conn,
+                    tenant_id=T1,
+                    request_id=req.request_id,
+                    graph_id="meridian-graph-self",
+                    release_hash=HASH_A,
+                    executed_by_ref="dean-rivera",
+                    now=BASE_NOW + timedelta(seconds=20),
+                )
+        finally:
+            with self.admin.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.operators SET active = true "
+                    "WHERE tenant_id = %s AND handle = 'vp-safety'",
+                    (T1,),
+                )
+
+    # ── 3. Explicit refusal & expiry ────────────────────────────────────
+
+    def test_explicit_refusal_and_expiry(self):
+        conn = self._app_conn(T1)
+        req = dc.initiate_bulk_person_export(
+            conn,
+            tenant_id=T1,
+            export_scope="refusal-probe-scope",
+            subject_count=300,
+            query_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Export request to be refused",
+            ttl_seconds=300,
+            now=BASE_NOW,
+        )
+        refused = dc.refuse_dual_control(
+            conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            refused_by_ref="shield-officer",
+            reason="Insufficient minimization for export scope",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        self.assertEqual(refused.state, "refused")
+        with self.assertRaises(PermissionError):
+            dc.countersign_dual_control(
+                conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                expected_commitment=req.action_commitment,
+                second_actor_ref="provost-chen",
+                reason="Attempting to override refusal",
+                now=BASE_NOW + timedelta(seconds=20),
+            )
+
+        # Expiry at exact boundary
+        exp_req = dc.initiate_structural_graph_edit(
+            conn,
+            tenant_id=T1,
+            graph_id="meridian-graph-expiry",
+            release_hash=HASH_B,
+            first_actor_ref="dean-rivera",
+            reason="Short TTL expiry check",
+            ttl_seconds=30,
+            now=BASE_NOW,
+        )
+        with self.assertRaises(PermissionError):
+            dc.countersign_dual_control(
+                conn,
+                tenant_id=T1,
+                request_id=exp_req.request_id,
+                expected_commitment=exp_req.action_commitment,
+                second_actor_ref="provost-chen",
+                reason="Arrived at exact expiry",
+                now=BASE_NOW + timedelta(seconds=30),
+            )
+
+    # ── 4. Concurrent second-signers & concurrent consumers (Barrier(2)) ─
+
+    def test_concurrent_second_signers_and_consumers_barrier_2(self):
+        conn_init = self._app_conn(T1)
+        req = dc.initiate_structural_graph_edit(
+            conn_init,
+            tenant_id=T1,
+            graph_id="meridian-graph-concurrent",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Live PG FOR UPDATE serialization check",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+
+        barrier = threading.Barrier(2)
+        results: list[tuple[str, str]] = []
+        res_lock = threading.Lock()
+
+        def race_countersign(actor: str) -> None:
+            c = psycopg.connect(db_util.DSN, autocommit=True)
+            try:
+                with c.cursor() as cur:
+                    cur.execute("SET ROLE spine_app")
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                barrier.wait()
+                try:
+                    out = dc.countersign_dual_control(
+                        c,
+                        tenant_id=T1,
+                        request_id=req.request_id,
+                        expected_commitment=req.action_commitment,
+                        second_actor_ref=actor,
+                        reason=f"Concurrent co-sign by {actor}",
+                        now=BASE_NOW + timedelta(seconds=10),
+                    )
+                    with res_lock:
+                        results.append((actor, f"ok:{out.second_actor_ref}"))
+                except Exception as exc:
+                    with res_lock:
+                        results.append((actor, f"err:{type(exc).__name__}"))
+            finally:
+                c.close()
+
+        t1 = threading.Thread(target=race_countersign, args=("provost-chen",))
+        t2 = threading.Thread(target=race_countersign, args=("vp-safety",))
+        t1.start()
+        t2.start()
+        t1.join(timeout=15)
+        t2.join(timeout=15)
+
+        oks = [r for r in results if r[1].startswith("ok:")]
+        errs = [r for r in results if r[1].startswith("err:")]
+        self.assertEqual(len(oks), 1, f"Expected strictly 1 countersigner winner: {results}")
+        self.assertEqual(len(errs), 1, f"Expected strictly 1 refusal: {results}")
+        winner = oks[0][0]
+
+        # Idempotent retry by the winning second signer succeeds cleanly
+        retried = dc.countersign_dual_control(
+            conn_init,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref=winner,
+            reason="Idempotent retry after network timeout",
+            now=BASE_NOW + timedelta(seconds=12),
+        )
+        self.assertEqual(retried.second_actor_ref, winner)
+
+        # Now race two concurrent consumers on the same countersigned request
+        c_barrier = threading.Barrier(2)
+        c_results: list[str] = []
+
+        def race_consume(tag: str) -> None:
+            c = psycopg.connect(db_util.DSN, autocommit=True)
+            try:
+                with c.cursor() as cur:
+                    cur.execute("SET ROLE spine_app")
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                c_barrier.wait()
+                try:
+                    dc.authorize_structural_graph_edit(
+                        c,
+                        tenant_id=T1,
+                        request_id=req.request_id,
+                        graph_id="meridian-graph-concurrent",
+                        release_hash=HASH_A,
+                        executed_by_ref=tag,
+                        now=BASE_NOW + timedelta(seconds=20),
+                    )
+                    with res_lock:
+                        c_results.append("ok")
+                except PermissionError:
+                    with res_lock:
+                        c_results.append("refused")
+            finally:
+                c.close()
+
+        tc1 = threading.Thread(target=race_consume, args=("worker-a",))
+        tc2 = threading.Thread(target=race_consume, args=("worker-b",))
+        tc1.start()
+        tc2.start()
+        tc1.join(timeout=15)
+        tc2.join(timeout=15)
+        self.assertEqual(sorted(c_results), ["ok", "refused"])
+
+    # ── 5. Cross-tenant FORCE RLS isolation ─────────────────────────────
+
+    def test_cross_tenant_force_rls_isolation(self):
+        conn_t1 = self._app_conn(T1)
+        conn_t2 = self._app_conn(T2)
+
+        req = dc.initiate_structural_graph_edit(
+            conn_t1,
+            tenant_id=T1,
+            graph_id="meridian-graph-rls",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Tenant T1 private dual-control request",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+
+        # Under spine_app with app.tenant_id = T2, T1's row is invisible (0 rows)
+        with conn_t2.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM spine.dual_control_requests "
+                "WHERE request_id = %s",
+                (req.request_id,),
+            )
+            self.assertEqual(cur.fetchone()[0], 0)
+
+        # Passing T1 on a T2 session fails assert_session_tenant
+        with self.assertRaises(ValueError):
+            dc.countersign_dual_control(
+                conn_t2,
+                tenant_id=T1,
+                request_id=req.request_id,
+                expected_commitment=req.action_commitment,
+                second_actor_ref="rival-dean",
+                reason="Cross-tenant session attack",
+                now=BASE_NOW + timedelta(seconds=5),
+            )
+
+        # Passing T2 with T1's request_id sees nothing and fails closed
+        with self.assertRaises(ValueError):
+            dc.countersign_dual_control(
+                conn_t2,
+                tenant_id=T2,
+                request_id=req.request_id,
+                expected_commitment=req.action_commitment,
+                second_actor_ref="rival-dean",
+                reason="Cross-tenant id probe",
+                now=BASE_NOW + timedelta(seconds=5),
+            )
+
+    # ── 6. DB-level trigger, search_path pin, and replica-mode refusal ──
+
+    def test_db_trigger_search_path_and_immutability_under_replica(self):
+        with self.admin.cursor() as cur:
+            cur.execute(
+                "SELECT proconfig FROM pg_catalog.pg_proc p "
+                "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
+                "WHERE n.nspname = 'spine' AND p.proname = 'a_dual_control_request_is_kept'"
+            )
+            proconfig = cur.fetchone()[0]
+            self.assertIn("search_path=pg_catalog, pg_temp", proconfig)
+
+        # Direct INSERT in countersigned state is refused by trigger
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+                    cur.execute(
+                        "INSERT INTO spine.dual_control_requests ("
+                        "tenant_id, power_kind, target_ref, action_commitment, "
+                        "action_payload, state, first_actor_ref, first_operator_id, "
+                        "reason, created_at, ttl_seconds, expires_at, "
+                        "second_actor_ref, second_operator_id, second_reason, countersigned_at"
+                        ") SELECT %s, 'structural_graph_edit', 'forged', %s, '{}'::jsonb, "
+                        "'countersigned', 'dean-rivera', o1.operator_id, 'forged', %s, 60, %s, "
+                        "'provost-chen', o2.operator_id, 'forged', %s "
+                        "FROM spine.operators o1, spine.operators o2 "
+                        "WHERE o1.tenant_id = %s AND o1.handle = 'dean-rivera' "
+                        "AND o2.tenant_id = %s AND o2.handle = 'provost-chen'",
+                        (T1, HASH_A, BASE_NOW, BASE_NOW + timedelta(seconds=60), BASE_NOW, T1, T1),
+                    )
+                self.assertIn("a_dual_control_request_is_kept", str(caught.exception))
+            c.rollback()
+
+        # DELETE and TRUNCATE refused even under session_replication_role = replica
+        conn = self._app_conn(T1)
+        req = dc.initiate_structural_graph_edit(
+            conn,
+            tenant_id=T1,
+            graph_id="meridian-graph-immut",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Immutability trigger witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        for sql_stmt in (
+            f"DELETE FROM spine.dual_control_requests WHERE request_id = '{req.request_id}'",
+            "TRUNCATE spine.dual_control_requests",
+            f"UPDATE spine.dual_control_requests SET target_ref = 'tampered' WHERE request_id = '{req.request_id}'",
+        ):
+            with psycopg.connect(db_util.DSN) as c:
+                with c.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                    cur.execute("SET LOCAL session_replication_role = 'replica'")
+                    with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+                        cur.execute(sql_stmt)
+                    self.assertIn("a_dual_control_request_is_kept", str(caught.exception))
+                c.rollback()
+
+    # ── 7. Surgical cure PG18 witnesses (zone binding, causal clocks, DB CHECKs) ─
+
+    def test_zone_binding_causal_ordering_and_db_checks_under_spine_app(self):
+        conn = self._app_conn(T1)
+
+        # P0 #1 & R2-P0-2: zone-north vs campus-wide None commitments differ
+        # on privileged_capability_grant; over_cap_send rejects non-None zone
+        req_z = dc.initiate_privileged_capability_grant(
+            conn,
+            tenant_id=T1,
+            grantee_ref="r-okafor",
+            capability_name="approver",
+            zone="zone-north",
+            first_actor_ref="ops-lead",
+            reason="Zone-north capability grant advisory",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        t_none, p_none = dc.build_privileged_capability_grant_payload(
+            grantee_ref="r-okafor",
+            capability_name="approver",
+            zone=None,
+        )
+        c_none = dc.compute_action_commitment(
+            tenant_id=T1,
+            power_kind="privileged_capability_grant",
+            target_ref=t_none,
+            action_payload=p_none,
+            zone=None,
+        )
+        self.assertNotEqual(req_z.action_commitment, c_none)
+        with self.assertRaises(ValueError):
+            dc.countersign_dual_control(
+                conn,
+                tenant_id=T1,
+                request_id=req_z.request_id,
+                expected_commitment=c_none,
+                second_actor_ref="dean-rivera",
+                reason="Cross-zone commitment mismatch",
+                now=BASE_NOW + timedelta(seconds=10),
+            )
+
+        # P0 #1 DB CHECK: campus-wide power with non-NULL zone refused by CHECK
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+                    cur.execute(
+                        "INSERT INTO spine.dual_control_requests ("
+                        "tenant_id, power_kind, target_ref, action_commitment, "
+                        "action_payload, zone, state, first_actor_ref, first_operator_id, "
+                        "reason, created_at, ttl_seconds, expires_at"
+                        ") SELECT %s, 'structural_graph_edit', 'zoned-graph', %s, '{}'::jsonb, "
+                        "'zone-north', 'pending', 'dean-rivera', o.operator_id, 'bad zone', "
+                        "%s, 60, %s FROM spine.operators o "
+                        "WHERE o.tenant_id = %s AND o.handle = 'dean-rivera'",
+                        (T1, HASH_A, BASE_NOW, BASE_NOW + timedelta(seconds=60), T1),
+                    )
+                self.assertIn("dual_control_campus_wide_has_no_zone", str(caught.exception))
+            c.rollback()
+
+        # P0 #2: causal timestamp ordering on countersign, refuse, and consume
+        req_c = dc.initiate_structural_graph_edit(
+            conn,
+            tenant_id=T1,
+            graph_id="meridian-graph-causal-pg",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="PG causal ordering witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        with self.assertRaises(ValueError):
+            dc.countersign_dual_control(
+                conn,
+                tenant_id=T1,
+                request_id=req_c.request_id,
+                expected_commitment=req_c.action_commitment,
+                second_actor_ref="provost-chen",
+                reason="Backdated countersign",
+                now=BASE_NOW - timedelta(seconds=1),
+            )
+        with self.assertRaises(ValueError):
+            dc.refuse_dual_control(
+                conn,
+                tenant_id=T1,
+                request_id=req_c.request_id,
+                refused_by_ref="provost-chen",
+                reason="Backdated refusal",
+                now=BASE_NOW - timedelta(seconds=1),
+            )
+        dc.countersign_dual_control(
+            conn,
+            tenant_id=T1,
+            request_id=req_c.request_id,
+            expected_commitment=req_c.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Lawful co-sign at +30s",
+            now=BASE_NOW + timedelta(seconds=30),
+        )
+        with self.assertRaises(ValueError):
+            dc.authorize_structural_graph_edit(
+                conn,
+                tenant_id=T1,
+                request_id=req_c.request_id,
+                graph_id="meridian-graph-causal-pg",
+                release_hash=HASH_A,
+                executed_by_ref="dean-rivera",
+                now=BASE_NOW + timedelta(seconds=29),
+            )
+        # DB trigger directly refuses backdated consumed_at < countersigned_at
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+                    cur.execute(
+                        "UPDATE spine.dual_control_requests "
+                        "SET state = 'consumed', consumed_at = %s, consumed_by_ref = 'dean-rivera' "
+                        "WHERE tenant_id = %s AND request_id = %s",
+                        (BASE_NOW + timedelta(seconds=29), T1, req_c.request_id),
+                    )
+                self.assertIn("a_dual_control_request_is_kept", str(caught.exception))
+            c.rollback()
+
+        # DB CHECK directly refuses expires_at != created_at + ttl_seconds * 1s
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+                    cur.execute(
+                        "INSERT INTO spine.dual_control_requests ("
+                        "tenant_id, power_kind, target_ref, action_commitment, "
+                        "action_payload, state, first_actor_ref, first_operator_id, "
+                        "reason, created_at, ttl_seconds, expires_at"
+                        ") SELECT %s, 'structural_graph_edit', 'bad-exp', %s, '{}'::jsonb, "
+                        "'pending', 'dean-rivera', o.operator_id, 'inflated expiry', "
+                        "%s, 60, %s FROM spine.operators o "
+                        "WHERE o.tenant_id = %s AND o.handle = 'dean-rivera'",
+                        (T1, HASH_A, BASE_NOW, BASE_NOW + timedelta(seconds=120), T1),
+                    )
+                self.assertIn("dual_control_expiry_after_creation", str(caught.exception))
+            c.rollback()
+
+    # ── 8. Round 2 Hardening PG18 Witnesses (D1–D8) ─────────────────────
+
+    def test_pg_d1_is_visible_text_check_refuses_invisible_and_bidi_text(self):
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "SELECT operator_id FROM spine.operators "
+                "WHERE tenant_id = %s AND handle = 'dean-rivera'",
+                (T1,),
+            )
+            dean_id = str(cur.fetchone()[0])
+
+        # Direct SQL INSERT with zero-width space or bidi override refused by spine.is_visible_text CHECK
+        for bad_reason in ("\u200b", "approved \u202e reversed", "\u3000"):
+            with self.subTest(bad_reason=repr(bad_reason)):
+                with psycopg.connect(db_util.DSN) as c:
+                    with c.cursor() as cur:
+                        cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                        with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+                            cur.execute(
+                                "INSERT INTO spine.dual_control_requests ("
+                                "tenant_id, power_kind, target_ref, action_commitment, "
+                                "action_payload, state, first_actor_ref, first_operator_id, "
+                                "reason, created_at, ttl_seconds, expires_at"
+                                ") VALUES (%s, 'structural_graph_edit', 'vis-probe', %s, '{}'::jsonb, "
+                                "'pending', 'dean-rivera', %s, %s, %s, 60, %s)",
+                                (T1, HASH_A, dean_id, bad_reason, BASE_NOW, BASE_NOW + timedelta(seconds=60)),
+                            )
+                        self.assertIn("dual_control_reason_present", str(caught.exception))
+                    c.rollback()
+
+        for bad_target in ("\u200b", "target\u202erev"):
+            with self.subTest(bad_target=repr(bad_target)):
+                with psycopg.connect(db_util.DSN) as c:
+                    with c.cursor() as cur:
+                        cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                        with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+                            cur.execute(
+                                "INSERT INTO spine.dual_control_requests ("
+                                "tenant_id, power_kind, target_ref, action_commitment, "
+                                "action_payload, state, first_actor_ref, first_operator_id, "
+                                "reason, created_at, ttl_seconds, expires_at"
+                                ") VALUES (%s, 'structural_graph_edit', %s, %s, '{}'::jsonb, "
+                                "'pending', 'dean-rivera', %s, 'valid reason', %s, 60, %s)",
+                                (T1, bad_target, HASH_A, dean_id, BASE_NOW, BASE_NOW + timedelta(seconds=60)),
+                            )
+                        self.assertIn("dual_control_target_ref_present", str(caught.exception))
+                    c.rollback()
+
+    def test_pg_d2_connection_contract_refuses_repeatable_read_and_autocommit_false(self):
+        conn = self._app_conn(T1)
+        req = dc.initiate_structural_graph_edit(
+            conn,
+            tenant_id=T1,
+            graph_id="meridian-graph-pg-d2",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="PG connection contract witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Valid countersign for PG D2",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+
+        # PG_D2A: REPEATABLE READ refused (prevents stale snapshot consumption after deactivation)
+        rr_conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(rr_conn.close)
+        with rr_conn.cursor() as cur:
+            cur.execute("SET ROLE spine_app")
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute("SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+            dc.authorize_structural_graph_edit(
+                rr_conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                graph_id="meridian-graph-pg-d2",
+                release_hash=HASH_A,
+                executed_by_ref="dean-rivera",
+                now=BASE_NOW + timedelta(seconds=20),
+            )
+
+        # PG_D2B: autocommit=False refused (prevents caller rollback-replay of single-use consumption)
+        non_ac = psycopg.connect(db_util.DSN, autocommit=False)
+        self.addCleanup(non_ac.close)
+        with non_ac.cursor() as cur:
+            cur.execute("SET ROLE spine_app")
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        non_ac.commit()
+        with self.assertRaisesRegex(ValueError, "autocommit"):
+            dc.authorize_structural_graph_edit(
+                non_ac,
+                tenant_id=T1,
+                request_id=req.request_id,
+                graph_id="meridian-graph-pg-d2",
+                release_hash=HASH_A,
+                executed_by_ref="dean-rivera",
+                now=BASE_NOW + timedelta(seconds=20),
+            )
+
+        # Also refused inside an open `with conn.transaction():` block (INTRANS)
+        with conn.transaction():
+            with self.assertRaisesRegex(ValueError, "no transaction open"):
+                dc.authorize_structural_graph_edit(
+                    conn,
+                    tenant_id=T1,
+                    request_id=req.request_id,
+                    graph_id="meridian-graph-pg-d2",
+                    release_hash=HASH_A,
+                    executed_by_ref="dean-rivera",
+                    now=BASE_NOW + timedelta(seconds=20),
+                )
+
+    def test_pg_d3_operator_id_fk_and_handle_mismatch_refused_under_spine_app(self):
+        conn = self._app_conn(T1)
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT handle, operator_id FROM spine.operators "
+                "WHERE tenant_id = %s AND handle IN ('dean-rivera', 'provost-chen')",
+                (T1,),
+            )
+            ids = {h: str(oid) for h, oid in cur.fetchall()}
+
+        # 1. Forged operator UUID (does not exist in spine.operators) refused under spine_app
+        #    (BEFORE trigger spine.a_dual_control_request_is_kept fires ahead of the composite FK)
+        forged_uuid = "99999999-9999-4999-8999-999999999991"
+        with conn.cursor() as cur:
+            with self.assertRaises(
+                (psycopg.errors.ForeignKeyViolation, psycopg.errors.CheckViolation)
+            ) as caught:
+                cur.execute(
+                    "INSERT INTO spine.dual_control_requests ("
+                    "tenant_id, power_kind, target_ref, action_commitment, "
+                    "action_payload, state, first_actor_ref, first_operator_id, "
+                    "reason, created_at, ttl_seconds, expires_at"
+                    ") VALUES (%s, 'structural_graph_edit', 'forged-op-fk', %s, '{}'::jsonb, "
+                    "'pending', 'dean-rivera', %s, 'forged operator uuid', %s, 60, %s)",
+                    (T1, HASH_A, forged_uuid, BASE_NOW, BASE_NOW + timedelta(seconds=60)),
+                )
+            msg = str(caught.exception)
+            self.assertTrue(
+                "dual_control_first_operator_seat" in msg
+                or "first_operator_id does not match first_actor_ref" in msg,
+                msg,
+            )
+
+        # 2. Swapped (handle, operator_id) pair (both valid in spine.operators, but mismatched) refused by trigger!
+        with conn.cursor() as cur:
+            with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+                cur.execute(
+                    "INSERT INTO spine.dual_control_requests ("
+                    "tenant_id, power_kind, target_ref, action_commitment, "
+                    "action_payload, state, first_actor_ref, first_operator_id, "
+                    "reason, created_at, ttl_seconds, expires_at"
+                    ") VALUES (%s, 'structural_graph_edit', 'swapped-op-pair', %s, '{}'::jsonb, "
+                    "'pending', 'dean-rivera', %s, 'mismatched pair', %s, 60, %s)",
+                    (T1, HASH_A, ids["provost-chen"], BASE_NOW, BASE_NOW + timedelta(seconds=60)),
+                )
+            self.assertIn("first_operator_id does not match first_actor_ref", str(caught.exception))
+
+    def test_pg_d4_proof_sealing_export_verify_and_live_dispatch_freeze_doors(self):
+        def _restore_admin_tenant():
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        self.addCleanup(_restore_admin_tenant)
+
+        # Isolated synthetic campus T3 for full proof chain -> checkpoint_tenant -> export -> verify
+        with self.admin.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
+                "VALUES (%s, 'dc-proof-campus', 'Dual Control Proof Campus', true) "
+                "ON CONFLICT (tenant_id) DO NOTHING",
+                (T3,),
+            )
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+            cur.execute("SELECT release_id FROM spine.ontology_types WHERE kind = 'edge' LIMIT 1")
+            ontology = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, ratified_at, note) "
+                "VALUES (%s, 'graph', 'test (dc-d4)', '2026-12-07', 'dc proof campus') "
+                "ON CONFLICT (release_id) DO NOTHING",
+                (T3_RELEASE,),
+            )
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, ontology_release, compiled_from) "
+                "VALUES (%s, %s, %s, '{\"source\":\"synthetic\",\"ingestion_run\":\"dc-d4\"}') "
+                "ON CONFLICT DO NOTHING",
+                (T3, T3_RELEASE, ontology),
+            )
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, ontology_release, "
+                "node_id, node_type, label, epistemic_class, provenance) "
+                "VALUES (%s, %s, %s, 'space-dc-big', 'space', 'Big Hall', 'asserted_fact', "
+                "'{\"source_document\":\"plan.pdf\"}') ON CONFLICT DO NOTHING",
+                (T3, T3_RELEASE, ontology),
+            )
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash, active) VALUES "
+                "(%s, 'dc-dean', 'DC Dean', crypt('meridian-sandbox', gen_salt('bf')), true), "
+                "(%s, 'dc-provost', 'DC Provost', crypt('meridian-sandbox', gen_salt('bf')), true), "
+                "(%s, 'dc-shield', 'DC Shield', crypt('meridian-sandbox', gen_salt('bf')), true) "
+                "ON CONFLICT (tenant_id, handle) DO NOTHING",
+                (T3, T3, T3),
+            )
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) VALUES "
+                "(%s, 'dc-dean', 'approver', NULL, 'test:dc-d4'), "
+                "(%s, 'dc-provost', 'approver', NULL, 'test:dc-d4'), "
+                "(%s, 'dc-shield', 'shield_officer', NULL, 'test:dc-d4') "
+                "ON CONFLICT DO NOTHING",
+                (T3, T3, T3),
+            )
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'triaged') RETURNING card_id",
+                (T3,),
+            )
+            card_id = str(cur.fetchone()[0])
+            for i in range(155):
+                cur.execute(
+                    "INSERT INTO spine.memberships (tenant_id, member_ref, entity_ref, relation, "
+                    "valid_from, source, as_of, mirrored_at) VALUES "
+                    "(%s, %s, 'space-dc-big', 'residence', %s, "
+                    "'sis.housing', now() - interval '1 hour', now() - interval '1 minute')",
+                    (
+                        T3,
+                        f"dc-big-{card_id[:8]}-{i:03d}",
+                        BASE_NOW - timedelta(days=30),
+                    ),
+                )
+
+        # (1) Live Dispatch Over-Cap Door (>150 recipients)
+        drafted = assess_and_draft(
+            self.admin,
+            tenant_id=T3,
+            card_id=card_id,
+            entities=["space-dc-big"],
+            owner_ref="dc-dean",
+            now=BASE_NOW,
+        )
+        record_approval(
+            self.admin,
+            tenant_id=T3,
+            notice_id=drafted["notice_id"],
+            approver_ref="dc-dean",
+            reason="Over-cap campus heat advisory for Big Hall",
+        )
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+            cur.execute(
+                "SELECT a.rendering_hash FROM spine.notices n "
+                "JOIN spine.approvals a ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+                "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                (T3, drafted["notice_id"]),
+            )
+            rendering_hash = bytes(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, payload_ref) "
+                "VALUES (%s, 'notice.dispatch', %s) RETURNING outbox_id",
+                (T3, json.dumps({"notice_id": drafted["notice_id"]})),
+            )
+            outbox_id = str(cur.fetchone()[0])
+
+        # Without dual control, dispatch refuses over-cap (>150)
+        with self.assertRaises(EpochStale):
+            claim_for_send(
+                self.admin,
+                tenant_id=T3,
+                outbox_id=outbox_id,
+                claimant="w-dc-overcap",
+                lease_seconds=60,
+            )
+
+        # With countersigned over_cap_send dual control, dispatch claims AND wires AND consumes
+        app_t3 = self._app_conn(T3)
+        dc_overcap = dc.initiate_over_cap_send(
+            app_t3,
+            tenant_id=T3,
+            notice_id=drafted["notice_id"],
+            recipient_count=155,
+            artifact_hash=rendering_hash,
+            first_actor_ref="dc-dean",
+            reason="Over-cap dispatch dual-control initiation",
+            ttl_seconds=600,
+            now=BASE_NOW,
+            zone=None,
+        )
+        dc.countersign_dual_control(
+            app_t3,
+            tenant_id=T3,
+            request_id=dc_overcap.request_id,
+            expected_commitment=dc_overcap.action_commitment,
+            second_actor_ref="dc-provost",
+            reason="Confirmed 155 recipients and rendering hash",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        claim_for_send(
+            self.admin,
+            tenant_id=T3,
+            outbox_id=outbox_id,
+            claimant="w-dc-overcap",
+            lease_seconds=60,
+            dual_control_request_id=dc_overcap.request_id,
+            dual_control_now=BASE_NOW + timedelta(seconds=15),
+        )
+        proceed_to_wire(
+            self.admin,
+            tenant_id=T3,
+            outbox_id=outbox_id,
+            claimant="w-dc-overcap",
+            dual_control_request_id=dc_overcap.request_id,
+            dual_control_now=BASE_NOW + timedelta(seconds=20),
+        )
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+            cur.execute("SELECT state FROM spine.outbox WHERE outbox_id = %s", (outbox_id,))
+            self.assertEqual(cur.fetchone()[0], "executed")
+            cur.execute(
+                "SELECT state, consumed_by_ref FROM spine.dual_control_requests WHERE request_id = %s",
+                (dc_overcap.request_id,),
+            )
+            self.assertEqual(cur.fetchone(), ("consumed", "w-dc-overcap"))
+
+        # Also exercise verify_hold_epoch for an over-cap notice in dispatching state
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+            cur.execute(
+                "UPDATE spine.notices SET state = 'dispatching' "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (T3, drafted["notice_id"]),
+            )
+        # Same-notice already-consumed grant pinned on the executed outbox row
+        # succeeds while signers are active and TTL is live!
+        verify_hold_epoch(
+            self.admin,
+            tenant_id=T3,
+            notice_id=drafted["notice_id"],
+            dual_control_now=BASE_NOW + timedelta(seconds=25),
+        )
+        # Fresh countersigned grant for hold release is CONSUMED on first release
+        # (R2-P1-7: no infinite unconsumed replay!)
+        dc_hold = dc.initiate_over_cap_send(
+            app_t3,
+            tenant_id=T3,
+            notice_id=drafted["notice_id"],
+            recipient_count=155,
+            artifact_hash=rendering_hash,
+            first_actor_ref="dc-dean",
+            reason="Over-cap hold release dual-control initiation",
+            ttl_seconds=600,
+            now=BASE_NOW,
+            zone=None,
+        )
+        dc.countersign_dual_control(
+            app_t3,
+            tenant_id=T3,
+            request_id=dc_hold.request_id,
+            expected_commitment=dc_hold.action_commitment,
+            second_actor_ref="dc-provost",
+            reason="Confirmed hold release for 155 recipients",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        verify_hold_epoch(
+            self.admin,
+            tenant_id=T3,
+            notice_id=drafted["notice_id"],
+            dual_control_request_id=dc_hold.request_id,
+            dual_control_now=BASE_NOW + timedelta(seconds=25),
+        )
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+            cur.execute(
+                "SELECT state FROM spine.dual_control_requests WHERE request_id = %s",
+                (dc_hold.request_id,),
+            )
+            self.assertEqual(cur.fetchone()[0], "consumed")
+            # R2-P1-7: Deactivating a signer causes even same-notice consumed
+            # hold verification to fail closed with EpochStale!
+            cur.execute(
+                "UPDATE spine.operators SET active = false "
+                "WHERE tenant_id = %s AND handle = 'dc-provost'",
+                (T3,),
+            )
+        try:
+            with self.assertRaises(EpochStale):
+                verify_hold_epoch(
+                    self.admin,
+                    tenant_id=T3,
+                    notice_id=drafted["notice_id"],
+                    dual_control_request_id=dc_hold.request_id,
+                    dual_control_now=BASE_NOW + timedelta(seconds=26),
+                )
+        finally:
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+                cur.execute(
+                    "UPDATE spine.operators SET active = true "
+                    "WHERE tenant_id = %s AND handle = 'dc-provost'",
+                    (T3,),
+                )
+
+        # (2) Live Freeze Door: throw global freeze, lift via platform-role dual-control `lift_global_freeze`
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+            cur.execute(
+                "SELECT COALESCE((SELECT (value->>'frozen')::boolean "
+                "FROM spine.send_policy WHERE policy_key = 'global_send_freeze'), false)"
+            )
+            was_frozen = cur.fetchone()[0]
+        if not was_frozen:
+            freeze_mod.set_freeze(
+                self.admin,
+                actor_ref="dc-dean",
+                reason="Test throw before dual-control lift",
+                frozen=True,
+                tenant_id=None,
+            )
+        try:
+            frz_req = freeze_mod.initiate_global_freeze_change(
+                self.admin,
+                tenant_id=T3,
+                frozen=False,
+                first_actor_ref="dc-dean",
+                reason="Verified platform clear; request global freeze lift",
+                ttl_seconds=600,
+                now=BASE_NOW,
+            )
+            with self.assertRaises(PermissionError):
+                freeze_mod.lift_global_freeze(
+                    self.admin,
+                    tenant_id=T3,
+                    request_id=frz_req.request_id,
+                    actor_ref="dc-dean",
+                    reason="Premature un-countersigned lift",
+                    now=BASE_NOW + timedelta(seconds=5),
+                )
+            dc.countersign_dual_control(
+                app_t3,
+                tenant_id=T3,
+                request_id=frz_req.request_id,
+                expected_commitment=frz_req.action_commitment,
+                second_actor_ref="dc-provost",
+                reason="Confirmed safe to lift global freeze",
+                now=BASE_NOW + timedelta(seconds=10),
+            )
+            lifted = freeze_mod.lift_global_freeze(
+                self.admin,
+                tenant_id=T3,
+                request_id=frz_req.request_id,
+                actor_ref="dc-dean",
+                reason="Lifting global freeze under two-human dual control",
+                now=BASE_NOW + timedelta(seconds=15),
+            )
+            self.assertEqual(lifted.state, "consumed")
+            with self.admin.cursor() as cur:
+                cur.execute(
+                    "SELECT (value->>'frozen')::boolean FROM spine.send_policy "
+                    "WHERE policy_key = 'global_send_freeze'"
+                )
+                self.assertFalse(cur.fetchone()[0])
+        finally:
+            with self.admin.cursor() as cur:
+                cur.execute(
+                    "SELECT (value->>'frozen')::boolean FROM spine.send_policy "
+                    "WHERE policy_key = 'global_send_freeze'"
+                )
+                if cur.fetchone()[0]:
+                    freeze_mod.set_freeze(
+                        self.admin,
+                        actor_ref="dc-dean",
+                        reason="Test cleanup lift",
+                        frozen=False,
+                        tenant_id=None,
+                    )
+
+        # Also stage a `refused` and a `revoked` lifecycle act on T3 so ALL FIVE
+        # acts (`initiated`, `countersigned`, `refused`, `revoked`, `consumed`)
+        # are folded, checkpointed, exported, and verified!
+        ref_req = dc.initiate_structural_graph_edit(
+            app_t3,
+            tenant_id=T3,
+            graph_id="dc-d4-refused-graph",
+            release_hash=HASH_B,
+            first_actor_ref="dc-dean",
+            reason="Refusal proof seal witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.refuse_dual_control(
+            app_t3,
+            tenant_id=T3,
+            request_id=ref_req.request_id,
+            refused_by_ref="dc-provost",
+            reason="Refused for proof seal witness",
+            now=BASE_NOW + timedelta(seconds=5),
+        )
+        rev_req = dc.initiate_structural_graph_edit(
+            app_t3,
+            tenant_id=T3,
+            graph_id="dc-d4-revoked-graph",
+            release_hash=HASH_B,
+            first_actor_ref="dc-dean",
+            reason="Revocation proof seal witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.revoke_dual_control(
+            app_t3,
+            tenant_id=T3,
+            request_id=rev_req.request_id,
+            revoked_by_ref="dc-dean",
+            reason="Revoked request for proof seal witness",
+            now=BASE_NOW + timedelta(seconds=30),
+        )
+
+        # (3) Atomic Proof Sealing -> Fold -> Checkpoint -> Bulk Export Door -> Verify
+        bulk_req = dc.initiate_bulk_person_export(
+            app_t3,
+            tenant_id=T3,
+            export_scope=f"card:{card_id}",
+            subject_count=155,
+            query_hash=HASH_A,
+            first_actor_ref="dc-dean",
+            reason="Dual-control bulk proof export witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            app_t3,
+            tenant_id=T3,
+            request_id=bulk_req.request_id,
+            expected_commitment=bulk_req.action_commitment,
+            second_actor_ref="dc-shield",
+            reason="Shield officer verified proof export scope",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        # Fold all staged events (card + dual-control lifecycle events) into spine.events
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+        fold_res = fold_staging(self.admin, tenant_id=T3)
+        self.assertEqual(fold_res["quarantined"], 0, f"Dual-control events quarantined: {fold_res}")
+        self.assertGreaterEqual(fold_res["sealed"], 8)
+
+        tsa_dir = tempfile.mkdtemp(prefix="libration-dc-tsa-")
+        self.addCleanup(shutil.rmtree, tsa_dir, True)
+        _generate_local_tsa(tsa_dir)
+        with open(os.path.join(tsa_dir, "ca.crt"), "rb") as f:
+            trusted_ca = f.read()
+        signer = local_tsa_signer(tsa_dir)
+        checkpoint_card(self.admin, tenant_id=T3, card_id=card_id, sign=signer)
+        checkpoint_tenant(self.admin, tenant_id=T3, sign=signer)
+
+        # R2-P0-4: Raw export_card MUST refuse BOTH the 155-recipient bulk card
+        # AND a small sibling card in the same tenant (cross-card bulk bypass)!
+        with self.assertRaises(PermissionError):
+            export_card(self.admin, tenant_id=T3, card_id=card_id)
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'triaged') RETURNING card_id",
+                (T3,),
+            )
+            small_sibling_card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                "VALUES (%s, %s, 'notice.drafted', %s::jsonb)",
+                (T3, small_sibling_card, json.dumps({"notice_id": NOTICE_2, "audience_idx": 0})),
+            )
+        self.assertEqual(fold_staging(self.admin, tenant_id=T3)["quarantined"], 0)
+        checkpoint_card(self.admin, tenant_id=T3, card_id=small_sibling_card, sign=signer)
+        checkpoint_tenant(self.admin, tenant_id=T3, sign=signer)
+        with self.assertRaises(PermissionError):
+            export_card(self.admin, tenant_id=T3, card_id=small_sibling_card)
+        sib_under_req = dc.initiate_bulk_person_export(
+            app_t3,
+            tenant_id=T3,
+            export_scope=f"card:{small_sibling_card}",
+            subject_count=5,
+            query_hash=HASH_A,
+            first_actor_ref="dc-dean",
+            reason="Cross-card under-declared bulk export PG18 witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            app_t3,
+            tenant_id=T3,
+            request_id=sib_under_req.request_id,
+            expected_commitment=sib_under_req.action_commitment,
+            second_actor_ref="dc-shield",
+            reason="Co-sign cross-card under-declared PG18 witness",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        with self.assertRaises(ValueError):
+            export_bulk_with_dual_control(
+                self.admin,
+                tenant_id=T3,
+                card_id=small_sibling_card,
+                request_id=sib_under_req.request_id,
+                export_scope=f"card:{small_sibling_card}",
+                subject_count=5,
+                query_hash=HASH_A,
+                executed_by_ref="dc-export-worker",
+                now=BASE_NOW + timedelta(seconds=20),
+            )
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+            cur.execute(
+                "SELECT state FROM spine.dual_control_requests WHERE request_id = %s",
+                (sib_under_req.request_id,),
+            )
+            self.assertEqual(cur.fetchone()[0], "countersigned")
+            cur.execute(
+                "SELECT count(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s AND payload->>'request_id' = %s AND payload->>'act' = 'consumed'",
+                (T3, sib_under_req.request_id),
+            )
+            self.assertEqual(cur.fetchone()[0], 0)
+
+        # R2-P0-4: Under-declared subject_count=1 MUST fail closed AND roll back
+        # consumption + event_staging on live PG18; cross-card scope also refused!
+        under_req = dc.initiate_bulk_person_export(
+            app_t3,
+            tenant_id=T3,
+            export_scope=f"card:{card_id}",
+            subject_count=1,
+            query_hash=HASH_A,
+            first_actor_ref="dc-dean",
+            reason="Under-declared subject_count PG18 witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            app_t3,
+            tenant_id=T3,
+            request_id=under_req.request_id,
+            expected_commitment=under_req.action_commitment,
+            second_actor_ref="dc-shield",
+            reason="Co-sign under-declared PG18 witness",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        with self.assertRaises(ValueError):
+            export_bulk_with_dual_control(
+                self.admin,
+                tenant_id=T3,
+                card_id=card_id,
+                request_id=under_req.request_id,
+                export_scope=f"card:{card_id}",
+                subject_count=1,
+                query_hash=HASH_A,
+                executed_by_ref="dc-export-worker",
+                now=BASE_NOW + timedelta(seconds=20),
+            )
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+            cur.execute(
+                "SELECT state FROM spine.dual_control_requests WHERE request_id = %s",
+                (under_req.request_id,),
+            )
+            self.assertEqual(cur.fetchone()[0], "countersigned")
+            cur.execute(
+                "SELECT count(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s AND payload->>'request_id' = %s AND payload->>'act' = 'consumed'",
+                (T3, under_req.request_id),
+            )
+            self.assertEqual(cur.fetchone()[0], 0)
+        with self.assertRaises(ValueError):
+            export_bulk_with_dual_control(
+                self.admin,
+                tenant_id=T3,
+                card_id=NOTICE_1,
+                request_id=bulk_req.request_id,
+                export_scope=f"card:{card_id}",
+                subject_count=155,
+                query_hash=HASH_A,
+                executed_by_ref="dc-export-worker",
+                now=BASE_NOW + timedelta(seconds=20),
+            )
+
+        # Export through the dual-control bulk export door (consumes bulk_req!)
+        exported = export_bulk_with_dual_control(
+            self.admin,
+            tenant_id=T3,
+            card_id=card_id,
+            request_id=bulk_req.request_id,
+            export_scope=f"card:{card_id}",
+            subject_count=155,
+            query_hash=HASH_A,
+            executed_by_ref="dc-export-worker",
+            now=BASE_NOW + timedelta(seconds=25),
+        )
+        # Re-fold & re-checkpoint the newly staged `consumed` event too, then verify
+        # through a second countersigned bulk export grant!
+        self.assertEqual(fold_staging(self.admin, tenant_id=T3)["quarantined"], 0)
+        checkpoint_tenant(self.admin, tenant_id=T3, sign=signer)
+        bulk_req2 = dc.initiate_bulk_person_export(
+            app_t3,
+            tenant_id=T3,
+            export_scope=f"card:{card_id}",
+            subject_count=200,
+            query_hash=HASH_B,
+            first_actor_ref="dc-dean",
+            reason="Post-fold bulk proof verification export",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            app_t3,
+            tenant_id=T3,
+            request_id=bulk_req2.request_id,
+            expected_commitment=bulk_req2.action_commitment,
+            second_actor_ref="dc-shield",
+            reason="Shield co-sign for post-fold proof export",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        full_export = export_bulk_with_dual_control(
+            self.admin,
+            tenant_id=T3,
+            card_id=card_id,
+            request_id=bulk_req2.request_id,
+            export_scope=f"card:{card_id}",
+            subject_count=200,
+            query_hash=HASH_B,
+            executed_by_ref="dc-export-worker",
+            now=BASE_NOW + timedelta(seconds=30),
+        )
+
+        out_dir = tempfile.mkdtemp(prefix="libration-dc-export-")
+        self.addCleanup(shutil.rmtree, out_dir, True)
+        path = os.path.join(out_dir, "dc_proof.json")
+        write_export(path, full_export)
+        verdict = verify_export(read_export(path), trusted_ca_pem=trusted_ca)
+        self.assertTrue(verdict.ok, f"Sealed dual-control proof export failed verify: {verdict.detail}")
+
+        dc_events = [
+            e for e in full_export["events"]
+            if e["literal"] == dc.DUAL_CONTROL_EVENT_LITERAL
+            and isinstance(e["payload"], dict)
+            and e["payload"].get("scope") == "dual_control"
+        ]
+        acts = {e["payload"]["act"] for e in dc_events}
+        self.assertEqual(
+            acts,
+            {"initiated", "countersigned", "refused", "revoked", "consumed"},
+        )
+        self.assertIsNotNone(exported["checkpoints"])
+
+    def test_pg_d5_d6_d7_d8_hardening_witnesses(self):
+        conn = self._app_conn(T1)
+
+        # D5: self-grant, ghost/inactive grantee, zoned shield_officer, target_ref collision
+        with self.assertRaises(PermissionError):
+            dc.initiate_privileged_capability_grant(
+                conn,
+                tenant_id=T1,
+                grantee_ref="dean-rivera",
+                capability_name="approver",
+                zone=None,
+                first_actor_ref="dean-rivera",
+                reason="PG self-grant attempt",
+                ttl_seconds=600,
+                now=BASE_NOW,
+            )
+        for bad_grantee in ("ghost-seat-pg", "former-dean"):
+            with self.assertRaises(PermissionError):
+                dc.initiate_privileged_capability_grant(
+                    conn,
+                    tenant_id=T1,
+                    grantee_ref=bad_grantee,
+                    capability_name="approver",
+                    zone="zone-north",
+                    first_actor_ref="ops-lead",
+                    reason="PG ghost/inactive grantee",
+                    ttl_seconds=600,
+                    now=BASE_NOW,
+                )
+        with self.assertRaises(ValueError):
+            dc.initiate_privileged_capability_grant(
+                conn,
+                tenant_id=T1,
+                grantee_ref="r-okafor",
+                capability_name="shield_officer",
+                zone="zone-north",
+                first_actor_ref="ops-lead",
+                reason="PG zoned shield_officer breach",
+                ttl_seconds=600,
+                now=BASE_NOW,
+            )
+
+        # D6: float rejected; exact nested JSONB round-trip preserves commitment on PG18
+        with self.assertRaises(ValueError):
+            dc.initiate_dual_control(
+                conn,
+                tenant_id=T1,
+                power_kind=dc.POWER_STRUCTURAL_GRAPH_EDIT,
+                target_ref="pg-float-reject",
+                action_payload={"threshold": 1.0},
+                first_actor_ref="dean-rivera",
+                reason="PG float rejection",
+                ttl_seconds=600,
+                now=BASE_NOW,
+            )
+        exact_payload = {
+            "graph_id": "pg-jsonb-exact",
+            "counts": [0, 1, -42, 1000000],
+            "flags": {"a": True, "b": False, "c": None},
+            "decimal_str": "1.50",
+        }
+        req_json = dc.initiate_dual_control(
+            conn,
+            tenant_id=T1,
+            power_kind=dc.POWER_STRUCTURAL_GRAPH_EDIT,
+            target_ref="pg-jsonb-exact",
+            action_payload=exact_payload,
+            first_actor_ref="dean-rivera",
+            reason="PG JSONB exact round-trip",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        recomputed = dc.compute_action_commitment(
+            tenant_id=T1,
+            power_kind=dc.POWER_STRUCTURAL_GRAPH_EDIT,
+            target_ref="pg-jsonb-exact",
+            action_payload=dict(req_json.action_payload),
+        )
+        self.assertEqual(req_json.action_commitment, recomputed)
+
+        # D7: revoke live countersigned grant + DB trigger freezes terminal 'revoked'
+        req_rev = dc.initiate_structural_graph_edit(
+            conn,
+            tenant_id=T1,
+            graph_id="pg-d7-revoke",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="PG live revocation witness",
+            ttl_seconds=3600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            conn,
+            tenant_id=T1,
+            request_id=req_rev.request_id,
+            expected_commitment=req_rev.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-signed before revocation",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        revoked = dc.revoke_dual_control(
+            conn,
+            tenant_id=T1,
+            request_id=req_rev.request_id,
+            revoked_by_ref="provost-chen",
+            reason="Revoking live grant before execution",
+            now=BASE_NOW + timedelta(seconds=20),
+        )
+        self.assertEqual(revoked.state, "revoked")
+        with self.assertRaises(PermissionError):
+            dc.authorize_structural_graph_edit(
+                conn,
+                tenant_id=T1,
+                request_id=req_rev.request_id,
+                graph_id="pg-d7-revoke",
+                release_hash=HASH_A,
+                executed_by_ref="dean-rivera",
+                now=BASE_NOW + timedelta(seconds=25),
+            )
+        # DB trigger directly refuses leaving terminal 'revoked' state
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+                    cur.execute(
+                        "UPDATE spine.dual_control_requests "
+                        "SET state = 'consumed', consumed_at = %s, consumed_by_ref = 'dean-rivera' "
+                        "WHERE tenant_id = %s AND request_id = %s",
+                        (BASE_NOW + timedelta(seconds=30), T1, req_rev.request_id),
+                    )
+                self.assertIn("a_dual_control_request_is_kept", str(caught.exception))
+            c.rollback()
+
+        # D8: unauthorized actor gets PermissionError before commitment check + backdated retry refused
+        req_d8 = dc.initiate_structural_graph_edit(
+            conn,
+            tenant_id=T1,
+            graph_id="pg-d8-oracle",
+            release_hash=HASH_B,
+            first_actor_ref="dean-rivera",
+            reason="PG D8 oracle & monotonic retry",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        with self.assertRaises(PermissionError):
+            dc.countersign_dual_control(
+                conn,
+                tenant_id=T1,
+                request_id=req_d8.request_id,
+                expected_commitment=b"\x00" * 32,
+                second_actor_ref="r-okafor",
+                reason="Unauthorized commitment oracle probe",
+                now=BASE_NOW + timedelta(seconds=5),
+            )
+        dc.countersign_dual_control(
+            conn,
+            tenant_id=T1,
+            request_id=req_d8.request_id,
+            expected_commitment=req_d8.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Countersigned at +30s",
+            now=BASE_NOW + timedelta(seconds=30),
+        )
+        with self.assertRaises(ValueError):
+            dc.countersign_dual_control(
+                conn,
+                tenant_id=T1,
+                request_id=req_d8.request_id,
+                expected_commitment=req_d8.action_commitment,
+                second_actor_ref="provost-chen",
+                reason="Backdated retry at +20s",
+                now=BASE_NOW + timedelta(seconds=20),
+            )
+        with self.assertRaises(ValueError):
+            dc.initiate_structural_graph_edit(
+                conn,
+                tenant_id=T1,
+                graph_id="pg-d8-overflow",
+                release_hash=HASH_B,
+                first_actor_ref="dean-rivera",
+                reason="Overflow probe",
+                ttl_seconds=60,
+                now=datetime.max.replace(tzinfo=timezone.utc),
+            )
+        with self.assertRaises(ValueError):
+            dc.authorize_structural_graph_edit(
+                conn,
+                tenant_id=T1,
+                request_id=req_d8.request_id,
+                graph_id="pg-d8-oracle",
+                release_hash=HASH_B,
+                executed_by_ref="   ",
+                now=BASE_NOW + timedelta(seconds=35),
+                consume=False,
+            )
+
+    # ── 9. Round 2 Attacker Cures PG18 Witnesses (R2-F1, R2-F2, R2-F3) ──
+
+    def test_pg_r2_f1_atomic_rollback_and_under_cap_non_burn(self):
+        def _restore_admin_tenant():
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        self.addCleanup(_restore_admin_tenant)
+
+        # Ensure T3 campus, operators, graph, and spaces exist (self-contained)
+        with self.admin.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
+                "VALUES (%s, 'dc-proof-campus', 'Dual Control Proof Campus', true) "
+                "ON CONFLICT (tenant_id) DO NOTHING",
+                (T3,),
+            )
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+            cur.execute("SELECT release_id FROM spine.ontology_types WHERE kind = 'edge' LIMIT 1")
+            ontology = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, ratified_at, note) "
+                "VALUES (%s, 'graph', 'test (dc-r2f1)', '2026-12-07', 'dc r2-f1 campus') "
+                "ON CONFLICT (release_id) DO NOTHING",
+                (T3_RELEASE,),
+            )
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, ontology_release, compiled_from) "
+                "VALUES (%s, %s, %s, '{\"source\":\"synthetic\",\"ingestion_run\":\"dc-r2f1\"}') "
+                "ON CONFLICT DO NOTHING",
+                (T3, T3_RELEASE, ontology),
+            )
+            for node_id, label in (
+                ("space-dc-r2f1-big", "R2F1 Big Hall"),
+                ("space-dc-r2f1-small", "R2F1 Small Hall"),
+            ):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, ontology_release, "
+                    "node_id, node_type, label, epistemic_class, provenance) "
+                    "VALUES (%s, %s, %s, %s, 'space', %s, 'asserted_fact', "
+                    "'{\"source_document\":\"plan.pdf\"}') ON CONFLICT DO NOTHING",
+                    (T3, T3_RELEASE, ontology, node_id, label),
+                )
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash, active) VALUES "
+                "(%s, 'dc-dean', 'DC Dean', crypt('meridian-sandbox', gen_salt('bf')), true), "
+                "(%s, 'dc-provost', 'DC Provost', crypt('meridian-sandbox', gen_salt('bf')), true), "
+                "(%s, 'dc-shield', 'DC Shield', crypt('meridian-sandbox', gen_salt('bf')), true) "
+                "ON CONFLICT (tenant_id, handle) DO NOTHING",
+                (T3, T3, T3),
+            )
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) VALUES "
+                "(%s, 'dc-dean', 'approver', NULL, 'test:dc-r2f1'), "
+                "(%s, 'dc-provost', 'approver', NULL, 'test:dc-r2f1'), "
+                "(%s, 'dc-shield', 'shield_officer', NULL, 'test:dc-r2f1') "
+                "ON CONFLICT DO NOTHING",
+                (T3, T3, T3),
+            )
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'triaged') RETURNING card_id",
+                (T3,),
+            )
+            big_card = str(cur.fetchone()[0])
+            for i in range(155):
+                cur.execute(
+                    "INSERT INTO spine.memberships (tenant_id, member_ref, entity_ref, relation, "
+                    "valid_from, source, as_of, mirrored_at) VALUES "
+                    "(%s, %s, 'space-dc-r2f1-big', 'residence', %s, "
+                    "'sis.housing', now() - interval '1 hour', now() - interval '1 minute')",
+                    (
+                        T3,
+                        f"dc-r2f1-big-{big_card[:8]}-{i:03d}",
+                        BASE_NOW - timedelta(days=30),
+                    ),
+                )
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'triaged') RETURNING card_id",
+                (T3,),
+            )
+            small_card = str(cur.fetchone()[0])
+            for i in range(3):
+                cur.execute(
+                    "INSERT INTO spine.memberships (tenant_id, member_ref, entity_ref, relation, "
+                    "valid_from, source, as_of, mirrored_at) VALUES "
+                    "(%s, %s, 'space-dc-r2f1-small', 'residence', %s, "
+                    "'sis.housing', now() - interval '1 hour', now() - interval '1 minute')",
+                    (
+                        T3,
+                        f"dc-r2f1-sm-{small_card[:8]}-{i:03d}",
+                        BASE_NOW - timedelta(days=30),
+                    ),
+                )
+
+        def _consumed_staged_count(request_id: str) -> int:
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+                cur.execute(
+                    "SELECT count(*) FROM spine.event_staging "
+                    "WHERE tenant_id = %s AND literal = %s "
+                    "  AND payload->>'request_id' = %s AND payload->>'act' = 'consumed'",
+                    (T3, dc.DUAL_CONTROL_EVENT_LITERAL, request_id),
+                )
+                return cur.fetchone()[0]
+
+        def _req_state(request_id: str) -> str:
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+                cur.execute(
+                    "SELECT state FROM spine.dual_control_requests "
+                    "WHERE tenant_id = %s AND request_id = %s",
+                    (T3, request_id),
+                )
+                return cur.fetchone()[0]
+
+        # (1) dispatch.py: expired lease in proceed_to_wire rolls back consumption + event_staging, and retry succeeds
+        big_draft = assess_and_draft(
+            self.admin,
+            tenant_id=T3,
+            card_id=big_card,
+            entities=["space-dc-r2f1-big"],
+            owner_ref="dc-dean",
+            now=BASE_NOW,
+        )
+        record_approval(
+            self.admin,
+            tenant_id=T3,
+            notice_id=big_draft["notice_id"],
+            approver_ref="dc-dean",
+            reason="R2-F1 over-cap rollback test",
+        )
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+            cur.execute(
+                "SELECT a.rendering_hash FROM spine.notices n "
+                "JOIN spine.approvals a ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+                "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                (T3, big_draft["notice_id"]),
+            )
+            big_hash = bytes(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, payload_ref) "
+                "VALUES (%s, 'notice.dispatch', %s) RETURNING outbox_id",
+                (T3, json.dumps({"notice_id": big_draft["notice_id"]})),
+            )
+            big_outbox = str(cur.fetchone()[0])
+
+        app_t3 = self._app_conn(T3)
+        dc_big = dc.initiate_over_cap_send(
+            app_t3,
+            tenant_id=T3,
+            notice_id=big_draft["notice_id"],
+            recipient_count=155,
+            artifact_hash=big_hash,
+            first_actor_ref="dc-dean",
+            reason="Over-cap grant for expired-lease rollback witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+            zone=None,
+        )
+        dc.countersign_dual_control(
+            app_t3,
+            tenant_id=T3,
+            request_id=dc_big.request_id,
+            expected_commitment=dc_big.action_commitment,
+            second_actor_ref="dc-provost",
+            reason="Co-signed over-cap grant",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        # Claim with an already-expired lease (-10s)
+        claim_for_send(
+            self.admin,
+            tenant_id=T3,
+            outbox_id=big_outbox,
+            claimant="w-r2f1-exp",
+            lease_seconds=-10,
+            dual_control_request_id=dc_big.request_id,
+            dual_control_now=BASE_NOW + timedelta(seconds=15),
+        )
+        with self.assertRaises(EpochStale):
+            proceed_to_wire(
+                self.admin,
+                tenant_id=T3,
+                outbox_id=big_outbox,
+                claimant="w-r2f1-exp",
+                dual_control_request_id=dc_big.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=20),
+            )
+        self.assertEqual(_req_state(dc_big.request_id), "countersigned")
+        self.assertEqual(_consumed_staged_count(dc_big.request_id), 0)
+        # Re-claim with valid lease and retry -> succeeds!
+        claim_for_send(
+            self.admin,
+            tenant_id=T3,
+            outbox_id=big_outbox,
+            claimant="w-r2f1-ok",
+            lease_seconds=60,
+            dual_control_request_id=dc_big.request_id,
+            dual_control_now=BASE_NOW + timedelta(seconds=25),
+        )
+        proceed_to_wire(
+            self.admin,
+            tenant_id=T3,
+            outbox_id=big_outbox,
+            claimant="w-r2f1-ok",
+            dual_control_request_id=dc_big.request_id,
+            dual_control_now=BASE_NOW + timedelta(seconds=30),
+        )
+        self.assertEqual(_req_state(dc_big.request_id), "consumed")
+        self.assertEqual(_consumed_staged_count(dc_big.request_id), 1)
+
+        # (2) dispatch.py: under-cap send MUST NOT burn a caller-supplied dual_control_request_id
+        sm_draft = assess_and_draft(
+            self.admin,
+            tenant_id=T3,
+            card_id=small_card,
+            entities=["space-dc-r2f1-small"],
+            owner_ref="dc-dean",
+            now=BASE_NOW,
+        )
+        record_approval(
+            self.admin,
+            tenant_id=T3,
+            notice_id=sm_draft["notice_id"],
+            approver_ref="dc-dean",
+            reason="Under-cap non-burn witness",
+        )
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+            cur.execute(
+                "SELECT a.rendering_hash FROM spine.notices n "
+                "JOIN spine.approvals a ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+                "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                (T3, sm_draft["notice_id"]),
+            )
+            sm_hash = bytes(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, payload_ref) "
+                "VALUES (%s, 'notice.dispatch', %s) RETURNING outbox_id",
+                (T3, json.dumps({"notice_id": sm_draft["notice_id"]})),
+            )
+            sm_outbox = str(cur.fetchone()[0])
+        dc_unused = dc.initiate_over_cap_send(
+            app_t3,
+            tenant_id=T3,
+            notice_id=sm_draft["notice_id"],
+            recipient_count=3,
+            artifact_hash=sm_hash,
+            first_actor_ref="dc-dean",
+            reason="Unused grant for under-cap send",
+            ttl_seconds=600,
+            now=BASE_NOW,
+            zone=None,
+        )
+        dc.countersign_dual_control(
+            app_t3,
+            tenant_id=T3,
+            request_id=dc_unused.request_id,
+            expected_commitment=dc_unused.action_commitment,
+            second_actor_ref="dc-provost",
+            reason="Co-signed unused grant",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        claim_for_send(
+            self.admin,
+            tenant_id=T3,
+            outbox_id=sm_outbox,
+            claimant="w-r2f1-sm",
+            lease_seconds=60,
+        )
+        proceed_to_wire(
+            self.admin,
+            tenant_id=T3,
+            outbox_id=sm_outbox,
+            claimant="w-r2f1-sm",
+            dual_control_request_id=dc_unused.request_id,
+            dual_control_now=BASE_NOW + timedelta(seconds=20),
+        )
+        self.assertEqual(_req_state(dc_unused.request_id), "countersigned")
+        self.assertEqual(_consumed_staged_count(dc_unused.request_id), 0)
+
+        # (3) freeze.py: non-autocommit refused while IDLE + bidi reason CheckViolation rolls back consumption
+        with self.admin.cursor() as cur:
+            cur.execute(
+                "SELECT COALESCE((SELECT (value->>'frozen')::boolean "
+                "FROM spine.send_policy WHERE policy_key = 'global_send_freeze'), false)"
+            )
+            was_frozen = cur.fetchone()[0]
+        if not was_frozen:
+            freeze_mod.set_freeze(
+                self.admin,
+                actor_ref="dc-dean",
+                reason="Throw freeze for R2-F1 rollback witness",
+                frozen=True,
+                tenant_id=None,
+            )
+        try:
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+            frz_req = freeze_mod.initiate_global_freeze_change(
+                self.admin,
+                tenant_id=T3,
+                frozen=False,
+                first_actor_ref="dc-dean",
+                reason="R2-F1 global freeze lift request",
+                ttl_seconds=600,
+                now=BASE_NOW,
+            )
+            dc.countersign_dual_control(
+                app_t3,
+                tenant_id=T3,
+                request_id=frz_req.request_id,
+                expected_commitment=frz_req.action_commitment,
+                second_actor_ref="dc-provost",
+                reason="Co-signed R2-F1 lift",
+                now=BASE_NOW + timedelta(seconds=10),
+            )
+            non_ac = psycopg.connect(db_util.DSN, autocommit=False)
+            self.addCleanup(non_ac.close)
+            with non_ac.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+            non_ac.commit()
+            with self.assertRaises(ValueError):
+                freeze_mod.lift_global_freeze(
+                    non_ac,
+                    tenant_id=T3,
+                    request_id=frz_req.request_id,
+                    actor_ref="dc-dean",
+                    reason="Non-autocommit lift",
+                    now=BASE_NOW + timedelta(seconds=15),
+                )
+            self.assertEqual(
+                non_ac.info.transaction_status,
+                psycopg.pq.TransactionStatus.IDLE,
+            )
+            # Bidi-reversed reason passes has_visible_character but fails 0109's spine.is_visible_text CHECK
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                freeze_mod.lift_global_freeze(
+                    self.admin,
+                    tenant_id=T3,
+                    request_id=frz_req.request_id,
+                    actor_ref="dc-dean",
+                    reason="lifting \u202e reversed",
+                    now=BASE_NOW + timedelta(seconds=16),
+                )
+            self.assertEqual(_req_state(frz_req.request_id), "countersigned")
+            self.assertEqual(_consumed_staged_count(frz_req.request_id), 0)
+            # Retry with valid reason succeeds
+            lifted = freeze_mod.lift_global_freeze(
+                self.admin,
+                tenant_id=T3,
+                request_id=frz_req.request_id,
+                actor_ref="dc-dean",
+                reason="Clean lift after rolled-back bidi attempt",
+                now=BASE_NOW + timedelta(seconds=17),
+            )
+            self.assertEqual(lifted.state, "consumed")
+            self.assertEqual(_consumed_staged_count(frz_req.request_id), 1)
+        finally:
+            with self.admin.cursor() as cur:
+                cur.execute(
+                    "SELECT (value->>'frozen')::boolean FROM spine.send_policy "
+                    "WHERE policy_key = 'global_send_freeze'"
+                )
+                if cur.fetchone()[0]:
+                    freeze_mod.set_freeze(
+                        self.admin,
+                        actor_ref="dc-dean",
+                        reason="R2-F1 cleanup lift",
+                        frozen=False,
+                        tenant_id=None,
+                    )
+
+        # (4) proof/export.py: export_card ValueError rolls back consumption + event_staging
+        missing_card = "99999999-9999-4999-8999-999999999999"
+        exp_req = dc.initiate_bulk_person_export(
+            app_t3,
+            tenant_id=T3,
+            export_scope=f"card:{missing_card}",
+            subject_count=155,
+            query_hash=HASH_A,
+            first_actor_ref="dc-dean",
+            reason="PG export rollback witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            app_t3,
+            tenant_id=T3,
+            request_id=exp_req.request_id,
+            expected_commitment=exp_req.action_commitment,
+            second_actor_ref="dc-shield",
+            reason="Shield co-sign for export rollback witness",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        with self.assertRaises(ValueError):
+            export_bulk_with_dual_control(
+                self.admin,
+                tenant_id=T3,
+                card_id=missing_card,
+                request_id=exp_req.request_id,
+                export_scope=f"card:{missing_card}",
+                subject_count=155,
+                query_hash=HASH_A,
+                executed_by_ref="dc-export-worker",
+                now=BASE_NOW + timedelta(seconds=20),
+            )
+        self.assertEqual(_req_state(exp_req.request_id), "countersigned")
+        self.assertEqual(_consumed_staged_count(exp_req.request_id), 0)
+
+    def test_pg_r2_f2_and_r2_f3_split_brain_and_cross_zone_rejected_under_spine_app(self):
+        conn = self._app_conn(T1)
+
+        # R2-F2: direct spine_app INSERT with split-brain action_commitment (for self-grant)
+        # and decoy action_payload (for r-okafor) MUST be rejected on countersign AND consume!
+        target_self, payload_self = dc.build_privileged_capability_grant_payload(
+            grantee_ref="provost-chen",
+            capability_name="approver",
+            zone=None,
+        )
+        self_comm = dc.compute_action_commitment(
+            tenant_id=T1,
+            power_kind=dc.POWER_PRIVILEGED_CAPABILITY_GRANT,
+            target_ref=target_self,
+            action_payload=payload_self,
+            zone=None,
+        )
+        decoy_payload = json.dumps({
+            "grantee_ref": "r-okafor",
+            "capability_name": "approver",
+            "zone": None,
+        })
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT operator_id FROM spine.operators "
+                "WHERE tenant_id = %s AND handle = 'dean-rivera'",
+                (T1,),
+            )
+            dean_id = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.dual_control_requests ("
+                "tenant_id, power_kind, target_ref, action_commitment, "
+                "action_payload, zone, state, first_actor_ref, first_operator_id, "
+                "reason, created_at, ttl_seconds, expires_at"
+                ") VALUES (%s, 'privileged_capability_grant', %s, %s, %s::jsonb, NULL, "
+                "'pending', 'dean-rivera', %s, 'Split-brain attack row', %s, 600, %s) "
+                "RETURNING request_id",
+                (T1, target_self, self_comm, decoy_payload, dean_id, BASE_NOW, BASE_NOW + timedelta(seconds=600)),
+            )
+            split_req_id = str(cur.fetchone()[0])
+
+        with self.assertRaisesRegex(ValueError, "does not match action_commitment"):
+            dc.countersign_dual_control(
+                conn,
+                tenant_id=T1,
+                request_id=split_req_id,
+                expected_commitment=self_comm,
+                second_actor_ref="provost-chen",
+                reason="Attempting to countersign split-brain self-grant",
+                now=BASE_NOW + timedelta(seconds=10),
+            )
+
+        # Even if directly transitioned to countersigned via SQL, authorize MUST reject it!
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT operator_id FROM spine.operators "
+                "WHERE tenant_id = %s AND handle = 'provost-chen'",
+                (T1,),
+            )
+            provost_id = str(cur.fetchone()[0])
+            cur.execute(
+                "UPDATE spine.dual_control_requests "
+                "SET state = 'countersigned', second_actor_ref = 'provost-chen', "
+                "second_operator_id = %s, second_reason = 'Direct SQL countersign', "
+                "countersigned_at = %s "
+                "WHERE tenant_id = %s AND request_id = %s",
+                (provost_id, BASE_NOW + timedelta(seconds=10), T1, split_req_id),
+            )
+        with self.assertRaisesRegex(ValueError, "does not match action_commitment"):
+            dc.authorize_privileged_capability_grant(
+                conn,
+                tenant_id=T1,
+                request_id=split_req_id,
+                grantee_ref="provost-chen",
+                capability_name="approver",
+                zone=None,
+                executed_by_ref="dean-rivera",
+                now=BASE_NOW + timedelta(seconds=20),
+                consume=True,
+            )
+
+        # R2-F3: two zone-north approvers CANNOT grant campus-wide (zone=None) or zone-south!
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash, active) "
+                "VALUES (%s, 'north-lead-2', 'North Lead 2', crypt('meridian-sandbox', gen_salt('bf')), true) "
+                "ON CONFLICT (tenant_id, handle) DO NOTHING",
+                (T1,),
+            )
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
+                "VALUES (%s, 'north-lead-2', 'approver', 'zone-north', 'test:dc-r2f3') "
+                "ON CONFLICT DO NOTHING",
+                (T1,),
+            )
+        for bad_payload in (
+            {"grantee_ref": "r-okafor", "capability_name": "approver", "zone": None},
+            {"grantee_ref": "r-okafor", "capability_name": "approver", "zone": "zone-south"},
+            {"grantee_ref": "r-okafor", "capability_name": "approver"},
+        ):
+            with self.subTest(bad_payload=bad_payload):
+                with self.assertRaises(ValueError):
+                    dc.initiate_dual_control(
+                        conn,
+                        tenant_id=T1,
+                        power_kind=dc.POWER_PRIVILEGED_CAPABILITY_GRANT,
+                        target_ref="capgrant|8:r-okafor|8:approver|zone:10:zone-north",
+                        action_payload=bad_payload,
+                        first_actor_ref="ops-lead",
+                        reason="PG cross-zone escalation attempt",
+                        ttl_seconds=600,
+                        now=BASE_NOW,
+                        zone="zone-north",
+                    )
+
+        # Even if inserted directly via SQL with matching commitment, countersign refuses zone mismatch
+        esc_payload = {"grantee_ref": "r-okafor", "capability_name": "approver", "zone": None}
+        esc_target = "capgrant|8:r-okafor|8:approver|campus"
+        esc_comm = dc.compute_action_commitment(
+            tenant_id=T1,
+            power_kind=dc.POWER_PRIVILEGED_CAPABILITY_GRANT,
+            target_ref=esc_target,
+            action_payload=esc_payload,
+            zone="zone-north",
+        )
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT operator_id FROM spine.operators "
+                "WHERE tenant_id = %s AND handle = 'ops-lead'",
+                (T1,),
+            )
+            ops_id = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.dual_control_requests ("
+                "tenant_id, power_kind, target_ref, action_commitment, "
+                "action_payload, zone, state, first_actor_ref, first_operator_id, "
+                "reason, created_at, ttl_seconds, expires_at"
+                ") VALUES (%s, 'privileged_capability_grant', %s, %s, %s::jsonb, 'zone-north', "
+                "'pending', 'ops-lead', %s, 'Forged cross-zone escalation', %s, 600, %s) "
+                "RETURNING request_id",
+                (T1, esc_target, esc_comm, json.dumps(esc_payload), ops_id, BASE_NOW, BASE_NOW + timedelta(seconds=600)),
+            )
+            esc_req_id = str(cur.fetchone()[0])
+
+        with self.assertRaisesRegex(ValueError, "zone must match request zone"):
+            dc.countersign_dual_control(
+                conn,
+                tenant_id=T1,
+                request_id=esc_req_id,
+                expected_commitment=esc_comm,
+                second_actor_ref="north-lead-2",
+                reason="Attempting cross-zone countersign",
+                now=BASE_NOW + timedelta(seconds=10),
+            )
+
+    # ── 10. Round 3 Live PG18 Hardening Witnesses (R2-P0-1 .. R2-P2-8) ──
+
+    def test_pg_r3_all_eight_hardening_witnesses(self):
+        conn_t1 = self._app_conn(T1)
+        conn_t2 = self._app_conn(T2)
+
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT current_setting('app.tenant_id', true)")
+            prev_admin_tenant = cur.fetchone()[0] or ""
+
+        def _restore_admin_tenant() -> None:
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (prev_admin_tenant,))
+
+        self.addCleanup(_restore_admin_tenant)
+
+        # ── R2-P0-1: fold_staging quarantines omitted/blank/ZWSP human `_actor`
+        #    on `access.holder_registered` while sealing valid human + explicit system_job!
+        T4 = "00000000-0000-4000-8000-00000000dc04"
+        with self.admin.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
+                "VALUES (%s, 'dc-r3-fold', 'Dual Control R3 Fold Campus', true) "
+                "ON CONFLICT (tenant_id) DO NOTHING",
+                (T4,),
+            )
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T4,))
+            cur.execute("DELETE FROM spine.staging_quarantine WHERE tenant_id = %s", (T4,))
+            fold_staging(self.admin, tenant_id=T4)
+            cur.execute("DELETE FROM spine.staging_quarantine WHERE tenant_id = %s", (T4,))
+            bad_payloads = [
+                {"scope": "dual_control", "act": "initiated"},
+                {"scope": "dual_control", "act": "initiated", "_actor": {"type": "human", "ref": ""}},
+                {"scope": "dual_control", "act": "initiated", "_actor": {"type": "human", "ref": "\u200b"}},
+            ]
+            for bp in bad_payloads:
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                    "VALUES (%s, NULL, 'access.holder_registered', %s::jsonb)",
+                    (T4, json.dumps(bp)),
+                )
+        res_bad = fold_staging(self.admin, tenant_id=T4)
+        self.assertEqual(res_bad, {"sealed": 0, "quarantined": 3})
+
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T4,))
+            for gp in (
+                {"scope": "dual_control", "act": "initiated", "_actor": {"type": "human", "ref": "dean-rivera"}},
+                {"scope": "dual_control", "act": "consumed", "_actor": {"type": "system_job", "ref": "dispatch-fence"}},
+            ):
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                    "VALUES (%s, NULL, 'access.holder_registered', %s::jsonb)",
+                    (T4, json.dumps(gp)),
+                )
+        res_good = fold_staging(self.admin, tenant_id=T4)
+        self.assertEqual(res_good, {"sealed": 2, "quarantined": 0})
+
+        # ── R2-P0-2: Two zone-north-only approvers CANNOT authorize over_cap_send
+        #    (neither via Python, nor via dispatch, nor via direct SQL INSERT)!
+        with self.assertRaises(ValueError):
+            dc.initiate_over_cap_send(
+                conn_t1,
+                tenant_id=T1,
+                notice_id=NOTICE_2,
+                recipient_count=155,
+                artifact_hash=HASH_A,
+                first_actor_ref="ops-lead",
+                reason="Zone-north over-cap escalation attempt",
+                ttl_seconds=600,
+                now=BASE_NOW,
+                zone="zone-north",
+            )
+        with self.assertRaises(PermissionError):
+            dc.initiate_over_cap_send(
+                conn_t1,
+                tenant_id=T1,
+                notice_id=NOTICE_2,
+                recipient_count=155,
+                artifact_hash=HASH_A,
+                first_actor_ref="ops-lead",
+                reason="Zoned-only approver attempting campus-wide over-cap",
+                ttl_seconds=600,
+                now=BASE_NOW,
+                zone=None,
+            )
+        with self.assertRaises(ValueError):
+            current_epoch(
+                self.admin,
+                tenant_id=T1,
+                notice_id=NOTICE_2,
+                dual_control_request_id=NOTICE_1,
+                dual_control_zone="zone-north",
+            )
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+                    cur.execute(
+                        "INSERT INTO spine.dual_control_requests ("
+                        "tenant_id, power_kind, target_ref, action_commitment, "
+                        "action_payload, zone, state, first_actor_ref, first_operator_id, "
+                        "reason, created_at, ttl_seconds, expires_at"
+                        ") SELECT %s, 'over_cap_send', %s, %s, '{}'::jsonb, "
+                        "'zone-north', 'pending', 'dean-rivera', o.operator_id, 'zoned over-cap', "
+                        "%s, 60, %s FROM spine.operators o "
+                        "WHERE o.tenant_id = %s AND o.handle = 'dean-rivera'",
+                        (T1, NOTICE_2, HASH_A, BASE_NOW, BASE_NOW + timedelta(seconds=60), T1),
+                    )
+                self.assertIn("dual_control_campus_wide_has_no_zone", str(caught.exception))
+            c.rollback()
+
+        # ── R2-P0-3: Rival tenant T2 under spine_app CANNOT touch platform global_send_freeze;
+        #    single-actor tenant lift refused under spine_app; dual-control tenant lift succeeds!
+        with self.assertRaises(PermissionError):
+            freeze_mod.initiate_global_freeze_change(
+                conn_t2,
+                tenant_id=T2,
+                frozen=False,
+                first_actor_ref="rival-dean",
+                reason="Rival tenant hijack attempt",
+                ttl_seconds=600,
+                now=BASE_NOW,
+            )
+        with self.assertRaises(PermissionError):
+            freeze_mod.set_freeze(
+                conn_t2,
+                actor_ref="rival-dean",
+                reason="Rival tenant single-actor global bypass",
+                frozen=False,
+                tenant_id=None,
+            )
+        # Tenant-scoped freeze throw under spine_app works; single-actor lift fails; dual-control lift works!
+        with conn_t1.cursor() as cur:
+            cur.execute("SELECT COALESCE((SELECT frozen FROM spine.tenant_send_freeze WHERE tenant_id = %s), false)", (T1,))
+            t1_was_frozen = cur.fetchone()[0]
+        if not t1_was_frozen:
+            freeze_mod.set_freeze(
+                conn_t1,
+                actor_ref="dean-rivera",
+                reason="Campus safety brake under spine_app",
+                frozen=True,
+                tenant_id=T1,
+            )
+        try:
+            with self.assertRaises(PermissionError):
+                freeze_mod.set_freeze(
+                    conn_t1,
+                    actor_ref="single-bypasser",
+                    reason="Single-actor tenant lift bypass under spine_app",
+                    frozen=False,
+                    tenant_id=T1,
+                )
+            for bad_frozen in ("false", "0", "off", "no", "f", 0, 1):
+                with self.subTest(bad_frozen=bad_frozen):
+                    with self.assertRaises(ValueError):
+                        freeze_mod.set_freeze(
+                            conn_t1,
+                            actor_ref="single-bypasser",
+                            reason="Non-bool frozen string bypass under spine_app",
+                            frozen=bad_frozen,  # type: ignore[arg-type]
+                            tenant_id=T1,
+                        )
+            with conn_t1.cursor() as cur:
+                cur.execute("SELECT frozen FROM spine.tenant_send_freeze WHERE tenant_id = %s", (T1,))
+                self.assertTrue(cur.fetchone()[0])
+            tf_req = freeze_mod.initiate_tenant_freeze_change(
+                conn_t1,
+                tenant_id=T1,
+                frozen=False,
+                first_actor_ref="dean-rivera",
+                reason="Dual-control tenant lift under spine_app",
+                ttl_seconds=600,
+                now=BASE_NOW,
+            )
+            dc.countersign_dual_control(
+                conn_t1,
+                tenant_id=T1,
+                request_id=tf_req.request_id,
+                expected_commitment=tf_req.action_commitment,
+                second_actor_ref="provost-chen",
+                reason="Confirmed safe to lift T1 send freeze",
+                now=BASE_NOW + timedelta(seconds=10),
+            )
+            lifted_t1 = freeze_mod.lift_tenant_freeze(
+                conn_t1,
+                tenant_id=T1,
+                request_id=tf_req.request_id,
+                actor_ref="dean-rivera",
+                reason="Lifting T1 freeze under two-human dual control",
+                now=BASE_NOW + timedelta(seconds=15),
+            )
+            self.assertEqual(lifted_t1.state, "consumed")
+        finally:
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                cur.execute("SELECT COALESCE((SELECT frozen FROM spine.tenant_send_freeze WHERE tenant_id = %s), false)", (T1,))
+                if cur.fetchone()[0]:
+                    freeze_mod.set_freeze(
+                        self.admin,
+                        actor_ref="dean-rivera",
+                        reason="R3 test cleanup lift",
+                        frozen=False,
+                        tenant_id=T1,
+                    )
+
+        # ── R2-P1-5: pending -> revoked CANNOT fabricate countersignature fields under spine_app!
+        pend_req = dc.initiate_structural_graph_edit(
+            conn_t1,
+            tenant_id=T1,
+            graph_id="graph-r3-p1-5",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Pending revocation fabrication probe",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        with conn_t1.cursor() as cur:
+            cur.execute(
+                "SELECT operator_id FROM spine.operators WHERE tenant_id = %s AND handle = 'provost-chen'",
+                (T1,),
+            )
+            provost_id = str(cur.fetchone()[0])
+            cur.execute(
+                "SELECT operator_id FROM spine.operators WHERE tenant_id = %s AND handle = 'dean-rivera'",
+                (T1,),
+            )
+            dean_id = str(cur.fetchone()[0])
+        with self.assertRaises(psycopg.errors.CheckViolation) as caught:
+            with conn_t1.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.dual_control_requests "
+                    "SET state = 'revoked', "
+                    "second_actor_ref = 'provost-chen', second_operator_id = %s, "
+                    "second_reason = 'Fabricated co-sign', countersigned_at = %s, "
+                    "revoked_by_ref = 'dean-rivera', revoked_operator_id = %s, "
+                    "revoked_reason = 'Revoking with forged co-sign', revoked_at = %s "
+                    "WHERE tenant_id = %s AND request_id = %s",
+                    (
+                        provost_id,
+                        BASE_NOW + timedelta(seconds=5),
+                        dean_id,
+                        BASE_NOW + timedelta(seconds=10),
+                        T1,
+                        pend_req.request_id,
+                    ),
+                )
+        self.assertIn("cannot fabricate countersignature fields", str(caught.exception))
+
+        # ── R2-P1-6: Inactive operator refused (never system_job); active UUID stores canonical handle!
+        p16_req = dc.initiate_structural_graph_edit(
+            conn_t1,
+            tenant_id=T1,
+            graph_id="graph-r3-p1-6",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="P1-6 PG witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            conn_t1,
+            tenant_id=T1,
+            request_id=p16_req.request_id,
+            expected_commitment=p16_req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-signed for P1-6 PG witness",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        with self.assertRaises(PermissionError):
+            dc.authorize_structural_graph_edit(
+                conn_t1,
+                tenant_id=T1,
+                request_id=p16_req.request_id,
+                graph_id="graph-r3-p1-6",
+                release_hash=HASH_A,
+                executed_by_ref="former-dean",
+                now=BASE_NOW + timedelta(seconds=15),
+            )
+        consumed_uuid = dc.authorize_structural_graph_edit(
+            conn_t1,
+            tenant_id=T1,
+            request_id=p16_req.request_id,
+            graph_id="graph-r3-p1-6",
+            release_hash=HASH_A,
+            executed_by_ref=dean_id,
+            now=BASE_NOW + timedelta(seconds=20),
+        )
+        self.assertEqual(consumed_uuid.consumed_by_ref, "dean-rivera")
+        with conn_t1.cursor() as cur:
+            cur.execute(
+                "SELECT payload->'_actor'->>'type', payload->'_actor'->>'ref' "
+                "FROM spine.event_staging "
+                "WHERE tenant_id = %s AND payload->>'request_id' = %s AND payload->>'act' = 'consumed'",
+                (T1, p16_req.request_id),
+            )
+            self.assertEqual(cur.fetchone(), ("human", "dean-rivera"))
+
+        # ── R2-P2-8: DB CHECK refuses U+2800 Braille Blank and 'infinity'::timestamptz!
+        with psycopg.connect(db_util.DSN) as c:
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                with self.assertRaises(psycopg.errors.CheckViolation) as caught_braille:
+                    cur.execute(
+                        "INSERT INTO spine.dual_control_requests ("
+                        "tenant_id, power_kind, target_ref, action_commitment, "
+                        "action_payload, zone, state, first_actor_ref, first_operator_id, "
+                        "reason, created_at, ttl_seconds, expires_at"
+                        ") VALUES (%s, 'structural_graph_edit', 'braille-probe', %s, '{}'::jsonb, "
+                        "NULL, 'pending', 'dean-rivera', %s, U&'\\2800', %s, 60, %s)",
+                        (T1, HASH_A, dean_id, BASE_NOW, BASE_NOW + timedelta(seconds=60)),
+                    )
+                self.assertIn("dual_control_no_invisible_fillers", str(caught_braille.exception))
+            c.rollback()
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                with self.assertRaises(psycopg.errors.CheckViolation) as caught_inf:
+                    cur.execute(
+                        "INSERT INTO spine.dual_control_requests ("
+                        "tenant_id, power_kind, target_ref, action_commitment, "
+                        "action_payload, zone, state, first_actor_ref, first_operator_id, "
+                        "reason, created_at, ttl_seconds, expires_at"
+                        ") VALUES (%s, 'structural_graph_edit', 'inf-probe', %s, '{}'::jsonb, "
+                        "NULL, 'pending', 'dean-rivera', %s, 'Infinity probe', "
+                        "'infinity'::timestamptz, 60, 'infinity'::timestamptz)",
+                        (T1, HASH_A, dean_id),
+                    )
+                self.assertIn("dual_control_timestamps_finite", str(caught_inf.exception))
+            c.rollback()
+
+
+if __name__ == "__main__":
+    unittest.main()

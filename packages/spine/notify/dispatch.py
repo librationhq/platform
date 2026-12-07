@@ -136,11 +136,13 @@ authorizes a call it does not make.**
 """
 from __future__ import annotations
 
+from datetime import datetime
 import json
 import uuid
 
 import psycopg
 
+from packages.spine import dual_control as _dual_control
 from packages.spine.statespec.model import NOTICE_TERMINAL
 from packages.spine.tenancy import assert_session_tenant
 
@@ -251,6 +253,13 @@ def _assert_connection_contract(conn) -> None:
             f"calls 'not a lock'")
 
 
+class _OutboxLeaseLost(Exception):
+    """Internal sentinel used to roll back atomic dual-control consumption
+    when the outbox compare-and-proceed fence matches zero rows (e.g. expired
+    lease or concurrent epoch drift).
+    """
+
+
 class EpochStale(Exception):
     """The authorization moved between the claim and the wire.
 
@@ -272,7 +281,21 @@ class EpochStale(Exception):
 # which is why a MISSING policy row raises rather than defaulting.
 
 
-def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
+def _db_now(conn) -> datetime:
+    with conn.cursor() as cur:
+        cur.execute("SELECT now()")
+        return cur.fetchone()[0]
+
+
+def current_epoch(
+    conn,
+    *,
+    tenant_id: str,
+    notice_id: str,
+    dual_control_request_id: str | None = None,
+    dual_control_now: datetime | None = None,
+    dual_control_zone: str | None = None,
+) -> dict:
     """What can be observed of §5.7's epoch, right now.
 
     **THE APPROVAL LEG IS THE ROW *AND* ITS LIVE TOKENS**, because
@@ -281,6 +304,10 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
     is INSERT-only, so the row alone could never move.
     """
     _assert_connection_contract(conn)
+    if dual_control_zone is not None:
+        raise ValueError(
+            "over_cap_send is campus-wide and does not accept dual_control_zone"
+        )
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -406,7 +433,7 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
         # and it is §5.6.3's FIRST check, the one this module claims to
         # have built. **My release witness used a DIFFERENT release, so
         # it stopped at exactly the boundary of its own demonstration.**
-        cur.execute("SELECT artifact->>'snapshot_id' FROM spine.approvals "
+        cur.execute("SELECT artifact->>'snapshot_id', rendering_hash FROM spine.approvals "
                     "WHERE tenant_id = %s AND approval_id = %s",
                     (tenant_id, approval_id))
         signed = cur.fetchone()
@@ -455,6 +482,7 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
                 f"the {which} send FREEZE is live (§5.6.3's kill switch): "
                 "no wire proceeds while it holds")
         cap = capval["cap"]
+        over_cap_dc: dict | None = None
         if signed and signed[0]:
             # census R2: the E9.2 cap gate — the one gate binding the
             # machine's power to reach many people — read the count across
@@ -465,11 +493,43 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
                         (tenant_id, signed[0]))
             srow = cur.fetchone()
             if srow and srow[0] is not None and srow[0] > cap:
-                raise EpochStale(
-                    f"the signed audience is {srow[0]} people and E9.2's "
-                    f"cap is {cap}: one named human's approval reaches at "
-                    f"most {cap} — a DISTINCT SECOND approval is required, "
-                    "and that ceremony is unbuilt (named, not simulated)")
+                if dual_control_request_id is None:
+                    raise EpochStale(
+                        f"the signed audience is {srow[0]} people and E9.2's "
+                        f"cap is {cap}: one named human's approval reaches at "
+                        f"most {cap} — a DISTINCT SECOND approval is required "
+                        "(pass dual_control_request_id)")
+                rendering_hash = signed[1] if len(signed) > 1 else None
+                if rendering_hash is None:
+                    raise EpochStale(
+                        f"notice {notice_id!r} lacks approval rendering_hash "
+                        "for over-cap dual-control verification")
+                dc_now = dual_control_now if dual_control_now is not None else _db_now(conn)
+                try:
+                    dc_req = _dual_control.authorize_over_cap_send(
+                        conn,
+                        tenant_id=tenant_id,
+                        request_id=dual_control_request_id,
+                        notice_id=notice_id,
+                        recipient_count=int(srow[0]),
+                        artifact_hash=bytes(rendering_hash),
+                        executed_by_ref="dispatch-fence",
+                        now=dc_now,
+                        zone=None,
+                        consume=False,
+                    )
+                except (ValueError, PermissionError) as exc:
+                    raise EpochStale(
+                        f"over-cap send dual-control authorization refused "
+                        f"(audience {srow[0]} > cap {cap}): {exc}"
+                    ) from exc
+                over_cap_dc = {
+                    "dual_control_request_id": dc_req.request_id,
+                    "dual_control_commitment": dc_req.action_commitment_hex,
+                }
+    policy_cap_leg: dict = {"stored": True, "cap": cap, "version": capver}
+    if over_cap_dc is not None:
+        policy_cap_leg.update(over_cap_dc)
     return {
         "approval": {"approval_id": str(approval_id), "live_tokens": live,
                      "signed_snapshot_id": signed[0] if signed else None},
@@ -478,12 +538,20 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
                                     "version": gver},
                          "tenant": {"frozen": bool(tfrozen),
                                     "version": tver}},
-        "policy_cap": {"stored": True, "cap": cap, "version": capver},
+        "policy_cap": policy_cap_leg,
         "graph_release": graph_release,
     }
 
 
-def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
+def verify_hold_epoch(
+    conn,
+    *,
+    tenant_id: str,
+    notice_id: str,
+    dual_control_request_id: str | None = None,
+    dual_control_now: datetime | None = None,
+    dual_control_zone: str | None = None,
+) -> None:
     """Q-33 — §5.7 ACROSS THE HOLD. Raises `EpochStale` if the
     authorization that dispatched this notice no longer stands.
 
@@ -550,11 +618,15 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
     # skip; it RUNS AGAINST THE WRONG CAMPUS'S COUNT, full and
     # valid-looking. The assertion is the only belt.
     _assert_connection_contract(conn)
+    if dual_control_zone is not None:
+        raise ValueError(
+            "over_cap_send is campus-wide and does not accept dual_control_zone"
+        )
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT n.state, n.approval_id, a.artifact->>'snapshot_id', "
-            "       n.expiry, "
+            "       a.rendering_hash, n.expiry, "
             "       (n.expiry IS NOT NULL AND n.expiry <= now()) AS expired "
             "FROM spine.notices n "
             "LEFT JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
@@ -564,7 +636,7 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
         row = cur.fetchone()
         if row is None:
             raise EpochStale(f"no notice {notice_id!r} in this tenant")
-        state, approval_id, snapshot_id, expiry, expired = row
+        state, approval_id, snapshot_id, rendering_hash, expiry, expired = row
         if expired:
             # **THE TWIN OF `current_epoch`'s LEG, AND THE HOLD IS WHERE IT
             # BITES HARDEST.** This function exists because D3 built a
@@ -634,18 +706,6 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
                 "refusing to release a hold against a cap that cannot "
                 "be read")
         cap = prow[0]["cap"]
-        if snapshot_id:
-            # census R3: the same cap gate on the hold-release path.
-            cur.execute("SELECT recipient_count FROM spine.impact_snapshots "
-                        "WHERE tenant_id = %s AND snapshot_id = %s",
-                        (tenant_id, snapshot_id))
-            srow = cur.fetchone()
-            if srow and srow[0] is not None and srow[0] > cap:
-                raise EpochStale(
-                    f"notice {notice_id!r}: the cap moved under the hold "
-                    f"— the signed audience is {srow[0]} people and "
-                    f"E9.2's cap is now {cap}; the operator's stop order "
-                    "stops held sends too")
         cur.execute("SELECT value FROM spine.send_policy WHERE "
                     "policy_key = 'global_send_freeze'")
         grow = cur.fetchone()
@@ -658,10 +718,91 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
         cur.execute("SELECT frozen FROM spine.tenant_send_freeze WHERE "
                     "tenant_id = %s", (tenant_id,))
         trow = cur.fetchone()
-        if grow[0]["frozen"] or (trow and trow[0]):
-            which = "GLOBAL" if grow[0]["frozen"] else "tenant"
+        freeze_live = bool(grow[0]["frozen"] or (trow and trow[0]))
+        freeze_which = "GLOBAL" if grow[0]["frozen"] else "tenant"
+        if snapshot_id:
+            # census R3: the same cap gate on the hold-release path.
+            cur.execute("SELECT recipient_count FROM spine.impact_snapshots "
+                        "WHERE tenant_id = %s AND snapshot_id = %s",
+                        (tenant_id, snapshot_id))
+            srow = cur.fetchone()
+            if srow and srow[0] is not None and srow[0] > cap:
+                eff_dc_id = dual_control_request_id
+                if eff_dc_id is None:
+                    cur.execute(
+                        "SELECT o.claimed_epoch->'policy_cap'->>'dual_control_request_id' "
+                        "FROM spine.outbox o "
+                        "WHERE o.tenant_id = %s "
+                        "  AND o.payload_ref->>'notice_id' = %s "
+                        "  AND o.state IN ('executed', 'acknowledged') "
+                        "  AND (o.claimed_epoch->'policy_cap' ? 'dual_control_request_id') "
+                        "ORDER BY o.claimed_at DESC NULLS LAST, o.outbox_id DESC LIMIT 1",
+                        (tenant_id, str(notice_id)),
+                    )
+                    pinned_row = cur.fetchone()
+                    eff_dc_id = pinned_row[0] if pinned_row and pinned_row[0] else None
+                if eff_dc_id is None:
+                    raise EpochStale(
+                        f"notice {notice_id!r}: the cap moved under the hold "
+                        f"— the signed audience is {srow[0]} people and "
+                        f"E9.2's cap is now {cap}; the operator's stop order "
+                        "stops held sends too")
+                if rendering_hash is None:
+                    raise EpochStale(
+                        f"notice {notice_id!r} lacks approval rendering_hash "
+                        "for over-cap dual-control verification")
+                # Never burn a fresh dual-control grant if a send freeze is
+                # already live; refuse with the freeze EpochStale first.
+                if freeze_live:
+                    raise EpochStale(
+                        f"the {freeze_which} send FREEZE is live: a held send "
+                        "does not outlive the kill switch")
+                dc_now = dual_control_now if dual_control_now is not None else _db_now(conn)
+                try:
+                    validated_dc_id = _dual_control.validate_request_id(eff_dc_id)
+                    cur.execute(
+                        "SELECT state FROM spine.dual_control_requests "
+                        "WHERE tenant_id = %s AND request_id = %s",
+                        (tenant_id, validated_dc_id),
+                    )
+                    dc_state_row = cur.fetchone()
+                    dc_state = dc_state_row[0] if dc_state_row else None
+                    if dc_state == "consumed":
+                        # Same-notice re-verification after initial single-use
+                        # consumption: still re-checks notice binding, TTL, and
+                        # live campus-wide authority of BOTH distinct signers.
+                        _dual_control.verify_consumed_over_cap_send(
+                            conn,
+                            tenant_id=tenant_id,
+                            request_id=validated_dc_id,
+                            notice_id=notice_id,
+                            recipient_count=int(srow[0]),
+                            artifact_hash=bytes(rendering_hash),
+                            now=dc_now,
+                        )
+                    else:
+                        # Fresh countersigned hold-release grant: consume once
+                        # so it can never be replayed indefinitely across holds.
+                        _dual_control.authorize_over_cap_send(
+                            conn,
+                            tenant_id=tenant_id,
+                            request_id=validated_dc_id,
+                            notice_id=notice_id,
+                            recipient_count=int(srow[0]),
+                            artifact_hash=bytes(rendering_hash),
+                            executed_by_ref="dispatch-hold",
+                            now=dc_now,
+                            zone=None,
+                            consume=True,
+                        )
+                except (ValueError, PermissionError) as exc:
+                    raise EpochStale(
+                        f"notice {notice_id!r}: over-cap dual-control hold "
+                        f"verification refused: {exc}"
+                    ) from exc
+        if freeze_live:
             raise EpochStale(
-                f"the {which} send FREEZE is live: a held send does not "
+                f"the {freeze_which} send FREEZE is live: a held send does not "
                 "outlive the kill switch")
 
 
@@ -732,8 +873,17 @@ def _notice_of(payload, outbox_id: str) -> str:
 #: three independent guards.**
 
 
-def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
-                   lease_seconds: int) -> dict:
+def claim_for_send(
+    conn,
+    *,
+    tenant_id: str,
+    outbox_id: str,
+    claimant: str,
+    lease_seconds: int,
+    dual_control_request_id: str | None = None,
+    dual_control_now: datetime | None = None,
+    dual_control_zone: str | None = None,
+) -> dict:
     """Take a single-claimant lease and PIN the epoch inside the claim.
 
     `0002`'s `lease_shape` CHECK already requires a claimed row to carry
@@ -741,6 +891,10 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     — the database refuses a claim without one.
     """
     _assert_connection_contract(conn)
+    if dual_control_zone is not None:
+        raise ValueError(
+            "over_cap_send is campus-wide and does not accept dual_control_zone"
+        )
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT payload_ref FROM spine.outbox WHERE "
@@ -750,7 +904,17 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     if row is None:
         raise EpochStale(f"no outbox item {outbox_id!r} in this tenant")
     notice_id = _notice_of(row[0], outbox_id)
-    epoch = current_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
+    if dual_control_request_id is not None:
+        epoch = current_epoch(
+            conn,
+            tenant_id=tenant_id,
+            notice_id=notice_id,
+            dual_control_request_id=dual_control_request_id,
+            dual_control_now=dual_control_now,
+            dual_control_zone=None,
+        )
+    else:
+        epoch = current_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
     with conn.cursor() as cur:
         cur.execute(
             "UPDATE spine.outbox SET state = 'claimed', claimant = %s, "
@@ -766,8 +930,16 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     return epoch
 
 
-def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
-                    claimant: str) -> dict:
+def proceed_to_wire(
+    conn,
+    *,
+    tenant_id: str,
+    outbox_id: str,
+    claimant: str,
+    dual_control_request_id: str | None = None,
+    dual_control_now: datetime | None = None,
+    dual_control_zone: str | None = None,
+) -> dict:
     """Authorize the provider call — **compare-and-proceed INSIDE the
     claim**, which is the whole of FX-4's cure.
 
@@ -782,6 +954,10 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
     true here and must NOT be reported as AC-2's worker-race leg met.
     """
     _assert_connection_contract(conn)
+    if dual_control_zone is not None:
+        raise ValueError(
+            "over_cap_send is campus-wide and does not accept dual_control_zone"
+        )
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT payload_ref, claimed_epoch, state, claimant "
@@ -806,11 +982,39 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             f"outbox item {outbox_id!r} is {state!r} held by {holder!r}, "
             f"not a live claim of {claimant!r}")
 
+    pinned_dc_id = (
+        pinned.get("policy_cap", {}).get("dual_control_request_id")
+        if isinstance(pinned, dict) and isinstance(pinned.get("policy_cap"), dict)
+        else None
+    )
+    if (
+        dual_control_request_id is not None
+        and pinned_dc_id is not None
+        and dual_control_request_id != pinned_dc_id
+    ):
+        _release(conn, tenant_id, outbox_id, claimant)
+        raise EpochStale(
+            "dual_control_request_id does not match the claimed epoch's pinned grant"
+        )
+
+    # R2-F1: Only use/consume dual control when the claimed epoch actually
+    # pinned an over-cap dual-control grant. Never burn a caller-supplied
+    # dual_control_request_id on an under-cap send (`pinned_dc_id is None`).
     # Recompute. `current_epoch` itself refuses a notice that is no
     # longer approved, which is the independent re-read.
     try:
-        now_epoch = current_epoch(conn, tenant_id=tenant_id,
-                                  notice_id=payload["notice_id"])
+        if pinned_dc_id is not None:
+            now_epoch = current_epoch(
+                conn,
+                tenant_id=tenant_id,
+                notice_id=payload["notice_id"],
+                dual_control_request_id=pinned_dc_id,
+                dual_control_now=dual_control_now,
+                dual_control_zone=None,
+            )
+        else:
+            now_epoch = current_epoch(conn, tenant_id=tenant_id,
+                                      notice_id=payload["notice_id"])
     except EpochStale:
         _release(conn, tenant_id, outbox_id, claimant)
         raise
@@ -821,239 +1025,149 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             f"(approval, freeze, cap or release): outbox {outbox_id!r} "
             f"fails closed back to re-validation before the wire")
 
+    _fence_sql = (
+        "UPDATE spine.outbox o SET state = 'executed' "
+        "WHERE o.tenant_id = %(t)s AND o.outbox_id = %(o)s "
+        "  AND o.state = 'claimed' AND o.claimant = %(c)s "
+        # THE FREEZE LEGS ARE IN THE FENCE ITSELF (Q-22 door P0-2):
+        # the Python recompute alone was check-then-hope — a throw in
+        # the recompute→UPDATE window was outrun. Missing global row
+        # = FROZEN (fail closed); absent tenant row = unfrozen.
+        "  AND NOT COALESCE((SELECT (p.value->>'frozen')::boolean "
+        "                    FROM spine.send_policy p "
+        "                    WHERE p.policy_key = 'global_send_freeze'), "
+        "                   true) "
+        "  AND NOT COALESCE((SELECT f.frozen "
+        "                    FROM spine.tenant_send_freeze f "
+        "                    WHERE f.tenant_id = o.tenant_id), false) "
+        "  AND EXISTS (SELECT 1 FROM spine.notices n "
+        "              WHERE n.tenant_id = o.tenant_id "
+        "                AND n.notice_id = %(n)s "
+        "                AND n.state = 'approved' "
+        "                AND n.approval_id::text = "
+        "                    o.claimed_epoch->'approval'->>'approval_id') "
+        "  AND COALESCE((SELECT jsonb_agg(t.token_id::text "
+        "                                 ORDER BY t.token_id) "
+        "                FROM spine.approval_tokens t "
+        "                WHERE t.tenant_id = o.tenant_id "
+        "                  AND t.approval_id::text = "
+        "                      o.claimed_epoch->'approval'->>'approval_id' "
+        "                  AND t.revoked_at IS NULL), '[]'::jsonb) "
+        "      = o.claimed_epoch->'approval'->'live_tokens' "
+        "  AND (SELECT s.graph_release_ref FROM spine.impact_snapshots s "
+        "       JOIN spine.notices n2 ON n2.tenant_id = s.tenant_id "
+        "                            AND n2.card_id = s.card_id "
+        "                            AND s.harm_correction = "
+        "                                n2.harm_correction "
+        "       LEFT JOIN spine.approvals a2 "
+        "              ON a2.tenant_id = n2.tenant_id "
+        "             AND a2.approval_id = n2.approval_id "
+        "       WHERE n2.notice_id = %(n)s AND n2.tenant_id = o.tenant_id "
+        "         AND (NOT n2.harm_correction "
+        "              OR s.snapshot_id::text = "
+        "                 a2.artifact->>'snapshot_id') "
+        "       ORDER BY s.created_at DESC, s.snapshot_id DESC LIMIT 1) "
+        "      = o.claimed_epoch->>'graph_release' "
+        "  AND (SELECT s2.snapshot_id::text "
+        "       FROM spine.impact_snapshots s2 "
+        "       JOIN spine.notices n3 ON n3.tenant_id = s2.tenant_id "
+        "                            AND n3.card_id = s2.card_id "
+        "                            AND s2.harm_correction = "
+        "                                n3.harm_correction "
+        "       LEFT JOIN spine.approvals a3 "
+        "              ON a3.tenant_id = n3.tenant_id "
+        "             AND a3.approval_id = n3.approval_id "
+        "       WHERE n3.notice_id = %(n)s AND n3.tenant_id = o.tenant_id "
+        "         AND (NOT n3.harm_correction "
+        "              OR s2.snapshot_id::text = "
+        "                 a3.artifact->>'snapshot_id') "
+        "       ORDER BY s2.created_at DESC, s2.snapshot_id DESC LIMIT 1) "
+        "      = o.claimed_epoch->'approval'->>'signed_snapshot_id' "
+        "  AND o.lease_expires_at > now() "
+        "  AND (NOT (o.claimed_epoch->'policy_cap' ? 'dual_control_request_id') "
+        "       OR EXISTS (SELECT 1 FROM spine.dual_control_requests d "
+        "                  WHERE d.tenant_id = o.tenant_id "
+        "                    AND d.request_id::text = "
+        "                        o.claimed_epoch->'policy_cap'->>'dual_control_request_id' "
+        "                    AND d.state = 'consumed' "
+        "                    AND d.consumed_by_ref = %(dc_by)s))"
+    )
+    _fence_params = {
+        "t": tenant_id,
+        "o": outbox_id,
+        "c": claimant,
+        "dc_by": claimant,
+        "n": payload["notice_id"],
+    }
+
+    if pinned_dc_id is not None:
+        # R2-F1: Atomically consume the pinned over-cap dual-control grant AND
+        # transition spine.outbox to `executed` in ONE transaction. If the
+        # outbox fence fails (e.g. expired lease), `_OutboxLeaseLost` rolls back
+        # BOTH the `consumed` update and the `spine.event_staging` insert.
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT s.recipient_count, a.rendering_hash "
+                "FROM spine.notices n "
+                "JOIN spine.approvals a "
+                "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+                "JOIN spine.impact_snapshots s "
+                "  ON s.tenant_id = n.tenant_id "
+                " AND s.snapshot_id::text = a.artifact->>'snapshot_id' "
+                "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                (tenant_id, payload["notice_id"]),
+            )
+            dc_meta = cur.fetchone()
+        if dc_meta is None or dc_meta[0] is None or dc_meta[1] is None:
+            _release(conn, tenant_id, outbox_id, claimant)
+            raise EpochStale(
+                "cannot resolve signed audience or rendering_hash for over-cap "
+                "dual-control consumption"
+            )
+        dc_now = dual_control_now if dual_control_now is not None else _db_now(conn)
+        try:
+            dc_target, dc_payload = _dual_control.build_over_cap_send_payload(
+                notice_id=payload["notice_id"],
+                recipient_count=int(dc_meta[0]),
+                artifact_hash=bytes(dc_meta[1]),
+                zone=None,
+            )
+            _assert_connection_contract(conn)
+            with conn.transaction():
+                consumed_dc = _dual_control._consume_dual_control_in_tx(
+                    conn,
+                    tenant_id=tenant_id,
+                    request_id=pinned_dc_id,
+                    power_kind=_dual_control.POWER_OVER_CAP_SEND,
+                    target_ref=dc_target,
+                    action_payload=dc_payload,
+                    executed_by_ref=claimant,
+                    now=dc_now,
+                    zone=None,
+                )
+                _fence_params["dc_by"] = consumed_dc.consumed_by_ref
+                with conn.cursor() as cur:
+                    cur.execute(_fence_sql, _fence_params)
+                    if cur.rowcount != 1:
+                        raise _OutboxLeaseLost()
+        except (ValueError, PermissionError) as exc:
+            _release(conn, tenant_id, outbox_id, claimant)
+            raise EpochStale(
+                f"over-cap dual-control consumption refused before wire: {exc}"
+            ) from exc
+        except _OutboxLeaseLost:
+            _release(conn, tenant_id, outbox_id, claimant)
+            raise EpochStale(
+                f"outbox {outbox_id!r} failed the compare-and-proceed "
+                f"INSIDE the claim: the authorization moved at some "
+                f"point before the wire, and this fails closed back to "
+                f"re-validation rather than calling a provider on a "
+                f"comparison that was true a moment ago")
+        return now_epoch
+
     with conn.cursor() as cur:
-        # **THE FIRST VERSION OF THIS "FENCE" DID NOT FENCE, AND ITS OWN
-        # WITNESS CAUGHT IT.** It put the RECOMPUTED epoch in the WHERE
-        # clause and compared it to the stored one — but if the
-        # recomputation happened before the revocation landed, the two
-        # matched and the update proceeded. Comparing two values read at
-        # the same stale moment detects nothing; `claimed_epoch` never
-        # moves when a token is revoked, so it can never disagree with a
-        # value derived from the same read. **That is check-then-hope
-        # wearing a WHERE clause**, which is the precise thing §5.7 says
-        # is "a race, not a lock".
-        #
-        # The fence is that the statement RE-DERIVES the authorization
-        # from its source tables, so a revocation landing at any point
-        # before this UPDATE executes makes it match nothing:
-        #   · the notice must still be `approved` with this approval,
-        #   · the LIVE token set must still equal the pinned one,
-        #   · the card's newest assessment must still be the one the
-        #     human SIGNED — the leg whose absence made the epoch
-        #     self-referential — **and since 0086 "the card's newest"
-        #     means the newest OF THIS NOTICE'S LINEAGE**: a confession
-        #     and an assessment are two answers to two different
-        #     questions, and reading across them stranded every lawful
-        #     confession the instant an ordinary reassessment sealed on
-        #     the same card (`signed_snapshot_id` is immutable, newest
-        #     only moves forward — so the notice canon says must never
-        #     wait waited forever). **And WITHIN the confession lineage
-        #     the test is IDENTITY, not recency** — sibling confessions
-        #     are independent human acts, never epochs of one another;
-        #     see the category-error chapter on the leg itself,
-        #   · the graph release must still equal the pinned one —
-        #     SUBSUMED by the leg above (release is a column on the
-        #     snapshot), kept because §5.7's list names it, and anchored
-        #     for a confession to the release its own signed seal carries,
-        #   · and the lease must not have expired.
-        # **THIS LIST SAID THREE WHILE THE FENCE HAD FIVE**, with the two
-        # new legs documented below it — the shape `compose.py` names: a
-        # correction appended leaves the stale version where a reader
-        # meets it first.
-        cur.execute(
-            "UPDATE spine.outbox o SET state = 'executed' "
-            "WHERE o.tenant_id = %(t)s AND o.outbox_id = %(o)s "
-            "  AND o.state = 'claimed' AND o.claimant = %(c)s "
-            # THE FREEZE LEGS ARE IN THE FENCE ITSELF (Q-22 door P0-2):
-            # the Python recompute alone was check-then-hope — a throw in
-            # the recompute→UPDATE window was outrun. Missing global row
-            # = FROZEN (fail closed); absent tenant row = unfrozen.
-            "  AND NOT COALESCE((SELECT (p.value->>'frozen')::boolean "
-            "                    FROM spine.send_policy p "
-            "                    WHERE p.policy_key = 'global_send_freeze'), "
-            "                   true) "
-            "  AND NOT COALESCE((SELECT f.frozen "
-            "                    FROM spine.tenant_send_freeze f "
-            "                    WHERE f.tenant_id = o.tenant_id), false) "
-            "  AND EXISTS (SELECT 1 FROM spine.notices n "
-            "              WHERE n.tenant_id = o.tenant_id "
-            "                AND n.notice_id = %(n)s "
-            "                AND n.state = 'approved' "
-            "                AND n.approval_id::text = "
-            "                    o.claimed_epoch->'approval'->>'approval_id') "
-            "  AND COALESCE((SELECT jsonb_agg(t.token_id::text "
-            "                                 ORDER BY t.token_id) "
-            "                FROM spine.approval_tokens t "
-            "                WHERE t.tenant_id = o.tenant_id "
-            "                  AND t.approval_id::text = "
-            "                      o.claimed_epoch->'approval'->>'approval_id' "
-            "                  AND t.revoked_at IS NULL), '[]'::jsonb) "
-            "      = o.claimed_epoch->'approval'->'live_tokens' "
-            # **THIS LEG'S *COMPARISON* IS SUBSUMED BY THE ONE BELOW,
-            # and a sabotage of that comparison survives — measured, and
-            # said rather than left to read as load-bearing.**
-            # `graph_release_ref` is a COLUMN ON THE SNAPSHOT, so a
-            # release cannot change without a new snapshot, and the
-            # signed-snapshot leg catches every such case first. It is
-            # kept because §5.7's own list names "graph release" as a
-            # component of the epoch, and the fence reads better as that
-            # list than as the minimal set implying it. **What is NOT
-            # subsumed is the CONFESSION ANCHOR inside it (below):
-            # removing that alone kills the two-release witness,
-            # measured.** A leg that is decorative in one clause and
-            # load-bearing in the next has to say which is which.
-            "  AND (SELECT s.graph_release_ref FROM spine.impact_snapshots s "
-            "       JOIN spine.notices n2 ON n2.tenant_id = s.tenant_id "
-            "                            AND n2.card_id = s.card_id "
-            # 0086's lineage leg. **AND *THE FILTER* INHERITS THE
-            # SUBSUMPTION THE PARAGRAPH ABOVE DECLARES — a sabotage of
-            # the filter alone survives, re-measured after this leg
-            # changed rather than inherited on trust.** The release
-            # cannot move without a new snapshot, and the signed-snapshot
-            # leg below catches every such case first. It is here because
-            # a filter applied to ONE of two copies of the same read is
-            # the shape this repo keeps paying for, and because §5.7's
-            # own list names the release.
-            # **THE SECOND CLAUSE OF THAT SENTENCE USED TO SAY THE TWO
-            # LINEAGES "AGREE ABOUT THE RELEASE BY CONSTRUCTION" — a door
-            # measured them disagreeing, in the present tense** (ratify a
-            # new graph release, let the ordinary lineage move into it,
-            # mint the next confession against the newly-signed guidance:
-            # it borrows the NEW release while an approved confession
-            # holds the OLD one). So this leg anchors a confession to the
-            # release of the snapshot ITS OWN approval bound — the world
-            # it was signed under — and keeps strict newest-epoch
-            # semantics for the ordinary lineage. Same anchor as
-            # `current_epoch`'s copy, which is the point: two readings of
-            # one fact is the disagreement this module already paid for.
-            "                            AND s.harm_correction = "
-            "                                n2.harm_correction "
-            "       LEFT JOIN spine.approvals a2 "
-            "              ON a2.tenant_id = n2.tenant_id "
-            "             AND a2.approval_id = n2.approval_id "
-            "       WHERE n2.notice_id = %(n)s AND n2.tenant_id = o.tenant_id "
-            "         AND (NOT n2.harm_correction "
-            "              OR s.snapshot_id::text = "
-            "                 a2.artifact->>'snapshot_id') "
-            "       ORDER BY s.created_at DESC, s.snapshot_id DESC LIMIT 1) "
-            "      = o.claimed_epoch->>'graph_release' "
-            # **THE APPROVAL LEG — the one the epoch could not see.**
-            # The card's newest assessment must still be the one the
-            # approver SIGNED. Without this, a fresh snapshot under the
-            # same release replaced the audience and the send proceeded.
-            # **AND SINCE 0086 IT ASKS THE NOTICE'S OWN LINEAGE. THIS IS
-            # THE ONE OF THE THREE LINEAGE LEGS THAT IS ACTUALLY
-            # LOAD-BEARING — sabotaged alone, both witnesses fail
-            # (measured); its two siblings are subsumed and say so.** The
-            # filter keeps the leg honest in BOTH directions: a
-            # confession sealing must not brick the guidance it corrects,
-            # and an ordinary reassessment must not brick the confession.
-            # Unfiltered, this leg did both — and a door proved each with
-            # two sequential acts and no concurrency at all.
-            #
-            # ── THE CATEGORY ERROR, APPENDED (the C1b re-door's P1) ──
-            # **SPLITTING THE LINEAGE WAS NOT ENOUGH, BECAUSE INSIDE THE
-            # CONFESSION LINEAGE "NEWEST" MEANS NOTHING.** Two ordinary
-            # assessments of one card ARE two versions of one answer, so
-            # the newer one supersedes and this leg is right to demand
-            # it. Two confessions are not: each is an INDEPENDENT act by
-            # a named human about a DIFFERENT set of people they named as
-            # harmed. Neither is an epoch of the other. A door proved
-            # what treating them as such costs, with production calls and
-            # no concurrency: approve a confession, then mint a second
-            # audience — the BARE C1a retry this repo's own C1b docstring
-            # prescribes after a refusal — and the first confession was
-            # `EpochStale` FOREVER. `approvals` and `impact_snapshots`
-            # are INSERT-only, so `signed_snapshot_id` can never follow
-            # newest; dispatch has no dead-letter page; the notice canon
-            # says must never wait waited without end, and nobody was
-            # told. That is the machine quietly vetoing a named human's
-            # approved confession — ARCHITECTURE.md:630 (*"delay is never
-            # a quiet veto"*) and :680 (a held harm_correction PAGES).
-            #
-            # So for a confession this leg VERIFIES IDENTITY, NOT
-            # RECENCY: the snapshot the approval bound must EXIST, in the
-            # harm_correction lineage, on this notice's own card in this
-            # tenant — re-derived here from `notices → approvals →
-            # impact_snapshots`, never read back out of the pinned epoch,
-            # which would be the self-referential compare §5.7 was cured
-            # of. It cannot drift (the audience is sealed at mint and the
-            # table is INSERT-only) and its bind is proven at approval time
-            # by C1b's own guard, so newest-wins guards nothing here and
-            # costs the whole delivery.
-            # **THAT BIND CLAIM IS NARROWER THAN IT READ, AND THE CURE-3
-            # DOOR MEASURED THE DIFFERENCE (F2).** It read as a LINEAGE
-            # invariant — "a confession's bind is proven" — while the guard
-            # that proves it lives on `compose_and_approve_confession`
-            # ALONE. A notice minted through `compose_notice(
-            # harm_correction=True)` + `record_approval` is an approved
-            # confession this leg executes with NO bind proof behind it:
-            # `record_approval` binds the newest of the lineage, and
-            # nothing checked that it was the audience anyone meant. So,
-            # precisely: **the bind is proven for notices minted through
-            # `compose_and_approve_confession`; direct lineage composition
-            # now carries the safety floor (compose.py), the freeze
-            # (compose.py's approval-side check) and the reassess refusal
-            # (reassess.py) — but NOT the bind proof.** C1c must mint
-            # through C1b. The remaining hole is docketed there, not
-            # papered over here: this leg cannot tell the two mints apart,
-            # because the row does not record which one made it.
-            #
-            # **SUPERSEDE-SEMANTICS WAS CONSIDERED AND REFUSED**: let a
-            # new confession AUTO-KILL its sibling, recorded loudly and
-            # paged. It is coherent, and it is not this system's law —
-            # killing an approved confession would be the MACHINE ending
-            # a named human's act on a guess about what they meant. A
-            # wrong confession is ended the way every other notice is
-            # ended: by a human hand through `notify/lifecycle.py`, with
-            # a reason on the record. (Measured while writing this: those
-            # acts move from draft/pending_approval and notice_active —
-            # NOT from `approved` — so an approved-undispatched notice
-            # has no ending act at all today. That gap is real and it is
-            # the lifecycle's to close, not this fence's to paper over by
-            # stranding the notice instead.)
-            # **THE PARENTHESIS ABOVE WAS TRUE ABOUT THE *LIFECYCLE* AND
-            # FALSE ABOUT THE *SYSTEM*, AND THE CURE-3 DOOR PROVED IT
-            # (F1).** It surveyed `notify/lifecycle.py` and the statespec
-            # and concluded nothing leaves `approved` but `dispatching`.
-            # One thing does: the CAS in `reassess.py::reassess_notice`
-            # (`reassess.py:190-194` as of this commit — the statement is
-            # the citation, the line number is only where it sat) moves
-            # `approved → pending_approval` and clears `approval_id` —
-            # under a MACHINE actor (`system_job` / `notify.reassess`), on
-            # an edge NO statespec Action carries (`model.py`'s notice
-            # actions run submit · approve · withdraw · reject · dispatch ·
-            # active · resolved · expired; none of them is this one). So
-            # the honest statement is: **no HUMAN act ends an
-            # approved-undispatched notice — that gap stands, and is the
-            # founder's fork — while a MACHINE act un-approves one every
-            # time Q-19's second look re-touches.** For THIS lineage that
-            # path is now refused at the top of `reassess_notice`: a
-            # confession is not reassessable, so no machine re-touch can
-            # take a named human's confession back to pending and let the
-            # re-approval bind a sibling's snapshot.
-            "  AND (SELECT s2.snapshot_id::text "
-            "       FROM spine.impact_snapshots s2 "
-            "       JOIN spine.notices n3 ON n3.tenant_id = s2.tenant_id "
-            "                            AND n3.card_id = s2.card_id "
-            "                            AND s2.harm_correction = "
-            "                                n3.harm_correction "
-            "       LEFT JOIN spine.approvals a3 "
-            "              ON a3.tenant_id = n3.tenant_id "
-            "             AND a3.approval_id = n3.approval_id "
-            "       WHERE n3.notice_id = %(n)s AND n3.tenant_id = o.tenant_id "
-            "         AND (NOT n3.harm_correction "
-            "              OR s2.snapshot_id::text = "
-            "                 a3.artifact->>'snapshot_id') "
-            "       ORDER BY s2.created_at DESC, s2.snapshot_id DESC LIMIT 1) "
-            "      = o.claimed_epoch->'approval'->>'signed_snapshot_id' "
-            # **F1: THE LEASE WAS DECORATIVE.** §5.7 says claims are
-            # "single-claimant leases WITH EXPIRY", and nothing read
-            # `lease_expires_at` — a door claimed with a negative lease,
-            # confirmed it had expired, and reached the wire.
-            "  AND o.lease_expires_at > now()",
-            {"t": tenant_id, "o": outbox_id, "c": claimant,
-             "n": payload["notice_id"]})
+        cur.execute(_fence_sql, _fence_params)
         if cur.rowcount != 1:
             _release(conn, tenant_id, outbox_id, claimant)
             raise EpochStale(
