@@ -270,8 +270,8 @@ _ESC_SIMPLE_MAP = {
     "f": "\x0c",
     "v": "\x0b",
 }
-_FILE_URI_SPAN_RE = re.compile(r'(?<![A-Za-z0-9_])(?i:(?:[a-z0-9+.-]{1,15}-)?file:[^\s"\'<>|`)]++)')
-_PCT_ASCII_RE = re.compile(r"%([2-6][0-9A-Fa-f]|7[0-9A-Ea-e])")
+_FILE_URI_SPAN_RE = re.compile(r'(?<![A-Za-z0-9_])(?i:(?:[a-z0-9+.-]{1,15}-)?file:[^\s"\'<>|`]++)')
+_PCT_ASCII_RE = re.compile(r"%([0-7][0-9A-Fa-f])")
 
 _SAFE_PREFIX_BAD_RE = re.compile(r'["\'`\\#<>{}$\r\n]|/\*|(?<!:)//')
 _SAFE_DQ_ATOM_RE = re.compile(r'"(?:\$[A-Za-z_][A-Za-z0-9_]*|[A-Za-z0-9._-]+)"')
@@ -282,9 +282,11 @@ _QUAD_DQ_SAFE_PREFIX = re.compile(
 _QUAD_DQ_SAFE_TAIL = re.compile(r"[ \t]+#[ \t]+[^\r\n\"']*")
 
 _RAW_TOK_RE = re.compile(r"[^\s<>;&\r\n]++")
-_WIN_PATH_CHECK_RE = re.compile(r"^(?:[A-Za-z]:\\|\\\\|\\(?i:users|home)\\)")
+_WIN_PATH_CHECK_RE = re.compile(
+    r"^(?:[A-Za-z]:\\|\\\\|\\(?:\?{1,2}|\.)\\|\\(?i:users|home|device|globalroot)\\|\\(?i:volume)\{)"
+)
+_EMPTY_BRACE_RE = re.compile(r"\{,+\}")
 _BRACE_RANGE_RE = re.compile(r"([A-Za-z])\.\.([A-Za-z])(?:\.\.(-?[1-9][0-9]?))?")
-_EXTGLOB_SEG_RE = re.compile(r"^([^()]*)[?*@+]\(([^()]{1,64})\)([^()]*)$")
 _SHELL_ROOT_DIRS = ("users", "home", "system", "volumes", "data", "mnt", "cygdrive")
 _POSIX_CHAR_CLASSES = {
     "alpha": frozenset("abcdefghijklmnopqrstuvwxyz"),
@@ -656,8 +658,16 @@ def _decode_esc_match(m):
     return m.group(0)
 
 
+def _brace_body_has_hint(body):
+    if "/" in body or "\\" in body or ".." in body:
+        return True
+    low = body.lower()
+    return "users" in low or "home" in low or "volumes" in low or "system" in low
+
+
 def _find_innermost_brace(s):
     stack = []
+    first_found = None
     i = 0
     n = len(s)
     while i < n:
@@ -701,9 +711,12 @@ def _find_innermost_brace(s):
             if stack:
                 open_idx, has_comma = stack.pop()
                 if has_comma or _BRACE_RANGE_RE.fullmatch(s, open_idx + 1, i) is not None:
-                    return open_idx, i, has_comma
+                    if _brace_body_has_hint(s[open_idx + 1 : i]):
+                        return open_idx, i, has_comma
+                    if first_found is None:
+                        first_found = (open_idx, i, has_comma)
         i += 1
-    return None
+    return first_found
 
 
 def _split_brace_items(body):
@@ -751,13 +764,47 @@ def _split_brace_items(body):
     return items
 
 
+def _prioritize_brace_items(items, max_cands):
+    if len(items) <= max_cands:
+        return items
+    b0, b1, b2 = [], [], []
+    for it in items:
+        low = it.lower().replace('"', "").replace("'", "").replace("\\", "")
+        if "/" in low or "\\" in low or ".." in low or low in _SHELL_ROOT_DIRS:
+            b0.append(it)
+            if len(b0) >= max_cands:
+                return b0
+        elif not low or (len(low) <= 6 and any(low in r or r in low for r in _SHELL_ROOT_DIRS)):
+            if len(b1) < max_cands:
+                b1.append(it)
+        elif len(b2) < max_cands:
+            b2.append(it)
+    return (b0 + b1 + b2)[:max_cands]
+
+
+def _collapse_empty_braces(tok):
+    if "{," not in tok:
+        return tok
+    for _ in range(4):
+        nxt = _EMPTY_BRACE_RE.sub("", tok)
+        if nxt == tok:
+            break
+        tok = nxt
+    return tok
+
+
 def _expand_shell_braces(tok):
+    if "{" not in tok or "}" not in tok:
+        return [tok]
+    tok = _collapse_empty_braces(tok)
     if "{" not in tok or "}" not in tok:
         return [tok]
     max_cands = 32
     byte_budget = max(4096, 4 * len(tok))
+    work_budget = max(32_768, 8 * len(tok))
+    total_work = 0
     cands = [tok]
-    for _ in range(4):
+    for _ in range(16):
         next_cands = []
         seen = set()
         total_bytes = 0
@@ -776,7 +823,7 @@ def _expand_shell_braces(tok):
             body = cur[o + 1 : cl]
             suf = cur[cl + 1 :]
             if has_comma:
-                items = _split_brace_items(body)
+                items = _prioritize_brace_items(_split_brace_items(body), max_cands)
             else:
                 rm = _BRACE_RANGE_RE.fullmatch(body)
                 if rm is None:
@@ -794,17 +841,58 @@ def _expand_shell_braces(tok):
                 nc = pre + it + suf
                 if nc in seen:
                     continue
-                if total_bytes + len(nc) > byte_budget:
+                if total_bytes + len(nc) > byte_budget or total_work + len(nc) > work_budget:
                     break
                 seen.add(nc)
                 next_cands.append(nc)
                 total_bytes += len(nc)
-            if len(next_cands) >= max_cands or total_bytes >= byte_budget:
+                total_work += len(nc)
+            if len(next_cands) >= max_cands or total_bytes >= byte_budget or total_work >= work_budget:
                 break
         if not changed:
             break
         cands = next_cands
+        if total_work >= work_budget:
+            break
     return cands
+
+
+def _expand_segment_braces(tok):
+    """Expand braces inside individual path segments independently so decoy braces in earlier
+    segments never exhaust the expansion budget of a root-directory segment."""
+    if "{" not in tok or "}" not in tok or ("/" not in tok and "\\" not in tok):
+        return None
+    tok = _collapse_empty_braces(tok)
+    if "{" not in tok or "}" not in tok:
+        return tok
+    sep = "/" if "/" in tok else "\\"
+    parts = tok.split(sep)
+    if len(parts) < 2:
+        return None
+    changed = False
+    seen_real = 0
+    last_idx = len(parts) - 1
+    for idx in range(last_idx):
+        seg = parts[idx]
+        if not seg or seg == ".":
+            continue
+        seen_real += 1
+        if seen_real > 8:
+            break
+        if "{" in seg and "}" in seg and len(seg) <= 512:
+            for sc in _expand_shell_braces(seg):
+                u = _unquote_shell_word(sc)
+                low = u.lower()
+                if low in _SHELL_ROOT_DIRS:
+                    parts[idx] = "Users" if low == "users" else low
+                    changed = True
+                    break
+                gm = _match_root_glob_or_extglob(u)
+                if gm is not None:
+                    parts[idx] = gm
+                    changed = True
+                    break
+    return sep.join(parts) if changed else None
 
 
 def _decode_ansi_c_quote(s, start):
@@ -922,86 +1010,241 @@ def _unquote_shell_word(word):
     return "".join(out)
 
 
-def _match_bracket_root_seg(seg):
-    if "[" not in seg or "]" not in seg or len(seg) > 64:
-        return None
-    atoms = []
+def _parse_glob_bracket(seg, i):
+    n = len(seg)
+    j = i + 1
+    negated = False
+    if j < n and seg[j] in "^!":
+        negated = True
+        j += 1
+    start_body = j
+    chars = set()
+    closed = False
+    while j < n:
+        if seg[j] == "]" and j > start_body:
+            closed = True
+            j += 1
+            break
+        if seg[j : j + 2] == "[:":
+            end_cls = seg.find(":]", j + 2)
+            if end_cls != -1:
+                cls_name = seg[j + 2 : end_cls]
+                if cls_name in _POSIX_CHAR_CLASSES:
+                    chars.update(_POSIX_CHAR_CLASSES[cls_name])
+                j = end_cls + 2
+                continue
+        if j + 2 < n and seg[j + 1] == "-" and seg[j + 2] != "]":
+            lo, hi = ord(seg[j]), ord(seg[j + 2])
+            if lo <= hi and hi - lo <= 64:
+                for cp in range(lo, hi + 1):
+                    chars.add(chr(cp).lower())
+            j += 3
+            continue
+        chars.add(seg[j].lower())
+        j += 1
+    if not closed or not chars:
+        return None, i
+    return ("cls", chars, negated), j
+
+
+def _parse_glob_tokens(seg, allow_ext=True):
+    tokens = []
     i = 0
     n = len(seg)
     while i < n:
         c = seg[i]
-        if c == "[":
-            j = i + 1
-            if j < n and seg[j] in "^!":
-                return None
-            chars = set()
-            closed = False
-            while j < n:
-                if seg[j] == "]" and (j > i + 1):
-                    closed = True
-                    j += 1
-                    break
-                if seg[j : j + 2] == "[:":
-                    end_cls = seg.find(":]", j + 2)
-                    if end_cls != -1:
-                        cls_name = seg[j + 2 : end_cls]
-                        if cls_name in _POSIX_CHAR_CLASSES:
-                            chars.update(_POSIX_CHAR_CLASSES[cls_name])
-                        j = end_cls + 2
-                        continue
-                if j + 2 < n and seg[j + 1] == "-" and seg[j + 2] != "]":
-                    lo, hi = ord(seg[j]), ord(seg[j + 2])
-                    if lo <= hi and hi - lo <= 64:
-                        for cp in range(lo, hi + 1):
-                            chars.add(chr(cp).lower())
-                    j += 3
-                    continue
-                chars.add(seg[j].lower())
+        if allow_ext and c in "?*@+!" and i + 1 < n and seg[i + 1] == "(":
+            depth = 1
+            j = i + 2
+            while j < n and depth > 0:
+                if seg[j] == "(":
+                    depth += 1
+                elif seg[j] == ")":
+                    depth -= 1
                 j += 1
-            if not closed or not chars:
+            if depth != 0:
                 return None
-            atoms.append(chars)
+            body = seg[i + 2 : j - 1]
+            alts = []
+            for raw_alt in body.split("|")[:16]:
+                alt_toks = _parse_glob_tokens(raw_alt, allow_ext=False)
+                if alt_toks is not None:
+                    alts.append(alt_toks)
+            if not alts:
+                return None
+            tokens.append(("ext", c, alts))
             i = j
-        elif c in "*?":
+        elif c == "[":
+            tok, nxt = _parse_glob_bracket(seg, i)
+            if tok is None:
+                return None
+            tokens.append(tok)
+            i = nxt
+        elif c == "?":
+            tokens.append(("qmark",))
+            i += 1
+        elif c == "*":
             return None
         else:
-            atoms.append({c.lower()})
+            tokens.append(("lit", c.lower()))
             i += 1
-    alen = len(atoms)
+    return tokens
+
+
+def _match_simple_tokens_at(tokens, target, start):
+    """Match a simple (non-extglob) token list against target[start:], returning
+    (end_pos, constrained_chars) or None."""
+    tlen = len(tokens)
+    end = start + tlen
+    if end > len(target):
+        return None
+    constrained = 0
+    for k in range(tlen):
+        tok = tokens[k]
+        ch = target[start + k]
+        kind = tok[0]
+        if kind == "lit":
+            if ch != tok[1]:
+                return None
+            constrained += 1
+        elif kind == "cls":
+            _, chars, negated = tok
+            if (ch in chars) == negated:
+                return None
+            if not negated and len(chars) <= 2:
+                constrained += 1
+        elif kind == "qmark":
+            pass
+        else:
+            return None
+    return end, constrained
+
+
+def _match_glob_tokens_target(tokens, target):
+    """Bounded DP over short root-directory names (len <= 8), returning max constrained
+    character count if `tokens` matches `target`, else -1."""
+    nt = len(tokens)
+    n = len(target)
+    memo = {}
+
+    def dp(ti, pos):
+        key = (ti, pos)
+        if key in memo:
+            return memo[key]
+        if ti == nt:
+            res = 0 if pos == n else -1
+            memo[key] = res
+            return res
+        tok = tokens[ti]
+        kind = tok[0]
+        best = -1
+        if kind == "lit":
+            if pos < n and target[pos] == tok[1]:
+                sub = dp(ti + 1, pos + 1)
+                if sub >= 0:
+                    best = sub + 1
+        elif kind == "cls":
+            _, chars, negated = tok
+            if pos < n and (target[pos] in chars) != negated:
+                sub = dp(ti + 1, pos + 1)
+                if sub >= 0:
+                    best = sub + (1 if (not negated and len(chars) <= 2) else 0)
+        elif kind == "qmark":
+            if pos < n:
+                sub = dp(ti + 1, pos + 1)
+                if sub >= 0:
+                    best = sub
+        else:  # ("ext", op, alts)
+            _, op, alts = tok
+            if op == "@":
+                for alt in alts:
+                    res = _match_simple_tokens_at(alt, target, pos)
+                    if res is not None:
+                        end_p, con = res
+                        sub = dp(ti + 1, end_p)
+                        if sub >= 0 and sub + con > best:
+                            best = sub + con
+            elif op == "?":
+                sub0 = dp(ti + 1, pos)
+                if sub0 > best:
+                    best = sub0
+                for alt in alts:
+                    res = _match_simple_tokens_at(alt, target, pos)
+                    if res is not None:
+                        end_p, con = res
+                        sub = dp(ti + 1, end_p)
+                        if sub >= 0 and sub + con > best:
+                            best = sub + con
+            elif op == "+" or op == "*":
+                # Reachable (end_pos -> max constrained) via 0/1+ repetitions within target[pos:].
+                reach = {pos: 0}
+                frontier = [pos]
+                while frontier:
+                    p = frontier.pop()
+                    c0 = reach[p]
+                    for alt in alts:
+                        if not alt:
+                            continue
+                        res = _match_simple_tokens_at(alt, target, p)
+                        if res is not None:
+                            ep, con = res
+                            nc = c0 + con
+                            if nc > reach.get(ep, -1):
+                                reach[ep] = nc
+                                frontier.append(ep)
+                for ep, con in reach.items():
+                    if op == "+" and ep == pos and not any(len(a) == 0 for a in alts):
+                        continue
+                    sub = dp(ti + 1, ep)
+                    if sub >= 0 and sub + con > best:
+                        best = sub + con
+            elif op == "!":
+                for ep in range(pos, n + 1):
+                    excluded = False
+                    for alt in alts:
+                        res = _match_simple_tokens_at(alt, target, pos)
+                        if res is not None and res[0] == ep:
+                            excluded = True
+                            break
+                    if not excluded:
+                        sub = dp(ti + 1, ep)
+                        if sub >= 0 and sub > best:
+                            best = sub
+        memo[key] = best
+        return best
+
+    return dp(0, 0)
+
+
+def _match_root_glob_or_extglob(seg):
+    if len(seg) > 64 or not ("[" in seg or "(" in seg or "?" in seg):
+        return None
+    tokens = _parse_glob_tokens(seg)
+    if not tokens:
+        return None
     for target in _SHELL_ROOT_DIRS:
-        if alen == len(target) and all(ch in atom for ch, atom in zip(target, atoms)):
+        con = _match_glob_tokens_target(tokens, target)
+        if con >= 2:
             return "Users" if target == "users" else target
     return None
 
 
-def _match_root_glob_or_extglob(seg):
-    if len(seg) > 64:
-        return None
-    if "(" in seg and ")" in seg:
-        em = _EXTGLOB_SEG_RE.match(seg)
-        if em is not None:
-            pre, body, suf = em.group(1), em.group(2), em.group(3)
-            for alt in body.split("|")[:16]:
-                cand = pre + alt + suf
-                low = cand.lower()
-                if low in _SHELL_ROOT_DIRS:
-                    return "Users" if low == "users" else low
-                bm = _match_bracket_root_seg(cand)
-                if bm is not None:
-                    return bm
-    return _match_bracket_root_seg(seg)
-
-
 def _expand_root_globs(word):
-    if ("[" not in word and "(" not in word) or ("/" not in word and "\\" not in word):
+    if ("[" not in word and "(" not in word and "?" not in word) or ("/" not in word and "\\" not in word):
         return word
     sep = "/" if "/" in word else "\\"
     parts = word.split(sep)
     changed = False
-    limit = min(len(parts) - 1, 5)
-    for idx in range(limit):
+    seen_real = 0
+    last_idx = len(parts) - 1
+    for idx in range(last_idx):
         seg = parts[idx]
-        if "[" in seg or "(" in seg:
+        if not seg or seg == ".":
+            continue
+        seen_real += 1
+        if seen_real > 5:
+            break
+        if "[" in seg or "(" in seg or "?" in seg:
             matched = _match_root_glob_or_extglob(seg)
             if matched is not None:
                 parts[idx] = matched
@@ -1010,29 +1253,76 @@ def _expand_root_globs(word):
 
 
 def _trim_shell_token(tok):
-    while tok and tok[-1] in ",:;":
-        if tok[-1] == ":" and len(tok) == 2 and tok[0].isalpha():
+    lo = 0
+    hi = len(tok)
+    while hi > lo and tok[hi - 1] in ",:;":
+        if tok[hi - 1] == ":" and hi - lo == 2 and tok[lo].isalpha():
             break
-        tok = tok[:-1]
-    while tok:
-        last = tok[-1]
-        if last == "}" and tok.count("}") > tok.count("{"):
-            tok = tok[:-1]
-        elif last == "]" and tok.count("]") > tok.count("["):
-            tok = tok[:-1]
-        elif last == ")" and tok.count(")") > tok.count("("):
-            tok = tok[:-1]
-        else:
-            break
-    while tok:
-        first = tok[0]
-        if first == "(" and tok.count("(") > tok.count(")"):
-            tok = tok[1:]
-        elif first == "{" and tok.count("{") > tok.count("}"):
-            tok = tok[1:]
-        else:
-            break
-    return tok
+        hi -= 1
+    if hi <= lo:
+        return ""
+    if tok[hi - 1] in "}])" or tok[lo] in "({":
+        sub = tok[lo:hi]
+        c_lb = sub.count("{")
+        c_rb = sub.count("}")
+        c_ls = sub.count("[")
+        c_rs = sub.count("]")
+        c_lp = sub.count("(")
+        c_rp = sub.count(")")
+        while hi > lo:
+            last = tok[hi - 1]
+            if last == "}" and c_rb > c_lb:
+                c_rb -= 1
+                hi -= 1
+            elif last == "]" and c_rs > c_ls:
+                c_rs -= 1
+                hi -= 1
+            elif last == ")" and c_rp > c_lp:
+                c_rp -= 1
+                hi -= 1
+            else:
+                break
+        while hi > lo:
+            first = tok[lo]
+            if first == "(" and c_lp > c_rp:
+                c_lp -= 1
+                lo += 1
+            elif first == "{" and c_lb > c_rb:
+                c_lb -= 1
+                lo += 1
+            else:
+                break
+    return tok[lo:hi]
+
+
+def _has_home_path_in_file_uri_pct(text):
+    if "%" not in text or "file:" not in text.lower():
+        return False
+    for m in _FILE_URI_SPAN_RE.finditer(text):
+        span = m.group(0)
+        if "%" not in span:
+            continue
+        if span.endswith(")"):
+            hi = len(span)
+            c_lp = span.count("(")
+            c_rp = span.count(")")
+            while hi > 0 and span[hi - 1] == ")" and c_rp > c_lp:
+                c_rp -= 1
+                hi -= 1
+            span = span[:hi]
+        cur = span
+        for _ in range(3):
+            dec = _PCT_ASCII_RE.sub(lambda pm: chr(int(pm.group(1), 16)), cur)
+            if dec == cur:
+                break
+            if _has_home_path_raw(dec):
+                return True
+            if _INVIS_CTRL.search(dec) is not None:
+                stripped = _INVIS_CTRL.sub("", dec)
+                if _has_home_path_raw(stripped):
+                    return True
+            cur = dec
+    return False
 
 
 def _test_shell_token(tok):
@@ -1041,42 +1331,53 @@ def _test_shell_token(tok):
         return False
     if "/" not in tok and "\\" not in tok and "~" not in tok:
         return False
-    if not any(c in tok for c in ('"', "'", "\\", "{", "[", "(")):
+    if not any(c in tok for c in ('"', "'", "\\", "{", "[", "(", "?")):
         return False
-    # Unwrap JSON-quoted shell tokens such as `"/{\"Users\",tmp}/acct/secret"`.
-    if len(tok) >= 4 and tok[0] == '"' and tok[-1] == '"' and '\\"' in tok[1:-1]:
-        tok = tok[1:-1].replace('\\"', '"').replace("\\/", "/")
     # Skip plain outer-quoted strings with no internal quoting/escaping/brace/glob syntax.
     if len(tok) >= 2 and tok[0] in ('"', "'") and tok[-1] == tok[0]:
         inner = tok[1:-1]
-        if not any(c in inner for c in ('"', "'", "\\", "{", "[", "(")):
+        if not any(c in inner for c in ('"', "'", "\\", "{", "[", "(", "?")):
             return False
     variants = [tok]
+    # Also unwrap JSON-quoted or JSON-escaped shell tokens (without clobbering Windows `\"` separators).
+    if '\\"' in tok:
+        j_tok = tok
+        if len(j_tok) >= 4 and j_tok[0] == '"' and j_tok[-1] == '"':
+            if '":"' in j_tok:
+                j_tok = j_tok.split('":"', 1)[1][:-1]
+            else:
+                j_tok = j_tok[1:-1]
+        elif j_tok.endswith('"') and not j_tok.endswith('\\"'):
+            j_tok = j_tok[:-1]
+        j_tok = j_tok.replace('\\"', '"').replace("\\/", "/")
+        if j_tok != tok:
+            variants.append(j_tok)
     if "=" in tok and tok[0] not in ('/', '\\', '~', '{', '"', "'", '$'):
         eq = tok.find("=")
         rhs = tok[eq + 1 :]
         if rhs and any(c in rhs for c in ("/", "\\", "~")):
             variants.append(rhs)
     for var in variants:
+        seg_exp = _expand_segment_braces(var)
+        if seg_exp is not None and seg_exp != var:
+            su = _unquote_shell_word(seg_exp)
+            sg = _expand_root_globs(su)
+            if _has_home_path_raw(sg) or _has_home_path_in_file_uri_pct(sg):
+                return True
         for b_cand in _expand_shell_braces(var):
             u = _unquote_shell_word(b_cand)
             g = _expand_root_globs(u)
             if g != var and _has_home_path_raw(g):
                 return True
-            if "%" in g and "file:" in g.lower():
-                for fm in _FILE_URI_SPAN_RE.finditer(g):
-                    span = fm.group(0)
-                    if "%" in span:
-                        dec = _PCT_ASCII_RE.sub(lambda pm: chr(int(pm.group(1), 16)), span)
-                        if dec != span and _has_home_path_raw(dec):
-                            return True
+            if _has_home_path_in_file_uri_pct(g):
+                return True
     return False
 
 
 def _has_home_path_shell(text):
     if "/" not in text and "\\" not in text and "~" not in text:
         return False
-    if not any(c in text for c in ('"', "'", "\\", "{", "[", "(")):
+    if not any(c in text for c in ('"', "'", "\\", "{", "[", "(", "?")):
         return False
     raw_toks = [m.group(0) for m in _RAW_TOK_RE.finditer(text)]
     n_toks = len(raw_toks)
@@ -1107,13 +1408,8 @@ def _has_home_path_shell(text):
 def _has_home_path_core(text):
     if _has_home_path_raw(text):
         return True
-    if "%" in text and "file:" in text.lower():
-        for m in _FILE_URI_SPAN_RE.finditer(text):
-            span = m.group(0)
-            if "%" in span:
-                decoded = _PCT_ASCII_RE.sub(lambda pm: chr(int(pm.group(1), 16)), span)
-                if decoded != span and _has_home_path_raw(decoded):
-                    return True
+    if _has_home_path_in_file_uri_pct(text):
+        return True
     if _has_home_path_shell(text):
         return True
     return False
@@ -1175,7 +1471,7 @@ def _has_home_path_in_json(text, depth=0, tried_json=False):
                 if _walk_json_obj(obj, depth):
                     return True
     cur = text
-    for _ in range(3):
+    for _ in range(5):
         if _HAS_DECODE_ESC_RE.search(cur) is None:
             break
         decoded = _ESC_DECODE_RE.sub(_decode_esc_match, cur)

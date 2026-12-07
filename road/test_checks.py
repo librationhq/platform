@@ -985,6 +985,7 @@ class Scan(Tmp):
         f_sch = "fi" + "le:"
         bs = chr(92)
 
+        items33 = ",".join([f"x{i}" for i in range(32)] + [u_dir])
         must_reject = (
             ("closed-prefix HTML comment", f'<!-- " --> <a href=" {runner}/my dir/../{account}/secret">'),
             ("closed-prefix JS instanceof regex", f'const x = a instanceof/"/; const p = " {runner}/my dir/../{account}/secret";'),
@@ -992,15 +993,37 @@ class Scan(Tmp):
             ("spanning quote /Volumes spaced", f'"/Volumes/Macintosh HD/{u_dir}"/{account}/secret'),
             ("bash brace reverse range", f'/{{V..T}}sers/{account}/secret'),
             ("bash brace full alpha range", f'/{{A..Z}}sers/{account}/secret'),
+            ("bash 5 empty braces", f'/{{,}}{{,}}{{,}}{{,}}{{{u_dir},tmp}}/{account}/secret'),
+            ("bash 5-level nested braces", f'/{{{{{{{{{{{u_dir},a}},b}},c}},d}},e}}/{account}/secret'),
+            ("bash 33-item brace root at end", f'/{{{items33}}}/{account}/secret'),
+            ("bash 6 decoy prefix braces", f'/{{a,b}}{{c,d}}{{e,f}}{{g,h}}{{i,j}}{{k,l}}/{{{u_dir},tmp}}/{account}/secret'),
             ("bash extglob plus", f'/+({u_dir}|tmp)/{account}/secret'),
             ("bash extglob bracket inner", f'/@([U]sers|tmp)/{account}/secret'),
+            ("bash negated extglob", f'/U!(x)ers/{account}/secret'),
+            ("bash dual extglob", f'/@(U|V)@(s|x)ers/{account}/secret'),
             ("bash bracket posix upper", f'/[[:upper:]]sers/{account}/secret'),
+            ("bash negated bracket bang", f'/[!a]sers/{account}/secret'),
+            ("bash negated bracket caret", f'/[^a]sers/{account}/secret'),
+            ("bash negated bracket mid", f'/U[!a]ers/{account}/secret'),
+            ("bash negated bracket home", f'/[!a]ome/{account}/secret'),
+            ("bash qmark root users", f'/U?ers/{account}/secret'),
+            ("bash qmark root home", f'/h?me/{account}/secret'),
+            ("bash >5 leading dot-slash glob", f'/./././././[U]sers/{account}/secret'),
             ("quoted space runner traversal", f'"{runner}/my dir"/../{account}/secret'),
             ("ANSI + spanning quote root", f'foo\x1b[31m"/{u_dir}"/{account}/secret'),
             ("ANSI + brace root", f'foo\x1b[31m{{/{u_dir},/tmp}}/{account}/secret'),
             ("file URI + shell quote + pct", f'{f_sch}///%55"sers"/{account}/secret'),
+            ("file URI double pct %2555", f'{f_sch}///%2555sers/{account}/secret'),
+            ("file URI pct NUL %00", f'{f_sch}///U%00sers/{account}/secret'),
+            ("file URI balanced parens", f'{f_sch}///Volumes/My(1)/%55sers/{account}/secret'),
+            ("log-JSON cat escaped-dq root", f'INFO: {{"cmd":"cat {bs}"/{u_dir}{bs}"/{account}/secret"}}'),
+            ("Windows NT \\??\\ quoted root", f'{bs}??{bs}C:{bs}"{u_dir}"{bs}{account}{bs}secret'),
+            ("Windows NT \\Device\\ quoted root", f'{bs}Device{bs}HarddiskVolume3{bs}"{u_dir}"{bs}{account}{bs}secret'),
             ("triple-pass log-JSON escape",
              f'INFO: {{"msg": "{bs}"p{bs}": {bs}"{bs * 4}u002f{u_dir}{bs * 4}u002f{account}{bs * 4}u002fsecret{bs}""}}'),
+            ("4-pass nested log-JSON escape",
+             f'INFO: {{"m":"{{{bs}"p{bs}":{bs}"{bs * 8}u002f{u_dir}/{account}/secret{bs}"}}"}}'),
+            ("4-pass raw log escape", f'INFO: {bs * 8}u002f{u_dir}/{account}/secret'),
             ("Windows drive-relative root", bs + bs.join((u_dir, account, "secret"))),
             ("IPv6 UNC share", (bs * 2) + bs.join(("[fe80::1%eth0]", u_dir, account, "secret"))),
         )
@@ -1027,6 +1050,11 @@ class Scan(Tmp):
             json.dumps({"cmd": f"cp '{runner}/a' ../other"}),
             f's = """hello""""; p = "{runner}/a"  # ../other',
             f'r"{bs}1{bs}2{bs}3 {runner}/a"',
+            "/????/foo/bar",
+            "/[!a][!b][!c][!d]/foo/bar",
+            "/!(tmp)/foo/bar",
+            f"/U!(s)ers/{account}/secret",
+            f"https://example.edu/{h_dir}/{account}?foo=bar",
         ):
             with self.subTest(safe=safe):
                 self.assertFalse(scan.has_home_path(safe), safe)
@@ -1038,12 +1066,20 @@ class Scan(Tmp):
         # Strictly linear O(N) timings for Round-10 paths (100k chars < 1.5s).
         for label, payload in (
             ("r10_prefix_atoms_100k", '"a" ' * 25_000 + f'"{runner}/a" ../other'),
+            ("r10_trim_lparen_100k", "(" * 100_000 + "/"),
+            ("r10_trim_lbrace_100k", "{" * 100_000 + "/"),
+            ("r10_trim_rbrace_100k", "/(" + "}" * 100_000),
+            ("r10_trim_rbracket_100k", "/(" + "]" * 100_000),
+            ("r10_brace_empty_100k", "/" + "{,}" * 33_000),
             ("r10_brace_repeat_100k", "/" + "{a,b}" * 20_000),
             ("r10_brace_open_100k", "/" + "{" * 100_000 + "}"),
+            ("r10_glob_dotslash_100k", "/." * 50_000 + "/[U]" + "sers/a"),
+            ("r10_glob_extglobs_100k", "/" + "@(a|b)" * 16_000 + "/x"),
             ("r10_unclosed_esc_dq_100k", '"/' + (bs + '"') * 50_000),
             ("r10_extglob_open_100k", "/" + "@(" * 50_000),
             ("r10_odd_quote_chunks_100k", 'a"/b ' * 20_000),
-            ("r10_file_uri_pct_100k", f"{f_sch}///" + "%2f" * 33_000),
+            ("r10_file_uri_pct25_100k", f"{f_sch}///" + "%25" * 33_000),
+            ("r10_esc_5pass_bs_100k", f"{bs}x1b]" + bs * 100_000),
             ("r10_volumes_spaced_100k", "/Volumes/" + "a " * 50_000),
             ("r10_unicode_tags_100k", "\U000e0001" * 100_000),
         ):
