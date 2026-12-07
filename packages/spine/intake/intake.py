@@ -189,13 +189,13 @@ def intake_report(conn, *, tenant_id: str, source_channel: str,
         payload["reserved_word"] = {"version": RESERVED_WORD_VERSION,
                                     "hit": rw}
 
-    # Gate 7 hard-stop: refuse report admission for any refused tenant/campus
-    # before writing any card, report, or staged event (911 deflection stays
-    # intact at the client/safety-posture boundary per Floor 1).
-    assert_tenant_not_refused_db(conn, tenant_id=tenant_id)
-
     import json
     with conn.transaction():
+        # Gate 7 hard-stop inside the write transaction: refuse report
+        # admission for any refused tenant/campus with zero TOCTOU window
+        # before writing any card, report, or staged event (911 deflection
+        # stays intact at the API/safety-posture boundary per Floor 1).
+        assert_tenant_not_refused_db(conn, tenant_id=tenant_id)
         with conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.cards (tenant_id, overlay) "

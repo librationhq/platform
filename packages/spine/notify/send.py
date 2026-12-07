@@ -277,7 +277,15 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
             "WHERE p.policy_key = 'global_send_freeze'), true) "
             "AND NOT COALESCE((SELECT f.frozen "
             "FROM spine.tenant_send_freeze f "
-            "WHERE f.tenant_id = %(t)s), false)")
+            "WHERE f.tenant_id = %(t)s), false) "
+            "AND NOT EXISTS (SELECT 1 FROM spine.refusal_log r "
+            "WHERE r.tenant_id = %(t)s "
+            "AND ((r.subject_kind = 'tenant' "
+            "AND r.subject_ref = %(t)s::uuid::text) "
+            "OR EXISTS (SELECT 1 FROM spine.tenants t "
+            "WHERE t.tenant_id = %(t)s "
+            "AND r.subject_kind IN ('customer', 'institution', 'government') "
+            "AND lower(btrim(r.subject_ref)) = lower(btrim(t.slug)))))")
     with conn.transaction():
         with conn.cursor() as cur:
             if to == "sending" and notice_id is None:
@@ -336,6 +344,9 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                         (tenant_id, delivery_id))
                     still = cur.fetchone()
                     if still and still[0] == "queued":
+                        from packages.spine.refusal import (
+                            assert_tenant_not_refused_db)
+                        assert_tenant_not_refused_db(conn, tenant_id=tenant_id)
                         from packages.spine.notify.dispatch import EpochStale
                         raise EpochStale(
                             "the send FREEZE engaged mid-loop: this and "

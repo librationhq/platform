@@ -64,16 +64,23 @@ _MAX_DECIDER_LEN = 128
 _MIN_INSTANT = datetime(2000, 1, 1, tzinfo=timezone.utc)
 _MAX_INSTANT = datetime(2100, 1, 1, tzinfo=timezone.utc)
 
-#: Unicode Default_Ignorable / bidi / format / filler code points that could be
-#: injected to split a refused identifier into a visually identical bypass.
+#: Unicode Default_Ignorable / bidi / format / filler / Braille-blank code points
+#: that could be injected to split or spoof an identifier or human text field.
 _DISALLOWED_INVISIBLE = re.compile(
     "[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f"
-    "\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f"
+    "\u200b-\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f"
     "\ufeff\uffa0\ufff0-\ufff8"
     "\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]"
 )
 
 _EMPTY_CHAIN_DIGEST = hashlib.sha256(b"gate7:refusal_log:genesis:v1").hexdigest()
+
+
+def _safe_subject_kind(subject_kind: object) -> str:
+    """Return `subject_kind` only when it belongs to the closed SUBJECT_KINDS set."""
+    if isinstance(subject_kind, str) and subject_kind in SUBJECT_KINDS:
+        return subject_kind
+    return "unknown"
 
 
 class RefusedUseError(RuntimeError):
@@ -91,21 +98,22 @@ class RefusedUseError(RuntimeError):
         decided_at: datetime | None = None,
         fail_closed_cause: str = "recorded_refusal",
     ) -> None:
-        self.subject_kind = subject_kind
+        safe_kind = _safe_subject_kind(subject_kind)
+        self.subject_kind = safe_kind
         self.refusal_id = refusal_id
         self.decided_at = decided_at
         self.fail_closed_cause = fail_closed_cause
         if refusal_id is not None:
             when = decided_at.isoformat() if decided_at is not None else "unknown"
             msg = (
-                f"Gate 7 refusal active (subject_kind={subject_kind!r}, "
+                f"Gate 7 refusal active (subject_kind={safe_kind!r}, "
                 f"refusal_id={refusal_id!r}, decided_at={when!r}): "
                 "operation stopped"
             )
         else:
             msg = (
                 f"Gate 7 refusal check failed closed "
-                f"(subject_kind={subject_kind!r}, cause={fail_closed_cause!r}): "
+                f"(subject_kind={safe_kind!r}, cause={fail_closed_cause!r}): "
                 "operation stopped"
             )
         super().__init__(msg)
@@ -192,13 +200,16 @@ def canonicalize_subject(subject_kind: str, subject_ref: str) -> tuple[str, str]
     elif kind == "domain":
         if any(ch.isspace() for ch in stripped):
             raise ValueError("domain subject_ref must not contain whitespace")
-        dom = stripped.rstrip(".").casefold()
+        dom = stripped.rstrip(".\u3002\uff0e\uff61").casefold()
         if not dom or dom.startswith(".") or ".." in dom:
             raise ValueError("domain subject_ref is malformed")
         try:
             canon = dom.encode("idna").decode("ascii").lower()
         except UnicodeError as exc:
             raise ValueError("domain subject_ref failed IDNA canonicalization") from exc
+        canon = canon.rstrip(".")
+        if not canon or canon.startswith(".") or ".." in canon:
+            raise ValueError("domain subject_ref is malformed after IDNA")
     else:
         # customer, institution, government, use_case
         canon = " ".join(stripped.split()).casefold()
@@ -228,6 +239,8 @@ def _validate_decided_at(
 def _validate_human_text(value: str | None, *, field: str, max_len: int) -> str:
     if not isinstance(value, str) or not has_visible_character(value):
         raise ValueError(f"{field} must contain at least one visible character")
+    if _contains_disallowed_char(value):
+        raise ValueError(f"{field} contains disallowed control or invisible characters")
     if len(value) > max_len:
         raise ValueError(f"{field} exceeds maximum length of {max_len}")
     return value
@@ -367,7 +380,7 @@ class RefusalLog:
             )
         except ValueError as exc:
             err = RefusalCheckError(
-                subject_kind=subject_kind if isinstance(subject_kind, str) else "unknown",
+                subject_kind=_safe_subject_kind(subject_kind),
                 fail_closed_cause="invalid_subject",
             )
             _log_refusal_block(err)
@@ -434,7 +447,22 @@ class RefusalLog:
         self.assert_not_refused(
             subject_kind="tenant", subject_ref=canon_tenant, tenant_id=canon_tenant
         )
-        for kind, ref in also_check:
+        try:
+            pairs = list(also_check)
+        except TypeError as exc:
+            err = RefusalCheckError(
+                subject_kind="tenant", fail_closed_cause="invalid_subject"
+            )
+            _log_refusal_block(err)
+            raise err from exc
+        for item in pairs:
+            if not isinstance(item, (tuple, list)) or len(item) != 2:
+                err = RefusalCheckError(
+                    subject_kind="tenant", fail_closed_cause="invalid_subject"
+                )
+                _log_refusal_block(err)
+                raise err
+            kind, ref = item
             self.assert_not_refused(
                 subject_kind=kind, subject_ref=ref, tenant_id=canon_tenant
             )
@@ -580,10 +608,15 @@ def _find_matching_refusal_db(
                     (tenant_id,),
                 )
                 trow = cur.fetchone()
-                if trow is not None and trow[0]:
-                    slug = trow[0]
-                    for slug_kind in TENANT_SLUG_SUBJECT_KINDS:
-                        checked.append(canonicalize_subject(slug_kind, slug))
+                if trow is None or not isinstance(trow[0], str) or not has_visible_character(trow[0]):
+                    err = RefusalCheckError(
+                        subject_kind="tenant", fail_closed_cause="unreadable_log"
+                    )
+                    _log_refusal_block(err)
+                    raise err
+                slug = trow[0]
+                for slug_kind in TENANT_SLUG_SUBJECT_KINDS:
+                    checked.append(canonicalize_subject(slug_kind, slug))
 
             wanted = set(checked)
             if not wanted:

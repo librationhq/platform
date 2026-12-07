@@ -375,6 +375,63 @@ class Gate7RefusalLogPgTest(unittest.TestCase):
         with self.assertRaises(RefusedUseError):
             verify_hold_epoch(app1, tenant_id=T1, notice_id=notice)
 
+        # Damper hard-stop on refused T3: writes 0 rows to intake_overflow / intake_meta
+        from packages.spine.intake.damper import submit_report
+
+        with app3.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM spine.intake_overflow WHERE tenant_id = %s",
+                (T3,),
+            )
+            before_ov = cur.fetchone()[0]
+        with self.assertRaises(RefusedUseError):
+            submit_report(
+                app3,
+                tenant_id=T3,
+                source_channel="member_web",
+                reporter_ref="member-g7-damped@example.edu",
+                verification_tier="unverified",
+                content_text="Damped submission on refused tenant must write zero rows.",
+                provenance={"source": "member_web", "chain": "direct"},
+            )
+        with app3.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) FROM spine.intake_overflow WHERE tenant_id = %s",
+                (T3,),
+            )
+            self.assertEqual(cur.fetchone()[0], before_ov)
+
+        # Per-recipient _move(..., to='sending') fence halts mid-loop on refused T1
+        from packages.spine.notify.send import _move
+
+        with app1.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.delivery_projections "
+                "(tenant_id, notice_id, recipient_ref, channel, state) "
+                "VALUES (%s, %s, 'g7-midloop', 'sms', 'queued') "
+                "RETURNING delivery_id",
+                (T1, notice),
+            )
+            delivery_id = str(cur.fetchone()[0])
+        with self.assertRaises(RefusedUseError):
+            _move(
+                app1,
+                tenant_id=T1,
+                card_id=_card,
+                delivery_id=delivery_id,
+                expect="queued",
+                to="sending",
+                notice_id=notice,
+                send_clock=FIXED_CLOCK,
+            )
+        with app1.cursor() as cur:
+            cur.execute(
+                "SELECT state FROM spine.delivery_projections "
+                "WHERE tenant_id = %s AND delivery_id = %s",
+                (T1, delivery_id),
+            )
+            self.assertEqual(cur.fetchone()[0], "queued")
+
 
 if __name__ == "__main__":
     unittest.main()

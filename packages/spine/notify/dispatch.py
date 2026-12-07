@@ -1072,7 +1072,7 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             "                                   'customer', 'institution', "
             "                                   'government') "
             "                               AND lower(btrim(r.subject_ref)) = "
-            "                                   lower(btrim(t.slug))))",
+            "                                   lower(btrim(t.slug)))))",
             {"t": tenant_id, "o": outbox_id, "c": claimant,
              "n": payload["notice_id"]})
         if cur.rowcount != 1:
