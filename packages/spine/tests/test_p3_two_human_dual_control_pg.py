@@ -44,6 +44,7 @@ from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.dispatch import (  # noqa: E402
     EpochStale,
     claim_for_send,
+    current_epoch,
     proceed_to_wire,
     verify_hold_epoch,
 )
@@ -1041,11 +1042,12 @@ class DualControlPGTest(unittest.TestCase):
                 cur.execute(
                     "INSERT INTO spine.memberships (tenant_id, member_ref, entity_ref, relation, "
                     "valid_from, source, as_of, mirrored_at) VALUES "
-                    "(%s, %s, 'space-dc-big', 'residence', now() - interval '30 days', "
+                    "(%s, %s, 'space-dc-big', 'residence', %s, "
                     "'sis.housing', now() - interval '1 hour', now() - interval '1 minute')",
                     (
                         T3,
                         f"dc-big-{card_id[:8]}-{i:03d}",
+                        BASE_NOW - timedelta(days=30),
                     ),
                 )
 
@@ -1370,9 +1372,72 @@ class DualControlPGTest(unittest.TestCase):
         checkpoint_card(self.admin, tenant_id=T3, card_id=card_id, sign=signer)
         checkpoint_tenant(self.admin, tenant_id=T3, sign=signer)
 
-        # R2-P0-4: Raw export_card MUST refuse a 155-recipient bulk card!
+        # R2-P0-4: Raw export_card MUST refuse BOTH the 155-recipient bulk card
+        # AND a small sibling card in the same tenant (cross-card bulk bypass)!
         with self.assertRaises(PermissionError):
             export_card(self.admin, tenant_id=T3, card_id=card_id)
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'triaged') RETURNING card_id",
+                (T3,),
+            )
+            small_sibling_card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                "VALUES (%s, %s, 'notice.drafted', %s::jsonb)",
+                (T3, small_sibling_card, json.dumps({"notice_id": NOTICE_2, "audience_idx": 0})),
+            )
+        self.assertEqual(fold_staging(self.admin, tenant_id=T3)["quarantined"], 0)
+        checkpoint_card(self.admin, tenant_id=T3, card_id=small_sibling_card, sign=signer)
+        checkpoint_tenant(self.admin, tenant_id=T3, sign=signer)
+        with self.assertRaises(PermissionError):
+            export_card(self.admin, tenant_id=T3, card_id=small_sibling_card)
+        sib_under_req = dc.initiate_bulk_person_export(
+            app_t3,
+            tenant_id=T3,
+            export_scope=f"card:{small_sibling_card}",
+            subject_count=5,
+            query_hash=HASH_A,
+            first_actor_ref="dc-dean",
+            reason="Cross-card under-declared bulk export PG18 witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            app_t3,
+            tenant_id=T3,
+            request_id=sib_under_req.request_id,
+            expected_commitment=sib_under_req.action_commitment,
+            second_actor_ref="dc-shield",
+            reason="Co-sign cross-card under-declared PG18 witness",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        with self.assertRaises(ValueError):
+            export_bulk_with_dual_control(
+                self.admin,
+                tenant_id=T3,
+                card_id=small_sibling_card,
+                request_id=sib_under_req.request_id,
+                export_scope=f"card:{small_sibling_card}",
+                subject_count=5,
+                query_hash=HASH_A,
+                executed_by_ref="dc-export-worker",
+                now=BASE_NOW + timedelta(seconds=20),
+            )
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+            cur.execute(
+                "SELECT state FROM spine.dual_control_requests WHERE request_id = %s",
+                (sib_under_req.request_id,),
+            )
+            self.assertEqual(cur.fetchone()[0], "countersigned")
+            cur.execute(
+                "SELECT count(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s AND payload->>'request_id' = %s AND payload->>'act' = 'consumed'",
+                (T3, sib_under_req.request_id),
+            )
+            self.assertEqual(cur.fetchone()[0], 0)
 
         # R2-P0-4: Under-declared subject_count=1 MUST fail closed AND roll back
         # consumption + event_staging on live PG18; cross-card scope also refused!
@@ -1765,11 +1830,12 @@ class DualControlPGTest(unittest.TestCase):
                 cur.execute(
                     "INSERT INTO spine.memberships (tenant_id, member_ref, entity_ref, relation, "
                     "valid_from, source, as_of, mirrored_at) VALUES "
-                    "(%s, %s, 'space-dc-r2f1-big', 'residence', now() - interval '30 days', "
+                    "(%s, %s, 'space-dc-r2f1-big', 'residence', %s, "
                     "'sis.housing', now() - interval '1 hour', now() - interval '1 minute')",
                     (
                         T3,
                         f"dc-r2f1-big-{big_card[:8]}-{i:03d}",
+                        BASE_NOW - timedelta(days=30),
                     ),
                 )
             cur.execute(
@@ -1781,11 +1847,12 @@ class DualControlPGTest(unittest.TestCase):
                 cur.execute(
                     "INSERT INTO spine.memberships (tenant_id, member_ref, entity_ref, relation, "
                     "valid_from, source, as_of, mirrored_at) VALUES "
-                    "(%s, %s, 'space-dc-r2f1-small', 'residence', now() - interval '30 days', "
+                    "(%s, %s, 'space-dc-r2f1-small', 'residence', %s, "
                     "'sis.housing', now() - interval '1 hour', now() - interval '1 minute')",
                     (
                         T3,
                         f"dc-r2f1-sm-{small_card[:8]}-{i:03d}",
+                        BASE_NOW - timedelta(days=30),
                     ),
                 )
 
@@ -2267,6 +2334,16 @@ class DualControlPGTest(unittest.TestCase):
         conn_t1 = self._app_conn(T1)
         conn_t2 = self._app_conn(T2)
 
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT current_setting('app.tenant_id', true)")
+            prev_admin_tenant = cur.fetchone()[0] or ""
+
+        def _restore_admin_tenant() -> None:
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (prev_admin_tenant,))
+
+        self.addCleanup(_restore_admin_tenant)
+
         # ── R2-P0-1: fold_staging quarantines omitted/blank/ZWSP human `_actor`
         #    on `access.holder_registered` while sealing valid human + explicit system_job!
         T4 = "00000000-0000-4000-8000-00000000dc04"
@@ -2370,7 +2447,7 @@ class DualControlPGTest(unittest.TestCase):
                 conn_t2,
                 tenant_id=T2,
                 frozen=False,
-                first_actor_ref="other-dean",
+                first_actor_ref="rival-dean",
                 reason="Rival tenant hijack attempt",
                 ttl_seconds=600,
                 now=BASE_NOW,
@@ -2378,7 +2455,7 @@ class DualControlPGTest(unittest.TestCase):
         with self.assertRaises(PermissionError):
             freeze_mod.set_freeze(
                 conn_t2,
-                actor_ref="other-dean",
+                actor_ref="rival-dean",
                 reason="Rival tenant single-actor global bypass",
                 frozen=False,
                 tenant_id=None,
@@ -2404,6 +2481,19 @@ class DualControlPGTest(unittest.TestCase):
                     frozen=False,
                     tenant_id=T1,
                 )
+            for bad_frozen in ("false", "0", "off", "no", "f", 0, 1):
+                with self.subTest(bad_frozen=bad_frozen):
+                    with self.assertRaises(ValueError):
+                        freeze_mod.set_freeze(
+                            conn_t1,
+                            actor_ref="single-bypasser",
+                            reason="Non-bool frozen string bypass under spine_app",
+                            frozen=bad_frozen,  # type: ignore[arg-type]
+                            tenant_id=T1,
+                        )
+            with conn_t1.cursor() as cur:
+                cur.execute("SELECT frozen FROM spine.tenant_send_freeze WHERE tenant_id = %s", (T1,))
+                self.assertTrue(cur.fetchone()[0])
             tf_req = freeze_mod.initiate_tenant_freeze_change(
                 conn_t1,
                 tenant_id=T1,

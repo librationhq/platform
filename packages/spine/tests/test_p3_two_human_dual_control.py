@@ -334,10 +334,14 @@ class _FakeCursor:
 
         if norm.startswith("INSERT INTO spine.tenant_send_freeze"):
             t_id, frozen, actor, why = params
+            if isinstance(frozen, str) and frozen.lower() in ("false", "f", "0", "off", "no"):
+                pg_bool = False
+            else:
+                pg_bool = bool(frozen)
             cur_val = self.conn.db.tenant_frozen.get(t_id, False)
-            if bool(frozen) is cur_val:
+            if pg_bool is cur_val:
                 raise ValueError("this switch is already where you are putting it")
-            self.conn.db.tenant_frozen[t_id] = bool(frozen)
+            self.conn.db.tenant_frozen[t_id] = pg_bool
             self.rowcount = 1
             return
 
@@ -355,8 +359,16 @@ class _FakeCursor:
             return
 
         if "COALESCE(MAX(recipient_count), 0)" in norm and "FROM spine.impact_snapshots" in norm:
-            t_id, c_id = params
-            self._rows = [(self.conn.db.fake_card_recipients.get((t_id, c_id), 0),)]
+            if len(params) == 2:
+                t_id, c_id = params
+                self._rows = [(self.conn.db.fake_card_recipients.get((t_id, c_id), 0),)]
+            else:
+                t_id = params[0]
+                tenant_max = max(
+                    (cnt for (tid, _cid), cnt in self.conn.db.fake_card_recipients.items() if tid == t_id),
+                    default=0,
+                )
+                self._rows = [(tenant_max,)]
             return
 
         if "FROM spine.events WHERE tenant_id = %s" in norm:
@@ -3627,6 +3639,85 @@ class DualControlUnitTest(unittest.TestCase):
             )
         # (d) Docstring discloses Phase 3B wiring scope for structural_graph_edit & privileged_capability_grant
         self.assertIn("Phase 3B", dc.__doc__ or "")
+
+    def test_r3_attacker_p0_2_cross_card_bulk_export_blocked_tenant_wide(self):
+        """P0 #2: export_card exports the entire tenant chain; a small card in a
+        tenant that holds ANY >cap bulk snapshot MUST refuse raw export_card and
+        enforce tenant-wide max_recipients in export_bulk_with_dual_control."""
+        card_small = NOTICE_1
+        card_bulk = NOTICE_2
+        self.db.fake_card_events[T1] = [
+            (f"00000000-0000-4000-8000-000000000e0{i}", T1, i, card_small if i == 1 else card_bulk,
+             "notice.drafted", "system_job", "worker", {}, b"{}", None if i == 1 else b"\x00" * 32, b"\x01" * 32)
+            for i in range(1, 6)
+        ]
+        self.db.fake_card_recipients[(T1, card_small)] = 3
+        self.db.fake_card_recipients[(T1, card_bulk)] = 200
+
+        # Raw export_card on card_small MUST refuse because the tenant bundle carries card_bulk's 200-recipient chain!
+        with self.assertRaises(PermissionError):
+            proof_export.export_card(self.conn, tenant_id=T1, card_id=card_small)
+
+        # export_bulk_with_dual_control on card_small with subject_count=5 (< tenant max 200) MUST refuse & roll back!
+        req_under = dc.initiate_bulk_person_export(
+            self.conn,
+            tenant_id=T1,
+            export_scope=f"card:{card_small}",
+            subject_count=5,
+            query_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Cross-card under-declared bulk export probe",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req_under.request_id,
+            expected_commitment=req_under.action_commitment,
+            second_actor_ref="shield-officer",
+            reason="Co-sign cross-card under-declared probe",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        staged_before = len(self.db.staged_events)
+        with self.assertRaises(ValueError):
+            proof_export.export_bulk_with_dual_control(
+                self.conn,
+                tenant_id=T1,
+                card_id=card_small,
+                request_id=req_under.request_id,
+                export_scope=f"card:{card_small}",
+                subject_count=5,
+                query_hash=HASH_A,
+                executed_by_ref="export-worker",
+                now=BASE_NOW + timedelta(seconds=15),
+            )
+        self.assertEqual(self.db.requests[req_under.request_id]["state"], "countersigned")
+        self.assertEqual(len(self.db.staged_events), staged_before)
+
+    def test_r3_attacker_p0_3_set_freeze_rejects_non_bool_frozen_strings(self):
+        """P0 #3: set_freeze must strictly require isinstance(frozen, bool) so
+        string 'false'/'0'/'off'/'no'/'f' cannot bypass `not frozen` under spine_app."""
+        app_conn = self.db.open_session(T1, db_user="spine_app", is_super=False)
+        freeze_mod.set_freeze(
+            app_conn,
+            actor_ref="dean-rivera",
+            reason="Freeze before string-bool bypass probe",
+            frozen=True,
+            tenant_id=T1,
+        )
+        self.assertTrue(self.db.tenant_frozen[T1])
+        for bad_frozen in ("false", "0", "off", "no", "f", 0, 1, "true"):
+            with self.subTest(frozen=bad_frozen):
+                with self.assertRaises(ValueError):
+                    freeze_mod.set_freeze(
+                        app_conn,
+                        actor_ref="single-bypasser",
+                        reason="Non-bool frozen bypass attempt",
+                        frozen=bad_frozen,  # type: ignore[arg-type]
+                        tenant_id=T1,
+                    )
+        self.assertTrue(self.db.tenant_frozen[T1])
 
 
 if __name__ == "__main__":

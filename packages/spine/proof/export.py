@@ -107,11 +107,16 @@ def _export_card_inner(
         # is a full and valid-looking proof of the WRONG campus's chain.
         # (The same call `checkpoint_card` makes before it reads.)
         assert_session_tenant(cur, tenant_id)
+        # Because `export_card` exports the ENTIRE tenant's genesis-rooted chain,
+        # `card_merkle`, and `checkpoints`, the bulk-audience check MUST be
+        # tenant-wide: a small sibling card in a tenant holding any >cap
+        # snapshot cannot bypass two-human dual control to exfiltrate the same
+        # tenant bundle (nor under-declare `subject_count`).
         cur.execute(
             "SELECT COALESCE(MAX(recipient_count), 0) "
             "FROM spine.impact_snapshots "
-            "WHERE tenant_id = %s AND card_id = %s",
-            (tenant_id, str(card_id)),
+            "WHERE tenant_id = %s",
+            (tenant_id,),
         )
         max_row = cur.fetchone()
         max_recipients = int(max_row[0]) if max_row and max_row[0] is not None else 0
@@ -132,7 +137,7 @@ def _export_card_inner(
             cap = int(prow[0]["cap"])
             if max_recipients > cap:
                 raise PermissionError(
-                    f"card {card_id} carries a bulk audience ({max_recipients} > cap {cap}) — "
+                    f"tenant {tenant_id} carries a bulk audience ({max_recipients} > cap {cap}) — "
                     "export requires two-human dual control via export_bulk_with_dual_control"
                 )
         cur.execute(

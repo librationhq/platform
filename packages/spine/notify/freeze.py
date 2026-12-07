@@ -456,6 +456,8 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
     first row lands only on its first throw. The platform row cannot be
     absent at all any more (0083 refuses its DELETE, TRUNCATE and
     re-key), so `tenant_id=None` is always an UPDATE."""
+    if not isinstance(frozen, bool):
+        raise ValueError("frozen must be a boolean")
     if not (has_visible_character(actor_ref)
             and has_visible_character(reason)):
         # The reason half was `not reason`, which passed a SINGLE SPACE —
