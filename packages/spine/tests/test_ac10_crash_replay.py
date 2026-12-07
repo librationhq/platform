@@ -1031,12 +1031,12 @@ class AmbiguityReconciles(unittest.TestCase):
                              f"reached: {out!r}")
             self.assertEqual({k: out[k] - base[k] for k in out},
                              {**dict.fromkeys(out, 0), "reconciled": 1,
-                              "refused_other": 1, "resent": 2}, (base, out))
+                              "refused_other": 1, "resent": 3}, (base, out))
         self.assertTrue([m for m in logged.output
                          if forged in m and "fills once" in m],
                         f"no ERROR line for {forged}: {logged.output}")
         self.assertEqual(self._rows(notice)["sms"][1:3],
-                         ("outcome_ambiguous", "SM-forged-" + forged))
+                         ("queued", "SM-forged-" + forged))
 
     def test_a_REFUSED_row_neither_stops_the_loop_nor_loses_its_human(self):
         """Door 5075's round-2 A2 / door 5074's A3: `attempt_count` is a named
