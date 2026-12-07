@@ -104,13 +104,22 @@ class TestMigration0153Contract(unittest.TestCase):
         )
         self.assertEqual(
             len(re.findall(
-                r"\bSET\s+search_path\s*=\s*pg_catalog\s*,\s*spine\b",
+                r"\bSET\s+search_path\s*=\s*pg_catalog\s*,\s*pg_temp\b",
                 sql,
                 re.IGNORECASE,
             )),
             2,
-            "both trigger functions must pin SET search_path = pg_catalog, spine",
+            "both trigger functions must pin SET search_path = pg_catalog, pg_temp",
         )
+        # Never allow unqualified ::text casts that pg_temp.text could hijack.
+        self.assertNotRegex(sql, re.compile(r"::\s*text\b", re.IGNORECASE))
+        self.assertGreaterEqual(
+            len(re.findall(r"::\s*pg_catalog\.text\b", sql, re.IGNORECASE)),
+            2,
+            "casts to text must be explicitly pg_catalog-qualified",
+        )
+        self.assertIn("OPERATOR(pg_catalog.-)", sql)
+        self.assertIn("spine.escalation_tasks", sql)
         # Never use pg_has_role(..., 'MEMBER') — superusers are implicit members
         # and unknown non-superuser roles would fail open.
         self.assertNotRegex(sql, re.compile(r"\bpg_has_role\b", re.IGNORECASE))
@@ -207,16 +216,17 @@ class TestCardsReportsMonotonicTriggersLive(unittest.TestCase):
         return card_id
 
     def _seed_report(self, card_id: str, shield_level: str = "default",
-                     content_text: str = "fictional report words") -> str:
+                     content_text: str = "fictional report words",
+                     provenance: str = '{"via":"web"}') -> str:
         row = self.admin.execute(
             "INSERT INTO spine.reports "
             "(tenant_id, card_id, source_channel, reporter_ref, "
             " verification_tier, shield_level, content_text, provenance, "
             " intake_priority) "
             "VALUES (%s, %s, 'member_web', 'member-2176@example.edu', "
-            " 'authenticated_member', %s, %s, '{\"via\":\"web\"}'::jsonb, "
+            " 'authenticated_member', %s, %s, %s::jsonb, "
             " 'normal') RETURNING report_id",
-            (T1, card_id, shield_level, content_text),
+            (T1, card_id, shield_level, content_text, provenance),
         ).fetchone()
         return str(row[0])
 
@@ -254,9 +264,9 @@ class TestCardsReportsMonotonicTriggersLive(unittest.TestCase):
             self.assertFalse(prosecdef, f"{name} must be SECURITY INVOKER")
             cfg = [s.replace(" ", "") for s in (proconfig or ())]
             self.assertIn(
-                "search_path=pg_catalog,spine",
+                "search_path=pg_catalog,pg_temp",
                 cfg,
-                f"{name} must pin search_path=pg_catalog, spine (got {proconfig!r})",
+                f"{name} must pin search_path=pg_catalog, pg_temp (got {proconfig!r})",
             )
 
     def test_reports_shield_downgrade_tampering_and_replica_mode_refused_for_spine_app(self):
@@ -709,6 +719,263 @@ class TestCardsReportsMonotonicTriggersLive(unittest.TestCase):
             "created_at = now() - interval '2 hours' "
             "WHERE tenant_id = %s AND card_id = %s",
             (T1, admin_card),
+        )
+
+    def test_pg_temp_text_shadowing_cannot_bypass_or_dos_reports_guard(self):
+        """Round-1 P0-1 regression: pg_temp.text enum+cast, domain, and temp
+        table shadowing must neither bypass reports_monotonic_shield_guard nor
+        DoS legitimate elevation/shredding."""
+        card = self._seed_card()
+        decoy = self._seed_card()
+        elevated = self._seed_report(
+            card, shield_level="elevated", content_text="shielded report words",
+            provenance='{"v": 1.0}',
+        )
+
+        # EXPLOIT 1A: CREATE TYPE pg_temp.text AS ENUM + CREATE CAST (jsonb AS pg_temp.text).
+        c_enum = self._conn("spine_app")
+        c_enum.execute("CREATE TYPE pg_temp.text AS ENUM ('bypass')")
+        c_enum.execute(
+            "CREATE FUNCTION pg_temp.jsonb_to_fake_text(pg_catalog.jsonb) "
+            "RETURNS pg_temp.text LANGUAGE sql IMMUTABLE AS "
+            "$$ SELECT 'bypass'::pg_temp.text $$"
+        )
+        c_enum.execute(
+            "CREATE CAST (pg_catalog.jsonb AS pg_temp.text) "
+            "WITH FUNCTION pg_temp.jsonb_to_fake_text(pg_catalog.jsonb)"
+        )
+        self._assert_refused(
+            c_enum,
+            "UPDATE spine.reports SET card_id = %s, reporter_ref = NULL, "
+            "intake_priority = 'normal', provenance = '{\"via\":\"forged\"}'::jsonb "
+            "WHERE tenant_id = %s AND report_id = %s",
+            (decoy, T1, elevated),
+            REPORTS_GUARD,
+            "pg_temp.text enum+cast must not bypass spine.reports immutability",
+        )
+        # Legitimate elevation & shredding still succeed with pg_temp.text present.
+        normal_a = self._seed_report(card, shield_level="default", content_text="words a")
+        c_enum.execute(
+            "UPDATE spine.reports SET shield_level = 'elevated' "
+            "WHERE tenant_id = %s AND report_id = %s",
+            (T1, normal_a),
+        )
+        c_enum.execute(
+            "UPDATE spine.reports SET content_text = '' "
+            "WHERE tenant_id = %s AND report_id = %s",
+            (T1, normal_a),
+        )
+
+        # EXPLOIT 1B: CREATE DOMAIN pg_temp.text AS pg_catalog.jsonb (numeric respelling).
+        c_dom = self._conn("spine_app")
+        c_dom.execute("CREATE DOMAIN pg_temp.text AS pg_catalog.jsonb")
+        self._assert_refused(
+            c_dom,
+            "UPDATE spine.reports SET provenance = '{\"v\": 1.00}'::jsonb "
+            "WHERE tenant_id = %s AND report_id = %s",
+            (T1, elevated),
+            REPORTS_GUARD,
+            "pg_temp.text domain must not bypass byte-exact provenance immutability",
+        )
+
+        # EXPLOIT 1C: CREATE TEMP TABLE text (must not DoS legitimate writes with 42846).
+        c_tbl = self._conn("spine_app")
+        c_tbl.execute("CREATE TEMP TABLE text (x int)")
+        normal_c = self._seed_report(card, shield_level="default", content_text="words c")
+        c_tbl.execute(
+            "UPDATE spine.reports SET shield_level = 'elevated' "
+            "WHERE tenant_id = %s AND report_id = %s",
+            (T1, normal_c),
+        )
+        c_tbl.execute(
+            "UPDATE spine.reports SET content_text = '' "
+            "WHERE tenant_id = %s AND report_id = %s",
+            (T1, normal_c),
+        )
+
+        # P2 note: NULL shield_level / content_text caught by guard with 23514.
+        self._assert_refused(
+            c_tbl,
+            "UPDATE spine.reports SET shield_level = NULL "
+            "WHERE tenant_id = %s AND report_id = %s",
+            (T1, elevated),
+            REPORTS_GUARD,
+            "NULL shield_level must be refused by reports_monotonic_shield_guard (23514)",
+        )
+        self._assert_refused(
+            c_tbl,
+            "UPDATE spine.reports SET content_text = NULL "
+            "WHERE tenant_id = %s AND report_id = %s",
+            (T1, elevated),
+            REPORTS_GUARD,
+            "NULL content_text must be refused by reports_monotonic_shield_guard (23514)",
+        )
+
+    def test_single_stmt_stale_pending_clear_and_open_escalation_tasks_refused(self):
+        """Round-1 P0-2 & P1-3 regression:
+        - Every terminal and resolved_pending_proof transition must refuse
+          1-statement stale_pending = false while OLD.stale_pending = true.
+        - Clearing stale_pending = false while an open spine.escalation_tasks
+          row (resolved_at IS NULL) exists must be refused until resolved."""
+        app = self._conn("spine_app")
+
+        # P0-2: 1-statement stale_pending = false + terminal refused across all paths.
+        cases = (
+            (dict(base="received", stale_pending=True), "closed_not_campus", None, None),
+            (dict(base="understanding", stale_pending=True), "closed_not_campus", None, None),
+            (dict(base="triage_review", stale_pending=True), "closed_not_campus", None, None),
+            (dict(base="triaged", stale_pending=True), "closed_not_campus", None, None),
+            (dict(base="active", resolve="owner_assigned", protect="impact_assessing", stale_pending=True), "closed_not_campus", None, None),
+            (dict(base="received", stale_pending=True), "merged", None, None),
+            (dict(base="understanding", stale_pending=True), "merged", None, None),
+            (dict(base="triage_review", stale_pending=True), "merged", None, None),
+            (dict(base="triaged", stale_pending=True), "merged", None, None),
+            (dict(base="routing_exception", stale_pending=True), "merged", None, None),
+            (dict(base="active", resolve="owner_assigned", protect="impact_assessing", stale_pending=True), "merged", None, None),
+            (dict(base="resolved_pending_proof", resolve="verified_resolved", protect="protect_complete", stale_pending=True), "resolved", None, None),
+            (dict(base="active", resolve="verified_resolved", protect="protect_complete", stale_pending=True), "resolved_pending_proof", None, None),
+            (dict(base="active", resolve="work_done", protect="protect_complete", stale_pending=True), "closed_unverified", "closed_unverified", None),
+            (dict(base="reopened_for_correction", resolve="verified_resolved", protect="protect_complete", prior_terminal="resolved", stale_pending=True), "resolved", None, True),
+        )
+        for seed_kw, target_base, new_resolve, clear_prior in cases:
+            cid = self._seed_card(**seed_kw)
+            sets = ["stale_pending = false", "base = %s"]
+            params = [target_base]
+            if new_resolve is not None:
+                sets.append("resolve = %s")
+                params.append(new_resolve)
+            if clear_prior:
+                sets.append("prior_terminal = NULL")
+            params.extend([T1, cid])
+            self._assert_refused(
+                app,
+                f"UPDATE spine.cards SET {', '.join(sets)} "
+                "WHERE tenant_id = %s AND card_id = %s",
+                tuple(params),
+                CARDS_GUARD,
+                f"1-stmt stale_pending=false + {seed_kw['base']} -> {target_base} must be refused",
+            )
+
+        # P1-3: 2-statement stale_pending = false refused while open escalation task exists.
+        tasked = self._seed_card(
+            base="active", resolve="owner_assigned", protect="impact_assessing",
+            stale_pending=True,
+        )
+        task_id = str(self.admin.execute(
+            "INSERT INTO spine.escalation_tasks (tenant_id, card_id, kind) "
+            "VALUES (%s, %s, 'waiting_card') RETURNING task_id",
+            (T1, tasked),
+        ).fetchone()[0])
+        self._assert_refused(
+            app,
+            "UPDATE spine.cards SET stale_pending = false "
+            "WHERE tenant_id = %s AND card_id = %s",
+            (T1, tasked),
+            CARDS_GUARD,
+            "spine_app must not clear stale_pending while open escalation_tasks exist",
+        )
+        # Resolving the task first lets stale_pending clear and the card close lawfully.
+        app.execute(
+            "UPDATE spine.escalation_tasks "
+            "SET resolved_at = now(), resolved_by = 'desk-2176', "
+            "    resolution_note = 'fictional clock answered' "
+            "WHERE tenant_id = %s AND task_id = %s",
+            (T1, task_id),
+        )
+        app.execute(
+            "UPDATE spine.cards SET stale_pending = false "
+            "WHERE tenant_id = %s AND card_id = %s",
+            (T1, tasked),
+        )
+        app.execute(
+            "UPDATE spine.cards SET base = 'closed_not_campus' "
+            "WHERE tenant_id = %s AND card_id = %s",
+            (T1, tasked),
+        )
+        self.assertEqual(
+            self.admin.execute(
+                "SELECT base, stale_pending FROM spine.cards WHERE card_id = %s",
+                (tasked,),
+            ).fetchone(),
+            ("closed_not_campus", False),
+        )
+
+    def test_single_stmt_live_overlay_release_plus_terminal_refused(self):
+        """Round-1 P1-4 regression: 1-statement contact_attempted ->
+        handoff_confirmed combined with any of the 4 terminals must be refused;
+        2-statement release-then-close and resolved_pending_proof with live
+        overlay remain allowed."""
+        app = self._conn("spine_app")
+
+        terminal_cases = (
+            (dict(base="active", resolve="owner_assigned", protect="impact_assessing", overlay="contact_attempted"), "closed_not_campus", None, False),
+            (dict(base="active", resolve="owner_assigned", protect="impact_assessing", overlay="contact_attempted"), "merged", None, False),
+            (dict(base="active", resolve="work_done", protect="protect_complete", overlay="contact_attempted"), "closed_unverified", "closed_unverified", False),
+            (dict(base="resolved_pending_proof", resolve="verified_resolved", protect="protect_complete", overlay="contact_attempted"), "resolved", None, False),
+            (dict(base="reopened_for_correction", resolve="verified_resolved", protect="protect_complete", prior_terminal="resolved", overlay="contact_attempted"), "resolved", None, True),
+        )
+        for seed_kw, target_base, new_resolve, clear_prior in terminal_cases:
+            cid = self._seed_card(**seed_kw)
+            sets = ["overlay = 'handoff_confirmed'", "base = %s"]
+            params = [target_base]
+            if new_resolve is not None:
+                sets.append("resolve = %s")
+                params.append(new_resolve)
+            if clear_prior:
+                sets.append("prior_terminal = NULL")
+            params.extend([T1, cid])
+            self._assert_refused(
+                app,
+                f"UPDATE spine.cards SET {', '.join(sets)} "
+                "WHERE tenant_id = %s AND card_id = %s",
+                tuple(params),
+                CARDS_GUARD,
+                f"1-stmt contact_attempted->handoff_confirmed + {seed_kw['base']} -> {target_base} must be refused",
+            )
+
+        # Lawful 2-step: confirm handoff first, then close terminal.
+        lawful = self._seed_card(
+            base="resolved_pending_proof",
+            resolve="verified_resolved",
+            protect="protect_complete",
+            overlay="contact_attempted",
+        )
+        app.execute(
+            "UPDATE spine.cards SET overlay = 'handoff_confirmed' "
+            "WHERE tenant_id = %s AND card_id = %s",
+            (T1, lawful),
+        )
+        app.execute(
+            "UPDATE spine.cards SET base = 'resolved' "
+            "WHERE tenant_id = %s AND card_id = %s",
+            (T1, lawful),
+        )
+        self.assertEqual(
+            self.admin.execute(
+                "SELECT base, overlay FROM spine.cards WHERE card_id = %s",
+                (lawful,),
+            ).fetchone(),
+            ("resolved", "handoff_confirmed"),
+        )
+
+        # Non-terminal resolved_pending_proof still permits live overlay to ride beneath.
+        pending = self._seed_card(
+            base="active",
+            resolve="verified_resolved",
+            protect="protect_complete",
+            overlay="contact_attempted",
+        )
+        app.execute(
+            "UPDATE spine.cards SET base = 'resolved_pending_proof' "
+            "WHERE tenant_id = %s AND card_id = %s",
+            (T1, pending),
+        )
+        self.assertEqual(
+            self.admin.execute(
+                "SELECT base, overlay FROM spine.cards WHERE card_id = %s",
+                (pending,),
+            ).fetchone(),
+            ("resolved_pending_proof", "contact_attempted"),
         )
 
 

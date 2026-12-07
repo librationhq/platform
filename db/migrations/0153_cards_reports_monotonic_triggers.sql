@@ -18,7 +18,7 @@
 --
 -- WHAT THIS ADDS (expand-only; zero DDL changes to tables, columns, or grants):
 --   (1) spine.reports_monotonic_shield_guard (BEFORE UPDATE, ENABLE ALWAYS,
---       SECURITY INVOKER, SET search_path = pg_catalog, spine):
+--       SECURITY INVOKER, SET search_path = pg_catalog, pg_temp):
 --       Under every non-superuser role (fail-closed via pg_catalog.pg_roles
 --       rolsuper; never pg_has_role(..., 'MEMBER')):
 --         - shield_level is strictly monotonic ('elevated' never -> 'default');
@@ -30,12 +30,14 @@
 --         - no-op UPDATEs stay permitted; DELETE/TRUNCATE are untouched (spine_app
 --           already holds no DELETE privilege per 0116).
 --   (2) spine.cards_monotonic_state_guard (BEFORE UPDATE, ENABLE ALWAYS,
---       SECURITY INVOKER, SET search_path = pg_catalog, spine):
+--       SECURITY INVOKER, SET search_path = pg_catalog, pg_temp):
 --         - implicated_refs is unconditionally monotonic for every role: once
 --           non-NULL, it can never become NULL or drop any recorded ref
 --           (superset widening stays permitted);
 --         - under every non-superuser role (fail-closed via pg_catalog.pg_roles):
 --           * card_id, tenant_id, and created_at are immutable;
+--           * stale_pending cannot be cleared while any open
+--             spine.escalation_tasks row (resolved_at IS NULL) remains;
 --           * overlay follows §5.8/§5.9 (none -> engaged -> contact_attempted ->
 --             handoff_confirmed -> engaged; engage only on non-terminals);
 --           * resolve follows §5.9 + ruling 134 (verified_resolved and
@@ -43,9 +45,12 @@
 --           * protect follows §5.9 + notify/draft.py + U11f confession;
 --           * base and prior_terminal follow statespec/model.py ('merged' is
 --             strictly absorbing; prior_terminal pins the reopened origin and
---             cannot be rewritten while reopened);
---           * no-op UPDATEs (including 0126's SET protect = protect touch) and
---             stale_pending toggles remain permitted.
+--             cannot be rewritten while reopened; every transition into the
+--             four terminals or resolved_pending_proof requires OLD and NEW
+--             stale_pending = false; every transition into the four terminals
+--             requires OLD and NEW overlay not live);
+--           * no-op UPDATEs (including 0126's SET protect = protect touch)
+--             remain permitted.
 --
 -- Both triggers are ENABLE ALWAYS so session_replication_role = replica cannot
 -- bypass them. No existing table, column, constraint, policy, or grant is
@@ -58,10 +63,10 @@ CREATE FUNCTION spine.reports_monotonic_shield_guard()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY INVOKER
-SET search_path = pg_catalog, spine
+SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
-    caller_is_super boolean := false;
+    caller_is_super pg_catalog.bool := false;
 BEGIN
     -- Fail-closed role check: bind every non-superuser role (spine_app and any
     -- future non-superuser role, regardless of BYPASSRLS or role memberships).
@@ -75,8 +80,9 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    -- W6-3 reporter shield monotonicity: 'elevated' never downgrades.
-    IF OLD.shield_level = 'elevated' AND NEW.shield_level <> 'elevated' THEN
+    -- W6-3 reporter shield monotonicity: 'elevated' never downgrades (or NULLs).
+    IF OLD.shield_level = 'elevated'
+       AND NEW.shield_level IS DISTINCT FROM 'elevated' THEN
         RAISE EXCEPTION USING
             ERRCODE = '23514',
             CONSTRAINT = 'reports_monotonic_shield_guard',
@@ -85,9 +91,9 @@ BEGIN
     END IF;
 
     -- Content shredding only: content_text may stay unchanged or be erased
-    -- to '' (envelope.py shred_envelope), never rewritten to non-empty text.
+    -- to '' (envelope.py shred_envelope), never rewritten to non-empty or NULL.
     IF NEW.content_text IS DISTINCT FROM OLD.content_text
-       AND NEW.content_text <> '' THEN
+       AND NEW.content_text IS DISTINCT FROM '' THEN
         RAISE EXCEPTION USING
             ERRCODE = '23514',
             CONSTRAINT = 'reports_monotonic_shield_guard',
@@ -96,9 +102,14 @@ BEGIN
     END IF;
 
     -- Every other column on spine.reports is immutable under non-superuser roles.
-    IF (pg_catalog.to_jsonb(OLD) - 'shield_level' - 'content_text')::text
+    -- Explicit pg_catalog types & operators prevent pg_temp shadowing.
+    IF (pg_catalog.to_jsonb(OLD)
+        OPERATOR(pg_catalog.-) 'shield_level'::pg_catalog.text
+        OPERATOR(pg_catalog.-) 'content_text'::pg_catalog.text)::pg_catalog.text
        IS DISTINCT FROM
-       (pg_catalog.to_jsonb(NEW) - 'shield_level' - 'content_text')::text THEN
+       (pg_catalog.to_jsonb(NEW)
+        OPERATOR(pg_catalog.-) 'shield_level'::pg_catalog.text
+        OPERATOR(pg_catalog.-) 'content_text'::pg_catalog.text)::pg_catalog.text THEN
         RAISE EXCEPTION USING
             ERRCODE = '23514',
             CONSTRAINT = 'reports_monotonic_shield_guard',
@@ -123,10 +134,10 @@ CREATE FUNCTION spine.cards_monotonic_state_guard()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY INVOKER
-SET search_path = pg_catalog, spine
+SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
-    caller_is_super boolean := false;
+    caller_is_super pg_catalog.bool := false;
 BEGIN
     -- W6-3 existence-scoping monotonicity (unconditional across all roles):
     -- once implicated_refs is non-NULL, it can never become NULL or drop any
@@ -173,6 +184,24 @@ BEGIN
             MESSAGE = 'spine.cards identity columns (card_id, tenant_id, '
                       'created_at) are immutable under non-superuser roles '
                       '(#2176)';
+    END IF;
+
+    -- Escalation clock honesty: stale_pending cannot be cleared while any
+    -- open spine.escalation_tasks row (resolved_at IS NULL) remains on the card.
+    IF OLD.stale_pending AND NEW.stale_pending IS DISTINCT FROM true THEN
+        IF EXISTS (
+            SELECT 1
+              FROM spine.escalation_tasks t
+             WHERE t.tenant_id = NEW.tenant_id
+               AND t.card_id = NEW.card_id
+               AND t.resolved_at IS NULL
+        ) THEN
+            RAISE EXCEPTION USING
+                ERRCODE = '23514',
+                CONSTRAINT = 'cards_monotonic_state_guard',
+                MESSAGE = 'spine.cards.stale_pending cannot be cleared while '
+                          'an open spine.escalation_tasks row remains (#2176)';
+        END IF;
     END IF;
 
     -- Emergency overlay sub-machine (§5.8 / §5.9): an overlay can never be
@@ -264,6 +293,38 @@ BEGIN
 
     -- Base phase & prior_terminal transitions (packages/spine/statespec/model.py).
     IF NEW.base IS DISTINCT FROM OLD.base THEN
+        -- Every transition into any terminal or resolved_pending_proof requires
+        -- the escalation axis to be clear before and after the statement
+        -- (statespec/model.py terminals_unblocked, resolve_pending_proof,
+        -- reterminalize).
+        IF NEW.base IN ('resolved', 'closed_unverified', 'closed_not_campus',
+                        'merged', 'resolved_pending_proof')
+           AND (OLD.stale_pending OR NEW.stale_pending IS DISTINCT FROM false) THEN
+            RAISE EXCEPTION USING
+                ERRCODE = '23514',
+                CONSTRAINT = 'cards_monotonic_state_guard',
+                MESSAGE = 'cannot enter ' || NEW.base || ' while stale_pending '
+                          'is set on OLD or NEW (#2176)';
+        END IF;
+
+        -- Every transition into the four terminals requires the emergency
+        -- overlay hold to be clear before and after the statement
+        -- (statespec/model.py terminals_unblocked, reterminalize), forbidding
+        -- single-statement live-overlay release + terminal close.
+        IF NEW.base IN ('resolved', 'closed_unverified', 'closed_not_campus',
+                        'merged')
+           AND (OLD.overlay IN ('engaged', 'contact_attempted')
+                OR NEW.overlay IN ('engaged', 'contact_attempted')
+                OR NEW.overlay IS NULL) THEN
+            RAISE EXCEPTION USING
+                ERRCODE = '23514',
+                CONSTRAINT = 'cards_monotonic_state_guard',
+                MESSAGE = 'cannot enter terminal ' || NEW.base || ' while '
+                          'emergency overlay hold is live on OLD (' ||
+                          OLD.overlay || ') or NEW (' ||
+                          COALESCE(NEW.overlay, '<NULL>') || ') (#2176)';
+        END IF;
+
         IF NOT (
             (OLD.base = 'received'
              AND NEW.base IN ('understanding', 'closed_not_campus', 'merged'))
