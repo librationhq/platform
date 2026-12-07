@@ -147,11 +147,13 @@ from packages.spine.notify.aggregate_cap import (
     EpochStale,
     canonical_notice_id,
     check_windowed_aggregate_cap,
+    clear_notice_thaw as _clear_notice_thaw_cur,
     effective_window_clock,
     is_two_human_approval,
     lock_tenant_aggregate_cap,
     parse_cap_policy,
     read_cap_policy,
+    renew_notice_thaw_cur,
     should_stamp_aggregate_cap_hold,
     stamp_aggregate_cap_hold,
     stamp_notice_thaw,
@@ -565,7 +567,8 @@ def _is_notice_sendable_for_thaw(
 
 
 def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
-                      window_clock: datetime | None = None) -> None:
+                      window_clock: datetime | None = None,
+                      stamp_thaw: bool = True) -> str | None:
     """Q-33 — §5.7 ACROSS THE HOLD. Raises `EpochStale` if the
     authorization that dispatched this notice no longer stands.
 
@@ -637,6 +640,7 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
     except ValueError as exc:
         raise EpochStale(str(exc)) from None
     cap_refusal: EpochStale | None = None
+    thaw_lease_id: str | None = None
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         # Serialize hold-release/thaw aggregate-cap verification per tenant
@@ -788,14 +792,15 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                 agg_decision.reason or "rolling-window aggregate cap exceeded",
                 decision=agg_decision,
             )
-        elif not cand_two_human and _is_notice_sendable_for_thaw(
-            cur,
-            tenant_id=tenant_id,
-            artifact=artifact,
-            rendering_hash=rendering_hash,
-            own_content=own_content,
-        ):
-            stamp_notice_thaw(
+        elif (stamp_thaw and not cand_two_human
+              and _is_notice_sendable_for_thaw(
+                  cur,
+                  tenant_id=tenant_id,
+                  artifact=artifact,
+                  rendering_hash=rendering_hash,
+                  own_content=own_content,
+              )):
+            thaw_lease_id = stamp_notice_thaw(
                 cur,
                 tenant_id=tenant_id,
                 notice_id=notice_id,
@@ -803,6 +808,52 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
             )
     if cap_refusal is not None:
         raise cap_refusal
+    return thaw_lease_id
+
+
+def renew_notice_thaw(conn, *, tenant_id: str, notice_id: str, lease_id: str,
+                      window_clock: datetime | None = None) -> None:
+    """Renew an active thaw lease mid-drive, or re-verify the rolling
+    aggregate cap fail-closed if the lease lapsed (#655)."""
+    _assert_connection_contract(conn)
+    try:
+        notice_id = canonical_notice_id(notice_id)
+    except ValueError as exc:
+        raise EpochStale(str(exc)) from None
+    cap_refusal: AggregateCapExceeded | None = None
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+        cap_refusal = renew_notice_thaw_cur(
+            cur,
+            tenant_id=tenant_id,
+            notice_id=notice_id,
+            lease_id=lease_id,
+            window_clock=window_clock,
+        )
+    if cap_refusal is not None:
+        raise cap_refusal
+
+
+def clear_notice_thaw(conn, *, tenant_id: str, notice_id: str,
+                      lease_id: str | None) -> None:
+    """Release this worker's thaw lease token on drive exit (#655)."""
+    if not lease_id:
+        return
+    _assert_connection_contract(conn)
+    try:
+        notice_id = canonical_notice_id(notice_id)
+    except ValueError:
+        return
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+        _clear_notice_thaw_cur(
+            cur,
+            tenant_id=tenant_id,
+            notice_id=notice_id,
+            lease_id=lease_id,
+        )
 
 
 def _canonical(epoch: dict) -> str:

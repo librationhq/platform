@@ -99,6 +99,14 @@ DELIVERY_COUNTED_STATES = (
     "failed",
 )
 
+#: Counted `0070` delivery states that represent actual wire attempts or
+#: completions (excludes unsent `queued` rows). Used to account for a notice
+#: carrying an active `aggregate_cap_hold` without letting its unsent `queued`
+#: rows block unrelated lawful notices.
+DELIVERY_SENT_COUNTED_STATES = tuple(
+    s for s in DELIVERY_COUNTED_STATES if s != "queued"
+)
+
 #: Lawful `0070` delivery states indicating active pre-accept wire handoff
 #: (where `d.accepted_at IS NULL` and `updated_at` tracks active send/ambiguity).
 #: Post-accept passive receipt states (`dispatched`, `gateway_accepted`,
@@ -155,10 +163,14 @@ _UUID_HEX_PLAIN = r"[0-9a-f]{32}"
 _UUID_CORE = rf"(?:{_UUID_HEX_HYPHEN}|{_UUID_HEX_PLAIN})"
 _UUID_REGEX = rf"^(?:\{{{_UUID_CORE}\}}|{_UUID_CORE})$"
 _UUID_RE = re.compile(_UUID_REGEX, re.IGNORECASE)
-_OUTBOX_NOTICE_UUID = (
-    f"(CASE WHEN btrim(o.payload_ref->>'notice_id') ~* '{_UUID_REGEX}' "
-    "THEN btrim(o.payload_ref->>'notice_id')::uuid END)"
-)
+def _outbox_notice_uuid(alias: str = "o") -> str:
+    return (
+        f"(CASE WHEN btrim({alias}.payload_ref->>'notice_id') ~* '{_UUID_REGEX}' "
+        f"THEN btrim({alias}.payload_ref->>'notice_id')::uuid END)"
+    )
+
+
+_OUTBOX_NOTICE_UUID = _outbox_notice_uuid("o")
 _SNAPSHOT_UUID = (
     f"(CASE WHEN btrim(a.artifact->>'snapshot_id') ~* '{_UUID_REGEX}' "
     "THEN btrim(a.artifact->>'snapshot_id')::uuid END)"
@@ -229,21 +241,25 @@ def should_stamp_aggregate_cap_hold(
     decision: AggregateCapDecision | None,
 ) -> bool:
     """Return True iff `decision` represents a genuine rolling-window
-    aggregate-cap breach (`prior_distinct > 0`, `candidate_distinct <= cap`,
+    aggregate-cap breach (`prior_distinct > 0`, `candidate_distinct > 0`,
+    `candidate_distinct <= cap`, `combined_distinct > prior_distinct`,
     and `combined_distinct > cap`) that warrants persisting a sticky
     `aggregate_cap_hold`.
 
     A lone-notice or mid-race cap-drop (`prior_distinct == 0` or
-    `candidate_distinct > cap`) or transient in-flight claim/thaw contention
-    (`combined_distinct <= cap`) refuses the send without permanently bricking
-    the notice once policy or contention clears.
+    `candidate_distinct > cap`), a 0-new-people correction
+    (`combined_distinct == prior_distinct`), or transient in-flight
+    claim/thaw contention (`combined_distinct <= cap`) refuses or admits
+    without permanently bricking the notice once policy or contention clears.
     """
     return (
         decision is not None
         and not decision.allowed
         and not decision.held_prior
         and decision.prior_distinct > 0
+        and decision.candidate_distinct > 0
         and decision.candidate_distinct <= decision.cap
+        and decision.combined_distinct > decision.prior_distinct
         and decision.combined_distinct > decision.cap
     )
 
@@ -530,6 +546,23 @@ def evaluate_windowed_aggregate_cap(
     prior_count = len(prior_set)
     combined_count = len(combined_set)
 
+    # Counting law (#655): two notices to the same people, a correction to
+    # people already told, or a 0-recipient thaw adds 0 new people
+    # (`combined_count == prior_count`) and is NOT held when the notice itself
+    # does not exceed the current per-send cap (`candidate_count <= cap`).
+    if combined_count == prior_count and candidate_count <= cap:
+        return AggregateCapDecision(
+            allowed=True,
+            held_prior=False,
+            cap=cap,
+            window_seconds=window_seconds,
+            prior_distinct=prior_count,
+            candidate_distinct=candidate_count,
+            combined_distinct=combined_count,
+            in_flight_distinct=combined_count,
+            reason=None,
+        )
+
     if combined_count > cap:
         return AggregateCapDecision(
             allowed=False,
@@ -651,6 +684,7 @@ def _resolve_notice_recipients(
     traces,
     known_projection_recipients: Iterable[str] = (),
     queued_only: bool = False,
+    exclude_queued: bool = False,
 ) -> tuple[str, ...]:
     """Resolve the distinct people of one notice through the minimization
     shield (`delivery_projections`, falling back to `memberships` ∪
@@ -660,7 +694,9 @@ def _resolve_notice_recipients(
     counts strictly `DELIVERY_COUNTED_STATES` (excluding `endpoint_suppressed`)
     without unioning snapshot traces or padding with `recipient_count`. When
     `queued_only=True` (used for short thaw leases on aged-out notices), counts
-    only currently `queued` deliveries.
+    only currently `queued` deliveries. When `exclude_queued=True` (used for
+    `aggregate_cap_hold`-held notices), counts only already-sent/wire-attempted
+    states (`DELIVERY_SENT_COUNTED_STATES`) with no snapshot fallback.
     """
     tenant_id = canonical_tenant_id(tenant_id)
     notice_id = canonical_notice_id(notice_id)
@@ -668,6 +704,18 @@ def _resolve_notice_recipients(
     resolved: set[str] = {
         r for r in known_projection_recipients if isinstance(r, str) and r
     }
+    if exclude_queued:
+        cur.execute(
+            "SELECT DISTINCT recipient_ref FROM spine.delivery_projections "
+            "WHERE tenant_id = %s AND notice_id = %s::uuid "
+            "  AND state = ANY(%s)",
+            (tenant_id, notice_id, list(DELIVERY_SENT_COUNTED_STATES)),
+        )
+        for (ref,) in cur.fetchall():
+            if isinstance(ref, str) and ref:
+                resolved.add(ref)
+        return tuple(sorted(resolved))
+
     if queued_only:
         cur.execute(
             "SELECT DISTINCT recipient_ref FROM spine.delivery_projections "
@@ -909,8 +957,11 @@ def check_windowed_aggregate_cap(
         "  AND d.state = 'queued')"
     )
     base_in = _in_window_sql(base_ts, enforce_upper_bound=enforce_upper_bound)
+    not_held_sql = (
+        "COALESCE(o.payload_ref->'aggregate_cap_hold'->>'held', 'false') <> 'true'"
+    )
     thaw_in = (
-        f"({thaw_ts} IS NOT NULL AND "
+        f"({thaw_ts} IS NOT NULL AND {not_held_sql} AND "
         f"{_in_window_sql(thaw_ts, enforce_upper_bound=enforce_upper_bound, cutoff_param='thaw_cutoff')} "
         f"AND {has_queued_sql})"
     )
@@ -925,7 +976,8 @@ def check_windowed_aggregate_cap(
         f"       {effective_outbox_ts}, "
         f"       a.approver_ref, a.artifact, "
         f"       s.recipient_count, s.inclusion_traces, "
-        f"       ({base_in}) AS base_in_window "
+        f"       ({base_in}) AS base_in_window, "
+        f"       ((o.payload_ref->'aggregate_cap_hold'->>'held') = 'true') AS is_held "
         f"FROM spine.outbox o "
         f"JOIN spine.notices n "
         f"  ON n.tenant_id = o.tenant_id "
@@ -949,10 +1001,21 @@ def check_windowed_aggregate_cap(
         },
     )
     outbox_rows = cur.fetchall()
-    for p_nid, p_at, p_approver, p_artifact, p_count, p_traces, p_base_in in outbox_rows:
+    for (
+        p_nid,
+        p_at,
+        p_approver,
+        p_artifact,
+        p_count,
+        p_traces,
+        p_base_in,
+        p_is_held,
+    ) in outbox_rows:
         canon_p_nid = canonical_notice_id(str(p_nid))
         if p_base_in:
             seen_outbox_notices.add(canon_p_nid)
+        if p_is_held and not p_base_in:
+            continue
         two_human = is_two_human_approval(p_approver, p_artifact)
         if two_human:
             continue
@@ -963,17 +1026,19 @@ def check_windowed_aggregate_cap(
             recipient_count=p_count,
             traces=p_traces,
             queued_only=not bool(p_base_in),
+            exclude_queued=bool(p_is_held),
         )
         if p_base_in:
-            priors.append(
-                PriorDispatch(
-                    tenant_id=tenant_id,
-                    notice_id=canon_p_nid,
-                    dispatched_at=p_at,
-                    recipients=p_members,
-                    two_human=False,
+            if p_members:
+                priors.append(
+                    PriorDispatch(
+                        tenant_id=tenant_id,
+                        notice_id=canon_p_nid,
+                        dispatched_at=p_at,
+                        recipients=p_members,
+                        two_human=False,
+                    )
                 )
-            )
         elif p_members:
             in_flight.append(
                 InFlightDispatch(
@@ -990,6 +1055,8 @@ def check_windowed_aggregate_cap(
     # 'outcome_ambiguous')` against `updated_at`) falls inside the rolling
     # window. Post-accept passive DLRs (`record_dlr`) never resurrect expired
     # notices because immutable `0089` `d.accepted_at` is authoritative.
+    # Unsent `queued` rows on an `aggregate_cap_hold`-held notice are excluded
+    # so held-unsent notices never occupy cap slots blocking lawful notices.
     effective_proj_ts = (
         f"max(GREATEST("
         f"CASE WHEN {created_in} THEN d.created_at ELSE '-infinity'::timestamptz END, "
@@ -997,6 +1064,7 @@ def check_windowed_aggregate_cap(
         f"CASE WHEN {wire_updated_in} THEN d.updated_at ELSE '-infinity'::timestamptz END"
         f"))"
     )
+    outbox_hold_notice_uuid = _outbox_notice_uuid("o_hold")
     cur.execute(
         f"SELECT d.notice_id::text, {effective_proj_ts}, "
         f"       a.approver_ref, a.artifact, "
@@ -1009,6 +1077,14 @@ def check_windowed_aggregate_cap(
         f"WHERE d.tenant_id = %(t)s "
         f"  AND d.notice_id <> %(n)s::uuid "
         f"  AND d.state = ANY(%(counted_states)s) "
+        f"  AND (d.state <> 'queued' "
+        f"       OR NOT EXISTS ("
+        f"           SELECT 1 FROM spine.outbox o_hold "
+        f"           WHERE o_hold.tenant_id = d.tenant_id "
+        f"             AND o_hold.side_effect_type = 'notice.dispatch' "
+        f"             AND {outbox_hold_notice_uuid} = d.notice_id "
+        f"             AND (o_hold.payload_ref->'aggregate_cap_hold'->>'held') = 'true'"
+        f"       )) "
         f"  AND ({created_in} OR {accepted_in} OR {wire_updated_in}) "
         f"GROUP BY d.notice_id, a.approver_ref, a.artifact",
         {
@@ -1231,22 +1307,22 @@ def stamp_notice_thaw(
     tenant_id: str,
     notice_id: str,
     thawed_at: datetime,
-) -> None:
-    """Record a short locked thaw reservation (`thaw_at` + delivery-progress
-    fingerprint `thaw_fp`) on an executed/acknowledged notice's outbox row when
-    it still holds queued deliveries about to be driven.
+    lease_id: str | None = None,
+) -> str | None:
+    """Record a fresh token-owned thaw reservation (`thaw_at` + `thaw_lease_id`)
+    on an executed/acknowledged notice's outbox row when it holds queued
+    deliveries about to be driven.
 
-    Called inside `verify_hold_epoch`'s per-tenant advisory-lock transaction
-    so concurrent thaw workers (e.g. a quiet-hours backlog waking up together)
-    serialize and immediately see the first thawing notice in the rolling
-    window before a single provider call leaves the wire:
-      * If zero `queued` deliveries exist, writes nothing.
-      * If delivery progress (`thaw_fp`) is unchanged since the prior thaw
-        lease, does NOT refresh `thaw_at` (prevents repeated beats on
-        unroutable rows from permanently consuming cap slots).
+    Called inside `verify_hold_epoch`'s (or `renew_notice_thaw_cur`'s)
+    per-tenant advisory-lock transaction so concurrent thaw/send workers
+    serialize and immediately see the thawing notice in the rolling window
+    before a single provider call leaves the wire:
+      * If zero `queued` deliveries exist, writes nothing and returns None.
+      * Always writes a fresh live `thaw_at` + `thaw_lease_id` (no lockout on
+        retry beats after budget exhaustion, unroutable skips, or crashes).
       * If a queued notice was minted without an outbox row, anchors a durable
-        `executed` rail row carrying `dispatched_at`, `thaw_at`, and `thaw_fp`
-        inside the lock so concurrent thaws still serialize.
+        `executed` rail row carrying `dispatched_at`, `thaw_at`, and
+        `thaw_lease_id` inside the lock so concurrent thaws still serialize.
       * If an outbox row exists in a non-executed state (`pending`, `claimed`,
         `dead_letter`), fails closed with `EpochStale`.
     """
@@ -1257,8 +1333,6 @@ def stamp_notice_thaw(
 
     cur.execute(
         "SELECT count(*) FILTER (WHERE d.state = 'queued'), "
-        "       count(*) FILTER (WHERE d.state = 'endpoint_suppressed'), "
-        "       COALESCE(sum(d.attempt_count), 0), "
         "       min(d.created_at) "
         "FROM spine.delivery_projections d "
         "WHERE d.tenant_id = %(t)s AND d.notice_id = %(n)s::uuid",
@@ -1266,20 +1340,19 @@ def stamp_notice_thaw(
     )
     prow = cur.fetchone()
     if prow is None or not prow[0]:
-        return
-    queued_cnt, suppressed_cnt, total_attempts, min_crt = prow
-    thaw_fp = f"{int(queued_cnt)}:{int(suppressed_cnt)}:{int(total_attempts)}"
+        return None
+    _queued_cnt, min_crt = prow
+    lease_token = lease_id or str(uuid.uuid4())
 
     cur.execute(
         f"UPDATE spine.outbox o "
         f"SET payload_ref = o.payload_ref || "
         f"    jsonb_build_object('thaw_at', %(thaw_at)s::text, "
-        f"                       'thaw_fp', %(thaw_fp)s::text) "
+        f"                       'thaw_lease_id', %(lease_id)s::text) "
         f"WHERE o.tenant_id = %(t)s "
         f"  AND o.side_effect_type = 'notice.dispatch' "
         f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
         f"  AND o.state IN ('executed', 'acknowledged') "
-        f"  AND (o.payload_ref->>'thaw_fp' IS DISTINCT FROM %(thaw_fp)s) "
         f"  AND EXISTS ("
         f"      SELECT 1 FROM spine.delivery_projections d "
         f"      WHERE d.tenant_id = o.tenant_id "
@@ -1290,14 +1363,14 @@ def stamp_notice_thaw(
             "t": tenant_id,
             "n": notice_id,
             "thaw_at": thawed_utc.isoformat(),
-            "thaw_fp": thaw_fp,
+            "lease_id": lease_token,
         },
     )
     if getattr(cur, "rowcount", 1) >= 1:
-        return
+        return lease_token
 
     cur.execute(
-        f"SELECT o.state, o.payload_ref->>'thaw_fp' "
+        f"SELECT o.state "
         f"FROM spine.outbox o "
         f"WHERE o.tenant_id = %(t)s "
         f"  AND o.side_effect_type = 'notice.dispatch' "
@@ -1307,16 +1380,12 @@ def stamp_notice_thaw(
     )
     orow = cur.fetchone()
     if orow is not None:
-        o_state, existing_fp = orow
+        o_state = orow[0]
         if o_state not in ("executed", "acknowledged"):
             raise EpochStale(
                 f"notice {notice_id!r} cannot thaw: its dispatch outbox row "
                 f"is {o_state!r}, not 'executed' or 'acknowledged'"
             )
-        if existing_fp == thaw_fp:
-            # Zero delivery progress since the previous thaw lease: do NOT
-            # extend `thaw_at` on repeated beats.
-            return
         raise EpochStale(
             f"notice {notice_id!r} could not record a durable thaw reservation"
         )
@@ -1332,7 +1401,7 @@ def stamp_notice_thaw(
         "notice_id": notice_id,
         "dispatched_at": dispatched_iso,
         "thaw_at": thawed_utc.isoformat(),
-        "thaw_fp": thaw_fp,
+        "thaw_lease_id": lease_token,
     })
     cur.execute(
         "INSERT INTO spine.outbox "
@@ -1345,3 +1414,125 @@ def stamp_notice_thaw(
         raise EpochStale(
             f"notice {notice_id!r} failed to anchor durable thaw reservation"
         )
+    return lease_token
+
+
+def clear_notice_thaw(
+    cur,
+    *,
+    tenant_id: str,
+    notice_id: str,
+    lease_id: str,
+) -> None:
+    """Release this worker's thaw lease token from `spine.outbox.payload_ref`
+    when `_drive_queued` exits so unroutable/over-budget/completed passes
+    never leave lingering cap reservations behind.
+
+    Scoped strictly by `o.payload_ref->>'thaw_lease_id' = %(lease_id)s` so a
+    worker can never clear another concurrent worker's active lease.
+    """
+    tenant_id = canonical_tenant_id(tenant_id)
+    notice_id = canonical_notice_id(notice_id)
+    assert_session_tenant(cur, tenant_id)
+    if not isinstance(lease_id, str) or not lease_id:
+        return
+    cur.execute(
+        f"UPDATE spine.outbox o "
+        f"SET payload_ref = o.payload_ref - 'thaw_at' - 'thaw_lease_id' "
+        f"WHERE o.tenant_id = %(t)s "
+        f"  AND o.side_effect_type = 'notice.dispatch' "
+        f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
+        f"  AND o.payload_ref->>'thaw_lease_id' = %(lease_id)s",
+        {"t": tenant_id, "n": notice_id, "lease_id": lease_id},
+    )
+
+
+def renew_notice_thaw_cur(
+    cur,
+    *,
+    tenant_id: str,
+    notice_id: str,
+    lease_id: str,
+    window_clock: datetime | None = None,
+) -> AggregateCapExceeded | None:
+    """Extend an active thaw lease mid-drive under `lock_tenant_aggregate_cap`,
+    or re-verify the rolling aggregate cap fail-closed if the lease lapsed.
+
+    Returns `None` if the drive may proceed to the next wire handoff, or an
+    `AggregateCapExceeded` instance (after stamping any warranted sticky hold
+    inside the caller's transaction so the caller can commit before raising).
+    """
+    tenant_id = canonical_tenant_id(tenant_id)
+    notice_id = canonical_notice_id(notice_id)
+    assert_session_tenant(cur, tenant_id)
+    if not isinstance(lease_id, str) or not lease_id:
+        raise EpochStale(f"notice {notice_id!r}: missing thaw lease token")
+
+    try:
+        cap, window_seconds, _ = read_cap_policy(cur)
+    except ValueError as exc:
+        raise EpochStale(str(exc)) from None
+
+    now_utc = effective_window_clock(cur, window_clock)
+    thaw_lease_seconds = min(window_seconds, THAW_LEASE_SECONDS)
+    thaw_cutoff_utc = now_utc - timedelta(seconds=thaw_lease_seconds)
+    thaw_ts = _safe_jsonb_timestamptz("o.payload_ref->>'thaw_at'")
+
+    cur.execute(
+        f"UPDATE spine.outbox o "
+        f"SET payload_ref = o.payload_ref || "
+        f"    jsonb_build_object('thaw_at', %(thaw_at)s::text) "
+        f"WHERE o.tenant_id = %(t)s "
+        f"  AND o.side_effect_type = 'notice.dispatch' "
+        f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
+        f"  AND o.state IN ('executed', 'acknowledged') "
+        f"  AND o.payload_ref->>'thaw_lease_id' = %(lease_id)s "
+        f"  AND COALESCE(o.payload_ref->'aggregate_cap_hold'->>'held', 'false') <> 'true' "
+        f"  AND {thaw_ts} IS NOT NULL "
+        f"  AND {thaw_ts} > %(thaw_cutoff)s",
+        {
+            "t": tenant_id,
+            "n": notice_id,
+            "lease_id": lease_id,
+            "thaw_at": now_utc.isoformat(),
+            "thaw_cutoff": thaw_cutoff_utc,
+        },
+    )
+    if getattr(cur, "rowcount", 1) == 1:
+        return None
+
+    # Lease lapsed (or was invalidated/held while paused): re-verify under lock
+    # BEFORE handing the next row to the wire!
+    agg_decision, effective_now = check_windowed_aggregate_cap(
+        cur,
+        tenant_id=tenant_id,
+        notice_id=notice_id,
+        cap=cap,
+        window_seconds=window_seconds,
+        window_clock=window_clock,
+        include_live_claims=True,
+        thaw_only=True,
+    )
+    if not agg_decision.allowed:
+        if should_stamp_aggregate_cap_hold(agg_decision):
+            stamp_aggregate_cap_hold(
+                cur,
+                tenant_id=tenant_id,
+                notice_id=notice_id,
+                decision=agg_decision,
+                held_at=effective_now,
+                expected_state="queued_hold",
+            )
+        return AggregateCapExceeded(
+            agg_decision.reason or "rolling-window aggregate cap exceeded",
+            decision=agg_decision,
+        )
+
+    stamp_notice_thaw(
+        cur,
+        tenant_id=tenant_id,
+        notice_id=notice_id,
+        thawed_at=effective_now,
+        lease_id=lease_id,
+    )
+    return None
