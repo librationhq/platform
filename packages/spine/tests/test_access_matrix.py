@@ -251,9 +251,15 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 95,
+            len(self.surfaces), 97,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (94→95 on 2026-12-01, measured "
+            "view entered or left the system. (95→97 on 2026-12-06, measured "
+            "for issue #619's 0153_operator_commands_have_finite_outcomes: "
+            "spine.operator_command_windows and spine.operator_commands, both "
+            "tenant-scoped, RLS-ENABLED and RLS-FORCED with standard "
+            "tenant_isolation policies, no GRANT and no REVOKE so spine_app "
+            "keeps 0116's default S/I/U rule (never DELETE) and no matrix "
+            "reader role reaches them. Before: 94→95 on 2026-12-01, measured "
             "on the merge of main 2045cc62 for issues #1041/#560's "
             "a_follow_up_names_the_seat_that_holds_it: "
             "spine.last_inch_holders, which seat holds a last-inch "

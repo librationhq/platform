@@ -172,8 +172,11 @@ class Breaks(ReadsTheResult):
     #: walks, and 4b.2 after it.)
     SOUND = {
         "1.3": "NOT BUILT #464", "R4": "NOT BUILT #486",
-        "R5": "NOT BUILT #619", "R3": "NOT BUILT #493",
+        "R3": "NOT BUILT #493",
         "1.5b": "NOT BUILT #636", "4c": "NOT BUILT #635",
+        # (#619: ~~"R5": "NOT BUILT #619"~~: a repeated triage act with a
+        # command id replays its known outcome, so a sound walk walks R5,
+        # which is no longer marked)
         # (#483, EX1's cure: ~~"5.2": "NOT BUILT #483"~~: an expired
         # dispatch leaves its follow-ups, so a sound walk walks 5.2, which
         # is no longer marked)
