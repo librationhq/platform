@@ -669,7 +669,9 @@ def _verify_capability_grant_policy(
     zone: str | None,
     signer_operator_ids: tuple[str, ...],
 ) -> None:
-    """Enforce D5 invariants for `privileged_capability_grant`:
+    """Enforce D5 & R2-F3 invariants for `privileged_capability_grant`:
+    - `action_payload` must explicitly declare `zone` matching the request `zone`
+      (prevents zoned approvers escalating to campus-wide or another zone)
     - `capability_name` in `SHIELD_ROLES` must have `zone is None` (`0137` parity)
     - `grantee_ref` must resolve to an active same-tenant `spine.operators` row
     - Neither signer may self-grant (`grantee_operator_id not in signer_operator_ids`)
@@ -677,7 +679,13 @@ def _verify_capability_grant_policy(
     capability_name = action_payload.get("capability_name")
     if not isinstance(capability_name, str) or not _CAPABILITY_RE.fullmatch(capability_name):
         raise ValueError("privileged_capability_grant requires a valid capability_name")
-    payload_zone = action_payload.get("zone")
+    if "zone" not in action_payload:
+        raise ValueError("privileged_capability_grant action_payload must declare zone")
+    payload_zone = validate_zone(action_payload.get("zone"))
+    if payload_zone != zone:
+        raise ValueError(
+            "privileged_capability_grant action_payload zone must match request zone"
+        )
     if capability_name in SHIELD_ROLES and (zone is not None or payload_zone is not None):
         raise ValueError(
             f"{capability_name} is a campus-wide shield role and does not accept a zone scope"
@@ -743,6 +751,17 @@ def _verify_countersigned_record(
         raise ValueError("dual-control request target_ref does not match requested action")
     if record.zone != zone:
         raise ValueError("dual-control request zone does not match requested action")
+    persisted_commitment = compute_action_commitment(
+        tenant_id=record.tenant_id,
+        power_kind=record.power_kind,
+        target_ref=record.target_ref,
+        action_payload=record.action_payload,
+        zone=record.zone,
+    )
+    if not hmac.compare_digest(record.action_commitment, persisted_commitment):
+        raise ValueError(
+            "dual-control persisted action_payload does not match action_commitment"
+        )
     if not hmac.compare_digest(record.action_commitment, expected_commitment):
         raise ValueError("dual-control action_commitment mismatch")
 
@@ -972,6 +991,20 @@ def countersign_dual_control(
             second_operator_id=second_operator_id,
             act_name="countersign",
         )
+
+        # R2-F2: Verify persisted action_payload hashes to persisted
+        # action_commitment (closes split-brain decoy-payload bypass).
+        persisted_commitment = compute_action_commitment(
+            tenant_id=record.tenant_id,
+            power_kind=record.power_kind,
+            target_ref=record.target_ref,
+            action_payload=record.action_payload,
+            zone=record.zone,
+        )
+        if not hmac.compare_digest(record.action_commitment, persisted_commitment):
+            raise ValueError(
+                "dual-control persisted action_payload does not match action_commitment"
+            )
 
         if not hmac.compare_digest(record.action_commitment, expected_bytes):
             raise ValueError("dual-control action_commitment mismatch")
@@ -1364,6 +1397,122 @@ def require_dual_control(
     return record
 
 
+def _assert_in_transaction_contract(conn) -> None:
+    """Verify caller holds an open `with conn.transaction():` on an
+    `autocommit=True`, `READ COMMITTED` connection before calling
+    `_consume_dual_control_in_tx`.
+    """
+    try:
+        autocommit = bool(conn.autocommit)
+        status = conn.info.transaction_status
+    except AttributeError as exc:
+        raise ValueError(
+            "in-transaction dual-control consumption requires a psycopg-compatible "
+            "autocommit READ COMMITTED connection inside an open transaction"
+        ) from exc
+    if not autocommit or status != psycopg.pq.TransactionStatus.INTRANS:
+        raise ValueError(
+            f"_consume_dual_control_in_tx must be called inside an open "
+            f"conn.transaction() on an autocommit connection "
+            f"(autocommit={autocommit}, status={status!r})"
+        )
+    with conn.cursor() as cur:
+        cur.execute("SHOW transaction_isolation")
+        row = cur.fetchone()
+    level = row[0] if row else None
+    if level != "read committed":
+        raise ValueError(
+            f"dual-control requires READ COMMITTED and this connection is "
+            f"{level!r}: snapshot isolation would read stale operator/role "
+            "rows after deactivation or revocation"
+        )
+
+
+def _consume_dual_control_in_tx(
+    conn,
+    *,
+    tenant_id: str,
+    request_id: str,
+    power_kind: str,
+    target_ref: str,
+    action_payload: Mapping[str, Any],
+    executed_by_ref: str,
+    now: datetime,
+    zone: str | None = None,
+) -> DualControlRequest:
+    """Verify and consume a countersigned dual-control grant INSIDE a caller-owned
+    `with conn.transaction():` block so consumption, `spine.event_staging`, and
+    the guarded domain action commit or roll back atomically together.
+
+    The wired door MUST call `_assert_connection_contract(conn)` before opening
+    `with conn.transaction():` and then call this helper inside that transaction.
+    """
+    tenant_id = validate_tenant_id(tenant_id)
+    request_id = validate_request_id(request_id)
+    power_kind = validate_power_kind(power_kind)
+    target_ref = validate_target_ref(target_ref)
+    zone = _check_zone_for_power(power_kind, zone)
+    executor = validate_target_ref(executed_by_ref)
+    now_utc = validate_clock(now)
+    expected_commitment = compute_action_commitment(
+        tenant_id=tenant_id,
+        power_kind=power_kind,
+        target_ref=target_ref,
+        action_payload=action_payload,
+        zone=zone,
+    )
+    _assert_in_transaction_contract(conn)
+
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT " + _SELECT_COLUMNS + " FROM spine.dual_control_requests "
+            "WHERE tenant_id = %s AND request_id = %s FOR UPDATE",
+            (tenant_id, request_id),
+        )
+        row = cur.fetchone()
+    if row is None:
+        raise ValueError("dual-control request not found in this tenant")
+    record = _row_to_request(row)
+    _verify_countersigned_record(
+        conn,
+        record=record,
+        tenant_id=tenant_id,
+        power_kind=power_kind,
+        target_ref=target_ref,
+        expected_commitment=expected_commitment,
+        zone=zone,
+        now_utc=now_utc,
+    )
+    actor_type, actor_ref = _resolve_executor_actor(
+        conn, tenant_id=tenant_id, executor=executor
+    )
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "UPDATE spine.dual_control_requests "
+            "SET state = 'consumed', consumed_at = %s, consumed_by_ref = %s "
+            "WHERE tenant_id = %s AND request_id = %s AND state = 'countersigned' "
+            "RETURNING " + _SELECT_COLUMNS,
+            (now_utc, executor, tenant_id, request_id),
+        )
+        updated = cur.fetchone()
+        if updated is None:
+            raise PermissionError("dual-control request has already been consumed")
+        updated_record = _row_to_request(updated)
+        _stage_dual_control_event(
+            cur,
+            tenant_id=tenant_id,
+            act="consumed",
+            record=updated_record,
+            actor_type=actor_type,
+            actor_ref=actor_ref,
+            reason=None,
+            now_utc=now_utc,
+        )
+    return updated_record
+
+
 def consume_dual_control(
     conn,
     *,
@@ -1384,7 +1533,8 @@ def consume_dual_control(
     zone = _check_zone_for_power(power_kind, zone)
     executor = validate_target_ref(executed_by_ref)
     now_utc = validate_clock(now)
-    expected_commitment = compute_action_commitment(
+    # Validate payload commitment before opening a transaction
+    compute_action_commitment(
         tenant_id=tenant_id,
         power_kind=power_kind,
         target_ref=target_ref,
@@ -1394,54 +1544,17 @@ def consume_dual_control(
     _assert_connection_contract(conn)
 
     with conn.transaction():
-        with conn.cursor() as cur:
-            assert_session_tenant(cur, tenant_id)
-            cur.execute(
-                "SELECT " + _SELECT_COLUMNS + " FROM spine.dual_control_requests "
-                "WHERE tenant_id = %s AND request_id = %s FOR UPDATE",
-                (tenant_id, request_id),
-            )
-            row = cur.fetchone()
-        if row is None:
-            raise ValueError("dual-control request not found in this tenant")
-        record = _row_to_request(row)
-        _verify_countersigned_record(
+        return _consume_dual_control_in_tx(
             conn,
-            record=record,
             tenant_id=tenant_id,
+            request_id=request_id,
             power_kind=power_kind,
             target_ref=target_ref,
-            expected_commitment=expected_commitment,
+            action_payload=action_payload,
+            executed_by_ref=executor,
+            now=now_utc,
             zone=zone,
-            now_utc=now_utc,
         )
-        actor_type, actor_ref = _resolve_executor_actor(
-            conn, tenant_id=tenant_id, executor=executor
-        )
-        with conn.cursor() as cur:
-            assert_session_tenant(cur, tenant_id)
-            cur.execute(
-                "UPDATE spine.dual_control_requests "
-                "SET state = 'consumed', consumed_at = %s, consumed_by_ref = %s "
-                "WHERE tenant_id = %s AND request_id = %s AND state = 'countersigned' "
-                "RETURNING " + _SELECT_COLUMNS,
-                (now_utc, executor, tenant_id, request_id),
-            )
-            updated = cur.fetchone()
-            if updated is None:
-                raise PermissionError("dual-control request has already been consumed")
-            updated_record = _row_to_request(updated)
-            _stage_dual_control_event(
-                cur,
-                tenant_id=tenant_id,
-                act="consumed",
-                record=updated_record,
-                actor_type=actor_type,
-                actor_ref=actor_ref,
-                reason=None,
-                now_utc=now_utc,
-            )
-    return updated_record
 
 
 # ── Explicit Typed Enforcement Entry Points for All Four Gravest Powers ─

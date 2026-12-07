@@ -38,6 +38,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 from packages.spine import dual_control as dc  # noqa: E402
+from packages.spine.notify import dispatch as dispatch_mod  # noqa: E402
 from packages.spine.notify import freeze as freeze_mod  # noqa: E402
 from packages.spine.proof import export as proof_export  # noqa: E402
 
@@ -63,6 +64,7 @@ class _FakeDB:
         self.staged_events: list[dict] = []
         self.global_frozen: bool = False
         self.freeze_episodes: list[dict] = []
+        self.fail_next_freeze_update: Exception | None = None
         self._seed_default()
 
     def _seed_default(self) -> None:
@@ -301,12 +303,20 @@ class _FakeCursor:
             return
 
         if norm.startswith("UPDATE spine.send_policy SET value = %s WHERE policy_key = 'global_send_freeze'"):
+            if self.conn.db.fail_next_freeze_update is not None:
+                exc = self.conn.db.fail_next_freeze_update
+                self.conn.db.fail_next_freeze_update = None
+                raise exc
             val = json.loads(params[0])["frozen"]
             if val is self.conn.db.global_frozen:
                 raise ValueError("this switch is already where you are putting it")
             self.conn.db.global_frozen = val
             self.conn.db.freeze_episodes.append({"frozen": val, "gucs": getattr(self, "_freeze_gucs", None)})
             self.rowcount = 1
+            return
+
+        if "FROM spine.events WHERE tenant_id = %s" in norm:
+            self._rows = []
             return
 
         if norm.startswith("INSERT INTO spine.event_staging"):
@@ -2612,6 +2622,461 @@ class DualControlUnitTest(unittest.TestCase):
                         now=BASE_NOW + timedelta(seconds=35),
                         consume=False,
                     )
+
+    # ── 13. Round 2 Attacker Cures (R2-F1, R2-F2, R2-F3) ────────────────
+
+    def test_r2_f1_atomic_rollback_on_freeze_export_and_dispatch_failures(self):
+        from unittest import mock
+
+        # (A) freeze.py: autocommit=False refused BEFORE any SELECT (never stranded in INTRANS)
+        self.db.global_frozen = True
+        frz_req = freeze_mod.initiate_global_freeze_change(
+            self.conn,
+            tenant_id=T1,
+            frozen=False,
+            first_actor_ref="dean-rivera",
+            reason="Request lift for R2-F1 atomic witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=frz_req.request_id,
+            expected_commitment=frz_req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-signed lift for R2-F1",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        non_ac = self.db.open_session(T1, autocommit=False, isolation_level="read committed")
+        with self.assertRaises(ValueError):
+            freeze_mod.lift_global_freeze(
+                non_ac,
+                tenant_id=T1,
+                request_id=frz_req.request_id,
+                actor_ref="dean-rivera",
+                reason="Non-autocommit lift attempt",
+                now=BASE_NOW + timedelta(seconds=15),
+            )
+        self.assertEqual(
+            non_ac.info.transaction_status,
+            psycopg.pq.TransactionStatus.IDLE,
+            "lift_global_freeze ran SQL before _assert_connection_contract and stranded non-autocommit conn in INTRANS",
+        )
+        with self.assertRaises(ValueError):
+            freeze_mod.set_freeze(
+                non_ac,
+                actor_ref="dean-rivera",
+                reason="Non-autocommit set_freeze with DC",
+                frozen=False,
+                tenant_id=None,
+                dual_control_request_id=frz_req.request_id,
+                dual_control_tenant_id=T1,
+                dual_control_now=BASE_NOW + timedelta(seconds=15),
+            )
+        self.assertEqual(
+            non_ac.info.transaction_status,
+            psycopg.pq.TransactionStatus.IDLE,
+            "set_freeze ran SQL before _assert_connection_contract and stranded non-autocommit conn in INTRANS",
+        )
+
+        # (B) freeze.py: failure on UPDATE spine.send_policy MUST roll back BOTH consumption AND event_staging
+        staged_before_frz = len(self.db.staged_events)
+        self.db.fail_next_freeze_update = RuntimeError("simulated trigger failure on send_policy")
+        with self.assertRaises(RuntimeError):
+            freeze_mod.lift_global_freeze(
+                self.conn,
+                tenant_id=T1,
+                request_id=frz_req.request_id,
+                actor_ref="dean-rivera",
+                reason="Simulated DB failure during lift",
+                now=BASE_NOW + timedelta(seconds=16),
+            )
+        self.assertEqual(
+            self.db.requests[frz_req.request_id]["state"],
+            "countersigned",
+            "failed lift_global_freeze burned dual-control grant instead of rolling back",
+        )
+        self.assertEqual(
+            len(self.db.staged_events),
+            staged_before_frz,
+            "failed lift_global_freeze leaked a false consumed event into event_staging",
+        )
+        # Retry after transient failure succeeds cleanly
+        lifted = freeze_mod.lift_global_freeze(
+            self.conn,
+            tenant_id=T1,
+            request_id=frz_req.request_id,
+            actor_ref="dean-rivera",
+            reason="Retry lift after transient failure",
+            now=BASE_NOW + timedelta(seconds=17),
+        )
+        self.assertEqual(lifted.state, "consumed")
+        self.assertFalse(self.db.global_frozen)
+
+        # (C) proof/export.py: export_card raising ValueError MUST roll back BOTH consumption AND event_staging
+        exp_req = dc.initiate_bulk_person_export(
+            self.conn,
+            tenant_id=T1,
+            export_scope="r2-f1-export-rollback",
+            subject_count=200,
+            query_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Bulk export rollback witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=exp_req.request_id,
+            expected_commitment=exp_req.action_commitment,
+            second_actor_ref="shield-officer",
+            reason="Shield co-sign for rollback witness",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        staged_before_exp = len(self.db.staged_events)
+        with self.assertRaises(ValueError):
+            proof_export.export_bulk_with_dual_control(
+                self.conn,
+                tenant_id=T1,
+                card_id=NOTICE_1,
+                request_id=exp_req.request_id,
+                export_scope="r2-f1-export-rollback",
+                subject_count=200,
+                query_hash=HASH_A,
+                executed_by_ref="export-worker",
+                now=BASE_NOW + timedelta(seconds=15),
+            )
+        self.assertEqual(
+            self.db.requests[exp_req.request_id]["state"],
+            "countersigned",
+            "failed export_bulk_with_dual_control burned dual-control grant instead of rolling back",
+        )
+        self.assertEqual(
+            len(self.db.staged_events),
+            staged_before_exp,
+            "failed export_bulk_with_dual_control leaked a false consumed event into event_staging",
+        )
+
+        # (D) dispatch.py: under-cap send (pinned_dc_id is None) MUST NOT consume a passed dual_control_request_id
+        oc_req = dc.initiate_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            notice_id=NOTICE_1,
+            recipient_count=250,
+            artifact_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Under-cap non-burn witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+            zone=None,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=oc_req.request_id,
+            expected_commitment=oc_req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-signed over-cap grant",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        staged_before_uc = len(self.db.staged_events)
+        under_cap_epoch = {
+            "approval": {"approval_id": "a1", "live_tokens": [], "signed_snapshot_id": "s1"},
+            "freeze_state": {"stored": True, "global": {"frozen": False, "version": 1}, "tenant": {"frozen": False, "version": 0}},
+            "policy_cap": {"stored": True, "cap": 150, "version": 1},
+            "graph_release": "rel-1",
+        }
+        orig_execute = _FakeCursor.execute
+
+        def dispatch_execute(cur_self, sql, params=None):
+            norm = " ".join(sql.split())
+            if norm.startswith("SELECT payload_ref, claimed_epoch, state, claimant FROM spine.outbox"):
+                cur_self._rows = [({"notice_id": NOTICE_1}, under_cap_epoch, "claimed", "w-uc")]
+                cur_self._idx = 0
+                return
+            if norm.startswith("UPDATE spine.outbox o SET state = 'executed'"):
+                cur_self.rowcount = 1
+                cur_self._rows = []
+                cur_self._idx = 0
+                return
+            return orig_execute(cur_self, sql, params)
+
+        with mock.patch.object(_FakeCursor, "execute", dispatch_execute), \
+             mock.patch.object(dispatch_mod, "current_epoch", return_value=under_cap_epoch):
+            dispatch_mod.proceed_to_wire(
+                self.conn,
+                tenant_id=T1,
+                outbox_id="outbox-uc-1",
+                claimant="w-uc",
+                dual_control_request_id=oc_req.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=20),
+            )
+        self.assertEqual(
+            self.db.requests[oc_req.request_id]["state"],
+            "countersigned",
+            "under-cap proceed_to_wire burned a dual-control grant that was never required or pinned",
+        )
+        self.assertEqual(len(self.db.staged_events), staged_before_uc)
+
+        # (E) dispatch.py: expired lease in over-cap proceed_to_wire MUST roll back BOTH consumption AND event_staging
+        over_cap_epoch = {
+            "approval": {"approval_id": "a1", "live_tokens": [], "signed_snapshot_id": "s1"},
+            "freeze_state": {"stored": True, "global": {"frozen": False, "version": 1}, "tenant": {"frozen": False, "version": 0}},
+            "policy_cap": {
+                "stored": True,
+                "cap": 150,
+                "version": 1,
+                "dual_control_request_id": oc_req.request_id,
+                "dual_control_commitment": oc_req.action_commitment_hex,
+            },
+            "graph_release": "rel-1",
+        }
+        released_calls = []
+
+        def expired_lease_execute(cur_self, sql, params=None):
+            norm = " ".join(sql.split())
+            if norm.startswith("SELECT payload_ref, claimed_epoch, state, claimant FROM spine.outbox"):
+                cur_self._rows = [({"notice_id": NOTICE_1}, over_cap_epoch, "claimed", "w-oc")]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT s.recipient_count, a.rendering_hash FROM spine.notices"):
+                cur_self._rows = [(250, HASH_A)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("UPDATE spine.outbox o SET state = 'executed'"):
+                # Simulate expired lease / fence mismatch -> rowcount 0
+                cur_self.rowcount = 0
+                cur_self._rows = []
+                cur_self._idx = 0
+                return
+            if norm.startswith("UPDATE spine.outbox SET state = 'pending'"):
+                released_calls.append(params)
+                cur_self.rowcount = 1
+                cur_self._rows = []
+                cur_self._idx = 0
+                return
+            return orig_execute(cur_self, sql, params)
+
+        with mock.patch.object(_FakeCursor, "execute", expired_lease_execute), \
+             mock.patch.object(dispatch_mod, "current_epoch", return_value=over_cap_epoch):
+            with self.assertRaises(dispatch_mod.EpochStale):
+                dispatch_mod.proceed_to_wire(
+                    self.conn,
+                    tenant_id=T1,
+                    outbox_id="outbox-oc-1",
+                    claimant="w-oc",
+                    dual_control_request_id=oc_req.request_id,
+                    dual_control_now=BASE_NOW + timedelta(seconds=20),
+                )
+        self.assertEqual(len(released_calls), 1, "expired lease must still release outbox row to pending")
+        self.assertEqual(
+            self.db.requests[oc_req.request_id]["state"],
+            "countersigned",
+            "expired-lease proceed_to_wire burned dual-control grant instead of rolling back",
+        )
+        self.assertEqual(
+            len(self.db.staged_events),
+            staged_before_uc,
+            "expired-lease proceed_to_wire leaked a false consumed event into event_staging",
+        )
+
+    def test_r2_f2_split_brain_action_payload_vs_action_commitment_rejected(self):
+        # Craft a split-brain pending row: action_commitment matches a self-grant to
+        # provost-chen, while persisted action_payload is a decoy for r-okafor.
+        target_self, payload_self = dc.build_privileged_capability_grant_payload(
+            grantee_ref="provost-chen",
+            capability_name="approver",
+            zone=None,
+        )
+        self_commitment = dc.compute_action_commitment(
+            tenant_id=T1,
+            power_kind=dc.POWER_PRIVILEGED_CAPABILITY_GRANT,
+            target_ref=target_self,
+            action_payload=payload_self,
+            zone=None,
+        )
+        req_id = str(uuid.uuid4())
+        self.db.requests[req_id] = {
+            "request_id": req_id,
+            "tenant_id": T1,
+            "power_kind": dc.POWER_PRIVILEGED_CAPABILITY_GRANT,
+            "target_ref": target_self,
+            "action_commitment": self_commitment,
+            "action_payload": {
+                "grantee_ref": "r-okafor",
+                "capability_name": "approver",
+                "zone": None,
+            },
+            "zone": None,
+            "state": "pending",
+            "first_actor_ref": "dean-rivera",
+            "first_operator_id": self.db.operators[(T1, "dean-rivera")]["operator_id"],
+            "reason": "Split-brain decoy initiation",
+            "created_at": BASE_NOW,
+            "ttl_seconds": 600,
+            "expires_at": BASE_NOW + timedelta(seconds=600),
+            "second_actor_ref": None,
+            "second_operator_id": None,
+            "second_reason": None,
+            "countersigned_at": None,
+            "refused_by_ref": None,
+            "refused_operator_id": None,
+            "refusal_reason": None,
+            "refused_at": None,
+            "consumed_at": None,
+            "consumed_by_ref": None,
+            "revoked_by_ref": None,
+            "revoked_operator_id": None,
+            "revoked_reason": None,
+            "revoked_at": None,
+        }
+
+        # 1. countersign_dual_control MUST reject split-brain row
+        with self.assertRaises(ValueError):
+            dc.countersign_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req_id,
+                expected_commitment=self_commitment,
+                second_actor_ref="provost-chen",
+                reason="Attempting to countersign split-brain self-grant",
+                now=BASE_NOW + timedelta(seconds=10),
+            )
+
+        # 2. Even if already countersigned in storage, require & authorize MUST reject split-brain row
+        self.db.requests[req_id]["state"] = "countersigned"
+        self.db.requests[req_id]["second_actor_ref"] = "provost-chen"
+        self.db.requests[req_id]["second_operator_id"] = self.db.operators[(T1, "provost-chen")]["operator_id"]
+        self.db.requests[req_id]["second_reason"] = "Forged countersign"
+        self.db.requests[req_id]["countersigned_at"] = BASE_NOW + timedelta(seconds=10)
+
+        with self.assertRaises(ValueError):
+            dc.authorize_privileged_capability_grant(
+                self.conn,
+                tenant_id=T1,
+                request_id=req_id,
+                grantee_ref="provost-chen",
+                capability_name="approver",
+                zone=None,
+                executed_by_ref="dean-rivera",
+                now=BASE_NOW + timedelta(seconds=20),
+                consume=False,
+            )
+        with self.assertRaises(ValueError):
+            dc.authorize_privileged_capability_grant(
+                self.conn,
+                tenant_id=T1,
+                request_id=req_id,
+                grantee_ref="provost-chen",
+                capability_name="approver",
+                zone=None,
+                executed_by_ref="dean-rivera",
+                now=BASE_NOW + timedelta(seconds=20),
+                consume=True,
+            )
+
+    def test_r2_f3_cross_zone_capability_grant_escalation_rejected(self):
+        # Add a second zone-north approver so two zone-north approvers exist
+        self.db.add_operator(T1, "north-lead-2", active=True)
+        self.db.add_role(T1, "north-lead-2", "approver", "zone-north")
+
+        # Attempting to initiate a zone='zone-north' request whose action_payload
+        # claims zone=None (campus-wide), zone='zone-south', or omits 'zone' MUST fail!
+        for bad_payload in (
+            {"grantee_ref": "r-okafor", "capability_name": "approver", "zone": None},
+            {"grantee_ref": "r-okafor", "capability_name": "approver", "zone": "zone-south"},
+            {"grantee_ref": "r-okafor", "capability_name": "approver"},
+        ):
+            with self.subTest(bad_payload=bad_payload):
+                with self.assertRaises(ValueError):
+                    dc.initiate_dual_control(
+                        self.conn,
+                        tenant_id=T1,
+                        power_kind=dc.POWER_PRIVILEGED_CAPABILITY_GRANT,
+                        target_ref="capgrant|8:r-okafor|8:approver|zone:10:zone-north",
+                        action_payload=bad_payload,
+                        first_actor_ref="ops-lead",
+                        reason="Cross-zone escalation attempt",
+                        ttl_seconds=600,
+                        now=BASE_NOW,
+                        zone="zone-north",
+                    )
+
+        # Even if inserted directly in storage as pending/countersigned with matching commitment,
+        # countersign and consume MUST refuse zone mismatch!
+        mismatch_payload = {
+            "grantee_ref": "r-okafor",
+            "capability_name": "approver",
+            "zone": None,
+        }
+        mismatch_target = "capgrant|8:r-okafor|8:approver|campus"
+        mismatch_comm = dc.compute_action_commitment(
+            tenant_id=T1,
+            power_kind=dc.POWER_PRIVILEGED_CAPABILITY_GRANT,
+            target_ref=mismatch_target,
+            action_payload=mismatch_payload,
+            zone="zone-north",
+        )
+        req_id = str(uuid.uuid4())
+        self.db.requests[req_id] = {
+            "request_id": req_id,
+            "tenant_id": T1,
+            "power_kind": dc.POWER_PRIVILEGED_CAPABILITY_GRANT,
+            "target_ref": mismatch_target,
+            "action_commitment": mismatch_comm,
+            "action_payload": mismatch_payload,
+            "zone": "zone-north",
+            "state": "pending",
+            "first_actor_ref": "ops-lead",
+            "first_operator_id": self.db.operators[(T1, "ops-lead")]["operator_id"],
+            "reason": "Forged cross-zone pending row",
+            "created_at": BASE_NOW,
+            "ttl_seconds": 600,
+            "expires_at": BASE_NOW + timedelta(seconds=600),
+            "second_actor_ref": None,
+            "second_operator_id": None,
+            "second_reason": None,
+            "countersigned_at": None,
+            "refused_by_ref": None,
+            "refused_operator_id": None,
+            "refusal_reason": None,
+            "refused_at": None,
+            "consumed_at": None,
+            "consumed_by_ref": None,
+            "revoked_by_ref": None,
+            "revoked_operator_id": None,
+            "revoked_reason": None,
+            "revoked_at": None,
+        }
+        with self.assertRaises(ValueError):
+            dc.countersign_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req_id,
+                expected_commitment=mismatch_comm,
+                second_actor_ref="north-lead-2",
+                reason="Attempting cross-zone countersign",
+                now=BASE_NOW + timedelta(seconds=10),
+            )
+        self.db.requests[req_id]["state"] = "countersigned"
+        self.db.requests[req_id]["second_actor_ref"] = "north-lead-2"
+        self.db.requests[req_id]["second_operator_id"] = self.db.operators[(T1, "north-lead-2")]["operator_id"]
+        self.db.requests[req_id]["second_reason"] = "Forged co-sign"
+        self.db.requests[req_id]["countersigned_at"] = BASE_NOW + timedelta(seconds=10)
+        with self.assertRaises(ValueError):
+            dc.consume_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req_id,
+                power_kind=dc.POWER_PRIVILEGED_CAPABILITY_GRANT,
+                target_ref=mismatch_target,
+                action_payload=mismatch_payload,
+                executed_by_ref="ops-lead",
+                now=BASE_NOW + timedelta(seconds=20),
+                zone="zone-north",
+            )
 
 
 if __name__ == "__main__":

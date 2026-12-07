@@ -169,22 +169,32 @@ def export_bulk_with_dual_control(
     """Export a tenant's sealed proof bundle only after verifying and atomically
     consuming a countersigned `bulk_person_export` two-human dual-control grant.
 
-    Fails closed before reading `spine.events` if the dual-control request is
-    pending, refused, revoked, expired, tampered, already consumed, or held by
-    deactivated/unauthorized signers.
+    Enforces the dual-control connection contract before any SQL, and executes
+    both consumption (`state='consumed'` + `spine.event_staging`) and
+    `export_card` inside ONE PostgreSQL transaction so any `ValueError` (missing
+    card events / missing checkpoint) rolls back consumption and staging cleanly.
     """
-    _dual_control.authorize_bulk_person_export(
-        conn,
-        tenant_id=tenant_id,
-        request_id=request_id,
+    target_ref, payload = _dual_control.build_bulk_person_export_payload(
         export_scope=export_scope,
         subject_count=subject_count,
         query_hash=query_hash,
-        executed_by_ref=executed_by_ref,
-        now=now,
-        consume=True,
     )
-    return export_card(conn, tenant_id=tenant_id, card_id=card_id)
+    validated_executor = _dual_control.validate_target_ref(executed_by_ref)
+    _dual_control._assert_connection_contract(conn)
+
+    with conn.transaction():
+        _dual_control._consume_dual_control_in_tx(
+            conn,
+            tenant_id=tenant_id,
+            request_id=request_id,
+            power_kind=_dual_control.POWER_BULK_PERSON_EXPORT,
+            target_ref=target_ref,
+            action_payload=payload,
+            executed_by_ref=validated_executor,
+            now=now,
+            zone=None,
+        )
+        return export_card(conn, tenant_id=tenant_id, card_id=card_id)
 
 
 def _tenant_path(row_hashes: list[bytes], m: int) -> list[list[str]]:
