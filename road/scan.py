@@ -82,7 +82,7 @@ _ANSI_BOUNDARY = re.compile(
 # Stage 2: RFC 3986 UTF-8 percent-encoding + unified JSON/JS/Python string escapes.
 _PCT_RE = re.compile(r"%[0-9A-Fa-f]{2}")
 _HAS_ESC_RE = re.compile(r"\\(?:[uUxN/abefnrtvE0-7])")
-_WS_ESC_RE = re.compile(r"(?:\\[nrt])++(?=[/\\~.]|[A-Za-z]:)")
+_WS_ESC_RE = re.compile(r"(?<!\\n)(?<!\\r)(?<!\\t)(?:\\[nrt])++(?=[/\\~.]|[A-Za-z]:)")
 _ESC_RE = re.compile(
     r"\\(?:u([dD][89abAB][0-9A-Fa-f]{2})\\u([dD][cdefCDEF][0-9A-Fa-f]{2})"
     r"|u([0-9A-Fa-f]{4})|u\{([0-9A-Fa-f]++)\}|U([0-9A-Fa-f]{8})|x([0-9A-Fa-f]{2})"

@@ -707,6 +707,9 @@ class ScanHomePathE2(unittest.TestCase):
             ("dotdot_ansi_flood", lambda n: ("a\x1b[31m.././" * (n // 11 + 1))[:n]),
             ("dav_unc_flood", lambda n: f"{BS * 2}server@SSL{BS}" + (f"DavWWWRoot{BS}" * (n // 11))),
             ("bare_esc_space_flood", lambda n: ("\x1b /" * (n // 3 + 1))[:n]),
+            ("ws_esc_n_flood", lambda n: f"{BS}n" * (n // 2) + "a"),
+            ("ws_esc_r_flood", lambda n: f"{BS}r" * (n // 2) + "a"),
+            ("ws_esc_t_flood", lambda n: f"{BS}t" * (n // 2) + "a"),
         ):
             with self.subTest(perf=name):
                 s4, s64 = gen(4096), gen(65536)
