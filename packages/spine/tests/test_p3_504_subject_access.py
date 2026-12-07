@@ -3013,6 +3013,98 @@ class Round3PrePushAttackerFixesTests(unittest.TestCase):
             f"Witness {sa.REDACTION_MARKER} reported the spill.",
         )
 
+    def test_delta_p1_html_unescape_4301_leading_zeros_no_value_error_dos(self):
+        requester = _alice_identity()
+        # Python 3.12 int-str 4300-digit limit DoS via huge leading-zero numeric entities
+        plain_ent = "Note: &#" + ("0" * 4301) + "65;"
+        smuggled_phone = (
+            "Note: &#" + ("0" * 4301) + "43; "
+            + "44" + " " + "20" + " " + "7946" + " " + "0188"
+        )
+        raw_plain = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": ALICE_EMAIL,
+                "verification_tier": "authenticated_member",
+                "content_text": plain_ent,
+            }],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_plain = sa.redact_subject_access_bundle(raw_plain, requester=requester)
+        self.assertEqual(len(out_plain["reports"]), 1)
+
+        raw_phone = copy.deepcopy(raw_plain)
+        raw_phone["reports"][0]["content_text"] = smuggled_phone
+        out_phone = sa.redact_subject_access_bundle(raw_phone, requester=requester)
+        out_txt = out_phone["reports"][0]["content_text"]
+        self.assertIn(sa.REDACTION_MARKER, out_txt)
+        self.assertNotIn("7946", out_txt)
+        self.assertNotIn("0188", out_txt)
+
+    def test_delta_p1_schema_enum_exemption_never_leaks_inside_free_payload(self):
+        requester = _alice_identity()
+        raw = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": ALICE_EMAIL,
+                "verification_tier": "authenticated_member",
+                "source_channel": "member_web",
+                "card_status": {
+                    "card_id": CARD_1,
+                    "last_sealed_literal": "workorder.status_changed",
+                },
+                "content_text": "My report.",
+            }],
+            "notices": [],
+            "appeals": [],
+            "timeline": [{
+                "seq": 910,
+                "event_id": "00000000-0000-4000-8000-00000000e910",
+                "card_id": CARD_1,
+                "literal": "workorder.status_changed",
+                "actor_type": "system_job",
+                "actor_ref": "workorder.sync",
+                "recorded_at": "2026-10-16T11:00:00+00:00",
+                "row_hash": "a" * 64,
+                "payload": {
+                    "state": "assigned to bob.smith",
+                    "channel": "bob.smith",
+                    "note": "ok",
+                },
+            }],
+        }
+        out = sa.redact_subject_access_bundle(
+            raw,
+            requester=requester,
+            known_third_party_refs=("bob.smith", "workorder.status_changed"),
+        )
+        # Top-level enum fields still preserved despite hostile ref matching literal
+        self.assertEqual(out["timeline"][0]["literal"], "workorder.status_changed")
+        self.assertEqual(out["reports"][0]["card_status"]["last_sealed_literal"], "workorder.status_changed")
+        # Free-form payload["state"] and payload["channel"] MUST redact bob.smith!
+        pl = out["timeline"][0]["payload"]
+        self.assertNotIn("bob.smith", pl["state"])
+        self.assertIn(sa.REDACTION_MARKER, pl["state"])
+        self.assertNotIn("bob.smith", pl["channel"])
+        self.assertEqual(pl["channel"], sa.REDACTION_MARKER)
+
+        # verify_bundle_clean MUST catch unredacted payload["state"] AND single-token payload["channel"]!
+        for bad_field, bad_val in (("state", "assigned to bob.smith"), ("channel", "bob.smith")):
+            tampered = copy.deepcopy(out)
+            tampered["timeline"][0]["payload"][bad_field] = bad_val
+            with self.assertRaises(sa.RedactionVerificationError):
+                sa.verify_bundle_clean(
+                    tampered,
+                    requester=requester,
+                    known_third_party_refs=("bob.smith",),
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

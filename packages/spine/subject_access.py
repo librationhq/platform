@@ -289,6 +289,61 @@ _SCHEMA_ENUM_KEYS = frozenset({
     "last_sealed_literal",
 })
 
+#: Free-form nested container keys whose descendants MUST NEVER receive the
+#: `_SCHEMA_ENUM_KEYS` exemption (e.g. `timeline[*].payload["state"]`).
+_FREE_PAYLOAD_CONTAINER_KEYS = frozenset({
+    "payload",
+    "provenance",
+    "concerns",
+    "details",
+    "meta",
+    "metadata",
+})
+
+#: Exact single-token enum shape admitted for top-level schema enum slots.
+_SINGLE_TOKEN_ENUM_RE = re.compile(r"^[a-z0-9_.-]{1,64}$")
+
+#: Leading-zero normalizer for numeric HTML entities (prevents Python 3.12's
+#: 4300-digit `int()` ValueError DoS inside `html.unescape`).
+_HTML_NUMERIC_LEADING_ZERO_RE = re.compile(r"&#([xX]?)0+([0-9A-Fa-f])")
+
+
+def _safe_html_unescape(text: str) -> str:
+    """Decode HTML5 entities safely without hitting Python 3.12's 4300-digit int() limit."""
+    if "&" not in text:
+        return text
+    norm = _HTML_NUMERIC_LEADING_ZERO_RE.sub(r"&#\1\2", text)
+    # Any remaining numeric entity with >= 9 decimal or >= 8 hex significant digits
+    # exceeds max Unicode (0x10FFFF); clamp to 0x110000 so html.unescape returns U+FFFD
+    # without calling int() on an arbitrarily long digit run.
+    norm = re.sub(r"&#(?:[xX][0-9A-Fa-f]{8,}|[0-9]{9,})(;?)", r"&#x110000\1", norm)
+    return html.unescape(norm)
+
+
+def _is_schema_enum_slot(
+    key_name: str | None,
+    value: str,
+    *,
+    in_free_payload: bool,
+    depth: int,
+    max_enum_depth: int,
+    parent_key: str | None = None,
+) -> bool:
+    """True iff `(key_name, value)` is a top-level fixed schema enum metadata slot."""
+    if in_free_payload or key_name not in _SCHEMA_ENUM_KEYS:
+        return False
+    if not _SINGLE_TOKEN_ENUM_RE.fullmatch(value):
+        return False
+    if depth <= max_enum_depth:
+        return True
+    if (
+        key_name == "last_sealed_literal"
+        and parent_key == "card_status"
+        and depth == max_enum_depth + 1
+    ):
+        return True
+    return False
+
 #: Schema keys safe to emit in `RedactionVerificationError.path` (never arbitrary/dynamic keys).
 _ALLOWED_ERROR_PATH_KEYS = frozenset({
     "bundle_version",
@@ -730,7 +785,7 @@ def _decode_with_span_map(
             for m in _HTML_ENTITY_RE.finditer(cur_text):
                 ms, me = m.start(), m.end()
                 raw_ent = m.group(0)
-                unescaped = html.unescape(raw_ent)
+                unescaped = _safe_html_unescape(raw_ent)
                 if unescaped != raw_ent:
                     if ms > cursor:
                         new_chars.extend(cur_text[cursor:ms])
@@ -1084,7 +1139,7 @@ def _predecode_semicolonless_email_entities(span: str) -> str:
 
 
 def _canonicalize_obfuscated_email(span: str) -> str | None:
-    text = html.unescape(urllib.parse.unquote(urllib.parse.unquote(_predecode_semicolonless_email_entities(span))))
+    text = _safe_html_unescape(urllib.parse.unquote(urllib.parse.unquote(_predecode_semicolonless_email_entities(span))))
     text = re.sub(_OBF_AT, "@", text, flags=re.IGNORECASE)
     text = re.sub(_OBF_DOT, ".", text, flags=re.IGNORECASE)
     text = re.sub(r"\s+", "", text)
@@ -1092,7 +1147,7 @@ def _canonicalize_obfuscated_email(span: str) -> str | None:
 
 
 def _canonicalize_pct_email(span: str) -> str | None:
-    decoded = html.unescape(urllib.parse.unquote(urllib.parse.unquote(_predecode_semicolonless_email_entities(span))))
+    decoded = _safe_html_unescape(urllib.parse.unquote(urllib.parse.unquote(_predecode_semicolonless_email_entities(span))))
     return _try_canonical_identity(decoded.strip(), kind="email")
 
 
@@ -1666,6 +1721,8 @@ def _redact_value(
     depth: int = 0,
     path: str = "$",
     own_report_ids: set[str] | frozenset[str] = frozenset(),
+    in_free_payload: bool = False,
+    parent_key: str | None = None,
 ) -> Any:
     if depth > MAX_NESTING_DEPTH:
         raise RedactionVerificationError(kinds=("nesting_depth_exceeded",), path=path)
@@ -1679,10 +1736,18 @@ def _redact_value(
                 return value
             counts["third_party_fields_redacted"] += 1
             return REDACTION_MARKER
+        is_enum = _is_schema_enum_slot(
+            key_name,
+            value,
+            in_free_payload=in_free_payload,
+            depth=depth,
+            max_enum_depth=2,
+            parent_key=parent_key,
+        )
         return _redact_text(
             value,
             requester=requester,
-            known_refs=() if key_name in _SCHEMA_ENUM_KEYS else known_refs,
+            known_refs=() if is_enum else known_refs,
             counts=counts,
         )
 
@@ -1707,6 +1772,8 @@ def _redact_value(
                 depth=depth + 1,
                 path=f"{path}[{idx}]",
                 own_report_ids=own_report_ids,
+                in_free_payload=in_free_payload,
+                parent_key=key_name,
             )
             for idx, item in enumerate(value)
         ]
@@ -1739,6 +1806,8 @@ def _redact_value(
                 depth=depth + 1,
                 path=f"{path}{seg}",
                 own_report_ids=own_report_ids,
+                in_free_payload=in_free_payload or (k in _FREE_PAYLOAD_CONTAINER_KEYS),
+                parent_key=key_name,
             )
         return out_dict
 
@@ -2650,7 +2719,14 @@ def verify_bundle_clean(
             )
 
     # Recursive walk with bounded depth, forbidden-key & person-field checks, and strict JSON primitives
-    def _walk(node: Any, path: str, depth: int) -> None:
+    def _walk(
+        node: Any,
+        path: str,
+        depth: int,
+        *,
+        in_free_payload: bool = False,
+        parent_key: str | None = None,
+    ) -> None:
         if depth > MAX_NESTING_DEPTH:
             raise RedactionVerificationError(kinds=("nesting_depth_exceeded",), path=path)
         if node is None or isinstance(node, (bool, int, float)):
@@ -2664,7 +2740,13 @@ def verify_bundle_clean(
             return
         if isinstance(node, list):
             for idx, item in enumerate(node):
-                _walk(item, f"{path}[{idx}]", depth + 1)
+                _walk(
+                    item,
+                    f"{path}[{idx}]",
+                    depth + 1,
+                    in_free_payload=in_free_payload,
+                    parent_key=parent_key,
+                )
             return
         if isinstance(node, dict):
             for idx, (k, v) in enumerate(node.items()):
@@ -2715,8 +2797,15 @@ def verify_bundle_clean(
                         kinds=("third_party_person_field",),
                         path=f"{path}{seg}",
                     )
-                if k in _SCHEMA_ENUM_KEYS and isinstance(v, str):
-                    # Fixed schema enum slots: still reject any smuggled PII,
+                if isinstance(v, str) and _is_schema_enum_slot(
+                    k,
+                    v,
+                    in_free_payload=in_free_payload,
+                    depth=depth,
+                    max_enum_depth=2,
+                    parent_key=parent_key,
+                ):
+                    # Top-level fixed schema enum slots only: still reject any smuggled PII,
                     # skip only known_refs so hostile member_ref enum collisions cannot DoS.
                     enum_hits = _detect_surviving_third_party_kinds(
                         v, requester=effective_requester, known_refs=()
@@ -2724,7 +2813,13 @@ def verify_bundle_clean(
                     if enum_hits:
                         raise RedactionVerificationError(kinds=enum_hits, path=f"{path}{seg}")
                     continue
-                _walk(v, f"{path}{seg}", depth + 1)
+                _walk(
+                    v,
+                    f"{path}{seg}",
+                    depth + 1,
+                    in_free_payload=in_free_payload or (k in _FREE_PAYLOAD_CONTAINER_KEYS),
+                    parent_key=k,
+                )
             return
         raise RedactionVerificationError(kinds=("unsupported_value_type",), path=path)
 
@@ -3096,6 +3191,7 @@ def redact_subject_access_bundle(
                     depth=2,
                     path=f"$.timeline[{idx}]{seg}",
                     own_report_ids=own_report_ids,
+                    in_free_payload=(isinstance(k, str) and k in _FREE_PAYLOAD_CONTAINER_KEYS),
                 )
         safe_timeline.append(redacted_ev)
 

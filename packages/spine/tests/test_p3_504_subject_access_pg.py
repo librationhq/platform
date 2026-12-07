@@ -1840,18 +1840,25 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
         self.assertEqual(by_del[del_before]["receipt_ref"], "SM-fake-real-504-before")
         self.assertIsNone(by_del[del_after]["receipt_ref"])
 
-        # Now drive REAL notify/send.py accept on del_after AFTER t_fulfill!
-        t_send_2 = max(self._db_clock(app), first.record.fulfilled_at + timedelta(seconds=5))
+        # Now drive REAL notify/send.py accept on del_after AFTER t_fulfill using real DB clock!
+        with self.owner.cursor() as cur:
+            cur.execute("SELECT pg_sleep(0.02)")
+        t_send_2 = self._db_clock(app)
+        self.assertGreater(t_send_2, first.record.fulfilled_at)
         notify_send._move(
             app, tenant_id=T1, card_id=f8_card, delivery_id=del_after,
             expect="queued", to="sending", wire="fake", channel="sms",
             send_clock=t_send_2, notice_id=n_after,
         )
+        with self.owner.cursor() as cur:
+            cur.execute("SELECT pg_sleep(0.02)")
+        t_disp_2 = self._db_clock(app)
+        self.assertGreater(t_disp_2, t_send_2)
         notify_send._move(
             app, tenant_id=T1, card_id=f8_card, delivery_id=del_after,
             expect="sending", to="dispatched",
             provider_ref="SM-fake-real-504-after", wire="fake", channel="sms",
-            send_clock=t_send_2 + timedelta(seconds=1), notice_id=n_after,
+            send_clock=t_disp_2, notice_id=n_after,
         )
         folded_f8_b = fold_staging(self.owner, tenant_id=T1)
         self.assertEqual(folded_f8_b["quarantined"], 0)
@@ -1861,7 +1868,7 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
         replay = sa.fulfill_direct_subject_access(
             app, tenant_id=T1, request_id=req_id, fulfilled_by=DIRECT_ACTOR,
             commitment_key=COMMITMENT_KEY,
-            now=max(self._db_clock(app), first.record.fulfilled_at + timedelta(seconds=10)),
+            now=max(self._db_clock(app), first.record.fulfilled_at),
             session_token=sess_a, request_token=tok,
         )
         self.assertTrue(replay.idempotent_replay)
