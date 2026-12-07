@@ -27,6 +27,18 @@ CI_WORK = "/".join(("", "home", "runner", "work", ""))
 SHA = "a" * 40
 
 
+def _cpu_time_min(fn, arg, trials=3):
+    """Best-of-N process CPU time: immune to sibling-process OS scheduling preemption and GC spikes."""
+    best = float("inf")
+    for _ in range(trials):
+        t0 = time.process_time()
+        fn(arg)
+        dt = time.process_time() - t0
+        if dt < best:
+            best = dt
+    return best
+
+
 class ScanHomePathE2(unittest.TestCase):
     def test_stage1_invisibles_and_ansi_stripping(self):
         cases = (
@@ -281,15 +293,9 @@ class ScanHomePathE2(unittest.TestCase):
         for name, gen in probes:
             with self.subTest(probe=name):
                 s25, s100, s200 = gen(25_000), gen(100_000), gen(200_000)
-                t0 = time.perf_counter()
-                scan.has_home_path(s25)
-                dt25 = time.perf_counter() - t0
-                t0 = time.perf_counter()
-                scan.has_home_path(s100)
-                dt100 = time.perf_counter() - t0
-                t0 = time.perf_counter()
-                scan.has_home_path(s200)
-                dt200 = time.perf_counter() - t0
+                dt25 = _cpu_time_min(scan.has_home_path, s25)
+                dt100 = _cpu_time_min(scan.has_home_path, s100)
+                dt200 = _cpu_time_min(scan.has_home_path, s200)
                 self.assertLess(dt200, 1.0, f"{name} 200KB took {dt200:.3f}s")
                 if dt200 > 0.02:
                     self.assertLess(dt200 / max(dt25, 0.001), 16.0,
@@ -355,12 +361,7 @@ class ScanHomePathE2(unittest.TestCase):
             ("rep_runner_pct", lambda s: scan.has_home_path(s + "%20"), f"{GHA_MAC}/a "),
         ):
             with self.subTest(perf=name):
-                ts = []
-                for kb in (4, 16, 32, 64):
-                    s = unit * max(1, (kb * 1024) // len(unit))
-                    t0 = time.perf_counter()
-                    fn(s)
-                    ts.append(time.perf_counter() - t0)
+                ts = [_cpu_time_min(fn, unit * max(1, (kb * 1024) // len(unit))) for kb in (4, 16, 32, 64)]
                 self.assertLess(ts[3], 0.5, f"{name} 64KB took {ts[3]:.3f}s")
                 if ts[3] > 0.005:
                     self.assertLess(
