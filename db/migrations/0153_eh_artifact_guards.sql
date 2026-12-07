@@ -12,14 +12,14 @@
 --       the auto-revocation of `replaces_artifact_id`) while eliminating the
 --       1-row duplicate `eh_artifact_proof` DoS on both tables.
 --   (2) `spine.eh_artifact_staging_guard()` (`SECURITY INVOKER`, pinned
---       `SET search_path = pg_catalog, spine`), attached BEFORE INSERT as
+--       `SET search_path = pg_catalog, spine, pg_temp`), attached BEFORE INSERT as
 --       `zz_eh_artifact_staging_guard` (`ENABLE ALWAYS TRIGGER`) on
 --       `spine.event_staging`. Running after 0127's `eh_staging_guard`, it
 --       binds the staged payload including `_actor` byte-for-byte to the
 --       authoritative row in `spine.emergency_handoff_artifacts` (and
 --       `spine.emergency_handoff_revocations` for revocations).
 --   (3) `spine.eh_artifact_event_guard()` (`SECURITY INVOKER`, pinned
---       `SET search_path = pg_catalog, spine`), attached AFTER INSERT as
+--       `SET search_path = pg_catalog, spine, pg_temp`), attached AFTER INSERT as
 --       `eh_artifact_event_guard` (`ENABLE ALWAYS TRIGGER`) on `spine.events`.
 --       Running after `card_scope`, `eh_artifact_event_shape`, and the unique
 --       indexes, it enforces `actor_type`, `actor_ref`, exact body equality,
@@ -65,13 +65,13 @@ CREATE FUNCTION spine.eh_artifact_staging_guard()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY INVOKER
-SET search_path = pg_catalog, spine
+SET search_path = pg_catalog, spine, pg_temp
 AS $$
 DECLARE
     a spine.emergency_handoff_artifacts;
     r spine.emergency_handoff_revocations;
-    actor_kind text;
-    expected_payload jsonb;
+    actor_kind pg_catalog.text;
+    expected_payload pg_catalog.jsonb;
 BEGIN
     IF NEW.literal NOT IN (
         'emergency_handoff.artifact_ratified',
@@ -85,7 +85,7 @@ BEGIN
        OR pg_catalog.jsonb_typeof(NEW.payload) <> 'object'
        OR coalesce(
            NEW.payload->>'artifact_id'
-           ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+           OPERATOR(pg_catalog.~) '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
            false
        ) IS DISTINCT FROM true
     THEN
@@ -96,7 +96,7 @@ BEGIN
         SELECT x
         FROM spine.emergency_handoff_artifacts x
         WHERE x.tenant_id = NEW.tenant_id
-          AND x.artifact_id = (NEW.payload->>'artifact_id')::uuid
+          AND x.artifact_id = (NEW.payload->>'artifact_id')::pg_catalog.uuid
     );
 
     actor_kind := a.ratification_proof->'_actor'->>'type';
@@ -108,7 +108,7 @@ BEGIN
     END IF;
 
     IF NEW.literal = 'emergency_handoff.artifact_ratified' THEN
-        IF NEW.payload::text IS DISTINCT FROM a.ratification_proof::text THEN
+        IF NEW.payload::pg_catalog.text IS DISTINCT FROM a.ratification_proof::pg_catalog.text THEN
             PERFORM spine.eh_refuse('eh_artifact_staging_guard');
         END IF;
         RETURN NEW;
@@ -141,7 +141,7 @@ BEGIN
         )
     );
 
-    IF NEW.payload::text IS DISTINCT FROM expected_payload::text THEN
+    IF NEW.payload::pg_catalog.text IS DISTINCT FROM expected_payload::pg_catalog.text THEN
         PERFORM spine.eh_refuse('eh_artifact_staging_guard');
     END IF;
 
@@ -159,14 +159,14 @@ CREATE FUNCTION spine.eh_artifact_event_guard()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY INVOKER
-SET search_path = pg_catalog, spine
+SET search_path = pg_catalog, spine, pg_temp
 AS $$
 DECLARE
     a spine.emergency_handoff_artifacts;
     r spine.emergency_handoff_revocations;
-    actor_kind text;
-    expected_body jsonb;
-    expected_staged jsonb;
+    actor_kind pg_catalog.text;
+    expected_body pg_catalog.jsonb;
+    expected_staged pg_catalog.jsonb;
 BEGIN
     IF NEW.literal NOT IN (
         'emergency_handoff.artifact_ratified',
@@ -180,7 +180,7 @@ BEGIN
        OR pg_catalog.jsonb_typeof(NEW.payload) <> 'object'
        OR coalesce(
            NEW.payload->>'artifact_id'
-           ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+           OPERATOR(pg_catalog.~) '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
            false
        ) IS DISTINCT FROM true
     THEN
@@ -191,7 +191,7 @@ BEGIN
         SELECT x
         FROM spine.emergency_handoff_artifacts x
         WHERE x.tenant_id = NEW.tenant_id
-          AND x.artifact_id = (NEW.payload->>'artifact_id')::uuid
+          AND x.artifact_id = (NEW.payload->>'artifact_id')::pg_catalog.uuid
     );
 
     actor_kind := a.ratification_proof->'_actor'->>'type';
@@ -207,7 +207,7 @@ BEGIN
         expected_staged := a.ratification_proof;
         IF NEW.actor_type IS DISTINCT FROM actor_kind
            OR NEW.actor_ref IS DISTINCT FROM a.ratified_by
-           OR NEW.payload::text IS DISTINCT FROM expected_body::text
+           OR NEW.payload::pg_catalog.text IS DISTINCT FROM expected_body::pg_catalog.text
         THEN
             PERFORM spine.eh_refuse('eh_artifact_event_guard');
         END IF;
@@ -240,7 +240,7 @@ BEGIN
         );
         IF NEW.actor_type IS DISTINCT FROM actor_kind
            OR NEW.actor_ref IS DISTINCT FROM r.revoked_by
-           OR NEW.payload::text IS DISTINCT FROM expected_body::text
+           OR NEW.payload::pg_catalog.text IS DISTINCT FROM expected_body::pg_catalog.text
         THEN
             PERFORM spine.eh_refuse('eh_artifact_event_guard');
         END IF;
@@ -252,7 +252,7 @@ BEGIN
         WHERE s.tenant_id = NEW.tenant_id
           AND s.card_id IS NULL
           AND s.literal = NEW.literal
-          AND s.payload::text IS NOT DISTINCT FROM expected_staged::text
+          AND s.payload::pg_catalog.text IS NOT DISTINCT FROM expected_staged::pg_catalog.text
     ) THEN
         PERFORM spine.eh_refuse('eh_artifact_event_guard');
     END IF;

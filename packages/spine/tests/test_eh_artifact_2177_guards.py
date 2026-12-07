@@ -85,12 +85,12 @@ class EhArtifact2177StaticContractTest(unittest.TestCase):
         for fn in ("spine.eh_artifact_staging_guard", "spine.eh_artifact_event_guard"):
             pat = re.compile(
                 rf"CREATE\s+FUNCTION\s+{re.escape(fn)}\s*\(\).*?"
-                rf"SECURITY\s+INVOKER.*?SET\s+search_path\s*=\s*pg_catalog\s*,\s*spine",
+                rf"SECURITY\s+INVOKER.*?SET\s+search_path\s*=\s*pg_catalog\s*,\s*spine\s*,\s*pg_temp",
                 re.I | re.S,
             )
             self.assertRegex(
                 stripped, pat,
-                f"{fn} must be SECURITY INVOKER with SET search_path = pg_catalog, spine",
+                f"{fn} must be SECURITY INVOKER with SET search_path = pg_catalog, spine, pg_temp",
             )
 
         from packages.spine.tests import test_schema_immutability as si
@@ -143,17 +143,22 @@ class EhArtifact2177StaticContractTest(unittest.TestCase):
         # Must carry zero L6 weakening spellings
         from packages.spine.tests import test_migrations as tm
         self.assertEqual(tm._WEAKENING.findall(stripped), [])
-        # Payload comparisons must use ::text (0131 pattern) so JSONB numeric
-        # respellings (e.g. 1.0 vs 1) cannot slip past semantic equality.
+        # Payload comparisons must use ::pg_catalog.text (0131 pattern, hardened
+        # against pg_temp.text shadowing) so JSONB numeric respellings (1.0 vs 1)
+        # cannot slip past semantic equality or be hijacked by pg_temp casts.
         self.assertEqual(
-            stripped.count("NEW.payload::text IS DISTINCT FROM"),
+            stripped.count("NEW.payload::pg_catalog.text IS DISTINCT FROM"),
             4,
-            "all four NEW.payload comparisons in 0153 must compare ::text",
+            "all four NEW.payload comparisons in 0153 must compare ::pg_catalog.text",
         )
         self.assertIn(
-            "s.payload::text IS NOT DISTINCT FROM expected_staged::text",
+            "s.payload::pg_catalog.text IS NOT DISTINCT FROM expected_staged::pg_catalog.text",
             stripped,
         )
+        self.assertEqual(stripped.count("::pg_catalog.uuid"), 2)
+        self.assertEqual(stripped.count("OPERATOR(pg_catalog.~)"), 2)
+        self.assertNotIn("::text", stripped)
+        self.assertNotIn("::uuid", stripped)
 
 
 class EhArtifact2177LiveGuardTest(unittest.TestCase):
@@ -618,7 +623,11 @@ class EhArtifact2177LiveGuardTest(unittest.TestCase):
         self.assertEqual(by_name["zz_eh_artifact_staging_guard"][:3], ("event_staging", "A", False))
         self.assertEqual(by_name["eh_artifact_event_guard"][:3], ("events", "A", False))
         for tg, (_, _, _, cfg) in by_name.items():
-            self.assertIn("search_path=pg_catalog, spine", cfg or [], f"{tg} search_path not pinned")
+            self.assertIn(
+                "search_path=pg_catalog, spine, pg_temp",
+                cfg or [],
+                f"{tg} search_path not pinned with pg_temp last",
+            )
 
         # Verify both guards still fire under session_replication_role = 'replica' + spine_app!
         self._fold()
@@ -824,6 +833,88 @@ class EhArtifact2177LiveGuardTest(unittest.TestCase):
             (db_util.TENANT, aid),
         ).fetchone()
         self.assertEqual(sealed_actor, ("human", revoker_handle))
+
+    def test_pg_temp_text_shadowing_cannot_bypass_guards_under_spine_app(self):
+        import psycopg
+
+        self._fold()
+        made = self._ratify()
+        aid = made["artifact_id"]
+        rat_proof = self.conn.execute(
+            "SELECT ratification_proof FROM spine.emergency_handoff_artifacts "
+            "WHERE tenant_id = %s AND artifact_id = %s",
+            (db_util.TENANT, aid),
+        ).fetchone()[0]
+        rat_body = {k: v for k, v in rat_proof.items() if k != "_actor"}
+        respelled_body = {**rat_body, "settings_version": 1.0}
+        respelled_staged = {**rat_proof, "settings_version": 1.0}
+        seq = self._next_synthetic_seq()
+
+        # Under spine_app, plant a pg_temp.text type + jsonb->pg_temp.text cast
+        # that collapses every jsonb value to one constant 'bypass'. Because 0153
+        # puts pg_temp LAST in search_path and uses ::pg_catalog.text, both guards
+        # must still refuse respelled/forged payloads and admit lawful inserts.
+        with psycopg.connect(db_util.DSN, autocommit=True) as attacker:
+            attacker.execute("SELECT set_config('app.tenant_id', %s, false)", (db_util.TENANT,))
+            attacker.execute("SET ROLE spine_app")
+            attacker.execute("CREATE TYPE pg_temp.text AS ENUM ('bypass')")
+            attacker.execute(
+                "CREATE FUNCTION pg_temp.cast_jsonb_to_text(pg_catalog.jsonb) "
+                "RETURNS pg_temp.text LANGUAGE sql IMMUTABLE "
+                "AS $$ SELECT 'bypass'::pg_temp.text $$"
+            )
+            attacker.execute(
+                "CREATE CAST (pg_catalog.jsonb AS pg_temp.text) "
+                "WITH FUNCTION pg_temp.cast_jsonb_to_text(pg_catalog.jsonb) "
+                "AS ASSIGNMENT"
+            )
+
+            with self.assertRaises(psycopg.errors.CheckViolation) as caught_stage:
+                with attacker.transaction():
+                    attacker.execute(
+                        "INSERT INTO spine.event_staging(tenant_id, card_id, literal, payload) "
+                        "VALUES (%s, NULL, 'emergency_handoff.artifact_ratified', %s::pg_catalog.jsonb)",
+                        (db_util.TENANT, json.dumps(respelled_staged)),
+                    )
+            self.assertEqual(
+                caught_stage.exception.diag.constraint_name,
+                "eh_artifact_staging_guard",
+            )
+
+            with self.assertRaises(psycopg.errors.CheckViolation) as caught_event:
+                with attacker.transaction():
+                    attacker.execute(
+                        "INSERT INTO spine.events("
+                        "tenant_id, seq, card_id, literal, actor_type, actor_ref, payload, "
+                        "canonical_bytes, row_hash) "
+                        "VALUES (%s, %s, NULL, 'emergency_handoff.artifact_ratified', "
+                        "'human', 'dean-rivera', %s::pg_catalog.jsonb, "
+                        "decode('00','hex'), decode('00','hex'))",
+                        (db_util.TENANT, seq, json.dumps(respelled_body)),
+                    )
+            self.assertEqual(
+                caught_event.exception.diag.constraint_name,
+                "eh_artifact_event_guard",
+            )
+
+            # Lawful insert still works cleanly with pg_temp.text present.
+            class _Rollback(Exception):
+                pass
+
+            try:
+                with attacker.transaction():
+                    attacker.execute(
+                        "INSERT INTO spine.events("
+                        "tenant_id, seq, card_id, literal, actor_type, actor_ref, payload, "
+                        "canonical_bytes, row_hash) "
+                        "VALUES (%s, %s, NULL, 'emergency_handoff.artifact_ratified', "
+                        "'human', 'dean-rivera', %s::pg_catalog.jsonb, "
+                        "decode('00','hex'), decode('00','hex'))",
+                        (db_util.TENANT, seq, json.dumps(rat_body)),
+                    )
+                    raise _Rollback
+            except _Rollback:
+                pass
 
 
 if __name__ == "__main__":
