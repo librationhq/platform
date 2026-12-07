@@ -672,6 +672,166 @@ def probe_0138_role_zone_name():
           "refuse by operator_roles_zone_is_a_name; fixture writes roll back.")
 
 
+def probe_0153_app_assumes_console_reader():
+    """0153's live re-witness (#464): spine_app can assume spine_console_reader
+    with strict least privilege (ADMIN FALSE, INHERIT FALSE, SET TRUE).
+
+    Positive:
+      - pg_auth_members records exact flags (admin_option=false,
+        inherit_option=false, set_option=true) on (spine_console_reader ->
+        spine_app), zero members on spine_console_owner, and no reverse
+        membership (spine_app -> spine_console_reader);
+      - as user="spine_app" (the real non-superuser login), SET LOCAL ROLE
+        spine_console_reader changes current_user to spine_console_reader and
+        reads its own tenant's console.queue row, then restores spine_app on
+        transaction end.
+    Negative:
+      - spine_app is refused SET LOCAL ROLE spine_console_owner;
+      - spine_app is refused GRANT spine_console_reader TO spine_console_owner
+        (ADMIN FALSE);
+      - while SET LOCAL ROLE spine_console_reader, direct SELECT on
+        spine.reports, spine.cards, spine.events and spine.event_staging is
+        refused;
+      - while SET LOCAL ROLE spine_console_reader, foreign-campus rows in
+        console.queue and no-context reads both return 0 (RLS still binds).
+    """
+    flags = psql(
+        "SELECT m.admin_option::text || ',' || m.inherit_option::text || ',' "
+        "|| m.set_option::text "
+        "FROM pg_auth_members m "
+        "JOIN pg_roles r ON r.oid = m.roleid "
+        "JOIN pg_roles mem ON mem.oid = m.member "
+        "WHERE r.rolname = 'spine_console_reader' "
+        "  AND mem.rolname = 'spine_app';"
+    )
+    assert flags == "false,false,true", (
+        f"0153: pg_auth_members flags for (spine_console_reader -> spine_app) "
+        f"are {flags!r}, expected 'false,false,true' (ADMIN FALSE, INHERIT "
+        "FALSE, SET TRUE)"
+    )
+    owner_members = psql(
+        "SELECT count(*) FROM pg_auth_members m "
+        "JOIN pg_roles r ON r.oid = m.roleid "
+        "WHERE r.rolname = 'spine_console_owner';"
+    )
+    assert owner_members == "0", (
+        f"0153: spine_console_owner has {owner_members} member(s), expected 0"
+    )
+    reverse_members = psql(
+        "SELECT count(*) FROM pg_auth_members m "
+        "JOIN pg_roles r ON r.oid = m.roleid "
+        "JOIN pg_roles mem ON mem.oid = m.member "
+        "WHERE r.rolname = 'spine_app' "
+        "  AND mem.rolname = 'spine_console_reader';"
+    )
+    assert reverse_members == "0", (
+        f"0153: spine_console_reader is a member of spine_app ({reverse_members})"
+    )
+
+    other = "00000000-0000-4000-8000-000000000153"
+    own_card = "00000000-0000-4000-8000-000000001531"
+    foreign_card = "00000000-0000-4000-8000-000000001532"
+    psql(
+        f"INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
+        f"VALUES ('{other}', 'other-campus-0153', 'Other Campus 0153', true) "
+        "ON CONFLICT (tenant_id) DO NOTHING;"
+    )
+    for tid, cid, body in (
+        (TENANT, own_card, "0153 own campus probe"),
+        (other, foreign_card, "0153 foreign campus probe"),
+    ):
+        psql(
+            f"INSERT INTO spine.cards (tenant_id, card_id) VALUES "
+            f"('{tid}', '{cid}');",
+            tenant=tid,
+        )
+        psql(
+            "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
+            "verification_tier, shield_level, reporter_ref, content_text, "
+            "provenance, intake_priority) VALUES "
+            f"('{tid}', '{cid}', 'member_web', 'unverified', 'default', "
+            f"'probe-0153@example.edu', '{body}', '{{}}', 'normal');",
+            tenant=tid,
+        )
+
+    # Positive: spine_app assumes spine_console_reader and reads own queue row.
+    got = psql(
+        "BEGIN; SET LOCAL ROLE spine_console_reader; "
+        f"SELECT current_user || '|' || count(*)::text FROM console.queue "
+        f"WHERE card_id = '{own_card}'; COMMIT; SELECT current_user;",
+        tenant=TENANT,
+        user="spine_app",
+    )
+    assert got == "spine_console_reader|1\nspine_app", (
+        f"0153: spine_app SET LOCAL ROLE spine_console_reader returned {got!r}"
+    )
+
+    # Negative 1: spine_app STILL CANNOT assume spine_console_owner.
+    psql(
+        "BEGIN; SET LOCAL ROLE spine_console_owner; ROLLBACK;",
+        tenant=TENANT,
+        user="spine_app",
+        expect_fail=True,
+        named="permission denied",
+    )
+
+    # Negative 2: while SET LOCAL ROLE spine_console_reader, base tables refuse.
+    for reach in (
+        "SELECT count(*) FROM spine.reports",
+        "SELECT count(*) FROM spine.cards",
+        "SELECT count(*) FROM spine.events",
+        "SELECT count(*) FROM spine.event_staging",
+    ):
+        psql(
+            f"BEGIN; SET LOCAL ROLE spine_console_reader; {reach}; ROLLBACK;",
+            tenant=TENANT,
+            user="spine_app",
+            expect_fail=True,
+            named="permission denied",
+        )
+
+    # Negative 3: while SET LOCAL ROLE spine_console_reader, foreign-campus
+    # rows and no-context reads both return 0 (RLS still binds).
+    assert psql(
+        "BEGIN; SET LOCAL ROLE spine_console_reader; "
+        f"SELECT count(*) FROM console.queue WHERE card_id = '{foreign_card}'; "
+        "ROLLBACK;",
+        tenant=TENANT,
+        user="spine_app",
+    ) == "0", "0153: spine_app as spine_console_reader saw a foreign campus card"
+    assert psql(
+        "BEGIN; SET LOCAL ROLE spine_console_reader; "
+        f"SELECT count(*) FROM console.queue WHERE card_id = '{own_card}'; "
+        "ROLLBACK;",
+        tenant=other,
+        user="spine_app",
+    ) == "0", "0153: foreign tenant context saw own campus card as reader"
+    assert psql(
+        "BEGIN; SET LOCAL ROLE spine_console_reader; "
+        "SELECT count(*) FROM console.queue; ROLLBACK;",
+        user="spine_app",
+    ) == "0", "0153: no-context console.queue read as spine_app was not fail-closed"
+
+    # Negative 4: ADMIN FALSE refuses GRANT spine_console_reader by spine_app.
+    psql(
+        "GRANT spine_console_reader TO spine_console_owner;",
+        tenant=TENANT,
+        user="spine_app",
+        expect_fail=True,
+        named="permission denied",
+    )
+
+    for tid, cid in ((TENANT, own_card), (other, foreign_card)):
+        psql(f"DELETE FROM spine.reports WHERE card_id = '{cid}';", tenant=tid)
+        psql(f"DELETE FROM spine.cards WHERE card_id = '{cid}';", tenant=tid)
+    print(
+        "• 0153: pg_auth_members flags exact (admin=f, inherit=f, set=t) · "
+        "spine_app assumes spine_console_reader and reads own queue only · "
+        "spine_console_owner, base tables, foreign campus, no-context and "
+        "ADMIN re-grant all strictly refused"
+    )
+
+
 def wait_for_spine(runner=run, pause=time.sleep) -> bool:
     """Wait until the scratch `spine` database answers on the server that
     stays; True when it does, else print the failure line and False."""
@@ -3200,6 +3360,7 @@ def main() -> int:
         probe_0135_ri_rechecks()
         probe_0137_operator_roles()
         probe_0138_role_zone_name()
+        probe_0153_app_assumes_console_reader()
 
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0

@@ -375,6 +375,10 @@ class SuppressionMint(_ClockHeld, unittest.TestCase):
             with self.conn.transaction():
                 self.conn.execute("ALTER ROLE spine_app NOLOGIN PASSWORD NULL")
                 self.conn.execute("REVOKE spine_console_reader FROM spine_app")
+                self.conn.execute(
+                    "GRANT spine_console_reader TO spine_app "
+                    "WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"
+                )
                 self.conn.execute("GRANT spine_console_reader TO CURRENT_USER")
                 self.conn.execute("GRANT CONNECT ON DATABASE template1 TO PUBLIC")
 
@@ -649,6 +653,10 @@ class FictionalRoleNonSuperuserOwner(_ClockHeld, unittest.TestCase):
             self.admin.execute(f"REVOKE spine_app FROM {owner_role} CASCADE")
             self.admin.execute(f"REVOKE USAGE ON SCHEMA spine FROM {owner_role}")
             self.admin.execute("GRANT spine_console_reader TO postgres")
+            self.admin.execute(
+                "GRANT spine_console_reader TO spine_app "
+                "WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"
+            )
             self.admin.execute(f"DROP ROLE IF EXISTS {owner_role}")
 
         self.addCleanup(cleanup)
@@ -663,8 +671,9 @@ class FictionalRoleNonSuperuserOwner(_ClockHeld, unittest.TestCase):
         self.admin.execute(f"GRANT USAGE ON SCHEMA spine TO {owner_role}")
         self.admin.execute(f"ALTER TABLE spine.tenants OWNER TO {owner_role}")
         # Mirror PG 16-18 CREATEROLE bootstrap ADMIN-only ownership of roles
-        # created by spine_master in 0015 and 0116.
+        # created by spine_master in 0015, 0116 and 0153.
         self.admin.execute("REVOKE spine_console_reader FROM postgres")
+        self.admin.execute("REVOKE spine_console_reader FROM spine_app")
         self.admin.execute(
             f"GRANT spine_console_reader TO {owner_role} "
             "WITH ADMIN TRUE, INHERIT FALSE, SET FALSE"
@@ -675,8 +684,12 @@ class FictionalRoleNonSuperuserOwner(_ClockHeld, unittest.TestCase):
         )
         dsn = make_conninfo(db_util.DSN, user=owner_role, password=password)
         owner_conn = psycopg.connect(dsn, autocommit=True)
-        # Mirror 0015_console_read_path.sql:83 run as the non-superuser owner.
+        # Mirror 0015_console_read_path.sql:83 and 0153 run as the non-superuser owner.
         owner_conn.execute("GRANT spine_console_reader TO CURRENT_USER")
+        owner_conn.execute(
+            "GRANT spine_console_reader TO spine_app "
+            "WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"
+        )
         database = owner_conn.execute("SELECT current_database()").fetchone()[0]
         return owner_conn, dsn, database
 
@@ -731,11 +744,16 @@ class FictionalRoleNonSuperuserOwner(_ClockHeld, unittest.TestCase):
             "VALUES (%s, 'real-campus', 'Real Campus', false)",
             (extra_tid,),
         )
+        before_members = self._reader_members()
         with self.assertRaisesRegex(Refused, "seeded synthetic campus"):
             enable_fictional_role(mconn, database=database)
         self.assertFalse(self._app_can_login())
         self.assertEqual(self._rls_flags(), (True, True))
-        self.assertNotIn("spine_app", [row[0] for row in self._reader_members()])
+        self.assertEqual(self._reader_members(), before_members)
+        self.assertEqual(
+            [row for row in before_members if row[0] == "spine_app"],
+            [("spine_app", True, False, False)],
+        )
 
     def test_extra_spine_app_membership_refuses_before_enabling_login(self):
         mconn, _dsn, database = self._non_superuser_owner()
@@ -821,6 +839,10 @@ class FictionalRoleNonSuperuserOwner(_ClockHeld, unittest.TestCase):
             self.admin.execute("GRANT CONNECT ON DATABASE postgres, template1 TO PUBLIC")
             self.admin.execute("ALTER ROLE spine_app NOLOGIN PASSWORD NULL")
             self.admin.execute("REVOKE spine_console_reader FROM spine_app")
+            self.admin.execute(
+                "GRANT spine_console_reader TO spine_app "
+                "WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"
+            )
             self.admin.execute("GRANT spine_console_reader TO CURRENT_USER")
             self.admin.execute(
                 sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(fictional_db))

@@ -1,0 +1,21 @@
+# Issue #464 (logical slot 0173): allow spine_app to assume
+# spine_console_reader via SET LOCAL ROLE with strict least privilege
+# (ADMIN FALSE, INHERIT FALSE, SET TRUE).
+# The single GRANT matches L6's weakening pattern (`GRANT `) because role
+# membership can widen privileges if misconfigured. Re-witnessed live in
+# db/apply_harness.py (`probe_0153_app_assumes_console_reader`):
+#   - pg_auth_members confirms admin_option=false, inherit_option=false,
+#     set_option=true on (spine_console_reader -> spine_app), zero members on
+#     spine_console_owner, and no reverse membership;
+#   - spine_app CAN SET LOCAL ROLE spine_console_reader and read its own
+#     campus's console.queue rows while foreign-campus rows and no-context
+#     reads return 0 (RLS still binds);
+#   - spine_app STILL CANNOT SET LOCAL ROLE spine_console_owner
+#     (named="permission denied") and CANNOT grant spine_console_reader to
+#     another role (named="permission denied");
+#   - while SET LOCAL ROLE spine_console_reader, SELECT on spine.reports and
+#     spine.cards is still refused (named="permission denied").
+# 0153 adds no ENABLE ALWAYS TRIGGER and no ENABLE ROW LEVEL SECURITY.
+weakenings = ["GRANT"]
+always_triggers = 0
+enable_rls = 0

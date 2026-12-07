@@ -33,16 +33,14 @@ class TheWalkWhenTheAppLoginHoldsTheOwnerRole(ReadsTheResult,
 
     # part three (the cure's)
     def test_a_mark_that_passes_is_failed_never_an_instruction(self):
-        # (0z passed here too until #510 landed; it is no longer marked,
-        # and under this break it walks, as the drain needs no more right)
-        for step in ("1.3",):
-            self.assertEqual(self.states.get(step, "").split(" (")[0],
-                             "FAILED", f"step {step}: {self.states.get(step)}")
-            self.assertIn("passed without its issue's change: find out why",
-                          self.states[step])
+        # (0z passed here too until #510 landed; 1.3 passed here too until
+        # #464 landed; neither is marked now, and under this break both walk,
+        # while step 0 still fails loudly naming the owner role)
+        self.assertEqual(self.states.get("1.3"), "WALKED",
+                         f"step 1.3: {self.states.get('1.3')}")
         self.assertIn(walk.OWNER, self.run_.tb.get("0", ""),
                       "step 0 does not name the role the login can become")
-        self.assertResultSays(self.run_, ["0", "1.3"])
+        self.assertResultSays(self.run_, ["0"])
 
 
 if __name__ == "__main__":

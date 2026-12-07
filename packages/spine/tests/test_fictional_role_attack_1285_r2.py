@@ -53,6 +53,7 @@ class AClosedDatabaseIsNotLeftWithinTheLoginsReach(unittest.TestCase):
         admin.execute("GRANT CONNECT ON DATABASE postgres, template1 TO PUBLIC")
         admin.execute("ALTER ROLE spine_app NOLOGIN PASSWORD NULL")
         admin.execute("REVOKE spine_console_reader FROM spine_app")
+        admin.execute("GRANT spine_console_reader TO spine_app WITH ADMIN FALSE, INHERIT FALSE, SET TRUE")
         admin.execute("GRANT spine_console_reader TO CURRENT_USER")
         for name in (FICTIONAL_DB, CLOSED_DB):
             admin.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name)))

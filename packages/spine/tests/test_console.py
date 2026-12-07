@@ -221,18 +221,26 @@ class ConsoleReadPathTest(unittest.TestCase):
         name."""
         with self.conn.cursor() as cur:
             cur.execute(
-                "SELECT pg_get_userbyid(m.member) "
+                "SELECT pg_get_userbyid(m.member), m.admin_option, "
+                "       m.inherit_option, m.set_option "
                 "FROM pg_auth_members m "
                 "JOIN pg_roles r ON r.oid = m.roleid "
-                "WHERE r.rolname = 'spine_console_reader'")
-            members = sorted(x[0] for x in cur.fetchall())
+                "WHERE r.rolname = 'spine_console_reader' "
+                "ORDER BY 1")
+            rows = cur.fetchall()
             cur.execute("SELECT current_user")
             applier = cur.fetchone()[0]
+        members = [r[0] for r in rows]
         self.assertEqual(
-            members, [applier],
+            members, sorted([applier, "spine_app"]),
             "the reader is assumable by someone other than the migration "
-            "applier, or by nobody — either way `SET LOCAL ROLE` in "
-            "read_queue is resting on an assumption nothing states")
+            "applier (0015) and spine_app (0153, #464), or missing one of "
+            "them")
+        app_rows = [r for r in rows if r[0] == "spine_app"]
+        self.assertEqual(
+            app_rows, [("spine_app", False, False, True)],
+            "spine_app's membership in spine_console_reader must carry "
+            "ADMIN FALSE, INHERIT FALSE, SET TRUE (0153)")
         # …and the OWNER is assumable by nobody at all. A definer view's
         # owner that anyone can become is not a boundary.
         with self.conn.cursor() as cur:
