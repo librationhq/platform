@@ -133,6 +133,25 @@ class RetentionPureContractTest(unittest.TestCase):
             retention.effective_expiry(nominal, reversed_pause),
             nominal,
         )
+        # [P1 #5] Overlapping pauses [T0+1d, T0+10d] and [T0+2d, T0+10d] merge to +9d (NOT +17d!)
+        overlapping = [
+            (FIXED_T0 + timedelta(days=1), FIXED_T0 + timedelta(days=10)),
+            (FIXED_T0 + timedelta(days=2), FIXED_T0 + timedelta(days=10)),
+        ]
+        self.assertEqual(
+            retention.effective_expiry(nominal, overlapping),
+            nominal + timedelta(days=9),
+        )
+        # Partially overlapping + disjoint pauses coalesce cleanly
+        mixed = [
+            (FIXED_T0 + timedelta(days=3), FIXED_T0 + timedelta(days=6)),
+            (FIXED_T0 + timedelta(days=1), FIXED_T0 + timedelta(days=4)),
+            (FIXED_T0 + timedelta(days=8), FIXED_T0 + timedelta(days=10)),
+        ]
+        self.assertEqual(
+            retention.effective_expiry(nominal, mixed),
+            nominal + timedelta(days=7),  # [1..6] (5d) + [8..10] (2d) = 7d
+        )
 
     def test_validate_legal_hold_scope_and_fail_closed_matching(self):
         # Valid write-time scopes canonicalize UUIDs
@@ -212,10 +231,16 @@ class RetentionPureContractTest(unittest.TestCase):
         self.assertTrue(matched)
 
         # CRITICAL fail-closed: malformed or unknown active hold scope MUST HOLD
+        # [P1 #4] Including extra keys on card/report/person/tenant scopes!
         for weird in (
             None, "bad", {}, {"kind": "future_scope"},
             {"kind": "card", "card_id": "not-a-uuid"},
-            {"kind": "report"}, {"kind": "person", "person_ref": ""},
+            {"kind": "card", "card_id": CARD_2, "extra": "leak"},
+            {"kind": "report"},
+            {"kind": "report", "report_id": REP_2, "extra": 1},
+            {"kind": "person", "person_ref": ""},
+            {"kind": "person", "person_ref": "member-b@example.edu", "extra": 1},
+            {"kind": "tenant", "extra": 1},
         ):
             matched, detail = retention.legal_hold_matches(
                 weird,
@@ -227,6 +252,30 @@ class RetentionPureContractTest(unittest.TestCase):
                 f"active hold with unrecognized scope {weird!r} MUST fail closed",
             )
             self.assertIn("fail_closed", detail)
+
+        # [P1 #4] _sealed_scope_summary strict whitelist: never leaks person_ref or extra keys
+        self.assertEqual(
+            retention._sealed_scope_summary({"kind": "card", "card_id": CARD_1, "secret": "x"}),
+            {"kind": "card", "card_id": CARD_1},
+        )
+        self.assertEqual(
+            retention._sealed_scope_summary({"kind": "report", "report_id": REP_1, "secret": "x"}),
+            {"kind": "report", "report_id": REP_1},
+        )
+        self.assertEqual(
+            retention._sealed_scope_summary({"kind": "tenant", "secret": "x"}),
+            {"kind": "tenant"},
+        )
+        self.assertEqual(
+            retention._sealed_scope_summary(
+                {"kind": "person", "person_ref": "member-a@example.edu", "secret": "x"}
+            ),
+            {"kind": "person", "person_ref_redacted": True},
+        )
+        self.assertEqual(
+            retention._sealed_scope_summary({"kind": "unknown_kind", "secret": "x"}),
+            {"kind": "unknown"},
+        )
 
     def test_ruling_48_envelope_signature_preserved(self):
         sig = inspect.signature(envelope.shred_envelope)
@@ -420,7 +469,7 @@ class RetentionExecutionContractTest(unittest.TestCase):
             )
         self.assertEqual(out["hold_id"], HOLD_1)
         self.assertEqual(len(staged), 1)
-        self.assertEqual(staged[0]["scope"], {"kind": "person", "scoped": True})
+        self.assertEqual(staged[0]["scope"], {"kind": "person", "person_ref_redacted": True})
         self.assertNotIn("member-secret@example.edu", json.dumps(staged[0]))
         self.assertEqual(
             staged[0]["_actor"], {"type": "human", "ref": "shield-officer"}
@@ -443,26 +492,33 @@ class RetentionExecutionContractTest(unittest.TestCase):
             + [
                 (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
                 (
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [(CARD_1, "member-a@example.edu")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(DEK_1, "report_content", None)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
+                    [(REP_1, "report words", "received", "none")],
+                ),
+                (
                     lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
                     [(CLK_1,)],
                 ),
                 (
-                    lambda sql, _p: "FOR UPDATE SKIP LOCKED" in sql,
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
                     [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
                 ),
                 (
-                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
-                    [(CARD_1, "member-a@example.edu", "received", DEK_1, None)],
-                ),
-                (
                     lambda sql, _p: "FROM spine.retention_pauses" in sql,
-                    [(PAUSE_1, "discovery", FIXED_T0 - timedelta(days=1))],
+                    [(PAUSE_1, "discovery", FIXED_T0 - timedelta(days=1), None)],
                 ),
                 (lambda sql, _p: "FROM spine.event_staging" in sql, []),
                 (lambda sql, _p: "FROM spine.events" in sql, []),
                 (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
                 (lambda sql, _p: "FROM spine.appeals" in sql, []),
-                (lambda sql, _p: "FROM spine.reports r2" in sql, []),
                 (
                     lambda sql, _p: "UPDATE spine.retention_clocks SET state = 'paused'" in sql,
                     capture_update,
@@ -496,21 +552,28 @@ class RetentionExecutionContractTest(unittest.TestCase):
             + [
                 (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
                 (
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [(CARD_1, "member-a@example.edu")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(DEK_1, "report_content", None)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
+                    [(REP_1, "report words", "received", "none")],
+                ),
+                (
                     lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
                     [(CLK_1,)],
                 ),
                 (
-                    lambda sql, _p: "FOR UPDATE SKIP LOCKED" in sql,
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
                     [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "paused")],
-                ),
-                (
-                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
-                    [(CARD_1, "member-a@example.edu", "received", DEK_1, None)],
                 ),
                 (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
                 (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
                 (lambda sql, _p: "FROM spine.appeals" in sql, []),
-                (lambda sql, _p: "FROM spine.reports r2" in sql, []),
             ]
         )
         with patch("packages.spine.retention.shred_envelope") as mock_shred:
@@ -528,16 +591,12 @@ class RetentionExecutionContractTest(unittest.TestCase):
             + [
                 (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
                 (
-                    lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
-                    [(CLK_1,)],
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [(CARD_1, "member-a@example.edu")],
                 ),
                 (
-                    lambda sql, _p: "FOR UPDATE SKIP LOCKED" in sql,
-                    [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
-                ),
-                (
-                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
-                    [(CARD_1, "member-a@example.edu", "received", DEK_1, FIXED_T0)],
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(DEK_1, "report_content", FIXED_T0)],
                 ),
             ]
         )
@@ -554,10 +613,13 @@ class RetentionExecutionContractTest(unittest.TestCase):
             + [
                 (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
                 (
-                    lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
-                    [(CLK_1,)],
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [(CARD_1, "member-a@example.edu")],
                 ),
-                (lambda sql, _p: "FOR UPDATE SKIP LOCKED" in sql, []),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [],
+                ),
             ]
         )
         with patch("packages.spine.retention.shred_envelope") as mock_shred:
@@ -575,21 +637,28 @@ class RetentionExecutionContractTest(unittest.TestCase):
             + [
                 (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
                 (
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [(CARD_1, "member-a@example.edu")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(DEK_1, "report_content", None)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
+                    [(REP_1, "report words", "reopened_for_correction", "none")],
+                ),
+                (
                     lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
                     [(CLK_1,)],
                 ),
                 (
-                    lambda sql, _p: "FOR UPDATE SKIP LOCKED" in sql,
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
                     [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
-                ),
-                (
-                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
-                    [(CARD_1, "member-a@example.edu", "reopened_for_correction", DEK_1, None)],
                 ),
                 (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
                 (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
                 (lambda sql, _p: "FROM spine.appeals" in sql, []),
-                (lambda sql, _p: "FROM spine.reports r2" in sql, []),
                 (
                     lambda sql, _p: "INSERT INTO spine.retention_pauses" in sql,
                     [(PAUSE_1,)],
@@ -610,29 +679,40 @@ class RetentionExecutionContractTest(unittest.TestCase):
         self.assertEqual(staged_hc[0]["reasons"], ["harm_correction_reopen"])
 
         # Sibling report on same slice with later expiry -> holds, never shreds
+        clk2 = "00000000-0000-4000-8000-000000000e02"
         conn_sib = _ScriptedConn(
             self._base_handlers()
             + [
                 (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
                 (
-                    lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
-                    [(CLK_1,)],
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [(CARD_1, "member-a@example.edu")],
                 ),
                 (
-                    lambda sql, _p: "FOR UPDATE SKIP LOCKED" in sql,
-                    [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(DEK_1, "report_content", None)],
                 ),
                 (
                     lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
-                    [(CARD_1, "member-a@example.edu", "received", DEK_1, None)],
+                    [
+                        (REP_1, "first words", "received", "none"),
+                        (REP_2, "second words", "received", "none"),
+                    ],
+                ),
+                (
+                    lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
+                    [(CLK_1,), (clk2,)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [
+                        (CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running"),
+                        (clk2, f"report:{REP_2}", "report_content", "pol-30d", FIXED_T0 + timedelta(days=30), "running"),
+                    ],
                 ),
                 (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
                 (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
                 (lambda sql, _p: "FROM spine.appeals" in sql, []),
-                (
-                    lambda sql, _p: "FROM spine.reports r2" in sql,
-                    [(REP_2, "00000000-0000-4000-8000-000000000e02", FIXED_T0 + timedelta(days=30), "running")],
-                ),
                 (
                     lambda sql, _p: "INSERT INTO spine.retention_pauses" in sql,
                     [(PAUSE_1,)],
@@ -662,20 +742,28 @@ class RetentionExecutionContractTest(unittest.TestCase):
                 + [
                     (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
                     (
+                        lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                        [(CARD_1, "member-a@example.edu")],
+                    ),
+                    (
+                        lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                        [(DEK_1, "report_content", None)],
+                    ),
+                    (
+                        lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
+                        [(REP_1, "report words", "received", "none")],
+                    ),
+                    (
                         lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
                         [(CLK_1,)],
                     ),
                     (
-                        lambda sql, _p: "FOR UPDATE SKIP LOCKED" in sql,
+                        lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
                         [(CLK_1, f"report:{REP_1}", "report_content", "pol-6d", nominal_exp, "paused")],
                     ),
                     (
-                        lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
-                        [(CARD_1, "member-a@example.edu", "received", DEK_1, None)],
-                    ),
-                    (
                         lambda sql, _p: "FROM spine.retention_pauses" in sql,
-                        [(PAUSE_1, "hold", paused_at)],
+                        [(PAUSE_1, "hold", paused_at, None)],
                     ),
                     (
                         lambda sql, _p: "FROM spine.event_staging" in sql,
@@ -683,7 +771,6 @@ class RetentionExecutionContractTest(unittest.TestCase):
                     ),
                     (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
                     (lambda sql, _p: "FROM spine.appeals" in sql, []),
-                    (lambda sql, _p: "FROM spine.reports r2" in sql, []),
                     (
                         lambda sql, _p: "INSERT INTO spine.event_staging" in sql,
                         lambda s, p: staged.append((s, json.loads(p[2]))) or [],
@@ -720,6 +807,379 @@ class RetentionExecutionContractTest(unittest.TestCase):
             shred_payload["clock"]["effective_expires_at"],
             (nominal_exp + timedelta(days=1)).isoformat(),
         )
+
+    def test_p0_1_sibling_report_scoped_hold_blocks_shared_slice_shred(self):
+        """[P0 #1] R1 expired + R2 on SAME slice under report-scoped legal hold -> NO shred."""
+        clk2 = "00000000-0000-4000-8000-000000000e02"
+        due_t = FIXED_T0 + timedelta(days=8)
+        staged: list[tuple[str, dict]] = []
+        conn = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
+                (
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [(CARD_1, "member-a@example.edu")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(DEK_1, "report_content", None)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
+                    [
+                        (REP_1, "first words", "received", "none"),
+                        (REP_2, "second words", "received", "none"),
+                    ],
+                ),
+                (
+                    lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
+                    [(CLK_1,), (clk2,)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [
+                        (CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0 + timedelta(days=7), "running"),
+                        (clk2, f"report:{REP_2}", "report_content", "pol-7d", FIXED_T0 + timedelta(days=7), "running"),
+                    ],
+                ),
+                (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
+                (
+                    lambda sql, _p: "FROM spine.legal_holds" in sql,
+                    [(HOLD_1, {"kind": "report", "report_id": REP_2})],
+                ),
+                (lambda sql, _p: "FROM spine.appeals" in sql, []),
+                (
+                    lambda sql, _p: "INSERT INTO spine.retention_pauses" in sql,
+                    [(PAUSE_1,)],
+                ),
+                (
+                    lambda sql, _p: "INSERT INTO spine.event_staging" in sql,
+                    lambda s, p: staged.append((s, json.loads(p[2]))) or [],
+                ),
+            ]
+        )
+        with patch("packages.spine.retention.shred_envelope") as mock_shred:
+            res = retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+        mock_shred.assert_not_called()
+        self.assertEqual(res.get("held"), 2)
+        self.assertNotIn("shredded", res)
+        self.assertIn("legal_hold:report", res["held_details"][0]["reasons"])
+
+    def test_p0_2_two_report_slice_resumes_and_shreds_together_without_deadlock(self):
+        """[P0 #2] Both clocks worker-paused on shared slice -> hold lifted -> BOTH resume & shred ONCE."""
+        clk2 = "00000000-0000-4000-8000-000000000e02"
+        pause2 = "00000000-0000-4000-8000-000000000f02"
+        due_t = FIXED_T0 + timedelta(days=10)
+        paused_at = FIXED_T0 + timedelta(days=8)
+        nominal_exp = FIXED_T0 + timedelta(days=7)
+        staged: list[tuple[str, dict]] = []
+
+        def pauses_for(_sql, params):
+            cid = str(params[1])
+            if cid == CLK_1:
+                return [(PAUSE_1, "hold", paused_at, None)]
+            return [(pause2, "hold", paused_at, None)]
+
+        conn = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
+                (
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [(CARD_1, "member-a@example.edu")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(DEK_1, "report_content", None)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
+                    [
+                        (REP_1, "first words", "received", "none"),
+                        (REP_2, "second words", "received", "none"),
+                    ],
+                ),
+                (
+                    lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
+                    [(CLK_1,), (clk2,)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [
+                        (CLK_1, f"report:{REP_1}", "report_content", "pol-7d", nominal_exp, "paused"),
+                        (clk2, f"report:{REP_2}", "report_content", "pol-7d", nominal_exp, "paused"),
+                    ],
+                ),
+                (lambda sql, _p: "FROM spine.retention_pauses" in sql, pauses_for),
+                (
+                    lambda sql, _p: "FROM spine.event_staging" in sql,
+                    [(retention.WORKER_ACTOR_REF,)],
+                ),
+                (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
+                (lambda sql, _p: "FROM spine.appeals" in sql, []),
+                (
+                    lambda sql, _p: "INSERT INTO spine.event_staging" in sql,
+                    lambda s, p: staged.append((s, json.loads(p[2]))) or [],
+                ),
+            ]
+        )
+        with patch("packages.spine.retention.shred_envelope") as mock_shred:
+            res = retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+        mock_shred.assert_called_once_with(conn, tenant_id=T1, dek_id=DEK_1)
+        self.assertEqual(res.get("resumed"), 2)
+        self.assertEqual(res.get("shredded"), 2)
+        shred_events = [p for s, p in staged if "retention.shredded" in s]
+        self.assertEqual(len(shred_events), 2)
+
+    def test_p0_3_active_emergency_overlay_holds_report_from_shredding(self):
+        """[P0 #3] Life-safety: cards.overlay IN ('engaged', 'contact_attempted') MUST NOT shred."""
+        for overlay in ("engaged", "contact_attempted"):
+            staged: list[dict] = []
+            conn = _ScriptedConn(
+                self._base_handlers()
+                + [
+                    (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
+                    (
+                        lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                        [(CARD_1, "member-a@example.edu")],
+                    ),
+                    (
+                        lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                        [(DEK_1, "report_content", None)],
+                    ),
+                    (
+                        lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
+                        [(REP_1, "emergency words", "received", overlay)],
+                    ),
+                    (
+                        lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
+                        [(CLK_1,)],
+                    ),
+                    (
+                        lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                        [(CLK_1, f"report:{REP_1}", "report_content", "pol-60s", FIXED_T0, "running")],
+                    ),
+                    (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
+                    (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
+                    (lambda sql, _p: "FROM spine.appeals" in sql, []),
+                    (
+                        lambda sql, _p: "INSERT INTO spine.retention_pauses" in sql,
+                        [(PAUSE_1,)],
+                    ),
+                    (
+                        lambda sql, _p: "INSERT INTO spine.event_staging" in sql,
+                        lambda _s, p: staged.append(json.loads(p[2])) or [],
+                    ),
+                ]
+            )
+            with patch("packages.spine.retention.shred_envelope") as mock_shred:
+                res = retention.sweep_retention(
+                    conn, tenant_id=T1, now=FIXED_T0 + timedelta(seconds=120)
+                )
+            mock_shred.assert_not_called()
+            self.assertEqual(res.get("held"), 1)
+            self.assertIn("active_emergency_overlay", res["held_details"][0]["reasons"])
+            self.assertEqual(staged[0]["cause"], "hold")
+            self.assertIn("active_emergency_overlay", staged[0]["reasons"])
+
+    def test_p2_8_rejects_backdated_lift_backdated_resume_and_shredded_resume(self):
+        """[P2 #8] lift_legal_hold < placed_at, resume < paused_at, resume on shredded DEK refused."""
+        # 1. lift_legal_hold with now < placed_at
+        conn_lift = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (
+                    lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                    [({"kind": "card", "card_id": CARD_1}, FIXED_T0 + timedelta(days=2), None)],
+                ),
+            ]
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            with self.assertRaises(ValueError):
+                retention.lift_legal_hold(
+                    conn_lift,
+                    tenant_id=T1,
+                    hold_id=HOLD_1,
+                    lifted_by="shield-officer",
+                    reason="Fictional backdated lift.",
+                    now=FIXED_T0,
+                )
+
+        # 2. resume_retention_clock when DEK already shredded
+        conn_shred = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE" in sql,
+                    [(f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "paused")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports r" in sql,
+                    [(CARD_1, FIXED_T0)],
+                ),
+            ]
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            with self.assertRaises(ValueError):
+                retention.resume_retention_clock(
+                    conn_shred,
+                    tenant_id=T1,
+                    clock_id=CLK_1,
+                    resumed_by="shield-officer",
+                    reason="Fictional resume after shred.",
+                    now=FIXED_T0 + timedelta(days=1),
+                )
+
+        # 3. resume_retention_clock when now < paused_at
+        conn_back = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE" in sql,
+                    [(f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0 + timedelta(days=7), "paused")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports r" in sql,
+                    [(CARD_1, None)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.retention_pauses" in sql and "FOR UPDATE" in sql,
+                    [(PAUSE_1, "hold", FIXED_T0 + timedelta(days=5), None)],
+                ),
+            ]
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            with self.assertRaises(ValueError):
+                retention.resume_retention_clock(
+                    conn_back,
+                    tenant_id=T1,
+                    clock_id=CLK_1,
+                    resumed_by="shield-officer",
+                    reason="Fictional backdated resume.",
+                    now=FIXED_T0 + timedelta(days=2),
+                )
+
+    def test_p1_6_migration_pins_search_path_on_trigger_function(self):
+        """[P1 #6] `0153` pins `SET search_path = pg_catalog, pg_temp` on trigger function."""
+        sql_path = (
+            pathlib.Path(__file__).resolve().parents[3]
+            / "db/migrations/0153_institutional_retention_schedule.sql"
+        )
+        sql = sql_path.read_text()
+        self.assertIn("CREATE FUNCTION spine.a_retention_policy_is_kept()", sql)
+        self.assertIn("SET search_path = pg_catalog, pg_temp", sql)
+
+    def test_p1_5_resume_retention_clock_merges_overlapping_pauses(self):
+        """[P1 #5] Overlapping pauses [T0+1d, T0+10d] and [T0+2d, T0+10d] add +9d, not +17d."""
+        pause2 = "00000000-0000-4000-8000-000000000f02"
+        nominal = FIXED_T0 + timedelta(days=7)
+        resume_t = FIXED_T0 + timedelta(days=10)
+        # Simultaneous resume of two overlapping open pauses
+        conn_sim = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE" in sql,
+                    [(f"report:{REP_1}", "report_content", "pol-7d", nominal, "paused")],
+                ),
+                (lambda sql, _p: "FROM spine.reports r" in sql, [(CARD_1, None)]),
+                (
+                    lambda sql, _p: "FROM spine.retention_pauses" in sql and "FOR UPDATE" in sql,
+                    [
+                        (PAUSE_1, "hold", FIXED_T0 + timedelta(days=1), None),
+                        (pause2, "discovery", FIXED_T0 + timedelta(days=2), None),
+                    ],
+                ),
+            ]
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            out_sim = retention.resume_retention_clock(
+                conn_sim,
+                tenant_id=T1,
+                clock_id=CLK_1,
+                resumed_by="shield-officer",
+                reason="Fictional release of both overlapping pauses.",
+                now=resume_t,
+            )
+        self.assertEqual(out_sim["effective_expires_at"], nominal + timedelta(days=9))
+        self.assertEqual(out_sim["state"], "running")
+
+        # Sequential resume: PAUSE_1 already completed [T0+1d, T0+10d] (already shifted
+        # expires_at to nominal+9d), now resuming overlapping pause2 [T0+2d, T0+10d] adds +0d!
+        conn_seq = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE" in sql,
+                    [(f"report:{REP_1}", "report_content", "pol-7d", nominal + timedelta(days=9), "paused")],
+                ),
+                (lambda sql, _p: "FROM spine.reports r" in sql, [(CARD_1, None)]),
+                (
+                    lambda sql, _p: "FROM spine.retention_pauses" in sql and "FOR UPDATE" in sql,
+                    [
+                        (PAUSE_1, "hold", FIXED_T0 + timedelta(days=1), resume_t),
+                        (pause2, "discovery", FIXED_T0 + timedelta(days=2), None),
+                    ],
+                ),
+            ]
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            out_seq = retention.resume_retention_clock(
+                conn_seq,
+                tenant_id=T1,
+                clock_id=CLK_1,
+                pause_id=pause2,
+                resumed_by="shield-officer",
+                reason="Fictional sequential release.",
+                now=resume_t,
+            )
+        self.assertEqual(out_seq["effective_expires_at"], nominal + timedelta(days=9))
+
+    def test_p2_9_and_p2_10_candidate_excludes_shredded_and_checks_emergency_appeals(self):
+        """[P2 #9, #10] Candidate SQL filters `d.shredded_at IS NULL`; appeals SQL checks `concerns->'emergency'`."""
+        conn = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
+                (
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [(CARD_1, "member-a@example.edu")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(DEK_1, "report_content", None)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
+                    [(REP_1, "report words", "received", "none")],
+                ),
+                (
+                    lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
+                    [(CLK_1,)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
+                ),
+                (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
+                (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
+                (lambda sql, _p: "FROM spine.appeals" in sql, [(APPEAL_1,)]),
+                (lambda sql, _p: "INSERT INTO spine.retention_pauses" in sql, [(PAUSE_1,)]),
+            ]
+        )
+        with patch("packages.spine.retention.shred_envelope") as mock_shred:
+            res = retention.sweep_retention(
+                conn, tenant_id=T1, now=FIXED_T0 + timedelta(days=1)
+            )
+        mock_shred.assert_not_called()
+        self.assertEqual(res.get("held"), 1)
+        sqls = [sql for sql, _ in conn.executed]
+        cand_sql = next(s for s in sqls if "SELECT DISTINCT r.card_id" in s)
+        self.assertIn("d.shredded_at IS NULL", cand_sql)
+        appeal_sql = next(s for s in sqls if "FROM spine.appeals" in s)
+        self.assertIn("concerns->'emergency'->>'card_id'", appeal_sql)
+        self.assertIn("concerns->'emergency'->>'report_id'", appeal_sql)
 
 
 if __name__ == "__main__":

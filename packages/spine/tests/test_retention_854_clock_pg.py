@@ -940,8 +940,190 @@ class Retention854LivePgWitness(unittest.TestCase):
             app3, tenant_id=t3, sign=self.sign, now=base_c + timedelta(days=31)
         )
         self.assertEqual(b_sib_due["errors"], {}, b_sib_due)
-        self.assertGreaterEqual(b_sib_due["retention"].get("shredded", 0), 1)
+        self.assertGreaterEqual(b_sib_due["retention"].get("shredded", 0), 2)
         self.assertTrue(self._queue_row(t3, sib_card).content_shredded)
+
+        # (5) [P0 #1 & #2] Sibling report-scoped legal hold blocks shared-slice
+        #     shred (zero spoliation), AND after shared hold clears on a
+        #     2-report slice, BOTH worker-paused clocks resume & shred ONCE
+        #     together without mutual deadlock!
+        pair_person = "member-pair-slice@example.edu"
+        p1 = intake_report(
+            app3,
+            tenant_id=t3,
+            source_channel="member_web",
+            reporter_ref=pair_person,
+            verification_tier="authenticated_member",
+            content_text="Pair report one on shared slice.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=base_c,
+        )
+        pair_card = p1["card_id"]
+        with app3.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
+                "reporter_ref, verification_tier, content_text, provenance, "
+                "intake_priority) VALUES (%s, %s::uuid, 'member_web', %s, "
+                "'authenticated_member', 'Pair report two held by report hold.', "
+                "%s, 'normal') RETURNING report_id",
+                (
+                    t3,
+                    pair_card,
+                    pair_person,
+                    json.dumps({"source": "member_web", "chain": "direct",
+                                "time": base_c.isoformat()}),
+                ),
+            )
+            p2_id = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.retention_clocks (tenant_id, subject_ref, "
+                "data_class, policy_ref, expires_at, state) VALUES "
+                "(%s, %s, 'report_content', 'campus-c-3d', %s, 'running')",
+                (t3, retention.report_subject_ref(p2_id), base_c + timedelta(days=3)),
+            )
+        # Place report-scoped legal hold on p2 ONLY -> p1 expiring MUST NOT shred p2!
+        pair_hold = retention.place_legal_hold(
+            app3,
+            tenant_id=t3,
+            scope={"kind": "report", "report_id": p2_id},
+            placed_by="c-shield",
+            reason="Fictional report-scoped hold on sibling R2.",
+            now=base_c + timedelta(days=1),
+        )
+        b_pair_held = worker.beat(
+            app3, tenant_id=t3, sign=self.sign, now=base_c + timedelta(days=4)
+        )
+        self.assertEqual(b_pair_held["errors"], {}, b_pair_held)
+        self.assertFalse(self._queue_row(t3, pair_card).content_shredded)
+        self.assertEqual(
+            self._q(
+                app3,
+                "SELECT content_text FROM spine.reports "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                t3,
+                p2_id,
+            ),
+            [("Pair report two held by report hold.",)],
+        )
+        # Lift hold -> BOTH worker-paused sibling clocks resume & shred ONCE together!
+        lift_t = base_c + timedelta(days=5)
+        retention.lift_legal_hold(
+            app3,
+            tenant_id=t3,
+            hold_id=pair_hold["hold_id"],
+            lifted_by="c-shield",
+            reason="Fictional release of sibling report hold.",
+            now=lift_t,
+        )
+        with mock.patch(
+            "packages.spine.retention.shred_envelope",
+            wraps=envelope.shred_envelope,
+        ) as spy_pair_shred:
+            b_pair_rel = worker.beat(app3, tenant_id=t3, sign=self.sign, now=lift_t)
+            self.assertEqual(b_pair_rel["errors"], {}, b_pair_rel)
+            self.assertEqual(spy_pair_shred.call_count, 1)
+            self.assertEqual(b_pair_rel["retention"].get("resumed"), 2)
+            self.assertEqual(b_pair_rel["retention"].get("shredded"), 2)
+        self.assertTrue(self._queue_row(t3, pair_card).content_shredded)
+
+        # (6) [P0 #3] Life-safety: 60s policy NEVER shreds an active emergency
+        #     report (`overlay = 'engaged'` or `'contact_attempted'`).
+        retention.establish_retention_policy(
+            app3,
+            tenant_id=t3,
+            policy_ref="campus-c-60s",
+            retention_seconds=60,
+            established_by="c-shield",
+            now=base_c + timedelta(days=32),
+        )
+        em_out = intake_report(
+            app3,
+            tenant_id=t3,
+            source_channel="member_web",
+            reporter_ref="member-emergency@example.edu",
+            verification_tier="authenticated_member",
+            content_text="There is smoke in the stairwell and someone is trapped.",
+            intake_priority="tripwire_lexicon",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=base_c + timedelta(days=32),
+        )
+        em_card = em_out["card_id"]
+        # Confirm overlay is 'engaged' and worker does NOT shred past 60s
+        b_em = worker.beat(
+            app3,
+            tenant_id=t3,
+            sign=self.sign,
+            now=base_c + timedelta(days=32, minutes=10),
+        )
+        self.assertEqual(b_em["errors"], {}, b_em)
+        self.assertFalse(self._queue_row(t3, em_card).content_shredded)
+        self.assertIn(
+            "smoke in the stairwell",
+            self._queue_row(t3, em_card).content_text,
+        )
+
+        # (7) [P1 #5] Overlapping manual pauses [T+1d, T+10d] and [T+2d, T+10d]
+        #     extend expires_at by +9d (NOT +17d).
+        retention.establish_retention_policy(
+            app3,
+            tenant_id=t3,
+            policy_ref="campus-c-7d-overlap",
+            retention_seconds=7 * 86400,
+            established_by="c-shield",
+            now=base_c + timedelta(days=33),
+        )
+        ov_start = base_c + timedelta(days=33)
+        ov_out = intake_report(
+            app3,
+            tenant_id=t3,
+            source_channel="member_web",
+            reporter_ref="member-overlap@example.edu",
+            verification_tier="authenticated_member",
+            content_text="Overlap pause test report on campus C.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=ov_start,
+        )
+        ov_clk = str(
+            self._q(
+                app3,
+                "SELECT clock_id FROM spine.retention_clocks "
+                "WHERE tenant_id = %s AND subject_ref = %s",
+                t3,
+                retention.report_subject_ref(ov_out["report_id"]),
+            )[0][0]
+        )
+        retention.pause_retention_clock(
+            app3,
+            tenant_id=t3,
+            clock_id=ov_clk,
+            cause="hold",
+            paused_by="c-shield",
+            reason="Fictional overlap pause 1.",
+            now=ov_start + timedelta(days=1),
+        )
+        retention.pause_retention_clock(
+            app3,
+            tenant_id=t3,
+            clock_id=ov_clk,
+            cause="discovery",
+            paused_by="c-shield",
+            reason="Fictional overlap pause 2.",
+            now=ov_start + timedelta(days=2),
+        )
+        res_ov = retention.resume_retention_clock(
+            app3,
+            tenant_id=t3,
+            clock_id=ov_clk,
+            resumed_by="c-shield",
+            reason="Fictional release of overlapping pauses.",
+            now=ov_start + timedelta(days=10),
+        )
+        # Nominal ov_start + 7d plus merged [1d..10d] = +9d => ov_start + 16d (NOT +24d!)
+        self.assertEqual(
+            res_ov["effective_expires_at"], ov_start + timedelta(days=16)
+        )
 
 
 if __name__ == "__main__":

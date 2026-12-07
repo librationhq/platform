@@ -85,7 +85,9 @@ CREATE POLICY tenant_isolation ON spine.retention_policies
 
 -- (2)
 CREATE FUNCTION spine.a_retention_policy_is_kept()
-RETURNS trigger LANGUAGE plpgsql AS $$
+RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog, pg_temp
+AS $$
 BEGIN
     IF TG_OP IN ('DELETE', 'TRUNCATE') THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation',
