@@ -1,15 +1,21 @@
 """The attack on #669 (pull request #683, head `f61f510f`), round one.
 
-Two OPEN findings, each a documented expected failure that names what it
-waits for. Entries are public: `POST /api/reports` with her receipt and
-without one, the console's attempt and confirmation routes as the signed-in
-fictional seat, and the product's own worker beat. States are held by rows,
-by a lock held open, or by an injected wait, never by the machine's speed.
-Fictional campus and identities only.
+Finding 1 (`#690`) remains an OPEN documented expected failure; Finding 2
+(`#678`) was reconciled under Founder Ruling F1 (7 Dec 2026) with landed
+DD-009 (`#1063`, `_born_emergency`) and `0127` single-card uniqueness on
+`spine.emergency_handoffs`, and now stands as an active end-to-end repeat-alarm
+re-escalation witness. Entries are public: `POST /api/reports` with her receipt
+and without one, `POST /api/reports/{id}/deflection-rendered`, the console's
+roster, attempt, and confirmation routes as the signed-in fictional seat, and
+the product's own worker beat. States are held by rows, by a lock held open, or
+by an injected wait, never by the machine's speed. Fictional campus and
+identities only.
 """
 import os
 import pathlib
+import shutil
 import sys
+import tempfile
 import time
 import unittest
 from unittest import mock
@@ -163,34 +169,168 @@ class RepeatAlarmHoldsAttack(unittest.TestCase):
             "web door, waited on a lock behind the session holding her "
             "already-held card's row")
 
-    # ── finding 2: a released hold is never held again ───────────────────
-    @unittest.expectedFailure
+    # ── finding 2: a new alarm after a released hold re-escalates to a human ──
     def test_OPEN_her_new_alarm_after_her_hold_was_released_holds_her_again(self):
-        """OPEN (attack on #683, round one; owned by #678). Her first alarm
-        held her card; a named human recorded an attempt and confirmed the
-        handoff, so the hold released (`handoff_confirmed`). She is in
-        danger again and sends a new alarm. It is sealed true on its own
-        act and she is told 911 and that a named human holds her contest,
-        but nothing is engaged: `_CAN_ENGAGE` (overlay `none`) refuses a
-        released card, `overlay_reengage` has no performer, and each
-        discovery pass of the handoff sweep takes one episode per card, so
-        no sweep takes her to a human and no one is paged. Main does the
-        same; this change keeps it (its D4 pins the fold), so it is OPEN.
-        EXPECTED_FAILURE: #678, a new true alarm on a card whose hold was released engages it again (`overlay_reengage`, with its own sealed act) and the handoff sweep takes it to a named human
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/triage/handoff.py
+        """Reconciled under Founder Ruling F1 (7 Dec 2026) with landed DD-009
+        (`#1063`, `_born_emergency`) and `0127` single-card uniqueness on
+        `spine.emergency_handoffs`.
+
+        Originally filed as OPEN (`#678`, attack on `#683`, round one, 22 Nov
+        2026) before DD-009 existed, when a new alarm on a released card
+        (`handoff_confirmed`) told her 911 and did nothing else. Under DD-009
+        and `0127` (`UNIQUE(tenant_id, card_id)`), her released card stays at
+        `("handoff_confirmed", "received")` with its confirmed episode intact,
+        and her new alarm instead births a new `engaged` emergency card linked
+        both ways to her appeal, returns `emergency_report` for render
+        confirmation, and is swept to a distinct `emergency_handoffs` episode
+        and paged to the named on-call human. This witness is strictly stronger
+        than the pre-DD-009 check and still fails on the pre-DD-009 base
+        (`d1009ca9`), where no emergency card was born, swept, or paged.
         """
+        from packages.spine import page_delivery, worker
+        from packages.spine.tests import test_page_delivery as pd
+        from packages.spine.tests.local_tsa import _generate_local_tsa
+
+        tsa = tempfile.mkdtemp(prefix="libration-repeat-678-tsa-")
+        self.addCleanup(shutil.rmtree, tsa, True)
+        _generate_local_tsa(tsa)
+        sign, _ = worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": tsa})
+
+        self._sign_in()
+        roster = self.client.put("/api/console/oncall/roster", json={
+            "primary_ref": made.ONCALL,
+            "primary_endpoint": made.EP_ONCALL,
+        })
+        self.client.cookies.clear()
+        self.assertEqual(roster.status_code, 200, roster.text)
+
+        wires = []
+
+        def beat():
+            [(now,)] = self._rows("SELECT clock_timestamp()")
+            wire = pd.FakeWire()
+            wires.append(wire)
+            out = worker.beat(
+                self.conn, tenant_id=db_util.TENANT, adapter=wire,
+                sign=sign, now=now, claimant="fictional-repeat-678")
+            self.assertEqual(out["errors"], {}, out)
+            return out
+
         report, alarm, first = self._held()
+        self._age(report["card_id"])
+        beat()
+        [(orig_episode, orig_phase)] = self._rows(
+            "SELECT episode_id::text, phase FROM spine.emergency_handoffs "
+            "WHERE tenant_id = %s AND card_id = %s",
+            db_util.TENANT, report["card_id"])
+        self.assertEqual(orig_phase, "manual_required",
+                         "fixture: first hold was not swept before release")
+
         self._release(report["card_id"])
+        [(orig_phase_after,)] = self._rows(
+            "SELECT phase FROM spine.emergency_handoffs "
+            "WHERE tenant_id = %s AND episode_id = %s",
+            db_util.TENANT, orig_episode)
+        self.assertEqual(orig_phase_after, "human_confirmed",
+                         "fixture: release did not confirm original episode")
+
         before = self._opened_on(report["card_id"])
         again = self._contest(report["receipt"],
                               "There is a fire in the fictional east annex.")
         self.assertTrue(again["emergency_redirect"])
         self.assertEqual(self._opened_on(report["card_id"]), before + 1,
                          "fixture: her new alarm sealed no act of its own")
-        self.assertEqual(self._card(report["card_id"])[0], "engaged",
-                         "her new alarm after a released hold held nothing: "
-                         "told 911, no sweep, no page")
+
+        # 1. Her new alarm sealed its own true-hit act linked to a born card.
+        [(opened_payload,)] = self._rows(
+            "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
+            "AND card_id = %s AND literal = 'appeal.opened' "
+            "AND payload->>'appeal_id' = %s",
+            db_util.TENANT, report["card_id"], again["appeal_id"])
+        self.assertEqual(
+            opened_payload["tripwire"],
+            {"version": made.TRIPWIRE_VERSION, "hit": True},
+            "her new alarm did not seal a true tripwire verdict")
+        born_ref = opened_payload.get("emergency")
+        self.assertIsInstance(
+            born_ref, dict,
+            "her new alarm after a released hold birthed no emergency card: "
+            "told 911, no sweep, no page")
+        born_card = born_ref["card_id"]
+        born_report = born_ref["report_id"]
+        self.assertNotEqual(
+            born_card, report["card_id"],
+            "the born emergency reused her released card instead of honoring "
+            "0127 single-card uniqueness")
+
+        # 2. Her original released card and its confirmed episode stay intact.
+        self.assertEqual(
+            self._card(report["card_id"]), ("handoff_confirmed", "received"),
+            "her released card was rewritten instead of honoring DD-009 and "
+            "0127 single-card uniqueness")
+
+        # 3. JSON reply exposes emergency_report and born card starts engaged.
+        pair = again.get("emergency_report")
+        self.assertIsInstance(
+            pair, dict,
+            "the JSON reply named no born emergency_report for her page to "
+            "confirm")
+        self.assertEqual(pair["report_id"], born_report)
+        self.assertIsInstance(pair["render_token"], str)
+        self.assertEqual(
+            self._card(born_card), ("engaged", "received"),
+            "her new alarm's born emergency card was not held engaged")
+
+        # 4. Render confirmation + worker beats open a distinct episode and
+        #    page the named on-call human (Floor 4).
+        confirmed = self.client.post(
+            f"/api/reports/{pair['report_id']}/deflection-rendered",
+            json={"render_token": pair["render_token"]})
+        self.assertEqual(
+            (confirmed.status_code, confirmed.json()),
+            (200, {"sealed": True, "already_sealed": False}),
+            confirmed.text)
+        self.assertEqual(
+            self._card(born_card), ("contact_attempted", "received"),
+            "confirming the born emergency's deflection did not move it to "
+            "contact_attempted")
+
+        beat()
+        beat()
+        [(born_episode, born_phase, born_page)] = self._rows(
+            "SELECT episode_id::text, phase, page_id::text "
+            "FROM spine.emergency_handoffs "
+            "WHERE tenant_id = %s AND card_id = %s",
+            db_util.TENANT, born_card)
+        self.assertNotEqual(
+            born_episode, orig_episode,
+            "her repeat alarm did not open a distinct handoff episode")
+        self.assertEqual(born_phase, "manual_required")
+        self.assertIsNotNone(
+            born_page,
+            "the handoff sweep did not page the named on-call human for her "
+            "repeat alarm")
+
+        [(page_kind, page_contact)] = self._rows(
+            "SELECT subject_kind, contact_ref FROM spine.pages "
+            "WHERE tenant_id = %s AND page_id = %s",
+            db_util.TENANT, born_page)
+        self.assertEqual((page_kind, page_contact),
+                         ("emergency_handoff", made.ONCALL))
+        expected_body = page_delivery.PAGE_BODY.format(page_id=born_page)
+        sent = [(ep, body) for wire in wires
+                for ep, body, _ in wire.sent if body == expected_body]
+        self.assertEqual(
+            sent, [(made.EP_ONCALL, expected_body)],
+            "the on-call's pager did not receive one page for her repeat alarm")
+
+        # Confirm original card still has only its one confirmed episode.
+        self.assertEqual(
+            self._rows(
+                "SELECT episode_id::text, phase FROM spine.emergency_handoffs "
+                "WHERE tenant_id = %s AND card_id = %s",
+                db_util.TENANT, report["card_id"]),
+            [(orig_episode, "human_confirmed")])
 
 
 if __name__ == "__main__":
