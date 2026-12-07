@@ -548,6 +548,136 @@ class ShreddedReportsUnderstandLivePg(unittest.TestCase):
         self.assertNotIn("_prose_commitment", out)
         self.assertIn("rationale", out.get("_prose_withheld", []))
 
+    def test_concurrent_shred_envelope_and_record_step_two_row_u2_no_deadlock(self):
+        """P1 AB-BA deadlock witness under spine_app + FORCE RLS:
+        After U1 has already created an ai_prose DEK alongside report_content,
+        running real shred_envelope(dek_id=report_content_dek) concurrently with
+        U2 record_step() must never deadlock (40P01) and must leave zero
+        surviving plaintext spine.ai_prose or unshredded DEKs."""
+        conn_shred = psycopg.connect(
+            make_conninfo(db_util.DSN, options="-c role=spine_app"),
+            autocommit=True,
+        )
+        self.addCleanup(conn_shred.close)
+        conn_step = psycopg.connect(
+            make_conninfo(db_util.DSN, options="-c role=spine_app"),
+            autocommit=True,
+        )
+        self.addCleanup(conn_step.close)
+        for c in (conn_shred, conn_step):
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+        u1_claim = C.U1Relevance(
+            rationale="U1 paraphrase naming an east stairwell hazard",
+            confidence=0.92,
+            campus_relevant=True,
+            emergency_like=False,
+            person_implicating=False,
+        )
+        u4_claim = C.U4Severity(
+            rationale="U4 paraphrase racing shred_envelope on two-row slice",
+            confidence=0.87,
+            urgency="elevated",
+            safety_adjacent=True,
+            person_implicating=False,
+        )
+
+        for idx in range(5):
+            card_id, rep_id, report_dek = self._intake_and_dek(
+                reporter_ref=PERSON_A,
+                content_text=f"East stairwell handrail wobble case {idx}.",
+            )
+            # U1 creates the ai_prose DEK + spine.ai_prose row so BOTH rows
+            # ('ai_prose' and 'report_content') exist in spine.dek_registry.
+            record_step(
+                self.conn,
+                tenant_id=T1,
+                card_id=card_id,
+                step="u1",
+                model_id="m-fictional",
+                model_version="v1",
+                prompt=f"prompt-u1-{idx}",
+                input_refs=[report_ref(rep_id)],
+                source_refs=[report_ref(rep_id)],
+                response=u1_claim,
+            )
+
+            barrier = threading.Barrier(2)
+            errors: list[BaseException] = []
+
+            def do_shred():
+                try:
+                    barrier.wait(timeout=5.0)
+                    shred_envelope(conn_shred, tenant_id=T1, dek_id=report_dek)
+                except BaseException as exc:  # noqa: BLE001
+                    errors.append(exc)
+
+            def do_u4_step():
+                try:
+                    barrier.wait(timeout=5.0)
+                    record_step(
+                        conn_step,
+                        tenant_id=T1,
+                        card_id=card_id,
+                        step="u4",
+                        model_id="m-fictional",
+                        model_version="v1",
+                        prompt=f"prompt-u4-{idx}",
+                        input_refs=[report_ref(rep_id)],
+                        source_refs=[report_ref(rep_id)],
+                        response=u4_claim,
+                    )
+                except BaseException as exc:  # noqa: BLE001
+                    errors.append(exc)
+
+            t_shred = threading.Thread(target=do_shred, daemon=True)
+            t_step = threading.Thread(target=do_u4_step, daemon=True)
+            t_shred.start()
+            t_step.start()
+            t_shred.join(timeout=10.0)
+            t_step.join(timeout=10.0)
+
+            self.assertFalse(t_shred.is_alive(), "shred_envelope thread hung")
+            self.assertFalse(t_step.is_alive(), "record_step thread hung")
+            self.assertEqual(
+                errors,
+                [],
+                f"concurrent shred_envelope + U4 record_step raised on iter {idx}: {errors!r}",
+            )
+
+            # Every DEK in the slice must be shredded; zero plaintext may survive.
+            unshredded_deks = self._q(
+                "SELECT count(*) FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND card_id = %s::uuid "
+                "AND shredded_at IS NULL",
+                T1,
+                card_id,
+            )[0][0]
+            self.assertEqual(unshredded_deks, 0)
+
+            surviving_prose = self._q(
+                "SELECT count(*) FROM spine.ai_prose "
+                "WHERE tenant_id = %s AND card_id = %s::uuid "
+                "AND prose <> '{}'::jsonb",
+                T1,
+                card_id,
+            )[0][0]
+            self.assertEqual(
+                surviving_prose,
+                0,
+                "plaintext spine.ai_prose survived concurrent shred_envelope",
+            )
+            self.assertEqual(
+                self._q(
+                    "SELECT content_text FROM spine.reports "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    T1,
+                    card_id,
+                ),
+                [("",)],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

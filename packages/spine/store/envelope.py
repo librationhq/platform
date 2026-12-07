@@ -122,9 +122,15 @@ def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
             # a campus instead of checking the one the caller named: the
             # wrong half for a destructive seam.
             assert_session_tenant(cur, tenant_id)
+            # Immutable slice coordinates — deliberately unlocked here so ALL
+            # row locks on spine.dek_registry are acquired strictly in the
+            # canonical ORDER BY data_class FOR UPDATE below (preventing an
+            # AB-BA deadlock against runs._slice_already_shredded's
+            # ORDER BY data_class FOR SHARE when shredding report_content
+            # concurrently with U2-U8).
             cur.execute(
                 "SELECT person_ref, card_id FROM spine.dek_registry "
-                "WHERE tenant_id = %s AND dek_id = %s FOR UPDATE",
+                "WHERE tenant_id = %s AND dek_id = %s",
                 (tenant_id, dek_id))
             row = cur.fetchone()
             if row is None:
@@ -165,6 +171,8 @@ def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
                 "ORDER BY data_class FOR UPDATE",
                 (tenant_id, person_ref, card_id))
             slice_ = cur.fetchall()
+            if not slice_:
+                raise ValueError(f"no envelope {dek_id!r} in this tenant")
             for envelope_id, data_class in slice_:
                 scrub = _CONTENT_OF_CLASS.get(data_class)
                 if scrub is None:

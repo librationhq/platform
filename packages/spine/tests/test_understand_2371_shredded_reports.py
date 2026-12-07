@@ -37,6 +37,7 @@ import uuid
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine import worker  # noqa: E402
+from packages.spine.store import envelope as E  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand import prompts as P  # noqa: E402
 from packages.spine.understand import runs as R  # noqa: E402
@@ -937,6 +938,118 @@ class RunsPostErasureDekContract(unittest.TestCase):
         )
         self.assertEqual(conn.ai_prose, [])
         self.assertNotIn("_prose_commitment", conn.ai_runs[-1]["output"])
+
+    def test_shred_envelope_and_slice_check_share_canonical_lock_order(self):
+        """P1 AB-BA deadlock contract: shred_envelope's initial coordinate lookup
+        must NOT take an unsorted FOR UPDATE lock on dek_id before locking the
+        slice in ORDER BY data_class FOR UPDATE; both shred_envelope and
+        _slice_already_shredded must acquire all dek_registry locks strictly in
+        canonical ORDER BY data_class ASC order, and an empty locked slice must
+        still raise ValueError naming dek_id."""
+        card_id = str(uuid.uuid4())
+        report_dek = str(uuid.uuid4())
+        ai_prose_dek = str(uuid.uuid4())
+        recorded_sql: list[str] = []
+
+        class _ShredTraceCursor:
+            def __init__(self, *, empty_slice: bool = False):
+                self._empty_slice = empty_slice
+                self._rows: list[tuple] = []
+                self.rowcount = 0
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+            def execute(self, sql: str, params=()):
+                norm = _norm_sql(sql)
+                low = norm.lower()
+                recorded_sql.append(norm)
+                if "spine.current_tenant()" in low:
+                    self._rows = [(TENANT_A,)]
+                    return
+                if low.startswith("select person_ref, card_id from spine.dek_registry"):
+                    self._rows = [(PERSON_A, card_id)]
+                    return
+                if low.startswith("select dek_id, data_class from spine.dek_registry"):
+                    self._rows = (
+                        []
+                        if self._empty_slice
+                        else [(ai_prose_dek, "ai_prose"), (report_dek, "report_content")]
+                    )
+                    return
+                if low.startswith("update spine.reports") or low.startswith("update spine.ai_prose"):
+                    self.rowcount = 1
+                    self._rows = []
+                    return
+                if low.startswith("update spine.dek_registry"):
+                    self.rowcount = 2
+                    self._rows = []
+                    return
+                raise AssertionError(f"unexpected SQL in shred trace: {norm}")
+
+            def fetchone(self):
+                return self._rows[0] if self._rows else None
+
+            def fetchall(self):
+                return list(self._rows)
+
+        class _ShredTraceConn:
+            def __init__(self, *, empty_slice: bool = False):
+                self._empty_slice = empty_slice
+
+            def transaction(self):
+                return _FakeTransaction()
+
+            def cursor(self):
+                return _ShredTraceCursor(empty_slice=self._empty_slice)
+
+        E.shred_envelope(_ShredTraceConn(), tenant_id=TENANT_A, dek_id=report_dek)
+
+        coord_sql = [
+            s.lower()
+            for s in recorded_sql
+            if s.lower().startswith("select person_ref, card_id from spine.dek_registry")
+        ]
+        slice_sql = [
+            s.lower()
+            for s in recorded_sql
+            if s.lower().startswith("select dek_id, data_class from spine.dek_registry")
+        ]
+        self.assertEqual(len(coord_sql), 1)
+        self.assertEqual(len(slice_sql), 1)
+        self.assertNotIn(
+            "for update",
+            coord_sql[0],
+            "shred_envelope coordinate lookup must not lock dek_id FOR UPDATE "
+            "before ORDER BY data_class FOR UPDATE (causes AB-BA deadlock with "
+            "runs._slice_already_shredded on U2-U8)",
+        )
+        self.assertIn("order by data_class for update", slice_sql[0])
+
+        # Verify runs._slice_already_shredded uses the identical ORDER BY data_class
+        # canonical order under FOR SHARE.
+        conn_check = _InMemorySpineConn(session_tenant=TENANT_A)
+        R._slice_already_shredded(conn_check, TENANT_A, PERSON_A, card_id)
+        runs_dek_sql = [
+            _norm_sql(sql).lower()
+            for sql, _params in conn_check.executed
+            if "from spine.dek_registry" in sql.lower()
+        ]
+        self.assertEqual(len(runs_dek_sql), 1)
+        self.assertIn("order by data_class for share", runs_dek_sql[0])
+
+        # Defensive error parity: if the locked slice comes back empty,
+        # shred_envelope still raises ValueError naming dek_id.
+        with self.assertRaises(ValueError) as caught:
+            E.shred_envelope(
+                _ShredTraceConn(empty_slice=True),
+                tenant_id=TENANT_A,
+                dek_id=report_dek,
+            )
+        self.assertIn(report_dek, str(caught.exception))
 
 
 if __name__ == "__main__":
