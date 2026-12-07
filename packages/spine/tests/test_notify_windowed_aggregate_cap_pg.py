@@ -25,6 +25,7 @@ import psycopg  # noqa: E402
 from packages.spine.notify.aggregate_cap import (  # noqa: E402
     AggregateCapDecision,
     AggregateCapExceeded,
+    THAW_LEASE_SECONDS,
     lock_tenant_aggregate_cap,
     stamp_aggregate_cap_hold,
 )
@@ -45,7 +46,12 @@ from packages.spine.notify.dispatch import (  # noqa: E402
     verify_hold_epoch,
 )
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
-from packages.spine.notify.send import release_deferred, run_send  # noqa: E402
+from packages.spine.notify.send import (  # noqa: E402
+    record_dlr,
+    record_endpoint_suppression,
+    release_deferred,
+    run_send,
+)
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -1500,6 +1506,547 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
         )
         with self.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def test_f1_deferred_notice_refused_at_thaw_stays_held_after_window_slides_on(self):
+        # Side-Kick Round 1 P0 (PG-F1): A deferred/quiet-hours notice refused
+        # for breaching the rolling aggregate cap at thaw MUST persist a durable
+        # PII-free `aggregate_cap_hold` marker and MUST NOT auto-release when
+        # `window_seconds + 1s` later the prior notice ages out of the window.
+        tid = self._fresh_tenant("pg-f1-hold")
+        t0 = self._fresh_clock()
+        thaw_clock = t0 + timedelta(hours=8)
+        nids: list[str] = []
+        oids: list[str] = []
+        for k in range(2):
+            dispatch_t = t0 + timedelta(hours=2 * k)
+            members = [f"f1m-{k}-{i:03d}" for i in range(80)]
+            _, nid, oid = self._create_notice(
+                tenant_id=tid, tag=f"pg-f1-{k}", members=members, urgent=False)
+            self._dispatch_fence(
+                tenant_id=tid, outbox_id=oid, claimant=f"w-f1-{k}",
+                clock=dispatch_t)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+                cur.execute(
+                    "UPDATE spine.notices SET state = 'dispatching', "
+                    "expiry = %s + interval '7 days' "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (thaw_clock, tid, nid),
+                )
+                for idx, mref in enumerate(members):
+                    cur.execute(
+                        "INSERT INTO spine.delivery_projections "
+                        "(tenant_id, notice_id, recipient_ref, channel, "
+                        "endpoint, state, deferred_until, created_at, "
+                        "updated_at) VALUES "
+                        "(%s, %s, %s, 'sms', %s, 'queued', %s, %s, %s)",
+                        (tid, nid, mref, "+1201" + f"55501{idx % 100:02d}",
+                         thaw_clock, dispatch_t, dispatch_t),
+                    )
+            nids.append(nid)
+            oids.append(oid)
+
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.send_policy SET value = "
+                "'{\"cap\": 150, \"window_seconds\": 3600}' "
+                "WHERE policy_key = 'blast_radius_cap'"
+            )
+        try:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+            # N1 thaws (80 <= 150).
+            verify_hold_epoch(self.conn, tenant_id=tid, notice_id=nids[0],
+                              window_clock=thaw_clock)
+            # N2 breaches rolling cap at thaw (160 > 150) -> refused AND stamped!
+            with self.assertRaises(AggregateCapExceeded) as refused:
+                verify_hold_epoch(self.conn, tenant_id=tid, notice_id=nids[1],
+                                  window_clock=thaw_clock)
+            self.assertFalse(refused.exception.decision.held_prior)
+            self.assertEqual(refused.exception.decision.combined_distinct, 160)
+
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT payload_ref FROM spine.outbox "
+                            "WHERE outbox_id = %s", (oids[1],))
+                payload = cur.fetchone()[0]
+            hold = payload.get("aggregate_cap_hold")
+            self.assertIsInstance(hold, dict,
+                                  "PG-F1: N2 outbox row must persist aggregate_cap_hold")
+            self.assertTrue(hold.get("held"))
+            self.assertEqual(hold.get("combined_distinct"), 160)
+            self.assertNotIn("f1m-1-000", json.dumps(payload))
+
+            # Advance window_seconds + 1s: N1 has completely aged out, yet N2
+            # MUST stay held (no auto-release without two-human approval!).
+            after_window = thaw_clock + timedelta(seconds=3601)
+            with self.assertRaises(AggregateCapExceeded) as still_held:
+                verify_hold_epoch(self.conn, tenant_id=tid, notice_id=nids[1],
+                                  window_clock=after_window)
+            self.assertTrue(still_held.exception.decision.held_prior)
+        finally:
+            self._restore_cap()
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def test_f2_concurrent_thaw_of_outboxless_queued_notices_cannot_exceed_cap(self):
+        # Side-Kick Round 1 P0 (PG-F2): Two concurrent 80-person thaws on
+        # queued notices minted WITHOUT any spine.outbox row MUST serialize and
+        # admit at most ONE (never 2x80 = 160 > 150).
+        tid = self._fresh_tenant("pg-f2-outboxless")
+        t0 = self._fresh_clock()
+        thaw_clock = t0 + timedelta(hours=10)
+        nids: list[str] = []
+        for k in range(2):
+            members = [f"f2m-{k}-{i:03d}" for i in range(80)]
+            _, nid, oid = self._create_notice(
+                tenant_id=tid, tag=f"pg-f2-{k}", members=members, urgent=False)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+                # Delete the pending outbox row to produce an outbox-less queued notice.
+                cur.execute("DELETE FROM spine.outbox WHERE tenant_id = %s "
+                            "AND outbox_id = %s", (tid, oid))
+                cur.execute(
+                    "UPDATE spine.notices SET state = 'dispatching', "
+                    "expiry = %s + interval '7 days' "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (thaw_clock, tid, nid),
+                )
+                for idx, mref in enumerate(members):
+                    cur.execute(
+                        "INSERT INTO spine.delivery_projections "
+                        "(tenant_id, notice_id, recipient_ref, channel, "
+                        "endpoint, state, deferred_until, created_at, "
+                        "updated_at) VALUES "
+                        "(%s, %s, %s, 'sms', %s, 'queued', %s, %s, %s)",
+                        (tid, nid, mref, "+1201" + f"55501{idx % 100:02d}",
+                         thaw_clock, t0, t0),
+                    )
+            nids.append(nid)
+
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.send_policy SET value = "
+                "'{\"cap\": 150, \"window_seconds\": 3600}' "
+                "WHERE policy_key = 'blast_radius_cap'"
+            )
+        try:
+            barrier = threading.Barrier(2)
+            results: dict[str, object] = {}
+
+            def worker(label: str, nid: str):
+                c = psycopg.connect(db_util.DSN, autocommit=True)
+                try:
+                    with c.cursor() as cur:
+                        cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                                    (tid,))
+                    barrier.wait(timeout=10)
+                    verify_hold_epoch(c, tenant_id=tid, notice_id=nid,
+                                      window_clock=thaw_clock)
+                    results[label] = "allowed"
+                except Exception as exc:  # noqa: BLE001 — captured as outcome
+                    results[label] = exc
+                finally:
+                    c.close()
+
+            ta = threading.Thread(target=worker, args=("a", nids[0]))
+            tb = threading.Thread(target=worker, args=("b", nids[1]))
+            ta.start()
+            tb.start()
+            ta.join(timeout=30)
+            tb.join(timeout=30)
+
+            allowed_n = sum(v == "allowed" for v in results.values())
+            refused_n = sum(isinstance(v, AggregateCapExceeded)
+                            for v in results.values())
+            self.assertEqual(
+                (allowed_n, refused_n), (1, 1),
+                f"PG-F2: outbox-less concurrent thaw must admit at most 1, got {results!r}",
+            )
+            # And the loser must stay held even after window_seconds + 1s (F1+F2).
+            loser_nid = nids[0] if isinstance(results["a"], AggregateCapExceeded) else nids[1]
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+            with self.assertRaises(AggregateCapExceeded) as still_held:
+                verify_hold_epoch(
+                    self.conn, tenant_id=tid, notice_id=loser_nid,
+                    window_clock=thaw_clock + timedelta(seconds=3601))
+            self.assertTrue(still_held.exception.decision.held_prior)
+        finally:
+            self._restore_cap()
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def test_f3_unroutable_and_unsendable_old_notices_do_not_permanently_exhaust_cap(self):
+        # Side-Kick Round 1 P1 (PG-F3): A 30h-old notice with 100 unroutable
+        # email rows MUST NOT refresh thaw_at on every release_deferred beat or
+        # permanently consume cap slots; after the short THAW_LEASE_SECONDS lease
+        # expires, a lawful 60-person urgent notice succeeds even after repeat beats.
+        # And an unsendable (broken-seal) notice never stamps thaw_at at all.
+        tid = self._fresh_tenant("pg-f3-dos")
+        now_db = self._base_clock
+        old_ts = now_db - timedelta(hours=30)
+        old_members = [f"f3old-{i:03d}" for i in range(100)]
+        _, n_old, o_old = self._create_notice(
+            tenant_id=tid, tag="pg-f3-old", members=old_members, urgent=False)
+        self._dispatch_fence(
+            tenant_id=tid, outbox_id=o_old, claimant="w-f3-old", clock=old_ts)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+            cur.execute(
+                "UPDATE spine.notices SET state = 'notice_active', "
+                "expiry = clock_timestamp() + interval '7 days' "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (tid, n_old),
+            )
+            for idx, mref in enumerate(old_members):
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections "
+                    "(tenant_id, notice_id, recipient_ref, channel, endpoint, "
+                    "state, deferred_until, created_at, updated_at) VALUES "
+                    "(%s, %s, %s, 'email', %s, 'queued', %s, %s, %s)",
+                    (tid, n_old, mref, f"f3old-{idx:03d}@example.edu",
+                     old_ts + timedelta(hours=1), old_ts, old_ts),
+                )
+        try:
+            adapter = FakeSmsAdapter()
+            # Beat 1: email_adapter=None -> accepted=0, unroutable=100, 0 sent.
+            out1 = release_deferred(
+                self.conn, tenant_id=tid, adapter=adapter, email_adapter=None,
+                send_clock=now_db)
+            rec1 = [r for r in out1 if r["notice_id"] == n_old]
+            self.assertEqual(len(rec1), 1)
+            self.assertEqual(rec1[0]["accepted"], 0)
+            self.assertEqual(rec1[0]["unroutable"], 100)
+            self.assertEqual(adapter.sent, [])
+
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT payload_ref->>'thaw_at' FROM spine.outbox "
+                            "WHERE outbox_id = %s", (o_old,))
+                first_thaw_at_raw = cur.fetchone()[0]
+            self.assertIsNotNone(first_thaw_at_raw)
+            first_thaw_at = datetime.fromisoformat(first_thaw_at_raw)
+
+            # Beat 2 (zero delivery progress): MUST NOT refresh thaw_at!
+            out2 = release_deferred(
+                self.conn, tenant_id=tid, adapter=adapter, email_adapter=None,
+                send_clock=now_db + timedelta(minutes=1))
+            self.assertEqual([r for r in out2 if r["notice_id"] == n_old][0]["unroutable"], 100)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT payload_ref->>'thaw_at' FROM spine.outbox "
+                            "WHERE outbox_id = %s", (o_old,))
+                second_thaw_at_raw = cur.fetchone()[0]
+            self.assertEqual(
+                second_thaw_at_raw, first_thaw_at_raw,
+                "PG-F3: zero-progress beat must NEVER refresh thaw_at",
+            )
+
+            # Once the short THAW_LEASE_SECONDS lease elapses (still well within
+            # the 24h rolling window!), a lawful 60-person urgent notice SUCCEEDS.
+            after_lease = first_thaw_at + timedelta(seconds=THAW_LEASE_SECONDS + 5)
+            _, _, o_urgent = self._create_notice(
+                tenant_id=tid, tag="pg-f3-urgent",
+                members=[f"f3urg-{i:03d}" for i in range(60)], urgent=True)
+            self._dispatch_fence(
+                tenant_id=tid, outbox_id=o_urgent, claimant="w-f3-urg",
+                clock=after_lease)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT state FROM spine.outbox WHERE outbox_id = %s",
+                            (o_urgent,))
+                self.assertEqual(cur.fetchone()[0], "executed")
+
+            # Part B: Unsendable (legacy/wordless seal) 30h-old notice with 100
+            # queued rows NEVER stamps thaw_at -> immediate 0s pass for urgent!
+            tid_uns = self._fresh_tenant("pg-f3-unsendable")
+            uns_members = [f"f3u-{i:03d}" for i in range(100)]
+            space_uns = "space-agg-pg-f3-uns"
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid_uns,))
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s, %s, %s, %s, 'space', 'Legacy Hall', "
+                    "'asserted_fact', '{\"source_document\":\"fictional.pdf\"}') "
+                    "ON CONFLICT DO NOTHING",
+                    (tid_uns, RELEASE_T1, self.ontology, space_uns),
+                )
+                cur.execute(
+                    "INSERT INTO spine.cards (tenant_id, base) "
+                    "VALUES (%s, 'triaged') RETURNING card_id",
+                    (tid_uns,),
+                )
+                uns_card = str(cur.fetchone()[0])
+                for mref in uns_members:
+                    cur.execute(
+                        "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                        "entity_ref, relation, valid_from, source, as_of, "
+                        "mirrored_at) VALUES (%s, %s, %s, 'residence', %s, "
+                        "'sis.housing', %s, %s)",
+                        (tid_uns, mref, space_uns,
+                         FIXTURE_AS_OF - timedelta(days=30),
+                         FIXTURE_AS_OF - timedelta(hours=1), FIXTURE_AS_OF),
+                    )
+            uns_draft = assess_and_draft(
+                self.conn, tenant_id=tid_uns, card_id=uns_card,
+                entities=[space_uns], owner_ref="ops-lead", now=FIXTURE_AS_OF)
+            n_uns = uns_draft["notice_id"]
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid_uns,))
+                cur.execute(
+                    "SELECT snapshot_id FROM spine.impact_snapshots "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "ORDER BY created_at DESC LIMIT 1",
+                    (tid_uns, uns_card),
+                )
+                uns_snap = str(cur.fetchone()[0])
+                legacy_art = {"snapshot_id": uns_snap}
+                cur.execute(
+                    "INSERT INTO spine.approvals (tenant_id, card_id, "
+                    "approver_ref, reason, rendering_hash, artifact) VALUES "
+                    "(%s, %s, %s, %s, %s, %s) RETURNING approval_id",
+                    (tid_uns, uns_card, APPROVER, "legacy wordless seal",
+                     b"\x11" * 32, json.dumps(legacy_art)),
+                )
+                uns_appr = cur.fetchone()[0]
+                cur.execute(
+                    "UPDATE spine.notices SET state = 'notice_active', "
+                    "approval_id = %s, expiry = clock_timestamp() + interval '7 days' "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (uns_appr, tid_uns, n_uns),
+                )
+                cur.execute(
+                    "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+                    "payload_ref, state) VALUES (%s, 'notice.dispatch', %s, "
+                    "'executed') RETURNING outbox_id",
+                    (tid_uns, json.dumps({
+                        "notice_id": n_uns,
+                        "dispatched_at": old_ts.isoformat(),
+                    })),
+                )
+                o_uns = str(cur.fetchone()[0])
+                for idx, mref in enumerate(uns_members):
+                    cur.execute(
+                        "INSERT INTO spine.delivery_projections "
+                        "(tenant_id, notice_id, recipient_ref, channel, endpoint, "
+                        "state, deferred_until, created_at, updated_at) VALUES "
+                        "(%s, %s, %s, 'sms', %s, 'queued', %s, %s, %s)",
+                        (tid_uns, n_uns, mref, "+1201" + f"55501{idx % 100:02d}",
+                         old_ts + timedelta(hours=1), old_ts, old_ts),
+                    )
+            uns_adapter = FakeSmsAdapter()
+            uns_out = release_deferred(
+                self.conn, tenant_id=tid_uns, adapter=uns_adapter,
+                send_clock=now_db)
+            self.assertTrue(
+                any(r.get("notice_id") == n_uns and r.get("words_refused") == "legacy"
+                    for r in uns_out),
+                f"expected words_refused='legacy' for unsendable notice, got {uns_out!r}",
+            )
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT payload_ref->>'thaw_at' FROM spine.outbox "
+                            "WHERE outbox_id = %s", (o_uns,))
+                self.assertIsNone(
+                    cur.fetchone()[0],
+                    "PG-F3: unsendable notice must NEVER stamp thaw_at",
+                )
+            # Immediate 60-person urgent notice succeeds with ZERO wait!
+            _, _, o_uns_ok = self._create_notice(
+                tenant_id=tid_uns, tag="pg-f3-uns-ok",
+                members=[f"f3uok-{i:03d}" for i in range(60)], urgent=True)
+            self._dispatch_fence(
+                tenant_id=tid_uns, outbox_id=o_uns_ok, claimant="w-f3-uok",
+                clock=now_db)
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def test_f4_real_run_send_all_endpoint_suppressed_counts_zero_toward_cap(self):
+        # Side-Kick Round 1 P1 (PG-F4): On a real `run_send` where all 100
+        # recipients are `endpoint_suppressed` (0 wire sends), `_resolve_notice_recipients`
+        # must count ONLY counted delivery_projections (0) — NOT union snapshot
+        # traces back in — so a subsequent lawful 60-person notice succeeds.
+        tid = self._fresh_tenant("pg-f4-suppressed")
+        sup_members = [f"f4sup-{i:03d}" for i in range(100)]
+        # Routine notice honors member STOP opt-outs (urgent overrides STOP).
+        _, n_sup, o_sup = self._create_notice(
+            tenant_id=tid, tag="pg-f4-sup", members=sup_members,
+            with_contacts=True, urgent=False)
+        daytime_local = self._base_clock.astimezone(
+            ZoneInfo("America/New_York")).replace(
+                hour=14, minute=0, second=0, microsecond=0)
+        daytime_clock = daytime_local.astimezone(timezone.utc)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+            for idx in range(100):
+                phone = "+1201" + f"55501{idx % 100:02d}"
+                record_endpoint_suppression(
+                    cur, tenant_id=tid, channel="sms", endpoint=phone,
+                    suppressed=True, source="member_stop")
+        try:
+            adapter1 = FakeSmsAdapter()
+            res1 = run_send(
+                self.conn, tenant_id=tid, outbox_id=o_sup, claimant="w-f4-sup",
+                adapter=adapter1, send_clock=daytime_clock)
+            self.assertEqual(res1["suppressed"], 100)
+            self.assertEqual(res1["accepted"], 0)
+            self.assertEqual(len(adapter1.sent), 0)
+
+            # Now create a lawful 60-person notice with distinct unsuppressed phones.
+            ok_members = [f"f4ok-{i:03d}" for i in range(60)]
+            _, _, o_ok = self._create_notice(
+                tenant_id=tid, tag="pg-f4-ok", members=ok_members,
+                with_contacts=False, urgent=True)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+                for idx, mref in enumerate(ok_members):
+                    phone = "+1617" + f"55501{idx % 100:02d}"
+                    cur.execute(
+                        "INSERT INTO spine.member_contacts (tenant_id, "
+                        "member_ref, channel, endpoint, source, as_of, "
+                        "mirrored_at) VALUES (%s, %s, 'sms', %s, "
+                        "'sis.contacts', %s, %s)",
+                        (tid, mref, phone, FIXTURE_AS_OF - timedelta(hours=1),
+                         FIXTURE_AS_OF),
+                    )
+            adapter2 = FakeSmsAdapter()
+            res2 = run_send(
+                self.conn, tenant_id=tid, outbox_id=o_ok, claimant="w-f4-ok",
+                adapter=adapter2)
+            self.assertEqual(res2["accepted"], 60)
+            self.assertEqual(len(adapter2.sent), 60)
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def test_f5_late_dlr_receipts_do_not_resurrect_expired_notice_into_window(self):
+        # Side-Kick Round 1 P1 (PG-F5): Late passive carrier DLRs via `record_dlr`
+        # on a 30h-old 100-person notice (immutable accepted_at = T - 30h) MUST
+        # NOT resurrect that aged-out notice back into the current 24h window.
+        tid = self._fresh_tenant("pg-f5-dlr")
+        old_ts = self._base_clock - timedelta(hours=30)
+        old_members = [f"f5old-{i:03d}" for i in range(100)]
+        _, n_old, o_old = self._create_notice(
+            tenant_id=tid, tag="pg-f5-old", members=old_members, urgent=True)
+        self._dispatch_fence(
+            tenant_id=tid, outbox_id=o_old, claimant="w-f5-old", clock=old_ts)
+        refs: list[str] = []
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+            cur.execute(
+                "UPDATE spine.notices SET state = 'notice_active', "
+                "expiry = clock_timestamp() + interval '7 days' "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (tid, n_old),
+            )
+            for idx, mref in enumerate(old_members):
+                pref = f"SM-f5-{idx:03d}"
+                refs.append(pref)
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections "
+                    "(tenant_id, notice_id, recipient_ref, channel, endpoint, "
+                    "state, receipt_ref, created_at, updated_at, accepted_at) "
+                    "VALUES (%s, %s, %s, 'sms', %s, 'dispatched', %s, %s, %s, %s)",
+                    (tid, n_old, mref, "+1201" + f"55501{idx % 100:02d}",
+                     pref, old_ts, old_ts, old_ts),
+                )
+        _, n_cand, o_cand = self._create_notice(
+            tenant_id=tid, tag="pg-f5-cand",
+            members=[f"f5c-{i:03d}" for i in range(60)], urgent=True)
+        try:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+            # Before late DLRs: 30h-old notice aged out -> 60-person candidate allowed.
+            current_epoch(self.conn, tenant_id=tid, notice_id=n_cand)
+
+            # Deliver late passive carrier DLRs (updates updated_at to NOW,
+            # while immutable accepted_at stays 30h ago!).
+            for pref in refs:
+                record_dlr(
+                    self.conn, tenant_id=tid, provider_ref=pref,
+                    status="delivered", channel="sms")
+
+            # After late DLRs: 60-person notice MUST STILL dispatch cleanly!
+            claim_for_send(
+                self.conn, tenant_id=tid, outbox_id=o_cand, claimant="w-f5-c",
+                lease_seconds=60)
+            proceed_to_wire(
+                self.conn, tenant_id=tid, outbox_id=o_cand, claimant="w-f5-c")
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT state FROM spine.outbox WHERE outbox_id = %s",
+                            (o_cand,))
+                self.assertEqual(cur.fetchone()[0], "executed")
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def test_f6_cap_drop_does_not_brick_lone_notice_and_malformed_timestamps_do_not_crash(self):
+        # Side-Kick Round 1 P2 (PG-F6a + PG-F6b):
+        # (a) Temporary cap drop 150 -> 50 on a lone 80-person notice (prior_distinct == 0)
+        #     MUST refuse without stamping a permanent sticky aggregate_cap_hold,
+        #     so restoring cap -> 150 lets the notice dispatch cleanly.
+        # (b) Malformed payload_ref->>'dispatched_at' / 'thaw_at' strings on a
+        #     prior executed outbox row MUST NOT crash sends with InvalidDatetimeFormat.
+        tid = self._fresh_tenant("pg-f6-defense")
+        t0 = self._fresh_clock()
+        _, _, o_lone = self._create_notice(
+            tenant_id=tid, tag="pg-f6-lone",
+            members=[f"f6lone-{i:03d}" for i in range(80)], urgent=True)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+            cur.execute(
+                "UPDATE spine.send_policy SET value = '{\"cap\": 50}' "
+                "WHERE policy_key = 'blast_radius_cap'"
+            )
+        try:
+            with self.assertRaises(EpochStale):
+                claim_for_send(
+                    self.conn, tenant_id=tid, outbox_id=o_lone,
+                    claimant="w-f6-drop", lease_seconds=60, window_clock=t0)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT payload_ref FROM spine.outbox "
+                            "WHERE outbox_id = %s", (o_lone,))
+                self.assertNotIn(
+                    "aggregate_cap_hold", cur.fetchone()[0],
+                    "PG-F6a: lone-notice cap-drop race must NOT brick notice with sticky hold",
+                )
+        finally:
+            self._restore_cap()
+
+        try:
+            # Cap restored to 150 -> lone 80-person notice MUST now dispatch cleanly!
+            self._dispatch_fence(
+                tenant_id=tid, outbox_id=o_lone, claimant="w-f6-restored",
+                clock=t0 + timedelta(minutes=1))
+
+            # (b) Seed a prior executed outbox row with malformed timestamps.
+            _, _, o_bad_ts = self._create_notice(
+                tenant_id=tid, tag="pg-f6-badts",
+                members=[f"f6bad-{i:03d}" for i in range(5)], urgent=True)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+                cur.execute(
+                    "UPDATE spine.outbox SET state = 'executed', "
+                    "payload_ref = payload_ref || %s::jsonb "
+                    "WHERE tenant_id = %s AND outbox_id = %s",
+                    (json.dumps({
+                        "dispatched_at": "not-a-timestamp",
+                        "thaw_at": "2026-02-30T99:99:99Z",
+                    }), tid, o_bad_ts),
+                )
+            # Lawful 10-person notice in the same tenant MUST NOT crash on ::timestamptz!
+            _, _, o_ok = self._create_notice(
+                tenant_id=tid, tag="pg-f6-ok",
+                members=[f"f6ok-{i:03d}" for i in range(10)], urgent=True)
+            self._dispatch_fence(
+                tenant_id=tid, outbox_id=o_ok, claimant="w-f6-ok",
+                clock=t0 + timedelta(minutes=2))
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT state FROM spine.outbox WHERE outbox_id = %s",
+                            (o_ok,))
+                self.assertEqual(cur.fetchone()[0], "executed")
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
 
 
 if __name__ == "__main__":

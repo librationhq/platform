@@ -875,11 +875,18 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         executed: list[tuple[str, object]] = []
 
         class RecordingCursor:
+            def __init__(self):
+                self.calls = 0
+                self.rowcount = 1
+
             def execute(self, sql, params=None):
                 executed.append((sql, params))
+                self.calls += 1
 
             def fetchone(self):
-                return (T_CAMPUS_A,)
+                if self.calls == 1:
+                    return (T_CAMPUS_A,)
+                return (5, 0, NOW - timedelta(hours=1), NOW - timedelta(hours=1))
 
         upper_notice = "550E8400-E29B-41D4-A716-446655440099"
         stamp_notice_thaw(
@@ -897,6 +904,581 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         self.assertIn("d.state = 'queued'", sql)
         self.assertEqual(params["t"], T_CAMPUS_A)
         self.assertEqual(params["n"], upper_notice.lower())
+
+    def test_f1_stamp_aggregate_cap_hold_queued_hold_stamps_executed_outbox_guarded_by_queued(self):
+        # F1: verify_hold_epoch must persist aggregate_cap_hold on an executed /
+        # acknowledged outbox row guarded by EXISTS(queued delivery_projections).
+        import json
+
+        executed_sql: list[tuple[str, object]] = []
+
+        class RecordingCursor:
+            rowcount = 1
+
+            def execute(self, sql, params=None):
+                executed_sql.append((sql, params))
+
+            def fetchone(self):
+                return (T_CAMPUS_A,)
+
+        decision = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("f1-b", 80),
+            prior_dispatches=[
+                PriorDispatch(
+                    tenant_id=T_CAMPUS_A,
+                    notice_id="n-f1-a",
+                    dispatched_at=NOW - timedelta(minutes=1),
+                    recipients=_people("f1-a", 80),
+                )
+            ],
+        )
+        nid = "550e8400-e29b-41d4-a716-4466554400f1"
+        stamp_aggregate_cap_hold(
+            RecordingCursor(),
+            tenant_id=T_CAMPUS_A,
+            notice_id=nid,
+            decision=decision,
+            held_at=NOW,
+            expected_state="queued_hold",
+        )
+        updates = [(sql, params) for sql, params in executed_sql
+                   if sql.lstrip().upper().startswith("UPDATE")]
+        self.assertEqual(len(updates), 1)
+        sql, params = updates[0]
+        self.assertIn("o.state IN ('executed', 'acknowledged')", sql)
+        self.assertIn("d.state = 'queued'", sql)
+        self.assertEqual(params["n"], nid)
+        hold_body = json.loads(params["hold"])
+        self.assertTrue(hold_body["held"])
+        self.assertEqual(hold_body["combined_distinct"], 160)
+
+        # verify_hold_epoch must stamp aggregate_cap_hold inside its transaction
+        # and commit before raising AggregateCapExceeded.
+        import inspect
+        verify_src = inspect.getsource(dispatch_mod.verify_hold_epoch)
+        self.assertIn("stamp_aggregate_cap_hold", verify_src)
+        self.assertIn("queued_hold", verify_src)
+
+    def test_f2_stamp_notice_thaw_anchors_outboxless_queued_notice_and_refuses_unexecuted(self):
+        # F2: (a) Outbox-less queued notice anchors a durable executed outbox
+        # row with thaw_at; (b) pending/dead_letter outbox row fails closed with
+        # EpochStale; (c) zero queued rows performs no outbox write.
+        nid = "550e8400-e29b-41d4-a716-4466554400f2"
+
+        # (a) Outbox-less queued notice -> INSERT durable executed anchor row
+        ops_anchor: list[tuple[str, object]] = []
+
+        class OutboxlessCursor:
+            def __init__(self):
+                self.step = 0
+                self.rowcount = 0
+
+            def execute(self, sql, params=None):
+                ops_anchor.append((sql, params))
+                self.step += 1
+                head = sql.lstrip().upper()
+                if head.startswith("UPDATE"):
+                    self.rowcount = 0
+                elif head.startswith("INSERT"):
+                    self.rowcount = 1
+                else:
+                    self.rowcount = 1
+
+            def fetchone(self):
+                if self.step == 1:
+                    return (T_CAMPUS_A,)
+                if self.step == 2:
+                    # (queued_cnt, other_cnt, max_upd, min_crt)
+                    return (80, 0, NOW - timedelta(hours=10), NOW - timedelta(hours=10))
+                # Existing outbox check -> None (no outbox row exists)
+                return None
+
+        stamp_notice_thaw(
+            OutboxlessCursor(),
+            tenant_id=T_CAMPUS_A,
+            notice_id=nid,
+            thawed_at=NOW,
+        )
+        inserts = [(sql, p) for sql, p in ops_anchor
+                   if sql.lstrip().upper().startswith("INSERT")]
+        self.assertEqual(len(inserts), 1,
+                         "outbox-less queued notice must anchor a durable executed outbox row")
+        ins_sql, ins_params = inserts[0]
+        self.assertIn("spine.outbox", ins_sql)
+        self.assertIn("'executed'", ins_sql)
+        import json
+        payload = json.loads(ins_params["payload"])
+        self.assertEqual(payload["notice_id"], nid)
+        self.assertEqual(payload["thaw_at"], NOW.isoformat())
+        self.assertIn("thaw_fp", payload)
+
+        # (b) Outbox exists in state='pending' -> fail closed with EpochStale!
+        class PendingOutboxCursor:
+            def __init__(self):
+                self.step = 0
+                self.rowcount = 0
+
+            def execute(self, sql, params=None):
+                self.step += 1
+                if sql.lstrip().upper().startswith("UPDATE"):
+                    self.rowcount = 0
+
+            def fetchone(self):
+                if self.step == 1:
+                    return (T_CAMPUS_A,)
+                if self.step == 2:
+                    return (80, 0, NOW - timedelta(hours=1), NOW - timedelta(hours=1))
+                return ("pending", None)
+
+        with self.assertRaises(EpochStale):
+            stamp_notice_thaw(
+                PendingOutboxCursor(),
+                tenant_id=T_CAMPUS_A,
+                notice_id=nid,
+                thawed_at=NOW,
+            )
+
+        # (c) Zero queued rows -> no UPDATE or INSERT
+        ops_empty: list[str] = []
+
+        class NoQueuedCursor:
+            def __init__(self):
+                self.step = 0
+                self.rowcount = 0
+
+            def execute(self, sql, params=None):
+                ops_empty.append(sql)
+                self.step += 1
+
+            def fetchone(self):
+                if self.step == 1:
+                    return (T_CAMPUS_A,)
+                return (0, 10, NOW - timedelta(hours=1), NOW - timedelta(hours=1))
+
+        stamp_notice_thaw(
+            NoQueuedCursor(),
+            tenant_id=T_CAMPUS_A,
+            notice_id=nid,
+            thawed_at=NOW,
+        )
+        writes = [s for s in ops_empty
+                  if s.lstrip().upper().startswith(("UPDATE", "INSERT"))]
+        self.assertEqual(writes, [])
+
+    def test_f3_thaw_lease_is_short_bounded_and_never_refreshes_on_zero_progress(self):
+        # F3: THAW_LEASE_SECONDS is a short lease (120s), Source 1 gates thaw_at
+        # on thaw_cutoff + EXISTS(queued), and stamp_notice_thaw never refreshes
+        # thaw_at when delivery progress fingerprint (thaw_fp) is unchanged.
+        from packages.spine.notify.aggregate_cap import THAW_LEASE_SECONDS
+
+        self.assertEqual(THAW_LEASE_SECONDS, 120)
+
+        # Repeat beat with unchanged thaw_fp -> UPDATE matches 0, returns cleanly
+        # without inserting or refreshing thaw_at.
+        nid = "550e8400-e29b-41d4-a716-4466554400f3"
+        upd_ts = NOW - timedelta(hours=30)
+        expected_fp = f"100:0:{upd_ts.isoformat()}"
+        ops_repeat: list[tuple[str, object]] = []
+
+        class UnchangedFpCursor:
+            def __init__(self):
+                self.step = 0
+                self.rowcount = 0
+
+            def execute(self, sql, params=None):
+                ops_repeat.append((sql, params))
+                self.step += 1
+                if sql.lstrip().upper().startswith("UPDATE"):
+                    self.rowcount = 0
+
+            def fetchone(self):
+                if self.step == 1:
+                    return (T_CAMPUS_A,)
+                if self.step == 2:
+                    return (100, 0, upd_ts, upd_ts)
+                # Existing executed row already carries identical thaw_fp
+                return ("executed", expected_fp)
+
+        stamp_notice_thaw(
+            UnchangedFpCursor(),
+            tenant_id=T_CAMPUS_A,
+            notice_id=nid,
+            thawed_at=NOW,
+        )
+        inserts = [s for s, _ in ops_repeat if s.lstrip().upper().startswith("INSERT")]
+        self.assertEqual(inserts, [])
+        updates = [(s, p) for s, p in ops_repeat if s.lstrip().upper().startswith("UPDATE")]
+        self.assertEqual(len(updates), 1)
+        self.assertIn("thaw_fp", updates[0][0])
+        self.assertIn("IS DISTINCT FROM", updates[0][0])
+
+        # Source 1 SQL must gate thaw_at on thaw_cutoff (120s) + EXISTS(queued).
+        queries: list[tuple[str, object]] = []
+
+        class SourceInspectCursor:
+            def __init__(self):
+                self.idx = 0
+
+            def execute(self, sql, params=None):
+                queries.append((sql, params))
+                self.idx += 1
+
+            def fetchone(self):
+                if self.idx == 1:
+                    return (T_CAMPUS_A,)
+                if self.idx == 2:
+                    return None
+                if self.idx == 3:
+                    return (None, "dean-rivera", {}, 0, [])
+                return (T_CAMPUS_A,)
+
+            def fetchall(self):
+                return []
+
+        check_windowed_aggregate_cap(
+            SourceInspectCursor(),
+            tenant_id=T_CAMPUS_A,
+            notice_id=nid,
+            cap=150,
+            window_seconds=3600,
+            window_clock=NOW,
+        )
+        src1 = [(s, p) for s, p in queries if "FROM spine.outbox o" in s and "o.state IN ('executed', 'acknowledged')" in s]
+        self.assertEqual(len(src1), 1)
+        src1_sql, src1_params = src1[0]
+        self.assertIn("thaw_cutoff", src1_sql)
+        self.assertIn("d.state = 'queued'", src1_sql)
+        self.assertEqual(src1_params["thaw_cutoff"], NOW - timedelta(seconds=120))
+
+    def test_f4_resolve_notice_recipients_counts_only_counted_projections_post_mint(self):
+        # F4: Once delivery_projections exist for a notice, _resolve_notice_recipients
+        # must count ONLY counted states and never union traces or pad with recipient_count.
+        from packages.spine.notify.aggregate_cap import _resolve_notice_recipients
+
+        nid = "550e8400-e29b-41d4-a716-4466554400f4"
+        fake_trace = [{"reason_refs": ["550e8400-e29b-41d4-a716-4466554400aa"]}]
+
+        # Case 1: All 100 projections are endpoint_suppressed (counted=False) -> 0!
+        queries_sup: list[str] = []
+
+        class AllSuppressedCursor:
+            def execute(self, sql, params=None):
+                queries_sup.append(sql)
+
+            def fetchone(self):
+                return (T_CAMPUS_A,)
+
+            def fetchall(self):
+                return [(f"sup-{i:03d}", False) for i in range(100)]
+
+        got_sup = _resolve_notice_recipients(
+            AllSuppressedCursor(),
+            tenant_id=T_CAMPUS_A,
+            notice_id=nid,
+            recipient_count=100,
+            traces=fake_trace,
+        )
+        self.assertEqual(got_sup, ())
+        self.assertFalse(any("spine.memberships" in q for q in queries_sup))
+
+        # Case 2: Mixed 60 counted + 40 suppressed -> strictly 60!
+        class MixedCursor:
+            def execute(self, sql, params=None):
+                pass
+
+            def fetchone(self):
+                return (T_CAMPUS_A,)
+
+            def fetchall(self):
+                return (
+                    [(f"ok-{i:03d}", True) for i in range(60)]
+                    + [(f"sup-{i:03d}", False) for i in range(40)]
+                )
+
+        got_mix = _resolve_notice_recipients(
+            MixedCursor(),
+            tenant_id=T_CAMPUS_A,
+            notice_id=nid,
+            recipient_count=100,
+            traces=fake_trace,
+        )
+        self.assertEqual(len(got_mix), 60)
+        self.assertTrue(all(r.startswith("ok-") for r in got_mix))
+
+        # Case 3: Zero projections (pre-mint) -> falls back to traces/recipient_count!
+        class PreMintCursor:
+            def __init__(self):
+                self.calls = 0
+
+            def execute(self, sql, params=None):
+                self.calls += 1
+
+            def fetchone(self):
+                return (T_CAMPUS_A,)
+
+            def fetchall(self):
+                if self.calls == 2:
+                    return []
+                return [("mem-001",), ("mem-002",)]
+
+        got_pre = _resolve_notice_recipients(
+            PreMintCursor(),
+            tenant_id=T_CAMPUS_A,
+            notice_id=nid,
+            recipient_count=5,
+            traces=fake_trace,
+        )
+        self.assertEqual(len(got_pre), 5)
+        self.assertIn("mem-001", got_pre)
+
+    def test_f5_wire_states_exclude_passive_receipts_and_require_null_accepted_at(self):
+        # F5: Late passive DLRs (gateway_accepted/carrier_delivered/confirmed_read)
+        # must NEVER resurrect expired notices via mutable d.updated_at.
+        self.assertEqual(set(DELIVERY_WIRE_STATES), {"sending", "outcome_ambiguous"})
+        for passive in ("dispatched", "gateway_accepted", "carrier_delivered", "confirmed_read"):
+            self.assertNotIn(passive, DELIVERY_WIRE_STATES)
+
+        queries: list[tuple[str, object]] = []
+
+        class Source2Cursor:
+            def __init__(self):
+                self.idx = 0
+
+            def execute(self, sql, params=None):
+                queries.append((sql, params))
+                self.idx += 1
+
+            def fetchone(self):
+                if self.idx == 1:
+                    return (T_CAMPUS_A,)
+                if self.idx == 2:
+                    return None
+                if self.idx == 3:
+                    return (None, "dean-rivera", {}, 0, [])
+                return (T_CAMPUS_A,)
+
+            def fetchall(self):
+                return []
+
+        check_windowed_aggregate_cap(
+            Source2Cursor(),
+            tenant_id=T_CAMPUS_A,
+            notice_id="550e8400-e29b-41d4-a716-4466554400f5",
+            cap=150,
+            window_seconds=3600,
+            window_clock=NOW,
+        )
+        src2 = [(s, p) for s, p in queries
+                if "FROM spine.delivery_projections d" in s and "GROUP BY d.notice_id" in s]
+        self.assertEqual(len(src2), 1)
+        src2_sql, src2_params = src2[0]
+        self.assertIn("d.accepted_at IS NULL AND d.state = ANY(%(wire_states)s)", src2_sql)
+        self.assertEqual(set(src2_params["wire_states"]), {"sending", "outcome_ambiguous"})
+
+    def test_f6_lone_cap_drop_never_stamps_sticky_hold_and_timestamps_are_regex_guarded(self):
+        # F6(a): Lone-notice cap-drop race (prior_distinct == 0) must NOT stamp
+        # a permanent sticky hold; genuine aggregate breach (prior_distinct > 0) MUST.
+        from packages.spine.notify.aggregate_cap import (
+            _TIMESTAMPTZ_RE,
+            should_stamp_aggregate_cap_hold,
+        )
+
+        lone_drop = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=50,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("lone", 80),
+            prior_dispatches=[],
+        )
+        self.assertFalse(lone_drop.allowed)
+        self.assertEqual(lone_drop.prior_distinct, 0)
+        self.assertEqual(lone_drop.combined_distinct, 80)
+        self.assertFalse(should_stamp_aggregate_cap_hold(lone_drop))
+
+        genuine_breach = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("breach-b", 80),
+            prior_dispatches=[
+                PriorDispatch(
+                    tenant_id=T_CAMPUS_A,
+                    notice_id="n-breach-a",
+                    dispatched_at=NOW - timedelta(minutes=2),
+                    recipients=_people("breach-a", 80),
+                )
+            ],
+        )
+        self.assertFalse(genuine_breach.allowed)
+        self.assertTrue(should_stamp_aggregate_cap_hold(genuine_breach))
+
+        # F6(b): Strict ISO-8601 timestamptz guard prevents InvalidDatetimeFormat
+        # / DatetimeFieldOverflow on malformed payload timestamps.
+        valid_ts = (
+            "2026-08-06T14:00:00+00:00",
+            "2026-08-06T14:00:00.123456+00:00",
+            "2026-08-06T14:00:00Z",
+            "2026-08-06 14:00:00-04:00",
+            "2028-02-29T23:59:59+00:00",
+            "2000-02-29T00:00:00Z",
+        )
+        for ts in valid_ts:
+            with self.subTest(valid_ts=ts):
+                self.assertIsNotNone(_TIMESTAMPTZ_RE.fullmatch(ts))
+
+        invalid_ts = (
+            "",
+            "not-a-timestamp",
+            "2026-08-06",
+            "2026-08-06T14:00:00",
+            "2026-13-01T00:00:00Z",
+            "2026-02-29T00:00:00Z",
+            "2026-02-30T00:00:00Z",
+            "1900-02-29T00:00:00Z",
+            "0000-01-01T00:00:00Z",
+            "2026-04-31T00:00:00Z",
+            "2026-08-06T25:00:00Z",
+            "2026-08-06T14:60:00Z",
+        )
+        for ts in invalid_ts:
+            with self.subTest(invalid_ts=ts):
+                self.assertIsNone(_TIMESTAMPTZ_RE.fullmatch(ts))
+
+        # Source 1 SQL must wrap BOTH dispatched_at and thaw_at in CASE WHEN ... ~ ...
+        queries: list[str] = []
+
+        class GuardCursor:
+            def __init__(self):
+                self.idx = 0
+
+            def execute(self, sql, params=None):
+                queries.append(sql)
+                self.idx += 1
+
+            def fetchone(self):
+                if self.idx == 1:
+                    return (T_CAMPUS_A,)
+                if self.idx == 2:
+                    return None
+                if self.idx == 3:
+                    return (None, "dean-rivera", {}, 0, [])
+                return (T_CAMPUS_A,)
+
+            def fetchall(self):
+                return []
+
+        check_windowed_aggregate_cap(
+            GuardCursor(),
+            tenant_id=T_CAMPUS_A,
+            notice_id="550e8400-e29b-41d4-a716-4466554400f6",
+            cap=150,
+            window_seconds=3600,
+            window_clock=NOW,
+        )
+        src1 = [s for s in queries if "FROM spine.outbox o" in s and "o.state IN ('executed', 'acknowledged')" in s]
+        self.assertEqual(len(src1), 1)
+        self.assertIn("CASE WHEN (o.payload_ref->>'dispatched_at') ~", src1[0])
+        self.assertIn("CASE WHEN (o.payload_ref->>'thaw_at') ~", src1[0])
+
+    def test_f3_unsendable_notice_is_detected_before_stamping_thaw(self):
+        from packages.spine.notify.compose import artifact_hash
+        from packages.spine.notify.dispatch import _is_notice_sendable_for_thaw
+
+        class SnapCursor:
+            def __init__(self, snap_row):
+                self.snap_row = snap_row
+
+            def execute(self, sql, params=None):
+                pass
+
+            def fetchone(self):
+                return self.snap_row
+
+        own = ("v1", "tmpl-1", {"hall": "Cedar"}, "Stay clear")
+        valid_art = {
+            "recipient_count": 100,
+            "criteria_version": "v1",
+            "snapshot_id": "550e8400-e29b-41d4-a716-4466554400cc",
+            "criteria_trace": [],
+            "sample": [],
+            "sample_suppressed": False,
+            "k_threshold": 5,
+            "template_release": own[0],
+            "template_id": own[1],
+            "template_slots": own[2],
+            "instruction": own[3],
+            "rendered_body": "Cedar Hall advisory",
+            "link_rule": "per-person-token",
+        }
+        good_hash = artifact_hash(valid_art)
+
+        # Valid signed words + valid snapshot with reason_refs -> True
+        self.assertTrue(
+            _is_notice_sendable_for_thaw(
+                SnapCursor(([{"reason_refs": ["ref-1"]}],)),
+                tenant_id=T_CAMPUS_A,
+                artifact=valid_art,
+                rendering_hash=good_hash,
+                own_content=own,
+            )
+        )
+        # Legacy wordless artifact -> False (never stamps thaw_at)
+        legacy_art = {k: v for k, v in valid_art.items() if k != "rendered_body"}
+        self.assertFalse(
+            _is_notice_sendable_for_thaw(
+                SnapCursor(([{"reason_refs": ["ref-1"]}],)),
+                tenant_id=T_CAMPUS_A,
+                artifact=legacy_art,
+                rendering_hash=good_hash,
+                own_content=own,
+            )
+        )
+        # Broken rendering hash -> False
+        self.assertFalse(
+            _is_notice_sendable_for_thaw(
+                SnapCursor(([{"reason_refs": ["ref-1"]}],)),
+                tenant_id=T_CAMPUS_A,
+                artifact=valid_art,
+                rendering_hash=b"\x00" * 32,
+                own_content=own,
+            )
+        )
+        # Foreign seal (mismatched own_content) -> False
+        self.assertFalse(
+            _is_notice_sendable_for_thaw(
+                SnapCursor(([{"reason_refs": ["ref-1"]}],)),
+                tenant_id=T_CAMPUS_A,
+                artifact=valid_art,
+                rendering_hash=good_hash,
+                own_content=("v1", "tmpl-other", {"hall": "Cedar"}, "Stay clear"),
+            )
+        )
+        # Missing snapshot -> False
+        self.assertFalse(
+            _is_notice_sendable_for_thaw(
+                SnapCursor(None),
+                tenant_id=T_CAMPUS_A,
+                artifact=valid_art,
+                rendering_hash=good_hash,
+                own_content=own,
+            )
+        )
+        # Empty reason_refs -> False
+        self.assertFalse(
+            _is_notice_sendable_for_thaw(
+                SnapCursor(([{"reason_refs": []}],)),
+                tenant_id=T_CAMPUS_A,
+                artifact=valid_art,
+                rendering_hash=good_hash,
+                own_content=own,
+            )
+        )
 
 
 if __name__ == "__main__":
