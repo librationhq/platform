@@ -58,14 +58,30 @@ def _canonical_person(reporter_ref: str | None) -> str:
     return reporter_ref or "anonymous"
 
 
-def _sql_filters_blank_content(sql: str) -> bool:
-    norm = _norm_sql(sql).lower()
-    return (
-        "btrim(r.content_text) <> ''" in norm
-        or "btrim(r.content_text) != ''" in norm
-        or "r.content_text <> ''" in norm
-        or "r.content_text != ''" in norm
-    )
+def _sql_content_filter_mode(sql: str) -> str:
+    """Distinguish PG POSIX regex `~ '\\S'` from 1-arg `btrim(...)` (ASCII space only)."""
+    norm = _norm_sql(sql)
+    low = norm.lower()
+    if "r.content_text ~ '\\s'" in low or "content_text ~ '\\s'" in low:
+        return "regex"
+    if "btrim(r.content_text) <> ''" in low or "btrim(r.content_text) != ''" in low:
+        return "btrim_ascii_space"
+    if "r.content_text <> ''" in low or "r.content_text != ''" in low:
+        return "non_empty"
+    return "none"
+
+
+def _passes_content_filter(text: str | None, mode: str) -> bool:
+    val = text or ""
+    if mode == "regex":
+        return bool(re.search(r"\S", val))
+    if mode == "btrim_ascii_space":
+        # PostgreSQL 1-arg btrim() strips ONLY ASCII space 0x20, leaving
+        # \n, \t, \r, \u00a0 untouched.
+        return val.strip(" ") != ""
+    if mode == "non_empty":
+        return val != ""
+    return True
 
 
 def _sql_filters_shredded_report_dek(sql: str) -> bool:
@@ -107,6 +123,10 @@ class _InMemorySpineConn:
         self.ai_prose: list[dict] = []
         self.staged_events: list[dict] = []
         self.executed: list[tuple[str, tuple]] = []
+        # Optional simulated concurrent shred_envelope holding FOR UPDATE:
+        # maps (tenant_id, person_ref, card_id) -> shredded_at timestamp that
+        # commits when a reader blocks on FOR SHARE of the live DEK row.
+        self.inflight_shreds: dict[tuple[str, str, str], datetime] = {}
 
     def transaction(self):
         return _FakeTransaction()
@@ -141,7 +161,7 @@ class _InMemoryCursor:
         # worker._pending_cards query
         if "from spine.cards c" in low and "join spine.reports r" in low:
             tenant_id, limit = params
-            filter_blank = _sql_filters_blank_content(sql)
+            content_mode = _sql_content_filter_mode(sql)
             filter_shred = _sql_filters_shredded_report_dek(sql)
             grouped: dict[tuple[datetime, str], list[dict]] = {}
             for card in self._conn.cards:
@@ -154,7 +174,7 @@ class _InMemoryCursor:
                         continue
                     if rep["card_id"] != card["card_id"]:
                         continue
-                    if filter_blank and not (rep["content_text"] or "").strip():
+                    if not _passes_content_filter(rep["content_text"], content_mode):
                         continue
                     if filter_shred and self._has_shredded_dek(
                         tenant_id=rep["tenant_id"],
@@ -178,13 +198,13 @@ class _InMemoryCursor:
         # prompts._reports query
         if "from spine.reports" in low and "content_text" in low:
             tenant_id, card_id = params
-            filter_blank = _sql_filters_blank_content(sql)
+            content_mode = _sql_content_filter_mode(sql)
             filter_shred = _sql_filters_shredded_report_dek(sql)
             matched = []
             for rep in self._conn.reports:
                 if rep["tenant_id"] != tenant_id or rep["card_id"] != card_id:
                     continue
-                if filter_blank and not (rep["content_text"] or "").strip():
+                if not _passes_content_filter(rep["content_text"], content_mode):
                     continue
                 if filter_shred and self._has_shredded_dek(
                     tenant_id=rep["tenant_id"],
@@ -221,20 +241,42 @@ class _InMemoryCursor:
             return
 
         # runs._slice_already_shredded query
-        if "from spine.dek_registry" in low and "shredded_at is not null" in low:
+        if "from spine.dek_registry" in low:
             tenant_id, person_ref, card_id = params
             classes = tuple(
                 c
                 for c in ("ai_prose", "report_content")
                 if f"'{c}'" in low
             )
-            hit = self._has_shredded_dek(
-                tenant_id=tenant_id,
-                card_id=card_id,
-                person_ref=person_ref,
-                classes=classes,
-            )
-            self._rows = [(1,)] if hit else []
+            locks_for_share = "for share" in low
+            filters_shredded_in_where = "shredded_at is not null" in low
+
+            matching = [
+                d
+                for d in self._conn.deks
+                if d["tenant_id"] == tenant_id
+                and d["card_id"] == card_id
+                and d["person_ref"] == person_ref
+                and d["data_class"] in classes
+            ]
+            # Under PG READ COMMITTED, only a FOR SHARE lock that visits the
+            # live (shredded_at IS NULL) row waits for an in-flight FOR UPDATE
+            # shred_envelope to commit and re-reads the committed shredded_at.
+            if locks_for_share and not filters_shredded_in_where and matching:
+                inflight = self._conn.inflight_shreds.pop(
+                    (tenant_id, person_ref, card_id), None
+                )
+                if inflight is not None:
+                    for d in matching:
+                        d["shredded_at"] = inflight
+
+            if filters_shredded_in_where:
+                matching = [d for d in matching if d["shredded_at"] is not None]
+
+            if low.startswith("select shredded_at from spine.dek_registry"):
+                self._rows = [(d["shredded_at"],) for d in matching]
+            else:
+                self._rows = [(1,) for _ in matching]
             return
 
         # runs.record_step INSERTs
@@ -644,6 +686,32 @@ class PromptsShredFilterContract(unittest.TestCase):
             )
         self.assertIn(card_id, str(raised.exception))
 
+    def test_prompts_sql_uses_regex_non_whitespace_not_ascii_only_btrim(self):
+        """P1 PG btrim contract: SQL in prompts._reports must reject newline/tab
+        whitespace via `~ '\\S'`, matching Python str.strip()."""
+        conn = _InMemorySpineConn(session_tenant=TENANT_A)
+        card_id = str(uuid.uuid4())
+        conn.reports.append(
+            {
+                "tenant_id": TENANT_A,
+                "card_id": card_id,
+                "report_id": str(uuid.uuid4()),
+                "reporter_ref": PERSON_A,
+                "content_text": "\t\n  \r",
+                "received_at": FIXED_TIME,
+                "source_channel": "member_web",
+                "verification_tier": "authenticated_member",
+            }
+        )
+        self.assertEqual(P._reports(conn, card_id), [])
+        report_queries = [
+            _norm_sql(sql).lower()
+            for sql, _params in conn.executed
+            if "from spine.reports" in sql.lower()
+        ]
+        self.assertEqual(len(report_queries), 1)
+        self.assertEqual(_sql_content_filter_mode(report_queries[0]), "regex")
+
 
 class RunsPostErasureDekContract(unittest.TestCase):
     """Seam 3: _slice_already_shredded & record_step refuse new ai_prose DEK."""
@@ -790,6 +858,85 @@ class RunsPostErasureDekContract(unittest.TestCase):
         self.assertEqual(minted[0]["data_class"], "ai_prose")
         self.assertEqual(len(conn.ai_prose), 1)
         self.assertIn("_prose_commitment", conn.ai_runs[-1]["output"])
+
+    def test_slice_already_shredded_locks_for_share_against_concurrent_shred(self):
+        """P0 MVCC race contract: _slice_already_shredded must lock slice rows
+        FOR SHARE without filtering shredded_at IS NOT NULL in SQL, so a
+        concurrent shred_envelope holding FOR UPDATE forces record_step to wait
+        and observe the committed shredded_at instead of minting an unshredded
+        ai_prose DEK."""
+        conn = _InMemorySpineConn(session_tenant=TENANT_A)
+        card_id = str(uuid.uuid4())
+        rep_a = str(uuid.uuid4())
+        conn.reports.append(
+            {
+                "tenant_id": TENANT_A,
+                "card_id": card_id,
+                "report_id": rep_a,
+                "reporter_ref": PERSON_A,
+                "content_text": "Stairwell smoke detector chirping.",
+                "received_at": FIXED_TIME,
+                "source_channel": "member_web",
+                "verification_tier": "authenticated_member",
+            }
+        )
+        # Live report_content DEK currently being shredded in-flight (FOR UPDATE
+        # held by another tx, not yet committed).
+        conn.deks.append(
+            {
+                "tenant_id": TENANT_A,
+                "card_id": card_id,
+                "person_ref": PERSON_A,
+                "data_class": "report_content",
+                "shredded_at": None,
+            }
+        )
+        conn.inflight_shreds[(TENANT_A, PERSON_A, card_id)] = LATER_TIME
+
+        minted = []
+
+        def fake_ensure_envelope(*args, **kwargs):
+            minted.append(kwargs)
+            return str(uuid.uuid4()), b"\x22" * 32
+
+        claim = C.U1Relevance(
+            rationale="paraphrase racing an in-flight shred_envelope",
+            confidence=0.91,
+            campus_relevant=True,
+            emergency_like=False,
+            person_implicating=False,
+        )
+
+        with mock.patch.object(R, "ensure_envelope", side_effect=fake_ensure_envelope):
+            R.record_step(
+                conn,
+                tenant_id=TENANT_A,
+                card_id=card_id,
+                step="u1",
+                model_id="m-fictional",
+                model_version="v1",
+                prompt="prompt-race",
+                input_refs=[f"report:{rep_a}"],
+                source_refs=[f"report:{rep_a}"],
+                response=claim,
+            )
+
+        dek_queries = [
+            _norm_sql(sql).lower()
+            for sql, _params in conn.executed
+            if "from spine.dek_registry" in sql.lower()
+        ]
+        self.assertEqual(len(dek_queries), 1)
+        self.assertIn("for share", dek_queries[0])
+        self.assertNotIn("shredded_at is not null", dek_queries[0])
+        self.assertEqual(
+            minted,
+            [],
+            "record_step did not block on FOR SHARE against in-flight "
+            "shred_envelope and minted a surviving unshredded ai_prose DEK",
+        )
+        self.assertEqual(conn.ai_prose, [])
+        self.assertNotIn("_prose_commitment", conn.ai_runs[-1]["output"])
 
 
 if __name__ == "__main__":

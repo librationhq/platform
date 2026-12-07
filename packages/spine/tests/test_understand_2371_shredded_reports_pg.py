@@ -17,6 +17,8 @@ from datetime import datetime, timezone
 import json
 import pathlib
 import sys
+import threading
+import time
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -330,6 +332,221 @@ class ShreddedReportsUnderstandLivePg(unittest.TestCase):
         self.assertEqual(calls, [], "erased card triggered a metered LLM call")
         self.assertEqual(summary["understood"], 0)
         self.assertEqual(summary["failures"], [])
+
+    def test_whitespace_only_newlines_and_tabs_excluded_standalone_and_mixed(self):
+        """PG 1-arg btrim() trims only ASCII space 0x20 and leaves \\n/\\t
+        untouched. Using `r.content_text ~ '\\S'` excludes newline/tab-only
+        reports identically across worker._pending_cards and prompts._reports."""
+        nl_card, _nl_rep, _nl_dek = self._intake_and_dek(
+            reporter_ref=PERSON_A,
+            content_text="   \n  ",
+        )
+        tab_card, _tab_rep, _tab_dek = self._intake_and_dek(
+            reporter_ref=PERSON_B,
+            content_text="\t\r\n",
+        )
+        mixed_card, _ws_rep, _ws_dek = self._intake_and_dek(
+            reporter_ref=PERSON_A,
+            content_text="\t\n",
+        )
+        live_rep, _live_dek = self._attach_report(
+            card_id=mixed_card,
+            reporter_ref=PERSON_B,
+            content_text="North corridor exit sign is dark.",
+        )
+
+        pending = dict(worker._pending_cards(self.conn, tenant_id=T1, limit=1000))
+        self.assertNotIn(nl_card, pending, "newline-only card selected by _pending_cards")
+        self.assertNotIn(tab_card, pending, "tab-only card selected by _pending_cards")
+        self.assertEqual(
+            pending.get(mixed_card),
+            [report_ref(live_rep)],
+            "mixed card must exclude tab/newline-only report from input_refs",
+        )
+
+        for blank_card in (nl_card, tab_card):
+            self.assertEqual(P._reports(self.conn, blank_card), [])
+            with self.assertRaises(ValueError):
+                P.prompts_for(
+                    self.conn,
+                    blank_card,
+                    "u1",
+                    {},
+                    taxonomy_release="issue-taxonomy/v0",
+                    graph_release=None,
+                )
+
+        blocks = P._reports(self.conn, mixed_card)
+        self.assertEqual(len(blocks), 1)
+        self.assertIn("North corridor exit sign is dark.", blocks[0])
+        self.assertNotIn('"""\n  \n  """', blocks[0])
+
+    def test_concurrent_shred_envelope_and_record_step_serialized_by_for_share(self):
+        """P0 MVCC race witness under spine_app + FORCE RLS:
+        Conn A locks the report_content DEK row FOR UPDATE and marks it shredded
+        (uncommitted); Thread B runs record_step() -> blocks on FOR SHARE ->
+        Conn A commits -> Thread B unblocks, observes shredded_at IS NOT NULL,
+        withholds prose, and mints 0 ai_prose DEKs / 0 spine.ai_prose rows."""
+        race_card, race_rep, race_dek = self._intake_and_dek(
+            reporter_ref=PERSON_A,
+            content_text="East wing stair rail is loose.",
+        )
+
+        conn_shred = psycopg.connect(
+            make_conninfo(db_util.DSN, options="-c role=spine_app"),
+            autocommit=True,
+        )
+        self.addCleanup(conn_shred.close)
+        conn_step = psycopg.connect(
+            make_conninfo(db_util.DSN, options="-c role=spine_app"),
+            autocommit=True,
+        )
+        self.addCleanup(conn_step.close)
+        conn_obs = psycopg.connect(
+            make_conninfo(db_util.DSN, options="-c role=spine_app"),
+            autocommit=True,
+        )
+        self.addCleanup(conn_obs.close)
+
+        for c in (conn_shred, conn_step, conn_obs):
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+        step_pid = conn_step.info.backend_pid
+        claim = C.U1Relevance(
+            rationale="paraphrase racing concurrent shred_envelope commit",
+            confidence=0.90,
+            campus_relevant=True,
+            emergency_like=False,
+            person_implicating=False,
+        )
+
+        done_evt = threading.Event()
+        result: dict[str, object] = {}
+
+        def run_record_step():
+            try:
+                run_id, _out = record_step(
+                    conn_step,
+                    tenant_id=T1,
+                    card_id=race_card,
+                    step="u1",
+                    model_id="m-fictional",
+                    model_version="v1",
+                    prompt="prompt-concurrent-race",
+                    input_refs=[report_ref(race_rep)],
+                    source_refs=[report_ref(race_rep)],
+                    response=claim,
+                )
+                result["run_id"] = run_id
+            except BaseException as exc:  # noqa: BLE001
+                result["exc"] = exc
+            finally:
+                done_evt.set()
+
+        thread_b = threading.Thread(target=run_record_step, daemon=True)
+        blocked_on_lock = False
+        finished_while_held = False
+
+        try:
+            with conn_shred.transaction():
+                with conn_shred.cursor() as cur:
+                    # Exact lock + scrub + shred sequence of shred_envelope.
+                    cur.execute(
+                        "SELECT person_ref, card_id FROM spine.dek_registry "
+                        "WHERE tenant_id = %s AND dek_id = %s::uuid FOR UPDATE",
+                        (T1, race_dek),
+                    )
+                    cur.execute(
+                        "UPDATE spine.reports SET content_text = '' "
+                        "WHERE tenant_id = %s AND card_id = %s::uuid "
+                        "AND reporter_ref = %s",
+                        (T1, race_card, PERSON_A),
+                    )
+                    cur.execute(
+                        "UPDATE spine.dek_registry SET wrapped_dek = %s, "
+                        "shredded_at = now() "
+                        "WHERE tenant_id = %s AND dek_id = %s::uuid",
+                        (b"", T1, race_dek),
+                    )
+
+                thread_b.start()
+
+                deadline = time.monotonic() + 5.0
+                while time.monotonic() < deadline:
+                    if done_evt.is_set():
+                        finished_while_held = True
+                        break
+                    with conn_obs.cursor() as cur:
+                        cur.execute(
+                            "SELECT EXISTS ("
+                            "  SELECT 1 FROM pg_locks "
+                            "  WHERE pid = %s AND NOT granted"
+                            ")",
+                            (step_pid,),
+                        )
+                        if cur.fetchone()[0]:
+                            blocked_on_lock = True
+                            break
+                    done_evt.wait(0.02)
+                # Exiting this block commits conn_shred, releasing FOR UPDATE.
+        finally:
+            if thread_b.is_alive():
+                thread_b.join(timeout=10.0)
+
+        self.assertFalse(
+            thread_b.is_alive(),
+            "record_step thread did not finish after shred_envelope committed",
+        )
+        self.assertNotIn(
+            "exc",
+            result,
+            f"record_step raised unexpectedly: {result.get('exc')!r}",
+        )
+        self.assertFalse(
+            finished_while_held,
+            "record_step finished BEFORE concurrent shred_envelope committed "
+            "(MVCC race: unlocked SELECT bypassed FOR UPDATE)",
+        )
+        self.assertTrue(
+            blocked_on_lock,
+            "record_step did not block on FOR SHARE of spine.dek_registry "
+            "while shred_envelope held FOR UPDATE",
+        )
+
+        ai_prose_deks = self._q(
+            "SELECT count(*) FROM spine.dek_registry "
+            "WHERE tenant_id = %s AND card_id = %s::uuid "
+            "AND data_class = 'ai_prose'",
+            T1,
+            race_card,
+        )[0][0]
+        self.assertEqual(
+            ai_prose_deks,
+            0,
+            "concurrent record_step minted an unshredded ai_prose DEK that "
+            "survived shred_envelope commit",
+        )
+        prose_rows = self._q(
+            "SELECT count(*) FROM spine.ai_prose "
+            "WHERE tenant_id = %s AND card_id = %s::uuid",
+            T1,
+            race_card,
+        )[0][0]
+        self.assertEqual(
+            prose_rows,
+            0,
+            "concurrent record_step stored plaintext spine.ai_prose after "
+            "shred_envelope committed",
+        )
+        out = self._q(
+            "SELECT output FROM spine.ai_runs "
+            "WHERE tenant_id = %s AND run_id = %s::uuid",
+            T1,
+            result["run_id"],
+        )[0][0]
+        self.assertNotIn("_prose_commitment", out)
+        self.assertIn("rationale", out.get("_prose_withheld", []))
 
 
 if __name__ == "__main__":

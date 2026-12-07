@@ -757,7 +757,7 @@ def _reports(conn, card_id: str) -> list[str]:
             "SELECT r.received_at, r.source_channel, r.verification_tier, "
             "r.content_text FROM spine.reports r "
             "WHERE r.tenant_id = %s AND r.card_id = %s "
-            "  AND btrim(r.content_text) <> '' "
+            r"  AND r.content_text ~ '\S' "
             "  AND NOT EXISTS ("
             "    SELECT 1 FROM spine.dek_registry d "
             "    WHERE d.tenant_id = r.tenant_id "

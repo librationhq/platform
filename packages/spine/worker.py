@@ -499,7 +499,7 @@ def _pending_cards(conn, *, tenant_id: str, limit: int) -> list[tuple]:
             # LLM calls on blank input or seal empty-input classifications.
             # Matches envelope._CONTENT_OF_CLASS's sentinel law for both
             # named reporters and NULL/empty/literal 'anonymous'.
-            "  AND btrim(r.content_text) <> '' "
+            r"  AND r.content_text ~ '\S' "
             "  AND NOT EXISTS ("
             "    SELECT 1 FROM spine.dek_registry d "
             "    WHERE d.tenant_id = r.tenant_id "

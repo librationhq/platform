@@ -522,25 +522,33 @@ def _slice_already_shredded(conn, tenant_id: str, person_ref: str | None,
     right on the merits where it bites: a new paraphrase is not re-stored
     under a dead envelope whose salt no longer exists.
 
-    **SCOPE (#2371): BOTH `ai_prose` AND `report_content` ON THIS SLICE.**
+    **SCOPE (#2371): BOTH `ai_prose` AND `report_content` ON THIS SLICE,
+    LOCKED `FOR SHARE` AGAINST CONCURRENT `shred_envelope`.**
     An erasure landing BEFORE the first U-step marks `report_content`
     shredded while no `ai_prose` envelope exists yet; checking only
     `ai_prose` allowed a later `record_step` to mint a brand-new
     unshredded `ai_prose` DEK after the member's erasure had already
     completed. Checking `data_class IN ('ai_prose', 'report_content')`
-    scoped by `(tenant_id, person_ref, card_id)` closes that gap while
-    keeping another person's slice on the same card untouched.
+    scoped by `(tenant_id, person_ref, card_id)` closes the sequential
+    gap, and locking the slice rows `FOR SHARE` (without filtering
+    `shredded_at IS NOT NULL` in SQL, ordered by `data_class` to match
+    `shred_envelope`'s `FOR UPDATE` order) serializes against an
+    in-flight `shred_envelope` under PostgreSQL `READ COMMITTED` so a
+    racing `record_step` waits for the shred to commit and observes
+    `shredded_at IS NOT NULL` instead of minting a surviving `ai_prose`
+    envelope. Another person's slice on the same card stays untouched.
     """
     person = person_ref or "anonymous"
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT 1 FROM spine.dek_registry WHERE tenant_id = %s "
-            "AND person_ref = %s "
+            "SELECT shredded_at FROM spine.dek_registry "
+            "WHERE tenant_id = %s AND person_ref = %s "
             "AND data_class IN ('ai_prose', 'report_content') "
-            "AND card_id = %s AND shredded_at IS NOT NULL",
+            "AND card_id = %s "
+            "ORDER BY data_class FOR SHARE",
             (tenant_id, person, card_id))
-        return cur.fetchone() is not None
+        return any(row[0] is not None for row in cur.fetchall())
 
 
 def record_step(conn, *, tenant_id: str, card_id: str, step: str,
