@@ -1158,23 +1158,27 @@ class SmsInbound486LivePg18Test(unittest.TestCase):
         barrier = threading.Barrier(2)
         results: list = [None, None]
         errors: list = []
-        tls = threading.local()
+        assigned = iter(variants)
+        assign_lock = threading.Lock()
+        seen_variants: list[str] = []
         real_environ = api.os.environ
 
-        class _ThreadLocalTenantEnv:
+        class _PerRequestTenantEnv:
             def __getitem__(self, key):
                 if key == "SPINE_TENANT_ID":
-                    return getattr(tls, "tenant_id", real_environ[key])
+                    with assign_lock:
+                        val = next(assigned)
+                        seen_variants.append(val)
+                        return val
                 return real_environ[key]
 
             def get(self, key, default=None):
                 if key == "SPINE_TENANT_ID":
-                    return getattr(tls, "tenant_id", real_environ.get(key, default))
+                    return self[key]
                 return real_environ.get(key, default)
 
         def worker(idx: int):
             try:
-                tls.tenant_id = variants[idx]
                 client = TestClient(api.app, raise_server_exceptions=False)
                 barrier.wait(timeout=10)
                 results[idx] = client.post("/webhooks/sms/inbound", json={
@@ -1183,7 +1187,7 @@ class SmsInbound486LivePg18Test(unittest.TestCase):
             except Exception as exc:  # noqa: BLE001
                 errors.append(exc)
 
-        with mock.patch.object(api.os, "environ", _ThreadLocalTenantEnv()):
+        with mock.patch.object(api.os, "environ", _PerRequestTenantEnv()):
             t1 = threading.Thread(target=worker, args=(0,))
             t2 = threading.Thread(target=worker, args=(1,))
             t1.start()
@@ -1191,6 +1195,7 @@ class SmsInbound486LivePg18Test(unittest.TestCase):
             t1.join(timeout=30)
             t2.join(timeout=30)
         self.assertEqual(errors, [])
+        self.assertEqual(sorted(seen_variants), sorted(variants))
         self.assertEqual(results[0].status_code, 200, results[0].text)
         self.assertEqual(results[1].status_code, 200, results[1].text)
         self.assertEqual(results[0].json(), results[1].json())
