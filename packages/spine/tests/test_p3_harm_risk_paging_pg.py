@@ -300,7 +300,9 @@ class HarmRiskPagingPgTest(unittest.TestCase):
         self.assertGreaterEqual(rep3["page"].get("harm_risk_resolved", 0), 1, rep3["page"])
 
         # Reopen breaker -> beat 4 opens a BRAND NEW episode and pages immediately!
-        for _ in range(4):
+        # Rolling window now holds 10 successes (BREAKER["window"] = 10), so
+        # >= 5 failures (>= 50% error_rate_to_open) are needed to reopen it.
+        for _ in range(5):
             health.record(ok=False, latency_ms=25000)
         self.assertTrue(health.is_open)
         rep4 = worker.beat(
@@ -415,14 +417,15 @@ class HarmRiskPagingPgTest(unittest.TestCase):
             )
             notice_id = str(cur.fetchone()[0])
 
-            # (c) Dead-letter surge: 2 dead-letter outbox rows + 1 failed delivery
-            for _ in range(2):
+            # (c) Dead-letter surge: 2 dead-letter outbox rows (distinct notice_ids
+            # per 0097's outbox_one_dispatch_per_notice unique index) + 1 failed delivery
+            for dl_notice_id in (notice_id, str(uuid.uuid4())):
                 cur.execute(
                     "INSERT INTO spine.outbox ("
                     "  tenant_id, side_effect_type, payload_ref, state, "
                     "  attempt_count, dead_lettered_at"
                     ") VALUES (%s, 'notice.dispatch', %s::jsonb, 'dead_letter', 5, %s)",
-                    (T1, json.dumps({"notice_id": notice_id}), now - timedelta(seconds=20)),
+                    (T1, json.dumps({"notice_id": dl_notice_id}), now - timedelta(seconds=20)),
                 )
             cur.execute(
                 "INSERT INTO spine.delivery_projections ("
