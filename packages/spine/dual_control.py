@@ -205,7 +205,7 @@ def validate_visible_reason(
     if not isinstance(reason, str):
         raise ValueError(f"{field_name} must be a non-empty string")
     _assert_no_forbidden_chars(reason, field_name=field_name)
-    if not has_visible_character(reason) or not reason.strip():
+    if not has_visible_character(reason):
         raise ValueError(f"{field_name} must contain a visible character")
     if len(reason) > max_length:
         raise ValueError(f"{field_name} exceeds maximum length ({max_length})")
