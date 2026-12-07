@@ -182,10 +182,14 @@ class NoticeRead2369ApprovablePgTest(unittest.TestCase):
                            if base in ("resolved", "resolved_pending_proof")
                            else ("closed_unverified"
                                  if base == "closed_unverified" else "none"))
+                prior_terminal = (
+                    "resolved" if base == "reopened_for_correction" else None
+                )
                 cur.execute(
-                    "UPDATE spine.cards SET base = %s, resolve = %s, protect = %s "
+                    "UPDATE spine.cards SET base = %s, resolve = %s, "
+                    "protect = %s, prior_terminal = %s "
                     "WHERE tenant_id = %s AND card_id = %s",
-                    (base, resolve, protect, tenant, card_id),
+                    (base, resolve, protect, prior_terminal, tenant, card_id),
                 )
         return card_id, notice_id
 
