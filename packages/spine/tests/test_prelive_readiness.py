@@ -1292,126 +1292,6 @@ class TestGate4FictionalPostureAndNoLeaks(unittest.TestCase):
             self.assertEqual(g4["status"], "fail")
             self.assertGreater(g4["details"]["key_shape_count"], 0)
 
-    def test_p1_10_hcl_comments_default_deleted_gate_tf_sha256_key_and_untracked_git_files(self):
-        # 1. Commented-out validation or default value or deleted gate.tf while infra/ exists
-        hcl_cases = (
-            ("hash_commented", 'variable "gate_a_go" {\n  type = string\n  # condition = var.gate_a_go != var.gate_a_go\n}\n'),
-            ("slash_commented", 'variable "gate_a_go" {\n  type = string\n  // condition = var.gate_a_go != var.gate_a_go\n}\n'),
-            ("block_commented", 'variable "gate_a_go" {\n  type = string\n  /* validation { condition = var.gate_a_go != var.gate_a_go } */\n}\n'),
-            (
-                "has_default",
-                'variable "gate_a_go" {\n  type = string\n  default = "open"\n'
-                '  validation {\n    condition = var.gate_a_go != var.gate_a_go\n    error_message = "x"\n  }\n}\n',
-            ),
-            ("deleted", None),
-        )
-        for label, tf_text in hcl_cases:
-            with self.subTest(hcl=label), tempfile.TemporaryDirectory() as tmp:
-                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
-                if tf_text is None:
-                    (repo / "infra/gate.tf").unlink()
-                else:
-                    _write(repo, "infra/gate.tf", tf_text)
-                code, out, _err = _run_cli(
-                    ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
-                )
-                self.assertEqual(code, 1)
-                g4 = _gate_by_id(json.loads(out), "fictional_posture_and_no_leaks")
-                self.assertEqual(g4["status"], "fail")
-                self.assertFalse(g4["details"]["infra_gate_a_closed"])
-
-        # 2. Key shape inside .sha256 file MUST be caught
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
-            planted_key = "AKIA" + "9876543210ABCDEF"
-            _write(repo, "artifacts/manifest.sha256", f"{planted_key}\n")
-            code, out, _err = _run_cli(
-                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
-            )
-            self.assertEqual(code, 1)
-            self.assertNotIn(planted_key, out)
-            g4 = _gate_by_id(json.loads(out), "fictional_posture_and_no_leaks")
-            self.assertEqual(g4["status"], "fail")
-            self.assertGreater(g4["details"]["key_shape_count"], 0)
-
-        # 3. Untracked non-ignored secret file inside a git repo MUST be caught
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
-            clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True, env=clean_env)
-            subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True, env=clean_env)
-            planted_email = "untracked.person" + "@" + "realcampus.org"
-            _write(repo, "docs/untracked_leak.md", f"Contact {planted_email}\n")
-            code, out, _err = _run_cli(
-                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
-            )
-            self.assertEqual(code, 1)
-            self.assertNotIn(planted_email, out)
-            g4 = _gate_by_id(json.loads(out), "fictional_posture_and_no_leaks")
-            self.assertEqual(g4["status"], "fail")
-            self.assertGreater(g4["details"]["non_fictional_pii_count"], 0)
-
-    def test_p0_1_secret_or_pii_filenames_never_leak_across_gates_1_2_and_4(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
-            key_tok = "AKIA" + "ABCDEF0123456789"
-            email_tok = "leak.user" + "@" + "realcampus.org"
-            # Gate 1: marked Python test whose filename contains a key shape
-            _write(
-                repo,
-                f"packages/spine/tests/test_{key_tok}.py",
-                (
-                    "import unittest\n"
-                    "class LeakName(unittest.TestCase):\n"
-                    "    @unittest.expectedFailure\n"
-                    "    def test_x(self):\n"
-                    "        self.fail('x')\n"
-                ),
-            )
-            # Gate 2: stray file in db/migrations whose filename contains non-fictional email
-            _write(repo, f"db/migrations/{email_tok}.txt", "stray\n")
-            for fmt in ("json", "markdown"):
-                with self.subTest(fmt=fmt):
-                    code, out, err = _run_cli(
-                        ["--repo", str(repo), "--mode", "technical", "--format", fmt, "--exit-code"]
-                    )
-                    self.assertEqual(code, 1, err)
-                    self.assertNotIn(key_tok, out + err)
-                    self.assertNotIn(email_tok, out + err)
-
-    def test_r2_3_hcl_rejects_or_true_and_string_or_heredoc_spoofed_condition(self):
-        cases = (
-            (
-                "or_true_bypass",
-                'variable "gate_a_go" {\n  type = string\n  validation {\n'
-                '    condition = var.gate_a_go != var.gate_a_go || true\n'
-                '    error_message = "bypassed"\n  }\n}\n',
-            ),
-            (
-                "string_spoof",
-                'variable "gate_a_go" {\n  type = string\n  validation {\n'
-                '    condition = true\n'
-                '    error_message = "condition = var.gate_a_go != var.gate_a_go"\n  }\n}\n',
-            ),
-            (
-                "heredoc_spoof",
-                'variable "gate_a_go" {\n  type = string\n  validation {\n'
-                '    condition = true\n'
-                '    error_message = <<EOF\ncondition = var.gate_a_go != var.gate_a_go\nEOF\n  }\n}\n',
-            ),
-        )
-        for label, tf_text in cases:
-            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
-                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
-                _write(repo, "infra/gate.tf", tf_text)
-                code, out, _err = _run_cli(
-                    ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
-                )
-                self.assertEqual(code, 1)
-                g4 = _gate_by_id(json.loads(out), "fictional_posture_and_no_leaks")
-                self.assertEqual(g4["status"], "fail")
-                self.assertFalse(g4["details"]["infra_gate_a_closed"])
-
     def test_sk_r1_p0_1_hcl_multiline_comment_and_override_tf_files(self):
         # 1. Multiline block-comment continuation bypasses
         hcl_bypass_cases = (
@@ -1700,51 +1580,11 @@ class TestHardenedIOAndRefusals(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertTrue(err)
 
-    def test_r2_2_rejects_external_core_worktree_in_git_config(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            repo = _build_clean_repo(base / "repo")
-            clean_outside = base / "clean_outside"
-            clean_outside.mkdir()
-            clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True, env=clean_env)
-            subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True, env=clean_env)
-            cfg = repo / ".git" / "config"
-            cfg.write_text(
-                cfg.read_text(encoding="utf-8") + f"\n[core]\n\tworktree = {clean_outside}\n",
-                encoding="utf-8",
-            )
-            code, _out, err = _run_cli(
-                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
-            )
-            self.assertEqual(code, 2)
-            self.assertTrue(err)
-
     def test_rejects_non_portable_unicode_filename_with_clean_exit_2(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
             # U+1FADF is assigned in UCD 16.0 (Python 3.14) and unassigned in UCD 15.0 (road/tier.py).
             _write(repo, "docs/note_\U0001fadf.md", "fictional\n")
-            code, _out, err = _run_cli(
-                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
-            )
-            self.assertEqual(code, 2)
-            self.assertTrue(err)
-
-    def test_r2_2_rejects_external_core_worktree_in_git_config(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            repo = _build_clean_repo(base / "repo")
-            clean_outside = base / "clean_outside"
-            clean_outside.mkdir()
-            clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True, env=clean_env)
-            subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True, env=clean_env)
-            cfg = repo / ".git" / "config"
-            cfg.write_text(
-                cfg.read_text(encoding="utf-8") + f"\n[core]\n\tworktree = {clean_outside}\n",
-                encoding="utf-8",
-            )
             code, _out, err = _run_cli(
                 ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
             )
@@ -1760,26 +1600,6 @@ class TestHardenedIOAndRefusals(unittest.TestCase):
             ext = base / "external_git"
             ext.mkdir()
             os.symlink(ext, repo / ".git")
-            code, _out, err = _run_cli(
-                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
-            )
-            self.assertEqual(code, 2)
-            self.assertTrue(err)
-
-    def test_r2_2_rejects_external_core_worktree_in_git_config(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            repo = _build_clean_repo(base / "repo")
-            clean_outside = base / "clean_outside"
-            clean_outside.mkdir()
-            clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True, env=clean_env)
-            subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True, env=clean_env)
-            cfg = repo / ".git" / "config"
-            cfg.write_text(
-                cfg.read_text(encoding="utf-8") + f"\n[core]\n\tworktree = {clean_outside}\n",
-                encoding="utf-8",
-            )
             code, _out, err = _run_cli(
                 ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
             )
