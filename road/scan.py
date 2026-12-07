@@ -44,7 +44,7 @@ _ANSI_CSI_BODY = r"[\x30-\x3f]*+[\x20-\x2f]*+(?!\^\[\[)[\x40-\x7e]"
 # 2-byte ESC+digit/punct (`\x1b[\x30-\x3f]`), C1 equivalents, and caret `^[[`.
 _ANSI_STRUCT_PAT = (
     rf"(?:\x1b(?:\[{_ANSI_CSI_BODY}|\][^\x07\x1b\x9c\n]*+(?:\x07|\x1b\\|\x9c)"
-    rf"|[PX^_][^\x1b\x9c\n]*+(?:\x1b\\|\x9c)|[\x20-\x2d]++[\x30-\x7e]|[\x30-\x3f])"
+    rf"|[PX^_][^\x1b\x9c\n]*+(?:\x1b\\|\x9c)|[\x20-\x24\x26-\x2d]++[\x30-\x5b\x5d-\x7d]|[\x30-\x3f])"
     rf"|\x9b{_ANSI_CSI_BODY}|\x9d[^\x07\x1b\x90\x98\x9b-\x9f\n]*+(?:\x9c|\x07|\x1b\\)"
     rf"|[\x90\x98\x9e\x9f][^\x1b\x90\x98\x9b-\x9f\n]*+(?:\x9c|\x1b\\)"
     rf"|\^\[\[{_ANSI_CSI_BODY})"
@@ -66,7 +66,7 @@ _INVIS_CTRL_CLS = rf"\x00-\x08\x0b-\x1f\x7f-\x9f{_UNICODE_INVIS_CLS}"
 _PRE_ANSI_INVIS_CLS = rf"\x00-\x06\x08\x0b-\x1a\x1c-\x1f\x7f-\x8f\x91-\x97\x99\x9a{_UNICODE_INVIS_CLS}"
 _PRE_ANSI_INVIS_RE = re.compile(rf"[{_PRE_ANSI_INVIS_CLS}]++")
 _CSI_TAB_RE = re.compile(r"(?:\x1b\[|\x9b|\^\[\[)[\x20-\x3f\t]++")
-_BARE_ESC_RE = re.compile(r"\x1b(?![\x20-\x2d\x30-\x3f\[P\]X_])")
+_BARE_ESC_RE = re.compile(r"\x1b(?!(?:[\x20-\x24\x26-\x2d]++[\x30-\x5b\x5d-\x7d]|[\x30-\x3f\[P\]X_]))")
 _OSC_DCS_RE = re.compile(r"\x1b[\]PX^_]|[\x90\x98\x9d-\x9f]")
 _RAW_INVIS_RUN = re.compile(rf"(?:{_ANSI_STRUCT_PAT}|[{_INVIS_CTRL_CLS}])++")
 _STRIP_ANY = re.compile(rf"(?:{_ANSI_ESC_PAT}|[{_INVIS_CTRL_CLS}])")
@@ -76,12 +76,13 @@ _ANSI_BOUNDARY = re.compile(
     r"|[\\/][A-Za-z][\\/](?:\.[\\/]|(?i:users)(?=[\\/]|$))"
     r"|[\\/]\?\?(?=[\\/])|~|[A-Za-z]:(?:[\\/]|\.[\\/]|(?i:users)[\\/])|(?i:file:)"
     r"|%[0-9A-Fa-f]|\\[uUxN/0-7]"
-    r"|\.\.[\\/](?i:users|home|mnt|cygdrive|system|volumes|[a-z][\\/]))"
+    r"|\.\.[\\/](?:[\\/]|\.[\\/]|(?i:users|home|mnt|cygdrive|system|volumes|[a-z][\\/])))"
 )
 
 # Stage 2: RFC 3986 UTF-8 percent-encoding + unified JSON/JS/Python string escapes.
 _PCT_RE = re.compile(r"%[0-9A-Fa-f]{2}")
 _HAS_ESC_RE = re.compile(r"\\(?:[uUxN/abefnrtvE0-7])")
+_WS_ESC_RE = re.compile(r"(?:\\[nrt])++(?=[/\\~.]|[A-Za-z]:)")
 _ESC_RE = re.compile(
     r"\\(?:u([dD][89abAB][0-9A-Fa-f]{2})\\u([dD][cdefCDEF][0-9A-Fa-f]{2})"
     r"|u([0-9A-Fa-f]{4})|u\{([0-9A-Fa-f]++)\}|U([0-9A-Fa-f]{8})|x([0-9A-Fa-f]{2})"
@@ -97,19 +98,22 @@ _PSEP = r"/++(?:\./++)*+"
 _WSEP = r"[\\/]++(?:\.[\\/]++)*+"
 _USER = r"(?:\.?[\w][\w.-]*+)"
 _HOME_USER_W = rf"(?:{_PSEP}{_USER}|{_WSEP}(?![nrt](?=$|[^\w./\\-])){_USER})"
-_APFS = rf"(?i:System{_PSEP}Volumes{_PSEP}Data{_PSEP})"
-_VOLUMES = rf"(?i:Volumes{_PSEP}[^\s\"'<>|`\\/]++(?: [^\s\"'<>|`\\/]++)*+{_PSEP})"
+_APFS = rf"(?i:System{_WSEP}Volumes{_WSEP}Data{_WSEP})"
+_VOLUMES = rf"(?i:Volumes{_WSEP}[^\s\"'<>|`\\/]++(?: [^\s\"'<>|`\\/]++)*+{_WSEP})"
 _WSL_MNT = rf"(?i:(?:(?:mnt|cygdrive){_WSEP})?[a-z]{_WSEP})"
 _WSL_DISTRO = r"[^\s\"'<>|`\\/]++(?: [^\s\"'<>|`\\/]++)*+"
 _UNC_HOST = r"(?:\[[0-9A-Fa-f:.]++(?:%[A-Za-z0-9._-]++)?\]|[A-Za-z0-9._-]++(?:@(?:(?i:SSL)|\d++))*+)"
+_DAV_SHARE = rf"(?:(?i:DavWWWRoot){_WSEP})?(?:(?i:[a-z]\$){_WSEP})?"
 _HOME_SHARE = r"(?i:users\$?|home[s\$]?)"
 _FILE_SCHEME = r"(?i:(?:[a-z0-9+.-]{1,15}-)?file:)"
 _FILE_STOP = r"(?i:file:(?:[\\/]|[a-z][:|]))"
+_FILE_STOP_RE = re.compile(_FILE_STOP)
 _DRIVE_STOP = r"[A-Za-z]:(?:[\\/]|\.[\\/]|(?i:users)[\\/])"
 _DRIVE_USERS_RE = re.compile(rf"[A-Za-z]:(?:{_WSEP}|(?:\.[\\/]++)++)?(?i:users){_WSEP}{_USER}")
 _NON_FILE_URL = (
     r"(?i:(?![a-z0-9+.-]{0,15}file:)[a-z][a-z0-9+.-]{0,15}+://)"
     r"(?:[A-Za-z0-9._%+-]++(?::[A-Za-z0-9._%+-]*+)?@)?"
+    r"(?!(?i:wsl(?:\.localhost|\$)(?:[/:]|$)))"
     rf"(?:\[[0-9A-Fa-f:.]++(?:%[A-Za-z0-9._-]++)?\]|(?:(?!{_FILE_STOP})[A-Za-z0-9.-]|_(?=[A-Za-z0-9.-])(?!{_FILE_STOP}))++)(?::\d++)?"
     rf"(?:/(?!\\|{_DRIVE_STOP}|{_FILE_STOP})(?:(?!{_FILE_STOP}|{_DRIVE_STOP})[A-Za-z0-9._~%+@-])*+)*+"
 )
@@ -128,8 +132,8 @@ _FILE_URI_BODY = (
     rf"|(?i:home){_WSEP}{_USER}"
     rf"|{_TILDE_HOME}"
     rf"|(?:(?:\?{{1,2}}|\.)[\\/]++)?[A-Za-z][:|](?:{_WSEP}|(?:\.[\\/]++)++)?(?i:users){_WSEP}{_USER}"
-    rf"|(?:(?i:[a-z]\$){_WSEP})?{_HOME_SHARE}{_WSEP}{_USER}"
-    rf"|(?:(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++)?{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?{_HOME_SHARE}{_WSEP}{_USER})"
+    rf"|{_DAV_SHARE}{_HOME_SHARE}{_WSEP}{_USER}"
+    rf"|(?:(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++)?{_UNC_HOST}{_WSEP}{_DAV_SHARE}{_HOME_SHARE}{_WSEP}{_USER})"
     rf"|[A-Za-z][:|](?:{_WSEP}|(?:\.[\\/]++)++)?(?i:users){_WSEP}{_USER})"
 )
 _MACOS_RUNNER = "/".join(("", "Users", "libration-ci"))
@@ -137,11 +141,11 @@ _GHA_MACOS_RUNNER = "/".join(("", "Users", "runner"))
 _CI_WORK_PREFIX = "/".join(("", "home", "runner", "work", ""))
 _UNC_TAIL = (
     rf"(?:(?i:wsl(?:\.localhost|\$)){_WSEP}{_WSL_DISTRO}{_WSEP}(?:(?i:mnt{_WSEP}[a-z]{_WSEP})?(?i:users)|(?i:home))"
-    rf"|{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?{_HOME_SHARE}){_WSEP}{_USER}"
+    rf"|{_UNC_HOST}{_WSEP}{_DAV_SHARE}{_HOME_SHARE}){_WSEP}{_USER}"
 )
 
 PATH_START = re.compile(
-    rf"(?=[/\\~A-Za-z.])(?:(?:(?<![\w./\\~])|(?<=_)(?=[/\\~A-Za-z])|(?<=~~)(?=[/\\A-Za-z]|~(?:[^\W\d]|/))|(?<=\\)(?=~))"
+    rf"(?=[/\\~A-Za-z.])(?:(?:(?<![\w./\\~])|(?<=_)(?=[/\\~A-Za-z])|(?<=~~)(?=[/\\A-Za-z]|~(?:[^\W\d]|[/\\]))|(?<=\\)(?=~))"
     rf"(?:"
     rf"(?P<safe>(?:{_MACOS_RUNNER}|{_GHA_MACOS_RUNNER})(?=$|[\s/\"'<>|`;)&\]}}:,\\])|{_CI_WORK_PREFIX})"
     rf"|(?P<home>"
@@ -153,7 +157,7 @@ PATH_START = re.compile(
     rf"(?i:wsl(?:\.localhost|\$)){_WSEP}{_WSL_DISTRO}{_WSEP}(?:(?i:mnt{_WSEP}[a-z]{_WSEP})?(?i:users)|(?i:home)){_WSEP}{_USER}"
     rf"|(?:(?<=:)(?:(?:\\++|/{{3,}}+)(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++|\\{{2,}}+|/{{3,}}+)"
     rf"|(?<!:)(?:[\\/]++(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++|[\\/]{{2,}}+))"
-    rf"{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?{_HOME_SHARE}{_WSEP}{_USER}"
+    rf"{_UNC_HOST}{_WSEP}{_DAV_SHARE}{_HOME_SHARE}{_WSEP}{_USER}"
     rf"|[\\/]++(?:(?:\?{{1,2}}|\.)[\\/]++)?(?:(?i:GLOBALROOT){_WSEP})?"
     rf"(?:(?i:Device){_WSEP}(?:(?i:Mup|LanmanRedirector){_WSEP}{_UNC_TAIL}"
     rf"|[A-Za-z0-9._-]++{_WSEP}(?:[A-Za-z0-9._-]++{_WSEP})?{_HOME_SHARE}{_WSEP}{_USER})"
@@ -230,10 +234,10 @@ def _boundary_space(clean, offsets):
 
 
 def _peel_and_strip(seed, esc_re, run_re):
-    """Peel up to 4 layers of nested ANSI while preserving exact strip-site offsets in O(N),
+    """Peel up to 12 layers of nested ANSI while preserving exact strip-site offsets in O(N),
     then strip remaining controls/invisibles in one O(N) pass. Returns [clean, spaced, b_text]."""
     cur, marks = seed, []
-    for _ in range(4):
+    for _ in range(12):
         parts, new_marks = [], []
         pos = out_len = mi = 0
         n_marks = len(marks)
@@ -340,6 +344,8 @@ def _strip_compact(text, include_btext_canon=False):
                 add(v)
             if record_canon and bare:
                 add_canon(bare[0])
+                if include_btext_canon and len(bare) > 1:
+                    add_canon(bare[1])
 
     # Determine deepest pre-cleaned seed (non-ANSI invisibles, CSI TAB, and CSI BEL/ST).
     pre_clean = _PRE_ANSI_INVIS_RE.sub("", text) if _PRE_ANSI_INVIS_RE.search(text) is not None else text
@@ -415,6 +421,12 @@ def _decode_stage2_fp(text, checked):
                 if "%" not in cur or _PCT_RE.search(cur) is None:
                     break
         if "\\" in cur and _HAS_ESC_RE.search(cur) is not None:
+            if "\\n" in cur or "\\r" in cur or "\\t" in cur:
+                ws = _WS_ESC_RE.sub(" ", cur)
+                if ws != cur and ws not in checked:
+                    checked.add(ws)
+                    if _has_home_path_raw(ws):
+                        return True, ws
             for _ in range(3):
                 dec = _ESC_RE.sub(_decode_esc_match, cur)
                 if dec == cur:
@@ -446,11 +458,17 @@ def _check_safe_exempt(text, match, ctx):
     if end < len(text):
         ch_end = text[end]
         if ch_end == "\\":
-            if end + 1 >= len(text) or text[end + 1] not in "nrt":
+            if (
+                end + 1 >= len(text)
+                or text[end + 1] not in "nrt"
+                or (end + 2 < len(text) and text[end + 2].isalnum())
+            ):
                 return False, end
         elif ch_end == ":":
-            # Reject adjacent Windows drive / drive-relative user paths (e.g. `<ci-work>C:Users/...`).
-            if end >= 2 and text[end - 2] == "/" and _DRIVE_USERS_RE.match(text, end - 1) is not None:
+            # Reject adjacent Windows drive / drive-relative user paths or file: URIs.
+            if end >= 2 and text[end - 2] in "/.-_@" and _DRIVE_USERS_RE.match(text, end - 1) is not None:
+                return False, end
+            if end >= 4 and text[end - 4 : end].lower() == "file" and _FILE_STOP_RE.match(text, end - 4) is not None:
                 return False, end
         elif ch_end not in _SAFE_END_DELIM:
             return False, end
@@ -582,7 +600,7 @@ def has_home_path(text):
         if hit:
             return True
         if d1b is not None:
-            hit, s2_list = apply_strip(d1b)
+            hit, s2_list = apply_strip(d1b, include_btext=True)
             if hit:
                 return True
             for s2 in s2_list:

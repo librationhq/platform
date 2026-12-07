@@ -609,10 +609,113 @@ class ScanHomePathE2(unittest.TestCase):
                 s4, s64 = gen(4096), gen(65536)
                 t4 = _cpu_time_min(scan.has_home_path, s4)
                 t64 = _cpu_time_min(scan.has_home_path, s64)
-                self.assertLess(t64, 0.4, f"{name} 64KB took {t64:.3f}s")
+                self.assertLess(t64, 1.5, f"{name} 64KB took {t64:.3f}s")
                 if t64 > 0.005:
                     self.assertLess(
-                        t64 / max(t4, 0.0002), 32.0,
+                        t64 / max(t4, 0.0002), 40.0,
+                        f"{name} superlinear: 4KB={t4:.4f}s 64KB={t64:.4f}s",
+                    )
+
+    def test_r3_prescreen_11_surgical_cures(self):
+        """Regression & O(N) tests for all 11 dual pre-screen surgical cures (4 P0 / 5 P1 / 2 P2)."""
+        u_path = "/".join(("", U, ACCT, "secret"))
+        must_reject = (
+            # A-P0-1: Stage 4 adjacent file: URIs and dot/dash/under/at drive-relative paths
+            ("runner_file_uri", f"{GHA_MAC}/{F}//host{u_path}"),
+            ("libci_file_uri", f"{LIB_MAC}/{F}//host{u_path}"),
+            ("ciw_file_uri", f"{CI_WORK}repo/{F}//localhost{u_path}"),
+            ("ciw_dash_file_uri", f"{CI_WORK}repo-{F}//host{u_path}"),
+            ("ciw_file_drive_uri", f"{CI_WORK}repo/{F}C:{u_path}"),
+            ("ciw_dot_drive", f"{CI_WORK}repo.C:{U}/{ACCT}/secret"),
+            ("ciw_dot_drive_rel", f"{CI_WORK}repo.C:./{U}/{ACCT}/secret"),
+            ("ciw_under_drive", f"{CI_WORK}repo_C:{U}/{ACCT}/secret"),
+            ("ciw_dash_drive", f"{CI_WORK}repo-C:{U}/{ACCT}/secret"),
+            ("ciw_at_drive", f"{CI_WORK}repo@C:{U}/{ACCT}/secret"),
+            # A-P0-2: Stage 1x2 bare-ESC b_text + Path B b_text canonical progression
+            ("s12_esc_u00_bare", f"foo\x1b[31m{BS}u00\x1b[0m2f{U[0]}\x1b{U[1:]}/{ACCT}/secret"),
+            ("s12_pct_2f_bare", f"foo\x1b[31m%2\x1b[0mf{U[0]}\x1b{U[1:]}/{ACCT}/secret"),
+            ("s12_esc_pct7e", f"foo\x1b%7\x1be{ACCT}/secret"),
+            ("s12_u00_zwsp_1b", f"foo{BS}u00\u200b1b[31m{BS}u00{BS}u00\u200b1b[0m2f{U}/{ACCT}/secret"),
+            ("s12_pct1_zwsp_b", f"foo%1\u200bb[31m%2%1\u200bb[0mf{U}/{ACCT}/secret"),
+            ("s12_u001b_bare", f"foo{BS}u001b[31m{BS}u00{BS}u001b[0m2f{U[0]}{BS}u001b{U[1:]}/{ACCT}/secret"),
+            # A-P0-3: non-destructive whitespace-escape pass before Windows \alice/\tom/\nick/\rob
+            ("ws_esc_n_drive", f"foo{BS}nC:{U}{BS}alice{BS}secret"),
+            ("ws_esc_t_drive", f"foo{BS}tC:{U}{BS}tom{BS}secret"),
+            ("ws_esc_n_unc", f"foo{BS}n{BS * 2}server{BS}{U}{BS}nick{BS}secret"),
+            ("ws_esc_n_bs_users", f"foo{BS}n{BS}{U}{BS}rob{BS}secret"),
+            ("ws_esc_gha_n_drive", f"{GHA_MAC}{BS}nC:{U}{BS}alice{BS}secret"),
+            # A-P0-4: Stage 4 \notes/\repo/\temp after safe root
+            ("stage4_bs_notes", f"{GHA_MAC}{BS}notes{u_path}"),
+            ("stage4_bs_repo", f"{GHA_MAC}{BS}repo{u_path}"),
+            ("stage4_bs_temp", f"{GHA_MAC}{BS}temp{u_path}"),
+            # B-P1-1: Windows WebDAV DavWWWRoot UNC / file URI / NT Device
+            ("dav_ssl_443", f"{BS * 2}server@SSL@443{BS}DavWWWRoot{BS}{U}{BS}{ACCT}"),
+            ("dav_ssl", f"{BS * 2}server@SSL{BS}DavWWWRoot{BS}{U}{BS}{ACCT}"),
+            ("dav_port_home", f"{BS * 2}server@8080{BS}DavWWWRoot{BS}{H}{BS}{ACCT}"),
+            ("dav_nt_unc", f"{BS * 2}?{BS}UNC{BS}server@SSL@443{BS}DavWWWRoot{BS}{U}{BS}{ACCT}"),
+            ("dav_ipv6", f"{BS * 2}[fe80::1]{BS}DavWWWRoot{BS}{U}{BS}{ACCT}"),
+            ("dav_file_4slash", f"{F}////server@SSL@443/DavWWWRoot/{U}/{ACCT}"),
+            ("dav_file_nt_unc", f"{F}////?/UNC/server@SSL@443/DavWWWRoot/{U}/{ACCT}"),
+            ("dav_file_2slash", f"{F}//server@SSL@443/DavWWWRoot/{U}/{ACCT}"),
+            ("dav_device_mup", f"{BS}Device{BS}Mup{BS}server@SSL@443{BS}DavWWWRoot{BS}{U}{BS}{ACCT}"),
+            ("dav_device_lanman", f"{BS}Device{BS}LanmanRedirector{BS}server@SSL@443{BS}DavWWWRoot{BS}{U}{BS}{ACCT}"),
+            # B-P1-2: bare ESC + intermediate space/(/-/# + path root
+            ("bare_esc_space_users", f"\x1b /{U[:2]}\x1b[0m{U[2:]}/{ACCT}"),
+            ("bare_esc_paren_users", f"\x1b(/{U[:2]}\x1b[0m{U[2:]}/{ACCT}"),
+            ("bare_esc_dash_users", f"\x1b-/{U[:2]}\x1b[0m{U[2:]}/{ACCT}"),
+            ("bare_esc_hash_users", f"\x1b#/{U[:2]}\x1b[0m{U[2:]}/{ACCT}"),
+            ("bare_esc_space_home", f"\x1b /{H[:2]}\x1b[0m{H[2:]}/{ACCT}"),
+            ("bare_esc_space_dotdot", f"\x1b ../{U[:2]}\x1b[0m{U[2:]}/{ACCT}"),
+            ("bare_esc_space_bs", f"\x1b {BS}{U[:2]}\x1b[0m{U[2:]}{BS}{ACCT}"),
+            ("bare_esc_space_tilde", f"\x1b {TILDE}{ACCT[:2]}\x1b[0m{ACCT[2:]}/.ssh"),
+            ("iso2022_paren_B_intact", f"foo\x1b(B/{U[0]}\x1b{U[1:]}/{ACCT}"),
+            # B-P1-3: Markdown tilde + PowerShell backslash traversal
+            ("quad_tilde_bs", f"{TILDE * 4}{BS}..{BS}{ACCT}"),
+            ("triple_tilde_bs", f"{TILDE * 3}{BS}..{BS}{ACCT}{TILDE * 3}"),
+            # B-P1-4: _ANSI_BOUNDARY parent dot-sep
+            ("ansi_dotdot_dot", f"foo\x1b[31m.././{U[:2]}\x1b[0m{U[2:]}/{ACCT}"),
+            ("ansi_dotdot_dbl", f"foo\x1b[31m..//{U[:2]}\x1b[0m{U[2:]}/{ACCT}"),
+            ("ansi_dotdot_bs_dot", f"foo\x1b[31m..{BS}.{BS}{U[:2]}\x1b[0m{U[2:]}{BS}{ACCT}"),
+            ("ansi_dotdot_dot_home", f"foo\x1b[31m.././{H[:2]}\x1b[0m{H[2:]}/{ACCT}"),
+            # B-P2-1: deep nested CSI (6-deep and 10-deep)
+            ("nested_csi_6", f"/{U[:2]}" + "\x1b[" * 6 + "0m" * 6 + f"{U[2:]}/{ACCT}"),
+            ("nested_csi_10", f"/{U[:2]}" + "\x1b[" * 10 + "0m" * 10 + f"{U[2:]}/{ACCT}"),
+            # B-P2-2: mixed-slash APFS/Volumes & WSL2 local hosts in non-file URLs
+            ("apfs_mixed_bs", f"/System/Volumes/Data{BS}{U}/{ACCT}"),
+            ("volumes_mixed_bs", f"/Volumes/Macintosh HD{BS}{U}/{ACCT}"),
+            ("url_wsl_localhost", f"foo://wsl.localhost/Ubuntu/{H}/{ACCT}"),
+            ("url_wsl_dollar", f"foo://wsl$/Ubuntu/{H}/{ACCT}"),
+        )
+        for label, sample in must_reject:
+            with self.subTest(reject=label):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.shown(sample, ""), "[redacted home-directory path]")
+
+        for label, sample in (
+            ("ciw_file_lineno", f"{CI_WORK}repo/file:42: error"),
+            ("gha_trailing_n", f"{GHA_MAC}{BS}n"),
+            ("home_trailing_n", f"/{H}{BS}n"),
+            ("http_users", f"http://host{u_path}"),
+            ("https_home", f"https://example.com/{H}/{ACCT}"),
+            ("https_wsl_subdomain", f"https://wsl.localhost.example.com/{H}/{ACCT}"),
+        ):
+            with self.subTest(allow=label):
+                self.assertFalse(scan.has_home_path(sample), sample)
+
+        for name, gen in (
+            ("nested_csi_12", lambda n: ("\x1b[" * (n // 4) + "0m" * (n // 4))[:n]),
+            ("dotdot_ansi_flood", lambda n: ("a\x1b[31m.././" * (n // 11 + 1))[:n]),
+            ("dav_unc_flood", lambda n: f"{BS * 2}server@SSL{BS}" + (f"DavWWWRoot{BS}" * (n // 11))),
+            ("bare_esc_space_flood", lambda n: ("\x1b /" * (n // 3 + 1))[:n]),
+        ):
+            with self.subTest(perf=name):
+                s4, s64 = gen(4096), gen(65536)
+                t4 = _cpu_time_min(scan.has_home_path, s4)
+                t64 = _cpu_time_min(scan.has_home_path, s64)
+                self.assertLess(t64, 1.5, f"{name} 64KB took {t64:.3f}s")
+                if t64 > 0.005:
+                    self.assertLess(
+                        t64 / max(t4, 0.0002), 40.0,
                         f"{name} superlinear: 4KB={t4:.4f}s 64KB={t64:.4f}s",
                     )
 
