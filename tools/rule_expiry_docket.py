@@ -74,7 +74,7 @@ _PROMISE_RATIONALE_RE = re.compile(
     r"card|"
     r"gates?\s*[1-7]|"
     r"promises?|"
-    r"floors?\s*(?:test|[1-9])|"
+    r"floors?\s*(?:test|\d+)|"
     r"policy floors?|"
     r"test policy floors?|"
     r"test appeal permanence|"
@@ -82,6 +82,7 @@ _PROMISE_RATIONALE_RE = re.compile(
     r"test schema immutability|"
     r"apply harness|"
     r"product rulings?|"
+    r"rulings?\s*\d+|"
     r"section 7"
     r")\b",
     re.ASCII,
@@ -93,7 +94,9 @@ _WALL_RATIONALE_RE = re.compile(
     r"ratified word(?:s|ing)|"
     r"founder s ratified|"
     r"hold close|"
+    r"the wall|"
     r"walls?\s*(?:founder|law|rule|checks|words|1[0-2]|[1-9])|"
+    r"w(?:1[0-2]|[1-9])(?: [1-9])?|"
     r"section 2|"
     r"1 vision md|"
     r"the vision|"
@@ -730,6 +733,14 @@ def _split_gfm_table_row(line: str) -> list[str] | None:
                     buf.append("|")
                 i = j + 1
                 continue
+            # CommonMark §2.4 / §6.1 (P1-3): outside a code span, an odd run of backslashes
+            # escapes the immediately following backtick so it does NOT open a code span;
+            # an even run leaves the backtick unescaped. Inside a code span, backslashes do
+            # not escape closing backticks.
+            if code_fence == 0 and j < n and s[j] == "`" and bs % 2 == 1:
+                buf.append(s[i : j + 1])
+                i = j + 1
+                continue
             buf.append(s[i:j])
             i = j
             continue
@@ -769,6 +780,37 @@ def _fence_close(line: str, fence_char: str, fence_len: int) -> bool:
     return bool(m)
 
 
+_ATX_HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+|$)")
+
+
+def _atx_heading_text(line: str) -> tuple[int, str] | None:
+    """Parse a CommonMark §4.2 ATX heading (0..3 leading spaces, 1..6 '#', space/tab/EOL)."""
+    m = _ATX_HEADING_RE.match(line)
+    if not m:
+        return None
+    level = len(m.group(1))
+    rest = line[m.end():].strip(" \t")
+    rest = re.sub(r"(?:^|[ \t])#+[ \t]*\Z", "", rest).strip(" \t")
+    return level, rest
+
+
+def _is_indented_code_line(line: str) -> bool:
+    """Return True if line is indented >= 4 columns (spaces or tab expansion; CommonMark §4.4)."""
+    if not line or not line.strip(" \t"):
+        return False
+    cols = 0
+    for ch in line:
+        if ch == " ":
+            cols += 1
+        elif ch == "\t":
+            cols += 4 - (cols % 4)
+        else:
+            break
+        if cols >= 4:
+            return True
+    return False
+
+
 def _parse_markdown_table_rows_with_lines(
     lines: list[str],
     start_idx: int,
@@ -776,7 +818,7 @@ def _parse_markdown_table_rows_with_lines(
     rel_path: str,
     expected_cols: int | None = None,
 ) -> list[tuple[int, list[str]]]:
-    """Parse first GFM table after start_idx, skipping fenced code blocks and failing closed on bad widths."""
+    """Parse first GFM table after start_idx, skipping fenced/indented code blocks and failing closed on bad widths."""
     rows: list[tuple[int, list[str]]] = []
     in_fence: tuple[str, int] | None = None
     in_table = False
@@ -808,11 +850,17 @@ def _parse_markdown_table_rows_with_lines(
             i += 1
             continue
 
-        if stripped.startswith("#"):
+        if _is_indented_code_line(line):
+            if in_table:
+                break
+            i += 1
+            continue
+
+        if _atx_heading_text(line) is not None:
             break
 
         if not in_table:
-            if "|" in stripped and i + 1 < n:
+            if "|" in stripped and i + 1 < n and not _is_indented_code_line(lines[i + 1]):
                 header_cells = _split_gfm_table_row(line)
                 sep_cells = _split_gfm_table_row(lines[i + 1])
                 if (
@@ -970,14 +1018,15 @@ def discover_repo_rules(repo_root: Path, path_map: dict[str, Any]) -> list[dict[
                 }
             )
 
-    # 2. Protected walls (§2) and promises (§7) from 3_Engineering.md (skipping fenced code blocks).
+    # 2. Protected walls (§2) and promises (§7) from 3_Engineering.md (skipping fenced/indented code blocks).
     eng_path = repo_root / "3_Engineering.md"
     if eng_path.is_symlink():
         raise RuleExpiryError("refusing symbolic link inside repository: 3_Engineering.md")
     if eng_path.exists():
         eng_lines = _read_repo_file_text(repo_root, "3_Engineering.md").splitlines()
         for idx, line in _iter_unfenced_lines(eng_lines):
-            if line.strip() == "## 2. The walls":
+            heading = _atx_heading_text(line)
+            if heading == (2, "2. The walls"):
                 for _lineno, row in _parse_markdown_table_rows_with_lines(
                     eng_lines, idx + 1, rel_path="3_Engineering.md"
                 ):
@@ -991,7 +1040,7 @@ def discover_repo_rules(repo_root: Path, path_map: dict[str, Any]) -> list[dict[
                                 "reason": "3_Engineering.md section 2 wall",
                             }
                         )
-            elif line.strip() == "## 7. The product's promises, and what keeps each":
+            elif heading == (2, "7. The product's promises, and what keeps each"):
                 for p_idx, (_lineno, row) in enumerate(
                     _parse_markdown_table_rows_with_lines(
                         eng_lines, idx + 1, rel_path="3_Engineering.md"
@@ -1009,7 +1058,7 @@ def discover_repo_rules(repo_root: Path, path_map: dict[str, Any]) -> list[dict[
                             }
                         )
 
-    # 3. REVIEW.md trigger table: GFM pipe-aware parse, skipping fenced headings/blocks,
+    # 3. REVIEW.md trigger table: GFM pipe-aware parse, skipping fenced/indented headings/blocks,
     #    full-row protection scan, stable content-hash IDs, per-row git blame dates.
     review_path = repo_root / "REVIEW.md"
     if review_path.is_symlink():
@@ -1017,13 +1066,18 @@ def discover_repo_rules(repo_root: Path, path_map: dict[str, Any]) -> list[dict[
     if review_path.exists():
         review_lines = _read_repo_file_text(repo_root, "REVIEW.md").splitlines()
         for idx, line in _iter_unfenced_lines(review_lines):
-            if line.strip() == "## Lines that fire only when a change touches their subject":
+            if _atx_heading_text(line) == (2, "Lines that fire only when a change touches their subject"):
+                seen_review_digests: set[str] = set()
                 for lineno, row in _parse_markdown_table_rows_with_lines(
                     review_lines, idx + 1, rel_path="REVIEW.md", expected_cols=3
                 ):
-                    trigger, _ask, why = row[0], row[1], row[2]
+                    trigger, ask, why = row[0], row[1], row[2]
                     canonical_trigger = " ".join(trigger.split())
                     digest = hashlib.sha256(canonical_trigger.encode("utf-8")).hexdigest()[:12]
+                    if digest in seen_review_digests:
+                        pair_key = f"{canonical_trigger}\n{' '.join(ask.split())}"
+                        digest = hashlib.sha256(pair_key.encode("utf-8")).hexdigest()[:12]
+                    seen_review_digests.add(digest)
                     protected_kind = _classify_reviewer_rationale(" ".join(row), path_map)
                     if protected_kind is not None:
                         rules.append(

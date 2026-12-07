@@ -606,6 +606,11 @@ class TestProtectedWallsPromisesProductTests(unittest.TestCase):
             {"id": "r2-p0-2-hold-close", "kind": "process_guard", "reason": "blocks HOLD-CLOSE material", "introduced_on": "2026-08-01"},
             {"id": "r2-p0-2-wall7-nospace", "kind": "process_guard", "reason": "WALL7 enforcement", "introduced_on": "2026-08-01"},
             {"id": "r2-p0-2-floor-test-file", "kind": "process_guard", "reason": "covers test_send_policy.py", "introduced_on": "2026-08-01"},
+            # Round-2 Side-Kick P2 rationale synonym hardening witnesses:
+            {"id": "r3-p2-wall-code", "kind": "process_guard", "reason": "enforces W6-3 boundary", "introduced_on": "2026-08-01"},
+            {"id": "r3-p2-ruling-num", "kind": "process_guard", "reason": "keeps Ruling 13", "introduced_on": "2026-08-01"},
+            {"id": "r3-p2-floor-10", "kind": "process_guard", "reason": "checks Floor 10", "introduced_on": "2026-08-01"},
+            {"id": "r3-p2-the-wall", "kind": "process_guard", "reason": "guards the wall", "introduced_on": "2026-08-01"},
         ]
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -1703,6 +1708,96 @@ class TestCLISubprocessAndGitDates(unittest.TestCase):
             (gitfile_repo / ".git").write_text(f"gitdir: {ext_git}\n", encoding="utf-8")
             with self.assertRaises(docket.RuleExpiryError):
                 docket.build_docket(repo=gitfile_repo, as_of=AS_OF, registry_path=reg_min, max_age_days=60, min_landings=1)
+
+    def test_round3_p1_1_p1_2_p1_3_commonmark_gfm_parser_regressions(self) -> None:
+        """Round-3 regressions for Side-Kick R2 [P1-1] (#issue prose), [P1-2] (indented code blocks),
+        and [P1-3] (escaped backticks outside/inside code spans)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "r3_repo"
+            (repo / "road").mkdir(parents=True)
+            (repo / "road" / "path_map.toml").write_text(
+                (REPO_ROOT / "road" / "path_map.toml").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            # [P1-1] + [P1-2] in 3_Engineering.md:
+            # - 4-space indented decoy heading & table before real heading
+            # - tab-indented decoy heading before real heading
+            # - `#1234` issue-reference prose line between heading and real table
+            (repo / "3_Engineering.md").write_text(
+                "    ## 2. The walls\n"
+                "    | # | the wall | what holds it | who opens it |\n"
+                "    |---|---|---|---|\n"
+                "    | 88 | indented decoy wall | none | nobody |\n\n"
+                "\t## 2. The walls\n"
+                "\t| # | the wall | what holds it | who opens it |\n"
+                "\t|---|---|---|---|\n"
+                "\t| 89 | tab decoy wall | none | nobody |\n\n"
+                "## 2. The walls\n\n"
+                "#1234 ratified the walls below:\n\n"
+                "| # | the wall | what holds it | who opens it |\n"
+                "|---|---|---|---|\n"
+                "| 1 | real wall after issue ref | guard | founder |\n",
+                encoding="utf-8",
+            )
+            # [P1-1] + [P1-2] + [P1-3] in REVIEW.md:
+            # - 4-space and tab-indented decoy headings & tables before real heading
+            # - `#1234` issue-reference prose line before real table
+            # - escaped backticks outside code span: `escaped \`tick` and `\`a | ask | \`b`
+            # - even backslashes before real code span: `\\`a|b``
+            # - backslash inside code span before closing backtick: `` `\` ``
+            (repo / "REVIEW.md").write_text(
+                "    ## Lines that fire only when a change touches their subject\n"
+                "    | trigger in the diff | ask | why |\n"
+                "    |---|---|---|\n"
+                "    | indented decoy | decoy ask | decoy incident |\n\n"
+                "\t## Lines that fire only when a change touches their subject\n"
+                "\t| trigger in the diff | ask | why |\n"
+                "\t|---|---|---|\n"
+                "\t| tab decoy | decoy ask | decoy incident |\n\n"
+                "## Lines that fire only when a change touches their subject\n\n"
+                "#1234 added the rows below:\n\n"
+                "| trigger in the diff | ask | why |\n"
+                "|---|---|---|\n"
+                "| escaped \\`tick in trigger | check it | incident `x` |\n"
+                "| \\`a | ask a | \\`b |\n"
+                "| \\\\`a|b` code span | check pipe | incident y |\n"
+                "| `\\` closed span | check slash | incident z |\n",
+                encoding="utf-8",
+            )
+
+            env = {
+                **os.environ,
+                "GIT_AUTHOR_NAME": "Fictional Builder",
+                "GIT_AUTHOR_EMAIL": "builder@example.edu",
+                "GIT_COMMITTER_NAME": "Fictional Builder",
+                "GIT_COMMITTER_EMAIL": "builder@example.edu",
+                "GIT_AUTHOR_DATE": "2026-09-01T12:00:00Z",
+                "GIT_COMMITTER_DATE": "2026-09-01T12:00:00Z",
+                "GIT_TERMINAL_PROMPT": "0",
+            }
+            subprocess.run(["git", "init", "-q"], cwd=repo, env=env, check=True, capture_output=True)
+            subprocess.run(["git", "add", "."], cwd=repo, env=env, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, env=env, check=True, capture_output=True)
+
+            res = docket.build_docket(repo=repo, as_of=AS_OF, max_age_days=60, min_landings=0)
+            wall_titles = {e["title"] for e in res["protected_entries"] if e["kind"] == "wall"}
+            self.assertIn("real wall after issue ref", wall_titles)
+            self.assertNotIn("indented decoy wall", wall_titles)
+            self.assertNotIn("tab decoy wall", wall_titles)
+
+            due_titles = {r["title"] for r in res["due_rules"]}
+            self.assertNotIn("indented decoy", due_titles)
+            self.assertNotIn("tab decoy", due_titles)
+            self.assertEqual(
+                due_titles,
+                {
+                    "escaped \\`tick in trigger",
+                    "\\`a",
+                    "\\\\`a|b` code span",
+                    "`\\` closed span",
+                },
+            )
 
     def test_live_smoke_run_against_real_repository(self) -> None:
         # P0-3 / P1-4: On shallow or partial/blobless clones (e.g., road/clone-for-agents),
