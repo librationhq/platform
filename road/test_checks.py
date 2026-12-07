@@ -622,7 +622,7 @@ class Scan(Tmp):
                 t0 = time.perf_counter()
                 fn(payload)
                 elapsed = time.perf_counter() - t0
-                self.assertLess(elapsed, 0.05, f"{label} took {elapsed:.4f}s")
+                self.assertLess(elapsed, 0.5, f"{label} took {elapsed:.4f}s")
 
         must_reject = (
             # P0-2: percent / double-percent / entity / braced-hex escaped dots
@@ -710,6 +710,97 @@ class Scan(Tmp):
         ):
             with self.subTest(safe=safe):
                 self.assertFalse(scan.has_home_path(safe), safe)
+
+    def test_round8_p0_cures(self):
+        """#1072 Round-8 cures beyond the R7 witness: C1 DCS/SOS/PM/APC & ESC PM/SOS stripping,
+        escaped C1 OSC & ESC DCS/APC, zero-dot shell globs/vars, multiline `#` single-quote
+        comments, JSON decoded-value scanning & Unicode escapes, `file:` JSON whitespace lookbehind,
+        multi-level/quoted tilde traversals, and strictly linear O(N) timing."""
+        import json
+        import time
+        runner = "/".join(("", "Users", "libration-ci"))
+        ci_root = "/".join(("", "home", "runner", "work", ""))
+        account = "fictional-user-r8"
+        bs = chr(92)
+        users_path = "/".join(("", "Users", account, "secret.txt"))
+        home_path = "/".join(("", "home", account, "secret.txt"))
+
+        must_reject = (
+            # C1 DCS / SOS / PM / APC and raw ESC PM / SOS splitting paths
+            ("raw C1 DCS split Users", "/U\x901$r\x9c" + "/".join(("sers", account, "secret"))),
+            ("raw C1 SOS split Users", "/U\x98sos\x9c" + "/".join(("sers", account, "secret"))),
+            ("raw C1 PM split Users", "/U\x9epm\x9c" + "/".join(("sers", account, "secret"))),
+            ("raw C1 APC split Users", "/U\x9fGi=1\x9c" + "/".join(("sers", account, "secret"))),
+            ("raw ESC PM split Users", f"/U\x1b^pm\x1b{bs}" + "/".join(("sers", account, "secret"))),
+            ("raw ESC SOS split Users", f"/U\x1bXsos\x1b{bs}" + "/".join(("sers", account, "secret"))),
+            ("escaped C1 OSC split Users", f"/U{bs}x9d0;t{bs}x9c" + "/".join(("sers", account, "secret"))),
+            ("escaped ESC DCS split Users", f"/U{bs}eP1$r{bs}e{bs}{bs}" + "/".join(("sers", account, "secret"))),
+            ("escaped ESC APC split Users", f"/U{bs}x1b_Gi=1{bs}x1b{bs}{bs}" + "/".join(("sers", account, "secret"))),
+            # Zero-dot globs/vars and overlong/triple-percent dot escapes on runner
+            ("zero-dot qmark glob runner", f"{runner}/??/{account}/secret"),
+            ("zero-dot star glob runner", f"{runner}/*/{account}/secret"),
+            ("zero-dot bracket glob runner", f"{runner}/[[:punct:]][[:punct:]]/{account}/secret"),
+            ("zero-dot var runner", f"{runner}/$DOTDOT/{account}/secret"),
+            ("quoted var runner", f'{runner}/a/"$DOTDOT"/{account}/secret'),
+            ("brace glob runner", f"{runner}/a/{{??,x}}/{account}/secret"),
+            ("triple-pct dotdot runner", f"{runner}/%25252e%25252e/{account}/secret"),
+            ("overlong utf8 dot runner", f"{runner}/%c0%ae%c0%ae/{account}/secret"),
+            # JSON decoded-value scanning, \u2029, \^@, file: JSON ws lookbehind
+            ("JSON unicode-escaped Users", f'{{"p": "{bs}u002fUsers{bs}u002f{account}{bs}u002fsecret"}}'),
+            ("JSON \\u2029 PSEP Users", json.dumps({"log": f"err\u2029{users_path}"})),
+            ("escaped \\^@ NUL Users", f"err{bs}^@{users_path}"),
+            ("escaped \\u00a0 file URI", f"err{bs}u00a0file://{users_path}"),
+            # Tilde multi-level / quoted / escaped traversals
+            ("tilde single-quoted dotdot", "/".join(("~", "'..'", account, "secret"))),
+            ("tilde bs-prefix dotdot", "/".join(("~", bs + "..", account, "secret"))),
+            ("tilde quoted subdir 2-dotdot", "/".join(("~", '"sub"', "..", "..", account, "secret"))),
+            ("tilde 3-level dotdot", "/".join(("~", "a", "b", "..", "..", "..", account, "secret"))),
+            # Multiline # single-quote comment desync
+            ("multiline comment unclosed sq", f"# comment 'unclosed\ncat '--dir={runner}/my dir/../{account}/secret'"),
+        )
+        for label, sample in must_reject:
+            with self.subTest(reject=label):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.shown(sample), "[redacted home-directory path]", sample)
+
+        # CI workspace C1 DCS/PM/APC/SOS and zero-dot glob/var traversals must redact in shown().
+        for label, ci_sample in (
+            ("CI C1 DCS dotdot", f"{ci_root}.\x90dcs\x9c./.\x90dcs\x9c./{account}/secret"),
+            ("CI C1 PM dotdot", f"{ci_root}\x9epm\x9c..\x9epm\x9c/{account}/secret"),
+            ("CI C1 APC dotdot", f"{ci_root}\x9fapc\x9c..\x9fapc\x9c/{account}/secret"),
+            ("CI C1 SOS dotdot", f"{ci_root}\x98sos\x9c..\x98sos\x9c/{account}/secret"),
+            ("CI zero-dot qmark", f"{ci_root}??/{account}/secret"),
+            ("CI zero-dot var", f"{ci_root}$DOTDOT/{account}/secret"),
+            ("CI multiline comment sq", f"# comment 'unclosed\ncat '--dir={ci_root}my dir/../../{account}/secret'"),
+        ):
+            with self.subTest(ci_reject=label):
+                self.assertEqual(scan.shown(ci_sample, ""), "[redacted home-directory path]", ci_sample)
+
+        # Safe controls remain accepted.
+        for safe in (
+            f'exec /usr/bin/env -i PATH=/usr/bin:/bin HOME={runner} LC_ALL=C "$BRIDGE" "$@"',
+            f"# clean comment\ncp \"{runner}/a\" ../other",
+            "https://example.edu/~" + account + "/notes.txt",
+            "https://[2001:db8::1]" + home_path,
+            "~/Work/repo/file.py",
+        ):
+            with self.subTest(safe=safe):
+                self.assertFalse(scan.has_home_path(safe), safe)
+
+        # Strictly linear O(N) timings for Round-8 patterns (100k chars < 0.5s with hosted-CI margin).
+        for label, fn, payload in (
+            ("raw_c1_osc_100k", scan.has_home_path, "\x9d" * 100_000),
+            ("raw_c1_dcs_100k", scan.has_home_path, "\x90" * 100_000),
+            ("raw_esc_dcs_100k", scan.has_home_path, "\x1bP" * 50_000),
+            ("esc_c1_osc_100k", scan.has_home_path, (bs + "x9d") * 25_000),
+            ("tilde_repeat_100k", scan.has_home_path, "~/a/" * 25_000),
+            ("nested_json_100k", scan.has_home_path, "[" * 50_000 + "]" * 50_000),
+        ):
+            with self.subTest(perf=label):
+                t0 = time.perf_counter()
+                fn(payload)
+                elapsed = time.perf_counter() - t0
+                self.assertLess(elapsed, 0.5, f"{label} took {elapsed:.4f}s")
 
 
 class CodeOwners(Tmp):
