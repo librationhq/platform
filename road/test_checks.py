@@ -860,6 +860,112 @@ class Scan(Tmp):
                 elapsed = time.perf_counter() - t0
                 self.assertLess(elapsed, 1.5, f"{label} took {elapsed:.4f}s")
 
+    def test_round9_pre_screen_p0_and_p1_cures(self):
+        """#1072 Round-9 pre-screen cures (P0-1..P0-4, P1-1): JS escaped-backtick templates &
+        keyword-prefixed regex literals, generalized O(N) shell quote/backslash/brace segment
+        unwrapping, 1-2 digit Python octal escapes, unified ANSI+invisible-control prefix+split
+        stripping (including Cf soft hyphen/CGJ/ALM/MVS/VS), and tilde ANSI-C/empty-quote braces."""
+        import time
+        runner = "/".join(("", "Users", "libration-ci"))
+        ci_root = "/".join(("", "home", "runner", "work", ""))
+        account = "fictional-user-r9"
+        u_dir = "Us" + "ers"
+        h_dir = "ho" + "me"
+        bs = chr(92)
+        users_path = "/".join(("", u_dir, account, "secret.txt"))
+
+        must_reject = (
+            # P0-1: JS template escaped backtick & JS regex after keyword
+            ("JS template escaped backtick squote",
+             f"const s = `a{bs}`b'`; const p = ' {runner}/my dir/../../{account}/secret';"),
+            ("JS return regex quote parity",
+             f'function f(){{return/"/;}}; const p = " {runner}/my dir/../../{account}/secret";'),
+            ("JS typeof regex squote parity",
+             f"const x = typeof/'/; const p = ' {runner}/my dir/../../{account}/secret';"),
+            # P0-2: generalized inline/empty/$-quotes, bs-split roots, partial/nested/quoted braces
+            ("adjacent dquotes Users", "/".join(("", '"U""sers"', account, "secret"))),
+            ("mixed quote runs Users", "/".join(("", 'U"s"\'e\'"r"s', account, "secret"))),
+            ("leading empty dquotes Users", "/".join(("", '""' + u_dir, account, "secret"))),
+            ("trailing empty dquotes Users", "/".join(("", u_dir + '""', account, "secret"))),
+            ("ANSI-C mid-quote Users", "/".join(("", "U$'s'ers", account, "secret"))),
+            ("locale dquote Users", "/".join(("", '$"' + u_dir + '"', account, "secret"))),
+            ("Windows adjacent dquotes Users", bs.join(("C:", '"U""sers"', account, "secret"))),
+            ("APFS bs-escaped System", "/".join(("", f"S{bs}ystem", "Volumes", "Data", u_dir, account, "secret"))),
+            ("JSON double-bs Users", "/".join(("", f"{bs}{bs}U{bs}{bs}s{bs}{bs}e{bs}{bs}r{bs}{bs}s", account, "secret"))),
+            ("brace partial mid Users", "/".join(("", "U{s,x}ers", account, "secret"))),
+            ("brace partial head Users", "/".join(("", "{U,u}sers", account, "secret"))),
+            ("brace partial tail Users", "/".join(("", "User{s,z}", account, "secret"))),
+            ("brace partial mid home", "/".join(("", "h{o,a}me", account, "secret"))),
+            ("brace 1-level nested Users", "/".join(("", "{{" + u_dir + ",a},b}", account, "secret"))),
+            ("brace quoted branch Users", "/".join(("", '{"' + u_dir + '",tmp}', account, "secret"))),
+            # P0-3: Python 1-2 digit octal escapes (\57, \40, \12, \11, \15)
+            ("Python 2-digit octal \\57 Users", f'p = "{bs}57{u_dir}{bs}57{account}{bs}57secret"'),
+            ("Python 2-digit octal \\40 Users", f'p = "err{bs}40{users_path}"'),
+            ("Python 2-digit octal \\12 Users", f'p = "err{bs}12{users_path}"'),
+            ("Python 2-digit octal \\11 Users", f'p = "err{bs}11{users_path}"'),
+            ("Python 2-digit octal \\15 Users", f'p = "err{bs}15{users_path}"'),
+            # P0-4: unified ANSI + invisible-control prefix + split + Cf chars
+            ("ZWSP prefix + ZWSP split Users", f"foo\u200b/U\u200bsers/{account}/secret"),
+            ("NUL prefix + NUL split Users", f"foo\x00/U\x00sers/{account}/secret"),
+            ("C1 SS2 prefix + SS2 split Users", f"foo\x8e/U\x8esers/{account}/secret"),
+            ("soft hyphen split Users", f"/U\u00adsers/{account}/secret"),
+            ("CGJ split Users", f"/U\u034fsers/{account}/secret"),
+            ("ALM split Users", f"/U\u061csers/{account}/secret"),
+            ("VS1 split Users", f"/U\ufe00sers/{account}/secret"),
+            ("soft hyphen runner dotdot", f"{runner}/.\u00ad./{account}/secret"),
+            # P1-1: tilde ANSI-C dotdot & empty-quote brace
+            ("tilde ANSI-C dotdot", "/".join(("~", "$'..'", account, "secret"))),
+            ("tilde ANSI-C hex dotdot", "/".join(("~", f"$'{bs}x2e{bs}x2e'", account, "secret"))),
+            ("tilde ANSI-C oct dotdot", "/".join(("~", f"$'{bs}56{bs}56'", account, "secret"))),
+            ("tilde empty-dquote brace", "/".join(("~", f'""{{a,../{account}/secret}}'))),
+            ("tilde empty-squote brace", "/".join(("~", f"''{{a,../{account}/secret}}"))),
+        )
+        for label, sample in must_reject:
+            with self.subTest(reject=label):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.shown(sample), "[redacted home-directory path]", sample)
+
+        # CI workspace equivalents must redact in shown().
+        for label, ci_sample in (
+            ("CI JS template escaped backtick",
+             f"const s = `a{bs}`b'`; const p = ' {ci_root}my dir/../../{account}/secret';"),
+            ("CI JS return regex",
+             f'function f(){{return/"/;}}; const p = " {ci_root}my dir/../../{account}/secret";'),
+            ("CI JS typeof regex",
+             f"const x = typeof/'/; const p = ' {ci_root}my dir/../../{account}/secret';"),
+            ("CI soft hyphen dotdot",
+             f"{ci_root}.\u00ad./.\u00ad./{account}/secret"),
+        ):
+            with self.subTest(ci_reject=label):
+                self.assertEqual(scan.shown(ci_sample, ""), "[redacted home-directory path]", ci_sample)
+
+        # Safe controls remain accepted.
+        for safe in (
+            f'cp "{runner}/a" ../other',
+            f's = """hello""""; p = "{runner}/a"  # ../other',
+            f"{runner}/stage-macos.sh",
+            "/".join(("docs", u_dir, account, "notes.txt")),
+            "/".join((".", u_dir, account, "notes.txt")),
+            "/".join(("~", "Work", "repo", "file.py")),
+            f'r"\\1\\2\\3 {runner}/a"',
+        ):
+            with self.subTest(safe=safe):
+                self.assertFalse(scan.has_home_path(safe), safe)
+
+        # Strictly linear O(N) timings for Round-9 generalized paths (100k chars < 1.5s).
+        for label, payload in (
+            ("brace_huge_prefix_100k", "/" + "x" * 50_000 + "{" + "a," * 25_000 + "b}/"),
+            ("seg_quotes_100k", "/" + '"a"' * 33_000 + "/"),
+            ("unified_invis_100k", ("a\u00ad\u200b\x8e") * 25_000),
+            ("js_keyword_slash_100k", "return/" * 14_000 + f'"{runner}/a" ../other'),
+            ("tilde_quotes_100k", "~/" + '"' * 100_000),
+        ):
+            with self.subTest(perf=label):
+                t0 = time.perf_counter()
+                scan.has_home_path(payload)
+                elapsed = time.perf_counter() - t0
+                self.assertLess(elapsed, 1.5, f"{label} took {elapsed:.4f}s")
+
 
 class CodeOwners(Tmp):
     def test_each_glob_form_of_the_map_has_its_pattern(self):
