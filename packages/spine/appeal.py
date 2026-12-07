@@ -1027,6 +1027,15 @@ def folds_her_next_contest(cur, *, tenant_id: str, report_id: str) -> bool:
     return cur.fetchone()[0]
 
 
+def _lock_tenant(tenant_id: str) -> str:
+    """Canonical lowercase UUID for advisory-lock keys so callers passing
+    uppercase/padded UUIDs hash the exact same key as retention & apply (#854 F4A)."""
+    try:
+        return str(uuid.UUID(str(tenant_id).strip()))
+    except (ValueError, AttributeError, TypeError):
+        return str(tenant_id)
+
+
 def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 report_id: str | None = None,
                 where: str | None = None, when: str | None = None,
@@ -1060,7 +1069,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         key = content_key(" ".join(p for p in (words, where, when) if p))
         hit = tripwire_hit(words)
         cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
-                    (f"{tenant_id}:appeal",))
+                    (f"{_lock_tenant(tenant_id)}:appeal",))
         # THE IDENTITY LEG — a hit steps it aside (B4)
         if not hit:
             # (round four's E4: ~~routed_to~~ the holder rule, for the
@@ -1256,7 +1265,7 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
-                        (f"{tenant_id}:{channel}",))
+                        (f"{_lock_tenant(tenant_id)}:{channel}",))
         landed, queued = damper.window_counts(conn, tenant_id=tenant_id,
                                               source_channel=channel)
         if landed + queued >= damper.ADMISSION["unverified_per_window"]:

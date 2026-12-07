@@ -1795,6 +1795,375 @@ class Retention854LivePgWitness(unittest.TestCase):
         self.assertIn("legal_hold:unknown_scope_kind_fail_closed", paused_payload["reasons"])
         self.assertNotIn("attacker-pii@example.edu", json.dumps(paused_payload))
 
+    def test_pg_f1_waiting_alarm_in_intake_overflow_and_member_web_lock(self):
+        """[P0 F1] Live PG18 witness: concurrent member_web door lock skips slice, and
+        undrained queued emergency appeal in spine.intake_overflow holds until drained."""
+        t9 = "00000000-0000-4000-8000-000000000861"
+        self._seed_campus(t9, "retention-854-f1", "f1-shield")
+        conn_door = self._app_conn(t9)
+        conn_worker = self._app_conn(t9)
+
+        retention.establish_retention_policy(
+            conn_door,
+            tenant_id=t9,
+            policy_ref="f1-60s",
+            retention_seconds=60,
+            established_by="f1-shield",
+            now=T0,
+        )
+        due = T0 + timedelta(minutes=10)
+        rep = intake_report(
+            conn_door,
+            tenant_id=t9,
+            source_channel="member_web",
+            reporter_ref="member-f1@example.edu",
+            verification_tier="authenticated_member",
+            content_text="F1 report subject to queued emergency appeal at web door cap.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+
+        # (a) Uncommitted door write holding {t9}:member_web -> worker skips (zero spoliation)
+        with conn_door.transaction():
+            with conn_door.cursor() as cur:
+                cur.execute(
+                    "SELECT pg_advisory_xact_lock(hashtext(%s))",
+                    (f"{t9}:member_web",),
+                )
+                cur.execute(
+                    "INSERT INTO spine.intake_overflow (tenant_id, payload, priority) "
+                    "VALUES (%s, %s, 'tripwire_lexicon') RETURNING overflow_id",
+                    (
+                        t9,
+                        json.dumps({
+                            "source_channel": "member_web",
+                            "reporter_ref": "member-f1@example.edu",
+                            "verification_tier": "unverified",
+                            "content_text": "Smoke in the stairwell now.",
+                            "provenance": {
+                                "source": "member_web",
+                                "chain": "direct",
+                                "time": (T0 + timedelta(seconds=30)).isoformat(),
+                            },
+                            "occurred_at": None,
+                            "appeal": {"where": None, "when": None, "report_id": rep["report_id"]},
+                        }),
+                    ),
+                )
+                overflow_id = str(cur.fetchone()[0])
+            res_mid = retention.sweep_retention(conn_worker, tenant_id=t9, now=due)
+            self.assertEqual(res_mid.get("shredded", 0), 0)
+            self.assertGreaterEqual(res_mid.get("skipped_locked", 0), 1)
+
+        # (b) After commit, undrained overflow row holds slice with waiting_alarm
+        res_held = retention.sweep_retention(conn_worker, tenant_id=t9, now=due)
+        self.assertEqual(res_held.get("shredded", 0), 0)
+        self.assertEqual(res_held.get("held"), 1)
+        self.assertIn("waiting_alarm", res_held["held_details"][0]["reasons"])
+        self.assertFalse(self._queue_row(t9, rep["card_id"]).content_shredded)
+
+        # (c) Once overflow row is drained (and no appeal/overlay remains), slice shreds cleanly
+        with conn_door.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.intake_overflow SET drained_at = now() "
+                "WHERE tenant_id = %s AND overflow_id = %s::uuid",
+                (t9, overflow_id),
+            )
+        res_done = retention.sweep_retention(
+            conn_worker, tenant_id=t9, now=due + timedelta(minutes=1)
+        )
+        self.assertEqual(res_done.get("shredded"), 1)
+        self.assertTrue(self._queue_row(t9, rep["card_id"]).content_shredded)
+
+    def test_pg_f2_ended_harm_correction_with_unreached_people_holds_active_card(self):
+        """[P0 F2] Live PG18 witness: ended harm_correction notice with confession_told_first
+        holding blocks shredding on non-reopened active card."""
+        t10 = "00000000-0000-4000-8000-000000000862"
+        self._seed_campus(t10, "retention-854-f2", "f2-shield")
+        app10 = self._app_conn(t10)
+
+        retention.establish_retention_policy(
+            app10,
+            tenant_id=t10,
+            policy_ref="f2-60s",
+            retention_seconds=60,
+            established_by="f2-shield",
+            now=T0,
+        )
+        due = T0 + timedelta(minutes=10)
+        rep = intake_report(
+            app10,
+            tenant_id=t10,
+            source_channel="member_web",
+            reporter_ref="member-f2@example.edu",
+            verification_tier="authenticated_member",
+            content_text="F2 active card with ended harm_correction confession still unreached.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        with app10.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.cards SET base = 'active' "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                (t10, rep["card_id"]),
+            )
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
+                "VALUES (%s, %s::uuid, 0, 'served')",
+                (t10, rep["card_id"]),
+            )
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, state, "
+                "owner_ref, harm_correction) VALUES (%s, %s::uuid, 0, 'expired', "
+                "'f2-shield', true)",
+                (t10, rep["card_id"]),
+            )
+
+        res = retention.sweep_retention(app10, tenant_id=t10, now=due)
+        self.assertEqual(res.get("shredded", 0), 0)
+        self.assertEqual(res.get("held"), 1)
+        self.assertIn("active_harm_correction", res["held_details"][0]["reasons"])
+        self.assertFalse(self._queue_row(t10, rep["card_id"]).content_shredded)
+
+    def test_pg_f3_f4a_f4b_f6_contract_uppercase_appeal_direct_shred_and_overflow_backfill(self):
+        """[P0 F3/F4A/F4B, P1 F6] Live PG18 witnesses: connection contract enforcement,
+        uppercase hex tenant_id appeal lock parity, direct shred_envelope vs record_step
+        serialization, pre-policy partial-slice backfill, and extreme ISO offset backfill."""
+        t11 = "a1b2c3d4-e5f6-4000-8000-000000000863"
+        self._seed_campus(t11, "retention-854-f346", "f3-shield")
+        conn_actor = self._app_conn(t11)
+        conn_worker = self._app_conn(t11)
+
+        # --- PG-F3: connection contract (autocommit=False, INTRANS, REPEATABLE READ) ---
+        conn_no_ac = psycopg.connect(
+            f"postgresql://spine_app:retention-854-test@127.0.0.1:"
+            f"{db_util.PORT}/postgres",
+            autocommit=False,
+        )
+        self.addCleanup(conn_no_ac.close)
+        with conn_no_ac.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (t11,))
+        conn_no_ac.commit()
+        with self.assertRaisesRegex(ValueError, "autocommit"):
+            retention.sweep_retention(conn_no_ac, tenant_id=t11, now=T0)
+
+        with conn_worker.transaction():
+            with self.assertRaisesRegex(ValueError, "transaction"):
+                retention.sweep_retention(conn_worker, tenant_id=t11, now=T0)
+
+        conn_rr = self._app_conn(t11)
+        conn_rr.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+        with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+            retention.sweep_retention(conn_rr, tenant_id=t11, now=T0)
+        with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+            retention.place_legal_hold(
+                conn_rr,
+                tenant_id=t11,
+                scope={"kind": "tenant"},
+                placed_by="f3-shield",
+                reason="Fictional hold under repeatable read.",
+                now=T0,
+            )
+
+        # --- PG-F4B (pre-policy partial slice) + PG-F6 (extreme ISO provenance.time) ---
+        r_partial = intake_report(
+            conn_actor,
+            tenant_id=t11,
+            source_channel="member_web",
+            reporter_ref="member-f4b-part@example.edu",
+            verification_tier="authenticated_member",
+            content_text="F4B pre-policy report with surviving ai_prose.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        self._record_prose(
+            conn_actor,
+            tenant_id=t11,
+            card_id=r_partial["card_id"],
+            report_id=r_partial["report_id"],
+            rationale="Surviving pre-policy ai_prose paraphrase.",
+        )
+        with conn_actor.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.dek_registry SET wrapped_dek = %s, shredded_at = now() "
+                "WHERE tenant_id = %s AND card_id = %s::uuid AND data_class = 'report_content'",
+                (b"", t11, r_partial["card_id"]),
+            )
+            cur.execute(
+                "UPDATE spine.reports SET content_text = '' "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                (t11, r_partial["report_id"]),
+            )
+        r_extreme = intake_report(
+            conn_actor,
+            tenant_id=t11,
+            source_channel="member_web",
+            reporter_ref="member-f6-extreme@example.edu",
+            verification_tier="authenticated_member",
+            content_text="F6 report with extreme provenance time offset.",
+            intake_priority="normal",
+            provenance={
+                "source": "member_web",
+                "chain": "direct",
+                "time": "9999-12-31T23:59:59-05:00",
+            },
+        )
+        retention.establish_retention_policy(
+            conn_actor,
+            tenant_id=t11,
+            policy_ref="f346-60s",
+            retention_seconds=60,
+            established_by="f3-shield",
+            now=T0,
+        )
+        due = T0 + timedelta(minutes=10)
+        res_bf = retention.sweep_retention(conn_worker, tenant_id=t11, now=due)
+        self.assertEqual(res_bf.get("attached"), 2)
+        self.assertGreaterEqual(res_bf.get("shredded", 0), 1)
+        # Surviving pre-policy ai_prose DEK is now shredded!
+        self.assertEqual(
+            self._q(
+                conn_worker,
+                "SELECT count(*) FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND card_id = %s::uuid AND shredded_at IS NULL",
+                t11,
+                r_partial["card_id"],
+            )[0][0],
+            0,
+        )
+        # Extreme provenance.time report fell back cleanly to received_at + 60s without OverflowError
+        r_ext_recv = self._q(
+            conn_worker,
+            "SELECT received_at FROM spine.reports "
+            "WHERE tenant_id = %s AND report_id = %s::uuid",
+            t11,
+            r_extreme["report_id"],
+        )[0][0]
+        self.assertEqual(
+            self._q(
+                conn_worker,
+                "SELECT expires_at FROM spine.retention_clocks "
+                "WHERE tenant_id = %s AND subject_ref = %s",
+                t11,
+                retention.report_subject_ref(r_extreme["report_id"]),
+            ),
+            [(r_ext_recv + timedelta(seconds=60),)],
+        )
+
+        # --- PG-F4A: uppercase hex tenant_id in open_appeal serializes with sweep_retention ---
+        r_f4a = intake_report(
+            conn_actor,
+            tenant_id=t11,
+            source_channel="member_web",
+            reporter_ref="member-f4a@example.edu",
+            verification_tier="authenticated_member",
+            content_text="F4A report contested via uppercase hex tenant_id.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        with conn_actor.transaction():
+            appeal.open_appeal(
+                conn_actor,
+                tenant_id=t11.upper(),
+                by=None,
+                words="Routine calm question contesting this report.",
+                report_id=r_f4a["report_id"],
+                provenance={
+                    "source": "member_web",
+                    "chain": "direct",
+                    "time": (T0 + timedelta(seconds=30)).isoformat(),
+                },
+            )
+            res_f4a_mid = retention.sweep_retention(conn_worker, tenant_id=t11, now=due)
+            self.assertEqual(res_f4a_mid.get("shredded", 0), 0)
+            self.assertGreaterEqual(res_f4a_mid.get("skipped_locked", 0), 1)
+        self.assertFalse(self._queue_row(t11, r_f4a["card_id"]).content_shredded)
+
+        # --- PG-F4B (direct shred_envelope vs concurrent record_step serialization) ---
+        r_direct = intake_report(
+            conn_actor,
+            tenant_id=t11,
+            source_channel="member_web",
+            reporter_ref="member-f4b-direct@example.edu",
+            verification_tier="authenticated_member",
+            content_text="F4B direct shred_envelope serialized with record_step.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        direct_dek = str(
+            self._q(
+                conn_actor,
+                "SELECT dek_id FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                t11,
+                r_direct["card_id"],
+            )[0][0]
+        )
+        shred_done = threading.Event()
+        shred_err: list[Exception] = []
+
+        def run_direct_shred():
+            try:
+                envelope.shred_envelope(
+                    conn_worker, tenant_id=t11, dek_id=direct_dek
+                )
+            except Exception as exc:  # noqa: BLE001
+                shred_err.append(exc)
+            finally:
+                shred_done.set()
+
+        with conn_actor.transaction():
+            self._record_prose(
+                conn_actor,
+                tenant_id=t11,
+                card_id=r_direct["card_id"],
+                report_id=r_direct["report_id"],
+                rationale="Direct shred must wait for this record_step then erase it.",
+            )
+            st = threading.Thread(target=run_direct_shred)
+            st.start()
+            waited = False
+            for _ in range(100):
+                w = self._q(
+                    self.admin,
+                    "SELECT count(*) FROM pg_locks "
+                    "WHERE locktype = 'advisory' AND NOT granted",
+                )[0][0]
+                if w >= 1:
+                    waited = True
+                    break
+                threading.Event().wait(0.02)
+            self.assertTrue(waited, "direct shred_envelope must block on slice advisory lock")
+        st.join(timeout=10)
+        self.assertTrue(shred_done.is_set())
+        self.assertEqual(shred_err, [])
+        # Both report_content and ai_prose erased atomically!
+        self.assertEqual(
+            self._q(
+                conn_worker,
+                "SELECT count(*) FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND card_id = %s::uuid AND shredded_at IS NULL",
+                t11,
+                r_direct["card_id"],
+            )[0][0],
+            0,
+        )
+        self.assertEqual(
+            self._q(
+                conn_worker,
+                "SELECT prose FROM spine.ai_prose "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                t11,
+                r_direct["card_id"],
+            ),
+            [({},)],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

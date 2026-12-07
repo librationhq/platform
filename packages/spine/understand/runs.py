@@ -67,7 +67,7 @@ from typing import Any, NamedTuple
 from pydantic import ValidationError
 
 from packages.spine.store.envelope import (
-    content_commitment, ensure_envelope, slice_lock_key,
+    _slice_lock_key, content_commitment, ensure_envelope,
 )
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.contracts import (
@@ -594,7 +594,7 @@ def record_step(conn, *, tenant_id: str, card_id: str, step: str,
                 with conn.cursor() as cur:
                     cur.execute(
                         "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
-                        (slice_lock_key(tenant_id, str(slice_[0])),),
+                        (_slice_lock_key(tenant_id, str(slice_[0])),),
                     )
             if slice_ is not None and _slice_already_shredded(
                     conn, tenant_id, slice_[1] or "anonymous",
