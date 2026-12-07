@@ -173,7 +173,10 @@ class Breaks(ReadsTheResult):
     SOUND = {
         "1.3": "NOT BUILT #464", "R4": "NOT BUILT #486",
         "R5": "NOT BUILT #619", "R3": "NOT BUILT #493",
-        "1.5b": "NOT BUILT #636", "4c": "NOT BUILT #635",
+        "1.5b": "NOT BUILT #636",
+        # (#635: ~~"4c": "NOT BUILT #635"~~: a contested handling has its own
+        # answers (`handling_stands` / `handling_was_wrong`), so a sound walk
+        # walks 4c, which is no longer marked)
         # (#483, EX1's cure: ~~"5.2": "NOT BUILT #483"~~: an expired
         # dispatch leaves its follow-ups, so a sound walk walks 5.2, which
         # is no longer marked)
@@ -1129,12 +1132,14 @@ def _refused_page_carrying_her_status():
 
 
 #: 4c (class D): her page shows another answer than the one the seat gave
-#: (the seat answers `covered`; her page says she should have been covered
-#: and a correction follows).
+#: (the seat answers `handling_stands`; her page says the way her report
+#: was handled was wrong). Both are #635 handling answers, so `about_a_notice`
+#: stays empty and step 4c's exact-answer check must catch the mismatch.
 _SHOWN_INSTEAD = [
-    (appeal, "OUTCOME_WORDS", "covered",
-     appeal.OUTCOME_WORDS["should_have_been"]),
-    (appeal, "WHY_NOT", "covered", appeal.WHY_NOT["should_have_been"])]
+    (appeal, "OUTCOME_WORDS", "handling_stands",
+     appeal.OUTCOME_WORDS["handling_was_wrong"]),
+    (appeal, "WHY_NOT", "handling_stands",
+     appeal.WHY_NOT["handling_was_wrong"])]
 
 _submit_r4 = api.submit_report
 _R4_DELIVERIES: dict = {}
