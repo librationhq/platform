@@ -26,7 +26,11 @@ from packages.spine.notify.aggregate_cap import (  # noqa: E402
     AggregateCapExceeded,
     stamp_aggregate_cap_hold,
 )
-from packages.spine.notify.compose import artifact_hash, record_approval  # noqa: E402
+from packages.spine.notify.compose import (  # noqa: E402
+    artifact_hash,
+    record_approval,
+    rendering_artifact,
+)
 from packages.spine.notify.confession import (  # noqa: E402
     compose_and_approve_confession,
     mint_correction_audience,
@@ -68,6 +72,7 @@ class FakeSmsAdapter:
 
 class WindowedAggregateCapPGTest(unittest.TestCase):
     _saved_cap: str | None = None
+    _saved_t1_tz: str | None = None
 
     @classmethod
     def setUpClass(cls):
@@ -78,6 +83,14 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
             cur.execute("SELECT value FROM spine.send_policy "
                         "WHERE policy_key = 'blast_radius_cap'")
             cls._saved_cap = json.dumps(cur.fetchone()[0])
+
+            cur.execute("SELECT timezone FROM spine.tenants "
+                        "WHERE tenant_id = %s", (T1,))
+            cls._saved_t1_tz = cur.fetchone()[0]
+            if cls._saved_t1_tz is None:
+                cur.execute(
+                    "UPDATE spine.tenants SET timezone = 'America/New_York' "
+                    "WHERE tenant_id = %s", (T1,))
 
             cur.execute("SELECT release_id FROM spine.ontology_types "
                         "WHERE kind = 'edge' LIMIT 1")
@@ -120,6 +133,10 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
     def tearDownClass(cls):
         try:
             cls._restore_cap()
+            with cls.conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.tenants SET timezone = %s "
+                    "WHERE tenant_id = %s", (cls._saved_t1_tz, T1))
         finally:
             cls.conn.close()
             db_util.stop_db()
@@ -209,13 +226,12 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
             now=FIXTURE_AS_OF,
         )
         notice_id = drafted["notice_id"]
-        if urgent:
-            with self.conn.cursor() as cur:
-                cur.execute(
-                    "UPDATE spine.notices SET urgency = 'urgent' "
-                    "WHERE tenant_id = %s AND notice_id = %s",
-                    (tenant_id, notice_id),
-                )
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.notices SET urgency = %s, safety_adjacent = false "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                ("urgent" if urgent else "routine", tenant_id, notice_id),
+            )
         record_approval(
             self.conn,
             tenant_id=tenant_id,
@@ -438,10 +454,14 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
                 (T1, card_id),
             )
             snapshot_id = str(cur.fetchone()[0])
-            art = {
-                "snapshot_id": snapshot_id,
-                "second_approval": {"approver_ref": second_approver_ref},
-            }
+        art = rendering_artifact(
+            self.conn,
+            tenant_id=T1,
+            snapshot_id=snapshot_id,
+            notice_id=notice_id,
+        )
+        art["second_approval"] = {"approver_ref": second_approver_ref}
+        with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
                 "reason, rendering_hash, artifact) "
