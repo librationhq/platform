@@ -1,0 +1,10 @@
+# Issue #2177: enforce actor binding, staging provenance, and per-literal
+# uniqueness for 0127's emergency_handoff.artifact_ratified and
+# emergency_handoff.artifact_revoked events on spine.event_staging and
+# spine.events. Adds eight partial unique indexes and two ENABLE ALWAYS
+# triggers (zz_eh_artifact_staging_guard on spine.event_staging and
+# eh_artifact_event_guard on spine.events). It creates no tables, drops or
+# replaces nothing, and widens no vocabulary.
+weakenings = []
+always_triggers = 2
+enable_rls = 0
