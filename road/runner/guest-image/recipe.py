@@ -311,7 +311,12 @@ def _verify_tar_eof(archive, max_padding=64 * 1024):
 
 
 def _resolve_symlink_target(parent_parts, link_target, symlink_map, *, max_hops=40, allow_escape=False,
-                            require_prefix=None, forbidden_prefix=None, escape_error="staged symlink escapes archive root"):
+                            require_prefix=None, forbidden_prefix=None, forbidden_prefixes=(),
+                            forbidden_error="image retains the temporary transfer directory",
+                            escape_error="staged symlink escapes archive root"):
+    if not isinstance(link_target, str) or not link_target or "\x00" in link_target:
+        raise ValueError("unsafe symlink target")
+    prefixes = tuple(forbidden_prefixes) + ((forbidden_prefix,) if forbidden_prefix is not None else ())
     if link_target.startswith("/"):
         if require_prefix is not None:
             raise ValueError(escape_error)
@@ -332,8 +337,8 @@ def _resolve_symlink_target(parent_parts, link_target, symlink_map, *, max_hops=
                 raise ValueError(escape_error)
             continue
         candidate = current + (part,)
-        if forbidden_prefix is not None and candidate[:len(forbidden_prefix)] == forbidden_prefix:
-            raise ValueError("image retains the temporary transfer directory")
+        if any(candidate[:len(fp)] == fp for fp in prefixes):
+            raise ValueError(forbidden_error)
         if candidate in symlink_map:
             hops += 1
             if hops > max_hops:
@@ -349,8 +354,8 @@ def _resolve_symlink_target(parent_parts, link_target, symlink_map, *, max_hops=
             current = candidate
     if require_prefix is not None and current[:len(require_prefix)] != require_prefix:
         raise ValueError(escape_error)
-    if forbidden_prefix is not None and current[:len(forbidden_prefix)] == forbidden_prefix:
-        raise ValueError("image retains the temporary transfer directory")
+    if any(current[:len(fp)] == fp for fp in prefixes):
+        raise ValueError(forbidden_error)
     return current
 
 
@@ -365,6 +370,141 @@ def _canonical_tar_path(name):
             raise ValueError("unsafe archive path traversal")
         parts.append(seg)
     return "/".join(parts)
+
+
+def _resolve_tar_members(members, *, forbidden_prefixes=(),
+                         forbidden_error="image retains the temporary transfer directory"):
+    """Resolve TAR members through active symlinks and hardlinked symlinks in stream order + Pass 2."""
+    def check_member_against(member, norm_parts, sym_map):
+        if len(norm_parts) > 1:
+            resolved_parent = _resolve_symlink_target(
+                (),
+                "/".join(norm_parts[:-1]),
+                sym_map,
+                allow_escape=True,
+                forbidden_prefixes=forbidden_prefixes,
+                forbidden_error=forbidden_error,
+            )
+        else:
+            resolved_parent = ()
+        resolved_parts = (resolved_parent + (norm_parts[-1],)) if norm_parts else ()
+        if resolved_parts:
+            checked(not any(resolved_parts[:len(fp)] == fp for fp in forbidden_prefixes), forbidden_error)
+        aliased_symlink = None
+        link_target_resolved = None
+        link_fully_resolved = None
+        link_parts = None
+        symlink_resolved = None
+        if member.islnk():
+            link_raw = member.linkname
+            link_norm = posixpath.normpath("/" + link_raw.lstrip("/")).lstrip("/")
+            link_parts = () if link_norm in {"", "."} else PurePosixPath(link_norm).parts
+            checked(bool(link_parts), "image archive contains empty hardlink target")
+            checked(not any(link_parts[:len(fp)] == fp for fp in forbidden_prefixes), forbidden_error)
+            link_path = PurePosixPath(link_raw)
+            checked(not link_path.is_absolute() and ".." not in link_path.parts and "\x00" not in link_raw,
+                    "image archive contains unsafe hardlink target")
+            if len(link_parts) > 1:
+                link_parent_resolved = _resolve_symlink_target(
+                    (),
+                    "/".join(link_parts[:-1]),
+                    sym_map,
+                    allow_escape=True,
+                    forbidden_prefixes=forbidden_prefixes,
+                    forbidden_error=forbidden_error,
+                )
+            else:
+                link_parent_resolved = ()
+            link_target_resolved = link_parent_resolved + (link_parts[-1],)
+            checked(not any(link_target_resolved[:len(fp)] == fp for fp in forbidden_prefixes), forbidden_error)
+            link_fully_resolved = _resolve_symlink_target(
+                (),
+                "/".join(link_parts),
+                sym_map,
+                allow_escape=True,
+                forbidden_prefixes=forbidden_prefixes,
+                forbidden_error=forbidden_error,
+            )
+            if link_target_resolved in sym_map:
+                aliased_symlink = sym_map[link_target_resolved]
+                symlink_resolved = _resolve_symlink_target(
+                    resolved_parent,
+                    aliased_symlink,
+                    sym_map,
+                    allow_escape=True,
+                    forbidden_prefixes=forbidden_prefixes,
+                    forbidden_error=forbidden_error,
+                )
+        elif member.issym():
+            symlink_resolved = _resolve_symlink_target(
+                resolved_parent,
+                member.linkname,
+                sym_map,
+                allow_escape=True,
+                forbidden_prefixes=forbidden_prefixes,
+                forbidden_error=forbidden_error,
+            )
+        return (resolved_parent, resolved_parts, aliased_symlink, link_target_resolved,
+                link_fully_resolved, link_parts, symlink_resolved)
+
+    active_symlinks = {}
+    seen_paths = set()
+    parsed = []
+    for member in members:
+        raw = member.name
+        normalized = posixpath.normpath("/" + raw.lstrip("/")).lstrip("/")
+        norm_parts = () if normalized in {"", "."} else PurePosixPath(normalized).parts
+        checked(not any(norm_parts[:len(fp)] == fp for fp in forbidden_prefixes), forbidden_error)
+        path = PurePosixPath(raw)
+        checked(not path.is_absolute() and ".." not in path.parts and "\x00" not in raw,
+                "image archive contains unsafe absolute or traversal path")
+        checked(bool(norm_parts) or member.isdir(), "image archive contains unsafe root member")
+        (resolved_parent, resolved_parts, aliased_symlink, link_target_resolved,
+         link_fully_resolved, link_parts, symlink_resolved) = check_member_against(
+            member, norm_parts, active_symlinks
+        )
+        checked(norm_parts not in active_symlinks and resolved_parts not in active_symlinks,
+                "duplicate archive member overwrites symlink")
+        if member.issym() or aliased_symlink is not None:
+            checked(norm_parts not in seen_paths and resolved_parts not in seen_paths,
+                    "symlink member overwrites existing archive entry")
+        seen_paths.add(norm_parts)
+        seen_paths.add(resolved_parts)
+        for prefix_len in range(1, len(resolved_parts)):
+            seen_paths.add(resolved_parts[:prefix_len])
+        for prefix_len in range(1, len(norm_parts)):
+            seen_paths.add(norm_parts[:prefix_len])
+        if link_target_resolved is not None:
+            seen_paths.add(link_target_resolved)
+            for prefix_len in range(1, len(link_target_resolved)):
+                seen_paths.add(link_target_resolved[:prefix_len])
+        if link_parts is not None:
+            seen_paths.add(link_parts)
+            for prefix_len in range(1, len(link_parts)):
+                seen_paths.add(link_parts[:prefix_len])
+        if member.issym():
+            active_symlinks[resolved_parts] = member.linkname
+        elif aliased_symlink is not None:
+            active_symlinks[resolved_parts] = aliased_symlink
+        parsed.append((member, norm_parts, resolved_parts, aliased_symlink,
+                       link_target_resolved, link_fully_resolved, link_parts, symlink_resolved))
+
+    resolved_records = []
+    for (member, norm_parts, pass1_resolved, pass1_aliased,
+         _p1_lt, _p1_lfr, _p1_lp, _p1_sr) in parsed:
+        (_rp, resolved_parts, aliased_symlink, link_target_resolved,
+         link_fully_resolved, link_parts, symlink_resolved) = check_member_against(
+            member, norm_parts, active_symlinks
+        )
+        checked(resolved_parts == pass1_resolved, "archive path shifted after later symlink")
+        if aliased_symlink is not None:
+            checked(resolved_parts in active_symlinks and active_symlinks[resolved_parts] == aliased_symlink,
+                    "hardlink aliases symlink created later in archive")
+        resolved_records.append((
+            member, norm_parts, resolved_parts, aliased_symlink,
+            link_target_resolved, link_fully_resolved, link_parts, symlink_resolved,
+        ))
+    return resolved_records, active_symlinks
 
 
 class _GuestTarInfo(tarfile.TarInfo):
@@ -1205,26 +1345,63 @@ def build_root(kind, stage, inputs, output, pins, execute):
 def add_workload_mount_target(layer):
     # mmdebstrap cleans /run after customization. Add the empty bind target to
     # the finished tar, before hashing the layer, without retaining runtime state.
+    error = "expected clean workload directories for the private-socket mount target"
+    protected_prefixes = (("run",), ("var", "run"))
+    protected_whiteouts = frozenset({
+        (".wh.run",), (".wh.var",), (".wh..wh..opq",),
+        ("var", ".wh.run"), ("var", ".wh..wh..opq"),
+    })
+
+    def touches_protected(parts):
+        return bool(parts) and any(parts[:len(prefix)] == prefix for prefix in protected_prefixes)
+
     with tarfile.open(layer, "a:", tarinfo=_StrictTarInfo) as archive:
         checked(not archive.pax_headers, "unexpected global PAX tar header")
-        seen = set()
-        error = "expected clean workload directories for the private-socket mount target"
-        for member in archive.getmembers():
-            checked(not archive.pax_headers, "unexpected global PAX tar header")
-            canonical = _canonical_tar_path(member.name)
-            name = canonical or "."
-            path = PurePosixPath(name)
-            if name in {".", "var"} or path.is_relative_to("run") or path.is_relative_to("var/run"):
-                checked(name not in seen, error)
-                seen.add(name)
-                if name == "var/run":
-                    checked(member.issym() and member.linkname in {"/run", "../run"}, error)
-                else:
-                    checked(name in {".", "var", "run", "run/lock"} and member.isdir(), error)
+        members = archive.getmembers()
         checked(not archive.pax_headers, "unexpected global PAX tar header")
         _verify_tar_eof(archive)
+        try:
+            resolved_records, _active_symlinks = _resolve_tar_members(members)
+        except ValueError as err:
+            raise ValueError(error) from err
+        seen = set()
+        for (member, norm_parts, resolved_parts, aliased_symlink,
+             link_target_resolved, link_fully_resolved, link_parts, symlink_resolved) in resolved_records:
+            checked(norm_parts not in protected_whiteouts and resolved_parts not in protected_whiteouts, error)
+            if member.islnk():
+                checked(
+                    not touches_protected(link_parts)
+                    and not touches_protected(link_target_resolved)
+                    and not touches_protected(link_fully_resolved)
+                    and link_parts != ("var",)
+                    and link_target_resolved != ("var",)
+                    and link_fully_resolved != ("var",),
+                    error,
+                )
+                if aliased_symlink is not None:
+                    checked(not touches_protected(symlink_resolved), error)
+            if member.issym() and touches_protected(symlink_resolved):
+                canonical_var_run = (
+                    norm_parts == ("var", "run")
+                    and resolved_parts == ("var", "run")
+                    and member.linkname in {"/run", "../run"}
+                )
+                canonical_var_lock = (
+                    norm_parts == ("var", "lock")
+                    and resolved_parts == ("var", "lock")
+                    and member.linkname in {"/run/lock", "../run/lock"}
+                )
+                checked(canonical_var_run or canonical_var_lock, error)
+            if (norm_parts in {(), ("var",)} or resolved_parts in {(), ("var",)}
+                    or touches_protected(norm_parts) or touches_protected(resolved_parts)):
+                checked(norm_parts == resolved_parts and resolved_parts not in seen, error)
+                seen.add(resolved_parts)
+                if resolved_parts == ("var", "run"):
+                    checked(member.issym() and member.linkname in {"/run", "../run"}, error)
+                else:
+                    checked(resolved_parts in {(), ("var",), ("run",), ("run", "lock")} and member.isdir(), error)
         archive.fileobj.seek(archive.offset)
-        checked({"run", "var", "var/run"} <= seen, error)
+        checked({("run",), ("var",), ("var", "run")} <= seen, error)
         target = tarfile.TarInfo("run/docker.sock")
         target.uid = target.gid = 0
         target.mode = 0o644
@@ -1274,119 +1451,11 @@ def verify_root_transfer_removed(archive):
     members = archive.getmembers()
     checked(not archive.pax_headers, "unexpected global PAX tar header")
     _verify_tar_eof(archive)
-    transfer_prefix = ("var", "tmp", "libration-transfer")
-
-    def check_member_against(member, norm_parts, sym_map):
-        if len(norm_parts) > 1:
-            resolved_parent = _resolve_symlink_target(
-                (),
-                "/".join(norm_parts[:-1]),
-                sym_map,
-                allow_escape=True,
-                forbidden_prefix=transfer_prefix,
-            )
-        else:
-            resolved_parent = ()
-        resolved_parts = (resolved_parent + (norm_parts[-1],)) if norm_parts else ()
-        if resolved_parts:
-            checked(resolved_parts[:3] != transfer_prefix,
-                    "image retains the temporary transfer directory")
-        aliased_symlink = None
-        link_target_resolved = None
-        link_parts = None
-        if member.islnk():
-            link_raw = member.linkname
-            link_norm = posixpath.normpath("/" + link_raw.lstrip("/")).lstrip("/")
-            link_parts = () if link_norm in {"", "."} else PurePosixPath(link_norm).parts
-            checked(bool(link_parts), "image archive contains empty hardlink target")
-            checked(link_parts[:3] != transfer_prefix, "image retains the temporary transfer directory")
-            link_path = PurePosixPath(link_raw)
-            checked(not link_path.is_absolute() and ".." not in link_path.parts,
-                    "image archive contains unsafe hardlink target")
-            if len(link_parts) > 1:
-                link_parent_resolved = _resolve_symlink_target(
-                    (),
-                    "/".join(link_parts[:-1]),
-                    sym_map,
-                    allow_escape=True,
-                    forbidden_prefix=transfer_prefix,
-                )
-            else:
-                link_parent_resolved = ()
-            link_target_resolved = link_parent_resolved + (link_parts[-1],)
-            checked(link_target_resolved[:3] != transfer_prefix,
-                    "image retains the temporary transfer directory")
-            _resolve_symlink_target(
-                (),
-                "/".join(link_parts),
-                sym_map,
-                allow_escape=True,
-                forbidden_prefix=transfer_prefix,
-            )
-            if link_target_resolved in sym_map:
-                aliased_symlink = sym_map[link_target_resolved]
-                _resolve_symlink_target(
-                    resolved_parent,
-                    aliased_symlink,
-                    sym_map,
-                    allow_escape=True,
-                    forbidden_prefix=transfer_prefix,
-                )
-        elif member.issym():
-            _resolve_symlink_target(
-                resolved_parent,
-                member.linkname,
-                sym_map,
-                allow_escape=True,
-                forbidden_prefix=transfer_prefix,
-            )
-        return resolved_parts, aliased_symlink, link_target_resolved, link_parts
-
-    active_symlinks = {}
-    seen_paths = set()
-    parsed = []
-    for member in members:
-        raw = member.name
-        normalized = posixpath.normpath("/" + raw.lstrip("/")).lstrip("/")
-        norm_parts = () if normalized in {"", "."} else PurePosixPath(normalized).parts
-        checked(norm_parts[:3] != transfer_prefix, "image retains the temporary transfer directory")
-        path = PurePosixPath(raw)
-        checked(not path.is_absolute() and ".." not in path.parts,
-                "image archive contains unsafe absolute or traversal path")
-        resolved_parts, aliased_symlink, link_target_resolved, link_parts = check_member_against(
-            member, norm_parts, active_symlinks
-        )
-        checked(norm_parts not in active_symlinks and resolved_parts not in active_symlinks,
-                "duplicate archive member overwrites symlink")
-        if member.issym() or aliased_symlink is not None:
-            checked(norm_parts not in seen_paths and resolved_parts not in seen_paths,
-                    "symlink member overwrites existing archive entry")
-        seen_paths.add(norm_parts)
-        seen_paths.add(resolved_parts)
-        for prefix_len in range(1, len(resolved_parts)):
-            seen_paths.add(resolved_parts[:prefix_len])
-        for prefix_len in range(1, len(norm_parts)):
-            seen_paths.add(norm_parts[:prefix_len])
-        if link_target_resolved is not None:
-            seen_paths.add(link_target_resolved)
-            for prefix_len in range(1, len(link_target_resolved)):
-                seen_paths.add(link_target_resolved[:prefix_len])
-        if link_parts is not None:
-            seen_paths.add(link_parts)
-            for prefix_len in range(1, len(link_parts)):
-                seen_paths.add(link_parts[:prefix_len])
-        if member.issym():
-            active_symlinks[resolved_parts] = member.linkname
-        elif aliased_symlink is not None:
-            active_symlinks[resolved_parts] = aliased_symlink
-        parsed.append((member, norm_parts))
-    for member, norm_parts in parsed:
-        resolved_parts, aliased_symlink, _link_target_resolved, _link_parts = check_member_against(
-            member, norm_parts, active_symlinks
-        )
-        if aliased_symlink is not None:
-            checked(resolved_parts in active_symlinks and active_symlinks[resolved_parts] == aliased_symlink,
-                    "hardlink aliases symlink created later in archive")
+    _resolve_tar_members(
+        members,
+        forbidden_prefixes=(("var", "tmp", "libration-transfer"),),
+        forbidden_error="image retains the temporary transfer directory",
+    )
 
 
 def artifact(stage, inputs, output, pins, dependencies, lock, execute):

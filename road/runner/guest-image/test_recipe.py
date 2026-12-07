@@ -1229,6 +1229,128 @@ class ImageRecipeTests(unittest.TestCase):
                     with tarfile.open(fileobj=buf, mode="r:", tarinfo=recipe._GuestTarInfo) as tr:
                         recipe.verify_root_transfer_removed(tr)
 
+    def test_workload_mount_target_blocks_symlink_hardlink_and_whiteout_aliases(self):
+        base = [
+            ("run", tarfile.DIRTYPE, "", b""),
+            ("run/lock", tarfile.DIRTYPE, "", b""),
+            ("var", tarfile.DIRTYPE, "", b""),
+            ("var/run", tarfile.SYMTYPE, "/run", b""),
+        ]
+
+        def write_layer(path, entries):
+            with tarfile.open(path, "w:") as tw:
+                for name, kind, target, data in entries:
+                    ti = tarfile.TarInfo(name)
+                    ti.type, ti.linkname, ti.size = kind, target, len(data)
+                    tw.addfile(ti, io.BytesIO(data) if data else None)
+
+        # Benign Debian layer with var/lock -> /run/lock and bin -> usr/bin is accepted.
+        clean_layer = self.folder / "clean-debian.tar"
+        write_layer(clean_layer, [
+            *base,
+            ("var/lock", tarfile.SYMTYPE, "/run/lock", b""),
+            ("usr", tarfile.DIRTYPE, "", b""),
+            ("usr/bin", tarfile.DIRTYPE, "", b""),
+            ("bin", tarfile.SYMTYPE, "usr/bin", b""),
+        ])
+        recipe.add_workload_mount_target(clean_layer)
+        with tarfile.open(clean_layer, "r:", tarinfo=recipe._StrictTarInfo) as tr:
+            self.assertEqual(tr.getnames()[-1], "run/docker.sock")
+
+        attack_cases = (
+            ("chained_symlink_into_run", [
+                *base,
+                ("a", tarfile.SYMTYPE, "b", b""),
+                ("b", tarfile.SYMTYPE, "run", b""),
+                ("a/state", tarfile.REGTYPE, "", b"evil\n"),
+            ]),
+            ("hardlink_to_var_run_symlink", [
+                *base,
+                ("h", tarfile.LNKTYPE, "var/run", b""),
+                ("h/state", tarfile.REGTYPE, "", b"evil\n"),
+            ]),
+            ("deep_hardlink_to_relative_symlink_retargeted_to_run", [
+                *base,
+                ("d1", tarfile.DIRTYPE, "", b""),
+                ("d1/d2", tarfile.DIRTYPE, "", b""),
+                ("d1/d2/run", tarfile.DIRTYPE, "", b""),
+                ("d1/d2/s", tarfile.SYMTYPE, "run", b""),
+                ("h", tarfile.LNKTYPE, "d1/d2/s", b""),
+                ("h/poison", tarfile.REGTYPE, "", b"evil\n"),
+            ]),
+            ("hardlink_targeting_run_lock", [
+                *base,
+                ("hl", tarfile.LNKTYPE, "run/lock", b""),
+            ]),
+            ("standalone_absolute_symlink_to_run", [
+                *base,
+                ("alias", tarfile.SYMTYPE, "/run", b""),
+            ]),
+            ("standalone_relative_symlink_to_docker_sock", [
+                *base,
+                ("sub", tarfile.DIRTYPE, "", b""),
+                ("sub/alias", tarfile.SYMTYPE, "../run/docker.sock", b""),
+            ]),
+            ("standalone_symlink_to_var_run", [
+                *base,
+                ("alias", tarfile.SYMTYPE, "var/run", b""),
+            ]),
+            ("parent_dir_symlink_to_var_writing_run", [
+                *base,
+                ("v", tarfile.SYMTYPE, "var", b""),
+                ("v/run/docker.sock", tarfile.REGTYPE, "", b"evil\n"),
+            ]),
+            ("root_symlink_writing_into_run", [
+                *base,
+                ("d", tarfile.SYMTYPE, ".", b""),
+                ("d/run/state", tarfile.REGTYPE, "", b"evil\n"),
+            ]),
+            ("write_through_canonical_var_lock", [
+                *base,
+                ("var/lock", tarfile.SYMTYPE, "/run/lock", b""),
+                ("var/lock/poison", tarfile.REGTYPE, "", b"evil\n"),
+            ]),
+            ("non_canonical_var_lock_via_parent_symlink", [
+                *base,
+                ("v", tarfile.SYMTYPE, "var", b""),
+                ("v/lock", tarfile.SYMTYPE, "/run/lock", b""),
+            ]),
+            ("oci_whiteout_run", [
+                *base,
+                (".wh.run", tarfile.REGTYPE, "", b""),
+            ]),
+            ("oci_whiteout_var_run", [
+                *base,
+                ("var/.wh.run", tarfile.REGTYPE, "", b""),
+            ]),
+            ("oci_whiteout_via_var_symlink", [
+                *base,
+                ("v", tarfile.SYMTYPE, "var", b""),
+                ("v/.wh.run", tarfile.REGTYPE, "", b""),
+            ]),
+            ("symlink_overwriting_existing_dir", [
+                *base,
+                ("a", tarfile.DIRTYPE, "", b""),
+                ("a/foo", tarfile.REGTYPE, "", b"ok\n"),
+                ("a", tarfile.SYMTYPE, "run", b""),
+            ]),
+            ("regular_file_overwriting_symlink", [
+                *base,
+                ("alias", tarfile.SYMTYPE, "usr", b""),
+                ("alias", tarfile.REGTYPE, "", b"overwrite\n"),
+            ]),
+            ("non_dir_root_member", [
+                *base,
+                (".", tarfile.SYMTYPE, "/run", b""),
+            ]),
+        )
+        for label, entries in attack_cases:
+            with self.subTest(attack=label):
+                bad = self.folder / f"attack-{label}.tar"
+                write_layer(bad, entries)
+                with self.assertRaisesRegex(ValueError, "workload .*mount target"):
+                    recipe.add_workload_mount_target(bad)
+
 
 if __name__ == "__main__":
     unittest.main()
