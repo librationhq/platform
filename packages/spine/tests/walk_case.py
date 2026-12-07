@@ -314,9 +314,46 @@ def _param_locals(params_masked):
     return names
 
 
-def _function_bodies(masked):
-    """Every function or arrow component defined in `masked`:
-    [(name, params_masked, body_start, body_end)]."""
+def _arrow_expr_end(masked, start):
+    """End index of an expression-bodied arrow (`=> expr`) starting at
+    `start`."""
+    n = len(masked)
+    depth, j = 0, start
+    while j < n:
+        ch = masked[j]
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            if depth == 0:
+                return j
+            depth -= 1
+        elif depth == 0:
+            if ch in ";,":
+                return j
+            if ch == "\n":
+                p = j - 1
+                while p >= start and masked[p] in " \t\r":
+                    p -= 1
+                q = j + 1
+                while q < n and masked[q] in " \t\r":
+                    q += 1
+                prev_ch = masked[p] if p >= start else ""
+                next_ch = masked[q] if q < n else ""
+                continues = (
+                    prev_ch in "+-*/%&|^?:=.<"
+                    or (p >= start + 1 and masked[p - 1:p + 1] == "=>")
+                    or next_ch in ".?:&|+-*/"
+                )
+                if not continues:
+                    return j
+        j += 1
+    return n
+
+
+def _all_functions(masked):
+    """Every function or arrow (named or anonymous, block- or expression-bodied)
+    in `masked`: [(name_or_None, params_masked, decl_pos, body_start,
+    body_end)]."""
     n = len(masked)
 
     def skip_ws(j):
@@ -353,28 +390,99 @@ def _function_bodies(masked):
         return j
 
     found = []
-    for m in re.finditer(r"\bfunction\s+(\w+)\s*\(", masked):
+    fn_parens = set()
+    # 1. `function [name](...) { ... }` (named or anonymous)
+    for m in re.finditer(r"\bfunction\b(?:\s+(\w+))?\s*\(", masked):
         open_p = m.end() - 1
+        fn_parens.add(open_p)
         close_p = _match_delim(masked, open_p, "(", ")")
         body_open = skip_return_type(close_p + 1, "{")
         if body_open < n and masked[body_open] == "{":
             body_close = _match_delim(masked, body_open, "{", "}")
             found.append((m.group(1), masked[open_p + 1:close_p],
-                          body_open, body_close))
-    for m in re.finditer(
-            r"\b(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s+)?\(", masked):
-        open_p = m.end() - 1
+                          m.start(), body_open, min(n, body_close + 1)))
+
+    # 2. Parenthesized arrows: `(...) [: ret] => { ... }` or `=> expr`
+    for open_p, ch in enumerate(masked):
+        if ch != "(" or open_p in fn_parens:
+            continue
         close_p = _match_delim(masked, open_p, "(", ")")
+        if close_p >= n:
+            continue
         arrow = skip_return_type(close_p + 1, "=>")
-        if masked[arrow:arrow + 2] == "=>":
-            body_open = skip_ws(arrow + 2)
-            if body_open < n and masked[body_open] in "{(":
-                close_ch = "}" if masked[body_open] == "{" else ")"
-                body_close = _match_delim(
-                    masked, body_open, masked[body_open], close_ch)
-                found.append((m.group(1), masked[open_p + 1:close_p],
-                              body_open, body_close))
+        if masked[arrow:arrow + 2] != "=>":
+            continue
+        body_open = skip_ws(arrow + 2)
+        if body_open >= n:
+            continue
+        if masked[body_open] == "{":
+            body_close = min(n, _match_delim(masked, body_open, "{", "}") + 1)
+        else:
+            body_close = _arrow_expr_end(masked, body_open)
+        before = masked[max(0, open_p - 120):open_p]
+        nm = re.search(r"\b(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s+)?$",
+                       before)
+        if nm:
+            name, decl_pos = nm.group(1), max(0, open_p - 120) + nm.start()
+        else:
+            name, decl_pos = None, open_p
+        found.append((name, masked[open_p + 1:close_p],
+                      decl_pos, body_open, body_close))
+
+    # 3. Single-identifier unparenthesized arrows: `x => { ... }` or `x => expr`
+    for m in re.finditer(r"(?<![.\w])([A-Za-z_]\w*)\s*=>", masked):
+        k = m.start(1) - 1
+        while k >= 0 and masked[k] in " \t\r\n":
+            k -= 1
+        if k >= 0 and masked[k] == ":":
+            continue
+        body_open = skip_ws(m.end())
+        if body_open >= n:
+            continue
+        if masked[body_open] == "{":
+            body_close = min(n, _match_delim(masked, body_open, "{", "}") + 1)
+        else:
+            body_close = _arrow_expr_end(masked, body_open)
+        before = masked[max(0, m.start(1) - 120):m.start(1)]
+        nm = re.search(r"\b(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s+)?$",
+                       before)
+        if nm:
+            name, decl_pos = nm.group(1), max(0, m.start(1) - 120) + nm.start()
+        else:
+            name, decl_pos = None, m.start(1)
+        found.append((name, m.group(1), decl_pos, body_open, body_close))
+
     return found
+
+
+def _local_var_decls(masked):
+    """Every `const`/`let`/`var` binding in `masked`: [(decl_pos, {names})]."""
+    decls = []
+    n = len(masked)
+    for m in re.finditer(r"\b(?:const|let|var)\s+", masked):
+        j = m.end()
+        if j >= n:
+            continue
+        if masked[j] == "{":
+            close_b = _match_delim(masked, j, "{", "}")
+            names = {local for _p, local in _prop_bindings(
+                masked[j:min(n, close_b + 1)])}
+            if names:
+                decls.append((m.start(), names))
+        elif masked[j] == "[":
+            close_b = _match_delim(masked, j, "[", "]")
+            names = set()
+            for part in _split_top_level(masked[j + 1:close_b]):
+                lhs = part.strip().lstrip(".").split("=", 1)[0].strip()
+                if lhs.isidentifier():
+                    names.add(lhs)
+            if names:
+                decls.append((m.start(), names))
+        else:
+            im = re.match(r"([A-Za-z_]\w*)\b", masked[j:])
+            if im:
+                decls.append((m.start(), {im.group(1)}))
+    return decls
 
 
 def screen_calls(text):
@@ -384,17 +492,18 @@ def screen_calls(text):
     that itself fetches its `url` parameter (its method read from that
     fetch); a prop passed to a component of the file whose own body fetches
     that prop (never a display prop on another component); an `<a href={...}>`
-    link (GET); or a literal assigned to a name the file then fetches. A
-    fetch's method is its options' `method: '...'`, else GET. Anything else
-    (a literal in a comment, a constant never fetched, a display prop) is no
-    call."""
+    link (GET); or a literal assigned to a local variable fetched in its own
+    enclosing scope. A fetch's method is its options' `method: '...'`, else
+    GET. Anything else (a literal in a comment, a constant never fetched, a
+    display prop, a non-fetching call) is no call."""
     code, lits = _scan(text)
     masked = _mask_literals(code, lits)
+    n = len(masked)
 
     def method_after(at):
         """The method of the fetch whose first argument ends at `at`."""
         depth, j = 0, at
-        while j < len(masked):
+        while j < n:
             ch = masked[j]
             if ch in "([{":
                 depth += 1
@@ -406,117 +515,220 @@ def screen_calls(text):
         m = re.search(r"method\s*:\s*['\"]([A-Z]+)['\"]", code[at:j])
         return m.group(1) if m else "GET"
 
-    # A name the file binds to the console's read hook
-    # (`web/src/console/session.ts::useConsoleRead`, ruling 213, #534) is a
-    # fetch of its one argument, GET: since every console read needs the
-    # seat, each screen's reads go through it so a 401 ends the session.
-    reads = {m.group(1) for m in re.finditer(
-        r"\bconst\s+(\w+)\s*=\s*useConsoleRead\(\s*\)", masked)}
-    fns = _function_bodies(masked)
+    blocks = [(i, min(n, _match_delim(masked, i, "{", "}") + 1))
+              for i, ch in enumerate(masked) if ch == "{"]
 
-    def body_without_shadow(body_start, body_end, var):
-        """Body slice with any inner function that rebinds `var` blanked."""
-        chars = list(masked[body_start:body_end])
-        for _n, p_m, inner_s, inner_e in fns:
-            if inner_s > body_start and inner_e <= body_end and (
+    def enclosing_block(pos, *, outer_start=0, outer_end=n):
+        best = (outer_start, outer_end)
+        for bs, be in blocks:
+            if bs >= outer_start and be <= outer_end and bs < pos < be:
+                if (be - bs) < (best[1] - best[0]):
+                    best = (bs, be)
+        return best
+
+    all_fns = _all_functions(masked)
+    decls = _local_var_decls(masked)
+
+    # Named functions with their enclosing scope so duplicate names in
+    # different scopes never collide.
+    named_fns = []
+    for idx, (name, params_m, decl_pos, b_start, b_end) in enumerate(all_fns):
+        if name is not None:
+            scope = enclosing_block(decl_pos)
+            named_fns.append((idx, name, params_m, decl_pos, b_start, b_end,
+                              scope))
+
+    def resolve_fn(name, pos):
+        best, best_span = None, n + 1
+        for idx, fn_name, _p, _d, _bs, _be, (es, ee) in named_fns:
+            if fn_name == name and es <= pos < ee and (ee - es) < best_span:
+                best, best_span = idx, ee - es
+        return best
+
+    # A name bound to the console's read hook
+    # (`web/src/console/session.ts::useConsoleRead`, ruling 213, #534) is a
+    # fetch of its one argument, GET, within its enclosing scope.
+    read_bindings = [
+        (m.group(1), enclosing_block(m.start()))
+        for m in re.finditer(
+            r"\bconst\s+(\w+)\s*=\s*useConsoleRead\(\s*\)", masked)
+    ]
+
+    def reads_at(pos):
+        return {rname for rname, (es, ee) in read_bindings if es <= pos < ee}
+
+    def body_without_shadow(scope_start, scope_end, var, *,
+                            ignore_decl_at=None):
+        """Slice of `masked[scope_start:scope_end]` with every inner function
+        or arrow that rebinds `var` as a parameter, and every inner block (or
+        same-scope tail) that redeclares `var` via `const`/`let`/`var`,
+        blanked to spaces."""
+        chars = list(masked[scope_start:scope_end])
+
+        def blank(a, b):
+            lo = max(0, a - scope_start)
+            hi = min(len(chars), b - scope_start)
+            for k in range(lo, hi):
+                if chars[k] not in "\r\n":
+                    chars[k] = " "
+
+        for _n, p_m, _dpos, inner_s, inner_e in all_fns:
+            if inner_s > scope_start and inner_e <= scope_end and (
                     var in _param_locals(p_m)):
-                for k in range(inner_s - body_start, inner_e - body_start):
-                    if chars[k] not in "\r\n":
-                        chars[k] = " "
+                blank(inner_s, inner_e)
+        for decl_pos, names in decls:
+            if not (scope_start < decl_pos < scope_end) or var not in names:
+                continue
+            if ignore_decl_at is not None and decl_pos == ignore_decl_at:
+                continue
+            bs, be = enclosing_block(decl_pos, outer_start=scope_start,
+                                     outer_end=scope_end)
+            if bs > scope_start:
+                blank(bs, be)
+            else:
+                blank(decl_pos, scope_end)
+        for cm in re.finditer(
+                rf"\bcatch\s*\(\s*{re.escape(var)}\s*\)\s*\{{",
+                masked[scope_start:scope_end]):
+            c_open = scope_start + cm.end() - 1
+            c_close = min(scope_end, _match_delim(masked, c_open, "{", "}") + 1)
+            blank(c_open, c_close)
         return "".join(chars)
 
-    def fetch_method_for(body_start, body_end, expr, var_for_shadow, helpers,
-                         prop_components):
-        body = body_without_shadow(body_start, body_end, var_for_shadow)
+    def fetch_method_for(scope_start, scope_end, expr, var_for_shadow,
+                         helpers, prop_components, *, ignore_decl_at=None):
+        body = body_without_shadow(scope_start, scope_end, var_for_shadow,
+                                   ignore_decl_at=ignore_decl_at)
         pat = re.escape(expr)
         f = re.search(rf"\bfetch\(\s*{pat}\s*,", body)
         if f:
-            return method_after(body_start + f.end())
+            return method_after(scope_start + f.end())
         if re.search(rf"\bfetch\(\s*{pat}\s*\)", body):
             return "GET"
-        for name in sorted(reads):
-            if re.search(rf"\b{re.escape(name)}\(\s*{pat}\s*[,)]", body):
+        for m in re.finditer(rf"\b([A-Za-z_]\w*)\(\s*{pat}\s*[,)]", body):
+            call_pos = scope_start + m.start(1)
+            callee = m.group(1)
+            if callee in reads_at(call_pos):
                 return "GET"
-        for name, method in helpers.items():
-            if re.search(rf"\b{re.escape(name)}\(\s*{pat}\s*[,)]", body):
-                return method
+            fn_id = resolve_fn(callee, call_pos)
+            if fn_id is not None and fn_id in helpers:
+                return helpers[fn_id]
         for m in re.finditer(rf"\b(\w+)\s*=\s*\{{\s*{pat}\s*\}}", body):
-            tag = _enclosing_jsx_tag(code, masked, body_start + m.start(1))
-            if tag and (tag, m.group(1)) in prop_components:
-                return prop_components[(tag, m.group(1))]
+            attr_pos = scope_start + m.start(1)
+            tag = _enclosing_jsx_tag(code, masked, attr_pos)
+            if tag is not None:
+                fn_id = resolve_fn(tag, attr_pos)
+                if fn_id is not None and (fn_id, m.group(1)) in prop_components:
+                    return prop_components[(fn_id, m.group(1))]
         return None
 
-    # functions of the file that fetch their own `url` parameter, and
-    # components of the file whose own body fetches a received prop (#812)
+    # Fixed-point pass: direct positional-`url` helpers, and components whose
+    # own body fetches a received prop (keyed by function identity so
+    # duplicate names in different scopes never collide; #812).
     helpers = {}
     prop_components = {}
     changed = True
     while changed:
         changed = False
-        for name, params_m, b_start, b_end in fns:
-            if name not in helpers and re.match(r"\s*url\b", params_m):
+        for idx, _name, params_m, _dpos, b_start, b_end, _scope in named_fns:
+            if idx not in helpers and re.match(r"\s*url\b", params_m):
                 m = fetch_method_for(b_start, b_end, "url", "url", helpers,
                                      prop_components)
                 if m:
-                    helpers[name] = m
+                    helpers[idx] = m
                     changed = True
             for prop, local in _prop_bindings(params_m):
-                if (name, prop) not in prop_components:
+                if (idx, prop) not in prop_components:
                     m = fetch_method_for(b_start, b_end, local, local,
                                          helpers, prop_components)
                     if m:
-                        prop_components[(name, prop)] = m
+                        prop_components[(idx, prop)] = m
                         changed = True
-            if (name, "url") not in prop_components:
+            if (idx, "url") not in prop_components:
                 first_id = re.match(r"\s*([A-Za-z_]\w*)\b", params_m)
                 if first_id and first_id.group(1) != "url":
                     p = first_id.group(1)
                     m = fetch_method_for(b_start, b_end, f"{p}.url", p,
                                          helpers, prop_components)
                     if m:
-                        prop_components[(name, "url")] = m
+                        prop_components[(idx, "url")] = m
                         changed = True
-
-    fetching = "|".join(["fetch", *sorted(reads), *sorted(helpers)])
-    fetched_names = {}
-    for m in re.finditer(rf"\b({fetching})\(\s*([A-Za-z_]\w*)\s*([,)])",
-                         masked):
-        fn, var, sep = m.group(1), m.group(2), m.group(3)
-        if fn == "fetch":
-            fetched_names[var] = (method_after(m.end() - 1)
-                                  if sep == "," else "GET")
-        elif fn in reads:
-            fetched_names[var] = "GET"
-        else:
-            fetched_names[var] = helpers[fn]
 
     calls = []
     for start, end, value in lits:
         if not value.startswith("/"):
             continue
-        before = code[:start].rstrip()
+        before = masked[:start].rstrip()
         method = None
         if before.endswith("fetch("):
             method = method_after(end)
         elif m := re.search(r"\b(\w+)\($", before):
-            method = "GET" if m.group(1) in reads else helpers.get(m.group(1))
-        if method is None:
-            m = re.search(r"\b(\w+)\s*=\s*\{?$", before)
-            if m:
-                prop, attr_start = m.group(1), m.start(1)
-                tag = _enclosing_jsx_tag(code, masked, attr_start)
-                if tag is not None:
-                    if prop == "href" and tag == "a" and before.endswith("{"):
-                        method = "GET"
-                    else:
-                        method = prop_components.get((tag, prop))
-        if method is None:
-            # the nearest assignment before it, within the same statement
-            found = list(re.finditer(r"\b(?:const|let|var)\s+(\w+)\s*=",
-                                     before))
-            if found and len(before) - found[-1].end() < 300 and \
-                    found[-1].group(1) in fetched_names:
-                method = fetched_names[found[-1].group(1)]
+            # Direct argument of a function call: count only when that callee
+            # is a read hook or fetching helper in scope (never fall through).
+            callee = m.group(1)
+            call_pos = m.start(1)
+            if callee in reads_at(call_pos):
+                method = "GET"
+            else:
+                fn_id = resolve_fn(callee, call_pos)
+                if fn_id is not None:
+                    method = helpers.get(fn_id)
+        else:
+            jm = re.search(r"\b(\w+)\s*=\s*\{?$", before)
+            tag = (_enclosing_jsx_tag(code, masked, jm.start(1))
+                   if jm else None)
+            if tag is not None:
+                # JSX attribute: count only for `<a href={...}>` or a
+                # component in scope whose own body fetches this prop (never
+                # fall through).
+                prop = jm.group(1)
+                if prop == "href" and tag == "a" and before.endswith("{"):
+                    method = "GET"
+                else:
+                    fn_id = resolve_fn(tag, jm.start(1))
+                    if fn_id is not None:
+                        method = prop_components.get((fn_id, prop))
+            else:
+                # Local variable assignment in the same statement (scanned on
+                # `masked` so string contents never match, stopped at `;`,
+                # ASI statement breaks, or new keywords), counted only when
+                # that variable is fetched in its own enclosing scope.
+                found = list(re.finditer(r"\b(?:const|let|var)\s+(\w+)\s*=",
+                                         before))
+                if found:
+                    last = found[-1]
+                    gap = before[last.end():]
+                    same_stmt = (
+                        len(gap) < 300
+                        and ";" not in gap
+                        and not re.search(
+                            r"\b(?:return|const|let|var|function|if|for|"
+                            r"while|switch)\b", gap)
+                        and not re.search(r"(?<![=!<>])=(?![=>])", gap)
+                    )
+                    if same_stmt and "\n" in gap:
+                        # A newline inside the RHS must continue the
+                        # expression (e.g. ternary `?` / `:`, binary op,
+                        # open paren, or right after `=`), never start a
+                        # new statement by ASI.
+                        lines = gap.split("\n")
+                        for i in range(len(lines) - 1):
+                            prev_s = lines[i].rstrip()
+                            next_s = lines[i + 1].lstrip()
+                            if i == 0 and not prev_s:
+                                continue  # newline immediately after `=`
+                            if not (
+                                (prev_s and prev_s[-1] in "?:+-*/%&|=(,")
+                                or (next_s and next_s[0] in "?:+-*/%&|")
+                            ):
+                                same_stmt = False
+                                break
+                    if same_stmt:
+                        var = last.group(1)
+                        scope_s, scope_e = enclosing_block(last.start())
+                        method = fetch_method_for(
+                            scope_s, scope_e, var, var, helpers,
+                            prop_components, ignore_decl_at=last.start())
         if method:
             calls.append((method, value.split("?")[0]))
     return calls

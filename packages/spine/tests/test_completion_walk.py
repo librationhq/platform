@@ -98,6 +98,7 @@ checkout of that commit writes `completion-walk-<commit>.md` there. Nothing
 on main runs this module for a commit whose own change needed only the fast
 checks.
 """
+import html as html_lib
 import json
 import os
 import re
@@ -150,6 +151,7 @@ RUNNING = {"step": None}
 #: The second API process: a new interpreter, the app freshly imported,
 #: another client; every connection it opens is asked who it is.
 _ANOTHER_PROCESS = """
+import html as html_lib
 import json, sys
 from packages.spine.tests import walk_case as case
 case.Logins(echo=True).install()
@@ -331,6 +333,92 @@ def document_text(html):
     reader.feed(html)
     reader.close()
     return " ".join(reader.parts)
+
+
+#: Minimal refusal HTML shell (`api/receipt_door.py::refused_page` /
+#: `ride_back.py::_html`): any other tag, attribute, comment, processing
+#: instruction or text run outside the refusal blocks fails step R1 (#812).
+_REFUSED_BODY_STYLE = (
+    "font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem;"
+    "overflow-wrap:anywhere")
+_REFUSED_ALLOWED_ATTRS = {
+    "html": (frozenset({("lang", "en")}),),
+    "meta": (
+        frozenset({("charset", "utf-8")}),
+        frozenset({("name", "viewport"),
+                   ("content", "width=device-width,initial-scale=1")}),
+    ),
+    "title": (frozenset(),),
+    "body": (frozenset(), frozenset({("style", _REFUSED_BODY_STYLE)})),
+    "p": (frozenset(),),
+    "h1": (frozenset(),),
+    "small": (frozenset(),),
+}
+
+
+class _RefusedPageCheck(HTMLParser):
+    """Strict structural validator for the refused page (#812): rejects any
+    comment, processing instruction, unexpected declaration, tag, attribute,
+    or text run outside the pinned refusal shell."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.violations = []
+        self.blocks = []
+        self._open = None  # (tag, [chunks])
+
+    def handle_decl(self, decl):
+        if " ".join(decl.lower().split()) != "doctype html":
+            self.violations.append(f"unexpected declaration: {decl!r}")
+
+    def handle_comment(self, data):
+        self.violations.append(f"HTML comment present: {data!r}")
+
+    def handle_pi(self, data):
+        self.violations.append(f"processing instruction present: {data!r}")
+
+    def unknown_decl(self, data):
+        self.violations.append(f"unknown declaration: {data!r}")
+
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        allowed = _REFUSED_ALLOWED_ATTRS.get(tag)
+        if allowed is None:
+            self.violations.append(f"unexpected tag <{tag}>")
+        else:
+            norm = frozenset((k.lower(), v) for k, v in attrs)
+            if len(norm) != len(attrs) or norm not in allowed:
+                self.violations.append(
+                    f"unexpected attributes on <{tag}>: {attrs!r}")
+        if tag in ("title", "p", "h1"):
+            self._end()
+            self._open = (tag, [])
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        self.handle_endtag(tag)
+
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        if tag not in _REFUSED_ALLOWED_ATTRS:
+            self.violations.append(f"unexpected closing tag </{tag}>")
+        if self._open is not None and self._open[0] == tag:
+            self._end()
+
+    def handle_data(self, data):
+        text = " ".join(data.split())
+        if text:
+            if self._open is not None:
+                self._open[1].append(data)
+            else:
+                self.violations.append(
+                    f"text outside refusal blocks: {text!r}")
+
+    def _end(self):
+        if self._open is not None:
+            tag, chunks = self._open
+            self.blocks.append((tag, " ".join(" ".join(chunks).split())))
+            self._open = None
 
 
 def _chain(exc):
@@ -1480,8 +1568,24 @@ class CompletionWalk(unittest.TestCase):
         nowhere = stranger.get("/r/" + "A" * 43)
         self.assertEqual(nowhere.status_code, 404)
         # the walk holds in its own words what a refused page may show (#812),
-        # so a refusal carrying her report's status is never compared only
+        # so a refusal carrying her report's status (in text, comments,
+        # attributes, extra tags, or HTML entities) is never compared only
         # with the product's own refused page
+        self.assertNotIn("<!--", nowhere.text,
+                         "the refused page contains an HTML comment")
+        check = _RefusedPageCheck()
+        check.feed(nowhere.text)
+        check.close()
+        check._end()
+        self.assertEqual(check.violations, [],
+                         "the refused page carries markup outside what a "
+                         f"refusal may show: {check.violations}")
+        self.assertEqual(
+            check.blocks,
+            [("title", case.REFUSED_TITLE), ("p", case.SAFETY_LINE),
+             ("h1", case.REFUSED_TITLE), ("p", case.REFUSED_BODY),
+             ("p", case.RIDE_BACK_MARK)],
+            "the refused page shows blocks outside what a refusal may show")
         self.assertEqual(page_words(nowhere.text), case.REFUSED_WORDS,
                          "the refused page shows words outside what a "
                          "refusal may show")
@@ -1489,12 +1593,14 @@ class CompletionWalk(unittest.TestCase):
                          " ".join([case.REFUSED_TITLE, *case.REFUSED_WORDS]),
                          "the refused page carries text outside what a "
                          "refusal may show")
-        self.assertNotIn("<form", nowhere.text.lower(),
-                         "the refused page offers a form")
+        unescaped = html_lib.unescape(nowhere.text)
         for secret in (report, receipt, case.PLACE, case.AFTER_HOURS_ROLE,
                        case.MEMBER):
             self.assertNotIn(secret, nowhere.text,
                              "the refused page carries her report's details")
+            self.assertNotIn(secret, unescaped,
+                             "the refused page carries her report's details "
+                             "(entity-encoded)")
         self.drafted(nowhere.text)
         for guess in (report, door.token(case.OTHER_TENANT, report)):
             r = stranger.get(f"/r/{guess}")
