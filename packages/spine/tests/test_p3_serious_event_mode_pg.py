@@ -1283,8 +1283,11 @@ class SeriousEventModePGTest(unittest.TestCase):
                 " memberships_digest, threshold_versions, "
                 " recipient_count, inclusion_traces, harm_correction, created_at) "
                 "VALUES (%s, %s, %s, 'v1', decode('00', 'hex'), '{}'::jsonb, "
-                "        165, '[]'::jsonb, false, %s)",
-                (T1, drift_card, RELEASE, self.now + timedelta(seconds=10)),
+                "        165, '[]'::jsonb, false, "
+                "        (SELECT max(created_at) + interval '10 seconds' "
+                "         FROM spine.impact_snapshots "
+                "         WHERE tenant_id = %s AND card_id = %s))",
+                (T1, drift_card, RELEASE, T1, drift_card),
             )
         with self.assertRaisesRegex(se.SeriousEventRefused, "150"):
             dispatch.evaluate_serious_event_posture(
