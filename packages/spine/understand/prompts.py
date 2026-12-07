@@ -770,5 +770,6 @@ def _reports(conn, card_id: str) -> list[str]:
             "ORDER BY r.received_at, r.report_id",
             (tenant, card_id))
         rows = cur.fetchall()
+    from packages.spine.reasons import has_visible_character
     return [render_report(received=r, channel=ch, verification=v, words=w)
-            for r, ch, v, w in rows if w and w.strip()]
+            for r, ch, v, w in rows if w and has_visible_character(w)]
