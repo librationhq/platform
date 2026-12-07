@@ -1,0 +1,10 @@
+# Gate 7 (3_Engineering.md, section 0 and section 7): append-only refusal log.
+# 0153 adds spine.refusal_log (tenant-scoped, ENABLE and FORCE ROW LEVEL
+# SECURITY with tenant_isolation) and its own guard function
+# spine.a_refusal_record_is_kept() attached as two ENABLE ALWAYS statement
+# triggers refusing UPDATE, DELETE, and TRUNCATE. It drops, replaces, widens,
+# and grants nothing: spine_app reaches the table through 0116's default
+# privileges.
+weakenings = []
+always_triggers = 2
+enable_rls = 1
