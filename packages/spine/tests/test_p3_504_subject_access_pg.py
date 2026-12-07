@@ -131,8 +131,10 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
 
             cur.execute(
                 "INSERT INTO spine.reports "
-                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, content_text, provenance) "
-                "VALUES (%s, %s, 'member_web', %s, 'authenticated_member', %s, '{}'::jsonb) RETURNING report_id",
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                "intake_priority, content_text, provenance) "
+                "VALUES (%s, %s, 'member_web', %s, 'authenticated_member', 'normal', %s, '{}'::jsonb) "
+                "RETURNING report_id",
                 (
                     T1,
                     cls.shared_card,
@@ -145,8 +147,10 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
 
             cur.execute(
                 "INSERT INTO spine.reports "
-                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, content_text, provenance) "
-                "VALUES (%s, %s, 'member_web', %s, 'unverified', %s, '{}'::jsonb) RETURNING report_id",
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                "intake_priority, content_text, provenance) "
+                "VALUES (%s, %s, 'member_web', %s, 'unverified', 'normal', %s, '{}'::jsonb) "
+                "RETURNING report_id",
                 (T1, cls.shared_card, BOB_EMAIL, "BOB_PRIVATE_REPORT_TEXT_NEVER_DISCLOSE"),
             )
             cls.bob_report_id = str(cur.fetchone()[0])
@@ -237,8 +241,9 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
             t2_card = str(cur.fetchone()[0])
             cur.execute(
                 "INSERT INTO spine.reports "
-                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, content_text, provenance) "
-                "VALUES (%s, %s, 'member_web', %s, 'authenticated_member', %s, '{}'::jsonb)",
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                "intake_priority, content_text, provenance) "
+                "VALUES (%s, %s, 'member_web', %s, 'authenticated_member', 'normal', %s, '{}'::jsonb)",
                 (T2, t2_card, CAROL_PHONE, "CAROL_T2_PRIVATE_REPORT_BODY"),
             )
 
@@ -659,8 +664,8 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.reports "
                 "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
-                "content_text, received_at, provenance) "
-                "VALUES (%s, %s, 'member_web', %s, 'authenticated_member', %s, %s, '{}'::jsonb)",
+                "intake_priority, content_text, received_at, provenance) "
+                "VALUES (%s, %s, 'member_web', %s, 'authenticated_member', 'normal', %s, %s, '{}'::jsonb)",
                 (T1, self.shared_card, ALICE_EMAIL, "LATER_REPORT_AFTER_FULFILL",
                  t_fulfill + timedelta(minutes=10)),
             )
