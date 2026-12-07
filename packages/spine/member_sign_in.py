@@ -30,6 +30,8 @@ import secrets
 
 from packages.spine.notify.freeze import send_frozen
 from packages.spine.reasons import has_visible_character
+from packages.spine.refusal import (
+    RefusedUseError, assert_tenant_not_refused_cur)
 from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
                                             SendRefused, opened)
 from packages.spine.record_requests import fictional
@@ -118,6 +120,10 @@ def lane(conn, *, tenant_id: str, adapter, budget) -> dict:
         return {"unconfigured": "SPINE_SESSION_SECRET"}
     report: dict = {}
     with conn.transaction(), conn.cursor() as cur:
+        try:
+            assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
+        except RefusedUseError:
+            return {"refused": True}
         if any(send_frozen(cur, tenant_id)):
             _tally(report, "frozen", _settle(cur, tenant_id, "frozen", ""))
             return report
@@ -133,6 +139,9 @@ def lane(conn, *, tenant_id: str, adapter, budget) -> dict:
         claimed = len(tried)
         try:
             outcome = _one(conn, tenant_id, key, adapter, tried, moved)
+        except RefusedUseError:
+            report["refused"] = True
+            break
         except Exception as exc:  # noqa: BLE001 — one row, never the organ
             report.setdefault("errors", []).append({"code": "send", "error": type(exc).__name__})
             if len(tried) == claimed:
@@ -165,6 +174,7 @@ def _check(cur, tenant_id: str, row) -> tuple[str | None, str | None]:
                 (tenant_id, mac.hex()))
     if any(send_frozen(cur, tenant_id)):
         return "frozen", None
+    assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
     if stale:
         return "stale", None
     assert_session_tenant(cur, tenant_id)

@@ -844,6 +844,322 @@ class DatabaseRefusalContractTest(unittest.TestCase):
             self.assertEqual(sb_c["reply"], api_mod.SMS_SAFETY_LINE)
             self.assertFalse(any("INSERT INTO" in sql for sql, _ in cur.executed))
 
+    def test_appeal_and_contest_from_page_preserve_911_deflection_on_refused_tenant(self):
+        import os
+        from contextlib import contextmanager
+        from unittest import mock
+
+        import psycopg
+        from fastapi.testclient import TestClient
+        from packages.spine.api import app as api_mod
+        from packages.spine.api import receipt_door
+
+        class _AppealCursor(_FakeCursor):
+            def execute(self, sql: str, params=None):
+                if "set_config" in sql:
+                    self.executed.append((sql, params))
+                    self._last_one = (T1,)
+                    self._last_all = [self._last_one]
+                    return
+                if "FROM spine.reports" in sql:
+                    self.executed.append((sql, params))
+                    self._last_one = ("33333333-3333-4333-8333-333333333333", True)
+                    self._last_all = [self._last_one]
+                    return
+                super().execute(sql, params)
+
+        class _AppealConn:
+            def __init__(self, cursor: _AppealCursor):
+                self._cursor = cursor
+                self.autocommit = True
+                self.info = type(
+                    "_Info",
+                    (),
+                    {"transaction_status": psycopg.pq.TransactionStatus.IDLE},
+                )()
+
+            def cursor(self):
+                return self._cursor
+
+            @contextmanager
+            def transaction(self):
+                yield self
+
+        cur = _AppealCursor(session_tenant=T1, slug="meridian-ridge")
+        conn = _AppealConn(cur)
+        record_refusal_db(
+            conn,
+            tenant_id=T1,
+            subject_kind="tenant",
+            subject_ref=T1,
+            reason="Gate 7 refusal.",
+            decided_by="Founder Name",
+            decided_at=FIXED_CLOCK,
+        )
+
+        @contextmanager
+        def _fake_conn():
+            yield conn
+
+        report_id = "33333333-3333-4333-8333-333333333333"
+        client = TestClient(api_mod.app)
+        with (
+            mock.patch.dict(
+                os.environ,
+                {"SPINE_TENANT_ID": T1, "SPINE_SESSION_SECRET": "test-fictional-key-01"},
+            ),
+            mock.patch.object(api_mod, "_conn", _fake_conn),
+            mock.patch("packages.spine.appeal._proved", return_value=None),
+        ):
+            tok = receipt_door.token(T1, report_id)
+
+            # 1. _appeal (POST /api/reports with appeal) — emergency preserves 911 & 0 writes
+            cur.executed.clear()
+            r_app_emerg = client.post(
+                "/api/reports",
+                json={
+                    "reporter_ref": "member@example.edu",
+                    "content_text": "There is smoke and fire in the stairwell.",
+                    "appeal": {"where": "West Hall", "when": "today"},
+                },
+            )
+            self.assertEqual(r_app_emerg.status_code, 403, r_app_emerg.text)
+            ab_e = r_app_emerg.json()
+            self.assertTrue(ab_e["refused"])
+            self.assertTrue(ab_e["emergency_redirect"])
+            self.assertTrue(ab_e["safety_line_elevated"])
+            self.assertEqual(ab_e["safety_line"], api_mod.SMS_SAFETY_LINE)
+            self.assertFalse(any("INSERT INTO" in sql for sql, _ in cur.executed))
+
+            # 2. _appeal (POST /api/reports with appeal) — calm returns 403 & 0 writes
+            cur.executed.clear()
+            r_app_calm = client.post(
+                "/api/reports",
+                json={
+                    "reporter_ref": "member@example.edu",
+                    "content_text": "The issue was marked done but the lock still jams.",
+                    "appeal": {"where": "West Hall", "when": "today"},
+                },
+            )
+            self.assertEqual(r_app_calm.status_code, 403, r_app_calm.text)
+            ab_c = r_app_calm.json()
+            self.assertTrue(ab_c["refused"])
+            self.assertFalse(ab_c["emergency_redirect"])
+            self.assertEqual(ab_c["safety_line"], api_mod.SMS_SAFETY_LINE)
+            self.assertFalse(any("INSERT INTO" in sql for sql, _ in cur.executed))
+
+            # 3. _contest_from_page (POST /r/{receipt}) — emergency renders deflection_page & 0 writes
+            cur.executed.clear()
+            r_page_emerg = client.post(
+                f"/r/{tok}",
+                content="why=There+is+smoke+and+fire+in+the+stairwell",
+                headers={"content-type": "application/x-www-form-urlencoded"},
+            )
+            self.assertEqual(r_page_emerg.status_code, 403, r_page_emerg.text)
+            self.assertEqual(
+                r_page_emerg.text, receipt_door.deflection_page(queued=False)
+            )
+            self.assertIn("911", r_page_emerg.text)
+            self.assertFalse(any("INSERT INTO" in sql for sql, _ in cur.executed))
+
+            # 4. _contest_from_page (POST /r/{receipt}) — calm renders unavailable_page & 0 writes
+            cur.executed.clear()
+            r_page_calm = client.post(
+                f"/r/{tok}",
+                content="why=The+lock+is+still+jammed",
+                headers={"content-type": "application/x-www-form-urlencoded"},
+            )
+            self.assertEqual(r_page_calm.status_code, 403, r_page_calm.text)
+            self.assertEqual(r_page_calm.text, receipt_door.unavailable_page())
+            self.assertFalse(any("INSERT INTO" in sql for sql, _ in cur.executed))
+
+    def test_release_deferred_handles_refused_tenant_cleanly_with_zero_writes(self):
+        from contextlib import contextmanager
+        from unittest import mock
+
+        import psycopg
+        from packages.spine.notify import send as send_mod
+
+        notice_id = "44444444-4444-4444-8444-444444444444"
+        card_id = "55555555-5555-4555-8555-555555555555"
+
+        class _DeferredCursor(_FakeCursor):
+            def execute(self, sql: str, params=None):
+                if sql.strip().upper() == "SHOW TRANSACTION_ISOLATION":
+                    self.executed.append((sql, params))
+                    self._last_one = ("read committed",)
+                    self._last_all = [self._last_one]
+                    return
+                if "FROM spine.delivery_projections" in sql:
+                    self.executed.append((sql, params))
+                    self._last_all = [(notice_id, card_id, FIXED_CLOCK)]
+                    self._last_one = self._last_all[0]
+                    return
+                super().execute(sql, params)
+
+        class _DeferredConn:
+            def __init__(self, cursor: _DeferredCursor):
+                self._cursor = cursor
+                self.autocommit = True
+                self.info = type(
+                    "_Info",
+                    (),
+                    {"transaction_status": psycopg.pq.TransactionStatus.IDLE},
+                )()
+
+            def cursor(self):
+                return self._cursor
+
+            @contextmanager
+            def transaction(self):
+                yield self
+
+        cur = _DeferredCursor(session_tenant=T1, slug="meridian-ridge")
+        conn = _DeferredConn(cur)
+        rec = record_refusal_db(
+            conn,
+            tenant_id=T1,
+            subject_kind="tenant",
+            subject_ref=T1,
+            reason="Gate 7 refusal.",
+            decided_by="Founder Name",
+            decided_at=FIXED_CLOCK,
+        )
+        cur.executed.clear()
+
+        fake_adapter = type("_Adapter", (), {"wire": "fake-sms"})()
+        with mock.patch.object(send_mod, "_enclosure", return_value=None):
+            released = send_mod.release_deferred(
+                conn,
+                tenant_id=T1,
+                adapter=fake_adapter,
+                send_clock=FIXED_CLOCK,
+            )
+        self.assertEqual(len(released), 1)
+        self.assertEqual(released[0]["notice_id"], notice_id)
+        self.assertIn("refused", released[0])
+        self.assertIn(rec.refusal_id, released[0]["refused"])
+        self.assertFalse(
+            any(
+                sql.strip().upper().startswith(("UPDATE ", "INSERT "))
+                for sql, _ in cur.executed
+            ),
+            "release_deferred must not write or seal for a refused tenant",
+        )
+
+    def test_ride_back_and_member_sign_in_stop_outbound_sms_for_refused_tenant(self):
+        from contextlib import contextmanager
+        from unittest import mock
+
+        from packages.spine import member_sign_in, ride_back
+
+        ask_id = "66666666-6666-4666-8666-666666666666"
+        card_id = "77777777-7777-4777-8777-777777777777"
+
+        class _OutboundCursor(_FakeCursor):
+            def execute(self, sql: str, params=None):
+                if "FROM spine.ride_back_asks" in sql:
+                    self.executed.append((sql, params))
+                    self._last_all = [(ask_id,)]
+                    self._last_one = (ask_id,)
+                    return
+                if "pg_advisory_xact_lock" in sql:
+                    self.executed.append((sql, params))
+                    self._last_one = (None,)
+                    self._last_all = [(None,)]
+                    return
+                super().execute(sql, params)
+
+        class _OutboundConn:
+            def __init__(self, cursor: _OutboundCursor):
+                self._cursor = cursor
+
+            def cursor(self):
+                return self._cursor
+
+            @contextmanager
+            def transaction(self):
+                yield self
+
+        cur = _OutboundCursor(session_tenant=T1, slug="meridian-ridge")
+        conn = _OutboundConn(cur)
+        record_refusal_db(
+            conn,
+            tenant_id=T1,
+            subject_kind="tenant",
+            subject_ref=T1,
+            reason="Gate 7 refusal.",
+            decided_by="Founder Name",
+            decided_at=FIXED_CLOCK,
+        )
+
+        # 1. ride_back.send_due stops refused tenant with 0 SMS and 0 writes
+        cur.executed.clear()
+        wire_called = []
+
+        class _BoomAdapter:
+            wire = "fake-sms"
+
+            def open_send(self, **kwargs):
+                wire_called.append(kwargs)
+                raise AssertionError("must never open wire for refused tenant")
+
+        fake_ask = {
+            "ask_id": ask_id,
+            "card_id": card_id,
+            "state": "approved",
+            "approval_id": "88888888-8888-4888-8888-888888888888",
+            "report_id": "99999999-9999-4999-8999-999999999999",
+            "page_token": "tok",
+        }
+        with (
+            mock.patch.object(ride_back, "_lock", return_value=fake_ask),
+            mock.patch.object(ride_back, "askable", return_value=(True, None)),
+            mock.patch.object(ride_back, "send_frozen", return_value=(False, False)),
+        ):
+            rb_report = ride_back.send_due(
+                conn,
+                tenant_id=T1,
+                adapter=_BoomAdapter(),
+                claimant="w-rb",
+                limit=5,
+            )
+        self.assertEqual(rb_report, {"refused": 1})
+        self.assertEqual(wire_called, [])
+        self.assertFalse(
+            any(
+                sql.strip().upper().startswith(("UPDATE ", "INSERT "))
+                for sql, _ in cur.executed
+            )
+        )
+
+        # 2. member_sign_in.lane and _check stop refused tenant with 0 SMS and 0 writes
+        cur.executed.clear()
+        budget = type("_Budget", (), {"spent": lambda self: False})()
+        with (
+            mock.patch.object(member_sign_in, "fictional", return_value=True),
+            mock.patch.object(member_sign_in, "secret", return_value=b"k" * 32),
+            mock.patch.object(member_sign_in, "send_frozen", return_value=(False, False)),
+        ):
+            ms_report = member_sign_in.lane(
+                conn, tenant_id=T1, adapter=_BoomAdapter(), budget=budget
+            )
+        self.assertEqual(ms_report, {"refused": True})
+        self.assertEqual(wire_called, [])
+        self.assertFalse(
+            any(
+                sql.strip().upper().startswith(("UPDATE ", "INSERT "))
+                for sql, _ in cur.executed
+            )
+        )
+
+        # Direct _check mid-beat guard also refuses!
+        with mock.patch.object(member_sign_in, "send_frozen", return_value=(False, False)):
+            with self.assertRaises(RefusedUseError):
+                member_sign_in._check(
+                    cur, T1, ("queued", b"c" * 32, b"m" * 32, [], False)
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

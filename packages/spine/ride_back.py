@@ -72,6 +72,7 @@ from packages.spine.notify.templates import PersonDataInNotice, _place
 from packages.spine.notify.token import commit_fields
 from packages.spine.pii import non_fictional_pii
 from packages.spine.reasons import has_visible_character
+from packages.spine.refusal import RefusedUseError, assert_tenant_not_refused_db
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
@@ -615,6 +616,9 @@ def send_due(conn, *, tenant_id: str, adapter, claimant: str,
         try:
             _tally(report, _send_one(conn, tenant_id, ask_id, adapter,
                                      claimant))
+        except RefusedUseError:
+            _tally(report, "refused")
+            break
         except Exception as exc:  # noqa: BLE001 — one ask, never the organ
             _failed(report, "send", exc)
     return report
@@ -677,6 +681,7 @@ def _checked(conn, cur, tenant_id: str, ask_id: str):
         return "withdrawn"
     if any(send_frozen(cur, tenant_id)):
         return "frozen"
+    assert_tenant_not_refused_db(conn, tenant_id=tenant_id)
     now, tz, quiet = _clock(cur, tenant_id)
     if _quiet(now, tz, quiet):
         return "quiet_hours"

@@ -146,6 +146,7 @@ from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.notify.provider import SendNotAttempted, opened
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.reasons import has_visible_character
+from packages.spine.refusal import RefusedUseError
 from packages.spine.tenancy import assert_session_tenant
 
 _ACTOR = {"type": "system_job", "ref": "notify.send"}
@@ -1731,6 +1732,13 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                                    adapters={"sms": adapter,
                                              "email": email_adapter},
                                    send_clock=send_clock, budget=budget)
+        except RefusedUseError as exc:
+            # Gate 7 hard-stop: do NOT write UPDATE spine.delivery_projections
+            # or seal for a refused tenant; record cleanly and continue so the
+            # worker beat never crashes.
+            released.append({"notice_id": str(notice_id),
+                             "refused": str(exc)})
+            continue
         except EpochStale as exc:
             # The refusal — whether at the head or raised by `_move`
             # mid-drive (a freeze thrown between the check and a row, or

@@ -401,10 +401,17 @@ class Gate7RefusalLogPgTest(unittest.TestCase):
             )
             self.assertEqual(cur.fetchone()[0], before_ov)
 
-        # Per-recipient _move(..., to='sending') fence halts mid-loop on refused T1
+        # Per-recipient _move(..., to='sending') fence halts mid-loop on refused T1.
+        # Set notice to 'dispatching' first so NOTICE_OPEN_FOR_HANDOFF passes and
+        # the SQL NOT EXISTS (... spine.refusal_log ...) fence is load-bearing.
         from packages.spine.notify.send import _move
 
         with app1.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.notices SET state = 'dispatching' "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (T1, notice),
+            )
             cur.execute(
                 "INSERT INTO spine.delivery_projections "
                 "(tenant_id, notice_id, recipient_ref, channel, state) "

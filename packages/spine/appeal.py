@@ -285,6 +285,7 @@ from packages.spine.intake.damper import content_key
 from packages.spine.intake.intake import intake_report
 from packages.spine.intake.tripwire import TRIPWIRE_VERSION, tripwire_hit
 from packages.spine.reasons import has_visible_character
+from packages.spine.refusal import assert_tenant_not_refused_db
 from packages.spine.statespec.model import REOPENABLE
 from packages.spine.tenancy import assert_session_tenant
 
@@ -1247,6 +1248,7 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         if report_id is None:
             raise NotYours("no receipt this campus's key signed")
         if not tripwire_hit(words):
+            assert_tenant_not_refused_db(conn, tenant_id=tenant_id)
             return {"disposition": "appealed", **open_appeal(
                 conn, tenant_id=tenant_id, by=by, words=words,
                 report_id=report_id, provenance=provenance)}
@@ -1254,6 +1256,7 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             assert_session_tenant(cur, tenant_id)
             _proved(cur, tenant_id, report_id)
     with conn.transaction():
+        assert_tenant_not_refused_db(conn, tenant_id=tenant_id)
         with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                         (f"{tenant_id}:{channel}",))

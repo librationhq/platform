@@ -564,14 +564,14 @@ def list_refusals_db(conn, *, tenant_id: str) -> tuple[RefusalRecord, ...]:
     return tuple(_parse_db_row(r, expected_tenant=tenant_id) for r in rows)
 
 
-def _find_matching_refusal_db(
-    conn,
+def _find_matching_refusal_cur(
+    cur,
     *,
     tenant_id: str,
     subjects: Iterable[tuple[str, str]],
     include_tenant_slug: bool = False,
 ) -> RefusalRecord | None:
-    """Fail-closed lookup against `spine.refusal_log`."""
+    """Fail-closed lookup against `spine.refusal_log` using an active cursor."""
     try:
         tenant_id = _canonical_uuid(tenant_id, label="tenant_id")
         checked: list[tuple[str, str]] = [
@@ -584,7 +584,7 @@ def _find_matching_refusal_db(
         _log_refusal_block(err)
         raise err from exc
 
-    if conn is None:
+    if cur is None:
         err = RefusalCheckError(
             subject_kind="tenant", fail_closed_cause="unreadable_log"
         )
@@ -592,45 +592,44 @@ def _find_matching_refusal_db(
         raise err
 
     try:
-        with conn.cursor() as cur:
-            try:
-                assert_session_tenant(cur, tenant_id)
-            except Exception as exc:
-                err = RefusalCheckError(
-                    subject_kind="tenant", fail_closed_cause="session_context"
-                )
-                _log_refusal_block(err)
-                raise err from exc
+        try:
+            assert_session_tenant(cur, tenant_id)
+        except Exception as exc:
+            err = RefusalCheckError(
+                subject_kind="tenant", fail_closed_cause="session_context"
+            )
+            _log_refusal_block(err)
+            raise err from exc
 
-            if include_tenant_slug:
-                cur.execute(
-                    "SELECT slug FROM spine.tenants WHERE tenant_id = %s",
-                    (tenant_id,),
-                )
-                trow = cur.fetchone()
-                if trow is None or not isinstance(trow[0], str) or not has_visible_character(trow[0]):
-                    err = RefusalCheckError(
-                        subject_kind="tenant", fail_closed_cause="unreadable_log"
-                    )
-                    _log_refusal_block(err)
-                    raise err
-                slug = trow[0]
-                for slug_kind in TENANT_SLUG_SUBJECT_KINDS:
-                    checked.append(canonicalize_subject(slug_kind, slug))
-
-            wanted = set(checked)
-            if not wanted:
-                return None
-
+        if include_tenant_slug:
             cur.execute(
-                "SELECT refusal_id, tenant_id, subject_kind, subject_ref, "
-                "       reason, decided_by, decided_at "
-                "FROM spine.refusal_log "
-                "WHERE tenant_id = %s "
-                "ORDER BY decided_at ASC, refusal_id ASC",
+                "SELECT slug FROM spine.tenants WHERE tenant_id = %s",
                 (tenant_id,),
             )
-            rows = cur.fetchall()
+            trow = cur.fetchone()
+            if trow is None or not isinstance(trow[0], str) or not has_visible_character(trow[0]):
+                err = RefusalCheckError(
+                    subject_kind="tenant", fail_closed_cause="unreadable_log"
+                )
+                _log_refusal_block(err)
+                raise err
+            slug = trow[0]
+            for slug_kind in TENANT_SLUG_SUBJECT_KINDS:
+                checked.append(canonicalize_subject(slug_kind, slug))
+
+        wanted = set(checked)
+        if not wanted:
+            return None
+
+        cur.execute(
+            "SELECT refusal_id, tenant_id, subject_kind, subject_ref, "
+            "       reason, decided_by, decided_at "
+            "FROM spine.refusal_log "
+            "WHERE tenant_id = %s "
+            "ORDER BY decided_at ASC, refusal_id ASC",
+            (tenant_id,),
+        )
+        rows = cur.fetchall()
     except RefusedUseError:
         raise
     except Exception as exc:
@@ -652,6 +651,74 @@ def _find_matching_refusal_db(
         if (rec.subject_kind, rec.subject_ref) in wanted:
             return rec
     return None
+
+
+def _find_matching_refusal_db(
+    conn,
+    *,
+    tenant_id: str,
+    subjects: Iterable[tuple[str, str]],
+    include_tenant_slug: bool = False,
+) -> RefusalRecord | None:
+    """Fail-closed lookup against `spine.refusal_log`."""
+    if conn is None:
+        err = RefusalCheckError(
+            subject_kind="tenant", fail_closed_cause="unreadable_log"
+        )
+        _log_refusal_block(err)
+        raise err
+
+    try:
+        with conn.cursor() as cur:
+            return _find_matching_refusal_cur(
+                cur,
+                tenant_id=tenant_id,
+                subjects=subjects,
+                include_tenant_slug=include_tenant_slug,
+            )
+    except RefusedUseError:
+        raise
+    except Exception as exc:
+        err = RefusalCheckError(
+            subject_kind="tenant", fail_closed_cause="unreadable_log"
+        )
+        _log_refusal_block(err)
+        raise err from exc
+
+
+def assert_tenant_not_refused_cur(
+    cur,
+    *,
+    tenant_id: str,
+    also_check: Iterable[tuple[str, str]] = (),
+) -> None:
+    """Cursor-level hard-stop gate for callers already inside an active cursor."""
+    try:
+        canon_tenant = _canonical_uuid(tenant_id, label="tenant_id")
+    except ValueError as exc:
+        err = RefusalCheckError(
+            subject_kind="tenant", fail_closed_cause="invalid_subject"
+        )
+        _log_refusal_block(err)
+        raise err from exc
+
+    subjects: list[tuple[str, str]] = [("tenant", canon_tenant)]
+    subjects.extend(also_check)
+    match = _find_matching_refusal_cur(
+        cur,
+        tenant_id=canon_tenant,
+        subjects=subjects,
+        include_tenant_slug=True,
+    )
+    if match is not None:
+        err = RefusedUseError(
+            subject_kind=match.subject_kind,
+            refusal_id=match.refusal_id,
+            decided_at=match.decided_at,
+            fail_closed_cause="recorded_refusal",
+        )
+        _log_refusal_block(err)
+        raise err
 
 
 def is_refused_db(

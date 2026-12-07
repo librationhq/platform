@@ -896,6 +896,15 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                         provenance=_server_provenance(), receipt=receipt)
                 except appeal.NotYours:
                     return refused
+                except RefusedUseError:
+                    # Gate 7 hard-stop: admission/storage is refused (0 rows
+                    # written), while Floor 1 preserves existing ratified 911
+                    # deflection HTML when words trip the wire.
+                    page = (receipt_door.deflection_page(queued=False)
+                            if tripwire_hit(body.content_text)
+                            else receipt_door.unavailable_page())
+                    return HTMLResponse(page, status_code=403,
+                                        headers=dict(_PAGE_HEADERS))
                 except ValueError:   # the damper's `_validate`
                     body = None
             st = receipt_door.status(conn, tenant_id, report_id)
@@ -1238,6 +1247,20 @@ def _appeal(body: ReportIn) -> ReportOut:
         except appeal.NotYours:
             return HTMLResponse(receipt_door.refused_page(), status_code=404,
                                 headers=dict(_PAGE_HEADERS))
+        except RefusedUseError:
+            # Gate 7 hard-stop: admission/storage is refused (0 rows written),
+            # while Floor 1 preserves immediate 911 emergency deflection using
+            # only the existing ratified safety line.
+            return JSONResponse(
+                status_code=403,
+                content={
+                    "detail": "Service unavailable for this deployment.",
+                    "refused": True,
+                    "emergency_redirect": bool(tripwire_hit(body.content_text)),
+                    "safety_line_elevated": True,
+                    "safety_line": SMS_SAFETY_LINE,
+                },
+            )
         except ValueError:
             # the damper's `_validate` (door 5050's B1): the route's one
             # fixed refusal, nothing written and nothing echoed. (The REPORT
