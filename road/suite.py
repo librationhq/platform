@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """road/suite.py: the Python suite as the road runs it: found by program, dealt by measured seconds, run in groups.
 
-    suite.py list    --tree T [--no-database] [--job K/N]   the module names, one per line
-    suite.py run     --tree T --job K/N [--workers W]       job K of N: W processes at once, every module timed
+    suite.py list    --tree T [--no-database | --database-only] [--job K/N]   the module names, one per line
+    suite.py run     --tree T --job K/N [--workers W] [--database-only]       job K of N: W processes at once, every module timed
     suite.py fixed   --tree T                               the oracle's own rows that need a database, once
     suite.py image   --tree T                               the test database's image, as the test helper names it
     suite.py weights [--tree T] FILE...                     rewrite road/suite_weights.tsv from runs' output
@@ -24,7 +24,7 @@ of any saved output (a job log) and rewrites the file, so the file is always a p
 
 The programs are main's; the tree under check is data to `list` and code only to the test processes `run` and
 `fixed` start. Standard library only. The required suite and fixed jobs use the shipping runtimes."""
-import argparse, ast, concurrent.futures, json, os, re, runpy, shlex, statistics, subprocess, sys, time
+import argparse, ast, concurrent.futures, contextlib, json, os, re, runpy, shlex, statistics, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS, PKG = "packages/spine/tests", "packages.spine.tests"
@@ -86,6 +86,13 @@ def no_database(tree, modules=None):
     return [m for m in (discover(tree) if modules is None else modules) if not reaches(m, set())]
 
 
+def database_only(tree, modules=None):
+    """The test modules that reach the database: every discovered module outside `no_database`."""
+    found = discover(tree) if modules is None else modules
+    skip = set(no_database(tree, found))
+    return [m for m in found if m not in skip]
+
+
 def read_weights():
     out = {}
     with open(WEIGHTS, encoding="utf-8") as fh:
@@ -122,11 +129,175 @@ def job(text):
     return int(k), int(n)
 
 
-def run_group(tree, modules, worker=1, echo=""):
+_NODE_BINS = ("node", "npm", "npx", "yarn", "pnpm", "corepack")
+_NODE_SHIM = (
+    "#!/bin/sh\n"
+    'echo "road/suite.py --database-only: Node/npm is forbidden in DB-only suite workers (run in fast/fixed instead)" >&2\n'
+    "exit 127\n"
+)
+_NODE_AUDIT_SITE = r"""import os, re, subprocess as _sp, sys
+_here = os.path.dirname(os.path.abspath(__file__))
+for _p in [p for p in sys.path if os.path.abspath(p) != _here]:
+    _cand = os.path.join(_p, "sitecustomize.py")
+    if os.path.isfile(_cand):
+        with open(_cand, encoding="utf-8") as _fh:
+            exec(compile(_fh.read(), _cand, "exec"), {"__file__": _cand, "__name__": "sitecustomize"})
+        break
+_BINS = frozenset({"node", "npm", "npx", "yarn", "pnpm", "corepack"})
+_SHELLS = frozenset({"sh", "bash", "dash", "zsh"})
+_WRAPPERS = frozenset({
+    "env", "exec", "time", "nice", "nohup", "timeout", "xargs", "find",
+    "sudo", "setsid", "stdbuf", "command", "builtin",
+})
+_MSG = "road/suite.py --database-only: Node/npm is forbidden in DB-only suite workers"
+_SHELL_RE = re.compile(r"(?:^|[;&|({\s/!`'\x22])(?:node|npm|npx|yarn|pnpm|corepack)(?:$|[;&|)}\s`'\x22])")
+def _base(x):
+    if x is None:
+        return ""
+    try:
+        return os.path.basename(os.fsdecode(x))
+    except TypeError:
+        return ""
+def _is_python(eb):
+    return eb.startswith(("python", "pypy")) or eb == os.path.basename(sys.executable)
+def _has_isolated_py_flag(argv):
+    skip_next = False
+    for raw in argv[1:]:
+        a = os.fsdecode(raw)
+        if skip_next:
+            skip_next = False
+            continue
+        if a == "--" or not a.startswith("-") or a == "-":
+            break
+        if a == "--check-hash-based-pycs":
+            skip_next = True
+            continue
+        if a.startswith("--"):
+            continue
+        if a in ("-c", "-m"):
+            break
+        if a in ("-W", "-X", "-Q"):
+            skip_next = True
+            continue
+        for ch in a[1:]:
+            if ch in ("c", "m"):
+                return False
+            if ch in ("I", "S", "E"):
+                return True
+            if ch in ("W", "X", "Q"):
+                break
+    return False
+def _env_get(env, key):
+    if hasattr(env, "items"):
+        for k, v in env.items():
+            if os.fsdecode(k) == key:
+                return os.fsdecode(v)
+        return None
+    if isinstance(env, (list, tuple)):
+        prefix = key + "="
+        for item in env:
+            s = os.fsdecode(item)
+            if s.startswith(prefix):
+                return s[len(prefix):]
+    return None
+def _path_blocks_node(path_str):
+    paths = path_str.split(os.pathsep) if path_str else []
+    if _bin_dir not in paths:
+        return False
+    for d in paths[:paths.index(_bin_dir)]:
+        dd = d or "."
+        if any(os.path.isfile(os.path.join(dd, b)) and os.access(os.path.join(dd, b), os.X_OK) for b in _BINS):
+            return False
+    return True
+_orig_popen = _sp.Popen.__init__
+def _with_site_pypath(env):
+    out = dict(env)
+    is_bytes = any(isinstance(k, bytes) for k in out)
+    py_key = next((k for k in out if os.fsdecode(k) == "PYTHONPATH"), b"PYTHONPATH" if is_bytes else "PYTHONPATH")
+    cur = os.fsdecode(out[py_key]) if py_key in out else ""
+    if _here not in cur.split(os.pathsep):
+        val = f"{_here}{os.pathsep}{cur}" if cur else _here
+        out[py_key] = os.fsencode(val) if isinstance(py_key, bytes) else val
+    return out
+def _patched_popen(self, *a, **kw):
+    env = kw.get("env") if "env" in kw else (a[10] if len(a) > 10 else None)
+    if env is not None and hasattr(env, "items"):
+        new_env = _with_site_pypath(env)
+        if "env" in kw:
+            kw["env"] = new_env
+        else:
+            a = a[:10] + (new_env,) + a[11:]
+    return _orig_popen(self, *a, **kw)
+_sp.Popen.__init__ = _patched_popen
+def _block_node(event, args):
+    if event in ("subprocess.Popen", "os.exec", "os.posix_spawn"):
+        exe, argv, env = args[0], args[1], args[-1]
+        eb = _base(exe)
+        if eb in _BINS:
+            raise RuntimeError(_MSG)
+        argv_list = argv if isinstance(argv, (list, tuple)) else ()
+        if argv_list and _base(argv_list[0]) in _BINS:
+            raise RuntimeError(_MSG)
+        if eb in _WRAPPERS:
+            if any(_base(a) in _BINS for a in argv_list[1:]):
+                raise RuntimeError(_MSG)
+            for i, a in enumerate(argv_list[1:], 1):
+                if _is_python(_base(a)) and _has_isolated_py_flag(argv_list[i:]):
+                    raise RuntimeError(_MSG)
+            if eb == "env" and any(
+                _SHELL_RE.search(s) or s == "-i" or s.startswith(("-u", "--unset", "--ignore-environment", "PATH=", "PYTHONPATH="))
+                for s in (os.fsdecode(a) for a in argv_list[1:])
+            ):
+                raise RuntimeError(_MSG)
+        if eb in _SHELLS and any(_SHELL_RE.search(os.fsdecode(a)) for a in argv_list[1:]):
+            raise RuntimeError(_MSG)
+        if _is_python(eb) and _has_isolated_py_flag(argv_list):
+            raise RuntimeError(_MSG)
+        if _is_python(eb) or eb in _SHELLS or eb in _WRAPPERS:
+            eff_env = os.environ if env is None else env
+            if not _path_blocks_node(_env_get(eff_env, "PATH") or ""):
+                raise RuntimeError(_MSG)
+            if _here not in (_env_get(eff_env, "PYTHONPATH") or "").split(os.pathsep):
+                raise RuntimeError(_MSG)
+    elif event == "os.system" and args:
+        if _SHELL_RE.search(os.fsdecode(args[0])):
+            raise RuntimeError(_MSG)
+        if not _path_blocks_node(os.environ.get("PATH", "")) or _here not in os.environ.get("PYTHONPATH", "").split(os.pathsep):
+            raise RuntimeError(_MSG)
+sys.addaudithook(_block_node)
+"""
+
+
+@contextlib.contextmanager
+def _no_node_worker_env():
+    """Refuse Node/npm inside `--database-only` workers via both PATH shims and a Python audit hook."""
+    with tempfile.TemporaryDirectory(prefix="road-suite-no-node-") as tmp:
+        bin_dir = os.path.abspath(os.path.join(tmp, "bin"))
+        site_dir = os.path.abspath(os.path.join(tmp, "site"))
+        os.makedirs(bin_dir)
+        os.makedirs(site_dir)
+        for name in _NODE_BINS:
+            shim = os.path.join(bin_dir, name)
+            with open(shim, "w", encoding="utf-8") as fh:
+                fh.write(_NODE_SHIM)
+            os.chmod(shim, 0o755)
+        with open(os.path.join(site_dir, "sitecustomize.py"), "w", encoding="utf-8") as fh:
+            fh.write(f"_bin_dir = {bin_dir!r}\n" + _NODE_AUDIT_SITE)
+        prev_path = os.environ.get("PATH", "")
+        prev_pypath = os.environ.get("PYTHONPATH", "")
+        yield {
+            "PATH": f"{bin_dir}{os.pathsep}{prev_path}" if prev_path else bin_dir,
+            "PYTHONPATH": f"{site_dir}{os.pathsep}{prev_pypath}" if prev_pypath else site_dir,
+        }
+
+
+def run_group(tree, modules, worker=1, echo="", extra_env=None):
     """One process runs the group. -> (exit code, tests run, {module: [seconds, tests]}, the lines that matter).
     Seconds: the time before a line that names a module is that module's (its class set-up and its test).
     echo: what to print before each of its lines, or None to print none."""
     env = dict(os.environ, SPINE_TEST_WORKER=str(worker), PYTHONUNBUFFERED="1")
+    if extra_env:
+        env.update(extra_env)
     proc = subprocess.Popen([sys.executable, "-m", "unittest", "-v", *(f"{PKG}.{m}" for m in modules)], cwd=tree,
                             env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     per, current, last, ran, kept = {m: [0.0, 0] for m in modules}, None, time.monotonic(), 0, []
@@ -148,16 +319,21 @@ def run_group(tree, modules, worker=1, echo=""):
     return proc.wait(), ran, per, kept
 
 
-def cmd_run(tree, text, workers=1):
+def cmd_run(tree, text, workers=1, db_only=False):
     k, n = job(text)
-    mine = [g for g in job_groups(discover(tree), read_weights(), k, n, workers) if g]
+    modules = database_only(tree) if db_only else discover(tree)
+    mine = [g for g in job_groups(modules, read_weights(), k, n, workers) if g]
     if not mine:
         raise SystemExit(f"suite: job {k} of {n} is empty: more groups than modules")
     for w, g in enumerate(mine, 1):
         print(f"suite: job {k} of {n}, process {w} of {len(mine)}: {len(g)} modules: {' '.join(g)}", flush=True)
     started = time.monotonic()
-    with concurrent.futures.ThreadPoolExecutor(len(mine)) as pool:
-        done = list(pool.map(lambda wg: run_group(tree, wg[1], worker=wg[0], echo=f"[{wg[0]}] "), enumerate(mine, 1)))
+    env_ctx = _no_node_worker_env() if db_only else contextlib.nullcontext(None)
+    with env_ctx as extra_env, concurrent.futures.ThreadPoolExecutor(len(mine)) as pool:
+        done = list(pool.map(
+            lambda wg: run_group(tree, wg[1], worker=wg[0], echo=f"[{wg[0]}] ", extra_env=extra_env),
+            enumerate(mine, 1),
+        ))
     for g, (_code, _ran, per, _kept) in zip(mine, done):
         for m in g:
             print(f"{MARK}\t{m}\t{per[m][0]:.1f}\t{per[m][1]}")
@@ -242,10 +418,20 @@ def cmd_weights(tree, files):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("verb", choices=("list", "run", "fixed", "image", "weights"))
-    ap.add_argument("--tree"); ap.add_argument("--job"); ap.add_argument("--no-database", action="store_true")
+    ap.add_argument("--tree"); ap.add_argument("--job")
+    ap.add_argument("--no-database", action="store_true")
+    ap.add_argument("--database-only", action="store_true")
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("files", nargs="*")
     a = ap.parse_args(argv)
+    if a.no_database and a.database_only:
+        ap.error("--no-database and --database-only cannot both be given")
+    if a.no_database and a.verb != "list":
+        ap.error("--no-database is only for list")
+    if a.database_only and a.verb not in ("list", "run"):
+        ap.error("--database-only is only for list and run")
+    if a.verb != "weights" and a.files:
+        ap.error(f"{a.verb} takes no positional files: {' '.join(a.files)}")
     if a.verb == "weights":
         return cmd_weights(a.tree, a.files)
     if not a.tree:
@@ -253,13 +439,18 @@ def main(argv=None):
     if a.verb == "run":
         if a.workers < 1:
             ap.error("--workers is 1 or more")
-        return cmd_run(a.tree, a.job or "1/1", a.workers)
+        return cmd_run(a.tree, a.job or "1/1", a.workers, db_only=a.database_only)
     if a.verb == "image":
         print(image(a.tree))
         return 0
     if a.verb == "fixed":
         return cmd_fixed(a.tree)
-    modules = no_database(a.tree) if a.no_database else discover(a.tree)
+    if a.no_database:
+        modules = no_database(a.tree)
+    elif a.database_only:
+        modules = database_only(a.tree)
+    else:
+        modules = discover(a.tree)
     if a.job:
         k, n = job(a.job)
         modules = deal(modules, read_weights(), n)[k - 1]
