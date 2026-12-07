@@ -1,0 +1,390 @@
+"""Gate-6 rolling-window aggregate send cap (#655) — zero-DB unit witnesses.
+
+Every claim in the kill table is driven through the public pure policy and
+accounting entry points with injected clocks (never wall clock) and fictional
+identifiers only.
+"""
+from __future__ import annotations
+
+import pathlib
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+from packages.spine.notify.aggregate_cap import (  # noqa: E402
+    AggregateCapExceeded,
+    DEFAULT_AGGREGATE_CAP_WINDOW_SECONDS,
+    InFlightDispatch,
+    PriorDispatch,
+    evaluate_windowed_aggregate_cap,
+    is_two_human_approval,
+    parse_cap_policy,
+)
+from packages.spine.notify.dispatch import EpochStale  # noqa: E402
+
+T_CAMPUS_A = "00000000-0000-4000-8000-0000000000a1"
+T_CAMPUS_B = "00000000-0000-4000-8000-0000000000b2"
+NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
+WINDOW_SECONDS = 3600
+
+
+def _people(prefix: str, count: int, start: int = 0) -> tuple[str, ...]:
+    return tuple(f"{prefix}-{i:03d}" for i in range(start, start + count))
+
+
+class WindowedAggregateCapPolicyTest(unittest.TestCase):
+    def test_exception_is_a_typed_EpochStale(self):
+        exc = AggregateCapExceeded("rolling-window aggregate cap exceeded")
+        self.assertIsInstance(exc, EpochStale)
+
+    def test_parse_cap_policy_accepts_ratified_default_and_explicit_window(self):
+        cap, window = parse_cap_policy({"cap": 150})
+        self.assertEqual(cap, 150)
+        self.assertEqual(window, DEFAULT_AGGREGATE_CAP_WINDOW_SECONDS)
+        self.assertGreater(window, 0)
+
+        cap2, window2 = parse_cap_policy({"cap": 150, "window_seconds": 3600})
+        self.assertEqual((cap2, window2), (150, 3600))
+
+        # cap == 0 is lawful (operator stop-order floor, witnessed in test_epoch_hold).
+        cap3, window3 = parse_cap_policy({"cap": 0, "window_seconds": 60})
+        self.assertEqual((cap3, window3), (0, 60))
+
+    def test_parse_cap_policy_fails_closed_on_malformed_cap_or_window(self):
+        bad_values = [
+            None,
+            "150",
+            {},
+            {"cap": True},
+            {"cap": -1},
+            {"cap": 150.5},
+            {"cap": "150"},
+            {"cap": 150, "window_seconds": 0},
+            {"cap": 150, "window_seconds": -60},
+            {"cap": 150, "window_seconds": True},
+            {"cap": 150, "window_seconds": 3600.0},
+            {"cap": 150, "window_seconds": "3600"},
+            {"cap": 150, "window_seconds": None},
+        ]
+        for bad in bad_values:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                parse_cap_policy(bad)
+
+    def test_two_human_approval_requires_two_distinct_nonempty_humans(self):
+        self.assertFalse(is_two_human_approval("dean-rivera", {}))
+        self.assertFalse(is_two_human_approval("dean-rivera", None))
+        # Same human cannot countersign their own notice (exact, case, whitespace).
+        self.assertFalse(is_two_human_approval(
+            "dean-rivera", {"second_approval": {"approver_ref": "dean-rivera"}}))
+        self.assertFalse(is_two_human_approval(
+            "dean-rivera", {"second_approval": {"approver_ref": "  DEAN-RIVERA  "}}))
+        self.assertFalse(is_two_human_approval(
+            "dean-rivera", {"second_approver_ref": "dean-rivera"}))
+        self.assertFalse(is_two_human_approval(
+            "dean-rivera", {"second_approval": {"approver_ref": "   "}}))
+        self.assertFalse(is_two_human_approval(
+            "", {"second_approval": {"approver_ref": "provost-chen"}}))
+        # Two genuinely distinct humans pass.
+        self.assertTrue(is_two_human_approval(
+            "dean-rivera", {"second_approval": {"approver_ref": "provost-chen"}}))
+        self.assertTrue(is_two_human_approval(
+            "dean-rivera", {"second_approver_ref": "provost-chen"}))
+
+
+class WindowedAggregateCapAccountingTest(unittest.TestCase):
+    def test_normal_sends_within_rolling_window_cap_succeed(self):
+        prior = [
+            PriorDispatch(
+                tenant_id=T_CAMPUS_A,
+                notice_id="n-1",
+                dispatched_at=NOW - timedelta(minutes=10),
+                recipients=_people("aspen", 80),
+                two_human=False,
+            )
+        ]
+        decision = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("birch", 70),
+            prior_dispatches=prior,
+        )
+        self.assertTrue(decision.allowed)
+        self.assertFalse(decision.held_prior)
+        self.assertEqual(decision.prior_distinct, 80)
+        self.assertEqual(decision.candidate_distinct, 70)
+        self.assertEqual(decision.combined_distinct, 150)
+
+    def test_cap_splitting_2x80_and_4x50_and_150_plus_1_are_blocked(self):
+        # 2 x 80 = 160 > 150
+        d_2x80 = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("split-b", 80),
+            prior_dispatches=[
+                PriorDispatch(
+                    tenant_id=T_CAMPUS_A,
+                    notice_id="n-split-a",
+                    dispatched_at=NOW - timedelta(minutes=5),
+                    recipients=_people("split-a", 80),
+                )
+            ],
+        )
+        self.assertFalse(d_2x80.allowed)
+        self.assertFalse(d_2x80.held_prior)
+        self.assertEqual(d_2x80.combined_distinct, 160)
+        self.assertIn("150", d_2x80.reason)
+        self.assertIn("second", d_2x80.reason.lower())
+
+        # 4 x 50: first 3 succeed (=150), 4th (=200) is blocked
+        prior_3 = [
+            PriorDispatch(
+                tenant_id=T_CAMPUS_A,
+                notice_id=f"n-quad-{k}",
+                dispatched_at=NOW - timedelta(minutes=30 - 5 * k),
+                recipients=_people(f"quad-{k}", 50),
+            )
+            for k in range(3)
+        ]
+        d_quad4 = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("quad-3", 50),
+            prior_dispatches=prior_3,
+        )
+        self.assertFalse(d_quad4.allowed)
+        self.assertEqual(d_quad4.prior_distinct, 150)
+        self.assertEqual(d_quad4.combined_distinct, 200)
+
+        # 150 + 1 = 151 > 150
+        d_150_1 = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("extra", 1),
+            prior_dispatches=[
+                PriorDispatch(
+                    tenant_id=T_CAMPUS_A,
+                    notice_id="n-full",
+                    dispatched_at=NOW - timedelta(seconds=1),
+                    recipients=_people("full", 150),
+                )
+            ],
+        )
+        self.assertFalse(d_150_1.allowed)
+        self.assertEqual(d_150_1.combined_distinct, 151)
+
+    def test_same_100_people_and_correction_add_zero_new_people(self):
+        same_100 = _people("cedar", 100)
+        prior = [
+            PriorDispatch(
+                tenant_id=T_CAMPUS_A,
+                notice_id="n-initial",
+                dispatched_at=NOW - timedelta(minutes=15),
+                recipients=same_100,
+            )
+        ]
+        # Second notice or correction to the exact same 100 people -> 0 new people.
+        decision = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=same_100,
+            prior_dispatches=prior,
+        )
+        self.assertTrue(decision.allowed)
+        self.assertEqual(decision.prior_distinct, 100)
+        self.assertEqual(decision.candidate_distinct, 100)
+        self.assertEqual(decision.combined_distinct, 100)
+
+        # Partial overlap: 100 prior + 80 candidate where 50 overlap = 130 <= 150.
+        overlap_80 = same_100[:50] + _people("cedar-new", 30)
+        decision_overlap = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=overlap_80,
+            prior_dispatches=prior,
+        )
+        self.assertTrue(decision_overlap.allowed)
+        self.assertEqual(decision_overlap.combined_distinct, 130)
+
+        # Partial overlap exceeding cap: 100 prior + 80 candidate where 20 overlap = 160 > 150.
+        overflow_80 = same_100[:20] + _people("cedar-over", 60)
+        decision_overflow = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=overflow_80,
+            prior_dispatches=prior,
+        )
+        self.assertFalse(decision_overflow.allowed)
+        self.assertEqual(decision_overflow.combined_distinct, 160)
+
+    def test_two_human_signed_prior_notice_is_excluded_from_single_signature_cap(self):
+        prior = [
+            PriorDispatch(
+                tenant_id=T_CAMPUS_A,
+                notice_id="n-two-human",
+                dispatched_at=NOW - timedelta(minutes=5),
+                recipients=_people("two-human", 200),
+                two_human=True,
+            ),
+            PriorDispatch(
+                tenant_id=T_CAMPUS_A,
+                notice_id="n-single",
+                dispatched_at=NOW - timedelta(minutes=3),
+                recipients=_people("single-a", 70),
+                two_human=False,
+            ),
+        ]
+        decision = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("single-b", 80),
+            prior_dispatches=prior,
+        )
+        self.assertTrue(decision.allowed)
+        self.assertEqual(decision.prior_distinct, 70)
+        self.assertEqual(decision.combined_distinct, 150)
+
+    def test_rolling_window_boundary_and_resumption_for_new_notice(self):
+        dispatched_at = NOW - timedelta(seconds=WINDOW_SECONDS)
+        # Exactly at window boundary (now - dispatched_at == window_seconds): aged out!
+        at_boundary = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("fresh", 80),
+            prior_dispatches=[
+                PriorDispatch(
+                    tenant_id=T_CAMPUS_A,
+                    notice_id="n-old",
+                    dispatched_at=dispatched_at,
+                    recipients=_people("old", 80),
+                )
+            ],
+        )
+        self.assertTrue(at_boundary.allowed)
+        self.assertEqual(at_boundary.prior_distinct, 0)
+        self.assertEqual(at_boundary.combined_distinct, 80)
+
+        # 1 second inside the window: STILL counted and blocks!
+        inside_by_one_sec = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW - timedelta(seconds=1),
+            candidate_members=_people("fresh", 80),
+            prior_dispatches=[
+                PriorDispatch(
+                    tenant_id=T_CAMPUS_A,
+                    notice_id="n-old",
+                    dispatched_at=dispatched_at,
+                    recipients=_people("old", 80),
+                )
+            ],
+        )
+        self.assertFalse(inside_by_one_sec.allowed)
+        self.assertEqual(inside_by_one_sec.prior_distinct, 80)
+        self.assertEqual(inside_by_one_sec.combined_distinct, 160)
+
+    def test_held_notice_is_not_released_merely_by_window_moving_on(self):
+        # Prior dispatch has completely aged out (10 days old), yet the notice carries
+        # a persisted aggregate_cap_hold from when it previously breached the window.
+        prior_hold = {
+            "held": True,
+            "cap": 150,
+            "window_seconds": WINDOW_SECONDS,
+            "prior_distinct": 80,
+            "candidate_distinct": 80,
+            "combined_distinct": 160,
+            "held_at": (NOW - timedelta(days=2)).isoformat(),
+        }
+        decision = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("held", 80),
+            prior_dispatches=[],
+            prior_hold=prior_hold,
+        )
+        self.assertFalse(decision.allowed)
+        self.assertTrue(decision.held_prior)
+        self.assertIn("held", decision.reason.lower())
+        self.assertIn("second", decision.reason.lower())
+        # Zero PII in refusal reason
+        self.assertNotIn("held-000", decision.reason)
+
+    def test_in_flight_single_signature_claim_blocks_concurrent_second_claim(self):
+        decision = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("race-b", 80),
+            prior_dispatches=[],
+            in_flight_dispatches=[
+                InFlightDispatch(
+                    tenant_id=T_CAMPUS_A,
+                    notice_id="n-race-a",
+                    recipients=_people("race-a", 80),
+                    two_human=False,
+                )
+            ],
+        )
+        self.assertFalse(decision.allowed)
+        self.assertFalse(decision.held_prior)
+        self.assertEqual(decision.combined_distinct, 80)
+        self.assertEqual(decision.in_flight_distinct, 160)
+
+    def test_multi_tenant_isolation_campus_a_does_not_block_campus_b(self):
+        prior_campus_a = [
+            PriorDispatch(
+                tenant_id=T_CAMPUS_A,
+                notice_id="n-a-full",
+                dispatched_at=NOW - timedelta(minutes=1),
+                recipients=_people("campus-a", 150),
+            )
+        ]
+        decision_b = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_B,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("campus-b", 100),
+            prior_dispatches=prior_campus_a,
+        )
+        self.assertTrue(decision_b.allowed)
+        self.assertEqual(decision_b.prior_distinct, 0)
+        self.assertEqual(decision_b.combined_distinct, 100)
+
+    def test_naive_clock_is_refused(self):
+        with self.assertRaises(ValueError):
+            evaluate_windowed_aggregate_cap(
+                tenant_id=T_CAMPUS_A,
+                cap=150,
+                window_seconds=WINDOW_SECONDS,
+                now=datetime(2026, 8, 6, 14, 0),
+                candidate_members=_people("naive", 10),
+                prior_dispatches=[],
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

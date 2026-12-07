@@ -98,6 +98,27 @@ class SendPolicy(unittest.TestCase):
             cur.execute("UPDATE spine.tenant_send_freeze SET frozen = false, "
                         "version = version + 1 WHERE tenant_id = %s "
                         "AND frozen", (T1,))
+        self._age_prior_dispatches()
+
+    def _age_prior_dispatches(self):
+        # Gate 6 (#655) counts distinct single-signature recipients across a
+        # rolling window. Independent tests in this class (and the flip-flap
+        # leg after the 150-person boundary test) isolate their windows so
+        # prior fixture sends age past the rolling window without weakening
+        # any cap assertion.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.outbox "
+                "SET claimed_at = now() - interval '48 hours', "
+                "    created_at = now() - interval '48 hours', "
+                "    payload_ref = payload_ref || jsonb_build_object("
+                "        'dispatched_at', "
+                "        to_char((now() - interval '48 hours') "
+                "                AT TIME ZONE 'UTC', "
+                "                'YYYY-MM-DD\"T\"HH24:MI:SS.US\"+00:00\"')) "
+                "WHERE tenant_id = %s "
+                "  AND state IN ('executed', 'acknowledged')",
+                (T1,))
 
     def _claimed_notice(self, sfx, people):
         space = f"space-q22-{sfx}"
@@ -394,6 +415,7 @@ class SendPolicy(unittest.TestCase):
                         (outbox,))
             self.assertEqual(cur.fetchone()[0], "executed",
                              "exactly-at-cap must proceed on one approval")
+        self._age_prior_dispatches()
         # the flip-flap, on a fresh notice: thrown and lifted mid-claim.
         drafted2, outbox2 = self._claimed_notice("flp", people=3)
         claim_for_send(self.conn, tenant_id=T1, outbox_id=outbox2,

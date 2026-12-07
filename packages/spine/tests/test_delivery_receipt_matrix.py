@@ -847,7 +847,16 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         plans = {channel: _sequences(channel) for channel in CHANNELS}
         cells = {channel: set() for channel in CHANNELS}
         tally = Counter()
+        # Gate 6 (#655) enforces the rolling-window aggregate cap across
+        # single-signature notices of one campus. Each 100-person block of the
+        # 1,000-sequence receipt matrix advances the injected send_clock by
+        # 48 hours so each block runs in its own rolling window while keeping
+        # all 1,000 distinct recipients and every sequence assertion intact.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT now()")
+            base_clock = cur.fetchone()[0]
         for start in range(0, SEQUENCES, CROWD):
+            block_clock = base_clock + timedelta(days=(start // CROWD) * 2)
             members = [(f"crowd-{start + j}", "+1201" + f"55501{j:02d}",
                         f"crowd-{start + j}@example.edu") for j in range(CROWD)]
             card, notice, _, outbox = self._notice(organic=True, members=members)
@@ -857,7 +866,8 @@ class DeliveryReceiptMatrix(unittest.TestCase):
             block = f"seed {SEED}, block {start}"
             try:
                 send.run_send(self.conn, tenant_id=T1, outbox_id=outbox,
-                              claimant="g-a3-sequences", adapter=sms, email_adapter=email)
+                              claimant="g-a3-sequences", adapter=sms,
+                              email_adapter=email, send_clock=block_clock)
             except Exception as exc:  # a send-path failure names its block too
                 self.fail(f"{block}: run_send raised {type(exc).__name__}: {exc}")
             self.assertEqual((len(sms.calls), len(email.calls)), (CROWD, CROWD), block)
