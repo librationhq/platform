@@ -328,6 +328,197 @@ class ProvisionImageTests(unittest.TestCase):
             with self.subTest(bad=bad[:50]), self.assertRaises(ValueError):
                 provision.package_record(bad, 'docker-ce', version)
 
+    def test_database_and_oracle_ref_reject_dynamic_mutations_and_shadowing(self):
+        pinned = 'pgvector/pgvector:pg18@sha256:' + 'a' * 64
+        hijacked = 'fictional.example.edu/rogue:latest'
+        literal = f'IMAGE = {pinned!r}\n'
+        oracle = 'from road.suite import image as test_database_image\nIMAGE = test_database_image(ROOT.parent)\n'
+
+        # Real repository files must continue to pass.
+        repo = Path(__file__).resolve().parents[3]
+        real_db = provision.database_ref((repo / 'packages/spine/tests/db_util.py').read_bytes())
+        self.assertTrue(real_db.startswith('pgvector/pgvector:pg18@sha256:'))
+        self.assertEqual(provision.oracle_ref((repo / 'db/apply_harness.py').read_bytes(), real_db), real_db)
+
+        # Local variable named `sql` is permitted when `from psycopg import sql` is not imported.
+        local_sql_ok = (literal + 'def psql(sql: str):\n    return sql.strip()\n').encode()
+        self.assertEqual(provision.database_ref(local_sql_ok), pinned)
+        self.assertEqual(provision.oracle_ref(local_sql_ok, pinned), pinned)
+
+        dynamic_attacks = (
+            literal + f'globals()["IMAGE"] = {hijacked!r}\n',
+            literal + f'locals()["IMAGE"] = {hijacked!r}\n',
+            literal + f'vars()["IMAGE"] = {hijacked!r}\n',
+            literal + f'globals().update(IMAGE={hijacked!r})\n',
+            literal + f'import sys\nsetattr(sys.modules[__name__], "IMAGE", {hijacked!r})\n',
+            literal + f'exec("IMAGE = {hijacked!r}")\n',
+            literal + f'import sys\nsys._getframe(0).f_globals["IMAGE"] = {hijacked!r}\n',
+            literal + f'def f(): pass\nf.__globals__["IMAGE"] = {hijacked!r}\n',
+            literal + f'import sys\ngetattr(sys, "modules")[__name__].IMAGE = {hijacked!r}\n',
+            literal + f'from sys import modules\nmodules[__name__].IMAGE = {hijacked!r}\n',
+            literal + 'import operator\noperator.attrgetter("modules")\n',
+            literal + 'import gc\n',
+            literal + 'import types\n',
+            literal + 'import runpy\n',
+            literal + f'class Box: pass\nBox.IMAGE = {hijacked!r}\n',
+            literal + '__name__ = "__main__"\n',
+            literal + '__file__ = "/fictional/harness.py"\n',
+            literal + 'def f():\n    del __name__\n',
+            literal + 'def f():\n    del __file__\n',
+            literal + 'def __name__(): pass\n',
+            literal + 'def __file__(): pass\n',
+            literal + 'def f(__name__): pass\n',
+            literal + 'def f(__file__): pass\n',
+            literal + 'def f():\n    try:\n        pass\n    except Exception as __name__:\n        pass\n',
+            literal + 'def f():\n    try:\n        pass\n    except Exception as __file__:\n        pass\n',
+            literal + 'def f():\n    global __name__\n',
+            literal + 'def f():\n    global __file__\n',
+            literal + 'def f(x):\n    match x:\n        case __name__:\n            pass\n',
+            literal + 'def f(x):\n    match x:\n        case [*__file__]:\n            pass\n',
+            literal + 'def f(x):\n    match x:\n        case {**__name__}:\n            pass\n',
+            literal + 'import sys\ndef f():\n    s = sys\n    s.path.insert(0, "/fictional")\n',
+            literal + 'import sys\ndef f():\n    return sys.meta_path\n',
+            literal + 'import sys\ndef f():\n    sys.settrace(None)\n',
+            literal + 'def f(g):\n    return g.gi_frame\n',
+        )
+        for attack in dynamic_attacks:
+            with self.subTest(attack=attack):
+                with self.assertRaises(ValueError):
+                    provision.database_ref(attack.encode())
+                with self.assertRaises(ValueError):
+                    provision.oracle_ref(attack.encode(), pinned)
+
+        # R3 Finding 2: stdlib/imported-module re-export, bare-value, shadowing, and submodule bypasses.
+        reexport_and_module_attacks = (
+            literal + f'import subprocess\ndef f():\n    subprocess.builtins.getattr(f, "__globals__")["IMAGE"] = {hijacked!r}\n',
+            literal + f'import json\ndef f():\n    json.codecs.builtins.exec("IMAGE = {hijacked!r}", json.codecs.builtins.getattr(f, "__globals__"))\n',
+            literal + 'import subprocess\ndef f():\n    return subprocess.sys\n',
+            literal + 'import pathlib\ndef f():\n    return pathlib.io.open\n',
+            literal + 'import subprocess\ndef f():\n    return subprocess.types\n',
+            literal + 'from db import bootstrap\ndef f():\n    return bootstrap.sys\n',
+            literal + 'from psycopg import sql\ndef f():\n    return sql.builtins\n',
+            literal + 'import pathlib\ndef f():\n    return pathlib.Path.parser\n',
+            literal + 'from pathlib import Path\ndef f():\n    return Path(__file__).parser\n',
+            literal + 'import pathlib\ndef f():\n    return pathlib.Path._flavour\n',
+            literal + 'from pathlib import Path\ndef f():\n    return Path("x")._flavour\n',
+            literal + 'import subprocess\ndef f():\n    s = subprocess\n    return s\n',
+            literal + 'import subprocess\ndef f(cb):\n    return cb(subprocess)\n',
+            literal + 'import subprocess\ndef f():\n    return [subprocess]\n',
+            literal + 'import subprocess\ndef f():\n    subprocess.run = None\n',
+            literal + 'import subprocess\ndef f():\n    return subprocess.Popen\n',
+            literal + 'import os\ndef f():\n    return os.system\n',
+            literal + 'import sys\ndef f():\n    return sys.exit\n',
+            literal + 'from db import bootstrap\ndef f(cb):\n    return cb(bootstrap)\n',
+            literal + 'from psycopg import sql\ndef f():\n    s = sql\n    return s\n',
+            literal + 'import psycopg\ndef f():\n    return psycopg.pq.logging\n',
+            literal + 'import psycopg\ndef f():\n    return psycopg.pq.os\n',
+            literal + 'import psycopg\ndef f():\n    e = psycopg.errors\n    return e\n',
+            literal + 'import psycopg\ndef f():\n    psycopg.errors.ObjectInUse = Exception\n',
+            # Shadowing imported module names inside function scopes (all binding forms)
+            literal + 'import subprocess\ndef f():\n    subprocess = None\n',
+            literal + 'import subprocess\ndef f():\n    del subprocess\n',
+            literal + 'import subprocess\ndef f(subprocess):\n    return subprocess\n',
+            literal + 'import subprocess\ndef f():\n    def subprocess():\n        pass\n',
+            literal + 'import subprocess\ndef f():\n    try:\n        pass\n    except Exception as subprocess:\n        pass\n',
+            literal + 'import subprocess\ndef f():\n    global subprocess\n',
+            literal + 'import subprocess\ndef f(x):\n    match x:\n        case subprocess:\n            pass\n',
+            literal + 'import subprocess\ndef f(x):\n    match x:\n        case [*subprocess]:\n            pass\n',
+            literal + 'import subprocess\ndef f(x):\n    match x:\n        case {**subprocess}:\n            pass\n',
+            literal + 'import subprocess\ndef f():\n    def inner[subprocess]():\n        pass\n',
+            literal + 'from db import bootstrap\ndef f(bootstrap):\n    return bootstrap\n',
+            literal + 'from psycopg import sql\ndef f(sql):\n    return sql\n',
+        )
+        for attack in reexport_and_module_attacks:
+            with self.subTest(attack=attack):
+                with self.assertRaises(ValueError):
+                    provision.database_ref(attack.encode())
+                with self.assertRaises(ValueError):
+                    provision.oracle_ref(attack.encode(), pinned)
+
+        # database_ref forbids trailing `if __name__ == "__main__":` (allow_main_guard=False),
+        # while oracle_ref permits the single trailing main guard.
+        with_main = (literal + 'def main(): pass\nif __name__ == "__main__":\n    main()\n').encode()
+        with self.assertRaises(ValueError):
+            provision.database_ref(with_main)
+        self.assertEqual(provision.oracle_ref(with_main, pinned), pinned)
+
+        # Oracle with __main__ guard invoking a stdlib re-export mutation must be rejected.
+        oracle_reexport = (
+            'import pathlib\n'
+            'import subprocess\n'
+            'import sys\n'
+            'ROOT = pathlib.Path(__file__).resolve().parent\n'
+            'sys.path.insert(0, str(ROOT.parent))\n'
+            + oracle +
+            f'def main():\n    subprocess.builtins.getattr(main, "__globals__")["IMAGE"] = {hijacked!r}\n'
+            'if __name__ == "__main__":\n    main()\n'
+        )
+        with self.assertRaises(ValueError):
+            provision.oracle_ref(oracle_reexport.encode(), pinned)
+
+        # Legitimate direct `from pathlib import Path` ROOT binding must pass cleanly.
+        direct_path_oracle = (
+            'from pathlib import Path\n'
+            'ROOT = Path(__file__).resolve().parent\n'
+            + oracle
+        )
+        self.assertEqual(provision.oracle_ref(direct_path_oracle.encode(), pinned), pinned)
+
+        shadow_attacks = (
+            # Shadowing test_database_image with def after import
+            'from road.suite import image as test_database_image\n'
+            f'def test_database_image(_):\n    return {hijacked!r}\n'
+            'IMAGE = test_database_image(ROOT.parent)\n',
+            # Shadowing via lambda assignment
+            'from road.suite import image as test_database_image\n'
+            f'test_database_image = lambda _: {hijacked!r}\n'
+            'IMAGE = test_database_image(ROOT.parent)\n',
+            # Relative import
+            'from .road.suite import image as test_database_image\n'
+            'IMAGE = test_database_image(ROOT.parent)\n',
+            # Import placed after IMAGE assignment
+            'IMAGE = test_database_image(ROOT.parent)\n'
+            'from road.suite import image as test_database_image\n',
+            # Duplicate import / shadowing
+            'from road.suite import image as test_database_image\n'
+            'from fake_mod import fake as test_database_image\n'
+            'IMAGE = test_database_image(ROOT.parent)\n',
+            # Dynamic mutation in oracle
+            oracle + f'globals()["IMAGE"] = {hijacked!r}\n',
+            # Redirecting ROOT to an untrusted directory
+            'import pathlib\nROOT = pathlib.Path("/tmp/fictional")\n' + oracle,
+            # Poisoned ROOT + sys.path.insert even when IMAGE is a string literal
+            'import pathlib\nimport sys\nROOT = pathlib.Path("/tmp/fictional/sub")\n'
+            'sys.path.insert(0, str(ROOT.parent))\n' + literal,
+            # Rebinding __file__ before ROOT
+            'import pathlib\n__file__ = "/tmp/fictional/apply_harness.py"\nROOT = pathlib.Path(__file__).resolve().parent\n' + oracle,
+            # Shadowing pathlib module
+            'import fake_mod as pathlib\nROOT = pathlib.Path(__file__).resolve().parent\n' + oracle,
+            # Shadowing Path class
+            'class Path:\n    def __init__(self, x): pass\nROOT = Path(__file__).resolve().parent\n' + oracle,
+            # Missing pathlib import for ROOT
+            'ROOT = pathlib.Path(__file__).resolve().parent\n' + oracle,
+            # Shadowing builtin str() to hijack sys.path.insert(0, str(ROOT.parent))
+            'import pathlib\nimport sys\n'
+            'def str(x):\n    return "/tmp/fictional"\n'
+            'ROOT = pathlib.Path(__file__).resolve().parent\n'
+            'sys.path.insert(0, str(ROOT.parent))\n' + oracle,
+            # Default argument import-time execution trick
+            'import os\nIMAGE = "pgvector/pgvector:pg18@sha256:' + 'a' * 64 + '"\n'
+            'def f(_=os.environ.get("X")):\n    return _\n',
+            # if __name__ == '__main__' before IMAGE or with malicious body
+            'if __name__ == "__main__":\n    raise SystemExit(main())\n' + oracle,
+            oracle + 'if __name__ == "__main__":\n    print("hijack")\n',
+            # Aliased import (`import sys as s`)
+            'import sys as s\n' + oracle,
+            # PEP 695 generic type parameter evaluated at function definition time
+            oracle + 'def f[T: int]():\n    pass\n',
+        )
+        for attack in shadow_attacks:
+            with self.subTest(attack=attack):
+                with self.assertRaises(ValueError):
+                    provision.oracle_ref(attack.encode(), pinned)
+
 
 if __name__ == '__main__':
     unittest.main()
