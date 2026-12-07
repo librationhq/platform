@@ -673,7 +673,7 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
                 "INSERT INTO spine.member_contacts "
                 "(tenant_id, member_ref, channel, endpoint, source, as_of, mirrored_at) "
                 "VALUES (%s, %s, 'email', 'aaa.new504@example.edu', 'sis.seed', %s, %s)",
-                (T1, ALICE_REF, t_fulfill + timedelta(minutes=1), t_fulfill + timedelta(minutes=1)),
+                (T1, ALICE_REF, self.db_now, t_fulfill + timedelta(minutes=1)),
             )
 
         # Even AFTER Alice's email contact is updated AND a later report arrives,

@@ -567,6 +567,9 @@ class ThirdPartyRedactionTests(unittest.TestCase):
             ("unsep_00_us", "".join(("00", "1", "201", "555", "0188"))),
             ("plus_cc_single_uk", "+" + "44-" + "0207" + "9460188"),
             ("plus_cc_single_in", "+" + "91-" + "0987" + "654321"),
+            ("tab_split_phone", "\t".join(("+1", "201", "555", "0188"))),
+            ("newline_split_phone", "\n".join(("201", "555", "0188"))),
+            ("ogham_space_phone", "\u1680".join(("201", "555", "0188"))),
         ]
         for label, token in variants:
             with self.subTest(variant=label):
@@ -631,6 +634,7 @@ class ThirdPartyRedactionTests(unittest.TestCase):
             ("other_area_code_same_last7", "-".join(("999", "555", "0141"))),
             ("intl_prefix_same_last7", "+" + "44 20 " + "555" + " 0141"),
             ("intl_00_extra_digit", "00 1 " + "201 " + "555 " + "0141 9"),
+            ("intl_00_five_digit_tail", " ".join(("00", "1", "201", "555", "0141", "12345"))),
             ("handle_with_suffix", "@" + ALICE_HANDLE + "!spoof"),
         ]
         for label, bad_tok in smuggled_tokens:

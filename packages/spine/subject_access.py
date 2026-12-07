@@ -389,10 +389,17 @@ def _strip_invisible_spoof(text: str) -> str:
 
 
 def _fold_unicode_digits(text: str) -> str:
-    """Fold non-ASCII Unicode decimal digits 1-to-1 into ASCII '0'..'9'."""
+    """Fold non-ASCII Unicode decimal digits 1-to-1 into ASCII '0'..'9' and
+    normalize any whitespace character (tab, newline, Unicode space) 1-to-1
+    into ASCII ' ' so phone scans catch whitespace-split obfuscations without
+    shifting character indices."""
     out_chars: list[str] = []
     changed = False
     for ch in text:
+        if ch != " " and ch.isspace():
+            out_chars.append(" ")
+            changed = True
+            continue
         if not ch.isascii():
             d = unicodedata.digit(ch, None)
             if d is not None:
@@ -661,13 +668,13 @@ def _whole_phone_span(folded: str, start: int, end: int) -> tuple[int, int]:
         e += ext_m.end()
     # Expand left across a single space if preceded by '+CC', '00', or a digit group
     while True:
-        prev_m = re.search(r"(?:^|[\s(\"'\[{<])((?:\+\d{1,3}|00|\(\d{1,4}\)|\d{1,4})\s+)$", folded[:s])
+        prev_m = re.search(r"(?:^|[\s(\"'\[{<])((?:\+\d{1,3}|00|\(\d{1,4}\)|\d{1,15})\s+)$", folded[:s])
         if not prev_m:
             break
         s -= len(prev_m.group(1))
-    # Expand right across a single space if followed by a digit group (e.g., extra trailing digit)
+    # Expand right across a single space if followed by a digit group (e.g., extra trailing digits)
     while True:
-        next_m = re.match(r"^(\s+\d{1,4})(?=$|[\s.,;:!?)\]\}>\"'])", folded[e:])
+        next_m = re.match(r"^(\s+\d{1,15})(?=$|[\s.,;:!?)\]\}>\"'])", folded[e:])
         if not next_m:
             break
         e += len(next_m.group(1))
