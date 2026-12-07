@@ -279,7 +279,8 @@ from datetime import datetime
 
 import psycopg
 
-from packages.spine.escalation import start_appeal_clock
+from packages.spine.escalation import (
+    _sealed_answer_row_sql, start_appeal_clock)
 from packages.spine.intake import damper
 from packages.spine.intake.damper import content_key
 from packages.spine.intake.intake import intake_report
@@ -1725,6 +1726,16 @@ def _handling_answerable(cur, tenant_id, card_id, anchored, outcome):
         raise ValueError(HANDLING_CORRECTED)
 
 
+def _canonical_appeal_id(appeal_id: str) -> str:
+    """Canonical lowercase hyphenated UUID text matching PostgreSQL
+    `uuid::text` (issue #696). Raises `LookupError` when `appeal_id` is not a
+    valid UUID (consistent with an unknown appeal id)."""
+    try:
+        return str(uuid.UUID(str(appeal_id)))
+    except (ValueError, AttributeError, TypeError):
+        raise LookupError("no appeal with that id in this campus") from None
+
+
 def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
                   outcome: str, reason: str, policy: str | None = None,
                   checked_cards: list[str] | None = None) -> dict:
@@ -1759,6 +1770,10 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         raise ValueError(
             "record-expired cites the retention policy the record lawfully "
             "expired under, and no other answer cites one")
+    if policy is not None and not has_visible_character(policy):
+        raise ValueError(
+            "record-expired cites a visible retention policy name")
+    appeal_id = _canonical_appeal_id(appeal_id)
     card_id, anchored = _settle(conn, tenant_id, appeal_id)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -1800,7 +1815,8 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         if policy is not None:
             cur.execute(
                 "SELECT 1 FROM spine.retention_clocks WHERE tenant_id = %s "
-                "AND policy_ref = %s LIMIT 1", (tenant_id, policy))
+                "AND policy_ref = %s AND spine.is_visible_text(policy_ref) "
+                "LIMIT 1", (tenant_id, policy))
             if cur.fetchone() is None:
                 raise ValueError("this campus runs no retention policy by "
                                  "that name, so no record expired under it")
@@ -1808,17 +1824,24 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         if checked_cards is not None:
             cards = [str(c) for c in checked_cards]
             _named_cards(cur, tenant_id, cards, since, by, appeal_id)
+        # Issue #696: stage the sealed human `appeal.answered` act BEFORE
+        # marking the `spine.appeals` row answered, in the same transaction
+        # under the appeal's FOR UPDATE row lock (`card_id` is immutable,
+        # 0112, and was locked by `_locked` above).
+        _stage_under_the_lock(
+            cur, tenant_id, card_id, "appeal.answered",
+            {"appeal_id": appeal_id, "outcome": outcome, "reason": reason,
+             **({"scope": "tenant"} if card_id is None else {}),
+             **({"policy": policy} if policy is not None else {}),
+             **({"checked_cards": cards} if cards is not None else {})},
+            {"type": "human", "ref": by})
         cur.execute(
             "UPDATE spine.appeals SET state = 'answered', answer_class = %s, "
             "answered_by = %s WHERE tenant_id = %s AND appeal_id = %s "
             "RETURNING card_id", (outcome, by, tenant_id, appeal_id))
-        card_id = cur.fetchone()[0]
-        _stage_under_the_lock(
-            cur, tenant_id, card_id, "appeal.answered",
-            {"appeal_id": appeal_id, "outcome": outcome, "reason": reason,
-             **({"policy": policy} if policy is not None else {}),
-             **({"checked_cards": cards} if cards is not None else {})},
-            {"type": "human", "ref": by})
+        row = cur.fetchone()
+        if row is None:
+            raise LookupError("no appeal with that id in this campus")
     return {"appeal_id": appeal_id, "outcome": outcome, "answered_by": by}
 
 
@@ -1844,6 +1867,7 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         raise ValueError("a take-over is a named human's act")
     if not has_visible_character(reason):
         raise ValueError("a take-over carries its reason")
+    appeal_id = _canonical_appeal_id(appeal_id)
     card_id, anchored = _settle(conn, tenant_id, appeal_id)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -1867,11 +1891,27 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         _stage_under_the_lock(
             cur, tenant_id, card_id, "appeal.routed",
             {"appeal_id": appeal_id, "to": by, "from": routed_to,
-             "reason": reason},
+             "reason": reason,
+             **({"scope": "tenant"} if card_id is None else {})},
             {"type": "human", "ref": by})
     # (round three's D3: ~~held_by~~ the seat the row was routed to, which
     # may since have left: the record names who held it)
     return {"appeal_id": appeal_id, "held_by": by, "taken_from": routed_to}
+
+
+#: WHO HOLDS AN APPEAL ON HER RECEIPT PAGE (issue #696): an inactive
+#: `routed_to` seat is preserved via `a.state = 'answered'` ONLY when a
+#: matching sealed human `appeal.answered` act (`s.payload IS NOT NULL`) by a
+#: campus operator backs the row; an unsealed bare row write requires an
+#: active seat (`h.active`), matching `escalation.read_stale_tasks`.
+_RECEIPT_HOLDER_SQL = (
+    "CASE WHEN (a.state = 'answered' AND s.payload IS NOT NULL "
+    "AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
+    "  WHERE _ans_op.tenant_id = a.tenant_id "
+    "  AND _ans_op.handle = a.answered_by)) "
+    "OR EXISTS (SELECT 1 FROM spine.operators h "
+    "  WHERE h.tenant_id = a.tenant_id "
+    "  AND h.handle = a.routed_to AND h.active) THEN a.routed_to END")
 
 
 def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
@@ -1885,11 +1925,17 @@ def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
     appeal anchored on her report"~~: her report's contests are read by
     `contests`, every one; this read is the un-anchored appeal's alone.)"""
     cur.execute(
-        "SELECT " + _HOLDER_SQL + ", a.answer_class, s.payload "
-        "FROM spine.appeals a LEFT JOIN spine.event_staging s "
-        "  ON s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
-        "  AND s.literal = 'appeal.answered' "
-        "  AND s.payload->>'appeal_id' = a.appeal_id::text "
+        "SELECT " + _RECEIPT_HOLDER_SQL + ", "
+        "CASE WHEN a.state = 'answered' AND s.payload IS NOT NULL "
+        "AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
+        "  WHERE _ans_op.tenant_id = a.tenant_id "
+        "  AND _ans_op.handle = a.answered_by) "
+        "THEN a.answer_class END, s.payload "
+        "FROM spine.appeals a LEFT JOIN LATERAL ("
+        "  SELECT s.payload FROM spine.event_staging s "
+        "  WHERE s.tenant_id = a.tenant_id AND "
+        + _sealed_answer_row_sql("a", "s") + " "
+        "  ORDER BY s.created_at, s.staging_seq LIMIT 1) s ON true "
         "WHERE a.tenant_id = %s AND a.appeal_id = %s "
         "AND a.concerns ? 'uncovered_claim'",
         (tenant_id, appeal_id))
@@ -1922,13 +1968,17 @@ def contests(cur, *, tenant_id: str, report_id: str) -> tuple[str, ...]:
     after it is numbered one higher than before. The seat's list keeps
     `created_at`."""
     cur.execute(
-        "SELECT " + _HOLDER_SQL + ", a.answer_class, s.payload, o.sent, "
+        "SELECT " + _RECEIPT_HOLDER_SQL + ", "
+        "CASE WHEN a.state = 'answered' AND s.payload IS NOT NULL "
+        "AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
+        "  WHERE _ans_op.tenant_id = a.tenant_id "
+        "  AND _ans_op.handle = a.answered_by) "
+        "THEN a.answer_class END, s.payload, o.sent, "
         "a.created_at "
         "FROM spine.appeals a LEFT JOIN LATERAL ("
         "  SELECT s.payload FROM spine.event_staging s "
-        "  WHERE s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
-        "  AND s.literal = 'appeal.answered' "
-        "  AND s.payload->>'appeal_id' = a.appeal_id::text "
+        "  WHERE s.tenant_id = a.tenant_id AND "
+        + _sealed_answer_row_sql("a", "s") + " "
         "  ORDER BY s.created_at, s.staging_seq LIMIT 1) s ON true "
         "LEFT JOIN LATERAL ("
         "  SELECT o.payload->'provenance'->>'time' AS sent "
@@ -1960,9 +2010,13 @@ def _said(held_by, outcome, answer) -> str:
     record-expired one citing its policy, never a date of the record — and
     that outcome's own why-not sentence (ruling 263), never another's."""
     said = HELD if held_by else UNHELD
-    if outcome is None:
+    if outcome is None or not isinstance(answer, dict):
         return said
-    told = OUTCOME_WORDS[outcome].format(policy=answer.get("policy"))
+    policy = answer.get("policy")
+    if outcome == "record_expired" and (
+            not isinstance(policy, str) or not has_visible_character(policy)):
+        return said
+    told = OUTCOME_WORDS[outcome].format(policy=policy)
     return said + " " + ANSWERED.format(outcome=told) + " " + WHY_NOT[outcome]
 
 
