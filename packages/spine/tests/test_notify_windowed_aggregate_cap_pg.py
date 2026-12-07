@@ -25,6 +25,7 @@ import psycopg  # noqa: E402
 from packages.spine.notify.aggregate_cap import (  # noqa: E402
     AggregateCapDecision,
     AggregateCapExceeded,
+    lock_tenant_aggregate_cap,
     stamp_aggregate_cap_hold,
 )
 from packages.spine.notify.compose import (  # noqa: E402
@@ -1360,6 +1361,145 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
         finally:
             with self.conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def test_braced_whitespace_uuid_parity_and_urn_uuid_refused(self):
+        # Attacker P0 Finding 1: space-padded + curly-braced UUIDs must match
+        # identically in Python and PostgreSQL `::uuid`, while `urn:uuid:` is
+        # rejected by both (zero divergence).
+        tid = self._fresh_tenant("braced-uuid")
+        t0 = self._fresh_clock()
+        _, n_a, o_a = self._create_notice(
+            tenant_id=tid, tag="br-a",
+            members=[f"bra-{i:03d}" for i in range(80)])
+        _, n_b, o_b = self._create_notice(
+            tenant_id=tid, tag="br-b",
+            members=[f"brb-{i:03d}" for i in range(80)])
+        _, n_urn, o_urn = self._create_notice(
+            tenant_id=tid, tag="br-urn",
+            members=[f"brurn-{i:03d}" for i in range(5)])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+            cur.execute(
+                "UPDATE spine.outbox SET payload_ref = jsonb_build_object("
+                "'notice_id', '  {' || upper(payload_ref->>'notice_id') || '}  ') "
+                "WHERE tenant_id = %s AND outbox_id IN (%s, %s)",
+                (tid, o_a, o_b),
+            )
+            cur.execute(
+                "UPDATE spine.outbox SET payload_ref = jsonb_build_object("
+                "'notice_id', 'urn:uuid:' || (payload_ref->>'notice_id')) "
+                "WHERE tenant_id = %s AND outbox_id = %s",
+                (tid, o_urn),
+            )
+        try:
+            # Braced + space-padded Notice A dispatches cleanly (no self-block).
+            self._dispatch_fence(
+                tenant_id=tid, outbox_id=o_a, claimant="w-br-a", clock=t0)
+            # Braced + space-padded Notice B sees Notice A -> 160 > 150 -> held.
+            with self.assertRaises(AggregateCapExceeded) as caught:
+                claim_for_send(
+                    self.conn, tenant_id=tid, outbox_id=o_b, claimant="w-br-b",
+                    lease_seconds=60, window_clock=t0 + timedelta(minutes=5))
+            self.assertEqual(caught.exception.decision.combined_distinct, 160)
+            # Sticky hold is still enforced 25h later under any valid spelling.
+            later = t0 + timedelta(hours=25)
+            for spelling in (n_b, f"  {{{n_b.upper()}}}  "):
+                with self.assertRaises(AggregateCapExceeded) as again:
+                    current_epoch(self.conn, tenant_id=tid, notice_id=spelling,
+                                  window_clock=later)
+                self.assertTrue(again.exception.decision.held_prior)
+            # `urn:uuid:` is refused cleanly by `_notice_of` (no silent SQL NULL).
+            with self.assertRaises(EpochStale):
+                claim_for_send(
+                    self.conn, tenant_id=tid, outbox_id=o_urn,
+                    claimant="w-br-urn", lease_seconds=60, window_clock=later)
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def test_lock_waiting_verify_hold_and_proceed_use_clock_timestamp(self):
+        # Attacker P1 Finding 3: A transaction that begins BEFORE expiry /
+        # lease_expires_at and waits behind `pg_advisory_xact_lock` until AFTER
+        # the deadline MUST refuse using `clock_timestamp()`, never stale `now()`.
+        import time
+
+        tid = self._fresh_tenant("lock-clock")
+        _, n_exp, o_exp = self._create_notice(
+            tenant_id=tid, tag="lc-exp",
+            members=[f"lce-{i:03d}" for i in range(5)])
+        self._dispatch_fence(
+            tenant_id=tid, outbox_id=o_exp, claimant="w-lc-exp",
+            clock=self._base_clock)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+            cur.execute(
+                "UPDATE spine.notices SET state = 'dispatching', "
+                "expiry = clock_timestamp() + interval '500 milliseconds' "
+                "WHERE tenant_id = %s AND notice_id = %s "
+                "RETURNING expiry",
+                (tid, n_exp),
+            )
+            exp_ts = cur.fetchone()[0]
+        locked = threading.Event()
+        release_lock = threading.Event()
+        outcome: dict[str, object] = {}
+
+        def holder():
+            c = psycopg.connect(db_util.DSN, autocommit=True)
+            try:
+                with c.transaction(), c.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+                    lock_tenant_aggregate_cap(cur, tenant_id=tid)
+                    locked.set()
+                    release_lock.wait(timeout=10)
+            finally:
+                c.close()
+
+        def waiter():
+            c = psycopg.connect(db_util.DSN, autocommit=True)
+            try:
+                with c.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+                verify_hold_epoch(c, tenant_id=tid, notice_id=n_exp)
+                outcome["verify"] = "allowed"
+            except Exception as exc:  # noqa: BLE001 — captured as outcome
+                outcome["verify"] = exc
+            finally:
+                c.close()
+
+        t_hold = threading.Thread(target=holder)
+        t_hold.start()
+        self.assertTrue(locked.wait(timeout=10))
+        t_wait = threading.Thread(target=waiter)
+        t_wait.start()
+        # Wait deterministically until PG confirms waiter is blocked on the
+        # advisory lock (so its transaction's `now()` is frozen) AND
+        # `clock_timestamp()` has moved strictly past `exp_ts`.
+        deadline = time.monotonic() + 5.0
+        waiter_blocked = False
+        while time.monotonic() < deadline:
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "SELECT EXISTS (SELECT 1 FROM pg_locks "
+                    "               WHERE locktype = 'advisory' AND NOT granted), "
+                    "       clock_timestamp() > %s",
+                    (exp_ts,),
+                )
+                blocked, past = cur.fetchone()
+            waiter_blocked = waiter_blocked or bool(blocked)
+            if waiter_blocked and past:
+                break
+            time.sleep(0.02)
+        release_lock.set()
+        t_hold.join(timeout=10)
+        t_wait.join(timeout=10)
+        self.assertTrue(waiter_blocked, "waiter never blocked on advisory lock")
+        self.assertIsInstance(
+            outcome.get("verify"), EpochStale,
+            f"verify_hold_epoch admitted an expired notice after waiting on lock: {outcome!r}",
+        )
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
 
 
 if __name__ == "__main__":

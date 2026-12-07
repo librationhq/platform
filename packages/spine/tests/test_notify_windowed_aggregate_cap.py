@@ -22,8 +22,10 @@ from packages.spine.notify.aggregate_cap import (  # noqa: E402
     InFlightDispatch,
     MAX_AGGREGATE_CAP_WINDOW_SECONDS,
     PriorDispatch,
+    _UUID_RE,
     canonical_notice_id,
     canonical_tenant_id,
+    check_windowed_aggregate_cap,
     effective_window_clock,
     evaluate_windowed_aggregate_cap,
     is_two_human_approval,
@@ -31,6 +33,7 @@ from packages.spine.notify.aggregate_cap import (  # noqa: E402
     stamp_aggregate_cap_hold,
     stamp_notice_thaw,
 )
+from packages.spine.notify import dispatch as dispatch_mod  # noqa: E402
 from packages.spine.notify.dispatch import EpochStale, _notice_of  # noqa: E402
 
 T_CAMPUS_A = "00000000-0000-4000-8000-0000000000a1"
@@ -663,9 +666,26 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
             {"second_approval": {"approver_ref": 123}, "second_approver_ref": "provost-chen"},
             {"second_approval": {"approver_ref": True}},
             {"second_approval": {"approver_ref": "provost-chen", "revoked_at": "2026-08-06T14:00:00Z"}},
+            {"second_approval": {"approver_ref": "provost-chen", "revoked": True}},
+            {"second_approval": {"approver_ref": "provost-chen", "revoked": 1}},
+            {"second_approval": {"approver_ref": "provost-chen", "revoked": "no"}},
+            {"second_approval": {"approver_ref": "provost-chen", "revoked": None}},
             {"second_approval": {"approver_ref": "provost-chen", "approved": False}},
+            {"second_approval": {"approver_ref": "provost-chen", "approved": None}},
+            {"second_approval": {"approver_ref": "provost-chen", "approved": 0}},
+            {"second_approval": {"approver_ref": "provost-chen", "approved": 1}},
+            {"second_approval": {"approver_ref": "provost-chen", "approved": "false"}},
+            {"second_approval": {"approver_ref": "provost-chen", "approved": "true"}},
             {"second_approval": {"approver_ref": "provost-chen", "status": "revoked"}},
             {"second_approval": {"approver_ref": "provost-chen", "status": "rejected"}},
+            {"second_approval": {"approver_ref": "provost-chen", "status": "pending"}},
+            {"second_approval": {"approver_ref": "provost-chen", "status": "denied"}},
+            {"second_approval": {"approver_ref": "provost-chen", "status": "canceled"}},
+            {"second_approval": {"approver_ref": "provost-chen", "status": "expired"}},
+            {"second_approval": {"approver_ref": "provost-chen", "status": " revoked "}},
+            {"second_approval": {"approver_ref": "provost-chen", "status": "approved\u200b"}},
+            {"second_approval": {"approver_ref": "provost-chen", "status": ""}},
+            {"second_approval": {"approver_ref": "provost-chen", "status": None}},
             {"second_approval": {"approver_ref": "dean-rivera"}, "second_approver_ref": "provost-chen"},
             {"second_approval": {"approver_ref": "provost-chen"}, "second_approver_ref": "dean-rivera"},
         ]
@@ -673,16 +693,23 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
             with self.subTest(artifact=art):
                 self.assertFalse(is_two_human_approval("dean-rivera", art))
 
-        # Matching valid dual fields still pass when genuinely two distinct humans.
-        self.assertTrue(
-            is_two_human_approval(
-                "dean-rivera",
-                {
-                    "second_approval": {"approver_ref": "provost-chen", "approved": True},
-                    "second_approver_ref": "PROVOST-CHEN",
-                },
-            )
-        )
+        # Valid allowlisted statuses and strict booleans pass when genuinely two distinct humans.
+        for valid_status in ("approved", "confirmed", "active", "  APPROVED  "):
+            with self.subTest(valid_status=valid_status):
+                self.assertTrue(
+                    is_two_human_approval(
+                        "dean-rivera",
+                        {
+                            "second_approval": {
+                                "approver_ref": "provost-chen",
+                                "approved": True,
+                                "revoked": False,
+                                "status": valid_status,
+                            },
+                            "second_approver_ref": "PROVOST-CHEN",
+                        },
+                    )
+                )
 
     def test_delivery_states_strictly_match_migration_0070_enum(self):
         self.assertNotIn("withdrawn", DELIVERY_STATES_0070)
@@ -691,17 +718,101 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         self.assertTrue(set(DELIVERY_COUNTED_STATES).issubset(DELIVERY_STATES_0070))
         self.assertTrue(set(DELIVERY_WIRE_STATES).issubset(set(DELIVERY_COUNTED_STATES)))
 
-    def test_canonical_notice_id_and_dispatch_notice_of_normalize_case(self):
+    def test_canonical_notice_id_and_dispatch_notice_of_match_sql_uuid_grammar(self):
         lower = "550e8400-e29b-41d4-a716-446655440000"
         upper = lower.upper()
         hyphenless_upper = lower.replace("-", "").upper()
-        self.assertEqual(canonical_notice_id(upper), lower)
-        self.assertEqual(canonical_notice_id(f"  {hyphenless_upper}  "), lower)
-        self.assertEqual(_notice_of({"notice_id": upper}, "outbox-1"), lower)
-        self.assertEqual(_notice_of({"notice_id": hyphenless_upper}, "outbox-1"), lower)
-        for bad in (None, "", 123, "not-a-uuid"):
-            with self.subTest(bad=bad), self.assertRaises(ValueError):
-                canonical_notice_id(bad)
+        valid_spellings = (
+            lower,
+            upper,
+            hyphenless_upper,
+            f"  {upper}  ",
+            f"{{{lower}}}",
+            f"  {{{hyphenless_upper}}}  ",
+        )
+        for spelling in valid_spellings:
+            with self.subTest(valid=spelling):
+                self.assertIsNotNone(_UUID_RE.fullmatch(spelling.strip(" ")))
+                self.assertEqual(canonical_notice_id(spelling), lower)
+                self.assertEqual(canonical_tenant_id(spelling), lower)
+                self.assertEqual(_notice_of({"notice_id": spelling}, "outbox-1"), lower)
+
+        # Grammar parity: urn:uuid:, mismatched braces, partial hyphens, and
+        # tabs/newlines MUST be rejected identically by Python and SQL.
+        invalid_spellings = (
+            None,
+            "",
+            123,
+            "not-a-uuid",
+            f"urn:uuid:{lower}",
+            f"{{{lower}",
+            f"{lower}}}",
+            f"{{{{{lower}}}}}",
+            "550e8400-e29b41d4-a716-446655440000",
+            f"\t{lower}",
+            f"{lower}\n",
+        )
+        for bad in invalid_spellings:
+            with self.subTest(bad=bad):
+                if isinstance(bad, str):
+                    self.assertIsNone(_UUID_RE.fullmatch(bad.strip(" ")))
+                with self.assertRaises(ValueError):
+                    canonical_notice_id(bad)
+                with self.assertRaises(EpochStale):
+                    _notice_of({"notice_id": bad}, "outbox-1")
+
+    def test_sticky_hold_sql_filters_active_held_true_and_uses_btrim_uuid(self):
+        queries: list[str] = []
+
+        class InspectCursor:
+            def __init__(self):
+                self.idx = 0
+
+            def execute(self, sql, params=None):
+                queries.append(sql)
+                self.idx += 1
+
+            def fetchone(self):
+                if self.idx == 1:
+                    return (T_CAMPUS_A,)
+                if self.idx == 2:
+                    return ({"held": True, "cap": 150, "combined_distinct": 160},)
+                if self.idx == 3:
+                    return (None, "dean-rivera", {}, 5, [])
+                return (T_CAMPUS_A,)
+
+            def fetchall(self):
+                return []
+
+        decision, _ = check_windowed_aggregate_cap(
+            InspectCursor(),
+            tenant_id=T_CAMPUS_A,
+            notice_id="  {550E8400-E29B-41D4-A716-446655440000}  ",
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            window_clock=NOW,
+        )
+        self.assertFalse(decision.allowed)
+        self.assertTrue(decision.held_prior)
+        hold_sql = queries[1]
+        self.assertIn("btrim(o.payload_ref->>'notice_id')", hold_sql)
+        self.assertIn("(o.payload_ref->'aggregate_cap_hold'->>'held') = 'true'", hold_sql)
+
+    def test_lock_waiting_dispatch_paths_use_clock_timestamp_not_stale_now(self):
+        import inspect
+
+        verify_src = inspect.getsource(dispatch_mod.verify_hold_epoch)
+        self.assertIn("n.expiry <= clock_timestamp()", verify_src)
+        self.assertNotIn("n.expiry <= now()", verify_src)
+
+        claim_src = inspect.getsource(dispatch_mod.claim_for_send)
+        self.assertIn("claimed_at = clock_timestamp()", claim_src)
+        self.assertIn("lease_expires_at = clock_timestamp() +", claim_src)
+        self.assertNotIn("claimed_at = now()", claim_src)
+
+        wire_src = inspect.getsource(dispatch_mod.proceed_to_wire)
+        self.assertIn("o.lease_expires_at > clock_timestamp()", wire_src)
+        self.assertNotIn("o.lease_expires_at > now()", wire_src)
 
     def test_candidate_two_human_is_honored_even_past_single_sig_cap_or_hold(self):
         prior = PriorDispatch(

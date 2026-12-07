@@ -39,6 +39,7 @@ No schema migration is required:
 from __future__ import annotations
 
 import json
+import re
 import unicodedata
 import uuid
 from dataclasses import dataclass
@@ -102,18 +103,28 @@ DELIVERY_WIRE_STATES = (
     "outcome_ambiguous",
 )
 
-#: Regex-guarded SQL expressions that cast JSONB UUID fields to PostgreSQL
-#: `uuid` (case-insensitive and hyphen-insensitive) while returning NULL on
-#: poison non-UUID strings rather than raising `InvalidTextRepresentation`.
-_UUID_REGEX = "^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$"
+#: Exact shared UUID grammar enforced identically in Python (`_canonical_uuid` /
+#: `dispatch._notice_of`) and PostgreSQL (`btrim(...) ~* _UUID_REGEX` + `::uuid`):
+#: optional leading/trailing ASCII spaces, optional balanced `{...}` braces, and
+#: either standard 8-4-4-4-12 hyphenated hex or plain 32-hex. Rejects mismatched
+#: braces, `urn:uuid:`, and tabs/newlines so Python and SQL can never diverge.
+_UUID_HEX_HYPHEN = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+_UUID_HEX_PLAIN = r"[0-9a-f]{32}"
+_UUID_CORE = rf"(?:{_UUID_HEX_HYPHEN}|{_UUID_HEX_PLAIN})"
+_UUID_REGEX = rf"^(?:\{{{_UUID_CORE}\}}|{_UUID_CORE})$"
+_UUID_RE = re.compile(_UUID_REGEX, re.IGNORECASE)
 _OUTBOX_NOTICE_UUID = (
-    f"(CASE WHEN o.payload_ref->>'notice_id' ~* '{_UUID_REGEX}' "
-    "THEN (o.payload_ref->>'notice_id')::uuid END)"
+    f"(CASE WHEN btrim(o.payload_ref->>'notice_id') ~* '{_UUID_REGEX}' "
+    "THEN btrim(o.payload_ref->>'notice_id')::uuid END)"
 )
 _SNAPSHOT_UUID = (
-    f"(CASE WHEN a.artifact->>'snapshot_id' ~* '{_UUID_REGEX}' "
-    "THEN (a.artifact->>'snapshot_id')::uuid END)"
+    f"(CASE WHEN btrim(a.artifact->>'snapshot_id') ~* '{_UUID_REGEX}' "
+    "THEN btrim(a.artifact->>'snapshot_id')::uuid END)"
 )
+
+#: Strict allowlist of non-negative status values admitted on a
+#: `second_approval` object when a `status` key is present.
+_VALID_SECOND_APPROVAL_STATUSES = frozenset({"approved", "confirmed", "active"})
 
 
 class EpochStale(Exception):
@@ -182,11 +193,15 @@ def _require_aware_utc(clock: datetime, *, label: str = "clock") -> datetime:
 
 
 def _canonical_uuid(value, *, label: str) -> str:
-    """Normalize a UUID string to canonical lowercase hyphenated form."""
+    """Normalize a UUID string to canonical lowercase hyphenated form using
+    the exact same grammar as SQL (`btrim(...) ~* _UUID_REGEX` + `::uuid`)."""
     if not isinstance(value, str):
         raise ValueError(f"{label} must be a UUID string (got {value!r})")
+    trimmed = value.strip(" ")
+    if not _UUID_RE.fullmatch(trimmed):
+        raise ValueError(f"malformed {label} {value!r}")
     try:
-        return str(uuid.UUID(value.strip()))
+        return str(uuid.UUID(trimmed))
     except (ValueError, AttributeError, TypeError) as exc:
         raise ValueError(f"malformed {label} {value!r}") from exc
 
@@ -315,16 +330,21 @@ def is_two_human_approval(approver_ref, artifact) -> bool:
         second_obj = artifact["second_approval"]
         if not isinstance(second_obj, dict):
             return False
-        if second_obj.get("revoked_at") is not None:
+        if "revoked_at" in second_obj and second_obj["revoked_at"] is not None:
             return False
-        if second_obj.get("approved") is False:
+        if "revoked" in second_obj and second_obj["revoked"] is not False:
             return False
-        status = second_obj.get("status")
-        if status is not None and (
-            not isinstance(status, str)
-            or status.casefold() in ("revoked", "rejected", "withdrawn", "cancelled")
-        ):
+        if "approved" in second_obj and second_obj["approved"] is not True:
             return False
+        if "status" in second_obj:
+            status = second_obj["status"]
+            if not isinstance(status, str) or not has_visible_character(status):
+                return False
+            if any(_is_forbidden_approver_char(ch) for ch in status):
+                return False
+            norm_status = unicodedata.normalize("NFKC", status).strip(" ").casefold()
+            if norm_status not in _VALID_SECOND_APPROVAL_STATUSES:
+                return False
         second_from_obj = _normalize_approver_ref(second_obj.get("approver_ref"))
         if second_from_obj is None:
             return False
@@ -668,9 +688,10 @@ def check_windowed_aggregate_cap(
     cutoff_utc = now_utc - timedelta(seconds=window_seconds)
 
     cur.execute(
-        f"SELECT payload_ref->'aggregate_cap_hold' FROM spine.outbox o "
+        f"SELECT o.payload_ref->'aggregate_cap_hold' FROM spine.outbox o "
         f"WHERE o.tenant_id = %s AND o.side_effect_type = 'notice.dispatch' "
         f"  AND {_OUTBOX_NOTICE_UUID} = %s::uuid "
+        f"  AND (o.payload_ref->'aggregate_cap_hold'->>'held') = 'true' "
         f"LIMIT 1",
         (tenant_id, notice_id),
     )

@@ -596,7 +596,7 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
         cur.execute(
             "SELECT n.state, n.approval_id, a.artifact->>'snapshot_id', "
             "       n.expiry, "
-            "       (n.expiry IS NOT NULL AND n.expiry <= now()) AS expired, "
+            "       (n.expiry IS NOT NULL AND n.expiry <= clock_timestamp()) AS expired, "
             "       a.approver_ref, a.artifact "
             "FROM spine.notices n "
             "LEFT JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
@@ -773,10 +773,10 @@ def _notice_of(payload, outbox_id: str) -> str:
         try:
             # **A STRING IS NOT A UUID, and the type check alone let
             # `"not-a-uuid"` through to crash in psycopg** — the exact
-            # residual a door named after the type check landed. The
-            # referee validates the SHAPE it is about to hand to the
-            # database, so the refusal is this module's own typed one.
-            canonical_id = str(uuid.UUID(notice_id.strip()))
+            # residual a door named after the type check landed. Use the
+            # exact same UUID grammar (`canonical_notice_id`) as SQL so
+            # Python and PostgreSQL `::uuid` never diverge.
+            canonical_id = canonical_notice_id(notice_id)
         except (ValueError, AttributeError, TypeError):
             lawful = False
     if not lawful or canonical_id is None:
@@ -891,7 +891,8 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
             else:
                 cur.execute(
                     "UPDATE spine.outbox SET state = 'claimed', claimant = %s, "
-                    "claimed_at = now(), lease_expires_at = now() + "
+                    "claimed_at = clock_timestamp(), "
+                    "lease_expires_at = clock_timestamp() + "
                     "make_interval(secs => %s), claimed_epoch = %s "
                     "WHERE tenant_id = %s AND outbox_id = %s "
                     "AND state = 'pending'",
@@ -1128,7 +1129,7 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
                     "                 a3.artifact->>'snapshot_id') "
                     "       ORDER BY s2.created_at DESC, s2.snapshot_id DESC LIMIT 1) "
                     "      = o.claimed_epoch->'approval'->>'signed_snapshot_id' "
-                    "  AND o.lease_expires_at > now()",
+                    "  AND o.lease_expires_at > clock_timestamp()",
                     {"t": tenant_id, "o": outbox_id, "c": claimant,
                      "n": notice_id,
                      "dispatched_at": effective_now.isoformat()})
