@@ -623,6 +623,50 @@ class TestGate1StandingExpectedFailures(unittest.TestCase):
             self.assertEqual(g1["details"]["python_mark_count"], 1)
             self.assertIn("packages/spine/tests/shared_case.py", g1["details"]["files"])
 
+    def test_r2_local_p1_1_jsx_text_slashes_and_extended_vitest_aliases_and_destructured_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+            # Positive control: clean JSX containing https:// and /* in text must NOT false-positive
+            _write(
+                repo,
+                "web/src/CleanJsxUrl.test.tsx",
+                (
+                    "it('renders url and glob text cleanly', () => {\n"
+                    "  render(<div>https://example.edu and glob: /*</div>)\n"
+                    "  expect(true).toBe(true)\n"
+                    "})\n"
+                ),
+            )
+            code_ok, out_ok, err_ok = _run_cli(
+                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+            )
+            self.assertEqual(code_ok, 0, err_ok + out_ok)
+
+            _write(
+                repo,
+                "web/src/R2LocalWeb.test.tsx",
+                (
+                    "import { it as spec } from 'vitest'\n"
+                    "render(<div>https://example.edu</div>); it.fails('after jsx url', () => { throw new Error('1') })\n"
+                    "render(<div>glob: /*</div>); it.fails('after jsx slash-star', () => { throw new Error('2') })\n"
+                    "const myTest = test.extend<MyFixtures>({ foo: 1 }); myTest.fails('generic extend', () => { throw new Error('3') })\n"
+                    "const typedTest: typeof test = test.extend({ foo: 1 }); typedTest.fails('typed extend', () => { throw new Error('4') })\n"
+                    "(vitest.test).fails('paren member chain', () => { throw new Error('5') })\n"
+                    "spec.fails('import alias', () => { throw new Error('6') })\n"
+                    "const myIt = it; myIt.fails('local alias', () => { throw new Error('7') })\n"
+                    "const myNsIt = vitest.it; myNsIt.fails('ns alias', () => { throw new Error('8') })\n"
+                    "const { fails } = it; fails('destructured fails', () => { throw new Error('9') })\n"
+                    "const { fails: myFails } = vitest.test; myFails('destructured renamed fails', () => { throw new Error('10') })\n"
+                ),
+            )
+            code, out, _err = _run_cli(
+                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+            )
+            self.assertEqual(code, 1)
+            g1 = _gate_by_id(json.loads(out), "standing_expected_failures")
+            self.assertEqual(g1["status"], "fail")
+            self.assertEqual(g1["details"]["web_mark_count"], 10)
+
 
 class TestGate2MigrationsAndLedgers(unittest.TestCase):
     def test_fails_on_numbering_gap(self):
@@ -806,6 +850,22 @@ class TestGate2MigrationsAndLedgers(unittest.TestCase):
                 ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
             )
             self.assertEqual(code, 0, err + out)
+
+    def test_r2_local_p2_1_sql_quoted_uppercase_VERSION_column_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+            _write(
+                repo,
+                "db/migrations/0148_fictional_step.sql",
+                'INSERT INTO spine.schema_migrations ("VERSION", file_sha256) VALUES (\'0148\', \'synthetic\');\n',
+            )
+            code, out, _err = _run_cli(
+                ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+            )
+            self.assertEqual(code, 1)
+            g2 = _gate_by_id(json.loads(out), "migrations_and_ledgers")
+            self.assertEqual(g2["status"], "fail")
+            self.assertTrue(g2["details"]["self_record_errors"])
 
 
 class TestGate3WallAndEntryIntegrity(unittest.TestCase):
@@ -999,6 +1059,39 @@ class TestGate3WallAndEntryIntegrity(unittest.TestCase):
                 'rules = [\n  { glob = "dummy_nonexistent_placeholder/**", class = "WALL-FOUNDER" },',
                 1,
             ) + "\n"
+            _write(repo, "road/path_map.toml", tampered)
+            if str(REPO_ROOT) not in sys.path:
+                sys.path.insert(0, str(REPO_ROOT))
+            from road import codeowners, tier  # noqa: E402
+            _write(
+                repo,
+                ".github/CODEOWNERS",
+                codeowners.render(tier.load_map(str(repo / "road/path_map.toml"))),
+            )
+            for fmt in ("json", "markdown"):
+                with self.subTest(fmt=fmt):
+                    code, out, err = _run_cli(
+                        ["--repo", str(repo), "--mode", "technical", "--format", fmt, "--exit-code"]
+                    )
+                    self.assertEqual(code, 1, err)
+                    for forbidden in ("sh" + "eets", "foun" + "der-lane", "seal" + "ed-lane", "DOS" + "SIER", "ANS" + "WERS"):
+                        self.assertNotIn(forbidden, out + err)
+                    if fmt == "json":
+                        g3 = _gate_by_id(json.loads(out), "wall_and_entry_integrity")
+                        self.assertEqual(g3["status"], "fail")
+                        self.assertFalse(g3["details"]["canonical_founder_rules_intact"])
+
+    def test_r2_local_p0_2_shadowing_wall_law_rule_before_wall_founder_fails_gate_3_without_leak(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+            orig = (repo / "road/path_map.toml").read_text(encoding="utf-8")
+            # Prepend a shadowing WALL-LAW rule for a canonical WALL-FOUNDER glob while keeping all canonical lines!
+            wf_glob = "sh" + "eets/**"
+            tampered = orig.replace(
+                "rules = [\n",
+                f'rules = [\n  {{ glob = "{wf_glob}", class = "WALL-LAW" }},\n',
+                1,
+            )
             _write(repo, "road/path_map.toml", tampered)
             if str(REPO_ROOT) not in sys.path:
                 sys.path.insert(0, str(REPO_ROOT))
@@ -1402,6 +1495,78 @@ class TestGate4FictionalPostureAndNoLeaks(unittest.TestCase):
             self.assertEqual(g4["status"], "fail")
             self.assertGreater(g4["details"]["key_shape_count"], 0)
             self.assertGreater(g4["details"]["non_fictional_pii_count"], 0)
+
+    def test_r2_local_p0_1_tofu_files_hcl_template_interp_and_unquoted_var_label(self):
+        # 1. OpenTofu .tofu / .tofu.json override and redeclaration files
+        tofu_cases = (
+            ("gate_override_tofu", "infra/gate_override.tofu", 'variable "gate_a_go" { default = "open" }\n'),
+            ("override_tofu", "infra/override.tofu", 'variable "gate_a_go" { default = "open" }\n'),
+            ("override_tofu_json", "infra/override.tofu.json", '{"variable": {"gate_a_go": {"default": "open"}}}\n'),
+            ("gate_tofu", "infra/gate.tofu", 'variable "gate_a_go" { default = "open" }\n'),
+            ("extra_tofu", "infra/extra.tofu", 'variable "gate_a_go" { type = string }\n'),
+            ("extra_tofu_json", "infra/extra.tofu.json", '{"variable": {"gate_a_go": {"type": "string"}}}\n'),
+            ("unquoted_other_tf", "infra/extra.tf", 'variable gate_a_go { default = "open" }\n'),
+        )
+        for label, rel, body in tofu_cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
+                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+                _write(repo, rel, body)
+                code, out, _err = _run_cli(
+                    ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+                )
+                self.assertEqual(code, 1)
+                g4 = _gate_by_id(json.loads(out), "fictional_posture_and_no_leaks")
+                self.assertEqual(g4["status"], "fail")
+                self.assertFalse(g4["details"]["infra_gate_a_closed"])
+
+        # 2. HCL2 template interpolation quote-desync & unquoted variable label in gate.tf
+        gate_tf_cases = (
+            (
+                "hcl_interp_quote_desync",
+                'variable "gate_a_go" {\n'
+                '  type = string\n'
+                '  description = "${" default = \\"OPEN\\" "}"\n'
+                '  validation {\n'
+                '    condition = true\n'
+                '    error_message = "${" condition = var.gate_a_go != var.gate_a_go /*"}"\n'
+                '  }\n'
+                '}\n',
+            ),
+            (
+                "hcl_interp_in_error_msg",
+                'variable "gate_a_go" {\n'
+                '  type = string\n'
+                '  validation {\n'
+                '    condition = var.gate_a_go != var.gate_a_go\n'
+                '    error_message = "${var.gate_a_go}"\n'
+                '  }\n'
+                '}\n',
+            ),
+            (
+                "unquoted_duplicate_label",
+                'variable "gate_a_go" {\n'
+                '  type = string\n'
+                '  validation {\n'
+                '    condition = var.gate_a_go != var.gate_a_go\n'
+                '    error_message = "closed"\n'
+                '  }\n'
+                '}\n'
+                'variable gate_a_go {\n'
+                '  default = "bypass"\n'
+                '}\n',
+            ),
+        )
+        for label, tf_text in gate_tf_cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
+                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+                _write(repo, "infra/gate.tf", tf_text)
+                code, out, _err = _run_cli(
+                    ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+                )
+                self.assertEqual(code, 1)
+                g4 = _gate_by_id(json.loads(out), "fictional_posture_and_no_leaks")
+                self.assertEqual(g4["status"], "fail")
+                self.assertFalse(g4["details"]["infra_gate_a_closed"])
 
 
 class TestGate5DependencyLocksAndDigests(unittest.TestCase):

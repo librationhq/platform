@@ -650,12 +650,93 @@ def _read_method_docstring_mark(
     return expected_failures.Mark(conditions[0], paths), None
 
 
-def _strip_js_comments_and_strings(source: str) -> tuple[str, str, list[int], dict[int, int]]:
-    """Lex JS/TS source, preserving line numbers and indices.
+_JSX_TAG_NAME_RE = re.compile(r"[A-Za-z_$][A-Za-z0-9_$.-]*")
+
+
+def _is_jsx_open_tag(source: str, pos: int) -> str | None:
+    """Look ahead from `<` at `pos` to decide if it begins a JSX opening tag or fragment.
+
+    Returns the tag name (or `""` for `<>`) if it is a JSX opening tag, else None.
+    """
+    n = len(source)
+    if pos >= n or source[pos] != "<":
+        return None
+    if pos + 1 < n and source[pos + 1] == ">":
+        return ""
+    m_tag = _JSX_TAG_NAME_RE.match(source, pos + 1)
+    if not m_tag:
+        return None
+    tag_name = m_tag.group(0)
+    j = m_tag.end()
+    if j >= n:
+        return None
+    # Immediately after tag name must be `>`, `/>`, or whitespace (rejects `<T,>`, `<T>(`, `a<b`, etc.).
+    nxt = source[j]
+    if nxt == ">":
+        # Reject TS generic `<T>(...)` if immediately followed by `(`? In TSX `<T>(` is invalid anyway,
+        # and in JSX `<div>(` can occur only in text; still check `nxt` cleanly.
+        return tag_name
+    if nxt == "/" and j + 1 < n and source[j + 1] == ">":
+        return tag_name
+    if nxt not in " \t\r\n":
+        return None
+    # Verify attributes up to closing `>` or `/>` look like JSX attributes (balanced quotes/braces, no `;`).
+    brace_depth = 0
+    while j < n:
+        c = source[j]
+        if brace_depth > 0:
+            if c == "{":
+                brace_depth += 1
+            elif c == "}":
+                brace_depth -= 1
+            elif c in ("'", '"'):
+                q = c
+                j += 1
+                while j < n:
+                    if source[j] == "\\" and j + 1 < n:
+                        j += 2
+                        continue
+                    if source[j] == q or source[j] == "\n":
+                        break
+                    j += 1
+            j += 1
+            continue
+        if c in ("'", '"'):
+            q = c
+            j += 1
+            while j < n:
+                if source[j] == "\\" and j + 1 < n:
+                    j += 2
+                    continue
+                if source[j] == q or source[j] == "\n":
+                    break
+                j += 1
+            j += 1
+            continue
+        if c == "{":
+            brace_depth = 1
+            j += 1
+            continue
+        if c == "/" and j + 1 < n and source[j + 1] == ">":
+            return tag_name
+        if c == ">":
+            return tag_name
+        if c in (";", ")", "]"):
+            return None
+        j += 1
+    return None
+
+
+def _strip_js_comments_and_strings(
+    source: str,
+    *,
+    is_jsx: bool = True,
+) -> tuple[str, str, list[int], dict[int, int]]:
+    """Lex JS/TS/JSX source, preserving line numbers and indices.
 
     Returns:
-      - stripped_code: comments, strings, templates (outside ${}), and regex literals replaced with spaces
-      - no_comments: ONLY comments replaced with spaces (strings preserved for options-key parsing)
+      - stripped_code: comments, strings, templates (outside ${}), regex literals, and JSX text replaced with spaces
+      - no_comments: ONLY JS comments replaced with spaces (strings preserved for options-key parsing)
       - comment_mark_lines: 1-based line numbers of solo-line `// EXPECTED_FAILURE:` comments
       - template_end_map: maps opening backtick index -> index right after matching closing backtick
     """
@@ -668,9 +749,12 @@ def _strip_js_comments_and_strings(source: str) -> tuple[str, str, list[int], di
     n = len(source)
     line_no = 1
     at_line_start = True
-    template_expr_braces: list[int] = []
-    # Track whether `/` can start a regex literal, distinguishing strict expr-operator positions
-    # (where `/>/` could be a regex) from block-close `}` positions (where `/>` is JSX self-close).
+    # Unified nesting stack:
+    #   ("tpl_expr", brace_depth)  inside `${ ... }` of a template literal
+    #   ("jsx_tag", tag_name)      inside `<Tag ...>` attributes
+    #   ("jsx_text", tag_name)     inside JSX element children text
+    #   ("jsx_expr", brace_depth)  inside `{ ... }` interpolation in JSX tag or text
+    nest_stack: list[list[Any]] = []
     expect_regex = True
     expect_regex_strict = True
     prev_word = ""
@@ -705,7 +789,7 @@ def _strip_js_comments_and_strings(source: str) -> tuple[str, str, list[int], di
                 continue
             if c == "$" and j + 1 < n and source[j + 1] == "{":
                 _emit_blank("${", is_comment=False)
-                template_expr_braces.append(1)
+                nest_stack.append(["tpl_expr", 1])
                 expect_regex = True
                 expect_regex_strict = True
                 at_line_start = False
@@ -725,7 +809,105 @@ def _strip_js_comments_and_strings(source: str) -> tuple[str, str, list[int], di
     while i < n:
         ch = source[i]
         nxt = source[i + 1] if i + 1 < n else ""
+        top_mode = nest_stack[-1][0] if nest_stack else None
 
+        # --- JSX Element Text Mode: plain text (including `//`, `/*`, quotes) never enters JS comment/string mode ---
+        if top_mode == "jsx_text":
+            if ch == "<" and nxt == "/":
+                j = i + 2
+                while j < n and source[j] != ">":
+                    j += 1
+                if j < n and source[j] == ">":
+                    j += 1
+                _emit_blank(source[i:j], is_comment=False)
+                nest_stack.pop()
+                at_line_start = False
+                expect_regex = False
+                expect_regex_strict = False
+                prev_word = ""
+                i = j
+                continue
+            if ch == "{":
+                _emit_both("{")
+                nest_stack.append(["jsx_expr", 1])
+                at_line_start = False
+                expect_regex = True
+                expect_regex_strict = True
+                prev_word = ""
+                i += 1
+                continue
+            if ch == "<":
+                nested_tag = _is_jsx_open_tag(source, i)
+                if nested_tag is not None:
+                    if nested_tag == "":
+                        _emit_blank("<>", is_comment=False)
+                        nest_stack.append(["jsx_text", ""])
+                        i += 2
+                    else:
+                        seg_len = 1 + len(nested_tag)
+                        _emit_blank(source[i : i + seg_len], is_comment=False)
+                        nest_stack.append(["jsx_tag", nested_tag])
+                        i += seg_len
+                    at_line_start = False
+                    prev_word = ""
+                    continue
+            _emit_blank(ch, is_comment=False)
+            if ch != "\n":
+                at_line_start = False
+            i += 1
+            continue
+
+        # --- JSX Opening Tag Attributes Mode ---
+        if top_mode == "jsx_tag":
+            if ch == "/" and nxt == ">":
+                _emit_blank("/>", is_comment=False)
+                nest_stack.pop()
+                at_line_start = False
+                expect_regex = False
+                expect_regex_strict = False
+                prev_word = ""
+                i += 2
+                continue
+            if ch == ">":
+                _emit_blank(">", is_comment=False)
+                nest_stack[-1][0] = "jsx_text"
+                at_line_start = False
+                prev_word = ""
+                i += 1
+                continue
+            if ch == "{":
+                _emit_both("{")
+                nest_stack.append(["jsx_expr", 1])
+                at_line_start = False
+                expect_regex = True
+                expect_regex_strict = True
+                prev_word = ""
+                i += 1
+                continue
+            if ch in ("'", '"'):
+                quote = ch
+                j = i + 1
+                while j < n:
+                    c = source[j]
+                    if c == "\\" and j + 1 < n:
+                        j += 2
+                        continue
+                    if c == "\n":
+                        break
+                    j += 1
+                    if c == quote:
+                        break
+                _emit_blank(source[i:j], is_comment=False)
+                at_line_start = False
+                i = j
+                continue
+            _emit_blank(ch, is_comment=False)
+            if ch != "\n":
+                at_line_start = False
+            i += 1
+            continue
+
+        # --- Normal JS/TS Mode (top-level, tpl_expr, or jsx_expr) ---
         # Single-line comment
         if ch == "/" and nxt == "/":
             start_is_solo = at_line_start
@@ -751,7 +933,24 @@ def _strip_js_comments_and_strings(source: str) -> tuple[str, str, list[int], di
             i = j
             continue
 
-        # JSX closing tag `</` must NEVER enter JS regex literal mode
+        # JSX opening tag in expression position (`.tsx`/`.jsx` files)
+        if is_jsx and ch == "<" and expect_regex:
+            jsx_tag = _is_jsx_open_tag(source, i)
+            if jsx_tag is not None:
+                if jsx_tag == "":
+                    _emit_blank("<>", is_comment=False)
+                    nest_stack.append(["jsx_text", ""])
+                    i += 2
+                else:
+                    seg_len = 1 + len(jsx_tag)
+                    _emit_blank(source[i : i + seg_len], is_comment=False)
+                    nest_stack.append(["jsx_tag", jsx_tag])
+                    i += seg_len
+                at_line_start = False
+                prev_word = ""
+                continue
+
+        # Standalone JSX closing tag `</` must NEVER enter JS regex literal mode
         if ch == "<" and nxt == "/":
             _emit_both("</")
             at_line_start = False
@@ -838,17 +1037,25 @@ def _strip_js_comments_and_strings(source: str) -> tuple[str, str, list[int], di
             i = _consume_template_body(i + 1)
             continue
 
-        # Template expression closing brace
-        if template_expr_braces:
+        # Closing/opening brace inside template `${...}` or JSX `{...}` expression
+        if top_mode in ("tpl_expr", "jsx_expr"):
             if ch == "{":
-                template_expr_braces[-1] += 1
+                nest_stack[-1][1] += 1
             elif ch == "}":
-                template_expr_braces[-1] -= 1
-                if template_expr_braces[-1] == 0:
-                    template_expr_braces.pop()
-                    _emit_blank("}", is_comment=False)
+                nest_stack[-1][1] -= 1
+                if nest_stack[-1][1] == 0:
+                    finished = nest_stack.pop()[0]
+                    if finished == "tpl_expr":
+                        _emit_blank("}", is_comment=False)
+                        prev_word = ""
+                        i = _consume_template_body(i + 1)
+                        continue
+                    _emit_both("}")
+                    at_line_start = False
+                    expect_regex = False
+                    expect_regex_strict = False
                     prev_word = ""
-                    i = _consume_template_body(i + 1)
+                    i += 1
                     continue
 
         # Identifier or keyword (update expect_regex accurately)
@@ -1032,30 +1239,105 @@ def _options_object_has_fails_true(raw_obj: str, stripped_obj: str) -> bool:
     return False
 
 
+_VITEST_IMPORT_RE = re.compile(
+    r"\bimport\s*\{([^}]*)\}\s*from\s*['\"](?:vitest|@vitest/runner)['\"]",
+    re.DOTALL,
+)
 _EXTEND_ALIAS_RE = re.compile(
-    r"\b(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*"
-    r"[A-Za-z_$][A-Za-z0-9_$.]*\s*\.\s*extend\s*\("
+    r"\b(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)"
+    r"(?:\s*:\s*[^=;\n]+)?\s*=\s*"
+    r"[A-Za-z_$][A-Za-z0-9_$.]*\s*\.\s*extend\s*(?:<[^;()]*>)?\s*\("
+)
+_DESTRUCT_FAILS_RE = re.compile(
+    r"\b(?:const|let|var)\s*\{([^}]*)\}(?:\s*:\s*[^=;\n]+)?\s*=\s*"
+    r"(?:[A-Za-z_$][A-Za-z0-9_$]*\s*(?:\??\.)\s*)*([A-Za-z_$][A-Za-z0-9_$]*)\b"
 )
 
 
-def _scan_web_expected_failures(source: str) -> tuple[list[int], list[int]]:
-    """Return (active_fails_lines, orphan_comment_mark_lines) for a JS/TS test file."""
-    stripped, no_comments, comment_mark_lines, template_end_map = _strip_js_comments_and_strings(source)
+def _walk_left_member_chain(text: str, pos: int) -> int:
+    """Walk left from an identifier start across chained `ident.` / `ident?.` prefixes."""
+    cur = pos - 1
+    while True:
+        while cur >= 0 and text[cur] in " \t\r\n":
+            cur -= 1
+        if cur >= 0 and text[cur] == ".":
+            cur -= 1
+            if cur >= 0 and text[cur] == "?":
+                cur -= 1
+            while cur >= 0 and text[cur] in " \t\r\n":
+                cur -= 1
+            if cur >= 0 and (text[cur].isalnum() or text[cur] in ("_", "$")):
+                while cur >= 0 and (text[cur].isalnum() or text[cur] in ("_", "$")):
+                    cur -= 1
+                continue
+        break
+    return cur
+
+
+def _scan_web_expected_failures(source: str, *, is_jsx: bool = True) -> tuple[list[int], list[int]]:
+    """Return (active_fails_lines, orphan_comment_mark_lines) for a JS/TS/JSX test file."""
+    stripped, no_comments, comment_mark_lines, template_end_map = _strip_js_comments_and_strings(
+        source, is_jsx=is_jsx
+    )
     fails_lines: list[int] = []
     n = len(stripped)
 
-    # Recognize `it`, `test`, and any local `const myTest = base.extend(...)` aliases.
+    # 1. Collect Vitest test roots: `it`, `test`, import aliases, `.extend(...)` aliases, and local aliases.
     roots = {"it", "test"}
+    for m_imp in _VITEST_IMPORT_RE.finditer(no_comments):
+        for spec in m_imp.group(1).split(","):
+            parts = spec.strip().split()
+            if len(parts) == 3 and parts[0] in ("it", "test") and parts[1] == "as":
+                roots.add(parts[2])
     for m_ext in _EXTEND_ALIAS_RE.finditer(stripped):
         roots.add(m_ext.group(1))
+    # Fixed-point propagation for local aliases (`const myIt = it`, `const myIt = vitest.it`, typed aliases).
+    changed = True
+    while changed:
+        changed = False
+        root_alt_cur = "|".join(re.escape(r) for r in sorted(roots, key=len, reverse=True))
+        local_alias_re = re.compile(
+            rf"\b(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)"
+            rf"(?:\s*:\s*[^=;\n]+)?\s*=\s*"
+            rf"(?:[A-Za-z_$][A-Za-z0-9_$]*\s*(?:\??\.)\s*)*(?:{root_alt_cur})\b"
+            rf"(?!\s*(?:\??\.|\[|\())"
+        )
+        for m_loc in local_alias_re.finditer(stripped):
+            alias_name = m_loc.group(1)
+            if alias_name not in roots:
+                roots.add(alias_name)
+                changed = True
+
+    # 2. Collect destructured `fails` aliases: `const { fails } = it`, `const { fails: myFails } = vitest.test`.
+    direct_fails_names: set[str] = set()
+    destruct_spans: list[tuple[int, int]] = []
+    for m_des in _DESTRUCT_FAILS_RE.finditer(stripped):
+        if m_des.group(2) not in roots:
+            continue
+        destruct_spans.append((m_des.start(), m_des.end()))
+        for entry in m_des.group(1).split(","):
+            seg = entry.strip()
+            if not seg:
+                continue
+            if ":" in seg:
+                lhs, rhs = seg.split(":", 1)
+                if lhs.strip() == "fails":
+                    rhs_name = rhs.strip().split("=", 1)[0].strip()
+                    if _IDENT_RE.fullmatch(rhs_name):
+                        direct_fails_names.add(rhs_name)
+            else:
+                lhs_name = seg.split("=", 1)[0].strip()
+                if lhs_name == "fails":
+                    direct_fails_names.add("fails")
+
     root_alt = "|".join(re.escape(r) for r in sorted(roots, key=len, reverse=True))
-    # Allow property prefixes (`vitest.test`, `globalThis.it`) and parenthesized roots (`(it)`).
+    # Allow property prefixes (`vitest.test`, `globalThis.it`) and parenthesized roots (`(it)`, `(vitest.test)`).
     root_re = re.compile(rf"(?<![A-Za-z0-9_$])(?:{root_alt})\b")
 
     for m in root_re.finditer(stripped):
         pos = _skip_ws(stripped, m.end())
-        # Step past closing `)` when root is parenthesized like `(it).fails(...)` or `((it)).fails(...)`.
-        left_ws = m.start() - 1
+        # Step past closing `)` when root or member chain is parenthesized like `(it).fails(...)` or `(vitest.test).fails(...)`.
+        left_ws = _walk_left_member_chain(stripped, m.start())
         while True:
             while left_ws >= 0 and stripped[left_ws] in " \t\r\n":
                 left_ws -= 1
@@ -1168,6 +1450,22 @@ def _scan_web_expected_failures(source: str) -> tuple[list[int], list[int]]:
                         fails_lines.append(stripped.count("\n", 0, m.start()) + 1)
                         break
 
+    # 3. Direct calls to destructured `fails` aliases (`fails(...)`, `myFails(...)`)
+    if direct_fails_names:
+        df_alt = "|".join(re.escape(nm) for nm in sorted(direct_fails_names, key=len, reverse=True))
+        df_re = re.compile(rf"(?<![A-Za-z0-9_$.])(?:{df_alt})\b")
+        for m_df in df_re.finditer(stripped):
+            if any(s <= m_df.start() < e for s, e in destruct_spans):
+                continue
+            pos = _skip_ws(stripped, m_df.end())
+            if pos < n and stripped[pos] == "<":
+                end_gen = _scan_balanced(stripped, pos, "<", ">")
+                if end_gen is not None:
+                    pos = _skip_ws(stripped, end_gen)
+            if pos < n and (stripped[pos] == "(" or no_comments[pos] == "`"):
+                fails_lines.append(stripped.count("\n", 0, m_df.start()) + 1)
+
+    fails_lines.sort()
     orphan_lines = (
         comment_mark_lines[len(fails_lines) :]
         if len(comment_mark_lines) > len(fails_lines)
@@ -1406,7 +1704,9 @@ def check_gate_1_expected_failures(repo_root: pathlib.Path, guard: WallGuard) ->
         source = safe_read_text(repo_root, rel)
         web_files_scanned += 1
         display_rel = safe_display_path(rel, guard)
-        call_lines, orphan_lines = _scan_web_expected_failures(source)
+        call_lines, orphan_lines = _scan_web_expected_failures(
+            source, is_jsx=rel.endswith((".tsx", ".jsx"))
+        )
         for ln in call_lines:
             web_marks.append({"file": display_rel, "line": ln, "kind": "vitest_fails"})
         for ln in orphan_lines:
@@ -1605,6 +1905,14 @@ _PG_VALUES_LEAD_RE = re.compile(
 _STR_EXACT_RE = re.compile(r"\A__STR_(\d+)__(?:\s*::\s*[A-Za-z_][A-Za-z0-9_ ()]*)?\Z")
 
 
+def _pg_normalize_ident(raw_col: str) -> str:
+    """Apply PostgreSQL identifier case rules: fold unquoted to lowercase, preserve quoted case."""
+    c = raw_col.strip()
+    if len(c) >= 2 and c[0] == '"' and c[-1] == '"':
+        return c[1:-1].replace('""', '"')
+    return c.lower()
+
+
 def _sql_has_migration_self_record(sql: str, version: str) -> bool:
     """Verify an actual top-level INSERT INTO spine.schema_migrations targeting the `version` column."""
     for code_only, literals in _pg_split_top_level_statements(sql):
@@ -1618,7 +1926,7 @@ def _sql_has_migration_self_record(sql: str, version: str) -> bool:
             if col_end is None:
                 continue
             cols = [
-                c.strip().strip('"').lower()
+                _pg_normalize_ident(c)
                 for c in rest[1 : col_end - 1].split(",")
             ]
             if "version" not in cols:
@@ -1998,10 +2306,44 @@ def check_gate_3_wall_and_entry_integrity(
                 for r in target_map["rules"]
                 if r["class"] == "WALL-FOUNDER" and not r["retired"]
             }
-            canonical_founder_rules_intact = (
-                bool(canonical_founder_globs)
-                and canonical_founder_globs.issubset(target_founder_globs)
+            # Verify both exact glob preservation AND effective classification (catching earlier shadowing rules)
+            # without ever logging or emitting any WALL-FOUNDER glob or synthesized sample path.
+            founder_samples_ok = bool(canonical_founder_globs) and canonical_founder_globs.issubset(
+                target_founder_globs
             )
+            if founder_samples_ok:
+                for glob_pat in canonical_founder_globs:
+                    s1 = (
+                        glob_pat.replace("**/", "a/")
+                        .replace("**", "x")
+                        .replace("*", "x")
+                        .replace("?", "x")
+                    )
+                    probe_samples = [s1, s1.upper()]
+                    if "**/" in glob_pat:
+                        s0 = (
+                            glob_pat.replace("**/", "")
+                            .replace("**", "x")
+                            .replace("*", "x")
+                            .replace("?", "x")
+                        )
+                        probe_samples.extend([s0, s0.upper()])
+                    if glob_pat.endswith("/**"):
+                        probe_samples.extend([f"{s1}/y", f"{s1}/y".upper()])
+                    for sample in probe_samples:
+                        first_cls = next(
+                            (r["class"] for r in target_map["rules"] if r["re"].fullmatch(sample)),
+                            "UNKNOWN",
+                        )
+                        if (
+                            first_cls != "WALL-FOUNDER"
+                            or tier.classify(sample, target_map)[0] != "WALL-FOUNDER"
+                        ):
+                            founder_samples_ok = False
+                            break
+                    if not founder_samples_ok:
+                        break
+            canonical_founder_rules_intact = founder_samples_ok
             for crit_path, want_class in CRITICAL_PATH_CLASSES:
                 got_class = tier.classify(crit_path, target_map)[0]
                 if got_class != want_class:
@@ -2107,17 +2449,79 @@ def check_gate_3_wall_and_entry_integrity(
 _HCL_HEREDOC_START_RE = re.compile(r"<<(-)?([A-Za-z_][A-Za-z0-9_]*)[ \t]*(?:\r?\n|\Z)")
 
 
-def _lex_hcl_strip_comments_strings_heredocs(text: str) -> tuple[str, dict[str, str]]:
+def _lex_hcl_strip_comments_strings_heredocs(
+    text: str,
+) -> tuple[str, dict[str, str], set[str]]:
     """Strip HCL comments (`#`, `//`, `/* */`), heredocs, and string literal interiors.
 
-    Quoted strings become `"__HCL_STR_k__"` with their raw values in `string_map`
-    so header labels (`variable "gate_a_go"`) can be verified while arbitrary text
-    inside strings/heredocs can never spoof HCL expressions.
+    Handles nested HCL2 `${...}` and `%{...}` template interpolations (including
+    nested quoted strings and comments inside interpolations) so quote-desync
+    attacks cannot escape string lexing. Returns `(stripped_hcl, string_map, interp_tokens)`.
     """
     out: list[str] = []
     string_map: dict[str, str] = {}
+    interp_tokens: set[str] = set()
     i = 0
     n = len(text)
+
+    def _consume_hcl_string(start: int) -> tuple[int, str, bool]:
+        """Consume HCL2 double-quoted string starting at `start` (pointing at `"`)."""
+        j = start + 1
+        buf: list[str] = []
+        has_interp = False
+        while j < n:
+            c = text[j]
+            nxt_c = text[j + 1] if j + 1 < n else ""
+            if c == "\\" and j + 1 < n:
+                buf.append(nxt_c)
+                j += 2
+                continue
+            # Escaped interpolation markers `$${` or `%%{`
+            if (
+                c in ("$", "%")
+                and nxt_c == c
+                and j + 2 < n
+                and text[j + 2] == "{"
+            ):
+                buf.append(text[j : j + 3])
+                j += 3
+                continue
+            # Active HCL2 template interpolation `${ ... }` or directive `%{ ... }`
+            if c in ("$", "%") and nxt_c == "{":
+                has_interp = True
+                depth = 1
+                j += 2
+                while j < n and depth > 0:
+                    ic = text[j]
+                    inxt = text[j + 1] if j + 1 < n else ""
+                    if ic == '"':
+                        j, _inner_val, _inner_interp = _consume_hcl_string(j)
+                        continue
+                    if ic == "/" and inxt == "*":
+                        j += 2
+                        while j < n:
+                            if text[j] == "*" and j + 1 < n and text[j + 1] == "/":
+                                j += 2
+                                break
+                            j += 1
+                        continue
+                    if ic == "#" or (ic == "/" and inxt == "/"):
+                        while j < n and text[j] != "\n":
+                            j += 1
+                        continue
+                    if ic == "{":
+                        depth += 1
+                    elif ic == "}":
+                        depth -= 1
+                    j += 1
+                continue
+            if c == '"':
+                j += 1
+                break
+            buf.append(c)
+            j += 1
+        return j, "".join(buf), has_interp
+
     while i < n:
         ch = text[i]
         nxt = text[i + 1] if i + 1 < n else ""
@@ -2142,22 +2546,13 @@ def _lex_hcl_strip_comments_strings_heredocs(text: str) -> tuple[str, dict[str, 
                 i = j
                 continue
 
-        # Double-quoted HCL string literal `"..."`
+        # Double-quoted HCL string literal `"..."` (with `${...}` / `%{...}` support)
         if ch == '"':
-            j = i + 1
-            buf: list[str] = []
-            while j < n:
-                if text[j] == "\\" and j + 1 < n:
-                    buf.append(text[j + 1])
-                    j += 2
-                    continue
-                if text[j] == '"':
-                    j += 1
-                    break
-                buf.append(text[j])
-                j += 1
+            j, val, has_interp = _consume_hcl_string(i)
             tok = f"__HCL_STR_{len(string_map)}__"
-            string_map[tok] = "".join(buf)
+            string_map[tok] = val
+            if has_interp:
+                interp_tokens.add(tok)
             out.append(f'"{tok}"')
             i = j
             continue
@@ -2185,9 +2580,13 @@ def _lex_hcl_strip_comments_strings_heredocs(text: str) -> tuple[str, dict[str, 
 
         out.append(ch)
         i += 1
-    return "".join(out), string_map
+    return "".join(out), string_map, interp_tokens
 
 
+_HCL_VAR_HEADER_RE = re.compile(
+    r'\bvariable\s+(?:"(__HCL_STR_\d+__)"|([A-Za-z_][A-Za-z0-9_-]*))\s*\{'
+)
+_HCL_STR_TOK_RE = re.compile(r'"(__HCL_STR_\d+__)"')
 _HCL_VALIDATION_BODY_RE = re.compile(
     r"\A\s*(?:"
     r"condition\s*=\s*var\.gate_a_go\s*!=\s*var\.gate_a_go"
@@ -2200,14 +2599,30 @@ _HCL_VALIDATION_BODY_RE = re.compile(
 )
 
 
+def _hcl_declares_gate_a_go(hcl: str, string_map: dict[str, str]) -> list[str]:
+    """Return bodies of every `variable "gate_a_go"` or unquoted `variable gate_a_go` block."""
+    bodies: list[str] = []
+    for m_var in _HCL_VAR_HEADER_RE.finditer(hcl):
+        label = string_map.get(m_var.group(1)) if m_var.group(1) else m_var.group(2)
+        if label != "gate_a_go":
+            continue
+        brace_start = m_var.end() - 1
+        brace_end = _scan_balanced(hcl, brace_start, "{", "}")
+        if brace_end is None:
+            return ["<unbalanced>"]
+        bodies.append(hcl[brace_start + 1 : brace_end - 1])
+    return bodies
+
+
 def _check_infra_gate_a_closed(repo_root: pathlib.Path) -> bool | None:
-    """Verify infra/ Gate A structural guard across ALL infra/*.tf and infra/*.tf.json files.
+    """Verify infra/ Gate A structural guard across ALL infra/*.tf, *.tf.json, *.tofu, *.tofu.json files.
 
     Returns:
       None  if infra/ directory does not exist in target repo
       True  if infra/gate.tf defines the sole `variable "gate_a_go"` with NO `default`,
-            an intact `validation { condition = var.gate_a_go != var.gate_a_go; error_message = ... }`
-            block (no trailing operators/continuations), and NO override or duplicate declarations
+            NO template interpolation (`${`/`%{`) in its strings, an intact
+            `validation { condition = var.gate_a_go != var.gate_a_go; error_message = ... }`
+            block, and NO Terraform/OpenTofu overrides or duplicate declarations
       False otherwise
     """
     st_infra = safe_lstat_rel(repo_root, "infra")
@@ -2221,21 +2636,20 @@ def _check_infra_gate_a_closed(repo_root: pathlib.Path) -> bool | None:
     for name in entries:
         low = name.lower()
         rel = f"infra/{name}"
-        if not (low.endswith(".tf") or low.endswith(".tf.json")):
+        if not low.endswith((".tf", ".tf.json", ".tofu", ".tofu.json")):
             continue
         st_ent = safe_lstat_rel(repo_root, rel)
         if st_ent is None:
             continue
         if stat.S_ISLNK(st_ent.st_mode) or not stat.S_ISREG(st_ent.st_mode):
             raise UnsafeFileError(f"infra/{name} is not a regular file")
-        # Any Terraform override file fails Gate A closed.
+        # Any Terraform/OpenTofu override file (including gate.tofu overriding gate.tf) fails closed.
         if (
-            low in ("override.tf", "override.tf.json")
-            or low.endswith("_override.tf")
-            or low.endswith("_override.tf.json")
+            low in ("override.tf", "override.tf.json", "override.tofu", "override.tofu.json", "gate.tofu")
+            or low.endswith(("_override.tf", "_override.tf.json", "_override.tofu", "_override.tofu.json"))
         ):
             return False
-        if low.endswith(".tf.json"):
+        if low.endswith((".tf.json", ".tofu.json")):
             try:
                 parsed = json.loads(safe_read_text(repo_root, rel))
             except (ValueError, ReadinessError):
@@ -2252,31 +2666,26 @@ def _check_infra_gate_a_closed(repo_root: pathlib.Path) -> bool | None:
         if low == "gate.tf":
             has_gate_tf = True
             continue
-        # Any other *.tf file declaring variable "gate_a_go" fails closed.
-        other_hcl, other_strings = _lex_hcl_strip_comments_strings_heredocs(
+        # Any other *.tf / *.tofu file declaring variable "gate_a_go" (quoted or unquoted) fails closed.
+        other_hcl, other_strings, _other_interp = _lex_hcl_strip_comments_strings_heredocs(
             safe_read_text(repo_root, rel)
         )
-        for m_other in re.finditer(r'\bvariable\s+"(__HCL_STR_\d+__)"\s*\{', other_hcl):
-            if other_strings.get(m_other.group(1)) == "gate_a_go":
-                return False
+        if _hcl_declares_gate_a_go(other_hcl, other_strings):
+            return False
 
     if not has_gate_tf:
         return False
 
     raw_tf = safe_read_text(repo_root, "infra/gate.tf")
-    hcl, string_map = _lex_hcl_strip_comments_strings_heredocs(raw_tf)
-    gate_var_bodies: list[str] = []
-    for m_var in re.finditer(r'\bvariable\s+"(__HCL_STR_\d+__)"\s*\{', hcl):
-        if string_map.get(m_var.group(1)) != "gate_a_go":
-            continue
-        brace_start = m_var.end() - 1
-        brace_end = _scan_balanced(hcl, brace_start, "{", "}")
-        if brace_end is None:
-            return False
-        gate_var_bodies.append(hcl[brace_start + 1 : brace_end - 1])
-    if len(gate_var_bodies) != 1:
+    hcl, string_map, interp_tokens = _lex_hcl_strip_comments_strings_heredocs(raw_tf)
+    gate_var_bodies = _hcl_declares_gate_a_go(hcl, string_map)
+    if len(gate_var_bodies) != 1 or gate_var_bodies[0] == "<unbalanced>":
         return False
     var_body = gate_var_bodies[0]
+
+    # Fail closed if any string inside variable "gate_a_go" uses `${...}` or `%{...}` interpolation.
+    if any(m_tok.group(1) in interp_tokens for m_tok in _HCL_STR_TOK_RE.finditer(var_body)):
+        return False
 
     # Must NOT have an active `default = ...` attribute.
     if re.search(r"\bdefault\s*=", var_body):
