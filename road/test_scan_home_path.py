@@ -376,6 +376,96 @@ class ScanHomePathE2(unittest.TestCase):
                         f"{name} superlinear: 4KB={ts[0]:.4f}s 16KB={ts[1]:.4f}s 32KB={ts[2]:.4f}s 64KB={ts[3]:.4f}s",
                     )
 
+    def test_prescreen_r2_cures_and_linear_scaling(self):
+        """Regression & O(N) tests for all 7 Round 2 pre-screen findings (P0-1..P0-4, P1-1..P1-2, P2-1)."""
+        u_path = "/".join(("", U, ACCT, "secret"))
+        h_path = "/".join(("", H, ACCT, "secret"))
+        must_reject = (
+            # P0-1: bare ESC splitting home-path words (alone or combined with CSI/ZWSP)
+            ("bare ESC Users", f"/{U[0]}\x1b{U[1:]}/{ACCT}/secret"),
+            ("bare ESC home", f"/{H[0]}\x1b{H[1:]}/{ACCT}/secret"),
+            ("bare ESC Windows", f"C:{BS}{U[0]}\x1b{U[1:]}{BS}{ACCT}{BS}secret"),
+            ("bare ESC file URI", f"{F}///{U[0]}\x1b{U[1:]}/{ACCT}/secret"),
+            ("bare ESC tilde dotdot", f"{TILDE}/.\x1b./{ACCT}/secret"),
+            ("bare ESC prefix boundary", f"foo\x1b{u_path}"),
+            ("bare ESC prefix + split", f"foo\x1b/{U[0]}\x1b{U[1:]}/{ACCT}/secret"),
+            ("CSI then bare ESC", f"foo\x1b[31m/{U[0]}\x1b{U[1:]}/{ACCT}/secret"),
+            ("CSI ZWSP + bare ESC", f"/{U[0]}\x1b[31\u200bm\x1b{U[1:]}/{ACCT}/secret"),
+            ("CSI + bare ESC mid-word", f"/{U[0]}\x1b[31m{U[1]}\x1b{U[2:]}/{ACCT}/secret"),
+            # P0-2: nested CSI + C0/DEL/ZWSP inside CSI
+            ("nested CSI prefix", f"foo\x1b[3\x1b[31m1m{u_path}"),
+            ("nested CSI split Users", f"/{U[0]}\x1b[3\x1b[31m1m{U[1:]}/{ACCT}/secret"),
+            ("nested CSI 3-deep", f"foo\x1b[3\x1b[3\x1b[31m1m1m{u_path}"),
+            ("CSI NUL prefix", f"foo\x1b[31\x00m{u_path}"),
+            ("CSI DEL prefix", f"foo\x1b[31\x7fm{u_path}"),
+            ("CSI ZWSP prefix", f"foo\x1b[31\u200bm{u_path}"),
+            ("CSI NUL split Users", f"/{U[0]}\x1b[31\x00m{U[1:]}/{ACCT}/secret"),
+            ("CSI DEL split Users", f"/{U[0]}\x1b[31\x7fm{U[1:]}/{ACCT}/secret"),
+            ("CSI ZWSP split Users", f"/{U[0]}\x1b[31\u200bm{U[1:]}/{ACCT}/secret"),
+            ("nested CSI + ZWSP + NUL", f"foo\x1b[3\u200b\x1b[31\x00m1m{u_path}"),
+            # P0-3: custom *file:// schemes (no hyphen)
+            ("foofile:// Users", f"foo{F}//host{u_path}"),
+            ("my.file:// home", f"my.{F}//host{h_path}"),
+            ("x+file:/// Users", f"x+{F}//{u_path}"),
+            # P0-4: colon-delimited UNC / WSL2 / NT-UNC / triple-slash UNC
+            ("colon UNC", f"path:{BS}{BS}server{BS}{U}{BS}{ACCT}{BS}secret"),
+            ("colon WSL$", f"path:{BS}{BS}wsl${BS}Ubuntu{BS}{H}{BS}{ACCT}"),
+            ("colon wsl.localhost", f"path:{BS}{BS}wsl.localhost{BS}Ubuntu{BS}{H}{BS}{ACCT}"),
+            ("colon NT ? UNC", f"path:{BS}{BS}?{BS}UNC{BS}server{BS}{U}{BS}{ACCT}"),
+            ("colon NT . UNC", f"path:{BS}{BS}.{BS}UNC{BS}server{BS}{U}{BS}{ACCT}"),
+            ("colon triple-slash UNC", f"path:///server{u_path}"),
+            # P1-1: mixed-slash dot roots + Windows drive-relative
+            ("mixed /.\\Users\\", f"/.{BS}{U}{BS}{ACCT}{BS}secret"),
+            ("mixed /.\\Users/", f"/.{BS}{U}/{ACCT}/secret"),
+            ("mixed \\./Users/", f"{BS}./{U}/{ACCT}/secret"),
+            ("drive-relative C:Users\\", f"C:{U}{BS}{ACCT}{BS}secret"),
+            ("drive-relative C:Users/", f"C:{U}/{ACCT}/secret"),
+            ("drive-relative C:.\\Users\\", f"C:.{BS}{U}{BS}{ACCT}{BS}secret"),
+            ("file URI drive-relative", f"path:{F}///C:{U}/{ACCT}/secret"),
+            # P1-2: triple percent-encoding & 3-step pct<->esc chains
+            ("triple pct", f"{F}///%252555sers/{ACCT}/secret"),
+            ("pct->esc->pct", f"{F}///%5cx2555sers/{ACCT}/secret"),
+            ("esc->pct->esc", f"{BS}x255cu002f{U}/{ACCT}/secret"),
+            # P2-1: triple-tilde strikethrough
+            ("triple-tilde strikethrough", f"{TILDE * 3}{ACCT}/notes.txt{TILDE * 3}"),
+        )
+        for label, sample in must_reject:
+            with self.subTest(reject=label):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.shown(sample, ""), "[redacted home-directory path]")
+
+        for label, sample in (
+            ("http URL", f"http://host{u_path}"),
+            ("https URL", f"https://example.com{h_path}"),
+            ("git URL", f"git://host{h_path}"),
+            ("custom non-file URL", f"foo://host{u_path}"),
+            ("markdown strike non-user", f"{TILDE * 2}notify/confession.py{TILDE * 2}"),
+            ("markdown fence", f"{TILDE * 3}python\n"),
+            ("home newline esc", f"/{H}{BS}n"),
+        ):
+            with self.subTest(allow=label):
+                self.assertFalse(scan.has_home_path(sample), sample)
+
+        # O(N) scaling across 4KB -> 64KB (16x growth) for new Stage 1/2/3 paths.
+        perf_probes = (
+            ("zwsp_ansi_pct_esc", lambda n: ("\u200b\x1b[31m%5c" * (n // 8 + 1))[:n]),
+            ("bs_dot_users", lambda n: (BS + f".{BS}" * (n // 2))[:n] + "foo"),
+            ("mixed_dot_users", lambda n: ("/" + f".{BS}" * (n // 2))[:n] + "foo"),
+            ("colon_bs_flood", lambda n: (f":{BS}{BS}" * (n // 3 + 1))[:n]),
+            ("tilde_flood", lambda n: TILDE * n + "foo"),
+        )
+        for name, gen in perf_probes:
+            with self.subTest(perf=name):
+                s4, s64 = gen(4096), gen(65536)
+                t4 = _cpu_time_min(scan.has_home_path, s4)
+                t64 = _cpu_time_min(scan.has_home_path, s64)
+                self.assertLess(t64, 0.5, f"{name} 64KB took {t64:.3f}s")
+                if t64 > 0.005:
+                    self.assertLess(
+                        t64 / max(t4, 0.0002), 32.0,
+                        f"{name} superlinear: 4KB={t4:.4f}s 64KB={t64:.4f}s",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()

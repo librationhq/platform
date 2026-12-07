@@ -38,14 +38,18 @@ _RAW_HINT = re.compile(r"~|users|home", re.IGNORECASE)
 # Cf & Default-Ignorables (U+17B4..U+17B5, U+180B..U+180F, U+200B..U+200F, U+202A..U+202E,
 # U+2060..U+206F, U+FE00..U+FE0F, U+FEFF, U+1BCA0..U+1BCA3, U+E0001..U+E01EF, and remaining Cf).
 _ANSI_CSI_BODY = r"[\x30-\x3f]*+[\x20-\x2f]*+[\x40-\x7e]"
-_ANSI_ESC_PAT = (
+_ANSI_STRUCT_PAT = (
     rf"(?:\x1b(?:\[{_ANSI_CSI_BODY}|\][^\x07\x1b\x9c\r\n]*+(?:\x07|\x1b\\|\x9c)"
-    rf"|[PX^_][^\x1b\x9c\r\n]*+(?:\x1b\\|\x9c)"
-    rf"|[\x20-\x2f]++[\x30-\x7e]|[\x30-\x4f\x51-\x57\x59-\x5a\x5c\x60-\x7e])"
+    rf"|[PX^_][^\x1b\x9c\r\n]*+(?:\x1b\\|\x9c))"
     rf"|\x9b{_ANSI_CSI_BODY}|\x9d[^\x07\x1b\x90\x98\x9b-\x9f\r\n]*+(?:\x9c|\x07|\x1b\\)"
     rf"|[\x90\x98\x9e\x9f][^\x1b\x90\x98\x9b-\x9f\r\n]*+(?:\x9c|\x1b\\)"
     rf"|\^\[\[{_ANSI_CSI_BODY})"
 )
+_ANSI_ESC_PAT = (
+    rf"(?:{_ANSI_STRUCT_PAT}"
+    rf"|\x1b(?:[\x20-\x2f]++[\x30-\x7e]|[\x30-\x4f\x51-\x57\x59-\x5a\x5c\x60-\x7e]))"
+)
+_ANSI_STRUCT_RE = re.compile(_ANSI_STRUCT_PAT)
 _ANSI_ESC_RE = re.compile(_ANSI_ESC_PAT)
 _UNICODE_INVIS_CLS = (
     r"\u00ad\u034f\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2"
@@ -55,7 +59,9 @@ _UNICODE_INVIS_CLS = (
     r"\U000e0001-\U000e007f\U000e0100-\U000e01ef"
 )
 _INVIS_CTRL_CLS = rf"\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x84\x86-\x9f{_UNICODE_INVIS_CLS}"
-_UNICODE_INVIS_RE = re.compile(rf"[{_UNICODE_INVIS_CLS}]++")
+_PRE_ANSI_INVIS_CLS = rf"\x00-\x06\x08\x0b\x0c\x0e-\x1a\x1c-\x1f\x7f-\x84\x86-\x8f\x91-\x97\x99\x9a{_UNICODE_INVIS_CLS}"
+_PRE_ANSI_INVIS_RE = re.compile(rf"[{_PRE_ANSI_INVIS_CLS}]++")
+_RAW_INVIS_RUN = re.compile(rf"(?:{_ANSI_STRUCT_PAT}|[{_INVIS_CTRL_CLS}])++")
 _STRIP_ANY = re.compile(rf"(?:{_ANSI_ESC_PAT}|[{_INVIS_CTRL_CLS}])")
 _STRIP_RUN = re.compile(rf"(?:{_ANSI_ESC_PAT}|[{_INVIS_CTRL_CLS}])++")
 _ANSI_BOUNDARY = re.compile(
@@ -91,7 +97,7 @@ _HOME_SHARE = r"(?i:users\$?|home[s\$]?)"
 _FILE_SCHEME = r"(?i:(?:[a-z0-9+.-]{1,15}-)?file:)"
 _FILE_STOP = r"(?i:file:(?:[\\/]|[a-z][:|]))"
 _NON_FILE_URL = (
-    r"(?i:(?!file:|[a-z0-9+.-]{1,15}-file:)[a-z][a-z0-9+.-]{0,15}+://)"
+    r"(?i:(?![a-z0-9+.-]{0,15}file:)[a-z][a-z0-9+.-]{0,15}+://)"
     r"(?:[A-Za-z0-9._%+-]++(?::[A-Za-z0-9._%+-]*+)?@)?"
     rf"(?:\[[0-9A-Fa-f:.]++(?:%[A-Za-z0-9._-]++)?\]|(?:(?!{_FILE_STOP})[A-Za-z0-9.-]|_(?=[A-Za-z0-9.-])(?!{_FILE_STOP}))++)(?::\d++)?"
     rf"(?:/(?![A-Za-z]:[\\/]|{_FILE_STOP})(?:(?!{_FILE_STOP}|[A-Za-z]:[\\/])[A-Za-z0-9._~%+@-])*+)*+"
@@ -104,10 +110,10 @@ _FILE_URI_BODY = (
     rf"(?:(?:{_APFS}|{_VOLUMES})(?i:users|home){_WSEP}{_USER}"
     rf"|(?:{_WSL_MNT})?(?i:users){_WSEP}{_USER}"
     rf"|(?i:home){_WSEP}{_USER}"
-    rf"|(?:(?:\?{{1,2}}|\.)[\\/]++)?[A-Za-z][:|]{_WSEP}(?i:users){_WSEP}{_USER}"
+    rf"|(?:(?:\?{{1,2}}|\.)[\\/]++)?[A-Za-z][:|](?:{_WSEP}|(?:\.[\\/]++)++)?(?i:users){_WSEP}{_USER}"
     rf"|(?:(?i:[a-z]\$){_WSEP})?{_HOME_SHARE}{_WSEP}{_USER}"
     rf"|(?:(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++)?{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?{_HOME_SHARE}{_WSEP}{_USER})"
-    rf"|[A-Za-z][:|]{_WSEP}(?i:users){_WSEP}{_USER})"
+    rf"|[A-Za-z][:|](?:{_WSEP}|(?:\.[\\/]++)++)?(?i:users){_WSEP}{_USER})"
 )
 _TILDE_HOME = (
     rf"~(?:[^\W\d][\w.-]{{0,31}}+{_PSEP}"
@@ -119,14 +125,16 @@ _GHA_MACOS_RUNNER = "/".join(("", "Users", "runner"))
 _CI_WORK_PREFIX = "/".join(("", "home", "runner", "work", ""))
 
 PATH_START = re.compile(
-    rf"(?=[/\\~A-Za-z.])(?:(?:(?<![\w./\\~])|(?<=_)(?=[/\\~A-Za-z])|(?<=~~)(?=[/\\A-Za-z]))(?:"
+    rf"(?=[/\\~A-Za-z.])(?:(?:(?<![\w./\\~])|(?<=_)(?=[/\\~A-Za-z])|(?<=~~)(?=[/\\A-Za-z]|~[^\W\d]))(?:"
     rf"(?P<safe>(?:{_MACOS_RUNNER}|{_GHA_MACOS_RUNNER})(?=$|[\s/\"'<>|`;)&\]}}:,\\])|{_CI_WORK_PREFIX})"
     rf"|(?P<home>"
-    rf"(?:(?<=:)(?:/(?!\/)|/{{3,}}+)|(?<!:)/++)(?:\./++)*+"
+    rf"(?:(?<=:)(?:/(?!\/)|/{{3,}}+)|(?<!:)/++)(?:\.[\\/]++)*+"
     rf"(?:(?:{_APFS}|{_VOLUMES})(?i:users|home)|(?:{_WSL_MNT})?(?i:users)|(?i:home)){_PSEP}{_USER}"
-    rf"|(?:[\\/]++(?:\?{{1,2}}|\.)[\\/]++)?[A-Za-z]:{_WSEP}(?i:users){_WSEP}{_USER}"
-    rf"|\\++(?:\.\\++)*+(?i:users){_WSEP}{_USER}"
-    rf"|(?:(?<!:)[\\/]++(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++|(?<!:)[\\/]{{2,}}+)"
+    rf"|(?:(?<=:)(?:/(?!\/)|/{{3,}}+)|(?<!:)/++)(?:\.[\\/]++)++(?i:users){_WSEP}{_USER}"
+    rf"|(?:[\\/]++(?:\?{{1,2}}|\.)[\\/]++)?[A-Za-z]:(?:{_WSEP}|(?:\.[\\/]++)++)?(?i:users){_WSEP}{_USER}"
+    rf"|\\++(?:\.[\\/]++)*+(?i:users){_WSEP}{_USER}"
+    rf"|(?:(?<=:)(?:\\++(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++|\\{{2,}}+|/{{3,}}+)"
+    rf"|(?<!:)(?:[\\/]++(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++|[\\/]{{2,}}+))"
     rf"(?:(?i:wsl(?:\.localhost|\$)){_WSEP}{_WSL_DISTRO}{_WSEP}(?:(?i:mnt{_WSEP}[a-z]{_WSEP})?(?i:users)|(?i:home))"
     rf"|{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?{_HOME_SHARE}){_WSEP}{_USER}"
     rf"|[\\/]++(?:(?:\?{{1,2}}|\.)[\\/]++)?(?:(?i:GLOBALROOT){_WSEP})?"
@@ -181,11 +189,11 @@ class _ExemptCtx:
         return p < len(spans) and spans[p][0] < idx and end < spans[p][1]
 
 
-def _strip_single_pass(work):
-    """Run one O(N) strip pass returning (clean, spaced, boundary_spaced) variants."""
+def _strip_single_pass(work, run_re=_STRIP_RUN):
+    """Run one O(N) strip pass returning (clean, [clean, spaced, boundary_spaced]) variants."""
     clean_parts, offsets = [], []
     pos = clean_len = 0
-    for m in _STRIP_RUN.finditer(work):
+    for m in run_re.finditer(work):
         s, e = m.start(), m.end()
         if s > pos:
             clean_parts.append(work[pos:s])
@@ -196,7 +204,7 @@ def _strip_single_pass(work):
         clean_parts.append(work[pos:])
     clean = "".join(clean_parts)
     out = [clean]
-    spaced = _STRIP_RUN.sub(" ", work)
+    spaced = run_re.sub(" ", work)
     if spaced != clean:
         out.append(spaced)
     b_parts, prev, skip_until = [], 0, 0
@@ -219,8 +227,8 @@ def _strip_single_pass(work):
 
 def _strip_variants(text):
     """Stage 1: Return stripped variants when ANSI escapes, controls, NEL, or Unicode
-    Cf/Default-Ignorables appear (including invisibles embedded inside ANSI CSI and nested
-    CSI sequences); returns [] on clean text."""
+    Cf/Default-Ignorables appear (including bare ESC word-splits, C0/C1/DEL/Unicode inside
+    CSI, and nested CSI sequences); returns [] on clean text."""
     work = text.replace("\x85", " ") if "\x85" in text else text
     out = [work] if work is not text else []
     if _STRIP_ANY.search(work) is None:
@@ -232,43 +240,52 @@ def _strip_variants(text):
             seen.add(v)
             out.append(v)
 
-    # Peel nested/chained complete ANSI sequences first (without stripping bare ESC prematurely).
-    cur = work
-    for _ in range(4):
-        nxt = _ANSI_ESC_RE.sub("", cur)
-        if nxt == cur:
-            break
-        add(nxt)
-        cur = nxt
-    _, batch = _strip_single_pass(work)
-    for v in batch:
+    def peel_ansi(seed, esc_re=_ANSI_ESC_RE, run_re=_STRIP_RUN):
+        cur, prev = seed, None
+        for _ in range(4):
+            nxt = esc_re.sub("", cur)
+            if nxt == cur:
+                break
+            prev = cur
+            add(nxt)
+            cur = nxt
+        if prev is not None:
+            for v in _strip_single_pass(prev, run_re)[1]:
+                add(v)
+        if cur != seed and _STRIP_ANY.search(cur) is not None:
+            for v in _strip_single_pass(cur, run_re)[1]:
+                add(v)
+
+    # Peel nested/chained complete ANSI sequences (running boundary-spacing on final pre-peel).
+    peel_ansi(work)
+    for v in _strip_single_pass(work)[1]:
         add(v)
-    if cur != work and _STRIP_ANY.search(cur) is not None:
-        _, batch2 = _strip_single_pass(cur)
-        for v in batch2:
+    # Strip structured ANSI + raw controls/invisibles WITHOUT 2-byte ESC consumption
+    # (catches bare `\x1b` word splits alone or combined with CSI/OSC sequences).
+    if "\x1b" in work and _RAW_INVIS_RUN.search(work) is not None:
+        peel_ansi(work, _ANSI_STRUCT_RE, _RAW_INVIS_RUN)
+        for v in _strip_single_pass(work, _RAW_INVIS_RUN)[1]:
             add(v)
-    # Also strip Unicode Cf/Default-Ignorables before ANSI so invisibles inside CSI
-    # (e.g., `\x1b[31\u200bm`) collapse cleanly before ANSI sequence removal.
-    if _UNICODE_INVIS_RE.search(work) is not None:
-        cur = _UNICODE_INVIS_RE.sub("", work)
-        if cur != work:
-            for _ in range(4):
-                nxt = _ANSI_ESC_RE.sub("", cur)
-                if nxt == cur:
-                    break
-                add(nxt)
-                cur = nxt
-            if _STRIP_ANY.search(cur) is not None:
-                _, batch3 = _strip_single_pass(cur)
-                for v in batch3:
+    # Strip non-ANSI C0/C1/DEL + Unicode invisibles before ANSI peeling (catches `\x1b[31\x00m` / `\x1b[31\u200bm`).
+    if _PRE_ANSI_INVIS_RE.search(work) is not None:
+        pre_clean = _PRE_ANSI_INVIS_RE.sub("", work)
+        if pre_clean != work:
+            add(pre_clean)
+            if _STRIP_ANY.search(pre_clean) is not None:
+                peel_ansi(pre_clean)
+                for v in _strip_single_pass(pre_clean)[1]:
                     add(v)
+                if "\x1b" in pre_clean and _RAW_INVIS_RUN.search(pre_clean) is not None:
+                    peel_ansi(pre_clean, _ANSI_STRUCT_RE, _RAW_INVIS_RUN)
+                    for v in _strip_single_pass(pre_clean, _RAW_INVIS_RUN)[1]:
+                        add(v)
     return out
 
 
 def _decode_pct(text):
-    """Stage 2a: Bounded RFC 3986 UTF-8 percent-decoding (up to 2 passes)."""
+    """Stage 2a: Bounded RFC 3986 UTF-8 percent-decoding (up to 3 passes)."""
     out, cur = [], text
-    for _ in range(2):
+    for _ in range(3):
         if "%" not in cur or _PCT_RE.search(cur) is None:
             break
         dec = unquote(cur, errors="replace")
@@ -386,18 +403,32 @@ def _check_with_strips(text, allow_exempt=False, raw_safe_tokens=None):
 
 
 def _check_stage2(src, allow_exempt=False, raw_safe_tokens=None):
-    for pct_dec in _decode_pct(src):
+    pct_decs = _decode_pct(src)
+    for pct_dec in pct_decs:
         if _check_with_strips(pct_dec, allow_exempt=allow_exempt, raw_safe_tokens=raw_safe_tokens):
             return True
-        for esc_dec in _decode_escapes(pct_dec):
-            if _check_with_strips(esc_dec, allow_exempt=False):
-                return True
-    for esc_dec in _decode_escapes(src):
+        if "\\" in pct_dec:
+            esc_from_pct = _decode_escapes(pct_dec)
+            for esc_dec in esc_from_pct:
+                if _check_with_strips(esc_dec, allow_exempt=False):
+                    return True
+            if esc_from_pct and "%" in esc_from_pct[-1]:
+                for p2 in _decode_pct(esc_from_pct[-1]):
+                    if _check_with_strips(p2, allow_exempt=False):
+                        return True
+    esc_decs = _decode_escapes(src)
+    for esc_dec in esc_decs:
         if _check_with_strips(esc_dec, allow_exempt=allow_exempt, raw_safe_tokens=raw_safe_tokens):
             return True
-        for pct_dec in _decode_pct(esc_dec):
-            if _check_with_strips(pct_dec, allow_exempt=allow_exempt, raw_safe_tokens=raw_safe_tokens):
-                return True
+        if "%" in esc_dec:
+            pct_from_esc = _decode_pct(esc_dec)
+            for pct_dec in pct_from_esc:
+                if _check_with_strips(pct_dec, allow_exempt=allow_exempt, raw_safe_tokens=raw_safe_tokens):
+                    return True
+            if pct_from_esc and "\\" in pct_from_esc[-1]:
+                for e2 in _decode_escapes(pct_from_esc[-1]):
+                    if _check_with_strips(e2, allow_exempt=False):
+                        return True
     return False
 
 
