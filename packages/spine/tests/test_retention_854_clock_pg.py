@@ -50,7 +50,9 @@ from packages.spine.console.ledger import read_ledger  # noqa: E402
 from packages.spine.console.queue import read_evidence, read_queue  # noqa: E402
 from packages.spine.intake.damper import submit_report  # noqa: E402
 from packages.spine.intake.intake import intake_report  # noqa: E402
-from packages.spine.proof.export import export_card  # noqa: E402
+from packages.spine.proof.export import (  # noqa: E402
+    export_card, read_export, write_export,
+)
 from packages.spine.proof.verify import verify_export  # noqa: E402
 from packages.spine.store import envelope  # noqa: E402
 from packages.spine.store.anchor import local_tsa_signer  # noqa: E402
@@ -157,6 +159,13 @@ class Retention854LivePgWitness(unittest.TestCase):
             if row.card_id == card_id:
                 return row
         return None
+
+    def _verify_card_export(self, conn, *, tenant_id: str, card_id: str):
+        exported = export_card(conn, tenant_id=tenant_id, card_id=card_id)
+        with tempfile.TemporaryDirectory(prefix="libration-export-854-") as tmp:
+            path = pathlib.Path(tmp) / "export.json"
+            write_export(path, exported)
+            return verify_export(read_export(path), trusted_ca_pem=self.ca_pem)
 
     def _record_prose(self, conn, *, tenant_id: str, card_id: str,
                       report_id: str, rationale: str) -> str:
@@ -717,8 +726,7 @@ class Retention854LivePgWitness(unittest.TestCase):
             "salted content_commitment in sealed chain must survive shred unchanged",
         )
 
-        exported = export_card(app, tenant_id=T2, card_id=c1)
-        verdict = verify_export(exported, trusted_ca_pem=self.ca_pem)
+        verdict = self._verify_card_export(app, tenant_id=T2, card_id=c1)
         self.assertTrue(verdict.ok, f"proof export failed after shred: {verdict}")
         self.assertIsNone(verdict.failed_layer)
 
@@ -804,7 +812,15 @@ class Retention854LivePgWitness(unittest.TestCase):
 
         # (1) Interrupt INSIDE shred transaction (simulated crash right after shred_envelope
         #     runs before commit — must roll back BOTH shred_envelope and event_staging!).
-        #     And interrupt mid-batch: let Report A commit, fail on Report B!
+        #     Order by `card_id` (matching `sweep_retention`'s `ORDER BY r.card_id, person_ref`)
+        #     so `first_r` deterministically commits and `second_r` deterministically crashes!
+        (first_r, _first_text), (second_r, second_text) = sorted(
+            [
+                (ra, "Campus C north gate latch sticks in morning cold."),
+                (rb, "Campus C bicycle pump hose is cracked."),
+            ],
+            key=lambda pair: pair[0]["card_id"],
+        )
         due = base_c + timedelta(days=4)
         calls = {"n": 0}
         real_shred = envelope.shred_envelope
@@ -814,7 +830,7 @@ class Retention854LivePgWitness(unittest.TestCase):
             if calls["n"] == 2:
                 # Execute real shred inside savepoint, then crash before outer commit!
                 real_shred(conn, tenant_id=tenant_id, dek_id=dek_id)
-                raise RuntimeError("simulated worker crash mid-transaction on B")
+                raise RuntimeError("simulated worker crash mid-transaction on second")
             real_shred(conn, tenant_id=tenant_id, dek_id=dek_id)
 
         with mock.patch("packages.spine.retention.shred_envelope", side_effect=flaky_shred):
@@ -823,40 +839,40 @@ class Retention854LivePgWitness(unittest.TestCase):
         self.assertIn("retention", b_crash["errors"])
         self.assertIn("simulated worker crash", b_crash["errors"]["retention"])
 
-        # Report A committed cleanly (shredded + folded); Report B rolled back cleanly (still readable!)
-        self.assertEqual(self._queue_row(t3, ra["card_id"]).content_text, "")
-        self.assertTrue(self._queue_row(t3, ra["card_id"]).content_shredded)
+        # First slice committed cleanly (shredded + folded); second rolled back cleanly (still readable!)
+        self.assertEqual(self._queue_row(t3, first_r["card_id"]).content_text, "")
+        self.assertTrue(self._queue_row(t3, first_r["card_id"]).content_shredded)
         self.assertEqual(
-            self._queue_row(t3, rb["card_id"]).content_text,
-            "Campus C bicycle pump hose is cracked.",
+            self._queue_row(t3, second_r["card_id"]).content_text,
+            second_text,
         )
-        self.assertFalse(self._queue_row(t3, rb["card_id"]).content_shredded)
+        self.assertFalse(self._queue_row(t3, second_r["card_id"]).content_shredded)
 
         # (2) Simulate crash AFTER shred+stage commit, BEFORE fold_staging runs!
-        #     Call `sweep_retention` directly (commits B's shred + stages retention.shredded,
+        #     Call `sweep_retention` directly (commits second's shred + stages retention.shredded,
         #     without running `fold_staging`), then retry a full `worker.beat`!
         s_unfolded = retention.sweep_retention(app3, tenant_id=t3, now=due)
-        self.assertEqual(s_unfolded.get("shredded"), 1)  # B shredded
+        self.assertEqual(s_unfolded.get("shredded"), 1)  # second shredded
         self.assertEqual(s_unfolded.get("held"), 1)      # C held
-        # Confirm B's retention.shredded is staged but not yet folded
-        unfolded_b = self._q(
+        # Confirm second's retention.shredded is staged but not yet folded
+        unfolded_second = self._q(
             app3,
             "SELECT folded FROM spine.event_staging "
             "WHERE tenant_id = %s AND card_id = %s::uuid "
             "AND literal = 'retention.shredded'",
             t3,
-            rb["card_id"],
+            second_r["card_id"],
         )
-        self.assertEqual(unfolded_b, [(False,)])
+        self.assertEqual(unfolded_second, [(False,)])
 
-        # Retry full worker beat -> skips A and B (already_shredded), folds & anchors cleanly!
+        # Retry full worker beat -> skips both already-shredded slices, folds & anchors cleanly!
         b_retry = worker.beat(app3, tenant_id=t3, sign=self.sign, now=due + timedelta(minutes=1))
         self.assertEqual(b_retry["errors"], {}, b_retry)
         self.assertEqual(b_retry["retention"].get("shredded", 0), 0)
         self.assertEqual(b_retry["retention"].get("held"), 1)
 
         # Exactly ONE `retention.shredded` per shredded card; held Report C STILL readable!
-        for cid in (ra["card_id"], rb["card_id"]):
+        for cid in (first_r["card_id"], second_r["card_id"]):
             self.assertEqual(
                 len(
                     self._q(
@@ -878,8 +894,7 @@ class Retention854LivePgWitness(unittest.TestCase):
         self.assertFalse(self._queue_row(t3, rc["card_id"]).content_shredded)
 
         # Independent verifier still returns GREEN on Campus C's full export!
-        exp_c = export_card(app3, tenant_id=t3, card_id=ra["card_id"])
-        ver_c = verify_export(exp_c, trusted_ca_pem=self.ca_pem)
+        ver_c = self._verify_card_export(app3, tenant_id=t3, card_id=first_r["card_id"])
         self.assertTrue(ver_c.ok, f"Campus C export failed after crash/retry: {ver_c}")
 
         # (3) Multi-tenant isolation under spine_app + FORCE RLS:
