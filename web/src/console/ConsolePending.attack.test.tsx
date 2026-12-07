@@ -610,29 +610,76 @@ describe('issue 941 slice 0, attack round four: words typed after the act was se
 // open period is sent after a colleague's freeze and lift have opened
 // another. On main it is sent the same way.
 
-describe('issue 941 slice 0b-1, attack round five: one mount, the throw\'s side', () => {
-  // FINDING OPEN. The mounted switch keys her throw reason by the read it
-  // mounted with and does not read again before its hold sends
-  // (`web/src/console/ConsoleShell.tsx::FreezeSwitch`): a throw reason typed
-  // before a colleague's freeze and lift is sent, under her name, into the
-  // open period that followed. As on main; the mirror of P11's lift case,
-  // and its cure the same: an act that names its episode, refused by the
-  // server when another stands, which narrows the ruled freeze act.
-  // EXPECTED_FAILURE: issue 1180, console freeze throw names its episode (a throw carries the campus episode its reason was typed in, and the server refuses it when another open period stands: a narrowing of R2's throw, for the founder)
-  // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
-  // EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
-  it.fails('on one mount, a throw reason typed in one open period is not sent once a '
-           + 'colleague\'s freeze and lift have opened another', async () => {
+describe('issue 1180 (founder ruling 2026-12-01): one mount, the throw\'s side — never refuse a stop', () => {
+  // CURED under founder ruling 2026-12-01 ("Refuse the lift, never the stop"):
+  // a stop is NEVER refused for staleness. Even when a colleague froze and
+  // lifted since her screen mounted, her throw freezes at once carrying her
+  // seen_episode, the record marks situation_changed, and her screen asks her
+  // to confirm or replace the reason afterwards without unfreezing.
+  it('on one mount after a colleague\'s freeze and lift, a stop still freezes at once, marks '
+     + 'the situation changed, and asks her to confirm or replace the reason afterwards', async () => {
     const w = world()
+    const staleStop = {
+      ...HERS,
+      reason: THROW_NEW,
+      situation_changed: true,
+      reason_confirmation_pending: true,
+      situation_notice: 'The situation changed since your reason was typed; '
+        + 'sending is stopped. Confirm your reason or replace it.',
+    }
+    const replacedReason = 'smoke still present in Hargrove Hall after earlier thaw'
+    const replacedPosture = {
+      ...staleStop,
+      reason: replacedReason,
+      reason_confirmation_pending: false,
+      situation_notice: null,
+    }
+    const bodies: Array<{ url: string; body: Record<string, unknown> }> = []
     const c = await open()
     uncover(c)
     fireEvent.change(freezeBox(c), { target: { value: THROW_NEW } })
-    // a colleague freezes the campus and lifts it; this mounted switch does not read again
+    // a colleague freezes the campus and lifts it while her screen stays mounted
     w.posture = OPEN_AFTER_ONE
-    w.answer = (url) => (url.endsWith('/send-posture/freeze') ? json(HERS) : null)
+    const prevFetch = vi.mocked(globalThis.fetch)
+    const origImpl = prevFetch.getMockImplementation()!
+    prevFetch.mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (init?.method === 'POST' && init.body) {
+        bodies.push({ url, body: JSON.parse(String(init.body)) as Record<string, unknown> })
+      }
+      return origImpl(input, init)
+    })
+    w.answer = (url) => {
+      if (url.endsWith('/send-posture/freeze')) return json(staleStop)
+      if (url.endsWith('/send-posture/freeze/reason')) return json(replacedPosture)
+      return null
+    }
     fireEvent.pointerDown(freezeHold(c))
-    await act(async () => { await new Promise((r) => setTimeout(r, 2 * FREEZE_HOLD_MS)) })
-    expect(w.posts.filter((u) => u.endsWith('/send-posture/freeze')).length,
-      'her throw reason from an open period that is over was sent on this mount').toBe(0)
+    await waitFor(() => expect(w.posts.filter((u) => u.endsWith('/send-posture/freeze')).length,
+      'a stale stop must NEVER be refused: it must freeze at once').toBe(1),
+      { timeout: FREEZE_HOLD_MS * 3 })
+    expect(bodies.find((b) => b.url.endsWith('/send-posture/freeze'))?.body).toEqual({
+      reason: THROW_NEW,
+      seen_episode: OPEN.campus_episode,
+    })
+    // the rail flipped to frozen AND her screen asks her to confirm or replace
+    await waitFor(() => expect(c.querySelector('.freezereview')?.textContent)
+      .toContain('situation changed'))
+    expect(c.querySelector('.rail')!.textContent).toContain('frozen')
+    expect(screen.getByRole('button', { name: 'Confirm reason' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Replace reason' }))
+    const replaceInput = c.querySelector('#freeze-replace-reason') as HTMLInputElement
+    expect(replaceInput).toBeTruthy()
+    fireEvent.change(replaceInput, { target: { value: replacedReason } })
+    fireEvent.click(screen.getByRole('button', { name: 'Replace reason' }))
+    await waitFor(() => expect(c.querySelector('.freezereview')).toBeNull())
+    expect(bodies.find((b) => b.url.endsWith('/send-posture/freeze/reason'))?.body).toEqual({
+      freeze_episode: HERS.campus_episode,
+      decision: 'replaced',
+      reason: replacedReason,
+    })
+    // sending stays stopped with the replacement reason shown on the rail
+    expect(c.querySelector('.rail')!.textContent).toContain('frozen')
+    expect(c.querySelector('.rail')!.textContent).toContain(replacedReason)
   }, 30000)
 })

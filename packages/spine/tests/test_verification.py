@@ -2198,7 +2198,8 @@ class RideBack(unittest.TestCase):
             self._sign_in()
             lifted = self.client.post(
                 "/api/console/send-posture/freeze/lift",
-                json={"reason": "the drill is over"})
+                json={"reason": "the drill is over",
+                      "freeze_episode": thrown.json()["campus_episode"]})
         self.assertEqual(lifted.status_code, 200, lifted.text)
         wire = self._wire()
         self._beat(wire)

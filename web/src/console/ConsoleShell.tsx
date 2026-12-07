@@ -452,12 +452,18 @@ function SignIn(
 // keys her unsent reasons by it, and no pixel carries it.
 type SendPosture = {
   sends_open: boolean
+  frozen_globally?: boolean
   frozen_for_campus: boolean
+  scope?: 'global' | 'tenant' | null
   thrown_by: string | null
+  campus_thrown_by?: string | null
   reason: string | null
   at: string | null
   last_beat_at: string | null
   campus_episode: string | null
+  situation_changed?: boolean
+  reason_confirmation_pending?: boolean
+  situation_notice?: string | null
 }
 
 /** HOW LONG THIS CAMPUS HAS BEEN STOPPED — the `time` in the founder's R2
@@ -551,15 +557,40 @@ function FreezeSwitch(
   // opened another open period since. Both are as on main, and each is an
   // expected failure in the tests: its cure is an act that names its
   // episode, which is the founder's to decide.
+  const [replacement, setReplacement] = useDraft(
+    `freeze:replace:${posture.campus_episode || 'none'}`)
   const answer = useAct(setReason)
+  const reviewAnswer = useAct(setReplacement)
+  const read = useConsoleRead()
   const route = throwing
     ? '/api/console/send-posture/freeze'
     : '/api/console/send-posture/freeze/lift'
+  const reviewRoute = '/api/console/send-posture/freeze/reason'
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(route)
+  const [reviewing, onceReview] = useInFlight(reviewRoute)
   const [holding, setHolding] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
+  const [replacing, setReplacing] = useState(() => Boolean(replacement))
+  const episodeRef = useRef(posture.campus_episode)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const campusThrower = posture.campus_thrown_by !== undefined
+    ? posture.campus_thrown_by
+    : (posture.scope === 'global' ? null : posture.thrown_by)
+  const needsReview = posture.frozen_for_campus
+    && seat !== null
+    && campusThrower !== null
+    && seat.handle === campusThrower
+    && Boolean(posture.situation_changed)
+    && posture.reason_confirmation_pending !== false
+
+  useEffect(() => {
+    if (episodeRef.current !== posture.campus_episode) {
+      episodeRef.current = posture.campus_episode
+      setReplacing(false)
+    }
+  }, [posture.campus_episode])
 
   const ready = hasVisibleCharacter(reason) && !sending
   const stop = useCallback(() => {
@@ -574,34 +605,125 @@ function FreezeSwitch(
     await once(throwSwitch)
   }
 
+  async function postFreeze(
+    url: string,
+    payload: Record<string, unknown>,
+    wrap: (r: Response) => Response,
+  ): Promise<SendPosture> {
+    const r = wrap(await fetch(
+      url,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        // THE BODY NEVER CARRIES AN ACTOR. The server FORBIDS one
+        // (`FreezeIn` / `LiftIn` / `FreezeReasonIn`, extra=forbid) — the name
+        // comes from the session or the request is refused.
+        body: JSON.stringify(payload),
+      },
+    ))
+    if (!r.ok) {
+      const body = await r.json().catch(() => null)
+      if (r.status === 409 && body && body.posture) {
+        onMoved(body.posture as SendPosture)
+        setUncovered(false)
+      }
+      const detail = typeof body?.detail === 'string' ? body.detail : null
+      // The server's own sentence, never narrowed (§7.3: mark + reason) — a
+      // 409 telling this operator that a colleague already stopped the
+      // campus, and why, is the most useful thing this surface can say.
+      throw new Error(detail || `the switch was refused (${r.status})`)
+    }
+    return (await r.json()) as SendPosture
+  }
+
   async function throwSwitch() {
     setRefused(null)
     try {
-      const r = answer(await fetch(
-        route,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no actor
-          // field here and the server FORBIDS one (`FreezeIn`, extra=forbid)
-          // — the name comes from the session or the request is refused.
-          body: JSON.stringify({ reason }),
-        },
-      ))
-      if (!r.ok) {
-        const body = await r.json().catch(() => null)
-        const detail = typeof body?.detail === 'string' ? body.detail : null
-        // The server's own sentence, never narrowed (§7.3: mark + reason) — a
-        // 409 telling this operator that a colleague already stopped the
-        // campus, and why, is the most useful thing this surface can say.
-        throw new Error(detail || `the switch was refused (${r.status})`)
+      if (!throwing) {
+        // Issue 1180 (lift half): before sending a lift, re-read posture so a
+        // lift typed for an earlier freeze is never sent once another stands.
+        // Under a standing platform freeze (`frozen_globally` / `scope === 'global'`),
+        // `GET /send-posture` carries the platform's wider reason rather than
+        // the campus freeze's own reason, so if another campus freeze stands
+        // we let `POST /freeze/lift` judge atomically under FOR UPDATE and
+        // return the colleague's exact `standing_freeze` reason in its 409.
+        const freshRes = await read('/api/console/send-posture').catch(() => null)
+        if (freshRes && freshRes.ok) {
+          const fresh = (await freshRes.json().catch(() => null)) as SendPosture | null
+          if (fresh && !fresh.frozen_for_campus) {
+            onMoved(fresh)
+            setUncovered(false)
+            if (fresh.sends_open) {
+              setRefused('Sends are already open; nothing to lift.')
+            } else {
+              setRefused('This campus freeze is already lifted; nothing to lift.')
+            }
+            return
+          }
+          const globalStanding = Boolean(
+            fresh?.frozen_globally || fresh?.scope === 'global',
+          )
+          if (
+            fresh
+            && !globalStanding
+            && posture.campus_episode
+            && fresh.campus_episode !== posture.campus_episode
+          ) {
+            onMoved(fresh)
+            setUncovered(false)
+            if (fresh.thrown_by && fresh.reason) {
+              setRefused(
+                `Another freeze now stands; sending stays stopped. ${fresh.thrown_by}: ${fresh.reason}`,
+              )
+            } else {
+              setRefused('Another freeze now stands; sending stays stopped.')
+            }
+            return
+          }
+        }
       }
+      const payload = throwing
+        ? { reason, seen_episode: posture.campus_episode || null }
+        : { reason, freeze_episode: posture.campus_episode }
       // **THE ACT'S ANSWER IS THE RAIL'S OWN READ** (the route returns
       // `read_send_posture`), so the standing row above updates from the
       // server's reading and never from an assumption made here about what
       // the act must have done.
-      onMoved((await r.json()) as SendPosture)
+      onMoved(await postFreeze(route, payload, answer))
       setUncovered(false)
+    } catch (err) {
+      setRefused((err as Error).message)
+    }
+  }
+
+  async function confirmReason() {
+    setRefused(null)
+    try {
+      const next = await postFreeze(
+        reviewRoute,
+        { freeze_episode: posture.campus_episode, decision: 'confirmed' },
+        reviewAnswer,
+      )
+      onMoved(next)
+    } catch (err) {
+      setRefused((err as Error).message)
+    }
+  }
+
+  async function replaceReason() {
+    setRefused(null)
+    try {
+      const next = await postFreeze(
+        reviewRoute,
+        {
+          freeze_episode: posture.campus_episode,
+          decision: 'replaced',
+          reason: replacement,
+        },
+        reviewAnswer,
+      )
+      onMoved(next)
+      setReplacing(false)
     } catch (err) {
       setRefused((err as Error).message)
     }
@@ -720,6 +842,65 @@ function FreezeSwitch(
               />
             </button>
           </div>
+        </div>
+      )}
+      {needsReview && (
+        <div className="freezereview">
+          <p className="refused" role="status">
+            {posture.situation_notice
+              || 'The situation changed since your reason was typed; sending is stopped. Confirm your reason or replace it.'}
+          </p>
+          {!replacing ? (
+            <div className="actrow">
+              <button
+                type="button"
+                className="ghost"
+                disabled={reviewing}
+                onClick={() => onceReview(confirmReason)}
+              >
+                {reviewing ? 'Confirming…' : 'Confirm reason'}
+              </button>
+              <button
+                type="button"
+                className="ghost"
+                disabled={reviewing}
+                onClick={() => setReplacing(true)}
+              >
+                Replace reason
+              </button>
+            </div>
+          ) : (
+            <div className="freezeface">
+              <label className="reasonlabel" htmlFor="freeze-replace-reason">
+                Replacement reason, in your words
+              </label>
+              <input
+                id="freeze-replace-reason"
+                className="reasonin"
+                value={replacement}
+                disabled={reviewing}
+                onChange={(e) => setReplacement(e.target.value)}
+              />
+              <div className="actrow">
+                <button
+                  type="button"
+                  className="fill"
+                  disabled={reviewing || !hasVisibleCharacter(replacement)}
+                  onClick={() => onceReview(replaceReason)}
+                >
+                  {reviewing ? 'Replacing…' : 'Replace reason'}
+                </button>
+                <button
+                  type="button"
+                  className="ghost"
+                  disabled={reviewing}
+                  onClick={() => setReplacing(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
       {refused && (

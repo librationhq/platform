@@ -230,6 +230,7 @@ from typing import Annotated, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine import access, ride_back
@@ -258,7 +259,9 @@ from packages.spine.notify.compose import record_approval
 from packages.spine.notify.confession import authorize_confession_send
 from packages.spine.notify.correction import (
     issue_correction, reopen_for_correction)
-from packages.spine.notify.freeze import set_freeze
+from packages.spine.notify.freeze import (
+    FreezeAlreadyAtState, FreezeReasonReviewError, StaleFreezeLift,
+    review_freeze_reason, set_freeze)
 from packages.spine.notify.lifecycle import (
     reject_notice, resolve_notice, withdraw_from_approved_notice)
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
@@ -2447,7 +2450,7 @@ _CONTROL = re.compile(
 
 
 class FreezeIn(BaseModel):
-    """The throw/lift body — a REASON, and only a reason.
+    """The throw body — a REASON, plus optional `seen_episode` (issue #1180).
 
     **THE HUMAN WHO MOVES IT IS NOT HERE AND CANNOT BE** — the fourth time
     this file states it (`WithdrawIn`, `ApproveIn`, `ResolveIn`,
@@ -2463,33 +2466,58 @@ class FreezeIn(BaseModel):
     `tenant_send_freeze.reason` at 512. An edge that admitted 2000 would hand
     the database a reason it must refuse, and a reason a human typed under
     pressure is not a thing to lose to a 500.
+
+    **`seen_episode` IS OPTIONAL AND NEVER REFUSES A STOP** (issue #1180,
+    founder ruling 2026-12-01: *"Refuse the lift, never the stop"*). When
+    supplied (including explicit `null` for an initial never-frozen open
+    period), the server atomically checks whether any newer campus freeze/lift
+    occurred since `seen_episode`. If so, it STILL freezes at once and records
+    `situation_changed = true` on the episode so the screen asks the operator
+    to confirm or replace her reason afterwards.
     """
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=512)
+    # Plain `str | None` (never `uuid.UUID`): an emergency STOP must NEVER
+    # fail validation with 422 over a malformed or stale `seen_episode`; any
+    # non-UUID or non-matching value is treated as `situation_changed = true`
+    # inside `set_freeze` after stopping sends immediately.
+    seen_episode: str | None = None
     # The storable-text rule only. The control-character rule stays the
     # in-handler twin's (`_move_switch`), which refused a NUL here before
     # this line did; it still answers every other control with its words.
     _text = field_validator("reason")(storable_text)
 
 
-def _campus_switch(cur, tenant_id: str):
-    """The campus switch's OWN row — the standing state, and the human and
-    reason the ROW itself carries. `None` when this campus has never thrown
-    it, which the fence reads as NOT FROZEN (`send.py`'s COALESCE, and
-    `posture.py` reproduces it).
+class LiftIn(BaseModel):
+    """The lift body — a REASON and the standing `freeze_episode` it was typed
+    for (issue #1180, founder ruling 2026-12-01: *"Refuse the lift, never the
+    stop"*).
 
-    **THE ROW IS ASKED FOR THE ATTRIBUTION, NOT THE EPISODE LOG, AND THAT IS A
-    MEASUREMENT.** `read_send_posture` ranks EPISODES and reports the WIDER
-    truth when both switches are thrown — so under a simultaneous PLATFORM
-    freeze it names the platform's human, which is right for the rail and
-    WRONG for a refusal about the campus switch. The row cannot make that
-    mistake: 0083's BEFORE seat assigns `thrown_by`/`reason` from the GUCs and
-    the AFTER seat mints the episode FROM the row, so "the row and its episode
-    cannot name two different humans for one throw".
+    `extra="forbid"` — the actor still comes exclusively from the witnessed
+    operator session, never the body.
     """
-    cur.execute("SELECT frozen, thrown_by, reason, updated_at FROM "
-                "spine.tenant_send_freeze WHERE tenant_id = %s", (tenant_id,))
-    return cur.fetchone()
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=512)
+    freeze_episode: uuid.UUID
+    _text = field_validator("reason")(storable_text)
+
+
+class FreezeReasonIn(BaseModel):
+    """Confirm or replace the reason on a standing campus freeze whose
+    situation changed while the reason was typed (issue #1180, founder ruling
+    2026-12-01). Append-only; never unfreezes.
+    """
+    model_config = ConfigDict(extra="forbid")
+    freeze_episode: uuid.UUID
+    decision: Literal["confirmed", "replaced"]
+    reason: str | None = Field(default=None, min_length=1, max_length=512)
+
+    @field_validator("reason")
+    @classmethod
+    def _reason_text(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        return storable_text(v)
 
 
 def _already_there(row, frozen: bool) -> str:
@@ -2520,8 +2548,26 @@ def _already_there(row, frozen: bool) -> str:
             "who lifted it does not own a switch that is now open.")
 
 
+def _stale_lift_detail(exc: StaleFreezeLift) -> str:
+    """The 409 sentence when a lift named an earlier freeze episode (issue
+    #1180, founder ruling 2026-12-01): names the currently standing freeze's
+    human, clock, and reason so the operator sees why her lift was refused and
+    why sending stays stopped.
+    """
+    return (
+        "another freeze now stands — this lift was typed for an earlier "
+        "freeze and was refused so a colleague's stop is not lifted by "
+        f"mistake. {exc.thrown_by!r} stopped this campus at "
+        f"{exc.at.isoformat()} for the recorded reason {exc.reason!r}. "
+        "Nothing moved and sending stays stopped."
+    )
+
+
 def _move_switch(*, frozen: bool, reason: str,
-                 operator: WitnessedOperator) -> SendPosture:
+                 operator: WitnessedOperator,
+                 expected_episode_id: uuid.UUID | None = None,
+                 seen_episode_id: str | None = None,
+                 check_seen_episode: bool = False) -> SendPosture | JSONResponse:
     """**ONE BODY, TWO DOORS** — §5.8's law that *"lifting a freeze is the
     same ceremony as throwing one — it is a new episode, never an erasure"*
     (`freeze.py:26-27`), kept in code rather than in a comment. Two routes, so
@@ -2566,16 +2612,6 @@ def _move_switch(*, frozen: bool, reason: str,
                    "is read back on a standing row beside the human who "
                    "typed it")
     with _conn() as conn:
-        with conn.cursor() as cur:
-            row = _campus_switch(cur, tenant_id)
-        standing = bool(row[0]) if row else False
-        if standing == frozen:
-            # THE CAS, READ-FIRST — the protocol `freeze.py:41-50` prescribes
-            # for "a console offering a toggle". It exists on top of the
-            # schema's own refusal (below) so the sentence can name the
-            # STANDING OWNER, which 0083's refusal does not.
-            raise HTTPException(status_code=409,
-                                detail=_already_there(row, frozen))
         try:
             # THE HANDLE NEEDS NO EDGE GUARD OF ITS OWN, AND THAT IS MEASURED
             # RATHER THAN ASSUMED: 0092's `operators_handle_is_a_name` is
@@ -2585,8 +2621,54 @@ def _move_switch(*, frozen: bool, reason: str,
             # the only field that needed refusing above. (Said here so the
             # next reader does not add a redundant guard — or, worse, assume
             # one is missing and add a wrong one.)
-            set_freeze(conn, actor_ref=operator.handle, reason=reason,
-                       frozen=frozen, tenant_id=tenant_id)
+            #
+            # NO UNLOCKED PRE-READ HERE (issue #1180 D2): an unlocked check
+            # against `tenant_send_freeze` would see an old committed
+            # `frozen = true` while a colleague holds FOR UPDATE lifting it,
+            # falsely returning 409 to an emergency STOP while sends open.
+            # `set_freeze(..., report_already_at_state=True)` acquires FOR
+            # UPDATE first and raises `FreezeAlreadyAtState` ONLY when the
+            # switch is genuinely already at the target state under lock.
+            set_freeze(
+                conn,
+                actor_ref=operator.handle,
+                reason=reason,
+                frozen=frozen,
+                tenant_id=tenant_id,
+                expected_episode_id=(
+                    str(expected_episode_id)
+                    if expected_episode_id is not None else None),
+                seen_episode_id=seen_episode_id,
+                check_seen_episode=check_seen_episode,
+                report_already_at_state=True,
+            )
+        except FreezeAlreadyAtState as exc:
+            posture = read_send_posture(conn, tenant_id=tenant_id)
+            return JSONResponse(
+                status_code=409,
+                content={
+                    "detail": _already_there(
+                        (exc.frozen, exc.actor_ref, exc.reason, exc.at)
+                        if exc.frozen else None,
+                        frozen),
+                    "posture": posture.model_dump(mode="json"),
+                },
+            )
+        except StaleFreezeLift as exc:
+            posture = read_send_posture(conn, tenant_id=tenant_id)
+            return JSONResponse(
+                status_code=409,
+                content={
+                    "detail": _stale_lift_detail(exc),
+                    "standing_freeze": {
+                        "episode_id": exc.episode_id,
+                        "thrown_by": exc.thrown_by,
+                        "reason": exc.reason,
+                        "at": exc.at.isoformat(),
+                    },
+                    "posture": posture.model_dump(mode="json"),
+                },
+            )
         except psycopg.errors.RaiseException as exc:
             # THE RACE, AND IT IS THE SCHEMA'S REFUSAL HEARD RATHER THAN
             # HIDDEN. Between the read above and this write another operator
@@ -2655,16 +2737,24 @@ def console_throw_freeze(
         reason and their clock — never a silent re-throw that puts a second
         name over the first (0093's lesson, one layer up).
     """
-    return _move_switch(frozen=True, reason=body.reason, operator=operator)
+    return _move_switch(
+        frozen=True,
+        reason=body.reason,
+        operator=operator,
+        seen_episode_id=body.seen_episode,
+        check_seen_episode="seen_episode" in body.model_fields_set,
+    )
 
 
 @router.post("/send-posture/freeze/lift", response_model=SendPosture)
 def console_lift_freeze(
-    body: FreezeIn,
+    body: LiftIn,
     operator: WitnessedOperator = Depends(require_operator),
 ) -> SendPosture:
     """**THE SAME CEREMONY, REVERSED** — a named human lets this campus send
-    again (R2: *"unfreeze is the same ceremony reversed; both sealed"*).
+    again (R2: *"unfreeze is the same ceremony reversed; both sealed"*), now
+    naming the standing freeze episode it was typed for (issue #1180, founder
+    ruling 2026-12-01: *"Refuse the lift, never the stop"*).
 
     **A POST TO `…/lift`, NEVER A `DELETE`.** §5.8: *"Lifting a freeze is the
     same ceremony as throwing one — it is a new episode, never an erasure"*,
@@ -2673,10 +2763,10 @@ def console_lift_freeze(
     append-only record would be the wrong word for the act in the one place
     the word matters.
 
-    It carries the same REQUIRED typed reason as the throw, and the symmetry
-    is deliberate: un-silencing a campus is exactly as much a named human's
-    act as silencing one, and the record of why the hazard is over is the
-    record a later reader needs most.
+    It carries the same REQUIRED typed reason as the throw plus the required
+    `freeze_episode` UUID. Under row lock, if another freeze now stands, the
+    server refuses with 409 naming the currently standing freeze (`thrown_by`,
+    `at`, `reason`, `episode_id`), writes nothing, and leaves sending stopped.
 
     Its refusals are the throw's, with one asymmetry that is `posture.py`'s
     law rather than an oversight: **a lift on a campus that is not frozen
@@ -2689,7 +2779,79 @@ def console_lift_freeze(
     naming the platform's freeze — because the route answers with the fence's
     own reading and not with a report about the row it touched.
     """
-    return _move_switch(frozen=False, reason=body.reason, operator=operator)
+    return _move_switch(
+        frozen=False,
+        reason=body.reason,
+        operator=operator,
+        expected_episode_id=body.freeze_episode,
+    )
+
+
+@router.post("/send-posture/freeze/reason", response_model=SendPosture)
+def console_review_freeze_reason(
+    body: FreezeReasonIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> SendPosture | JSONResponse:
+    """Confirm or replace the reason on a standing campus freeze whose
+    situation changed since the reason was typed (issue #1180, founder ruling
+    2026-12-01: *"Refuse the lift, never the stop"*).
+
+    Appends one immutable row to `spine.send_freeze_reason_reviews` and NEVER
+    unfreezes the campus.
+    """
+    if body.decision == "confirmed":
+        if body.reason is not None:
+            raise HTTPException(
+                status_code=422,
+                detail="confirming the existing reason takes no replacement "
+                       "reason — choose 'replaced' to record new wording")
+    else:
+        if body.reason is None or not has_visible_character(body.reason):
+            raise HTTPException(
+                status_code=422,
+                detail="replacing the freeze reason requires visible plain "
+                       "text stating why this campus stays stopped")
+        if _CONTROL.search(body.reason):
+            raise HTTPException(
+                status_code=422,
+                detail="the recorded reason is one line of plain text — 0083 "
+                       "refuses control characters at the schema, and this "
+                       "reason is read back on a standing row beside the "
+                       "human who typed it")
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            review_freeze_reason(
+                conn,
+                tenant_id=tenant_id,
+                actor_ref=operator.handle,
+                episode_id=str(body.freeze_episode),
+                decision=body.decision,
+                reason=body.reason,
+            )
+        except FreezeReasonReviewError as exc:
+            posture = read_send_posture(conn, tenant_id=tenant_id)
+            content: dict = {
+                "detail": exc.detail,
+                "posture": posture.model_dump(mode="json"),
+            }
+            if exc.standing_freeze is not None:
+                content["standing_freeze"] = exc.standing_freeze
+            return JSONResponse(status_code=exc.status_code, content=content)
+        except psycopg.errors.UniqueViolation:
+            posture = read_send_posture(conn, tenant_id=tenant_id)
+            return JSONResponse(
+                status_code=409,
+                content={
+                    "detail": (
+                        "the standing freeze's reason has already been "
+                        "confirmed or replaced. Nothing changed and sending "
+                        "stays stopped."
+                    ),
+                    "posture": posture.model_dump(mode="json"),
+                },
+            )
+        return read_send_posture(conn, tenant_id=tenant_id)
 
 
 # ── THE CONFESSION'S TWO HUMAN ACTS (C2-1's "missing organ routes") ──────────

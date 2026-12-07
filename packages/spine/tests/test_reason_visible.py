@@ -1087,7 +1087,10 @@ class Routes(unittest.TestCase):
             "freeze": ("/api/console/send-posture/freeze",
                        {"reason": reason}),
             "freeze_lift": ("/api/console/send-posture/freeze/lift",
-                            {"reason": reason}),
+                            {"reason": reason, "freeze_episode": u}),
+            "freeze_reason": ("/api/console/send-posture/freeze/reason",
+                              {"freeze_episode": u, "decision": "replaced",
+                               "reason": reason}),
             "correction": (f"/api/console/cards/{u}/corrections",
                            {"reason": reason,
                             "corrects_event_id": str(uuid.uuid4())}),
@@ -1188,8 +1191,12 @@ class Routes(unittest.TestCase):
         deleted, or truncated"* — so this leaves the campus open and then
         matches on the reason rather than on position.
         """
-        self.client.post("/api/console/send-posture/freeze/lift",
-                         json={"reason": "reopening for the witness"})
+        posture = self.client.get("/api/console/send-posture")
+        if posture.status_code == 200 and posture.json().get("frozen_for_campus"):
+            self.client.post(
+                "/api/console/send-posture/freeze/lift",
+                json={"reason": "reopening for the witness",
+                      "freeze_episode": posture.json()["campus_episode"]})
         r = self.client.post("/api/console/send-posture/freeze",
                              json={"reason": VISIBLE_PLUS_INVISIBLE})
         self.assertEqual(r.status_code, 200, r.text)
@@ -1202,8 +1209,10 @@ class Routes(unittest.TestCase):
         # carried is still in the sealed record, unedited.
         self.assertIn("​", [s for s in sealed
                                  if s == VISIBLE_PLUS_INVISIBLE][0])
-        self.client.post("/api/console/send-posture/freeze/lift",
-                         json={"reason": "the witness is done"})
+        self.client.post(
+            "/api/console/send-posture/freeze/lift",
+            json={"reason": "the witness is done",
+                  "freeze_episode": r.json()["campus_episode"]})
 
 
 class TheConfessionsAudienceDropsInvisibleNames(unittest.TestCase):
