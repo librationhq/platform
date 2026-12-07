@@ -1081,7 +1081,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 return {"appeal_id": str(held[0]), "card_id": str(held[1]),
                         "report_id": held[3], "held_by": held[2],
                         "collapsed": True}
-        can_engage = held_now = False
+        can_engage = held_now = card_locked = False
         appeal_id = emergency = None
         if hit and report_id is not None:
             # 2026-11-22, #669: whether her card can take `overlay_engage`
@@ -1093,11 +1093,28 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # them the other way round.
             # (2026-11-30, issue 1063: and whether a hold is live on it now,
             # in the same read under the same lock)
+            # (2026-12-06, issue #690: read `overlay` unlocked first; no
+            # product write returns an overlay to `none`, so once `overlay`
+            # is not `none`, `_CAN_ENGAGE` stays permanently false and taking
+            # `FOR NO KEY UPDATE` decides nothing for a fold while stalling
+            # her 911 reply and the campus's web/appeal locks behind a sweep
+            # or handoff holding her card's row. Only `overlay = 'none'` can
+            # still change `_CAN_ENGAGE` and takes `FOR NO KEY UPDATE`. A
+            # non-folded alarm on a live hold re-verifies `_HELD_NOW` under
+            # `FOR SHARE` below so a concurrent `confirm_handoff` never drops
+            # her new emergency.)
             cur.execute(
-                f"SELECT {_CAN_ENGAGE}, {_HELD_NOW} FROM spine.cards "
-                "WHERE tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
+                f"SELECT overlay, {_HELD_NOW} FROM spine.cards "
+                "WHERE tenant_id = %s AND card_id = %s",
                 (tenant_id, card_id))
-            can_engage, held_now = cur.fetchone()
+            overlay, held_now = cur.fetchone()
+            if overlay == "none":
+                cur.execute(
+                    f"SELECT {_CAN_ENGAGE}, {_HELD_NOW} FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
+                    (tenant_id, card_id))
+                can_engage, held_now = cur.fetchone()
+                card_locked = True
         same = _same_words(cur, tenant_id, key, report_id, hit, card_id,
                            can_engage)
         if same is not None and report_id is not None:
@@ -1156,6 +1173,19 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         else:
             concerns = {"report_id": str(report_id), "description": words}
             sealed = {"kind": "report", "report_id": str(report_id)}
+            if hit and not can_engage and held_now and not card_locked:
+                # #690 + issue 1063: `_HELD_NOW` can transition true -> false
+                # via `confirm_handoff` (`FOR NO KEY UPDATE`) while the card
+                # was unlocked or during `_same_words`'s `FOR SHARE OF a`
+                # wait. Re-read under `FOR SHARE` (compatible with
+                # `answer_appeal`'s `FOR SHARE` on `spine.cards` -> zero
+                # deadlock, yet waits on `confirm_handoff`) before deciding
+                # not to birth an emergency card.
+                cur.execute(
+                    f"SELECT {_HELD_NOW} FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s FOR SHARE",
+                    (tenant_id, card_id))
+                (held_now,) = cur.fetchone()
             if hit and not can_engage and not held_now:
                 # issue 1063: her card cannot be held and no hold is live
                 # on it, so her emergency is born as an emergency report's
@@ -1166,7 +1196,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                     provenance=provenance, appeal_id=appeal_id,
                     report_id=report_id)
                 concerns["emergency"] = emergency
-            elif hit:
+            elif hit and can_engage:
                 # the statespec's `overlay_engage` guard, as a CAS
                 # (2026-11-22, #669: spelled once, `_CAN_ENGAGE`)
                 cur.execute(
