@@ -21,7 +21,11 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
-from packages.spine.notify.aggregate_cap import AggregateCapExceeded  # noqa: E402
+from packages.spine.notify.aggregate_cap import (  # noqa: E402
+    AggregateCapDecision,
+    AggregateCapExceeded,
+    stamp_aggregate_cap_hold,
+)
 from packages.spine.notify.compose import artifact_hash, record_approval  # noqa: E402
 from packages.spine.notify.confession import (  # noqa: E402
     compose_and_approve_confession,
@@ -684,22 +688,28 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
         clock = self._fresh_clock()
         _, n_bad, o_bad = self._create_notice(
             tag="bad-win", members=[f"badwin-{i:03d}" for i in range(3)])
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "UPDATE spine.send_policy SET value = "
-                "'{\"cap\": 150, \"window_seconds\": 0}' "
-                "WHERE policy_key = 'blast_radius_cap'"
-            )
-        try:
-            with self.assertRaises(EpochStale):
-                current_epoch(self.conn, tenant_id=T1, notice_id=n_bad,
-                              window_clock=clock)
-            with self.assertRaises(EpochStale):
-                claim_for_send(self.conn, tenant_id=T1, outbox_id=o_bad,
-                               claimant="w-badwin", lease_seconds=60,
-                               window_clock=clock)
-        finally:
-            self._restore_cap()
+        for bad_val in (
+            '{"cap": 150, "window_seconds": 0}',
+            '{"cap": 150, "window_seconds": 1000000000000}',
+            '{"cap": 150, "window_seconds": true}',
+        ):
+            with self.subTest(bad_val=bad_val):
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.send_policy SET value = %s::jsonb "
+                        "WHERE policy_key = 'blast_radius_cap'",
+                        (bad_val,),
+                    )
+                try:
+                    with self.assertRaises(EpochStale):
+                        current_epoch(self.conn, tenant_id=T1, notice_id=n_bad,
+                                      window_clock=clock)
+                    with self.assertRaises(EpochStale):
+                        claim_for_send(self.conn, tenant_id=T1, outbox_id=o_bad,
+                                       claimant="w-badwin", lease_seconds=60,
+                                       window_clock=clock)
+                finally:
+                    self._restore_cap()
 
         # Lowering cap mid-hold so two 60-person notices (each <= 100 alone,
         # 120 combined > 100) are stopped by verify_hold_epoch / release_deferred.
@@ -746,6 +756,125 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
         refused_ids = {r["notice_id"] for r in out if r.get("epoch_refused")}
         self.assertIn(n_h1, refused_ids)
         self.assertIn(n_h2, refused_ids)
+
+    def test_non_canonical_uuid_tenant_id_shares_advisory_lock_and_window(self):
+        clock = self._fresh_clock()
+        hyphenless = T1.replace("-", "")
+        uppercase = T1.upper()
+        _, _, o1 = self._create_notice(
+            tag="canon-a", members=[f"canona-{i:03d}" for i in range(80)])
+        _, _, o2 = self._create_notice(
+            tag="canon-b", members=[f"canonb-{i:03d}" for i in range(80)])
+
+        # Dispatch Notice 1 using hyphenless UUID spelling.
+        claim_for_send(self.conn, tenant_id=hyphenless, outbox_id=o1,
+                       claimant="w-canon-1", lease_seconds=60,
+                       window_clock=clock)
+        proceed_to_wire(self.conn, tenant_id=hyphenless, outbox_id=o1,
+                        claimant="w-canon-1", window_clock=clock)
+
+        # Notice 2 using uppercase hyphenated spelling MUST see Notice 1's 80
+        # people in the same rolling window and refuse (160 > 150).
+        with self.assertRaises(AggregateCapExceeded):
+            claim_for_send(self.conn, tenant_id=uppercase, outbox_id=o2,
+                           claimant="w-canon-2", lease_seconds=60,
+                           window_clock=clock + timedelta(minutes=5))
+
+        # Concurrent race using mixed hyphenless vs uppercase spellings MUST
+        # share the exact same advisory lock and execute at most one.
+        clock2 = self._fresh_clock()
+        _, _, o3 = self._create_notice(
+            tag="canon-r1", members=[f"canonr1-{i:03d}" for i in range(80)],
+            with_contacts=True)
+        _, _, o4 = self._create_notice(
+            tag="canon-r2", members=[f"canonr2-{i:03d}" for i in range(80)],
+            with_contacts=True)
+
+        barrier = threading.Barrier(2)
+        adp1, adp2 = FakeSmsAdapter(), FakeSmsAdapter()
+        race_out: dict[str, object] = {}
+
+        def mixed_worker(label: str, tid: str, oid: str, adp: FakeSmsAdapter):
+            conn = psycopg.connect(db_util.DSN, autocommit=True)
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                                (T1,))
+                barrier.wait(timeout=10)
+                race_out[label] = run_send(
+                    conn, tenant_id=tid, outbox_id=oid, claimant=f"w-{label}",
+                    adapter=adp, send_clock=clock2)
+            except Exception as exc:  # noqa: BLE001 — captured as outcome
+                race_out[label] = exc
+            finally:
+                conn.close()
+
+        th1 = threading.Thread(target=mixed_worker,
+                               args=("hyphenless", hyphenless, o3, adp1))
+        th2 = threading.Thread(target=mixed_worker,
+                               args=("uppercase", uppercase, o4, adp2))
+        th1.start()
+        th2.start()
+        th1.join(timeout=30)
+        th2.join(timeout=30)
+        ok_n = sum(isinstance(v, dict) for v in race_out.values())
+        ref_n = sum(isinstance(v, AggregateCapExceeded)
+                    for v in race_out.values())
+        self.assertEqual((ok_n, ref_n), (1, 1),
+                         f"mixed UUID spelling race outcomes: {race_out!r}")
+        self.assertEqual(len(adp1.sent) + len(adp2.sent), 80)
+
+    def test_stamp_aggregate_cap_hold_does_not_stamp_already_executed_outbox(self):
+        clock = self._fresh_clock()
+        _, notice_id, outbox_id = self._create_notice(
+            tag="exec-guard", members=[f"execg-{i:03d}" for i in range(5)])
+        self._dispatch_fence(outbox_id=outbox_id, claimant="w-execg",
+                             clock=clock)
+        synthetic_decision = AggregateCapDecision(
+            allowed=False,
+            held_prior=False,
+            cap=150,
+            window_seconds=86400,
+            prior_distinct=100,
+            candidate_distinct=60,
+            combined_distinct=160,
+            in_flight_distinct=160,
+            reason="synthetic hold probe",
+        )
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            stamp_aggregate_cap_hold(
+                cur, tenant_id=T1, outbox_id=outbox_id,
+                decision=synthetic_decision, held_at=clock)
+            stamp_aggregate_cap_hold(
+                cur, tenant_id=T1, notice_id=notice_id,
+                decision=synthetic_decision, held_at=clock)
+            cur.execute("SELECT state, payload_ref FROM spine.outbox "
+                        "WHERE outbox_id = %s", (outbox_id,))
+            state, payload_ref = cur.fetchone()
+        self.assertEqual(state, "executed")
+        self.assertNotIn(
+            "aggregate_cap_hold", payload_ref,
+            "stamp_aggregate_cap_hold must never poison an already-executed row",
+        )
+
+    def test_future_window_dispatch_does_not_block_earlier_window(self):
+        early_clock = self._fresh_clock()
+        future_clock = self._fresh_clock()
+        _, _, o_future = self._create_notice(
+            tag="ub-future", members=[f"ubf-{i:03d}" for i in range(100)])
+        self._dispatch_fence(outbox_id=o_future, claimant="w-ub-future",
+                             clock=future_clock)
+        # Dispatching 80 people in the earlier window MUST succeed because the
+        # rolling window is strictly bounded above by `<= window_clock`.
+        _, _, o_early = self._create_notice(
+            tag="ub-early", members=[f"ube-{i:03d}" for i in range(80)])
+        self._dispatch_fence(outbox_id=o_early, claimant="w-ub-early",
+                             clock=early_clock)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.outbox WHERE outbox_id = %s",
+                        (o_early,))
+            self.assertEqual(cur.fetchone()[0], "executed")
 
 
 if __name__ == "__main__":

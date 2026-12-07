@@ -33,17 +33,25 @@ No schema migration is required:
 from __future__ import annotations
 
 import json
+import unicodedata
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Iterable
 
+from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
 #: Provisional rolling window duration (24 hours) until founder ratification
 #: of a dedicated window setting. Overridable via an optional positive int
 #: `window_seconds` key on `spine.send_policy` (`blast_radius_cap`).
 DEFAULT_AGGREGATE_CAP_WINDOW_SECONDS = 86400
+
+#: Upper bound on `window_seconds` (366 days) so a huge configured value fails
+#: closed with `ValueError` / `EpochStale` rather than overflowing Python
+#: `timedelta` (`OverflowError`) or PostgreSQL `make_interval`
+#: (`DatetimeFieldOverflow`).
+MAX_AGGREGATE_CAP_WINDOW_SECONDS = 366 * 86400
 
 #: Namespace prefix for the per-tenant transaction-scoped advisory lock that
 #: serializes aggregate-cap accounting and fence transitions.
@@ -115,13 +123,50 @@ def _require_aware_utc(clock: datetime, *, label: str = "clock") -> datetime:
     return clock.astimezone(timezone.utc)
 
 
+def canonical_tenant_id(tenant_id) -> str:
+    """Normalize a tenant UUID to canonical lowercase hyphenated form.
+
+    Fails closed with `ValueError` on missing, non-string, or malformed UUIDs
+    so hyphenless, uppercase, or whitespace-padded spellings of the same
+    campus always share the exact same advisory lock key and window
+    denominator.
+    """
+    if not isinstance(tenant_id, str):
+        raise ValueError(
+            f"tenant_id must be a UUID string (got {tenant_id!r})"
+        )
+    try:
+        return str(uuid.UUID(tenant_id.strip()))
+    except (ValueError, AttributeError, TypeError) as exc:
+        raise ValueError(f"malformed tenant_id {tenant_id!r}") from exc
+
+
+def _safe_nonneg_int(value, default: int) -> int:
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    return default
+
+
+def _normalize_approver_ref(ref) -> str | None:
+    """Return NFKC-normalized casefolded approver ref, or None if invisible
+    or carrying any Unicode control (`Cc`) or format (`Cf`) character."""
+    if not isinstance(ref, str) or not has_visible_character(ref):
+        return None
+    if any(unicodedata.category(ch) in ("Cc", "Cf") for ch in ref):
+        return None
+    normalized = unicodedata.normalize("NFKC", ref.strip()).casefold()
+    if not normalized or not has_visible_character(normalized):
+        return None
+    return normalized
+
+
 def parse_cap_policy(cap_value) -> tuple[int, int]:
     """Validate `spine.send_policy` (`blast_radius_cap`) fail-closed.
 
     Returns `(cap, window_seconds)`. `cap` must be a non-negative integer
     (not bool). Optional `window_seconds`, if present, must be a positive
-    integer (not bool); when absent, returns
-    `DEFAULT_AGGREGATE_CAP_WINDOW_SECONDS`.
+    integer (not bool) at most `MAX_AGGREGATE_CAP_WINDOW_SECONDS`; when
+    absent, returns `DEFAULT_AGGREGATE_CAP_WINDOW_SECONDS`.
     """
     if not isinstance(cap_value, dict):
         raise ValueError(
@@ -140,6 +185,7 @@ def parse_cap_policy(cap_value) -> tuple[int, int]:
             not isinstance(window_seconds, int)
             or isinstance(window_seconds, bool)
             or window_seconds <= 0
+            or window_seconds > MAX_AGGREGATE_CAP_WINDOW_SECONDS
         ):
             raise ValueError(
                 "the blast_radius_cap window_seconds value is malformed — "
@@ -152,26 +198,26 @@ def parse_cap_policy(cap_value) -> tuple[int, int]:
 
 def is_two_human_approval(approver_ref, artifact) -> bool:
     """Return True iff the approval record carries two DISTINCT non-empty
-    human approvers.
+    visible human approvers free of Unicode control/format spoofing.
 
     Compatible with the follow-up two-human second-signature ceremony
     (`artifact.second_approval.approver_ref` or `artifact.second_approver_ref`).
-    Self-countersigning (exact, case-folded, or whitespace-padded) returns False.
+    Self-countersigning (exact, case-folded, NFKC-equivalent NFC/NFD, or
+    whitespace-padded) and any ref containing `Cc`/`Cf` characters return False.
     """
-    if not isinstance(approver_ref, str):
+    first = _normalize_approver_ref(approver_ref)
+    if first is None or not isinstance(artifact, dict):
         return False
-    first = approver_ref.strip()
-    if not first or not isinstance(artifact, dict):
-        return False
-    second = None
+    raw_second = None
     second_obj = artifact.get("second_approval")
     if isinstance(second_obj, dict) and isinstance(second_obj.get("approver_ref"), str):
-        second = second_obj["approver_ref"].strip()
+        raw_second = second_obj["approver_ref"]
     elif isinstance(artifact.get("second_approver_ref"), str):
-        second = artifact["second_approver_ref"].strip()
-    if not second:
+        raw_second = artifact["second_approver_ref"]
+    second = _normalize_approver_ref(raw_second)
+    if second is None:
         return False
-    return first.casefold() != second.casefold()
+    return first != second
 
 
 def evaluate_windowed_aggregate_cap(
@@ -190,9 +236,15 @@ def evaluate_windowed_aggregate_cap(
     All timestamps are explicit (never reads wall clock). Refusal messages
     carry counts and policy bounds only — zero recipient identifiers or PII.
     """
+    canon_tenant = canonical_tenant_id(tenant_id)
     if not isinstance(cap, int) or isinstance(cap, bool) or cap < 0:
         raise ValueError(f"invalid cap {cap!r}")
-    if not isinstance(window_seconds, int) or isinstance(window_seconds, bool) or window_seconds <= 0:
+    if (
+        not isinstance(window_seconds, int)
+        or isinstance(window_seconds, bool)
+        or window_seconds <= 0
+        or window_seconds > MAX_AGGREGATE_CAP_WINDOW_SECONDS
+    ):
         raise ValueError(f"invalid window_seconds {window_seconds!r}")
     now_utc = _require_aware_utc(now, label="now")
     cutoff = now_utc - timedelta(seconds=window_seconds)
@@ -203,18 +255,23 @@ def evaluate_windowed_aggregate_cap(
     # Once a notice is held for exceeding the rolling-window aggregate cap,
     # it is NOT released merely by the window moving on (#655).
     if isinstance(prior_hold, dict) and prior_hold.get("held") is True:
-        held_cap = prior_hold.get("cap", cap)
-        held_combined = prior_hold.get("combined_distinct", candidate_count)
-        held_window = prior_hold.get("window_seconds", window_seconds)
+        held_cap = _safe_nonneg_int(prior_hold.get("cap"), cap)
+        held_prior_distinct = _safe_nonneg_int(prior_hold.get("prior_distinct"), 0)
+        held_combined = _safe_nonneg_int(
+            prior_hold.get("combined_distinct"), candidate_count
+        )
+        held_window = _safe_nonneg_int(
+            prior_hold.get("window_seconds"), window_seconds
+        )
         return AggregateCapDecision(
             allowed=False,
             held_prior=True,
             cap=cap,
             window_seconds=window_seconds,
-            prior_distinct=int(prior_hold.get("prior_distinct", 0)),
+            prior_distinct=held_prior_distinct,
             candidate_distinct=candidate_count,
-            combined_distinct=int(held_combined),
-            in_flight_distinct=int(held_combined),
+            combined_distinct=held_combined,
+            in_flight_distinct=held_combined,
             reason=(
                 f"notice is already HELD for exceeding the rolling-window "
                 f"aggregate send cap ({held_combined} distinct people > cap "
@@ -226,12 +283,12 @@ def evaluate_windowed_aggregate_cap(
 
     prior_set: set[str] = set()
     for prior in prior_dispatches:
-        if str(prior.tenant_id).lower() != str(tenant_id).lower():
+        if canonical_tenant_id(prior.tenant_id) != canon_tenant:
             continue
         if prior.two_human:
             continue
         dispatched_utc = _require_aware_utc(prior.dispatched_at, label="dispatched_at")
-        if dispatched_utc <= cutoff:
+        if dispatched_utc <= cutoff or dispatched_utc > now_utc:
             continue
         for m in prior.recipients:
             if isinstance(m, str) and m:
@@ -262,7 +319,7 @@ def evaluate_windowed_aggregate_cap(
 
     in_flight_set = set(combined_set)
     for claim in in_flight_dispatches:
-        if str(claim.tenant_id).lower() != str(tenant_id).lower():
+        if canonical_tenant_id(claim.tenant_id) != canon_tenant:
             continue
         if claim.two_human:
             continue
@@ -305,11 +362,12 @@ def evaluate_windowed_aggregate_cap(
 def lock_tenant_aggregate_cap(cur, *, tenant_id: str) -> None:
     """Serialize per-tenant rolling-window cap accounting inside the active
     PostgreSQL transaction. Automatically released on commit or rollback."""
-    assert_session_tenant(cur, tenant_id)
+    canon_tenant = canonical_tenant_id(tenant_id)
+    assert_session_tenant(cur, canon_tenant)
     cur.execute(
         "SELECT pg_advisory_xact_lock("
         "hashtextextended(%s || %s, 0))",
-        (_LOCK_NAMESPACE, str(tenant_id).lower()),
+        (_LOCK_NAMESPACE, canon_tenant),
     )
 
 
@@ -369,14 +427,15 @@ def _resolve_notice_recipients(
     shortfall with unique notice-scoped placeholders so unresolved people
     never silently undercount to zero.
     """
-    assert_session_tenant(cur, tenant_id)
+    canon_tenant = canonical_tenant_id(tenant_id)
+    assert_session_tenant(cur, canon_tenant)
     resolved: set[str] = {
         r for r in known_projection_recipients if isinstance(r, str) and r
     }
     cur.execute(
         "SELECT DISTINCT recipient_ref FROM spine.delivery_projections "
         "WHERE tenant_id = %s AND notice_id = %s AND state <> 'withdrawn'",
-        (tenant_id, notice_id),
+        (canon_tenant, notice_id),
     )
     for (ref,) in cur.fetchall():
         if isinstance(ref, str) and ref:
@@ -390,7 +449,7 @@ def _resolve_notice_recipients(
             "UNION "
             "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
             "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[])",
-            (tenant_id, valid_uuids, tenant_id, valid_uuids),
+            (canon_tenant, valid_uuids, canon_tenant, valid_uuids),
         )
         for (ref,) in cur.fetchall():
             if isinstance(ref, str) and ref:
@@ -430,7 +489,15 @@ def check_windowed_aggregate_cap(
     Returns `(decision, effective_now_utc)`. Always verifies session tenancy
     and scopes every query to `tenant_id`.
     """
-    assert_session_tenant(cur, tenant_id)
+    canon_tenant = canonical_tenant_id(tenant_id)
+    assert_session_tenant(cur, canon_tenant)
+    if (
+        not isinstance(window_seconds, int)
+        or isinstance(window_seconds, bool)
+        or window_seconds <= 0
+        or window_seconds > MAX_AGGREGATE_CAP_WINDOW_SECONDS
+    ):
+        raise ValueError(f"invalid window_seconds {window_seconds!r}")
     now_utc = effective_window_clock(cur, window_clock)
 
     cur.execute(
@@ -438,7 +505,7 @@ def check_windowed_aggregate_cap(
         "WHERE tenant_id = %s AND side_effect_type = 'notice.dispatch' "
         "  AND payload_ref->>'notice_id' = %s "
         "LIMIT 1",
-        (tenant_id, str(notice_id)),
+        (canon_tenant, str(notice_id)),
     )
     hrow = cur.fetchone()
     prior_hold = hrow[0] if hrow and isinstance(hrow[0], dict) else None
@@ -453,7 +520,7 @@ def check_windowed_aggregate_cap(
         "  ON s.tenant_id = n.tenant_id "
         " AND s.snapshot_id::text = a.artifact->>'snapshot_id' "
         "WHERE n.tenant_id = %s AND n.notice_id = %s",
-        (tenant_id, str(notice_id)),
+        (canon_tenant, str(notice_id)),
     )
     crow = cur.fetchone()
     if crow is None:
@@ -462,7 +529,7 @@ def check_windowed_aggregate_cap(
 
     candidate_members = _resolve_notice_recipients(
         cur,
-        tenant_id=tenant_id,
+        tenant_id=canon_tenant,
         notice_id=str(notice_id),
         recipient_count=cand_count,
         traces=cand_traces,
@@ -470,7 +537,7 @@ def check_windowed_aggregate_cap(
 
     if isinstance(prior_hold, dict) and prior_hold.get("held") is True:
         decision = evaluate_windowed_aggregate_cap(
-            tenant_id=tenant_id,
+            tenant_id=canon_tenant,
             cap=cap,
             window_seconds=window_seconds,
             now=now_utc,
@@ -484,7 +551,7 @@ def check_windowed_aggregate_cap(
     seen_outbox_notices: set[str] = set()
 
     # Source 1: executed / acknowledged notice dispatches on the outbox rail
-    # inside the rolling window.
+    # inside the rolling window (cutoff, now_utc].
     cur.execute(
         "SELECT o.payload_ref->>'notice_id', "
         "       COALESCE((o.payload_ref->>'dispatched_at')::timestamptz, "
@@ -506,8 +573,10 @@ def check_windowed_aggregate_cap(
         "  AND o.payload_ref->>'notice_id' <> %s "
         "  AND COALESCE((o.payload_ref->>'dispatched_at')::timestamptz, "
         "               o.claimed_at, o.created_at) "
-        "      > %s - make_interval(secs => %s)",
-        (tenant_id, str(notice_id), now_utc, window_seconds),
+        "      > %s - make_interval(secs => %s) "
+        "  AND COALESCE((o.payload_ref->>'dispatched_at')::timestamptz, "
+        "               o.claimed_at, o.created_at) <= %s",
+        (canon_tenant, str(notice_id), now_utc, window_seconds, now_utc),
     )
     outbox_rows = cur.fetchall()
     for p_nid, p_at, p_approver, p_artifact, p_count, p_traces in outbox_rows:
@@ -517,14 +586,14 @@ def check_windowed_aggregate_cap(
             continue
         p_members = _resolve_notice_recipients(
             cur,
-            tenant_id=tenant_id,
+            tenant_id=canon_tenant,
             notice_id=str(p_nid),
             recipient_count=p_count,
             traces=p_traces,
         )
         priors.append(
             PriorDispatch(
-                tenant_id=tenant_id,
+                tenant_id=canon_tenant,
                 notice_id=str(p_nid),
                 dispatched_at=p_at,
                 recipients=p_members,
@@ -533,8 +602,8 @@ def check_windowed_aggregate_cap(
         )
 
     # Source 2: notices with live delivery projections inside the rolling
-    # window (covers notices minted without an outbox row or where projections
-    # preserve shredded recipient refs).
+    # window (cutoff, now_utc] (covers notices minted without an outbox row
+    # or where projections preserve shredded recipient refs).
     cur.execute(
         "SELECT d.notice_id::text, max(d.created_at), "
         "       a.approver_ref, a.artifact, "
@@ -548,8 +617,9 @@ def check_windowed_aggregate_cap(
         "  AND d.notice_id::text <> %s "
         "  AND d.state <> 'withdrawn' "
         "  AND d.created_at > %s - make_interval(secs => %s) "
+        "  AND d.created_at <= %s "
         "GROUP BY d.notice_id, a.approver_ref, a.artifact",
-        (tenant_id, str(notice_id), now_utc, window_seconds),
+        (canon_tenant, str(notice_id), now_utc, window_seconds, now_utc),
     )
     proj_rows = cur.fetchall()
     for p_nid, p_at, p_approver, p_artifact, p_refs in proj_rows:
@@ -560,7 +630,7 @@ def check_windowed_aggregate_cap(
             continue
         priors.append(
             PriorDispatch(
-                tenant_id=tenant_id,
+                tenant_id=canon_tenant,
                 notice_id=str(p_nid),
                 dispatched_at=p_at,
                 recipients=tuple(sorted(r for r in (p_refs or ()) if isinstance(r, str) and r)),
@@ -588,7 +658,7 @@ def check_windowed_aggregate_cap(
             "  AND o.state = 'claimed' "
             "  AND o.lease_expires_at > now() "
             "  AND o.payload_ref->>'notice_id' <> %s",
-            (tenant_id, str(notice_id)),
+            (canon_tenant, str(notice_id)),
         )
         claim_rows = cur.fetchall()
         for c_nid, c_approver, c_artifact, c_count, c_traces in claim_rows:
@@ -596,14 +666,14 @@ def check_windowed_aggregate_cap(
                 continue
             c_members = _resolve_notice_recipients(
                 cur,
-                tenant_id=tenant_id,
+                tenant_id=canon_tenant,
                 notice_id=str(c_nid),
                 recipient_count=c_count,
                 traces=c_traces,
             )
             in_flight.append(
                 InFlightDispatch(
-                    tenant_id=tenant_id,
+                    tenant_id=canon_tenant,
                     notice_id=str(c_nid),
                     recipients=c_members,
                     two_human=False,
@@ -611,7 +681,7 @@ def check_windowed_aggregate_cap(
             )
 
     decision = evaluate_windowed_aggregate_cap(
-        tenant_id=tenant_id,
+        tenant_id=canon_tenant,
         cap=cap,
         window_seconds=window_seconds,
         now=now_utc,
@@ -634,8 +704,10 @@ def stamp_aggregate_cap_hold(
 ) -> None:
     """Persist a PII-free `aggregate_cap_hold` marker on the notice's outbox
     row so the held notice is NOT released merely by the rolling window moving
-    on (#655). Preserves `payload_ref->>'notice_id'` untouched."""
-    assert_session_tenant(cur, tenant_id)
+    on (#655). Preserves `payload_ref->>'notice_id'` untouched and never
+    stamps an already-executed, acknowledged, or dead-lettered row."""
+    canon_tenant = canonical_tenant_id(tenant_id)
+    assert_session_tenant(cur, canon_tenant)
     held_utc = _require_aware_utc(held_at, label="held_at")
     hold_payload = json.dumps({
         "held": True,
@@ -651,8 +723,9 @@ def stamp_aggregate_cap_hold(
             "UPDATE spine.outbox "
             "SET payload_ref = payload_ref || "
             "    jsonb_build_object('aggregate_cap_hold', %s::jsonb) "
-            "WHERE tenant_id = %s AND outbox_id = %s",
-            (hold_payload, tenant_id, outbox_id),
+            "WHERE tenant_id = %s AND outbox_id = %s "
+            "  AND state IN ('pending', 'claimed')",
+            (hold_payload, canon_tenant, outbox_id),
         )
     elif notice_id is not None:
         cur.execute(
@@ -660,6 +733,7 @@ def stamp_aggregate_cap_hold(
             "SET payload_ref = payload_ref || "
             "    jsonb_build_object('aggregate_cap_hold', %s::jsonb) "
             "WHERE tenant_id = %s AND side_effect_type = 'notice.dispatch' "
-            "  AND payload_ref->>'notice_id' = %s",
-            (hold_payload, tenant_id, str(notice_id)),
+            "  AND payload_ref->>'notice_id' = %s "
+            "  AND state IN ('pending', 'claimed')",
+            (hold_payload, canon_tenant, str(notice_id)),
         )

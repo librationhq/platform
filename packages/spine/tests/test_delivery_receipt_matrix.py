@@ -191,6 +191,17 @@ class DeliveryReceiptMatrix(unittest.TestCase):
                         "(tenant_id,release_id,ontology_release,compiled_from) "
                         "VALUES (%s,%s,%s,%s)", (T1, RELEASE, cls.ontology,
                         '{"source":"synthetic fixture","ingestion_run":"receipt"}'))
+            cur.execute("SELECT now()")
+            cls._base_clock = cur.fetchone()[0]
+        cls._clock_day = 0
+
+    def _next_window_clock(self):
+        """Return a monotonically advancing future send_clock (+2 days per
+        call, starting past `now() + 2 days`) so independent organic sends and
+        100-person sequence blocks do not collide with the 208 store-origin
+        rows inserted at `now()` on this shared class DB under Gate 6 (#655)."""
+        type(self)._clock_day += 2
+        return self._base_clock + timedelta(days=type(self)._clock_day)
 
     def _notice(self, organic=False, members=None):
         """`members`: (ref, sms, email) triples of one space (G-A3's crowd);
@@ -283,7 +294,9 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         card, notice, ref, outbox = self._notice(organic=True)
         sms, email = FakeWire(outcome), FakeWire(outcome)
         result = send.run_send(self.conn, tenant_id=T1, outbox_id=outbox,
-                               claimant="receipt-fixture", adapter=sms, email_adapter=email)
+                               claimant="receipt-fixture", adapter=sms,
+                               email_adapter=email,
+                               send_clock=self._next_window_clock())
         self.assertEqual(len(sms.calls), 1)
         self.assertEqual(len(email.calls), 1)
         with self.conn.cursor() as cur:
@@ -852,11 +865,8 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         # 1,000-sequence receipt matrix advances the injected send_clock by
         # 48 hours so each block runs in its own rolling window while keeping
         # all 1,000 distinct recipients and every sequence assertion intact.
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT now()")
-            base_clock = cur.fetchone()[0]
         for start in range(0, SEQUENCES, CROWD):
-            block_clock = base_clock + timedelta(days=(start // CROWD) * 2)
+            block_clock = self._next_window_clock()
             members = [(f"crowd-{start + j}", "+1201" + f"55501{j:02d}",
                         f"crowd-{start + j}@example.edu") for j in range(CROWD)]
             card, notice, _, outbox = self._notice(organic=True, members=members)

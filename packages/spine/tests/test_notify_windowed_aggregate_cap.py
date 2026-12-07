@@ -17,10 +17,13 @@ from packages.spine.notify.aggregate_cap import (  # noqa: E402
     AggregateCapExceeded,
     DEFAULT_AGGREGATE_CAP_WINDOW_SECONDS,
     InFlightDispatch,
+    MAX_AGGREGATE_CAP_WINDOW_SECONDS,
     PriorDispatch,
+    canonical_tenant_id,
     evaluate_windowed_aggregate_cap,
     is_two_human_approval,
     parse_cap_policy,
+    stamp_aggregate_cap_hold,
 )
 from packages.spine.notify.dispatch import EpochStale  # noqa: E402
 
@@ -67,10 +70,28 @@ class WindowedAggregateCapPolicyTest(unittest.TestCase):
             {"cap": 150, "window_seconds": 3600.0},
             {"cap": 150, "window_seconds": "3600"},
             {"cap": 150, "window_seconds": None},
+            {"cap": 150, "window_seconds": 10**12},
+            {"cap": 150, "window_seconds": MAX_AGGREGATE_CAP_WINDOW_SECONDS + 1},
         ]
         for bad in bad_values:
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 parse_cap_policy(bad)
+        # Upper bound is inclusive (366 days is admitted without overflow).
+        cap_max, win_max = parse_cap_policy(
+            {"cap": 150, "window_seconds": MAX_AGGREGATE_CAP_WINDOW_SECONDS})
+        self.assertEqual((cap_max, win_max), (150, MAX_AGGREGATE_CAP_WINDOW_SECONDS))
+
+    def test_evaluate_refuses_huge_window_seconds_without_overflow(self):
+        for bad_win in (0, -1, True, 10**12, MAX_AGGREGATE_CAP_WINDOW_SECONDS + 1):
+            with self.subTest(window_seconds=bad_win), self.assertRaises(ValueError):
+                evaluate_windowed_aggregate_cap(
+                    tenant_id=T_CAMPUS_A,
+                    cap=150,
+                    window_seconds=bad_win,
+                    now=NOW,
+                    candidate_members=_people("ovr", 5),
+                    prior_dispatches=[],
+                )
 
     def test_two_human_approval_requires_two_distinct_nonempty_humans(self):
         self.assertFalse(is_two_human_approval("dean-rivera", {}))
@@ -86,6 +107,23 @@ class WindowedAggregateCapPolicyTest(unittest.TestCase):
             "dean-rivera", {"second_approval": {"approver_ref": "   "}}))
         self.assertFalse(is_two_human_approval(
             "", {"second_approval": {"approver_ref": "provost-chen"}}))
+        # Unicode control/format/combining self-countersign probes (P1 cure).
+        unicode_probes = [
+            ("dean-rivera", "\u200b"),
+            ("dean-rivera", "dean-\u200brivera"),
+            ("dean-\u00e9", "dean-e\u0301"),
+            ("dean-rivera", "dean-rivera\x00"),
+            ("dean-rivera", "dean\u00ad-rivera"),
+            ("dean-rivera", "   \t\n  "),
+            ("\u200b", "provost-chen"),
+            ("dean\x00-rivera", "provost-chen"),
+        ]
+        for first, second in unicode_probes:
+            with self.subTest(first=first, second=second):
+                self.assertFalse(is_two_human_approval(
+                    first, {"second_approval": {"approver_ref": second}}))
+                self.assertFalse(is_two_human_approval(
+                    first, {"second_approver_ref": second}))
         # Two genuinely distinct humans pass.
         self.assertTrue(is_two_human_approval(
             "dean-rivera", {"second_approval": {"approver_ref": "provost-chen"}}))
@@ -384,6 +422,156 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
                 candidate_members=_people("naive", 10),
                 prior_dispatches=[],
             )
+
+    def test_future_dispatches_above_now_are_excluded_from_rolling_window(self):
+        # Upper edge of rolling window is strictly `<= now`: dispatches
+        # stamped in a later window (`dispatched_at > now`) do not count
+        # backward into an earlier window.
+        future_prior = PriorDispatch(
+            tenant_id=T_CAMPUS_A,
+            notice_id="n-future",
+            dispatched_at=NOW + timedelta(seconds=1),
+            recipients=_people("future", 100),
+        )
+        at_now_prior = PriorDispatch(
+            tenant_id=T_CAMPUS_A,
+            notice_id="n-now",
+            dispatched_at=NOW,
+            recipients=_people("now", 80),
+        )
+        decision = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("cand", 70),
+            prior_dispatches=[future_prior, at_now_prior],
+        )
+        self.assertTrue(decision.allowed)
+        self.assertEqual(decision.prior_distinct, 80)
+        self.assertEqual(decision.combined_distinct, 150)
+
+    def test_non_canonical_uuid_tenant_spellings_share_same_window(self):
+        hyphenless = T_CAMPUS_A.replace("-", "")
+        uppercase = T_CAMPUS_A.upper()
+        self.assertEqual(canonical_tenant_id(hyphenless), T_CAMPUS_A)
+        self.assertEqual(canonical_tenant_id(uppercase), T_CAMPUS_A)
+        for bad in ("", "not-a-uuid", None, 12345):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                canonical_tenant_id(bad)
+
+        prior = [
+            PriorDispatch(
+                tenant_id=hyphenless,
+                notice_id="n-hyphenless",
+                dispatched_at=NOW - timedelta(minutes=5),
+                recipients=_people("canon-a", 80),
+            )
+        ]
+        # Candidate checked with uppercase hyphenated spelling sees prior 80 -> 160 > 150!
+        decision = evaluate_windowed_aggregate_cap(
+            tenant_id=uppercase,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("canon-b", 80),
+            prior_dispatches=prior,
+        )
+        self.assertFalse(decision.allowed)
+        self.assertEqual(decision.prior_distinct, 80)
+        self.assertEqual(decision.combined_distinct, 160)
+
+        # In-flight claims also match across non-canonical UUID spellings.
+        claim_decision = evaluate_windowed_aggregate_cap(
+            tenant_id=hyphenless,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("canon-c", 80),
+            prior_dispatches=[],
+            in_flight_dispatches=[
+                InFlightDispatch(
+                    tenant_id=uppercase,
+                    notice_id="n-inflight-upper",
+                    recipients=_people("canon-d", 80),
+                )
+            ],
+        )
+        self.assertFalse(claim_decision.allowed)
+        self.assertEqual(claim_decision.in_flight_distinct, 160)
+
+    def test_malformed_prior_hold_fields_fail_closed_without_crashing(self):
+        malformed_holds = [
+            {"held": True, "prior_distinct": "bogus", "combined_distinct": None,
+             "cap": True, "window_seconds": "bad"},
+            {"held": True, "prior_distinct": True, "combined_distinct": {},
+             "cap": -5, "window_seconds": []},
+            {"held": True},
+        ]
+        for bad_hold in malformed_holds:
+            with self.subTest(bad_hold=bad_hold):
+                decision = evaluate_windowed_aggregate_cap(
+                    tenant_id=T_CAMPUS_A,
+                    cap=150,
+                    window_seconds=WINDOW_SECONDS,
+                    now=NOW,
+                    candidate_members=_people("malhold", 12),
+                    prior_dispatches=[],
+                    prior_hold=bad_hold,
+                )
+                self.assertFalse(decision.allowed)
+                self.assertTrue(decision.held_prior)
+                self.assertEqual(decision.prior_distinct, 0)
+                self.assertEqual(decision.combined_distinct, 12)
+
+    def test_stamp_aggregate_cap_hold_guards_state_against_executed_rows(self):
+        # Verify both SQL paths (outbox_id and notice_id) require
+        # `state IN ('pending', 'claimed')` and canonicalize tenant_id.
+        executed_sql: list[tuple[str, tuple]] = []
+
+        class RecordingCursor:
+            def execute(self, sql, params=None):
+                executed_sql.append((sql, params))
+
+            def fetchone(self):
+                return (T_CAMPUS_A,)
+
+        decision = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("st-b", 80),
+            prior_dispatches=[
+                PriorDispatch(
+                    tenant_id=T_CAMPUS_A,
+                    notice_id="n-st-a",
+                    dispatched_at=NOW - timedelta(minutes=1),
+                    recipients=_people("st-a", 80),
+                )
+            ],
+        )
+        hyphenless = T_CAMPUS_A.replace("-", "")
+        stamp_aggregate_cap_hold(
+            RecordingCursor(),
+            tenant_id=hyphenless,
+            outbox_id="00000000-0000-4000-8000-000000000001",
+            decision=decision,
+            held_at=NOW,
+        )
+        stamp_aggregate_cap_hold(
+            RecordingCursor(),
+            tenant_id=hyphenless,
+            notice_id="00000000-0000-4000-8000-000000000002",
+            decision=decision,
+            held_at=NOW,
+        )
+        updates = [(sql, params) for sql, params in executed_sql
+                   if sql.lstrip().upper().startswith("UPDATE")]
+        self.assertEqual(len(updates), 2)
+        for sql, params in updates:
+            self.assertIn("state IN ('pending', 'claimed')", sql)
+            self.assertEqual(params[1], T_CAMPUS_A)
 
 
 if __name__ == "__main__":
