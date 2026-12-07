@@ -271,6 +271,24 @@ _PERSON_FIELD_KEYS = frozenset({
     "other_reporter",
 })
 
+#: Fixed schema/enum metadata keys where known-third-party-ref matching is
+#: skipped (PII detectors STILL run) so hostile third-party `member_ref` values
+#: matching schema enums (`authenticated_member`, `subject-access-v1`, etc.)
+#: cannot DoS-crash clean handovers.
+_SCHEMA_ENUM_KEYS = frozenset({
+    "bundle_version",
+    "source_channel",
+    "verification_tier",
+    "via",
+    "shield_level",
+    "channel",
+    "state",
+    "answer_class",
+    "literal",
+    "actor_type",
+    "last_sealed_literal",
+})
+
 #: Schema keys safe to emit in `RedactionVerificationError.path` (never arbitrary/dynamic keys).
 _ALLOWED_ERROR_PATH_KEYS = frozenset({
     "bundle_version",
@@ -432,18 +450,20 @@ _SAFE_TOKEN_RE = re.compile(
 # out a requester's local digits from inside a third party's number.
 _PCT_E164_RE = re.compile(r"%2[Bb]\d(?:[ ._:/-]?\d){6,14}(?!\d)")
 _INTL_TRUNK_OR_GROUPED_RE = re.compile(
-    r"\+\s*\d{1,3}(?:[ ._:/-]*\(\s*\d{1,5}\s*\)[ ._:/-]*|[ ._:/-]+)\d{1,6}(?:[ ._:/-]+\d{1,6}){1,5}(?!\d)"
+    r"\+(?=(?:[ ._:/()-]*\d){8})\s*[1-9]\d{0,2}"
+    r"(?:[ ._:/-]?\(\s*\d{1,5}\s*\)[ ._:/-]?|[ ._:/-])"
+    r"\d{1,10}(?:[ ._:/-]\d{1,10}){0,5}(?!\d)"
 )
 _INTL_SINGLE_BLOCK_RE = re.compile(
-    r"\+\s*\d{1,3}(?:[ ._:/-]*\(\s*\d{1,5}\s*\)[ ._:/-]*|[ ._:/-]+)\d{5,14}(?!\d)"
+    r"\+\s*[1-9]\d{0,2}(?:[ ._:/-]*\(\s*\d{1,5}\s*\)[ ._:/-]*|[ ._:/-]+)\d{5,14}(?!\d)"
 )
-_E164_COMPACT_RE = re.compile(r"\+\s*\d{8,15}(?!\d)")
+_E164_COMPACT_RE = re.compile(r"\+\s*[1-9]\d{7,14}(?!\d)")
 _INTL_011_RE = re.compile(
-    r"(?<!\d)011[ ._:/-]+[1-9]\d{0,2}(?:[ ._:/-]*\(\s*\d{1,5}\s*\)[ ._:/-]*|[ ._:/-]+)\d{1,6}(?:[ ._:/-]+\d{1,6}){0,5}(?!\d)"
+    r"(?<!\d)011[ ._:/-]+[1-9]\d{0,2}(?:[ ._:/-]*\(\s*\d{1,5}\s*\)[ ._:/-]*|[ ._:/-]+)\d{1,10}(?:[ ._:/-]+\d{1,10}){0,5}(?!\d)"
     r"|(?<!\d)011[1-9]\d{6,14}(?!\d)"
 )
 _INTL_00_RE = re.compile(
-    r"(?<!\d)00[ ._:/-]*[1-9]\d{0,2}(?:[ ._:/-]*\(\s*\d{1,5}\s*\)[ ._:/-]*|[ ._:/-]+)\d{1,6}(?:[ ._:/-]+\d{1,6}){1,5}(?!\d)"
+    r"(?<!\d)00[ ._:/-]*[1-9]\d{0,2}(?:[ ._:/-]*\(\s*\d{1,5}\s*\)[ ._:/-]*|[ ._:/-]+)\d{1,10}(?:[ ._:/-]+\d{1,10}){1,5}(?!\d)"
     r"|(?<!\d)00[ ._:/-]*[1-9]\d{0,2}[ ._:/-]*\(\s*\d{1,5}\s*\)[ ._:/-]*\d{5,14}(?!\d)"
     r"|(?<!\d)00[1-9]\d{7,14}(?!\d)"
 )
@@ -501,10 +521,10 @@ _PHONE_PATTERNS = (
     _SPACED_PHONE_RE,
 )
 
-#: Patterns for span-preserving percent and HTML entity decoding (Finding 5).
+#: Patterns for span-preserving percent and HTML entity decoding (Finding 5 + P1-1).
 _PCT_RUN_RE = re.compile(r"(?:%[0-9A-Fa-f]{2})+")
 _HTML_ENTITY_RE = re.compile(
-    r"&(?:#[0-9]{1,7};?|#[xX][0-9A-Fa-f]{1,6};?|[A-Za-z][A-Za-z0-9]{1,31};?)"
+    r"&(?:#0*(?:[1-9][0-9]{0,6}|0);?|#[xX]0*(?:[1-9A-Fa-f][0-9A-Fa-f]{0,5}|0);?|[A-Za-z][A-Za-z0-9]{1,31};?)"
 )
 
 
@@ -650,11 +670,12 @@ def _fold_unicode_dashes(text: str) -> str:
 def _decode_with_span_map(
     text: str,
     *,
-    max_rounds: int = 4,
+    max_rounds: int = 6,
 ) -> tuple[str, list[tuple[int, int]]]:
-    """Iteratively decode percent-escapes, HTML5 named/numeric entities (with or
-    without trailing semicolon), and NFKD+combining-mark/Cc stripping while
-    preserving exact `(orig_start, orig_end)` character spans back to `text`."""
+    """Iteratively decode percent-escapes, HTML5 named/leading-zero numeric
+    entities (with or without trailing semicolon), and NFKD+combining-mark/Cc/
+    invisible-spoof stripping INSIDE each round while preserving exact
+    `(orig_start, orig_end)` character spans back to `text`."""
     cur_text = text
     span_map: list[tuple[int, int]] = [(i, i + 1) for i in range(len(text))]
 
@@ -670,7 +691,6 @@ def _decode_with_span_map(
                 if ms > cursor:
                     new_chars.extend(cur_text[cursor:ms])
                     new_spans.extend(span_map[cursor:ms])
-                # Walk %XX triples inside match
                 pos = ms
                 while pos < me:
                     b = int(cur_text[pos + 1:pos + 3], 16)
@@ -701,7 +721,7 @@ def _decode_with_span_map(
                 cur_text = "".join(new_chars)
                 span_map = new_spans
 
-        # Pass B: HTML5 named and numeric entities (with or without ';')
+        # Pass B: HTML5 named and leading-zero numeric entities (with or without ';')
         if "&" in cur_text:
             html_changed = False
             new_chars = []
@@ -729,26 +749,39 @@ def _decode_with_span_map(
                 span_map = new_spans
                 changed = True
 
+        # Pass C (inside round): strip invisible/Cc spoof chars and NFKD Mn combining
+        # marks so HTML-encoded ZWSP smuggled inside another entity (e.g.
+        # `&com&#x200b;mat;`) collapses before the next decode round.
+        strip_changed = False
+        step_chars: list[str] = []
+        step_spans: list[tuple[int, int]] = []
+        for ch, sp in zip(cur_text, span_map):
+            if _is_invisible_spoof_char(ch):
+                strip_changed = True
+                continue
+            if ch.isascii():
+                step_chars.append(ch)
+                step_spans.append(sp)
+                continue
+            decomp = unicodedata.normalize("NFKD", ch)
+            emitted = [
+                c for c in decomp
+                if not _is_invisible_spoof_char(c) and unicodedata.category(c) != "Mn"
+            ]
+            if len(emitted) != 1 or emitted[0] != ch:
+                strip_changed = True
+            for c in emitted:
+                step_chars.append(c)
+                step_spans.append(sp)
+        if strip_changed:
+            cur_text = "".join(step_chars)
+            span_map = step_spans
+            changed = True
+
         if not changed:
             break
 
-    # Final Pass C: NFKD decomposition + drop Mn combining marks & Cc/Cf/invisible spoof chars
-    final_chars: list[str] = []
-    final_spans: list[tuple[int, int]] = []
-    for ch, sp in zip(cur_text, span_map):
-        if _is_invisible_spoof_char(ch):
-            continue
-        if ch.isascii():
-            final_chars.append(ch)
-            final_spans.append(sp)
-            continue
-        decomp = unicodedata.normalize("NFKD", ch)
-        for c in decomp:
-            if _is_invisible_spoof_char(c) or unicodedata.category(c) == "Mn":
-                continue
-            final_chars.append(c)
-            final_spans.append(sp)
-    return "".join(final_chars), final_spans
+    return cur_text, span_map
 
 
 def _fold_unicode_digits(text: str) -> str:
@@ -1649,7 +1682,7 @@ def _redact_value(
         return _redact_text(
             value,
             requester=requester,
-            known_refs=known_refs,
+            known_refs=() if key_name in _SCHEMA_ENUM_KEYS else known_refs,
             counts=counts,
         )
 
@@ -1818,7 +1851,9 @@ def _is_verified_own_appeal(
     if tier is not None and tier not in VERIFIED_REPORT_TIERS:
         return False
     concerns = appeal_row.get("concerns")
-    is_uncovered = isinstance(concerns, dict) and "uncovered_claim" in concerns
+    is_uncovered = isinstance(concerns, dict) and (
+        "uncovered_claim" in concerns or concerns.get("kind") == "uncovered_claim"
+    )
     if is_uncovered and tier not in VERIFIED_REPORT_TIERS:
         return False
     if require_explicit_verification:
@@ -2238,6 +2273,31 @@ def _detect_surviving_third_party_kinds(
     return sorted(kinds)
 
 
+def _is_admitted_page_subject(
+    payload: dict,
+    *,
+    own_report_ids: set[str] | frozenset[str] = frozenset(),
+    own_appeal_ids: set[str] | frozenset[str] = frozenset(),
+    own_task_ids: set[str] | frozenset[str] = frozenset(),
+    third_party_entity_ids: set[str] | frozenset[str] = frozenset(),
+) -> bool:
+    """Positive allowlist for `page.*` subject ownership (fail-closed on unknown
+    `subject_kind` values and third-party subjects)."""
+    sk = payload.get("subject_kind")
+    sid = payload.get("subject_id")
+    if sk == "restore_reach_high_need" or payload.get("class") == "high_need_unreached":
+        return isinstance(sid, str) and sid in own_task_ids
+    if sk == "appeal_unanswered":
+        return isinstance(sid, str) and sid in own_appeal_ids
+    if sk in _CARD_LEVEL_PAGE_SUBJECT_KINDS:
+        if isinstance(sid, str) and sid in third_party_entity_ids:
+            return False
+        if "report_ref" in payload and payload.get("report_ref") not in own_report_ids:
+            return False
+        return True
+    return False
+
+
 def _is_third_party_timeline_event(
     event: dict,
     requester: RequesterIdentity,
@@ -2245,8 +2305,10 @@ def _is_third_party_timeline_event(
     own_report_ids: set[str] | frozenset[str] = frozenset(),
     own_appeal_ids: set[str] | frozenset[str] = frozenset(),
     own_delivery_ids: set[str] | frozenset[str] = frozenset(),
+    third_party_delivery_ids: set[str] | frozenset[str] = frozenset(),
     own_task_ids: set[str] | frozenset[str] = frozenset(),
     own_ask_ids: set[str] | frozenset[str] = frozenset(),
+    own_page_ids: set[str] | frozenset[str] = frozenset(),
     third_party_page_ids: set[str] | frozenset[str] = frozenset(),
     third_party_entity_ids: set[str] | frozenset[str] = frozenset(),
 ) -> bool:
@@ -2291,12 +2353,28 @@ def _is_third_party_timeline_event(
         if not isinstance(payload, dict):
             return True
         did = payload.get("delivery_id")
-        if isinstance(did, str) and did in own_delivery_ids:
-            return False
-        for key in ("recipient_ref", "member_ref", "person_ref", "endpoint"):
-            val = payload.get(key)
-            if isinstance(val, str) and requester.matches(val):
+        if isinstance(did, str) and did:
+            if did in third_party_delivery_ids:
+                return True
+            if did in own_delivery_ids:
                 return False
+            if own_delivery_ids or third_party_delivery_ids:
+                return True
+        # Person-handle keys take strict precedence over reassigned endpoints:
+        # if member_ref / recipient_ref / person_ref is present and third-party,
+        # NEVER fall through to `endpoint`.
+        person_keys_present = False
+        for key in ("recipient_ref", "member_ref", "person_ref"):
+            val = payload.get(key)
+            if isinstance(val, str) and val:
+                person_keys_present = True
+                if requester.matches(val):
+                    return False
+        if person_keys_present:
+            return True
+        ep = payload.get("endpoint")
+        if isinstance(ep, str) and requester.matches(ep):
+            return False
         return True
 
     if literal in _REPORT_SCOPED_LITERALS:
@@ -2331,23 +2409,17 @@ def _is_third_party_timeline_event(
         if isinstance(pid, str) and pid in third_party_page_ids:
             return True
         sk = payload.get("subject_kind")
-        sid = payload.get("subject_id")
-        if sk == "restore_reach_high_need" or payload.get("class") == "high_need_unreached":
-            return not (isinstance(sid, str) and sid in own_task_ids)
-        if sk == "appeal_unanswered":
-            return not (isinstance(sid, str) and sid in own_appeal_ids)
-        if sk in ("record_request_unanswered", "record_request_flood", "fold_quarantine"):
-            return True
-        if sk in _CARD_LEVEL_PAGE_SUBJECT_KINDS:
-            if isinstance(sid, str) and sid in third_party_entity_ids:
-                return True
-            if "report_ref" in payload and payload.get("report_ref") not in own_report_ids:
-                return True
-            return False
-        if sk is None:
-            # page.delivery_attempted / page.manual_fallback_recorded carry page_id only
-            return not (isinstance(pid, str) and pid not in third_party_page_ids)
-        return True
+        if sk is not None or payload.get("class") == "high_need_unreached":
+            return not _is_admitted_page_subject(
+                payload,
+                own_report_ids=own_report_ids,
+                own_appeal_ids=own_appeal_ids,
+                own_task_ids=own_task_ids,
+                third_party_entity_ids=third_party_entity_ids,
+            )
+        # Follow-up page.delivery_attempted / page.manual_fallback_recorded carry
+        # page_id only: fail CLOSED unless page_id is positively proven admitted.
+        return not (isinstance(pid, str) and pid in own_page_ids and pid not in third_party_page_ids)
 
     if literal in _VERIFICATION_ASK_LITERALS:
         if not isinstance(payload, dict):
@@ -2375,7 +2447,9 @@ def verify_bundle_clean(
     known_third_party_refs: Iterable[str] = (),
     own_task_ids: Iterable[str] = (),
     own_ask_ids: Iterable[str] = (),
+    own_page_ids: Iterable[str] = (),
     third_party_page_ids: Iterable[str] = (),
+    third_party_delivery_ids: Iterable[str] = (),
 ) -> None:
     """Fail-closed post-redaction verifier over the entire handover bundle.
 
@@ -2455,10 +2529,12 @@ def verify_bundle_clean(
         if isinstance(aid, str) and aid:
             own_appeal_ids.add(aid)
 
-    # Harvest own appeal_ids, own_task_ids, own_ask_ids from verified own unredacted timeline entries
+    # Harvest own appeal_ids, own_task_ids, own_ask_ids, own_page_ids from verified own unredacted timeline entries
     effective_own_task_ids: set[str] = {t for t in own_task_ids if isinstance(t, str) and t}
     effective_own_ask_ids: set[str] = {a for a in own_ask_ids if isinstance(a, str) and a}
+    effective_own_page_ids: set[str] = {p for p in own_page_ids if isinstance(p, str) and p}
     effective_tp_page_ids: set[str] = {p for p in third_party_page_ids if isinstance(p, str) and p}
+    effective_tp_delivery_ids: set[str] = {d for d in third_party_delivery_ids if isinstance(d, str) and d}
     for event in bundle.get("timeline", ()):
         if not isinstance(event, dict) or event.get("third_party_event_redacted") is True:
             continue
@@ -2476,6 +2552,28 @@ def verify_bundle_clean(
             if effective_requester.matches(event.get("actor_ref")) and isinstance(payload, dict):
                 if isinstance(payload.get("ask_id"), str):
                     effective_own_ask_ids.add(payload["ask_id"])
+
+    # Second pass: admit page_ids ONLY from unredacted page.* events whose subject is positively admitted
+    for event in bundle.get("timeline", ()):
+        if not isinstance(event, dict) or event.get("third_party_event_redacted") is True:
+            continue
+        lit = event.get("literal")
+        payload = event.get("payload")
+        if isinstance(lit, str) and lit.startswith("page.") and isinstance(payload, dict):
+            pid = payload.get("page_id")
+            if isinstance(pid, str) and pid and (
+                payload.get("subject_kind") is not None or payload.get("class") == "high_need_unreached"
+            ):
+                if _is_admitted_page_subject(
+                    payload,
+                    own_report_ids=own_report_ids,
+                    own_appeal_ids=own_appeal_ids,
+                    own_task_ids=effective_own_task_ids,
+                ):
+                    effective_own_page_ids.add(pid)
+                else:
+                    effective_tp_page_ids.add(pid)
+    effective_own_page_ids -= effective_tp_page_ids
 
     for idx, event in enumerate(bundle.get("timeline", ())):
         if not isinstance(event, dict):
@@ -2526,8 +2624,10 @@ def verify_bundle_clean(
             own_report_ids=own_report_ids,
             own_appeal_ids=own_appeal_ids,
             own_delivery_ids=own_delivery_ids,
+            third_party_delivery_ids=effective_tp_delivery_ids,
             own_task_ids=effective_own_task_ids,
             own_ask_ids=effective_own_ask_ids,
+            own_page_ids=effective_own_page_ids,
             third_party_page_ids=effective_tp_page_ids,
         ):
             raise RedactionVerificationError(
@@ -2615,6 +2715,15 @@ def verify_bundle_clean(
                         kinds=("third_party_person_field",),
                         path=f"{path}{seg}",
                     )
+                if k in _SCHEMA_ENUM_KEYS and isinstance(v, str):
+                    # Fixed schema enum slots: still reject any smuggled PII,
+                    # skip only known_refs so hostile member_ref enum collisions cannot DoS.
+                    enum_hits = _detect_surviving_third_party_kinds(
+                        v, requester=effective_requester, known_refs=()
+                    )
+                    if enum_hits:
+                        raise RedactionVerificationError(kinds=enum_hits, path=f"{path}{seg}")
+                    continue
                 _walk(v, f"{path}{seg}", depth + 1)
             return
         raise RedactionVerificationError(kinds=("unsupported_value_type",), path=path)
@@ -2655,18 +2764,26 @@ def redact_subject_access_bundle(
         withheld_cards=withheld_cards,
     )
 
-    # Identify requester's own non-withheld delivery_ids, appeal_ids, task_ids, ask_ids up front
+    # Identify requester's own non-withheld delivery_ids, third_party_delivery_ids,
+    # appeal_ids, task_ids, ask_ids, and page_ids up front
     own_delivery_ids: set[str] = set()
+    third_party_delivery_ids: set[str] = set()
     for section in ("notices", "deliveries"):
         for item in raw_bundle.get(section, ()):
             if not isinstance(item, dict):
                 continue
-            if item.get("card_id") in withheld_cards or item.get("_bitemporal_third_party") is True:
+            did = item.get("delivery_id")
+            if item.get("card_id") in withheld_cards:
+                if isinstance(did, str) and did:
+                    third_party_delivery_ids.add(did)
                 continue
-            if effective_requester.matches(item.get("recipient_ref")):
-                did = item.get("delivery_id")
+            if item.get("_bitemporal_third_party") is not True and effective_requester.matches(item.get("recipient_ref")):
                 if isinstance(did, str) and did:
                     own_delivery_ids.add(did)
+            else:
+                if isinstance(did, str) and did:
+                    third_party_delivery_ids.add(did)
+    third_party_delivery_ids -= own_delivery_ids
 
     # Detect unverified appeal.opened events before admitting appeals
     unverified_appeal_ids: set[str] = set()
@@ -2751,20 +2868,25 @@ def redact_subject_access_bundle(
                 if isinstance(ask_id, str) and ask_id:
                     own_ask_ids.add(ask_id)
 
+    # Positive allowlist for page ownership: ANY unknown or third-party subject_kind
+    # enters third_party_page_ids and is excluded from own_page_ids (fail-closed).
+    own_page_ids: set[str] = set()
     third_party_page_ids: set[str] = set()
     for page_row in raw_bundle.get("pages", ()):
         if not isinstance(page_row, dict):
             continue
         pid = page_row.get("page_id")
-        sk = page_row.get("subject_kind")
-        sid = page_row.get("subject_id")
         if not isinstance(pid, str) or not pid:
             continue
-        if sk == "restore_reach_high_need" and sid not in own_task_ids:
-            third_party_page_ids.add(pid)
-        elif sk == "appeal_unanswered" and sid not in own_appeal_ids:
-            third_party_page_ids.add(pid)
-        elif sk in ("record_request_unanswered", "record_request_flood", "fold_quarantine"):
+        if _is_admitted_page_subject(
+            page_row,
+            own_report_ids=own_report_ids,
+            own_appeal_ids=own_appeal_ids,
+            own_task_ids=own_task_ids,
+            third_party_entity_ids=third_party_entity_ids,
+        ):
+            own_page_ids.add(pid)
+        else:
             third_party_page_ids.add(pid)
     for event in raw_bundle.get("timeline", ()):
         if not isinstance(event, dict):
@@ -2773,15 +2895,20 @@ def redact_subject_access_bundle(
         payload = event.get("payload")
         if isinstance(lit, str) and lit.startswith("page.") and isinstance(payload, dict):
             pid = payload.get("page_id")
-            sk = payload.get("subject_kind")
-            sid = payload.get("subject_id")
-            if isinstance(pid, str) and pid:
-                if (sk == "restore_reach_high_need" or payload.get("class") == "high_need_unreached") and sid not in own_task_ids:
+            if isinstance(pid, str) and pid and (
+                payload.get("subject_kind") is not None or payload.get("class") == "high_need_unreached"
+            ):
+                if _is_admitted_page_subject(
+                    payload,
+                    own_report_ids=own_report_ids,
+                    own_appeal_ids=own_appeal_ids,
+                    own_task_ids=own_task_ids,
+                    third_party_entity_ids=third_party_entity_ids,
+                ):
+                    own_page_ids.add(pid)
+                else:
                     third_party_page_ids.add(pid)
-                elif sk == "appeal_unanswered" and sid not in own_appeal_ids:
-                    third_party_page_ids.add(pid)
-                elif sk in ("record_request_unanswered", "record_request_flood", "fold_quarantine"):
-                    third_party_page_ids.add(pid)
+    own_page_ids -= third_party_page_ids
 
     discovered = _harvest_third_party_refs(
         raw_bundle,
@@ -2924,8 +3051,10 @@ def redact_subject_access_bundle(
             own_report_ids=own_report_ids,
             own_appeal_ids=own_appeal_ids,
             own_delivery_ids=own_delivery_ids,
+            third_party_delivery_ids=third_party_delivery_ids,
             own_task_ids=own_task_ids,
             own_ask_ids=own_ask_ids,
+            own_page_ids=own_page_ids,
             third_party_page_ids=third_party_page_ids,
             third_party_entity_ids=third_party_entity_ids,
         ):
@@ -2992,7 +3121,9 @@ def redact_subject_access_bundle(
         known_third_party_refs=all_third_party,
         own_task_ids=own_task_ids,
         own_ask_ids=own_ask_ids,
+        own_page_ids=own_page_ids,
         third_party_page_ids=third_party_page_ids,
+        third_party_delivery_ids=third_party_delivery_ids,
     )
     return out
 
@@ -4061,15 +4192,31 @@ def assemble_member_record_from_db(
             "card_id": str(cid) if cid is not None else None,
         })
 
+    # Precompute authoritative report lookup by report_id and by (card_id, canonical actor)
+    # so delayed-fold `report.received` events (even with `provenance={}` and no `report_id`
+    # in payload) inherit exact `spine.reports.received_at` bitemporal ownership rather than
+    # the fold's later `events.recorded_at`.
+    report_received_at_by_id: dict[str, datetime] = {}
+    reports_by_card_and_actor: dict[tuple[str, str], list[str]] = {}
+    for rep_id, cid, rep_ref, _ch, _tier, _shield, _txt, _occ, r_at, _prov in all_reports:
+        rid_s = str(rep_id)
+        cid_s = str(cid)
+        report_received_at_by_id[rid_s] = r_at
+        canon_ref = _try_canonical_identity(rep_ref) if isinstance(rep_ref, str) else None
+        if canon_ref is not None:
+            reports_by_card_and_actor.setdefault((cid_s, canon_ref), []).append(rid_s)
+        reports_by_card_and_actor.setdefault((cid_s, f"handle:reporter-of:{rid_s}"), []).append(rid_s)
+
     timeline_out = []
     for (
         seq, ev_id, cid, literal, actor_type, actor_ref,
         payload, row_hash_hex, prev_hash_hex, rec_at,
     ) in timeline_rows:
+        cid_s = str(cid) if cid is not None else None
         ev_dict: dict[str, Any] = {
             "seq": int(seq),
             "event_id": str(ev_id),
-            "card_id": str(cid) if cid is not None else None,
+            "card_id": cid_s,
             "literal": literal,
             "actor_type": actor_type,
             "actor_ref": actor_ref,
@@ -4079,22 +4226,81 @@ def assemble_member_record_from_db(
             "recorded_at": rec_at.isoformat(),
         }
         if literal == "report.received":
-            ev_ts = rec_at
-            if isinstance(payload, dict):
-                prov_t = _parse_iso_datetime(
-                    payload.get("provenance", {}).get("time")
-                    if isinstance(payload.get("provenance"), dict)
-                    else None
+            pl_rid = payload.get("report_id") if isinstance(payload, dict) else None
+            if isinstance(pl_rid, str) and pl_rid in report_received_at_by_id:
+                if pl_rid not in own_verified_report_ids:
+                    ev_dict["_bitemporal_third_party"] = True
+            else:
+                canon_actor = _try_canonical_identity(actor_ref) if isinstance(actor_ref, str) else None
+                matched_rids = (
+                    reports_by_card_and_actor.get((cid_s, canon_actor), [])
+                    if cid_s is not None and canon_actor is not None
+                    else []
                 )
-                if prov_t is not None:
-                    ev_ts = prov_t
-            if not _endpoint_matches_requester_at(
-                actor_ref, ev_ts, effective_requester, contact_index
-            ):
-                ev_dict["_bitemporal_third_party"] = True
+                if matched_rids and all(r in own_verified_report_ids for r in matched_rids):
+                    pass  # Authoritatively owned own report (even if folded after contact supersession)
+                elif matched_rids and not any(r in own_verified_report_ids for r in matched_rids):
+                    ev_dict["_bitemporal_third_party"] = True
+                else:
+                    prov_t = _parse_iso_datetime(
+                        payload.get("provenance", {}).get("time")
+                        if isinstance(payload, dict) and isinstance(payload.get("provenance"), dict)
+                        else None
+                    )
+                    if prov_t is not None:
+                        if not _endpoint_matches_requester_at(
+                            actor_ref, prov_t, effective_requester, contact_index
+                        ):
+                            ev_dict["_bitemporal_third_party"] = True
+                    elif matched_rids:
+                        # Mixed own + third-party reports for the same (card_id, actor)
+                        # with neither report_id nor provenance.time — fail closed so a
+                        # delayed-fold third-party report can never leak.
+                        ev_dict["_bitemporal_third_party"] = True
+                    elif not _endpoint_matches_requester_at(
+                        actor_ref, rec_at, effective_requester, contact_index
+                    ):
+                        ev_dict["_bitemporal_third_party"] = True
         elif literal == "appeal.opened":
             aid = payload.get("appeal_id") if isinstance(payload, dict) else None
             if not (isinstance(aid, str) and aid in own_verified_appeal_ids):
+                ev_dict["_bitemporal_third_party"] = True
+        elif isinstance(literal, str) and literal.startswith("delivery."):
+            if not isinstance(payload, dict):
+                ev_dict["_bitemporal_third_party"] = True
+            else:
+                did = payload.get("delivery_id")
+                if not (isinstance(did, str) and did):
+                    nid = payload.get("notice_id")
+                    mref = payload.get("member_ref") or payload.get("recipient_ref")
+                    ch = payload.get("channel")
+                    if isinstance(nid, str) and isinstance(mref, str) and isinstance(ch, str):
+                        did = delivery_id_by_key.get((nid, mref, ch))
+                if isinstance(did, str) and did:
+                    if did not in own_verified_delivery_ids:
+                        ev_dict["_bitemporal_third_party"] = True
+                else:
+                    person_keys_present = False
+                    matched_own = False
+                    for key in ("recipient_ref", "member_ref", "person_ref"):
+                        val = payload.get(key)
+                        if isinstance(val, str) and val:
+                            person_keys_present = True
+                            if _endpoint_matches_requester_at(val, rec_at, effective_requester, contact_index):
+                                matched_own = True
+                    if person_keys_present:
+                        if not matched_own:
+                            ev_dict["_bitemporal_third_party"] = True
+                    else:
+                        ep = payload.get("endpoint")
+                        if not _endpoint_matches_requester_at(ep, rec_at, effective_requester, contact_index):
+                            ev_dict["_bitemporal_third_party"] = True
+        elif isinstance(literal, str) and literal.startswith("restore_reach."):
+            mref = payload.get("member_ref") if isinstance(payload, dict) else None
+            if not _endpoint_matches_requester_at(mref, rec_at, effective_requester, contact_index):
+                ev_dict["_bitemporal_third_party"] = True
+        elif literal in ("verification.confirmed", "verification.negative") and _is_member_authored_event(ev_dict):
+            if not _endpoint_matches_requester_at(actor_ref, rec_at, effective_requester, contact_index):
                 ev_dict["_bitemporal_third_party"] = True
         timeline_out.append(ev_dict)
 

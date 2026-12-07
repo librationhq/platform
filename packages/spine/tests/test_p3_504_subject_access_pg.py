@@ -1191,11 +1191,12 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
         email: str | None = None,
         phone: str | None = None,
         mirrored_at: datetime | None = None,
-    ) -> tuple[str, str]:
-        """Seed a live T1 member, contacts, and active session; return (session_token, primary_contact_id)."""
+        create_session: bool = True,
+    ) -> tuple[str | None, str]:
+        """Seed a live T1 member, contacts, and optional SMS session (0151 requires proof='code_sms')."""
         now_db = self._db_clock(self.owner)
         mir = mirrored_at or (now_db - timedelta(hours=2))
-        sess_tok = f"sess-{member_ref}-{secrets.token_hex(12)}"
+        sess_tok = f"sess-{member_ref}-{secrets.token_hex(12)}" if create_session else None
         primary_cid = str(uuid.uuid4())
         with self.owner.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
@@ -1212,7 +1213,6 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
                     "VALUES (%s, %s, %s, 'sms', %s, 'sis.seed', %s, %s)",
                     (primary_cid, T1, member_ref, phone, mir, mir),
                 )
-                sess_ch = "sms"
             else:
                 assert email is not None
                 cur.execute(
@@ -1221,7 +1221,6 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
                     "VALUES (%s, %s, %s, 'email', %s, 'sis.seed', %s, %s)",
                     (primary_cid, T1, member_ref, email, mir, mir),
                 )
-                sess_ch = "email"
             if phone is not None and email is not None:
                 cur.execute(
                     "INSERT INTO spine.member_contacts "
@@ -1229,21 +1228,22 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
                     "VALUES (%s, %s, 'email', %s, 'sis.seed', %s, %s)",
                     (T1, member_ref, email, mir, mir),
                 )
-            cur.execute(
-                "INSERT INTO spine.member_sign_ins "
-                "(tenant_id, kind, channel, token_hash, member_ref, contact_id, proof, started_at, ends_at) "
-                "VALUES (%s, 'session', %s, %s, %s, %s, %s, %s, %s)",
-                (
-                    T1,
-                    sess_ch,
-                    hashlib.sha256(sess_tok.encode("utf-8")).digest(),
-                    member_ref,
-                    primary_cid,
-                    "code_sms" if sess_ch == "sms" else "code_email",
-                    now_db - timedelta(hours=1),
-                    now_db + timedelta(days=60),
-                ),
-            )
+            if create_session:
+                assert phone is not None, "0151 member_sign_ins sessions require an SMS contact (proof='code_sms')"
+                assert sess_tok is not None
+                cur.execute(
+                    "INSERT INTO spine.member_sign_ins "
+                    "(tenant_id, kind, channel, token_hash, member_ref, contact_id, proof, started_at, ends_at) "
+                    "VALUES (%s, 'session', 'sms', %s, %s, %s, 'code_sms', %s, %s)",
+                    (
+                        T1,
+                        hashlib.sha256(sess_tok.encode("utf-8")).digest(),
+                        member_ref,
+                        primary_cid,
+                        now_db - timedelta(hours=1),
+                        now_db + timedelta(days=60),
+                    ),
+                )
         return sess_tok, primary_cid
 
     def test_07_r3_f1_export_card_non_linkability_across_two_cards_and_two_requests(self):
@@ -1497,7 +1497,8 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
                                            "_actor": {"type": "system_job", "ref": "worker.ride_back"}}),
                 ),
             )
-        fold_staging(self.owner, tenant_id=T1)
+        folded_f3 = fold_staging(self.owner, tenant_id=T1)
+        self.assertEqual(folded_f3["quarantined"], 0)
 
         tok, req_id = record_requests.file_request(app, tenant_id=T1, words="F3 timeline probe.", tripwire=False)
         record_requests.answer(app, tenant_id=T1, request_id=req_id, seat=SHIELD_SEAT, answer_class="not_proved")
@@ -1519,20 +1520,28 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
         app = self._app(T1)
         # Seed campus third parties whose member_refs collide with alice.jones@example.edu segments & delimiters
         for tp_ref in ("jones", "bob.smith", "sso:bob", "member-bob-r2"):
-            self._seed_isolated_member(member_ref=tp_ref, email=f"{tp_ref.replace(':', '.')}@example.edu")
+            self._seed_isolated_member(
+                member_ref=tp_ref,
+                email=f"{tp_ref.replace(':', '.')}@example.edu",
+                create_session=False,
+            )
         sess_aj, _ = self._seed_isolated_member(
             member_ref="member-alice-jones-504pg",
             email="alice.jones@example.edu",
             phone="+12015550154",
         )
-        # Runtime-assembled PG-legal Cc, Mn, HTML5, double-percent, paren-area, and 0-prefixed phone probes
+        # Runtime-assembled PG-legal Cc, Mn, HTML5 (leading-zero & ZWSP), double-percent, and intl phone probes
         cc_email = "b\x07ob@example.edu"
         cc_phone = "555" + "\x01" + "-0188"
         mn_email = "bo\u0301b@example.edu"
         html5_email = "bob&commat;example&period;edu"
+        html5_zwsp = "charlie&com&#x200b;mat;example.edu"
+        html5_lz = "&#00000043;" + "1" + "201" + "555" + "0188"
         semi_less = "bob&#x40example.edu"
         dbl_pct = "%252B" + "1" + "201" + "555" + "0188"
         uk_paren = "+" + "44" + " (020) " + "7946 " + "0188"
+        de_trunk = "+" + "49" + " (0)30 " + "79460188"
+        de_grouped = "+" + "49" + " 30 " + "79460188"
         uk_unsep = "07" + "700" + "900" + "188"
         prose = (
             "Reach alice.jones@example.edu please. "
@@ -1540,7 +1549,8 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
             "Witness was bob.smith. bob.smith: confirmed. folder/bob.smith "
             f"Account sso:bob. ref:reporter-of:{self.bob_report_id} "
             "Also member\u2013bob\u2013r2 and witness jones. "
-            f"Smuggled: {cc_email} {cc_phone} {mn_email} {html5_email} {semi_less} {dbl_pct} {uk_paren} {uk_unsep}."
+            f"Smuggled: {cc_email} {cc_phone} {mn_email} {html5_email} {html5_zwsp} "
+            f"{html5_lz} {semi_less} {dbl_pct} {uk_paren} {de_trunk} {de_grouped} {uk_unsep}."
         )
         with self.owner.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
@@ -1568,7 +1578,8 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
         self.assertIn("alice.jones@example.edu", out_text)
         for leaked in (
             self.bob_report_id, "bob.smith", "sso:bob", "member\u2013bob", "witness jones",
-            "commat", "&#x40", "%252b", "7946", "900188", "0188",
+            "commat", "charlie", "&#00000043", "&#x40", "%252b", "7946", "900188", "0188",
+            "+49", "(0)30",
         ):
             self.assertNotIn(leaked, out_text.lower())
 
@@ -1587,8 +1598,10 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
         a_ref = "member-f6-alice-504pg"
 
         # Seed Bob holding reassigned_phone at [t0, t_switch) and Alice holding old_email at [t0, t_switch)
-        self._seed_isolated_member(member_ref=b_ref, phone=reassigned_phone, mirrored_at=t0)
-        sess_a, _ = self._seed_isolated_member(member_ref=a_ref, email=old_email, mirrored_at=t0)
+        self._seed_isolated_member(member_ref=b_ref, phone=reassigned_phone, mirrored_at=t0, create_session=False)
+        self._seed_isolated_member(member_ref=a_ref, email=old_email, mirrored_at=t0, create_session=False)
+        sess_a = f"sess-{a_ref}-{secrets.token_hex(12)}"
+        alice_sms_cid = str(uuid.uuid4())
 
         with self.owner.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
@@ -1598,7 +1611,7 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
                 "INSERT INTO spine.reports "
                 "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
                 "intake_priority, content_text, received_at, provenance) "
-                "VALUES (%s, %s, 'sms', %s, 'authenticated_member', 'normal', "
+                "VALUES (%s, %s, 'member_sms', %s, 'authenticated_member', 'normal', "
                 "'BOB_REASSIGNED_PHONE_PRIOR_SECRET', %s, '{}'::jsonb)",
                 (T1, bob_card, reassigned_phone, t_early_rep),
             )
@@ -1612,6 +1625,45 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
                 "'ALICE_SUPERSEDED_EMAIL_HISTORY_PRESERVED', %s, '{}'::jsonb)",
                 (T1, alice_old_card, old_email, t_early_rep),
             )
+            # Shared card proving [P0-2] Parts A & B under live PG18:
+            # Bob filed on reassigned_phone & received a delivery on reassigned_phone at t_early_rep;
+            # Alice filed on old_email at t_early_rep; both events fold AFTER reassignment!
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'active') RETURNING card_id", (T1,))
+            shared_bitemp_card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.reports "
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                "intake_priority, content_text, received_at, provenance) "
+                "VALUES (%s, %s, 'member_sms', %s, 'authenticated_member', 'normal', "
+                "'BOB_SHARED_REASSIGNED_REPORT_SECRET', %s, '{}'::jsonb)",
+                (T1, shared_bitemp_card, reassigned_phone, t_early_rep),
+            )
+            cur.execute(
+                "INSERT INTO spine.reports "
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                "intake_priority, content_text, received_at, provenance) "
+                "VALUES (%s, %s, 'member_web', %s, 'authenticated_member', 'normal', "
+                "'ALICE_SHARED_SUPERSEDED_EMAIL_PRESERVED', %s, '{}'::jsonb)",
+                (T1, shared_bitemp_card, old_email, t_early_rep),
+            )
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
+                "VALUES (%s, %s, 0, 'served')",
+                (T1, shared_bitemp_card),
+            )
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, state, owner_ref) "
+                "VALUES (%s, %s, 0, 'draft', 'ops-lead') RETURNING notice_id",
+                (T1, shared_bitemp_card),
+            )
+            shared_notice = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.delivery_projections "
+                "(tenant_id, notice_id, recipient_ref, channel, state, endpoint, created_at) "
+                "VALUES (%s, %s, %s, 'sms', 'queued', %s, %s) RETURNING delivery_id",
+                (T1, shared_notice, b_ref, reassigned_phone, t_early_rep),
+            )
+            bob_shared_del = str(cur.fetchone()[0])
             # Supersede Bob's phone & Alice's old email at t_switch; assign phone & new email to Alice at t_new_contact
             cur.execute(
                 "UPDATE spine.member_contacts SET superseded_at = %s "
@@ -1625,12 +1677,58 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
             )
             cur.execute(
                 "INSERT INTO spine.member_contacts "
-                "(tenant_id, member_ref, channel, endpoint, source, as_of, mirrored_at) VALUES "
-                "(%s, %s, 'sms', %s, 'sis.seed', %s, %s), "
-                "(%s, %s, 'email', %s, 'sis.seed', %s, %s)",
-                (T1, a_ref, reassigned_phone, t_new_contact, t_new_contact,
-                 T1, a_ref, new_email, t_new_contact, t_new_contact),
+                "(contact_id, tenant_id, member_ref, channel, endpoint, source, as_of, mirrored_at) "
+                "VALUES (%s, %s, %s, 'sms', %s, 'sis.seed', %s, %s)",
+                (alice_sms_cid, T1, a_ref, reassigned_phone, t_new_contact, t_new_contact),
             )
+            cur.execute(
+                "INSERT INTO spine.member_contacts "
+                "(tenant_id, member_ref, channel, endpoint, source, as_of, mirrored_at) "
+                "VALUES (%s, %s, 'email', %s, 'sis.seed', %s, %s)",
+                (T1, a_ref, new_email, t_new_contact, t_new_contact),
+            )
+            cur.execute(
+                "INSERT INTO spine.member_sign_ins "
+                "(tenant_id, kind, channel, token_hash, member_ref, contact_id, proof, started_at, ends_at) "
+                "VALUES (%s, 'session', 'sms', %s, %s, %s, 'code_sms', %s, %s)",
+                (
+                    T1,
+                    hashlib.sha256(sess_a.encode("utf-8")).digest(),
+                    a_ref,
+                    alice_sms_cid,
+                    now_db - timedelta(hours=1),
+                    now_db + timedelta(days=60),
+                ),
+            )
+            # Delayed-fold shared-card timeline events sealed AFTER t_new_contact (recorded_at = now()):
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES "
+                "(%s, %s, 'delivery.endpoint_suppressed', %s::jsonb), "
+                "(%s, %s, 'report.received', %s::jsonb), "
+                "(%s, %s, 'report.received', %s::jsonb)",
+                (
+                    T1, shared_bitemp_card, json.dumps({
+                        "delivery_id": bob_shared_del,
+                        "endpoint": reassigned_phone,
+                        "why": "BOB_SHARED_REASSIGNED_DELIVERY_SECRET",
+                        "_actor": {"type": "system_job", "ref": "notify.send"},
+                    }),
+                    T1, shared_bitemp_card, json.dumps({
+                        "tier": "authenticated_member",
+                        "provenance": {},
+                        "note": "BOB_DELAYED_FOLD_EVENT_SECRET",
+                        "_actor": {"type": "human", "ref": reassigned_phone},
+                    }),
+                    T1, shared_bitemp_card, json.dumps({
+                        "tier": "authenticated_member",
+                        "provenance": {},
+                        "note": "ALICE_DELAYED_FOLD_EVENT_PRESERVED",
+                        "_actor": {"type": "human", "ref": old_email},
+                    }),
+                ),
+            )
+        folded_f6 = fold_staging(self.owner, tenant_id=T1)
+        self.assertEqual(folded_f6["quarantined"], 0)
 
         tok, req_id = record_requests.file_request(app, tenant_id=T1, words="F6 bitemporal probe.", tripwire=False)
         record_requests.answer(app, tenant_id=T1, request_id=req_id, seat=SHIELD_SEAT, answer_class="not_proved")
@@ -1640,10 +1738,26 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
             session_token=sess_a, request_token=tok,
         )
         out_json = json.dumps(res.bundle, sort_keys=True)
-        self.assertNotIn("BOB_REASSIGNED_PHONE_PRIOR_SECRET", out_json)
-        self.assertNotIn(bob_card, out_json)
+        for secret in (
+            "BOB_REASSIGNED_PHONE_PRIOR_SECRET",
+            bob_card,
+            "BOB_SHARED_REASSIGNED_REPORT_SECRET",
+            "BOB_SHARED_REASSIGNED_DELIVERY_SECRET",
+            bob_shared_del,
+            "BOB_DELAYED_FOLD_EVENT_SECRET",
+        ):
+            self.assertNotIn(secret, out_json)
         self.assertIn("ALICE_SUPERSEDED_EMAIL_HISTORY_PRESERVED", out_json)
-        self.assertEqual(len(res.bundle["reports"]), 1)
+        self.assertIn("ALICE_SHARED_SUPERSEDED_EMAIL_PRESERVED", out_json)
+        self.assertIn("ALICE_DELAYED_FOLD_EVENT_PRESERVED", out_json)
+        self.assertEqual(len(res.bundle["reports"]), 2)
+        unredacted_tl = [ev for ev in res.bundle["timeline"] if not ev.get("third_party_event_redacted")]
+        self.assertEqual(len(unredacted_tl), 1)
+        self.assertEqual(unredacted_tl[0]["payload"]["note"], "ALICE_DELAYED_FOLD_EVENT_PRESERVED")
+        redacted_tl = [ev for ev in res.bundle["timeline"] if ev.get("third_party_event_redacted")]
+        self.assertEqual(len(redacted_tl), 2)
+        for ev in redacted_tl:
+            self.assertEqual(ev["payload"], {})
 
     def test_12_r3_f8_real_notify_send_preserves_receipt_ref_and_gates_post_as_of_accept(self):
         app = self._app(T1)
@@ -1698,8 +1812,8 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
             )
             del_after = str(cur.fetchone()[0])
 
-        # Drive REAL notify/send.py delivery on del_before BEFORE fulfillment
-        t_send_1 = self._db_clock(app)
+        # Drive REAL notify/send.py delivery on del_before BEFORE fulfillment (0144: sending -> dispatched)
+        t_send_1 = self._db_clock(app) - timedelta(seconds=10)
         notify_send._move(
             app, tenant_id=T1, card_id=f8_card, delivery_id=del_before,
             expect="queued", to="sending", wire="fake", channel="sms",
@@ -1707,11 +1821,12 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
         )
         notify_send._move(
             app, tenant_id=T1, card_id=f8_card, delivery_id=del_before,
-            expect="sending", to="gateway_accepted",
+            expect="sending", to="dispatched",
             provider_ref="SM-fake-real-504-before", wire="fake", channel="sms",
-            send_clock=self._db_clock(app), notice_id=n_before,
+            send_clock=t_send_1 + timedelta(seconds=1), notice_id=n_before,
         )
-        fold_staging(self.owner, tenant_id=T1)
+        folded_f8_a = fold_staging(self.owner, tenant_id=T1)
+        self.assertEqual(folded_f8_a["quarantined"], 0)
 
         tok, req_id = record_requests.file_request(app, tenant_id=T1, words="F8 receipt_ref probe.", tripwire=False)
         record_requests.answer(app, tenant_id=T1, request_id=req_id, seat=SHIELD_SEAT, answer_class="not_proved")
@@ -1726,7 +1841,7 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
         self.assertIsNone(by_del[del_after]["receipt_ref"])
 
         # Now drive REAL notify/send.py accept on del_after AFTER t_fulfill!
-        t_send_2 = self._db_clock(app)
+        t_send_2 = max(self._db_clock(app), first.record.fulfilled_at + timedelta(seconds=5))
         notify_send._move(
             app, tenant_id=T1, card_id=f8_card, delivery_id=del_after,
             expect="queued", to="sending", wire="fake", channel="sms",
@@ -1734,17 +1849,19 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
         )
         notify_send._move(
             app, tenant_id=T1, card_id=f8_card, delivery_id=del_after,
-            expect="sending", to="gateway_accepted",
+            expect="sending", to="dispatched",
             provider_ref="SM-fake-real-504-after", wire="fake", channel="sms",
-            send_clock=self._db_clock(app), notice_id=n_after,
+            send_clock=t_send_2 + timedelta(seconds=1), notice_id=n_after,
         )
-        fold_staging(self.owner, tenant_id=T1)
+        folded_f8_b = fold_staging(self.owner, tenant_id=T1)
+        self.assertEqual(folded_f8_b["quarantined"], 0)
 
         # Replay MUST preserve del_before's receipt_ref, STILL withhold del_after's post-as_of receipt_ref,
         # and match bundle_sha256 byte-for-byte!
         replay = sa.fulfill_direct_subject_access(
             app, tenant_id=T1, request_id=req_id, fulfilled_by=DIRECT_ACTOR,
-            commitment_key=COMMITMENT_KEY, now=self._db_clock(app),
+            commitment_key=COMMITMENT_KEY,
+            now=max(self._db_clock(app), first.record.fulfilled_at + timedelta(seconds=10)),
             session_token=sess_a, request_token=tok,
         )
         self.assertTrue(replay.idempotent_replay)
