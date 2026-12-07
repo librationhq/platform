@@ -55,8 +55,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 from packages.spine.notify.twilio_shape import is_dialable_fictional_number  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
-#: Fixed clock for every fixture row in this module (never wall clock).
-NOW = datetime(2026, 12, 7, 9, 0, tzinfo=timezone.utc)
+#: Fixed clock in the past for every fixture row in this module (never wall clock).
+NOW = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
 
 #: Isolated non-fictional (`synthetic = false`) campus vs seeded fictional (`synthetic = true`) campus.
 REAL_TENANT = "00000000-0000-4000-8000-000000002322"
