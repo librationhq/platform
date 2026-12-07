@@ -1,10 +1,11 @@
 """Issue #2293: Unicode hyphens and dashes in tripwire lexicon matching (no database).
 
 Failure modes tested:
-- M1: Unicode hyphens/dashes (U+2010..U+2015, U+2212, plus NFKD U+FE58/U+FE63/U+FF0D)
-  break hyphenated lexicon stems ('self-harm', 'non-consensual'), causing
-  tripwire_hit -> False, intake.engages -> False, and damper.priority_of ->
-  'normal' (or 'lep_low_confidence') instead of 'tripwire_lexicon'.
+- M1: Unicode hyphens/dashes (all Unicode 16.0 Pd Dash_Punctuation code points,
+  U+00AD SOFT HYPHEN, and U+2212 MINUS SIGN) break hyphenated lexicon stems
+  ('self-harm', 'non-consensual'), causing tripwire_hit -> False,
+  intake.engages -> False, and damper.priority_of -> 'normal' (or
+  'lep_low_confidence') instead of 'tripwire_lexicon'.
 - M2: Normalizing dashes weakens _THREAT_PUNCT clause barriers (U+2014 em-dash,
   U+2013 en-dash) or turns ASCII '-' into a clause barrier in _threat_words().
 - M3: Dash normalization causes false positives on benign hyphenated words,
@@ -12,6 +13,7 @@ Failure modes tested:
 """
 import pathlib
 import sys
+import unicodedata
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -19,6 +21,11 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 from packages.spine.intake import damper, intake, tripwire  # noqa: E402
 
 _UNICODE_DASHES = (
+    ("\u00ad", "U+00AD SOFT HYPHEN"),
+    ("\u058a", "U+058A ARMENIAN HYPHEN"),
+    ("\u05be", "U+05BE HEBREW PUNCTUATION MAQAF"),
+    ("\u1400", "U+1400 CANADIAN SYLLABICS HYPHEN"),
+    ("\u1806", "U+1806 MONGOLIAN TODO SOFT HYPHEN"),
     ("\u2010", "U+2010 HYPHEN"),
     ("\u2011", "U+2011 NON-BREAKING HYPHEN"),
     ("\u2012", "U+2012 FIGURE DASH"),
@@ -26,9 +33,22 @@ _UNICODE_DASHES = (
     ("\u2014", "U+2014 EM DASH"),
     ("\u2015", "U+2015 HORIZONTAL BAR"),
     ("\u2212", "U+2212 MINUS SIGN"),
+    ("\u2e17", "U+2E17 DOUBLE OBLIQUE HYPHEN"),
+    ("\u2e1a", "U+2E1A HYPHEN WITH DIAERESIS"),
+    ("\u2e3a", "U+2E3A TWO-EM DASH"),
+    ("\u2e3b", "U+2E3B THREE-EM DASH"),
+    ("\u2e40", "U+2E40 DOUBLE HYPHEN"),
+    ("\u2e5d", "U+2E5D OBLIQUE HYPHEN"),
+    ("\u301c", "U+301C WAVE DASH"),
+    ("\u3030", "U+3030 WAVY DASH"),
+    ("\u30a0", "U+30A0 KATAKANA-HIRAGANA DOUBLE HYPHEN"),
+    ("\ufe31", "U+FE31 PRESENTATION FORM FOR VERTICAL EM DASH"),
+    ("\ufe32", "U+FE32 PRESENTATION FORM FOR VERTICAL EN DASH"),
     ("\ufe58", "U+FE58 SMALL EM DASH"),
     ("\ufe63", "U+FE63 SMALL HYPHEN-MINUS"),
     ("\uff0d", "U+FF0D FULLWIDTH HYPHEN-MINUS"),
+    ("\U00010d6e", "U+10D6E GARAY HYPHEN"),
+    ("\U00010ead", "U+10EAD YEZIDI HYPHENATION MARK"),
 )
 
 _ALL_DASHES = (("-", "U+002D HYPHEN-MINUS"),) + _UNICODE_DASHES
@@ -168,6 +188,33 @@ class TripwireUnicodeHyphensTest(unittest.TestCase):
         # Reserved-word rule stays untouched for dash-split forms.
         self.assertFalse(tripwire.reserved_word_hit("9\u20141\u20141"))
         self.assertFalse(tripwire.reserved_word_hit("S\u2013O\u2013S"))
+
+    def test_2293_every_unicode_pd_plus_soft_hyphen_and_minus_hits(self):
+        pd_chars = [
+            chr(cp)
+            for cp in range(sys.maxunicode + 1)
+            if unicodedata.category(chr(cp)) == "Pd"
+        ]
+        self.assertGreaterEqual(len(pd_chars), 27)
+        all_dash_chars = pd_chars + ["\u00ad", "\u2212"]
+        for ch in all_dash_chars:
+            label = f"U+{ord(ch):04X} {unicodedata.name(ch, 'UNKNOWN')}"
+            for stem, template in _HYPHENATED_CARRIERS.items():
+                body = template.format(term=stem.replace("-", ch))
+                with self.subTest(stem=stem, dash=label):
+                    self.assertTrue(
+                        tripwire.tripwire_hit(body),
+                        f"tripwire_hit missed {stem!r} with {label}",
+                    )
+                    self.assertTrue(
+                        intake.engages(body, "member_web"),
+                        f"intake.engages(member_web) missed {stem!r} with {label}",
+                    )
+                    self.assertEqual(
+                        damper.priority_of(body, source_channel="member_web"),
+                        "tripwire_lexicon",
+                        f"damper.priority_of dropped {stem!r} with {label}",
+                    )
 
 
 if __name__ == "__main__":
