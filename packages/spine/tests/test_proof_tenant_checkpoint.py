@@ -722,7 +722,8 @@ class TenantCheckpointRules(unittest.TestCase):
                 self.sql = sql
 
             def fetchall(self):
-                return [(k, f, t, r, "AAAA") for k, f, t, r in self.served]
+                tok = base64.b64encode(b"\x30" + b"\x00" * 63).decode("ascii")
+                return [(k, f, t, r, tok) for k, f, t, r in self.served]
 
         refused = "the chain no longer matches checkpoint {} over seq {}..{}, "
         for seed in range(6):
@@ -1202,18 +1203,14 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
                          newest))
             cur.execute("ALTER TABLE spine.checkpoints "
                         "ENABLE ALWAYS TRIGGER checkpoints_insert_only")
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
-                        (T_STRAY,))
-        # Drive `_terminal` directly so `#2306`'s chain-organ healing of an
-        # unverified head row does not mask `newest` before `_terminal` runs.
-        term = worker._terminal(self.conn, tenant_id=T_STRAY, sign=self.sign,
-                                trusted_ca_pem=self.ca)
+        out = worker.beat(self.conn, tenant_id=T_STRAY, sign=self.sign,
+                          trusted_ca_pem=self.ca)
         stray = (f"unverified: checkpoint {newest} [timestamp] over the "
                  f"tenant chain through seq {seq_to}")
-        self.assertEqual(term, {"resolved": 1, "returned": 0,
-                                "held": [],
-                                "unverified": [stray]})
+        self.assertEqual(out["errors"], {}, out)
+        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0,
+                                           "held": [],
+                                           "unverified": [stray]})
         self.assertEqual(self._base(T_STRAY, card), "resolved")
 
     def test_W10_the_console_route_serves_a_bundle_both_verifiers_pass(self):
@@ -1778,6 +1775,8 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
 
         def refusing(_query):
             raise ValueError(words)
+
+        refusing.pin = self.ca
 
         def rows():
             with self.conn.cursor() as cur:

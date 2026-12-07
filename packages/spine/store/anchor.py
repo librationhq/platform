@@ -31,7 +31,6 @@ import contextlib
 import hashlib
 import logging
 import os
-import re
 import subprocess
 import tempfile
 
@@ -44,10 +43,10 @@ log = logging.getLogger(__name__)
 #: hanging a worker forever.
 _TIMEOUT = 30
 
-#: OpenSSL `BIO_dump_indent` hex line inside `ts -reply -token_out -text`.
-_IMPRINT_HEX_LINE = re.compile(
-    r"^\s+[0-9a-fA-F]{4}\s+-\s+([0-9a-fA-F]{2}(?:[ -][0-9a-fA-F]{2})*)"
-)
+#: Minimum plausible DER RFC-3161 TimeStampResp size in bytes; used with the
+#: ASN.1 SEQUENCE tag (0x30) to reject obvious non-DER garbage before spawning
+#: an OpenSSL subprocess.
+_MIN_DER_TOKEN_BYTES = 64
 
 
 def checkpoint_digest(root_hash: bytes, seq_from: int, seq_to: int) -> bytes:
@@ -169,6 +168,14 @@ def local_tsa_signer(tsa_dir: str):
                 check=True, capture_output=True, timeout=_TIMEOUT, cwd=tsa_dir)
             with open(rpath, "rb") as f:
                 return f.read()
+
+    # Read `ca.crt` once at construction (same `.pin` contract as
+    # `worker.assemble_signer`) so every local-TSA caller carries the pinned CA
+    # without re-reading disk per call.
+    ca_path = os.path.join(tsa_dir, "ca.crt")
+    if os.path.isfile(ca_path):
+        with open(ca_path, "rb") as f:
+            sign.pin = f.read()
     return sign
 
 
@@ -272,7 +279,8 @@ def _pinned_ca_file(trusted_ca_pem: bytes | None):
 
 
 def _decode_token(tsa1_ref) -> tuple[bytes | None, str | None]:
-    """Strictly decode `tsa1_ref` as non-empty base64 (matching `verify._defect`)."""
+    """Strictly decode `tsa1_ref` as non-empty base64 (matching `verify._defect`)
+    and prefilter obvious non-DER payloads before spawning OpenSSL."""
     if tsa1_ref is None:
         return None, "[tsa1_ref] null"
     if not isinstance(tsa1_ref, str) or not tsa1_ref:
@@ -283,39 +291,9 @@ def _decode_token(tsa1_ref) -> tuple[bytes | None, str | None]:
         return None, "[tsa1_ref] not base64"
     if not token_der:
         return None, "[tsa1_ref] empty"
+    if len(token_der) < _MIN_DER_TOKEN_BYTES or token_der[0] != 0x30:
+        return None, "[tsa1_ref] not DER SEQUENCE"
     return token_der, None
-
-
-def _unpinned_token_refusal(token_der: bytes, digest: bytes) -> str | None:
-    """Structural and imprint check when a caller provides neither
-    `trusted_ca_pem` nor `sign.pin`: checks that `token_der` is an RFC-3161
-    TimeStampToken with `Hash Algorithm: sha256` whose imprint equals
-    `digest`. Full CA-chain verification requires `trusted_ca_pem`."""
-    with tempfile.TemporaryDirectory() as d:
-        tpath = os.path.join(d, "resp.tsr")
-        with open(tpath, "wb") as f:
-            f.write(token_der)
-        r = subprocess.run(
-            ["openssl", "ts", "-reply", "-in", tpath, "-token_out", "-text"],
-            capture_output=True, text=True, timeout=_TIMEOUT)
-    if r.returncode != 0:
-        return "not a valid RFC-3161 token"
-    head, sep, tail = r.stdout.partition("\nMessage data:\n")
-    if not sep or not head.endswith("\nHash Algorithm: sha256"):
-        return "imprint algorithm not sha256"
-    hex_parts = []
-    for line in tail.splitlines():
-        m = _IMPRINT_HEX_LINE.match(line)
-        if not m:
-            break
-        hex_parts.append(m.group(1).replace("-", " "))
-    try:
-        imprint = bytes.fromhex(" ".join(hex_parts))
-    except ValueError:
-        return "unreadable imprint"
-    if imprint != digest:
-        return "imprint digest mismatch"
-    return None
 
 
 def _verify_checkpoint_token(
@@ -323,13 +301,14 @@ def _verify_checkpoint_token(
     ca_path: str | None,
 ) -> str | None:
     """Return None iff `token_der` verifies over
-    `checkpoint_digest(root_hash, seq_from, seq_to)` against `ca_path` (or
-    passes structural+imprint checks when no CA pin was provided); else a
-    short refusal reason."""
+    `checkpoint_digest(root_hash, seq_from, seq_to)` against the pinned CA at
+    `ca_path`; else a short refusal reason. Fails closed if `ca_path` is None."""
+    if not ca_path:
+        raise ValueError(
+            "checkpoint verification requires a pinned CA (trusted_ca_pem or sign.pin)"
+        )
     digest = checkpoint_digest(root_hash, seq_from, seq_to)
-    if ca_path is not None:
-        return token_refusal(token_der, digest, ca_path)
-    return _unpinned_token_refusal(token_der, digest)
+    return token_refusal(token_der, digest, ca_path)
 
 
 def _row_syntax_check(seq_from, seq_to, root_hash, tsa1_ref):
@@ -584,6 +563,10 @@ def checkpoint_tenant(
         pin = getattr(sign, "pin", None)
         if isinstance(pin, (bytes, bytearray)):
             trusted_ca_pem = bytes(pin)
+    if not trusted_ca_pem:
+        raise ValueError(
+            "checkpoint_tenant requires trusted_ca_pem or sign.pin to verify checkpoints"
+        )
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT seq, row_hash, card_id FROM spine.events "

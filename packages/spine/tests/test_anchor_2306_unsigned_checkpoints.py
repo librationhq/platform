@@ -446,25 +446,49 @@ class Anchor2306ZeroDbContractTests(unittest.TestCase):
         self.assertIsNotNone(new_id)
         self.assertIsNone(checkpoint_tenant(conn, tenant_id=T_ZERO, sign=pinned_sign))
 
-    def test_unpinned_caller_ignores_null_garbage_and_wrong_digest_but_catches_genuine_conflict(self):
+    def test_local_tsa_signer_exposes_pin_and_rejects_corrupted_and_foreign_tokens(self):
+        # local_tsa_signer must expose `.pin` matching `ca.crt` so callers without
+        # explicit `trusted_ca_pem` still enforce full pinned-CA verification.
+        self.assertEqual(
+            getattr(self.sign, "pin", None),
+            pathlib.Path(self.trusted_dir, "ca.crt").read_bytes(),
+        )
+
         conn, events = self._conn_with_card_checkpoint()
         head_root = tenant_root([e["row_hash"] for e in events])
-        # Stray NULL / garbage / wrong-digest rows (bogus + matching head)
-        conn.add_checkpoint(T_ZERO, 1, 1, b"\x00" * 32, None)
-        conn.add_checkpoint(T_ZERO, 1, 1, b"\x00" * 32, "not-b64!!!")
-        conn.add_checkpoint(T_ZERO, 1, 2, head_root, None)
-        conn.add_checkpoint(T_ZERO, 1, 2, head_root, _sign_b64(self.sign, b"\xaa" * 32, 1, 2))
+        corrupted_head = bytearray(base64.b64decode(_sign_b64(self.sign, head_root, 1, 2)))
+        corrupted_head[-1] ^= 0x01
+        corrupted_bogus = bytearray(base64.b64decode(_sign_b64(self.sign, b"\x00" * 32, 1, 1)))
+        corrupted_bogus[-1] ^= 0x01
 
+        conn.add_checkpoint(T_ZERO, 1, 1, b"\x00" * 32, None)
+        conn.add_checkpoint(
+            T_ZERO, 1, 1, b"\x00" * 32,
+            base64.b64encode(bytes(corrupted_bogus)).decode("ascii"),
+        )
+        conn.add_checkpoint(
+            T_ZERO, 1, 1, b"\x00" * 32,
+            _sign_b64(self.foreign_sign, b"\x00" * 32, 1, 1),
+        )
+        conn.add_checkpoint(
+            T_ZERO, 1, 2, head_root,
+            base64.b64encode(bytes(corrupted_head)).decode("ascii"),
+        )
+        conn.add_checkpoint(
+            T_ZERO, 1, 2, head_root,
+            _sign_b64(self.foreign_sign, head_root, 1, 2),
+        )
+
+        # No explicit trusted_ca_pem: `self.sign.pin` must reject every corrupted
+        # and foreign-CA row and still sign a fresh valid head checkpoint.
         new_id = checkpoint_tenant(conn, tenant_id=T_ZERO, sign=self.sign)
         self.assertIsNotNone(new_id)
-        # Idle second call sees the real signed head and signs nothing.
         self.assertIsNone(checkpoint_tenant(conn, tenant_id=T_ZERO, sign=self.sign))
 
-        # Rewrite event seq 2 at rest: even unpinned, the real RFC-3161 token
-        # over the original digest catches the tamper and refuses with ValueError.
+        # Rewrite event seq 2 at rest: `self.sign.pin` catches the genuine conflict.
         tampered = list(events)
         e2 = dict(tampered[1])
-        e2["payload"] = {"subject": "tampered-unpinned"}
+        e2["payload"] = {"subject": "tampered-pinned"}
         e2["canonical_bytes"] = _canonical({
             "tenant_id": T_ZERO, "seq": 2, "card_id": None,
             "literal": e2["literal"],
@@ -479,6 +503,136 @@ class Anchor2306ZeroDbContractTests(unittest.TestCase):
             f"the chain no longer matches checkpoint {new_id} over seq 1..2, a row already signed",
         ):
             checkpoint_tenant(conn, tenant_id=T_ZERO, sign=self.sign)
+
+    def test_pinless_signer_without_trusted_ca_pem_fails_closed(self):
+        from packages.spine.store.anchor import _verify_checkpoint_token
+
+        def pinless_sign(query_der: bytes) -> bytes:
+            return self.sign(query_der)
+
+        conn, events = self._conn_with_card_checkpoint()
+        head_root = tenant_root([e["row_hash"] for e in events])
+        before = len(conn.checkpoints)
+
+        for bad_ca in (None, b""):
+            with self.subTest(trusted_ca_pem=bad_ca):
+                with self.assertRaisesRegex(
+                    ValueError,
+                    "checkpoint_tenant requires trusted_ca_pem or sign.pin",
+                ):
+                    checkpoint_tenant(
+                        conn, tenant_id=T_ZERO, sign=pinless_sign,
+                        trusted_ca_pem=bad_ca,
+                    )
+        self.assertEqual(len(conn.checkpoints), before)
+
+        with self.assertRaisesRegex(ValueError, "requires a pinned CA"):
+            _verify_checkpoint_token(b"\x30" + b"\x00" * 63, head_root, 1, 2, None)
+
+    def test_non_der_base64_prefilter_rejects_without_spawning_openssl(self):
+        from unittest.mock import patch
+
+        conn, events = self._conn_with_card_checkpoint()
+        head_root = tenant_root([e["row_hash"] for e in events])
+        non_der_cases = [
+            base64.b64encode(b"not-a-der-token").decode("ascii"),
+            base64.b64encode(b"\x00" * 128).decode("ascii"),
+            base64.b64encode(b"\x30" * 16).decode("ascii"),  # < 64 bytes
+        ]
+        for bad in non_der_cases:
+            conn.add_checkpoint(T_ZERO, 1, 1, b"\x00" * 32, bad)
+            conn.add_checkpoint(T_ZERO, 1, 2, head_root, bad)
+
+        with patch("packages.spine.store.anchor.token_refusal") as mock_verify:
+            with self.assertLogs("packages.spine.store.anchor", level="WARNING"):
+                new_id = checkpoint_tenant(
+                    conn, tenant_id=T_ZERO, sign=self.sign, trusted_ca_pem=self.ca_pem
+                )
+        self.assertIsNotNone(new_id)
+        mock_verify.assert_not_called()
+
+    def test_sibling_tampered_head_tenant_checkpoint_is_never_silenced_in_either_uuid_order(self):
+        """Both `verify_export` and the standalone CLI verifier must surface an
+        unverified sibling tenant checkpoint at the verified head `seq_to`,
+        whether the healed valid checkpoint's UUID sorts BEFORE or AFTER the
+        tampered row's UUID (Door 4481 A2 / #2306)."""
+        events = _make_chain(T_ZERO)
+        card_events = [e for e in events if e["card_id"] == CARD_A]
+        c_root = merkle_root([leaf_hash(e["row_hash"]) for e in card_events])
+        c_tok = _sign_b64(self.sign, c_root, 1, 1)
+        head_root = tenant_root([e["row_hash"] for e in events])
+        valid_tok = _sign_b64(self.sign, head_root, 1, 2)
+        bad_raw = bytearray(base64.b64decode(valid_tok))
+        bad_raw[-1] ^= 0x01
+        bad_tok = base64.b64encode(bytes(bad_raw)).decode("ascii")
+
+        def _enc_bundle(checkpoints):
+            return {
+                "format_version": FORMAT_VERSION,
+                "events": [
+                    {
+                        **e,
+                        "canonical_bytes": base64.b64encode(e["canonical_bytes"]).decode("ascii"),
+                        "prev_hash": (
+                            None if e["prev_hash"] is None
+                            else base64.b64encode(e["prev_hash"]).decode("ascii")
+                        ),
+                        "row_hash": base64.b64encode(e["row_hash"]).decode("ascii"),
+                    }
+                    for e in events
+                ],
+                "card_merkle": [{
+                    "card_id": CARD_A,
+                    "event_id": EVT_1,
+                    "leaf_hash": base64.b64encode(leaf_hash(events[0]["row_hash"])).decode("ascii"),
+                }],
+                "checkpoints": [
+                    {
+                        "checkpoint_id": cid,
+                        "seq_from": sf,
+                        "seq_to": st,
+                        "root_hash": base64.b64encode(rh).decode("ascii"),
+                        "tsa1_ref": tok,
+                    }
+                    for cid, sf, st, rh, tok in checkpoints
+                ],
+            }
+
+        uuid_low = "00000000-0000-4000-8000-000000230610"
+        uuid_mid = "00000000-0000-4000-8000-000000230650"
+        uuid_high = "00000000-0000-4000-8000-000000230690"
+        card_cp_id = "00000000-0000-4000-8000-000000230601"
+
+        with tempfile.TemporaryDirectory() as d:
+            for label, healed_id, tampered_id in (
+                ("healed_before_tampered", uuid_low, uuid_high),
+                ("tampered_before_healed", uuid_high, uuid_low),
+            ):
+                with self.subTest(order=label):
+                    bundle = _enc_bundle([
+                        (card_cp_id, 1, 1, c_root, c_tok),
+                        (tampered_id, 1, 2, head_root, bad_tok),
+                        (healed_id, 1, 2, head_root, valid_tok),
+                        # Second valid sibling must NOT emit a duplicate `anchored:` line.
+                        (uuid_mid, 1, 2, head_root, valid_tok),
+                    ])
+                    path = os.path.join(d, f"{label}.json")
+                    write_export(path, bundle)
+                    res = verify_export(read_export(path), trusted_ca_pem=self.ca_pem)
+                    rc, cli_out = _cli(path, self.ca_path)
+                    expected_unverified = (
+                        f"unverified: checkpoint {tampered_id} [timestamp] over "
+                        "the tenant chain through seq 2"
+                    )
+                    self.assertTrue(res.ok, res.detail)
+                    self.assertEqual(rc, 0, cli_out)
+                    for text in (res.detail, cli_out):
+                        self.assertIn(expected_unverified, text, f"{label}: {text}")
+                        anchored_lines = [
+                            ln for ln in text.splitlines()
+                            if ln.startswith("anchored: tenant chain seq 1..2 at ")
+                        ]
+                        self.assertEqual(len(anchored_lines), 1, f"{label}: {text}")
 
 
 class Anchor2306LivePostgresTests(unittest.TestCase):

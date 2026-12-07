@@ -1489,8 +1489,7 @@ def _record_request_clock(conn, *, tenant_id: str) -> dict:
     return record_requests.sweep(conn, tenant_id=tenant_id)
 
 
-def _seal(conn, *, tenant_id: str, sign,
-          trusted_ca_pem: bytes | None = None) -> dict:
+def _seal(conn, *, tenant_id: str, sign) -> dict:
     """Fold, then anchor. Folding always runs; anchoring runs only when a
     TSA signer is configured (`anchor.py`: which authority is trusted is a
     founder/config choice).
@@ -1562,8 +1561,7 @@ def _seal(conn, *, tenant_id: str, sign,
             checkpoint_card(conn, tenant_id=tenant_id, card_id=card_id,
                             sign=sign)
             report["anchored"] += 1
-        if checkpoint_tenant(conn, tenant_id=tenant_id, sign=sign,
-                             trusted_ca_pem=trusted_ca_pem):
+        if checkpoint_tenant(conn, tenant_id=tenant_id, sign=sign):
             report["tenant_anchored"] = 1
     except Exception as exc:  # noqa: BLE001 — what moved is still reported
         raise _Partial(report, f"ValueError: {exc}" if type(exc) is ValueError
@@ -1999,8 +1997,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     # the seals just staged, folded and anchored
     if resolved or returned or closed:
         try:
-            _seal(conn, tenant_id=tenant_id, sign=sign,
-                  trusted_ca_pem=trusted_ca_pem)
+            _seal(conn, tenant_id=tenant_id, sign=sign)
         except Exception as exc:  # noqa: BLE001 — the seals stand, and so
             # does their count; the chain organ retries what was refused
             raise _Partial(out, str(exc) if isinstance(exc, _Partial)
@@ -2208,8 +2205,7 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
           sms_adapter, "adapter (the SMS seam — no provider exists at T0)")
     organ("last_inch",
           lambda: _sweep(conn, tenant_id=tenant_id, now=now))
-    organ("chain", lambda: _seal(conn, tenant_id=tenant_id, sign=sign,
-                                 trusted_ca_pem=trusted_ca_pem))
+    organ("chain", lambda: _seal(conn, tenant_id=tenant_id, sign=sign))
     # ── organ 10: the terminal (D-7) ── RIGHT AFTER THE CHAIN, so the
     # tenant it exports is the one this beat just folded and anchored. Its
     # seam is BOTH halves of the proof: a signer to anchor with and the
