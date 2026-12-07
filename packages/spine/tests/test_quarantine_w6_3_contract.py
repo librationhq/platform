@@ -675,30 +675,37 @@ class QuarantineW63Contract(unittest.TestCase):
         self.assertEqual(q_params.get("seat_uuid_hex"),
                          [OP_UUID.replace("-", "").lower()])
         self.assertIn(r"\u001c-\u001f", q_sql)
-        self.assertIn(r"^(\{|urn:|uuid:)+", q_sql)
+        self.assertIn("pg_catalog.normalize(", q_sql)
+        self.assertIn("pg_catalog.casefold(", q_sql)
+        self.assertIn('pg_catalog."pg_unicode_fast"', q_sql)
+        self.assertIn("OPERATOR(pg_catalog.~)", q_sql)
         self.assertIn("payload'->'appeal'->>'appeal_id'", q_sql)
         self.assertIn("payload'->'subjects'->'card'", q_sql)
+        self.assertIn("payload'->'subjects'->'report'", q_sql)
+        self.assertIn("payload'->'subjects'->'appeal'", q_sql)
         self.assertIn("payload'->'emergency'->>'card_id'", q_sql)
         self.assertIn("payload'->'emergency'->>'report_id'", q_sql)
         self.assertIn("payload'->'provenance'->'contest'->>'appeal_id'", q_sql)
         self.assertIn("payload'->'provenance'->'contest'->>'report_id'", q_sql)
-        self.assertIn("replace(q.quarantine_id::text, '-', '')", q_sql)
+        self.assertIn("pg_catalog.replace(q.quarantine_id::text, '-', '')", q_sql)
 
-        # 6. `_LOCK_LINKED_CARDS_SQL` uses unified 29-ws + UUID normalizer
+        # 6. `_LOCK_LINKED_CARDS_SQL` uses unified 170-Cf + NFKC + casefold + 29-ws
         lock_sql = damper._LOCK_LINKED_CARDS_SQL
         self.assertIn(r"\u001c-\u001f", lock_sql)
-        self.assertIn(r"^(\{|urn:|uuid:)+", lock_sql)
-        self.assertIn("replace(%(qid_text)s::text, '-', '')", lock_sql)
+        self.assertIn("pg_catalog.normalize(", lock_sql)
+        self.assertIn("pg_catalog.casefold(", lock_sql)
+        self.assertIn("pg_catalog.replace(%(qid_text)s::text, '-', '')", lock_sql)
         self.assertIn("is_elevated", lock_sql)
 
-        # 7. `resolve_operator_refs` uses unified 29-ws regex
+        # 7. `resolve_operator_refs` uses unified 170-Cf + NFKC + casefold + 29-ws
         oconn = _RecordingConn(lambda sql, params: [])
         with oconn.cursor() as cur:
             resolve_operator_refs(cur, tenant_id=T1, operator_ref="dean-rivera")
         op_sql = oconn.executed[0][0]
         self.assertIn(r"\u001c-\u001f", op_sql)
+        self.assertIn("pg_catalog.casefold(", op_sql)
 
-        # 8. Zero `btrim(` calls anywhere in W6-3 SQL (replaced by regex + rtrim)
+        # 8. Zero `btrim(` calls anywhere in W6-3 SQL (replaced by regex)
         for name, sql in (
             ("quarantine_read._OPEN", q_sql),
             ("damper._LOCK_LINKED_CARDS_SQL", lock_sql),
@@ -774,7 +781,9 @@ class QuarantineW63Contract(unittest.TestCase):
             if "spine.current_tenant()" in low:
                 return [(T1,)]
             if "from spine.operators" in low:
-                return [("ops-lead", OTHER_UUID)]
+                if "ops-lead" in (params or {}).get("rs", []):
+                    return [("ops-lead", OTHER_UUID)]
+                return []
             if "pg_advisory_xact_lock" in low:
                 return [(None,)]
             if "from spine.staging_quarantine" in low:
@@ -857,7 +866,9 @@ class QuarantineW63Contract(unittest.TestCase):
             if "spine.current_tenant()" in low:
                 return [(T1,)]
             if "from spine.operators" in low:
-                return [("ops-lead", OTHER_UUID)]
+                if "ops-lead" in (params or {}).get("rs", []):
+                    return [("ops-lead", OTHER_UUID)]
+                return []
             if "pg_advisory_xact_lock" in low:
                 return [(None,)]
             if "from spine.staging_quarantine" in low:
@@ -1011,6 +1022,242 @@ class QuarantineW63Contract(unittest.TestCase):
             damper.drain_overflow(
                 conn_n, tenant_id=T1, source_channel="member_web", limit=5)
         self.assertEqual(normal_updates, [])
+
+    def test_pr2233_r1_all_8_cures_contract(self):
+        """PR #2233 Round-1 contract witnessing ALL 8 Side-Kick findings:
+        [P0-1] Unhashable list/dict source_channel & verification_tier never
+               raise TypeError before W6-3 or in _validate;
+        [P0-2] All 170 Unicode 16.0 Cf chars stripped globally + NFKC +
+               post-wrapper whitespace trim (`{ <uuid> }`, fullwidth, ZWSP,
+               BOM, SHY, ZWJ, RLO, LRI);
+        [P0-3] Unicode 16.0 casefold parity (`İ-seat` vs `i-seat`, `AΣ` vs `aς`);
+        [P0-4] Propagating `['  DEAN-RIVERA  ', 'dean-rivera']` never drops
+               exact `'dean-rivera'`;
+        [P1-1] `readmit_quarantined` passes `_drain=False` to `submit_report`;
+        [P1-2] Card-free `access.member_view` `payload.subjects.report` and
+               `payload.subjects.appeal` extracted in `_extract_quarantine_links`;
+        [P1-3] Overflowed `member_sms` readmit persists `source_quarantine_id`
+               and `drain_overflow()` backlinks `readmitted_card_id` onto Q1;
+        [P2-1] Braced-UUID `spine.operators.handle` canonicalized in
+               `resolve_operator_refs`."""
+        import json as _json
+        import unicodedata
+
+        # [P0-1] Unhashable list/dict source_channel -> LookupError (not TypeError)
+        qid = str(uuid.uuid4())
+        conn_unhash, writes_u = self._make_readmit_conn(
+            quarantine_row=(
+                {"source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+                 "payload": {"source_channel": ["member_web"],
+                             "verification_tier": {"k": "v"},
+                             "appeal": {"report_id": str(uuid.uuid4())}}},
+                FIXED_NOW, "queue row names no usable source_channel",
+                None, None),
+            linked_cards=[(CARD_ID, ["dean-rivera"], True)],
+            operator_rows=[("dean-rivera", OP_UUID)],
+        )
+        with self.assertRaises(LookupError):
+            readmit_quarantined(
+                conn_unhash, tenant_id=T1, quarantine_id=qid,
+                operator_ref="dean-rivera", reason="unhashable channel probe")
+        self.assertEqual(writes_u, [])
+        with self.assertRaises(ValueError):
+            damper._validate(
+                source_channel=["member_web"], verification_tier="unverified",
+                content_text="Fictional text.",
+                provenance={"source": "member_web", "chain": "direct"})
+        with self.assertRaises(ValueError):
+            damper._validate(
+                source_channel="member_web", verification_tier={"tier": "x"},
+                content_text="Fictional text.",
+                provenance={"source": "member_web", "chain": "direct"})
+
+        # [P0-2] All 170 Cf chars stripped globally + NFKC + spaced wrappers
+        cfs = [chr(i) for i in range(0x110000)
+               if unicodedata.category(chr(i)) == "Cf"]
+        self.assertEqual(len(cfs), 170)
+        for ch in cfs:
+            self.assertEqual(
+                damper._norm_ref(f"{ch}dean{ch}-rivera{ch}"), "dean-rivera",
+                f"Cf U+{ord(ch):04X} not stripped by _norm_ref")
+        for sample in (
+            "\u200bdean-rivera", "\ufeffdean-rivera", "dean\u200b-rivera",
+            "dean\u00ad-rivera", "dean\u200d-rivera", "\u202edean-rivera",
+            "\u2066dean-rivera", "ｄｅａｎ－ｒｉｖｅｒａ",
+        ):
+            self.assertEqual(damper._norm_ref(sample), "dean-rivera", sample)
+        for uuid_sample in (
+            f"{{ {OP_UUID} }}",
+            f"{{  urn:  uuid:  {OP_UUID}  }}",
+            f"\u200b{OP_UUID}\ufeff",
+            "".join(chr(ord(c) + 0xFEE0) if 0x21 <= ord(c) <= 0x7E else c
+                    for c in OP_UUID),
+        ):
+            self.assertEqual(damper._canonical_uuid(uuid_sample), OP_UUID,
+                             uuid_sample)
+
+        # [P0-3] Full Unicode 16.0 casefold parity
+        self.assertEqual(damper._norm_ref("AΣ"), damper._norm_ref("aς"))
+        self.assertNotEqual(damper._norm_ref("İ-seat"), damper._norm_ref("i-seat"))
+        self.assertEqual(damper._norm_ref("İ-seat"), "i\u0307-seat")
+
+        # [P0-4] Propagating ['  DEAN-RIVERA  ', 'dean-rivera'] keeps exact handle
+        def prop_handler(sql, params):
+            low = sql.lower()
+            if "from spine.operators" in low:
+                return [("dean-rivera", OP_UUID)]
+            return []
+
+        pconn = _RecordingConn(prop_handler)
+        with pconn.cursor() as cur:
+            expanded = damper._expand_propagated_refs(
+                cur, tenant_id=T1,
+                raw_refs=["  DEAN-RIVERA  ", "dean-rivera"])
+        self.assertIn("  DEAN-RIVERA  ", expanded)
+        self.assertIn("dean-rivera", expanded)
+        self.assertIn(OP_UUID, expanded)
+
+        # [P1-1] `readmit_quarantined` disables opportunistic drain (`_drain=False`)
+        captured_submit_kw: list[dict] = []
+
+        def fake_submit(conn, **kw):
+            captured_submit_kw.append(kw)
+            return {"disposition": "overflowed", "overflow_id": str(uuid.uuid4())}
+
+        def sms_handler(sql, params):
+            low = sql.lower()
+            if "spine.current_tenant()" in low:
+                return [(T1,)]
+            if "from spine.operators" in low:
+                if "ops-lead" in (params or {}).get("rs", []):
+                    return [("ops-lead", OTHER_UUID)]
+                return []
+            if "pg_advisory_xact_lock" in low:
+                return [(None,)]
+            if "from spine.staging_quarantine" in low:
+                if "staging_row->>'source'" in low and "for update" not in low:
+                    return [(INTAKE_SOURCE, "member_sms")]
+                return [(qid,
+                         {"source": INTAKE_SOURCE,
+                          "overflow_id": str(uuid.uuid4()),
+                          "payload": {
+                              "source_channel": "member_sms",
+                              "reporter_ref": "r-sms-contract@example.edu",
+                              "verification_tier": "unverified",
+                              "content_text": "Fictional SMS report.",
+                              "provenance": {"source": "member_sms",
+                                             "chain": "twilio",
+                                             "time": FIXED_NOW.isoformat()},
+                          }},
+                         FIXED_NOW, "undrainable intake_overflow row: ValueError",
+                         None, None)]
+            if "from spine.cards" in low:
+                return []
+            if low.strip().startswith("update spine.staging_quarantine"):
+                return [(FIXED_NOW,)]
+            return []
+
+        sconn = _RecordingConn(sms_handler, autocommit=True)
+        with mock.patch.object(damper, "submit_report", side_effect=fake_submit):
+            readmit_quarantined(
+                sconn, tenant_id=T1, quarantine_id=qid,
+                operator_ref="ops-lead", reason="p1-1 and p1-3 check")
+        self.assertEqual(len(captured_submit_kw), 1)
+        self.assertIs(captured_submit_kw[0].get("_drain"), False,
+                      "readmit_quarantined must pass _drain=False to submit_report")
+
+        # [P1-3] Overflowed unlinked SMS readmit persists source_quarantine_id
+        ovf_upds = [(s, p) for s, p in sconn.executed
+                    if s.lower().strip().startswith("update spine.intake_overflow")]
+        self.assertEqual(len(ovf_upds), 1,
+                         "unlinked overflowed SMS readmit must persist source_quarantine_id")
+        meta = _json.loads(ovf_upds[0][1][1])
+        self.assertEqual(meta["source_quarantine_id"], qid)
+
+        # Verify drain_overflow locks source_quarantine_id BEFORE cards and
+        # writes `readmitted_card_id` back onto Q1 without cutting its payload.
+        sms_ovf_id = str(uuid.uuid4())
+        sms_new_card = str(uuid.uuid4())
+        sms_new_rep = str(uuid.uuid4())
+        sms_claim = [
+            (sms_ovf_id,
+             {"source_channel": "member_sms",
+              "reporter_ref": "r-sms-contract@example.edu",
+              "verification_tier": "unverified",
+              "content_text": "Fictional SMS report.",
+              "provenance": {"source": "member_sms", "chain": "twilio",
+                             "time": FIXED_NOW.isoformat()},
+              damper._W6_3_SHIELD_KEY: {
+                  "implicated_refs": [],
+                  "any_elevated": False,
+                  "linked_card_ids": [CARD_ID],
+                  "source_quarantine_id": qid,
+              }},
+             "normal", FIXED_NOW),
+        ]
+
+        def sms_drain_handler(sql, params):
+            low = sql.lower()
+            if "from spine.intake_overflow" in low and "for update skip locked" in low:
+                return [sms_claim.pop(0)] if sms_claim else []
+            if "from spine.cards" in low and "for share" in low:
+                return []
+            if low.strip().startswith("update spine.intake_overflow"):
+                return [(sms_ovf_id,)]
+            return []
+
+        sdconn = _RecordingConn(sms_drain_handler, autocommit=True)
+        with mock.patch.object(
+            damper, "intake_report",
+            return_value={"card_id": sms_new_card, "report_id": sms_new_rep},
+        ):
+            damper.drain_overflow(
+                sdconn, tenant_id=T1, source_channel="member_sms", limit=5)
+        q_lock_idx = next(
+            i for i, (s, _) in enumerate(sdconn.executed)
+            if "from spine.staging_quarantine" in s.lower()
+            and "for update" in s.lower()
+        )
+        c_lock_idx = next(
+            i for i, (s, _) in enumerate(sdconn.executed)
+            if "from spine.cards" in s.lower()
+            and "for share" in s.lower()
+        )
+        self.assertLess(
+            q_lock_idx, c_lock_idx,
+            "drain_overflow must lock staging_quarantine FOR UPDATE before spine.cards FOR SHARE")
+        backlink_upds = [
+            (s, p) for s, p in sdconn.executed
+            if s.lower().strip().startswith("update spine.staging_quarantine")
+            and "readmitted_card_id" in s
+        ]
+        self.assertEqual(len(backlink_upds), 1)
+        self.assertEqual(backlink_upds[0][1], (sms_new_card, T1, qid))
+
+        # [P1-2] Card-free access.member_view subjects.report / subjects.appeal
+        rep_id = str(uuid.uuid4())
+        app_id = str(uuid.uuid4())
+        links = damper._extract_quarantine_links({
+            "card_id": None,
+            "literal": "access.member_view",
+            "payload": {"subjects": {"report": [rep_id], "appeal": [app_id]}},
+            "readmitted_card_id": CARD_ID,
+        })
+        self.assertIn(rep_id, links["report_ids"])
+        self.assertIn(app_id, links["appeal_ids"])
+        self.assertIn(CARD_ID, links["card_ids"])
+
+        # [P2-1] Braced-UUID handle in spine.operators canonicalized
+        def braced_op_handler(sql, params):
+            if "from spine.operators" in sql.lower():
+                return [("{" + OP_UUID.upper() + "}", OTHER_UUID)]
+            return []
+
+        bconn = _RecordingConn(braced_op_handler)
+        with bconn.cursor() as cur:
+            brefs = resolve_operator_refs(
+                cur, tenant_id=T1, operator_ref="{" + OP_UUID.upper() + "}")
+        self.assertIn(OP_UUID.lower(), brefs)
 
 
 if __name__ == "__main__":

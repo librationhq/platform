@@ -1286,6 +1286,377 @@ class QuarantineW63Live(unittest.TestCase):
                     queue_ids = {r[0] for r in cur.fetchall()}
         self.assertNotIn(c_new, queue_ids)
 
+    # ── 13 · PR #2233 ROUND-1 LIVE PG18 REGRESSIONS (ALL 8 FINDINGS) ─────
+    def test_pr2233_r1_unhashable_channel_cf_nfkc_casefold_and_subjects(self):
+        """Live PG18 + HTTP under `spine_app` witnessing:
+        - [P0-1] Array `source_channel` (`['member_web']`) dead-lettered by
+                 `sweep_unchanneled` returns flat 404 (never 500) to implicated
+                 `dean-rivera`;
+        - [P0-2] All 13 Cf/NFKC/spaced HTTP bypass vectors + Cf/NFKC
+                 `operator_ref` (including `\u200bdean-rivera`, fullwidth,
+                 `{ <uuid> }`, interior ZWSP/SHY/ZWJ/RLO/LRI) are blocked on
+                 both GET and POST /readmit;
+        - [P0-3] `İ-seat` vs `i-seat` and `AΣ` vs `aς` have 100% SQL/Python
+                 casefold parity;
+        - [P1-2] Card-free `access.member_view` rows with `subjects.report`
+                 and `subjects.appeal` are hidden on GET and 404 on POST."""
+        op_uuid = self._operator_uuid(IMPLICATED_SEAT)
+        fw = lambda s: "".join(
+            chr(ord(c) + 0xFEE0) if 0x21 <= ord(c) <= 0x7E else c for c in s)
+
+        # [P0-1] Array source_channel via real sweep_unchanneled
+        card_arr, rep_arr = self._seed_card(
+            implicated_refs=[IMPLICATED_SEAT], shield_level="elevated")
+        self._own(
+            "INSERT INTO spine.intake_overflow (tenant_id, payload, priority) "
+            "VALUES (%s, %s::jsonb, 'normal')",
+            T1, json.dumps({
+                "source_channel": ["member_web"],
+                "verification_tier": {"bad": True},
+                "content_text": "Fictional malformed array channel.",
+                "appeal": {"report_id": rep_arr},
+            }))
+        damper.sweep_unchanneled(self.app, tenant_id=T1, limit=5)
+        [(qid_arr,)] = self._own(
+            "SELECT quarantine_id::text FROM spine.staging_quarantine "
+            "WHERE tenant_id = %s AND reason = 'queue row names no usable source_channel' "
+            "ORDER BY created_at DESC LIMIT 1", T1)
+
+        # [P0-2] 13 Cf / NFKC / spaced HTTP bypasses
+        card_base, rep_base = self._seed_card(
+            implicated_refs=[IMPLICATED_SEAT], shield_level="elevated")
+        [(appeal_base,)] = self._own(
+            "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, concerns) "
+            "VALUES (%s, %s, 'r1-p12@example.edu', '{\"text\":\"contest\"}'::jsonb) "
+            "RETURNING appeal_id::text", T1, card_base)
+
+        imp_variants = {
+            "bom_imp": f"\ufeff{IMPLICATED_SEAT}",
+            "zwsp_mid_imp": "dean\u200b-rivera",
+            "shy_mid_imp": "dean\u00ad-rivera",
+            "zwj_mid_imp": "dean\u200d-rivera",
+            "rlo_imp": f"\u202e{IMPLICATED_SEAT}",
+            "lri_imp": f"\u2066{IMPLICATED_SEAT}",
+            "fullwidth_imp": fw(IMPLICATED_SEAT),
+            "zwsp_uuid_imp": f"\u200b{op_uuid}",
+            "fullwidth_uuid_imp": fw(op_uuid),
+            "spaced_brace_uuid_imp": f"{{ {op_uuid} }}",
+        }
+        r1_hidden: dict[str, str] = {"p0_1_array_channel": qid_arr}
+        for label, ref_val in imp_variants.items():
+            cid, _ = self._seed_card(
+                implicated_refs=[ref_val], shield_level="elevated")
+            r1_hidden[label] = self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": cid,
+                "literal": "report.received", "payload": {}})
+
+        for label, cid_val in (
+            ("bom_link_card_id", f"\ufeff{card_base}"),
+            ("zwsp_link_card_id", f"\u200b{card_base}"),
+            ("fullwidth_link_card_id", fw(card_base)),
+        ):
+            r1_hidden[label] = self._insert_quarantine({
+                "staging_id": str(uuid.uuid4()), "card_id": cid_val,
+                "literal": "report.received", "payload": {}})
+
+        # [P1-2] Card-free access.member_view subjects.report & subjects.appeal
+        r1_hidden["p1_2_subjects_report"] = self._insert_quarantine({
+            "staging_id": str(uuid.uuid4()), "card_id": None,
+            "literal": "access.member_view",
+            "payload": {"subjects": {"report": [rep_base]}}})
+        r1_hidden["p1_2_subjects_appeal"] = self._insert_quarantine({
+            "staging_id": str(uuid.uuid4()), "card_id": None,
+            "literal": "access.member_view",
+            "payload": {"subjects": {"appeal": [appeal_base]}}})
+
+        self._sign_in(IMPLICATED_SEAT)
+        r_get = self.client.get("/api/console/quarantine")
+        self.assertEqual(r_get.status_code, 200, r_get.text)
+        seen_imp = {q["quarantine_id"] for q in r_get.json()["quarantined"]}
+        for label, qid in r1_hidden.items():
+            self.assertNotIn(qid, seen_imp, f"{label} leaked on GET /quarantine")
+            r_post = self.client.post(
+                f"/api/console/quarantine/{qid}/readmit",
+                json={"reason": "pr2233 r1 probe"})
+            self.assertEqual(
+                r_post.status_code, 404,
+                f"{label}: expected 404, got {r_post.status_code} ({r_post.text})")
+            self.assertEqual(r_post.json(), {"detail": _FLAT_MISS_QUARANTINE})
+
+        # [P0-2] Direct library call with Cf/NFKC operator_ref against clean ASCII implicated_refs
+        qid_clean = self._insert_quarantine({
+            "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+            "payload": {
+                "source_channel": "member_web",
+                "reporter_ref": "cf-op@example.edu",
+                "verification_tier": "unverified",
+                "content_text": f"Fictional Cf operator test {uuid.uuid4().hex}.",
+                "provenance": {"source": "member_web", "chain": "direct"},
+                "appeal": {"report_id": rep_base},
+            }},
+            reason="undrainable intake_overflow row: ValueError")
+        for op_variant in (
+            f"\u200b{IMPLICATED_SEAT}", f"\ufeff{IMPLICATED_SEAT}",
+            "dean\u200b-rivera", fw(IMPLICATED_SEAT),
+        ):
+            seen_direct = {
+                q.quarantine_id
+                for q in read_quarantine(
+                    self.app, tenant_id=T1, operator_ref=op_variant).quarantined
+            }
+            self.assertNotIn(qid_clean, seen_direct, f"direct read leaked for {op_variant!r}")
+            with self.assertRaises(LookupError):
+                readmit_quarantined(
+                    self.app, tenant_id=T1, quarantine_id=qid_clean,
+                    operator_ref=op_variant, reason="cf operator_ref probe")
+
+        # [P0-3] Live PG18 casefold parity on `İ-seat` vs `i-seat` and `AΣ` vs `aς`
+        card_dot_i, _ = self._seed_card(
+            implicated_refs=["\u0130-seat"], shield_level="elevated")
+        qid_dot_i = self._insert_quarantine({
+            "staging_id": str(uuid.uuid4()), "card_id": card_dot_i,
+            "literal": "report.received", "payload": {}})
+        # `İ-seat` hides its own exact literal on BOTH read and readmit!
+        seen_self = {
+            q.quarantine_id
+            for q in read_quarantine(
+                self.app, tenant_id=T1, operator_ref="\u0130-seat").quarantined
+        }
+        self.assertNotIn(qid_dot_i, seen_self, "İ-seat leaked its own literal")
+        with self.assertRaises(LookupError):
+            readmit_quarantined(
+                self.app, tenant_id=T1, quarantine_id=qid_dot_i,
+                operator_ref="\u0130-seat", reason="dot-I self probe")
+        # Plain ASCII `i-seat` sees `İ-seat` consistently on BOTH read and readmit (no split-brain)
+        seen_ascii = {
+            q.quarantine_id
+            for q in read_quarantine(
+                self.app, tenant_id=T1, operator_ref="i-seat").quarantined
+        }
+        self.assertIn(qid_dot_i, seen_ascii)
+        with self.assertRaises(ValueError):
+            readmit_quarantined(
+                self.app, tenant_id=T1, quarantine_id=qid_dot_i,
+                operator_ref="i-seat", reason="ascii i-seat non-implicated")
+        # Greek sigma `AΣ` == `aς` under Unicode 16.0 casefold on BOTH read and readmit
+        card_sigma, _ = self._seed_card(
+            implicated_refs=["A\u03a3"], shield_level="elevated")
+        qid_sigma = self._insert_quarantine({
+            "staging_id": str(uuid.uuid4()), "card_id": card_sigma,
+            "literal": "report.received", "payload": {}})
+        seen_sigma = {
+            q.quarantine_id
+            for q in read_quarantine(
+                self.app, tenant_id=T1, operator_ref="a\u03c2").quarantined
+        }
+        self.assertNotIn(qid_sigma, seen_sigma)
+        with self.assertRaises(LookupError):
+            readmit_quarantined(
+                self.app, tenant_id=T1, quarantine_id=qid_sigma,
+                operator_ref="a\u03c2", reason="sigma casefold probe")
+
+    def test_pr2233_r1_propagation_keeps_exact_handle_and_sms_overflow_backlink(
+            self):
+        """Live PG18 under `spine_app` witnessing:
+        - [P0-4] `implicated_refs = ['  DEAN-RIVERA  ', 'dean-rivera']`
+                 propagated on BOTH `admitted` AND `overflow_drain` preserves
+                 exact `'dean-rivera'` so `console.queue` hides `C_new`;
+        - [P1-3] Unlinked `member_sms` row readmitted while saturated
+                 (`overflowed`) -> `drain_overflow()` mints `C_new` and
+                 backlinks `readmitted_card_id` onto `Q1` -> post-drain
+                 implication of `C_new` returns flat 404 (NEVER 409 naming
+                 `reconciled_by`) on `POST /api/console/quarantine/{Q1}/readmit`."""
+        # [P0-4] Both admitted and overflowed->drained preserve exact 'dean-rivera'
+        card_orig, rep_orig = self._seed_card(
+            implicated_refs=["  DEAN-RIVERA  ", IMPLICATED_SEAT],
+            shield_level="elevated")
+        for mode in ("admitted", "overflowed"):
+            with self.subTest(p0_4_mode=mode):
+                qid = self._insert_quarantine({
+                    "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+                    "payload": {
+                        "source_channel": "member_web",
+                        "reporter_ref": f"p04-{mode}@example.edu",
+                        "verification_tier": "unverified",
+                        "content_text": f"Fictional p04 {mode} {uuid.uuid4().hex}.",
+                        "provenance": {"source": "member_web", "chain": "direct"},
+                        "appeal": {"report_id": rep_orig},
+                    }},
+                    reason="undrainable intake_overflow row: ValueError")
+                self._sign_in(BYSTANDER_SEAT)
+                cap_val = 10_000 if mode == "admitted" else 0
+                with mock.patch.dict(damper.ADMISSION,
+                                     {"unverified_per_window": cap_val}):
+                    r = self.client.post(
+                        f"/api/console/quarantine/{qid}/readmit",
+                        json={"reason": f"p04 {mode}"})
+                self.assertEqual(r.status_code, 200, r.text)
+                body = r.json()
+                if mode == "admitted":
+                    c_new = body["card_id"]
+                else:
+                    drained = damper.drain_overflow(
+                        self.app, tenant_id=T1, source_channel="member_web",
+                        limit=20)
+                    c_new = [d["card_id"] for d in drained
+                             if d["overflow_id"] == body["overflow_id"]][0]
+                [(new_refs,)] = self._own(
+                    "SELECT implicated_refs FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s", T1, c_new)
+                self.assertIn(IMPLICATED_SEAT, new_refs or [],
+                              f"{mode}: exact handle dropped during propagation")
+                with psycopg.connect(db_util.DSN, autocommit=True) as rc:
+                    with rc.transaction():
+                        with rc.cursor() as cur:
+                            cur.execute(f"SET LOCAL ROLE {READER_ROLE}")
+                            cur.execute(
+                                "SELECT set_config('app.tenant_id', %s, true)",
+                                (T1,))
+                            cur.execute(
+                                "SELECT set_config('app.reader_seat', %s, true)",
+                                (IMPLICATED_SEAT,))
+                            cur.execute("SELECT card_id::text FROM console.queue")
+                            q_ids = {row[0] for row in cur.fetchall()}
+                self.assertNotIn(c_new, q_ids,
+                                 f"{mode}: C_new leaked into console.queue!")
+
+        # [P1-3] Unlinked member_sms overflowed readmit -> drain -> late implication -> 404
+        qid_sms = self._insert_quarantine({
+            "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+            "payload": {
+                "source_channel": "member_sms",
+                "reporter_ref": "r-sms-p13@example.edu",
+                "verification_tier": "unverified",
+                "content_text": f"Fictional SMS p13 {uuid.uuid4().hex}.",
+                "provenance": {"source": "member_sms", "chain": "twilio"},
+            }},
+            reason="undrainable intake_overflow row: ValueError")
+        self._sign_in(BYSTANDER_SEAT)
+        with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 0}):
+            r_sms = self.client.post(
+                f"/api/console/quarantine/{qid_sms}/readmit",
+                json={"reason": "sms saturated readmit"})
+        self.assertEqual(r_sms.status_code, 200, r_sms.text)
+        self.assertEqual(r_sms.json()["disposition"], "overflowed")
+        ovf_sms = r_sms.json()["overflow_id"]
+        drained_sms = damper.drain_overflow(
+            self.app, tenant_id=T1, source_channel="member_sms", limit=10)
+        c_sms = [d["card_id"] for d in drained_sms
+                 if d["overflow_id"] == ovf_sms][0]
+        # Post-drain implication of C_new
+        self._own(
+            "UPDATE spine.cards SET implicated_refs = %s::text[] "
+            "WHERE tenant_id = %s AND card_id = %s",
+            [IMPLICATED_SEAT], T1, c_sms)
+        self._sign_in(IMPLICATED_SEAT)
+        r_probe = self.client.post(
+            f"/api/console/quarantine/{qid_sms}/readmit",
+            json={"reason": "implicated post-drain SMS probe"})
+        self.assertEqual(
+            r_probe.status_code, 404,
+            f"P1-3 409 oracle: got {r_probe.status_code} ({r_probe.text})")
+        self.assertEqual(r_probe.json(), {"detail": _FLAT_MISS_QUARANTINE})
+
+    def test_pr2233_r1_cross_channel_concurrent_readmit_never_deadlocks(self):
+        """[P1-1] Live PG18 2-thread synchronized barrier under `spine_app`:
+        concurrent `member_web` readmit (holding C_high) vs `member_sms`
+        readmit (holding C_low) with pending `_w6_3_shield` overflow rows
+        referencing the opposite cards must NEVER hit `DeadlockDetected`
+        (`40P01`) because `readmit_quarantined` disables opportunistic drain."""
+        c1, r1 = self._seed_card(implicated_refs=None, shield_level="default")
+        c2, r2 = self._seed_card(implicated_refs=None, shield_level="default")
+        c_low, r_low, c_high, r_high = (
+            (c1, r1, c2, r2) if c1 < c2 else (c2, r2, c1, r1))
+
+        for i in range(4):
+            # Seed pending overflow rows referencing opposite cards
+            self._own(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, priority) "
+                "VALUES (%s, %s::jsonb, 'normal'), (%s, %s::jsonb, 'normal')",
+                T1, json.dumps({
+                    "source_channel": "member_web",
+                    "reporter_ref": f"xch-w-ovf-{i}@example.edu",
+                    "verification_tier": "unverified",
+                    "content_text": f"Fictional web ovf {i} {uuid.uuid4().hex}.",
+                    "provenance": {"source": "member_web", "chain": "direct"},
+                    damper._W6_3_SHIELD_KEY: {
+                        "implicated_refs": [], "any_elevated": False,
+                        "linked_card_ids": [c_low]},
+                }),
+                T1, json.dumps({
+                    "source_channel": "member_sms",
+                    "reporter_ref": "r-sms-xch-ovf@example.edu",
+                    "verification_tier": "unverified",
+                    "content_text": f"Fictional sms ovf {i} {uuid.uuid4().hex}.",
+                    "provenance": {"source": "member_sms", "chain": "twilio"},
+                    damper._W6_3_SHIELD_KEY: {
+                        "implicated_refs": [], "any_elevated": False,
+                        "linked_card_ids": [c_high]},
+                }))
+            q_web = self._insert_quarantine({
+                "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+                "payload": {
+                    "source_channel": "member_web",
+                    "reporter_ref": f"xch-w-{i}@example.edu",
+                    "verification_tier": "unverified",
+                    "content_text": f"Fictional web readmit {i} {uuid.uuid4().hex}.",
+                    "provenance": {"source": "member_web", "chain": "direct"},
+                    "appeal": {"report_id": r_high},
+                }},
+                reason="undrainable intake_overflow row: ValueError")
+            q_sms = self._insert_quarantine({
+                "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+                "payload": {
+                    "source_channel": "member_sms",
+                    "reporter_ref": "r-sms-xch-readmit@example.edu",
+                    "verification_tier": "unverified",
+                    "content_text": f"Fictional sms readmit {i} {uuid.uuid4().hex}.",
+                    "provenance": {"source": "member_sms", "chain": "twilio"},
+                    "appeal": {"report_id": r_low},
+                }},
+                reason="undrainable intake_overflow row: ValueError")
+
+            conn_w = psycopg.connect(self.app_dsn, autocommit=True)
+            conn_s = psycopg.connect(self.app_dsn, autocommit=True)
+            conn_w.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            conn_s.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            barrier = threading.Barrier(2)
+            errors: list[BaseException] = []
+
+            def run_w(_c=conn_w, _q=q_web):
+                try:
+                    barrier.wait(timeout=5.0)
+                    readmit_quarantined(
+                        _c, tenant_id=T1, quarantine_id=_q,
+                        operator_ref=BYSTANDER_SEAT, reason="xch web")
+                except BaseException as exc:
+                    errors.append(exc)
+
+            def run_s(_c=conn_s, _q=q_sms):
+                try:
+                    barrier.wait(timeout=5.0)
+                    readmit_quarantined(
+                        _c, tenant_id=T1, quarantine_id=_q,
+                        operator_ref=BYSTANDER_SEAT, reason="xch sms")
+                except BaseException as exc:
+                    errors.append(exc)
+
+            try:
+                with mock.patch.dict(damper.ADMISSION,
+                                     {"unverified_per_window": 10_000}):
+                    tw = threading.Thread(target=run_w, daemon=True)
+                    ts = threading.Thread(target=run_s, daemon=True)
+                    tw.start()
+                    ts.start()
+                    tw.join(timeout=10.0)
+                    ts.join(timeout=10.0)
+                    self.assertFalse(tw.is_alive() or ts.is_alive())
+            finally:
+                conn_w.close()
+                conn_s.close()
+
+            self.assertEqual(errors, [], f"iteration {i}: cross-channel deadlock/error: {errors}")
+
 
 if __name__ == "__main__":
     unittest.main()

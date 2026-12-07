@@ -510,9 +510,11 @@ _ALLOWED_TIERS = {
 
 def _validate(*, source_channel: str, verification_tier: str,
               content_text, provenance, occurred_at=None) -> None:
-    if source_channel not in ALLOWED_CHANNELS:
+    if (not isinstance(source_channel, str)
+            or source_channel not in ALLOWED_CHANNELS):
         raise ValueError(f"unknown source_channel {source_channel!r}")
-    if verification_tier not in _ALLOWED_TIERS:
+    if (not isinstance(verification_tier, str)
+            or verification_tier not in _ALLOWED_TIERS):
         raise ValueError(f"unknown verification_tier {verification_tier!r}")
     # Refused BY DESIGN rather than by accident: without this, a null
     # body reached an AttributeError deep inside the priority
@@ -870,7 +872,8 @@ def headroom(conn, *, tenant_id: str, source_channel: str) -> int:
 def submit_report(conn, *, tenant_id: str, source_channel: str,
                   reporter_ref, verification_tier: str,
                   content_text: str, provenance: dict,
-                  occurred_at=None, report_id=None) -> dict:
+                  occurred_at=None, report_id=None,
+                  _drain: bool = True) -> dict:
     """The damped intake door. Returns a disposition — NEVER a refusal.
 
     `admitted`  → the report landed on the sealed path immediately.
@@ -949,7 +952,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # Gated on LANDED only (door R2-1) — the backlog must not block
         # the drain that empties it.
         headroom = cap - landed
-        if headroom > 0:
+        if _drain and headroom > 0:
             # A poisoned queue row must never take down the ARRIVING
             # member's report (door R2-2): fold.py quarantines poison and
             # keeps going; so does this.
@@ -1166,9 +1169,28 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                     # `events`, while keeping `claimed["payload"]` intact if
                     # the row later dead-letters into `staging_quarantine`.
                     shield_meta = None
+                    source_quarantine_id = None
                     if isinstance(payload, dict) and _W6_3_SHIELD_KEY in payload:
                         payload = dict(payload)
                         shield_meta = payload.pop(_W6_3_SHIELD_KEY)
+                        if isinstance(shield_meta, dict):
+                            raw_src_qid = shield_meta.get(
+                                "source_quarantine_id")
+                            if isinstance(raw_src_qid, str):
+                                source_quarantine_id = _canonical_uuid(
+                                    raw_src_qid)
+                    # GLOBAL LOCK ORDER: `advisory_lock -> intake_overflow ->
+                    # staging_quarantine -> spine.cards`. Lock the source
+                    # quarantine row BEFORE `_resolve_drain_w6_3_shield` locks
+                    # `spine.cards FOR SHARE` so drain and
+                    # `readmit_quarantined` share one acyclic lock order.
+                    if source_quarantine_id is not None:
+                        with conn.cursor() as cur:
+                            cur.execute(
+                                "SELECT 1 FROM spine.staging_quarantine "
+                                "WHERE tenant_id = %s AND quarantine_id = %s "
+                                "FOR UPDATE",
+                                (tenant_id, source_quarantine_id))
                     drain_refs: list[str] = []
                     drain_elevated = False
                     if shield_meta is not None:
@@ -1233,6 +1255,20 @@ def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                                 report_id=out.get("report_id"),
                                 implicated_refs=drain_refs,
                                 elevate=drain_elevated)
+                        if source_quarantine_id is not None and out.get("card_id"):
+                            # W6-3 BACKLINK (#2108): persist `readmitted_card_id`
+                            # on the reconciled source quarantine row (without
+                            # cutting its words/contact) so post-drain
+                            # implication on `C_new` still hides `Q1` uniformly
+                            # on `POST /readmit` (no 409 oracle).
+                            cur.execute(
+                                "UPDATE spine.staging_quarantine "
+                                "SET staging_row = staging_row "
+                                "|| pg_catalog.jsonb_build_object("
+                                "'readmitted_card_id'::text, %s::text) "
+                                "WHERE tenant_id = %s AND quarantine_id = %s",
+                                (str(out["card_id"]), tenant_id,
+                                 source_quarantine_id))
                         # census W1 — MARKED AND SCRUBBED, never deleted
                         # (ruling 160), in the same transaction as the
                         # landing above. The claim holds this row's lock,
@@ -1405,6 +1441,179 @@ INTAKE_SOURCE = "spine.intake_overflow"
 #: time. Stripped before landing and scrubbed on `_finish_queued_row`.
 _W6_3_SHIELD_KEY = "_w6_3_shield"
 
+# Exact Unicode 16.0 `Cf` (Format) code points (170 scalars across 21 ranges),
+# matching migration 0109's Unicode 16.0 `Cf` subset identically in Python and
+# PostgreSQL ARE so invisible format controls (BOM, ZWSP, SHY, ZWJ, bidi
+# overrides/isolates, tag characters) never split or bypass W6-3 matching.
+_CF_PY_RE = re.compile(
+    "[\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890-\u0891\u08e2\u180e"
+    "\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff"
+    "\ufff9-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f"
+    "\U0001bca0-\U0001bca3\U0001d173-\U0001d17a"
+    "\U000e0001\U000e0020-\U000e007f]+"
+)
+_CF_PG_CLASS = (
+    r"[\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890-\u0891\u08e2\u180e"
+    r"\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff"
+    r"\ufff9-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f"
+    r"\U0001bca0-\U0001bca3\U0001d173-\U0001d17a"
+    r"\U000e0001\U000e0020-\U000e007f]+"
+)
+# Exact 29 Python `str.isspace()` code points (ASCII + U+001C..U+001F + U+0085
+# + U+00A0 + Unicode spaces), mirrored identically in Python and PostgreSQL ARE.
+_WS_PY_CHARS = (
+    "\t\n\v\f\r \x1c-\x1f\x85\xa0\u1680\u2000-\u200a"
+    "\u2028\u2029\u202f\u205f\u3000"
+)
+_WS_PG_CHARS = (
+    r"\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a"
+    r"\u2028\u2029\u202f\u205f\u3000"
+)
+_WS_EDGE_RE = re.compile(f"^[{_WS_PY_CHARS}]+|[{_WS_PY_CHARS}]+$")
+_WS_PG_EDGE = f"^[{_WS_PG_CHARS}]+|[{_WS_PG_CHARS}]+$"
+_UUID_WRAP_RE = re.compile(
+    f"^(?:[{_WS_PY_CHARS}]|\\{{|urn:|uuid:)+|[{_WS_PY_CHARS}}}]+$"
+)
+_UUID_PG_WRAP = (
+    f"^([{_WS_PG_CHARS}]|\\{{|urn:|uuid:)+|[{_WS_PG_CHARS}}}]+$"
+)
+_UUID_HEX32_RE = re.compile(r"^[0-9a-f]{32}$")
+
+
+def _sql_norm_ref(expr: str) -> str:
+    """Pure-SQL equivalent of `_norm_ref`: strip all 170 Unicode 16.0 `Cf`
+    scalars -> NFKC -> locale-independent PG18 `casefold` under
+    `pg_unicode_fast` -> strip all 29 edge whitespace scalars, fully
+    `pg_catalog`-qualified."""
+    return (
+        "pg_catalog.regexp_replace("
+        "pg_catalog.casefold("
+        "(pg_catalog.normalize("
+        f"pg_catalog.regexp_replace({expr}, '{_CF_PG_CLASS}', '', 'g'), "
+        "'NFKC')) COLLATE pg_catalog.\"pg_unicode_fast\") "
+        "COLLATE pg_catalog.\"default\", "
+        f"'{_WS_PG_EDGE}', '', 'g')"
+    )
+
+
+def _sql_uuid32(expr: str) -> str:
+    """Pure-SQL equivalent of `_canonical_uuid_hex`: `_sql_norm_ref` -> strip
+    whitespace and `{}` / `urn:` / `uuid:` wrappers (including whitespace
+    inside wrappers) -> strip `-`."""
+    return (
+        "pg_catalog.replace("
+        f"pg_catalog.regexp_replace({_sql_norm_ref(expr)}, "
+        f"'{_UUID_PG_WRAP}', '', 'g'), "
+        "'-', '')"
+    )
+
+
+def _norm_ref(value: str) -> str:
+    """Canonical W6-3 ref normalizer matching `_sql_norm_ref` identically over
+    all 1,112,064 Unicode 16.0 scalars: strip `Cf` -> NFKC -> full Unicode
+    `casefold` -> trim all 29 edge whitespace scalars."""
+    s = _CF_PY_RE.sub("", value)
+    s = unicodedata.normalize("NFKC", s)
+    s = s.casefold()
+    return _WS_EDGE_RE.sub("", s)
+
+
+def _trim_ws(value: str) -> str:
+    """Strip all 29 Python `str.isspace()` code points (ASCII + U+001C..U+001F
+    + U+0085 + U+00A0 + Unicode spaces)."""
+    return _WS_EDGE_RE.sub("", value)
+
+
+def _canonical_uuid_hex(value: str) -> str | None:
+    """Strict 32-hex lowercase UUID normalizer matching `_sql_uuid32`
+    identically over all Unicode 16.0 strings (handles `Cf`, fullwidth NFKC,
+    hyphenated, 32-hex, `{braced}`, `{ spaced }`, `urn:uuid:`,
+    `{urn:uuid:...}`, `uuid:`, `urn:`, repeated prefixes; rejects malformed
+    hex and non-UUID handles)."""
+    norm = _norm_ref(value)
+    if not norm:
+        return None
+    stripped = _UUID_WRAP_RE.sub("", norm).replace("-", "")
+    if _UUID_HEX32_RE.fullmatch(stripped) is None:
+        return None
+    return stripped
+
+
+def _canonical_uuid(value: str) -> str | None:
+    h = _canonical_uuid_hex(value)
+    if h is None:
+        return None
+    return f"{h[0:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}"
+
+
+def uuid_hex_refs(refs) -> list[str]:
+    """Extract canonical 32-hex lowercase UUIDs from a collection of operator
+    refs without touching non-UUID handles (so hyphens in handles like
+    `dean-rivera` are never collapsed)."""
+    out = set()
+    for ref in refs:
+        if not isinstance(ref, str):
+            continue
+        h = _canonical_uuid_hex(ref)
+        if h is not None:
+            out.add(h)
+    return sorted(out)
+
+
+_OPERATORS_LOOKUP_SQL = (
+    "SELECT handle, operator_id::text FROM spine.operators "
+    "WHERE tenant_id = %(t)s "
+    f"  AND ({_sql_norm_ref('handle')} = ANY (%(rs)s::text[]) "
+    "       OR pg_catalog.lower(operator_id::text) = ANY (%(rs)s::text[]) "
+    f"       OR ({_sql_uuid32('handle')} OPERATOR(pg_catalog.~) '^[0-9a-f]{{32}}$' "
+    f"           AND {_sql_uuid32('handle')} = ANY (%(hs)s::text[])))"
+)
+
+
+def _expand_propagated_refs(cur, *, tenant_id: str,
+                            raw_refs: list[str]) -> list[str]:
+    """Preserve every distinct exact-case ref spelling from `raw_refs` AND
+    append canonicalized forms plus resolved `spine.operators.handle` /
+    `operator_id` so `console.queue`'s exact `= ANY(c.implicated_refs)` check
+    never drops an exact handle (e.g. `'dean-rivera'` behind `'  DEAN-RIVERA  '`)."""
+    expanded: list[str] = []
+    seen_exact: set[str] = set()
+    norm_keys: set[str] = set()
+
+    def _keep(value: object) -> None:
+        if not isinstance(value, str) or not has_visible_character(value):
+            return
+        if value not in seen_exact:
+            seen_exact.add(value)
+            expanded.append(value)
+        norm = _norm_ref(value)
+        if norm:
+            norm_keys.add(norm)
+            if norm not in seen_exact:
+                seen_exact.add(norm)
+                expanded.append(norm)
+            canon = _canonical_uuid(norm)
+            if canon is not None:
+                norm_keys.add(canon)
+                if canon not in seen_exact:
+                    seen_exact.add(canon)
+                    expanded.append(canon)
+
+    for ref in raw_refs:
+        _keep(ref)
+    if norm_keys:
+        cur.execute(
+            _OPERATORS_LOOKUP_SQL,
+            {"t": tenant_id,
+             "rs": sorted(norm_keys),
+             "hs": uuid_hex_refs(norm_keys)},
+        )
+        for handle, operator_id in cur.fetchall():
+            _keep(handle)
+            _keep(operator_id)
+    return expanded
+
+
 _RECHECK_LINKED_CARDS_SQL = """
 SELECT c.card_id,
        c.implicated_refs,
@@ -1427,19 +1636,19 @@ def _resolve_drain_w6_3_shield(cur, *, tenant_id: str,
                                shield_meta: object) -> tuple[list[str], bool]:
     """Merge persisted `_w6_3_shield` metadata with live `spine.cards` state
     (locked `ORDER BY c.card_id FOR SHARE OF c`) so both pre-overflow and
-    late post-overflow implications propagate onto the drained card."""
+    late post-overflow implications propagate onto the drained card without
+    dropping exact-case handles."""
     if not isinstance(shield_meta, dict):
         return [], False
-    merged_refs: list[str] = []
-    seen_refs: set[str] = set()
+    raw_collected: list[str] = []
+    seen_raw: set[str] = set()
 
     def _add_ref(ref: object) -> None:
-        if not isinstance(ref, str):
+        if not isinstance(ref, str) or not has_visible_character(ref):
             return
-        norm = _trim_ws(ref).lower()
-        if norm and norm not in seen_refs:
-            seen_refs.add(norm)
-            merged_refs.append(ref)
+        if ref not in seen_raw:
+            seen_raw.add(ref)
+            raw_collected.append(ref)
 
     raw_refs = shield_meta.get("implicated_refs")
     if isinstance(raw_refs, list):
@@ -1470,6 +1679,8 @@ def _resolve_drain_w6_3_shield(cur, *, tenant_id: str,
             if live_refs:
                 for r in live_refs:
                     _add_ref(r)
+    merged_refs = _expand_propagated_refs(
+        cur, tenant_id=tenant_id, raw_refs=raw_collected)
     return merged_refs, any_elevated
 
 
@@ -1495,69 +1706,21 @@ def _propagate_w6_3_shield(cur, *, tenant_id: str,
             (tenant_id, report_id))
 
 
-_WS_EDGE_RE = re.compile(
-    "^[\t\n\v\f\r \x1c-\x1f\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+"
-    "|[\t\n\v\f\r \x1c-\x1f\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$"
-)
-_UUID_PREFIX_RE = re.compile(r"^(?:\{|urn:|uuid:)+")
-_UUID_HEX32_RE = re.compile(r"^[0-9a-f]{32}$")
-
-
-def _trim_ws(value: str) -> str:
-    """Strip all 29 Python `str.isspace()` code points (ASCII + U+001C..U+001F
-    + U+0085 + U+00A0 + Unicode spaces), matching our pure-SQL regex class
-    identically under every PostgreSQL locale."""
-    return _WS_EDGE_RE.sub("", value)
-
-
-def _canonical_uuid_hex(value: str) -> str | None:
-    """Strict 32-hex lowercase UUID normalizer matching pure-SQL normalization
-    identically over all Unicode strings (handles hyphenated, 32-hex,
-    `{braced}`, `urn:uuid:`, `{urn:uuid:...}`, `uuid:`, `urn:`, repeated
-    prefixes; rejects `+`/`_` malformed hex and non-UUID handles)."""
-    norm = _trim_ws(value).lower()
-    if not norm:
-        return None
-    stripped = _UUID_PREFIX_RE.sub("", norm).rstrip("}").replace("-", "")
-    if _UUID_HEX32_RE.fullmatch(stripped) is None:
-        return None
-    return stripped
-
-
-def _canonical_uuid(value: str) -> str | None:
-    h = _canonical_uuid_hex(value)
-    if h is None:
-        return None
-    return f"{h[0:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}"
-
-
-def uuid_hex_refs(refs) -> list[str]:
-    """Extract canonical 32-hex lowercase UUIDs from a collection of operator
-    refs without touching non-UUID handles (so hyphens in handles like
-    `dean-rivera` are never collapsed)."""
-    out = set()
-    for ref in refs:
-        if not isinstance(ref, str):
-            continue
-        h = _canonical_uuid_hex(ref)
-        if h is not None:
-            out.add(h)
-    return sorted(out)
-
-
 def resolve_operator_refs(cur, *, tenant_id: str,
                           operator_ref: str) -> list[str]:
-    """Canonical lowercase-trimmed refs for one operator in this tenant.
+    """Canonical casefolded/NFKC/Cf-stripped refs for one operator in this
+    tenant.
 
     One home (shared with `console/quarantine_read.py`) for W6-3
     `implicated_refs` matching: includes the supplied ref itself (plus its
     canonical lowercase hyphenated UUID when `operator_ref` parses under the
     strict UUID canonicalizer), and when it matches a directory row in
-    `spine.operators` (by handle or operator_id, case-insensitively, scoped to
-    `tenant_id`), both that row's handle and UUID string so a W6-3
-    `implicated_refs` entry spelled in any form matches uniformly.
+    `spine.operators` (by normalized handle or operator_id, scoped to
+    `tenant_id`), both that row's handle (and its canonical UUID when the
+    handle is UUID-shaped) and UUID string so a W6-3 `implicated_refs` entry
+    spelled in any form matches uniformly.
     """
-    norm = _trim_ws(operator_ref).lower()
+    norm = _norm_ref(operator_ref)
     if not norm:
         return []
     candidates = {norm}
@@ -1565,25 +1728,27 @@ def resolve_operator_refs(cur, *, tenant_id: str,
     if canon is not None:
         candidates.add(canon)
     cur.execute(
-        r"SELECT handle, operator_id::text FROM spine.operators "
-        r"WHERE tenant_id = %(t)s "
-        r"  AND (lower(regexp_replace(handle, "
-        r"'^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|"
-        r"[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', "
-        r"'', 'g')) = ANY (%(rs)s::text[]) "
-        r"       OR lower(operator_id::text) = ANY (%(rs)s::text[]))",
-        {"t": tenant_id, "rs": sorted(candidates)},
+        _OPERATORS_LOOKUP_SQL,
+        {"t": tenant_id,
+         "rs": sorted(candidates),
+         "hs": uuid_hex_refs(candidates)},
     )
     refs = set(candidates)
     for handle, operator_id in cur.fetchall():
         if isinstance(handle, str):
-            norm_handle = _trim_ws(handle).lower()
+            norm_handle = _norm_ref(handle)
             if norm_handle:
                 refs.add(norm_handle)
+                canon_handle = _canonical_uuid(norm_handle)
+                if canon_handle is not None:
+                    refs.add(canon_handle)
         if isinstance(operator_id, str):
-            norm_oid = _trim_ws(operator_id).lower()
+            norm_oid = _norm_ref(operator_id)
             if norm_oid:
                 refs.add(norm_oid)
+                canon_oid = _canonical_uuid(norm_oid)
+                if canon_oid is not None:
+                    refs.add(canon_oid)
     return sorted(refs)
 
 
@@ -1618,8 +1783,9 @@ def _extract_quarantine_links(staging_row) -> dict[str, list[str]]:
             target.add(canon)
 
     card_ids: set[str] = set()
-    for src, key in ((row, "card_id"), (payload, "card_id"),
-                     (appeal, "card_id"), (emergency, "card_id")):
+    for src, key in ((row, "card_id"), (row, "readmitted_card_id"),
+                     (payload, "card_id"), (appeal, "card_id"),
+                     (emergency, "card_id")):
         _add(card_ids, src.get(key))
     subj_cards = subjects.get("card")
     if isinstance(subj_cards, list):
@@ -1638,6 +1804,10 @@ def _extract_quarantine_links(staging_row) -> dict[str, list[str]]:
                      (appeal, "report_id"), (emergency, "report_id"),
                      (contest, "report_id")):
         _add(report_ids, src.get(key))
+    subj_reports = subjects.get("report")
+    if isinstance(subj_reports, list):
+        for item in subj_reports:
+            _add(report_ids, item)
 
     staging_ids: set[str] = set()
     _add(staging_ids, row.get("staging_id"))
@@ -1650,6 +1820,10 @@ def _extract_quarantine_links(staging_row) -> dict[str, list[str]]:
     for src, key in ((row, "appeal_id"), (payload, "appeal_id"),
                      (appeal, "appeal_id"), (contest, "appeal_id")):
         _add(appeal_ids, src.get(key))
+    subj_appeals = subjects.get("appeal")
+    if isinstance(subj_appeals, list):
+        for item in subj_appeals:
+            _add(appeal_ids, item)
 
     return {
         "card_ids": sorted(card_ids),
@@ -1670,68 +1844,62 @@ def _extract_quarantine_links(staging_row) -> dict[str, list[str]]:
 #      as for a nonexistent row, eliminating every 409 existence oracle;
 #   3. `is_elevated` rides the same lock so bystander re-admission propagates
 #      both `implicated_refs` and `shield_level = 'elevated'` onto `C_new`.
-_LOCK_LINKED_CARDS_SQL = r"""
-SELECT c.card_id,
-       c.implicated_refs,
-       EXISTS (
-           SELECT 1
-           FROM spine.reports er
-           WHERE er.tenant_id = %(t)s
-             AND er.card_id = c.card_id
-             AND er.shield_level = 'elevated'
-       ) AS is_elevated
-FROM spine.cards c
-WHERE c.tenant_id = %(t)s
-  AND (
-      c.card_id::text = ANY (%(card_ids)s::text[])
-      OR EXISTS (
-          SELECT 1
-          FROM spine.reports r
-          WHERE r.tenant_id = %(t)s
-            AND r.card_id = c.card_id
-            AND r.report_id::text = ANY (%(report_ids)s::text[])
-      )
-      OR EXISTS (
-          SELECT 1
-          FROM spine.event_staging s
-          WHERE s.tenant_id = %(t)s
-            AND s.card_id = c.card_id
-            AND (
-                s.staging_id::text = ANY (%(staging_ids)s::text[])
-                OR (s.literal = 'quarantine.readmitted'
-                    AND replace(rtrim(regexp_replace(lower(regexp_replace(
-                        s.payload->>'quarantine_id',
-                        '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
-                        '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
-                        = replace(%(qid_text)s::text, '-', ''))
-            )
-      )
-      OR EXISTS (
-          SELECT 1
-          FROM spine.events e
-          WHERE e.tenant_id = %(t)s
-            AND e.card_id = c.card_id
-            AND (
-                e.event_id::text = ANY (%(event_ids)s::text[])
-                OR (e.literal = 'quarantine.readmitted'
-                    AND replace(rtrim(regexp_replace(lower(regexp_replace(
-                        e.payload->>'quarantine_id',
-                        '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
-                        '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
-                        = replace(%(qid_text)s::text, '-', ''))
-            )
-      )
-      OR EXISTS (
-          SELECT 1
-          FROM spine.appeals a
-          WHERE a.tenant_id = %(t)s
-            AND a.card_id = c.card_id
-            AND a.appeal_id::text = ANY (%(appeal_ids)s::text[])
-      )
-  )
-ORDER BY c.card_id
-FOR UPDATE OF c
-"""
+_LOCK_LINKED_CARDS_SQL = (
+    "SELECT c.card_id, "
+    "       c.implicated_refs, "
+    "       EXISTS ("
+    "           SELECT 1 "
+    "           FROM spine.reports er "
+    "           WHERE er.tenant_id = %(t)s "
+    "             AND er.card_id = c.card_id "
+    "             AND er.shield_level = 'elevated'"
+    "       ) AS is_elevated "
+    "FROM spine.cards c "
+    "WHERE c.tenant_id = %(t)s "
+    "  AND ("
+    "      c.card_id::text = ANY (%(card_ids)s::text[]) "
+    "      OR EXISTS ("
+    "          SELECT 1 "
+    "          FROM spine.reports r "
+    "          WHERE r.tenant_id = %(t)s "
+    "            AND r.card_id = c.card_id "
+    "            AND r.report_id::text = ANY (%(report_ids)s::text[])"
+    "      ) "
+    "      OR EXISTS ("
+    "          SELECT 1 "
+    "          FROM spine.event_staging s "
+    "          WHERE s.tenant_id = %(t)s "
+    "            AND s.card_id = c.card_id "
+    "            AND ("
+    "                s.staging_id::text = ANY (%(staging_ids)s::text[]) "
+    "                OR (s.literal = 'quarantine.readmitted' "
+    "                    AND " + _sql_uuid32("s.payload->>'quarantine_id'")
+    + " = pg_catalog.replace(%(qid_text)s::text, '-', ''))"
+    "            )"
+    "      ) "
+    "      OR EXISTS ("
+    "          SELECT 1 "
+    "          FROM spine.events e "
+    "          WHERE e.tenant_id = %(t)s "
+    "            AND e.card_id = c.card_id "
+    "            AND ("
+    "                e.event_id::text = ANY (%(event_ids)s::text[]) "
+    "                OR (e.literal = 'quarantine.readmitted' "
+    "                    AND " + _sql_uuid32("e.payload->>'quarantine_id'")
+    + " = pg_catalog.replace(%(qid_text)s::text, '-', ''))"
+    "            )"
+    "      ) "
+    "      OR EXISTS ("
+    "          SELECT 1 "
+    "          FROM spine.appeals a "
+    "          WHERE a.tenant_id = %(t)s "
+    "            AND a.card_id = c.card_id "
+    "            AND a.appeal_id::text = ANY (%(appeal_ids)s::text[])"
+    "      )"
+    "  ) "
+    "ORDER BY c.card_id "
+    "FOR UPDATE OF c"
+)
 
 
 def _readmit_origin_time(conn, tenant_id: str, locator: object, quarantined_at: datetime) -> datetime:
@@ -1921,6 +2089,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
             peek_source, peek_channel = peek
             locked_channel = None
             if (peek_source == INTAKE_SOURCE
+                    and isinstance(peek_channel, str)
                     and peek_channel in ALLOWED_CHANNELS):
                 cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                             (f"{tenant_id}:{peek_channel}",))
@@ -1951,6 +2120,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                 if isinstance(payload_preview, dict) else None
             )
             if (row_preview.get("source") == INTAKE_SOURCE
+                    and isinstance(actual_channel, str)
                     and actual_channel in ALLOWED_CHANNELS
                     and actual_channel != locked_channel):
                 cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
@@ -1970,7 +2140,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                  "qid_text": canonical_qid,
                  **links},
             )
-            propagated_refs: list[str] = []
+            raw_propagated_refs: list[str] = []
             seen_prop: set[str] = set()
             linked_card_ids: list[str] = []
             any_elevated = False
@@ -1984,10 +2154,10 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                 for ref in implicated_refs:
                     if not isinstance(ref, str):
                         continue
-                    norm_ref = _trim_ws(ref).lower()
-                    if norm_ref and norm_ref not in seen_prop:
-                        seen_prop.add(norm_ref)
-                        propagated_refs.append(ref)
+                    if has_visible_character(ref) and ref not in seen_prop:
+                        seen_prop.add(ref)
+                        raw_propagated_refs.append(ref)
+                    norm_ref = _norm_ref(ref)
                     matched = norm_ref in seat_refs
                     if not matched and norm_ref:
                         canon_ref = _canonical_uuid(norm_ref)
@@ -1997,6 +2167,8 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                         raise LookupError(
                             f"no quarantined row {quarantine_id!r} is readable "
                             "in this tenant")
+            propagated_refs = _expand_propagated_refs(
+                cur, tenant_id=tenant_id, raw_refs=raw_propagated_refs)
             if reconciled_at is not None:
                 raise ValueError(
                     f"quarantined row {quarantine_id!r} was already "
@@ -2069,7 +2241,8 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
             verification_tier=payload.get("verification_tier"),
             content_text=payload.get("content_text"),
             provenance=provenance,
-            occurred_at=payload.get("occurred_at"), report_id=reserved)
+            occurred_at=payload.get("occurred_at"), report_id=reserved,
+            _drain=False)
         # ── RULING 174 · THE COPY IS CUT ONCE THE REPORT EXISTS (#517) ───
         # Ruling 160's principle one table over: the row is kept and
         # marked, and her words and contact leave it in the transaction
@@ -2104,27 +2277,28 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                     "staging_row->'payload'->'source_channel')) "
                     "WHERE tenant_id = %s AND quarantine_id = %s",
                     (tenant_id, quarantine_id))
-        elif out.get("disposition") == "overflowed" and (
-            propagated_refs or any_elevated or linked_card_ids
-        ):
-            # W6-3 OVERFLOW INHERITANCE (#2108): when a saturated admission
-            # window queues the re-admitted row into `spine.intake_overflow`,
-            # persist the W6-3 inheritance metadata under top-level internal
-            # key `_w6_3_shield` (NEVER inside `provenance`) in this same
-            # transaction. `drain_overflow()` strips it before landing,
-            # re-checks live `linked_card_ids` (`ORDER BY card_id FOR SHARE`),
-            # and applies the shield onto `C_new`/`R_new` atomically.
+        elif out.get("disposition") == "overflowed":
+            # W6-3 OVERFLOW INHERITANCE & BACKLINK (#2108): on EVERY overflowed
+            # re-admission (including unlinked `member_sms` rows), persist
+            # `_w6_3_shield` with `source_quarantine_id` under top-level
+            # internal key (NEVER inside `provenance`) in this same
+            # transaction. `drain_overflow()` strips it before landing, locks
+            # `source_quarantine_id` before re-checking live `linked_card_ids`
+            # (`ORDER BY card_id FOR SHARE`), propagates any W6-3 shield onto
+            # `C_new`/`R_new`, and records `readmitted_card_id` back on `Q1`
+            # so post-drain implication never reopens a 409 oracle.
             overflow_id = out.get("overflow_id")
             if overflow_id:
                 shield_meta = {
                     "implicated_refs": list(propagated_refs),
                     "any_elevated": bool(any_elevated),
                     "linked_card_ids": sorted(set(linked_card_ids)),
+                    "source_quarantine_id": canonical_qid,
                 }
                 with conn.cursor() as cur:
                     cur.execute(
                         "UPDATE spine.intake_overflow "
-                        "SET payload = payload || jsonb_build_object(%s::text, %s::jsonb) "
+                        "SET payload = payload || pg_catalog.jsonb_build_object(%s::text, %s::jsonb) "
                         "WHERE tenant_id = %s AND overflow_id = %s AND "
                         + ACTIVE,
                         (_W6_3_SHIELD_KEY, json.dumps(shield_meta),

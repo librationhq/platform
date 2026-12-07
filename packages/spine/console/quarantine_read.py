@@ -120,7 +120,8 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 from packages.spine.intake.damper import (
-    INTAKE_SOURCE, priority_of, resolve_operator_refs, uuid_hex_refs)
+    INTAKE_SOURCE, _sql_norm_ref, _sql_uuid32, priority_of,
+    resolve_operator_refs, uuid_hex_refs)
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -152,128 +153,140 @@ from packages.spine.tenancy import assert_session_tenant
 # `report_id`/`queued_report_id`/`overflow_id`/`appeal.report_id`,
 # `staging_id`/`quarantine.readmitted` (`event_staging`),
 # `event_id`/`quarantine.readmitted` (`events`), or `appeal_id` (`appeals`).
-_OPEN = r"""
-SELECT q.quarantine_id, q.reason, q.created_at, q.staging_row
-FROM spine.staging_quarantine q
-WHERE q.tenant_id = %(t)s
-  AND q.reconciled_at IS NULL
-  AND NOT EXISTS (
-      SELECT 1
-      FROM spine.cards c
-      WHERE c.tenant_id = %(t)s
-        AND c.implicated_refs IS NOT NULL
-        AND EXISTS (
-            SELECT 1
-            FROM unnest(c.implicated_refs) AS ref
-            WHERE ref IS NOT NULL
-              AND (
-                  lower(regexp_replace(
-                      ref,
-                      '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
-                      '', 'g')) = ANY (%(seat_refs)s::text[])
-                  OR (
-                      replace(rtrim(regexp_replace(lower(regexp_replace(
-                          ref,
-                          '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
-                          '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '') ~ '^[0-9a-f]{32}$'
-                      AND replace(rtrim(regexp_replace(lower(regexp_replace(
-                          ref,
-                          '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
-                          '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '') = ANY (%(seat_uuid_hex)s::text[])
-                  )
-              )
-        )
-        AND (
-            replace(c.card_id::text, '-', '') = ANY (ARRAY[
-                replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->>'card_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
-                replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'card_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
-                replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'appeal'->>'card_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
-                replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'emergency'->>'card_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
-            ])
-            OR EXISTS (
-                SELECT 1
-                FROM jsonb_array_elements_text(
-                    CASE WHEN jsonb_typeof(q.staging_row->'payload'->'subjects'->'card') = 'array'
-                         THEN q.staging_row->'payload'->'subjects'->'card'
-                         ELSE '[]'::jsonb END
-                ) AS sc(val)
-                WHERE replace(rtrim(regexp_replace(lower(regexp_replace(
-                    sc.val,
-                    '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
-                    '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
-                    = replace(c.card_id::text, '-', '')
-            )
-            OR EXISTS (
-                SELECT 1
-                FROM jsonb_array_elements_text(
-                    CASE WHEN jsonb_typeof(q.staging_row->'payload'->'_w6_3_shield'->'linked_card_ids') = 'array'
-                         THEN q.staging_row->'payload'->'_w6_3_shield'->'linked_card_ids'
-                         ELSE '[]'::jsonb END
-                ) AS wc(val)
-                WHERE replace(rtrim(regexp_replace(lower(regexp_replace(
-                    wc.val,
-                    '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$',
-                    '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
-                    = replace(c.card_id::text, '-', '')
-            )
-            OR EXISTS (
-                SELECT 1
-                FROM spine.reports r
-                WHERE r.tenant_id = %(t)s
-                  AND r.card_id = c.card_id
-                  AND replace(r.report_id::text, '-', '') = ANY (ARRAY[
-                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->>'report_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
-                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->>'overflow_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
-                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'report_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
-                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'queued_report_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
-                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'appeal'->>'report_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
-                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'emergency'->>'report_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
-                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'provenance'->'contest'->>'report_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
-                  ])
-            )
-            OR EXISTS (
-                SELECT 1
-                FROM spine.event_staging s
-                WHERE s.tenant_id = %(t)s
-                  AND s.card_id = c.card_id
-                  AND (
-                      replace(s.staging_id::text, '-', '') = replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->>'staging_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
-                      OR (s.literal = 'quarantine.readmitted'
-                          AND replace(rtrim(regexp_replace(lower(regexp_replace(s.payload->>'quarantine_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
-                              = replace(q.quarantine_id::text, '-', ''))
-                  )
-            )
-            OR EXISTS (
-                SELECT 1
-                FROM spine.events e
-                WHERE e.tenant_id = %(t)s
-                  AND e.card_id = c.card_id
-                  AND (
-                      replace(e.event_id::text, '-', '') = ANY (ARRAY[
-                          replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->>'event_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
-                          replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'event_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
-                      ])
-                      OR (e.literal = 'quarantine.readmitted'
-                          AND replace(rtrim(regexp_replace(lower(regexp_replace(e.payload->>'quarantine_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
-                              = replace(q.quarantine_id::text, '-', ''))
-                  )
-            )
-            OR EXISTS (
-                SELECT 1
-                FROM spine.appeals a
-                WHERE a.tenant_id = %(t)s
-                  AND a.card_id = c.card_id
-                  AND replace(a.appeal_id::text, '-', '') = ANY (ARRAY[
-                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->>'appeal_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
-                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->>'appeal_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
-                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'appeal'->>'appeal_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', ''),
-                      replace(rtrim(regexp_replace(lower(regexp_replace(q.staging_row->'payload'->'provenance'->'contest'->>'appeal_id', '^[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$', '', 'g')), '^(\{|urn:|uuid:)+', ''), '}'), '-', '')
-                  ])
-            )
-        )
-  )
-ORDER BY q.created_at DESC, q.quarantine_id
-"""
+_OPEN = (
+    "SELECT q.quarantine_id, q.reason, q.created_at, q.staging_row "
+    "FROM spine.staging_quarantine q "
+    "WHERE q.tenant_id = %(t)s "
+    "  AND q.reconciled_at IS NULL "
+    "  AND NOT EXISTS ("
+    "      SELECT 1 "
+    "      FROM spine.cards c "
+    "      WHERE c.tenant_id = %(t)s "
+    "        AND c.implicated_refs IS NOT NULL "
+    "        AND EXISTS ("
+    "            SELECT 1 "
+    "            FROM pg_catalog.unnest(c.implicated_refs) AS ref "
+    "            WHERE ref IS NOT NULL "
+    "              AND ("
+    + _sql_norm_ref("ref") + " = ANY (%(seat_refs)s::text[]) "
+    "                  OR ("
+    + _sql_uuid32("ref") + " OPERATOR(pg_catalog.~) '^[0-9a-f]{32}$' "
+    "                      AND " + _sql_uuid32("ref")
+    + " = ANY (%(seat_uuid_hex)s::text[])"
+    "                  )"
+    "              )"
+    "        ) "
+    "        AND ("
+    "            pg_catalog.replace(c.card_id::text, '-', '') = ANY (ARRAY["
+    + _sql_uuid32("q.staging_row->>'card_id'") + ", "
+    + _sql_uuid32("q.staging_row->>'readmitted_card_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->>'card_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->'appeal'->>'card_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->'emergency'->>'card_id'")
+    + "]) "
+    "            OR EXISTS ("
+    "                SELECT 1 "
+    "                FROM pg_catalog.jsonb_array_elements_text("
+    "                    CASE WHEN pg_catalog.jsonb_typeof(q.staging_row->'payload'->'subjects'->'card') = 'array' "
+    "                         THEN q.staging_row->'payload'->'subjects'->'card' "
+    "                         ELSE '[]'::jsonb END"
+    "                ) AS sc(val) "
+    "                WHERE " + _sql_uuid32("sc.val")
+    + " = pg_catalog.replace(c.card_id::text, '-', '')"
+    "            ) "
+    "            OR EXISTS ("
+    "                SELECT 1 "
+    "                FROM pg_catalog.jsonb_array_elements_text("
+    "                    CASE WHEN pg_catalog.jsonb_typeof(q.staging_row->'payload'->'_w6_3_shield'->'linked_card_ids') = 'array' "
+    "                         THEN q.staging_row->'payload'->'_w6_3_shield'->'linked_card_ids' "
+    "                         ELSE '[]'::jsonb END"
+    "                ) AS wc(val) "
+    "                WHERE " + _sql_uuid32("wc.val")
+    + " = pg_catalog.replace(c.card_id::text, '-', '')"
+    "            ) "
+    "            OR EXISTS ("
+    "                SELECT 1 "
+    "                FROM spine.reports r "
+    "                WHERE r.tenant_id = %(t)s "
+    "                  AND r.card_id = c.card_id "
+    "                  AND ("
+    "                      pg_catalog.replace(r.report_id::text, '-', '') = ANY (ARRAY["
+    + _sql_uuid32("q.staging_row->>'report_id'") + ", "
+    + _sql_uuid32("q.staging_row->>'overflow_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->>'report_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->>'queued_report_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->'appeal'->>'report_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->'emergency'->>'report_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->'provenance'->'contest'->>'report_id'")
+    + "]) "
+    "                      OR EXISTS ("
+    "                          SELECT 1 "
+    "                          FROM pg_catalog.jsonb_array_elements_text("
+    "                              CASE WHEN pg_catalog.jsonb_typeof(q.staging_row->'payload'->'subjects'->'report') = 'array' "
+    "                                   THEN q.staging_row->'payload'->'subjects'->'report' "
+    "                                   ELSE '[]'::jsonb END"
+    "                          ) AS sr(val) "
+    "                          WHERE " + _sql_uuid32("sr.val")
+    + " = pg_catalog.replace(r.report_id::text, '-', '')"
+    "                      )"
+    "                  )"
+    "            ) "
+    "            OR EXISTS ("
+    "                SELECT 1 "
+    "                FROM spine.event_staging s "
+    "                WHERE s.tenant_id = %(t)s "
+    "                  AND s.card_id = c.card_id "
+    "                  AND ("
+    "                      pg_catalog.replace(s.staging_id::text, '-', '') = "
+    + _sql_uuid32("q.staging_row->>'staging_id'")
+    + "                      OR (s.literal = 'quarantine.readmitted' "
+    "                          AND " + _sql_uuid32("s.payload->>'quarantine_id'")
+    + " = pg_catalog.replace(q.quarantine_id::text, '-', ''))"
+    "                  )"
+    "            ) "
+    "            OR EXISTS ("
+    "                SELECT 1 "
+    "                FROM spine.events e "
+    "                WHERE e.tenant_id = %(t)s "
+    "                  AND e.card_id = c.card_id "
+    "                  AND ("
+    "                      pg_catalog.replace(e.event_id::text, '-', '') = ANY (ARRAY["
+    + _sql_uuid32("q.staging_row->>'event_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->>'event_id'")
+    + "]) "
+    "                      OR (e.literal = 'quarantine.readmitted' "
+    "                          AND " + _sql_uuid32("e.payload->>'quarantine_id'")
+    + " = pg_catalog.replace(q.quarantine_id::text, '-', ''))"
+    "                  )"
+    "            ) "
+    "            OR EXISTS ("
+    "                SELECT 1 "
+    "                FROM spine.appeals a "
+    "                WHERE a.tenant_id = %(t)s "
+    "                  AND a.card_id = c.card_id "
+    "                  AND ("
+    "                      pg_catalog.replace(a.appeal_id::text, '-', '') = ANY (ARRAY["
+    + _sql_uuid32("q.staging_row->>'appeal_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->>'appeal_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->'appeal'->>'appeal_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->'provenance'->'contest'->>'appeal_id'")
+    + "]) "
+    "                      OR EXISTS ("
+    "                          SELECT 1 "
+    "                          FROM pg_catalog.jsonb_array_elements_text("
+    "                              CASE WHEN pg_catalog.jsonb_typeof(q.staging_row->'payload'->'subjects'->'appeal') = 'array' "
+    "                                   THEN q.staging_row->'payload'->'subjects'->'appeal' "
+    "                                   ELSE '[]'::jsonb END"
+    "                          ) AS sa(val) "
+    "                          WHERE " + _sql_uuid32("sa.val")
+    + " = pg_catalog.replace(a.appeal_id::text, '-', '')"
+    "                      )"
+    "                  )"
+    "            )"
+    "        )"
+    "  ) "
+    "ORDER BY q.created_at DESC, q.quarantine_id"
+)
 
 
 class QuarantinedRow(BaseModel):
@@ -396,13 +409,13 @@ def read_quarantine(conn, *, tenant_id: str,
         # the surface built because something WAS destroyed — is the same lie
         # by another route. Refuse loudly, naming the GUC.
         assert_session_tenant(cur, tenant_id)
-        seat = operator_ref.strip() if operator_ref is not None else None
+        seat = operator_ref if operator_ref is not None else None
         if seat is None:
             cur.execute("SELECT current_setting('app.reader_seat', true)")
             guc_row = cur.fetchone()
             guc_seat = guc_row[0] if guc_row else None
             if isinstance(guc_seat, str) and has_visible_character(guc_seat):
-                seat = guc_seat.strip()
+                seat = guc_seat
         seat_refs = (
             resolve_operator_refs(cur, tenant_id=tenant_id, operator_ref=seat)
             if seat is not None else []
