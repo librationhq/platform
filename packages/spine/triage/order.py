@@ -183,8 +183,7 @@ claims(val) AS (
 )
 SELECT g.card_id, g.tier_rank, g.degraded, g.refused
 FROM spine.card_triage_signals g
-WHERE g.tenant_id = %s::pg_catalog.uuid
-  AND g.tenant_id OPERATOR(pg_catalog.=) %s::pg_catalog.uuid
+WHERE g.tenant_id OPERATOR(pg_catalog.=) %s::pg_catalog.uuid
   AND g.base OPERATOR(pg_catalog.=) 'triage_review'::pg_catalog.text
   AND NOT COALESCE(
       EXISTS (SELECT 1 FROM claims)
@@ -284,7 +283,6 @@ def triage_order(
                 exp_seat,
                 exp_op_ref,
                 exp_op_id,
-                tenant_id,
                 tenant_id,
                 tenant_id,
                 limit,

@@ -3,8 +3,9 @@
 # on `spine.card_triage_signals` left by 0018/0022/0113/0133. Two flagged
 # shapes: (1) `CREATE OR REPLACE FUNCTION` for pure IMMUTABLE
 # `spine.canonical_operator_ref(pg_catalog.text)` (`SET search_path =
-# pg_catalog, pg_temp`, NOT `SECURITY DEFINER`, bounded `WITH RECURSIVE`
-# unwrapping, idempotent if a sibling W6-3 migration lands first); and (2)
+# pg_catalog, pg_temp`, `SET standard_conforming_strings = on`, NOT
+# `SECURITY DEFINER`, bounded `WITH RECURSIVE` unwrapping, idempotent if a
+# sibling W6-3 migration lands first); and (2)
 # `CREATE OR REPLACE VIEW` on `spine.card_triage_signals` preserving all seven
 # projected columns, 0022 report-presence, 0113 outage floor, 0133 native
 # refusal floor, `OWNER TO spine_console_owner`, `security_invoker = false`,

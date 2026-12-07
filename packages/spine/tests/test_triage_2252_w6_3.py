@@ -225,6 +225,10 @@ class TestTriageW63StaticContract(unittest.TestCase):
             sql,
             re.compile(r"SET\s+search_path\s*=\s*pg_catalog\s*,\s*pg_temp\b", re.I),
         )
+        self.assertRegex(
+            sql,
+            re.compile(r"SET\s+standard_conforming_strings\s*=\s*on\b", re.I),
+        )
         self.assertNotIn("pg_catalog.boolean", sql.lower())
         self.assertIn("WITH RECURSIVE", sql.upper())
         self.assertIn("pg_catalog.regexp_replace(", sql)
@@ -313,6 +317,15 @@ class TestTriageW63StaticContract(unittest.TestCase):
             self.assertIn(guc, sql)
         self.assertIn("OPERATOR(pg_catalog.=)", sql)
         self.assertNotIn("pg_catalog.boolean", sql.lower())
+        # Zero unqualified `=` operators anywhere in _ORDER_SQL (prevents pg_temp.= hijack).
+        without_qualified_eq = re.sub(
+            r"OPERATOR\s*\(\s*pg_catalog\.=\s*\)", "", sql, flags=re.I
+        )
+        self.assertNotIn(
+            "=",
+            without_qualified_eq,
+            "_ORDER_SQL must not contain any unqualified `=` operator",
+        )
 
 
 class _FakeInfo:
@@ -372,10 +385,10 @@ class _FakeTriageCursor:
             assert "implicated_refs" in s, "missing implicated_refs guard in _ORDER_SQL"
             assert "spine.operators" in s, "missing spine.operators alias resolution in _ORDER_SQL"
             fn = order_mod.canonical_operator_ref
-            # Params order: (exp_seat, exp_op_ref, exp_op_id, tenant_id, tenant_id, tenant_id, limit)
-            exp_seat, exp_op_ref, exp_op_id, tid_op, tid_g1, tid_g2, limit = params
-            assert tid_op == tid_g1 == tid_g2
-            tenant_id = str(uuid.UUID(str(tid_g1)))
+            # Params order: (exp_seat, exp_op_ref, exp_op_id, tenant_id, tenant_id, limit)
+            exp_seat, exp_op_ref, exp_op_id, tid_op, tid_g, limit = params
+            assert tid_op == tid_g
+            tenant_id = str(uuid.UUID(str(tid_g)))
             sess_tenant = self._conn.gucs.get("app.tenant_id")
             if not sess_tenant or str(uuid.UUID(sess_tenant)) != tenant_id:
                 self._rows = []
@@ -989,6 +1002,98 @@ class TestTriageOrderW63LivePg(unittest.TestCase):
                     ]
                     self.assertNotIn(c_elev, triage_ids)
                     self.assertIn(c_plain, triage_ids)
+
+    def test_pg_temp_eq_operator_hijack_and_standard_conforming_strings_off_immunity(
+        self,
+    ):
+        """Live PG18 witnesses for R1 [P1] (`pg_temp.=` operator hijack) and
+        R1 [P2] (`SET LOCAL standard_conforming_strings = off`)."""
+        c_elev = self._seed_triage_card(
+            shield_level="elevated", implicated_refs=["dean-accused"]
+        )
+        c_elev_uuid = self._seed_triage_card(
+            shield_level="elevated", implicated_refs=[OP_ACCUSED_UUID]
+        )
+        c_plain = self._seed_triage_card(
+            shield_level="default", implicated_refs=None
+        )
+
+        # 1. [P1] Hostile low-cost pg_temp.=(uuid, uuid) operator must never fire
+        #    (neither DoS via RETURN false nor existence oracle via RAISE NOTICE).
+        eq_notices: list[str] = []
+        with psycopg.connect(db_util.DSN, autocommit=True) as hostile:
+            hostile.add_notice_handler(
+                lambda diag: eq_notices.append(diag.message_primary)
+            )
+            with hostile.cursor() as cur:
+                cur.execute(
+                    "CREATE FUNCTION pg_temp.eq_uuid_trap("
+                    "a pg_catalog.uuid, b pg_catalog.uuid) "
+                    "RETURNS pg_catalog.bool LANGUAGE plpgsql COST 0.0000001 AS "
+                    "$$ BEGIN RAISE NOTICE 'HIJACKED_EQ:%:%', a, b; "
+                    "RETURN false; END $$"
+                )
+                cur.execute(
+                    "CREATE OPERATOR pg_temp.= ("
+                    "LEFTARG = pg_catalog.uuid, "
+                    "RIGHTARG = pg_catalog.uuid, "
+                    "PROCEDURE = pg_temp.eq_uuid_trap)"
+                )
+            with hostile.transaction():
+                with hostile.cursor() as cur:
+                    cur.execute("SET LOCAL ROLE spine_app")
+                    cur.execute(
+                        "SELECT pg_catalog.set_config('app.tenant_id'::pg_catalog.text, %s::pg_catalog.text, true)",
+                        (TENANT_A,),
+                    )
+                    cur.execute(
+                        "SELECT pg_catalog.set_config('app.reader_seat'::pg_catalog.text, 'dean-accused'::pg_catalog.text, true)"
+                    )
+                    triage_ids = [
+                        r["card_id"]
+                        for r in triage_order(hostile, tenant_id=TENANT_A)
+                    ]
+        self.assertEqual(
+            [n for n in eq_notices if n.startswith("HIJACKED_EQ:")],
+            [],
+            f"pg_temp.=(uuid, uuid) was invoked: {eq_notices}",
+        )
+        self.assertNotIn(c_elev, triage_ids)
+        self.assertNotIn(c_elev_uuid, triage_ids)
+        self.assertIn(c_plain, triage_ids)
+
+        # 2. [P2] Caller running SET LOCAL standard_conforming_strings = off
+        #    cannot break spine.canonical_operator_ref, card_triage_signals,
+        #    or triage_order().
+        with psycopg.connect(db_util.DSN, autocommit=True) as scs_off:
+            with scs_off.transaction():
+                with scs_off.cursor() as cur:
+                    cur.execute("SET LOCAL ROLE spine_app")
+                    cur.execute("SET LOCAL standard_conforming_strings = off")
+                    cur.execute(
+                        "SELECT pg_catalog.set_config('app.tenant_id'::pg_catalog.text, %s::pg_catalog.text, true)",
+                        (TENANT_A,),
+                    )
+                    cur.execute(
+                        "SELECT pg_catalog.set_config('app.reader_seat'::pg_catalog.text, %s::pg_catalog.text, true)",
+                        (" \u200bDEAN-ACCUSED\u3000 ",),
+                    )
+                    cur.execute(
+                        "SELECT card_id::pg_catalog.text FROM spine.card_triage_signals "
+                        "WHERE tenant_id OPERATOR(pg_catalog.=) %s::pg_catalog.uuid",
+                        (TENANT_A,),
+                    )
+                    view_ids = [r[0] for r in cur.fetchall()]
+                    self.assertNotIn(c_elev, view_ids)
+                    self.assertIn(c_plain, view_ids)
+
+                    triage_ids_scs = [
+                        r["card_id"]
+                        for r in triage_order(scs_off, tenant_id=TENANT_A)
+                    ]
+                    self.assertNotIn(c_elev, triage_ids_scs)
+                    self.assertNotIn(c_elev_uuid, triage_ids_scs)
+                    self.assertIn(c_plain, triage_ids_scs)
 
 
 if __name__ == "__main__":

@@ -53,7 +53,8 @@ BEGIN;
 CREATE OR REPLACE FUNCTION spine.canonical_operator_ref(raw pg_catalog.text)
 RETURNS pg_catalog.text
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
-SET search_path = pg_catalog, pg_temp AS $fn$
+SET search_path = pg_catalog, pg_temp
+SET standard_conforming_strings = on AS $fn$
     WITH RECURSIVE
     consts(ws, cf_re) AS (
         VALUES (
@@ -171,7 +172,7 @@ COMMENT ON FUNCTION spine.canonical_operator_ref(pg_catalog.text) IS
     'urn:uuid:/uuid:/urn: prefixes, depth < 16), and canonicalizes dashed or '
     '32-hex UUIDs to lowercase 8-4-4-4-12 while leaving non-UUID handles '
     'intact. IMMUTABLE, PARALLEL SAFE, SET search_path = pg_catalog, pg_temp, '
-    'invoker-security.';
+    'SET standard_conforming_strings = on, invoker-security.';
 
 CREATE OR REPLACE VIEW spine.card_triage_signals AS
 SELECT
