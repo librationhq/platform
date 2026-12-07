@@ -255,7 +255,7 @@ from packages.spine.console.quarantine_read import (
     OpenQuarantine, read_quarantine)
 from packages.spine.intake.damper import readmit_quarantined
 from packages.spine.notify.compose import record_approval
-from packages.spine.notify.confession import authorize_confession_send
+from packages.spine.notify.confession import authorize_confession_send_record
 from packages.spine.notify.correction import (
     issue_correction, reopen_for_correction)
 from packages.spine.notify.freeze import set_freeze
@@ -275,6 +275,7 @@ from packages.spine.pii import non_fictional_pii
 from packages.spine.protect import discharge_audience
 from packages.spine.proof.export import export_card
 from packages.spine.reasons import has_visible_character
+from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
 from packages.spine.understand.router import PROVIDERS
@@ -2907,6 +2908,7 @@ def console_authorize_confession(
                    "third triad leg is a promise about the future")
     with _conn() as conn:
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
             # THE MISS IS ASKED, NOT INFERRED — and the predicate is the
             # act's own three legs (a sealed event, on this card, in this
             # tenant, that is a `correction.issued`). A staged-but-unfolded
@@ -2922,7 +2924,7 @@ def console_authorize_confession(
                 raise HTTPException(status_code=404,
                                     detail=_FLAT_MISS_CORRECTION)
         try:
-            notice_id = authorize_confession_send(
+            authorized = authorize_confession_send_record(
                 conn, tenant_id=tenant_id, card_id=str(card_id),
                 correction_event_id=str(body.correction_event_id),
                 expiry=body.expiry,
@@ -2930,27 +2932,14 @@ def console_authorize_confession(
                             "handle": operator.handle})
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
-        with conn.cursor() as cur:
-            # Staging keeps the original payload after the worker folds it.
-            cur.execute(
-                "SELECT a.approver_ref, s.payload->'authorized_by'->>'handle' "
-                "FROM spine.notices n "
-                "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
-                "  AND a.approval_id = n.approval_id "
-                "JOIN spine.event_staging s ON s.tenant_id = n.tenant_id "
-                "  AND s.card_id = n.card_id AND s.literal = 'notice.approved' "
-                "  AND s.payload->>'notice_id' = n.notice_id::text "
-                "  AND s.payload->>'approval_id' = a.approval_id::text "
-                "WHERE n.tenant_id = %s AND n.notice_id = %s",
-                (tenant_id, notice_id))
-            recorded = cur.fetchone()
-            if recorded is None or recorded[1] is None:
-                raise RuntimeError(
-                    f"confession {notice_id!r} was approved with no recorded "
-                    f"authorizer in its notice.approved")
-            approved_by, authorized_by = recorded
-    return {"notice_id": notice_id, "state": "approved",
-            "approved_by": approved_by, "authorized_by": authorized_by}
+    if (not has_visible_character(authorized.approved_by)
+            or not has_visible_character(authorized.authorized_by)):
+        raise RuntimeError(
+            f"confession {authorized.notice_id!r} was approved with no "
+            f"recorded authorizer in its notice.approved")
+    return {"notice_id": authorized.notice_id, "state": "approved",
+            "approved_by": authorized.approved_by,
+            "authorized_by": authorized.authorized_by}
 
 
 class ReopenIn(BaseModel):
