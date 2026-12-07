@@ -854,6 +854,7 @@ class TestFailClosedValidationAndSecurity(unittest.TestCase):
                 as_of=AS_OF,
                 registry_path=reg_toml,
                 catches_path=catches_toml,
+                min_landings=0,
             )
             self.assertEqual(res["summary"]["due_count"], 0)
             self.assertEqual(res["active_rules"][0]["age_days"], 10)
@@ -869,7 +870,12 @@ class TestFailClosedValidationAndSecurity(unittest.TestCase):
                 encoding="utf-8",
             )
             with self.assertRaises(docket.RuleExpiryError):
-                docket.build_docket(repo=REPO_ROOT, as_of=AS_OF, registry_path=bad_dt)
+                docket.build_docket(
+                    repo=REPO_ROOT,
+                    as_of=AS_OF,
+                    registry_path=bad_dt,
+                    min_landings=0,
+                )
 
     def test_stale_inline_landings_rejected_when_external_catches_advance_reference_p1_6(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
