@@ -39,9 +39,10 @@ _POSIX_ROOT = (
     rf"|\\?/(?:\.(?:\\?/)++)*+(?:{_EMPTY_Q}(?:\\?/)++){{0,4}}+)"
 )
 _APFS_PREFIX = rf"(?i:System{_PSEP}Volumes{_PSEP}Data{_PSEP})"
+_VOLUMES_PREFIX = rf"(?i:Volumes{_PSEP}[^\s\"'<>|`\\/]++(?: [^\s\"'<>|`\\/]++)*+{_PSEP})"
 _WSL_PREFIX = rf"(?i:(?:(?:mnt|cygdrive){_PSEP})?[a-z]{_PSEP})"
 _WIN_EXT = r"(?:[\\/]++(?:(?:\?{1,2}|\.)[\\/]++)?)?"
-_UNC_HOST = r"[A-Za-z0-9._-]++"
+_UNC_HOST = r"(?:\[[0-9A-Fa-f:.]++(?:%[A-Za-z0-9._-]++)?\]|[A-Za-z0-9._-]++)"
 _BRACE_USER = (
     r"\{(?:"
     r"(?:[^\s<>|`\\/},]++|\\[^\r\n])*+,"
@@ -80,7 +81,7 @@ _WIN_NT_DEV = (
 )
 _FILE_URI_BODY = (
     rf"(?:(?:(?:\\?/){{2}}[^/\s\"'<>|`\\]*+{_PSEP}|{_PSEP})"
-    rf"(?:{_APFS_PREFIX}(?i:users|home)|(?:{_WSL_PREFIX})?(?i:users)|(?i:home)){_PSEP}{_USER}"
+    rf"(?:(?:{_APFS_PREFIX}|{_VOLUMES_PREFIX})(?i:users|home)|(?:{_WSL_PREFIX})?(?i:users)|(?i:home)){_PSEP}{_USER}"
     rf"|(?:(?:\\?/){{2}}[^/\s\"'<>|`\\]*+[\\/]++(?:(?:\?{{1,2}}|\.)[\\/]++)?|[\\/]*+)(?i:[a-z](?:[:|]|%3a|%7c)){_WSEP}(?i:users){_WSEP}{_USER}"
     rf"|[\\/]{{2,}}+(?:(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++)?(?i:wsl(?:(?:\.|%2e)localhost|\$|%24)){_WSEP}{_WSL2_DISTRO}{_WSEP}"
     rf"(?:(?:(?i:mnt{_WSEP}[a-z]{_WSEP})?(?i:users))|(?i:home)){_WSEP}{_USER}"
@@ -170,15 +171,20 @@ _ANSI_ESC = re.compile(_ANSI_ESC_PAT)
 _C1_CTRL = re.compile(r"[\x80-\x9f]")
 _INVIS_CTRL_CLS = (
     r"\x00-\x08\x0b\x0c\x0e-\x1a\x1c-\x1f\x7f-\x84\x86-\x9f"
-    r"\u00ad\u034f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff"
+    r"\u00ad\u034f\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2"
+    r"\u115f\u1160\u180b-\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f"
+    r"\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb"
+    r"\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a"
+    r"\U000e0001\U000e0020-\U000e007f\U000e0100-\U000e01ef"
 )
 _INVIS_CTRL = re.compile(rf"[{_INVIS_CTRL_CLS}]")
 _STRIP_ANY = re.compile(rf"(?:{_ANSI_ESC_PAT}|[{_INVIS_CTRL_CLS}])")
 _STRIP_RUN = re.compile(rf"(?:{_ANSI_ESC_PAT}|[{_INVIS_CTRL_CLS}])++")
 _PARENT_DOTDOT = rf"(?:\.\.{_WSEP}|(?:\\{{1,2}}\.\\{{0,2}}\.|\.\\{{1,2}}\.){_PSEP})"
 _ANSI_PATH_BOUNDARY = re.compile(
-    rf"(?:[\\/]{{2,}}|[\\/](?i:users|home|mnt|cygdrive|system|device|unc|volume)\b"
+    rf"(?:[\\/]{{2,}}|[\\/](?i:users|home|mnt|cygdrive|system|volumes|device|unc|volume)\b"
     rf"|[\\/][A-Za-z][\\/](?i:users)\b"
+    rf"|[\\/][\"'\\{{$[]|[\\/][A-Za-z]{{1,4}}[\"'\\{{[@]|[\"'{{][\\/]"
     rf"|[\\/]\?\?(?=[\\/])"
     rf"|(?i:System){_WSEP}(?i:Volumes){_WSEP}(?i:Data){_WSEP}"
     rf"|[\\/]\.[\\/]|~|[A-Za-z]:[\\/]|(?i:file:)|{_PARENT_DOTDOT})"
@@ -202,10 +208,11 @@ PATH_START = re.compile(
     rf"(?=[/\\~A-Za-z])(?<!\\)(?:(?<![\w./~])|(?<=_)|(?<=~~)|(?<=[\w]~)|(?<![/~])(?=~)|{_JSON_WS_LB})(?:"
     rf"(?P<runner>{_MACOS_RUNNER}(?=$|[\s/\\\"'<>|`;)&\]}}:,]))"
     rf"|(?P<home>"
-    rf"{_POSIX_ROOT}(?:{_APFS_PREFIX}(?i:users|home)|(?:{_WSL_PREFIX})?(?i:users)|(?i:home)){_PSEP}{_USER}"
+    rf"{_POSIX_ROOT}(?:(?:{_APFS_PREFIX}|{_VOLUMES_PREFIX})(?i:users|home)|(?:{_WSL_PREFIX})?(?i:users)|(?i:home)){_PSEP}{_USER}"
     rf"|{_APFS_PREFIX}(?i:users|home){_PSEP}{_USER}"
     rf"|(?:{_FILE_AUTH}[\\/]++(?:(?:\?{{1,2}}|\.)[\\/]++)?|{_FILE_SCHEME}[\\/]*+)(?i:[a-z](?:[:|]|%3a|%7c)){_WSEP}(?i:users){_WSEP}{_USER}"
     rf"|{_WIN_EXT}(?i:[a-z]:){_WSEP}(?i:users){_WSEP}{_USER}"
+    rf"|\\(?i:users){_WSEP}{_USER}"
     rf"|{_WSL2_UNC}"
     rf"|{_WIN_UNC}"
     rf"|{_WIN_NT_DEV}"
@@ -215,7 +222,7 @@ PATH_START = re.compile(
     r")"
     rf"|(?P<home_f>(?=[fF])(?:(?<![A-Za-z0-9_])|{_JSON_WS_LB})(?i:file:){_FILE_URI_BODY})"
     rf"|(?P<home_p>(?=\.\.|\\{{1,2}}\.|\.\\)(?:(?<![\w.~])|(?<=_)|(?<=~~)|(?<=[\w]~)|{_JSON_WS_LB}){_PARENT_DOTDOT}"
-    rf"(?:{_APFS_PREFIX}(?i:users|home)|(?:{_WSL_PREFIX})?(?i:users)|(?i:home)){_WSEP}{_USER})"
+    rf"(?:(?:{_APFS_PREFIX}|{_VOLUMES_PREFIX})(?i:users|home)|(?:{_WSL_PREFIX})?(?i:users)|(?i:home)){_WSEP}{_USER})"
     rf"|(?P<home_w>[\\/][A-Za-z]:{_WSEP}(?i:users){_WSEP}{_USER})"
 )
 RUNNER_SUBPATH = re.compile(r'[^\s"\'<>|`]*+')
@@ -244,126 +251,77 @@ _DOT_SPLIT_RE = re.compile(
     r'|`\.(?![ \t])|\s\.\s|(?<=[/.\"\'\\{},\]?])[?*\[]|[?*@+!]\('
 )
 _RISKY_BACKTICK_RE = re.compile(r"``|(?<![\s(])`(?!$|\s|[.,;:)\]]{1,2}(?:$|\s))")
-_HAS_DECODE_ESC_RE = re.compile(r"\\(?:[uUx/]|[0-1][0-7]{2}|[1-7][0-7])")
+_HAS_DECODE_ESC_RE = re.compile(r"\\(?:[uUx/abfv0-7])")
 _ESC_DECODE_RE = re.compile(
     r"\\(?:"
-    r"u00([0-7][0-9A-Fa-f])"
-    r"|u\{0*+([0-7]?[0-9A-Fa-f])\}"
-    r"|U000000([0-7][0-9A-Fa-f])"
-    r"|x([0-7][0-9A-Fa-f])"
-    r"|(/)"
-    r"|([0-1][0-7]{2}|[1-7][0-7]?)"
-    r"|(u00[aA]0|u1680|u20(?:0[0-9aAbB]|2[89fF]|5[fF])|u3000|u[fF][eE][fF]{2}"
-    r"|U00001680|U000020(?:0[0-9aAbB]|2[89fF]|5[fF])|U00003000)"
+    r"u([0-9A-Fa-f]{4})"
+    r"|u\{0*+([0-9A-Fa-f]{1,6})\}"
+    r"|U([0-9A-Fa-f]{8})"
+    r"|x([0-9A-Fa-f]{2})"
+    r"|([/\\abfv])"
+    r"|([0-3][0-7]{2}|[0-7]{1,2})"
     r")"
 )
-_SHELL_SEG_Q_RE = re.compile(
-    r"(?<=[/\\])"
-    r"(?:[A-Za-z0-9._-]++|\$?\\?\"[A-Za-z0-9._-]*+\\?\"|\$?'[A-Za-z0-9._-]*+')++"
-    r"(?=[/\\])"
-)
-_SEG_QUOTE_STRIP_RE = re.compile(r"\$?\\?\"([A-Za-z0-9._-]*+)\\?\"|\$?'([A-Za-z0-9._-]*+)'")
-_SHELL_DIR_BS_RE = re.compile(r"(?<=/)(?:\\{0,2}[A-Za-z]){3,8}(?=/)")
-_SHELL_BRACE_SEG_RE = re.compile(r"(?<=[/\\])[^/\s\\{]*+\{[^/\s\\]++(?=[/\\])")
-_SHELL_ROOT_DIRS = frozenset({"users", "home", "system", "volumes", "data", "mnt", "cygdrive"})
-_JS_REGEX_KEYWORDS = frozenset({
-    "return", "typeof", "case", "yield", "await", "throw", "void", "in", "of", "delete", "new", "else", "do",
-})
-_QUAD_DQ_COMMENT_TAIL = re.compile(r"[ \t]*#[^\r\n\"']*\Z")
-_QUAD_DQ_PY_ASSIGN = re.compile(r"[ \t]+=[ \t]+\Z")
-_SCAN_OUTSIDE = re.compile(r'["\'{\\#/`]')
-_SCAN_DQUOTE = re.compile(r'["\\\n$`]')
-_SCAN_TRIPLE_DQUOTE = re.compile(r'["\\]')
-_SCAN_JSON_DQUOTE = re.compile(r'["\'\\\n$`#/]')
-_SCAN_SQUOTE = re.compile(r"['\\\n`]")
-_SCAN_TRIPLE_SQUOTE = re.compile(r"['\\]")
+_ESC_SIMPLE_MAP = {
+    "/": "/",
+    "\\": "\\",
+    "a": "\x07",
+    "b": "\x08",
+    "f": "\x0c",
+    "v": "\x0b",
+}
+_FILE_URI_SPAN_RE = re.compile(r'(?<![A-Za-z0-9_])(?i:(?:[a-z0-9+.-]{1,15}-)?file:[^\s"\'<>|`)]++)')
+_PCT_ASCII_RE = re.compile(r"%([2-6][0-9A-Fa-f]|7[0-9A-Ea-e])")
 
-_P_OUTSIDE = 0
-_P_IN_DQUOTE = 1
-_P_IN_SQUOTE = 2
-_P_IN_TRIPLE_DQUOTE = 3
-_P_IN_TRIPLE_SQUOTE = 4
-_P_POISONED = 5
+_SAFE_PREFIX_BAD_RE = re.compile(r'["\'`\\#<>{}$\r\n]|/\*|(?<!:)//')
+_SAFE_DQ_ATOM_RE = re.compile(r'"(?:\$[A-Za-z_][A-Za-z0-9_]*|[A-Za-z0-9._-]+)"')
+_QUAD_DQ_SAFE_PREFIX = re.compile(
+    r'[ \t]*[A-Za-z_][A-Za-z0-9_]*[ \t]*=[ \t]*"""[^"\\`\r\n$]*""""'
+    r'[ \t]*;[ \t]*[A-Za-z_][A-Za-z0-9_]*[ \t]*=[ \t]*'
+)
+_QUAD_DQ_SAFE_TAIL = re.compile(r"[ \t]+#[ \t]+[^\r\n\"']*")
+
+_RAW_TOK_RE = re.compile(r"[^\s<>;&\r\n]++")
+_WIN_PATH_CHECK_RE = re.compile(r"^(?:[A-Za-z]:\\|\\\\|\\(?i:users|home)\\)")
+_BRACE_RANGE_RE = re.compile(r"([A-Za-z])\.\.([A-Za-z])(?:\.\.(-?[1-9][0-9]?))?")
+_EXTGLOB_SEG_RE = re.compile(r"^([^()]*)[?*@+]\(([^()]{1,64})\)([^()]*)$")
+_SHELL_ROOT_DIRS = ("users", "home", "system", "volumes", "data", "mnt", "cygdrive")
+_POSIX_CHAR_CLASSES = {
+    "alpha": frozenset("abcdefghijklmnopqrstuvwxyz"),
+    "lower": frozenset("abcdefghijklmnopqrstuvwxyz"),
+    "upper": frozenset("abcdefghijklmnopqrstuvwxyz"),
+    "alnum": frozenset("abcdefghijklmnopqrstuvwxyz0123456789"),
+}
+_ANSI_C_SIMPLE = {
+    "a": "\x07",
+    "b": "\x08",
+    "e": "\x1b",
+    "E": "\x1b",
+    "f": "\x0c",
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+    "v": "\x0b",
+    "\\": "\\",
+    "'": "'",
+    '"': '"',
+    "?": "?",
+}
 
 
 def _inner_opposite_quote(*_args, **_kwargs):
     return None
 
 
-def _has_py_ft_prefix(text, pos):
-    p = pos - 1
-    has_ft = False
-    while p >= 0 and text[p] in "rRuUbBfFtT":
-        if text[p] in "fFtT":
-            has_ft = True
-        p -= 1
-    return has_ft and (p < 0 or not (text[p].isalnum() or text[p] == "_"))
-
-
-def _scan_js_regex_slash(text, pos, lim, target, in_json=False):
-    if pos > 0:
-        prev_ch = text[pos - 1]
-        if prev_ch.isalpha():
-            w = pos - 1
-            lo = pos - 7 if pos > 7 else 0
-            while w > lo and (text[w - 1].isalnum() or text[w - 1] == "_"):
-                w -= 1
-            if (w > 0 and (text[w - 1].isalnum() or text[w - 1] == "_")) or text[w:pos] not in _JS_REGEX_KEYWORDS:
-                return False, pos + 1
-        elif prev_ch.isdigit() or prev_ch in "_.":
-            return False, pos + 1
-    j = pos + 1
-    in_cls = False
-    first_q = -1
-    while j < lim:
-        c = text[j]
-        if c == "\\":
-            if in_json and j + 1 < lim and text[j + 1] == '"':
-                if first_q == -1:
-                    first_q = j
-                j += 2
-                continue
-            j += 2
-            continue
-        if in_cls:
-            if c == "]":
-                in_cls = False
-            elif c in ('"', "'") and first_q == -1:
-                first_q = j
-            j += 1
-            continue
-        if c == "[":
-            in_cls = True
-            j += 1
-            continue
-        if c in ('"', "'"):
-            if first_q == -1:
-                first_q = j
-            j += 1
-            continue
-        if c == "/":
-            if first_q != -1:
-                return True, target
-            return False, j
-        j += 1
-    if first_q == -1:
-        return False, lim
-    if in_cls and text.find("/", first_q + 1, lim) != -1:
-        return True, target
-    return False, first_q
-
-
 class _ScanCtx:
-    """Lazy, strictly O(N) per-text context with a forward-only 6-state fail-closed prefix cursor."""
+    """Lazy, strictly O(N) per-text context with a forward-only closed positive safe-prefix cursor."""
 
     __slots__ = (
         "text", "n", "last_dot1", "last_dot_dd", "_next_dot_split",
-        "last_dollar", "last_backtick", "_next_risky_bt", "_next_nl",
+        "last_dollar", "last_backtick", "_next_risky_bt",
         "dot_escape", "first_dquote", "last_dquote",
         "first_squote", "last_squote", "checked_plain_until",
-        "pos", "state", "seen_lbrace", "outside_since",
-        "in_json_str", "json_esc_dq_open", "json_sq_open",
-        "quad_dq_closed", "_json_obj_valid",
+        "safe_pos", "safe_poisoned",
     )
 
     def __init__(self, text):
@@ -376,7 +334,6 @@ class _ScanCtx:
         self.last_dollar = text.rfind("$")
         self.last_backtick = text.rfind("`")
         self._next_risky_bt = self.n if self.last_backtick < 0 else -1
-        self._next_nl = -1
         self.dot_escape = bool(_ESCAPED_DOT_RE.search(text))
         fdq = text.find('"')
         self.first_dquote = fdq if fdq >= 0 else self.n
@@ -385,15 +342,8 @@ class _ScanCtx:
         self.first_squote = fsq if fsq >= 0 else self.n
         self.last_squote = text.rfind("'") if fsq >= 0 else -1
         self.checked_plain_until = -1
-        self.pos = 0
-        self.state = _P_OUTSIDE
-        self.seen_lbrace = False
-        self.outside_since = 0
-        self.in_json_str = False
-        self.json_esc_dq_open = False
-        self.json_sq_open = False
-        self.quad_dq_closed = False
-        self._json_obj_valid = None
+        self.safe_pos = 0
+        self.safe_poisoned = False
 
     def has_dot_risk_from(self, pos):
         if pos <= self.last_dot_dd:
@@ -418,294 +368,29 @@ class _ScanCtx:
             self._next_dot_split = m.start() if m is not None else self.n
         return self._next_dot_split < self.n
 
-    def is_valid_json_obj(self):
-        if self._json_obj_valid is None:
-            s = self.text.strip()
-            if s.startswith("{") and s.endswith("}"):
-                try:
-                    obj = json.loads(s)
-                except (ValueError, RecursionError):
-                    self._json_obj_valid = False
-                else:
-                    self._json_obj_valid = isinstance(obj, dict)
-            else:
-                self._json_obj_valid = False
-        return self._json_obj_valid
-
-    def advance_to(self, target):
-        if self.pos > target:
-            return _P_POISONED
+    def prefix_is_safe(self, target):
+        if self.safe_poisoned or target < self.safe_pos:
+            return False
         text = self.text
-        n = self.n
-        pos = self.pos
-        state = self.state
-        seen_lbrace = self.seen_lbrace
-        outside_since = self.outside_since
-        in_json_str = self.in_json_str
-        json_esc_dq_open = self.json_esc_dq_open
-        json_sq_open = self.json_sq_open
-        quad_dq_closed = self.quad_dq_closed
-
+        pos = self.safe_pos
         while pos < target:
-            if state == _P_POISONED:
-                pos = target
-                break
-            if state == _P_OUTSIDE:
-                m = _SCAN_OUTSIDE.search(text, pos, target)
-                if m is None:
-                    pos = target
-                    break
-                pos = m.start()
-                ch = text[pos]
-                if ch == "{":
-                    seen_lbrace = True
-                    pos += 1
-                elif ch == "#":
-                    nl = text.find("\n", pos + 1, target)
-                    end_comment = nl if nl != -1 else target
-                    if text.find('"', pos + 1, end_comment) != -1 or text.find("'", pos + 1, end_comment) != -1:
-                        state = _P_POISONED
-                        pos = target
-                        break
-                    pos = (nl + 1) if nl != -1 else target
-                elif ch == "/":
-                    if pos + 1 < n and text[pos + 1] == "*":
-                        end_c = text.find("*/", pos + 2, target)
-                        end_span = end_c if end_c != -1 else target
-                        if text.find('"', pos + 2, end_span) != -1 or text.find("'", pos + 2, end_span) != -1:
-                            state = _P_POISONED
-                            pos = target
-                            break
-                        pos = (end_c + 2) if end_c != -1 else target
-                    elif pos + 1 < n and text[pos + 1] == "/" and (pos == 0 or text[pos - 1] != ":"):
-                        nl = text.find("\n", pos + 2, target)
-                        end_comment = nl if nl != -1 else target
-                        if text.find('"', pos + 2, end_comment) != -1 or text.find("'", pos + 2, end_comment) != -1:
-                            state = _P_POISONED
-                            pos = target
-                            break
-                        pos = (nl + 1) if nl != -1 else target
-                    else:
-                        if self._next_nl < pos + 1:
-                            nl = text.find("\n", pos + 1)
-                            self._next_nl = nl if nl != -1 else n
-                        lim = self._next_nl if self._next_nl < target else target
-                        poison, pos = _scan_js_regex_slash(text, pos, lim, target)
-                        if poison:
-                            state = _P_POISONED
-                            break
-                elif ch == "`":
-                    bt_end = text.find("`", pos + 1, target)
-                    if bt_end == -1:
-                        state = _P_POISONED
-                        pos = target
-                        break
-                    if (
-                        text.find('"', pos + 1, bt_end) != -1
-                        or text.find("'", pos + 1, bt_end) != -1
-                        or text.find("\\", pos + 1, bt_end) != -1
-                    ):
-                        state = _P_POISONED
-                        pos = target
-                        break
-                    pos = bt_end + 1
-                elif ch == "\\":
-                    pos += 2 if pos + 1 < n else 1
-                elif ch == '"':
-                    if _has_py_ft_prefix(text, pos):
-                        state = _P_POISONED
-                        pos = target
-                        break
-                    if text.startswith('"""', pos):
-                        state = _P_IN_TRIPLE_DQUOTE
-                        pos += 3
-                    else:
-                        if seen_lbrace and self.is_valid_json_obj():
-                            j = pos - 1
-                            while j >= outside_since and text[j] in " \t\r\n":
-                                j -= 1
-                            if j >= outside_since and text[j] == ":":
-                                k = j - 1
-                                while k >= 0 and text[k] in " \t\r\n":
-                                    k -= 1
-                                in_json_str = k >= 0 and text[k] == '"'
-                            else:
-                                in_json_str = False
-                        else:
-                            in_json_str = False
-                        json_esc_dq_open = False
-                        json_sq_open = False
-                        state = _P_IN_DQUOTE
-                        pos += 1
-                else:
-                    if (pos > 0 and text[pos - 1] == "$") or _has_py_ft_prefix(text, pos):
-                        state = _P_POISONED
-                        pos = target
-                        break
-                    if text.startswith("'''", pos):
-                        state = _P_IN_TRIPLE_SQUOTE
-                        pos += 3
-                    else:
-                        state = _P_IN_SQUOTE
-                        pos += 1
-            elif state == _P_IN_SQUOTE:
-                m = _SCAN_SQUOTE.search(text, pos, target)
-                if m is None:
-                    pos = target
-                    break
-                pos = m.start()
-                if text[pos] != "'":
-                    state = _P_POISONED
-                    pos = target
-                    break
-                state = _P_OUTSIDE
-                pos += 1
-                outside_since = pos
-            elif state == _P_IN_TRIPLE_SQUOTE:
-                m = _SCAN_TRIPLE_SQUOTE.search(text, pos, target)
-                if m is None:
-                    pos = target
-                    break
-                pos = m.start()
-                if text[pos] == "\\":
-                    state = _P_POISONED
-                    pos = target
-                    break
-                k = 1
-                while pos + k < n and text[pos + k] == "'":
-                    k += 1
-                if k == 3:
-                    state = _P_OUTSIDE
-                    pos += 3
-                    outside_since = pos
-                else:
-                    state = _P_POISONED
-                    pos = target
-                    break
-            elif state == _P_IN_TRIPLE_DQUOTE:
-                m = _SCAN_TRIPLE_DQUOTE.search(text, pos, target)
-                if m is None:
-                    pos = target
-                    break
-                pos = m.start()
-                if text[pos] == "\\":
-                    state = _P_POISONED
-                    pos = target
-                    break
-                k = 1
-                while pos + k < n and text[pos + k] == '"':
-                    k += 1
-                if k == 3:
-                    state = _P_OUTSIDE
-                    pos += 3
-                    outside_since = pos
-                elif k == 4:
-                    quad_dq_closed = True
-                    state = _P_OUTSIDE
-                    pos += 4
-                    outside_since = pos
-                else:
-                    state = _P_POISONED
-                    pos = target
-                    break
-            else:
-                if not in_json_str:
-                    m = _SCAN_DQUOTE.search(text, pos, target)
-                    if m is None:
-                        pos = target
-                        break
-                    pos = m.start()
-                    ch = text[pos]
-                    if ch in ("\n", "`", "\\"):
-                        state = _P_POISONED
-                        pos = target
-                        break
-                    if ch == "$":
-                        if pos + 1 < n and text[pos + 1] in ("(", "{"):
-                            state = _P_POISONED
-                            pos = target
-                            break
-                        pos += 1
-                    else:
-                        state = _P_OUTSIDE
-                        pos += 1
-                        outside_since = pos
-                else:
-                    m = _SCAN_JSON_DQUOTE.search(text, pos, target)
-                    if m is None:
-                        pos = target
-                        break
-                    pos = m.start()
-                    ch = text[pos]
-                    if ch in ("\n", "`", "#"):
-                        state = _P_POISONED
-                        pos = target
-                        break
-                    if ch == "$":
-                        if pos + 1 < n and text[pos + 1] in ("(", "{"):
-                            state = _P_POISONED
-                            pos = target
-                            break
-                        pos += 1
-                    elif ch == "/":
-                        if pos + 1 < n and text[pos + 1] == "*":
-                            state = _P_POISONED
-                            pos = target
-                            break
-                        if pos + 1 < n and text[pos + 1] == "/" and (pos == 0 or text[pos - 1] != ":"):
-                            state = _P_POISONED
-                            pos = target
-                            break
-                        if self._next_nl < pos + 1:
-                            nl = text.find("\n", pos + 1)
-                            self._next_nl = nl if nl != -1 else n
-                        lim = self._next_nl if self._next_nl < target else target
-                        poison, pos = _scan_js_regex_slash(text, pos, lim, target, in_json=True)
-                        if poison:
-                            state = _P_POISONED
-                            break
-                    elif ch == '"':
-                        state = _P_OUTSIDE
-                        in_json_str = False
-                        json_esc_dq_open = False
-                        json_sq_open = False
-                        pos += 1
-                        outside_since = pos
-                    elif ch == "'":
-                        if not json_esc_dq_open:
-                            if (pos > 0 and text[pos - 1] == "$") or _has_py_ft_prefix(text, pos):
-                                state = _P_POISONED
-                                pos = target
-                                break
-                            json_sq_open = not json_sq_open
-                        pos += 1
-                    else:
-                        if json_sq_open or pos + 1 >= n:
-                            state = _P_POISONED
-                            pos = target
-                            break
-                        nxt = text[pos + 1]
-                        if nxt in ("\\", "u", "U", "n", "r"):
-                            state = _P_POISONED
-                            pos = target
-                            break
-                        if nxt == '"':
-                            if _has_py_ft_prefix(text, pos):
-                                state = _P_POISONED
-                                pos = target
-                                break
-                            json_esc_dq_open = not json_esc_dq_open
-                        pos += 2
-
-        self.pos = pos
-        self.state = state
-        self.seen_lbrace = seen_lbrace
-        self.outside_since = outside_since
-        self.in_json_str = in_json_str
-        self.json_esc_dq_open = json_esc_dq_open
-        self.json_sq_open = json_sq_open
-        self.quad_dq_closed = quad_dq_closed
-        return _P_POISONED if pos > target else state
+            m = _SAFE_PREFIX_BAD_RE.search(text, pos, target)
+            if m is None:
+                self.safe_pos = target
+                return True
+            bad = m.start()
+            if text[bad] == '"' and (bad == 0 or text[bad - 1] in " \t=:"):
+                am = _SAFE_DQ_ATOM_RE.match(text, bad, target)
+                if am is not None:
+                    end_a = am.end()
+                    if end_a == target or text[end_a] in " \t=:":
+                        pos = end_a
+                        continue
+            self.safe_poisoned = True
+            self.safe_pos = target
+            return False
+        self.safe_pos = target
+        return True
 
 
 def _has_parent_traversal(text, idx, after, initial_seg, ctx):
@@ -777,16 +462,10 @@ def _has_parent_traversal(text, idx, after, initial_seg, ctx):
         return False
 
     # Closed positive allowlist when dot-risk or dot-escapes appear at/after `end`.
-    # Allow Case 1: Standalone quoted token (`"..."`, `'...'`, or JSON `\"...\"`).
-    qkind = None
+    # Allow Case 1: Standalone quoted token (`"..."` or `'...'`).
     if ch_end == '"' or ch_end == "'":
         qkind = ch_end
         close_end = end + 1
-    elif ch_end == "\\" and end + 1 < n and text[end + 1] == '"':
-        qkind = '\\"'
-        close_end = end + 2
-
-    if qkind is not None:
         if (
             close_end == n
             or text[close_end] in (" ", "\t")
@@ -801,39 +480,28 @@ def _has_parent_traversal(text, idx, after, initial_seg, ctx):
                 if var_start <= idx - 2 and not text[var_start].isdigit():
                     tok_start = var_start
 
-            qlen = len(qkind)
-            open_pos = tok_start - qlen
+            open_pos = tok_start - 1
             if (
                 open_pos >= 0
-                and text[open_pos:tok_start] == qkind
+                and text[open_pos] == qkind
                 and (open_pos == 0 or text[open_pos - 1] in (" ", "\t"))
             ):
-                st = ctx.advance_to(open_pos)
-                if qkind == '"':
-                    if st == _P_OUTSIDE and (
-                        not ctx.quad_dq_closed
-                        or (
-                            ctx.last_dquote < close_end
-                            and _QUAD_DQ_COMMENT_TAIL.match(text, close_end) is not None
-                            and _QUAD_DQ_PY_ASSIGN.search(text, ctx.outside_since, open_pos) is not None
-                        )
-                    ):
-                        if end > ctx.checked_plain_until:
-                            ctx.checked_plain_until = end
-                        return False
-                elif qkind == "'":
-                    if (
-                        (st == _P_OUTSIDE and not ctx.quad_dq_closed)
-                        or (st == _P_IN_DQUOTE and ctx.in_json_str and not ctx.json_esc_dq_open and not ctx.json_sq_open)
-                    ):
-                        if end > ctx.checked_plain_until:
-                            ctx.checked_plain_until = end
-                        return False
-                else:  # '\\"'
-                    if st == _P_IN_DQUOTE and ctx.in_json_str and not ctx.json_esc_dq_open and not ctx.json_sq_open:
-                        if end > ctx.checked_plain_until:
-                            ctx.checked_plain_until = end
-                        return False
+                if ctx.prefix_is_safe(open_pos):
+                    if end > ctx.checked_plain_until:
+                        ctx.checked_plain_until = end
+                    if close_end > ctx.safe_pos:
+                        ctx.safe_pos = close_end
+                    return False
+                if (
+                    qkind == '"'
+                    and ctx.last_dquote < close_end
+                    and _QUAD_DQ_SAFE_PREFIX.fullmatch(text, 0, open_pos) is not None
+                    and _QUAD_DQ_SAFE_TAIL.fullmatch(text, close_end) is not None
+                    and PARENT_SEG.search(text, close_end) is None
+                ):
+                    if end > ctx.checked_plain_until:
+                        ctx.checked_plain_until = end
+                    return False
         return True
 
     # Allow Case 1b: Standalone symmetric backtick inline-code span outside quotes.
@@ -845,17 +513,21 @@ def _has_parent_traversal(text, idx, after, initial_seg, ctx):
             or (text[close_end] in (",", ".") and (close_end + 1 == n or text[close_end + 1] in (" ", "\t")))
         ):
             if idx > 0 and text[idx - 1] == "`" and (idx == 1 or text[idx - 2] in (" ", "\t", "(")):
-                if ctx.advance_to(idx - 1) == _P_OUTSIDE and not ctx.quad_dq_closed:
+                if ctx.prefix_is_safe(idx - 1):
                     if end > ctx.checked_plain_until:
                         ctx.checked_plain_until = end
+                    if close_end > ctx.safe_pos:
+                        ctx.safe_pos = close_end
                     return False
         return True
 
     # Allow Case 2: Standalone unquoted token delimited by space/tab.
     if ch_end in (" ", "\t") and (idx == 0 or text[idx - 1] in (" ", "\t", "=", ":")):
-        if ctx.advance_to(idx) == _P_OUTSIDE and not ctx.quad_dq_closed:
+        if ctx.prefix_is_safe(idx):
             if end > ctx.checked_plain_until:
                 ctx.checked_plain_until = end
+            if end > ctx.safe_pos:
+                ctx.safe_pos = end
             return False
 
     return True
@@ -874,7 +546,14 @@ def _mask_ci_workspace(text):
     or parent-traversing home path requires redaction."""
     if _CI_WORK_PREFIX not in text:
         return text, text
-    if _ANSI_ESC.search(text) is not None or _INVIS_CTRL.search(text) is not None or "\x85" in text:
+    if (
+        text.lstrip()[:1] in ("{", "[")
+        or '\\"' in text
+        or "\\/" in text
+        or _ANSI_ESC.search(text) is not None
+        or _INVIS_CTRL.search(text) is not None
+        or "\x85" in text
+    ):
         return None, None
     display_out, check_out = [], []
     pos = 0
@@ -962,122 +641,481 @@ def _build_ansi_clean_and_spaced(text):
 def _decode_esc_match(m):
     hx = m.group(1) or m.group(2) or m.group(3) or m.group(4)
     if hx is not None:
-        return chr(int(hx, 16))
-    if m.group(5) is not None:
-        return "/"
+        cp = int(hx, 16)
+        if cp <= 0x10FFFF and not (0xD800 <= cp <= 0xDFFF):
+            return chr(cp)
+        return m.group(0)
+    simple = m.group(5)
+    if simple is not None:
+        return _ESC_SIMPLE_MAP[simple]
     oct_s = m.group(6)
     if oct_s is not None:
         val = int(oct_s, 8)
-        if 0x20 <= val <= 0x7E:
+        if val <= 0xFF:
             return chr(val)
-        if 0x09 <= val <= 0x0D:
-            return " "
-        return m.group(0)
-    return " "
+    return m.group(0)
 
 
-def _strip_seg_quotes_bs(s):
-    if "\\" in s:
-        s = s.replace("\\", "")
-    if '"' in s or "'" in s:
-        s = _SEG_QUOTE_STRIP_RE.sub(lambda m: m.group(1) if m.group(1) is not None else m.group(2), s)
-    return s
-
-
-def _unwrap_seg_quotes(m):
-    g = m.group(0)
-    if '"' not in g and "'" not in g:
-        return g
-    cleaned = _SEG_QUOTE_STRIP_RE.sub(lambda x: x.group(1) if x.group(1) is not None else x.group(2), g)
-    return cleaned if cleaned else g
-
-
-def _unwrap_dir_bs(m):
-    g = m.group(0)
-    if "\\" in g:
-        cleaned = g.replace("\\", "")
-        if cleaned.lower() in _SHELL_ROOT_DIRS:
-            return cleaned
-    return g
-
-
-def _expand_brace_once(seg):
-    i = seg.find("{")
-    if i < 0:
-        return None
-    depth = 0
-    parts = []
-    start = i + 1
-    close = -1
-    for j in range(i, len(seg)):
-        c = seg[j]
+def _find_innermost_brace(s):
+    stack = []
+    i = 0
+    n = len(s)
+    while i < n:
+        c = s[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c == '"':
+            j = i + 1
+            while j < n:
+                if s[j] == "\\":
+                    j += 2
+                    continue
+                if s[j] == '"':
+                    break
+                j += 1
+            i = j + 1
+            continue
+        if c == "'":
+            j = i + 1
+            if i > 0 and s[i - 1] == "$":
+                while j < n:
+                    if s[j] == "\\":
+                        j += 2
+                        continue
+                    if s[j] == "'":
+                        break
+                    j += 1
+            else:
+                j = s.find("'", j)
+                if j < 0:
+                    break
+            i = j + 1
+            continue
         if c == "{":
-            depth += 1
+            stack.append([i, False])
+        elif c == ",":
+            if stack:
+                stack[-1][1] = True
         elif c == "}":
-            depth -= 1
-            if depth == 0:
-                parts.append(seg[start:j])
-                close = j
-                break
-        elif c == "," and depth == 1:
-            parts.append(seg[start:j])
-            start = j + 1
-    if close < 0 or len(parts) < 2:
-        return None
-    return seg[:i], parts, seg[close + 1:]
+            if stack:
+                open_idx, has_comma = stack.pop()
+                if has_comma or _BRACE_RANGE_RE.fullmatch(s, open_idx + 1, i) is not None:
+                    return open_idx, i, has_comma
+        i += 1
+    return None
 
 
-def _unwrap_brace_seg(m):
-    seg = m.group(0)
-    if "," not in seg or "}" not in seg:
-        return seg
-    expanded = _expand_brace_once(seg)
-    if expanded is None:
-        return seg
-    pre, parts, suf = expanded
-    pre_c = _strip_seg_quotes_bs(pre)
-    suf_c = _strip_seg_quotes_bs(suf)
-    if len(pre_c) + len(suf_c) > 8:
-        return seg
-    for p in parts:
-        if "{" in p and "," in p and "}" in p:
-            sub = _expand_brace_once(p)
-            if sub is not None:
-                sp, sparts, ss = sub
-                sp_c = _strip_seg_quotes_bs(sp)
-                ss_c = _strip_seg_quotes_bs(ss)
-                if len(pre_c) + len(sp_c) + len(ss_c) + len(suf_c) <= 8:
-                    for item in sparts:
-                        if len(item) <= 32:
-                            cand = pre_c + sp_c + _strip_seg_quotes_bs(item) + ss_c + suf_c
-                            if cand.lower() in _SHELL_ROOT_DIRS:
-                                return cand
+def _split_brace_items(body):
+    items = []
+    start = 0
+    i = 0
+    n = len(body)
+    while i < n:
+        c = body[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c == '"':
+            j = i + 1
+            while j < n:
+                if body[j] == "\\":
+                    j += 2
+                    continue
+                if body[j] == '"':
+                    break
+                j += 1
+            i = j + 1
+            continue
+        if c == "'":
+            j = i + 1
+            if i > 0 and body[i - 1] == "$":
+                while j < n:
+                    if body[j] == "\\":
+                        j += 2
+                        continue
+                    if body[j] == "'":
+                        break
+                    j += 1
+            else:
+                j = body.find("'", j)
+                if j < 0:
+                    break
+            i = j + 1
+            continue
+        if c == ",":
+            items.append(body[start:i])
+            start = i + 1
+        i += 1
+    items.append(body[start:])
+    return items
+
+
+def _expand_shell_braces(tok):
+    if "{" not in tok or "}" not in tok:
+        return [tok]
+    max_cands = 32
+    byte_budget = max(4096, 4 * len(tok))
+    cands = [tok]
+    for _ in range(4):
+        next_cands = []
+        seen = set()
+        total_bytes = 0
+        changed = False
+        for cur in cands:
+            found = _find_innermost_brace(cur) if ("{" in cur and "}" in cur) else None
+            if found is None:
+                if cur not in seen:
+                    seen.add(cur)
+                    next_cands.append(cur)
+                    total_bytes += len(cur)
                 continue
-        if len(p) <= 32:
-            cand = pre_c + _strip_seg_quotes_bs(p) + suf_c
-            if cand.lower() in _SHELL_ROOT_DIRS:
-                return cand
-    return seg
+            changed = True
+            o, cl, has_comma = found
+            pre = cur[:o]
+            body = cur[o + 1 : cl]
+            suf = cur[cl + 1 :]
+            if has_comma:
+                items = _split_brace_items(body)
+            else:
+                rm = _BRACE_RANGE_RE.fullmatch(body)
+                if rm is None:
+                    items = [body]
+                else:
+                    a, b = ord(rm.group(1)), ord(rm.group(2))
+                    step = abs(int(rm.group(3))) if rm.group(3) else 1
+                    if a <= b:
+                        items = [chr(v) for v in range(a, b + 1, step)][:max_cands]
+                    else:
+                        items = [chr(v) for v in range(a, b - 1, -step)][:max_cands]
+            for it in items:
+                if len(next_cands) >= max_cands:
+                    break
+                nc = pre + it + suf
+                if nc in seen:
+                    continue
+                if total_bytes + len(nc) > byte_budget:
+                    break
+                seen.add(nc)
+                next_cands.append(nc)
+                total_bytes += len(nc)
+            if len(next_cands) >= max_cands or total_bytes >= byte_budget:
+                break
+        if not changed:
+            break
+        cands = next_cands
+    return cands
 
 
-def _unwrap_shell_tokens(text):
-    s = text
-    if ("/" in s or "\\" in s) and ('"' in s or "'" in s):
-        s = _SHELL_SEG_Q_RE.sub(_unwrap_seg_quotes, s)
-    if "\\" in s and "/" in s:
-        s = _SHELL_DIR_BS_RE.sub(_unwrap_dir_bs, s)
-    if "{" in s and "," in s and "}" in s and ("/" in s or "\\" in s):
-        s = _SHELL_BRACE_SEG_RE.sub(_unwrap_brace_seg, s)
-    return s
+def _decode_ansi_c_quote(s, start):
+    n = len(s)
+    i = start
+    out = []
+    while i < n:
+        c = s[i]
+        if c == "'":
+            return "".join(out), i + 1
+        if c == "\\" and i + 1 < n:
+            nxt = s[i + 1]
+            if nxt in _ANSI_C_SIMPLE:
+                out.append(_ANSI_C_SIMPLE[nxt])
+                i += 2
+                continue
+            if nxt == "x":
+                j = i + 2
+                end = min(n, j + 2)
+                while j < end and s[j] in "0123456789abcdefABCDEF":
+                    j += 1
+                if j > i + 2:
+                    out.append(chr(int(s[i + 2 : j], 16)))
+                    i = j
+                    continue
+            elif nxt == "u":
+                j = i + 2
+                end = min(n, j + 4)
+                while j < end and s[j] in "0123456789abcdefABCDEF":
+                    j += 1
+                if j > i + 2:
+                    cp = int(s[i + 2 : j], 16)
+                    if not (0xD800 <= cp <= 0xDFFF):
+                        out.append(chr(cp))
+                        i = j
+                        continue
+            elif nxt == "U":
+                j = i + 2
+                end = min(n, j + 8)
+                while j < end and s[j] in "0123456789abcdefABCDEF":
+                    j += 1
+                if j > i + 2:
+                    cp = int(s[i + 2 : j], 16)
+                    if cp <= 0x10FFFF and not (0xD800 <= cp <= 0xDFFF):
+                        out.append(chr(cp))
+                        i = j
+                        continue
+            elif "0" <= nxt <= "7":
+                j = i + 1
+                end = min(n, j + 3)
+                while j < end and "0" <= s[j] <= "7":
+                    j += 1
+                out.append(chr(int(s[i + 1 : j], 8) & 0xFF))
+                i = j
+                continue
+            out.append(nxt)
+            i += 2
+            continue
+        out.append(c)
+        i += 1
+    return None, start
+
+
+def _unquote_shell_word(word):
+    if '"' not in word and "'" not in word and "\\" not in word:
+        return word
+    # Preserve Windows backslashes when stripping quotes yields a drive/UNC/drive-relative root.
+    if "\\" in word and ('"' in word or "'" in word):
+        no_q = word.replace('"', "").replace("'", "")
+        if _WIN_PATH_CHECK_RE.match(no_q) is not None:
+            return no_q
+    n = len(word)
+    i = 0
+    out = []
+    while i < n:
+        c = word[i]
+        if c == "$" and i + 1 < n and word[i + 1] == "'":
+            decoded, nxt_i = _decode_ansi_c_quote(word, i + 2)
+            if decoded is not None:
+                out.append(decoded)
+                i = nxt_i
+                continue
+        if (c == "$" and i + 1 < n and word[i + 1] == '"') or c == '"':
+            j = i + 2 if c == "$" else i + 1
+            buf = []
+            closed = False
+            while j < n:
+                ch = word[j]
+                if ch == "\\" and j + 1 < n and word[j + 1] in '"\\$`':
+                    buf.append(word[j + 1])
+                    j += 2
+                    continue
+                if ch == '"':
+                    closed = True
+                    j += 1
+                    break
+                buf.append(ch)
+                j += 1
+            if closed:
+                out.append("".join(buf))
+                i = j
+                continue
+        if c == "'":
+            j = word.find("'", i + 1)
+            if j != -1:
+                out.append(word[i + 1 : j])
+                i = j + 1
+                continue
+        if c == "\\" and i + 1 < n:
+            out.append(word[i + 1])
+            i += 2
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _match_bracket_root_seg(seg):
+    if "[" not in seg or "]" not in seg or len(seg) > 64:
+        return None
+    atoms = []
+    i = 0
+    n = len(seg)
+    while i < n:
+        c = seg[i]
+        if c == "[":
+            j = i + 1
+            if j < n and seg[j] in "^!":
+                return None
+            chars = set()
+            closed = False
+            while j < n:
+                if seg[j] == "]" and (j > i + 1):
+                    closed = True
+                    j += 1
+                    break
+                if seg[j : j + 2] == "[:":
+                    end_cls = seg.find(":]", j + 2)
+                    if end_cls != -1:
+                        cls_name = seg[j + 2 : end_cls]
+                        if cls_name in _POSIX_CHAR_CLASSES:
+                            chars.update(_POSIX_CHAR_CLASSES[cls_name])
+                        j = end_cls + 2
+                        continue
+                if j + 2 < n and seg[j + 1] == "-" and seg[j + 2] != "]":
+                    lo, hi = ord(seg[j]), ord(seg[j + 2])
+                    if lo <= hi and hi - lo <= 64:
+                        for cp in range(lo, hi + 1):
+                            chars.add(chr(cp).lower())
+                    j += 3
+                    continue
+                chars.add(seg[j].lower())
+                j += 1
+            if not closed or not chars:
+                return None
+            atoms.append(chars)
+            i = j
+        elif c in "*?":
+            return None
+        else:
+            atoms.append({c.lower()})
+            i += 1
+    alen = len(atoms)
+    for target in _SHELL_ROOT_DIRS:
+        if alen == len(target) and all(ch in atom for ch, atom in zip(target, atoms)):
+            return "Users" if target == "users" else target
+    return None
+
+
+def _match_root_glob_or_extglob(seg):
+    if len(seg) > 64:
+        return None
+    if "(" in seg and ")" in seg:
+        em = _EXTGLOB_SEG_RE.match(seg)
+        if em is not None:
+            pre, body, suf = em.group(1), em.group(2), em.group(3)
+            for alt in body.split("|")[:16]:
+                cand = pre + alt + suf
+                low = cand.lower()
+                if low in _SHELL_ROOT_DIRS:
+                    return "Users" if low == "users" else low
+                bm = _match_bracket_root_seg(cand)
+                if bm is not None:
+                    return bm
+    return _match_bracket_root_seg(seg)
+
+
+def _expand_root_globs(word):
+    if ("[" not in word and "(" not in word) or ("/" not in word and "\\" not in word):
+        return word
+    sep = "/" if "/" in word else "\\"
+    parts = word.split(sep)
+    changed = False
+    limit = min(len(parts) - 1, 5)
+    for idx in range(limit):
+        seg = parts[idx]
+        if "[" in seg or "(" in seg:
+            matched = _match_root_glob_or_extglob(seg)
+            if matched is not None:
+                parts[idx] = matched
+                changed = True
+    return sep.join(parts) if changed else word
+
+
+def _trim_shell_token(tok):
+    while tok and tok[-1] in ",:;":
+        if tok[-1] == ":" and len(tok) == 2 and tok[0].isalpha():
+            break
+        tok = tok[:-1]
+    while tok:
+        last = tok[-1]
+        if last == "}" and tok.count("}") > tok.count("{"):
+            tok = tok[:-1]
+        elif last == "]" and tok.count("]") > tok.count("["):
+            tok = tok[:-1]
+        elif last == ")" and tok.count(")") > tok.count("("):
+            tok = tok[:-1]
+        else:
+            break
+    while tok:
+        first = tok[0]
+        if first == "(" and tok.count("(") > tok.count(")"):
+            tok = tok[1:]
+        elif first == "{" and tok.count("{") > tok.count("}"):
+            tok = tok[1:]
+        else:
+            break
+    return tok
+
+
+def _test_shell_token(tok):
+    tok = _trim_shell_token(tok)
+    if len(tok) < 3:
+        return False
+    if "/" not in tok and "\\" not in tok and "~" not in tok:
+        return False
+    if not any(c in tok for c in ('"', "'", "\\", "{", "[", "(")):
+        return False
+    # Unwrap JSON-quoted shell tokens such as `"/{\"Users\",tmp}/acct/secret"`.
+    if len(tok) >= 4 and tok[0] == '"' and tok[-1] == '"' and '\\"' in tok[1:-1]:
+        tok = tok[1:-1].replace('\\"', '"').replace("\\/", "/")
+    # Skip plain outer-quoted strings with no internal quoting/escaping/brace/glob syntax.
+    if len(tok) >= 2 and tok[0] in ('"', "'") and tok[-1] == tok[0]:
+        inner = tok[1:-1]
+        if not any(c in inner for c in ('"', "'", "\\", "{", "[", "(")):
+            return False
+    variants = [tok]
+    if "=" in tok and tok[0] not in ('/', '\\', '~', '{', '"', "'", '$'):
+        eq = tok.find("=")
+        rhs = tok[eq + 1 :]
+        if rhs and any(c in rhs for c in ("/", "\\", "~")):
+            variants.append(rhs)
+    for var in variants:
+        for b_cand in _expand_shell_braces(var):
+            u = _unquote_shell_word(b_cand)
+            g = _expand_root_globs(u)
+            if g != var and _has_home_path_raw(g):
+                return True
+            if "%" in g and "file:" in g.lower():
+                for fm in _FILE_URI_SPAN_RE.finditer(g):
+                    span = fm.group(0)
+                    if "%" in span:
+                        dec = _PCT_ASCII_RE.sub(lambda pm: chr(int(pm.group(1), 16)), span)
+                        if dec != span and _has_home_path_raw(dec):
+                            return True
+    return False
+
+
+def _has_home_path_shell(text):
+    if "/" not in text and "\\" not in text and "~" not in text:
+        return False
+    if not any(c in text for c in ('"', "'", "\\", "{", "[", "(")):
+        return False
+    raw_toks = [m.group(0) for m in _RAW_TOK_RE.finditer(text)]
+    n_toks = len(raw_toks)
+    i = 0
+    while i < n_toks:
+        tok = raw_toks[i]
+        if _test_shell_token(tok):
+            return True
+        # Join up to 4 space-separated chunks when an unclosed quote spans a path token.
+        if ("/" in tok or "\\" in tok or "~" in tok) and (
+            (tok.count('"') & 1) == 1 or (tok.count("'") & 1) == 1
+        ):
+            qch = '"' if (tok.count('"') & 1) == 1 else "'"
+            merged = tok
+            j = i + 1
+            lim = min(n_toks, i + 5)
+            while j < lim:
+                merged = merged + " " + raw_toks[j]
+                if (merged.count(qch) & 1) == 0:
+                    if _test_shell_token(merged):
+                        return True
+                    break
+                j += 1
+        i += 1
+    return False
 
 
 def _has_home_path_core(text):
     if _has_home_path_raw(text):
         return True
-    if '"' in text or "'" in text or "\\" in text or "{" in text:
-        unwrapped = _unwrap_shell_tokens(text)
-        if unwrapped != text and _has_home_path_raw(unwrapped):
-            return True
+    if "%" in text and "file:" in text.lower():
+        for m in _FILE_URI_SPAN_RE.finditer(text):
+            span = m.group(0)
+            if "%" in span:
+                decoded = _PCT_ASCII_RE.sub(lambda pm: chr(int(pm.group(1), 16)), span)
+                if decoded != span and _has_home_path_raw(decoded):
+                    return True
+    if _has_home_path_shell(text):
+        return True
     return False
 
 
@@ -1098,48 +1136,71 @@ def _has_home_path_no_json(text):
     return False
 
 
-def _has_home_path_in_json(text, depth=0):
+def _walk_json_obj(obj, depth):
+    stack = [obj]
+    while stack:
+        cur = stack.pop()
+        if isinstance(cur, str):
+            if _has_home_path_no_json(cur):
+                return True
+            if depth < 3 and _has_home_path_in_json(cur, depth + 1):
+                return True
+        elif isinstance(cur, dict):
+            for k, v in cur.items():
+                if isinstance(k, str):
+                    if _has_home_path_no_json(k):
+                        return True
+                    if depth < 3 and _has_home_path_in_json(k, depth + 1):
+                        return True
+                if isinstance(v, (str, dict, list)):
+                    stack.append(v)
+        elif isinstance(cur, list):
+            for v in cur:
+                if isinstance(v, (str, dict, list)):
+                    stack.append(v)
+    return False
+
+
+def _has_home_path_in_json(text, depth=0, tried_json=False):
     if "\\" not in text:
         return False
-    s = text.strip()
-    if s and (s[0], s[-1]) in (("{", "}"), ("[", "]"), ('"', '"')):
-        try:
-            obj = json.loads(s)
-        except (ValueError, RecursionError):
-            obj = None
-        if obj is not None:
-            stack = [obj]
-            while stack:
-                cur = stack.pop()
-                if isinstance(cur, str):
-                    if _has_home_path_no_json(cur):
-                        return True
-                    if depth < 3 and _has_home_path_in_json(cur, depth + 1):
-                        return True
-                elif isinstance(cur, dict):
-                    for k, v in cur.items():
-                        if isinstance(k, str):
-                            if _has_home_path_no_json(k):
-                                return True
-                            if depth < 3 and _has_home_path_in_json(k, depth + 1):
-                                return True
-                        if isinstance(v, (str, dict, list)):
-                            stack.append(v)
-                elif isinstance(cur, list):
-                    for v in cur:
-                        if isinstance(v, (str, dict, list)):
-                            stack.append(v)
-    if _HAS_DECODE_ESC_RE.search(text) is not None:
-        decoded = _ESC_DECODE_RE.sub(_decode_esc_match, text)
-        if decoded != text and _has_home_path_no_json(decoded):
+    if not tried_json:
+        s = text.strip()
+        if len(s) >= 2 and (s[0], s[-1]) in (("{", "}"), ("[", "]"), ('"', '"')):
+            try:
+                obj = json.loads(s)
+            except (ValueError, RecursionError):
+                obj = None
+            if obj is not None:
+                if _walk_json_obj(obj, depth):
+                    return True
+    cur = text
+    for _ in range(3):
+        if _HAS_DECODE_ESC_RE.search(cur) is None:
+            break
+        decoded = _ESC_DECODE_RE.sub(_decode_esc_match, cur)
+        if decoded == cur:
+            break
+        if _has_home_path_no_json(decoded):
             return True
+        cur = decoded
     return False
 
 
 def has_home_path(text):
+    s = text.strip()
+    tried_json = False
+    if len(s) >= 2 and (s[0], s[-1]) in (("{", "}"), ("[", "]")):
+        tried_json = True
+        try:
+            obj = json.loads(s)
+        except (ValueError, RecursionError):
+            obj = None
+        if isinstance(obj, (dict, list)):
+            return _walk_json_obj(obj, 0)
     if _has_home_path_no_json(text):
         return True
-    return _has_home_path_in_json(text)
+    return _has_home_path_in_json(text, tried_json=tried_json)
 
 
 def shown(text, also="\\|`"):

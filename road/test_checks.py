@@ -829,10 +829,13 @@ class Scan(Tmp):
             with self.subTest(ci_reject=label):
                 self.assertEqual(scan.shown(ci_sample, ""), "[redacted home-directory path]", ci_sample)
 
-        # Safe controls remain accepted.
+        # Safe controls remain accepted; multiline `#` comment is fail-closed in has_home_path
+        # while line-by-line scan_text still accepts it.
+        comment_script = f'# clean comment\ncp "{runner}/a" ../other'
+        self.assertEqual(scan.scan_text("script.sh", comment_script), [])
+        self.assertTrue(scan.has_home_path(comment_script))
         for safe in (
             f'exec /usr/bin/env -i PATH=/usr/bin:/bin HOME={runner} LC_ALL=C "$BRIDGE" "$@"',
-            f"# clean comment\ncp \"{runner}/a\" ../other",
             "https://example.edu/~" + account + "/notes.txt",
             "https://example.edu/my_dir" + home_path,
             "https://[2001:db8::1]" + home_path,
@@ -959,6 +962,90 @@ class Scan(Tmp):
             ("unified_invis_100k", ("a\u00ad\u200b\x8e") * 25_000),
             ("js_keyword_slash_100k", "return/" * 14_000 + f'"{runner}/a" ../other'),
             ("tilde_quotes_100k", "~/" + '"' * 100_000),
+        ):
+            with self.subTest(perf=label):
+                t0 = time.perf_counter()
+                scan.has_home_path(payload)
+                elapsed = time.perf_counter() - t0
+                self.assertLess(elapsed, 1.5, f"{label} took {elapsed:.4f}s")
+
+    def test_round10_convergent_cures(self):
+        """#1072 Round-10 structural cures: closed positive safe-prefix cursor + json.loads()
+        delegation + raw JSON refusal in _mask_ci_workspace, generalized O(N) token-level shell
+        unwrapper (quotes, braces, ASCII ranges, bracket globs, extglobs, tilde), exact-char
+        3-pass escape decoding + full Unicode Cf/Tag/VS-Supp stripping, and percent-encoded
+        file: URIs / IPv6 shares / Windows drive-relative / macOS Volumes roots."""
+        import json
+        import time
+        runner = "/".join(("", "Users", "libration-ci"))
+        ci_root = "/".join(("", "home", "runner", "work", ""))
+        account = "fictional-user-r10"
+        u_dir = "Us" + "ers"
+        h_dir = "ho" + "me"
+        f_sch = "fi" + "le:"
+        bs = chr(92)
+
+        must_reject = (
+            ("closed-prefix HTML comment", f'<!-- " --> <a href=" {runner}/my dir/../{account}/secret">'),
+            ("closed-prefix JS instanceof regex", f'const x = a instanceof/"/; const p = " {runner}/my dir/../{account}/secret";'),
+            ("closed-prefix quad-dq 2-line script", f'cat """hello"""" = "{runner}/a" #/../{account}/secret'),
+            ("spanning quote /Volumes spaced", f'"/Volumes/Macintosh HD/{u_dir}"/{account}/secret'),
+            ("bash brace reverse range", f'/{{V..T}}sers/{account}/secret'),
+            ("bash brace full alpha range", f'/{{A..Z}}sers/{account}/secret'),
+            ("bash extglob plus", f'/+({u_dir}|tmp)/{account}/secret'),
+            ("bash extglob bracket inner", f'/@([U]sers|tmp)/{account}/secret'),
+            ("bash bracket posix upper", f'/[[:upper:]]sers/{account}/secret'),
+            ("quoted space runner traversal", f'"{runner}/my dir"/../{account}/secret'),
+            ("ANSI + spanning quote root", f'foo\x1b[31m"/{u_dir}"/{account}/secret'),
+            ("ANSI + brace root", f'foo\x1b[31m{{/{u_dir},/tmp}}/{account}/secret'),
+            ("file URI + shell quote + pct", f'{f_sch}///%55"sers"/{account}/secret'),
+            ("triple-pass log-JSON escape",
+             f'INFO: {{"msg": "{bs}"p{bs}": {bs}"{bs * 4}u002f{u_dir}{bs * 4}u002f{account}{bs * 4}u002fsecret{bs}""}}'),
+            ("Windows drive-relative root", bs + bs.join((u_dir, account, "secret"))),
+            ("IPv6 UNC share", (bs * 2) + bs.join(("[fe80::1%eth0]", u_dir, account, "secret"))),
+        )
+        for label, sample in must_reject:
+            with self.subTest(reject=label):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.shown(sample), "[redacted home-directory path]", sample)
+
+        # Raw JSON containing CI_WORK always redacts in shown().
+        for label, ci_sample in (
+            ("CI raw JSON object", json.dumps({"cmd": f'File "{ci_root}repo/a.py", line 1'})),
+            ("CI raw JSON array", json.dumps([f"{ci_root}repo/a.py"])),
+            ("CI RFC8259 slash escape", f'{{"cmd": "{bs}/* {ci_root}a {bs}*/"}}'),
+        ):
+            with self.subTest(ci_reject=label):
+                self.assertEqual(scan.shown(ci_sample, ""), "[redacted home-directory path]", ci_sample)
+
+        # Safe controls remain accepted.
+        for safe in (
+            f'cp "{runner}/a" "{runner}/b" ../other',
+            f'PATH="$HOME":{runner}/bin ./../other',
+            f'cp "foo"={runner}/a ./../other',
+            json.dumps({"cmd": f'cp "{runner}/a" ../other'}),
+            json.dumps({"cmd": f"cp '{runner}/a' ../other"}),
+            f's = """hello""""; p = "{runner}/a"  # ../other',
+            f'r"{bs}1{bs}2{bs}3 {runner}/a"',
+        ):
+            with self.subTest(safe=safe):
+                self.assertFalse(scan.has_home_path(safe), safe)
+        self.assertEqual(
+            scan.shown(f'File "{ci_root}repo/a.py", line 1', ""),
+            'File "[ci-workspace]/repo/a.py", line 1',
+        )
+
+        # Strictly linear O(N) timings for Round-10 paths (100k chars < 1.5s).
+        for label, payload in (
+            ("r10_prefix_atoms_100k", '"a" ' * 25_000 + f'"{runner}/a" ../other'),
+            ("r10_brace_repeat_100k", "/" + "{a,b}" * 20_000),
+            ("r10_brace_open_100k", "/" + "{" * 100_000 + "}"),
+            ("r10_unclosed_esc_dq_100k", '"/' + (bs + '"') * 50_000),
+            ("r10_extglob_open_100k", "/" + "@(" * 50_000),
+            ("r10_odd_quote_chunks_100k", 'a"/b ' * 20_000),
+            ("r10_file_uri_pct_100k", f"{f_sch}///" + "%2f" * 33_000),
+            ("r10_volumes_spaced_100k", "/Volumes/" + "a " * 50_000),
+            ("r10_unicode_tags_100k", "\U000e0001" * 100_000),
         ):
             with self.subTest(perf=label):
                 t0 = time.perf_counter()
