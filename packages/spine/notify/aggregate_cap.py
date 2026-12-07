@@ -111,20 +111,28 @@ DELIVERY_WIRE_STATES = (
 
 #: Strict calendar-valid ISO-8601 timestamptz grammar enforced before casting
 #: JSONB strings to `::timestamptz` so malformed payload timestamps never crash
-#: tenant sends with `InvalidDatetimeFormat` or `DatetimeFieldOverflow`.
-_ISO_YEAR_NONZERO = r"(?:000[1-9]|00[1-9][0-9]|0[1-9][0-9]{2}|[1-9][0-9]{3})"
+#: PostgreSQL or `psycopg` (`InvalidDatetimeFormat`, `DatetimeFieldOverflow`,
+#: `InvalidTimeZoneDisplacementValue`, or Python `datetime` year out of range):
+#:   * Year restricted to `0002..9998` so `±15:59` UTC normalization never
+#:     crosses into year `0` (BC) or year `10000` (`datetime.MAXYEAR == 9999`).
+#:   * Fractional seconds bounded to `1..6` digits (max length 32 << MAXDATELEN 128).
+#:   * Timezone offset bounded to PostgreSQL's exact `±15:59` limit.
+_ISO_YEAR_SAFE = (
+    r"(?:000[2-9]|00[1-9][0-9]|0[1-9][0-9]{2}"
+    r"|[1-8][0-9]{3}|9[0-8][0-9]{2}|99[0-8][0-9]|999[0-8])"
+)
 _ISO_LEAP_YEAR = (
     r"(?:[0-9]{2}(?:0[48]|[2468][048]|[13579][26])"
     r"|(?:0[48]|[2468][048]|[13579][26])00)"
 )
 _ISO_DATE_REGEX = (
-    rf"(?:{_ISO_YEAR_NONZERO}-(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])"
-    rf"|{_ISO_YEAR_NONZERO}-(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)"
-    rf"|{_ISO_YEAR_NONZERO}-02-(?:0[1-9]|1[0-9]|2[0-8])"
+    rf"(?:{_ISO_YEAR_SAFE}-(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])"
+    rf"|{_ISO_YEAR_SAFE}-(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)"
+    rf"|{_ISO_YEAR_SAFE}-02-(?:0[1-9]|1[0-9]|2[0-8])"
     rf"|{_ISO_LEAP_YEAR}-02-29)"
 )
-_ISO_TIME_REGEX = r"(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?"
-_ISO_TZ_REGEX = r"(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):?[0-5][0-9])"
+_ISO_TIME_REGEX = r"(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]{1,6})?"
+_ISO_TZ_REGEX = r"(?:[Zz]|[+-](?:0[0-9]|1[0-5]):?[0-5][0-9])"
 _TIMESTAMPTZ_REGEX = rf"^{_ISO_DATE_REGEX}[T ]{_ISO_TIME_REGEX}{_ISO_TZ_REGEX}$"
 _TIMESTAMPTZ_RE = re.compile(_TIMESTAMPTZ_REGEX)
 
@@ -221,18 +229,21 @@ def should_stamp_aggregate_cap_hold(
     decision: AggregateCapDecision | None,
 ) -> bool:
     """Return True iff `decision` represents a genuine rolling-window
-    aggregate-cap breach (`prior_distinct > 0` and `combined_distinct > cap`)
-    that warrants persisting a sticky `aggregate_cap_hold`.
+    aggregate-cap breach (`prior_distinct > 0`, `candidate_distinct <= cap`,
+    and `combined_distinct > cap`) that warrants persisting a sticky
+    `aggregate_cap_hold`.
 
-    A lone-notice cap-drop race (`prior_distinct == 0`) or transient in-flight
-    claim contention (`combined_distinct <= cap`) refuses the send without
-    permanently bricking the notice once policy or contention clears.
+    A lone-notice or mid-race cap-drop (`prior_distinct == 0` or
+    `candidate_distinct > cap`) or transient in-flight claim/thaw contention
+    (`combined_distinct <= cap`) refuses the send without permanently bricking
+    the notice once policy or contention clears.
     """
     return (
         decision is not None
         and not decision.allowed
         and not decision.held_prior
         and decision.prior_distinct > 0
+        and decision.candidate_distinct <= decision.cap
         and decision.combined_distinct > decision.cap
     )
 
@@ -743,11 +754,17 @@ def check_windowed_aggregate_cap(
     window_seconds: int,
     window_clock: datetime | None = None,
     include_live_claims: bool = False,
+    thaw_only: bool = False,
 ) -> tuple[AggregateCapDecision, datetime]:
     """Evaluate Gate 6's rolling-window aggregate cap against live PG state.
 
     Returns `(decision, effective_now_utc)`. Always verifies session tenancy
     and scopes every query to canonical `tenant_id` and `notice_id`.
+
+    When `thaw_only=True` (hold-release / thaw path), the candidate notice's
+    recipient set includes ONLY its currently `queued` deliveries plus any
+    counted deliveries of that same notice already inside the rolling window,
+    excluding already-delivered rows that aged out (`<= cutoff`).
     """
     tenant_id = canonical_tenant_id(tenant_id)
     notice_id = canonical_notice_id(notice_id)
@@ -762,6 +779,16 @@ def check_windowed_aggregate_cap(
     enforce_upper_bound = window_clock is not None
     now_utc = effective_window_clock(cur, window_clock)
     cutoff_utc = now_utc - timedelta(seconds=window_seconds)
+
+    created_in = _in_window_sql("d.created_at", enforce_upper_bound=enforce_upper_bound)
+    accepted_in = (
+        f"(d.accepted_at IS NOT NULL AND "
+        f"{_in_window_sql('d.accepted_at', enforce_upper_bound=enforce_upper_bound)})"
+    )
+    wire_updated_in = (
+        f"(d.accepted_at IS NULL AND d.state = ANY(%(wire_states)s) AND "
+        f"{_in_window_sql('d.updated_at', enforce_upper_bound=enforce_upper_bound)})"
+    )
 
     cur.execute(
         f"SELECT o.payload_ref->'aggregate_cap_hold' FROM spine.outbox o "
@@ -793,13 +820,46 @@ def check_windowed_aggregate_cap(
 
     cand_two_human = is_two_human_approval(cand_approver_ref, cand_artifact)
 
-    candidate_members = _resolve_notice_recipients(
-        cur,
-        tenant_id=tenant_id,
-        notice_id=notice_id,
-        recipient_count=cand_count,
-        traces=cand_traces,
-    )
+    if thaw_only:
+        cur.execute(
+            f"SELECT DISTINCT d.recipient_ref, "
+            f"       (d.state = 'queued' "
+            f"        OR (d.state = ANY(%(counted_states)s) "
+            f"            AND ({created_in} OR {accepted_in} OR {wire_updated_in}))) "
+            f"         AS active_for_thaw "
+            f"FROM spine.delivery_projections d "
+            f"WHERE d.tenant_id = %(t)s AND d.notice_id = %(n)s::uuid",
+            {
+                "t": tenant_id,
+                "n": notice_id,
+                "counted_states": list(DELIVERY_COUNTED_STATES),
+                "wire_states": list(DELIVERY_WIRE_STATES),
+                "cutoff": cutoff_utc,
+                "now": now_utc,
+            },
+        )
+        thaw_proj_rows = cur.fetchall()
+        if thaw_proj_rows:
+            candidate_members = tuple(sorted({
+                ref for ref, active in thaw_proj_rows
+                if active and isinstance(ref, str) and ref
+            }))
+        else:
+            candidate_members = _resolve_notice_recipients(
+                cur,
+                tenant_id=tenant_id,
+                notice_id=notice_id,
+                recipient_count=cand_count,
+                traces=cand_traces,
+            )
+    else:
+        candidate_members = _resolve_notice_recipients(
+            cur,
+            tenant_id=tenant_id,
+            notice_id=notice_id,
+            recipient_count=cand_count,
+            traces=cand_traces,
+        )
 
     if cand_two_human:
         decision = evaluate_windowed_aggregate_cap(
@@ -828,12 +888,15 @@ def check_windowed_aggregate_cap(
         return decision, now_utc
 
     priors: list[PriorDispatch] = []
+    in_flight: list[InFlightDispatch] = []
     seen_outbox_notices: set[str] = set()
 
     # Source 1: executed / acknowledged notice dispatches on the outbox rail
     # whose initial dispatch timestamp falls inside the rolling window OR whose
     # short locked thaw lease (`THAW_LEASE_SECONDS`) is active while queued
-    # deliveries still exist.
+    # deliveries still exist. Pure thaw leases (`not base_in_window`) enter
+    # `in_flight` (transient contention, never stamping a permanent sticky hold
+    # until real wire movement enters Source 2).
     thaw_lease_seconds = min(window_seconds, THAW_LEASE_SECONDS)
     thaw_cutoff_utc = now_utc - timedelta(seconds=thaw_lease_seconds)
     dispatched_ts = _safe_jsonb_timestamptz("o.payload_ref->>'dispatched_at'")
@@ -901,15 +964,25 @@ def check_windowed_aggregate_cap(
             traces=p_traces,
             queued_only=not bool(p_base_in),
         )
-        priors.append(
-            PriorDispatch(
-                tenant_id=tenant_id,
-                notice_id=canon_p_nid,
-                dispatched_at=p_at,
-                recipients=p_members,
-                two_human=False,
+        if p_base_in:
+            priors.append(
+                PriorDispatch(
+                    tenant_id=tenant_id,
+                    notice_id=canon_p_nid,
+                    dispatched_at=p_at,
+                    recipients=p_members,
+                    two_human=False,
+                )
             )
-        )
+        elif p_members:
+            in_flight.append(
+                InFlightDispatch(
+                    tenant_id=tenant_id,
+                    notice_id=canon_p_nid,
+                    recipients=p_members,
+                    two_human=False,
+                )
+            )
 
     # Source 2: notices with counted `0070` delivery projections whose mint
     # (`created_at`), provider accept (`accepted_at`), or pre-accept active
@@ -917,15 +990,6 @@ def check_windowed_aggregate_cap(
     # 'outcome_ambiguous')` against `updated_at`) falls inside the rolling
     # window. Post-accept passive DLRs (`record_dlr`) never resurrect expired
     # notices because immutable `0089` `d.accepted_at` is authoritative.
-    created_in = _in_window_sql("d.created_at", enforce_upper_bound=enforce_upper_bound)
-    accepted_in = (
-        f"(d.accepted_at IS NOT NULL AND "
-        f"{_in_window_sql('d.accepted_at', enforce_upper_bound=enforce_upper_bound)})"
-    )
-    wire_updated_in = (
-        f"(d.accepted_at IS NULL AND d.state = ANY(%(wire_states)s) AND "
-        f"{_in_window_sql('d.updated_at', enforce_upper_bound=enforce_upper_bound)})"
-    )
     effective_proj_ts = (
         f"max(GREATEST("
         f"CASE WHEN {created_in} THEN d.created_at ELSE '-infinity'::timestamptz END, "
@@ -974,7 +1038,6 @@ def check_windowed_aggregate_cap(
             )
         )
 
-    in_flight: list[InFlightDispatch] = []
     if include_live_claims:
         cur.execute(
             f"SELECT n.notice_id::text, "
@@ -1194,8 +1257,8 @@ def stamp_notice_thaw(
 
     cur.execute(
         "SELECT count(*) FILTER (WHERE d.state = 'queued'), "
-        "       count(*) FILTER (WHERE d.state <> 'queued'), "
-        "       max(d.updated_at), "
+        "       count(*) FILTER (WHERE d.state = 'endpoint_suppressed'), "
+        "       COALESCE(sum(d.attempt_count), 0), "
         "       min(d.created_at) "
         "FROM spine.delivery_projections d "
         "WHERE d.tenant_id = %(t)s AND d.notice_id = %(n)s::uuid",
@@ -1204,13 +1267,8 @@ def stamp_notice_thaw(
     prow = cur.fetchone()
     if prow is None or not prow[0]:
         return
-    queued_cnt, other_cnt, max_upd, min_crt = prow
-    max_upd_iso = (
-        _require_aware_utc(max_upd, label="max_updated_at").isoformat()
-        if isinstance(max_upd, datetime)
-        else "none"
-    )
-    thaw_fp = f"{int(queued_cnt)}:{int(other_cnt)}:{max_upd_iso}"
+    queued_cnt, suppressed_cnt, total_attempts, min_crt = prow
+    thaw_fp = f"{int(queued_cnt)}:{int(suppressed_cnt)}:{int(total_attempts)}"
 
     cur.execute(
         f"UPDATE spine.outbox o "

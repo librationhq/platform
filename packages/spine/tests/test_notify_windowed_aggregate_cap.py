@@ -886,7 +886,7 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
             def fetchone(self):
                 if self.calls == 1:
                     return (T_CAMPUS_A,)
-                return (5, 0, NOW - timedelta(hours=1), NOW - timedelta(hours=1))
+                return (5, 0, 0, NOW - timedelta(hours=1))
 
         upper_notice = "550E8400-E29B-41D4-A716-446655440099"
         stamp_notice_thaw(
@@ -992,8 +992,8 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
                 if self.step == 1:
                     return (T_CAMPUS_A,)
                 if self.step == 2:
-                    # (queued_cnt, other_cnt, max_upd, min_crt)
-                    return (80, 0, NOW - timedelta(hours=10), NOW - timedelta(hours=10))
+                    # (queued_cnt, suppressed_cnt, total_attempts, min_crt)
+                    return (80, 0, 0, NOW - timedelta(hours=10))
                 # Existing outbox check -> None (no outbox row exists)
                 return None
 
@@ -1031,7 +1031,7 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
                 if self.step == 1:
                     return (T_CAMPUS_A,)
                 if self.step == 2:
-                    return (80, 0, NOW - timedelta(hours=1), NOW - timedelta(hours=1))
+                    return (80, 0, 0, NOW - timedelta(hours=1))
                 return ("pending", None)
 
         with self.assertRaises(EpochStale):
@@ -1057,7 +1057,7 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
             def fetchone(self):
                 if self.step == 1:
                     return (T_CAMPUS_A,)
-                return (0, 10, NOW - timedelta(hours=1), NOW - timedelta(hours=1))
+                return (0, 10, 0, NOW - timedelta(hours=1))
 
         stamp_notice_thaw(
             NoQueuedCursor(),
@@ -1080,8 +1080,8 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         # Repeat beat with unchanged thaw_fp -> UPDATE matches 0, returns cleanly
         # without inserting or refreshing thaw_at.
         nid = "550e8400-e29b-41d4-a716-4466554400f3"
-        upd_ts = NOW - timedelta(hours=30)
-        expected_fp = f"100:0:{upd_ts.isoformat()}"
+        crt_ts = NOW - timedelta(hours=30)
+        expected_fp = "100:0:0"
         ops_repeat: list[tuple[str, object]] = []
 
         class UnchangedFpCursor:
@@ -1099,7 +1099,7 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
                 if self.step == 1:
                     return (T_CAMPUS_A,)
                 if self.step == 2:
-                    return (100, 0, upd_ts, upd_ts)
+                    return (100, 0, 0, crt_ts)
                 # Existing executed row already carries identical thaw_fp
                 return ("executed", expected_fp)
 
@@ -1479,6 +1479,210 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
                 own_content=own,
             )
         )
+
+    def test_r2_f1_pure_thaw_lease_is_in_flight_not_prior_and_cap_drop_with_small_prior_no_hold(self):
+        # R2-F1 (P0): A pure thaw_at lease on an aged-out notice (base_in_window=False)
+        # MUST be classified as InFlightDispatch (always evaluated regardless of
+        # include_live_claims) and NOT PriorDispatch, so a lawful urgent notice
+        # arriving within 120s fails closed transiently WITHOUT being permanently
+        # bricked by a sticky aggregate_cap_hold.
+        from packages.spine.notify.aggregate_cap import should_stamp_aggregate_cap_hold
+
+        nid_cand = "550e8400-e29b-41d4-a716-4466554400c1"
+        nid_old = "550e8400-e29b-41d4-a716-4466554400c2"
+
+        class PureThawLeaseCursor:
+            def __init__(self):
+                self.sql = ""
+
+            def execute(self, sql, params=None):
+                self.sql = sql
+
+            def fetchone(self):
+                if "current_setting" in self.sql or "app.tenant_id" in self.sql:
+                    return (T_CAMPUS_A,)
+                if "aggregate_cap_hold" in self.sql:
+                    return None
+                if "FROM spine.notices n" in self.sql:
+                    return (None, "dean-rivera", {}, 60, [])
+                return (T_CAMPUS_A,)
+
+            def fetchall(self):
+                if "FROM spine.outbox o" in self.sql:
+                    # One aged-out notice matched ONLY via thaw_in (base_in_window=False)
+                    return [(nid_old, NOW - timedelta(seconds=10),
+                             "dean-rivera", {}, 100, [], False)]
+                if "AND state = 'queued'" in self.sql:
+                    return [(f"old-q-{i:03d}",) for i in range(100)]
+                if "AS counted" in self.sql:
+                    return [(f"urg-{i:03d}", True) for i in range(60)]
+                return []
+
+        decision, _ = check_windowed_aggregate_cap(
+            PureThawLeaseCursor(),
+            tenant_id=T_CAMPUS_A,
+            notice_id=nid_cand,
+            cap=150,
+            window_seconds=3600,
+            window_clock=NOW,
+            include_live_claims=False,
+        )
+        self.assertFalse(decision.allowed)
+        self.assertEqual(decision.prior_distinct, 0)
+        self.assertEqual(decision.combined_distinct, 60)
+        self.assertEqual(decision.in_flight_distinct, 160)
+        self.assertFalse(
+            should_stamp_aggregate_cap_hold(decision),
+            "R2-F1: pure thaw_at in-flight lease must NEVER stamp permanent sticky hold",
+        )
+
+        # Operator cap drop (150 -> 50) while a small 10-person unrelated prior
+        # exists MUST NOT brick an 80-person candidate (candidate_distinct > cap).
+        cap_drop_with_small_prior = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=50,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("cand80", 80),
+            prior_dispatches=[
+                PriorDispatch(
+                    tenant_id=T_CAMPUS_A,
+                    notice_id="n-small-10",
+                    dispatched_at=NOW - timedelta(minutes=2),
+                    recipients=_people("small", 10),
+                )
+            ],
+        )
+        self.assertFalse(cap_drop_with_small_prior.allowed)
+        self.assertEqual(cap_drop_with_small_prior.prior_distinct, 10)
+        self.assertEqual(cap_drop_with_small_prior.candidate_distinct, 80)
+        self.assertFalse(should_stamp_aggregate_cap_hold(cap_drop_with_small_prior))
+
+    def test_r2_f2_thaw_fp_uses_progress_counters_not_updated_at(self):
+        # R2-F2 (P1): thaw_fp must hash progress-only counters
+        # (queued_cnt:suppressed_cnt:total_attempts), NEVER max(d.updated_at),
+        # so late passive DLRs or page fetches never refresh thaw_at.
+        nid = "550e8400-e29b-41d4-a716-4466554400c3"
+        executed: list[tuple[str, object]] = []
+
+        class ProgressCounterCursor:
+            def __init__(self):
+                self.step = 0
+                self.rowcount = 1
+
+            def execute(self, sql, params=None):
+                executed.append((sql, params))
+                self.step += 1
+
+            def fetchone(self):
+                if self.step == 1:
+                    return (T_CAMPUS_A,)
+                # (queued_cnt, suppressed_cnt, total_attempts, min_crt)
+                return (100, 2, 17, NOW - timedelta(hours=30))
+
+        stamp_notice_thaw(
+            ProgressCounterCursor(),
+            tenant_id=T_CAMPUS_A,
+            notice_id=nid,
+            thawed_at=NOW,
+        )
+        progress_sql = executed[1][0]
+        self.assertNotIn("updated_at", progress_sql)
+        self.assertIn("endpoint_suppressed", progress_sql)
+        self.assertIn("attempt_count", progress_sql)
+        update_params = executed[2][1]
+        self.assertEqual(update_params["thaw_fp"], "100:2:17")
+
+    def test_r2_f3_timestamptz_regex_rejects_tz_gt_1559_long_frac_and_boundary_years(self):
+        # R2-F3 (P1): Reject PG/psycopg crashers: offset > ±15:59, fractional
+        # seconds > 6 digits / > MAXDATELEN, year 9999 (UTC overflow to 10000),
+        # and year 0001 (UTC underflow to year 0 BC).
+        from packages.spine.notify.aggregate_cap import _TIMESTAMPTZ_RE
+
+        crashers = (
+            "2026-08-06T14:00:00+16:00",
+            "2026-08-06T14:00:00-23:59",
+            "2026-08-06T14:00:00+1600",
+            "2026-08-06T14:00:00-1600",
+            "2026-08-06T14:00:00." + ("0" * 200) + "Z",
+            "2026-08-06T14:00:00.1234567Z",
+            "9999-12-31T23:59:59-01:00",
+            "9999-06-01T00:00:00Z",
+            "0001-01-01T00:00:00+01:00",
+            "0001-06-01T00:00:00Z",
+        )
+        for bad in crashers:
+            with self.subTest(crasher=bad[:40]):
+                self.assertIsNone(_TIMESTAMPTZ_RE.fullmatch(bad))
+
+        safe_boundaries = (
+            "0002-01-01T00:00:00+15:59",
+            "9998-12-31T23:59:59-15:59",
+            "2026-08-06T14:00:00.123456+15:59",
+            "2026-08-06T14:00:00.1-1559",
+            "0004-02-29T12:00:00Z",
+            "9996-02-29T12:00:00Z",
+        )
+        for good in safe_boundaries:
+            with self.subTest(valid=good):
+                self.assertIsNotNone(_TIMESTAMPTZ_RE.fullmatch(good))
+
+    def test_r2_f4_thaw_only_excludes_aged_out_delivered_rows_of_candidate_notice(self):
+        # R2-F4 (P1): Partial thaw of a 30h-old notice (90 already delivered >24h
+        # ago + 10 remaining queued) against 100 people reached today MUST count
+        # 100 + 10 = 110 <= 150 (NOT 100 + 100 = 200 > 150).
+        import inspect
+
+        nid_cand = "550e8400-e29b-41d4-a716-4466554400c4"
+        nid_today = "550e8400-e29b-41d4-a716-4466554400c5"
+
+        class PartialThawCursor:
+            def __init__(self):
+                self.sql = ""
+                self.params = None
+
+            def execute(self, sql, params=None):
+                self.sql = sql
+                self.params = params
+
+            def fetchone(self):
+                if "current_setting" in self.sql or "app.tenant_id" in self.sql:
+                    return (T_CAMPUS_A,)
+                if "aggregate_cap_hold" in self.sql:
+                    return None
+                if "FROM spine.notices n" in self.sql:
+                    return (None, "dean-rivera", {}, 100, [])
+                return (T_CAMPUS_A,)
+
+            def fetchall(self):
+                if "AS active_for_thaw" in self.sql:
+                    return (
+                        [(f"old-done-{i:03d}", False) for i in range(90)]
+                        + [(f"rem-q-{i:03d}", True) for i in range(10)]
+                    )
+                if "FROM spine.outbox o" in self.sql:
+                    return [(nid_today, NOW - timedelta(hours=1),
+                             "dean-rivera", {}, 100, [], True)]
+                if "AS counted" in self.sql:
+                    return [(f"today-{i:03d}", True) for i in range(100)]
+                return []
+
+        decision, _ = check_windowed_aggregate_cap(
+            PartialThawCursor(),
+            tenant_id=T_CAMPUS_A,
+            notice_id=nid_cand,
+            cap=150,
+            window_seconds=86400,
+            window_clock=NOW,
+            thaw_only=True,
+        )
+        self.assertTrue(decision.allowed)
+        self.assertEqual(decision.prior_distinct, 100)
+        self.assertEqual(decision.candidate_distinct, 10)
+        self.assertEqual(decision.combined_distinct, 110)
+
+        verify_src = inspect.getsource(dispatch_mod.verify_hold_epoch)
+        self.assertIn("thaw_only=True", verify_src)
 
 
 if __name__ == "__main__":

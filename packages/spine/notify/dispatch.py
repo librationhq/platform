@@ -771,6 +771,7 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
             window_seconds=window_seconds,
             window_clock=window_clock,
             include_live_claims=True,
+            thaw_only=True,
         )
         if not agg_decision.allowed:
             if should_stamp_aggregate_cap_hold(agg_decision):
