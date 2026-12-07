@@ -1930,6 +1930,7 @@ class Store(_Door):
                 self.assertEqual(exc.sqlstate, "23514", exc)
         exc = self._refused("TRUNCATE spine.record_requests CASCADE")
         self.assertEqual(exc.sqlstate, "23514")
+        self.assertIn("a record request is kept", str(exc))
         self.assertIn(self._refused("TRUNCATE spine.record_requests").sqlstate, ("23514", "0A000"))
         self.assertEqual(self._count("spine.record_requests"), 1)
         self.assertEqual(self._q(

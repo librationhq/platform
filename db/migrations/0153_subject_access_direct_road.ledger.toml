@@ -6,7 +6,10 @@
 # actor, causal timestamps, and counts-only redaction_summary, zero PII),
 # ENABLE and FORCE ROW LEVEL SECURITY with its tenant_isolation policy, and
 # its own guard spine.subject_access_direct_is_append_only() as a row trigger
-# and a truncate trigger, each ENABLE ALWAYS. It drops, replaces, weakens and
+# and a truncate trigger, each ENABLE ALWAYS (enforcing append-only immutability,
+# synthetic-campus enclosure, clock_timestamp() upper bound, requested_at pin,
+# answered_after_proof refusal, send_policy deadline floor, and allowlisted
+# integer-only redaction_summary counters). It drops, replaces, weakens and
 # widens nothing: no DROP, no restated CHECK, no new word in a landed
 # vocabulary, and no explicit GRANT (rides 0116 default privileges).
 weakenings = []

@@ -277,7 +277,8 @@ class CanonicalIdentityTests(unittest.TestCase):
 
     def test_canonical_handle_distinct_from_email_and_phone(self):
         h = sa.canonical_identity("  Member-Alice-504 ")
-        self.assertEqual(h, "handle:member-alice-504")
+        self.assertEqual(h, "handle:Member-Alice-504")
+        self.assertNotEqual(h, sa.canonical_identity("member-alice-504"))
         self.assertNotEqual(h, sa.canonical_identity(ALICE_EMAIL))
         self.assertNotEqual(h, sa.canonical_identity(ALICE_PHONE))
 
@@ -1090,6 +1091,555 @@ class DirectRoadEligibilityAndClockTests(unittest.TestCase):
             hits, [],
             f"subject_access.py must accept explicit clocks and never call wall clock: {hits}",
         )
+
+
+class Round2BlockingDefectsTests(unittest.TestCase):
+    """Failing-first witnesses for Round 2 P0/P1 defects (#1-#7)."""
+
+    def test_r2_p0_1_w6_3_elevated_card_harmed_recipients_third_party_appeals_and_verifier_keys(self):
+        requester = _alice_identity()
+        elevated_card = "00000000-0000-4000-8000-00000000e1e7"
+        alice_appeal_id = "00000000-0000-4000-8000-00000000ea01"
+        bob_appeal_id = "00000000-0000-4000-8000-00000000eb02"
+
+        raw = {
+            "tenant_id": T1,
+            "cards": [
+                {
+                    "card_id": elevated_card,
+                    "shield_level": "elevated",
+                    "implicated_refs": [ALICE_HANDLE, "seat-director"],
+                }
+            ],
+            "reports": [
+                {
+                    "report_id": REP_ALICE,
+                    "card_id": CARD_1,
+                    "reporter_ref": ALICE_EMAIL,
+                    "verification_tier": "authenticated_member",
+                    "content_text": "My normal card report.",
+                },
+                {
+                    "report_id": "00000000-0000-4000-8000-00000000e991",
+                    "card_id": elevated_card,
+                    "reporter_ref": ALICE_EMAIL,
+                    "verification_tier": "authenticated_member",
+                    "shield_level": "elevated",
+                    "content_text": "ELEVATED_CARD_REPORT_MUST_BE_WITHHELD",
+                },
+            ],
+            "notices": [
+                {
+                    "notice_id": "00000000-0000-4000-8000-00000000n991",
+                    "card_id": elevated_card,
+                    "recipient_ref": ALICE_PHONE,
+                    "state": "gateway_accepted",
+                }
+            ],
+            "appeals": [
+                {
+                    "appeal_id": alice_appeal_id,
+                    "card_id": CARD_1,
+                    "opened_by": ALICE_HANDLE,
+                    "state": "answered",
+                    "concerns": {"note": "My own appeal"},
+                },
+                {
+                    "appeal_id": bob_appeal_id,
+                    "card_id": CARD_1,
+                    "opened_by": BOB_HANDLE,
+                    "state": "answered",
+                    "concerns": {"note": "BOB_APPEAL_CONCERN_SECRET"},
+                },
+            ],
+            "timeline": [
+                {
+                    "seq": 101,
+                    "event_id": "00000000-0000-4000-8000-000000001101",
+                    "card_id": elevated_card,
+                    "literal": "route.exception",
+                    "actor_type": "system_job",
+                    "actor_ref": "router",
+                    "recorded_at": "2026-10-15T10:00:00+00:00",
+                    "row_hash": "1" * 64,
+                    "payload": {
+                        "implicated_scope": [ALICE_HANDLE, "seat-director"],
+                        "implicated_scope_basis": "presumed_from_resolved_chain",
+                    },
+                },
+                {
+                    "seq": 102,
+                    "event_id": "00000000-0000-4000-8000-000000001102",
+                    "card_id": CARD_1,
+                    "literal": "route.exception",
+                    "actor_type": "system_job",
+                    "actor_ref": "router",
+                    "recorded_at": "2026-10-15T10:01:00+00:00",
+                    "row_hash": "2" * 64,
+                    "payload": {
+                        "implicated_scope": ["seat-supervisor-x", "seat-backup-y"],
+                        "implicated_scope_basis": "presumed_from_resolved_chain",
+                        "reason": "routed to shield review",
+                    },
+                },
+                {
+                    "seq": 103,
+                    "event_id": "00000000-0000-4000-8000-000000001103",
+                    "card_id": CARD_1,
+                    "literal": "correction.issued",
+                    "actor_type": "human",
+                    "actor_ref": "ops-lead",
+                    "recorded_at": "2026-10-15T10:02:00+00:00",
+                    "row_hash": "3" * 64,
+                    "payload": {
+                        "corrects_event_id": "00000000-0000-4000-8000-000000001100",
+                        "reason": "Re-notified usr-departed-88 after correction",
+                        "harmed_recipients": ["usr-departed-88", "usr-unlisted-99"],
+                    },
+                },
+                {
+                    "seq": 104,
+                    "event_id": "00000000-0000-4000-8000-000000001104",
+                    "card_id": CARD_1,
+                    "literal": "appeal.routed",
+                    "actor_type": "system_job",
+                    "actor_ref": "appeal.route",
+                    "recorded_at": "2026-10-15T10:03:00+00:00",
+                    "row_hash": "4" * 64,
+                    "payload": {
+                        "appeal_id": bob_appeal_id,
+                        "to": "ops-lead",
+                        "reason": "BOB_ROUTED_NARRATIVE_SECRET",
+                    },
+                },
+                {
+                    "seq": 105,
+                    "event_id": "00000000-0000-4000-8000-000000001105",
+                    "card_id": CARD_1,
+                    "literal": "appeal.answered",
+                    "actor_type": "human",
+                    "actor_ref": "ops-lead",
+                    "recorded_at": "2026-10-15T10:04:00+00:00",
+                    "row_hash": "5" * 64,
+                    "payload": {
+                        "appeal_id": bob_appeal_id,
+                        "outcome": "should_have_been",
+                        "reason": "BOB_ANSWERED_OPERATOR_REASON_SECRET",
+                    },
+                },
+                {
+                    "seq": 106,
+                    "event_id": "00000000-0000-4000-8000-000000001106",
+                    "card_id": CARD_1,
+                    "literal": "appeal.answered",
+                    "actor_type": "human",
+                    "actor_ref": "ops-lead",
+                    "recorded_at": "2026-10-15T10:05:00+00:00",
+                    "row_hash": "6" * 64,
+                    "payload": {
+                        "appeal_id": alice_appeal_id,
+                        "outcome": "covered",
+                        "reason": "ALICE_OWN_APPEAL_ANSWER_PRESERVED",
+                    },
+                },
+            ],
+        }
+        out = sa.redact_subject_access_bundle(raw, requester=requester)
+        serialized = json.dumps(out, sort_keys=True)
+
+        # W6-3: elevated card implicating Alice is withheld completely (not even a stub!)
+        for secret in (
+            elevated_card,
+            "ELEVATED_CARD_REPORT_MUST_BE_WITHHELD",
+            "seat-supervisor-x",
+            "seat-backup-y",
+            "implicated_scope",
+            "implicated_scope_basis",
+            "harmed_recipients",
+            "usr-departed-88",
+            "usr-unlisted-99",
+            bob_appeal_id,
+            "BOB_ROUTED_NARRATIVE_SECRET",
+            "BOB_ANSWERED_OPERATOR_REASON_SECRET",
+            "should_have_been",
+        ):
+            self.assertNotIn(secret, serialized)
+
+        # Alice's own appeal answer survives
+        self.assertIn("ALICE_OWN_APPEAL_ANSWER_PRESERVED", serialized)
+
+        # Verifier MUST enforce forbidden _STRIP_LIST_KEYS, _PERSON_FIELD_KEYS, and appeal.routed/answered
+        for label, mutation in (
+            ("forbidden_other_recipients", lambda b: b["reports"][0].__setitem__("other_recipients", ["opaque-1"])),
+            ("forbidden_harmed_recipients", lambda b: b["timeline"][1]["payload"].__setitem__("harmed_recipients", ["opaque-2"])),
+            ("forbidden_implicated_scope", lambda b: b["timeline"][0]["payload"].__setitem__("implicated_scope", ["seat-a"])),
+            ("forbidden_witness_ref", lambda b: b["reports"][0].__setitem__("witness_ref", "opaque-witness-99")),
+            ("unredacted_third_party_appeal_answered", lambda b: b["timeline"].append({
+                "seq": 199,
+                "event_id": "00000000-0000-4000-8000-000000001199",
+                "card_id": CARD_1,
+                "literal": "appeal.answered",
+                "actor_type": "human",
+                "actor_ref": "ops-lead",
+                "row_hash": "9" * 64,
+                "payload": {"appeal_id": bob_appeal_id, "outcome": "covered", "reason": "leaked"},
+            })),
+            ("unredacted_third_party_appeal_routed", lambda b: b["timeline"].append({
+                "seq": 198,
+                "event_id": "00000000-0000-4000-8000-000000001198",
+                "card_id": CARD_1,
+                "literal": "appeal.routed",
+                "actor_type": "system_job",
+                "actor_ref": "appeal.route",
+                "row_hash": "8" * 64,
+                "payload": {"appeal_id": bob_appeal_id, "to": "ops-lead"},
+            })),
+        ):
+            with self.subTest(verifier_case=label):
+                tampered = copy.deepcopy(out)
+                mutation(tampered)
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
+    def test_r2_p0_2_thirteen_phone_email_encodings_and_third_party_uuid_member_ref(self):
+        requester = _alice_identity()
+        encodings = [
+            ("u2010_hyphen", "555" + "\u2010" + "0188", "0188"),
+            ("u2011_nb_hyphen", "201" + "\u2011" + "555" + "\u2011" + "0188", "0188"),
+            ("u2013_en_dash", "201" + "\u2013" + "555" + "\u2013" + "0188", "0188"),
+            ("u2014_em_dash", "555" + "\u2014" + "0188", "0188"),
+            ("u2015_horiz_bar", "555" + "\u2015" + "0188", "0188"),
+            ("u2212_minus", "555" + "\u2212" + "0188", "0188"),
+            ("u00b7_middot", "201" + "\u00b7" + "555" + "\u00b7" + "0188", "0188"),
+            ("hex_suffix_local", "call" + "555" + "-0142a", "0142"),
+            ("hex_prefix_local", "cafe" + "555" + "-0199", "0199"),
+            ("hex_both_nanp", "dead" + "201" + "-555-" + "0188" + "beef", "0188"),
+            ("spaced_no_dash_local", "5 5 5 0 1 2 3", "0 1 2 3"),
+            ("spaced_u2013_local", "5 5 5 \u2013 0 1 2 3", "0 1 2 3"),
+            ("spaced_nanp_groups", "201" + " " + "555" + " " + "0142", "0142"),
+            ("spaced_ten_digits", "2 0 1 5 5 5 0 1 4 2", "0 1 4 2"),
+            ("intl_011_dashed", "011-" + "44-20-" + "7946-" + "0188", "0188"),
+            ("intl_011_compact", "011" + "44207946" + "0188", "0188"),
+            ("pct_40_email", "bob%40example.edu", "bob"),
+            ("pct_40_2e_email", "bob%40example%2Eedu", "bob"),
+            ("local_dot_obf_email", "bob [dot] jones [at] example [dot] edu", "bob"),
+            ("local_dot_literal_at", "bob [dot] jones@example.edu", "bob"),
+            ("domain_dot_literal_at", "bob@example [dot] edu", "bob"),
+        ]
+        for label, payload, needle in encodings:
+            with self.subTest(encoding=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Saw contact {payload} on board.",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                text = out["reports"][0]["content_text"]
+                self.assertIn(sa.REDACTION_MARKER, text)
+                self.assertNotIn(needle, text.lower())
+
+                # Post-redaction verifier MUST also catch every single one unredacted
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = f"Saw contact {payload} on board."
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
+        # Third-party SSO UUID member_ref must be redacted cleanly (NOT self-crash verify_bundle_clean!)
+        bob_uuid_ref = "11111111-2222-4333-8444-555555555555"
+        raw_uuid = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": ALICE_EMAIL,
+                "verification_tier": "authenticated_member",
+                "content_text": "Routine check.",
+                "provenance": {"related_sso_subject": bob_uuid_ref},
+            }],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_uuid = sa.redact_subject_access_bundle(
+            raw_uuid,
+            requester=requester,
+            known_third_party_refs=(bob_uuid_ref,),
+        )
+        self.assertEqual(
+            out_uuid["reports"][0]["provenance"]["related_sso_subject"],
+            sa.REDACTION_MARKER,
+        )
+        self.assertEqual(out_uuid["reports"][0]["card_id"], CARD_1)
+
+    def test_r2_p0_3_gate2_authority_rejects_caller_bypass_flags_and_hardens_0153_sql(self):
+        # fulfill_direct_subject_access MUST NOT accept caller-controlled bypass flags or arbitrary deadline
+        for bad_kw in (
+            {"institution_refused": True},
+            {"institution_suspended_or_refused": True},
+            {"deadline_minutes": 1},
+        ):
+            with self.subTest(bad_kw=bad_kw):
+                with self.assertRaises(TypeError):
+                    sa.fulfill_direct_subject_access(
+                        None,
+                        tenant_id=T1,
+                        request_id=REQ_ID,
+                        fulfilled_by="libration-direct:ombuds-1",
+                        commitment_key=b"k" * 32,
+                        now=T_WITHIN,
+                        session_token="sess-tok",
+                        request_token="a" * 43,
+                        **bad_kw,
+                    )
+
+        # Static contract check on 0153_subject_access_direct_road.sql trigger hardening
+        sql_path = (
+            pathlib.Path(sa.__file__).resolve().parents[2]
+            / "db"
+            / "migrations"
+            / "0153_subject_access_direct_road.sql"
+        )
+        sql = sql_path.read_text(encoding="utf-8")
+        self.assertIn("SET search_path = pg_catalog, pg_temp", sql)
+        self.assertIn("ENABLE ALWAYS TRIGGER", sql)
+        self.assertIn("synthetic", sql)
+        self.assertIn("answered_after_proof", sql)
+        self.assertIn("clock_timestamp()", sql)
+        self.assertIn("IS DISTINCT FROM req_created", sql)
+        self.assertIn("jsonb_each", sql)
+        self.assertNotIn("btrim(", sql.lower())
+        self.assertNotIn(" between ", sql.lower())
+
+    def test_r2_p0_4_case_sensitive_member_ref_verified_tier_reporter_of_and_split_verification_confirmed(self):
+        # 1. Case-sensitive member_ref: usr-Ab12 != usr-ab12
+        self.assertNotEqual(
+            sa.canonical_identity("usr-Ab12", kind="handle"),
+            sa.canonical_identity("usr-ab12", kind="handle"),
+        )
+        alice_cs = sa.RequesterIdentity.from_values(
+            handles=("usr-Ab12",),
+            emails=(ALICE_EMAIL,),
+        )
+        self.assertTrue(alice_cs.matches("usr-Ab12"))
+        self.assertFalse(alice_cs.matches("usr-ab12"))
+
+        own_anchored_appeal = "00000000-0000-4000-8000-00000000aa01"
+        raw = {
+            "tenant_id": T1,
+            "reports": [
+                {
+                    "report_id": REP_ALICE,
+                    "card_id": CARD_1,
+                    "reporter_ref": "usr-Ab12",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "My ref usr-Ab12 saw other ref usr-ab12.",
+                },
+                {
+                    "report_id": "00000000-0000-4000-8000-00000000a009",
+                    "card_id": CARD_1,
+                    "reporter_ref": ALICE_EMAIL,
+                    "verification_tier": "unverified",
+                    "content_text": "STRANGER_UNVERIFIED_SPOOFING_ALICE_EMAIL",
+                },
+                {
+                    "report_id": REP_BOB,
+                    "card_id": CARD_1,
+                    "reporter_ref": "usr-ab12",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "CASE_COLLISION_BOB_REPORT_SECRET",
+                },
+            ],
+            "notices": [
+                {
+                    "notice_id": "00000000-0000-4000-8000-00000000n101",
+                    "card_id": CARD_1,
+                    "recipient_ref": "usr-Ab12",
+                    "receipt_ref": "rcpt-own-case",
+                },
+                {
+                    "notice_id": "00000000-0000-4000-8000-00000000n102",
+                    "card_id": CARD_1,
+                    "recipient_ref": "usr-ab12",
+                    "receipt_ref": "rcpt-other-case-secret",
+                },
+            ],
+            "appeals": [
+                {
+                    "appeal_id": own_anchored_appeal,
+                    "card_id": CARD_1,
+                    "opened_by": f"reporter-of:{REP_ALICE}",
+                    "state": "answered",
+                    "concerns": {"summary": "ALICE_ANCHORED_APPEAL_PRESERVED"},
+                },
+                {
+                    "appeal_id": "00000000-0000-4000-8000-00000000bb02",
+                    "card_id": CARD_1,
+                    "opened_by": f"reporter-of:{REP_BOB}",
+                    "state": "opened",
+                    "concerns": {"summary": "BOB_ANCHORED_APPEAL_SECRET"},
+                },
+            ],
+            "timeline": [
+                {
+                    "seq": 201,
+                    "event_id": "00000000-0000-4000-8000-000000002201",
+                    "card_id": CARD_1,
+                    "literal": "report.received",
+                    "actor_type": "human",
+                    "actor_ref": ALICE_EMAIL,
+                    "recorded_at": "2026-10-15T10:00:00+00:00",
+                    "row_hash": "a" * 64,
+                    "payload": {"channel": "member_web", "tier": "unverified", "spoof": "STRANGER_EVENT"},
+                },
+                {
+                    "seq": 202,
+                    "event_id": "00000000-0000-4000-8000-000000002202",
+                    "card_id": CARD_1,
+                    "literal": "appeal.opened",
+                    "actor_type": "human",
+                    "actor_ref": f"reporter-of:{REP_ALICE}",
+                    "recorded_at": "2026-10-15T10:01:00+00:00",
+                    "row_hash": "b" * 64,
+                    "payload": {"appeal_id": own_anchored_appeal, "note": "OWN_ANCHORED_EVENT"},
+                },
+                {
+                    "seq": 203,
+                    "event_id": "00000000-0000-4000-8000-000000002203",
+                    "card_id": CARD_1,
+                    "literal": "verification.confirmed",
+                    "actor_type": "human",
+                    "actor_ref": "ops-lead",
+                    "recorded_at": "2026-10-15T10:02:00+00:00",
+                    "row_hash": "c" * 64,
+                    "payload": {"class": "field_check", "leaf": "l1", "reason_code": "SEAT_ATTESTATION_PRESERVED"},
+                },
+                {
+                    "seq": 204,
+                    "event_id": "00000000-0000-4000-8000-000000002204",
+                    "card_id": CARD_1,
+                    "literal": "verification.confirmed",
+                    "actor_type": "human",
+                    "actor_ref": f"reporter-of:{REP_ALICE}",
+                    "recorded_at": "2026-10-15T10:03:00+00:00",
+                    "row_hash": "d" * 64,
+                    "payload": {"ask_id": "ask-own", "answer": "ALICE_RIDEBACK_YES_PRESERVED"},
+                },
+                {
+                    "seq": 205,
+                    "event_id": "00000000-0000-4000-8000-000000002205",
+                    "card_id": CARD_1,
+                    "literal": "verification.confirmed",
+                    "actor_type": "human",
+                    "actor_ref": f"reporter-of:{REP_BOB}",
+                    "recorded_at": "2026-10-15T10:04:00+00:00",
+                    "row_hash": "e" * 64,
+                    "payload": {"ask_id": "ask-bob", "answer": "BOB_RIDEBACK_SECRET"},
+                },
+            ],
+        }
+        out = sa.redact_subject_access_bundle(raw, requester=alice_cs)
+        serialized = json.dumps(out, sort_keys=True)
+
+        # Case-sensitive isolation + unverified rejection + Bob ride-back stripped
+        for leaked in (
+            "usr-ab12",
+            "CASE_COLLISION_BOB_REPORT_SECRET",
+            "rcpt-other-case-secret",
+            "STRANGER_UNVERIFIED_SPOOFING_ALICE_EMAIL",
+            "STRANGER_EVENT",
+            "BOB_ANCHORED_APPEAL_SECRET",
+            "BOB_RIDEBACK_SECRET",
+        ):
+            self.assertNotIn(leaked, serialized)
+
+        # Alice's own case-exact ref, anchored appeal, seat attestation, and own ride-back survive!
+        self.assertEqual(len(out["reports"]), 1)
+        self.assertIn("usr-Ab12", out["reports"][0]["content_text"])
+        self.assertEqual(len(out["notices"]), 1)
+        self.assertEqual(len(out["appeals"]), 1)
+        self.assertIn("ALICE_ANCHORED_APPEAL_PRESERVED", serialized)
+        self.assertIn("OWN_ANCHORED_EVENT", serialized)
+        self.assertIn("SEAT_ATTESTATION_PRESERVED", serialized)
+        self.assertIn("ALICE_RIDEBACK_YES_PRESERVED", serialized)
+
+        # Verifier must also reject an unverified report if tampered in
+        tampered = copy.deepcopy(out)
+        tampered["reports"].append({
+            "report_id": "00000000-0000-4000-8000-00000000a009",
+            "card_id": CARD_1,
+            "reporter_ref": ALICE_EMAIL,
+            "verification_tier": "unverified",
+            "content_text": "tampered",
+        })
+        with self.assertRaises(sa.RedactionVerificationError):
+            sa.verify_bundle_clean(tampered, requester=alice_cs)
+
+    def test_r2_p1_6_member_view_staging_helper_stages_zero_pii_and_no_human_ast_constant(self):
+        # AST check: subject_access.py does not introduce an unclassified "human" constant
+        mod_path = pathlib.Path(sa.__file__).resolve()
+        tree = ast.parse(mod_path.read_text(encoding="utf-8"))
+        human_lines = [
+            n.lineno for n in ast.walk(tree)
+            if isinstance(n, ast.Constant) and n.value == "human"
+        ]
+        self.assertEqual(human_lines, [])
+
+        # Staging helper stages valid access.member_view through access.stage on initial & replay
+        staged = []
+
+        class _FakeCur:
+            def execute(self, sql, params=None):
+                if "current_tenant" in sql or "app.tenant_id" in sql:
+                    self._last = (T1,)
+                else:
+                    staged.append((sql, params))
+
+            def fetchone(self):
+                return getattr(self, "_last", None)
+
+        cur = _FakeCur()
+        bundle = sa.redact_subject_access_bundle(_sample_raw_bundle(), requester=_alice_identity())
+        commit = sa.requester_commitment(b"k" * 32, T1, _alice_identity())
+        sa._stage_direct_member_view(
+            cur,
+            tenant_id=T1,
+            request_id=REQ_ID,
+            fulfilled_by="libration-direct:ombuds-1",
+            requester_commit=commit,
+            bundle=bundle,
+            viewed_at=T_WITHIN,
+            is_replay=False,
+        )
+        sa._stage_direct_member_view(
+            cur,
+            tenant_id=T1,
+            request_id=REQ_ID,
+            fulfilled_by="libration-direct:ombuds-1",
+            requester_commit=commit,
+            bundle=bundle,
+            viewed_at=T_WITHIN + timedelta(minutes=5),
+            is_replay=True,
+        )
+        self.assertEqual(len(staged), 2)
+        for idx, (sql, params) in enumerate(staged):
+            self.assertIn("INSERT INTO spine.event_staging", sql)
+            tid, cid, lit, body_json = params
+            self.assertEqual(tid, T1)
+            self.assertIsNone(cid)
+            self.assertEqual(lit, "access.member_view")
+            body = json.loads(body_json)
+            self.assertEqual(body["_actor"], {"type": "system_job", "ref": "libration-direct:ombuds-1"})
+            self.assertEqual(body["purpose"], "direct_fulfillment_replay" if idx == 1 else "direct_fulfillment")
+            for pii_val in (ALICE_EMAIL, ALICE_PHONE, ALICE_HANDLE, BOB_EMAIL, BOB_PHONE, REQ_ID):
+                self.assertNotIn(pii_val, body_json)
 
 
 if __name__ == "__main__":

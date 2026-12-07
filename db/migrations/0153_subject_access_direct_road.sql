@@ -86,7 +86,12 @@ LANGUAGE plpgsql
 SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
-    req_created timestamptz;
+    req_created  timestamptz;
+    req_final    text;
+    tenant_synth boolean;
+    policy_mins  integer;
+    kv           record;
+    summary_val  text;
 BEGIN
     IF TG_OP IN ('UPDATE', 'DELETE', 'TRUNCATE') THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation',
@@ -95,23 +100,115 @@ BEGIN
                       'fulfillment record (issue #504)';
     END IF;
     IF TG_OP = 'INSERT' THEN
+        tenant_synth := (
+            SELECT t.synthetic
+            FROM spine.tenants t
+            WHERE t.tenant_id = NEW.tenant_id
+        );
+        IF tenant_synth IS DISTINCT FROM true THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'direct subject-access fulfillment is restricted to '
+                          'synthetic fictional campuses (issue #504)';
+        END IF;
+
+        IF NEW.fulfilled_at > pg_catalog.clock_timestamp() + interval '1 second' THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'direct subject-access fulfillment cannot be dated '
+                          'in the future past the database clock (issue #504)';
+        END IF;
+
         IF NEW.fulfilled_at < NEW.requested_at THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
                 MESSAGE = 'direct subject-access fulfillment cannot predate '
                           'requested_at (issue #504)';
         END IF;
+
         req_created := (
             SELECT r.created_at
             FROM spine.record_requests r
             WHERE r.tenant_id = NEW.tenant_id
               AND r.request_id = NEW.request_id
         );
-        IF req_created IS NOT NULL
-           AND (NEW.requested_at < req_created OR NEW.fulfilled_at < req_created) THEN
-            RAISE EXCEPTION USING ERRCODE = 'check_violation',
-                MESSAGE = 'direct subject-access fulfillment cannot predate '
-                          'the underlying record request (issue #504)';
+
+        IF req_created IS NULL THEN
+            RAISE EXCEPTION USING ERRCODE = 'foreign_key_violation',
+                MESSAGE = 'direct subject-access fulfillment requires an '
+                          'existing record request on the same campus (issue #504)';
         END IF;
+
+        req_final := (
+            SELECT r.final_class
+            FROM spine.record_requests r
+            WHERE r.tenant_id = NEW.tenant_id
+              AND r.request_id = NEW.request_id
+        );
+
+        IF req_final = 'answered_after_proof' THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'direct subject-access fulfillment refused: '
+                          'record request already answered_after_proof (issue #504)';
+        END IF;
+
+        IF NEW.requested_at IS DISTINCT FROM req_created THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'direct subject-access requested_at must equal '
+                          'the underlying record request created_at (issue #504)';
+        END IF;
+
+        IF NEW.trigger_kind = 'institutional_deadline_elapsed' THEN
+            policy_mins := (
+                SELECT (p.value->>'minutes')::integer
+                FROM spine.send_policy p
+                WHERE p.policy_key = 'record_request_answer_escalation'
+                ORDER BY p.version DESC
+                LIMIT 1
+            );
+            IF policy_mins IS NULL OR NEW.deadline_minutes < policy_mins THEN
+                RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                    MESSAGE = 'direct subject-access deadline_minutes cannot be '
+                              'shorter than record_request_answer_escalation (issue #504)';
+            END IF;
+        END IF;
+
+        IF pg_catalog.jsonb_typeof(NEW.redaction_summary) <> 'object' THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'redaction_summary must be a JSON object of '
+                          'non-negative integer counts (issue #504)';
+        END IF;
+
+        FOR kv IN SELECT key, value FROM pg_catalog.jsonb_each(NEW.redaction_summary) LOOP
+            IF kv.key NOT IN (
+                'third_party_reports_stripped',
+                'third_party_recipients_stripped',
+                'third_party_appeals_stripped',
+                'third_party_timeline_events_redacted',
+                'third_party_fields_redacted',
+                'elevated_cards_withheld',
+                'emails_redacted',
+                'phones_redacted',
+                'dialling_uris_redacted',
+                'handles_redacted',
+                'known_third_party_refs_redacted',
+                'stray_at_redacted',
+                'total_redactions'
+            ) THEN
+                RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                    MESSAGE = 'redaction_summary contains an unknown counter '
+                              'key (issue #504)';
+            END IF;
+            IF pg_catalog.jsonb_typeof(kv.value) <> 'number' THEN
+                RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                    MESSAGE = 'redaction_summary values must be non-negative '
+                              'integers (issue #504)';
+            END IF;
+            summary_val := kv.value::text;
+            IF summary_val !~ '^[0-9]+$' THEN
+                RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                    MESSAGE = 'redaction_summary values must be non-negative '
+                              'integers (issue #504)';
+            END IF;
+        END LOOP;
+
         RETURN NEW;
     END IF;
     RETURN NEW;

@@ -61,12 +61,14 @@ import hmac
 import json
 import re
 import unicodedata
+import urllib.parse
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Iterable
 
-from packages.spine import pii, record_requests, roles
+from packages.spine import access, pii, record_requests, roles
+from packages.spine.notify.freeze import send_frozen
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -95,12 +97,48 @@ DEFAULT_STATUTORY_DEADLINE_MINUTES = 30 * 24 * 60
 MIN_DEADLINE_MINUTES = 1
 MAX_DEADLINE_MINUTES = 525600  # 365 days
 
+#: Report verification tiers that prove requester ownership (never `unverified`).
+VERIFIED_REPORT_TIERS = frozenset({
+    "authenticated_member",
+    "email_domain_verified",
+})
+
 #: Member-authored event literals (mirrors console/ledger.py's act classification).
 MEMBER_ACT_LITERALS = frozenset({
     "report.received",
     "appeal.opened",
-    "verification.confirmed",
     "verification.negative",
+})
+
+#: Split-actor literal classification mirroring console/ledger.py::SPLIT_ACT_LITERALS.
+SPLIT_ACT_LITERALS = {
+    "verification.confirmed": {
+        "seat_key": "reason_code",
+        "member_key": "ask_id",
+    },
+}
+
+#: Appeal lifecycle events scoped strictly to the appeal's owning requester.
+_APPEAL_LIFECYCLE_LITERALS = frozenset({
+    "appeal.routed",
+    "appeal.answered",
+})
+
+#: Closed set of allowlisted redaction_summary counter keys (matches 0153 trigger).
+REDACTION_SUMMARY_KEYS = frozenset({
+    "third_party_reports_stripped",
+    "third_party_recipients_stripped",
+    "third_party_appeals_stripped",
+    "third_party_timeline_events_redacted",
+    "third_party_fields_redacted",
+    "elevated_cards_withheld",
+    "emails_redacted",
+    "phones_redacted",
+    "dialling_uris_redacted",
+    "handles_redacted",
+    "known_third_party_refs_redacted",
+    "stray_at_redacted",
+    "total_redactions",
 })
 
 #: Actor pattern required for Libration-direct fulfillment acts (matches 0153 CHECK).
@@ -108,7 +146,7 @@ _DIRECT_ACTOR_RE = re.compile(r"\Alibration-direct:[A-Za-z0-9._-]{1,64}\Z")
 #: Commitment HMAC domain separator (NUL-separated).
 _COMMITMENT_DOMAIN = b"libration:subject-access-direct"
 
-#: Dictionary keys that carry third-party recipient/reporter lists stripped wholesale.
+#: Dictionary keys that carry third-party recipient/reporter/implicated lists stripped wholesale.
 _STRIP_LIST_KEYS = frozenset({
     "other_recipients",
     "recipients",
@@ -116,6 +154,10 @@ _STRIP_LIST_KEYS = frozenset({
     "inclusion_traces",
     "other_reporters",
     "third_party_refs",
+    "harmed_recipients",
+    "implicated_scope",
+    "implicated_refs",
+    "implicated_scope_basis",
 })
 
 #: Dictionary keys whose string values hold a person identifier or contact endpoint.
@@ -144,6 +186,7 @@ _PERSON_FIELD_KEYS = frozenset({
 _ALLOWED_ERROR_PATH_KEYS = frozenset({
     "bundle_version",
     "tenant_id",
+    "cards",
     "reports",
     "notices",
     "deliveries",
@@ -155,6 +198,7 @@ _ALLOWED_ERROR_PATH_KEYS = frozenset({
     "reporter_ref",
     "source_channel",
     "verification_tier",
+    "shield_level",
     "content_text",
     "occurred_at",
     "received_at",
@@ -169,6 +213,7 @@ _ALLOWED_ERROR_PATH_KEYS = frozenset({
     "receipt_ref",
     "endpoint",
     "updated_at",
+    "status_at",
     "appeal_id",
     "opened_by",
     "concerns",
@@ -205,6 +250,29 @@ _FORBIDDEN_EXTRA_CODEPOINTS = frozenset({
     0x1D159,  # Musical Symbol Null Notehead (Mn, Default_Ignorable)
 })
 
+#: Unicode dash/minus codepoints folded 1-to-1 to ASCII '-' during phone scan.
+_UNICODE_DASH_CODEPOINTS = frozenset({
+    0x2010,  # Hyphen
+    0x2011,  # Non-breaking hyphen
+    0x2012,  # Figure dash
+    0x2013,  # En dash
+    0x2014,  # Em dash
+    0x2015,  # Horizontal bar
+    0x2212,  # Minus sign
+    0xFE58,  # Small em dash
+    0xFE63,  # Small hyphen-minus
+    0xFF0D,  # Fullwidth hyphen-minus
+})
+
+#: Unicode middle-dot separator codepoints folded 1-to-1 to ASCII '.' during phone scan.
+_UNICODE_DOT_CODEPOINTS = frozenset({
+    0x00B7,  # Middle dot
+    0x2024,  # One dot leader
+    0x2027,  # Hyphenation point
+    0x2219,  # Bullet operator
+    0x30FB,  # Katakana middle dot
+})
+
 #: Maximum length of a canonical identity string.
 _MAX_IDENTITY_LENGTH = 254
 
@@ -221,14 +289,41 @@ _DIALLING_URI_RE = re.compile(
     re.IGNORECASE,
 )
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-
-_OBF_AT = r"(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|<\s*at\s*>|\s+at\s+|\s+@\s*|\s*@\s+)"
-_OBF_DOT = r"(?:\[\s*dot\s*\]|\(\s*dot\s*\)|\{\s*dot\s*\}|<\s*dot\s*>|\s+dot\s+|\s*\.\s*)"
-_OBFUSCATED_EMAIL_RE = re.compile(
-    r"\b[A-Za-z0-9._%+-]+\s*" + _OBF_AT + r"\s*"
-    r"[A-Za-z0-9-]+(?:\s*" + _OBF_DOT + r"\s*[A-Za-z0-9-]+)*"
-    r"\s*" + _OBF_DOT + r"\s*[A-Za-z]{2,}\b",
+_PCT_EMAIL_RE = re.compile(
+    r"[A-Za-z0-9._%+-]+%40[A-Za-z0-9.-]+(?:\.|%2[Ee])[A-Za-z]{2,}",
     re.IGNORECASE,
+)
+
+_OBF_AT_EXPLICIT = r"(?:\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|<\s*at\s*>)\s*|\s*(?:@|%40)\s*)"
+_OBF_AT_WORD = r"(?:\s+at\s+)"
+_OBF_DOT_STRICT = r"(?:\s*(?:\[\s*dot\s*\]|\(\s*dot\s*\)|\{\s*dot\s*\}|<\s*dot\s*>)\s*|\s+dot\s+|\s+\.\s*|\.|%2[Ee])"
+_OBF_AT = r"(?:\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|<\s*at\s*>)\s*|\s+at\s+|\s*(?:@|%40)\s*)"
+_OBF_DOT = _OBF_DOT_STRICT
+_OBFUSCATED_EMAIL_RE = re.compile(
+    r"\b[A-Za-z0-9._%+-]+(?:" + _OBF_DOT_STRICT + r"[A-Za-z0-9._%+-]+)*"
+    r"(?:"
+    + _OBF_AT_EXPLICIT +
+    r"[A-Za-z0-9-]+(?:" + _OBF_DOT_STRICT + r"[A-Za-z0-9-]+)*"
+    + _OBF_DOT_STRICT + r"[A-Za-z]{2,}"
+    r"|"
+    + _OBF_AT_WORD +
+    r"[A-Za-z0-9-]+(?:" + _OBF_DOT_STRICT + r"[A-Za-z0-9-]+)*"
+    + _OBF_DOT_STRICT + r"[A-Za-z]{2,}"
+    r")\b",
+    re.IGNORECASE,
+)
+
+# Non-phone structured token spans (UUIDs, 32+-char hex digests, ISO-8601 timestamps)
+# excluded from phone matching so phone regexes need NOT use hex-letter lookarounds
+# that would otherwise miss hex-letter-adjacent phones like `call555-0142a`/`cafe555-0199`.
+_UUID_RE = re.compile(
+    r"\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z",
+    re.IGNORECASE,
+)
+_SAFE_TOKEN_RE = re.compile(
+    r"(?<![0-9A-Za-z-])[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![0-9A-Za-z-])"
+    r"|(?<![0-9A-Za-z])[0-9a-fA-F]{32,}(?![0-9A-Za-z])"
+    r"|(?<!\d)\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?(?!\d)"
 )
 
 # Phone patterns ordered longest / most-specific FIRST so compound international
@@ -236,28 +331,41 @@ _OBFUSCATED_EMAIL_RE = re.compile(
 # out a requester's local digits from inside a third party's number.
 _PCT_E164_RE = re.compile(r"%2[Bb]\d(?:[ ._:/-]?\d){6,14}(?!\d)")
 _INTL_TRUNK_OR_GROUPED_RE = re.compile(
-    r"\+\s*\d{1,3}(?:[ ._:/-]*\(0\))?(?:[ ._:/-]+\d{1,5}){2,6}(?!\d)"
+    r"\+\s*\d{1,3}(?:[ ._:/-]*\(0\))?(?:[ ._:/-]+\d{1,6}){2,6}(?!\d)"
 )
-_INTL_SINGLE_BLOCK_RE = re.compile(r"\+\s*\d{1,3}[ ._:/-]\d{6,14}(?!\d)")
+_INTL_SINGLE_BLOCK_RE = re.compile(
+    r"\+\s*\d{1,3}(?:[ ._:/-]*\(0\))?[ ._:/-]+\d{5,14}(?!\d)"
+)
+_E164_COMPACT_RE = re.compile(r"\+\s*\d{8,15}(?!\d)")
+_INTL_011_RE = re.compile(
+    r"(?<!\d)011[ ._:/-]+[1-9]\d{0,2}(?:[ ._:/-]+\d{1,6}){1,5}(?!\d)"
+    r"|(?<!\d)011[1-9]\d{6,14}(?!\d)"
+)
 _INTL_00_RE = re.compile(
-    r"(?<![0-9A-Fa-f])00[ ._:/-][1-9]\d{0,2}(?:[ ._:/-]\d{1,5}){2,5}(?![0-9A-Fa-f])"
-    r"|(?<![0-9A-Fa-f])00[1-9]\d{7,14}(?![0-9A-Fa-f])"
-)
-_UUID_RE = re.compile(
-    r"\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z",
-    re.IGNORECASE,
+    r"(?<!\d)00[ ._:/-]+[1-9]\d{0,2}(?:[ ._:/-]+\d{1,6}){1,5}(?!\d)"
+    r"|(?<!\d)00[1-9]\d{7,14}(?!\d)"
 )
 _SEP_NANP_RE = re.compile(
-    r"(?<![0-9A-Fa-f])(?:\+?1[ ._:/-]?)?"
-    r"(?:\(\d{3}\)[ ._:/-]?|\d{3}[ ._:/-])\d{3}[ ._:/-]\d{4}(?![0-9A-Fa-f])"
+    r"(?<!\d)(?:\+\s*1[ ._:/-]+|1[ ._:/-]+)?"
+    r"(?:\(\s*\d{3}\s*\)[ ._:/-]*|\d{3}[ ._:/-]+)"
+    r"\d{3}[ ._:/-]+\d{4}(?!\d)"
 )
-_CORE_PHONE_RE = re.compile(pii.PHONE.pattern.decode("ascii"))
-_NANP_ELEVEN_RE = re.compile(r"(?<![0-9A-Fa-f])1[2-9]\d{9}(?![0-9A-Fa-f])")
+_NANP_3_7_RE = re.compile(
+    r"(?<!\d)(?:\+\s*1[ ._:/-]+|1[ ._:/-]+)?"
+    r"(?:\(\s*\d{3}\s*\)[ ._:/-]*|\d{3}[ ._:/-]+)\d{7}(?!\d)"
+)
+_NANP_ELEVEN_RE = re.compile(r"(?<!\d)1[2-9]\d{9}(?!\d)")
+_NANP_TEN_RE = re.compile(r"(?<!\d)[2-9]\d{9}(?!\d)")
 _SEP_LOCAL_FICTIONAL_RE = re.compile(
-    r"(?<![0-9A-Fa-f])555[ ._:/-]?01\d\d(?![0-9A-Fa-f])"
+    r"(?<!\d)555[ ._:/-]*01\d\d(?!\d)"
 )
 _SPACED_PHONE_RE = re.compile(
-    r"(?<![0-9A-Fa-f])(?:\d\s+){2}\d\s*[-.\u00b7/:_]\s*(?:\d\s+){3}\d(?![0-9A-Fa-f])"
+    r"(?<!\d)(?:(?:\+\s*)?1[ ._:/-]+)?"
+    r"(?:\(\s*(?:\d\s+){2}\d\s*\)|(?:\d\s+){2}\d)\s*[-._/:]?\s*"
+    r"(?:\d\s+){2}\d\s*[-._/:]?\s*(?:\d\s+){3}\d(?!\d)"
+    r"|(?<!\d)(?:\d\s+){2}\d\s*[-._/:]\s*(?:\d\s+){3}\d(?!\d)"
+    r"|(?<!\d)5\s+5\s+5\s+0\s+1\s+\d\s+\d(?!\d)"
+    r"|(?<!\d)\+\s*\d(?:[ ._:/-]+\d){7,14}(?!\d)"
 )
 _HANDLE_RE = re.compile(r"(?<![A-Za-z0-9._%+-])@[A-Za-z0-9_][A-Za-z0-9._-]{1,63}")
 _STRAY_AT_TOKEN_RE = re.compile(r"[^\s,;\"'<>()\[\]{}]*@[^\s,;\"'<>()\[\]{}]*")
@@ -266,10 +374,13 @@ _PHONE_PATTERNS = (
     _PCT_E164_RE,
     _INTL_TRUNK_OR_GROUPED_RE,
     _INTL_SINGLE_BLOCK_RE,
+    _E164_COMPACT_RE,
+    _INTL_011_RE,
     _INTL_00_RE,
     _SEP_NANP_RE,
-    _CORE_PHONE_RE,
+    _NANP_3_7_RE,
     _NANP_ELEVEN_RE,
+    _NANP_TEN_RE,
     _SEP_LOCAL_FICTIONAL_RE,
     _SPACED_PHONE_RE,
 )
@@ -390,10 +501,11 @@ def _strip_invisible_spoof(text: str) -> str:
 
 
 def _fold_unicode_digits(text: str) -> str:
-    """Fold non-ASCII Unicode decimal digits 1-to-1 into ASCII '0'..'9' and
-    normalize any whitespace character (tab, newline, Unicode space) 1-to-1
-    into ASCII ' ' so phone scans catch whitespace-split obfuscations without
-    shifting character indices."""
+    """Fold non-ASCII Unicode decimal digits 1-to-1 into ASCII '0'..'9',
+    Unicode dashes (`U+2010..2015`, `U+2212`, etc.) 1-to-1 into ASCII '-',
+    Unicode middle-dot separators (`U+00B7`, etc.) 1-to-1 into ASCII '.',
+    and any whitespace character 1-to-1 into ASCII ' ' without shifting
+    character indices."""
     out_chars: list[str] = []
     changed = False
     for ch in text:
@@ -402,6 +514,15 @@ def _fold_unicode_digits(text: str) -> str:
             changed = True
             continue
         if not ch.isascii():
+            cp = ord(ch)
+            if cp in _UNICODE_DASH_CODEPOINTS:
+                out_chars.append("-")
+                changed = True
+                continue
+            if cp in _UNICODE_DOT_CODEPOINTS:
+                out_chars.append(".")
+                changed = True
+                continue
             d = unicodedata.digit(ch, None)
             if d is not None:
                 out_chars.append(str(d))
@@ -411,6 +532,23 @@ def _fold_unicode_digits(text: str) -> str:
     return "".join(out_chars) if changed else text
 
 
+def _safe_token_spans(text: str) -> tuple[tuple[int, int], ...]:
+    """Return spans of genuine UUIDs, 32+-char hex digests, and ISO timestamps
+    that must not be mistaken for phone numbers."""
+    return tuple((m.start(), m.end()) for m in _SAFE_TOKEN_RE.finditer(text))
+
+
+def _is_inside_safe_token(
+    safe_spans: tuple[tuple[int, int], ...],
+    start: int,
+    end: int,
+) -> bool:
+    for s, e in safe_spans:
+        if s <= start and end <= e:
+            return True
+    return False
+
+
 def _canonicalize_phone_digits(raw_phone: str) -> str | None:
     """Normalize a phone string (after scheme stripping) to canonical form, or None."""
     text = raw_phone.strip()
@@ -418,8 +556,19 @@ def _canonicalize_phone_digits(raw_phone: str) -> str | None:
         text = "+" + text[3:]
     has_plus = text.startswith("+")
     body = text[1:] if has_plus else text
+    # Fold Unicode dash/dot separators to ASCII '-' / '.' while preserving ASCII-digit gate
+    folded_body: list[str] = []
+    for c in body:
+        cp = ord(c)
+        if cp in _UNICODE_DASH_CODEPOINTS:
+            folded_body.append("-")
+        elif cp in _UNICODE_DOT_CODEPOINTS:
+            folded_body.append(".")
+        else:
+            folded_body.append(c)
+    body = "".join(folded_body)
     # Only ASCII digits and standard phone punctuation allowed in phone canonicalization
-    if any(not (c.isascii() and (c.isdigit() or c in " -().\u00b7/_:")) for c in body):
+    if any(not (c.isascii() and (c.isdigit() or c in " -()./_:")) for c in body):
         return None
     digits = "".join(c for c in body if c.isdigit())
     if not digits:
@@ -440,6 +589,9 @@ def _canonicalize_phone_digits(raw_phone: str) -> str | None:
     # 00-prefixed international
     if digits.startswith("00") and 10 <= len(digits) <= 17:
         return "+" + digits[2:]
+    # 011-prefixed international (NANP exit code)
+    if digits.startswith("011") and 11 <= len(digits) <= 18:
+        return "+" + digits[3:]
     return None
 
 
@@ -460,10 +612,12 @@ def _looks_like_phone(text: str) -> bool:
 def canonical_identity(raw: str, *, kind: str | None = None) -> str:
     """Canonicalize an email, phone number, or handle/person_ref fail-closed.
 
-    Applies NFKC normalization, ASCII space strip, and casefold after rejecting
+    Applies NFKC normalization and ASCII space strip after rejecting
     invisible, control, bidi override, Mongolian FVS, Braille blank, Hangul
     filler, Default_Ignorable `Mn` (`U+034F`, `U+17B4`, `U+17B5`, `U+1D159`),
     and non-ASCII whitespace characters both before and after NFKC.
+    Emails are casefolded; `handle:` / `member_ref` identifiers preserve exact
+    case (matching PostgreSQL's binary `^[!-~]{1,64}$` equality).
     Returns a kind-namespaced canonical string (`email:...`, `phone:...`, or
     `handle:...`) so distinct identity classes never collide.
     """
@@ -526,13 +680,13 @@ def canonical_identity(raw: str, *, kind: str | None = None) -> str:
             raise InvalidIdentityError("malformed phone identity")
         return f"phone:{canon_phone}"
 
-    # handle / person_ref
+    # handle / person_ref — case-sensitive (exact match with PostgreSQL `^[!-~]{1,64}$`)
     if " " in body:
         raise InvalidIdentityError("handle identity must not contain spaces")
     handle = body[1:] if body.startswith("@") else body
     if not handle or "@" in handle:
         raise InvalidIdentityError("malformed handle identity")
-    return f"handle:{handle.casefold()}"
+    return f"handle:{handle}"
 
 
 def _try_canonical_identity(raw: Any, *, kind: str | None = None) -> str | None:
@@ -542,6 +696,10 @@ def _try_canonical_identity(raw: Any, *, kind: str | None = None) -> str | None:
         return canonical_identity(raw, kind=kind)
     except InvalidIdentityError:
         return None
+
+
+def _is_anonymous_canonical_ref(ref: str) -> bool:
+    return ref.startswith("handle:") and ref[len("handle:"):].casefold() == "anonymous"
 
 
 @dataclass(frozen=True)
@@ -555,7 +713,7 @@ class RequesterIdentity:
         if not self.canonical_refs:
             raise InvalidIdentityError("requester identity must contain at least one identifier")
         for ref in self.canonical_refs:
-            if ref == "handle:anonymous":
+            if _is_anonymous_canonical_ref(ref):
                 raise InvalidIdentityError("anonymous is not a valid requester identity")
         if self.stable_member_ref is not None and self.stable_member_ref not in self.canonical_refs:
             raise InvalidIdentityError("stable_member_ref must be one of canonical_refs")
@@ -573,7 +731,7 @@ class RequesterIdentity:
         canon_handles: list[str] = []
         for h in handles:
             c = canonical_identity(h, kind="handle")
-            if c == "handle:anonymous":
+            if _is_anonymous_canonical_ref(c):
                 raise InvalidIdentityError("anonymous is not a valid requester identity")
             canon.add(c)
             canon_handles.append(c)
@@ -583,13 +741,28 @@ class RequesterIdentity:
             canon.add(canonical_identity(p, kind="phone"))
         for r in refs:
             c = canonical_identity(r)
-            if c == "handle:anonymous":
+            if _is_anonymous_canonical_ref(c):
                 raise InvalidIdentityError("anonymous is not a valid requester identity")
             canon.add(c)
             if c.startswith("handle:"):
                 canon_handles.append(c)
         stable = sorted(set(canon_handles))[0] if canon_handles else None
         return cls(canonical_refs=frozenset(canon), stable_member_ref=stable)
+
+    def with_extra_handles(self, handles: Iterable[str]) -> "RequesterIdentity":
+        """Return a new `RequesterIdentity` adding derived handles (e.g.,
+        `reporter-of:<own_report_id>`) without altering `stable_member_ref`."""
+        extra: set[str] = set()
+        for h in handles:
+            c = _try_canonical_identity(h, kind="handle")
+            if c is not None and not _is_anonymous_canonical_ref(c):
+                extra.add(c)
+        if not extra or extra <= self.canonical_refs:
+            return self
+        return RequesterIdentity(
+            canonical_refs=self.canonical_refs | frozenset(extra),
+            stable_member_ref=self.stable_member_ref,
+        )
 
     def matches(self, candidate: Any, *, kind: str | None = None) -> bool:
         """True iff `candidate` canonically matches one of the requester's own identities."""
@@ -608,10 +781,16 @@ class RequesterIdentity:
 
 # ── Part A: Deterministic Third-Party Redaction & Fail-Closed Verifier ───────
 def _canonicalize_obfuscated_email(span: str) -> str | None:
-    text = re.sub(_OBF_AT, "@", span, flags=re.IGNORECASE)
+    text = urllib.parse.unquote(span)
+    text = re.sub(_OBF_AT, "@", text, flags=re.IGNORECASE)
     text = re.sub(_OBF_DOT, ".", text, flags=re.IGNORECASE)
     text = re.sub(r"\s+", "", text)
     return _try_canonical_identity(text.strip(), kind="email")
+
+
+def _canonicalize_pct_email(span: str) -> str | None:
+    decoded = urllib.parse.unquote(span)
+    return _try_canonical_identity(decoded.strip(), kind="email")
 
 
 def _extract_known_ref_patterns(
@@ -669,7 +848,7 @@ def _whole_phone_span(folded: str, start: int, end: int) -> tuple[int, int]:
         e += ext_m.end()
     # Expand left across a single space if preceded by '+CC', '00', or a digit group
     while True:
-        prev_m = re.search(r"(?:^|[\s(\"'\[{<])((?:\+\d{1,3}|00|\(\d{1,4}\)|\d{1,15})\s+)$", folded[:s])
+        prev_m = re.search(r"(?:^|[\s(\"'\[{<])((?:\+\d{1,3}|00|011|\(\d{1,4}\)|\d{1,15})\s+)$", folded[:s])
         if not prev_m:
             break
         s -= len(prev_m.group(1))
@@ -702,8 +881,11 @@ def _apply_whole_token_redaction(
     new_parts: list[str] = []
     for part in parts:
         scan_text = _fold_unicode_digits(part) if is_phone else part
+        safe_spans = _safe_token_spans(scan_text) if is_phone else ()
         spans: list[tuple[int, int]] = []
         for m in pattern.finditer(scan_text):
+            if is_phone and _is_inside_safe_token(safe_spans, m.start(), m.end()):
+                continue
             if is_phone:
                 s, e = _whole_phone_span(scan_text, m.start(), m.end())
             else:
@@ -765,6 +947,13 @@ def _redact_text(
     # Apply NFKC and strip invisible/format spoofing characters before matching.
     out = _strip_invisible_spoof(text)
     if _UUID_RE.fullmatch(out):
+        # Check known third-party refs (e.g., third-party SSO UUID member_ref)
+        # BEFORE early-returning on canonical UUIDs.
+        if not requester.matches(out):
+            for ref in known_refs:
+                if ref.casefold() == out.casefold():
+                    counts["known_third_party_refs_redacted"] += 1
+                    return REDACTION_MARKER
         return out
 
     # 1. Dialling URIs (mailto:, tel:, sms:, callto: — including space after ':' and ';ext=')
@@ -777,17 +966,19 @@ def _redact_text(
         counts=counts,
     )
 
-    # 2. Standard emails (with whole-token boundary expansion)
+    # 2a. Percent-encoded emails (`%40`, `%2E`)
     out = _apply_whole_token_redaction(
         out,
-        _EMAIL_RE,
+        _PCT_EMAIL_RE,
         requester=requester,
         match_kind="email",
         count_key="emails_redacted",
         counts=counts,
+        canonicalizer=_canonicalize_pct_email,
     )
 
-    # 3. Obfuscated emails (`[at]`, `(at)`, `{at}`, `<at>`, ` @ `, ` at `, etc.)
+    # 2b. Obfuscated emails (`[at]`, `(at)`, `{at}`, `<at>`, local-part `[dot]`, etc.)
+    #     Run BEFORE `_EMAIL_RE` so `bob [dot] jones@example.edu` is redacted whole.
     out = _apply_whole_token_redaction(
         out,
         _OBFUSCATED_EMAIL_RE,
@@ -798,7 +989,17 @@ def _redact_text(
         canonicalizer=_canonicalize_obfuscated_email,
     )
 
-    # 4. Phone numbers (longest-first, Unicode-digit-aware, whole-phone-span checked)
+    # 3. Standard emails (with whole-token boundary expansion)
+    out = _apply_whole_token_redaction(
+        out,
+        _EMAIL_RE,
+        requester=requester,
+        match_kind="email",
+        count_key="emails_redacted",
+        counts=counts,
+    )
+
+    # 4. Phone numbers (longest-first, Unicode-digit & dash-aware, UUID/token-bounded)
     for pat in _PHONE_PATTERNS:
         out = _apply_whole_token_redaction(
             out,
@@ -820,7 +1021,7 @@ def _redact_text(
         counts=counts,
     )
 
-    # 6. Known third-party refs (longest-first, case-insensitive, outside marker)
+    # 6. Known third-party refs (longest-first, preserving requester's exact case-sensitive refs)
     for ref in known_refs:
         if ref.isalnum() or all(c.isalnum() or c in "_-" for c in ref):
             pat = re.compile(
@@ -831,6 +1032,8 @@ def _redact_text(
             pat = re.compile(re.escape(ref), re.IGNORECASE)
 
         def _sub_known(m: re.Match[str]) -> str:
+            if requester.matches(m.group(0)):
+                return m.group(0)
             counts["known_third_party_refs_redacted"] += 1
             return REDACTION_MARKER
 
@@ -888,7 +1091,9 @@ def _redact_value(
         if key_name in _PERSON_FIELD_KEYS:
             out_list = []
             for item in value:
-                if isinstance(item, str) and requester.matches(item):
+                if item is None:
+                    out_list.append(None)
+                elif isinstance(item, str) and requester.matches(item):
                     out_list.append(item)
                 else:
                     counts["third_party_fields_redacted"] += 1
@@ -937,7 +1142,123 @@ def _redact_value(
     raise RedactionVerificationError(kinds=("unsupported_value_type",), path=path)
 
 
-def _harvest_third_party_refs(raw_bundle: dict, requester: RequesterIdentity) -> set[str]:
+def _is_member_authored_event(event: dict) -> bool:
+    """True iff `event` is a member-authored act (mirroring `console/ledger.py`'s
+    `MEMBER_ACT_LITERALS` + `SPLIT_ACT_LITERALS` classification, fail-closed)."""
+    literal = event.get("literal")
+    if literal in MEMBER_ACT_LITERALS:
+        return True
+    split = SPLIT_ACT_LITERALS.get(literal) if isinstance(literal, str) else None
+    if split is not None:
+        payload = event.get("payload")
+        keys = payload if isinstance(payload, dict) else {}
+        # Seat operator attestation carries `reason_code` and NOT `ask_id`;
+        # every other shape (member ride-back answer or unknown) is member-authored.
+        return not (split["seat_key"] in keys and split["member_key"] not in keys)
+    return False
+
+
+def _is_verified_own_report(
+    report: Any,
+    requester: RequesterIdentity,
+    *,
+    require_explicit_tier: bool = False,
+) -> bool:
+    """True iff `report` belongs to `requester` under a verified `verification_tier`."""
+    if not isinstance(report, dict) or not requester.matches(report.get("reporter_ref")):
+        return False
+    tier = report.get("verification_tier")
+    if require_explicit_tier:
+        return tier in VERIFIED_REPORT_TIERS
+    return tier is None or tier in VERIFIED_REPORT_TIERS
+
+
+def _withheld_elevated_card_ids(raw_bundle: dict, requester: RequesterIdentity) -> set[str]:
+    """Return `card_id`s of elevated cards that implicate `requester` (W6-3, 0038).
+
+    Per 0038, even the existence of an elevated card must be withheld from any
+    person in its `implicated_refs` / `implicated_scope`.
+    """
+    elevated_cards: set[str] = set()
+    implicated_by_card: dict[str, set[str]] = {}
+
+    def _add_implicated(cid: Any, refs: Any) -> None:
+        if not isinstance(cid, str) or not cid:
+            return
+        if isinstance(refs, (list, tuple, set)):
+            bucket = implicated_by_card.setdefault(cid, set())
+            for r in refs:
+                if isinstance(r, str) and has_visible_character(r):
+                    bucket.add(r.strip())
+
+    for card in raw_bundle.get("cards", ()):
+        if not isinstance(card, dict):
+            continue
+        cid = card.get("card_id")
+        if isinstance(cid, str) and cid:
+            if card.get("shield_level") == "elevated" or card.get("elevated") is True:
+                elevated_cards.add(cid)
+            _add_implicated(cid, card.get("implicated_refs"))
+            _add_implicated(cid, card.get("implicated_scope"))
+
+    for report in raw_bundle.get("reports", ()):
+        if not isinstance(report, dict):
+            continue
+        cid = report.get("card_id")
+        if isinstance(cid, str) and cid:
+            if report.get("shield_level") == "elevated":
+                elevated_cards.add(cid)
+            _add_implicated(cid, report.get("implicated_refs"))
+
+    for event in raw_bundle.get("timeline", ()):
+        if not isinstance(event, dict):
+            continue
+        cid = event.get("card_id")
+        payload = event.get("payload")
+        if isinstance(cid, str) and cid and isinstance(payload, dict):
+            for key in ("implicated_scope", "implicated_refs"):
+                refs = payload.get(key)
+                if isinstance(refs, (list, tuple)) and refs:
+                    elevated_cards.add(cid)
+                    _add_implicated(cid, refs)
+
+    return {
+        cid
+        for cid, refs in implicated_by_card.items()
+        if cid in elevated_cards and any(requester.matches(r) for r in refs)
+    }
+
+
+def _bind_own_reporter_handles(
+    reports: Iterable[Any],
+    requester: RequesterIdentity,
+    *,
+    withheld_cards: set[str] | frozenset[str] = frozenset(),
+    require_explicit_tier: bool = False,
+) -> RequesterIdentity:
+    """Bind `reporter-of:<own_report_id>` for the requester's verified non-withheld reports."""
+    derived: list[str] = []
+    for report in reports:
+        if not _is_verified_own_report(
+            report, requester, require_explicit_tier=require_explicit_tier
+        ):
+            continue
+        cid = report.get("card_id")
+        if isinstance(cid, str) and cid in withheld_cards:
+            continue
+        rid = report.get("report_id")
+        if isinstance(rid, str) and rid:
+            derived.append(f"reporter-of:{rid}")
+    return requester.with_extra_handles(derived)
+
+
+def _harvest_third_party_refs(
+    raw_bundle: dict,
+    requester: RequesterIdentity,
+    *,
+    own_appeal_ids: set[str] | frozenset[str] = frozenset(),
+    own_delivery_ids: set[str] | frozenset[str] = frozenset(),
+) -> set[str]:
     """Collect third-party identifiers present in the raw bundle before filtering."""
     discovered: set[str] = set()
 
@@ -947,26 +1268,66 @@ def _harvest_third_party_refs(raw_bundle: dict, requester: RequesterIdentity) ->
             if trimmed.casefold() != "anonymous":
                 discovered.add(trimmed)
 
+    def _harvest_mapping(obj: Any, depth: int = 0) -> None:
+        if depth > MAX_NESTING_DEPTH:
+            return
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if k in _STRIP_LIST_KEYS:
+                    if isinstance(v, (list, tuple)):
+                        for item in v:
+                            _maybe_add(item)
+                    else:
+                        _maybe_add(v)
+                elif k in _PERSON_FIELD_KEYS:
+                    if isinstance(v, (list, tuple)):
+                        for item in v:
+                            _maybe_add(item)
+                    else:
+                        _maybe_add(v)
+                elif isinstance(v, (dict, list, tuple)):
+                    _harvest_mapping(v, depth + 1)
+        elif isinstance(obj, (list, tuple)):
+            for item in obj:
+                if isinstance(item, (dict, list, tuple)):
+                    _harvest_mapping(item, depth + 1)
+
     for report in raw_bundle.get("reports", ()):
         if isinstance(report, dict):
-            _maybe_add(report.get("reporter_ref"))
-    for notice in raw_bundle.get("notices", ()):
-        if isinstance(notice, dict):
-            _maybe_add(notice.get("recipient_ref"))
-            for key in _STRIP_LIST_KEYS:
-                items = notice.get(key)
-                if isinstance(items, (list, tuple)):
-                    for item in items:
-                        _maybe_add(item)
-    for delivery in raw_bundle.get("deliveries", ()):
-        if isinstance(delivery, dict):
-            _maybe_add(delivery.get("recipient_ref"))
+            if not _is_verified_own_report(report, requester):
+                _maybe_add(report.get("reporter_ref"))
+                rid = report.get("report_id")
+                if isinstance(rid, str) and rid:
+                    _maybe_add(f"reporter-of:{rid}")
+    for section in ("notices", "deliveries"):
+        for item in raw_bundle.get(section, ()):
+            if isinstance(item, dict):
+                _maybe_add(item.get("recipient_ref"))
+                _maybe_add(item.get("endpoint"))
+                if not requester.matches(item.get("recipient_ref")):
+                    did = item.get("delivery_id")
+                    if isinstance(did, str) and did and did not in own_delivery_ids:
+                        _maybe_add(did)
+                _harvest_mapping(item)
     for app_row in raw_bundle.get("appeals", ()):
         if isinstance(app_row, dict):
             _maybe_add(app_row.get("opened_by"))
+            if not requester.matches(app_row.get("opened_by")):
+                aid = app_row.get("appeal_id")
+                if isinstance(aid, str) and aid and aid not in own_appeal_ids:
+                    _maybe_add(aid)
     for event in raw_bundle.get("timeline", ()):
-        if isinstance(event, dict) and event.get("literal") in MEMBER_ACT_LITERALS:
+        if not isinstance(event, dict):
+            continue
+        if _is_member_authored_event(event):
             _maybe_add(event.get("actor_ref"))
+            if event.get("literal") == "appeal.opened" and not requester.matches(event.get("actor_ref")):
+                payload = event.get("payload")
+                if isinstance(payload, dict):
+                    aid = payload.get("appeal_id")
+                    if isinstance(aid, str) and aid and aid not in own_appeal_ids:
+                        _maybe_add(aid)
+        _harvest_mapping(event.get("payload"))
     return discovered
 
 
@@ -982,11 +1343,15 @@ def _mask_requester_own_spans(text: str, requester: RequesterIdentity) -> str:
         *,
         match_kind: str | None,
         placeholder: str,
+        canonicalizer=None,
         is_phone: bool = False,
     ) -> str:
         scan_src = _fold_unicode_digits(src) if is_phone else src
+        safe_spans = _safe_token_spans(scan_src) if is_phone else ()
         spans: list[tuple[int, int]] = []
         for m in pattern.finditer(scan_src):
+            if is_phone and _is_inside_safe_token(safe_spans, m.start(), m.end()):
+                continue
             if is_phone:
                 s, e = _whole_phone_span(scan_src, m.start(), m.end())
             else:
@@ -1004,7 +1369,12 @@ def _mask_requester_own_spans(text: str, requester: RequesterIdentity) -> str:
         for s, e in spans:
             chunks.append(src[cursor:s])
             raw_token = src[s:e]
-            if requester.matches(raw_token, kind=match_kind):
+            if canonicalizer is not None:
+                c = canonicalizer(raw_token)
+                is_own = c is not None and c in requester.canonical_refs
+            else:
+                is_own = requester.matches(raw_token, kind=match_kind)
+            if is_own:
                 chunks.append(placeholder)
             else:
                 chunks.append(raw_token)
@@ -1013,6 +1383,13 @@ def _mask_requester_own_spans(text: str, requester: RequesterIdentity) -> str:
         return "".join(chunks)
 
     out = _mask_pattern(out, _DIALLING_URI_RE, match_kind=None, placeholder=" OWN_URI ")
+    out = _mask_pattern(
+        out,
+        _PCT_EMAIL_RE,
+        match_kind="email",
+        placeholder=" OWN_EMAIL ",
+        canonicalizer=_canonicalize_pct_email,
+    )
     out = _mask_pattern(out, _EMAIL_RE, match_kind="email", placeholder=" OWN_EMAIL ")
     for pat in _PHONE_PATTERNS:
         out = _mask_pattern(out, pat, match_kind="phone", placeholder=" OWN_PHONE ", is_phone=True)
@@ -1031,9 +1408,10 @@ def _detect_surviving_third_party_kinds(
     cleaned = _strip_invisible_spoof(text)
     if _UUID_RE.fullmatch(cleaned):
         # Canonical UUIDs can still be checked against known third-party refs
-        for ref in known_refs:
-            if ref.casefold() == cleaned.casefold():
-                return ["known_third_party_ref"]
+        if not requester.matches(cleaned):
+            for ref in known_refs:
+                if ref.casefold() == cleaned.casefold():
+                    return ["known_third_party_ref"]
         return []
     residual = _mask_requester_own_spans(cleaned, requester)
     folded_residual = _fold_unicode_digits(residual)
@@ -1042,15 +1420,23 @@ def _detect_surviving_third_party_kinds(
     if pii.addresses_a_person(residual) or pii.addresses_a_person(folded_residual):
         kinds.add("person_addressing_pii")
 
-    # 2. Extended obfuscated/international/Unicode-digit detectors
+    # 2. Extended percent-encoded, obfuscated, international, Unicode-dash/digit detectors
+    for m in _PCT_EMAIL_RE.finditer(residual):
+        c = _canonicalize_pct_email(m.group(0))
+        if c is None or c not in requester.canonical_refs:
+            kinds.add("percent_encoded_email")
+            break
     if _OBFUSCATED_EMAIL_RE.search(residual):
         for m in _OBFUSCATED_EMAIL_RE.finditer(residual):
             c = _canonicalize_obfuscated_email(m.group(0))
             if c is None or c not in requester.canonical_refs:
                 kinds.add("obfuscated_email")
                 break
+    safe_spans = _safe_token_spans(folded_residual)
     for pat in _PHONE_PATTERNS:
         for m in pat.finditer(folded_residual):
+            if _is_inside_safe_token(safe_spans, m.start(), m.end()):
+                continue
             s, e = _whole_phone_span(folded_residual, m.start(), m.end())
             raw_span = residual[s:e]
             if not requester.matches(raw_span, kind="phone"):
@@ -1058,8 +1444,14 @@ def _detect_surviving_third_party_kinds(
                 break
     if _HANDLE_RE.search(residual):
         kinds.add("handle")
+    if _STRAY_AT_TOKEN_RE.search(residual):
+        for m in _STRAY_AT_TOKEN_RE.finditer(residual):
+            s, e = _whole_token_span(residual, m.start(), m.end())
+            if not requester.matches(residual[s:e]):
+                kinds.add("stray_at")
+                break
 
-    # 3. Known third-party refs (outside REDACTION_MARKER spans)
+    # 3. Known third-party refs (outside REDACTION_MARKER spans, preserving requester's exact case)
     stripped_markers = cleaned.replace(REDACTION_MARKER, " ")
     for ref in known_refs:
         if ref.isalnum() or all(c.isalnum() or c in "_-" for c in ref):
@@ -1067,27 +1459,54 @@ def _detect_surviving_third_party_kinds(
                 rf"(?<![A-Za-z0-9_-]){re.escape(ref)}(?![A-Za-z0-9_-])",
                 re.IGNORECASE,
             )
-            if pat.search(stripped_markers):
+            if any(not requester.matches(m.group(0)) for m in pat.finditer(stripped_markers)):
                 kinds.add("known_third_party_ref")
                 break
-        elif ref.casefold() in stripped_markers.casefold():
-            kinds.add("known_third_party_ref")
-            break
+        else:
+            pat = re.compile(re.escape(ref), re.IGNORECASE)
+            if any(not requester.matches(m.group(0)) for m in pat.finditer(stripped_markers)):
+                kinds.add("known_third_party_ref")
+                break
 
     return sorted(kinds)
 
 
-def _is_third_party_timeline_event(event: dict, requester: RequesterIdentity) -> bool:
-    """True if a shared-card timeline event belongs to a third party (member act
-    or per-recipient delivery event) and must have its payload/metadata stripped."""
+def _is_third_party_timeline_event(
+    event: dict,
+    requester: RequesterIdentity,
+    *,
+    own_appeal_ids: set[str] | frozenset[str] = frozenset(),
+    own_delivery_ids: set[str] | frozenset[str] = frozenset(),
+) -> bool:
+    """True if a shared-card timeline event belongs to a third party (member act,
+    unverified report, third-party appeal lifecycle, or third-party delivery event)
+    and must have its payload/metadata stripped."""
     literal = event.get("literal")
     actor_ref = event.get("actor_ref")
-    if literal in MEMBER_ACT_LITERALS and not requester.matches(actor_ref):
-        return True
-    if isinstance(literal, str) and literal.startswith("delivery."):
-        payload = event.get("payload")
+    payload = event.get("payload")
+
+    if _is_member_authored_event(event):
+        if not requester.matches(actor_ref):
+            return True
+        # An unverified report.received event is NOT owned even if self-asserted actor_ref matches
+        if literal == "report.received" and isinstance(payload, dict):
+            tier = payload.get("tier")
+            if tier is not None and tier not in VERIFIED_REPORT_TIERS:
+                return True
+        return False
+
+    if literal in _APPEAL_LIFECYCLE_LITERALS:
         if not isinstance(payload, dict):
             return True
+        aid = payload.get("appeal_id")
+        return not (isinstance(aid, str) and aid in own_appeal_ids)
+
+    if isinstance(literal, str) and literal.startswith("delivery."):
+        if not isinstance(payload, dict):
+            return True
+        did = payload.get("delivery_id")
+        if isinstance(did, str) and did in own_delivery_ids:
+            return False
         for key in ("recipient_ref", "member_ref", "person_ref", "endpoint"):
             val = payload.get(key)
             if isinstance(val, str) and requester.matches(val):
@@ -1106,30 +1525,62 @@ def verify_bundle_clean(
 
     Raises `RedactionVerificationError` (with allowlisted path segments and
     value-free kind labels ONLY — never echoing PII or dynamic dict keys) if
-    ANY third-party identifier, non-JSON container, or excessive nesting survives.
+    ANY third-party identifier, forbidden recipient/scope key, third-party person
+    field, non-JSON container, or excessive nesting survives.
     """
     if not isinstance(bundle, dict):
         raise RedactionVerificationError(kinds=("invalid_bundle_type",), path="$")
 
-    known_refs = _extract_known_ref_patterns(known_third_party_refs, requester)
-
-    # Structural ownership checks
+    # Structural ownership checks (reports first so own verified `reporter-of:` binds cleanly)
     for idx, report in enumerate(bundle.get("reports", ())):
         if not isinstance(report, dict) or not requester.matches(report.get("reporter_ref")):
             raise RedactionVerificationError(
                 kinds=("third_party_report",), path=f"$.reports[{idx}]"
             )
+        tier = report.get("verification_tier")
+        if tier is not None and tier not in VERIFIED_REPORT_TIERS:
+            raise RedactionVerificationError(
+                kinds=("unverified_report",), path=f"$.reports[{idx}]"
+            )
+
+    effective_requester = _bind_own_reporter_handles(
+        bundle.get("reports", ()), requester
+    )
+    known_refs = _extract_known_ref_patterns(known_third_party_refs, effective_requester)
+
+    own_delivery_ids: set[str] = set()
     for section in ("notices", "deliveries"):
         for idx, item in enumerate(bundle.get(section, ())):
-            if not isinstance(item, dict) or not requester.matches(item.get("recipient_ref")):
+            if not isinstance(item, dict) or not effective_requester.matches(item.get("recipient_ref")):
                 raise RedactionVerificationError(
                     kinds=("third_party_recipient",), path=f"$.{section}[{idx}]"
                 )
+            did = item.get("delivery_id")
+            if isinstance(did, str) and did:
+                own_delivery_ids.add(did)
+
+    own_appeal_ids: set[str] = set()
     for idx, appeal_row in enumerate(bundle.get("appeals", ())):
-        if not isinstance(appeal_row, dict) or not requester.matches(appeal_row.get("opened_by")):
+        if not isinstance(appeal_row, dict) or not effective_requester.matches(appeal_row.get("opened_by")):
             raise RedactionVerificationError(
                 kinds=("third_party_appeal",), path=f"$.appeals[{idx}]"
             )
+        aid = appeal_row.get("appeal_id")
+        if isinstance(aid, str) and aid:
+            own_appeal_ids.add(aid)
+
+    # Also harvest own appeal_ids from own unredacted appeal.opened timeline entries
+    for event in bundle.get("timeline", ()):
+        if (
+            isinstance(event, dict)
+            and event.get("literal") == "appeal.opened"
+            and event.get("third_party_event_redacted") is not True
+            and effective_requester.matches(event.get("actor_ref"))
+        ):
+            payload = event.get("payload")
+            if isinstance(payload, dict) and isinstance(payload.get("appeal_id"), str):
+                own_appeal_ids.add(payload["appeal_id"])
+
     for idx, event in enumerate(bundle.get("timeline", ())):
         if not isinstance(event, dict):
             raise RedactionVerificationError(
@@ -1138,8 +1589,8 @@ def verify_bundle_clean(
         literal = event.get("literal")
         actor_ref = event.get("actor_ref")
         is_redacted_tp = event.get("third_party_event_redacted") is True
-        if literal in MEMBER_ACT_LITERALS:
-            if actor_ref != REDACTION_MARKER and not requester.matches(actor_ref):
+        if _is_member_authored_event(event):
+            if actor_ref != REDACTION_MARKER and not effective_requester.matches(actor_ref):
                 raise RedactionVerificationError(
                     kinds=("third_party_timeline_actor",),
                     path=f"$.timeline[{idx}].actor_ref",
@@ -1150,31 +1601,59 @@ def verify_bundle_clean(
                         kinds=("third_party_timeline_payload",),
                         path=f"$.timeline[{idx}].payload",
                     )
+            elif literal == "report.received":
+                payload = event.get("payload")
+                if isinstance(payload, dict):
+                    tier = payload.get("tier")
+                    if tier is not None and tier not in VERIFIED_REPORT_TIERS:
+                        raise RedactionVerificationError(
+                            kinds=("unverified_report_event",),
+                            path=f"$.timeline[{idx}].payload",
+                        )
         if is_redacted_tp:
             if event.get("payload") != {} or "recorded_at" in event:
                 raise RedactionVerificationError(
                     kinds=("third_party_timeline_payload",),
                     path=f"$.timeline[{idx}].payload",
                 )
+        elif literal in _APPEAL_LIFECYCLE_LITERALS:
+            if _is_third_party_timeline_event(
+                event,
+                effective_requester,
+                own_appeal_ids=own_appeal_ids,
+                own_delivery_ids=own_delivery_ids,
+            ):
+                raise RedactionVerificationError(
+                    kinds=("third_party_appeal_event",),
+                    path=f"$.timeline[{idx}].payload",
+                )
         elif isinstance(literal, str) and literal.startswith("delivery."):
-            if _is_third_party_timeline_event(event, requester):
+            if _is_third_party_timeline_event(
+                event,
+                effective_requester,
+                own_appeal_ids=own_appeal_ids,
+                own_delivery_ids=own_delivery_ids,
+            ):
                 raise RedactionVerificationError(
                     kinds=("third_party_delivery_event",),
                     path=f"$.timeline[{idx}].payload",
                 )
 
-    # Redaction summary must carry integer counts only (never leaked values)
+    # Redaction summary must carry allowlisted non-negative integer counts only (never leaked values)
     summary = bundle.get("redaction_summary")
     if summary is not None:
         if not isinstance(summary, dict) or any(
-            not isinstance(k, str) or type(v) is not int or v < 0
+            not isinstance(k, str)
+            or k not in REDACTION_SUMMARY_KEYS
+            or type(v) is not int
+            or v < 0
             for k, v in summary.items()
         ):
             raise RedactionVerificationError(
                 kinds=("invalid_redaction_summary",), path="$.redaction_summary"
             )
 
-    # Recursive walk with bounded depth & strict JSON-primitive enforcement
+    # Recursive walk with bounded depth, forbidden-key & person-field checks, and strict JSON primitives
     def _walk(node: Any, path: str, depth: int) -> None:
         if depth > MAX_NESTING_DEPTH:
             raise RedactionVerificationError(kinds=("nesting_depth_exceeded",), path=path)
@@ -1182,7 +1661,7 @@ def verify_bundle_clean(
             return
         if isinstance(node, str):
             found = _detect_surviving_third_party_kinds(
-                node, requester=requester, known_refs=known_refs
+                node, requester=effective_requester, known_refs=known_refs
             )
             if found:
                 raise RedactionVerificationError(kinds=found, path=path)
@@ -1197,14 +1676,42 @@ def verify_bundle_clean(
                     raise RedactionVerificationError(
                         kinds=("unsupported_key_type",), path=f"{path}.<key[{idx}]>"
                     )
+                seg = _safe_error_segment(k, idx)
+                if k in _STRIP_LIST_KEYS:
+                    raise RedactionVerificationError(
+                        kinds=("forbidden_recipient_or_scope_key",),
+                        path=f"{path}{seg}",
+                    )
+                if k in _PERSON_FIELD_KEYS:
+                    if v is None:
+                        continue
+                    if isinstance(v, str):
+                        if v != REDACTION_MARKER and not effective_requester.matches(v):
+                            raise RedactionVerificationError(
+                                kinds=("third_party_person_field",),
+                                path=f"{path}{seg}",
+                            )
+                    elif isinstance(v, list):
+                        for item_idx, item in enumerate(v):
+                            if item is None or item == REDACTION_MARKER:
+                                continue
+                            if not (isinstance(item, str) and effective_requester.matches(item)):
+                                raise RedactionVerificationError(
+                                    kinds=("third_party_person_field",),
+                                    path=f"{path}{seg}[{item_idx}]",
+                                )
+                    else:
+                        raise RedactionVerificationError(
+                            kinds=("third_party_person_field",),
+                            path=f"{path}{seg}",
+                        )
                 key_hits = _detect_surviving_third_party_kinds(
-                    k, requester=requester, known_refs=known_refs
+                    k, requester=effective_requester, known_refs=known_refs
                 )
                 if key_hits:
                     raise RedactionVerificationError(
                         kinds=key_hits, path=f"{path}.<key[{idx}]>"
                     )
-                seg = _safe_error_segment(k, idx)
                 _walk(v, f"{path}{seg}", depth + 1)
             return
         raise RedactionVerificationError(kinds=("unsupported_value_type",), path=path)
@@ -1220,21 +1727,68 @@ def redact_subject_access_bundle(
 ) -> dict:
     """Assemble a deterministically third-party-redacted handover bundle.
 
-    Preserves the requester's own reports, receipts, card statuses, appeals,
-    and proof chain references; strips all third-party reports/recipients/
-    appeals and third-party shared-card timeline payloads; redacts embedded
-    third-party PII; runs `verify_bundle_clean` fail-closed before returning.
+    Preserves the requester's own verified reports, receipts, card statuses,
+    appeals (including `reporter-of:<own_report_id>` anchored appeals), and
+    proof chain references; withholds W6-3 elevated cards implicating the
+    requester; strips all third-party reports/recipients/appeals and third-party
+    shared-card timeline payloads (`appeal.routed`/`appeal.answered`, delivery,
+    and member acts); redacts embedded third-party PII; runs
+    `verify_bundle_clean` fail-closed before returning.
     """
     if not isinstance(raw_bundle, dict):
         raise ValueError("raw_bundle must be a dict")
     tenant_id = canonical_tenant_id(raw_bundle["tenant_id"])
 
-    discovered = _harvest_third_party_refs(raw_bundle, requester)
+    # W6-3 (0038): withhold elevated cards implicating requester completely
+    withheld_cards = _withheld_elevated_card_ids(raw_bundle, requester)
+    effective_requester = _bind_own_reporter_handles(
+        raw_bundle.get("reports", ()),
+        requester,
+        withheld_cards=withheld_cards,
+    )
+
+    # Identify requester's own non-withheld delivery_ids and appeal_ids up front
+    own_delivery_ids: set[str] = set()
+    for section in ("notices", "deliveries"):
+        for item in raw_bundle.get(section, ()):
+            if not isinstance(item, dict):
+                continue
+            if item.get("card_id") in withheld_cards:
+                continue
+            if effective_requester.matches(item.get("recipient_ref")):
+                did = item.get("delivery_id")
+                if isinstance(did, str) and did:
+                    own_delivery_ids.add(did)
+
+    own_appeal_ids: set[str] = set()
+    for app_row in raw_bundle.get("appeals", ()):
+        if not isinstance(app_row, dict):
+            continue
+        if app_row.get("card_id") in withheld_cards:
+            continue
+        if effective_requester.matches(app_row.get("opened_by")):
+            aid = app_row.get("appeal_id")
+            if isinstance(aid, str) and aid:
+                own_appeal_ids.add(aid)
+    for event in raw_bundle.get("timeline", ()):
+        if not isinstance(event, dict) or event.get("card_id") in withheld_cards:
+            continue
+        if event.get("literal") == "appeal.opened" and effective_requester.matches(event.get("actor_ref")):
+            payload = event.get("payload")
+            if isinstance(payload, dict) and isinstance(payload.get("appeal_id"), str):
+                own_appeal_ids.add(payload["appeal_id"])
+
+    discovered = _harvest_third_party_refs(
+        raw_bundle,
+        effective_requester,
+        own_appeal_ids=own_appeal_ids,
+        own_delivery_ids=own_delivery_ids,
+    )
     all_third_party = set(discovered)
     for ref in known_third_party_refs:
         if isinstance(ref, str) and has_visible_character(ref):
             all_third_party.add(ref.strip())
-    known_refs = _extract_known_ref_patterns(all_third_party, requester)
+    known_refs = _extract_known_ref_patterns(all_third_party, effective_requester)
 
     counts: dict[str, int] = {
         "third_party_reports_stripped": 0,
@@ -1242,6 +1796,7 @@ def redact_subject_access_bundle(
         "third_party_appeals_stripped": 0,
         "third_party_timeline_events_redacted": 0,
         "third_party_fields_redacted": 0,
+        "elevated_cards_withheld": len(withheld_cards),
         "emails_redacted": 0,
         "phones_redacted": 0,
         "dialling_uris_redacted": 0,
@@ -1250,16 +1805,21 @@ def redact_subject_access_bundle(
         "stray_at_redacted": 0,
     }
 
-    # 1. Reports: preserve ONLY requester's own reports; strip third-party/anonymous
+    # 1. Reports: preserve ONLY requester's own verified, non-withheld reports
     own_reports: list[dict] = []
     for idx, report in enumerate(raw_bundle.get("reports", ())):
-        if not isinstance(report, dict) or not requester.matches(report.get("reporter_ref")):
+        if not isinstance(report, dict):
+            counts["third_party_reports_stripped"] += 1
+            continue
+        if report.get("card_id") in withheld_cards:
+            continue
+        if not _is_verified_own_report(report, effective_requester):
             counts["third_party_reports_stripped"] += 1
             continue
         own_reports.append(
             _redact_value(
                 report,
-                requester=requester,
+                requester=effective_requester,
                 known_refs=known_refs,
                 counts=counts,
                 depth=1,
@@ -1267,16 +1827,21 @@ def redact_subject_access_bundle(
             )
         )
 
-    # 2. Notices / deliveries: preserve ONLY those directed to requester
+    # 2. Notices / deliveries: preserve ONLY those directed to requester on non-withheld cards
     own_notices: list[dict] = []
     for idx, notice in enumerate(raw_bundle.get("notices", ())):
-        if not isinstance(notice, dict) or not requester.matches(notice.get("recipient_ref")):
+        if not isinstance(notice, dict):
+            counts["third_party_recipients_stripped"] += 1
+            continue
+        if notice.get("card_id") in withheld_cards:
+            continue
+        if not effective_requester.matches(notice.get("recipient_ref")):
             counts["third_party_recipients_stripped"] += 1
             continue
         own_notices.append(
             _redact_value(
                 notice,
-                requester=requester,
+                requester=effective_requester,
                 known_refs=known_refs,
                 counts=counts,
                 depth=1,
@@ -1288,13 +1853,18 @@ def redact_subject_access_bundle(
     if "deliveries" in raw_bundle:
         own_deliveries = []
         for idx, delivery in enumerate(raw_bundle.get("deliveries", ())):
-            if not isinstance(delivery, dict) or not requester.matches(delivery.get("recipient_ref")):
+            if not isinstance(delivery, dict):
+                counts["third_party_recipients_stripped"] += 1
+                continue
+            if delivery.get("card_id") in withheld_cards:
+                continue
+            if not effective_requester.matches(delivery.get("recipient_ref")):
                 counts["third_party_recipients_stripped"] += 1
                 continue
             own_deliveries.append(
                 _redact_value(
                     delivery,
-                    requester=requester,
+                    requester=effective_requester,
                     known_refs=known_refs,
                     counts=counts,
                     depth=1,
@@ -1302,16 +1872,21 @@ def redact_subject_access_bundle(
                 )
             )
 
-    # 3. Appeals: preserve ONLY requester's own appeals
+    # 3. Appeals: preserve ONLY requester's own appeals on non-withheld cards
     own_appeals: list[dict] = []
     for idx, appeal_row in enumerate(raw_bundle.get("appeals", ())):
-        if not isinstance(appeal_row, dict) or not requester.matches(appeal_row.get("opened_by")):
+        if not isinstance(appeal_row, dict):
+            counts["third_party_appeals_stripped"] += 1
+            continue
+        if appeal_row.get("card_id") in withheld_cards:
+            continue
+        if not effective_requester.matches(appeal_row.get("opened_by")):
             counts["third_party_appeals_stripped"] += 1
             continue
         own_appeals.append(
             _redact_value(
                 appeal_row,
-                requester=requester,
+                requester=effective_requester,
                 known_refs=known_refs,
                 counts=counts,
                 depth=1,
@@ -1319,12 +1894,19 @@ def redact_subject_access_bundle(
             )
         )
 
-    # 4. Timeline: isolate third-party member & delivery events to proof-chain metadata ONLY
+    # 4. Timeline: drop withheld elevated cards; isolate third-party member, appeal, & delivery events
     safe_timeline: list[dict] = []
     for idx, event in enumerate(raw_bundle.get("timeline", ())):
         if not isinstance(event, dict):
             continue
-        if _is_third_party_timeline_event(event, requester):
+        if event.get("card_id") in withheld_cards:
+            continue
+        if _is_third_party_timeline_event(
+            event,
+            effective_requester,
+            own_appeal_ids=own_appeal_ids,
+            own_delivery_ids=own_delivery_ids,
+        ):
             counts["third_party_timeline_events_redacted"] += 1
             stripped_ev: dict[str, Any] = {
                 "seq": event.get("seq"),
@@ -1343,9 +1925,9 @@ def redact_subject_access_bundle(
 
         ev_copy = copy.deepcopy(event)
         actor_ref = ev_copy.get("actor_ref")
-        if isinstance(actor_ref, str) and not requester.matches(actor_ref):
+        if isinstance(actor_ref, str) and not effective_requester.matches(actor_ref):
             ev_copy["actor_ref"] = _redact_text(
-                actor_ref, requester=requester, known_refs=known_refs, counts=counts
+                actor_ref, requester=effective_requester, known_refs=known_refs, counts=counts
             )
         redacted_ev: dict[str, Any] = {}
         for k_idx, (k, v) in enumerate(ev_copy.items()):
@@ -1355,7 +1937,7 @@ def redact_subject_access_bundle(
                 seg = _safe_error_segment(k, k_idx)
                 redacted_ev[k] = _redact_value(
                     v,
-                    requester=requester,
+                    requester=effective_requester,
                     known_refs=known_refs,
                     counts=counts,
                     key_name=k if isinstance(k, str) else None,
@@ -1380,7 +1962,7 @@ def redact_subject_access_bundle(
         out["deliveries"] = own_deliveries
 
     # Fail-closed final verification: refuse handover rather than leak
-    verify_bundle_clean(out, requester=requester, known_third_party_refs=all_third_party)
+    verify_bundle_clean(out, requester=effective_requester, known_third_party_refs=all_third_party)
     return out
 
 
@@ -1643,6 +2225,45 @@ def prepare_direct_fulfillment(
 
 
 # ── Live PostgreSQL Seams (assert_session_tenant + FORCE RLS) ────────────────
+def _stage_direct_member_view(
+    cur,
+    *,
+    tenant_id: str,
+    request_id: str,
+    fulfilled_by: str,
+    requester_commit: bytes,
+    bundle: dict,
+    viewed_at: datetime,
+    is_replay: bool,
+) -> None:
+    """Atomically stage an `access.member_view` proof-chain event via `access.stage`.
+
+    Carries refs and commitments ONLY (zero PII, never raw `request_id` or
+    `member_ref`), `card_id=None`, `scope='subject_access.direct'`, and valid
+    `_actor` (`{"type": "system_job", "ref": fulfilled_by}`).
+    """
+    _ = request_id  # Deliberately never placed into the card-less seal; use commitment only
+    found = access.subjects_of(bundle)
+    commit_ref = f"hmac-sha256-v1:{requester_commit.hex()}"
+    found["record_request"] = sorted(set(found.get("record_request", ())) | {commit_ref})
+    access.stage(
+        cur,
+        tenant_id=tenant_id,
+        literal=access.MEMBER_VIEW,
+        card_id=None,
+        actor={"type": "system_job", "ref": fulfilled_by},
+        payload={
+            "scope": "subject_access.direct",
+            "route": "subject_access.direct_fulfillment",
+            "purpose": "direct_fulfillment_replay" if is_replay else "direct_fulfillment",
+            "seat": None,
+            "subjects": found,
+            "count": sum(len(ids) for ids in found.values()),
+            "at": viewed_at.isoformat(),
+        },
+    )
+
+
 def verify_member_session_ownership(
     conn,
     *,
@@ -1650,10 +2271,12 @@ def verify_member_session_ownership(
     session_token: str,
     now: datetime,
 ) -> RequesterIdentity:
-    """Verify an active, unended, unexpired member session at explicit clock `now`.
+    """Verify an active, unended, unexpired member session AND live campus
+    membership at explicit clock `now` (departed members are refused by the
+    stricter door).
 
     Returns the authenticated `RequesterIdentity` bound strictly to that single
-    member's `member_ref` and live `member_contacts` endpoints on `tenant_id`.
+    member's case-exact `member_ref` and `member_contacts` endpoints as of `now`.
     """
     tenant_id = canonical_tenant_id(tenant_id)
     now_at = _require_aware_datetime(now, label="now")
@@ -1676,11 +2299,31 @@ def verify_member_session_ownership(
         if ended_at is not None or now_at < started_at or now_at >= ends_at:
             raise OwnershipVerificationError("member session is ended or expired")
 
+        # Enforce live campus membership at explicit clock `now`: the stricter
+        # door still applies to departed members (#504).
+        cur.execute(
+            "SELECT EXISTS ("
+            "  SELECT 1 FROM spine.memberships m "
+            "  WHERE m.tenant_id = %s "
+            "    AND m.member_ref = %s "
+            "    AND m.superseded_at IS NULL "
+            "    AND m.valid_from <= %s "
+            "    AND (m.valid_to IS NULL OR m.valid_to > %s)"
+            ")",
+            (tenant_id, member_ref, now_at, now_at),
+        )
+        if not cur.fetchone()[0]:
+            raise OwnershipVerificationError(
+                "member has no active campus membership; stricter door applies"
+            )
+
         cur.execute(
             "SELECT channel, endpoint FROM spine.member_contacts "
-            "WHERE tenant_id = %s AND member_ref = %s AND superseded_at IS NULL "
+            "WHERE tenant_id = %s AND member_ref = %s "
+            "AND mirrored_at <= %s "
+            "AND (superseded_at IS NULL OR superseded_at > %s) "
             "ORDER BY contact_id",
-            (tenant_id, member_ref),
+            (tenant_id, member_ref, now_at, now_at),
         )
         contacts = cur.fetchall()
 
@@ -1728,10 +2371,14 @@ def assemble_member_record_from_db(
 ) -> tuple[dict, tuple[str, ...]]:
     """Read raw tenant-scoped records touching `requester` plus known third-party refs.
 
-    When `as_of` is provided, filters reports (`received_at <= as_of`),
-    deliveries (`updated_at <= as_of`), appeals (`created_at <= as_of`), and
-    timeline events (`recorded_at <= as_of`) so replays reproduce the exact
-    historical bundle bound by `bundle_sha256`.
+    Derives card status, delivery status, and appeal status strictly from
+    immutable append-only rows and sealed `spine.events` (`recorded_at <= as_of`)
+    rather than mutable live columns of `spine.cards`, `spine.delivery_projections`,
+    or `spine.appeals`, so post-fulfillment updates NEVER break idempotent replay.
+    Enforces verified `verification_tier` on `spine.reports`, binds
+    `reporter-of:<own_report_id>` for verified own reports, withholds W6-3
+    elevated cards implicating `requester`, and harvests third-party refs across
+    active+superseded `member_contacts`, `memberships`, and `declared_dependencies`.
     """
     tenant_id = canonical_tenant_id(tenant_id)
     as_of_at = _require_aware_datetime(as_of, label="as_of") if as_of is not None else None
@@ -1743,7 +2390,8 @@ def assemble_member_record_from_db(
         if as_of_at is not None:
             cur.execute(
                 "SELECT report_id, card_id, reporter_ref, source_channel, "
-                "verification_tier, content_text, occurred_at, received_at, provenance "
+                "verification_tier, shield_level, content_text, occurred_at, "
+                "received_at, provenance "
                 "FROM spine.reports WHERE tenant_id = %s AND received_at <= %s "
                 "ORDER BY received_at, report_id",
                 (tenant_id, as_of_at),
@@ -1752,17 +2400,17 @@ def assemble_member_record_from_db(
 
             cur.execute(
                 "SELECT d.delivery_id, d.notice_id, n.card_id, d.recipient_ref, "
-                "d.channel, d.state, d.receipt_ref, d.endpoint, d.updated_at "
+                "d.channel, d.endpoint, d.created_at "
                 "FROM spine.delivery_projections d "
                 "JOIN spine.notices n ON n.tenant_id = d.tenant_id AND n.notice_id = d.notice_id "
-                "WHERE d.tenant_id = %s AND d.updated_at <= %s "
-                "ORDER BY d.updated_at, d.delivery_id",
+                "WHERE d.tenant_id = %s AND d.created_at <= %s "
+                "ORDER BY d.created_at, d.delivery_id",
                 (tenant_id, as_of_at),
             )
             all_deliveries = cur.fetchall()
 
             cur.execute(
-                "SELECT appeal_id, card_id, opened_by, concerns, state, answer_class, created_at "
+                "SELECT appeal_id, card_id, opened_by, concerns, created_at "
                 "FROM spine.appeals WHERE tenant_id = %s AND created_at <= %s "
                 "ORDER BY created_at, appeal_id",
                 (tenant_id, as_of_at),
@@ -1771,7 +2419,8 @@ def assemble_member_record_from_db(
         else:
             cur.execute(
                 "SELECT report_id, card_id, reporter_ref, source_channel, "
-                "verification_tier, content_text, occurred_at, received_at, provenance "
+                "verification_tier, shield_level, content_text, occurred_at, "
+                "received_at, provenance "
                 "FROM spine.reports WHERE tenant_id = %s "
                 "ORDER BY received_at, report_id",
                 (tenant_id,),
@@ -1780,50 +2429,61 @@ def assemble_member_record_from_db(
 
             cur.execute(
                 "SELECT d.delivery_id, d.notice_id, n.card_id, d.recipient_ref, "
-                "d.channel, d.state, d.receipt_ref, d.endpoint, d.updated_at "
+                "d.channel, d.endpoint, d.created_at "
                 "FROM spine.delivery_projections d "
                 "JOIN spine.notices n ON n.tenant_id = d.tenant_id AND n.notice_id = d.notice_id "
                 "WHERE d.tenant_id = %s "
-                "ORDER BY d.updated_at, d.delivery_id",
+                "ORDER BY d.created_at, d.delivery_id",
                 (tenant_id,),
             )
             all_deliveries = cur.fetchall()
 
             cur.execute(
-                "SELECT appeal_id, card_id, opened_by, concerns, state, answer_class, created_at "
+                "SELECT appeal_id, card_id, opened_by, concerns, created_at "
                 "FROM spine.appeals WHERE tenant_id = %s "
                 "ORDER BY created_at, appeal_id",
                 (tenant_id,),
             )
             all_appeals = cur.fetchall()
 
-        own_card_ids: set[str] = set()
-        for row in all_reports:
-            if requester.matches(row[2]):
-                own_card_ids.add(str(row[1]))
-        for row in all_deliveries:
-            if requester.matches(row[3]):
-                own_card_ids.add(str(row[2]))
-        for row in all_appeals:
-            if requester.matches(row[2]) and row[1] is not None:
-                own_card_ids.add(str(row[1]))
+        # Bind `reporter-of:<own_report_id>` ONLY for verified own reports
+        own_reporter_handles: list[str] = []
+        elevated_cards: set[str] = set()
+        candidate_card_ids: set[str] = set()
+        for rep_id, cid, rep_ref, _ch, tier, shield_level, _txt, _occ, _rec, _prov in all_reports:
+            cid_s = str(cid)
+            if shield_level == "elevated":
+                elevated_cards.add(cid_s)
+            if tier in VERIFIED_REPORT_TIERS and requester.matches(rep_ref):
+                candidate_card_ids.add(cid_s)
+                own_reporter_handles.append(f"reporter-of:{rep_id}")
 
-        card_list = sorted(own_card_ids)
-        card_statuses: dict[str, dict[str, str]] = {}
+        effective_requester = requester.with_extra_handles(own_reporter_handles)
+
+        for _del_id, _nid, cid, rec_ref, _ch, _ep, _cr_at in all_deliveries:
+            if effective_requester.matches(rec_ref):
+                candidate_card_ids.add(str(cid))
+        for _app_id, cid, opened_by, _conc, _cr_at in all_appeals:
+            if effective_requester.matches(opened_by) and cid is not None:
+                candidate_card_ids.add(str(cid))
+
+        card_list = sorted(candidate_card_ids)
+        card_created_at: dict[str, datetime] = {}
+        card_implicated_refs: dict[str, set[str]] = {}
         timeline_rows = []
         if card_list:
             cur.execute(
-                "SELECT card_id, base, resolve, protect, overlay "
+                "SELECT card_id, created_at, implicated_refs "
                 "FROM spine.cards WHERE tenant_id = %s AND card_id = ANY(%s::uuid[])",
                 (tenant_id, card_list),
             )
-            for cid, base, resolve, protect, overlay in cur.fetchall():
-                card_statuses[str(cid)] = {
-                    "base": base,
-                    "resolve": resolve,
-                    "protect": protect,
-                    "overlay": overlay,
-                }
+            for cid, cr_at, imp_refs in cur.fetchall():
+                cid_s = str(cid)
+                card_created_at[cid_s] = cr_at
+                if imp_refs:
+                    card_implicated_refs.setdefault(cid_s, set()).update(
+                        r for r in imp_refs if isinstance(r, str)
+                    )
 
             if as_of_at is not None:
                 cur.execute(
@@ -1845,32 +2505,152 @@ def assemble_member_record_from_db(
                 )
             timeline_rows = cur.fetchall()
 
-        # Also collect other members' contacts on this tenant as known third-party refs
+        # Also harvest implicated_scope from sealed timeline events for W6-3 withholding
+        for _seq, _ev_id, cid, _lit, _at, _ar, payload, _rh, _ph, _rec_at in timeline_rows:
+            cid_s = str(cid) if cid is not None else None
+            if cid_s and isinstance(payload, dict):
+                for key in ("implicated_scope", "implicated_refs"):
+                    refs = payload.get(key)
+                    if isinstance(refs, list) and refs:
+                        elevated_cards.add(cid_s)
+                        card_implicated_refs.setdefault(cid_s, set()).update(
+                            r for r in refs if isinstance(r, str)
+                        )
+
+        withheld_cards = {
+            cid_s
+            for cid_s in candidate_card_ids
+            if cid_s in elevated_cards
+            and any(effective_requester.matches(r) for r in card_implicated_refs.get(cid_s, ()))
+        }
+        own_card_ids = candidate_card_ids - withheld_cards
+        timeline_rows = [
+            row for row in timeline_rows
+            if row[2] is not None and str(row[2]) in own_card_ids
+        ]
+
+        # Harvest third-party refs from ALL member_contacts (active + superseded),
+        # spine.memberships, and spine.declared_dependencies (using immutable timestamps).
         if as_of_at is not None:
             cur.execute(
                 "SELECT member_ref, endpoint FROM spine.member_contacts "
-                "WHERE tenant_id = %s AND mirrored_at <= %s "
-                "AND (superseded_at IS NULL OR superseded_at > %s)",
-                (tenant_id, as_of_at, as_of_at),
+                "WHERE tenant_id = %s AND mirrored_at <= %s",
+                (tenant_id, as_of_at),
             )
+            contact_rows = cur.fetchall()
+            cur.execute(
+                "SELECT DISTINCT member_ref FROM spine.memberships "
+                "WHERE tenant_id = %s AND mirrored_at <= %s",
+                (tenant_id, as_of_at),
+            )
+            membership_rows = cur.fetchall()
+            cur.execute(
+                "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
+                "WHERE tenant_id = %s AND placed_at <= %s",
+                (tenant_id, as_of_at),
+            )
+            declared_rows = cur.fetchall()
         else:
             cur.execute(
                 "SELECT member_ref, endpoint FROM spine.member_contacts "
-                "WHERE tenant_id = %s AND superseded_at IS NULL",
+                "WHERE tenant_id = %s",
                 (tenant_id,),
             )
-        for m_ref, ep in cur.fetchall():
-            if isinstance(m_ref, str) and not requester.matches(m_ref):
+            contact_rows = cur.fetchall()
+            cur.execute(
+                "SELECT DISTINCT member_ref FROM spine.memberships "
+                "WHERE tenant_id = %s",
+                (tenant_id,),
+            )
+            membership_rows = cur.fetchall()
+            cur.execute(
+                "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
+                "WHERE tenant_id = %s",
+                (tenant_id,),
+            )
+            declared_rows = cur.fetchall()
+
+        for m_ref, ep in contact_rows:
+            # Never treat the requester's own historical contacts as third-party refs
+            if isinstance(m_ref, str) and effective_requester.matches(m_ref):
+                continue
+            if isinstance(m_ref, str) and not effective_requester.matches(m_ref):
                 third_party_refs.add(m_ref)
-            if isinstance(ep, str) and not requester.matches(ep):
+            if isinstance(ep, str) and not effective_requester.matches(ep):
                 third_party_refs.add(ep)
+        for (m_ref,) in membership_rows:
+            if isinstance(m_ref, str) and not effective_requester.matches(m_ref):
+                third_party_refs.add(m_ref)
+        for (m_ref,) in declared_rows:
+            if isinstance(m_ref, str) and not effective_requester.matches(m_ref):
+                third_party_refs.add(m_ref)
+
+    # Derive immutable `as_of` projections strictly from sealed `timeline_rows`
+    card_event_summary: dict[str, dict[str, Any]] = {}
+    delivery_state_by_id: dict[str, str] = {}
+    delivery_receipt_by_id: dict[str, str | None] = {}
+    delivery_status_at_by_id: dict[str, str] = {}
+    appeal_state_by_id: dict[str, str] = {}
+    appeal_answer_by_id: dict[str, str | None] = {}
+
+    for seq, _ev_id, cid, literal, _at, _ar, payload, _rh, _ph, rec_at in timeline_rows:
+        cid_s = str(cid)
+        rec_iso = rec_at.isoformat()
+        cs = card_event_summary.get(cid_s)
+        if cs is None:
+            cs = {
+                "card_created_at": card_created_at[cid_s].isoformat() if cid_s in card_created_at else None,
+                "sealed_event_count": 0,
+                "last_sealed_seq": None,
+                "last_sealed_literal": None,
+            }
+            card_event_summary[cid_s] = cs
+        cs["sealed_event_count"] += 1
+        cs["last_sealed_seq"] = int(seq)
+        cs["last_sealed_literal"] = literal
+
+        if isinstance(payload, dict):
+            if literal == "delivery.state_changed":
+                did = payload.get("delivery_id")
+                if isinstance(did, str) and did:
+                    if isinstance(payload.get("to"), str):
+                        delivery_state_by_id[did] = payload["to"]
+                    if "receipt_ref" in payload:
+                        delivery_receipt_by_id[did] = payload.get("receipt_ref")
+                    delivery_status_at_by_id[did] = rec_iso
+            elif literal == "delivery.endpoint_suppressed":
+                did = payload.get("delivery_id")
+                if isinstance(did, str) and did:
+                    delivery_state_by_id[did] = "endpoint_suppressed"
+                    delivery_status_at_by_id[did] = rec_iso
+            elif literal == "appeal.routed":
+                aid = payload.get("appeal_id")
+                if isinstance(aid, str) and aid and appeal_state_by_id.get(aid) != "answered":
+                    appeal_state_by_id[aid] = "routed"
+            elif literal == "appeal.answered":
+                aid = payload.get("appeal_id")
+                if isinstance(aid, str) and aid:
+                    appeal_state_by_id[aid] = "answered"
+                    appeal_answer_by_id[aid] = payload.get("outcome")
+
+    for cid_s in own_card_ids:
+        if cid_s not in card_event_summary:
+            card_event_summary[cid_s] = {
+                "card_created_at": card_created_at[cid_s].isoformat() if cid_s in card_created_at else None,
+                "sealed_event_count": 0,
+                "last_sealed_seq": None,
+                "last_sealed_literal": None,
+            }
 
     reports_out = []
-    for rep_id, cid, rep_ref, ch, tier, text, occ_at, rec_at, prov in all_reports:
+    for rep_id, cid, rep_ref, ch, tier, _shield_level, text, occ_at, rec_at, prov in all_reports:
         cid_s = str(cid)
-        if cid_s in own_card_ids or requester.matches(rep_ref):
-            if not requester.matches(rep_ref):
-                if isinstance(rep_ref, str):
+        if cid_s in withheld_cards:
+            continue
+        is_own = tier in VERIFIED_REPORT_TIERS and effective_requester.matches(rep_ref)
+        if cid_s in own_card_ids or is_own:
+            if not is_own:
+                if isinstance(rep_ref, str) and not effective_requester.matches(rep_ref):
                     third_party_refs.add(rep_ref)
                 third_party_refs.add(f"reporter-of:{rep_id}")
             reports_out.append({
@@ -1882,43 +2662,56 @@ def assemble_member_record_from_db(
                 "content_text": text,
                 "occurred_at": occ_at.isoformat() if occ_at is not None else None,
                 "received_at": rec_at.isoformat(),
-                "card_status": card_statuses.get(cid_s),
+                "card_status": card_event_summary.get(cid_s),
                 "provenance": prov,
             })
 
     notices_out = []
-    for del_id, nid, cid, rec_ref, ch, state, rcpt_ref, endpoint, upd_at in all_deliveries:
+    for del_id, nid, cid, rec_ref, ch, endpoint, cr_at in all_deliveries:
         cid_s = str(cid)
-        if cid_s in own_card_ids or requester.matches(rec_ref):
-            if isinstance(rec_ref, str) and not requester.matches(rec_ref):
-                third_party_refs.add(rec_ref)
-            if isinstance(endpoint, str) and not requester.matches(endpoint):
-                third_party_refs.add(endpoint)
+        if cid_s in withheld_cards:
+            continue
+        del_s = str(del_id)
+        is_own = effective_requester.matches(rec_ref)
+        if cid_s in own_card_ids or is_own:
+            if not is_own:
+                if isinstance(rec_ref, str):
+                    third_party_refs.add(rec_ref)
+                if isinstance(endpoint, str) and not effective_requester.matches(endpoint):
+                    third_party_refs.add(endpoint)
+                third_party_refs.add(del_s)
             notices_out.append({
-                "delivery_id": str(del_id),
+                "delivery_id": del_s,
                 "notice_id": str(nid),
                 "card_id": cid_s,
                 "recipient_ref": rec_ref,
                 "channel": ch,
-                "state": state,
-                "receipt_ref": rcpt_ref,
+                "state": delivery_state_by_id.get(del_s, "recorded"),
+                "receipt_ref": delivery_receipt_by_id.get(del_s),
                 "endpoint": endpoint,
-                "updated_at": upd_at.isoformat(),
+                "created_at": cr_at.isoformat(),
+                "status_at": delivery_status_at_by_id.get(del_s, cr_at.isoformat()),
             })
 
     appeals_out = []
-    for app_id, cid, opened_by, concerns, state, ans_cls, cr_at in all_appeals:
+    for app_id, cid, opened_by, concerns, cr_at in all_appeals:
         cid_s = str(cid) if cid is not None else None
-        if (cid_s is not None and cid_s in own_card_ids) or requester.matches(opened_by):
-            if isinstance(opened_by, str) and not requester.matches(opened_by):
-                third_party_refs.add(opened_by)
+        if cid_s is not None and cid_s in withheld_cards:
+            continue
+        app_s = str(app_id)
+        is_own = effective_requester.matches(opened_by)
+        if (cid_s is not None and cid_s in own_card_ids) or is_own:
+            if not is_own:
+                if isinstance(opened_by, str):
+                    third_party_refs.add(opened_by)
+                third_party_refs.add(app_s)
             appeals_out.append({
-                "appeal_id": str(app_id),
+                "appeal_id": app_s,
                 "card_id": cid_s,
                 "opened_by": opened_by,
                 "concerns": concerns,
-                "state": state,
-                "answer_class": ans_cls,
+                "state": appeal_state_by_id.get(app_s, "opened"),
+                "answer_class": appeal_answer_by_id.get(app_s),
                 "created_at": cr_at.isoformat(),
             })
 
@@ -2016,14 +2809,17 @@ def _build_verified_replay(
     record: DirectFulfillmentRecord,
     verified_requester: RequesterIdentity,
     commit: bytes,
+    fulfilled_by: str,
+    viewed_at: datetime,
 ) -> DirectFulfillmentResult:
-    """Verify requester ownership and `as_of=record.fulfilled_at` digest parity."""
+    """Verify requester ownership, `as_of=record.fulfilled_at` digest parity,
+    and atomically stage an `access.member_view` seal for the replay view."""
     if not hmac.compare_digest(record.requester_commitment, commit):
         raise OwnershipVerificationError(
             "direct fulfillment already belongs to a different requester"
         )
-    # Reconstruct requester's contacts as of `record.fulfilled_at` so a later
-    # contact update in `spine.member_contacts` never breaks replay parity.
+    # Reconstruct requester's contacts as of `record.fulfilled_at` using exact
+    # case-sensitive `member_ref` equality so later contact updates never break parity.
     replay_requester = verified_requester
     if verified_requester.stable_member_ref is not None and verified_requester.stable_member_ref.startswith("handle:"):
         member_handle = verified_requester.stable_member_ref[len("handle:"):]
@@ -2031,7 +2827,7 @@ def _build_verified_replay(
             assert_session_tenant(cur, tenant_id)
             cur.execute(
                 "SELECT channel, endpoint FROM spine.member_contacts "
-                "WHERE tenant_id = %s AND lower(member_ref) = %s "
+                "WHERE tenant_id = %s AND member_ref = %s "
                 "AND mirrored_at <= %s "
                 "AND (superseded_at IS NULL OR superseded_at > %s) "
                 "ORDER BY contact_id",
@@ -2062,6 +2858,19 @@ def _build_verified_replay(
         raise ReplayDigestMismatchError(
             "replayed bundle digest diverged from durable direct fulfillment record"
         )
+
+    with conn.cursor() as cur:
+        _stage_direct_member_view(
+            cur,
+            tenant_id=tenant_id,
+            request_id=record.request_id,
+            fulfilled_by=fulfilled_by,
+            requester_commit=commit,
+            bundle=replay_bundle,
+            viewed_at=viewed_at,
+            is_replay=True,
+        )
+
     return DirectFulfillmentResult(
         record=record,
         bundle=replay_bundle,
@@ -2079,26 +2888,22 @@ def fulfill_direct_subject_access(
     now: datetime,
     session_token: str | None = None,
     request_token: str | None = None,
-    institution_refused: bool = False,
-    institution_suspended_or_refused: bool = False,
-    deadline_minutes: int = DEFAULT_STATUTORY_DEADLINE_MINUTES,
 ) -> DirectFulfillmentResult:
     """Execute the Libration-direct subject-access road end-to-end against PostgreSQL.
 
     1. Requires BOTH an active authenticated `session_token` (bound to a single
-       `member_ref` in `spine.member_sign_ins`) AND the matching `request_token`
-       capability for `(tenant_id, request_id)` — never accepting unauthenticated
-       caller-supplied requester identities.
-    2. Serializes inside a single transaction by locking the parent
-       `spine.record_requests` row `FOR UPDATE`, verifying `token_hash` and
-       re-checking `final_class` under the lock.
-    3. If a durable fulfillment already exists for `(tenant_id, request_id)`,
-       verifies requester commitment ownership and replays with
-       `as_of = existing.fulfilled_at` and strict `bundle_sha256` digest parity.
-    4. Otherwise evaluates direct-road eligibility at explicit clock `now`,
-       assembles with `as_of = now`, runs Part A's fail-closed third-party
-       redactor & verifier, and inserts with `ON CONFLICT DO NOTHING`
-       (handling any concurrent race cleanly).
+       live-membership `member_ref`) AND the matching `request_token` capability
+       for `(tenant_id, request_id)`.
+    2. Enforces synthetic-campus enclosure (`spine.tenants.synthetic = true`)
+       and bounds `now <= clock_timestamp() + 1s`.
+    3. Derives refusal, suspension/freeze, and policy deadline strictly from
+       authoritative database state (`spine.record_requests`, `spine.send_policy`,
+       `spine.tenant_send_freeze`, `spine.roles`) — never trusting caller booleans
+       or arbitrary caller deadline overrides.
+    4. Replays existing durable fulfillments with `as_of = existing.fulfilled_at`
+       and strict SHA-256 parity over immutable records/events.
+    5. Atomically stages an `access.member_view` proof-chain event (refs and
+       commitments only, zero PII) on EVERY initial and replay view.
     """
     tenant_id = canonical_tenant_id(tenant_id)
     canon_req = _canonical_uuid(request_id, label="request_id")
@@ -2119,8 +2924,21 @@ def fulfill_direct_subject_access(
     if token_digest is None:
         raise OwnershipVerificationError("invalid record request token shape")
 
-    # 2. Authenticate single member_ref from active session & serialize under row lock
+    # 2. Enforce enclosure, clock bound, membership/session ownership, and row lock
     with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT synthetic, clock_timestamp() FROM spine.tenants WHERE tenant_id = %s",
+                (tenant_id,),
+            )
+            t_row = cur.fetchone()
+            if t_row is None or t_row[0] is not True:
+                raise DirectFulfillmentNotEligibleError("tenant_not_synthetic")
+            db_clock = t_row[1]
+            if now_at > db_clock + timedelta(seconds=1):
+                raise CausalTimestampError("now cannot exceed database clock")
+
         verified_requester = verify_member_session_ownership(
             conn, tenant_id=tenant_id, session_token=session_token, now=now_at
         )
@@ -2129,17 +2947,17 @@ def fulfill_direct_subject_access(
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             cur.execute(
-                "SELECT created_at, final_class, token_hash "
+                "SELECT created_at, interim_class, final_class, token_hash "
                 "FROM spine.record_requests "
                 "WHERE tenant_id = %s AND request_id = %s FOR UPDATE",
                 (tenant_id, canon_req),
             )
             req_row = cur.fetchone()
-            if req_row is None or not hmac.compare_digest(bytes(req_row[2]), token_digest):
+            if req_row is None or not hmac.compare_digest(bytes(req_row[3]), token_digest):
                 raise OwnershipVerificationError(
                     "record request token does not match request on this campus"
                 )
-            requested_at, institutional_final_class, _tok_hash = req_row
+            requested_at, interim_class, institutional_final_class, _tok_hash = req_row
 
             cur.execute(
                 "SELECT fulfillment_id, tenant_id, request_id, requester_commitment, "
@@ -2159,11 +2977,26 @@ def fulfill_direct_subject_access(
                 record=_row_to_record(existing),
                 verified_requester=verified_requester,
                 commit=commit,
+                fulfilled_by=fulfilled_by,
+                viewed_at=now_at,
             )
 
+        # Derive authoritative institution availability & policy deadline strictly from DB
         officers = roles.holders(conn, tenant_id=tenant_id, role="shield_officer")
         backups = roles.holders(conn, tenant_id=tenant_id, role="shield_backup")
         active_shield_seat_count = len(set(officers) | set(backups))
+
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            global_frozen, campus_frozen = send_frozen(cur, tenant_id)
+            institution_suspended_or_refused = bool(global_frozen or campus_frozen)
+            policy_minutes, _policy_ver = record_requests._clock_row(cur)
+
+        effective_deadline_minutes = (
+            DEFAULT_STATUTORY_DEADLINE_MINUTES
+            if interim_class == "proofing_needed"
+            else policy_minutes
+        )
 
         raw_bundle, known_third_party_refs = assemble_member_record_from_db(
             conn, tenant_id=tenant_id, requester=verified_requester, as_of=now_at
@@ -2179,10 +3012,10 @@ def fulfill_direct_subject_access(
             fulfilled_by=fulfilled_by,
             commitment_key=commitment_key,
             institutional_final_class=institutional_final_class,
-            institution_refused=institution_refused,
+            institution_refused=False,
             active_shield_seat_count=active_shield_seat_count,
             institution_suspended_or_refused=institution_suspended_or_refused,
-            deadline_minutes=deadline_minutes,
+            deadline_minutes=effective_deadline_minutes,
         )
 
         with conn.cursor() as cur:
@@ -2213,7 +3046,19 @@ def fulfill_direct_subject_access(
                 ),
             )
             inserted_row = cur.fetchone()
-            if inserted_row is None:
+            if inserted_row is not None:
+                _stage_direct_member_view(
+                    cur,
+                    tenant_id=tenant_id,
+                    request_id=canon_req,
+                    fulfilled_by=fulfilled_by,
+                    requester_commit=commit,
+                    bundle=prepared.bundle,
+                    viewed_at=now_at,
+                    is_replay=False,
+                )
+                raced = None
+            else:
                 cur.execute(
                     "SELECT fulfillment_id, tenant_id, request_id, requester_commitment, "
                     "trigger_kind, fulfilled_by, requested_at, fulfilled_at, "
@@ -2224,8 +3069,6 @@ def fulfill_direct_subject_access(
                     (tenant_id, canon_req),
                 )
                 raced = cur.fetchone()
-            else:
-                raced = None
 
         if inserted_row is None:
             if raced is None:
@@ -2238,6 +3081,8 @@ def fulfill_direct_subject_access(
                 record=_row_to_record(raced),
                 verified_requester=verified_requester,
                 commit=commit,
+                fulfilled_by=fulfilled_by,
+                viewed_at=now_at,
             )
 
         return DirectFulfillmentResult(
