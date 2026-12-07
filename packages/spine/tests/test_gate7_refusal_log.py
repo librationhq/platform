@@ -689,6 +689,7 @@ class DatabaseRefusalContractTest(unittest.TestCase):
         for rel, fn_name in (
             ("packages/spine/notify/dispatch.py", "proceed_to_wire"),
             ("packages/spine/notify/send.py", "_move"),
+            ("packages/spine/ride_back.py", "_send_open"),
         ):
             tree = ast.parse((root / rel).read_text(encoding="utf-8"))
             fn = next(
