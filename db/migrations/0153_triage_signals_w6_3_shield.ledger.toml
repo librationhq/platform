@@ -1,21 +1,29 @@
 # Issue #2252 (Floor-2 [P0]; logical slot 0161 once stacked, 0153 on base
 # 47db9384): closes the Floor-2 W6-3 `implicated_refs` existence-scoping gap
-# on `spine.card_triage_signals` left by 0018/0022/0113/0133. Two flagged
+# on `spine.card_triage_signals` left by 0018/0022/0113/0133. Three flagged
 # shapes: (1) `CREATE OR REPLACE FUNCTION` for pure IMMUTABLE
 # `spine.canonical_operator_ref(pg_catalog.text)` (`SET search_path =
 # pg_catalog, pg_temp`, invoker-security, NOT
 # `SECURITY DEFINER`, bounded `WITH RECURSIVE` unwrapping, idempotent if a
-# sibling W6-3 migration lands first); and (2)
+# sibling W6-3 migration lands first); (2)
 # `CREATE OR REPLACE VIEW` on `spine.card_triage_signals` preserving all seven
-# projected columns, 0022 report-presence, 0113 outage floor, 0133 native
-# refusal floor, `OWNER TO spine_console_owner`, `security_invoker = false`,
-# and adding `security_barrier = true`, explicit tenant belt, and W6-3
+# projected columns, 0022 report-presence (via single-pass tenant-scoped
+# `spine.reports` `GROUP BY` INNER JOIN `r_agg`), 0113 outage floor, 0133
+# native refusal floor, `OWNER TO spine_console_owner`, `security_invoker =
+# false`, and adding `security_barrier = true`, explicit tenant belt, and W6-3
 # `implicated_refs` exclusion across `app.reader_seat`, `app.operator_ref`,
 # `app.reader_operator_id`, and `app.operator_id` with elevation re-check and
-# `COALESCE(..., false)`. Emits zero new GRANTs, zero ENABLE ALWAYS TRIGGER,
-# and zero ENABLE ROW LEVEL SECURITY. Re-witnessed by
+# `COALESCE(..., false)`; and (3) `CREATE OR REPLACE VIEW` on `console.queue`
+# preserving every column, type, order, `DISTINCT ON`, `ORDER BY`, 0038 W6-3
+# predicate, `OWNER TO spine_console_owner`, `security_invoker = false`, and
+# comment verbatim while reading `spine.card_triage_signals` through a single
+# `WITH g AS MATERIALIZED (...)` CTE so PG18 materializes the
+# `security_barrier` view once per query instead of re-evaluating it inside an
+# O(N^2) Nested Loop on un-analyzed tables. Emits zero new GRANTs, zero ENABLE
+# ALWAYS TRIGGER, and zero ENABLE ROW LEVEL SECURITY. Re-witnessed by
 # packages/spine/tests/test_triage_2252_w6_3.py, test_triage.py,
-# test_native_refusal_reaches_triage.py, and test_console.py.
-weakenings = ["CREATE OR REPLACE FUNCTION", "CREATE OR REPLACE VIEW"]
+# test_native_refusal_reaches_triage.py, test_console.py, and
+# test_ac5_collector_db.py.
+weakenings = ["CREATE OR REPLACE FUNCTION", "CREATE OR REPLACE VIEW", "CREATE OR REPLACE VIEW"]
 always_triggers = 0
 enable_rls = 0

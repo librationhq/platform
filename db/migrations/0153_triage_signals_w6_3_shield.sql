@@ -27,24 +27,34 @@
 --      `packages/spine/triage/order.py::canonical_operator_ref`.
 --   2. Replaces `spine.card_triage_signals` preserving all seven columns,
 --      types, column order, `0022` report-presence law, `0113` outage floor,
---      and `0133` native-refusal floor verbatim, while adding:
---        - explicit tenant belt `c.tenant_id = spine.current_tenant()`;
---        - W6-3 existence-scoping re-checking elevation itself
---          (`e.shield_level = 'elevated'`, 0038 belt) and matching
---          canonicalized caller claims across all four standing GUC slots
---          (`app.reader_seat`, `app.operator_ref`, `app.reader_operator_id`,
---          `app.operator_id`) against canonicalized `c.implicated_refs`;
---        - 0038's `COALESCE(..., false)` fail direction so unset/blank/Cf-only
---          system callers retain aging visibility;
---        - `OWNER TO spine_console_owner`, `security_invoker = false`, and
---          `security_barrier = true` (`CREATE OR REPLACE VIEW` erases
---          reloptions, and `security_barrier` keeps leaky caller quals above
---          both the tenant belt and the W6-3 shield).
---   3. Emits ZERO new GRANTs: `spine_console_owner` already holds column-level
+--      and `0133` native-refusal floor verbatim, while:
+--        - folding the three correlated `spine.reports` scans (`tier_rank`,
+--          `0022` report-presence, and `0038` elevation re-check) into a single
+--          tenant-scoped `GROUP BY` INNER JOIN (`r_agg`) and hoisting the four
+--          GUC canonicalizations into a single materialized `caller` CTE;
+--        - adding explicit tenant belt `c.tenant_id = spine.current_tenant()`;
+--        - adding W6-3 existence-scoping re-checking elevation itself
+--          (`r_agg.has_elevated`, 0038 belt) and matching canonicalized caller
+--          claims across all four standing GUC slots (`app.reader_seat`,
+--          `app.operator_ref`, `app.reader_operator_id`, `app.operator_id`)
+--          against canonicalized `c.implicated_refs`;
+--        - preserving 0038's `COALESCE(..., false)` fail direction so
+--          unset/blank/Cf-only system callers retain aging visibility;
+--        - re-issuing `OWNER TO spine_console_owner`, `security_invoker =
+--          false`, and `security_barrier = true` (`CREATE OR REPLACE VIEW`
+--          erases reloptions, and `security_barrier` keeps leaky caller quals
+--          above both the tenant belt and the W6-3 shield).
+--   3. Re-issues `console.queue` preserving every column name, type, order,
+--      `DISTINCT ON`, `ORDER BY`, `0038` W6-3 predicate, `OWNER TO
+--      spine_console_owner`, `security_invoker = false`, and `COMMENT`
+--      verbatim, reading `spine.card_triage_signals` through a single
+--      `WITH g AS MATERIALIZED (...)` CTE (filtered to non-terminal cards) so
+--      PG18 materializes the `security_barrier` view once per query instead
+--      of re-evaluating it inside an O(N^2) Nested Loop on un-analyzed tables.
+--   4. Emits ZERO new GRANTs: `spine_console_owner` already holds column-level
 --      SELECT on `spine.cards.implicated_refs` (0038) and
---      `spine.reports.shield_level` (0017), and `spine_app` already holds
---      SELECT on `spine.card_triage_signals` and EXECUTE on `spine.*`
---      functions via 0116 default privileges.
+--      `spine.reports.shield_level` (0017), and `spine_app` /
+--      `spine_console_reader` already hold their standing view privileges.
 --
 -- Forward-only. Fictional register only.
 
@@ -174,19 +184,24 @@ COMMENT ON FUNCTION spine.canonical_operator_ref(pg_catalog.text) IS
     'invoker-security (standard_conforming_strings = on enforced by migrate.py).';
 
 CREATE OR REPLACE VIEW spine.card_triage_signals AS
+WITH caller(claims) AS MATERIALIZED (
+    SELECT ARRAY[
+        spine.canonical_operator_ref(
+            pg_catalog.current_setting('app.reader_seat'::pg_catalog.text, true)),
+        spine.canonical_operator_ref(
+            pg_catalog.current_setting('app.operator_ref'::pg_catalog.text, true)),
+        spine.canonical_operator_ref(
+            pg_catalog.current_setting('app.reader_operator_id'::pg_catalog.text, true)),
+        spine.canonical_operator_ref(
+            pg_catalog.current_setting('app.operator_id'::pg_catalog.text, true))
+    ]::pg_catalog.text[]
+)
 SELECT
     c.tenant_id,
     c.card_id,
     c.base,
     c.created_at,
-    coalesce(
-        (SELECT min(array_position(
-                     ARRAY['tripwire_lexicon','lep_low_confidence',
-                           'normal']::text[],
-                     coalesce(r.intake_priority, 'normal')))
-         FROM spine.reports r
-         WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id),
-        3) AS tier_rank,
+    COALESCE(r_agg.tier_rank, 3) AS tier_rank,
     EXISTS (SELECT 1 FROM spine.event_staging s
             WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id
               AND s.literal = 'understand.pipeline_degraded'
@@ -212,36 +227,46 @@ SELECT
                        AND s2.payload->>'step' IN
                            ('u1','u2','u3','u4','u5','u6','u7','u8')))) AS refused
 FROM spine.cards c
+-- Single tenant-scoped report aggregation replaces three correlated
+-- `spine.reports` scans: `tier_rank`, 0022's phantom-card INNER JOIN
+-- report-presence law, and 0038's `shield_level = 'elevated'` re-check.
+JOIN (
+    SELECT
+        r.tenant_id,
+        r.card_id,
+        pg_catalog.min(
+            pg_catalog.array_position(
+                ARRAY['tripwire_lexicon'::pg_catalog.text,
+                      'lep_low_confidence'::pg_catalog.text,
+                      'normal'::pg_catalog.text],
+                COALESCE(r.intake_priority, 'normal'::pg_catalog.text)
+            )
+        ) AS tier_rank,
+        pg_catalog.bool_or(
+            r.shield_level OPERATOR(pg_catalog.=) 'elevated'::pg_catalog.text
+        ) AS has_elevated
+    FROM spine.reports r
+    WHERE r.tenant_id OPERATOR(pg_catalog.=) spine.current_tenant()
+    GROUP BY r.tenant_id, r.card_id
+) r_agg
+  ON r_agg.tenant_id OPERATOR(pg_catalog.=) c.tenant_id
+ AND r_agg.card_id OPERATOR(pg_catalog.=) c.card_id
+CROSS JOIN caller
 WHERE c.tenant_id OPERATOR(pg_catalog.=) spine.current_tenant()
-  -- THE CARD MUST CARRY A REPORT (0022's phantom law, unchanged).
-  AND EXISTS (SELECT 1 FROM spine.reports r2
-              WHERE r2.tenant_id OPERATOR(pg_catalog.=) c.tenant_id
-                AND r2.card_id OPERATOR(pg_catalog.=) c.card_id)
   -- W6-3 existence-scoping (0038 parity, issue #2252).
-  -- Re-checks elevation itself (0038 belt) and matches canonicalized caller
-  -- claims across all four standing W6-3 GUC slots against canonicalized
-  -- entries of `spine.cards.implicated_refs`. With no claim set (or blank /
-  -- Cf-only), COALESCE(..., false) preserves 0038's fail direction.
+  -- Re-checks elevation itself (`r_agg.has_elevated`, 0038 belt) and matches
+  -- canonicalized caller claims across all four standing W6-3 GUC slots
+  -- against canonicalized entries of `spine.cards.implicated_refs`. With no
+  -- claim set (or blank / Cf-only), COALESCE(..., false) preserves 0038's
+  -- fail direction.
   AND NOT COALESCE(
         c.implicated_refs IS NOT NULL
-        AND EXISTS (SELECT 1 FROM spine.reports e
-                    WHERE e.tenant_id OPERATOR(pg_catalog.=) c.tenant_id
-                      AND e.card_id OPERATOR(pg_catalog.=) c.card_id
-                      AND e.shield_level OPERATOR(pg_catalog.=) 'elevated'::pg_catalog.text)
+        AND COALESCE(r_agg.has_elevated, false)
         AND EXISTS (
             SELECT 1
             FROM pg_catalog.unnest(c.implicated_refs) AS imp(ref)
             WHERE spine.canonical_operator_ref(imp.ref) IS NOT NULL
-              AND spine.canonical_operator_ref(imp.ref) OPERATOR(pg_catalog.=) ANY (ARRAY[
-                  spine.canonical_operator_ref(
-                      pg_catalog.current_setting('app.reader_seat'::pg_catalog.text, true)),
-                  spine.canonical_operator_ref(
-                      pg_catalog.current_setting('app.operator_ref'::pg_catalog.text, true)),
-                  spine.canonical_operator_ref(
-                      pg_catalog.current_setting('app.reader_operator_id'::pg_catalog.text, true)),
-                  spine.canonical_operator_ref(
-                      pg_catalog.current_setting('app.operator_id'::pg_catalog.text, true))
-              ])
+              AND spine.canonical_operator_ref(imp.ref) OPERATOR(pg_catalog.=) ANY (caller.claims)
         ),
         false);
 
@@ -260,6 +285,100 @@ COMMENT ON VIEW spine.card_triage_signals IS
     'preserving unset system-caller visibility, and security_barrier keeping '
     'caller quals above both the tenant belt and the W6-3 shield. No new '
     'disclosure or privilege.';
+
+-- Re-issue `console.queue` preserving every column, type, order, DISTINCT ON,
+-- ORDER BY, 0038 W6-3 predicate, owner, reloption, and comment verbatim while
+-- materializing `spine.card_triage_signals` once per query (`WITH g AS
+-- MATERIALIZED`) so PG18 does not re-evaluate the security_barrier view inside
+-- an O(N^2) Nested Loop on un-analyzed tables.
+CREATE OR REPLACE VIEW console.queue AS
+WITH g AS MATERIALIZED (
+    SELECT tenant_id, card_id, tier_rank, degraded, refused
+    FROM spine.card_triage_signals
+    WHERE base <> ALL (ARRAY['resolved', 'closed_unverified',
+                             'closed_not_campus', 'merged'])
+)
+SELECT DISTINCT ON (c.card_id)
+    c.card_id, c.base, c.resolve, c.protect, c.overlay, c.stale_pending,
+    r.report_id, r.source_channel, r.verification_tier, r.intake_priority,
+    spine.triage_rank(g.tier_rank, g.degraded, g.refused) AS intake_rank,
+    min(r.received_at) OVER (PARTITION BY c.tenant_id, c.card_id)
+        AS received_at,
+    r.occurred_at,
+    bool_or(r.shield_level = 'elevated')
+        OVER (PARTITION BY c.tenant_id, c.card_id) AS content_withheld,
+    CASE WHEN r.shield_level = 'elevated' THEN NULL
+         ELSE r.content_text END AS content_text,
+    count(*) OVER (PARTITION BY c.tenant_id, c.card_id) AS report_count,
+    (g.degraded OR g.refused) AS floored,
+    c.created_at AS card_created_at,
+    EXISTS (SELECT 1 FROM spine.dek_registry d
+            WHERE d.tenant_id = c.tenant_id AND d.card_id = c.card_id
+              AND d.shredded_at IS NOT NULL) AS content_shredded,
+    CASE
+        WHEN EXISTS (SELECT 1 FROM spine.event_staging s
+                     WHERE s.tenant_id = c.tenant_id
+                       AND s.card_id = c.card_id
+                       AND s.literal = 'understand.pipeline_degraded')
+            THEN 'raw_degraded'
+        WHEN EXISTS (SELECT 1 FROM spine.event_staging s
+                     WHERE s.tenant_id = c.tenant_id
+                       AND s.card_id = c.card_id
+                       AND s.literal = 'understand.pipeline_completed'
+                       AND (s.payload->>'needs_operator' = 'true'
+                            OR s.payload->>'gated_at_u1' = 'true'))
+            THEN 'declined'
+        WHEN EXISTS (SELECT 1 FROM spine.event_staging s
+                     WHERE s.tenant_id = c.tenant_id
+                       AND s.card_id = c.card_id
+                       AND s.literal = 'understand.pipeline_completed')
+            THEN 'understood'
+        ELSE 'not_run'
+    END AS assist_state
+FROM spine.reports r
+JOIN spine.cards c
+  ON c.tenant_id = r.tenant_id AND c.card_id = r.card_id
+JOIN g
+  ON g.tenant_id = c.tenant_id AND g.card_id = c.card_id
+WHERE r.tenant_id = spine.current_tenant()
+  AND c.base <> ALL (ARRAY['resolved', 'closed_unverified',
+                           'closed_not_campus', 'merged'])
+  AND NOT COALESCE(
+        c.implicated_refs IS NOT NULL
+        AND EXISTS (SELECT 1 FROM spine.reports e
+                    WHERE e.tenant_id = c.tenant_id
+                      AND e.card_id = c.card_id
+                      AND e.shield_level = 'elevated')
+        AND current_setting('app.reader_seat', true)
+              = ANY (c.implicated_refs),
+        false)
+ORDER BY c.card_id,
+         CASE r.intake_priority
+             WHEN 'tripwire_lexicon'   THEN 0
+             WHEN 'lep_low_confidence' THEN 1
+             ELSE 2
+         END,
+         r.received_at, r.report_id;
+
+ALTER VIEW console.queue OWNER TO spine_console_owner;
+ALTER VIEW console.queue SET (security_invoker = false);
+
+COMMENT ON VIEW console.queue IS
+    'THE OPERATOR WORK QUEUE — one row per non-terminal card, through a '
+    'DEFINER view owned by an unprivileged role that cannot read '
+    'reporter_ref or person_ref. `assist_state` is one of FOUR: '
+    'understood / declined / raw_degraded / not_run — read from what was '
+    'SEALED and never from live breaker health. `declined` is a run the '
+    'model COMPLETED and handed back (needs_operator, or gated at U1); '
+    '`raw_degraded` is a run it could not answer at all and it wins over '
+    'both, because the operator is looking at a card whose understanding '
+    'is in doubt and the doubt is the fact that governs. Presumed is '
+    'never shown as confirmed. An ELEVATED card''s row is additionally '
+    'withheld from a reader claiming a seat in its recorded implicated '
+    'chain (W6-3 existence-scoping, 0038): the window that would tell '
+    'the implicated person a report about them exists is not opened by '
+    'this view. With no seat context the row is shown — 0015''s '
+    'aging-harm judgment stands.';
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
 VALUES ('0153', '(computed by the apply harness at apply time)');

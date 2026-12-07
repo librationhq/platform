@@ -67,6 +67,7 @@ LEDGER_0153 = (
 # Fictional UUIDs containing hex letters in the final 12-char group (no 10-digit runs).
 TENANT_A = "00000000-0000-4000-8000-00000000a252"
 TENANT_B = "00000000-0000-4000-8000-00000000b252"
+TENANT_PERF = "00000000-0000-4000-8000-00000000f252"
 OP_ACCUSED_UUID = "00000000-0000-4000-8000-00000000c252"
 OP_BYSTANDER_UUID = "00000000-0000-4000-8000-00000000d252"
 OP_TENANT_B_UUID = "00000000-0000-4000-8000-00000000e252"
@@ -270,6 +271,27 @@ class TestTriageW63StaticContract(unittest.TestCase):
         )
         self.assertIn(
             "ALTER VIEW spine.card_triage_signals SET (security_barrier = true);",
+            sql,
+        )
+        # Single-pass report aggregation + materialized caller CTE + materialized
+        # console.queue CTE prevent PG18 security_barrier O(N^3) Nested Loop.
+        self.assertIn("WITH caller(claims) AS MATERIALIZED", sql)
+        self.assertIn("GROUP BY r.tenant_id, r.card_id", sql)
+        self.assertIn("pg_catalog.bool_or(", sql)
+        self.assertRegex(
+            sql,
+            re.compile(
+                r"CREATE\s+OR\s+REPLACE\s+VIEW\s+console\.queue\b",
+                re.I,
+            ),
+        )
+        self.assertIn("WITH g AS MATERIALIZED", sql)
+        self.assertIn(
+            "ALTER VIEW console.queue OWNER TO spine_console_owner;",
+            sql,
+        )
+        self.assertIn(
+            "ALTER VIEW console.queue SET (security_invoker = false);",
             sql,
         )
         for cause in (
@@ -1089,6 +1111,134 @@ class TestTriageOrderW63LivePg(unittest.TestCase):
                     self.assertNotIn(c_elev, triage_ids_scs)
                     self.assertNotIn(c_elev_uuid, triage_ids_scs)
                     self.assertIn(c_plain, triage_ids_scs)
+
+    def test_console_queue_plan_avoids_cubic_nested_loop_on_unanalyzed_tables(
+        self,
+    ):
+        """Live PG18 regression witness for the R2 O(N^3) AC-5 latency blowup:
+        inserts 195 ordinary cards + 1 elevated implicated card into a fresh
+        tenant WITHOUT running ANALYZE, runs EXPLAIN (ANALYZE, BUFFERS, FORMAT
+        JSON) on `console.queue` as `spine_app`, and asserts shared buffer hits
+        stay far below 50,000 (down from 3,379,909) while W6-3 +
+        security_barrier stay enforced."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s, 'w63-triage-perf', "
+                "'Fictional w63-triage-perf', true) "
+                "ON CONFLICT (tenant_id) DO NOTHING",
+                (TENANT_PERF,),
+            )
+            cur.execute(
+                "SELECT set_config('app.tenant_id', %s, false)",
+                (TENANT_PERF,),
+            )
+            ordinary_ids: list[str] = []
+            for idx in range(195):
+                cur.execute(
+                    "INSERT INTO spine.cards (tenant_id, base) "
+                    "VALUES (%s, 'triage_review') RETURNING card_id",
+                    (TENANT_PERF,),
+                )
+                cid = str(cur.fetchone()[0])
+                ordinary_ids.append(cid)
+                cur.execute(
+                    "INSERT INTO spine.reports "
+                    "(tenant_id, card_id, source_channel, reporter_ref, "
+                    "verification_tier, shield_level, content_text, "
+                    "provenance, intake_priority) VALUES "
+                    "(%s, %s, 'member_web', %s, 'authenticated_member', "
+                    "'default', %s, '{}', 'tripwire_lexicon')",
+                    (
+                        TENANT_PERF,
+                        cid,
+                        f"perf-{idx}@example.edu",
+                        f"Fictional perf queue card {idx}.",
+                    ),
+                )
+            c_elev = self._seed_triage_card(
+                tenant_id=TENANT_PERF,
+                shield_level="elevated",
+                implicated_refs=["dean-accused"],
+                degraded_cause=None,
+            )
+            cur.execute(
+                "SELECT set_config('app.tenant_id', %s, false)", (TENANT_A,)
+            )
+
+        # 1. EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) as spine_app on un-analyzed
+        #    tables must stay far below 50,000 shared buffer hits (old O(N^3)
+        #    plan hit 3,379,909 shared blocks on 195 cards).
+        with psycopg.connect(db_util.DSN, autocommit=True) as sess:
+            with sess.transaction():
+                with sess.cursor() as cur:
+                    cur.execute("SET LOCAL ROLE spine_app")
+                    cur.execute(
+                        "SELECT set_config('app.tenant_id', %s, true)",
+                        (TENANT_PERF,),
+                    )
+                    cur.execute(
+                        "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) "
+                        "SELECT * FROM console.queue LIMIT 201"
+                    )
+                    raw_plan = cur.fetchone()[0]
+        plan_list = json.loads(raw_plan) if isinstance(raw_plan, str) else raw_plan
+        root_plan = plan_list[0]["Plan"]
+        shared_hit_blocks = root_plan.get("Shared Hit Blocks", 0)
+        self.assertEqual(root_plan.get("Actual Rows"), 196)
+        self.assertLess(
+            shared_hit_blocks,
+            50_000,
+            f"console.queue regressed into O(N^3) buffer blowup: "
+            f"shared_hit_blocks={shared_hit_blocks}, plan={plan_list}",
+        )
+
+        # 2. W6-3 existence-scoping remains enforced on both console.queue and
+        #    spine.card_triage_signals on the same 196-card tenant.
+        for role in ("spine_app", "spine_console_reader"):
+            with self.subTest(role=role):
+                with psycopg.connect(db_util.DSN, autocommit=True) as sess:
+                    with sess.transaction():
+                        with sess.cursor() as cur:
+                            cur.execute(f"SET LOCAL ROLE {role}")
+                            cur.execute(
+                                "SELECT set_config('app.tenant_id', %s, true)",
+                                (TENANT_PERF,),
+                            )
+                            cur.execute(
+                                "SELECT set_config('app.reader_seat', 'dean-accused', true)"
+                            )
+                            cur.execute("SELECT card_id::text FROM console.queue")
+                            q_ids = {r[0] for r in cur.fetchall()}
+                self.assertNotIn(c_elev, q_ids)
+                self.assertEqual(len(q_ids), 195)
+
+        sig_ids = self._run_as_role(
+            role="spine_app",
+            tenant_id=TENANT_PERF,
+            gucs={"app.reader_seat": "dean-accused"},
+            call_triage_order=False,
+        )
+        self.assertNotIn(c_elev, sig_ids)
+        self.assertEqual(len(sig_ids), 195)
+
+        # 3. Catalog reloptions and owner stay pinned on both views.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT n.nspname || '.' || c.relname, "
+                "       pg_get_userbyid(c.relowner), "
+                "       coalesce(c.reloptions, '{}') "
+                "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE (n.nspname = 'spine' AND c.relname = 'card_triage_signals') "
+                "   OR (n.nspname = 'console' AND c.relname = 'queue') "
+                "ORDER BY 1"
+            )
+            meta = {name: (owner, opts) for name, owner, opts in cur.fetchall()}
+        self.assertEqual(meta["console.queue"][0], "spine_console_owner")
+        self.assertIn("security_invoker=false", meta["console.queue"][1])
+        self.assertEqual(meta["spine.card_triage_signals"][0], "spine_console_owner")
+        self.assertIn("security_invoker=false", meta["spine.card_triage_signals"][1])
+        self.assertIn("security_barrier=true", meta["spine.card_triage_signals"][1])
 
 
 if __name__ == "__main__":
