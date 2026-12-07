@@ -1088,3 +1088,70 @@ def _release(conn, tenant_id: str, outbox_id: str, claimant: str) -> None:
             "WHERE tenant_id = %s AND outbox_id = %s AND claimant = %s "
             "AND state = 'claimed'",
             (tenant_id, outbox_id, claimant))
+
+
+def evaluate_serious_event_posture(
+    conn,
+    *,
+    tenant_id: str,
+    notice_id: str,
+    now,
+    channels=("sms", "email"),
+    notice_zone: str | None = None,
+    claim_serious_event: bool = False,
+):
+    """Thin dispatch-seam wrapper for Phase 3 [P1] Serious-Event Mode
+    (3_Engineering.md §7 line 242).
+
+    Enforces this fence's connection contract (autocommit + READ COMMITTED)
+    and evaluates the notice's dispatch posture against live freeze switches,
+    send policy, E9.2 blast-radius cap, and any active serious-event mode
+    episode. Ordinary notices stay strictly bounded; freezes are never
+    overridden.
+    """
+    from packages.spine.notify.serious_event import (
+        evaluate_notice_dispatch_posture,
+    )
+
+    _assert_connection_contract(conn)
+    return evaluate_notice_dispatch_posture(
+        conn,
+        tenant_id=tenant_id,
+        notice_id=notice_id,
+        now=now,
+        channels=channels,
+        notice_zone=notice_zone,
+        claim_serious_event=claim_serious_event,
+    )
+
+
+def prioritize_pending_dispatches(
+    conn,
+    *,
+    tenant_id: str,
+    now,
+    ordinary_max_per_beat: int | None = None,
+    notice_zones: dict[str, str | None] | None = None,
+):
+    """Order pending `notice.dispatch` outbox items under live serious-event
+    mode (serious-event notices first; ordinary notices bounded per beat).
+    """
+    from packages.spine.notify.serious_event import (
+        ORDINARY_MAX_PER_BEAT,
+        order_pending_outbox_items,
+    )
+
+    _assert_connection_contract(conn)
+    cap = (
+        ORDINARY_MAX_PER_BEAT
+        if ordinary_max_per_beat is None
+        else ordinary_max_per_beat
+    )
+    return order_pending_outbox_items(
+        conn,
+        tenant_id=tenant_id,
+        now=now,
+        ordinary_max_per_beat=cap,
+        notice_zones=notice_zones,
+    )
+

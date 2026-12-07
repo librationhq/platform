@@ -1,0 +1,184 @@
+-- 0153_serious_event_mode.sql — Phase 3 [P1] Notify Channel Serious-Event Mode
+-- (3_Engineering.md §7 line 242: "The notify channel: signed sends, caps, a
+-- kill switch, a serious-event mode").
+-- Physical gapless slot 0153 off base 47db9384 (logical slot 0167 per #564
+-- Option A; re-keyed at landing if another migration lands first).
+--
+-- WHAT THIS ADDS, expand-only:
+--   (1) spine.serious_event_modes: durable per-tenant append-only record of
+--       every serious-event mode episode. Each row records the authorizing
+--       campus seat (activated_by), explicit visible reason, optional zone
+--       scope (NULL = campus-wide), explicit causal activated_at timestamp,
+--       strictly bounded ttl_minutes (5..240), exact expires_at, optional
+--       supersedes_mode_id for explicit renewals, and one-time ending facts
+--       (ended_at, ended_reason IN ('stood_down', 'expired', 'renewed'),
+--       ended_by, end_reason_text).
+--       Staff seats and operational reasons only: no member, no endpoint.
+--   (2) Partial unique index allowing at most one live (ended_at IS NULL)
+--       episode per tenant at a time, plus a tenant audit ordering index.
+--   (3) ENABLE + FORCE ROW LEVEL SECURITY with tenant_isolation USING and
+--       WITH CHECK on spine.current_tenant().
+--   (4) Immutability guard spine.a_serious_event_mode_is_kept() (with pinned
+--       SET search_path = pg_catalog, pg_temp) bound as ENABLE ALWAYS row and
+--       TRUNCATE triggers: DELETE and TRUNCATE are always refused; UPDATE may
+--       only end a currently-live row once and may never rewrite any
+--       activation field or any already-ended row.
+-- No existing row, column, constraint, trigger, or vocabulary is modified.
+-- No explicit GRANT is written: spine_app reaches the table through 0116's
+-- DEFAULT PRIVILEGES (SELECT/INSERT/UPDATE, never DELETE).
+
+BEGIN;
+
+CREATE TABLE spine.serious_event_modes (
+    tenant_id           uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+    mode_id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    activated_by        text NOT NULL,
+    reason              text NOT NULL,
+    scope_zone          text,
+    activated_at        timestamptz NOT NULL,
+    ttl_minutes         integer NOT NULL,
+    expires_at          timestamptz NOT NULL,
+    supersedes_mode_id  uuid,
+    ended_at            timestamptz,
+    ended_reason        text,
+    ended_by            text,
+    end_reason_text     text,
+    CONSTRAINT serious_event_modes_is_its_campus
+        UNIQUE (tenant_id, mode_id),
+    CONSTRAINT serious_event_modes_activator_is_a_seat
+        FOREIGN KEY (tenant_id, activated_by)
+        REFERENCES spine.operators (tenant_id, handle),
+    CONSTRAINT serious_event_modes_ender_is_a_seat
+        FOREIGN KEY (tenant_id, ended_by)
+        REFERENCES spine.operators (tenant_id, handle),
+    CONSTRAINT serious_event_modes_supersedes_its_campus
+        FOREIGN KEY (tenant_id, supersedes_mode_id)
+        REFERENCES spine.serious_event_modes (tenant_id, mode_id),
+    CONSTRAINT serious_event_modes_not_self_supersede
+        CHECK (supersedes_mode_id IS NULL OR supersedes_mode_id <> mode_id),
+    CONSTRAINT serious_event_modes_scope_zone_is_a_name
+        CHECK (scope_zone IS NULL OR scope_zone ~ '^[!-~]{1,64}$'),
+    CONSTRAINT serious_event_modes_reason_is_visible
+        CHECK (
+            length(reason) >= 1 AND length(reason) <= 512
+            AND spine.is_visible_text(reason)
+            AND reason !~ '[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]'
+            AND regexp_replace(
+                reason,
+                '[\u0000-\u0020\u007F-\u00A0\u00AD\u034F\u0600-\u0605\u061C\u06DD\u070F\u0890-\u0891\u08E2\u115F\u1160\u1680\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u2064\u2066-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF9-\uFFFB\U000E0100-\U000E01EF]',
+                '',
+                'g'
+            ) <> ''
+        ),
+    CONSTRAINT serious_event_modes_ttl_in_bounds
+        CHECK (ttl_minutes >= 5 AND ttl_minutes <= 240),
+    CONSTRAINT serious_event_modes_expires_matches_ttl
+        CHECK (
+            expires_at > activated_at
+            AND expires_at = activated_at + ttl_minutes * interval '1 minute'
+        ),
+    CONSTRAINT serious_event_modes_ended_reason_is_known
+        CHECK (
+            ended_reason IS NULL
+            OR ended_reason IN ('stood_down', 'expired', 'renewed')
+        ),
+    CONSTRAINT serious_event_modes_end_is_whole
+        CHECK ((ended_at IS NULL) = (ended_reason IS NULL)),
+    CONSTRAINT serious_event_modes_end_is_causal
+        CHECK (ended_at IS NULL OR ended_at >= activated_at),
+    CONSTRAINT serious_event_modes_end_attribution
+        CHECK (
+            ended_reason IS NULL
+            OR (ended_reason = 'expired' AND ended_by IS NULL AND end_reason_text IS NULL)
+            OR (ended_reason IN ('stood_down', 'renewed') AND ended_by IS NOT NULL AND end_reason_text IS NOT NULL)
+        ),
+    CONSTRAINT serious_event_modes_end_reason_is_visible
+        CHECK (
+            end_reason_text IS NULL
+            OR (
+                length(end_reason_text) >= 1 AND length(end_reason_text) <= 512
+                AND spine.is_visible_text(end_reason_text)
+                AND end_reason_text !~ '[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]'
+                AND regexp_replace(
+                    end_reason_text,
+                    '[\u0000-\u0020\u007F-\u00A0\u00AD\u034F\u0600-\u0605\u061C\u06DD\u070F\u0890-\u0891\u08E2\u115F\u1160\u1680\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u2064\u2066-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF9-\uFFFB\U000E0100-\U000E01EF]',
+                    '',
+                    'g'
+                ) <> ''
+            )
+        )
+);
+
+COMMENT ON TABLE spine.serious_event_modes IS
+    'Append-only history of per-tenant notify-channel serious-event mode '
+    'episodes (3_Engineering.md §7 line 242). Each activation requires an '
+    'authorized campus seat, a visible reason, and a strictly bounded TTL '
+    '(5..240 minutes). Ordinary notices stay strictly bounded; serious-event '
+    'mode never overrides a Gate-6 send freeze or member STOP opt-out. '
+    'Staff seats and operational reasons only.';
+
+CREATE UNIQUE INDEX serious_event_modes_one_live_per_tenant
+    ON spine.serious_event_modes (tenant_id)
+    WHERE ended_at IS NULL;
+
+CREATE INDEX serious_event_modes_tenant_activated
+    ON spine.serious_event_modes (tenant_id, activated_at DESC, mode_id DESC);
+
+ALTER TABLE spine.serious_event_modes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE spine.serious_event_modes FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON spine.serious_event_modes
+    USING (tenant_id = spine.current_tenant())
+    WITH CHECK (tenant_id = spine.current_tenant());
+
+CREATE FUNCTION spine.a_serious_event_mode_is_kept()
+RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    IF TG_OP IN ('DELETE', 'TRUNCATE') THEN
+        RAISE EXCEPTION USING ERRCODE = 'check_violation',
+            MESSAGE = 'a serious-event mode episode is kept: removing it would '
+                      'erase who activated serious-event mode and why';
+    END IF;
+    IF TG_OP = 'INSERT' THEN
+        RETURN NEW;
+    END IF;
+    IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+       OR NEW.mode_id IS DISTINCT FROM OLD.mode_id
+       OR NEW.activated_by IS DISTINCT FROM OLD.activated_by
+       OR NEW.reason IS DISTINCT FROM OLD.reason
+       OR NEW.scope_zone IS DISTINCT FROM OLD.scope_zone
+       OR NEW.activated_at IS DISTINCT FROM OLD.activated_at
+       OR NEW.ttl_minutes IS DISTINCT FROM OLD.ttl_minutes
+       OR NEW.expires_at IS DISTINCT FROM OLD.expires_at
+       OR NEW.supersedes_mode_id IS DISTINCT FROM OLD.supersedes_mode_id THEN
+        RAISE EXCEPTION USING ERRCODE = 'check_violation',
+            MESSAGE = 'a serious-event mode episode is not rewritten: its '
+                      'activator, reason, scope, clock and TTL are written once';
+    END IF;
+    IF OLD.ended_at IS NOT NULL THEN
+        RAISE EXCEPTION USING ERRCODE = 'check_violation',
+            MESSAGE = 'an ended serious-event mode episode is frozen forever';
+    END IF;
+    IF NEW.ended_at IS NULL THEN
+        RAISE EXCEPTION USING ERRCODE = 'check_violation',
+            MESSAGE = 'an update of a serious-event mode episode may only end it';
+    END IF;
+    RETURN NEW;
+END $$;
+
+CREATE TRIGGER a_serious_event_mode_is_kept
+    BEFORE INSERT OR UPDATE OR DELETE ON spine.serious_event_modes
+    FOR EACH ROW EXECUTE FUNCTION spine.a_serious_event_mode_is_kept();
+ALTER TABLE spine.serious_event_modes
+    ENABLE ALWAYS TRIGGER a_serious_event_mode_is_kept;
+CREATE TRIGGER a_serious_event_mode_is_kept_by_truncate
+    BEFORE TRUNCATE ON spine.serious_event_modes
+    FOR EACH STATEMENT EXECUTE FUNCTION spine.a_serious_event_mode_is_kept();
+ALTER TABLE spine.serious_event_modes
+    ENABLE ALWAYS TRIGGER a_serious_event_mode_is_kept_by_truncate;
+
+INSERT INTO spine.schema_migrations (version, file_sha256)
+VALUES ('0153', '(computed by the apply harness at apply time)');
+
+COMMIT;

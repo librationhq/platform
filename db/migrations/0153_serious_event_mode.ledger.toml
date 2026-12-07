@@ -1,0 +1,10 @@
+# Phase 3 [P1] Notify Channel Serious-Event Mode (3_Engineering.md §7 line 242;
+# logical slot 0167 per #564 Option A, physical gapless slot 0153 off 47db9384).
+# 0153 adds spine.serious_event_modes (append-only per-tenant serious-event
+# mode episodes), its row guard and its TRUNCATE guard (two ENABLE ALWAYS
+# triggers with pinned search_path = pg_catalog, pg_temp), and its row-level
+# security (ENABLE + FORCE RLS, tenant_isolation USING + WITH CHECK). It drops,
+# replaces, widens, and explicitly grants nothing.
+weakenings = []
+always_triggers = 2
+enable_rls = 1
