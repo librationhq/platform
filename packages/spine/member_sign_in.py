@@ -22,9 +22,9 @@ founder's register of provisional settings.
 """
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import hmac
+import logging
 import os
 import secrets
 
@@ -52,6 +52,7 @@ MEMBER_CODE_BUDGET_SECONDS = 5.0
 
 _HANDLE = b"libration.member_handle\x00"
 _CODE = b"libration.member_code\x00"
+_log = logging.getLogger(__name__)
 
 
 def secret() -> bytes | None:
@@ -233,7 +234,7 @@ def _one(conn, tenant_id: str, key: bytes, adapter, tried: list, moved: list) ->
         with conn.transaction(), conn.cursor() as cur:
             _done(cur, tenant_id, sign_in_id, "refused")
         return "refused"
-    with contextlib.closing(wire_open):
+    try:
         with conn.transaction(), conn.cursor() as cur:
             cur.execute(_ROW, (STALE_MINUTES, tenant_id, sign_in_id))
             row = cur.fetchone()
@@ -258,7 +259,12 @@ def _one(conn, tenant_id: str, key: bytes, adapter, tried: list, moved: list) ->
             outcome = "ambiguous"
         else:
             outcome = "sent"
-    with conn.transaction(), conn.cursor() as cur:
-        _done(cur, tenant_id, sign_in_id, outcome, state="sending")
-    return outcome
+        with conn.transaction(), conn.cursor() as cur:
+            _done(cur, tenant_id, sign_in_id, outcome, state="sending")
+        return outcome
+    finally:
+        try:
+            wire_open.close()
+        except Exception as exc:  # noqa: BLE001 — teardown error must never abort settlement or mask an earlier failure
+            _log.warning("member_sign_in wire close failed: %s", type(exc).__name__)
 
