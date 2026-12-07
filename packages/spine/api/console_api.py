@@ -278,8 +278,13 @@ from packages.spine.reasons import has_visible_character
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
 from packages.spine.understand.router import PROVIDERS
-from packages.spine.understand.spend import (spend_ceiling_reached,
+from functools import partial
+from packages.spine.understand.spend import (SpendScopeUnavailable,
+                                             month_spend,
+                                             spend_ceiling_reached,
                                              spend_this_month_usd)
+_ORIG_SPEND_CEILING_REACHED = spend_ceiling_reached
+_ORIG_SPEND_THIS_MONTH_USD = spend_this_month_usd
 from packages.spine.verification import attest_verification
 from packages.spine.workorder.store import CLOSE_CAUSES, close_work_order
 
@@ -639,13 +644,35 @@ def console_health(
             # primary-key-shaped read on an operator-only route, against a
             # class of disagreement that costs a campus its trust.
             beat = read_send_posture(conn, tenant_id=tenant_id).last_beat_at
-            # Two reads of `ai_runs` where one scan could serve both, and
-            # deliberately so: `_ceiling` is private to `spend.py`, and
-            # reaching past a module's own seam to save one indexed sum on an
-            # operator-only route would buy microseconds with the boundary
-            # that keeps the ceiling's pricing in one place.
-            over = spend_ceiling_reached(conn, tenant_id=tenant_id)
-            spent = spend_this_month_usd(conn, tenant_id=tenant_id)
+            # Read the campus UTC calendar-month ceiling state and subtotal from
+            # ONE `REPEATABLE READ, READ ONLY` snapshot (and one `month_spend`
+            # query in production) so concurrent `ai_runs` commits or a UTC
+            # month rollover can never produce a torn pair (`reached=False`
+            # beside `$210`, or `reached=True` beside `$0`). A corrupt/unreadable
+            # spend scope (`SpendScopeUnavailable`) reports both fields as unread
+            # (`None`, never `False`) without taking down the rest of the
+            # operator's health picture.
+            try:
+                with conn.transaction():
+                    conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+                    if (spend_ceiling_reached is _ORIG_SPEND_CEILING_REACHED
+                            and spend_this_month_usd is _ORIG_SPEND_THIS_MONTH_USD):
+                        reading = month_spend(conn, tenant_id=tenant_id)
+                        over = False if reading is None else reading.reached
+                        spent = 0.0 if reading is None else reading.amount_usd
+                    else:
+                        snap_now = datetime.now(timezone.utc)
+                        over = (spend_ceiling_reached(conn, tenant_id=tenant_id)
+                                if isinstance(spend_ceiling_reached, partial)
+                                and "now" in (spend_ceiling_reached.keywords or {})
+                                else spend_ceiling_reached(conn, tenant_id=tenant_id, now=snap_now))
+                        spent = (spend_this_month_usd(conn, tenant_id=tenant_id)
+                                 if isinstance(spend_this_month_usd, partial)
+                                 and "now" in (spend_this_month_usd.keywords or {})
+                                 else spend_this_month_usd(conn, tenant_id=tenant_id, now=snap_now))
+            except SpendScopeUnavailable:
+                over = None
+                spent = None
             # The breaker takes a CONNECT FACTORY, not a connection (its ops
             # each want their own short transaction) —
             # `app._safety_line_elevated` constructs it the identical way,
