@@ -2029,6 +2029,153 @@ class QuarantineW63Live(unittest.TestCase):
                     self.assertEqual(r_probe.json(),
                                      {"detail": _FLAT_MISS_QUARANTINE})
 
+    def test_pr2233_r3_prepush_ascending_q_lock_order_and_direct_shield_read(
+            self):
+        """Live PG18 under `spine_app` witnessing pre-push Round-3 audit cures:
+        - [P1-1] `readmit_quarantined(Q2)` with ancestor `Q1 < Q2` acquires
+                 `[Q1, Q2]` in ascending `quarantine_id` order (matching
+                 `_drain_one_locked`), NEVER deadlocking against a concurrent
+                 transaction locking `Q1` then `Q2` (`FOR UPDATE`);
+        - [P2-1a] An open quarantine row carrying `_w6_3_shield.implicated_refs`
+                  with `linked_card_ids = []` is hidden from the implicated seat
+                  on BOTH `GET /api/console/quarantine` AND `POST /readmit`
+                  (flat `404`), while a malformed non-array `implicated_refs`
+                  never crashes `GET /api/console/quarantine`."""
+        # ── [P1-1] Deterministic Q1 < Q2 lock-order deadlock test ──
+        q_a = str(uuid.uuid4())
+        q_b = str(uuid.uuid4())
+        q1_id, q2_id = (q_a, q_b) if q_a < q_b else (q_b, q_a)
+        self._own(
+            "INSERT INTO spine.staging_quarantine "
+            "(quarantine_id, tenant_id, staging_row, reason, "
+            " reconciled_at, reconciled_by, reconciled_reason) "
+            "VALUES (%s, %s, %s::jsonb, 'undrainable intake_overflow row: ValueError', "
+            " now(), %s, 'cycle 1')",
+            q1_id, T1, json.dumps({
+                "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+                "payload": {"source_channel": "member_sms"}}),
+            BYSTANDER_SEAT)
+        self._own(
+            "INSERT INTO spine.staging_quarantine "
+            "(quarantine_id, tenant_id, staging_row, reason) "
+            "VALUES (%s, %s, %s::jsonb, 'undrainable intake_overflow row: ValueError')",
+            q2_id, T1, json.dumps({
+                "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+                "payload": {
+                    "source_channel": "member_sms",
+                    "reporter_ref": "r-p11-r3@example.edu",
+                    "verification_tier": "unverified",
+                    "content_text": f"Fictional R3 Q2 {uuid.uuid4().hex}.",
+                    "provenance": {"source": "member_sms", "chain": "twilio"},
+                    damper._W6_3_SHIELD_KEY: {
+                        "implicated_refs": [], "any_elevated": False,
+                        "linked_card_ids": [],
+                        "source_quarantine_id": q1_id,
+                        "source_quarantine_ids": [q1_id],
+                    },
+                }}))
+
+        b_holds_q1 = threading.Event()
+        errors_a: list[BaseException] = []
+        errors_b: list[BaseException] = []
+        conn_a = psycopg.connect(self.app_dsn, autocommit=True)
+        conn_b = psycopg.connect(self.app_dsn, autocommit=True)
+        conn_a.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        conn_b.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+        def holder_b():
+            try:
+                with conn_b.transaction():
+                    with conn_b.cursor() as cur:
+                        cur.execute(
+                            "SELECT 1 FROM spine.staging_quarantine "
+                            "WHERE tenant_id = %s AND quarantine_id = %s "
+                            "FOR UPDATE", (T1, q1_id))
+                        b_holds_q1.set()
+                        time.sleep(0.25)
+                        cur.execute(
+                            "SELECT 1 FROM spine.staging_quarantine "
+                            "WHERE tenant_id = %s AND quarantine_id = %s "
+                            "FOR UPDATE", (T1, q2_id))
+            except BaseException as exc:
+                errors_b.append(exc)
+
+        def readmitter_a():
+            try:
+                if not b_holds_q1.wait(timeout=5.0):
+                    return
+                readmit_quarantined(
+                    conn_a, tenant_id=T1, quarantine_id=q2_id,
+                    operator_ref=BYSTANDER_SEAT,
+                    reason="r3 ascending lock order")
+            except BaseException as exc:
+                errors_a.append(exc)
+
+        try:
+            with mock.patch.dict(damper.ADMISSION,
+                                 {"unverified_per_window": 10_000}):
+                tb = threading.Thread(target=holder_b, daemon=True)
+                ta = threading.Thread(target=readmitter_a, daemon=True)
+                tb.start()
+                ta.start()
+                tb.join(timeout=10.0)
+                ta.join(timeout=10.0)
+                self.assertFalse(ta.is_alive() or tb.is_alive())
+        finally:
+            conn_a.close()
+            conn_b.close()
+
+        self.assertEqual(errors_a, [], f"[P1-1] readmit_quarantined(Q2) deadlocked: {errors_a}")
+        self.assertEqual(errors_b, [], f"[P1-1] ascending holder(Q1->Q2) deadlocked: {errors_b}")
+
+        # ── [P2-1a] Direct _w6_3_shield.implicated_refs hidden on GET /quarantine ──
+        q_direct = self._insert_quarantine({
+            "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+            "payload": {
+                "source_channel": "member_sms",
+                "reporter_ref": "r-p21a@example.edu",
+                "verification_tier": "unverified",
+                "content_text": f"Fictional P2-1a {uuid.uuid4().hex}.",
+                "provenance": {"source": "member_sms", "chain": "twilio"},
+                damper._W6_3_SHIELD_KEY: {
+                    "implicated_refs": [f"  {IMPLICATED_SEAT.upper()}  "],
+                    "any_elevated": True,
+                    "linked_card_ids": [],
+                },
+            }},
+            reason="undrainable intake_overflow row: ValueError")
+        q_bad_shield = self._insert_quarantine({
+            "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+            "payload": {
+                "source_channel": "member_sms",
+                damper._W6_3_SHIELD_KEY: {
+                    "implicated_refs": "scalar-not-array",
+                    "any_elevated": True,
+                    "linked_card_ids": [],
+                },
+            }},
+            reason="undrainable intake_overflow row: ValueError")
+
+        self._sign_in(IMPLICATED_SEAT)
+        r_list = self.client.get("/api/console/quarantine")
+        self.assertEqual(r_list.status_code, 200, r_list.text)
+        seen_imp = {q["quarantine_id"] for q in r_list.json()["quarantined"]}
+        self.assertNotIn(
+            q_direct, seen_imp,
+            "[P2-1a] _w6_3_shield.implicated_refs leaked on GET /api/console/quarantine")
+        self.assertIn(q_bad_shield, seen_imp)
+        r_readmit = self.client.post(
+            f"/api/console/quarantine/{q_direct}/readmit",
+            json={"reason": "p21a implicated probe"})
+        self.assertEqual(r_readmit.status_code, 404, r_readmit.text)
+        self.assertEqual(r_readmit.json(), {"detail": _FLAT_MISS_QUARANTINE})
+
+        self._sign_in(BYSTANDER_SEAT)
+        r_list_b = self.client.get("/api/console/quarantine")
+        self.assertEqual(r_list_b.status_code, 200, r_list_b.text)
+        seen_by = {q["quarantine_id"] for q in r_list_b.json()["quarantined"]}
+        self.assertIn(q_direct, seen_by)
+
 
 if __name__ == "__main__":
     unittest.main()

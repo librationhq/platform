@@ -262,9 +262,13 @@ class QuarantineW63Contract(unittest.TestCase):
                     row_d = staging_row if isinstance(staging_row, dict) else {}
                     p_d = row_d.get("payload")
                     ch = p_d.get("source_channel") if isinstance(p_d, dict) else None
-                    return [(row_d.get("source"), ch)]
-                if "quarantine_id::text" in low:
+                    w63 = p_d.get(damper._W6_3_SHIELD_KEY) if isinstance(p_d, dict) else None
                     raw_qid = params[1] if isinstance(params, tuple) else params["qid"]
+                    canonical = str(uuid.UUID(str(raw_qid)))
+                    return [(canonical, row_d.get("source"), ch, w63)]
+                if "quarantine_id::text" in low:
+                    raw_p = params[1] if isinstance(params, tuple) else params["qid"]
+                    raw_qid = raw_p[0] if isinstance(raw_p, list) else raw_p
                     canonical = str(uuid.UUID(str(raw_qid)))
                     return [(canonical, staging_row, created_at, reason, rec_at, rec_by)]
                 return [(staging_row, created_at, reason, rec_at, rec_by)]
@@ -497,8 +501,10 @@ class QuarantineW63Contract(unittest.TestCase):
                         return [(None,)]
                     if "from spine.staging_quarantine" in low:
                         if "staging_row->>'source'" in low and "for update" not in low:
-                            return [(INTAKE_SOURCE, "member_web")]
-                        raw = params[1]
+                            raw = params[1]
+                            return [(str(uuid.UUID(str(raw))),
+                                     INTAKE_SOURCE, "member_web", None)]
+                        raw = params[1][0] if isinstance(params[1], list) else params[1]
                         return [(str(uuid.UUID(str(raw))),
                                  {"source": INTAKE_SOURCE,
                                   "overflow_id": str(uuid.uuid4()),
@@ -788,7 +794,7 @@ class QuarantineW63Contract(unittest.TestCase):
                 return [(None,)]
             if "from spine.staging_quarantine" in low:
                 if "staging_row->>'source'" in low and "for update" not in low:
-                    return [(INTAKE_SOURCE, "member_web")]
+                    return [(qid, INTAKE_SOURCE, "member_web", None)]
                 return [(qid,
                          {"source": INTAKE_SOURCE,
                           "overflow_id": str(uuid.uuid4()),
@@ -873,7 +879,7 @@ class QuarantineW63Contract(unittest.TestCase):
                 return [(None,)]
             if "from spine.staging_quarantine" in low:
                 if "staging_row->>'source'" in low and "for update" not in low:
-                    return [(INTAKE_SOURCE, "member_web")]
+                    return [(qid, INTAKE_SOURCE, "member_web", None)]
                 return [(qid,
                          {"source": INTAKE_SOURCE,
                           "overflow_id": str(uuid.uuid4()),
@@ -1136,7 +1142,7 @@ class QuarantineW63Contract(unittest.TestCase):
                 return [(None,)]
             if "from spine.staging_quarantine" in low:
                 if "staging_row->>'source'" in low and "for update" not in low:
-                    return [(INTAKE_SOURCE, "member_sms")]
+                    return [(qid, INTAKE_SOURCE, "member_sms", None)]
                 return [(qid,
                          {"source": INTAKE_SOURCE,
                           "overflow_id": str(uuid.uuid4()),
@@ -1495,9 +1501,12 @@ class QuarantineW63Contract(unittest.TestCase):
                 return [(None,)]
             if "from spine.staging_quarantine" in low:
                 if "staging_row->>'source'" in low and "for update" not in low:
-                    return [(INTAKE_SOURCE, "member_sms")]
-                if "order by quarantine_id" in low and "for update" in low:
-                    return [(1,)]
+                    return [(q2_id, INTAKE_SOURCE, "member_sms", {
+                        "implicated_refs": [], "any_elevated": False,
+                        "linked_card_ids": [],
+                        "source_quarantine_id": q1_id,
+                        "source_quarantine_ids": [q1_id],
+                    })]
                 return [(q2_id, {
                     "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
                     "payload": {
@@ -1638,6 +1647,196 @@ class QuarantineW63Contract(unittest.TestCase):
                     self.assertIsNone(
                         _re.search(rf"(?<!pg_catalog\.)\b{pg_fn}\s*\(", code_only),
                         f"[P2-2] unqualified {pg_fn}() in damper.{fn_name}")
+
+    def test_pr2233_r3_prepush_lock_order_and_shield_parity_contract(self):
+        """Pre-push Round-3 audit cures:
+        - [P1-1] `readmit_quarantined(Q2)` with ancestor `Q1 < Q2` acquires
+                 `advisory_lock` FIRST, then locks `[Q1, Q2]` in ONE single
+                 ascending `ORDER BY quarantine_id FOR UPDATE` statement (never
+                 `Q2` then `Q1`), NEVER calls `pg_advisory_xact_lock` after any
+                 `staging_quarantine FOR UPDATE`, and rolls back + retries
+                 cleanly if channel or ancestors change between peek and lock;
+        - [P2-1a] `quarantine_read._OPEN` directly checks
+                  `payload._w6_3_shield.implicated_refs` (planner-safe);
+        - [P2-1b] `drain_overflow` commits per-row top-level transactions when
+                  idle and caps nested `INTRANS` callers to 1 row."""
+        import inspect as _inspect
+
+        q1_id = "00000000-0000-4000-8000-000000000401"
+        q2_id = "00000000-0000-4000-8000-000000000402"
+        q2_row = {
+            "source": INTAKE_SOURCE, "overflow_id": str(uuid.uuid4()),
+            "payload": {
+                "source_channel": "member_sms",
+                "reporter_ref": "r-r3-p11@example.edu",
+                "verification_tier": "unverified",
+                "content_text": "Fictional R3 lock-order SMS.",
+                "provenance": {"source": "member_sms", "chain": "twilio",
+                               "time": FIXED_NOW.isoformat()},
+                damper._W6_3_SHIELD_KEY: {
+                    "implicated_refs": [], "any_elevated": False,
+                    "linked_card_ids": [],
+                    "source_quarantine_id": q1_id,
+                    "source_quarantine_ids": [q1_id],
+                },
+            },
+        }
+
+        # (1) Single ascending ORDER BY quarantine_id FOR UPDATE for [Q1, Q2]
+        def asc_handler(sql, params):
+            low = sql.lower()
+            if "spine.current_tenant()" in low:
+                return [(T1,)]
+            if "from spine.operators" in low:
+                return [("ops-lead", OTHER_UUID)]
+            if "pg_advisory_xact_lock" in low:
+                return [(None,)]
+            if "from spine.staging_quarantine" in low:
+                if "staging_row->>'source'" in low and "for update" not in low:
+                    return [(q2_id, INTAKE_SOURCE, "member_sms",
+                             q2_row["payload"][damper._W6_3_SHIELD_KEY])]
+                return [(q2_id, q2_row, FIXED_NOW,
+                         "undrainable intake_overflow row: ValueError",
+                         None, None)]
+            if "from spine.cards" in low:
+                return []
+            if low.strip().startswith("update spine.staging_quarantine"):
+                return [(FIXED_NOW,)]
+            return []
+
+        conn_asc = _RecordingConn(asc_handler, autocommit=True)
+        with mock.patch.object(
+            damper, "submit_report",
+            return_value={"disposition": "admitted",
+                          "card_id": str(uuid.uuid4()),
+                          "report_id": str(uuid.uuid4())},
+        ):
+            readmit_quarantined(
+                conn_asc, tenant_id=T1, quarantine_id=q2_id,
+                operator_ref="ops-lead", reason="r3 single ascending lock")
+        q_for_updates = [
+            (s, p) for s, p in conn_asc.executed
+            if "from spine.staging_quarantine" in s.lower()
+            and "for update" in s.lower()
+        ]
+        self.assertEqual(
+            len(q_for_updates), 1,
+            f"[P1-1] must lock target + ancestors in ONE query, got {len(q_for_updates)}")
+        self.assertIn("order by quarantine_id", q_for_updates[0][0].lower())
+        self.assertEqual(
+            q_for_updates[0][1], (T1, [q1_id, q2_id]),
+            f"[P1-1] must lock [Q1, Q2] ascending, got {q_for_updates[0][1]}")
+
+        # (2) Stale peek (channel changed between peek and lock) -> rollback & retry,
+        # NEVER call pg_advisory_xact_lock after a staging_quarantine FOR UPDATE!
+        peek_calls = [0]
+
+        def drift_handler(sql, params):
+            low = sql.lower()
+            if "spine.current_tenant()" in low:
+                return [(T1,)]
+            if "from spine.operators" in low:
+                return [("ops-lead", OTHER_UUID)]
+            if "pg_advisory_xact_lock" in low:
+                return [(None,)]
+            if "from spine.staging_quarantine" in low:
+                if "staging_row->>'source'" in low and "for update" not in low:
+                    peek_calls[0] += 1
+                    if peek_calls[0] == 1:
+                        # Stale peek: wrong channel & missing Q1 ancestor
+                        return [(q2_id, INTAKE_SOURCE, "member_web", None)]
+                    return [(q2_id, INTAKE_SOURCE, "member_sms",
+                             q2_row["payload"][damper._W6_3_SHIELD_KEY])]
+                return [(q2_id, q2_row, FIXED_NOW,
+                         "undrainable intake_overflow row: ValueError",
+                         None, None)]
+            if "from spine.cards" in low:
+                return []
+            if low.strip().startswith("update spine.staging_quarantine"):
+                return [(FIXED_NOW,)]
+            return []
+
+        conn_drift = _RecordingConn(drift_handler, autocommit=True)
+        with mock.patch.object(
+            damper, "submit_report",
+            return_value={"disposition": "admitted",
+                          "card_id": str(uuid.uuid4()),
+                          "report_id": str(uuid.uuid4())},
+        ):
+            readmit_quarantined(
+                conn_drift, tenant_id=T1, quarantine_id=q2_id,
+                operator_ref="ops-lead", reason="r3 drift rollback retry")
+        self.assertEqual(conn_drift.tx_rolled_back, 1,
+                         "[P1-1] drifted peek must roll back tx before retrying")
+        self.assertEqual(conn_drift.tx_committed, 1)
+        # Verify NO source code path in readmit_quarantined takes advisory lock
+        # after staging_quarantine FOR UPDATE.
+        r_src = _inspect.getsource(damper.readmit_quarantined)
+        code_lines = [
+            ln for ln in r_src.splitlines()
+            if not ln.lstrip().startswith("#")
+        ]
+        adv_lines = [i for i, ln in enumerate(code_lines)
+                     if "pg_advisory_xact_lock" in ln]
+        for_upd_lines = [i for i, ln in enumerate(code_lines)
+                         if "FOR UPDATE" in ln and "staging_quarantine" in "\n".join(code_lines[max(0, i-5):i+1])]
+        self.assertTrue(adv_lines and for_upd_lines)
+        self.assertLess(
+            max(adv_lines), min(for_upd_lines),
+            "[P1-1] pg_advisory_xact_lock must NEVER appear after staging_quarantine FOR UPDATE")
+
+        # (3) [P2-1a] quarantine_read._OPEN directly checks _w6_3_shield.implicated_refs
+        self.assertIn(
+            "pg_catalog.jsonb_typeof(q.staging_row->'payload'->'_w6_3_shield'->'implicated_refs') = 'array'",
+            quarantine_read._OPEN,
+            "[P2-1a] quarantine_read._OPEN must guard and check _w6_3_shield.implicated_refs directly")
+
+        # (4) [P2-1b] drain_overflow inside an INTRANS caller caps to 1 row
+        import psycopg as _psycopg
+
+        class _IntransConn(_RecordingConn):
+            @property
+            def info(self):
+                class _Info:
+                    transaction_status = _psycopg.pq.TransactionStatus.INTRANS
+                return _Info()
+
+        rows_in = [
+            (str(uuid.uuid4()), {
+                "source_channel": "member_web",
+                "reporter_ref": "in1@example.edu",
+                "verification_tier": "unverified",
+                "content_text": "Fictional intrans 1.",
+                "provenance": {"source": "member_web", "chain": "direct"},
+            }, "normal", FIXED_NOW),
+            (str(uuid.uuid4()), {
+                "source_channel": "member_web",
+                "reporter_ref": "in2@example.edu",
+                "verification_tier": "unverified",
+                "content_text": "Fictional intrans 2.",
+                "provenance": {"source": "member_web", "chain": "direct"},
+            }, "normal", FIXED_NOW),
+        ]
+
+        def intrans_handler(sql, params):
+            low = sql.lower()
+            if "from spine.intake_overflow" in low and "for update skip locked" in low:
+                return [rows_in.pop(0)] if rows_in else []
+            if low.strip().startswith("update spine.intake_overflow"):
+                return [(params[1],)]
+            return []
+
+        iconn = _IntransConn(intrans_handler, autocommit=False)
+        with mock.patch.object(
+            damper, "intake_report",
+            side_effect=lambda *a, **kw: {
+                "card_id": str(uuid.uuid4()), "report_id": str(uuid.uuid4())},
+        ):
+            drained_in = damper.drain_overflow(
+                iconn, tenant_id=T1, source_channel="member_web", limit=10)
+        self.assertEqual(len(drained_in), 1,
+                         "[P2-1b] drain_overflow inside caller INTRANS tx must drain at most 1 row")
+        self.assertEqual(len(rows_in), 1)
 
 
 if __name__ == "__main__":
