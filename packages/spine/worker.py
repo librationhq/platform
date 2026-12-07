@@ -2225,6 +2225,22 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
                                   wire=sms_adapter, now=now,
                                   judgment=judgment[0])
     organ("page_delivery", deliver_pages, merge=page_delivery.merge_passes)
+    # ── serious-event mode auto-expiry (Phase 3 [P1], R2-4) ── BEFORE
+    # understanding (so automation resumes cleanly on the exact expiry beat)
+    # and BEFORE chain (so `degrade.exited` folds into `spine.events` on this
+    # beat). Not a separate `organ()` because the organ list is bound.
+    if not _stop_requested():
+        try:
+            from packages.spine.notify.serious_event import (
+                expire_serious_event_modes,
+            )
+            expired_se = expire_serious_event_modes(
+                conn, tenant_id=tenant_id, now=now)
+            if expired_se:
+                out["serious_event_expired"] = len(expired_se)
+        except Exception as exc:  # noqa: BLE001 — never abort the beat
+            out["errors"]["serious_event_expiry"] = (
+                f"{type(exc).__name__}: {exc}")
     organ("understanding",
           lambda: _understand(conn, tenant_id=tenant_id,
                               understanding=understanding, now=now),

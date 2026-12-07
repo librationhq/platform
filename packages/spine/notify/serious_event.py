@@ -72,7 +72,7 @@ except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
         pass
 
 from packages.spine import roles
-from packages.spine.notify.cascade import ChannelPlan, plan_channels
+from packages.spine.notify.cascade import CASCADE_ORDER, ChannelPlan, plan_channels
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import _canonical, assert_session_tenant
 
@@ -209,7 +209,7 @@ class SeriousEventEpisode:
         act_utc = require_aware_utc(self.activated_at, name="activated_at")
         ttl = validate_ttl_minutes(self.ttl_minutes)
         exp_utc = require_aware_utc(self.expires_at, name="expires_at")
-        expected_exp = act_utc + timedelta(minutes=ttl)
+        expected_exp = _add_minutes_checked(act_utc, ttl)
         if exp_utc != expected_exp:
             raise SeriousEventError(
                 f"expires_at ({exp_utc.isoformat()}) must equal activated_at + "
@@ -321,6 +321,18 @@ def require_aware_utc(ts: datetime, *, name: str = "now") -> datetime:
             "naive timestamps are refused)"
         )
     return ts.astimezone(timezone.utc)
+
+
+def _add_minutes_checked(ts_utc: datetime, minutes: int) -> datetime:
+    """Add `minutes` to `ts_utc`, translating datetime `OverflowError` into
+    domain `SeriousEventError`.
+    """
+    try:
+        return ts_utc + timedelta(minutes=minutes)
+    except OverflowError as exc:
+        raise SeriousEventError(
+            f"timestamp {ts_utc.isoformat()} + {minutes} minutes exceeds datetime bounds"
+        ) from exc
 
 
 def _has_genuinely_visible_glyph(text: str) -> bool:
@@ -468,6 +480,32 @@ def _validate_channels(channels: object) -> tuple[str, ...]:
     return tuple(result)
 
 
+def _validate_opted_out_channels(
+    opted_out_channels: object,
+) -> frozenset[str]:
+    """Validate optional per-channel STOP suppression set."""
+    if opted_out_channels is None:
+        return frozenset()
+    if isinstance(opted_out_channels, (str, bytes, bytearray)):
+        raise SeriousEventError(
+            "opted_out_channels must be a non-string iterable of valid channel names, "
+            f"not {type(opted_out_channels).__name__}"
+        )
+    if not isinstance(opted_out_channels, Iterable):
+        raise SeriousEventError(
+            "opted_out_channels must be an iterable of valid channel names or None"
+        )
+    out: set[str] = set()
+    for ch in opted_out_channels:
+        if not isinstance(ch, str) or ch not in VALID_CHANNELS:
+            raise SeriousEventError(
+                f"invalid channel {ch!r} in opted_out_channels; expected one of "
+                f"{sorted(VALID_CHANNELS)}"
+            )
+        out.add(ch)
+    return frozenset(out)
+
+
 def _validate_quiet_hours(quiet_hours: object) -> dict[str, str]:
     """Validate quiet_hours dict with naive ISO campus-local 'start' and 'end' times."""
     if (
@@ -563,7 +601,7 @@ def validate_renewal_chain(
             f"{MAX_RENEWALS_PER_CHAIN} renewals ({prior_count} episodes): "
             "stand down and perform a fresh review before activating anew"
         )
-    proposed_expiry = now_utc + timedelta(minutes=ttl)
+    proposed_expiry = _add_minutes_checked(now_utc, ttl)
     cumulative = proposed_expiry - root_utc
     if cumulative > timedelta(minutes=MAX_CHAIN_DURATION_MINUTES):
         raise SeriousEventRefused(
@@ -624,11 +662,12 @@ def is_mode_active_for_notice(
     notice_zone: str | None = None,
 ) -> bool:
     """True iff `mode` is live for `tenant_id` at `now` and covers `notice_zone`."""
+    tid = _validate_uuid(tenant_id, name="tenant_id")
     now_utc = require_aware_utc(now)
     zone = validate_scope_zone(notice_zone)
     if mode is None:
         return False
-    if _canonical(mode.tenant_id) != _canonical(tenant_id):
+    if _canonical(mode.tenant_id) != _canonical(tid):
         return False
     if not mode.is_live_at(now_utc):
         return False
@@ -713,6 +752,7 @@ def plan_channels_under_mode(
     blast_radius_cap: int = DEFAULT_BLAST_RADIUS_CAP,
     ordinary_cap: int = DEFAULT_ORDINARY_CAP,
     recipient_opted_out: bool = False,
+    opted_out_channels: Iterable[str] | None = None,
 ) -> SeriousEventDispatchPlan:
     """Compute notify-channel posture and channel plans under serious-event mode.
 
@@ -744,8 +784,10 @@ def plan_channels_under_mode(
            `stop_override_granted=True`) per Q-38 so evacuations always reach
            opted-out residents.
     """
+    tid = _validate_uuid(tenant_id, name="tenant_id")
     now_utc = require_aware_utc(now)
     checked_channels = _validate_channels(channels)
+    checked_stopped_set = _validate_opted_out_channels(opted_out_channels)
     checked_tz = _validate_tenant_timezone(tenant_timezone)
     checked_qh = _validate_quiet_hours(quiet_hours)
     is_global_frozen = _require_bool(global_frozen, name="global_frozen")
@@ -803,64 +845,88 @@ def plan_channels_under_mode(
                 "bypasses the two-approver cap"
             )
 
-    # Mirror `notify/send.py::_consent_why` (Founder Rulings Q-38 & R1):
-    # - harm_correction ALWAYS honors STOP (R1 veto)
-    # - ordinary notices ALWAYS honor STOP even under active serious-event mode
+    # Mirror `notify/send.py::_consent_why` (Founder Rulings Q-38 & R1),
+    # applied PER CHANNEL so a single-channel STOP (e.g. SMS opted out while
+    # email remains active) is never bypassed on ordinary or harm_correction notices:
+    # - harm_correction ALWAYS honors STOP per channel (R1 veto)
+    # - ordinary notices ALWAYS honor STOP per channel even under active serious-event mode
     # - urgent / critical / safety_adjacent (not harm_correction) override STOP (Q-38)
+    stopped_channels = (
+        frozenset(checked_channels)
+        if is_opted_out
+        else (checked_stopped_set & frozenset(checked_channels))
+    )
     emergency_stop_override = (
         not is_harm and (is_safety or urgency in SERIOUS_EVENT_URGENCIES)
     )
     stop_override_granted = False
-    if is_opted_out:
-        if not emergency_stop_override:
-            reason_msg = (
-                "suppressed by member STOP / opt-out (R1: harm_correction never "
-                "overrides STOP — hand to named human via restore-reach)"
-                if is_harm
-                else "suppressed by member STOP / opt-out (serious-event mode "
-                "never overrides STOP for ordinary notices)"
-            )
-            suppressed_plans = tuple(
-                ChannelPlan(ch, reason=reason_msg, refused=True)
-                for ch in checked_channels
-            )
-            return SeriousEventDispatchPlan(
-                lane=lane,
-                mode_applied=False,
-                serious_event_mode_id=None,
-                priority_rank=0 if lane == LANE_SERIOUS_EVENT else 1,
-                channels=suppressed_plans,
-                consent_suppressed=True,
-                stop_override_granted=False,
-                audit_metadata={},
-            )
-        stop_override_granted = True
+    suppressed_by_stop: frozenset[str] = frozenset()
+    if stopped_channels:
+        if emergency_stop_override:
+            stop_override_granted = True
+        else:
+            suppressed_by_stop = stopped_channels
 
-    live_modes = _live_modes_ordered(mode, tenant_id=tenant_id, now_utc=now_utc)
+    stop_reason_msg = (
+        "suppressed by member STOP / opt-out (R1: harm_correction never "
+        "overrides STOP — hand to named human via restore-reach)"
+        if is_harm
+        else "suppressed by member STOP / opt-out (serious-event mode "
+        "never overrides STOP for ordinary notices)"
+    )
+
+    ordered_all = [c for c in CASCADE_ORDER if c in checked_channels]
+    ordered_all += [c for c in checked_channels if c not in CASCADE_ORDER]
+    deliverable_channels = [c for c in ordered_all if c not in suppressed_by_stop]
+
+    if not deliverable_channels:
+        suppressed_plans = tuple(
+            ChannelPlan(ch, reason=stop_reason_msg, refused=True)
+            for ch in ordered_all
+        )
+        return SeriousEventDispatchPlan(
+            lane=lane,
+            mode_applied=False,
+            serious_event_mode_id=None,
+            priority_rank=0 if lane == LANE_SERIOUS_EVENT else 1,
+            channels=suppressed_plans,
+            consent_suppressed=True,
+            stop_override_granted=False,
+            audit_metadata={},
+        )
+
+    live_modes = _live_modes_ordered(mode, tenant_id=tid, now_utc=now_utc)
     matched_mode = (
         _matching_mode_for_zone(
-            live_modes, tenant_id=tenant_id, now_utc=now_utc, notice_zone=zone
+            live_modes, tenant_id=tid, now_utc=now_utc, notice_zone=zone
         )
         if lane == LANE_SERIOUS_EVENT
         else None
     )
 
-    # Reuse the ONE ratified quiet-hours and cascade planner (`cascade.plan_channels`).
-    # For an ordinary notice, its exact urgency/flags are passed unchanged so
-    # quiet-hours holds, missing-timezone refusals, and cascade stagger remain
-    # 100% intact even while serious-event mode is active.
-    planned = tuple(
-        plan_channels(
+    # Reuse the ONE ratified quiet-hours and cascade planner (`cascade.plan_channels`)
+    # over ONLY the channels not suppressed by member STOP (#905: first deliverable
+    # channel fires without waiting for a suppressed primary channel).
+    planned_deliverable = {
+        pl.channel: pl
+        for pl in plan_channels(
             urgency=urgency,
             safety_adjacent=is_safety,
             harm_correction=is_harm,
-            channels=list(checked_channels),
+            channels=deliverable_channels,
             tenant_timezone=checked_tz,
             quiet_hours=checked_qh,
             cascade_window_minutes=checked_cascade,
             now=now,
         )
+    }
+    planned = tuple(
+        ChannelPlan(ch, reason=stop_reason_msg, refused=True)
+        if ch in suppressed_by_stop
+        else planned_deliverable[ch]
+        for ch in ordered_all
     )
+    partial_stop = bool(suppressed_by_stop)
 
     if matched_mode is not None:
         audit: dict[str, object] = {
@@ -870,6 +936,7 @@ def plan_channels_under_mode(
             "scope_zone": matched_mode.scope_zone,
             "expires_at": matched_mode.expires_at.isoformat(),
             **({"stop_override_granted": True} if stop_override_granted else {}),
+            **({"suppressed_channels": sorted(suppressed_by_stop)} if partial_stop else {}),
         }
         return SeriousEventDispatchPlan(
             lane=LANE_SERIOUS_EVENT,
@@ -877,10 +944,16 @@ def plan_channels_under_mode(
             serious_event_mode_id=matched_mode.mode_id,
             priority_rank=0,
             channels=planned,
-            consent_suppressed=False,
+            consent_suppressed=partial_stop,
             stop_override_granted=stop_override_granted,
             audit_metadata=audit,
         )
+
+    extra_audit: dict[str, object] = {}
+    if stop_override_granted:
+        extra_audit["stop_override_granted"] = True
+    if partial_stop:
+        extra_audit["suppressed_channels"] = sorted(suppressed_by_stop)
 
     return SeriousEventDispatchPlan(
         lane=lane,
@@ -888,11 +961,9 @@ def plan_channels_under_mode(
         serious_event_mode_id=None,
         priority_rank=0 if lane == LANE_SERIOUS_EVENT else 1,
         channels=planned,
-        consent_suppressed=False,
+        consent_suppressed=partial_stop,
         stop_override_granted=stop_override_granted,
-        audit_metadata=(
-            {"stop_override_granted": True} if stop_override_granted else {}
-        ),
+        audit_metadata=extra_audit,
     )
 
 
@@ -922,6 +993,7 @@ def schedule_pending_notices(
     When no serious-event mode is active:
       - Normal FIFO ordering by `(created_at, notice_id)` with `mode_applied=False`.
     """
+    tid = _validate_uuid(tenant_id, name="tenant_id")
     now_utc = require_aware_utc(now)
     if (
         isinstance(ordinary_max_per_beat, bool)
@@ -947,7 +1019,7 @@ def schedule_pending_notices(
         )
         classified.append((item, lane))
 
-    live_modes = _live_modes_ordered(mode, tenant_id=tenant_id, now_utc=now_utc)
+    live_modes = _live_modes_ordered(mode, tenant_id=tid, now_utc=now_utc)
     if not live_modes:
         ordered = tuple(
             item
@@ -965,20 +1037,38 @@ def schedule_pending_notices(
 
     prioritized_serious: list[NoticeScheduleItem] = []
     other_items: list[tuple[NoticeScheduleItem, str, bool]] = []
+    matched_modes_seen: list[SeriousEventEpisode] = []
     for item, lane in classified:
-        in_scope = (
-            _matching_mode_for_zone(
-                live_modes,
-                tenant_id=tenant_id,
-                now_utc=now_utc,
-                notice_zone=item.notice_zone,
-            )
-            is not None
+        matched_ep = _matching_mode_for_zone(
+            live_modes,
+            tenant_id=tid,
+            now_utc=now_utc,
+            notice_zone=item.notice_zone,
         )
+        in_scope = matched_ep is not None
+        if matched_ep is not None:
+            matched_modes_seen.append(matched_ep)
         if lane == LANE_SERIOUS_EVENT and in_scope:
             prioritized_serious.append(item)
         else:
             other_items.append((item, lane, in_scope))
+
+    if not matched_modes_seen:
+        # R2-5: Active zoned episode(s) matched zero pending items (or batch is
+        # empty) — do not falsely report `mode_applied=True`.
+        ordered = tuple(
+            item
+            for item, _lane in sorted(
+                classified, key=lambda pair: (pair[0].created_at, pair[0].notice_id)
+            )
+        )
+        return ScheduledBatch(
+            scheduled=ordered,
+            deferred_ordinary=(),
+            mode_applied=False,
+            serious_event_mode_id=None,
+            active_mode_ids=tuple(ep.mode_id for ep in live_modes),
+        )
 
     prioritized_serious.sort(key=lambda it: (it.created_at, it.notice_id))
     other_items.sort(key=lambda triple: (triple[0].created_at, triple[0].notice_id))
@@ -1164,7 +1254,7 @@ def activate_serious_event_mode(
     now_utc = require_aware_utc(now)
     ttl = validate_ttl_minutes(ttl_minutes)
     zone = validate_scope_zone(scope_zone)
-    expires_at = now_utc + timedelta(minutes=ttl)
+    expires_at = _add_minutes_checked(now_utc, ttl)
 
     try:
         with conn.transaction(), conn.cursor() as cur:
@@ -1276,7 +1366,7 @@ def renew_serious_event_mode(
     checked_reason = validate_serious_event_reason(reason)
     now_utc = require_aware_utc(now)
     ttl = validate_ttl_minutes(ttl_minutes)
-    expires_at = now_utc + timedelta(minutes=ttl)
+    expires_at = _add_minutes_checked(now_utc, ttl)
 
     try:
         with conn.transaction(), conn.cursor() as cur:
@@ -1662,37 +1752,71 @@ def list_serious_event_episodes(
 
 # ── DB-backed notify posture & outbox prioritization ────────────────────────
 
-def _read_consent_opted_out_on_cursor(
+def _extract_trace_reason_refs(traces: object) -> list[str]:
+    """Safely extract canonical UUID `reason_refs` from impact snapshot JSONB.
+
+    Fails closed (`SeriousEventRefused`) on malformed JSONB instead of leaking
+    unhandled `TypeError`/`ValueError`/`AttributeError`.
+    """
+    if traces is None:
+        return []
+    if not isinstance(traces, list):
+        raise SeriousEventRefused(
+            "malformed impact snapshot inclusion_traces (expected list)"
+        )
+    refs: set[str] = set()
+    for trace in traces:
+        if not isinstance(trace, dict):
+            raise SeriousEventRefused(
+                "malformed inclusion_trace entry in impact snapshot (expected dict)"
+            )
+        raw_refs = trace.get("reason_refs", ())
+        if raw_refs is None:
+            continue
+        if isinstance(raw_refs, (str, bytes, bytearray)) or not isinstance(
+            raw_refs, (list, tuple)
+        ):
+            raise SeriousEventRefused(
+                "malformed inclusion_trace reason_refs (expected list of UUID strings)"
+            )
+        for ref in raw_refs:
+            if not isinstance(ref, str):
+                raise SeriousEventRefused(
+                    "malformed reason_ref entry in inclusion_traces (expected UUID string)"
+                )
+            try:
+                refs.add(str(uuid.UUID(ref)))
+            except ValueError as exc:
+                raise SeriousEventRefused(
+                    "malformed UUID in inclusion_traces reason_refs"
+                ) from exc
+    return sorted(refs)
+
+
+def _read_suppressed_channels_on_cursor(
     cur,
     *,
     tenant_id: str,
-    traces: list,
+    traces: object,
     channels: tuple[str, ...],
     member_ref: str | None = None,
-) -> bool:
-    """Read live member consent (`spine.member_contacts` +
+) -> frozenset[str]:
+    """Read live per-channel member consent (`spine.member_contacts` +
     `spine.channel_suppressions`, matching `notify/send.py::_consent_why`) on
     the current snapshot cursor.
 
-    Returns True iff every evaluated member is explicitly opted out or
-    endpoint-suppressed across every requested channel (with at least one
-    explicit opt-out / suppression recorded).
+    Returns the exact set of requested channels for which EVERY evaluated
+    member has an explicit opt-out (`opted_out=True`) or active endpoint
+    suppression (`channel_suppressions.suppressed=True`).
     """
     if member_ref is not None:
         if not isinstance(member_ref, str) or not has_visible_character(member_ref):
             raise SeriousEventError("member_ref must be a non-empty string or None")
         members = [member_ref]
     else:
-        reason_refs = sorted(
-            {
-                str(uuid.UUID(ref))
-                for trace in (traces or ())
-                if isinstance(trace, dict)
-                for ref in trace.get("reason_refs", ())
-            }
-        )
+        reason_refs = _extract_trace_reason_refs(traces)
         if not reason_refs:
-            return False
+            return frozenset()
         cur.execute(
             "SELECT DISTINCT member_ref FROM spine.memberships "
             "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
@@ -1704,7 +1828,7 @@ def _read_consent_opted_out_on_cursor(
         )
         members = [row[0] for row in cur.fetchall()]
         if not members:
-            return False
+            return frozenset()
 
     channel_list = list(channels)
     cur.execute(
@@ -1716,7 +1840,7 @@ def _read_consent_opted_out_on_cursor(
     )
     contacts = {(m, c): (e, bool(o)) for m, c, e, o in cur.fetchall()}
     if not contacts:
-        return False
+        return frozenset()
 
     endpoints = sorted({e for e, _ in contacts.values() if e})
     suppressed_endpoints: set[tuple[str, str]] = set()
@@ -1729,22 +1853,26 @@ def _read_consent_opted_out_on_cursor(
         )
         suppressed_endpoints = {(c, e) for c, e in cur.fetchall()}
 
-    any_explicit_opt_out = False
-    for m in members:
-        member_has_contact = False
-        for ch in channels:
+    suppressed_channels: set[str] = set()
+    for ch in channels:
+        all_members_stopped_on_ch = True
+        any_contact_on_ch = False
+        for m in members:
             entry = contacts.get((m, ch))
             if entry is None:
-                continue
-            member_has_contact = True
+                all_members_stopped_on_ch = False
+                break
+            any_contact_on_ch = True
             endpoint, opted_out = entry
-            if opted_out or (endpoint is not None and (ch, endpoint) in suppressed_endpoints):
-                any_explicit_opt_out = True
-            else:
-                return False
-        if not member_has_contact:
-            return False
-    return any_explicit_opt_out
+            if not (
+                opted_out
+                or (endpoint is not None and (ch, endpoint) in suppressed_endpoints)
+            ):
+                all_members_stopped_on_ch = False
+                break
+        if all_members_stopped_on_ch and any_contact_on_ch:
+            suppressed_channels.add(ch)
+    return frozenset(suppressed_channels)
 
 
 def evaluate_notice_dispatch_posture(
@@ -1763,8 +1891,8 @@ def evaluate_notice_dispatch_posture(
     `REPEATABLE READ, READ ONLY` snapshot transaction against `dispatch`'s
     full authorization epoch fence (`n.state`, `n.expiry`, live
     `approval_tokens`, signed & newest audience snapshots, Gate-6 freezes,
-    send policy, E9.2 blast-radius cap), real member consent, tenant timezone,
-    and live serious-event mode (with campus-wide precedence).
+    send policy, E9.2 blast-radius cap), real per-channel member consent,
+    tenant timezone, and live serious-event mode (with campus-wide precedence).
     """
     from packages.spine.notify.dispatch import EpochStale, verify_epoch_on_cursor
 
@@ -1790,7 +1918,7 @@ def evaluate_notice_dispatch_posture(
             )
             trow = cur.fetchone()
             tenant_tz = trow[0] if trow is not None else None
-            opted_out = _read_consent_opted_out_on_cursor(
+            suppressed_channels = _read_suppressed_channels_on_cursor(
                 cur,
                 tenant_id=tid,
                 traces=epoch["inclusion_traces"],
@@ -1821,7 +1949,7 @@ def evaluate_notice_dispatch_posture(
         recipient_count=epoch["effective_recipient_count"],
         blast_radius_cap=epoch["blast_radius_cap"],
         ordinary_cap=checked_ord_cap,
-        recipient_opted_out=opted_out,
+        opted_out_channels=suppressed_channels,
     )
 
 

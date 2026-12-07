@@ -678,6 +678,113 @@ class ChannelPostureAndBoundsTest(unittest.TestCase):
                 {upper_id: "bldg-aspen", upper_id.lower(): "bldg-maple"}
             )
 
+        # Note 2: datetime OverflowError -> SeriousEventError & unconditional tenant_id validation
+        near_max = datetime.max.replace(tzinfo=timezone.utc)
+        with self.assertRaises(se.SeriousEventError):
+            se.validate_renewal_chain(
+                prior_episode_count=1,
+                root_activated_at=near_max - timedelta(minutes=10),
+                existing_activated_at=near_max - timedelta(minutes=10),
+                now=near_max,
+                ttl_minutes=60,
+            )
+        with self.assertRaises(se.SeriousEventError):
+            se.plan_channels_under_mode(
+                urgency="routine",
+                safety_adjacent=False,
+                channels=("sms",),
+                tenant_timezone=CAMPUS_TZ,
+                quiet_hours=QUIET_HOURS,
+                cascade_window_minutes=CASCADE_MIN,
+                now=DAY_NOW,
+                mode=None,
+                tenant_id="not-a-uuid",
+            )
+        with self.assertRaises(se.SeriousEventError):
+            se.is_mode_active_for_notice(None, tenant_id="not-a-uuid", now=DAY_NOW)
+        with self.assertRaises(se.SeriousEventError):
+            se.schedule_pending_notices([], mode=None, tenant_id="not-a-uuid", now=DAY_NOW)
+
+    def test_r2_3_single_channel_stop_suppression_and_malformed_trace_refs(self):
+        """R2-3: Per-channel STOP enforces SMS opt-out when email is active on
+        ordinary and R1 harm_correction notices, overrides via Q-38 on
+        urgent/critical/safety_adjacent, and fails closed on malformed JSONB traces.
+        """
+        mode = _active_mode()
+        # Ordinary notice with SMS opted out and email active -> SMS refused, email kept
+        ord_plan = se.plan_channels_under_mode(
+            urgency="routine",
+            safety_adjacent=False,
+            harm_correction=False,
+            channels=("sms", "email"),
+            tenant_timezone=CAMPUS_TZ,
+            quiet_hours=QUIET_HOURS,
+            cascade_window_minutes=CASCADE_MIN,
+            now=DAY_NOW,
+            mode=mode,
+            tenant_id=T_A,
+            opted_out_channels={"sms"},
+        )
+        by_ch = {c.channel: c for c in ord_plan.channels}
+        self.assertTrue(ord_plan.consent_suppressed)
+        self.assertFalse(ord_plan.stop_override_granted)
+        self.assertFalse(ord_plan.mode_applied)
+        self.assertTrue(by_ch["sms"].refused)
+        self.assertFalse(by_ch["email"].refused)
+        self.assertIsNone(by_ch["email"].deferred_until)
+
+        # R1 harm_correction with SMS opted out and email active -> SMS refused, email sent immediately
+        harm_plan = se.plan_channels_under_mode(
+            urgency="urgent",
+            safety_adjacent=True,
+            harm_correction=True,
+            channels=("sms", "email"),
+            tenant_timezone=CAMPUS_TZ,
+            quiet_hours=QUIET_HOURS,
+            cascade_window_minutes=CASCADE_MIN,
+            now=QUIET_NOW,
+            mode=mode,
+            tenant_id=T_A,
+            opted_out_channels={"sms"},
+        )
+        harm_by_ch = {c.channel: c for c in harm_plan.channels}
+        self.assertTrue(harm_plan.consent_suppressed)
+        self.assertFalse(harm_plan.stop_override_granted)
+        self.assertTrue(harm_by_ch["sms"].refused)
+        self.assertFalse(harm_by_ch["email"].refused)
+        self.assertIsNone(harm_by_ch["email"].deferred_until)
+
+        # Q-38 urgent life-safety with SMS opted out -> Q-38 overrides SMS STOP
+        urg_plan = se.plan_channels_under_mode(
+            urgency="critical",
+            safety_adjacent=True,
+            harm_correction=False,
+            channels=("sms", "email"),
+            tenant_timezone=CAMPUS_TZ,
+            quiet_hours=QUIET_HOURS,
+            cascade_window_minutes=CASCADE_MIN,
+            now=QUIET_NOW,
+            mode=mode,
+            tenant_id=T_A,
+            opted_out_channels={"sms"},
+        )
+        self.assertFalse(urg_plan.consent_suppressed)
+        self.assertTrue(urg_plan.stop_override_granted)
+        self.assertTrue(urg_plan.mode_applied)
+        self.assertTrue(all(not c.refused and c.deferred_until is None for c in urg_plan.channels))
+
+        # Malformed inclusion_traces fail closed with SeriousEventRefused (never TypeError/ValueError)
+        for bad_traces in (
+            "not-a-list",
+            [123],
+            [{"reason_refs": "not-a-list"}],
+            [{"reason_refs": [123]}],
+            [{"reason_refs": ["not-a-uuid"]}],
+        ):
+            with self.subTest(bad_traces=bad_traces):
+                with self.assertRaises(se.SeriousEventRefused):
+                    se._extract_trace_reason_refs(bad_traces)
+
     def test_invalid_caps_notice_zone_and_policy_inputs_are_refused(self):
         """Cure #3 & #6: strict cap, cascade_window_minutes, quiet_hours, and notice_zone checks."""
         mode = _active_mode()
@@ -946,6 +1053,32 @@ class PrioritySchedulingAndOrdinaryRateBoundTest(unittest.TestCase):
         self.assertTrue(plan.mode_applied)
         self.assertEqual(plan.serious_event_mode_id, ep_campus.mode_id)
 
+    def test_r2_5_zoned_mode_with_zero_matching_items_reports_mode_applied_false(self):
+        """R2-5: When ONLY a zoned mode is active and zero pending items match
+        its zone, schedule_pending_notices returns mode_applied=False.
+        """
+        zoned = _active_mode(scope_zone="bldg-aspen")
+        items = [
+            self._item("ord-maple-1", 300, "routine", zone="bldg-maple"),
+            self._item("ord-campus-1", 200, "routine", zone=None),
+            self._item("urg-maple-1", 100, "urgent", zone="bldg-maple"),
+        ]
+        batch = se.schedule_pending_notices(
+            items,
+            mode=zoned,
+            tenant_id=T_A,
+            now=QUIET_NOW,
+            ordinary_max_per_beat=1,
+        )
+        self.assertFalse(batch.mode_applied)
+        self.assertIsNone(batch.serious_event_mode_id)
+        self.assertEqual(batch.deferred_ordinary, ())
+        self.assertEqual(batch.active_mode_ids, (zoned.mode_id,))
+        self.assertEqual(
+            [it.notice_id for it in batch.scheduled],
+            ["ord-maple-1", "ord-campus-1", "urg-maple-1"],
+        )
+
     def test_smuggled_ordinary_item_in_schedule_is_refused(self):
         mode = _active_mode()
         items = [self._item("ord-smuggle", 10, "routine", claim=True)]
@@ -1088,6 +1221,54 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
                     conn, tenant_id=T_A, notice_id=nid, now=QUIET_NOW
                 )
         self.assertTrue(any("REPEATABLE READ, READ ONLY" in s for s in executed_sql))
+
+    def test_r2_1_and_r2_2_dispatch_verify_epoch_on_cursor_enforces_case_kind_and_lineage_and_newest_snapshot(self):
+        """R2-1 & R2-2: verify_epoch_on_cursor enforces kind='case' tokens,
+        binds signed snapshot to (card_id, harm_correction), and fails closed
+        when newest_snapshot_id is None for non-harm notices.
+        """
+        dispatch_src = (REPO / "packages" / "spine" / "notify" / "dispatch.py").read_text(encoding="utf-8")
+        self.assertIn("AND kind = 'case' AND revoked_at IS NULL", dispatch_src)
+        self.assertIn("AND card_id = %s AND harm_correction = %s", dispatch_src)
+
+        try:
+            from packages.spine.notify import dispatch as disp_mod
+            fake_loaded = False
+        except ModuleNotFoundError:
+            with mock.patch.dict(sys.modules, {"psycopg": mock.MagicMock()}):
+                from packages.spine.notify import dispatch as disp_mod
+            fake_loaded = True
+            self.addCleanup(sys.modules.pop, "packages.spine.notify.dispatch", None)
+
+        nid = "00000000-0000-4000-8000-000000000201"
+        cid = "00000000-0000-4000-8000-000000000301"
+        aid = "00000000-0000-4000-8000-000000000401"
+        sid = "00000000-0000-4000-8000-000000000501"
+        tid_tok = "00000000-0000-4000-8000-000000000601"
+
+        cur = mock.MagicMock()
+        # 1) notice row; 2) live 'case' tokens (fetchall); 3) signed snapshot;
+        # 4) newest snapshot = None; 5) send_policy (fetchall); 6) tenant_send_freeze
+        cur.fetchone.side_effect = [
+            ("approved", cid, aid, "urgent", True, False, None, False, sid),
+            (5, "rel/v1", []),
+            None,  # newest_snapshot_id is None -> MUST fail closed!
+            (False, 0),
+        ]
+        cur.fetchall.side_effect = [
+            [(tid_tok,)],
+            [
+                ("global_send_freeze", {"frozen": False}, 1),
+                ("blast_radius_cap", {"cap": 150}, 1),
+                ("fallback_cascade_window", {"minutes": 15}, 1),
+                ("quiet_hours", QUIET_HOURS, 1),
+            ],
+        ]
+        with mock.patch("packages.spine.notify.dispatch.assert_session_tenant"):
+            with self.assertRaisesRegex(disp_mod.EpochStale, "newest impact snapshot"):
+                disp_mod.verify_epoch_on_cursor(
+                    cur, tenant_id=T_A, notice_id=nid, now_utc=QUIET_NOW
+                )
 
     def test_activate_checks_authority_inside_transaction_and_maps_unique_violation(self):
         """Cure #6: transactional authority check + UniqueViolation -> SeriousEventRefused."""

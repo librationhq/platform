@@ -1162,7 +1162,8 @@ def verify_epoch_on_cursor(
 
     cur.execute(
         "SELECT token_id FROM spine.approval_tokens "
-        "WHERE tenant_id = %s AND approval_id = %s AND revoked_at IS NULL "
+        "WHERE tenant_id = %s AND approval_id = %s "
+        "  AND kind = 'case' AND revoked_at IS NULL "
         "ORDER BY token_id",
         (tenant_id, approval_id),
     )
@@ -1170,7 +1171,7 @@ def verify_epoch_on_cursor(
     if not live_tokens:
         raise EpochStale(
             f"approval {approval_id!r} for notice {notice_id!r} has no live "
-            "(unrevoked) approval_tokens — refusing revoked or tokenless approval"
+            "(unrevoked) 'case' approval_tokens — refusing revoked or tokenless approval"
         )
 
     if not isinstance(raw_signed_snapshot_id, str):
@@ -1189,14 +1190,15 @@ def verify_epoch_on_cursor(
     cur.execute(
         "SELECT recipient_count, graph_release_ref, inclusion_traces "
         "FROM spine.impact_snapshots "
-        "WHERE tenant_id = %s AND snapshot_id = %s::uuid",
-        (tenant_id, signed_snapshot_id),
+        "WHERE tenant_id = %s AND snapshot_id = %s::uuid "
+        "  AND card_id = %s AND harm_correction = %s",
+        (tenant_id, signed_snapshot_id, card_id, bool(harm_correction)),
     )
     srow = cur.fetchone()
     if srow is None or srow[0] is None:
         raise EpochStale(
             f"notice {notice_id!r} has no signed impact snapshot recipient_count "
-            "— failing closed on E9.2 blast-radius cap"
+            "for this card and lineage — failing closed on E9.2 blast-radius cap"
         )
     signed_recipient_count = int(srow[0])
     graph_release_ref = srow[1]
@@ -1280,7 +1282,12 @@ def verify_epoch_on_cursor(
         )
 
     effective_recipient_count = signed_recipient_count
-    if not harm_correction and newest_snapshot_id is not None:
+    if not harm_correction:
+        if newest_snapshot_id is None:
+            raise EpochStale(
+                f"notice {notice_id!r} has no newest impact snapshot in lineage "
+                "— failing closed rather than skipping drift and E9.2 cap checks"
+            )
         effective_recipient_count = max(signed_recipient_count, newest_recipient_count)
         if effective_recipient_count > cap_val:
             raise EpochStale(

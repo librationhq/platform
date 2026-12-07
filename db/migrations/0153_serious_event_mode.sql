@@ -167,6 +167,17 @@ BEGIN
                 MESSAGE = 'a serious-event mode episode must be inserted live: '
                           'forging a pre-ended historical row is refused';
         END IF;
+        IF EXISTS (
+            SELECT 1
+            FROM spine.operator_roles r
+            WHERE r.tenant_id = NEW.tenant_id
+              AND r.handle = NEW.activated_by
+              AND r.role IN ('shield_officer', 'shield_backup')
+        ) THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'shield seats (shield_officer, shield_backup) are '
+                          'excluded from serious-event mode authority (Ruling 140)';
+        END IF;
         IF NEW.supersedes_mode_id IS NOT NULL THEN
             PERFORM 1
             FROM spine.serious_event_modes prev
@@ -203,6 +214,17 @@ BEGIN
     IF NEW.ended_at IS NULL THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation',
             MESSAGE = 'an update of a serious-event mode episode may only end it';
+    END IF;
+    IF NEW.ended_by IS NOT NULL AND EXISTS (
+        SELECT 1
+        FROM spine.operator_roles r
+        WHERE r.tenant_id = NEW.tenant_id
+          AND r.handle = NEW.ended_by
+          AND r.role IN ('shield_officer', 'shield_backup')
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = 'check_violation',
+            MESSAGE = 'shield seats (shield_officer, shield_backup) are '
+                      'excluded from serious-event mode authority (Ruling 140)';
     END IF;
     RETURN NEW;
 END $$;
