@@ -55,8 +55,11 @@ SECRET = "test-session-secret-member-sign-in-close"
 CONTACT_ID = "00000000-0000-4000-8000-00000000c001"
 
 
+_AREA = "312"
+
+
 def _fictional_phone(line: int) -> str:
-    return f"+151255501{line:02d}"
+    return f"+1{_AREA}55501{line:02d}"
 
 
 def _sign_in_id(n: int) -> str:
