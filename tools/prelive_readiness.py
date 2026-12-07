@@ -94,6 +94,8 @@ _DOLLAR_TAG_RE = re.compile(r"\$([A-Za-z_][A-Za-z0-9_]*)?\$")
 _VENDOR_DIRS = frozenset({
     "node_modules", ".next", "dist", "build", ".venv", "__pycache__", ".git",
 })
+_CODE_SOURCE_PREFIXES = ("packages/", "road/", "evals/", "tools/")
+_BUILD_ARTIFACT_DIRS = frozenset({"build", "dist"})
 _KEY_SKIP_SUFFIXES = (".pyc",)
 _PII_SKIP_SUFFIXES = (".pyc", ".sha256")
 _PII_SELF_TEST_REL = "packages/spine/tests/test_fictional_register.py"
@@ -687,32 +689,152 @@ def _skip_jsx_ws_and_comments(source: str, pos: int) -> int:
     return j
 
 
-def _skip_js_brace_block(source: str, pos: int) -> int | None:
-    """Given `source[pos] == '{'`, scan to index right after matching `}`, handling JS lexemes."""
+def _skip_js_brace_block(source: str, pos: int, *, is_jsx: bool = True) -> int | None:
+    """Given `source[pos] == '{'`, scan to index right after matching `}`, handling JS/TS/JSX lexemes.
+
+    Handles comments, strings, templates (with `${...}`), regex literals (`/.../flags` with
+    character classes `[...]`), and nested JSX elements (`<Tag>...</Tag>`, `<>...</>`) inside `{...}`.
+    """
     n = len(source)
     if pos >= n or source[pos] != "{":
         return None
-    depth = 1
     j = pos + 1
-    tpl_brace_depths: list[int] = []
+    # Unified nesting stack mirroring `_strip_js_comments_and_strings`:
+    #   ["brace", depth]     outer `{ ... }` or nested `{ ... }` inside JSX expr
+    #   ["tpl_expr", depth]  inside `${ ... }` of a template literal
+    #   ["jsx_tag", tag]     inside nested `<Tag ...>` attributes
+    #   ["jsx_text", tag]    inside nested JSX element children text
+    nest_stack: list[list[Any]] = [["brace", 1]]
+    expect_regex = True
+    expect_regex_strict = True
+    at_line_start = False
+    prev_word = ""
+    paren_is_ctrl: list[bool] = []
 
     def _consume_tpl(idx: int) -> int:
+        nonlocal expect_regex, expect_regex_strict, at_line_start
         while idx < n:
             c = source[idx]
             if c == "\\" and idx + 1 < n:
                 idx += 2
                 continue
             if c == "$" and idx + 1 < n and source[idx + 1] == "{":
-                tpl_brace_depths.append(1)
+                nest_stack.append(["tpl_expr", 1])
+                expect_regex = True
+                expect_regex_strict = True
+                at_line_start = False
                 return idx + 2
+            if c == "\n":
+                at_line_start = True
+            else:
+                at_line_start = False
             idx += 1
             if c == "`":
+                expect_regex = False
+                expect_regex_strict = False
                 return idx
         return idx
 
-    while j < n and depth > 0:
+    while j < n and nest_stack:
         c = source[j]
         nxt = source[j + 1] if j + 1 < n else ""
+        top_mode = nest_stack[-1][0]
+
+        if top_mode == "jsx_text":
+            if c == "<" and nxt == "/":
+                k = j + 2
+                while k < n and source[k] != ">":
+                    k += 1
+                if k < n and source[k] == ">":
+                    k += 1
+                nest_stack.pop()
+                at_line_start = False
+                expect_regex = False
+                expect_regex_strict = False
+                prev_word = ""
+                j = k
+                continue
+            if c == "{":
+                nest_stack.append(["brace", 1])
+                at_line_start = False
+                expect_regex = True
+                expect_regex_strict = True
+                prev_word = ""
+                j += 1
+                continue
+            if c == "<":
+                nested_tag = _is_jsx_open_tag(source, j)
+                if nested_tag is not None:
+                    if nested_tag == "":
+                        nest_stack.append(["jsx_text", ""])
+                        j += 2
+                    else:
+                        seg_end = j + 1 + len(nested_tag)
+                        if seg_end < n and source[seg_end] == "<":
+                            end_ta = _skip_jsx_type_args(source, seg_end)
+                            if end_ta is not None:
+                                seg_end = end_ta
+                        nest_stack.append(["jsx_tag", nested_tag])
+                        j = seg_end
+                    at_line_start = False
+                    prev_word = ""
+                    continue
+            if c == "\n":
+                at_line_start = True
+            else:
+                at_line_start = False
+            j += 1
+            continue
+
+        if top_mode == "jsx_tag":
+            if c == "/" and nxt == "/":
+                j += 2
+                while j < n and source[j] != "\n":
+                    j += 1
+                continue
+            if c == "/" and nxt == "*":
+                j += 2
+                while j < n:
+                    if source[j] == "*" and j + 1 < n and source[j + 1] == "/":
+                        j += 2
+                        break
+                    j += 1
+                continue
+            if c == "/" and nxt == ">":
+                nest_stack.pop()
+                at_line_start = False
+                expect_regex = False
+                expect_regex_strict = False
+                prev_word = ""
+                j += 2
+                continue
+            if c == ">":
+                nest_stack[-1][0] = "jsx_text"
+                at_line_start = False
+                prev_word = ""
+                j += 1
+                continue
+            if c == "{":
+                nest_stack.append(["brace", 1])
+                at_line_start = False
+                expect_regex = True
+                expect_regex_strict = True
+                prev_word = ""
+                j += 1
+                continue
+            if c in ("'", '"'):
+                end_q = source.find(c, j + 1)
+                j = (end_q + 1) if end_q >= 0 else n
+                at_line_start = False
+                continue
+            if c == "\n":
+                at_line_start = True
+            else:
+                at_line_start = False
+            j += 1
+            continue
+
+        # Normal JS/TS mode inside `{...}` or `${...}`
         if c == "/" and nxt == "/":
             j += 2
             while j < n and source[j] != "\n":
@@ -726,6 +848,56 @@ def _skip_js_brace_block(source: str, pos: int) -> int | None:
                     break
                 j += 1
             continue
+        if is_jsx and c == "<" and expect_regex:
+            jsx_tag = _is_jsx_open_tag(source, j)
+            if jsx_tag is not None:
+                if jsx_tag == "":
+                    nest_stack.append(["jsx_text", ""])
+                    j += 2
+                else:
+                    seg_end = j + 1 + len(jsx_tag)
+                    if seg_end < n and source[seg_end] == "<":
+                        end_ta = _skip_jsx_type_args(source, seg_end)
+                        if end_ta is not None:
+                            seg_end = end_ta
+                    nest_stack.append(["jsx_tag", jsx_tag])
+                    j = seg_end
+                at_line_start = False
+                prev_word = ""
+                continue
+        if c == "/" and (expect_regex or at_line_start):
+            k = j + 1
+            in_class = False
+            closed_rx = False
+            while k < n:
+                rc = source[k]
+                if rc == "\n":
+                    break
+                if rc == "\\" and k + 1 < n and source[k + 1] != "\n":
+                    k += 2
+                    continue
+                if rc == "[":
+                    in_class = True
+                    k += 1
+                    continue
+                if rc == "]" and in_class:
+                    in_class = False
+                    k += 1
+                    continue
+                if rc == "/" and not in_class:
+                    k += 1
+                    while k < n and source[k].isalpha():
+                        k += 1
+                    closed_rx = True
+                    break
+                k += 1
+            if closed_rx:
+                at_line_start = False
+                expect_regex = False
+                expect_regex_strict = False
+                prev_word = ""
+                j = k
+                continue
         if c in ("'", '"'):
             q = c
             j += 1
@@ -738,31 +910,84 @@ def _skip_js_brace_block(source: str, pos: int) -> int | None:
                 j += 1
                 if source[j - 1] == q:
                     break
+            at_line_start = False
+            expect_regex = False
+            expect_regex_strict = False
+            prev_word = ""
             continue
         if c == "`":
+            at_line_start = False
+            prev_word = ""
             j = _consume_tpl(j + 1)
             continue
         if c == "{":
-            if tpl_brace_depths:
-                tpl_brace_depths[-1] += 1
-            else:
-                depth += 1
+            nest_stack[-1][1] += 1
+            at_line_start = False
+            expect_regex = True
+            expect_regex_strict = True
+            prev_word = ""
             j += 1
             continue
         if c == "}":
-            if tpl_brace_depths:
-                tpl_brace_depths[-1] -= 1
-                if tpl_brace_depths[-1] == 0:
-                    tpl_brace_depths.pop()
+            nest_stack[-1][1] -= 1
+            if nest_stack[-1][1] == 0:
+                finished = nest_stack.pop()[0]
+                if finished == "tpl_expr":
+                    prev_word = ""
                     j = _consume_tpl(j + 1)
                     continue
+                at_line_start = False
+                expect_regex = False
+                expect_regex_strict = False
+                prev_word = ""
                 j += 1
+                if not nest_stack:
+                    return j
                 continue
-            depth -= 1
+            at_line_start = False
+            expect_regex = True
+            expect_regex_strict = False
+            prev_word = ""
             j += 1
             continue
+        if c.isalpha() or c in ("_", "$"):
+            m_id = _IDENT_RE.match(source, j)
+            assert m_id is not None
+            word = m_id.group(0)
+            at_line_start = False
+            expect_regex = word in _JS_REGEX_PRECEDING_WORDS
+            expect_regex_strict = expect_regex
+            prev_word = word
+            j = m_id.end()
+            continue
+        if c == "=" and nxt == ">":
+            at_line_start = False
+            expect_regex = True
+            expect_regex_strict = True
+            prev_word = ""
+            j += 2
+            continue
+        if c == "\n":
+            at_line_start = True
+        elif c not in (" ", "\t", "\r"):
+            at_line_start = False
+            if c == "(":
+                paren_is_ctrl.append(prev_word in ("if", "while", "for", "with"))
+                expect_regex = True
+                expect_regex_strict = True
+            elif c == ")":
+                was_ctrl = paren_is_ctrl.pop() if paren_is_ctrl else False
+                expect_regex = was_ctrl
+                expect_regex_strict = was_ctrl
+            elif c in _JS_REGEX_PRECEDING_CHARS:
+                expect_regex = True
+                expect_regex_strict = True
+            elif c == "]" or c.isdigit():
+                expect_regex = False
+                expect_regex_strict = False
+            prev_word = ""
         j += 1
-    return j if depth == 0 and not tpl_brace_depths else None
+    return None
 
 
 def _skip_jsx_type_args(source: str, pos: int) -> int | None:
@@ -801,8 +1026,26 @@ def _skip_jsx_type_args(source: str, pos: int) -> int | None:
                 if source[j - 1] == q:
                     break
             continue
+        if c == "`":
+            # TS template-literal types like `` `a>b` `` or `` `a${Foo<Bar>}b` ``
+            j += 1
+            while j < n:
+                tc = source[j]
+                if tc == "\\" and j + 1 < n:
+                    j += 2
+                    continue
+                if tc == "$" and j + 1 < n and source[j + 1] == "{":
+                    end_b = _skip_js_brace_block(source, j + 1, is_jsx=False)
+                    if end_b is None:
+                        return None
+                    j = end_b
+                    continue
+                j += 1
+                if tc == "`":
+                    break
+            continue
         if c == "{":
-            end_b = _skip_js_brace_block(source, j)
+            end_b = _skip_js_brace_block(source, j, is_jsx=False)
             if end_b is None:
                 return None
             j = end_b
@@ -1364,19 +1607,47 @@ def _split_top_level_args(stripped_slice: str, start_offset: int) -> list[tuple[
     return spans
 
 
-def _normalize_js_bool_true(expr: str) -> bool:
-    """Return True if a JS/TS expression is `true`, `(true)`, `true as const`, etc."""
-    cur = expr.strip()
+_TS_TRAILING_ASSERT_RE = re.compile(r"\s+(?:as|satisfies)\s+[A-Za-z0-9_$.<>|\[\]{}:?, \t]+$")
+
+
+def _unwrap_js_expr(raw_expr: str, stripped_expr: str) -> tuple[str, str]:
+    """Strip outer matching `(...)`, trailing `!`, and trailing `as ...` / `satisfies ...` in lockstep."""
+    r = raw_expr
+    s = stripped_expr
     while True:
-        prev = cur
-        if cur.startswith("(") and cur.endswith(")") and _scan_balanced(cur, 0, "(", ")") == len(cur):
-            cur = cur[1:-1].strip()
-        cur = re.sub(r"\s+(?:as|satisfies)\s+[A-Za-z0-9_$.<>|\[\] \t]+$", "", cur).strip()
-        if cur.endswith("!"):
-            cur = cur[:-1].strip()
-        if cur == prev:
+        prev_len = len(s)
+        # Strip leading/trailing whitespace in lockstep
+        lws = len(s) - len(s.lstrip())
+        if lws:
+            s = s[lws:]
+            r = r[lws:]
+        rws = len(s) - len(s.rstrip())
+        if rws:
+            s = s[:-rws]
+            r = r[:-rws]
+        if s.startswith("(") and s.endswith(")") and _scan_balanced(s, 0, "(", ")") == len(s):
+            s = s[1:-1]
+            r = r[1:-1]
+            continue
+        if s.endswith("!"):
+            s = s[:-1]
+            r = r[:-1]
+            continue
+        m_as = _TS_TRAILING_ASSERT_RE.search(s)
+        if m_as:
+            cut = len(s) - m_as.start()
+            s = s[:-cut]
+            r = r[:-cut]
+            continue
+        if len(s) == prev_len:
             break
-    return cur == "true"
+    return r, s
+
+
+def _normalize_js_bool_true(expr: str, true_vars: frozenset[str] | set[str] = frozenset()) -> bool:
+    """Return True if a JS/TS expression is `true`, `(true)`, `true as const`, or a known true var."""
+    _r, cur = _unwrap_js_expr(expr, expr)
+    return cur == "true" or (bool(true_vars) and cur in true_vars)
 
 
 def _normalize_js_prop_key(key_raw: str) -> str | None:
@@ -1384,22 +1655,26 @@ def _normalize_js_prop_key(key_raw: str) -> str | None:
     cur = key_raw.strip()
     if cur.startswith("[") and cur.endswith("]") and _scan_balanced(cur, 0, "[", "]") == len(cur):
         cur = cur[1:-1].strip()
-    if cur in ("fails", "'fails'", '"fails"', "`fails`"):
-        return "fails"
-    return None
+    if len(cur) >= 2 and cur[0] == cur[-1] and cur[0] in ("'", '"', "`"):
+        inner = cur[1:-1]
+        return inner if _IDENT_RE.fullmatch(inner) else None
+    return cur if _IDENT_RE.fullmatch(cur) else None
 
 
-def _options_object_has_fails_true(raw_obj: str, stripped_obj: str) -> bool:
-    """Check if a JS/TS object literal `{ ... }` sets top-level property `fails` to `true`."""
-    s = stripped_obj.strip()
-    if not (s.startswith("{") and s.endswith("}")):
+def _options_object_has_fails_true(
+    raw_obj: str,
+    stripped_obj: str,
+    true_vars: frozenset[str] | set[str] = frozenset(),
+    fails_opts_vars: frozenset[str] | set[str] = frozenset(),
+) -> bool:
+    """Check if a JS/TS object literal `{ ... }` (even wrapped in parens/`as const`) sets `fails: true`."""
+    raw_u, stripped_u = _unwrap_js_expr(raw_obj, stripped_obj)
+    if not (stripped_u.startswith("{") and stripped_u.endswith("}")):
         return False
-    first_brace = stripped_obj.find("{")
-    last_brace = stripped_obj.rfind("}")
-    if first_brace < 0 or last_brace <= first_brace:
+    if _scan_balanced(stripped_u, 0, "{", "}") != len(stripped_u):
         return False
-    inner_stripped = stripped_obj[first_brace + 1 : last_brace]
-    inner_raw = raw_obj[first_brace + 1 : last_brace]
+    inner_stripped = stripped_u[1:-1]
+    inner_raw = raw_u[1:-1]
     prop_spans = _split_top_level_args(inner_stripped, 0)
     for p_start, p_end in prop_spans:
         seg_stripped = inner_stripped[p_start:p_end]
@@ -1423,10 +1698,17 @@ def _options_object_has_fails_true(raw_obj: str, stripped_obj: str) -> bool:
                 colon_idx = idx
                 break
         if colon_idx < 0:
+            shorthand = seg_stripped.strip()
+            if shorthand == "fails" and "fails" in true_vars:
+                return True
+            if shorthand.startswith("..."):
+                _sr, spread_id = _unwrap_js_expr(shorthand[3:], shorthand[3:])
+                if spread_id in fails_opts_vars:
+                    return True
             continue
         if (
             _normalize_js_prop_key(seg_raw[:colon_idx]) == "fails"
-            and _normalize_js_bool_true(seg_stripped[colon_idx + 1 :])
+            and _normalize_js_bool_true(seg_stripped[colon_idx + 1 :], true_vars)
         ):
             return True
     return False
@@ -1438,39 +1720,40 @@ _VITEST_IMPORT_RE = re.compile(
 )
 _EXTEND_ALIAS_RE = re.compile(
     r"\b(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)"
-    r"(?:\s*:\s*[^=;\n]+)?\s*=\s*"
+    r"(?:\s*:\s*(?:[^=;\n]|=>)+)?\s*=\s*"
     r"[A-Za-z_$][A-Za-z0-9_$.]*\s*\.\s*extend\s*(?:<[^;()]*>)?\s*\("
 )
 _VAR_ASSIGN_HEAD_RE = re.compile(
-    r"\b(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)(?:\s*:\s*[^=;\n]+)?\s*=(?![=>])"
+    r"\b(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)(?:\s*:\s*(?:[^=;\n]|=>)+)?\s*=(?![=>])"
 )
 _BARE_ASSIGN_HEAD_RE = re.compile(
     r"(?<![=!<>A-Za-z0-9_$.])([A-Za-z_$][A-Za-z0-9_$]*)\s*=(?![=>])"
 )
 _DESTRUCT_KW_RE = re.compile(r"\b(?:const|let|var)\s*\{")
+_PAREN_DESTRUCT_RE = re.compile(r"\(\s*\{")
 _TS_TYPE_ASSERT_RE = re.compile(r"\s*(?:as|satisfies)\s+[A-Za-z0-9_$.<>|\[\] \t]+")
 
 
-def _options_array_has_fails_true(raw_arr: str, stripped_arr: str) -> bool:
+def _options_array_has_fails_true(
+    raw_arr: str,
+    stripped_arr: str,
+    true_vars: frozenset[str] | set[str] = frozenset(),
+    fails_opts_vars: frozenset[str] | set[str] = frozenset(),
+) -> bool:
     """Check if an `.apply(thisArg, [...])` argument array contains an options object `{ fails: true }`."""
-    s = stripped_arr.strip()
-    if not (s.startswith("[") and s.endswith("]")):
+    raw_u, stripped_u = _unwrap_js_expr(raw_arr, stripped_arr)
+    if not (stripped_u.startswith("[") and stripped_u.endswith("]")):
         return False
-    first_br = stripped_arr.find("[")
-    last_br = stripped_arr.rfind("]")
-    if first_br < 0 or last_br <= first_br:
-        return False
-    inner_stripped = stripped_arr[first_br + 1 : last_br]
-    inner_raw = raw_arr[first_br + 1 : last_br]
+    inner_stripped = stripped_u[1:-1]
+    inner_raw = raw_u[1:-1]
     for idx, (a_start, a_end) in enumerate(_split_top_level_args(inner_stripped, 0)):
         if idx == 0:
             continue
-        el_s = inner_stripped[a_start:a_end]
-        el_r = inner_raw[a_start:a_end]
-        first_ws = _skip_ws(el_s, 0)
-        if first_ws < len(el_s) and el_s[first_ws] == "{":
-            if _options_object_has_fails_true(el_r, el_s):
-                return True
+        el_r, el_s = _unwrap_js_expr(inner_raw[a_start:a_end], inner_stripped[a_start:a_end])
+        if el_s.startswith("{") and _options_object_has_fails_true(el_r, el_s, true_vars, fails_opts_vars):
+            return True
+        if el_s in fails_opts_vars:
+            return True
     return False
 
 
@@ -1481,18 +1764,19 @@ def _call_args_have_fails_true(
     end_call: int,
     *,
     min_arg_idx: int = 1,
+    true_vars: frozenset[str] | set[str] = frozenset(),
+    fails_opts_vars: frozenset[str] | set[str] = frozenset(),
 ) -> bool:
-    """Return True if any top-level object-literal arg at index >= min_arg_idx sets `fails: true`."""
+    """Return True if any top-level arg at index >= min_arg_idx is `{ fails: true }` (or alias var)."""
     arg_spans = _split_top_level_args(stripped[paren_pos + 1 : end_call - 1], paren_pos + 1)
     for arg_idx, (a_start, a_end) in enumerate(arg_spans):
         if arg_idx < min_arg_idx:
             continue
-        arg_stripped = stripped[a_start:a_end]
-        arg_raw = no_comments[a_start:a_end]
-        first_non_ws = _skip_ws(arg_stripped, 0)
-        if first_non_ws < len(arg_stripped) and arg_stripped[first_non_ws] == "{":
-            if _options_object_has_fails_true(arg_raw, arg_stripped):
-                return True
+        arg_r, arg_s = _unwrap_js_expr(no_comments[a_start:a_end], stripped[a_start:a_end])
+        if arg_s.startswith("{") and _options_object_has_fails_true(arg_r, arg_s, true_vars, fails_opts_vars):
+            return True
+        if arg_s in fails_opts_vars:
+            return True
     return False
 
 
@@ -1503,8 +1787,10 @@ def _parse_vitest_chain(
     start_pos: int,
     *,
     initial_has_fails: bool,
+    true_vars: frozenset[str] | set[str] = frozenset(),
+    fails_opts_vars: frozenset[str] | set[str] = frozenset(),
 ) -> tuple[int, bool, str, bool]:
-    """Parse chained Vitest modifiers and `.call`/`.apply`/`.bind` starting right after a root ident.
+    """Parse chained Vitest modifiers, optional calls `?.(` / `?.<...>`, and `.call`/`.apply`/`.bind`.
 
     Returns `(end_pos, has_fails, invoke_kind, valid_chain)` where `invoke_kind` is
     `"direct"`, `"call"`, or `"apply"`.
@@ -1514,10 +1800,20 @@ def _parse_vitest_chain(
     has_fails = initial_has_fails
     invoke_kind = "direct"
 
+    def _skip_opt_call_dot(p: int) -> int:
+        if stripped[p : p + 2] == "?.":
+            p2 = _skip_ws(stripped, p + 2)
+            if p2 < n and stripped[p2] in ("(", "<"):
+                return p2
+        return p
+
     while pos < n:
         if stripped[pos : pos + 2] == "?.":
             p2 = _skip_ws(stripped, pos + 2)
             if p2 >= n:
+                break
+            if stripped[p2] in ("(", "<"):
+                pos = p2
                 break
             if stripped[p2] == "[":
                 end_br = _scan_balanced(stripped, p2, "[", "]")
@@ -1559,12 +1855,12 @@ def _parse_vitest_chain(
             if mod == "fails":
                 has_fails = True
             raw_after = next_pos
-            pos = _skip_ws(stripped, next_pos)
+            pos = _skip_opt_call_dot(_skip_ws(stripped, next_pos))
             if pos < n and stripped[pos] == "<":
                 end_gen = _scan_balanced(stripped, pos, "<", ">")
                 if end_gen is not None:
                     raw_after = end_gen
-                    pos = _skip_ws(stripped, end_gen)
+                    pos = _skip_opt_call_dot(_skip_ws(stripped, end_gen))
             if mod in ("each", "for", "skipIf", "runIf", "extend"):
                 raw_pos = _skip_ws(no_comments, raw_after)
                 if raw_pos < n and mod in ("each", "for") and raw_pos in template_end_map:
@@ -1577,17 +1873,23 @@ def _parse_vitest_chain(
             continue
 
         if mod == "bind":
-            pos = _skip_ws(stripped, next_pos)
+            pos = _skip_opt_call_dot(_skip_ws(stripped, next_pos))
             if pos < n and stripped[pos] == "<":
                 end_gen = _scan_balanced(stripped, pos, "<", ">")
                 if end_gen is not None:
-                    pos = _skip_ws(stripped, end_gen)
+                    pos = _skip_opt_call_dot(_skip_ws(stripped, end_gen))
             if pos < n and stripped[pos] == "(":
                 end_bind = _scan_balanced(stripped, pos, "(", ")")
                 if end_bind is None:
                     return pos, False, "unknown", False
                 if not has_fails and _call_args_have_fails_true(
-                    stripped, no_comments, pos, end_bind, min_arg_idx=1
+                    stripped,
+                    no_comments,
+                    pos,
+                    end_bind,
+                    min_arg_idx=1,
+                    true_vars=true_vars,
+                    fails_opts_vars=fails_opts_vars,
                 ):
                     has_fails = True
                 pos = _skip_ws(stripped, end_bind)
@@ -1595,20 +1897,21 @@ def _parse_vitest_chain(
 
         if mod in ("call", "apply"):
             invoke_kind = mod
-            pos = _skip_ws(stripped, next_pos)
+            pos = _skip_opt_call_dot(_skip_ws(stripped, next_pos))
             if pos < n and stripped[pos] == "<":
                 end_gen = _scan_balanced(stripped, pos, "<", ">")
                 if end_gen is not None:
-                    pos = _skip_ws(stripped, end_gen)
+                    pos = _skip_opt_call_dot(_skip_ws(stripped, end_gen))
             return pos, has_fails, invoke_kind, True
 
         return pos, False, "unknown", False
 
-    # Optional TS generic directly before final call (e.g. `it<Ctx>(...)` or `test.fails<Ctx>(...)`)
+    # Optional `?.` + TS generic directly before final call (`it.fails?.<Ctx>(...)`, `it?.(...)`)
+    pos = _skip_opt_call_dot(pos)
     if pos < n and stripped[pos] == "<":
         end_gen = _scan_balanced(stripped, pos, "<", ">")
         if end_gen is not None:
-            pos = _skip_ws(stripped, end_gen)
+            pos = _skip_opt_call_dot(_skip_ws(stripped, end_gen))
     return pos, has_fails, invoke_kind, True
 
 
@@ -1632,6 +1935,65 @@ def _walk_left_member_chain(text: str, pos: int) -> int:
     return cur
 
 
+def _find_matching_enclosing_group_lparen(text: str, close_paren_pos: int) -> int | None:
+    """Given `text[close_paren_pos] == ')'`, find matching `(` and verify it is a grouping paren (not a call)."""
+    depth = 0
+    k = close_paren_pos
+    while k >= 0:
+        ch = text[k]
+        if ch == ")":
+            depth += 1
+        elif ch == "(":
+            depth -= 1
+            if depth == 0:
+                # Reject function calls like `foo(it.fails)` — grouping parens are NOT preceded by an ident
+                # (except expression-leading keywords like `return`/`throw`/`yield`/`await`/`typeof`/`void`).
+                prev = k - 1
+                while prev >= 0 and text[prev] in " \t\r\n":
+                    prev -= 1
+                if prev >= 0 and (text[prev].isalnum() or text[prev] in ("_", "$")):
+                    end_w = prev + 1
+                    while prev >= 0 and (text[prev].isalnum() or text[prev] in ("_", "$")):
+                        prev -= 1
+                    word = text[prev + 1 : end_w]
+                    if word not in _JS_REGEX_PRECEDING_WORDS:
+                        return None
+                return k
+        k -= 1
+    return None
+
+
+def _scan_js_expr_end(text: str, start: int) -> int:
+    """Find the end of a top-level JS/TS assignment RHS expression (stopping at `;`, `\\n`, `,`, `)` at depth 0)."""
+    n = len(text)
+    i = _skip_ws(text, start)
+    p_d = b_d = c_d = 0
+    while i < n:
+        ch = text[i]
+        if ch == "(":
+            p_d += 1
+        elif ch == ")":
+            if p_d == 0:
+                break
+            p_d -= 1
+        elif ch == "[":
+            b_d += 1
+        elif ch == "]":
+            if b_d == 0:
+                break
+            b_d -= 1
+        elif ch == "{":
+            c_d += 1
+        elif ch == "}":
+            if c_d == 0:
+                break
+            c_d -= 1
+        elif p_d == 0 and b_d == 0 and c_d == 0 and ch in (";", "\n", ","):
+            break
+        i += 1
+    return i
+
+
 def _scan_web_expected_failures(source: str, *, is_jsx: bool = True) -> tuple[list[int], list[int]]:
     """Return (active_fails_lines, orphan_comment_mark_lines) for a JS/TS/JSX test file."""
     stripped, no_comments, comment_mark_lines, template_end_map = _strip_js_comments_and_strings(
@@ -1641,11 +2003,14 @@ def _scan_web_expected_failures(source: str, *, is_jsx: bool = True) -> tuple[li
     n = len(stripped)
 
     # 1. Collect Vitest roots (`it`, `test`, `describe`, `suite`), aliases (`const f = it.fails`,
-    #    `const f = it.fails.bind(null)`, `const c = it.concurrent`), and destructured bindings
-    #    (`const { fails } = it.concurrent`, `const { concurrent } = describe`, etc.).
+    #    `const f = it.fails.bind(null)`, `const c = it.concurrent`), destructured bindings
+    #    (`const { fails } = it.concurrent`, `const { ['fails']: mf } = it`, `({ fails: mf } = it)`),
+    #    and boolean/options variable bindings (`const fails = true`, `const opts = { fails: true }`).
     namespaceable_roots: set[str] = {"it", "test", "describe", "suite"}
     unqualified_roots: set[str] = set()
     direct_fails_names: set[str] = set()
+    true_vars: set[str] = set()
+    fails_opts_vars: set[str] = set()
 
     for m_imp in _VITEST_IMPORT_RE.finditer(no_comments):
         for spec in m_imp.group(1).split(","):
@@ -1702,6 +2067,8 @@ def _scan_web_expected_failures(source: str, *, is_jsx: bool = True) -> tuple[li
             template_end_map,
             cur,
             initial_has_fails=(name in direct_fails_names),
+            true_vars=true_vars,
+            fails_opts_vars=fails_opts_vars,
         )
         if not valid or invoke_kind != "direct":
             return False, False, end_pos
@@ -1726,13 +2093,12 @@ def _scan_web_expected_failures(source: str, *, is_jsx: bool = True) -> tuple[li
         return True, has_fails, end_pos
 
     def _collect_destruct_pattern(inner_pattern: str, rhs_has_fails: bool) -> bool:
-        """Recursively parse `{ fails, concurrent: { fails: f } }` destructuring patterns."""
+        """Recursively parse `{ fails, ['fails']: mf, concurrent: { fails: f } }` destructuring patterns."""
         added_any = False
         for e_start, e_end in _split_top_level_args(inner_pattern, 0):
             seg = inner_pattern[e_start:e_end].strip()
             if not seg or seg.startswith("..."):
                 continue
-            # Find top-level `:` outside nested `{}`/`[]`/`()`
             colon_idx = -1
             p_d = b_d = c_d = 0
             for idx, ch in enumerate(seg):
@@ -1752,11 +2118,9 @@ def _scan_web_expected_failures(source: str, *, is_jsx: bool = True) -> tuple[li
                     colon_idx = idx
                     break
             if colon_idx >= 0:
-                prop_raw = seg[:colon_idx].strip()
-                if len(prop_raw) >= 2 and prop_raw[0] == prop_raw[-1] and prop_raw[0] in ("'", '"'):
-                    prop = prop_raw[1:-1]
-                else:
-                    prop = prop_raw
+                prop = _normalize_js_prop_key(seg[:colon_idx])
+                if prop is None:
+                    continue
                 rhs_pat = seg[colon_idx + 1 :].strip()
                 if rhs_pat.startswith("{"):
                     end_sub = _scan_balanced(rhs_pat, 0, "{", "}")
@@ -1788,6 +2152,24 @@ def _scan_web_expected_failures(source: str, *, is_jsx: bool = True) -> tuple[li
         for head_re in (_VAR_ASSIGN_HEAD_RE, _BARE_ASSIGN_HEAD_RE):
             for m_asg in head_re.finditer(stripped):
                 lhs_name = m_asg.group(1)
+                rhs_end = _scan_js_expr_end(stripped, m_asg.end())
+                rhs_s = stripped[m_asg.end() : rhs_end]
+                rhs_r = no_comments[m_asg.end() : rhs_end]
+                # Track `const fails = true` / `const opts = { fails: true }` bindings
+                if _normalize_js_bool_true(rhs_s, true_vars):
+                    if lhs_name not in true_vars:
+                        true_vars.add(lhs_name)
+                        changed = True
+                    continue
+                u_r, u_s = _unwrap_js_expr(rhs_r, rhs_s)
+                if (
+                    (u_s.startswith("{") and _options_object_has_fails_true(u_r, u_s, true_vars, fails_opts_vars))
+                    or u_s in fails_opts_vars
+                ):
+                    if lhs_name not in fails_opts_vars:
+                        fails_opts_vars.add(lhs_name)
+                        changed = True
+                    continue
                 is_ref, rhs_has_fails, _end_p = _eval_rhs_vitest_ref(m_asg.end())
                 if not is_ref:
                     continue
@@ -1805,10 +2187,15 @@ def _scan_web_expected_failures(source: str, *, is_jsx: bool = True) -> tuple[li
             if brace_end is None:
                 continue
             eq_pos = _skip_ws(stripped, brace_end)
-            # Optional TS type annotation `: ...` before `=`
+            # Optional TS type annotation `: ...` (permitting `=>`) before `=`
             if eq_pos < n and stripped[eq_pos] == ":":
                 eq_pos += 1
-                while eq_pos < n and stripped[eq_pos] not in ("=", ";", "\n"):
+                while eq_pos < n and stripped[eq_pos] not in (";", "\n"):
+                    if stripped[eq_pos : eq_pos + 2] == "=>":
+                        eq_pos += 2
+                        continue
+                    if stripped[eq_pos] == "=":
+                        break
                     eq_pos += 1
             if eq_pos >= n or stripped[eq_pos] != "=" or stripped[eq_pos : eq_pos + 2] in ("==", "=>"):
                 continue
@@ -1816,6 +2203,27 @@ def _scan_web_expected_failures(source: str, *, is_jsx: bool = True) -> tuple[li
             if not is_ref:
                 continue
             span = (m_des.start(), end_p)
+            if span not in destruct_spans:
+                destruct_spans.append(span)
+            inner_pat = no_comments[brace_open + 1 : brace_end - 1]
+            if _collect_destruct_pattern(inner_pat, rhs_has_fails):
+                changed = True
+        # Parenthesized bare destructuring: `({ fails: mf } = it)` / `({ ['fails']: mf } = it.concurrent)`
+        for m_pdes in _PAREN_DESTRUCT_RE.finditer(stripped):
+            brace_open = m_pdes.end() - 1
+            brace_end = _scan_balanced(stripped, brace_open, "{", "}")
+            if brace_end is None:
+                continue
+            eq_pos = _skip_ws(stripped, brace_end)
+            if eq_pos >= n or stripped[eq_pos] != "=" or stripped[eq_pos : eq_pos + 2] in ("==", "=>"):
+                continue
+            is_ref, rhs_has_fails, end_p = _eval_rhs_vitest_ref(eq_pos + 1)
+            if not is_ref:
+                continue
+            close_p = _skip_ws(stripped, end_p)
+            if close_p >= n or stripped[close_p] != ")":
+                continue
+            span = (m_pdes.start(), close_p + 1)
             if span not in destruct_spans:
                 destruct_spans.append(span)
             inner_pat = no_comments[brace_open + 1 : brace_end - 1]
@@ -1853,13 +2261,29 @@ def _scan_web_expected_failures(source: str, *, is_jsx: bool = True) -> tuple[li
                 continue
             break
 
-        pos, has_fails_mod, invoke_kind, valid_chain = _parse_vitest_chain(
-            stripped,
-            no_comments,
-            template_end_map,
-            pos,
-            initial_has_fails=(matched_name in direct_fails_names),
-        )
+        has_fails_mod = matched_name in direct_fails_names
+        invoke_kind = "direct"
+        valid_chain = True
+        while True:
+            pos, has_fails_mod, invoke_kind, valid_chain = _parse_vitest_chain(
+                stripped,
+                no_comments,
+                template_end_map,
+                pos,
+                initial_has_fails=has_fails_mod,
+                true_vars=true_vars,
+                fails_opts_vars=fails_opts_vars,
+            )
+            if not valid_chain or pos >= n:
+                break
+            # Unwrap enclosing grouping/comma parens around full callee: `(it.fails)(...)`, `(0, it.fails)(...)`
+            if invoke_kind == "direct" and stripped[pos] == ")":
+                lp = _find_matching_enclosing_group_lparen(stripped, pos)
+                if lp is not None and lp < m.start():
+                    pos = _skip_ws(stripped, pos + 1)
+                    continue
+            break
+
         if not valid_chain or pos >= n:
             continue
 
@@ -1872,14 +2296,30 @@ def _scan_web_expected_failures(source: str, *, is_jsx: bool = True) -> tuple[li
                 end_call = _scan_balanced(stripped, pos, "(", ")")
                 if end_call is None:
                     continue
-                if _call_args_have_fails_true(stripped, no_comments, pos, end_call, min_arg_idx=1):
+                if _call_args_have_fails_true(
+                    stripped,
+                    no_comments,
+                    pos,
+                    end_call,
+                    min_arg_idx=1,
+                    true_vars=true_vars,
+                    fails_opts_vars=fails_opts_vars,
+                ):
                     fails_lines.append(stripped.count("\n", 0, m.start()) + 1)
                     consumed_callee_end = pos
         elif invoke_kind == "call" and stripped[pos] == "(":
             end_call = _scan_balanced(stripped, pos, "(", ")")
             if end_call is None:
                 continue
-            if has_fails_mod or _call_args_have_fails_true(stripped, no_comments, pos, end_call, min_arg_idx=1):
+            if has_fails_mod or _call_args_have_fails_true(
+                stripped,
+                no_comments,
+                pos,
+                end_call,
+                min_arg_idx=1,
+                true_vars=true_vars,
+                fails_opts_vars=fails_opts_vars,
+            ):
                 fails_lines.append(stripped.count("\n", 0, m.start()) + 1)
                 consumed_callee_end = pos
         elif invoke_kind == "apply" and stripped[pos] == "(":
@@ -1893,7 +2333,12 @@ def _scan_web_expected_failures(source: str, *, is_jsx: bool = True) -> tuple[li
             arg_spans = _split_top_level_args(stripped[pos + 1 : end_call - 1], pos + 1)
             if len(arg_spans) >= 2:
                 a_start, a_end = arg_spans[1]
-                if _options_array_has_fails_true(no_comments[a_start:a_end], stripped[a_start:a_end]):
+                if _options_array_has_fails_true(
+                    no_comments[a_start:a_end],
+                    stripped[a_start:a_end],
+                    true_vars=true_vars,
+                    fails_opts_vars=fails_opts_vars,
+                ):
                     fails_lines.append(stripped.count("\n", 0, m.start()) + 1)
                     consumed_callee_end = pos
 
@@ -1926,7 +2371,14 @@ def _walk_safe_files(
                 continue
             if stat.S_ISDIR(st.st_mode):
                 if name in skip_dirs:
-                    continue
+                    if not (
+                        name in _BUILD_ARTIFACT_DIRS
+                        and (
+                            child_rel.startswith(_CODE_SOURCE_PREFIXES)
+                            or any(cur_rel == p[:-1] for p in _CODE_SOURCE_PREFIXES)
+                        )
+                    ):
+                        continue
                 if guard.is_founder_subtree(child_rel):
                     protected_skipped += 1
                     continue
@@ -1995,18 +2447,24 @@ def _is_xfail_call(expr: ast.AST, aliases: set[str], mod_aliases: set[str]) -> b
 
 
 def _setattr_expecting_failure_target(node: ast.AST) -> ast.AST | None:
-    """If `node` is `setattr(obj, '__unittest_expecting_failure__', truthy)`, return `obj`."""
+    """Detect `setattr(obj, '__unittest_expecting_failure__', truthy)` or `obj.__setattr__('__unittest_expecting_failure__', truthy)`."""
     if not isinstance(node, ast.Call):
         return None
-    is_setattr = (
+    # 3-arg form: `setattr(obj, '__unittest_expecting_failure__', val)` / `object.__setattr__(obj, ...)`
+    is_three_arg = (
         (isinstance(node.func, ast.Name) and node.func.id == "setattr")
-        or (isinstance(node.func, ast.Attribute) and node.func.attr == "setattr")
+        or (isinstance(node.func, ast.Attribute) and node.func.attr in ("setattr", "__setattr__"))
     )
-    if not is_setattr or len(node.args) != 3:
+    if is_three_arg and len(node.args) == 3:
+        if isinstance(node.args[1], ast.Constant) and node.args[1].value == "__unittest_expecting_failure__":
+            if _is_truthy_ast_expr(node.args[2]):
+                return node.args[0]
         return None
-    if isinstance(node.args[1], ast.Constant) and node.args[1].value == "__unittest_expecting_failure__":
-        if _is_truthy_ast_expr(node.args[2]):
-            return node.args[0]
+    # 2-arg bound-method form: `obj.__setattr__('__unittest_expecting_failure__', val)`
+    if isinstance(node.func, ast.Attribute) and node.func.attr == "__setattr__" and len(node.args) == 2:
+        if isinstance(node.args[0], ast.Constant) and node.args[0].value == "__unittest_expecting_failure__":
+            if _is_truthy_ast_expr(node.args[1]):
+                return node.func.value
     return None
 
 
@@ -2042,6 +2500,9 @@ def _scan_python_test_source(
 
     aliases, mod_aliases = _collect_expected_failure_aliases(tree)
     mod_stmts = list(_iter_scope_statements(tree.body))
+    covered_nodes: set[int] = set()
+    mod_xfail_def_nodes: dict[str, list[ast.AST]] = {}
+    cls_xfail_def_nodes: dict[tuple[str, str], list[ast.AST]] = {}
 
     def _record_mark(test_id: str, source_kind: str, condition: str = "") -> None:
         marks.setdefault(
@@ -2054,6 +2515,13 @@ def _scan_python_test_source(
             },
         )
 
+    def _mark_origin_covered(name: str, cls_name: str | None = None) -> None:
+        if cls_name is not None:
+            for orig in cls_xfail_def_nodes.get((cls_name, name), ()):
+                covered_nodes.add(id(orig))
+        for orig in mod_xfail_def_nodes.get(name, ()):
+            covered_nodes.add(id(orig))
+
     # Phase 1: Collect module-scope xfail-marked functions, classes, and attribute mutations.
     mod_xfail_funcs: set[str] = set()
     mod_attr_xfails: set[tuple[str, str]] = set()
@@ -2065,18 +2533,24 @@ def _scan_python_test_source(
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
             if any(_is_xfail_expr(d, aliases, mod_aliases) for d in stmt.decorator_list):
                 mod_xfail_funcs.add(stmt.name)
+                mod_xfail_def_nodes.setdefault(stmt.name, []).append(stmt)
         elif isinstance(stmt, ast.ClassDef):
             if any(_is_xfail_expr(d, aliases, mod_aliases) for d in stmt.decorator_list):
                 mod_xfail_funcs.add(stmt.name)
+                covered_nodes.add(id(stmt))
                 _record_mark(f"{module_label}.{stmt.name}.<class>", "class_decorator")
 
-    def _mark_dunder_target_module(target_obj: ast.AST) -> bool:
+    def _mark_dunder_target_module(target_obj: ast.AST, origin_node: ast.AST | None = None) -> bool:
         added = False
         if isinstance(target_obj, ast.Name):
             if target_obj.id not in mod_xfail_funcs:
                 mod_xfail_funcs.add(target_obj.id)
                 added = True
+            if origin_node is not None:
+                mod_xfail_def_nodes.setdefault(target_obj.id, []).append(origin_node)
             if target_obj.id in mod_defined_classes:
+                if origin_node is not None:
+                    covered_nodes.add(id(origin_node))
                 _record_mark(
                     f"{module_label}.{target_obj.id}.__unittest_expecting_failure__",
                     "expecting_failure_attr",
@@ -2086,7 +2560,11 @@ def _scan_python_test_source(
             if pair not in mod_attr_xfails:
                 mod_attr_xfails.add(pair)
                 added = True
+            if origin_node is not None:
+                cls_xfail_def_nodes.setdefault(pair, []).append(origin_node)
             if target_obj.attr.startswith(expected_failures.TEST_PREFIX):
+                if origin_node is not None:
+                    covered_nodes.add(id(origin_node))
                 _record_mark(
                     f"{module_label}.{target_obj.value.id}.{target_obj.attr}",
                     "expecting_failure_attr",
@@ -2098,13 +2576,12 @@ def _scan_python_test_source(
         changed = False
         for stmt in mod_stmts:
             for tgt, val in _iter_stmt_assign_pairs(stmt):
-                if (
-                    isinstance(tgt, ast.Attribute)
-                    and tgt.attr == "__unittest_expecting_failure__"
-                    and _is_truthy_ast_expr(val)
-                ):
-                    if _mark_dunder_target_module(tgt.value):
-                        changed = True
+                if isinstance(tgt, ast.Attribute) and tgt.attr == "__unittest_expecting_failure__":
+                    if _is_truthy_ast_expr(val):
+                        if _mark_dunder_target_module(tgt.value, tgt):
+                            changed = True
+                    else:
+                        covered_nodes.add(id(tgt))
                     continue
                 val_is_xfail = (
                     _is_xfail_call(val, aliases, mod_aliases)
@@ -2116,11 +2593,15 @@ def _scan_python_test_source(
                     )
                 )
                 if _is_xfail_call(val, aliases, mod_aliases) and val.args:
-                    if _mark_dunder_target_module(val.args[0]):
+                    if _mark_dunder_target_module(val.args[0], val):
                         changed = True
                 if val_is_xfail:
                     if isinstance(tgt, ast.Name) and tgt.id not in mod_xfail_funcs:
                         mod_xfail_funcs.add(tgt.id)
+                        if _is_xfail_call(val, aliases, mod_aliases):
+                            mod_xfail_def_nodes.setdefault(tgt.id, []).append(val)
+                        elif isinstance(val, ast.Name):
+                            mod_xfail_def_nodes.setdefault(tgt.id, []).extend(mod_xfail_def_nodes.get(val.id, ()))
                         changed = True
                     elif isinstance(tgt, ast.Attribute) and isinstance(tgt.value, ast.Name):
                         pair = (tgt.value.id, tgt.attr)
@@ -2128,6 +2609,12 @@ def _scan_python_test_source(
                             mod_attr_xfails.add(pair)
                             changed = True
                         if tgt.attr.startswith(expected_failures.TEST_PREFIX):
+                            if _is_xfail_call(val, aliases, mod_aliases):
+                                covered_nodes.add(id(val))
+                            elif isinstance(val, ast.Name):
+                                _mark_origin_covered(val.id)
+                            elif isinstance(val, ast.Attribute) and isinstance(val.value, ast.Name):
+                                _mark_origin_covered(val.attr, val.value.id)
                             _record_mark(
                                 f"{module_label}.{tgt.value.id}.{tgt.attr}",
                                 "functional_wrap",
@@ -2135,10 +2622,10 @@ def _scan_python_test_source(
             if isinstance(stmt, ast.Expr):
                 dunder_tgt = _setattr_expecting_failure_target(stmt.value)
                 if dunder_tgt is not None:
-                    if _mark_dunder_target_module(dunder_tgt):
+                    if _mark_dunder_target_module(dunder_tgt, stmt.value):
                         changed = True
                 elif _is_xfail_call(stmt.value, aliases, mod_aliases) and stmt.value.args:
-                    if _mark_dunder_target_module(stmt.value.args[0]):
+                    if _mark_dunder_target_module(stmt.value.args[0], stmt.value):
                         changed = True
                 else:
                     bind = _setattr_bind_triple(stmt.value)
@@ -2159,6 +2646,10 @@ def _scan_python_test_source(
                                 mod_attr_xfails.add(pair)
                                 changed = True
                             if b_attr.startswith(expected_failures.TEST_PREFIX):
+                                if _is_xfail_call(b_val, aliases, mod_aliases):
+                                    covered_nodes.add(id(b_val))
+                                elif isinstance(b_val, ast.Name):
+                                    _mark_origin_covered(b_val.id)
                                 _record_mark(f"{module_label}.{b_obj.id}.{b_attr}", "functional_wrap")
 
     # Phase 2: Walk each class (recursively for nested classes), propagating outer & class-local xfails.
@@ -2168,6 +2659,7 @@ def _scan_python_test_source(
         cls_stmts = list(_iter_scope_statements(cls.body))
 
         if any(_is_xfail_expr(d, class_aliases, mod_aliases) for d in cls.decorator_list):
+            covered_nodes.add(id(cls))
             _record_mark(f"{module_label}.{qual_cls}.<class>", "class_decorator")
 
         # Collect local expectedFailure aliases defined directly in this class scope.
@@ -2183,6 +2675,7 @@ def _scan_python_test_source(
 
         class_xfail_funcs: set[str] = set(outer_xfail_funcs)
         local_bound_names: set[str] = set()
+        local_origin_nodes: dict[str, list[ast.AST]] = {}
         for cname, aname in mod_attr_xfails:
             if cname == cls.name:
                 class_xfail_funcs.add(aname)
@@ -2198,20 +2691,21 @@ def _scan_python_test_source(
                 has_dec = any(_is_xfail_expr(d, class_aliases, mod_aliases) for d in stmt.decorator_list)
                 if has_dec:
                     class_xfail_funcs.add(stmt.name)
+                    local_origin_nodes.setdefault(stmt.name, []).append(stmt)
+                    cls_xfail_def_nodes.setdefault((cls.name, stmt.name), []).append(stmt)
                 # Detect `self.__unittest_expecting_failure__ = True` or `setattr(self, ..., True)` inside method body.
                 method_sets_dunder = False
                 for sub in ast.walk(stmt):
                     if isinstance(sub, (ast.Assign, ast.AnnAssign)):
                         for sub_tgt, sub_val in _iter_stmt_assign_pairs(sub):
-                            if (
-                                isinstance(sub_tgt, ast.Attribute)
-                                and sub_tgt.attr == "__unittest_expecting_failure__"
-                                and _is_truthy_ast_expr(sub_val)
-                            ):
-                                method_sets_dunder = True
+                            if isinstance(sub_tgt, ast.Attribute) and sub_tgt.attr == "__unittest_expecting_failure__":
+                                if _is_truthy_ast_expr(sub_val):
+                                    method_sets_dunder = True
+                                covered_nodes.add(id(sub_tgt))
                     elif isinstance(sub, ast.Expr):
                         if _setattr_expecting_failure_target(sub.value) is not None:
                             method_sets_dunder = True
+                            covered_nodes.add(id(sub.value))
                 if method_sets_dunder:
                     class_xfail_funcs.add(stmt.name)
                     if not stmt.name.startswith(expected_failures.TEST_PREFIX):
@@ -2221,6 +2715,7 @@ def _scan_python_test_source(
                     continue
                 test_id = f"{module_label}.{qual_cls}.{stmt.name}"
                 if has_dec:
+                    covered_nodes.add(id(stmt))
                     marks[test_id] = {
                         "file": display_rel,
                         "test_id": test_id,
@@ -2251,23 +2746,21 @@ def _scan_python_test_source(
             cls_changed = False
             for stmt in cls_stmts:
                 for tgt, val in _iter_stmt_assign_pairs(stmt):
-                    if (
-                        isinstance(tgt, ast.Name)
-                        and tgt.id == "__unittest_expecting_failure__"
-                        and _is_truthy_ast_expr(val)
-                    ):
-                        _record_mark(
-                            f"{module_label}.{qual_cls}.__unittest_expecting_failure__",
-                            "expecting_failure_attr",
-                        )
+                    if isinstance(tgt, ast.Name) and tgt.id == "__unittest_expecting_failure__":
+                        covered_nodes.add(id(tgt))
+                        if _is_truthy_ast_expr(val):
+                            _record_mark(
+                                f"{module_label}.{qual_cls}.__unittest_expecting_failure__",
+                                "expecting_failure_attr",
+                            )
                         continue
-                    if (
-                        isinstance(tgt, ast.Attribute)
-                        and tgt.attr == "__unittest_expecting_failure__"
-                        and _is_truthy_ast_expr(val)
-                    ):
+                    if isinstance(tgt, ast.Attribute) and tgt.attr == "__unittest_expecting_failure__":
+                        if not _is_truthy_ast_expr(val):
+                            covered_nodes.add(id(tgt))
+                            continue
                         if isinstance(tgt.value, ast.Name):
                             local_bound_names.add(tgt.value.id)
+                            local_origin_nodes.setdefault(tgt.value.id, []).append(tgt)
                             if tgt.value.id not in class_xfail_funcs:
                                 class_xfail_funcs.add(tgt.value.id)
                                 cls_changed = True
@@ -2275,11 +2768,14 @@ def _scan_python_test_source(
                     if isinstance(tgt, ast.Name):
                         local_bound_names.add(tgt.id)
                     if _is_xfail_call(val, class_aliases, mod_aliases):
-                        if isinstance(tgt, ast.Name) and tgt.id not in class_xfail_funcs:
-                            class_xfail_funcs.add(tgt.id)
-                            cls_changed = True
+                        if isinstance(tgt, ast.Name):
+                            local_origin_nodes.setdefault(tgt.id, []).append(val)
+                            if tgt.id not in class_xfail_funcs:
+                                class_xfail_funcs.add(tgt.id)
+                                cls_changed = True
                         if val.args and isinstance(val.args[0], ast.Name):
                             local_bound_names.add(val.args[0].id)
+                            local_origin_nodes.setdefault(val.args[0].id, []).append(val)
                             if val.args[0].id not in class_xfail_funcs:
                                 class_xfail_funcs.add(val.args[0].id)
                                 cls_changed = True
@@ -2292,13 +2788,22 @@ def _scan_python_test_source(
                             and (val.value.id, val.attr) in mod_attr_xfails
                         )
                     )
-                    if val_is_xfail and isinstance(tgt, ast.Name) and tgt.id not in class_xfail_funcs:
-                        class_xfail_funcs.add(tgt.id)
-                        cls_changed = True
+                    if val_is_xfail and isinstance(tgt, ast.Name):
+                        if isinstance(val, ast.Name):
+                            local_origin_nodes.setdefault(tgt.id, []).extend(local_origin_nodes.get(val.id, ()))
+                            local_origin_nodes.setdefault(tgt.id, []).extend(mod_xfail_def_nodes.get(val.id, ()))
+                        elif isinstance(val, ast.Attribute) and isinstance(val.value, ast.Name):
+                            local_origin_nodes.setdefault(tgt.id, []).extend(
+                                cls_xfail_def_nodes.get((val.value.id, val.attr), ())
+                            )
+                        if tgt.id not in class_xfail_funcs:
+                            class_xfail_funcs.add(tgt.id)
+                            cls_changed = True
                 if isinstance(stmt, ast.Expr):
                     dunder_tgt = _setattr_expecting_failure_target(stmt.value)
                     if dunder_tgt is not None and isinstance(dunder_tgt, ast.Name):
                         local_bound_names.add(dunder_tgt.id)
+                        local_origin_nodes.setdefault(dunder_tgt.id, []).append(stmt.value)
                         if dunder_tgt.id not in class_xfail_funcs:
                             class_xfail_funcs.add(dunder_tgt.id)
                             cls_changed = True
@@ -2306,6 +2811,7 @@ def _scan_python_test_source(
                         arg0 = stmt.value.args[0]
                         if isinstance(arg0, ast.Name):
                             local_bound_names.add(arg0.id)
+                            local_origin_nodes.setdefault(arg0.id, []).append(stmt.value)
                             if arg0.id not in class_xfail_funcs:
                                 class_xfail_funcs.add(arg0.id)
                                 cls_changed = True
@@ -2313,6 +2819,9 @@ def _scan_python_test_source(
         for nm in sorted(class_xfail_funcs & local_bound_names):
             mod_attr_xfails.add((cls.name, nm))
             if nm.startswith(expected_failures.TEST_PREFIX):
+                for orig in local_origin_nodes.get(nm, ()):
+                    covered_nodes.add(id(orig))
+                _mark_origin_covered(nm, cls.name)
                 _record_mark(f"{module_label}.{qual_cls}.{nm}", "functional_wrap")
 
     for stmt in mod_stmts:
@@ -2344,6 +2853,10 @@ def _scan_python_test_source(
                         mod_attr_xfails.add(pair)
                         post_changed = True
                     if tgt.attr.startswith(expected_failures.TEST_PREFIX):
+                        if isinstance(val, ast.Name):
+                            _mark_origin_covered(val.id)
+                        elif isinstance(val, ast.Attribute) and isinstance(val.value, ast.Name):
+                            _mark_origin_covered(val.attr, val.value.id)
                         _record_mark(f"{module_label}.{tgt.value.id}.{tgt.attr}", "functional_wrap")
             if isinstance(stmt, ast.Expr):
                 bind = _setattr_bind_triple(stmt.value)
@@ -2363,7 +2876,87 @@ def _scan_python_test_source(
                             mod_attr_xfails.add(pair)
                             post_changed = True
                         if b_attr.startswith(expected_failures.TEST_PREFIX):
+                            if isinstance(b_val, ast.Name):
+                                _mark_origin_covered(b_val.id)
+                            elif isinstance(b_val, ast.Attribute) and isinstance(b_val.value, ast.Name):
+                                _mark_origin_covered(b_val.attr, b_val.value.id)
                             _record_mark(f"{module_label}.{b_obj.id}.{b_attr}", "functional_wrap")
+
+    # Phase 4: Fail-closed `ast.walk(tree)` pass catching ANY remaining xfail construct anywhere
+    #          in the AST (cross-file decorated helpers, nested-def factories, load_tests wraps,
+    #          starred-unpack/expression calls, __dict__['__unittest_expecting_failure__'] writes,
+    #          and expression-embedded setattr/__setattr__ calls).
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            if id(node) not in covered_nodes and any(
+                _is_xfail_expr(d, aliases, mod_aliases) for d in node.decorator_list
+            ):
+                covered_nodes.add(id(node))
+                _record_mark(
+                    f"{module_label}.<ast>:{getattr(node, 'lineno', 0)}:{node.name}",
+                    "ast_decorator",
+                )
+        elif isinstance(node, ast.Call):
+            if id(node) in covered_nodes:
+                continue
+            if _is_xfail_expr(node.func, aliases, mod_aliases):
+                covered_nodes.add(id(node))
+                _record_mark(
+                    f"{module_label}.<ast>:{getattr(node, 'lineno', 0)}:xfail_call",
+                    "ast_call",
+                )
+            elif _setattr_expecting_failure_target(node) is not None:
+                covered_nodes.add(id(node))
+                _record_mark(
+                    f"{module_label}.<ast>:{getattr(node, 'lineno', 0)}:setattr_expecting_failure",
+                    "expecting_failure_attr",
+                )
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            for tgt, val in _iter_stmt_assign_pairs(node):
+                if id(tgt) in covered_nodes:
+                    continue
+                is_dunder_store = (
+                    (isinstance(tgt, ast.Attribute) and tgt.attr == "__unittest_expecting_failure__")
+                    or (
+                        isinstance(tgt, ast.Subscript)
+                        and isinstance(tgt.slice, ast.Constant)
+                        and tgt.slice.value == "__unittest_expecting_failure__"
+                    )
+                )
+                if is_dunder_store:
+                    covered_nodes.add(id(tgt))
+                    if _is_truthy_ast_expr(val):
+                        _record_mark(
+                            f"{module_label}.<ast>:{getattr(tgt, 'lineno', 0)}:expecting_failure_write",
+                            "expecting_failure_attr",
+                        )
+
+    # Catch any remaining Store to `__unittest_expecting_failure__` outside Assign/AnnAssign
+    # (e.g., `for obj.__unittest_expecting_failure__ in ...`, AugAssign, starred target).
+    for node in ast.walk(tree):
+        if id(node) in covered_nodes:
+            continue
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.ctx, ast.Store)
+            and node.attr == "__unittest_expecting_failure__"
+        ):
+            covered_nodes.add(id(node))
+            _record_mark(
+                f"{module_label}.<ast>:{getattr(node, 'lineno', 0)}:expecting_failure_store",
+                "expecting_failure_attr",
+            )
+        elif (
+            isinstance(node, ast.Subscript)
+            and isinstance(node.ctx, ast.Store)
+            and isinstance(node.slice, ast.Constant)
+            and node.slice.value == "__unittest_expecting_failure__"
+        ):
+            covered_nodes.add(id(node))
+            _record_mark(
+                f"{module_label}.<ast>:{getattr(node, 'lineno', 0)}:expecting_failure_subscript_store",
+                "expecting_failure_attr",
+            )
 
     return marks, malformed
 
@@ -2634,6 +3227,73 @@ def _pg_normalize_ident(raw_col: str) -> str:
     return c.lower()
 
 
+def _pg_scan_balanced_parens(text: str, pos: int) -> int | None:
+    """Scan balanced `(...)` in PostgreSQL SQL, ignoring parentheses inside double-quoted identifiers."""
+    if pos >= len(text) or text[pos] != "(":
+        return None
+    depth = 0
+    in_quote = False
+    i = pos
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if in_quote:
+            if ch == '"':
+                if i + 1 < n and text[i + 1] == '"':
+                    i += 2
+                    continue
+                in_quote = False
+            i += 1
+            continue
+        if ch == '"':
+            in_quote = True
+            i += 1
+            continue
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return None
+
+
+def _pg_split_ident_list(raw_list: str) -> list[str]:
+    """Split a PostgreSQL identifier list on commas outside double-quoted identifiers (`""` escapes)."""
+    parts: list[str] = []
+    cur: list[str] = []
+    in_quote = False
+    i = 0
+    n = len(raw_list)
+    while i < n:
+        ch = raw_list[i]
+        if in_quote:
+            cur.append(ch)
+            if ch == '"':
+                if i + 1 < n and raw_list[i + 1] == '"':
+                    cur.append('"')
+                    i += 2
+                    continue
+                in_quote = False
+            i += 1
+            continue
+        if ch == '"':
+            in_quote = True
+            cur.append(ch)
+            i += 1
+            continue
+        if ch == ",":
+            parts.append("".join(cur))
+            cur = []
+            i += 1
+            continue
+        cur.append(ch)
+        i += 1
+    parts.append("".join(cur))
+    return parts
+
+
 def _sql_has_migration_self_record(sql: str, version: str) -> bool:
     """Verify an actual top-level INSERT INTO spine.schema_migrations targeting the `version` column."""
     for code_only, literals in _pg_split_top_level_statements(sql):
@@ -2648,12 +3308,12 @@ def _sql_has_migration_self_record(sql: str, version: str) -> bool:
         rest = m_ins.group("rest")
         version_idx = 0
         if rest.startswith("("):
-            col_end = _scan_balanced(rest, 0, "(", ")")
+            col_end = _pg_scan_balanced_parens(rest, 0)
             if col_end is None:
                 continue
             cols = [
                 _pg_normalize_ident(c)
-                for c in rest[1 : col_end - 1].split(",")
+                for c in _pg_split_ident_list(rest[1 : col_end - 1])
             ]
             if "version" not in cols:
                 continue
@@ -3295,8 +3955,47 @@ def _lex_hcl_strip_comments_strings_heredocs(
             c = text[j]
             nxt_c = text[j + 1] if j + 1 < n else ""
             if c == "\\" and j + 1 < n:
-                buf.append(nxt_c)
-                j += 2
+                esc = nxt_c
+                if esc == "n":
+                    buf.append("\n")
+                    j += 2
+                elif esc == "r":
+                    buf.append("\r")
+                    j += 2
+                elif esc == "t":
+                    buf.append("\t")
+                    j += 2
+                elif esc in ('"', "\\"):
+                    buf.append(esc)
+                    j += 2
+                elif esc == "u":
+                    hex_digits = text[j + 2 : j + 6]
+                    if len(hex_digits) == 4 and all(h in "0123456789abcdefABCDEF" for h in hex_digits):
+                        cp = int(hex_digits, 16)
+                        if 0xD800 <= cp <= 0xDFFF:
+                            has_lex_error = True
+                        else:
+                            buf.append(chr(cp))
+                        j += 6
+                    else:
+                        has_lex_error = True
+                        j += 2
+                elif esc == "U":
+                    hex_digits = text[j + 2 : j + 10]
+                    if len(hex_digits) == 8 and all(h in "0123456789abcdefABCDEF" for h in hex_digits):
+                        cp = int(hex_digits, 16)
+                        if cp > 0x10FFFF or (0xD800 <= cp <= 0xDFFF):
+                            has_lex_error = True
+                        else:
+                            buf.append(chr(cp))
+                        j += 10
+                    else:
+                        has_lex_error = True
+                        j += 2
+                else:
+                    has_lex_error = True
+                    buf.append(esc)
+                    j += 2
                 continue
             if c == "\n":
                 # Raw newline outside `${...}` / `%{...}` is invalid in HCL2 quoted strings.
