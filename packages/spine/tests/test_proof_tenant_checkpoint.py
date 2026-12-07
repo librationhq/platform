@@ -706,6 +706,7 @@ class TenantCheckpointRules(unittest.TestCase):
         served with its seq_from one past the first seq, and a row ending
         below the first seq."""
         import random
+        from unittest.mock import patch
         from packages.spine.store.anchor import (
             _signed_rows_still_match, tenant_root)
         from packages.spine.store.merkle import leaf_hash, merkle_root
@@ -721,7 +722,7 @@ class TenantCheckpointRules(unittest.TestCase):
                 self.sql = sql
 
             def fetchall(self):
-                return list(self.served)
+                return [(k, f, t, r, "AAAA") for k, f, t, r in self.served]
 
         refused = "the chain no longer matches checkpoint {} over seq {}..{}, "
         for seed in range(6):
@@ -748,7 +749,10 @@ class TenantCheckpointRules(unittest.TestCase):
                     f"{len(honest)} honest rows, {len(honest)} altered, "
                     f"{len(odd)} misplaced")
             print(f"\nW27 — {said}", file=sys.stderr)
-            with self.subTest(seed=seed):
+            with self.subTest(seed=seed), patch(
+                "packages.spine.store.anchor._verify_checkpoint_token",
+                return_value=None,
+            ):
                 self.assertIsNone(_signed_rows_still_match(
                     Cur(honest), "t", chain), said)
                 for i, (k, f, t, r) in enumerate(honest):
@@ -1198,14 +1202,18 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
                          newest))
             cur.execute("ALTER TABLE spine.checkpoints "
                         "ENABLE ALWAYS TRIGGER checkpoints_insert_only")
-        out = worker.beat(self.conn, tenant_id=T_STRAY, sign=self.sign,
-                          trusted_ca_pem=self.ca)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                        (T_STRAY,))
+        # Drive `_terminal` directly so `#2306`'s chain-organ healing of an
+        # unverified head row does not mask `newest` before `_terminal` runs.
+        term = worker._terminal(self.conn, tenant_id=T_STRAY, sign=self.sign,
+                                trusted_ca_pem=self.ca)
         stray = (f"unverified: checkpoint {newest} [timestamp] over the "
                  f"tenant chain through seq {seq_to}")
-        self.assertEqual(out["errors"], {}, out)
-        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0,
-                                           "held": [],
-                                           "unverified": [stray]})
+        self.assertEqual(term, {"resolved": 1, "returned": 0,
+                                "held": [],
+                                "unverified": [stray]})
         self.assertEqual(self._base(T_STRAY, card), "resolved")
 
     def test_W10_the_console_route_serves_a_bundle_both_verifiers_pass(self):
@@ -1672,16 +1680,16 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
                               text, said)
 
     def test_W29_a_row_INSERTED_at_a_still_head_defers_the_refusal(self):
-        """F19: a bystander card, a card at the gate and a page, each folded
-        and signed on its own beat; the page rewritten at rest; then ONE row
-        INSERTed with no trigger disabled, from the first seq to the head,
-        over the rewritten chain's tenant root, carrying the token of the
-        newest genuine tenant row. Beat A (the signer and the pinned CA,
-        nothing staged): the head is under that row, so no row is owed and
-        none is signed, `errors` is `{}`, and the card holds at
-        `coverage`. Then an honest page and beat B: the head moved, a row
-        is owed, and the refusal names the genuine row; none is signed and
-        the card still holds."""
+        """F19 (upgraded by #2306): a bystander card, a card at the gate and
+        a page, each folded and signed on its own beat; the page rewritten at
+        rest; then ONE row INSERTed with no trigger disabled, from the first
+        seq to the head, over the rewritten chain's tenant root, carrying the
+        token of the newest genuine tenant row. Under #2306, `checkpoint_tenant`
+        requires a verified `tsa1_ref` over `checkpoint_digest(root, seq_from,
+        seq_to)` at the head, so Beat A refuses immediately naming the genuine
+        row (no longer deferring until Beat B), signs nothing, and holds the
+        card at `coverage`. Beat B after an honest page still refuses naming
+        the genuine row, signs nothing, and holds the card."""
         from packages.spine import worker
         from packages.spine.store.anchor import tenant_root
         t, card = T_W29, None
@@ -1730,13 +1738,20 @@ class TheDocumentedFlowsCarryACardFreeEvent(unittest.TestCase):
         print(f"\nW29 — {said}", file=sys.stderr)
         (_a, a_before, a_after, a_errors, a_term), \
             (_b, b_before, b_after, b_errors, b_term) = seen
-        # beat A: nothing owed, so nothing checked and nothing signed
-        self.assertEqual(a_errors, {}, said)
+        # beat A (#2306): the inserted head row carries a token that does NOT
+        # verify over the rewritten root, so it no longer suppresses the check:
+        # beat A refuses immediately naming `genuine`, signs nothing, and holds.
+        self.assertEqual(set(a_errors), {"chain"}, said)
+        self.assertIn(REFUSED, a_errors["chain"], said)
+        self.assertIn(f"checkpoint {genuine[0]} over seq {genuine[1]}.."
+                      f"{genuine[2]}, a row already signed",
+                      a_errors["chain"], said)
+        self.assertNotIn(inserted, a_errors["chain"], said)
         self.assertEqual(a_after, a_before, said)
         self.assertEqual(a_term["resolved"], 0, said)
         self.assertEqual([(h["card_id"], h["layer"]) for h in a_term["held"]],
                          [(card, "coverage")], said)
-        # beat B: the head moved, so a row is owed and the check refuses
+        # beat B: the head moved, so a row is owed and the check still refuses
         self.assertEqual(set(b_errors), {"chain"}, said)
         self.assertIn(REFUSED, b_errors["chain"], said)
         self.assertIn(f"checkpoint {genuine[0]} over seq {genuine[1]}.."
