@@ -819,7 +819,7 @@ class ResolvePeople2285LivePg18Test(unittest.TestCase):
                 "SELECT payload FROM spine.event_staging "
                 "WHERE tenant_id = %s AND card_id = %s "
                 "  AND literal = 'impact.assessed' "
-                "ORDER BY staged_at DESC LIMIT 1",
+                "ORDER BY created_at DESC LIMIT 1",
                 (t1, card_t1),
             )
             payload = cur.fetchone()[0]
