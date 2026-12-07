@@ -66,6 +66,9 @@ COLUMNS = {
     "payload": "SCRUBBED to {'source_channel': <lawful channel>} or {}",
     "source_channel": "kept: GENERATED from the scrubbed payload; the door "
                       "it came through, the same word spine.reports keeps",
+    "contested_report_id": "SCRUBBED to NULL: GENERATED from payload's "
+                           "contested report_id (#841); NULL once payload "
+                           "is scrubbed",
     "priority": "kept: the lane the law sorted it in (ruling 172 keeps it "
                 "until removal)",
     "enqueued_at": "kept: when the queue received it (the report's own "
@@ -290,6 +293,7 @@ class OverflowMarkAndScrubTest(_Fixture):
         self.assertIsNotNone(row["drained_at"], "the row is not marked")
         self.assertEqual(row["payload"], {"source_channel": "member_web"})
         self.assertEqual(row["source_channel"], "member_web")
+        self.assertIsNone(row["contested_report_id"])
         self.assertEqual(row["priority"], "normal")
         self.assertIsNone(row["not_before"])
         self.assertEqual(row["tenant_id"], T)
@@ -1207,6 +1211,7 @@ class QueuedContestTest(_Fixture):
         row = self._row(oid)
         self.assertIsNotNone(row["drained_at"])
         self.assertEqual(row["payload"], {"source_channel": "member_web"})
+        self.assertIsNone(row["contested_report_id"])
         text = json.dumps(row)
         for hers in (tag, contact, "2026-07-30", "evening", "appeal"):
             self.assertNotIn(hers, text, "the done row still holds it")
