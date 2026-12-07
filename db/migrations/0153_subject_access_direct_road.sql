@@ -55,6 +55,9 @@ CREATE TABLE spine.subject_access_direct_fulfillments (
         (trigger_kind = 'institutional_deadline_elapsed') = (deadline_minutes IS NOT NULL)
         AND (deadline_minutes IS NULL
              OR (deadline_minutes >= 1 AND deadline_minutes <= 525600))),
+    CONSTRAINT subject_access_deadline_elapsed_bound CHECK (
+        trigger_kind <> 'institutional_deadline_elapsed'
+        OR fulfilled_at >= requested_at + (deadline_minutes * interval '1 minute')),
     CONSTRAINT subject_access_direct_causal_time CHECK (
         fulfilled_at >= requested_at),
     CONSTRAINT subject_access_direct_instants_in_range CHECK (

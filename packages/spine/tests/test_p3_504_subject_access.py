@@ -302,6 +302,10 @@ class CanonicalIdentityTests(unittest.TestCase):
             ("variation_sel", "\ufe0f"),
             ("soft_hyphen", "\u00ad"),
             ("nbsp", "\u00a0"),
+            ("cgj_mn", "\u034f"),
+            ("khmer_aq_mn", "\u17b4"),
+            ("khmer_aa_mn", "\u17b5"),
+            ("musical_null_mn", "\U0001d159"),
         ]
         for label, ch in hostile_chars:
             with self.subTest(label=label):
@@ -309,6 +313,8 @@ class CanonicalIdentityTests(unittest.TestCase):
                     sa.canonical_identity(f"alice{ch}@example.edu")
                 with self.assertRaises(sa.InvalidIdentityError):
                     sa.canonical_identity(f"member{ch}alice")
+                with self.assertRaises(sa.InvalidIdentityError):
+                    sa.RequesterIdentity.from_values(handles=(f"anonymous{ch}",))
 
     def test_rejects_empty_and_anonymous_requester_identity(self):
         with self.assertRaises(sa.InvalidIdentityError):
@@ -352,11 +358,13 @@ class ThirdPartyRedactionTests(unittest.TestCase):
         self.assertEqual(len(redacted["appeals"]), 1)
         self.assertEqual(redacted["appeals"][0]["appeal_id"], "00000000-0000-4000-8000-00000000e001")
 
-        # Timeline keeps proof chain seq/hash, redacts third-party actor/PII
+        # Timeline keeps proof chain seq/hash, strips third-party member-act payload/metadata
         self.assertEqual([e["seq"] for e in redacted["timeline"]], [11, 12, 14])
         ev12 = redacted["timeline"][1]
         self.assertEqual(ev12["actor_ref"], sa.REDACTION_MARKER)
-        self.assertEqual(ev12["payload"]["reporter_ref"], sa.REDACTION_MARKER)
+        self.assertEqual(ev12["payload"], {})
+        self.assertNotIn("recorded_at", ev12)
+        self.assertTrue(ev12["third_party_event_redacted"])
 
         # Zero third-party secrets/identifiers survive anywhere in serialized output
         serialized = json.dumps(redacted, sort_keys=True)
@@ -507,6 +515,282 @@ class ThirdPartyRedactionTests(unittest.TestCase):
         with self.assertRaises(sa.RedactionVerificationError):
             sa.verify_bundle_clean(tampered, requester=requester)
 
+    def test_cure_p0_3a_invisible_chars_and_unicode_digits_redacted_cleanly(self):
+        requester = _alice_identity()
+        smuggled_cases = [
+            ("zwsp_e164", "+1201" + "\u200b" + "555" + "\u200b" + "0188"),
+            ("zwsp_local", "555" + "\u200b" + "-0188"),
+            ("shy_local", "555" + "\u00ad" + "0188"),
+            ("zwsp_obf_email", "bob [a" + "\u200b" + "t] example [dot] edu"),
+            ("zwsp_email", "bob" + "\u200b" + "@" + "example.edu"),
+            ("arabic_local_dash", "\u0665\u0665\u0665-\u0660\u0661\u0668\u0668"),
+            ("arabic_local_bare", "\u0665\u0665\u0665\u0660\u0661\u0668\u0668"),
+            ("khmer_in_email", "bob\u17b4@example.edu"),
+        ]
+        for label, payload in smuggled_cases:
+            with self.subTest(case=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "content_text": f"Saw witness {payload} by door.",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                text = out["reports"][0]["content_text"]
+                self.assertIn(sa.REDACTION_MARKER, text)
+                self.assertNotIn("0188", text)
+                self.assertNotIn("bob", text.lower())
+                self.assertNotIn("\u0668", text)
+
+    def test_cure_p0_3b_widened_obfuscated_emails_uris_and_phone_separators(self):
+        requester = _alice_identity()
+        variants = [
+            ("brace_at_email", "bob {at} example {dot} edu"),
+            ("angle_at_email", "bob <at> example <dot> edu"),
+            ("spaced_at_email", "bob @ example . edu"),
+            ("tel_space_uri", "tel: " + BOB_PHONE),
+            ("sms_space_uri", "sms: " + BOB_PHONE),
+            ("mailto_space_uri", "mailto: " + BOB_EMAIL),
+            ("tel_with_ext", "tel:" + BOB_PHONE + ";ext=42"),
+            ("underscore_phone", "_".join(("201", "555", "0188"))),
+            ("colon_phone", ":".join(("201", "555", "0188"))),
+            ("slash_local_phone", "/".join(("555", "0188"))),
+            ("slash_dash_phone", "201/" + "555" + "-0188"),
+            ("pct_dashed_phone", "%2B1-" + "201-" + "555" + "-0188"),
+            ("unsep_00_uk", "".join(("00", "44", "20", "7946", "0188"))),
+            ("unsep_00_us", "".join(("00", "1", "201", "555", "0188"))),
+            ("plus_cc_single_uk", "+" + "44-" + "0207" + "9460188"),
+            ("plus_cc_single_in", "+" + "91-" + "0987" + "654321"),
+        ]
+        for label, token in variants:
+            with self.subTest(variant=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "content_text": f"Reached via {token} yesterday.",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                text = out["reports"][0]["content_text"]
+                self.assertIn(sa.REDACTION_MARKER, text)
+                self.assertNotIn("0188", text)
+                self.assertNotIn("654321", text)
+                self.assertNotIn("bob", text.lower())
+                self.assertNotIn("tel:", text.lower())
+                self.assertNotIn("sms:", text.lower())
+                self.assertNotIn("mailto:", text.lower())
+
+    def test_cure_p0_3c_tuple_traversed_and_non_json_containers_rejected(self):
+        requester = _alice_identity()
+        raw = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": ALICE_EMAIL,
+                "content_text": "Status check.",
+                "provenance": (BOB_EMAIL, BOB_PHONE),
+            }],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out = sa.redact_subject_access_bundle(raw, requester=requester)
+        prov = out["reports"][0]["provenance"]
+        self.assertIsInstance(prov, list)
+        self.assertEqual(prov, [sa.REDACTION_MARKER, sa.REDACTION_MARKER])
+
+        # Direct verifier call MUST fail closed on non-JSON containers (tuple/set/object)
+        for bad_container in (("clean",), {"clean"}, b"clean", object()):
+            with self.subTest(bad=type(bad_container).__name__):
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["provenance"] = bad_container
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
+    def test_cure_p0_3d_whole_token_requester_boundary_blocks_substring_smuggling(self):
+        requester = _alice_identity()
+        smuggled_tokens = [
+            ("non_ascii_prefix_email", "\u00e9" + ALICE_EMAIL),
+            ("bang_suffix_email", ALICE_EMAIL + "!extra"),
+            ("slash_suffix_email", ALICE_EMAIL + "/secret"),
+            ("colon_prefix_email", "other:" + ALICE_EMAIL),
+            ("tel_with_ext_on_own", "tel:" + ALICE_PHONE + ";ext=99"),
+            ("other_area_code_same_last7", "-".join(("999", "555", "0141"))),
+            ("intl_prefix_same_last7", "+" + "44 20 " + "555" + " 0141"),
+            ("intl_00_extra_digit", "00 1 " + "201 " + "555 " + "0141 9"),
+            ("handle_with_suffix", "@" + ALICE_HANDLE + "!spoof"),
+        ]
+        for label, bad_tok in smuggled_tokens:
+            with self.subTest(case=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "content_text": f"Ref {bad_tok} noted.",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                text = out["reports"][0]["content_text"]
+                self.assertIn(sa.REDACTION_MARKER, text)
+                self.assertNotIn(bad_tok, text)
+
+                # And post-verifier must ALSO refuse if any of these survived unredacted
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = f"Ref {bad_tok} noted."
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
+    def test_cure_p0_4_shared_card_timeline_strips_third_party_member_and_delivery_payloads(self):
+        requester = _alice_identity()
+        raw = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": ALICE_EMAIL,
+                "content_text": "My report.",
+            }],
+            "notices": [],
+            "appeals": [],
+            "timeline": [
+                {
+                    "seq": 31,
+                    "event_id": "00000000-0000-4000-8000-00000000f031",
+                    "card_id": CARD_1,
+                    "literal": "appeal.opened",
+                    "actor_type": "human",
+                    "actor_ref": BOB_HANDLE,
+                    "recorded_at": "2026-10-16T08:12:33+00:00",
+                    "row_hash": "1" * 64,
+                    "prev_hash": "0" * 64,
+                    "payload": {
+                        "appeal_id": "00000000-0000-4000-8000-00000000e999",
+                        "report_id": REP_BOB,
+                        "narrative": "BOB_SENSITIVE_NARRATIVE_WITH_NO_PII_SHAPE",
+                    },
+                },
+                {
+                    "seq": 32,
+                    "event_id": "00000000-0000-4000-8000-00000000f032",
+                    "card_id": CARD_1,
+                    "literal": "delivery.endpoint_suppressed",
+                    "actor_type": "system_job",
+                    "actor_ref": "send_worker",
+                    "recorded_at": "2026-10-16T08:15:00+00:00",
+                    "row_hash": "2" * 64,
+                    "prev_hash": "1" * 64,
+                    "payload": {
+                        "recipient_ref": BOB_HANDLE,
+                        "reason": "BOB_OPTOUT_DETAIL_NEVER_DISCLOSE",
+                    },
+                },
+                {
+                    "seq": 33,
+                    "event_id": "00000000-0000-4000-8000-00000000f033",
+                    "card_id": CARD_1,
+                    "literal": "delivery.endpoint_suppressed",
+                    "actor_type": "system_job",
+                    "actor_ref": "send_worker",
+                    "recorded_at": "2026-10-16T08:16:00+00:00",
+                    "row_hash": "3" * 64,
+                    "prev_hash": "2" * 64,
+                    "payload": {
+                        "recipient_ref": ALICE_HANDLE,
+                        "reason": "own_opt_out_preserved",
+                    },
+                },
+            ],
+        }
+        out = sa.redact_subject_access_bundle(raw, requester=requester)
+        serialized = json.dumps(out, sort_keys=True)
+        for leaked in (
+            "BOB_SENSITIVE_NARRATIVE_WITH_NO_PII_SHAPE",
+            "BOB_OPTOUT_DETAIL_NEVER_DISCLOSE",
+            "00000000-0000-4000-8000-00000000e999",
+            REP_BOB,
+            "2026-10-16T08:12:33+00:00",
+            "2026-10-16T08:15:00+00:00",
+        ):
+            self.assertNotIn(leaked, serialized)
+        # Proof chain linkage survives
+        self.assertEqual(out["timeline"][0]["row_hash"], "1" * 64)
+        self.assertEqual(out["timeline"][0]["prev_hash"], "0" * 64)
+        self.assertEqual(out["timeline"][0]["payload"], {})
+        self.assertEqual(out["timeline"][1]["payload"], {})
+        # Alice's own delivery event preserved
+        self.assertEqual(out["timeline"][2]["payload"]["reason"], "own_opt_out_preserved")
+
+    def test_cure_p1_5_redaction_verification_error_path_never_leaks_dynamic_dict_keys(self):
+        requester = _alice_identity()
+        bundle = sa.redact_subject_access_bundle(
+            {"tenant_id": T1, "reports": [], "notices": [], "appeals": [], "timeline": []},
+            requester=requester,
+        )
+        secret_key = "secret-" + BOB_EMAIL
+        bundle[secret_key] = {"nested-" + CAROL_EMAIL: "clean value"}
+        with self.assertRaises(sa.RedactionVerificationError) as ctx:
+            sa.verify_bundle_clean(bundle, requester=requester)
+        err_msg = str(ctx.exception)
+        self.assertNotIn(BOB_EMAIL, err_msg)
+        self.assertNotIn(CAROL_EMAIL, err_msg)
+        self.assertNotIn(secret_key, err_msg)
+
+        # Also test value leak nested under a PII-bearing dict key
+        bundle2 = sa.redact_subject_access_bundle(
+            {"tenant_id": T1, "reports": [], "notices": [], "appeals": [], "timeline": []},
+            requester=requester,
+        )
+        bundle2["dynamic_holder_key"] = {"inner_dynamic_key": "leaked " + BOB_EMAIL}
+        with self.assertRaises(sa.RedactionVerificationError) as ctx2:
+            sa.verify_bundle_clean(bundle2, requester=requester)
+        self.assertNotIn("dynamic_holder_key", str(ctx2.exception))
+        self.assertNotIn("inner_dynamic_key", str(ctx2.exception))
+        self.assertNotIn(BOB_EMAIL, str(ctx2.exception))
+
+    def test_cure_p1_6_bounded_nesting_depth_refuses_deep_dicts_without_recursion_error(self):
+        requester = _alice_identity()
+        deep: dict = {"leaf": "ok"}
+        for _ in range(1200):
+            deep = {"nest": deep}
+        raw = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": ALICE_EMAIL,
+                "content_text": "Ok.",
+                "provenance": deep,
+            }],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        with self.assertRaises(sa.RedactionVerificationError) as ctx:
+            sa.redact_subject_access_bundle(raw, requester=requester)
+        self.assertIn("nesting_depth_exceeded", ctx.exception.kinds)
+
+        with self.assertRaises(sa.RedactionVerificationError) as ctx2:
+            sa.verify_bundle_clean(raw, requester=requester)
+        self.assertIn("nesting_depth_exceeded", ctx2.exception.kinds)
+
 
 class DirectRoadEligibilityAndClockTests(unittest.TestCase):
     def test_refuses_direct_bypass_when_institution_is_active_and_within_deadline(self):
@@ -535,6 +819,97 @@ class DirectRoadEligibilityAndClockTests(unittest.TestCase):
         self.assertFalse(decision.eligible)
         self.assertIsNone(decision.trigger_kind)
         self.assertEqual(decision.reason_code, "already_fulfilled_by_institution")
+
+    def test_cure_p1_9_answered_after_proof_precedence_and_strict_bool_and_class_validation(self):
+        # Even if institution_refused=True is passed, answered_after_proof takes precedence
+        decision = sa.evaluate_direct_road_eligibility(
+            requested_at=T_REQ,
+            now=T_AFTER_30D,
+            institutional_final_class="answered_after_proof",
+            institution_refused=True,
+            active_shield_seat_count=0,
+            institution_suspended_or_refused=True,
+        )
+        self.assertFalse(decision.eligible)
+        self.assertEqual(decision.reason_code, "already_fulfilled_by_institution")
+
+        # Strict bool rejection for institution_refused and institution_suspended_or_refused
+        for bad_bool in ("false", "true", 1, 0, None):
+            with self.subTest(bad_bool=bad_bool):
+                with self.assertRaises(ValueError):
+                    sa.evaluate_direct_road_eligibility(
+                        requested_at=T_REQ,
+                        now=T_WITHIN,
+                        institution_refused=bad_bool,
+                    )
+                with self.assertRaises(ValueError):
+                    sa.evaluate_direct_road_eligibility(
+                        requested_at=T_REQ,
+                        now=T_WITHIN,
+                        institution_suspended_or_refused=bad_bool,
+                    )
+
+        # Reject unknown institutional_final_class values
+        for bad_cls in ("denied", "unknown_class", ""):
+            with self.subTest(bad_cls=bad_cls):
+                with self.assertRaises(ValueError):
+                    sa.evaluate_direct_road_eligibility(
+                        requested_at=T_REQ,
+                        now=T_WITHIN,
+                        institutional_final_class=bad_cls,
+                    )
+
+    def test_cure_p1_8_commitment_stable_across_contact_changes(self):
+        id_before = sa.RequesterIdentity.from_values(
+            handles=(ALICE_HANDLE,),
+            phones=(ALICE_PHONE,),
+        )
+        id_after_adding_email = sa.RequesterIdentity.from_values(
+            handles=(ALICE_HANDLE,),
+            emails=("aaa.first@example.edu", ALICE_EMAIL),
+            phones=(ALICE_PHONE,),
+        )
+        c1 = sa.requester_commitment(b"k" * 32, T1, id_before)
+        c2 = sa.requester_commitment(b"k" * 32, T1, id_after_adding_email)
+        self.assertEqual(c1, c2)
+
+    def test_cure_p0_1_and_2_fulfill_direct_requires_both_session_and_request_token(self):
+        # Calling fulfill_direct_subject_access without session_token or without request_token fails closed
+        with self.assertRaises(sa.OwnershipVerificationError):
+            sa.fulfill_direct_subject_access(
+                None,
+                tenant_id=T1,
+                request_id=REQ_ID,
+                fulfilled_by="libration-direct:ombuds-1",
+                commitment_key=b"k" * 32,
+                now=T_WITHIN,
+                session_token=None,
+                request_token="a" * 43,
+            )
+        with self.assertRaises(sa.OwnershipVerificationError):
+            sa.fulfill_direct_subject_access(
+                None,
+                tenant_id=T1,
+                request_id=REQ_ID,
+                fulfilled_by="libration-direct:ombuds-1",
+                commitment_key=b"k" * 32,
+                now=T_WITHIN,
+                session_token="valid-session-tok",
+                request_token=None,
+            )
+        # Caller-supplied requester override parameter is no longer accepted at all
+        with self.assertRaises(TypeError):
+            sa.fulfill_direct_subject_access(
+                None,
+                tenant_id=T1,
+                request_id=REQ_ID,
+                fulfilled_by="libration-direct:ombuds-1",
+                commitment_key=b"k" * 32,
+                now=T_WITHIN,
+                session_token="valid-session-tok",
+                request_token="a" * 43,
+                requester=_alice_identity(),
+            )
 
     def test_triggers_on_institutional_refusal_explicit_or_unfulfilled_closure(self):
         for final_cls, explicit in (

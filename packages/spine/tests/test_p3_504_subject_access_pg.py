@@ -341,6 +341,7 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
         self.assertEqual(replay.record.fulfillment_id, result.record.fulfillment_id)
 
         # Different authenticated requester (Bob) CANNOT hijack Alice's direct fulfillment
+        # neither without request_token nor even if he obtained Alice's request_token!
         with self.assertRaises(sa.OwnershipVerificationError):
             sa.fulfill_direct_subject_access(
                 app,
@@ -350,7 +351,29 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
                 commitment_key=COMMITMENT_KEY,
                 now=now_within + timedelta(minutes=6),
                 session_token=self.bob_session,
+                request_token=None,
             )
+        with self.assertRaises(sa.OwnershipVerificationError):
+            sa.fulfill_direct_subject_access(
+                app,
+                tenant_id=T1,
+                request_id=req_id,
+                fulfilled_by=DIRECT_ACTOR,
+                commitment_key=COMMITMENT_KEY,
+                now=now_within + timedelta(minutes=6),
+                session_token=self.bob_session,
+                request_token=token,
+            )
+
+        # Shared-card third-party timeline event (Bob's report.received) has payload stripped
+        tp_events = [e for e in result.bundle["timeline"] if e.get("third_party_event_redacted")]
+        self.assertGreaterEqual(len(tp_events), 1)
+        for ev in tp_events:
+            self.assertEqual(ev["payload"], {})
+            self.assertNotIn("recorded_at", ev)
+            self.assertEqual(ev["actor_ref"], sa.REDACTION_MARKER)
+            self.assertTrue(ev["row_hash"])
+            self.assertIn("prev_hash", ev)
 
     def test_02_deadline_elapsed_road_enforces_explicit_clock_under_spine_app(self):
         app = self._app(T1)
@@ -564,6 +587,112 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
                         b"\x04" * 32,
                     ),
                 )
+
+        # DB CHECK subject_access_deadline_elapsed_bound refuses premature deadline claim
+        _, req3_id = record_requests.file_request(
+            app_t1, tenant_id=T1, words="Premature deadline DB CHECK probe.", tripwire=False
+        )
+        with app_t1.cursor() as cur:
+            cur.execute(
+                "SELECT created_at FROM spine.record_requests WHERE tenant_id = %s AND request_id = %s",
+                (T1, req3_id),
+            )
+            (req3_created,) = cur.fetchone()
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            with app_t1.transaction(), app_t1.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.subject_access_direct_fulfillments ("
+                    "tenant_id, request_id, requester_commitment, trigger_kind, "
+                    "fulfilled_by, requested_at, fulfilled_at, deadline_minutes, "
+                    "bundle_sha256, redaction_count, redaction_summary) "
+                    "VALUES (%s, %s, %s, 'institutional_deadline_elapsed', %s, %s, %s, 60, %s, 0, '{}'::jsonb)",
+                    (
+                        T1, req3_id, b"\x05" * 32, DIRECT_ACTOR,
+                        req3_created, req3_created + timedelta(minutes=30),
+                        b"\x06" * 32,
+                    ),
+                )
+
+    def test_06_replay_survives_new_contact_and_later_reports_and_answered_after_proof_blocks(self):
+        app_t1 = self._app(T1)
+        token_a, req_a = record_requests.file_request(
+            app_t1, tenant_id=T1, words="Answered after proof precedence probe.", tripwire=False
+        )
+        record_requests.answer(
+            app_t1, tenant_id=T1, request_id=req_a, seat=SHIELD_SEAT,
+            answer_class="answered_after_proof",
+        )
+        # Even with institution_refused=True, answered_after_proof takes precedence
+        with self.assertRaises(sa.DirectFulfillmentNotEligibleError) as denied:
+            sa.fulfill_direct_subject_access(
+                app_t1,
+                tenant_id=T1,
+                request_id=req_a,
+                fulfilled_by=DIRECT_ACTOR,
+                commitment_key=COMMITMENT_KEY,
+                now=self.db_now + timedelta(days=40),
+                session_token=self.alice_session,
+                request_token=token_a,
+                institution_refused=True,
+            )
+        self.assertEqual(denied.exception.reason_code, "already_fulfilled_by_institution")
+
+        # Replay stability across contact addition AND post-fulfillment reports (`as_of`)
+        token_b, req_b = record_requests.file_request(
+            app_t1, tenant_id=T1, words="Stable replay probe.", tripwire=False
+        )
+        t_fulfill = self.db_now + timedelta(hours=3)
+        first = sa.fulfill_direct_subject_access(
+            app_t1,
+            tenant_id=T1,
+            request_id=req_b,
+            fulfilled_by=DIRECT_ACTOR,
+            commitment_key=COMMITMENT_KEY,
+            now=t_fulfill,
+            session_token=self.alice_session,
+            request_token=token_b,
+            institution_refused=True,
+        )
+        # Insert a later report AFTER t_fulfill AND supersede/add a new email contact for Alice
+        with self.owner.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "INSERT INTO spine.reports "
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                "content_text, received_at, provenance) "
+                "VALUES (%s, %s, 'member_web', %s, 'authenticated_member', %s, %s, '{}'::jsonb)",
+                (T1, self.shared_card, ALICE_EMAIL, "LATER_REPORT_AFTER_FULFILL",
+                 t_fulfill + timedelta(minutes=10)),
+            )
+            cur.execute(
+                "UPDATE spine.member_contacts SET superseded_at = %s "
+                "WHERE tenant_id = %s AND member_ref = %s AND channel = 'email' AND superseded_at IS NULL",
+                (t_fulfill + timedelta(minutes=1), T1, ALICE_REF),
+            )
+            cur.execute(
+                "INSERT INTO spine.member_contacts "
+                "(tenant_id, member_ref, channel, endpoint, source, as_of, mirrored_at) "
+                "VALUES (%s, %s, 'email', 'aaa.new504@example.edu', 'sis.seed', %s, %s)",
+                (T1, ALICE_REF, t_fulfill + timedelta(minutes=1), t_fulfill + timedelta(minutes=1)),
+            )
+
+        # Even AFTER Alice's email contact is updated AND a later report arrives,
+        # her stable member_ref commitment matches and as_of replay reproduces exact bundle_sha256!
+        replay = sa.fulfill_direct_subject_access(
+            app_t1,
+            tenant_id=T1,
+            request_id=req_b,
+            fulfilled_by=DIRECT_ACTOR,
+            commitment_key=COMMITMENT_KEY,
+            now=t_fulfill + timedelta(minutes=20),
+            session_token=self.alice_session,
+            request_token=token_b,
+            institution_refused=True,
+        )
+        self.assertTrue(replay.idempotent_replay)
+        self.assertEqual(replay.record.fulfillment_id, first.record.fulfillment_id)
+        self.assertEqual(sa.canonical_bundle_sha256(replay.bundle), first.record.bundle_sha256)
+        self.assertNotIn("LATER_REPORT_AFTER_FULFILL", json.dumps(replay.bundle))
 
 
 if __name__ == "__main__":
