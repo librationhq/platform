@@ -466,6 +466,70 @@ class ScanHomePathE2(unittest.TestCase):
                         f"{name} superlinear: 4KB={t4:.4f}s 64KB={t64:.4f}s",
                     )
 
+    def test_prescreen_r2_surgical_cures(self):
+        """Regression & O(N) tests for the 6 Round 2 re-audit surgical cures (2 P0 / 2 P1 / 2 P2)."""
+        u_path = "/".join(("", U, ACCT, "secret"))
+        must_reject = (
+            # P0-1: caret-nested CSI
+            ("caret-nested CSI start", f"\x1b[^[[0m31m{u_path}"),
+            ("caret-nested CSI prefix", f"foo\x1b[^[[0m31m{u_path}"),
+            ("caret-nested C1 CSI", f"foo\x9b^[[0m31m{u_path}"),
+            ("caret-nested CSI trailing", f"foo\x1b[31^[[0m{u_path}"),
+            ("caret-nested CSI split Users", f"/{U[0]}\x1b[^[[0m31m{U[1:]}/{ACCT}/secret"),
+            # P0-2: VT100 BEL / C1 ST inside CSI + primary OSC terminators preserved
+            ("BEL inside CSI start", f"\x1b[31\x07m{u_path}"),
+            ("BEL inside CSI prefix", f"foo\x1b[31\x07m{u_path}"),
+            ("C1 ST inside CSI prefix", f"foo\x1b[31\x9cm{u_path}"),
+            ("BEL inside CSI split Users", f"/{U[0]}\x1b[31\x07m{U[1:]}/{ACCT}/secret"),
+            ("C1 ST inside CSI split Users", f"/{U[0]}\x1b[31\x9cm{U[1:]}/{ACCT}/secret"),
+            ("OSC BEL terminator intact", f"foo\x1b]0;title\x07{u_path}"),
+            ("OSC C1 ST terminator intact", f"foo\x1b]0;title\x9c{u_path}"),
+            # P1-1: colon triple-slash NT-UNC
+            ("colon triple-slash ? UNC", f"PATH=/bin:///?/UNC/server/{U}/{ACCT}/bin"),
+            ("colon triple-slash . UNC", f"PATH=/bin:///./UNC/server/{U}/{ACCT}/bin"),
+            ("colon triple-slash ?? UNC", f"PATH=/bin:///??/UNC/server/{U}/{ACCT}/bin"),
+            # P1-2: URL-embedded Windows drive-relative path
+            ("URL drive-relative C:Users/", f"https://example.com/C:{U}/{ACCT}/secret"),
+            ("URL drive-relative C:.\\Users\\", f"https://example.com/C:.{BS}{U}{BS}{ACCT}/secret"),
+            ("URL drive-relative C:./Users/", f"https://example.com/C:./{U}/{ACCT}/secret"),
+            # P2-1: combined ISO-2022 G0-G3 + bare ESC word split (while preserving ~/.\x1b./)
+            ("ISO-2022 (B + bare ESC", f"foo\x1b(B/{U[0]}\x1b{U[1:]}/{ACCT}/secret"),
+            ("ISO-2022 )0 + bare ESC", f"foo\x1b)0/{U[0]}\x1b{U[1:]}/{ACCT}/secret"),
+            ("bare ESC tilde dotdot intact", f"{TILDE}/.\x1b./{ACCT}/secret"),
+            # P2-2: quad-tilde traversal after Markdown ~~
+            ("quad-tilde traversal", f"{TILDE * 4}/../{ACCT}/secret"),
+        )
+        for label, sample in must_reject:
+            with self.subTest(reject=label):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.shown(sample, ""), "[redacted home-directory path]")
+
+        for label, sample in (
+            ("markdown strike non-user", f"{TILDE * 2}notify/confession.py{TILDE * 2}"),
+            ("markdown fence", f"{TILDE * 3}python\n"),
+            ("quad-tilde non-traversal", f"{TILDE * 4}/foo/bar"),
+            ("https non-drive colon", "https://example.com/a:1/b"),
+        ):
+            with self.subTest(allow=label):
+                self.assertFalse(scan.has_home_path(sample), sample)
+
+        for name, gen in (
+            ("caret_csi_flood", lambda n: ("\x1b[^[[0m" * (n // 7 + 1))[:n]),
+            ("bel_csi_flood", lambda n: ("\x1b[31\x07m" * (n // 6 + 1))[:n]),
+            ("tilde_slash_flood", lambda n: (TILDE * (n - 5)) + "/foo"),
+            ("url_drive_flood", lambda n: "https://example.com" + ("/C:a" * (n // 4))),
+        ):
+            with self.subTest(perf=name):
+                s4, s64 = gen(4096), gen(65536)
+                t4 = _cpu_time_min(scan.has_home_path, s4)
+                t64 = _cpu_time_min(scan.has_home_path, s64)
+                self.assertLess(t64, 0.5, f"{name} 64KB took {t64:.3f}s")
+                if t64 > 0.005:
+                    self.assertLess(
+                        t64 / max(t4, 0.0002), 32.0,
+                        f"{name} superlinear: 4KB={t4:.4f}s 64KB={t64:.4f}s",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()

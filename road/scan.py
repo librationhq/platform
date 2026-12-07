@@ -37,10 +37,10 @@ _RAW_HINT = re.compile(r"~|users|home", re.IGNORECASE)
 # Stage 1: ANSI CSI/OSC/DCS/ESC/caret sequences + C0/C1 controls (incl. bare ESC) + all Unicode
 # Cf & Default-Ignorables (U+17B4..U+17B5, U+180B..U+180F, U+200B..U+200F, U+202A..U+202E,
 # U+2060..U+206F, U+FE00..U+FE0F, U+FEFF, U+1BCA0..U+1BCA3, U+E0001..U+E01EF, and remaining Cf).
-_ANSI_CSI_BODY = r"[\x30-\x3f]*+[\x20-\x2f]*+[\x40-\x7e]"
+_ANSI_CSI_BODY = r"[\x30-\x3f]*+[\x20-\x2f]*+(?!\^\[\[)[\x40-\x7e]"
 _ANSI_STRUCT_PAT = (
     rf"(?:\x1b(?:\[{_ANSI_CSI_BODY}|\][^\x07\x1b\x9c\r\n]*+(?:\x07|\x1b\\|\x9c)"
-    rf"|[PX^_][^\x1b\x9c\r\n]*+(?:\x1b\\|\x9c))"
+    rf"|[PX^_][^\x1b\x9c\r\n]*+(?:\x1b\\|\x9c)|[\x28-\x2b][\x30-\x7e])"
     rf"|\x9b{_ANSI_CSI_BODY}|\x9d[^\x07\x1b\x90\x98\x9b-\x9f\r\n]*+(?:\x9c|\x07|\x1b\\)"
     rf"|[\x90\x98\x9e\x9f][^\x1b\x90\x98\x9b-\x9f\r\n]*+(?:\x9c|\x1b\\)"
     rf"|\^\[\[{_ANSI_CSI_BODY})"
@@ -96,11 +96,12 @@ _UNC_HOST = r"(?:\[[0-9A-Fa-f:.]++(?:%[A-Za-z0-9._-]++)?\]|[A-Za-z0-9._-]++)"
 _HOME_SHARE = r"(?i:users\$?|home[s\$]?)"
 _FILE_SCHEME = r"(?i:(?:[a-z0-9+.-]{1,15}-)?file:)"
 _FILE_STOP = r"(?i:file:(?:[\\/]|[a-z][:|]))"
+_DRIVE_STOP = r"[A-Za-z]:(?:[\\/]|\.[\\/]|(?i:users)[\\/])"
 _NON_FILE_URL = (
     r"(?i:(?![a-z0-9+.-]{0,15}file:)[a-z][a-z0-9+.-]{0,15}+://)"
     r"(?:[A-Za-z0-9._%+-]++(?::[A-Za-z0-9._%+-]*+)?@)?"
     rf"(?:\[[0-9A-Fa-f:.]++(?:%[A-Za-z0-9._-]++)?\]|(?:(?!{_FILE_STOP})[A-Za-z0-9.-]|_(?=[A-Za-z0-9.-])(?!{_FILE_STOP}))++)(?::\d++)?"
-    rf"(?:/(?![A-Za-z]:[\\/]|{_FILE_STOP})(?:(?!{_FILE_STOP}|[A-Za-z]:[\\/])[A-Za-z0-9._~%+@-])*+)*+"
+    rf"(?:/(?![A-Za-z]:(?:[\\/]|\.[\\/]|(?i:users)[\\/])|{_FILE_STOP})(?:(?!{_FILE_STOP}|{_DRIVE_STOP})[A-Za-z0-9._~%+@-])*+)*+"
 )
 _NON_FILE_URL_RE = re.compile(_NON_FILE_URL)
 _FILE_URI_BODY = (
@@ -125,7 +126,8 @@ _GHA_MACOS_RUNNER = "/".join(("", "Users", "runner"))
 _CI_WORK_PREFIX = "/".join(("", "home", "runner", "work", ""))
 
 PATH_START = re.compile(
-    rf"(?=[/\\~A-Za-z.])(?:(?:(?<![\w./\\~])|(?<=_)(?=[/\\~A-Za-z])|(?<=~~)(?=[/\\A-Za-z]|~[^\W\d]))(?:"
+    rf"(?=[/\\~A-Za-z.])(?:(?:(?<![\w./\\~])|(?<=_)(?=[/\\~A-Za-z])|(?<=~~)(?=[/\\A-Za-z]|~(?:[^\W\d]|/)))"
+    rf"(?:"
     rf"(?P<safe>(?:{_MACOS_RUNNER}|{_GHA_MACOS_RUNNER})(?=$|[\s/\"'<>|`;)&\]}}:,\\])|{_CI_WORK_PREFIX})"
     rf"|(?P<home>"
     rf"(?:(?<=:)(?:/(?!\/)|/{{3,}}+)|(?<!:)/++)(?:\.[\\/]++)*+"
@@ -133,7 +135,7 @@ PATH_START = re.compile(
     rf"|(?:(?<=:)(?:/(?!\/)|/{{3,}}+)|(?<!:)/++)(?:\.[\\/]++)++(?i:users){_WSEP}{_USER}"
     rf"|(?:[\\/]++(?:\?{{1,2}}|\.)[\\/]++)?[A-Za-z]:(?:{_WSEP}|(?:\.[\\/]++)++)?(?i:users){_WSEP}{_USER}"
     rf"|\\++(?:\.[\\/]++)*+(?i:users){_WSEP}{_USER}"
-    rf"|(?:(?<=:)(?:\\++(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++|\\{{2,}}+|/{{3,}}+)"
+    rf"|(?:(?<=:)(?:(?:\\++|/{{3,}}+)(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++|\\{{2,}}+|/{{3,}}+)"
     rf"|(?<!:)(?:[\\/]++(?:\?{{1,2}}|\.)[\\/]++(?i:UNC)[\\/]++|[\\/]{{2,}}+))"
     rf"(?:(?i:wsl(?:\.localhost|\$)){_WSEP}{_WSL_DISTRO}{_WSEP}(?:(?i:mnt{_WSEP}[a-z]{_WSEP})?(?i:users)|(?i:home))"
     rf"|{_UNC_HOST}{_WSEP}(?:(?i:[a-z]\$){_WSEP})?{_HOME_SHARE}){_WSEP}{_USER}"
@@ -144,7 +146,7 @@ PATH_START = re.compile(
     rf"|{_NON_FILE_URL})"
     rf"|(?P<home_f>(?:(?<![A-Za-z0-9]){_FILE_SCHEME}|(?i:file:)(?=[\\/]{{2}})){_FILE_URI_BODY})"
     rf"|(?P<home_p>(?:(?<![\w.~])|(?<=_)|(?<=~~))\.\.{_WSEP}(?:(?:{_APFS}|{_VOLUMES})(?i:users|home)|(?:{_WSL_MNT})?(?i:users)|(?i:home)){_WSEP}{_USER})"
-    rf"|(?P<home_w>[\\/][A-Za-z]:{_WSEP}(?i:users){_WSEP}{_USER}))"
+    rf"|(?P<home_w>[\\/][A-Za-z]:(?:{_WSEP}|(?:\.[\\/]++)++)?(?i:users){_WSEP}{_USER}))"
 )
 
 # Stage 4: Strict fail-closed standalone-literal exemption rules.
@@ -256,29 +258,34 @@ def _strip_variants(text):
             for v in _strip_single_pass(cur, run_re)[1]:
                 add(v)
 
-    # Peel nested/chained complete ANSI sequences (running boundary-spacing on final pre-peel).
-    peel_ansi(work)
-    for v in _strip_single_pass(work)[1]:
-        add(v)
-    # Strip structured ANSI + raw controls/invisibles WITHOUT 2-byte ESC consumption
-    # (catches bare `\x1b` word splits alone or combined with CSI/OSC sequences).
-    if "\x1b" in work and _RAW_INVIS_RUN.search(work) is not None:
-        peel_ansi(work, _ANSI_STRUCT_RE, _RAW_INVIS_RUN)
-        for v in _strip_single_pass(work, _RAW_INVIS_RUN)[1]:
+    def run_peel(seed):
+        if _STRIP_ANY.search(seed) is None:
+            return
+        peel_ansi(seed)
+        for v in _strip_single_pass(seed)[1]:
             add(v)
+        # Strip structured ANSI + raw controls/invisibles WITHOUT 2-byte ESC consumption
+        # (catches bare `\x1b` word splits alone or combined with CSI/OSC/ISO-2022 sequences).
+        if "\x1b" in seed and _RAW_INVIS_RUN.search(seed) is not None:
+            peel_ansi(seed, _ANSI_STRUCT_RE, _RAW_INVIS_RUN)
+            for v in _strip_single_pass(seed, _RAW_INVIS_RUN)[1]:
+                add(v)
+
+    # Peel nested/chained complete ANSI sequences (preserving OSC/DCS \x07/\x9c terminators).
+    run_peel(work)
     # Strip non-ANSI C0/C1/DEL + Unicode invisibles before ANSI peeling (catches `\x1b[31\x00m` / `\x1b[31\u200bm`).
+    pre_clean = work
     if _PRE_ANSI_INVIS_RE.search(work) is not None:
         pre_clean = _PRE_ANSI_INVIS_RE.sub("", work)
         if pre_clean != work:
             add(pre_clean)
-            if _STRIP_ANY.search(pre_clean) is not None:
-                peel_ansi(pre_clean)
-                for v in _strip_single_pass(pre_clean)[1]:
-                    add(v)
-                if "\x1b" in pre_clean and _RAW_INVIS_RUN.search(pre_clean) is not None:
-                    peel_ansi(pre_clean, _ANSI_STRUCT_RE, _RAW_INVIS_RUN)
-                    for v in _strip_single_pass(pre_clean, _RAW_INVIS_RUN)[1]:
-                        add(v)
+            run_peel(pre_clean)
+    # Also peel with VT100 BEL (\x07) / C1 ST (\x9c) stripped (catches `\x1b[31\x07m` / `\x1b[31\x9cm`).
+    if "\x07" in pre_clean or "\x9c" in pre_clean:
+        bel_clean = pre_clean.replace("\x07", "").replace("\x9c", "")
+        if bel_clean != pre_clean:
+            add(bel_clean)
+            run_peel(bel_clean)
     return out
 
 
