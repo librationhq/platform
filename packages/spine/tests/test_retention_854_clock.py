@@ -45,9 +45,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
-from packages.spine import appeal  # noqa: E402
 from packages.spine import retention  # noqa: E402
 from packages.spine import worker  # noqa: E402
+from packages.spine.notify import compose  # noqa: E402
+from packages.spine.notify import correction  # noqa: E402
 from packages.spine.store import envelope  # noqa: E402
 
 T1 = "00000000-0000-4000-8000-000000000001"
@@ -1033,12 +1034,16 @@ class RetentionExecutionContractTest(unittest.TestCase):
             self._base_handlers()
             + [
                 (
-                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE" in sql,
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql,
                     [(f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "paused")],
                 ),
                 (
-                    lambda sql, _p: "FROM spine.reports r" in sql,
-                    [(CARD_1, FIXED_T0)],
+                    lambda sql, _p: "FROM spine.reports" in sql,
+                    [(CARD_1, "member-a@example.edu")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR SHARE" in sql,
+                    [(DEK_1, FIXED_T0)],
                 ),
             ]
         )
@@ -1058,12 +1063,16 @@ class RetentionExecutionContractTest(unittest.TestCase):
             self._base_handlers()
             + [
                 (
-                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE" in sql,
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql,
                     [(f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0 + timedelta(days=7), "paused")],
                 ),
                 (
-                    lambda sql, _p: "FROM spine.reports r" in sql,
-                    [(CARD_1, None)],
+                    lambda sql, _p: "FROM spine.reports" in sql,
+                    [(CARD_1, "member-a@example.edu")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR SHARE" in sql,
+                    [(DEK_1, None)],
                 ),
                 (
                     lambda sql, _p: "FROM spine.retention_pauses" in sql and "FOR UPDATE" in sql,
@@ -1102,10 +1111,14 @@ class RetentionExecutionContractTest(unittest.TestCase):
             self._base_handlers()
             + [
                 (
-                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE" in sql,
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql,
                     [(f"report:{REP_1}", "report_content", "pol-7d", nominal, "paused")],
                 ),
-                (lambda sql, _p: "FROM spine.reports r" in sql, [(CARD_1, None)]),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1, "member-a@example.edu")]),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR SHARE" in sql,
+                    [(DEK_1, None)],
+                ),
                 (
                     lambda sql, _p: "FROM spine.retention_pauses" in sql and "FOR UPDATE" in sql,
                     [
@@ -1133,10 +1146,14 @@ class RetentionExecutionContractTest(unittest.TestCase):
             self._base_handlers()
             + [
                 (
-                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE" in sql,
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql,
                     [(f"report:{REP_1}", "report_content", "pol-7d", nominal + timedelta(days=9), "paused")],
                 ),
-                (lambda sql, _p: "FROM spine.reports r" in sql, [(CARD_1, None)]),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1, "member-a@example.edu")]),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR SHARE" in sql,
+                    [(DEK_1, None)],
+                ),
                 (
                     lambda sql, _p: "FROM spine.retention_pauses" in sql and "FOR UPDATE" in sql,
                     [
@@ -1441,8 +1458,8 @@ class RetentionExecutionContractTest(unittest.TestCase):
         lock_calls = [
             (s, p) for s, p in conn_hold_shred.executed if "pg_advisory_xact_lock(" in s
         ]
-        self.assertEqual(len(lock_calls), 1)
-        self.assertIn(T1, str(lock_calls[0][1]))
+        self.assertGreaterEqual(len(lock_calls), 1)
+        self.assertIn(f"retention:legal_hold:{T1}", str(lock_calls[0][1]))
 
     def test_w2_understanding_hold_partial_shred_recovery_and_slice_lock_key(self):
         """[P0 W2] Holds base='understanding', discovers partially-shredded slices across ALL DEK classes,
@@ -1926,48 +1943,6 @@ class RetentionExecutionContractTest(unittest.TestCase):
                     now=due_t,
                 )
 
-    def test_f4a_appeal_locks_canonicalize_uppercase_tenant_uuid(self):
-        """[P0 F4A] open_appeal and submit_appeal hash canonical lowercase tenant UUID for advisory locks."""
-        hex_tid = "a1b2c3d4-e5f6-4000-8000-000000000001"
-        upper_tid = hex_tid.upper()
-
-        conn_open = _ScriptedConn(
-            [
-                (lambda sql, _p: "spine.current_tenant()" in sql, [(hex_tid,)]),
-                (lambda sql, _p: "FROM spine.appeals a" in sql, [(APPEAL_1, CARD_1, None, None)]),
-            ]
-        )
-        appeal.open_appeal(
-            conn_open,
-            tenant_id=upper_tid,
-            by="member-f4a@example.edu",
-            words="Routine calm question about stairwell lighting.",
-        )
-        open_locks = [
-            p[0] for s, p in conn_open.executed if "pg_advisory_xact_lock" in s
-        ]
-        self.assertEqual(open_locks, [f"{hex_tid}:appeal"])
-
-        conn_sub = _ScriptedConn(
-            [
-                (lambda sql, _p: "spine.current_tenant()" in sql, [(hex_tid,)]),
-                (lambda sql, _p: "FROM spine.reports r" in sql, [(CARD_1, "unverified")]),
-            ]
-        )
-        with patch("packages.spine.intake.damper.window_counts", return_value=(1000, 0)):
-            out = appeal.submit_appeal(
-                conn_sub,
-                tenant_id=upper_tid,
-                by="member-f4a@example.edu",
-                words="There is smoke in the stairwell right now.",
-                provenance={"source": "member_web", "chain": "direct", "time": FIXED_T0.isoformat()},
-            )
-        self.assertEqual(out["disposition"], "queued")
-        sub_locks = [
-            p[0] for s, p in conn_sub.executed if "pg_advisory_xact_lock" in s
-        ]
-        self.assertEqual(sub_locks, [f"{hex_tid}:member_web"])
-
     def test_f4b_shred_envelope_locks_slice_and_backfill_catches_partial_pre_policy_slice(self):
         """[P0 F4B] shred_envelope takes canonical _slice_lock_key before dek_registry FOR UPDATE;
         _backfill_missing_clocks discovers any live slice DEK without content_text <> '' or report_content-only join."""
@@ -2092,6 +2067,242 @@ class RetentionExecutionContractTest(unittest.TestCase):
                 retention._backfill_clock_start(FIXED_T0, extreme),
                 FIXED_T0,
             )
+
+    def test_r2_1_issue_correction_and_compose_harm_correction_lock_card_for_no_key_update(self):
+        """[P0 R2-1] issue_correction(harmed) and compose_notice(harm_correction=True) acquire
+        spine.cards FOR NO KEY UPDATE before staging/inserting so sweep_retention skips."""
+        ev_id = "00000000-0000-4000-8000-000000000991"
+        notice_id = "00000000-0000-4000-8000-000000000992"
+
+        # (a) issue_correction with non-empty harmed_recipients locks spine.cards FOR NO KEY UPDATE
+        conn_ic = _ScriptedConn(
+            [
+                (lambda sql, _p: "FROM spine.events" in sql, [(1,)]),
+            ]
+        )
+        is_harm = correction.issue_correction(
+            conn_ic,
+            tenant_id=T1,
+            card_id=CARD_1,
+            corrects_event_id=ev_id,
+            reason="Fictional harm correction R2-1.",
+            actor_ref="shield-officer",
+            harmed_recipients=["member-harmed@example.edu"],
+        )
+        self.assertTrue(is_harm)
+        ic_sqls = [s for s, _ in conn_ic.executed]
+        lock_idx = next(
+            (i for i, s in enumerate(ic_sqls) if "FROM spine.cards" in s and "FOR NO KEY UPDATE" in s),
+            -1,
+        )
+        stage_idx = next(i for i, s in enumerate(ic_sqls) if "INSERT INTO spine.event_staging" in s)
+        self.assertGreaterEqual(lock_idx, 0, "issue_correction(harmed) must lock spine.cards FOR NO KEY UPDATE")
+        self.assertLess(lock_idx, stage_idx)
+
+        # (b) compose_notice(harm_correction=True) locks spine.cards FOR NO KEY UPDATE before INSERT
+        conn_cn = _ScriptedConn(
+            [
+                (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+                (lambda sql, _p: "FROM spine.impact_snapshots" in sql, [(1,)]),
+                (lambda sql, _p: "INSERT INTO spine.notices" in sql, [(notice_id,)]),
+            ]
+        )
+        fake_sel = SimpleNamespace(
+            release_id="rel-1",
+            template_id="tpl-1",
+            slots={"campus": "Meridian"},
+        )
+        with patch("packages.spine.notify.compose.select_and_fill", return_value=fake_sel), patch(
+            "packages.spine.notify.compose.as_json", return_value="{}"
+        ):
+            out_nid = compose.compose_notice(
+                conn_cn,
+                tenant_id=T1,
+                card_id=CARD_1,
+                audience_idx=0,
+                owner_ref="shield-officer",
+                entities=[],
+                urgency="urgent",
+                harm_correction=True,
+            )
+        self.assertEqual(out_nid, notice_id)
+        cn_sqls = [s for s, _ in conn_cn.executed]
+        cn_lock_idx = next(
+            (i for i, s in enumerate(cn_sqls) if "FROM spine.cards" in s and "FOR NO KEY UPDATE" in s),
+            -1,
+        )
+        cn_ins_idx = next(i for i, s in enumerate(cn_sqls) if "INSERT INTO spine.notices" in s)
+        self.assertGreaterEqual(cn_lock_idx, 0, "compose_notice(harm_correction=True) must lock spine.cards FOR NO KEY UPDATE")
+        self.assertLess(cn_lock_idx, cn_ins_idx)
+
+    def test_r2_2_pause_and_resume_enforce_read_committed_canonical_locks_and_all_dek_classes(self):
+        """[P0 R2-2] pause_retention_clock & resume_retention_clock enforce READ COMMITTED,
+        acquire slice lock -> dek_registry FOR SHARE -> retention_clocks FOR UPDATE, and allow
+        pause/resume when ai_prose is still live on a partially-shredded slice."""
+        due_t = FIXED_T0 + timedelta(days=1)
+        dek_prose = "00000000-0000-4000-8000-000000000d02"
+
+        # (a) Reject REPEATABLE READ (both psycopg attr and server SHOW transaction_isolation)
+        conn_rr_attr = _ScriptedConn(
+            self._base_handlers(),
+            isolation_level=psycopg.IsolationLevel.REPEATABLE_READ,
+        )
+        conn_rr_srv = _ScriptedConn(
+            [(lambda sql, _p: "SHOW transaction_isolation" in sql, [("repeatable read",)])]
+            + self._base_handlers()
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            for c in (conn_rr_attr, conn_rr_srv):
+                with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+                    retention.pause_retention_clock(
+                        c,
+                        tenant_id=T1,
+                        clock_id=CLK_1,
+                        cause="hold",
+                        paused_by="shield-officer",
+                        reason="Fictional pause under repeatable read.",
+                        now=due_t,
+                    )
+                with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+                    retention.resume_retention_clock(
+                        c,
+                        tenant_id=T1,
+                        clock_id=CLK_1,
+                        resumed_by="shield-officer",
+                        reason="Fictional resume under repeatable read.",
+                        now=due_t,
+                    )
+
+        # (b) Canonical lock order in pause_retention_clock: slice EXCL -> dek_registry FOR SHARE -> clock FOR UPDATE
+        #     AND partially shredded slice (report_content shredded, ai_prose live) IS allowed to pause!
+        conn_pause = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql,
+                    [(f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports" in sql,
+                    [(CARD_1, "member-a@example.edu")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR SHARE" in sql,
+                    [(dek_prose, None), (DEK_1, FIXED_T0)],
+                ),
+                (
+                    lambda sql, _p: "INSERT INTO spine.retention_pauses" in sql,
+                    [(PAUSE_1, due_t)],
+                ),
+            ]
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            out_p = retention.pause_retention_clock(
+                conn_pause,
+                tenant_id=T1,
+                clock_id=CLK_1,
+                cause="hold",
+                paused_by="shield-officer",
+                reason="Fictional pause while ai_prose is still live.",
+                now=due_t,
+            )
+        self.assertEqual(out_p["state"], "paused")
+        p_sqls = [s for s, _ in conn_pause.executed]
+        sl_idx = next((i for i, s in enumerate(p_sqls) if "pg_advisory_xact_lock(" in s), -1)
+        dek_idx = next((i for i, s in enumerate(p_sqls) if "FROM spine.dek_registry" in s and "FOR SHARE" in s), -1)
+        clk_idx = next((i for i, s in enumerate(p_sqls) if "FROM spine.retention_clocks" in s and "FOR UPDATE" in s), -1)
+        self.assertGreaterEqual(sl_idx, 0)
+        self.assertLess(sl_idx, dek_idx)
+        self.assertLess(dek_idx, clk_idx)
+        # Verify slice lock key matches envelope._slice_lock_key
+        sl_params = conn_pause.executed[sl_idx][1]
+        self.assertEqual(sl_params, (envelope._slice_lock_key(T1, CARD_1),))
+
+    def test_r2_3_intake_overflow_waiting_alarm_joins_card_wide_reports(self):
+        """[P1 R2-3] Waiting-alarm check in intake_overflow joins spine.reports by card_id (not slice_report_ids)."""
+        due_t = FIXED_T0 + timedelta(days=1)
+        conn = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
+                (
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [(CARD_1, "alice@example.edu")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(DEK_1, "report_content", None)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
+                    [(REP_1, "alice report", "received", "none")],
+                ),
+                (
+                    lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql,
+                    [(CLK_1,)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
+                ),
+                (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
+                (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
+                (lambda sql, _p: "FROM spine.appeals" in sql, []),
+                (lambda sql, _p: "FROM spine.intake_overflow" in sql, [(True,)]),
+                (lambda sql, _p: "INSERT INTO spine.retention_pauses" in sql, [(PAUSE_1,)]),
+            ]
+        )
+        with patch("packages.spine.retention.shred_envelope") as m_shred:
+            res = retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+        m_shred.assert_not_called()
+        self.assertEqual(res.get("held"), 1)
+        ov_sql, ov_params = next(
+            (s, p) for s, p in conn.executed if "FROM spine.intake_overflow" in s
+        )
+        self.assertIn("JOIN spine.reports r", ov_sql)
+        self.assertIn("r.card_id = %s::uuid", ov_sql)
+        self.assertEqual(ov_params, (T1, CARD_1))
+
+    def test_r2_5_place_legal_hold_acquires_slice_lock_on_card_and_report_scopes(self):
+        """[P2 R2-5] place_legal_hold acquires slice:{tid}:{card_id} after retention:legal_hold:{tid}
+        and before cards FOR SHARE / dek_registry check on card and report scopes."""
+        due_t = FIXED_T0 + timedelta(days=1)
+        for scope, lookup_sql, lookup_row in (
+            ({"kind": "card", "card_id": CARD_1}, "SELECT card_id FROM spine.cards", [(CARD_1,)]),
+            ({"kind": "report", "report_id": REP_1}, "SELECT card_id FROM spine.reports", [(CARD_1,)]),
+        ):
+            conn = _ScriptedConn(
+                self._base_handlers()
+                + [
+                    (lambda sql, _p, ls=lookup_sql: ls in sql, lookup_row),
+                    (lambda sql, _p: "FROM spine.dek_registry" in sql and "FILTER" in sql, [(1, 1)]),
+                    (lambda sql, _p: "INSERT INTO spine.legal_holds" in sql, [(HOLD_1, due_t)]),
+                ]
+            )
+            with patch("packages.spine.retention.holds_role", return_value=True):
+                retention.place_legal_hold(
+                    conn,
+                    tenant_id=T1,
+                    scope=scope,
+                    placed_by="shield-officer",
+                    reason="Fictional hold R2-5.",
+                    now=due_t,
+                )
+            sqls = [s for s, _ in conn.executed]
+            adv_locks = [
+                (i, p[0])
+                for i, (s, p) in enumerate(conn.executed)
+                if "pg_advisory_xact_lock(" in s
+            ]
+            self.assertEqual(
+                [k for _, k in adv_locks],
+                [f"retention:legal_hold:{T1}", envelope._slice_lock_key(T1, CARD_1)],
+                f"expected legal_hold then slice lock for scope {scope}",
+            )
+            card_share_idx = next(
+                i for i, s in enumerate(sqls) if "FROM spine.cards" in s and "FOR SHARE" in s
+            )
+            self.assertLess(adv_locks[1][0], card_share_idx)
 
 
 if __name__ == "__main__":

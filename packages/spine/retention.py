@@ -673,11 +673,16 @@ def place_legal_hold(
                 (_legal_hold_lock_key(tid),),
             )
             cards = _resolve_scope_cards(cur, tid, clean_scope)
-            # For card/report-targeted holds, lock the card FOR SHARE and
-            # refuse placing a hold on content that is already completely
-            # shredded rather than silently claiming preservation (W1).
+            # For card/report-targeted holds, serialize on the canonical slice
+            # advisory lock (`_slice_lock_key`) BEFORE `cards FOR SHARE` and
+            # `dek_registry` so direct `shred_envelope()` calls cannot race
+            # with `place_legal_hold()` (W1, R2-5).
             if clean_scope["kind"] == "card":
                 target_card = clean_scope["card_id"]
+                cur.execute(
+                    "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                    (_slice_lock_key(tid, target_card),),
+                )
                 cur.execute(
                     "SELECT 1 FROM spine.cards "
                     "WHERE tenant_id = %s AND card_id = %s::uuid FOR SHARE",
@@ -696,6 +701,10 @@ def place_legal_hold(
                     )
             elif clean_scope["kind"] == "report":
                 target_report = clean_scope["report_id"]
+                cur.execute(
+                    "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                    (_slice_lock_key(tid, cards[0]),),
+                )
                 cur.execute(
                     "SELECT 1 FROM spine.cards "
                     "WHERE tenant_id = %s AND card_id = %s::uuid FOR SHARE",
@@ -855,6 +864,7 @@ def pause_retention_clock(
     if not isinstance(reason, str) or not has_visible_character(reason):
         raise ValueError("pausing a retention clock requires a non-blank reason")
     at = _require_aware_utc(now, "now")
+    _assert_read_committed_attr(conn, action="pause_retention_clock")
     with conn.transaction():
         actor = _require_campus_role(
             conn,
@@ -864,7 +874,53 @@ def pause_retention_clock(
             action="pause a retention clock",
         )
         with conn.cursor() as cur:
+            _assert_read_committed_server(cur, action="pause_retention_clock")
             assert_session_tenant(cur, tid)
+            # Read-only lookup of clock -> report -> (card_id, person_ref)
+            # first so we acquire locks in the canonical order of
+            # `sweep_retention()` / `shred_envelope()` (R2-2, zero AB-BA):
+            #   1. slice:{tid}:{card_id} EXCL advisory xact lock
+            #   2. spine.dek_registry (all slice classes ORDER BY data_class ASC FOR SHARE)
+            #   3. spine.retention_clocks FOR UPDATE
+            cur.execute(
+                "SELECT subject_ref, data_class, policy_ref, expires_at, state "
+                "FROM spine.retention_clocks "
+                "WHERE tenant_id = %s AND clock_id = %s::uuid",
+                (tid, cid),
+            )
+            clk_probe = cur.fetchone()
+            if clk_probe is None:
+                raise LookupError(f"no retention clock {cid!r} in tenant {tid}")
+            rep_id = parse_report_subject_ref(clk_probe[0])
+            if rep_id is None:
+                raise ValueError(f"clock {cid!r} does not reference a report subject")
+            cur.execute(
+                "SELECT card_id, COALESCE(reporter_ref, 'anonymous') "
+                "FROM spine.reports "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                (tid, rep_id),
+            )
+            rep_probe = cur.fetchone()
+            if rep_probe is None:
+                raise LookupError(f"report {rep_id!r} for clock {cid!r} not found")
+            card_id, person_ref = str(rep_probe[0]), str(rep_probe[1])
+
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                (_slice_lock_key(tid, card_id),),
+            )
+            cur.execute(
+                "SELECT dek_id, shredded_at "
+                "FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND person_ref = %s "
+                "AND card_id = %s::uuid "
+                "ORDER BY data_class ASC FOR SHARE",
+                (tid, person_ref, card_id),
+            )
+            dek_rows = cur.fetchall()
+            if dek_rows and all(sh_at is not None for _, sh_at in dek_rows):
+                raise ValueError(f"clock {cid!r} content is already shredded")
+
             cur.execute(
                 "SELECT subject_ref, data_class, policy_ref, expires_at, state "
                 "FROM spine.retention_clocks "
@@ -874,27 +930,7 @@ def pause_retention_clock(
             clk = cur.fetchone()
             if clk is None:
                 raise LookupError(f"no retention clock {cid!r} in tenant {tid}")
-            subject_ref, data_class, policy_ref, _expires_at, _state = clk
-            rep_id = parse_report_subject_ref(subject_ref)
-            if rep_id is None:
-                raise ValueError(f"clock {cid!r} does not reference a report subject")
-            cur.execute(
-                "SELECT r.card_id, d.shredded_at "
-                "FROM spine.reports r "
-                "LEFT JOIN spine.dek_registry d "
-                "  ON d.tenant_id = r.tenant_id "
-                " AND d.card_id = r.card_id "
-                " AND d.data_class = %s "
-                " AND d.person_ref = COALESCE(r.reporter_ref, 'anonymous') "
-                "WHERE r.tenant_id = %s AND r.report_id = %s::uuid",
-                (data_class, tid, rep_id),
-            )
-            rep = cur.fetchone()
-            if rep is None:
-                raise LookupError(f"report {rep_id!r} for clock {cid!r} not found")
-            card_id, shredded_at = str(rep[0]), rep[1]
-            if shredded_at is not None:
-                raise ValueError(f"clock {cid!r} content is already shredded")
+            subject_ref, _data_class, policy_ref, _expires_at, _state = clk
             cur.execute(
                 "INSERT INTO spine.retention_pauses "
                 "(tenant_id, clock_id, cause, paused_at) "
@@ -950,6 +986,7 @@ def resume_retention_clock(
     if not isinstance(reason, str) or not has_visible_character(reason):
         raise ValueError("resuming a retention clock requires a non-blank reason")
     at = _require_aware_utc(now, "now")
+    _assert_read_committed_attr(conn, action="resume_retention_clock")
     with conn.transaction():
         actor = _require_campus_role(
             conn,
@@ -959,7 +996,53 @@ def resume_retention_clock(
             action="resume a retention clock",
         )
         with conn.cursor() as cur:
+            _assert_read_committed_server(cur, action="resume_retention_clock")
             assert_session_tenant(cur, tid)
+            # Canonical lock order matching `sweep_retention()` / `shred_envelope()`
+            # (R2-2, zero AB-BA):
+            #   1. slice:{tid}:{card_id} EXCL advisory xact lock
+            #   2. spine.dek_registry (all slice classes ORDER BY data_class ASC FOR SHARE)
+            #   3. spine.retention_clocks FOR UPDATE
+            #   4. spine.retention_pauses FOR UPDATE
+            cur.execute(
+                "SELECT subject_ref, data_class, policy_ref, expires_at, state "
+                "FROM spine.retention_clocks "
+                "WHERE tenant_id = %s AND clock_id = %s::uuid",
+                (tid, cid),
+            )
+            clk_probe = cur.fetchone()
+            if clk_probe is None:
+                raise LookupError(f"no retention clock {cid!r} in tenant {tid}")
+            rep_id = parse_report_subject_ref(clk_probe[0])
+            if rep_id is None:
+                raise ValueError(f"clock {cid!r} does not reference a report subject")
+            cur.execute(
+                "SELECT card_id, COALESCE(reporter_ref, 'anonymous') "
+                "FROM spine.reports "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                (tid, rep_id),
+            )
+            rep_probe = cur.fetchone()
+            if rep_probe is None:
+                raise LookupError(f"report {rep_id!r} for clock {cid!r} not found")
+            card_id, person_ref = str(rep_probe[0]), str(rep_probe[1])
+
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                (_slice_lock_key(tid, card_id),),
+            )
+            cur.execute(
+                "SELECT dek_id, shredded_at "
+                "FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND person_ref = %s "
+                "AND card_id = %s::uuid "
+                "ORDER BY data_class ASC FOR SHARE",
+                (tid, person_ref, card_id),
+            )
+            dek_rows = cur.fetchall()
+            if dek_rows and all(sh_at is not None for _, sh_at in dek_rows):
+                raise ValueError(f"clock {cid!r} content is already shredded")
+
             cur.execute(
                 "SELECT subject_ref, data_class, policy_ref, expires_at, state "
                 "FROM spine.retention_clocks "
@@ -969,27 +1052,7 @@ def resume_retention_clock(
             clk = cur.fetchone()
             if clk is None:
                 raise LookupError(f"no retention clock {cid!r} in tenant {tid}")
-            subject_ref, data_class, policy_ref, expires_at, _state = clk
-            rep_id = parse_report_subject_ref(subject_ref)
-            if rep_id is None:
-                raise ValueError(f"clock {cid!r} does not reference a report subject")
-            cur.execute(
-                "SELECT r.card_id, d.shredded_at "
-                "FROM spine.reports r "
-                "LEFT JOIN spine.dek_registry d "
-                "  ON d.tenant_id = r.tenant_id "
-                " AND d.card_id = r.card_id "
-                " AND d.data_class = %s "
-                " AND d.person_ref = COALESCE(r.reporter_ref, 'anonymous') "
-                "WHERE r.tenant_id = %s AND r.report_id = %s::uuid",
-                (data_class, tid, rep_id),
-            )
-            rep = cur.fetchone()
-            if rep is None:
-                raise LookupError(f"report {rep_id!r} for clock {cid!r} not found")
-            card_id, shredded_at = str(rep[0]), rep[1]
-            if shredded_at is not None:
-                raise ValueError(f"clock {cid!r} content is already shredded")
+            subject_ref, _data_class, policy_ref, expires_at, _state = clk
             # Lock ALL pauses for this clock so overlapping completed/open
             # intervals coalesce without double-counting.
             cur.execute(
@@ -1196,17 +1259,22 @@ def _collect_slice_external_holds(
     if appeal_ids:
         reasons.append("active_appeal")
 
-    # 2b. Queued appeals / waiting alarms in `spine.intake_overflow`
-    #     (e.g. anchored emergency appeal queued when web door is at cap — F1).
+    # 2b. Queued appeals / waiting alarms in `spine.intake_overflow` across
+    #     ANY report on this card (matching `route/apply.py::_ALARM_WAITS_SQL`
+    #     so a co-reporter's queued emergency appeal holds every slice on the
+    #     card — F1, R2-3).
     cur.execute(
         "SELECT EXISTS ("
         "  SELECT 1 FROM spine.intake_overflow o "
+        "  JOIN spine.reports r "
+        "    ON r.tenant_id = o.tenant_id "
+        "   AND lower(r.report_id::text) = lower(o.payload->'appeal'->>'report_id') "
         "  WHERE o.tenant_id = %s "
         "    AND o.drained_at IS NULL "
         "    AND o.payload ? 'appeal' "
-        "    AND lower(o.payload->'appeal'->>'report_id') = ANY(%s)"
+        "    AND r.card_id = %s::uuid"
         ")",
-        (tenant_id, slice_report_ids),
+        (tenant_id, card_id),
     )
     ov_row = cur.fetchone()
     if ov_row is not None and bool(ov_row[0]):

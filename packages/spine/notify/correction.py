@@ -100,6 +100,15 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
             raise ValueError(
                 "harmed_recipients were named but a ref among them is empty "
                 "— a confession must know who it is owed to")
+        if harmed:
+            # Serialize with `retention.sweep_retention()`'s `spine.cards
+            # FOR SHARE SKIP LOCKED` so a due non-reopened card cannot be
+            # shredded while a harm correction is in flight uncommitted
+            # (#854 R2-1).
+            cur.execute(
+                "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                "AND card_id = %s FOR NO KEY UPDATE",
+                (tenant_id, card_id))
         payload = {
             "corrects_event_id": corrects_event_id,
             "reason": reason,

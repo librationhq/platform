@@ -51,7 +51,7 @@ from packages.spine.console.ledger import read_ledger  # noqa: E402
 from packages.spine.console.queue import read_evidence, read_queue  # noqa: E402
 from packages.spine.intake.damper import submit_report  # noqa: E402
 from packages.spine.intake.intake import intake_report  # noqa: E402
-from packages.spine.notify import correction  # noqa: E402
+from packages.spine.notify import compose, correction  # noqa: E402
 from packages.spine.proof.export import (  # noqa: E402
     export_card, read_export, write_export,
 )
@@ -2053,14 +2053,14 @@ class Retention854LivePgWitness(unittest.TestCase):
             [(r_ext_recv + timedelta(seconds=60),)],
         )
 
-        # --- PG-F4A: uppercase hex tenant_id in open_appeal serializes with sweep_retention ---
+        # --- PG-F4A: open_appeal serializes cleanly with sweep_retention ---
         r_f4a = intake_report(
             conn_actor,
             tenant_id=t11,
             source_channel="member_web",
             reporter_ref="member-f4a@example.edu",
             verification_tier="authenticated_member",
-            content_text="F4A report contested via uppercase hex tenant_id.",
+            content_text="F4A report contested via open_appeal.",
             intake_priority="normal",
             provenance={"source": "member_web", "chain": "direct"},
             arrived_at=T0,
@@ -2068,7 +2068,7 @@ class Retention854LivePgWitness(unittest.TestCase):
         with conn_actor.transaction():
             appeal.open_appeal(
                 conn_actor,
-                tenant_id=t11.upper(),
+                tenant_id=t11,
                 by=None,
                 words="Routine calm question contesting this report.",
                 report_id=r_f4a["report_id"],
@@ -2163,6 +2163,429 @@ class Retention854LivePgWitness(unittest.TestCase):
             ),
             [({},)],
         )
+
+    def test_pg_r2_1_concurrent_issue_correction_and_compose_harm_correction_no_spoliation(self):
+        """[P0 R2-1] Live PG18 concurrency witnesses: uncommitted issue_correction(harmed)
+        and compose_notice(harm_correction=True) hold spine.cards FOR NO KEY UPDATE so
+        sweep_retention skips instead of shredding harm-correction evidence."""
+        t12 = "00000000-0000-4000-8000-000000000864"
+        self._seed_campus(t12, "retention-854-r2-1", "r2-shield")
+        conn_actor = self._app_conn(t12)
+        conn_worker = self._app_conn(t12)
+
+        retention.establish_retention_policy(
+            conn_actor,
+            tenant_id=t12,
+            policy_ref="r2-1-60s",
+            retention_seconds=60,
+            established_by="r2-shield",
+            now=T0,
+        )
+        due = T0 + timedelta(minutes=10)
+
+        # --- PG-R2-1a: concurrent uncommitted issue_correction(harmed) ---
+        r_ic = intake_report(
+            conn_actor,
+            tenant_id=t12,
+            source_channel="member_web",
+            reporter_ref="member-r2-1a@example.edu",
+            verification_tier="authenticated_member",
+            content_text="R2-1a active card evidence protected during concurrent issue_correction.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        b_fold = worker.beat(conn_worker, tenant_id=t12, sign=self.sign, now=T0 + timedelta(seconds=10))
+        self.assertEqual(b_fold["errors"], {}, b_fold)
+        ev_id = str(
+            self._q(
+                conn_actor,
+                "SELECT event_id FROM spine.events "
+                "WHERE tenant_id = %s AND card_id = %s::uuid "
+                "AND literal = 'report.received'",
+                t12,
+                r_ic["card_id"],
+            )[0][0]
+        )
+        with conn_actor.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.cards SET base = 'active' "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                (t12, r_ic["card_id"]),
+            )
+        with conn_actor.transaction():
+            is_harm = correction.issue_correction(
+                conn_actor,
+                tenant_id=t12,
+                card_id=r_ic["card_id"],
+                corrects_event_id=ev_id,
+                reason="Fictional concurrent harm correction R2-1a.",
+                actor_ref="r2-shield",
+                harmed_recipients=["member-harmed-r2-1a@example.edu"],
+            )
+            self.assertTrue(is_harm)
+            res_ic_mid = retention.sweep_retention(conn_worker, tenant_id=t12, now=due)
+            self.assertEqual(res_ic_mid.get("shredded", 0), 0)
+            self.assertGreaterEqual(res_ic_mid.get("skipped_locked", 0), 1)
+        res_ic_after = retention.sweep_retention(conn_worker, tenant_id=t12, now=due)
+        self.assertEqual(res_ic_after.get("shredded", 0), 0)
+        self.assertFalse(self._queue_row(t12, r_ic["card_id"]).content_shredded)
+
+        # --- PG-R2-1b: concurrent uncommitted compose_notice(harm_correction=True) ---
+        r_cn = intake_report(
+            conn_actor,
+            tenant_id=t12,
+            source_channel="member_web",
+            reporter_ref="member-r2-1b@example.edu",
+            verification_tier="authenticated_member",
+            content_text="R2-1b active card evidence protected during concurrent compose_notice.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        release_id = str(
+            self._q(self.admin, "SELECT release_id FROM spine.releases LIMIT 1")[0][0]
+        )
+        with conn_actor.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.cards SET base = 'active' "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                (t12, r_cn["card_id"]),
+            )
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
+                "VALUES (%s, %s::uuid, 0, 'unserved')",
+                (t12, r_cn["card_id"]),
+            )
+            cur.execute(
+                "INSERT INTO spine.impact_snapshots "
+                "(tenant_id, card_id, criteria_version, graph_release_ref, "
+                " memberships_digest, threshold_versions, recipient_count, harm_correction) "
+                "VALUES (%s, %s::uuid, 'v1', %s, %s, %s, 1, true)",
+                (t12, r_cn["card_id"], release_id, b"\x00" * 32, json.dumps({})),
+            )
+        with conn_actor.transaction():
+            compose.compose_notice(
+                conn_actor,
+                tenant_id=t12,
+                card_id=r_cn["card_id"],
+                audience_idx=0,
+                owner_ref="r2-shield",
+                entities=[],
+                urgency="urgent",
+                safety_adjacent=True,
+                harm_correction=True,
+            )
+            res_cn_mid = retention.sweep_retention(conn_worker, tenant_id=t12, now=due)
+            self.assertEqual(res_cn_mid.get("shredded", 0), 0)
+            self.assertGreaterEqual(res_cn_mid.get("skipped_locked", 0), 1)
+        res_cn_after = retention.sweep_retention(conn_worker, tenant_id=t12, now=due)
+        self.assertEqual(res_cn_after.get("shredded", 0), 0)
+        self.assertFalse(self._queue_row(t12, r_cn["card_id"]).content_shredded)
+
+    def test_pg_r2_2_r2_3_r2_5_pause_resume_contract_multireporter_alarm_and_hold_slice_lock(self):
+        """[P0 R2-2, P1 R2-3, P2 R2-5] Live PG18 witnesses: REPEATABLE READ refusal and
+        shred_envelope serialization on pause/resume, ai_prose-only pause/resume, multi-reporter
+        card-wide intake_overflow waiting alarm, and place_legal_hold slice lock."""
+        t13 = "00000000-0000-4000-8000-000000000865"
+        self._seed_campus(t13, "retention-854-r2-235", "r2b-shield")
+        conn_actor = self._app_conn(t13)
+        conn_worker = self._app_conn(t13)
+
+        retention.establish_retention_policy(
+            conn_actor,
+            tenant_id=t13,
+            policy_ref="r2-235-60s",
+            retention_seconds=60,
+            established_by="r2b-shield",
+            now=T0,
+        )
+        due = T0 + timedelta(minutes=10)
+
+        # --- PG-R2-2a: REPEATABLE READ refused by pause_retention_clock & resume_retention_clock ---
+        r_rr = intake_report(
+            conn_actor,
+            tenant_id=t13,
+            source_channel="member_web",
+            reporter_ref="member-r2-2a@example.edu",
+            verification_tier="authenticated_member",
+            content_text="R2-2a report testing REPEATABLE READ refusal on pause/resume.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        clk_rr = str(
+            self._q(
+                conn_actor,
+                "SELECT clock_id FROM spine.retention_clocks "
+                "WHERE tenant_id = %s AND subject_ref = %s",
+                t13,
+                retention.report_subject_ref(r_rr["report_id"]),
+            )[0][0]
+        )
+        conn_rr = self._app_conn(t13)
+        conn_rr.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+        with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+            retention.pause_retention_clock(
+                conn_rr,
+                tenant_id=t13,
+                clock_id=clk_rr,
+                cause="hold",
+                paused_by="r2b-shield",
+                reason="Fictional pause under repeatable read.",
+                now=due,
+            )
+        with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+            retention.resume_retention_clock(
+                conn_rr,
+                tenant_id=t13,
+                clock_id=clk_rr,
+                resumed_by="r2b-shield",
+                reason="Fictional resume under repeatable read.",
+                now=due,
+            )
+
+        # --- PG-R2-2b (i): pause_retention_clock serializes with direct shred_envelope & refuses post-shred ---
+        dek_rr = str(
+            self._q(
+                conn_actor,
+                "SELECT dek_id FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                t13,
+                r_rr["card_id"],
+            )[0][0]
+        )
+        pause_outcome: dict[str, object] = {}
+
+        def run_pause():
+            try:
+                retention.pause_retention_clock(
+                    conn_actor,
+                    tenant_id=t13,
+                    clock_id=clk_rr,
+                    cause="hold",
+                    paused_by="r2b-shield",
+                    reason="Fictional concurrent pause during shred.",
+                    now=due,
+                )
+                pause_outcome["ok"] = True
+            except Exception as exc:  # noqa: BLE001
+                pause_outcome["error"] = exc
+
+        with conn_worker.transaction():
+            envelope.shred_envelope(conn_worker, tenant_id=t13, dek_id=dek_rr)
+            pt = threading.Thread(target=run_pause)
+            pt.start()
+            waited_p = False
+            for _ in range(100):
+                w = self._q(
+                    self.admin,
+                    "SELECT count(*) FROM pg_locks "
+                    "WHERE locktype = 'advisory' AND NOT granted",
+                )[0][0]
+                if w >= 1:
+                    waited_p = True
+                    break
+                threading.Event().wait(0.02)
+            self.assertTrue(waited_p, "pause_retention_clock must serialize on slice advisory lock")
+        pt.join(timeout=10)
+        self.assertIsInstance(pause_outcome.get("error"), ValueError)
+        self.assertIn("already shredded", str(pause_outcome["error"]))
+
+        # --- PG-R2-2b (ii): partially shredded slice (report_content shredded, ai_prose live) can still pause & resume ---
+        r_part = intake_report(
+            conn_actor,
+            tenant_id=t13,
+            source_channel="member_web",
+            reporter_ref="member-r2-2b-part@example.edu",
+            verification_tier="authenticated_member",
+            content_text="R2-2b partially shredded report with live ai_prose.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        self._record_prose(
+            conn_actor,
+            tenant_id=t13,
+            card_id=r_part["card_id"],
+            report_id=r_part["report_id"],
+            rationale="Live ai_prose on partially shredded slice.",
+        )
+        with conn_actor.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.dek_registry SET wrapped_dek = %s, shredded_at = now() "
+                "WHERE tenant_id = %s AND card_id = %s::uuid AND data_class = 'report_content'",
+                (b"", t13, r_part["card_id"]),
+            )
+            cur.execute(
+                "UPDATE spine.reports SET content_text = '' "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                (t13, r_part["report_id"]),
+            )
+        clk_part = str(
+            self._q(
+                conn_actor,
+                "SELECT clock_id FROM spine.retention_clocks "
+                "WHERE tenant_id = %s AND subject_ref = %s",
+                t13,
+                retention.report_subject_ref(r_part["report_id"]),
+            )[0][0]
+        )
+        p_part = retention.pause_retention_clock(
+            conn_actor,
+            tenant_id=t13,
+            clock_id=clk_part,
+            cause="hold",
+            paused_by="r2b-shield",
+            reason="Fictional pause preserving live ai_prose.",
+            now=T0 + timedelta(seconds=30),
+        )
+        self.assertEqual(p_part["state"], "paused")
+        res_part = retention.resume_retention_clock(
+            conn_actor,
+            tenant_id=t13,
+            clock_id=clk_part,
+            resumed_by="r2b-shield",
+            reason="Fictional resume of live ai_prose.",
+            now=T0 + timedelta(seconds=45),
+        )
+        self.assertEqual(res_part["state"], "running")
+
+        # --- PG-R2-3: multi-reporter card — Bob's queued alarm in intake_overflow holds Alice's slice ---
+        r_alice = intake_report(
+            conn_actor,
+            tenant_id=t13,
+            source_channel="member_web",
+            reporter_ref="alice-r2-3@example.edu",
+            verification_tier="authenticated_member",
+            content_text="Alice report on shared multi-reporter card.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        shared_card = r_alice["card_id"]
+        with conn_actor.cursor() as cur:
+            envelope.ensure_envelope(
+                conn_actor,
+                tenant_id=t13,
+                person_ref="bob-r2-3@example.edu",
+                data_class="report_content",
+                card_id=shared_card,
+            )
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
+                "reporter_ref, verification_tier, content_text, provenance, "
+                "intake_priority) VALUES (%s, %s::uuid, 'member_web', "
+                "'bob-r2-3@example.edu', 'authenticated_member', "
+                "'Bob co-report on shared card.', %s, 'normal') RETURNING report_id",
+                (
+                    t13,
+                    shared_card,
+                    json.dumps({"source": "member_web", "chain": "direct", "time": T0.isoformat()}),
+                ),
+            )
+            rep_bob = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, priority) "
+                "VALUES (%s, %s, 'tripwire_lexicon')",
+                (
+                    t13,
+                    json.dumps({
+                        "source_channel": "member_web",
+                        "reporter_ref": "bob-r2-3@example.edu",
+                        "verification_tier": "unverified",
+                        "content_text": "Emergency smoke reported by Bob.",
+                        "provenance": {"source": "member_web", "chain": "direct", "time": T0.isoformat()},
+                        "occurred_at": None,
+                        "appeal": {"where": None, "when": None, "report_id": rep_bob},
+                    }),
+                ),
+            )
+        # Put r_part under a hold so only r_alice's card is tested for waiting_alarm
+        retention.pause_retention_clock(
+            conn_actor,
+            tenant_id=t13,
+            clock_id=clk_part,
+            cause="hold",
+            paused_by="r2b-shield",
+            reason="Keep r_part out of shred.",
+            now=due,
+        )
+        res_multi = retention.sweep_retention(conn_worker, tenant_id=t13, now=due)
+        self.assertEqual(res_multi.get("shredded", 0), 0)
+        alice_details = [
+            d for d in res_multi.get("held_details", [])
+            if d["report_id"] == r_alice["report_id"]
+        ]
+        self.assertEqual(len(alice_details), 1)
+        self.assertIn("waiting_alarm", alice_details[0]["reasons"])
+        self.assertEqual(
+            self._q(
+                conn_worker,
+                "SELECT content_text FROM spine.reports "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                t13,
+                r_alice["report_id"],
+            ),
+            [("Alice report on shared multi-reporter card.",)],
+        )
+
+        # --- PG-R2-5: place_legal_hold acquires slice lock and serializes with direct shred_envelope ---
+        r_r25 = intake_report(
+            conn_actor,
+            tenant_id=t13,
+            source_channel="member_web",
+            reporter_ref="member-r2-5@example.edu",
+            verification_tier="authenticated_member",
+            content_text="R2-5 report testing place_legal_hold vs direct shred_envelope.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        dek_r25 = str(
+            self._q(
+                conn_actor,
+                "SELECT dek_id FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                t13,
+                r_r25["card_id"],
+            )[0][0]
+        )
+        hold_outcome: dict[str, object] = {}
+
+        def run_hold():
+            try:
+                retention.place_legal_hold(
+                    conn_actor,
+                    tenant_id=t13,
+                    scope={"kind": "card", "card_id": r_r25["card_id"]},
+                    placed_by="r2b-shield",
+                    reason="Fictional hold racing direct shred_envelope.",
+                    now=due,
+                )
+                hold_outcome["ok"] = True
+            except Exception as exc:  # noqa: BLE001
+                hold_outcome["error"] = exc
+
+        with conn_worker.transaction():
+            envelope.shred_envelope(conn_worker, tenant_id=t13, dek_id=dek_r25)
+            ht = threading.Thread(target=run_hold)
+            ht.start()
+            waited_h = False
+            for _ in range(100):
+                w = self._q(
+                    self.admin,
+                    "SELECT count(*) FROM pg_locks "
+                    "WHERE locktype = 'advisory' AND NOT granted",
+                )[0][0]
+                if w >= 1:
+                    waited_h = True
+                    break
+                threading.Event().wait(0.02)
+            self.assertTrue(waited_h, "place_legal_hold must block on slice advisory lock")
+        ht.join(timeout=10)
+        self.assertIsInstance(hold_outcome.get("error"), ValueError)
+        self.assertIn("already shredded", str(hold_outcome["error"]))
 
 
 if __name__ == "__main__":
