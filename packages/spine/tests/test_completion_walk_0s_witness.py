@@ -2063,6 +2063,149 @@ class ScreenCallsAstTests(unittest.TestCase):
             ],
         )
 
+    def test_prepush_delta_4_cures(self):
+        # Delta #1 [P1]: earlier sibling declarator in VariableDeclarationList references closure
+        d1_local = """
+        export function S() {
+          let url = '/api/bad-404'
+          const runner = () => go(), go = () => fetch(url, { method: 'POST' })
+          runner()
+          url = '/api/good'
+          return null
+        }
+        """
+        with self.subTest(label="Delta #1a: earlier sibling declarator local var"):
+            self.assertIn(("POST", "/api/bad-404"), case.screen_calls(d1_local))
+
+        d1_prop = _HOLDS_PREAMBLE + """
+        function BadAct({ url }: { url: string }) {
+          const runner = () => go(), go = () => post(url, {})
+          runner()
+          url = '/api/good'
+          return null
+        }
+        export function S() { return <BadAct url="/api/bad-404" /> }
+        """
+        with self.subTest(label="Delta #1b: earlier sibling declarator prop"):
+            self.assertIn(("POST", "/api/bad-404"), case.screen_calls(d1_prop))
+
+        # Delta #2 [P1]: nested property mutations on dotted JSX root object UI
+        d2_cases = [
+            ("Delta #2a: UI.Actions.ReleaseAct assignment", _HOLDS_PREAMBLE + """
+            const UI: any = { Actions: { ReleaseAct } }
+            export function S() {
+              UI.Actions.ReleaseAct = () => null
+              return <UI.Actions.ReleaseAct url="/api/fake" />
+            }"""),
+            ("Delta #2b: delete UI.Actions.ReleaseAct", _HOLDS_PREAMBLE + """
+            const UI: any = { Actions: { ReleaseAct } }
+            export function S() {
+              delete UI.Actions.ReleaseAct
+              return <UI.Actions.ReleaseAct url="/api/fake" />
+            }"""),
+            ("Delta #2c: Object.assign(UI.Actions, ...)", _HOLDS_PREAMBLE + """
+            const UI: any = { Actions: { ReleaseAct } }
+            export function S() {
+              Object.assign(UI.Actions, { ReleaseAct: () => null })
+              return <UI.Actions.ReleaseAct url="/api/fake" />
+            }"""),
+            ("Delta #2d: Reflect.set(UI.Actions, ...)", _HOLDS_PREAMBLE + """
+            const UI: any = { Actions: { ReleaseAct } }
+            export function S() {
+              Reflect.set(UI.Actions, 'ReleaseAct', () => null)
+              return <UI.Actions.ReleaseAct url="/api/fake" />
+            }"""),
+        ]
+        for label, src in d2_cases:
+            with self.subTest(label=label):
+                self.assertEqual(case.screen_calls(src), [], label)
+
+        # Delta #3 [P2]: destructuring property-leaf mutations + Reflect.* on opts
+        d3_cases = [
+            ("Delta #3a: destructuring object prop leaf", """
+            export function S() {
+              const opts: any = { method: 'POST' }
+              ;({ method: opts.method } = { method: 'DELETE' })
+              fetch('/api/console/notices/x/approve', opts)
+            }"""),
+            ("Delta #3b: destructuring array element leaf", """
+            export function S() {
+              const opts: any = { method: 'POST' }
+              ;[opts['method']] = ['PUT']
+              fetch('/api/console/notices/x/approve', opts)
+            }"""),
+            ("Delta #3c: Reflect.set(opts, 'method', 'PUT')", """
+            export function S() {
+              const opts: any = { method: 'POST' }
+              Reflect.set(opts, 'method', 'PUT')
+              fetch('/api/console/notices/x/approve', opts)
+            }"""),
+            ("Delta #3d: Reflect.defineProperty(opts, 'method', ...)", """
+            export function S() {
+              const opts: any = { method: 'POST' }
+              Reflect.defineProperty(opts, 'method', { value: 'PUT' })
+              fetch('/api/console/notices/x/approve', opts)
+            }"""),
+            ("Delta #3e: Reflect.deleteProperty(opts, 'method')", """
+            export function S() {
+              const opts: any = { method: 'POST' }
+              Reflect.deleteProperty(opts, 'method')
+              fetch('/api/console/notices/x/approve', opts)
+            }"""),
+        ]
+        for label, src in d3_cases:
+            with self.subTest(label=label):
+                self.assertEqual(
+                    case.screen_calls(src),
+                    [("UNKNOWN", "/api/console/notices/x/approve")],
+                    label,
+                )
+
+        # Delta #4 [P2]: two-hop alias spread props in applySpreadProps
+        d4_supply = _HOLDS_PREAMBLE + """
+        export function S() {
+          const a = { url: '/api/bad-404' }
+          const b = a
+          return <ReleaseAct {...b} />
+        }
+        """
+        with self.subTest(label="Delta #4a: two-hop spread supplies url"):
+            self.assertEqual(case.screen_calls(d4_supply), [("POST", "/api/bad-404")])
+
+        d4_preserve = _HOLDS_PREAMBLE + """
+        export function S() {
+          const a = { label: 'go' }
+          const b = a
+          return <ReleaseAct url="/api/real" {...b} />
+        }
+        """
+        with self.subTest(label="Delta #4b: two-hop spread preserves url"):
+            self.assertEqual(case.screen_calls(d4_preserve), [("POST", "/api/real")])
+
+        d4_mutated = _HOLDS_PREAMBLE + """
+        export function S() {
+          const a: any = { label: 'go' }
+          a.url = '/api/other'
+          const b = a
+          return <ReleaseAct url="/api/fake" {...b} />
+        }
+        """
+        with self.subTest(label="Delta #4c: two-hop spread clears when source mutated"):
+            self.assertEqual(case.screen_calls(d4_mutated), [])
+
+        d4_cycle = _HOLDS_PREAMBLE + """
+        export function S() {
+          let a: any
+          let b: any
+          const render = () => <ReleaseAct url="/api/fake" {...b} />
+          a = b
+          b = a
+          return render()
+        }
+        """
+        with self.subTest(label="Delta #4d: cyclic alias clears safely"):
+            self.assertEqual(case.screen_calls(d4_cycle), [])
+
     def test_all_production_web_src_ts_and_tsx_parity(self):
         expected = {
             "web/src/EmergencyHelp.tsx": [],

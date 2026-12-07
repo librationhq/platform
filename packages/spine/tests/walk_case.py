@@ -174,28 +174,15 @@ function isAssignmentOp(kind) {
   );
 }
 
-function collectAssignTargetNames(lhs, out) {
-  const inner = unwrapTypeExpr(lhs);
-  if (!inner) return;
-  if (ts.isIdentifier(inner)) {
-    out.push(inner.text);
-  } else if (
-    ts.isBinaryExpression(inner) &&
-    inner.operatorToken.kind === ts.SyntaxKind.EqualsToken
+function rootIdentifierOfAccess(expr) {
+  let cur = unwrapTypeExpr(expr);
+  while (
+    cur &&
+    (ts.isPropertyAccessExpression(cur) || ts.isElementAccessExpression(cur))
   ) {
-    collectAssignTargetNames(inner.left, out);
-  } else if (ts.isArrayLiteralExpression(inner)) {
-    for (const el of inner.elements) {
-      if (ts.isSpreadElement(el)) collectAssignTargetNames(el.expression, out);
-      else collectAssignTargetNames(el, out);
-    }
-  } else if (ts.isObjectLiteralExpression(inner)) {
-    for (const prop of inner.properties) {
-      if (ts.isShorthandPropertyAssignment(prop)) out.push(prop.name.text);
-      else if (ts.isPropertyAssignment(prop)) collectAssignTargetNames(prop.initializer, out);
-      else if (ts.isSpreadAssignment(prop)) collectAssignTargetNames(prop.expression, out);
-    }
+    cur = unwrapTypeExpr(cur.expression);
   }
+  return cur && ts.isIdentifier(cur) ? cur : null;
 }
 
 function isAmbient(node) {
@@ -899,17 +886,42 @@ function analyze(source, isTsx = true) {
         } else if (b && (b.kind === 'var' || b.kind === 'fn')) {
           b.propMutated = true;
         }
+      } else {
+        const rootId = rootIdentifierOfAccess(lhs.expression);
+        if (rootId) {
+          const rb = lookup(env, rootId.text);
+          if (rb && (rb.kind === 'var' || rb.kind === 'fn')) {
+            rb.propMutated = true;
+          }
+        }
       }
       return;
     }
-    const names = [];
-    collectAssignTargetNames(lhs, names);
-    for (const name of names) {
-      const b = lookup(env, name);
-      if (b) {
-        b.reassigned = true;
-        pushWrite(b, writeNode, 'unknown', null, env);
+    if (
+      ts.isBinaryExpression(lhs) &&
+      lhs.operatorToken.kind === ts.SyntaxKind.EqualsToken
+    ) {
+      recordMutation(lhs.left, writeNode, 'unknown', null, env);
+      return;
+    }
+    if (ts.isArrayLiteralExpression(lhs)) {
+      for (const el of lhs.elements) {
+        if (ts.isSpreadElement(el)) recordMutation(el.expression, writeNode, 'unknown', null, env);
+        else recordMutation(el, writeNode, 'unknown', null, env);
       }
+      return;
+    }
+    if (ts.isObjectLiteralExpression(lhs)) {
+      for (const prop of lhs.properties) {
+        if (ts.isShorthandPropertyAssignment(prop)) {
+          recordMutation(prop.name, writeNode, 'unknown', null, env);
+        } else if (ts.isPropertyAssignment(prop)) {
+          recordMutation(prop.initializer, writeNode, 'unknown', null, env);
+        } else if (ts.isSpreadAssignment(prop)) {
+          recordMutation(prop.expression, writeNode, 'unknown', null, env);
+        }
+      }
+      return;
     }
   }
 
@@ -1428,24 +1440,30 @@ function analyze(source, isTsx = true) {
     if (ts.isCallExpression(node)) {
       recordSite(node, env);
       const callee = unwrapTypeExpr(node.expression);
-      if (
-        callee &&
-        ts.isPropertyAccessExpression(callee) &&
-        (callee.name.text === 'assign' ||
-          callee.name.text === 'defineProperty' ||
-          callee.name.text === 'defineProperties')
-      ) {
+      if (callee && ts.isPropertyAccessExpression(callee)) {
         const obj = unwrapTypeExpr(callee.expression);
-        if (
+        const isObjMut =
           obj &&
           ts.isIdentifier(obj) &&
           obj.text === 'Object' &&
           lookup(env, 'Object') === null &&
-          node.arguments.length >= 2
-        ) {
-          const target = unwrapTypeExpr(node.arguments[0]);
-          if (target && ts.isIdentifier(target)) {
-            const tb = lookup(env, target.text);
+          (callee.name.text === 'assign' ||
+            callee.name.text === 'defineProperty' ||
+            callee.name.text === 'defineProperties') &&
+          node.arguments.length >= 2;
+        const isReflectMut =
+          obj &&
+          ts.isIdentifier(obj) &&
+          obj.text === 'Reflect' &&
+          lookup(env, 'Reflect') === null &&
+          (callee.name.text === 'set' ||
+            callee.name.text === 'defineProperty' ||
+            callee.name.text === 'deleteProperty') &&
+          node.arguments.length >= 2;
+        if (isObjMut || isReflectMut) {
+          const rootId = rootIdentifierOfAccess(node.arguments[0]);
+          if (rootId) {
+            const tb = lookup(env, rootId.text);
             if (tb && (tb.kind === 'var' || tb.kind === 'fn')) tb.propMutated = true;
           }
         }
@@ -1821,6 +1839,14 @@ function analyze(source, isTsx = true) {
               w.fnEnv === declFn &&
               (w.op === '=' || w.op === 'unknown' || w.op === '&&='),
           );
+          if (!calledBefore && info.declList && info.declIndex >= 0) {
+            for (let d = 0; d < info.declIndex; d++) {
+              if (identifierMentionedIn(info.declList.declarations[d], info.name)) {
+                calledBefore = true;
+                break;
+              }
+            }
+          }
           if (!calledBefore && info.declList && info.declIndex >= 0) {
             for (let d = info.declIndex + 1; d < info.declList.declarations.length; d++) {
               const declD = info.declList.declarations[d];
@@ -2555,7 +2581,7 @@ function analyze(source, isTsx = true) {
         if (isDefinitelyInit && reaching.length === 1 && reaching[0].expr) {
           const w = reaching[0];
           const wObj = unwrapTypeExpr(w.expr);
-          if (wObj && ts.isObjectLiteralExpression(wObj)) {
+          if (wObj && (ts.isObjectLiteralExpression(wObj) || ts.isIdentifier(wObj))) {
             visited.add(sb);
             applySpreadProps(wObj, effectiveAttrs, w.env, w.node, w.start, visited);
             visited.delete(sb);
