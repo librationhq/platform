@@ -1,0 +1,11 @@
+# Issue #619 (delegated decisions DD-051, DD-052, DD-053; ruling 312):
+# transactional command IDs and finite known outcomes for six fictional
+# operator triage actions. Adds two tenant-scoped FORCE-RLS tables
+# (spine.operator_command_windows and spine.operator_commands, two ENABLE ROW
+# LEVEL SECURITY) with standard tenant_isolation policies, and two ENABLE
+# ALWAYS triggers per table (row guard and TRUNCATE guard: four ENABLE ALWAYS
+# TRIGGER). No GRANT, no REVOKE, no SECURITY DEFINER, no weakening and no
+# widening.
+weakenings = []
+always_triggers = 4
+enable_rls = 2

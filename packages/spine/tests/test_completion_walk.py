@@ -13,8 +13,8 @@ the mark. The result never says so: a marked step that passes prints FAILED,
 "passed without its issue's change: find out why", because a pass the walk
 did not expect may have another cause (a login that can become the owner
 passes #464's step, and passed #510's before it landed). A step that fails with no owning issue is
-not marked. Three marks cannot
-flip on their issue's landing alone (R4 #486, R5 #619, 4c #635):
+not marked. Two marks cannot
+flip on their issue's landing alone (R4 #486, 4c #635):
 each says so in its mark and its row, and names what the change that lands
 its issue must update in the step.
 
@@ -502,16 +502,16 @@ STEPS = {
         "cannot flip on #486's landing alone: the change that lands #486 "
         "must put the carrier's message id into these two deliveries"),
     "test_82_an_operator_act_sent_twice_is_applied_once": (
-        "R5a", "refusal: the approver resolves one open clock twice; the "
-        "first is taken, the repeat is refused and the clock is gone from "
-        "her list; the answer the first recorded (who, when, the note: the "
-        "walk's own read, no operator read shows it) is unchanged by the "
-        "repeat: applied once"),
+        "R5a", "refusal: the approver resolves one open clock twice with the "
+        "same command id (replayed without re-applying) and once directly "
+        "without a command id (refused); the clock is gone from her list and "
+        "the answer the first recorded (who, when, the note: the walk's own "
+        "read, no operator read shows it) is unchanged by either repeat: "
+        "applied once"),
     "test_83_a_repeated_operator_act_answers_its_known_outcome": (
-        "R5", "refusal: the repeat of that act answers the act's known "
-        "outcome (the same status and body as the first). This step cannot "
-        "flip on #619's landing alone: the change that lands #619 must send "
-        "R5a's two acts through the command id it adds"),
+        "R5", "the repeat of that act with the same command id answers the "
+        "act's known outcome (the same status and body as the first), and "
+        "known-ID lookup recovers that committed outcome"),
     "test_84_the_words_change_after_the_approver_reviewed_them": (
         "R3a", "the approver reads card E's draft in her session; the "
         "dispatcher then types an instruction into it; her session's read "
@@ -891,6 +891,13 @@ class CompletionWalk(unittest.TestCase):
                         "tenant_id = %s", (living.CAMPUS_TZ, T1))
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
                         "contact_ref) VALUES (%s, %s)", (T1, case.ONCALL))
+            cur.execute(
+                "INSERT INTO spine.operator_command_windows "
+                "(tenant_id, issue_from, issue_until, replay_until, policy_ref) "
+                "VALUES (%s, clock_timestamp() - interval '1 hour', "
+                "clock_timestamp() + interval '1 hour', "
+                "clock_timestamp() + interval '2 hours', "
+                "'walk-fictional-command-window')", (T1,))
             for ref, phone in case.PHONE.items():
                 cur.execute(
                     "INSERT INTO spine.memberships (tenant_id, member_ref, "
@@ -2265,21 +2272,38 @@ class CompletionWalk(unittest.TestCase):
                      f"{made} reports")
 
     def test_82_an_operator_act_sent_twice_is_applied_once(self):
+        import uuid
+        from packages.spine.api.operator_commands import COMMAND_ID_HEADER
         task, = self.need("r5_task")
         desk = self.seat(case.APPROVER)
         act = {"reason": "answered at the desk"}
+        pg_now = self.read("SELECT clock_timestamp()")[0][0]
+        milliseconds = int(pg_now.timestamp() * 1000)
+        entropy = uuid.uuid4().int & ((1 << 74) - 1)
+        cmd_id = str(uuid.UUID(
+            int=(milliseconds << 80) | (7 << 76) | (2 << 62)
+            | ((entropy >> 62) << 64) | (entropy & ((1 << 62) - 1))))
+        headers = {COMMAND_ID_HEADER: cmd_id}
         answer = ("SELECT resolved_by, resolved_at, resolution_note FROM "
                   "spine.escalation_tasks WHERE tenant_id = %s AND "
                   "task_id = %s")
-        first = desk.post(f"/api/console/stale/{task}/resolve", json=act)
+        first = desk.post(f"/api/console/stale/{task}/resolve", json=act,
+                          headers=headers)
         self.assertEqual(first.status_code, 200, first.text)
         # the answer the first act recorded: who, when, the note (the
         # walk's own read: no operator read shows an answered clock)
         [recorded] = self.read(answer, T1, task)
         self.assertEqual((recorded[0], recorded[2]),
                          (case.APPROVER, act["reason"]), recorded)
-        again = desk.post(f"/api/console/stale/{task}/resolve", json=act)
-        self.assertGreaterEqual(again.status_code, 400,
+        again = desk.post(f"/api/console/stale/{task}/resolve", json=act,
+                          headers=headers)
+        self.assertEqual(again.status_code, 200, again.text)
+        self.assertEqual(self.read(answer, T1, task), [recorded],
+                         "the command-id repeat rewrote the recorded answer")
+        # direct repeat without a command id still refuses cleanly (DD-051)
+        direct_again = desk.post(f"/api/console/stale/{task}/resolve",
+                                 json=act)
+        self.assertGreaterEqual(direct_again.status_code, 400,
                                 "a repeat of one act was applied again")
         listed = desk.get("/api/console/stale")
         self.assertNotIn(task, [t["task_id"] for t in
@@ -2288,31 +2312,28 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(self.read(answer, T1, task), [recorded],
                          "the repeat rewrote the recorded answer while it "
                          "answered that nothing was written")
-        print(f"\n--- step R5a: the repeat answered {again.status_code} "
-              f"{again.text[:200]}", file=sys.stderr)
-        self.case["r5"] = (first.status_code, first.json(),
+        print(f"\n--- step R5a: the command-id repeat answered "
+              f"{again.status_code} {again.text[:200]}; direct repeat "
+              f"answered {direct_again.status_code}", file=sys.stderr)
+        self.case["r5"] = (cmd_id, first.status_code, first.json(),
                            again.status_code, again.json())
 
-    @unittest.expectedFailure
     def test_83_a_repeated_operator_act_answers_its_known_outcome(self):
-        """EXPECTED_FAILURE: #619 a repeated triage act answers its known outcome; this step cannot flip on #619's landing alone: the change that lands #619 must send step R5a's two acts through the command id it adds and remove this mark.
-        (Pins today's stale-resolve route with no command id: the repeat of
-        step R5a must answer what the first answered. #619 keeps today's
-        direct actions working as they are, so today's 409 stays until its
-        change sends R5a's acts through its command id.)
-        EXPECTED_FAILURE_PATH: packages/spine/api/console_api.py
-        """
-        first_status, first, again_status, again = self.need("r5")[0]
+        cmd_id, first_status, first, again_status, again = self.need("r5")[0]
         task, = self.need("r5_task")
-        # outside the mark: what the first answered is what the route
-        # promises a taken resolve answers (the walk's literal shape)
         self.assertEqual((first_status, first),
                          (200, {"resolved": True, "task_id": task}),
                          "the first resolve's answer is not of the task it "
                          "resolved")
-        self.promise("#619", (again_status, again) == (first_status, first),
-                     f"the first answered {first_status}, the repeat "
-                     f"{again_status}: {again}")
+        self.assertEqual((again_status, again), (first_status, first),
+                         f"the first answered {first_status}, the repeat "
+                         f"{again_status}: {again}")
+        known = self.seat(case.APPROVER).get(
+            f"/api/console/commands/{cmd_id}")
+        self.assertEqual(known.status_code, 200, known.text)
+        self.assertEqual(known.json()["command_id"], cmd_id)
+        self.assertEqual(known.json()["operation"], "stale-resolve")
+        self.assertEqual(known.json()["state"], "committed")
 
     def test_84_the_words_change_after_the_approver_reviewed_them(self):
         card, notice = self.need("e_card", "e_notice")

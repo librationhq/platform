@@ -63,6 +63,12 @@ records is that the class needs a mechanism that bounds it.
 from __future__ import annotations
 
 
+class TenancyContextError(ValueError):
+    """House-fault tenancy context error (`app.tenant_id` unreadable, unset,
+    or mismatched). Subclasses `ValueError` so existing callers keep catching
+    it, while DD-052's command layer can keep it out of stored refusals."""
+
+
 def _canonical(value) -> str:
     """Compare tenants as UUIDs, not as strings a caller happened to
     type. A door passed an upper-case UUID and got a SPURIOUS refusal
@@ -88,7 +94,7 @@ def assert_session_tenant(cur, tenant_id: str) -> None:
         cur.execute("SELECT spine.current_tenant()")
         session_tenant = cur.fetchone()[0]
     except Exception as exc:  # the cast, or anything else asking
-        raise ValueError(
+        raise TenancyContextError(
             "this session's `app.tenant_id` is not a readable tenant id "
             f"({exc.__class__.__name__}): where row-level security binds, "
             "every tenant-scoped read fails or returns EMPTY and a "
@@ -100,7 +106,7 @@ def assert_session_tenant(cur, tenant_id: str) -> None:
             "same unreadable value they fail outright, from any "
             "role") from exc
     if session_tenant is None:
-        raise ValueError(
+        raise TenancyContextError(
             "this session has no tenant context (`app.tenant_id` unset). "
             "WHERE ROW-LEVEL SECURITY BINDS, row-level security matches "
             "nothing and every tenant-scoped read returns EMPTY — which a "
@@ -112,7 +118,7 @@ def assert_session_tenant(cur, tenant_id: str) -> None:
             "`console.*` definer views bind either way — their own body "
             "filters on this same GUC")
     if _canonical(session_tenant) != _canonical(tenant_id):
-        raise ValueError(
+        raise TenancyContextError(
             f"the session's tenant is {session_tenant!r} and this work is "
             f"for {tenant_id!r}: where row-level security binds it applies "
             "the SESSION's, so the answer would be about a different "
@@ -142,7 +148,7 @@ def session_tenant(cur) -> str:
     cur.execute("SELECT spine.current_tenant()")
     val = cur.fetchone()[0]
     if val is None:
-        raise ValueError(
+        raise TenancyContextError(
             "the session carries no tenant context (`app.tenant_id` "
             "unset) — refusing to scope tenant-owned data by a context "
             "that names no campus")

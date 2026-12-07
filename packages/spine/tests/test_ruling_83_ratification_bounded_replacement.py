@@ -23,7 +23,8 @@ Kill table (each claim and the mutation that turns its witness red):
      Adding ANY extra parameter to `ratify()` (e.g. `staged_at`, `ratified_at`,
      `as_of`, `now`, `created_at`, or `*args`/`**kwargs`), adding ANY query or
      extra parameter to `console_ratify_card` (e.g. `staged_at`), dropping a
-     mandatory keyword-only judgment parameter, detaching `require_operator`, or
+     mandatory keyword-only judgment parameter, detaching `require_operator` or
+     `read_command_id` (`#619`/DD-051), or
      removing `claim.ratified`/`claim.reratified` from `HUMAN_ACT_LITERALS`
      fails
      `Ruling83OfflineContract.test_ratify_and_route_signatures_forbid_backdating_and_require_present_judgment`.
@@ -83,6 +84,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 from pydantic import ValidationError  # noqa: E402
 
 from packages.spine.api.console_api import RatifyIn, console_ratify_card  # noqa: E402
+from packages.spine.api.operator_commands import read_command_id  # noqa: E402
 from packages.spine.api.session import require_operator  # noqa: E402
 from packages.spine.store.fold import HUMAN_ACT_LITERALS  # noqa: E402
 from packages.spine.triage.ratify import (  # noqa: E402
@@ -163,7 +165,7 @@ class Ruling83OfflineContract(unittest.TestCase):
         route_params = route_sig.parameters
         self.assertEqual(
             set(route_params),
-            {"card_id", "body", "operator"},
+            {"card_id", "body", "operator", "command_id"},
             f"console_ratify_card parameter set drifted: {sorted(route_params)}",
         )
         for name, param in route_params.items():
@@ -176,6 +178,11 @@ class Ruling83OfflineContract(unittest.TestCase):
             getattr(route_params["operator"].default, "dependency", None),
             require_operator,
             "console_ratify_card must derive operator exclusively from require_operator",
+        )
+        self.assertIs(
+            getattr(route_params["command_id"].default, "dependency", None),
+            read_command_id,
+            "console_ratify_card must derive command_id exclusively from read_command_id (DD-051)",
         )
 
         self.assertEqual(RATIFICATION_LITERALS, ("claim.ratified", "claim.reratified"))
