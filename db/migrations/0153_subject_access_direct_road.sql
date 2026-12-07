@@ -50,7 +50,9 @@ CREATE TABLE spine.subject_access_direct_fulfillments (
             'institutional_deadline_elapsed',
             'institution_unavailable')),
     CONSTRAINT subject_access_direct_actor_is_libration CHECK (
-        fulfilled_by ~ '^libration-direct:[A-Za-z0-9._-]{1,64}$'),
+        char_length(fulfilled_by) >= 18
+        AND char_length(fulfilled_by) <= 81
+        AND fulfilled_by ~ '^libration-direct:[A-Za-z0-9._-]+$'),
     CONSTRAINT subject_access_direct_deadline_matches_trigger CHECK (
         (trigger_kind = 'institutional_deadline_elapsed') = (deadline_minutes IS NOT NULL)
         AND (deadline_minutes IS NULL

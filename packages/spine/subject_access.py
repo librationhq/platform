@@ -67,6 +67,7 @@ from datetime import datetime, timedelta
 from typing import Any, Iterable
 
 from packages.spine import pii, record_requests, roles
+from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
 #: Explicit machine-readable replacement marker for redacted third-party spans.
@@ -941,9 +942,10 @@ def _harvest_third_party_refs(raw_bundle: dict, requester: RequesterIdentity) ->
     discovered: set[str] = set()
 
     def _maybe_add(val: Any) -> None:
-        if isinstance(val, str) and val.strip() and not requester.matches(val):
-            if val.strip().casefold() != "anonymous":
-                discovered.add(val.strip())
+        if isinstance(val, str) and has_visible_character(val) and not requester.matches(val):
+            trimmed = val.strip()
+            if trimmed.casefold() != "anonymous":
+                discovered.add(trimmed)
 
     for report in raw_bundle.get("reports", ()):
         if isinstance(report, dict):
@@ -1230,7 +1232,7 @@ def redact_subject_access_bundle(
     discovered = _harvest_third_party_refs(raw_bundle, requester)
     all_third_party = set(discovered)
     for ref in known_third_party_refs:
-        if isinstance(ref, str) and ref.strip():
+        if isinstance(ref, str) and has_visible_character(ref):
             all_third_party.add(ref.strip())
     known_refs = _extract_known_ref_patterns(all_third_party, requester)
 
