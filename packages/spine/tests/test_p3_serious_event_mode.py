@@ -25,6 +25,7 @@ from __future__ import annotations
 import ast
 import pathlib
 import re
+import sys
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -493,15 +494,53 @@ class ChannelPostureAndBoundsTest(unittest.TestCase):
         self.assertFalse(plan.mode_applied)
         self.assertTrue(all(c.refused for c in plan.channels))
 
-    def test_member_stop_opt_out_unconditionally_suppresses_all_classes_including_serious_and_harm_correction(self):
-        """Cure #2: Ruling R1 & serious-event mode NEVER override member STOP opt-out."""
+    def test_member_stop_opt_out_honors_q38_life_safety_override_and_r1_harm_correction_veto(self):
+        """F1: Mirror notify/send.py::_consent_why (Founder Rulings Q-38 & R1).
+
+        - urgent / critical / safety_adjacent (not harm_correction) override
+          routine STOP opt-out so evacuations ALWAYS reach opted-out residents.
+        - harm_correction=True ALWAYS honors STOP (R1 veto, even with
+          urgency='urgent'/'critical' or safety_adjacent=True).
+        - ordinary notices (routine, elevated, None) ALWAYS honor STOP even
+          under active serious-event mode.
+        """
         mode = _active_mode()
         for label, kwargs in (
             ("urgent", dict(urgency="urgent", safety_adjacent=False, harm_correction=False)),
+            ("critical", dict(urgency="critical", safety_adjacent=False, harm_correction=False)),
             ("critical_safety", dict(urgency="critical", safety_adjacent=True, harm_correction=False)),
-            ("harm_correction", dict(urgency="urgent", safety_adjacent=True, harm_correction=True)),
+            ("routine_safety_adjacent", dict(urgency="routine", safety_adjacent=True, harm_correction=False)),
         ):
-            with self.subTest(label=label):
+            with self.subTest(q38_override=label):
+                plan = se.plan_channels_under_mode(
+                    channels=("sms", "email"),
+                    tenant_timezone=CAMPUS_TZ,
+                    quiet_hours=QUIET_HOURS,
+                    cascade_window_minutes=CASCADE_MIN,
+                    now=QUIET_NOW,
+                    mode=mode,
+                    tenant_id=T_A,
+                    recipient_count=5,
+                    recipient_opted_out=True,
+                    **kwargs,
+                )
+                self.assertEqual(plan.lane, se.LANE_SERIOUS_EVENT)
+                self.assertFalse(plan.consent_suppressed)
+                self.assertTrue(plan.stop_override_granted)
+                self.assertTrue(plan.mode_applied)
+                self.assertEqual(plan.serious_event_mode_id, mode.mode_id)
+                self.assertTrue(plan.audit_metadata.get("stop_override_granted"))
+                self.assertTrue(all(not c.refused and c.deferred_until is None for c in plan.channels))
+
+        for label, kwargs in (
+            ("harm_only", dict(urgency="routine", safety_adjacent=False, harm_correction=True)),
+            ("harm_urgent_safety", dict(urgency="urgent", safety_adjacent=True, harm_correction=True)),
+            ("harm_critical_safety", dict(urgency="critical", safety_adjacent=True, harm_correction=True)),
+            ("ordinary_routine", dict(urgency="routine", safety_adjacent=False, harm_correction=False)),
+            ("ordinary_elevated", dict(urgency="elevated", safety_adjacent=False, harm_correction=False)),
+            ("ordinary_unclassified", dict(urgency=None, safety_adjacent=False, harm_correction=False)),
+        ):
+            with self.subTest(must_honor_stop=label):
                 plan = se.plan_channels_under_mode(
                     channels=("sms", "email"),
                     tenant_timezone=CAMPUS_TZ,
@@ -519,6 +558,125 @@ class ChannelPostureAndBoundsTest(unittest.TestCase):
                 self.assertFalse(plan.mode_applied)
                 self.assertIsNone(plan.serious_event_mode_id)
                 self.assertTrue(all(c.refused for c in plan.channels))
+
+    def test_f7_input_validation_channels_quiet_hours_timezone_episode_and_notice_zones(self):
+        """F7: Reject bare-string channels, offset-aware quiet_hours, invalid
+        tenant_timezone, malformed SeriousEventEpisode bounds, and normalize
+        notice_zones UUID keys case-insensitively.
+        """
+        mode = _active_mode()
+        for bad_channels in ("sms", b"sms", (), [], ("sms", "sms"), ("sms", "pigeon"), (123,)):
+            with self.subTest(bad_channels=bad_channels):
+                with self.assertRaises(se.SeriousEventError):
+                    se.plan_channels_under_mode(
+                        urgency="urgent",
+                        safety_adjacent=False,
+                        channels=bad_channels,
+                        tenant_timezone=CAMPUS_TZ,
+                        quiet_hours=QUIET_HOURS,
+                        cascade_window_minutes=CASCADE_MIN,
+                        now=DAY_NOW,
+                        mode=mode,
+                        tenant_id=T_A,
+                    )
+
+        for bad_qh in (
+            {"start": "21:00+00:00", "end": "07:00"},
+            {"start": "21:00", "end": "07:00Z"},
+            {"start": "21:00-05:00", "end": "07:00-05:00"},
+            {"start": "25:99", "end": "07:00"},
+            {"start": "not-a-time", "end": "07:00"},
+        ):
+            with self.subTest(bad_qh=bad_qh):
+                with self.assertRaises(se.SeriousEventError):
+                    se.plan_channels_under_mode(
+                        urgency="routine",
+                        safety_adjacent=False,
+                        channels=("sms",),
+                        tenant_timezone=CAMPUS_TZ,
+                        quiet_hours=bad_qh,
+                        cascade_window_minutes=CASCADE_MIN,
+                        now=QUIET_NOW,
+                        mode=mode,
+                        tenant_id=T_A,
+                    )
+
+        for bad_tz in ("Mars/Olympus_Mons", "", "   ", 123):
+            with self.subTest(bad_tz=bad_tz):
+                with self.assertRaises(se.SeriousEventError):
+                    se.plan_channels_under_mode(
+                        urgency="routine",
+                        safety_adjacent=False,
+                        channels=("sms",),
+                        tenant_timezone=bad_tz,
+                        quiet_hours=QUIET_HOURS,
+                        cascade_window_minutes=CASCADE_MIN,
+                        now=QUIET_NOW,
+                        mode=mode,
+                        tenant_id=T_A,
+                    )
+
+        # SeriousEventEpisode.__post_init__ bounds checks
+        act = QUIET_NOW - timedelta(minutes=10)
+        with self.assertRaises(se.SeriousEventError):
+            se.SeriousEventEpisode(
+                tenant_id=T_A,
+                mode_id="00000000-0000-4000-8000-000000000109",
+                activated_by="dean-rivera",
+                reason="TTL too high",
+                scope_zone=None,
+                activated_at=act,
+                ttl_minutes=241,
+                expires_at=act + timedelta(minutes=241),
+            )
+        with self.assertRaises(se.SeriousEventError):
+            se.SeriousEventEpisode(
+                tenant_id=T_A,
+                mode_id="00000000-0000-4000-8000-000000000109",
+                activated_by="dean-rivera",
+                reason="Mismatched expires_at",
+                scope_zone=None,
+                activated_at=act,
+                ttl_minutes=30,
+                expires_at=act + timedelta(minutes=60),
+            )
+        with self.assertRaises(se.SeriousEventError):
+            se.SeriousEventEpisode(
+                tenant_id=T_A,
+                mode_id="00000000-0000-4000-8000-000000000109",
+                activated_by="dean-rivera",
+                reason="Expired row with ended_at != expires_at",
+                scope_zone=None,
+                activated_at=act,
+                ttl_minutes=30,
+                expires_at=act + timedelta(minutes=30),
+                ended_at=act + timedelta(minutes=20),
+                ended_reason="expired",
+            )
+        with self.assertRaises(se.SeriousEventError):
+            se.SeriousEventEpisode(
+                tenant_id=T_A,
+                mode_id="00000000-0000-4000-8000-000000000109",
+                activated_by="dean-rivera",
+                reason="Stood down at expires_at must fail strict <",
+                scope_zone=None,
+                activated_at=act,
+                ttl_minutes=30,
+                expires_at=act + timedelta(minutes=30),
+                ended_at=act + timedelta(minutes=30),
+                ended_reason="stood_down",
+                ended_by="dean-rivera",
+                end_reason_text="Too late",
+            )
+
+        # Case-insensitive notice_zones UUID normalization
+        upper_id = "00000000-0000-4000-8000-0000000000AB"
+        norm = se._normalize_notice_zones({upper_id: "bldg-aspen"})
+        self.assertEqual(norm, {upper_id.lower(): "bldg-aspen"})
+        with self.assertRaises(se.SeriousEventError):
+            se._normalize_notice_zones(
+                {upper_id: "bldg-aspen", upper_id.lower(): "bldg-maple"}
+            )
 
     def test_invalid_caps_notice_zone_and_policy_inputs_are_refused(self):
         """Cure #3 & #6: strict cap, cascade_window_minutes, quiet_hours, and notice_zone checks."""
@@ -704,10 +862,17 @@ class PrioritySchedulingAndOrdinaryRateBoundTest(unittest.TestCase):
         self.assertEqual([it.notice_id for it in batch.scheduled], ["ord-1", "ser-1"])
         self.assertEqual(batch.deferred_ordinary, ())
 
-    def test_zoned_mode_only_prioritizes_matching_zone_serious_notices(self):
+    def test_zoned_mode_only_prioritizes_matching_zone_serious_notices_and_never_throttles_unrelated_zones(self):
+        """F3: Zoned episode throttles ONLY its own scope_zone; unrelated zones
+        and campus-wide ordinary notices are NEVER throttled or deferred.
+        """
         zoned = _active_mode(scope_zone="bldg-aspen")
         items = [
-            self._item("ord-1", 300, "routine", zone="bldg-aspen"),
+            self._item("ord-aspen-1", 400, "routine", zone="bldg-aspen"),
+            self._item("ord-aspen-2", 350, "routine", zone="bldg-aspen"),
+            self._item("ord-maple-1", 300, "routine", zone="bldg-maple"),
+            self._item("ord-maple-2", 250, "routine", zone="bldg-maple"),
+            self._item("ord-campus-1", 200, "routine", zone=None),
             self._item("ser-other-zone", 100, "urgent", zone="bldg-maple"),
             self._item("ser-aspen", 10, "urgent", zone="bldg-aspen"),
         ]
@@ -716,12 +881,70 @@ class PrioritySchedulingAndOrdinaryRateBoundTest(unittest.TestCase):
             mode=zoned,
             tenant_id=T_A,
             now=QUIET_NOW,
-            ordinary_max_per_beat=2,
+            ordinary_max_per_beat=1,
         )
         self.assertTrue(batch.mode_applied)
         self.assertEqual(batch.scheduled[0].notice_id, "ser-aspen")
-        # ser-other-zone is out-of-scope so it does not jump ahead of older items
-        self.assertEqual([it.notice_id for it in batch.scheduled[1:]], ["ord-1", "ser-other-zone"])
+        # Only ord-aspen-2 (in-scope excess) is deferred; maple & campus ordinary are NOT throttled!
+        self.assertEqual([it.notice_id for it in batch.deferred_ordinary], ["ord-aspen-2"])
+        self.assertEqual(
+            [it.notice_id for it in batch.scheduled],
+            ["ser-aspen", "ord-aspen-1", "ord-maple-1", "ord-maple-2", "ord-campus-1", "ser-other-zone"],
+        )
+
+    def test_simultaneous_multi_zone_and_campus_wide_precedence(self):
+        """F3: Multiple distinct-zone modes operate simultaneously; campus-wide
+        mode takes strict precedence over zoned episodes when both are live.
+        """
+        ep_aspen = _active_mode(
+            mode_id="00000000-0000-4000-8000-000000000111",
+            scope_zone="bldg-aspen",
+        )
+        ep_maple = _active_mode(
+            mode_id="00000000-0000-4000-8000-000000000112",
+            scope_zone="bldg-maple",
+        )
+        ep_campus = _active_mode(
+            mode_id="00000000-0000-4000-8000-000000000110",
+            scope_zone=None,
+        )
+        items = [
+            self._item("ord-aspen-1", 400, "routine", zone="bldg-aspen"),
+            self._item("ord-maple-1", 350, "routine", zone="bldg-maple"),
+            self._item("ord-cedar-1", 300, "routine", zone="bldg-cedar"),
+            self._item("ser-maple", 20, "urgent", zone="bldg-maple"),
+            self._item("ser-aspen", 10, "critical", zone="bldg-aspen"),
+        ]
+        # Two zoned episodes: both urgent notices prioritized; cedar ordinary NOT throttled
+        batch_zoned = se.schedule_pending_notices(
+            items,
+            mode=[ep_aspen, ep_maple],
+            tenant_id=T_A,
+            now=QUIET_NOW,
+            ordinary_max_per_beat=1,
+        )
+        self.assertEqual(
+            [it.notice_id for it in batch_zoned.scheduled[:2]],
+            ["ser-maple", "ser-aspen"],
+        )
+        self.assertIn("ord-cedar-1", [it.notice_id for it in batch_zoned.scheduled])
+        self.assertEqual([it.notice_id for it in batch_zoned.deferred_ordinary], ["ord-maple-1"])
+
+        # Campus-wide alongside zoned: campus-wide takes precedence on plan_channels_under_mode
+        plan = se.plan_channels_under_mode(
+            urgency="urgent",
+            safety_adjacent=True,
+            channels=("sms", "email"),
+            tenant_timezone=CAMPUS_TZ,
+            quiet_hours=QUIET_HOURS,
+            cascade_window_minutes=CASCADE_MIN,
+            now=QUIET_NOW,
+            mode=[ep_aspen, ep_campus],
+            tenant_id=T_A,
+            notice_zone="bldg-aspen",
+        )
+        self.assertTrue(plan.mode_applied)
+        self.assertEqual(plan.serious_event_mode_id, ep_campus.mode_id)
 
     def test_smuggled_ordinary_item_in_schedule_is_refused(self):
         mode = _active_mode()
@@ -783,107 +1006,91 @@ class PrioritySchedulingAndOrdinaryRateBoundTest(unittest.TestCase):
 class AuthorityAndStaticClockAuditTest(unittest.TestCase):
     """FM-1 & FM-12: role authorization check & zero wall-clock calls in serious_event.py."""
 
-    def test_authorize_actor_accepts_approver_or_shield_officer_and_refuses_others(self):
-        fake_conn = mock.MagicMock()
+    def test_authorize_actor_accepts_approver_only_and_refuses_shield_seats_per_ruling_140(self):
+        """F2: Ruling 140 — only approver seats are authorized; shield_officer
+        and shield_backup are explicitly refused even if dual-roled.
+        """
+        self.assertEqual(se.AUTHORIZED_ROLES, ("approver",))
+        self.assertEqual(se.EXCLUDED_ROLES, ("shield_officer", "shield_backup"))
 
-        def holds_approver(_conn, *, tenant_id, handle, role, zone=None):
-            return handle == "dean-rivera" and role == "approver"
-
-        def holds_shield(_conn, *, tenant_id, handle, role, zone=None):
-            return handle == "shield-officer" and role == "shield_officer"
-
-        def holds_none(_conn, *, tenant_id, handle, role, zone=None):
-            return False
-
-        with mock.patch("packages.spine.notify.serious_event.roles.holds", side_effect=holds_approver):
-            self.assertEqual(
-                se.require_serious_event_authority(
-                    fake_conn, tenant_id=T_A, actor_ref="dean-rivera", scope_zone=None
-                ),
-                "approver",
-            )
-        with mock.patch("packages.spine.notify.serious_event.roles.holds", side_effect=holds_shield):
-            self.assertEqual(
-                se.require_serious_event_authority(
-                    fake_conn, tenant_id=T_A, actor_ref="shield-officer", scope_zone=None
-                ),
-                "shield_officer",
-            )
-        with mock.patch("packages.spine.notify.serious_event.roles.holds", side_effect=holds_none):
-            with self.assertRaises(se.SeriousEventUnauthorized):
-                se.require_serious_event_authority(
-                    fake_conn, tenant_id=T_A, actor_ref="r-okafor", scope_zone=None
-                )
-
-    def test_evaluate_posture_fails_closed_on_missing_approval_or_snapshot_or_malformed_policy(self):
-        """Cure #3: unapproved notice, NULL recipient_count, or malformed policy fail closed."""
-        nid = "00000000-0000-4000-8000-000000000201"
-        src = SERIOUS_EVENT_MOD.read_text(encoding="utf-8")
-        # Must use safe ::text comparison rather than raw ::uuid cast on untrusted JSONB
-        self.assertNotIn("a.artifact->>'snapshot_id')::uuid", src)
-        self.assertNotIn("o.payload_ref->>'notice_id')::uuid", src)
-
-        def _make_conn(notice_row, policy_rows):
+        def _make_conn(is_shield: bool):
             cur = mock.MagicMock()
             cur.__enter__.return_value = cur
-            cur.fetchone.side_effect = [notice_row, (CAMPUS_TZ,)]
-            cur.fetchall.return_value = policy_rows
+            cur.fetchone.return_value = (is_shield,)
             conn = mock.MagicMock()
             conn.cursor.return_value = cur
             return conn
 
-        valid_policy = [
-            ("quiet_hours", QUIET_HOURS),
-            ("fallback_cascade_window", {"minutes": 15}),
-            ("blast_radius_cap", {"cap": 150}),
-        ]
-        # Missing approval_id -> SeriousEventRefused
-        conn_unapproved = _make_conn((None, "urgent", True, False, 5), valid_policy)
-        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"), mock.patch(
-            "packages.spine.notify.serious_event.send_frozen", return_value=(False, False)
-        ):
-            with self.assertRaisesRegex(se.SeriousEventRefused, "approval"):
-                se.evaluate_notice_dispatch_posture(
-                    conn_unapproved, tenant_id=T_A, notice_id=nid, now=QUIET_NOW
-                )
+        def holds_approver(_conn, *, tenant_id, handle, role, zone=None):
+            return handle in ("dean-rivera", "dual-shield") and role == "approver"
 
-        # Missing recipient_count -> SeriousEventRefused
-        conn_no_snap = _make_conn(
-            ("00000000-0000-4000-8000-000000000301", "urgent", True, False, None),
-            valid_policy,
-        )
         with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"), mock.patch(
-            "packages.spine.notify.serious_event.send_frozen", return_value=(False, False)
+            "packages.spine.notify.serious_event.roles.holds", side_effect=holds_approver
         ):
-            with self.assertRaisesRegex(se.SeriousEventRefused, "recipient_count"):
-                se.evaluate_notice_dispatch_posture(
-                    conn_no_snap, tenant_id=T_A, notice_id=nid, now=QUIET_NOW
-                )
-
-        # Malformed fallback_cascade_window -> SeriousEventRefused
-        for bad_fcw in ("bad", {"minutes": True}, {"minutes": -1}, {"minutes": "15"}, {}):
-            with self.subTest(bad_fcw=bad_fcw):
-                bad_policy = [
-                    ("quiet_hours", QUIET_HOURS),
-                    ("fallback_cascade_window", bad_fcw),
-                    ("blast_radius_cap", {"cap": 150}),
-                ]
-                conn_bad_pol = _make_conn(
-                    ("00000000-0000-4000-8000-000000000301", "urgent", True, False, 5),
-                    bad_policy,
-                )
-                with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"), mock.patch(
-                    "packages.spine.notify.serious_event.send_frozen", return_value=(False, False)
-                ):
-                    with self.assertRaises(se.SeriousEventRefused):
-                        se.evaluate_notice_dispatch_posture(
-                            conn_bad_pol, tenant_id=T_A, notice_id=nid, now=QUIET_NOW
+            self.assertEqual(
+                se.require_serious_event_authority(
+                    _make_conn(is_shield=False),
+                    tenant_id=T_A,
+                    actor_ref="dean-rivera",
+                    scope_zone=None,
+                ),
+                "approver",
+            )
+            # Shield seats refused even if roles.holds would return True
+            for shield_handle in ("shield-officer", "shield-backup", "dual-shield"):
+                with self.subTest(shield_handle=shield_handle):
+                    with self.assertRaisesRegex(se.SeriousEventUnauthorized, "Ruling 140"):
+                        se.require_serious_event_authority(
+                            _make_conn(is_shield=True),
+                            tenant_id=T_A,
+                            actor_ref=shield_handle,
+                            scope_zone=None,
                         )
+            with self.assertRaises(se.SeriousEventUnauthorized):
+                se.require_serious_event_authority(
+                    _make_conn(is_shield=False),
+                    tenant_id=T_A,
+                    actor_ref="r-okafor",
+                    scope_zone=None,
+                )
+
+    def test_evaluate_posture_runs_single_repeatable_read_tx_and_maps_epoch_stale(self):
+        """F5: Single REPEATABLE READ READ ONLY snapshot transaction delegating
+        to dispatch.verify_epoch_on_cursor and canonical lower() UUID joins.
+        """
+        nid = "00000000-0000-4000-8000-000000000201"
+        src = SERIOUS_EVENT_MOD.read_text(encoding="utf-8")
+        # Must use case-insensitive canonical UUID matching rather than raw ::uuid cast on untrusted JSONB
+        self.assertNotIn("a.artifact->>'snapshot_id')::uuid", src)
+        self.assertNotIn("o.payload_ref->>'notice_id')::uuid", src)
+        self.assertIn("lower(n.notice_id::text) = lower(o.payload_ref->>'notice_id')", src)
+        self.assertIn("REPEATABLE READ, READ ONLY", src)
+
+        class _FakeEpochStale(Exception):
+            pass
+
+        executed_sql: list[str] = []
+        cur = mock.MagicMock()
+        cur.__enter__.return_value = cur
+        cur.execute.side_effect = lambda sql, params=None: executed_sql.append(sql)
+        conn = mock.MagicMock()
+        conn.transaction.return_value.__enter__.return_value = None
+        conn.cursor.return_value = cur
+
+        fake_dispatch = mock.MagicMock()
+        fake_dispatch.EpochStale = _FakeEpochStale
+        fake_dispatch.verify_epoch_on_cursor.side_effect = _FakeEpochStale(
+            "notice expired or revoked approval token"
+        )
+        with mock.patch.dict(sys.modules, {"packages.spine.notify.dispatch": fake_dispatch}):
+            with self.assertRaisesRegex(se.SeriousEventRefused, "expired or revoked"):
+                se.evaluate_notice_dispatch_posture(
+                    conn, tenant_id=T_A, notice_id=nid, now=QUIET_NOW
+                )
+        self.assertTrue(any("REPEATABLE READ, READ ONLY" in s for s in executed_sql))
 
     def test_activate_checks_authority_inside_transaction_and_maps_unique_violation(self):
         """Cure #6: transactional authority check + UniqueViolation -> SeriousEventRefused."""
-        import psycopg.errors
-
         events = []
 
         class _TxCtx:
@@ -901,7 +1108,7 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
 
         def _exec(sql, params=None):
             if "INSERT INTO spine.serious_event_modes" in sql:
-                raise psycopg.errors.UniqueViolation("duplicate live mode")
+                raise se.UniqueViolation("duplicate live mode")
 
         cur.execute.side_effect = _exec
         conn = mock.MagicMock()

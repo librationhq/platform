@@ -138,6 +138,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from datetime import datetime, timezone
 
 import psycopg
 
@@ -1090,6 +1091,238 @@ def _release(conn, tenant_id: str, outbox_id: str, claimant: str) -> None:
             (tenant_id, outbox_id, claimant))
 
 
+def verify_epoch_on_cursor(
+    cur,
+    *,
+    tenant_id: str,
+    notice_id: str,
+    now_utc: datetime | None = None,
+) -> dict:
+    """Single-transaction authorization-epoch verification combining the legs
+    of `current_epoch` (`approved`) and `verify_hold_epoch` (`dispatching` /
+    `notice_active`) on ONE cursor (zero multi-autocommit TOCTOU window).
+
+    Enforces fail-closed:
+      1. `n.state` in `('approved', 'dispatching', 'notice_active')` (refuses
+         draft/pending/resolved/withdrawn/expired/terminal states).
+      2. `n.expiry` > database `clock_timestamp()` (ARC-δ / #483) AND, when
+         `now_utc` is supplied, `n.expiry > now_utc`.
+      3. `n.approval_id IS NOT NULL` AND at least one live (`revoked_at IS NULL`)
+         row in `spine.approval_tokens`.
+      4. Canonical UUID resolution of the approval's signed impact snapshot
+         plus newest-in-lineage snapshot drift check (refuses stale approval
+         snapshots on `approved` non-harm notices and refuses any audience
+         exceeding E9.2's single-human `blast_radius_cap`).
+      5. Gate-6 global and tenant send freezes + strict `spine.send_policy`
+         reads (`global_send_freeze`, `blast_radius_cap`,
+         `fallback_cascade_window`, `quiet_hours`).
+    """
+    assert_session_tenant(cur, tenant_id)
+    cur.execute(
+        "SELECT n.state, n.card_id, n.approval_id, n.urgency, "
+        "       n.safety_adjacent, n.harm_correction, n.expiry, "
+        "       (n.expiry IS NOT NULL AND n.expiry <= clock_timestamp()) AS db_expired, "
+        "       a.artifact->>'snapshot_id' AS signed_snapshot_id "
+        "FROM spine.notices n "
+        "LEFT JOIN spine.approvals a "
+        "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+        "WHERE n.tenant_id = %s AND n.notice_id = %s",
+        (tenant_id, notice_id),
+    )
+    nrow = cur.fetchone()
+    if nrow is None:
+        raise EpochStale(f"no notice {notice_id!r} in this tenant")
+    (
+        state,
+        card_id,
+        approval_id,
+        urgency,
+        safety_adjacent,
+        harm_correction,
+        expiry,
+        db_expired,
+        raw_signed_snapshot_id,
+    ) = nrow
+
+    if db_expired or (
+        now_utc is not None
+        and expiry is not None
+        and expiry.astimezone(timezone.utc) <= now_utc
+    ):
+        raise EpochStale(
+            f"notice {notice_id!r} EXPIRED at {expiry.isoformat()} — "
+            "refusing dispatch posture past the human-set expiry (ARC-δ / #483)"
+        )
+
+    if state not in ("approved", "dispatching", "notice_active") or approval_id is None:
+        raise EpochStale(
+            f"notice {notice_id!r} is {state!r} with approval {approval_id!r}: "
+            "not in a live dispatchable state with an active approval"
+        )
+
+    cur.execute(
+        "SELECT token_id FROM spine.approval_tokens "
+        "WHERE tenant_id = %s AND approval_id = %s AND revoked_at IS NULL "
+        "ORDER BY token_id",
+        (tenant_id, approval_id),
+    )
+    live_tokens = [str(t[0]) for t in cur.fetchall()]
+    if not live_tokens:
+        raise EpochStale(
+            f"approval {approval_id!r} for notice {notice_id!r} has no live "
+            "(unrevoked) approval_tokens — refusing revoked or tokenless approval"
+        )
+
+    if not isinstance(raw_signed_snapshot_id, str):
+        raise EpochStale(
+            f"notice {notice_id!r} approval {approval_id!r} carries no signed "
+            "snapshot_id — failing closed on E9.2 audience binding"
+        )
+    try:
+        signed_snapshot_id = str(uuid.UUID(raw_signed_snapshot_id))
+    except ValueError as exc:
+        raise EpochStale(
+            f"notice {notice_id!r} approval {approval_id!r} carries malformed "
+            "snapshot_id"
+        ) from exc
+
+    cur.execute(
+        "SELECT recipient_count, graph_release_ref, inclusion_traces "
+        "FROM spine.impact_snapshots "
+        "WHERE tenant_id = %s AND snapshot_id = %s::uuid",
+        (tenant_id, signed_snapshot_id),
+    )
+    srow = cur.fetchone()
+    if srow is None or srow[0] is None:
+        raise EpochStale(
+            f"notice {notice_id!r} has no signed impact snapshot recipient_count "
+            "— failing closed on E9.2 blast-radius cap"
+        )
+    signed_recipient_count = int(srow[0])
+    graph_release_ref = srow[1]
+    inclusion_traces = srow[2] or []
+
+    cur.execute(
+        "SELECT snapshot_id, recipient_count, graph_release_ref "
+        "FROM spine.impact_snapshots "
+        "WHERE tenant_id = %s AND card_id = %s AND harm_correction = %s "
+        "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1",
+        (tenant_id, card_id, bool(harm_correction)),
+    )
+    newest_row = cur.fetchone()
+    newest_snapshot_id = str(newest_row[0]) if newest_row is not None else None
+    newest_recipient_count = (
+        int(newest_row[1])
+        if newest_row is not None and newest_row[1] is not None
+        else signed_recipient_count
+    )
+
+    cur.execute(
+        "SELECT policy_key, value, version FROM spine.send_policy "
+        "WHERE policy_key IN ("
+        "  'global_send_freeze', 'blast_radius_cap', "
+        "  'fallback_cascade_window', 'quiet_hours'"
+        ")"
+    )
+    policy = {k: (v, ver) for k, v, ver in cur.fetchall()}
+    for required_key in (
+        "global_send_freeze",
+        "blast_radius_cap",
+        "fallback_cascade_window",
+        "quiet_hours",
+    ):
+        if required_key not in policy:
+            raise EpochStale(
+                f"required spine.send_policy row {required_key!r} is missing "
+                "— failing closed"
+            )
+
+    gfreeze, gver = policy["global_send_freeze"]
+    if not isinstance(gfreeze, dict) or not isinstance(gfreeze.get("frozen"), bool):
+        raise EpochStale(
+            "the global_send_freeze value is malformed — refusing to read a "
+            "kill switch whose shape cannot be trusted"
+        )
+    cap_obj, capver = policy["blast_radius_cap"]
+    cap_val = cap_obj.get("cap") if isinstance(cap_obj, dict) else None
+    if (
+        isinstance(cap_val, bool)
+        or not isinstance(cap_val, int)
+        or cap_val < 1
+        or cap_val > 150
+    ):
+        raise EpochStale("the blast_radius_cap value is malformed or out of E9.2 bounds")
+
+    fcw_obj, _ = policy["fallback_cascade_window"]
+    fcw_minutes = fcw_obj.get("minutes") if isinstance(fcw_obj, dict) else None
+    if isinstance(fcw_minutes, bool) or not isinstance(fcw_minutes, int) or fcw_minutes < 0:
+        raise EpochStale("the fallback_cascade_window value is malformed")
+
+    qh_obj, _ = policy["quiet_hours"]
+    if (
+        not isinstance(qh_obj, dict)
+        or not isinstance(qh_obj.get("start"), str)
+        or not isinstance(qh_obj.get("end"), str)
+    ):
+        raise EpochStale("the quiet_hours value is malformed")
+
+    cur.execute(
+        "SELECT frozen, version FROM spine.tenant_send_freeze WHERE tenant_id = %s",
+        (tenant_id,),
+    )
+    trow = cur.fetchone()
+    tfrozen, tver = (bool(trow[0]), int(trow[1])) if trow else (False, 0)
+    if gfreeze["frozen"] or tfrozen:
+        which = "GLOBAL" if gfreeze["frozen"] else "tenant"
+        raise EpochStale(
+            f"the {which} send FREEZE is live (§5.6.3's kill switch): "
+            "serious-event mode never overrides an active send freeze"
+        )
+
+    effective_recipient_count = signed_recipient_count
+    if not harm_correction and newest_snapshot_id is not None:
+        effective_recipient_count = max(signed_recipient_count, newest_recipient_count)
+        if effective_recipient_count > cap_val:
+            raise EpochStale(
+                f"newest audience snapshot ({effective_recipient_count} people) "
+                f"exceeds E9.2 blast_radius_cap ({cap_val}) without dual control"
+            )
+        if state == "approved" and newest_snapshot_id != signed_snapshot_id:
+            raise EpochStale(
+                f"notice {notice_id!r} signed snapshot {signed_snapshot_id!r} "
+                f"drifted from card newest snapshot {newest_snapshot_id!r} — "
+                "re-validation required before dispatch"
+            )
+    elif signed_recipient_count > cap_val:
+        raise EpochStale(
+            f"signed audience ({signed_recipient_count} people) exceeds E9.2 "
+            f"blast_radius_cap ({cap_val}) without dual control"
+        )
+
+    return {
+        "state": state,
+        "card_id": str(card_id),
+        "approval_id": str(approval_id),
+        "live_tokens": live_tokens,
+        "urgency": urgency,
+        "safety_adjacent": bool(safety_adjacent),
+        "harm_correction": bool(harm_correction),
+        "signed_snapshot_id": signed_snapshot_id,
+        "signed_recipient_count": signed_recipient_count,
+        "newest_snapshot_id": newest_snapshot_id,
+        "newest_recipient_count": newest_recipient_count,
+        "effective_recipient_count": effective_recipient_count,
+        "graph_release": graph_release_ref,
+        "inclusion_traces": inclusion_traces,
+        "global_frozen": bool(gfreeze["frozen"]),
+        "tenant_frozen": tfrozen,
+        "blast_radius_cap": cap_val,
+        "fallback_cascade_window": fcw_minutes,
+        "quiet_hours": qh_obj,
+        "freeze_versions": {"global": gver, "tenant": tver, "cap": capver},
+    }
+
+
 def evaluate_serious_event_posture(
     conn,
     *,
@@ -1099,14 +1332,17 @@ def evaluate_serious_event_posture(
     channels=("sms", "email"),
     notice_zone: str | None = None,
     claim_serious_event: bool = False,
+    member_ref: str | None = None,
 ):
     """Thin dispatch-seam wrapper for Phase 3 [P1] Serious-Event Mode
     (3_Engineering.md §7 line 242).
 
     Enforces this fence's connection contract (autocommit + READ COMMITTED)
-    and evaluates the notice's dispatch posture against live freeze switches,
-    send policy, E9.2 blast-radius cap, and any active serious-event mode
-    episode. Ordinary notices stay strictly bounded; freezes are never
+    and evaluates the notice's dispatch posture in a single consistent
+    snapshot transaction against notice state, expiry, live approval tokens,
+    signed and newest audience snapshots, live freeze switches, send policy,
+    E9.2 blast-radius cap, real member consent, and any active serious-event
+    mode episode. Ordinary notices stay strictly bounded; freezes are never
     overridden.
     """
     from packages.spine.notify.serious_event import (
@@ -1122,6 +1358,7 @@ def evaluate_serious_event_posture(
         channels=channels,
         notice_zone=notice_zone,
         claim_serious_event=claim_serious_event,
+        member_ref=member_ref,
     )
 
 

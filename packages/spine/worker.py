@@ -613,6 +613,18 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     to_a_human = 0
     recovered = 0
     failures = []
+    # Canon E9.2 (ARCHITECTURE.md:1455, 2004): while campus-wide serious-event
+    # mode is live, automated AI understanding & auto-drafting suspend so named
+    # humans take the loop directly.
+    from packages.spine.notify.serious_event import active_serious_event_mode
+    live_se = active_serious_event_mode(
+        conn, tenant_id=tenant_id, now=now, scope_zone=None)
+    if live_se is not None:
+        return {
+            "understood": 0, "recovered": 0, "drafted": 0,
+            "to_a_human": 0, "failures": [],
+            "suspended_by_serious_event_mode": live_se.mode_id,
+        }
     for card_id, input_refs in _pending_cards(
             conn, tenant_id=tenant_id, limit=CARDS_PER_BEAT):
         # the seal/advance crash gap takes the RULED narrow path — never
@@ -920,9 +932,30 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     except NotFictional:
         return {"enclosure": "not_fictional"}
     armed = _arm_approved(conn, tenant_id=tenant_id)
+    from packages.spine.notify.dispatch import prioritize_pending_dispatches
+    se_batch = prioritize_pending_dispatches(
+        conn, tenant_id=tenant_id, now=send_clock)
+    if se_batch.mode_applied:
+        scheduled_ids = [
+            it.outbox_id for it in se_batch.scheduled
+            if it.outbox_id is not None
+        ]
+        deferred_ids = {
+            it.outbox_id for it in se_batch.deferred_ordinary
+            if it.outbox_id is not None
+        }
+        scheduled_set = set(scheduled_ids)
+        # Keep any orphan/malformed pending outbox item behind scheduled rows
+        # so the fence still refuses it honestly instead of hiding it.
+        pending_ids = scheduled_ids + [
+            oid for oid in _pending_items(conn, tenant_id=tenant_id)
+            if oid not in scheduled_set and oid not in deferred_ids
+        ]
+    else:
+        pending_ids = _pending_items(conn, tenant_id=tenant_id)
     dispatched, refused = [], []
     over_budget = 0
-    for outbox_id in _pending_items(conn, tenant_id=tenant_id):
+    for outbox_id in pending_ids:
         # THE BUDGET (#502): an item not begun once the beat's budget is
         # spent stays `pending`, and the next beat's fence re-validates it.
         if budget is not None and budget.spent():
@@ -1007,7 +1040,11 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
               **({"resumed": resumed} if resumed else {}),
               **({"swept": swept} if swept else {}),
               **({"reconcile": reconciled} if any(reconciled.values())
-                 else {})}
+                 else {}),
+              **({"serious_event_mode": {
+                  "mode_id": se_batch.serious_event_mode_id,
+                  "deferred_ordinary": len(se_batch.deferred_ordinary),
+              }} if se_batch.mode_applied else {})}
     # **THE ALARM STAYS (#873, decision 4).** A notice whose words cannot be
     # sent no longer stops the release or the resume, so it no longer raises
     # out of this organ; but it was the beat's only alarm for the people it
@@ -1322,7 +1359,8 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
 
 
 # ── organ 9: the work order (§5.3) ───────────────────────────────────────
-def _draft_work_orders(conn, *, tenant_id: str) -> dict:
+def _draft_work_orders(conn, *, tenant_id: str,
+                       now: datetime | None = None) -> dict:
     """Draft §5.3's projection for every routed card that has no live one
     (Journey 2 G1, 2026-09-24; design: `exchange/journey2-wiring-2026-09-24/
     DESIGN-INVESTIGATION.md` §3.1).
@@ -1366,6 +1404,18 @@ def _draft_work_orders(conn, *, tenant_id: str) -> dict:
     exit is `abandon_draft` by a named human, never a sweeper, by that
     function's own words), `failures`.
     """
+    if now is not None:
+        # Canon E9.2 (ARCHITECTURE.md:1455, 2004): suspend automated work-order
+        # drafting while campus-wide serious-event mode is live.
+        from packages.spine.notify.serious_event import active_serious_event_mode
+        live_se = active_serious_event_mode(
+            conn, tenant_id=tenant_id, now=now, scope_zone=None)
+        if live_se is not None:
+            return {
+                "drafted": 0, "in_flight": 0, "push_failed": 0,
+                "elevated_withheld": 0, "stranded": 0, "failures": [],
+                "suspended_by_serious_event_mode": live_se.mode_id,
+            }
     owed = (
         "c.tenant_id = %s AND c.base = 'active' "
         "AND c.resolve IN ('owner_assigned', 'acknowledged', 'in_progress') "
@@ -2238,7 +2288,7 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     # organ 7 left. No seam: the port is our own store (ruling 75 holds
     # the elevated cards back; the organ counts them).
     organ("workorder",
-          lambda: _draft_work_orders(conn, tenant_id=tenant_id))
+          lambda: _draft_work_orders(conn, tenant_id=tenant_id, now=now))
     # ── organ 7: the clock over waiting (E5.3 floor 4) ── ~~LAST~~ LAST
     # OF THE CARD-MOVING ORGANS (the page organ below, added 2026-08-28,
     # only READS what this one left), deliberately: it measures what this

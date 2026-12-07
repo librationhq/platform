@@ -67,7 +67,7 @@ reading it would go looking for a column grant to widen.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -298,3 +298,67 @@ def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
                 "scope": scope, "thrown_by": actor_ref,
                 "reason": reason, "at": at})
     return posture
+
+
+class SeriousEventModePosture(BaseModel):
+    """One live serious-event mode episode surfaced on the operator console."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode_id: str
+    activated_by: str
+    reason: str
+    scope_zone: str | None = None
+    activated_at: datetime
+    ttl_minutes: int
+    expires_at: datetime
+    supersedes_mode_id: str | None = None
+
+
+class SeriousEventPosture(BaseModel):
+    """Standing console readout of active serious-event mode episodes and
+    Canon E9.2 automation suspension for this campus.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    active: bool
+    campus_wide_active: bool
+    automation_suspended: bool
+    episodes: list[SeriousEventModePosture]
+
+
+def read_serious_event_posture(
+    conn,
+    *,
+    tenant_id: str,
+    now: datetime | None = None,
+) -> SeriousEventPosture:
+    """Read all currently-live serious-event mode episodes for `tenant_id`.
+
+    Read-only; opens no transaction. Passes `now` explicitly (defaulting to
+    aware UTC only at HTTP boundary callers that omit it).
+    """
+    from packages.spine.notify.serious_event import active_serious_event_modes
+
+    at = now if now is not None else datetime.now(timezone.utc)
+    live = active_serious_event_modes(conn, tenant_id=tenant_id, now=at)
+    campus_wide = any(ep.scope_zone is None for ep in live)
+    return SeriousEventPosture(
+        active=bool(live),
+        campus_wide_active=campus_wide,
+        automation_suspended=campus_wide,
+        episodes=[
+            SeriousEventModePosture(
+                mode_id=ep.mode_id,
+                activated_by=ep.activated_by,
+                reason=ep.reason,
+                scope_zone=ep.scope_zone,
+                activated_at=ep.activated_at,
+                ttl_minutes=ep.ttl_minutes,
+                expires_at=ep.expires_at,
+                supersedes_mode_id=ep.supersedes_mode_id,
+            )
+            for ep in live
+        ],
+    )

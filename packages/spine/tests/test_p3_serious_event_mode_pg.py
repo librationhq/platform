@@ -34,19 +34,24 @@ Fictional data only (555-01xx, @example.edu). Explicit clocks throughout.
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
+from packages.spine import worker  # noqa: E402
+from packages.spine.console.posture import read_serious_event_posture  # noqa: E402
 from packages.spine.notify import dispatch, serious_event as se  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.freeze import set_freeze  # noqa: E402
+from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -103,7 +108,7 @@ class SeriousEventModePGTest(unittest.TestCase):
                     '{"source":"synthetic fixture","ingestion_run":"p3-se"}',
                 ),
             )
-            for sfx in ("ord1", "ord2", "urg1", "big1"):
+            for sfx in ("ord1", "ord2", "ord3", "urg1", "big1", "f5", "q38", "r1"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -126,6 +131,21 @@ class SeriousEventModePGTest(unittest.TestCase):
                 "ON CONFLICT DO NOTHING",
                 (T1,),
             )
+            # Dual-roled seat holding BOTH approver and shield_officer (must be refused by Ruling 140)
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+                "password_hash, active) VALUES (%s, 'dual-shield-approver', "
+                "'Dual Shield Approver (fictional)', crypt('meridian-sandbox', gen_salt('bf')), "
+                "true) ON CONFLICT (tenant_id, handle) DO UPDATE SET active = true",
+                (T1,),
+            )
+            for dual_role in ("approver", "shield_officer"):
+                cur.execute(
+                    "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
+                    "VALUES (%s, 'dual-shield-approver', %s, NULL, 'fixture:p3') "
+                    "ON CONFLICT DO NOTHING",
+                    (T1, dual_role),
+                )
             # Create unprivileged runtime login granted spine_app
             cur.execute(f"DROP ROLE IF EXISTS {cls.login}")
             cur.execute(
@@ -201,12 +221,11 @@ class SeriousEventModePGTest(unittest.TestCase):
 
     def setUp(self):
         self._ensure_unfrozen()
-        # Expire any prior open episode for T1 cleanly far ahead before this test's clock
+        # Expire any prior open episodes for T1 cleanly before this test's clock
         app = self._app_conn(T1)
         now = self._next_now()
         se.expire_serious_event_modes(app, tenant_id=T1, now=now)
-        live = se.active_serious_event_mode(app, tenant_id=T1, now=now)
-        if live is not None:
+        for live in se.active_serious_event_modes(app, tenant_id=T1, now=now):
             se.stand_down_serious_event_mode(
                 app,
                 tenant_id=T1,
@@ -284,18 +303,28 @@ class SeriousEventModePGTest(unittest.TestCase):
     # ── 1. Role-gated authorization ─────────────────────────────────────────
 
     def test_role_gated_authorization_and_zone_scope_under_spine_app(self):
-        # Unauthorized roles & inactive seat are refused
-        for actor in ("r-okafor", "shield-backup", "retired-approver", "nobody-seat"):
-            with self.subTest(actor=actor):
-                with self.assertRaises(se.SeriousEventUnauthorized):
-                    se.activate_serious_event_mode(
-                        self.app,
-                        tenant_id=T1,
-                        actor_ref=actor,
-                        reason="Attempt by unauthorized seat",
-                        now=self.now,
-                        ttl_minutes=30,
-                    )
+        # F2 (Ruling 140): unauthorized roles, shield_officer, shield_backup,
+        # dual-roled shield+approver, inactive seat, and unknown handles are ALL refused
+        for actor in (
+            "r-okafor",
+            "shield-officer",
+            "shield-backup",
+            "dual-shield-approver",
+            "retired-approver",
+            "nobody-seat",
+        ):
+            for scope in (None, "bldg-aspen"):
+                with self.subTest(actor=actor, scope=scope):
+                    with self.assertRaises(se.SeriousEventUnauthorized):
+                        se.activate_serious_event_mode(
+                            self.app,
+                            tenant_id=T1,
+                            actor_ref=actor,
+                            reason="Attempt by unauthorized or shield seat",
+                            now=self.now,
+                            ttl_minutes=30,
+                            scope_zone=scope,
+                        )
 
         # Zoned-only approver (ops-lead) cannot activate campus-wide or wrong zone
         with self.assertRaises(se.SeriousEventUnauthorized):
@@ -332,26 +361,49 @@ class SeriousEventModePGTest(unittest.TestCase):
         self.assertEqual(zoned_ep.scope_zone, "bldg-aspen")
         self.assertEqual(zoned_ep.activated_by, "ops-lead")
 
-        # shield-officer (campus-wide) can stand down zoned mode and activate campus-wide
+        # F2 (Ruling 140): shield-officer and shield-backup are ALSO refused on renew and stand-down
+        for shield_actor in ("shield-officer", "shield-backup", "dual-shield-approver"):
+            with self.subTest(shield_actor=shield_actor):
+                with self.assertRaises(se.SeriousEventUnauthorized):
+                    se.renew_serious_event_mode(
+                        self.app,
+                        tenant_id=T1,
+                        mode_id=zoned_ep.mode_id,
+                        actor_ref=shield_actor,
+                        reason="Shield seat must not renew serious-event mode",
+                        now=self.now + timedelta(minutes=5),
+                        ttl_minutes=30,
+                    )
+                with self.assertRaises(se.SeriousEventUnauthorized):
+                    se.stand_down_serious_event_mode(
+                        self.app,
+                        tenant_id=T1,
+                        mode_id=zoned_ep.mode_id,
+                        actor_ref=shield_actor,
+                        reason="Shield seat must not stand down serious-event mode",
+                        now=self.now + timedelta(minutes=5),
+                    )
+
+        # Campus-wide approver (dean-rivera) CAN stand down zoned mode and activate campus-wide
         se.stand_down_serious_event_mode(
             self.app,
             tenant_id=T1,
             mode_id=zoned_ep.mode_id,
-            actor_ref="shield-officer",
+            actor_ref="dean-rivera",
             reason="Aspen Hall water shutoff verified",
             now=self.now + timedelta(minutes=5),
         )
         campus_ep = se.activate_serious_event_mode(
             self.app,
             tenant_id=T1,
-            actor_ref="shield-officer",
+            actor_ref="dean-rivera",
             reason="Campus-wide severe storm warning",
             now=self.now + timedelta(minutes=6),
             ttl_minutes=45,
             scope_zone=None,
         )
         self.assertIsNone(campus_ep.scope_zone)
-        self.assertEqual(campus_ep.activated_by, "shield-officer")
+        self.assertEqual(campus_ep.activated_by, "dean-rivera")
 
     # ── 2. Lifecycle, renewal chain, auto-expiry, causal bounds ─────────────
 
@@ -825,6 +877,687 @@ class SeriousEventModePGTest(unittest.TestCase):
                 notice_id=unapproved["notice_id"],
                 now=self.now + timedelta(hours=2, minutes=235),
             )
+
+    # ── 7. F3: Per-scope uniqueness, multi-zone concurrency, campus precedence & zoned throttling ─
+
+    def test_f3_multi_zone_simultaneous_activation_campus_precedence_and_zoned_throttling(self):
+        # Distinct zones and campus-wide mode can ALL be live simultaneously
+        ep_aspen = se.activate_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            actor_ref="ops-lead",
+            reason="Aspen Hall electrical fault",
+            now=self.now,
+            ttl_minutes=60,
+            scope_zone="bldg-aspen",
+        )
+        ep_maple = se.activate_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            actor_ref="dean-rivera",
+            reason="Maple Hall steam line leak",
+            now=self.now + timedelta(minutes=1),
+            ttl_minutes=60,
+            scope_zone="bldg-maple",
+        )
+        # Duplicate live episode for SAME zone is still refused
+        with self.assertRaises(se.SeriousEventRefused):
+            se.activate_serious_event_mode(
+                self.app,
+                tenant_id=T1,
+                actor_ref="dean-rivera",
+                reason="Duplicate Aspen Hall activation",
+                now=self.now + timedelta(minutes=2),
+                ttl_minutes=30,
+                scope_zone="bldg-aspen",
+            )
+        # Campus-wide activation alongside live zoned episodes succeeds and takes precedence
+        ep_campus = se.activate_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            actor_ref="dean-rivera",
+            reason="Campus-wide severe weather escalation",
+            now=self.now + timedelta(minutes=3),
+            ttl_minutes=60,
+            scope_zone=None,
+        )
+        self.assertEqual(
+            se.active_serious_event_mode(
+                self.app, tenant_id=T1, now=self.now + timedelta(minutes=4), scope_zone="bldg-aspen"
+            ).mode_id,
+            ep_campus.mode_id,
+        )
+        # Stand down campus-wide and maple; only bldg-aspen remains live
+        se.stand_down_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            mode_id=ep_campus.mode_id,
+            actor_ref="dean-rivera",
+            reason="Storm cleared campus-wide",
+            now=self.now + timedelta(minutes=5),
+        )
+        se.stand_down_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            mode_id=ep_maple.mode_id,
+            actor_ref="dean-rivera",
+            reason="Maple steam shut off",
+            now=self.now + timedelta(minutes=5),
+        )
+        self.assertEqual(
+            se.active_serious_event_mode(
+                self.app, tenant_id=T1, now=self.now + timedelta(minutes=6), scope_zone="bldg-aspen"
+            ).mode_id,
+            ep_aspen.mode_id,
+        )
+        self.assertIsNone(
+            se.active_serious_event_mode(
+                self.app, tenant_id=T1, now=self.now + timedelta(minutes=6), scope_zone="bldg-maple"
+            )
+        )
+
+        # Unrelated-zone ordinary notices must NOT be throttled by Aspen's zoned episode
+        ord_aspen_1, _ = self._approved_outbox_notice(
+            sfx="ord1", people=2, urgency="routine", now=self.now + timedelta(minutes=1)
+        )
+        ord_aspen_2, _ = self._approved_outbox_notice(
+            sfx="ord2", people=2, urgency="routine", now=self.now + timedelta(minutes=2)
+        )
+        ord_maple_1, _ = self._approved_outbox_notice(
+            sfx="ord3", people=2, urgency="routine", now=self.now + timedelta(minutes=3)
+        )
+        urg_aspen, _ = self._approved_outbox_notice(
+            sfx="urg1", people=2, urgency="urgent", safety_adjacent=True, now=self.now + timedelta(minutes=4)
+        )
+        batch = dispatch.prioritize_pending_dispatches(
+            self.app,
+            tenant_id=T1,
+            now=self.now + timedelta(minutes=6),
+            ordinary_max_per_beat=1,
+            notice_zones={
+                ord_aspen_1: "bldg-aspen",
+                ord_aspen_2: "bldg-aspen",
+                ord_maple_1: "bldg-maple",
+                urg_aspen: "bldg-aspen",
+            },
+        )
+        scheduled_ids = [it.notice_id for it in batch.scheduled]
+        deferred_ids = [it.notice_id for it in batch.deferred_ordinary]
+        self.assertEqual(scheduled_ids[0], urg_aspen)
+        self.assertIn(ord_aspen_1, scheduled_ids)
+        self.assertIn(ord_maple_1, scheduled_ids)  # Unrelated zone NOT throttled!
+        self.assertIn(ord_aspen_2, deferred_ids)
+        self.assertNotIn(ord_maple_1, deferred_ids)
+
+    # ── 8. F6: Migration 0153 schema audit witnesses under spine_app ────────
+
+    def test_f6_schema_guards_refuse_forged_pre_ended_rows_bad_end_times_and_invalid_supersession(self):
+        # 1. Forged pre-ended historical row on INSERT is refused under spine_app
+        with self.app.cursor() as cur:
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                cur.execute(
+                    "INSERT INTO spine.serious_event_modes "
+                    "(tenant_id, activated_by, reason, activated_at, ttl_minutes, "
+                    " expires_at, ended_at, ended_reason, ended_by, end_reason_text) "
+                    "VALUES (%s, 'dean-rivera', 'Forged history', %s, 30, %s, %s, "
+                    "        'stood_down', 'dean-rivera', 'Forged stand-down')",
+                    (
+                        T1,
+                        self.now,
+                        self.now + timedelta(minutes=30),
+                        self.now + timedelta(minutes=10),
+                    ),
+                )
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                cur.execute(
+                    "INSERT INTO spine.serious_event_modes "
+                    "(tenant_id, activated_by, reason, activated_at, ttl_minutes, "
+                    " expires_at, ended_at, ended_reason) "
+                    "VALUES (%s, 'dean-rivera', 'Forged expired history', %s, 30, %s, %s, 'expired')",
+                    (
+                        T1,
+                        self.now,
+                        self.now + timedelta(minutes=30),
+                        self.now + timedelta(minutes=30),
+                    ),
+                )
+
+        # 2. ended_reason='expired' with ended_at != expires_at, and 'stood_down'/'renewed' with ended_at >= expires_at
+        live_ep = se.activate_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            actor_ref="dean-rivera",
+            reason="End timestamp audit witness",
+            now=self.now,
+            ttl_minutes=30,
+            scope_zone="bldg-aspen",
+        )
+        with self.app.cursor() as cur:
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                cur.execute(
+                    "UPDATE spine.serious_event_modes "
+                    "SET ended_at = %s, ended_reason = 'expired', ended_by = NULL, end_reason_text = NULL "
+                    "WHERE tenant_id = %s AND mode_id = %s",
+                    (self.now + timedelta(minutes=10), T1, live_ep.mode_id),
+                )
+            for bad_reason in ("stood_down", "renewed"):
+                for bad_offset in (30, 35):
+                    with self.subTest(bad_reason=bad_reason, bad_offset=bad_offset):
+                        with self.assertRaises(psycopg.errors.CheckViolation):
+                            cur.execute(
+                                "UPDATE spine.serious_event_modes "
+                                "SET ended_at = %s, ended_reason = %s, "
+                                "    ended_by = 'dean-rivera', end_reason_text = 'Out-of-bounds end' "
+                                "WHERE tenant_id = %s AND mode_id = %s",
+                                (
+                                    self.now + timedelta(minutes=bad_offset),
+                                    bad_reason,
+                                    T1,
+                                    live_ep.mode_id,
+                                ),
+                            )
+
+            # 3. supersedes_mode_id targeting a still-live episode -> refused
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                cur.execute(
+                    "INSERT INTO spine.serious_event_modes "
+                    "(tenant_id, activated_by, reason, scope_zone, activated_at, "
+                    " ttl_minutes, expires_at, supersedes_mode_id) "
+                    "VALUES (%s, 'dean-rivera', 'Bad supersede live', 'bldg-aspen', %s, 30, %s, %s)",
+                    (
+                        T1,
+                        self.now + timedelta(minutes=5),
+                        self.now + timedelta(minutes=35),
+                        live_ep.mode_id,
+                    ),
+                )
+
+        # 4. supersedes_mode_id targeting a 'stood_down' episode -> refused
+        se.stand_down_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            mode_id=live_ep.mode_id,
+            actor_ref="dean-rivera",
+            reason="Stand down before supersede probe",
+            now=self.now + timedelta(minutes=5),
+        )
+        with self.app.cursor() as cur:
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                cur.execute(
+                    "INSERT INTO spine.serious_event_modes "
+                    "(tenant_id, activated_by, reason, scope_zone, activated_at, "
+                    " ttl_minutes, expires_at, supersedes_mode_id) "
+                    "VALUES (%s, 'dean-rivera', 'Bad supersede stood_down', 'bldg-aspen', %s, 30, %s, %s)",
+                    (
+                        T1,
+                        self.now + timedelta(minutes=6),
+                        self.now + timedelta(minutes=36),
+                        live_ep.mode_id,
+                    ),
+                )
+
+        # 5. supersedes_mode_id targeting a 'renewed' episode in a DIFFERENT scope_zone -> refused
+        aspen_r0 = se.activate_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            actor_ref="dean-rivera",
+            reason="Aspen renewal parent",
+            now=self.now + timedelta(minutes=10),
+            ttl_minutes=30,
+            scope_zone="bldg-aspen",
+        )
+        with self.app.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.serious_event_modes "
+                "SET ended_at = %s, ended_reason = 'renewed', "
+                "    ended_by = 'dean-rivera', end_reason_text = 'Preparing cross-scope probe' "
+                "WHERE tenant_id = %s AND mode_id = %s",
+                (self.now + timedelta(minutes=15), T1, aspen_r0.mode_id),
+            )
+            for wrong_zone in ("bldg-maple", None):
+                with self.subTest(wrong_zone=wrong_zone):
+                    with self.assertRaises(psycopg.errors.CheckViolation):
+                        cur.execute(
+                            "INSERT INTO spine.serious_event_modes "
+                            "(tenant_id, activated_by, reason, scope_zone, activated_at, "
+                            " ttl_minutes, expires_at, supersedes_mode_id) "
+                            "VALUES (%s, 'dean-rivera', 'Cross-scope supersede', %s, %s, 30, %s, %s)",
+                            (
+                                T1,
+                                wrong_zone,
+                                self.now + timedelta(minutes=15),
+                                self.now + timedelta(minutes=45),
+                                aspen_r0.mode_id,
+                            ),
+                        )
+
+    # ── 9. F5: All 4 dispatch fence bypasses + real member consent + uppercase UUIDs ─
+
+    def test_f5_dispatch_fence_enforces_state_expiry_revoked_tokens_snapshot_drift_consent_and_uppercase_uuids(self):
+        se.activate_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            actor_ref="dean-rivera",
+            reason="F5 dispatch fence audit",
+            now=self.now,
+            ttl_minutes=60,
+        )
+
+        # Bypass 1: terminal / notice_resolved n.state refused
+        n_res, _ = self._approved_outbox_notice(
+            sfx="f5", people=1, urgency="urgent", safety_adjacent=True, now=self.now
+        )
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "UPDATE spine.notices SET state = 'notice_resolved' "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (T1, n_res),
+            )
+        with self.assertRaisesRegex(se.SeriousEventRefused, "notice_resolved"):
+            dispatch.evaluate_serious_event_posture(
+                self.app, tenant_id=T1, notice_id=n_res, now=self.now
+            )
+
+        # Bypass 2: expired n.expiry <= now() refused (ARC-δ / #483)
+        n_exp, _ = self._approved_outbox_notice(
+            sfx="f5", people=1, urgency="urgent", safety_adjacent=True, now=self.now
+        )
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "UPDATE spine.notices SET expiry = %s WHERE tenant_id = %s AND notice_id = %s",
+                (self.now - timedelta(minutes=1), T1, n_exp),
+            )
+        with self.assertRaisesRegex(se.SeriousEventRefused, "EXPIRED"):
+            dispatch.evaluate_serious_event_posture(
+                self.app, tenant_id=T1, notice_id=n_exp, now=self.now
+            )
+
+        # Bypass 3: revoked approval_tokens refused
+        n_rev, _ = self._approved_outbox_notice(
+            sfx="f5", people=1, urgency="urgent", safety_adjacent=True, now=self.now
+        )
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "UPDATE spine.approval_tokens SET revoked_at = %s "
+                "WHERE tenant_id = %s AND approval_id = ("
+                "  SELECT approval_id FROM spine.notices WHERE tenant_id = %s AND notice_id = %s"
+                ")",
+                (self.now, T1, T1, n_rev),
+            )
+        with self.assertRaisesRegex(se.SeriousEventRefused, "approval_tokens"):
+            dispatch.evaluate_serious_event_posture(
+                self.app, tenant_id=T1, notice_id=n_rev, now=self.now
+            )
+
+        # Bypass 4: newest audience snapshot drift > E9.2 cap (150) refused
+        n_drift, _ = self._approved_outbox_notice(
+            sfx="f5", people=2, urgency="critical", safety_adjacent=True, now=self.now
+        )
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "SELECT card_id FROM spine.notices WHERE tenant_id = %s AND notice_id = %s",
+                (T1, n_drift),
+            )
+            drift_card = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.impact_snapshots "
+                "(tenant_id, card_id, graph_release_ref, criteria_version, "
+                " memberships_digest, threshold_versions, "
+                " recipient_count, inclusion_traces, harm_correction, created_at) "
+                "VALUES (%s, %s, %s, 'v1', decode('00', 'hex'), '{}'::jsonb, "
+                "        165, '[]'::jsonb, false, %s)",
+                (T1, drift_card, RELEASE, self.now + timedelta(seconds=10)),
+            )
+        with self.assertRaisesRegex(se.SeriousEventRefused, "150"):
+            dispatch.evaluate_serious_event_posture(
+                self.app, tenant_id=T1, notice_id=n_drift, now=self.now + timedelta(seconds=15)
+            )
+
+        # Real member consent reads (Q-38 vs R1 vs ordinary STOP)
+        member_opt = f"p3-q38-{self._clock_day}-000"
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "INSERT INTO spine.member_contacts "
+                "(tenant_id, member_ref, channel, endpoint, opted_out, "
+                " source, as_of, mirrored_at) "
+                "VALUES (%s, %s, 'sms', '+12015550141', true, 'sis.housing', %s, %s), "
+                "       (%s, %s, 'email', 'opted-out@example.edu', true, 'sis.housing', %s, %s)",
+                (T1, member_opt, self.now, self.now, T1, member_opt, self.now, self.now),
+            )
+        n_ord_stop, _ = self._approved_outbox_notice(
+            sfx="q38", people=1, urgency="routine", safety_adjacent=False, now=self.now
+        )
+        ord_stop_plan = dispatch.evaluate_serious_event_posture(
+            self.app, tenant_id=T1, notice_id=n_ord_stop, now=self.now, member_ref=member_opt
+        )
+        self.assertTrue(ord_stop_plan.consent_suppressed)
+        self.assertFalse(ord_stop_plan.stop_override_granted)
+        self.assertTrue(all(c.refused for c in ord_stop_plan.channels))
+
+        n_urg_stop, _ = self._approved_outbox_notice(
+            sfx="q38", people=1, urgency="critical", safety_adjacent=True, now=self.now
+        )
+        urg_stop_plan = dispatch.evaluate_serious_event_posture(
+            self.app, tenant_id=T1, notice_id=n_urg_stop, now=self.now, member_ref=member_opt
+        )
+        self.assertFalse(urg_stop_plan.consent_suppressed)
+        self.assertTrue(urg_stop_plan.stop_override_granted)
+        self.assertTrue(urg_stop_plan.mode_applied)
+        self.assertTrue(all(not c.refused and c.deferred_until is None for c in urg_stop_plan.channels))
+
+        # Uppercase UUID in outbox payload_ref and notice_zones is NEVER dropped
+        n_upper, out_upper = self._approved_outbox_notice(
+            sfx="r1", people=1, urgency="urgent", safety_adjacent=True, now=self.now
+        )
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "UPDATE spine.outbox SET payload_ref = %s WHERE tenant_id = %s AND outbox_id = %s",
+                (json.dumps({"notice_id": n_upper.upper()}), T1, out_upper),
+            )
+        batch_upper = dispatch.prioritize_pending_dispatches(
+            self.app,
+            tenant_id=T1,
+            now=self.now,
+            notice_zones={n_upper.upper(): "bldg-aspen"},
+        )
+        matched = [it for it in batch_upper.scheduled if it.notice_id == n_upper]
+        self.assertEqual(len(matched), 1)
+        self.assertEqual(matched[0].notice_zone, "bldg-aspen")
+
+    # ── 10. F4: End-to-end proof-chain sealing, worker E9.2 suspension & dispatch, console API ─
+
+    def test_f4_proof_chain_sealing_worker_e92_wiring_and_console_api(self):
+        # (a) Proof-chain sealing: activate -> renew -> stand_down fold into spine.events with 0 quarantined
+        ep1 = se.activate_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            actor_ref="dean-rivera",
+            reason="F4 proof chain activation",
+            now=self.now,
+            ttl_minutes=60,
+        )
+        ep2 = se.renew_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            mode_id=ep1.mode_id,
+            actor_ref="dean-rivera",
+            reason="F4 proof chain renewal",
+            now=self.now + timedelta(minutes=10),
+            ttl_minutes=60,
+        )
+        se.stand_down_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            mode_id=ep2.mode_id,
+            actor_ref="dean-rivera",
+            reason="F4 proof chain stand down",
+            now=self.now + timedelta(minutes=20),
+        )
+        folded = fold_staging(self.conn, tenant_id=T1)
+        self.assertEqual(folded["quarantined"], 0, folded)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "SELECT literal, actor_type, actor_ref, payload->>'mode_id' "
+                "FROM spine.events "
+                "WHERE tenant_id = %s AND literal IN ('degrade.entered', 'degrade.exited') "
+                "  AND payload->>'mode_id' IN (%s, %s) "
+                "ORDER BY seq",
+                (T1, ep1.mode_id, ep2.mode_id),
+            )
+            sealed = cur.fetchall()
+        self.assertEqual(
+            [(r[0], r[1], r[2]) for r in sealed],
+            [
+                ("degrade.entered", "human", "dean-rivera"),
+                ("degrade.exited", "human", "dean-rivera"),
+                ("degrade.entered", "human", "dean-rivera"),
+                ("degrade.exited", "human", "dean-rivera"),
+            ],
+        )
+
+        # (b) End-to-end worker E9.2 automation suspension + dispatch prioritization & deferral
+        ep_live = se.activate_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            actor_ref="dean-rivera",
+            reason="F4 live worker serious-event mode",
+            now=self.now + timedelta(minutes=30),
+            ttl_minutes=60,
+        )
+        live_clock = self.now + timedelta(minutes=35)
+        posture = read_serious_event_posture(self.app, tenant_id=T1, now=live_clock)
+        self.assertTrue(posture.active)
+        self.assertTrue(posture.campus_wide_active)
+        self.assertTrue(posture.automation_suspended)
+        self.assertEqual(posture.episodes[0].mode_id, ep_live.mode_id)
+
+        # E9.2 automation suspension: _understand and _draft_work_orders suspend without invoking automation
+        model_called = []
+        fake_understanding = worker.Understanding(
+            call=lambda *a, **kw: model_called.append(True),
+            prompts_for=lambda *a, **kw: "",
+            model_for=lambda *a, **kw: ("m", "v1"),
+            taxonomy_release="tax/v1",
+            window_at=lambda _now: "business_hours",
+            health=mock.MagicMock(),
+        )
+        und_report = worker._understand(
+            self.conn, tenant_id=T1, understanding=fake_understanding, now=live_clock
+        )
+        self.assertEqual(und_report.get("suspended_by_serious_event_mode"), ep_live.mode_id)
+        self.assertEqual(model_called, [])
+        wo_report = worker._draft_work_orders(self.conn, tenant_id=T1, now=live_clock)
+        self.assertEqual(wo_report.get("suspended_by_serious_event_mode"), ep_live.mode_id)
+        self.assertEqual(wo_report["drafted"], 0)
+
+        # Dispatch organ prioritizes urgent ahead of 3 older routine notices and defers excess ordinary
+        # Clear any leftover pending outbox rows from earlier tests so this beat
+        # runs cleanly over exactly these 4 notices, and seat future expiries
+        # past DB clock_timestamp() so NOTICE_OPEN_FOR_HANDOFF passes.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "UPDATE spine.outbox SET state = 'dead_letter' "
+                "WHERE tenant_id = %s AND state = 'pending' "
+                "  AND side_effect_type = 'notice.dispatch'",
+                (T1,),
+            )
+        future_expiry = datetime.now(timezone.utc) + timedelta(days=7)
+        created_notice_ids = []
+        for idx, sfx in enumerate(("ord1", "ord2", "ord3")):
+            nid, _ = self._approved_outbox_notice(
+                sfx=sfx, people=1, urgency="routine", now=live_clock - timedelta(minutes=10 - idx)
+            )
+            created_notice_ids.append(nid)
+        urg_id, _ = self._approved_outbox_notice(
+            sfx="urg1", people=1, urgency="urgent", safety_adjacent=True, now=live_clock - timedelta(minutes=1)
+        )
+        created_notice_ids.append(urg_id)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "UPDATE spine.notices SET expiry = %s "
+                "WHERE tenant_id = %s AND notice_id = ANY(%s::uuid[])",
+                (future_expiry, T1, created_notice_ids),
+            )
+            cur.execute(
+                "INSERT INTO spine.member_contacts "
+                "(tenant_id, member_ref, channel, endpoint, opted_out, "
+                " source, as_of, mirrored_at) "
+                "VALUES (%s, %s, 'sms', '+12015550155', false, 'sis.housing', %s, %s) "
+                "ON CONFLICT DO NOTHING",
+                (T1, f"p3-urg1-{self._clock_day}-000", live_clock, live_clock),
+            )
+
+        class _FakeSms:
+            wire = "fake"
+            fictional_only = True
+
+            def __init__(self):
+                self.sent = []
+
+            def send(self, *, endpoint: str, body: str, client_ref: str) -> str:
+                self.sent.append((endpoint, body, client_ref))
+                return f"fake-sms-{len(self.sent)}"
+
+        sms_fake = _FakeSms()
+        disp_report = worker._dispatch(
+            self.conn,
+            tenant_id=T1,
+            adapter=sms_fake,
+            claimant="p3-worker-witness",
+            send_clock=live_clock,
+        )
+        self.assertEqual(disp_report["serious_event_mode"]["mode_id"], ep_live.mode_id)
+        self.assertGreaterEqual(disp_report["serious_event_mode"]["deferred_ordinary"], 1)
+        dispatched_ids = [d["notice_id"] for d in disp_report["dispatched"]]
+        self.assertIn(urg_id, dispatched_ids)
+        self.assertEqual(dispatched_ids[0], urg_id)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "SELECT payload->'serious_event_mode'->>'serious_event_mode_id' "
+                "FROM spine.event_staging "
+                "WHERE tenant_id = %s AND literal = 'notice.dispatched' "
+                "  AND payload->>'notice_id' = %s",
+                (T1, urg_id),
+            )
+            se_sealed = cur.fetchone()
+        self.assertIsNotNone(se_sealed)
+        self.assertEqual(se_sealed[0], ep_live.mode_id)
+
+        se.stand_down_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            mode_id=ep_live.mode_id,
+            actor_ref="dean-rivera",
+            reason="End worker test episode before console API check",
+            now=live_clock + timedelta(minutes=5),
+        )
+
+        # (c) Console API routes (seat-gated, Ruling 140 403 for shield seats, 200 for approver)
+        from fastapi.testclient import TestClient
+        from packages.spine.api import console_api as console_api_mod
+        from packages.spine.api.app import app as fastapi_app
+
+        saved_hashes: dict[str, str] = {}
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "SELECT handle, password_hash FROM spine.operators "
+                "WHERE tenant_id = %s AND handle IN ('dean-rivera', 'shield-officer')",
+                (T1,),
+            )
+            saved_hashes = dict(cur.fetchall())
+            for h in ("dean-rivera", "shield-officer"):
+                cur.execute(
+                    "UPDATE spine.operators SET password_hash = crypt('p3-console-pass', gen_salt('bf')) "
+                    "WHERE tenant_id = %s AND handle = %s",
+                    (T1, h),
+                )
+        try:
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "SPINE_DATABASE_URL": db_util.DSN,
+                    "SPINE_TENANT_ID": T1,
+                    "SPINE_SESSION_SECRET": "p3-serious-event-test-secret",
+                },
+            ):
+                client = TestClient(fastapi_app)
+                # 401 without operator session
+                self.assertEqual(client.get("/api/console/send-posture/serious-event").status_code, 401)
+                self.assertEqual(
+                    client.post(
+                        "/api/console/send-posture/serious-event/activate",
+                        json={"reason": "Unauthenticated attempt", "ttl_minutes": 30},
+                    ).status_code,
+                    401,
+                )
+                # Shield officer signed in -> 403 (Ruling 140)
+                self.assertEqual(
+                    client.post(
+                        "/api/console/session/login",
+                        json={"handle": "shield-officer", "password": "p3-console-pass"},
+                    ).status_code,
+                    200,
+                )
+                r_shield = client.post(
+                    "/api/console/send-posture/serious-event/activate",
+                    json={"reason": "Shield seat blocked by Ruling 140", "ttl_minutes": 30},
+                )
+                self.assertEqual(r_shield.status_code, 403, r_shield.text)
+
+                # Approver signed in -> 422 on actor in body, 200 on activate -> get -> renew -> stand-down
+                client.cookies.clear()
+                self.assertEqual(
+                    client.post(
+                        "/api/console/session/login",
+                        json={"handle": "dean-rivera", "password": "p3-console-pass"},
+                    ).status_code,
+                    200,
+                )
+                self.assertEqual(
+                    client.post(
+                        "/api/console/send-posture/serious-event/activate",
+                        json={"reason": "Actor smuggle", "ttl_minutes": 30, "actor_ref": "other"},
+                    ).status_code,
+                    422,
+                )
+                t_api = [datetime.now(timezone.utc) + timedelta(minutes=1)]
+
+                class _StepClock(datetime):
+                    @classmethod
+                    def now(cls, tz=None):
+                        return t_api[0] if tz is None else t_api[0].astimezone(tz)
+
+                with mock.patch.object(console_api_mod, "datetime", _StepClock):
+                    r_act = client.post(
+                        "/api/console/send-posture/serious-event/activate",
+                        json={"reason": "Console API serious-event drill", "ttl_minutes": 30},
+                    )
+                    self.assertEqual(r_act.status_code, 200, r_act.text)
+                    act_body = r_act.json()
+                    self.assertTrue(act_body["active"])
+                    self.assertTrue(act_body["automation_suspended"])
+                    api_mode_id = act_body["episodes"][0]["mode_id"]
+
+                    r_get = client.get("/api/console/send-posture/serious-event")
+                    self.assertEqual(r_get.status_code, 200, r_get.text)
+                    self.assertEqual(r_get.json()["episodes"][0]["mode_id"], api_mode_id)
+
+                    t_api[0] = t_api[0] + timedelta(minutes=5)
+                    r_ren = client.post(
+                        f"/api/console/send-posture/serious-event/{api_mode_id}/renew",
+                        json={"reason": "Console API serious-event renewal", "ttl_minutes": 30},
+                    )
+                    self.assertEqual(r_ren.status_code, 200, r_ren.text)
+                    ren_ep = r_ren.json()["episodes"][0]
+                    self.assertEqual(ren_ep["supersedes_mode_id"], api_mode_id)
+
+                    t_api[0] = t_api[0] + timedelta(minutes=5)
+                    r_sd = client.post(
+                        f"/api/console/send-posture/serious-event/{ren_ep['mode_id']}/stand-down",
+                        json={"reason": "Console API stand-down complete"},
+                    )
+                    self.assertEqual(r_sd.status_code, 200, r_sd.text)
+                    self.assertFalse(r_sd.json()["active"])
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                for h, orig_hash in saved_hashes.items():
+                    cur.execute(
+                        "UPDATE spine.operators SET password_hash = %s "
+                        "WHERE tenant_id = %s AND handle = %s",
+                        (orig_hash, T1, h),
+                    )
 
 
 if __name__ == "__main__":

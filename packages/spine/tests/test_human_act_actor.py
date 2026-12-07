@@ -203,6 +203,13 @@ MIXED_ACTOR_LITERALS = frozenset({
     # person resolved, system_job when the sweeper expired); `send.py`'s own
     # is always the sweep.
     "delivery.endpoint_suppressed",
+    # Phase 3 [P1] serious-event mode (`notify/serious_event.py`, ARCHITECTURE.md:
+    # 1444, 1455): human-authorized activation/renewal/stand-down stage
+    # `degrade.entered` / `degrade.exited` with `_actor={"type": "human", ...}`;
+    # automatic TTL expiry (and degraded-dependency automation) stages
+    # `degrade.exited` / `degrade.entered` as `system_job`.
+    "degrade.entered",
+    "degrade.exited",
     # ~~ARC 4a (2026-09-02): `verification.py::attest_verification` seals
     # both with the attesting HUMAN — the first producer either word has
     # ever had. MIXED, not HUMAN, because the founder's ratified map
@@ -425,6 +432,10 @@ HUMAN_ACTOR_SITES = {
     # seat handles from phone-PII false positives. The export's word is
     # HUMAN (`fold.py`), the member view MIXED (above).
     "access.py": (2, ("access.export_generated", "access.member_view")),
+    # Phase 3 [P1] serious-event mode: ONE mention (`_human_actor`, one dict
+    # builder reused by activate, renew, and stand-down), TWO mixed literals
+    # (`degrade.entered` / `degrade.exited`, card-free per 0002 card_scope).
+    "notify/serious_event.py": (1, ("degrade.entered", "degrade.exited")),
     # `api/console_api.py` is ABSENT on purpose: its only mention is inside
     # a DOCSTRING, and an AST scan reads the docstring as one constant whose
     # value is the whole paragraph. Prose about a seal seals nothing.

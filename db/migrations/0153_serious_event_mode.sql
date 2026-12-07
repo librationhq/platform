@@ -15,14 +15,19 @@
 --       ended_by, end_reason_text).
 --       Staff seats and operational reasons only: no member, no endpoint.
 --   (2) Partial unique index allowing at most one live (ended_at IS NULL)
---       episode per tenant at a time, plus a tenant audit ordering index.
+--       episode per (tenant_id, COALESCE(scope_zone, '')) scope at a time
+--       (so distinct zones and campus-wide posture do not lock each other
+--       out), plus linear supersession and tenant audit ordering indexes.
 --   (3) ENABLE + FORCE ROW LEVEL SECURITY with tenant_isolation USING and
 --       WITH CHECK on spine.current_tenant().
 --   (4) Immutability guard spine.a_serious_event_mode_is_kept() (with pinned
 --       SET search_path = pg_catalog, pg_temp) bound as ENABLE ALWAYS row and
---       TRUNCATE triggers: DELETE and TRUNCATE are always refused; UPDATE may
---       only end a currently-live row once and may never rewrite any
---       activation field or any already-ended row.
+--       TRUNCATE triggers: DELETE and TRUNCATE are always refused; INSERT must
+--       arrive live (forged pre-ended rows are refused) and any
+--       supersedes_mode_id must target a 'renewed' episode in the same
+--       (tenant_id, COALESCE(scope_zone, '')); UPDATE may only end a
+--       currently-live row once and may never rewrite any activation field or
+--       any already-ended row.
 -- No existing row, column, constraint, trigger, or vocabulary is modified.
 -- No explicit GRANT is written: spine_app reaches the table through 0116's
 -- DEFAULT PRIVILEGES (SELECT/INSERT/UPDATE, never DELETE).
@@ -85,7 +90,15 @@ CREATE TABLE spine.serious_event_modes (
     CONSTRAINT serious_event_modes_end_is_whole
         CHECK ((ended_at IS NULL) = (ended_reason IS NULL)),
     CONSTRAINT serious_event_modes_end_is_causal
-        CHECK (ended_at IS NULL OR ended_at >= activated_at),
+        CHECK (
+            ended_at IS NULL
+            OR (
+                ended_at >= activated_at
+                AND ended_at <= expires_at
+                AND (ended_reason <> 'expired' OR ended_at = expires_at)
+                AND (ended_reason NOT IN ('stood_down', 'renewed') OR ended_at < expires_at)
+            )
+        ),
     CONSTRAINT serious_event_modes_end_attribution
         CHECK (
             ended_reason IS NULL
@@ -112,13 +125,14 @@ CREATE TABLE spine.serious_event_modes (
 COMMENT ON TABLE spine.serious_event_modes IS
     'Append-only history of per-tenant notify-channel serious-event mode '
     'episodes (3_Engineering.md §7 line 242). Each activation requires an '
-    'authorized campus seat, a visible reason, and a strictly bounded TTL '
-    '(5..240 minutes). Ordinary notices stay strictly bounded; serious-event '
-    'mode never overrides a Gate-6 send freeze or member STOP opt-out. '
+    'authorized campus approver seat (Ruling 140 excludes shield seats), a '
+    'visible reason, and a strictly bounded TTL (5..240 minutes). Ordinary '
+    'notices stay strictly bounded; serious-event mode never overrides a '
+    'Gate-6 send freeze, R1 harm-correction STOP, or ordinary-notice STOP. '
     'Staff seats and operational reasons only.';
 
-CREATE UNIQUE INDEX serious_event_modes_one_live_per_tenant
-    ON spine.serious_event_modes (tenant_id)
+CREATE UNIQUE INDEX serious_event_modes_one_live_per_scope
+    ON spine.serious_event_modes (tenant_id, COALESCE(scope_zone, ''))
     WHERE ended_at IS NULL;
 
 CREATE UNIQUE INDEX serious_event_modes_linear_supersession
@@ -145,6 +159,28 @@ BEGIN
                       'erase who activated serious-event mode and why';
     END IF;
     IF TG_OP = 'INSERT' THEN
+        IF NEW.ended_at IS NOT NULL
+           OR NEW.ended_reason IS NOT NULL
+           OR NEW.ended_by IS NOT NULL
+           OR NEW.end_reason_text IS NOT NULL THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'a serious-event mode episode must be inserted live: '
+                          'forging a pre-ended historical row is refused';
+        END IF;
+        IF NEW.supersedes_mode_id IS NOT NULL THEN
+            PERFORM 1
+            FROM spine.serious_event_modes prev
+            WHERE prev.tenant_id = NEW.tenant_id
+              AND prev.mode_id = NEW.supersedes_mode_id
+              AND prev.ended_reason = 'renewed'
+              AND COALESCE(prev.scope_zone, '') = COALESCE(NEW.scope_zone, '');
+            IF NOT FOUND THEN
+                RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                    MESSAGE = 'supersedes_mode_id must reference a renewed '
+                              'serious-event mode episode in the same tenant '
+                              'and scope_zone';
+            END IF;
+        END IF;
         RETURN NEW;
     END IF;
     IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
