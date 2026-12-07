@@ -461,31 +461,54 @@ class AppealSealedAnswerLive(clock._Walks):
         self.assertNotIn(appeal.HELD, page)
         self.assertNotIn("Answered:", page)
 
-    def test_bounded_future_skew_stays_open_in_escalation_and_receipt_until_due(self):  # noqa: E501
-        """D2 + 0143 drag: a staged `appeal.answered` dated 20s ahead (inside
-        0153's 1-minute skew allowance for 0143 monotonic drag) is admitted by
-        0153, while `escalation.sealed_appeal_answer_sql` and `appeal.contests`
-        keep STRICT `<= clock_timestamp()` so it does NOT close escalation or
-        render on her receipt until `clock_timestamp()` passes `created_at`."""
+    def test_0143_dragged_future_answer_stays_open_while_standalone_future_is_refused(self):  # noqa: E501
+        """D2 + 0143 drag: (a) a standalone `appeal.answered` dated even 20s
+        ahead with no earlier ahead-of-clock event on that appeal is strictly
+        refused by 0153; (b) when a prior finite non-quarantined event on the
+        same appeal (`report.stale_escalated` at `now() + 1 day`, matching
+        `test_K6`/`test_K13`) triggers 0143 monotonic drag on `answer_appeal`,
+        0153 admits the write while `escalation.sealed_appeal_answer_sql` and
+        `appeal.contests` keep STRICT `<= clock_timestamp()` so escalation
+        stays open and her receipt withholds `"Answered:"` until due."""
         app = self._app_login()
-        mine, contest, _ = self._escalated("bounded-future-skew")
-        appeal_id = contest["appeal_id"]
+        # (a) Standalone +20s appeal.answered without prior 0143 drag -> REFUSED
+        mine_bad, contest_bad, _ = self._escalated("standalone-future-20s")
+        bad_id = contest_bad["appeal_id"]
         app.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
             "payload, created_at) VALUES (%s, %s, 'appeal.answered', "
             "%s::jsonb, clock_timestamp() + interval '20 seconds')",
-            (T1, mine["card_id"], json.dumps({
-                "appeal_id": appeal_id, "outcome": "covered",
-                "reason": "Fictional: dragged 20s ahead by 0143.",
+            (T1, mine_bad["card_id"], json.dumps({
+                "appeal_id": bad_id, "outcome": "covered",
+                "reason": "Fictional: forged standalone +20s answer.",
                 "_actor": {"type": "human", "ref": clock.ONCALL},
             })))
-        app.execute(
-            "UPDATE spine.appeals SET state = 'answered', "
-            "answer_class = 'covered', answered_by = %s "
-            "WHERE tenant_id = %s AND appeal_id = %s",
-            (clock.ONCALL, T1, appeal_id))
-        # Strict read-side <= clock_timestamp() keeps escalation open and
-        # withholds "Answered:" while created_at is still in the future.
+        with self.assertRaises(psycopg.errors.CheckViolation) as ref:
+            app.execute(
+                "UPDATE spine.appeals SET state = 'answered', "
+                "answer_class = 'covered', answered_by = %s "
+                "WHERE tenant_id = %s AND appeal_id = %s",
+                (clock.ONCALL, T1, bad_id))
+        self.assertIn("appeal_answered_requires_sealed_event",
+                      str(ref.exception))
+
+        # (b) Real 0143 drag from an earlier ahead-of-clock event -> 0153 admits
+        #     write, while strict read-side <= clock_timestamp() keeps
+        #     escalation open and receipt withheld until due.
+        mine, contest, _ = self._escalated("0143-dragged-future")
+        appeal_id = contest["appeal_id"]
+        self._q(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload, created_at) VALUES (%s, %s, 'report.stale_escalated', "
+            "%s::jsonb, now() + interval '1 day')",
+            T1, mine["card_id"], json.dumps({
+                "kind": "appeal_unanswered", "appeal_id": appeal_id,
+                "clock_minutes": 60, "clock_version": "fictional",
+                "routed_to": clock.ONCALL,
+                "_actor": {"type": "system_job", "ref": "escalation.sweep"},
+            }))
+        r = self._answer(appeal_id, outcome="covered")
+        self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(len(self._mine(appeal_id)), 1)
         page = self._her_page(mine["receipt"])
         self.assertIn(appeal.HELD, page)

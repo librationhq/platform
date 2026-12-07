@@ -67,7 +67,23 @@ BEGIN
                  AND _ans.card_id IS NOT DISTINCT FROM NEW.card_id
                  AND _ans.literal = 'appeal.answered'
                  AND pg_catalog.isfinite(_ans.created_at)
-                 AND _ans.created_at <= pg_catalog.clock_timestamp() + interval '1 minute'
+                 AND (_ans.created_at <= pg_catalog.clock_timestamp()
+                      OR EXISTS (
+                          SELECT 1
+                          FROM spine.event_staging _prior
+                          WHERE _prior.tenant_id = _ans.tenant_id
+                            AND _prior.payload->>'appeal_id' = NEW.appeal_id::text
+                            AND _prior.staging_seq < _ans.staging_seq
+                            AND _prior.literal <> 'appeal.answered'
+                            AND pg_catalog.isfinite(_prior.created_at)
+                            AND _ans.created_at = _prior.created_at
+                            AND NOT EXISTS (
+                                SELECT 1
+                                FROM spine.staging_quarantine _pq
+                                WHERE _pq.tenant_id = _prior.tenant_id
+                                  AND _pq.staging_row->>'staging_id' = _prior.staging_id::text
+                            )
+                      ))
                  AND (_ans.card_id IS NOT NULL OR (_ans.payload ? 'scope'))
                  AND pg_catalog.jsonb_typeof(_ans.payload->'appeal_id') = 'string'
                  AND _ans.payload->>'appeal_id' = NEW.appeal_id::text

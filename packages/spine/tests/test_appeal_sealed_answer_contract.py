@@ -186,7 +186,10 @@ class SealedAppealAnswerContract(unittest.TestCase):
             "ENABLE ALWAYS TRIGGER appeal_answered_requires_sealed_event",
             "REVOKE ALL ON FUNCTION spine.an_appeal_answer_requires_sealed_event() FROM PUBLIC",
             "pg_catalog.isfinite(_ans.created_at)",
-            "_ans.created_at <= pg_catalog.clock_timestamp() + interval '1 minute'",
+            "_ans.created_at <= pg_catalog.clock_timestamp()",
+            "_prior.staging_seq < _ans.staging_seq",
+            "_prior.literal <> 'appeal.answered'",
+            "_ans.created_at = _prior.created_at",
             "((_ans.payload->'_actor') - 'type' - 'ref') = '{}'::jsonb",
             "(_ans.card_id IS NOT NULL OR (_ans.payload ? 'scope'))",
             "spine.is_visible_text(_ans.payload->>'policy')",
@@ -196,6 +199,8 @@ class SealedAppealAnswerContract(unittest.TestCase):
             "_ans_ev.payload->>'policy' = _ans.payload->>'policy'",
         ):
             self.assertIn(needle, stripped, f"0153 missing: {needle}")
+        self.assertNotIn("clock_timestamp() + interval", stripped,
+                         "0153 must not carry arbitrary future-interval slack")
 
     def test_answer_appeal_stages_sealed_act_BEFORE_marking_row_answered(self):
         """`appeal.answer_appeal` writes the sealed `appeal.answered` event
