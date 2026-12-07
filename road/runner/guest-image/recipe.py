@@ -17,6 +17,7 @@ import stat
 import subprocess
 import tarfile
 import tempfile
+import zlib
 
 
 HERE = Path(__file__).resolve().parent
@@ -144,8 +145,101 @@ def _validate_gnulong_raw(raw, size):
         raise ValueError("malformed GNU long header payload")
 
 
+def _check_header_buf(buf):
+    if len(buf) == tarfile.BLOCKSIZE and any(buf):
+        if buf[257:265] != b"ustar\x0000" and any(buf[345:500]):
+            raise ValueError("unexpected USTAR prefix on non-USTAR tar header")
+
+
+def _verify_tar_eof(archive, max_padding=64 * 1024):
+    block = tarfile.BLOCKSIZE
+    try:
+        if getattr(archive, "stream", False):
+            total_rem = 0
+            while True:
+                chunk = archive.fileobj.read(min(65536, max_padding - block + 1 - total_rem))
+                if not chunk:
+                    break
+                if any(chunk):
+                    raise ValueError("unexpected non-zero trailing data in tar archive")
+                total_rem += len(chunk)
+                if total_rem > max_padding - block:
+                    raise ValueError("overlong trailing padding in tar archive")
+            total_zero = block + total_rem
+            checked(2 * block <= total_zero <= max_padding and total_zero % block == 0,
+                    "tar archive did not end with valid zero-block padding")
+            return
+        archive.fileobj.seek(archive.offset)
+        tail = archive.fileobj.read(max_padding + 1)
+    except (OSError, zlib.error, gzip.BadGzipFile) as error:
+        raise ValueError("corrupt or trailing garbage at end of tar archive") from error
+    checked(2 * block <= len(tail) <= max_padding and len(tail) % block == 0 and not any(tail),
+            "tar archive did not end with valid zero-block padding")
+
+
+def _resolve_symlink_target(parent_parts, link_target, symlink_map, *, max_hops=40, allow_escape=False,
+                            require_prefix=None, forbidden_prefix=None, escape_error="staged symlink escapes archive root"):
+    if link_target.startswith("/"):
+        if require_prefix is not None:
+            raise ValueError(escape_error)
+        current = ()
+    else:
+        current = tuple(parent_parts)
+    pending = [part for part in link_target.split("/") if part and part != "."]
+    hops = 0
+    while pending:
+        part = pending.pop(0)
+        if part == "..":
+            if not current:
+                if not allow_escape:
+                    raise ValueError(escape_error)
+                continue
+            current = current[:-1]
+            if require_prefix is not None and current[:len(require_prefix)] != require_prefix:
+                raise ValueError(escape_error)
+            continue
+        candidate = current + (part,)
+        if forbidden_prefix is not None and candidate[:len(forbidden_prefix)] == forbidden_prefix:
+            raise ValueError("image retains the temporary transfer directory")
+        if candidate in symlink_map:
+            hops += 1
+            if hops > max_hops:
+                raise ValueError("symlink resolution loop or excessive depth")
+            next_target = symlink_map[candidate]
+            if next_target.startswith("/"):
+                if require_prefix is not None:
+                    raise ValueError(escape_error)
+                current = ()
+            next_parts = [p for p in next_target.split("/") if p and p != "."]
+            pending = next_parts + pending
+        else:
+            current = candidate
+    if require_prefix is not None and current[:len(require_prefix)] != require_prefix:
+        raise ValueError(escape_error)
+    if forbidden_prefix is not None and current[:len(forbidden_prefix)] == forbidden_prefix:
+        raise ValueError("image retains the temporary transfer directory")
+    return current
+
+
 class _GuestTarInfo(tarfile.TarInfo):
     allow_sparse = True
+
+    @classmethod
+    def frombuf(cls, buf, encoding, errors):
+        _check_header_buf(buf)
+        try:
+            return super().frombuf(buf, encoding, errors)
+        except (tarfile.InvalidHeaderError, tarfile.TruncatedHeaderError, tarfile.EmptyHeaderError) as error:
+            raise ValueError("invalid or truncated tar header") from error
+
+    if hasattr(tarfile.TarInfo, "_frombuf"):
+        @classmethod
+        def _frombuf(cls, buf, encoding, errors, **kwargs):
+            _check_header_buf(buf)
+            try:
+                return super()._frombuf(buf, encoding, errors, **kwargs)
+            except (tarfile.InvalidHeaderError, tarfile.TruncatedHeaderError, tarfile.EmptyHeaderError) as error:
+                raise ValueError("invalid or truncated tar header") from error
 
     def _proc_pax(self, tarfile_obj):
         if self.type in (tarfile.XGLTYPE, tarfile.SOLARIS_XHDTYPE):
@@ -287,6 +381,7 @@ def archive_id(path, tag):
         name = PurePosixPath(entry["Config"])
         checked(not name.is_absolute() and ".." not in name.parts, "unsafe Docker config path")
         raw = tar_member(archive, name.as_posix(), 1024 * 1024)
+        _verify_tar_eof(archive)
         config = json.loads(raw)
         checked((config["os"], config["architecture"]) == ("linux", "arm64"), "expected Linux ARM64 Docker archive")
         return digest(raw)
@@ -600,6 +695,7 @@ def verify_database_seed(path, index, child, pins):
                 checked(member.size == size and hashlib.file_digest(reader, "sha256").hexdigest() == name.rsplit("/", 1)[1],
                         "database seed blob differs from the approved descriptor")
         metadata = json.loads(read_entry("blobs/sha256/" + pins["id"][7:], 1024**2))
+        _verify_tar_eof(archive)
         checked((metadata["os"], metadata["architecture"]) == ("linux", "arm64"), "database config is not Linux ARM64")
 
 
@@ -607,7 +703,7 @@ def verify_apt_debs(folder, packages, workload_cli=None):
     records = json.loads((folder / "apt-packages.json").read_bytes())
     checked(set_keys(records, packages), "expected the signed package records")
     remaining = {name + ".deb": name for name in packages}
-    with tarfile.open(folder / "apt-debs.tar.gz", "r|gz", tarinfo=_StrictTarInfo) as archive:
+    with tarfile.open(folder / "apt-debs.tar.gz", "r:gz", tarinfo=_StrictTarInfo) as archive:
         checked(not archive.pax_headers, "unexpected global PAX tar header")
         for member in archive:
             checked(not archive.pax_headers, "unexpected global PAX tar header")
@@ -626,12 +722,13 @@ def verify_apt_debs(folder, packages, workload_cli=None):
                     actual = hashlib.file_digest(file, "sha256").hexdigest()
                 checked(actual == record["sha256"], "signed package payload digest differs")
         checked(not archive.pax_headers, "unexpected global PAX tar header")
+        _verify_tar_eof(archive)
     checked(not remaining, "signed package archive is incomplete")
 
 
 def verify_payload(file, kind):
-    names, links = set(), set()
-    with tarfile.open(file, "r|gz", tarinfo=_StrictTarInfo) as archive:
+    names, links, symlink_map = set(), set(), {}
+    with tarfile.open(file, "r:gz", tarinfo=_StrictTarInfo) as archive:
         checked(not archive.pax_headers, "unexpected global PAX tar header")
         for member in archive:
             checked(not archive.pax_headers, "unexpected global PAX tar header")
@@ -644,9 +741,10 @@ def verify_payload(file, kind):
                 in_prefix = path.parts[:2] == ("usr", "local")
                 checked(in_prefix or (path.as_posix() == "usr" and member.isdir()), "unexpected toolchain prefix")
                 if member.issym():
-                    target = PurePosixPath(posixpath.normpath(posixpath.join(path.parent.as_posix(), member.linkname)))
-                    checked(target.parts[:2] == ("usr", "local"), "staged toolchain link leaves its prefix")
+                    checked(bool(member.linkname) and not member.linkname.startswith("/"),
+                            "staged toolchain link leaves its prefix")
                     links.add(path)
+                    symlink_map[path.parts] = member.linkname
                 else:
                     checked(not member.mode & 0o7022, "unsafe toolchain prefix permissions")
             elif kind == "npm":
@@ -656,6 +754,17 @@ def verify_payload(file, kind):
             checked(member.isdir() or member.isfile() or path in links, "unsupported staged archive member type")
             names.add(path)
         checked(not archive.pax_headers, "unexpected global PAX tar header")
+        _verify_tar_eof(archive)
+    if kind == "prefix":
+        for link_parts, link_target in symlink_map.items():
+            _resolve_symlink_target(
+                link_parts[:-1],
+                link_target,
+                symlink_map,
+                allow_escape=False,
+                require_prefix=("usr", "local"),
+                escape_error="staged toolchain link leaves its prefix",
+            )
     checked(names and not any(any(parent in links for parent in path.parents) for path in names),
             "staged archive writes through a symlink or is empty")
 
@@ -947,31 +1056,60 @@ def kernel_image(contents):
 
 def verify_root_transfer_removed(archive):
     checked(not archive.pax_headers, "unexpected global PAX tar header")
-    for member in archive.getmembers():
+    members = archive.getmembers()
+    checked(not archive.pax_headers, "unexpected global PAX tar header")
+    _verify_tar_eof(archive)
+    transfer_prefix = ("var", "tmp", "libration-transfer")
+    symlink_map = {}
+    parsed = []
+    for member in members:
         raw = member.name
         normalized = posixpath.normpath("/" + raw.lstrip("/")).lstrip("/")
-        checked(not PurePosixPath(normalized).is_relative_to("var/tmp/libration-transfer"),
-                "image retains the temporary transfer directory")
+        norm_parts = () if normalized in {"", "."} else PurePosixPath(normalized).parts
+        checked(norm_parts[:3] != transfer_prefix, "image retains the temporary transfer directory")
         path = PurePosixPath(raw)
         checked(not path.is_absolute() and ".." not in path.parts,
                 "image archive contains unsafe absolute or traversal path")
+        if member.issym():
+            symlink_map[norm_parts] = member.linkname
+        parsed.append((member, norm_parts))
+    for member, norm_parts in parsed:
+        if len(norm_parts) > 1:
+            resolved_parent = _resolve_symlink_target(
+                (),
+                "/".join(norm_parts[:-1]),
+                symlink_map,
+                allow_escape=True,
+                forbidden_prefix=transfer_prefix,
+            )
+        else:
+            resolved_parent = ()
+        if norm_parts:
+            checked((resolved_parent + (norm_parts[-1],))[:3] != transfer_prefix,
+                    "image retains the temporary transfer directory")
         if member.islnk():
             link_raw = member.linkname
             link_norm = posixpath.normpath("/" + link_raw.lstrip("/")).lstrip("/")
-            checked(not PurePosixPath(link_norm).is_relative_to("var/tmp/libration-transfer"),
-                    "image retains the temporary transfer directory")
+            link_parts = () if link_norm in {"", "."} else PurePosixPath(link_norm).parts
+            checked(link_parts[:3] != transfer_prefix, "image retains the temporary transfer directory")
             link_path = PurePosixPath(link_raw)
             checked(not link_path.is_absolute() and ".." not in link_path.parts,
                     "image archive contains unsafe hardlink target")
+            _resolve_symlink_target(
+                (),
+                "/".join(link_parts),
+                symlink_map,
+                allow_escape=True,
+                forbidden_prefix=transfer_prefix,
+            )
         elif member.issym():
-            if member.linkname.startswith("/"):
-                sym_norm = posixpath.normpath("/" + member.linkname.lstrip("/")).lstrip("/")
-            else:
-                parent = PurePosixPath(normalized).parent.as_posix()
-                joined = member.linkname if parent == "." else posixpath.join(parent, member.linkname)
-                sym_norm = posixpath.normpath("/" + joined.lstrip("/")).lstrip("/")
-            checked(not PurePosixPath(sym_norm).is_relative_to("var/tmp/libration-transfer"),
-                    "image retains the temporary transfer directory")
+            _resolve_symlink_target(
+                resolved_parent,
+                member.linkname,
+                symlink_map,
+                allow_escape=True,
+                forbidden_prefix=transfer_prefix,
+            )
 
 
 def artifact(stage, inputs, output, pins, dependencies, lock, execute):

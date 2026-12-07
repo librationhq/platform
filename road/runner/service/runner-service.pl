@@ -165,6 +165,18 @@ sub inventory {
             my $rel = substr($resolved, length($app) + 1);
             my ($top) = split('/', $rel, 2);
             defined($top) && length($top) && !$reserved_top{lc($top)} or refuse('unsafe installed symlink');
+            my @cur = split('/', $name);
+            pop @cur;
+            for my $part (split('/', $target)) {
+                next if $part eq '' || $part eq '.';
+                if ($part eq '..') {
+                    @cur or refuse('unsafe installed symlink');
+                    pop @cur;
+                } else {
+                    push @cur, $part;
+                    !$reserved_top{lc($cur[0])} or refuse('unsafe installed symlink');
+                }
+            }
             push @$entry, $target;
         }
         $files{$name} = $entry;

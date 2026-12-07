@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 import recipe
 from artifact_metadata import REPOSITORY, WORKFLOW
-from database_image import database_ref, image_assignment, module_bindings
+from database_image import SYS_PATH_INSERT_DUMP, database_ref, image_assignment, module_bindings
 from recipe import GIT_ENV, checked, digest, git, sha, write_json
 
 
@@ -109,7 +109,12 @@ def prefetch(repo):
 
 
 def oracle_ref(contents, shared):
-    node, tree = image_assignment(contents)
+    node, tree = image_assignment(
+        contents,
+        allow_sys_path_insert=True,
+        allow_caller_frame=False,
+        allow_oracle_call=True,
+    )
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     call = ast.parse('test_database_image(ROOT.parent)', mode='eval').body
@@ -134,6 +139,7 @@ def oracle_ref(contents, shared):
             'expected the oracle to use the shared database reference reader')
     root_bindings, root_global = module_bindings(tree, 'ROOT')
     checked(not root_global and len(root_bindings) <= 1, 'unexpected ROOT rebinding in oracle')
+    root_index = None
     if root_bindings:
         checked(module_bindings(tree, '__file__') == ([], False), 'unexpected __file__ rebinding in oracle')
         root_target, = root_bindings
@@ -173,6 +179,25 @@ def oracle_ref(contents, shared):
             )
             checked(path_index is not None and path_index < root_index,
                     'expected unshadowed from pathlib import Path before ROOT')
+    sys_path_index = next(
+        (i for i, stmt in enumerate(tree.body)
+         if isinstance(stmt, ast.Expr) and ast.dump(stmt.value) == SYS_PATH_INSERT_DUMP),
+        None,
+    )
+    if sys_path_index is not None:
+        checked(root_index is not None and root_index < sys_path_index < import_index,
+                'expected sys.path.insert(0, str(ROOT.parent)) between ROOT and test_database_image import')
+        sys_bindings, sys_global = module_bindings(tree, 'sys')
+        checked(len(sys_bindings) == 1 and not sys_global, 'unexpected sys rebinding in oracle')
+        sys_alias, = sys_bindings
+        sys_import_index = next(
+            (i for i, stmt in enumerate(tree.body)
+             if isinstance(stmt, ast.Import) and sys_alias in stmt.names and
+             sys_alias.name == 'sys' and sys_alias.asname is None),
+            None,
+        )
+        checked(sys_import_index is not None and sys_import_index < sys_path_index,
+                'expected unshadowed import sys before sys.path.insert')
     return shared
 
 

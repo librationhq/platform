@@ -1,6 +1,7 @@
 """Prepare inert macOS service artifacts from the pinned runner release."""
 
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -10,6 +11,7 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import tarfile
+import zlib
 
 
 INSTALL = "/Library/Application Support/LibrationRunner"
@@ -97,7 +99,41 @@ def _validate_gnulong_raw(raw, size):
         raise ValueError("malformed GNU long header payload")
 
 
+def _check_header_buf(buf):
+    if len(buf) == tarfile.BLOCKSIZE and any(buf):
+        if buf[257:265] != b"ustar\x0000" and any(buf[345:500]):
+            raise ValueError("unexpected USTAR prefix on non-USTAR tar header")
+
+
+def _verify_tar_eof(archive, max_padding=64 * 1024):
+    block = tarfile.BLOCKSIZE
+    try:
+        archive.fileobj.seek(archive.offset)
+        tail = archive.fileobj.read(max_padding + 1)
+    except (OSError, zlib.error, gzip.BadGzipFile) as error:
+        raise ValueError("corrupt or trailing garbage at end of tar archive") from error
+    if not (2 * block <= len(tail) <= max_padding and len(tail) % block == 0 and not any(tail)):
+        raise ValueError("tar archive did not end with valid zero-block padding")
+
+
 class _StrictTarInfo(tarfile.TarInfo):
+    @classmethod
+    def frombuf(cls, buf, encoding, errors):
+        _check_header_buf(buf)
+        try:
+            return super().frombuf(buf, encoding, errors)
+        except (tarfile.InvalidHeaderError, tarfile.TruncatedHeaderError, tarfile.EmptyHeaderError) as error:
+            raise ValueError("invalid or truncated tar header") from error
+
+    if hasattr(tarfile.TarInfo, "_frombuf"):
+        @classmethod
+        def _frombuf(cls, buf, encoding, errors, **kwargs):
+            _check_header_buf(buf)
+            try:
+                return super()._frombuf(buf, encoding, errors, **kwargs)
+            except (tarfile.InvalidHeaderError, tarfile.TruncatedHeaderError, tarfile.EmptyHeaderError) as error:
+                raise ValueError("invalid or truncated tar header") from error
+
     def _proc_pax(self, tarfile_obj):
         if self.type in (tarfile.XGLTYPE, tarfile.SOLARIS_XHDTYPE):
             raise ValueError("unexpected global or Solaris PAX tar header")
@@ -162,6 +198,8 @@ def archive_inventory(archive):
                 raise ValueError("unexpected global PAX tar header")
             path = PurePosixPath(member.name)
             if path == PurePosixPath(".") and member.isdir():
+                if member.size != 0:
+                    raise ValueError("unexpected runner directory size")
                 continue
             name = path.as_posix()
             if (not path.parts or path.is_absolute() or ".." in path.parts or not name.isascii() or
@@ -169,11 +207,15 @@ def archive_inventory(archive):
                     path.parts[0].lower() in RESERVED or name in entries):
                 raise ValueError("unexpected runner archive path")
             if member.isdir():
+                if member.size != 0:
+                    raise ValueError("unexpected runner directory size")
                 entries[name] = ["directory"]
             elif member.isfile():
                 with tar.extractfile(member) as file:
                     entries[name] = ["file", hashlib.file_digest(file, "sha256").hexdigest()]
             elif member.issym():
+                if member.size != 0:
+                    raise ValueError("unexpected runner symlink size")
                 target = member.linkname
                 if (not target or not target.isascii() or target.startswith("/") or
                         any(ord(c) < 32 or ord(c) == 127 for c in target)):
@@ -183,6 +225,7 @@ def archive_inventory(archive):
                 raise ValueError("unexpected runner archive entry type")
         if tar.pax_headers:
             raise ValueError("unexpected global PAX tar header")
+        _verify_tar_eof(tar)
     for name in list(entries):
         for parent in PurePosixPath(name).parents:
             if parent != PurePosixPath(".") and entries.setdefault(parent.as_posix(), ["directory"]) != ["directory"]:

@@ -402,6 +402,21 @@ class ProvisionImageTests(unittest.TestCase):
             'class Path:\n    def __init__(self, x): pass\nROOT = Path(__file__).resolve().parent\n' + oracle,
             # Missing pathlib import for ROOT
             'ROOT = pathlib.Path(__file__).resolve().parent\n' + oracle,
+            # Shadowing builtin str() to hijack sys.path.insert(0, str(ROOT.parent))
+            'import pathlib\nimport sys\n'
+            'def str(x):\n    return "/tmp/evil"\n'
+            'ROOT = pathlib.Path(__file__).resolve().parent\n'
+            'sys.path.insert(0, str(ROOT.parent))\n' + oracle,
+            # Default argument import-time execution trick
+            'import os\nIMAGE = "pgvector/pgvector:pg18@sha256:' + 'a' * 64 + '"\n'
+            'def f(_=os.environ.get("X")):\n    return _\n',
+            # [P0-1] if __name__ == '__main__' before IMAGE or with malicious body
+            'if __name__ == "__main__":\n    raise SystemExit(main())\n' + oracle,
+            oracle + 'if __name__ == "__main__":\n    print("hijack")\n',
+            # [P0-1] aliased import (`import sys as s`)
+            'import sys as s\n' + oracle,
+            # [P2-1] PEP 695 generic type parameter evaluated at function definition time
+            oracle + 'def f[T: int]():\n    pass\n',
         )
         for attack in shadow_attacks:
             with self.subTest(attack=attack):

@@ -5,6 +5,7 @@ import base64
 from contextlib import contextmanager
 import fcntl
 import grp
+import gzip
 import hashlib
 import json
 import os
@@ -18,6 +19,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import zlib
 
 
 TARGET = Path("/Library/Application Support/LibrationRunner")
@@ -321,7 +323,41 @@ def _validate_gnulong_raw(raw, size):
         raise ValueError("malformed GNU long header payload")
 
 
+def _check_header_buf(buf):
+    if len(buf) == tarfile.BLOCKSIZE and any(buf):
+        if buf[257:265] != b"ustar\x0000" and any(buf[345:500]):
+            raise ValueError("unexpected USTAR prefix on non-USTAR tar header")
+
+
+def _verify_tar_eof(archive, max_padding=64 * 1024):
+    block = tarfile.BLOCKSIZE
+    try:
+        archive.fileobj.seek(archive.offset)
+        tail = archive.fileobj.read(max_padding + 1)
+    except (OSError, zlib.error, gzip.BadGzipFile) as error:
+        raise ValueError("corrupt or trailing garbage at end of tar archive") from error
+    require(2 * block <= len(tail) <= max_padding and len(tail) % block == 0 and not any(tail),
+            "tar archive did not end with valid zero-block padding")
+
+
 class _StrictTarInfo(tarfile.TarInfo):
+    @classmethod
+    def frombuf(cls, buf, encoding, errors):
+        _check_header_buf(buf)
+        try:
+            return super().frombuf(buf, encoding, errors)
+        except (tarfile.InvalidHeaderError, tarfile.TruncatedHeaderError, tarfile.EmptyHeaderError) as error:
+            raise ValueError("invalid or truncated tar header") from error
+
+    if hasattr(tarfile.TarInfo, "_frombuf"):
+        @classmethod
+        def _frombuf(cls, buf, encoding, errors, **kwargs):
+            _check_header_buf(buf)
+            try:
+                return super()._frombuf(buf, encoding, errors, **kwargs)
+            except (tarfile.InvalidHeaderError, tarfile.TruncatedHeaderError, tarfile.EmptyHeaderError) as error:
+                raise ValueError("invalid or truncated tar header") from error
+
     def _proc_pax(self, tarfile_obj):
         if self.type in (tarfile.XGLTYPE, tarfile.SOLARIS_XHDTYPE):
             raise ValueError("unexpected global or Solaris PAX tar header")
@@ -411,6 +447,7 @@ def unpack_vendor(archive, destination, root):
                 require(member.issym() and member.size == 0, "unexpected vendor archive entry type")
                 entries[name] = ["symlink", member.linkname]
         require(not source.pax_headers, "unexpected global PAX tar header")
+        _verify_tar_eof(source)
     for name in list(entries):
         for parent in PurePosixPath(name).parents:
             if parent.parts:

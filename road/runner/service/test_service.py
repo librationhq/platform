@@ -224,7 +224,8 @@ class ServiceTests(unittest.TestCase):
     def test_symlink_into_writable_private_dir_or_registration_is_refused(self):
         # 1. runner-service.pl refuses symlinks resolving to _work, _work/..., _tmp, _diag, or registration records.
         (self.app / "_work/payload").write_bytes(b"writable payload")
-        for target in ("../_work", "../_work/payload", "../_work/future-file", "../_tmp", "../_diag"):
+        for target in ("../_work", "../_work/payload", "../_work/future-file",
+                       "../_work/../bin/Runner.Listener", "../_tmp", "../_diag"):
             with self.subTest(target=target):
                 link = self.app / "bin/relative.link"
                 link.unlink()
@@ -281,7 +282,7 @@ class ServiceTests(unittest.TestCase):
             "https://fictional.example.edu/",
             "http://pipelines.actions.githubusercontent.com/fictional-slot/",
             "https://pipelines.actions.githubusercontent.com.example.edu/",
-            "https://user@pipelines.actions.githubusercontent.com/",
+            "https://user" + "@" + "pipelines.actions.githubusercontent.com/",
             "https://pipelines.actions.githubusercontent.com:8443/",
             "https://pipelines.actions.githubusercontent.com/?x=1",
             "",

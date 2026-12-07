@@ -563,6 +563,37 @@ class ImageRecipeTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     recipe.populate_ext4(p_tar, self.folder / "out.ext4", Mock())
 
+        # [P0-2] Concatenated gzip streams and trailing raw garbage after gzip footer are refused.
+        good_tar_buf = io.BytesIO()
+        with tarfile.open(fileobj=good_tar_buf, mode="w") as tw:
+            m = tarfile.TarInfo("usr/local/bin/tool")
+            m.size = 2
+            tw.addfile(m, io.BytesIO(b"ok"))
+        evil_tar_buf = io.BytesIO()
+        with tarfile.open(fileobj=evil_tar_buf, mode="w") as tw:
+            m = tarfile.TarInfo("etc/evil")
+            m.size = 2
+            tw.addfile(m, io.BytesIO(b"no"))
+        for label, payload in (
+            ("concat_gzip", gzip.compress(good_tar_buf.getvalue()) + gzip.compress(evil_tar_buf.getvalue())),
+            ("trailing_garbage", gzip.compress(good_tar_buf.getvalue()) + b"GARBAGE"),
+        ):
+            with self.subTest(case=label):
+                p_gz = self.folder / f"{label}.tar.gz"
+                p_gz.write_bytes(payload)
+                with self.assertRaises(ValueError):
+                    recipe.verify_payload(p_gz, "prefix")
+
+        # [P1-4] Symlink cycle in verify_payload("prefix") fails closed instead of looping.
+        cyc_gz = self.folder / "symlink-cycle.tar.gz"
+        with tarfile.open(cyc_gz, "w:gz") as tw:
+            for name, target in (("usr/local/a", "b"), ("usr/local/b", "a")):
+                info = tarfile.TarInfo(name)
+                info.type, info.linkname = tarfile.SYMTYPE, target
+                tw.addfile(info)
+        with self.assertRaises(ValueError):
+            recipe.verify_payload(cyc_gz, "prefix")
+
         # [P0-C] GNU L header with non-zero padding or embedded NUL is refused.
         for label, payload, size_override, pad_tail in (
             ("gnu_nonzero_pad", b"usr/local/a", 11, b"/../../evil\x00"),
@@ -611,7 +642,7 @@ class ImageRecipeTests(unittest.TestCase):
             "annotations": {"org.opencontainers.image.ref.name": tag, "io.containerd.image.name": tag},
         }]})
 
-        # Craft a tar that omits "blobs" dir and duplicates the layer blob: evil first, valid second.
+        # 1. Omit "blobs" dir and duplicate the layer blob (evil first, valid second).
         seed_path = self.folder / "dup-seed.tar"
         with tarfile.open(seed_path, "w") as archive:
             d = tarfile.TarInfo("blobs/sha256")
@@ -632,6 +663,20 @@ class ImageRecipeTests(unittest.TestCase):
                 archive.addfile(info, io.BytesIO(data))
         with self.assertRaises(ValueError):
             recipe.verify_database_seed(seed_path, index, child, pins)
+
+        # 2. Both required dirs present, still reject duplicate layer blob entries.
+        seed_both = self.folder / "dup-seed-both-dirs.tar"
+        with tarfile.open(seed_both, "w") as archive:
+            for dname in ("blobs", "blobs/sha256"):
+                d = tarfile.TarInfo(dname)
+                d.type = tarfile.DIRTYPE
+                archive.addfile(d)
+            for name, data in entries:
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
+        with self.assertRaises(ValueError):
+            recipe.verify_database_seed(seed_both, index, child, pins)
 
     def test_ci_lock_rejects_comment_continuation_env_var_and_non_pep440_pins(self):
         h = b"1" * 64
@@ -794,6 +839,30 @@ class ImageRecipeTests(unittest.TestCase):
         ok_buf.seek(0)
         with tarfile.open(fileobj=ok_buf, mode="r:") as archive:
             recipe.verify_root_transfer_removed(archive)
+
+        # [P1-1] Symlinked parent directory resolving into var/tmp followed by libration-transfer leaf
+        # (both regular member `safe/libration-transfer` and symlink `a/b -> libration-transfer/secret`).
+        for case, items in (
+            ("parent_sym_to_transfer_leaf", [
+                ("safe", tarfile.SYMTYPE, "var/tmp"),
+                ("safe/libration-transfer", tarfile.REGTYPE, ""),
+            ]),
+            ("parent_sym_to_transfer_sym", [
+                ("a", tarfile.SYMTYPE, "var/tmp"),
+                ("a/b", tarfile.SYMTYPE, "libration-transfer/secret"),
+            ]),
+        ):
+            with self.subTest(case=case):
+                sbuf = io.BytesIO()
+                with tarfile.open(fileobj=sbuf, mode="w") as archive:
+                    for name, kind, target in items:
+                        info = tarfile.TarInfo(name)
+                        info.type, info.linkname = kind, target
+                        archive.addfile(info)
+                sbuf.seek(0)
+                with tarfile.open(fileobj=sbuf, mode="r:") as archive:
+                    with self.assertRaisesRegex(ValueError, "transfer directory"):
+                        recipe.verify_root_transfer_removed(archive)
 
 
 if __name__ == "__main__":
