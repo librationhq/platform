@@ -1517,35 +1517,6 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
         thaw_clock = t0 + timedelta(hours=8)
         nids: list[str] = []
         oids: list[str] = []
-        for k in range(2):
-            dispatch_t = t0 + timedelta(hours=2 * k)
-            members = [f"f1m-{k}-{i:03d}" for i in range(80)]
-            _, nid, oid = self._create_notice(
-                tenant_id=tid, tag=f"pg-f1-{k}", members=members, urgent=False)
-            self._dispatch_fence(
-                tenant_id=tid, outbox_id=oid, claimant=f"w-f1-{k}",
-                clock=dispatch_t)
-            with self.conn.cursor() as cur:
-                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
-                cur.execute(
-                    "UPDATE spine.notices SET state = 'dispatching', "
-                    "expiry = %s + interval '7 days' "
-                    "WHERE tenant_id = %s AND notice_id = %s",
-                    (thaw_clock, tid, nid),
-                )
-                for idx, mref in enumerate(members):
-                    cur.execute(
-                        "INSERT INTO spine.delivery_projections "
-                        "(tenant_id, notice_id, recipient_ref, channel, "
-                        "endpoint, state, deferred_until, created_at, "
-                        "updated_at) VALUES "
-                        "(%s, %s, %s, 'sms', %s, 'queued', %s, %s, %s)",
-                        (tid, nid, mref, "+1201" + f"55501{idx % 100:02d}",
-                         thaw_clock, dispatch_t, dispatch_t),
-                    )
-            nids.append(nid)
-            oids.append(oid)
-
         with self.conn.cursor() as cur:
             cur.execute(
                 "UPDATE spine.send_policy SET value = "
@@ -1553,6 +1524,34 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
                 "WHERE policy_key = 'blast_radius_cap'"
             )
         try:
+            for k in range(2):
+                dispatch_t = t0 + timedelta(hours=2 * k)
+                members = [f"f1m-{k}-{i:03d}" for i in range(80)]
+                _, nid, oid = self._create_notice(
+                    tenant_id=tid, tag=f"pg-f1-{k}", members=members, urgent=False)
+                self._dispatch_fence(
+                    tenant_id=tid, outbox_id=oid, claimant=f"w-f1-{k}",
+                    clock=dispatch_t)
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+                    cur.execute(
+                        "UPDATE spine.notices SET state = 'dispatching', "
+                        "expiry = %s + interval '7 days' "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (thaw_clock, tid, nid),
+                    )
+                    for idx, mref in enumerate(members):
+                        cur.execute(
+                            "INSERT INTO spine.delivery_projections "
+                            "(tenant_id, notice_id, recipient_ref, channel, "
+                            "endpoint, state, deferred_until, created_at, "
+                            "updated_at) VALUES "
+                            "(%s, %s, %s, 'sms', %s, 'queued', %s, %s, %s)",
+                            (tid, nid, mref, "+1201" + f"55501{idx % 100:02d}",
+                             thaw_clock, dispatch_t, dispatch_t),
+                        )
+                nids.append(nid)
+                oids.append(oid)
             with self.conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
             # N1 thaws (80 <= 150) and drives its rows onto the wire (dispatched,
@@ -1750,7 +1749,7 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
                 "(tenant_id, notice_id, recipient_ref, channel, endpoint, "
                 "state, receipt_ref, created_at, updated_at, accepted_at) "
                 "VALUES (%s, %s, %s, 'sms', %s, 'dispatched', %s, %s, %s, %s)",
-                (tid, n_old, old_members[0], "+1201" + "5550100",
+                (tid, n_old, "f3old-sms-000", "+1201" + "5550100",
                  "SM-f3-r2f2-000", old_ts, old_ts, old_ts),
             )
         try:
@@ -2202,7 +2201,7 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
                 urgent=False)
             self._dispatch_fence(
                 tenant_id=tid, outbox_id=o_recent, claimant="w-r2f4-recent",
-                clock=t_old)
+                clock=t_old - timedelta(hours=25))
             with self.conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
                 cur.execute(
