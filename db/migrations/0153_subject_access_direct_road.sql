@@ -86,12 +86,15 @@ LANGUAGE plpgsql
 SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
-    req_created  timestamptz;
-    req_final    text;
-    tenant_synth boolean;
-    policy_mins  integer;
-    kv           record;
-    summary_val  text;
+    req_created         timestamptz;
+    req_interim         text;
+    req_final           text;
+    tenant_synth        boolean;
+    policy_mins         integer;
+    active_shield_seats integer;
+    is_frozen           boolean;
+    kv                  record;
+    summary_val         text;
 BEGIN
     IF TG_OP IN ('UPDATE', 'DELETE', 'TRUNCATE') THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation',
@@ -136,6 +139,13 @@ BEGIN
                           'existing record request on the same campus (issue #504)';
         END IF;
 
+        req_interim := (
+            SELECT r.interim_class
+            FROM spine.record_requests r
+            WHERE r.tenant_id = NEW.tenant_id
+              AND r.request_id = NEW.request_id
+        );
+
         req_final := (
             SELECT r.final_class
             FROM spine.record_requests r
@@ -155,9 +165,48 @@ BEGIN
                           'the underlying record request created_at (issue #504)';
         END IF;
 
+        IF NEW.trigger_kind = 'institutional_refusal'
+           AND (req_final IS NULL OR req_final NOT IN ('not_proved', 'not_a_record_request')) THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                MESSAGE = 'institutional_refusal requires record_requests.final_class '
+                          'in (not_proved, not_a_record_request) (issue #504)';
+        END IF;
+
+        IF NEW.trigger_kind = 'institution_unavailable' THEN
+            active_shield_seats := (
+                SELECT count(DISTINCT r.handle)::integer
+                FROM spine.operator_roles r
+                JOIN spine.operators o
+                  ON o.tenant_id = r.tenant_id AND o.handle = r.handle
+                WHERE r.tenant_id = NEW.tenant_id
+                  AND o.tenant_id = NEW.tenant_id
+                  AND r.role IN ('shield_officer', 'shield_backup')
+                  AND r.zone IS NULL
+                  AND o.active
+            );
+            is_frozen := (
+                SELECT COALESCE(
+                    (SELECT (p.value->>'frozen')::boolean
+                     FROM spine.send_policy p
+                     WHERE p.policy_key = 'global_send_freeze'),
+                    true
+                ) OR COALESCE(
+                    (SELECT f.frozen
+                     FROM spine.tenant_send_freeze f
+                     WHERE f.tenant_id = NEW.tenant_id),
+                    false
+                )
+            );
+            IF active_shield_seats > 0 AND NOT is_frozen THEN
+                RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                    MESSAGE = 'institution_unavailable requires zero active '
+                              'shield seats or an active send freeze (issue #504)';
+            END IF;
+        END IF;
+
         IF NEW.trigger_kind = 'institutional_deadline_elapsed' THEN
             policy_mins := (
-                SELECT (p.value->>'minutes')::integer
+                SELECT (p.value->>'minutes')::numeric::integer
                 FROM spine.send_policy p
                 WHERE p.policy_key = 'record_request_answer_escalation'
                 ORDER BY p.version DESC
@@ -167,6 +216,12 @@ BEGIN
                 RAISE EXCEPTION USING ERRCODE = 'check_violation',
                     MESSAGE = 'direct subject-access deadline_minutes cannot be '
                               'shorter than record_request_answer_escalation (issue #504)';
+            END IF;
+            IF req_interim = 'proofing_needed' AND NEW.deadline_minutes < 43200 THEN
+                RAISE EXCEPTION USING ERRCODE = 'check_violation',
+                    MESSAGE = 'direct subject-access deadline_minutes for a '
+                              'proofing_needed request must be at least 43200 '
+                              'minutes (issue #504)';
             END IF;
         END IF;
 
@@ -183,7 +238,6 @@ BEGIN
                 'third_party_appeals_stripped',
                 'third_party_timeline_events_redacted',
                 'third_party_fields_redacted',
-                'elevated_cards_withheld',
                 'emails_redacted',
                 'phones_redacted',
                 'dialling_uris_redacted',

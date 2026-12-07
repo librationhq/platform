@@ -316,6 +316,14 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
             cls.alice_delivery_id = str(cur.fetchone()[0])
             cur.execute(
                 "INSERT INTO spine.delivery_projections "
+                "(tenant_id, notice_id, recipient_ref, channel, state, endpoint) "
+                "VALUES (%s, %s, %s, 'email', 'queued', %s) "
+                "RETURNING delivery_id",
+                (T1, notice_id, ALICE_REF, ALICE_EMAIL),
+            )
+            cls.alice_email_delivery_id = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.delivery_projections "
                 "(tenant_id, notice_id, recipient_ref, channel, state, receipt_ref, endpoint) "
                 "VALUES (%s, %s, %s, 'sms', 'gateway_accepted', 'rcpt-bob-secret-504pg', %s) "
                 "RETURNING delivery_id",
@@ -362,6 +370,8 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
             )
 
             # Sealed events on shared_card and elevated_card
+            cls.bob_restore_task_id = str(uuid.uuid4())
+            cls.alice_restore_task_id = str(uuid.uuid4())
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES "
                 "(%s, %s, 'route.exception', %s::jsonb), "
@@ -370,7 +380,12 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
                 "(%s, %s, 'report.received', %s::jsonb), "
                 "(%s, %s, 'notice.approved', %s::jsonb), "
                 "(%s, %s, 'delivery.state_changed', %s::jsonb), "
+                "(%s, %s, 'delivery.endpoint_suppressed', %s::jsonb), "
                 "(%s, %s, 'delivery.state_changed', %s::jsonb), "
+                "(%s, %s, 'restore_reach.opened', %s::jsonb), "
+                "(%s, %s, 'restore_reach.resolved', %s::jsonb), "
+                "(%s, %s, 'restore_reach.opened', %s::jsonb), "
+                "(%s, %s, 'impact.assessed', %s::jsonb), "
                 "(%s, %s, 'correction.issued', %s::jsonb), "
                 "(%s, %s, 'appeal.opened', %s::jsonb), "
                 "(%s, %s, 'appeal.routed', %s::jsonb), "
@@ -406,9 +421,30 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
                                 "to": "gateway_accepted", "receipt_ref": "rcpt-alice-504pg",
                                 "_actor": {"type": "system_job", "ref": "send_worker"}}),
                     T1, cls.shared_card,
+                    json.dumps({"notice_id": notice_id, "member_ref": ALICE_REF,
+                                "channel": "email", "why": "opted_out",
+                                "_actor": {"type": "system_job", "ref": "send_worker"}}),
+                    T1, cls.shared_card,
                     json.dumps({"delivery_id": cls.bob_delivery_id, "from": "sending",
                                 "to": "gateway_accepted", "receipt_ref": "rcpt-bob-secret-504pg",
                                 "_actor": {"type": "system_job", "ref": "send_worker"}}),
+                    T1, cls.shared_card,
+                    json.dumps({"task_id": cls.bob_restore_task_id, "notice_id": notice_id,
+                                "member_ref": BOB_REF, "reason": "sms_timeout", "high_need": True,
+                                "_actor": {"type": "system_job", "ref": "notify.restore_reach"}}),
+                    T1, cls.shared_card,
+                    json.dumps({"task_id": cls.bob_restore_task_id, "notice_id": notice_id,
+                                "member_ref": BOB_REF, "opened_reason": "sms_timeout",
+                                "resolved_reason": "BOB_DISABILITY_PG_SECRET", "high_need": True,
+                                "_actor": {"type": "human", "ref": "ops-lead"}}),
+                    T1, cls.shared_card,
+                    json.dumps({"task_id": cls.alice_restore_task_id, "notice_id": notice_id,
+                                "member_ref": ALICE_REF, "reason": "ALICE_OWN_RESTORE_REACH_PG",
+                                "high_need": False,
+                                "_actor": {"type": "system_job", "ref": "notify.restore_reach"}}),
+                    T1, cls.shared_card,
+                    json.dumps({"possible_member_ref_case_mismatch": ["usr-MismatchPG", "usr-mismatchpg"],
+                                "_actor": {"type": "system_job", "ref": "criteria.assess"}}),
                     T1, cls.shared_card,
                     json.dumps({"corrects_event_id": str(uuid.uuid4()),
                                 "reason": f"Corrected after notifying {DAVE_MEM_ONLY_REF}",
@@ -577,11 +613,14 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
         self.assertEqual(self._member_view_count(app, T1), views_before + 1)
 
         # Requester's own verified record, anchored appeal, seat attestation, and ride-back preserved
+        self.assertNotIn("elevated_cards_withheld", result.bundle["redaction_summary"])
         self.assertEqual(len(result.bundle["reports"]), 1)
         self.assertEqual(result.bundle["reports"][0]["report_id"], self.alice_report_id)
         self.assertIn(ALICE_EMAIL, result.bundle["reports"][0]["content_text"])
-        self.assertEqual(len(result.bundle["notices"]), 1)
-        self.assertEqual(result.bundle["notices"][0]["receipt_ref"], "rcpt-alice-504pg")
+        notices_by_id = {n["delivery_id"]: n for n in result.bundle["notices"]}
+        self.assertEqual(len(notices_by_id), 2)
+        self.assertEqual(notices_by_id[self.alice_delivery_id]["receipt_ref"], "rcpt-alice-504pg")
+        self.assertEqual(notices_by_id[self.alice_email_delivery_id]["state"], "endpoint_suppressed")
         self.assertEqual(len(result.bundle["appeals"]), 1)
         self.assertEqual(result.bundle["appeals"][0]["appeal_id"], self.alice_appeal_id)
 
@@ -590,16 +629,22 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
             "ALICE_OWN_APPEAL_ANSWER_PG_PRESERVED",
             "SEAT_ATTESTATION_PG_PRESERVED",
             "ALICE_RIDEBACK_PG_PRESERVED",
+            "ALICE_OWN_RESTORE_REACH_PG",
         ):
             self.assertIn(preserved, bundle_json)
 
-        # Zero third-party, elevated-card, unverified-spoof, or T2 data leaks
+        # Zero third-party, elevated-card, restore_reach disability, unverified-spoof, or T2 data leaks
         for secret in (
             "BOB_PRIVATE_REPORT_TEXT_NEVER_DISCLOSE",
             "BOB_PRIVATE_APPEAL_TEXT_NEVER_DISCLOSE",
             "BOB_APPEAL_ROUTED_PG_SECRET",
             "BOB_APPEAL_ANSWERED_PG_SECRET",
             "BOB_RIDEBACK_PG_SECRET",
+            "BOB_DISABILITY_PG_SECRET",
+            self.bob_restore_task_id,
+            "possible_member_ref_case_mismatch",
+            "usr-MismatchPG",
+            "usr-mismatchpg",
             "STRANGER_UNVERIFIED_SPOOFING_ALICE_PG",
             "ELEVATED_IMPLICATED_REPORT_NEVER_DISCLOSE",
             self.elevated_card,
@@ -956,7 +1001,8 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
                     (T_LIVE, req_live, b"\x01" * 32, DIRECT_ACTOR, live_created, self._db_clock(app_live), b"\x02" * 32),
                 )
 
-        # 0153 trigger rejects: answered_after_proof, mismatched requested_at, future fulfilled_at,
+        # 0153 trigger rejects: answered_after_proof, fabricated refusal/unavailable,
+        # proofing_needed < 43200, mismatched requested_at, future fulfilled_at,
         # deadline_minutes < send_policy, and non-integer/unknown-key redaction_summary
         _, req_ans = record_requests.file_request(
             app_t1, tenant_id=T1, words="Trigger answered_after_proof probe.", tripwire=False
@@ -965,9 +1011,23 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
             app_t1, tenant_id=T1, request_id=req_ans, seat=SHIELD_SEAT, answer_class="answered_after_proof"
         )
         _, req_probe = record_requests.file_request(
-            app_t1, tenant_id=T1, words="Trigger hardening probe.", tripwire=False
+            app_t1, tenant_id=T1, words="Trigger hardening refused probe.", tripwire=False
+        )
+        record_requests.answer(
+            app_t1, tenant_id=T1, request_id=req_probe, seat=SHIELD_SEAT, answer_class="not_proved"
         )
         probe_created = self._age_request(T1, req_probe, 5)
+        _, req_open = record_requests.file_request(
+            app_t1, tenant_id=T1, words="Trigger open unanswered probe.", tripwire=False
+        )
+        open_created = self._age_request(T1, req_open, 5)
+        _, req_proofing = record_requests.file_request(
+            app_t1, tenant_id=T1, words="Trigger proofing_needed probe.", tripwire=False
+        )
+        record_requests.answer(
+            app_t1, tenant_id=T1, request_id=req_proofing, seat=SHIELD_SEAT, answer_class="proofing_needed"
+        )
+        proofing_created = self._age_request(T1, req_proofing, 300)
         with app_t1.cursor() as cur:
             cur.execute(
                 "SELECT created_at FROM spine.record_requests WHERE tenant_id = %s AND request_id = %s",
@@ -978,9 +1038,12 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
 
         bad_inserts = [
             ("answered_after_proof", req_ans, "institutional_refusal", ans_created, now_db, None, "{}"),
+            ("fabricated_refusal_on_open", req_open, "institutional_refusal", open_created, now_db, None, "{}"),
+            ("fabricated_unavailable_active_campus", req_open, "institution_unavailable", open_created, now_db, None, "{}"),
+            ("proofing_needed_below_30d", req_proofing, "institutional_deadline_elapsed", proofing_created, now_db, 240, "{}"),
             ("requested_at_mismatch", req_probe, "institutional_refusal", probe_created - timedelta(seconds=5), now_db, None, "{}"),
             ("future_fulfilled_at_2099", req_probe, "institutional_refusal", probe_created, datetime(2099, 1, 1, tzinfo=timezone.utc), None, "{}"),
-            ("deadline_below_policy", req_probe, "institutional_deadline_elapsed", probe_created, now_db, 1, "{}"),
+            ("deadline_below_policy", req_open, "institutional_deadline_elapsed", open_created, now_db, 1, "{}"),
             ("summary_pii_string", req_probe, "institutional_refusal", probe_created, now_db, None, json.dumps({"total_redactions": ALICE_EMAIL})),
             ("summary_unknown_key", req_probe, "institutional_refusal", probe_created, now_db, None, json.dumps({"arbitrary_key": 1})),
             ("summary_negative_int", req_probe, "institutional_refusal", probe_created, now_db, None, json.dumps({"emails_redacted": -1})),
@@ -1050,7 +1113,7 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
             )
             cur.execute(
                 "UPDATE spine.delivery_projections "
-                "SET state = 'carrier_delivered', receipt_ref = 'rcpt-post-dlr-504', updated_at = now() "
+                "SET state = 'carrier_delivered', detail = 'post-fulfill-dlr-504', updated_at = now() "
                 "WHERE tenant_id = %s AND delivery_id = %s",
                 (T1, self.alice_delivery_id),
             )
@@ -1099,8 +1162,10 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
         self.assertTrue(replay.idempotent_replay)
         self.assertEqual(replay.record.fulfillment_id, first.record.fulfillment_id)
         self.assertEqual(sa.canonical_bundle_sha256(replay.bundle), first.record.bundle_sha256)
-        self.assertNotIn("LATER_REPORT_AFTER_FULFILL", json.dumps(replay.bundle))
-        self.assertNotIn("rcpt-post-dlr-504", json.dumps(replay.bundle))
+        replay_json = json.dumps(replay.bundle)
+        self.assertNotIn("LATER_REPORT_AFTER_FULFILL", replay_json)
+        self.assertNotIn("carrier_delivered", replay_json)
+        self.assertNotIn("post-fulfill-dlr-504", replay_json)
 
 
 if __name__ == "__main__":

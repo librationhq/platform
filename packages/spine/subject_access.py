@@ -58,6 +58,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import hmac
+import html
 import json
 import re
 import unicodedata
@@ -125,13 +126,13 @@ _APPEAL_LIFECYCLE_LITERALS = frozenset({
 })
 
 #: Closed set of allowlisted redaction_summary counter keys (matches 0153 trigger).
+#: Deliberately omits any elevated-card withholding counter to prevent W6-3 existence oracles.
 REDACTION_SUMMARY_KEYS = frozenset({
     "third_party_reports_stripped",
     "third_party_recipients_stripped",
     "third_party_appeals_stripped",
     "third_party_timeline_events_redacted",
     "third_party_fields_redacted",
-    "elevated_cards_withheld",
     "emails_redacted",
     "phones_redacted",
     "dialling_uris_redacted",
@@ -158,6 +159,7 @@ _STRIP_LIST_KEYS = frozenset({
     "implicated_scope",
     "implicated_refs",
     "implicated_scope_basis",
+    "possible_member_ref_case_mismatch",
 })
 
 #: Dictionary keys whose string values hold a person identifier or contact endpoint.
@@ -282,22 +284,32 @@ _RIGHT_WRAPPERS = ".,;:!?)]}>\"'"
 
 # ── Compiled PII detection patterns (str-based, applied after NFKC + spoof strip) ─
 _DIALLING_URI_RE = re.compile(
-    r"\b(?:mailto|tel|sms|callto):\s*"
+    r"\b(?:mailto|tel|sms|callto):(?:\s*"
     r"[^\s,;\"'<>()\[\]{}]+"
     r"(?:\s*(?:\(\d{2,4}\)|\d{2,5}|[-._:/]\d{2,5}))*"
-    r"(?:;[A-Za-z0-9._=-]+)*",
+    r"(?:;[A-Za-z0-9._=-]+)*)?",
     re.IGNORECASE,
 )
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _PCT_EMAIL_RE = re.compile(
-    r"[A-Za-z0-9._%+-]+%40[A-Za-z0-9.-]+(?:\.|%2[Ee])[A-Za-z]{2,}",
+    r"[A-Za-z0-9._%+-]+(?:%40|%2540|&#0*64;|&#[Xx]0*40;)"
+    r"[A-Za-z0-9.-]+(?:\.|%2[Ee]|%252[Ee]|&#0*46;|&#[Xx]0*2[Ee];)[A-Za-z]{2,}",
     re.IGNORECASE,
 )
 
-_OBF_AT_EXPLICIT = r"(?:\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|<\s*at\s*>)\s*|\s*(?:@|%40)\s*)"
+_OBF_AT_EXPLICIT = (
+    r"(?:\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|<\s*at\s*>)\s*"
+    r"|\s*(?:@|%40|%2540|&#0*64;|&#[Xx]0*40;)\s*)"
+)
 _OBF_AT_WORD = r"(?:\s+at\s+)"
-_OBF_DOT_STRICT = r"(?:\s*(?:\[\s*dot\s*\]|\(\s*dot\s*\)|\{\s*dot\s*\}|<\s*dot\s*>)\s*|\s+dot\s+|\s+\.\s*|\.|%2[Ee])"
-_OBF_AT = r"(?:\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|<\s*at\s*>)\s*|\s+at\s+|\s*(?:@|%40)\s*)"
+_OBF_DOT_STRICT = (
+    r"(?:\s*(?:\[\s*dot\s*\]|\(\s*dot\s*\)|\{\s*dot\s*\}|<\s*dot\s*>)\s*"
+    r"|\s+dot\s+|\s+\.\s*|\.|%2[Ee]|%252[Ee]|&#0*46;|&#[Xx]0*2[Ee];)"
+)
+_OBF_AT = (
+    r"(?:\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|<\s*at\s*>)\s*"
+    r"|\s+at\s+|\s*(?:@|%40|%2540|&#0*64;|&#[Xx]0*40;)\s*)"
+)
 _OBF_DOT = _OBF_DOT_STRICT
 _OBFUSCATED_EMAIL_RE = re.compile(
     r"\b[A-Za-z0-9._%+-]+(?:" + _OBF_DOT_STRICT + r"[A-Za-z0-9._%+-]+)*"
@@ -331,18 +343,19 @@ _SAFE_TOKEN_RE = re.compile(
 # out a requester's local digits from inside a third party's number.
 _PCT_E164_RE = re.compile(r"%2[Bb]\d(?:[ ._:/-]?\d){6,14}(?!\d)")
 _INTL_TRUNK_OR_GROUPED_RE = re.compile(
-    r"\+\s*\d{1,3}(?:[ ._:/-]*\(0\))?(?:[ ._:/-]+\d{1,6}){2,6}(?!\d)"
+    r"\+\s*\d{1,3}(?:[ ._:/-]*\(0\)[ ._:/-]*|[ ._:/-]+)\d{1,6}(?:[ ._:/-]+\d{1,6}){1,5}(?!\d)"
 )
 _INTL_SINGLE_BLOCK_RE = re.compile(
-    r"\+\s*\d{1,3}(?:[ ._:/-]*\(0\))?[ ._:/-]+\d{5,14}(?!\d)"
+    r"\+\s*\d{1,3}(?:[ ._:/-]*\(0\)[ ._:/-]*|[ ._:/-]+)\d{5,14}(?!\d)"
 )
 _E164_COMPACT_RE = re.compile(r"\+\s*\d{8,15}(?!\d)")
 _INTL_011_RE = re.compile(
-    r"(?<!\d)011[ ._:/-]+[1-9]\d{0,2}(?:[ ._:/-]+\d{1,6}){1,5}(?!\d)"
+    r"(?<!\d)011[ ._:/-]+[1-9]\d{0,2}(?:[ ._:/-]*\(0\)[ ._:/-]*|[ ._:/-]+)\d{1,6}(?:[ ._:/-]+\d{1,6}){0,5}(?!\d)"
     r"|(?<!\d)011[1-9]\d{6,14}(?!\d)"
 )
 _INTL_00_RE = re.compile(
-    r"(?<!\d)00[ ._:/-]+[1-9]\d{0,2}(?:[ ._:/-]+\d{1,6}){1,5}(?!\d)"
+    r"(?<!\d)00[ ._:/-]*[1-9]\d{0,2}(?:[ ._:/-]*\(0\)[ ._:/-]*|[ ._:/-]+)\d{1,6}(?:[ ._:/-]+\d{1,6}){1,5}(?!\d)"
+    r"|(?<!\d)00[ ._:/-]*[1-9]\d{0,2}[ ._:/-]*\(0\)[ ._:/-]*\d{5,14}(?!\d)"
     r"|(?<!\d)00[1-9]\d{7,14}(?!\d)"
 )
 _SEP_NANP_RE = re.compile(
@@ -354,10 +367,16 @@ _NANP_3_7_RE = re.compile(
     r"(?<!\d)(?:\+\s*1[ ._:/-]+|1[ ._:/-]+)?"
     r"(?:\(\s*\d{3}\s*\)[ ._:/-]*|\d{3}[ ._:/-]+)\d{7}(?!\d)"
 )
+_NATL_ZERO_GROUPED_RE = re.compile(
+    r"(?<!\d)0[1-9]\d{3}[ ._:/-]+\d{6}(?!\d)"
+    r"|(?<!\d)0[1-9]\d{3}[ ._:/-]+\d{3}[ ._:/-]+\d{3}(?!\d)"
+    r"|(?<!\d)0[1-9]\d{1,3}[ ._:/-]+\d{3,4}[ ._:/-]+\d{3,4}(?!\d)"
+    r"|(?<!\d)0[1-9](?:[ ._:/-]+\d{2}){4}(?!\d)"
+)
 _NANP_ELEVEN_RE = re.compile(r"(?<!\d)1[2-9]\d{9}(?!\d)")
 _NANP_TEN_RE = re.compile(r"(?<!\d)[2-9]\d{9}(?!\d)")
 _SEP_LOCAL_FICTIONAL_RE = re.compile(
-    r"(?<!\d)555[ ._:/-]*01\d\d(?!\d)"
+    r"(?<!\d)5[ ._:/-]*5[ ._:/-]*5[ ._:/-]*0[ ._:/-]*1[ ._:/-]*\d[ ._:/-]*\d(?!\d)"
 )
 _SPACED_PHONE_RE = re.compile(
     r"(?<!\d)(?:(?:\+\s*)?1[ ._:/-]+)?"
@@ -379,6 +398,7 @@ _PHONE_PATTERNS = (
     _INTL_00_RE,
     _SEP_NANP_RE,
     _NANP_3_7_RE,
+    _NATL_ZERO_GROUPED_RE,
     _NANP_ELEVEN_RE,
     _NANP_TEN_RE,
     _SEP_LOCAL_FICTIONAL_RE,
@@ -767,7 +787,20 @@ class RequesterIdentity:
     def matches(self, candidate: Any, *, kind: str | None = None) -> bool:
         """True iff `candidate` canonically matches one of the requester's own identities."""
         c = _try_canonical_identity(candidate, kind=kind)
-        return c is not None and c in self.canonical_refs
+        if c is not None and c in self.canonical_refs:
+            return True
+        # A numeric `member_ref` (e.g. a 10-digit campus ID) is stored under
+        # `handle:<id>` when loaded from `spine.memberships`/`member_sign_ins`,
+        # whereas `kind=None` infers `phone:` for 10-digit strings. Check the
+        # handle namespace too whenever `kind` is unspecified and `candidate`
+        # is not an email or dialling URI.
+        if kind is None and isinstance(candidate, str) and "@" not in candidate:
+            cand_low = candidate.strip(" ").lower()
+            if not cand_low.startswith(("mailto:", "tel:", "sms:", "callto:")):
+                h = _try_canonical_identity(candidate, kind="handle")
+                if h is not None and h in self.canonical_refs:
+                    return True
+        return False
 
     def primary_ref(self) -> str:
         """Stable primary canonical reference for commitments (prefers `handle:`)."""
@@ -781,7 +814,7 @@ class RequesterIdentity:
 
 # ── Part A: Deterministic Third-Party Redaction & Fail-Closed Verifier ───────
 def _canonicalize_obfuscated_email(span: str) -> str | None:
-    text = urllib.parse.unquote(span)
+    text = html.unescape(urllib.parse.unquote(urllib.parse.unquote(span)))
     text = re.sub(_OBF_AT, "@", text, flags=re.IGNORECASE)
     text = re.sub(_OBF_DOT, ".", text, flags=re.IGNORECASE)
     text = re.sub(r"\s+", "", text)
@@ -789,7 +822,7 @@ def _canonicalize_obfuscated_email(span: str) -> str | None:
 
 
 def _canonicalize_pct_email(span: str) -> str | None:
-    decoded = urllib.parse.unquote(span)
+    decoded = html.unescape(urllib.parse.unquote(urllib.parse.unquote(span)))
     return _try_canonical_identity(decoded.strip(), kind="email")
 
 
@@ -818,7 +851,8 @@ def _extract_known_ref_patterns(
 def _whole_token_span(text: str, start: int, end: int) -> tuple[int, int]:
     """Expand `(start, end)` to the whole surrounding non-whitespace token,
     trimming ONLY outer punctuation/quote wrappers (preserving internal
-    punctuation like `!extra`, `/secret`, `;ext=99`)."""
+    punctuation like `!extra`, `/secret`, `;ext=99`, and preserving a trailing
+    `:` when the match itself is a bare dialling URI scheme like `mailto:`)."""
     tok_start = start
     while tok_start > 0 and not text[tok_start - 1].isspace():
         tok_start -= 1
@@ -827,7 +861,10 @@ def _whole_token_span(text: str, start: int, end: int) -> tuple[int, int]:
         tok_end += 1
     while tok_start < tok_end and text[tok_start] in _LEFT_WRAPPERS:
         tok_start += 1
+    preserve_colon = text[start:end].endswith(":")
     while tok_end > tok_start and text[tok_end - 1] in _RIGHT_WRAPPERS:
+        if preserve_colon and tok_end == end and text[tok_end - 1] == ":":
+            break
         tok_end -= 1
     return tok_start, tok_end
 
@@ -861,6 +898,33 @@ def _whole_phone_span(folded: str, start: int, end: int) -> tuple[int, int]:
     return s, e
 
 
+def _own_obfuscated_email_spans(text: str, requester: RequesterIdentity) -> tuple[tuple[int, int], ...]:
+    """Return spans in `text` that are exact obfuscated spellings of `requester`'s own email."""
+    out: list[tuple[int, int]] = []
+    for m in _OBFUSCATED_EMAIL_RE.finditer(text):
+        s, e = _whole_token_span(text, m.start(), m.end())
+        c = _canonicalize_obfuscated_email(text[s:e])
+        if c is not None and c in requester.canonical_refs:
+            out.append((s, e))
+    return tuple(out)
+
+
+def _known_ref_regex(ref: str) -> re.Pattern[str]:
+    """Compile a token-bounded regex for a known third-party ref so e.g. `usr.1`
+    never corrupts `usr.10`."""
+    if ref.isalnum() or all(c.isalnum() or c in "_-" for c in ref):
+        return re.compile(
+            rf"(?<![A-Za-z0-9_-]){re.escape(ref)}(?![A-Za-z0-9_-])",
+            re.IGNORECASE,
+        )
+    if all(c.isalnum() or c in "._:/-" for c in ref):
+        return re.compile(
+            rf"(?<![A-Za-z0-9._:/-]){re.escape(ref)}(?![A-Za-z0-9._:/-])",
+            re.IGNORECASE,
+        )
+    return re.compile(re.escape(ref), re.IGNORECASE)
+
+
 def _apply_whole_token_redaction(
     text: str,
     pattern: re.Pattern[str],
@@ -871,6 +935,7 @@ def _apply_whole_token_redaction(
     counts: dict[str, int],
     canonicalizer=None,
     is_phone: bool = False,
+    skip_own_obf_emails: bool = False,
 ) -> str:
     """Apply `pattern` outside `REDACTION_MARKER` with whole-token boundary checks.
 
@@ -882,9 +947,12 @@ def _apply_whole_token_redaction(
     for part in parts:
         scan_text = _fold_unicode_digits(part) if is_phone else part
         safe_spans = _safe_token_spans(scan_text) if is_phone else ()
+        own_obf_spans = _own_obfuscated_email_spans(part, requester) if skip_own_obf_emails else ()
         spans: list[tuple[int, int]] = []
         for m in pattern.finditer(scan_text):
             if is_phone and _is_inside_safe_token(safe_spans, m.start(), m.end()):
+                continue
+            if skip_own_obf_emails and _is_inside_safe_token(own_obf_spans, m.start(), m.end()):
                 continue
             if is_phone:
                 s, e = _whole_phone_span(scan_text, m.start(), m.end())
@@ -912,7 +980,9 @@ def _apply_whole_token_redaction(
                 c = canonicalizer(raw_token)
                 is_own = c is not None and c in requester.canonical_refs
             else:
-                is_own = requester.matches(raw_token, kind=match_kind)
+                is_own = requester.matches(raw_token, kind=match_kind) or (
+                    match_kind == "phone" and requester.matches(raw_token, kind="handle")
+                )
             if is_own:
                 out_chunks.append(raw_token)
             else:
@@ -1021,15 +1091,9 @@ def _redact_text(
         counts=counts,
     )
 
-    # 6. Known third-party refs (longest-first, preserving requester's exact case-sensitive refs)
+    # 6. Known third-party refs (longest-first, token-bounded, preserving requester's exact case)
     for ref in known_refs:
-        if ref.isalnum() or all(c.isalnum() or c in "_-" for c in ref):
-            pat = re.compile(
-                rf"(?<![A-Za-z0-9_-]){re.escape(ref)}(?![A-Za-z0-9_-])",
-                re.IGNORECASE,
-            )
-        else:
-            pat = re.compile(re.escape(ref), re.IGNORECASE)
+        pat = _known_ref_regex(ref)
 
         def _sub_known(m: re.Match[str]) -> str:
             if requester.matches(m.group(0)):
@@ -1047,6 +1111,7 @@ def _redact_text(
         match_kind=None,
         count_key="stray_at_redacted",
         counts=counts,
+        skip_own_obf_emails=True,
     )
     return out
 
@@ -1186,10 +1251,10 @@ def _withheld_elevated_card_ids(raw_bundle: dict, requester: RequesterIdentity) 
         if not isinstance(cid, str) or not cid:
             return
         if isinstance(refs, (list, tuple, set)):
-            bucket = implicated_by_card.setdefault(cid, set())
-            for r in refs:
-                if isinstance(r, str) and has_visible_character(r):
-                    bucket.add(r.strip())
+            clean_refs = [r.strip() for r in refs if isinstance(r, str) and has_visible_character(r)]
+            if clean_refs:
+                elevated_cards.add(cid)
+                implicated_by_card.setdefault(cid, set()).update(clean_refs)
 
     for card in raw_bundle.get("cards", ()):
         if not isinstance(card, dict):
@@ -1319,15 +1384,20 @@ def _harvest_third_party_refs(
     for event in raw_bundle.get("timeline", ()):
         if not isinstance(event, dict):
             continue
+        literal = event.get("literal")
+        payload = event.get("payload")
         if _is_member_authored_event(event):
             _maybe_add(event.get("actor_ref"))
-            if event.get("literal") == "appeal.opened" and not requester.matches(event.get("actor_ref")):
-                payload = event.get("payload")
+            if literal == "appeal.opened" and not requester.matches(event.get("actor_ref")):
                 if isinstance(payload, dict):
                     aid = payload.get("appeal_id")
                     if isinstance(aid, str) and aid and aid not in own_appeal_ids:
                         _maybe_add(aid)
-        _harvest_mapping(event.get("payload"))
+        if isinstance(literal, str) and literal.startswith("restore_reach."):
+            if isinstance(payload, dict) and not requester.matches(payload.get("member_ref")):
+                _maybe_add(payload.get("member_ref"))
+                _maybe_add(payload.get("task_id"))
+        _harvest_mapping(payload)
     return discovered
 
 
@@ -1373,7 +1443,9 @@ def _mask_requester_own_spans(text: str, requester: RequesterIdentity) -> str:
                 c = canonicalizer(raw_token)
                 is_own = c is not None and c in requester.canonical_refs
             else:
-                is_own = requester.matches(raw_token, kind=match_kind)
+                is_own = requester.matches(raw_token, kind=match_kind) or (
+                    match_kind == "phone" and requester.matches(raw_token, kind="handle")
+                )
             if is_own:
                 chunks.append(placeholder)
             else:
@@ -1389,6 +1461,13 @@ def _mask_requester_own_spans(text: str, requester: RequesterIdentity) -> str:
         match_kind="email",
         placeholder=" OWN_EMAIL ",
         canonicalizer=_canonicalize_pct_email,
+    )
+    out = _mask_pattern(
+        out,
+        _OBFUSCATED_EMAIL_RE,
+        match_kind="email",
+        placeholder=" OWN_EMAIL ",
+        canonicalizer=_canonicalize_obfuscated_email,
     )
     out = _mask_pattern(out, _EMAIL_RE, match_kind="email", placeholder=" OWN_EMAIL ")
     for pat in _PHONE_PATTERNS:
@@ -1416,8 +1495,12 @@ def _detect_surviving_third_party_kinds(
     residual = _mask_requester_own_spans(cleaned, requester)
     folded_residual = _fold_unicode_digits(residual)
 
-    # 1. Core shared person-addressing detector (`packages.spine.pii.addresses_a_person`)
-    if pii.addresses_a_person(residual) or pii.addresses_a_person(folded_residual):
+    # 1. Core shared person-addressing detector (`packages.spine.pii.addresses_a_person`),
+    #    with genuine structured UUIDs / 32+-char hex digests / ISO-8601 timestamps
+    #    neutralized so subsecond timestamps never false-positive as 10-digit phones.
+    safe_neutral_residual = _SAFE_TOKEN_RE.sub(" SAFE_TOKEN ", residual)
+    safe_neutral_folded = _SAFE_TOKEN_RE.sub(" SAFE_TOKEN ", folded_residual)
+    if pii.addresses_a_person(safe_neutral_residual) or pii.addresses_a_person(safe_neutral_folded):
         kinds.add("person_addressing_pii")
 
     # 2. Extended percent-encoded, obfuscated, international, Unicode-dash/digit detectors
@@ -1439,7 +1522,10 @@ def _detect_surviving_third_party_kinds(
                 continue
             s, e = _whole_phone_span(folded_residual, m.start(), m.end())
             raw_span = residual[s:e]
-            if not requester.matches(raw_span, kind="phone"):
+            if not (
+                requester.matches(raw_span, kind="phone")
+                or requester.matches(raw_span, kind="handle")
+            ):
                 kinds.add("phone")
                 break
     if _HANDLE_RE.search(residual):
@@ -1451,22 +1537,13 @@ def _detect_surviving_third_party_kinds(
                 kinds.add("stray_at")
                 break
 
-    # 3. Known third-party refs (outside REDACTION_MARKER spans, preserving requester's exact case)
+    # 3. Known third-party refs (outside REDACTION_MARKER spans, token-bounded, exact case)
     stripped_markers = cleaned.replace(REDACTION_MARKER, " ")
     for ref in known_refs:
-        if ref.isalnum() or all(c.isalnum() or c in "_-" for c in ref):
-            pat = re.compile(
-                rf"(?<![A-Za-z0-9_-]){re.escape(ref)}(?![A-Za-z0-9_-])",
-                re.IGNORECASE,
-            )
-            if any(not requester.matches(m.group(0)) for m in pat.finditer(stripped_markers)):
-                kinds.add("known_third_party_ref")
-                break
-        else:
-            pat = re.compile(re.escape(ref), re.IGNORECASE)
-            if any(not requester.matches(m.group(0)) for m in pat.finditer(stripped_markers)):
-                kinds.add("known_third_party_ref")
-                break
+        pat = _known_ref_regex(ref)
+        if any(not requester.matches(m.group(0)) for m in pat.finditer(stripped_markers)):
+            kinds.add("known_third_party_ref")
+            break
 
     return sorted(kinds)
 
@@ -1479,8 +1556,8 @@ def _is_third_party_timeline_event(
     own_delivery_ids: set[str] | frozenset[str] = frozenset(),
 ) -> bool:
     """True if a shared-card timeline event belongs to a third party (member act,
-    unverified report, third-party appeal lifecycle, or third-party delivery event)
-    and must have its payload/metadata stripped."""
+    unverified report, third-party appeal lifecycle, third-party delivery event,
+    or third-party restore_reach event) and must have its payload/metadata stripped."""
     literal = event.get("literal")
     actor_ref = event.get("actor_ref")
     payload = event.get("payload")
@@ -1500,6 +1577,11 @@ def _is_third_party_timeline_event(
             return True
         aid = payload.get("appeal_id")
         return not (isinstance(aid, str) and aid in own_appeal_ids)
+
+    if isinstance(literal, str) and literal.startswith("restore_reach."):
+        if not isinstance(payload, dict):
+            return True
+        return not requester.matches(payload.get("member_ref"))
 
     if isinstance(literal, str) and literal.startswith("delivery."):
         if not isinstance(payload, dict):
@@ -1625,6 +1707,17 @@ def verify_bundle_clean(
             ):
                 raise RedactionVerificationError(
                     kinds=("third_party_appeal_event",),
+                    path=f"$.timeline[{idx}].payload",
+                )
+        elif isinstance(literal, str) and literal.startswith("restore_reach."):
+            if _is_third_party_timeline_event(
+                event,
+                effective_requester,
+                own_appeal_ids=own_appeal_ids,
+                own_delivery_ids=own_delivery_ids,
+            ):
+                raise RedactionVerificationError(
+                    kinds=("third_party_restore_reach_event",),
                     path=f"$.timeline[{idx}].payload",
                 )
         elif isinstance(literal, str) and literal.startswith("delivery."):
@@ -1796,7 +1889,6 @@ def redact_subject_access_bundle(
         "third_party_appeals_stripped": 0,
         "third_party_timeline_events_redacted": 0,
         "third_party_fields_redacted": 0,
-        "elevated_cards_withheld": len(withheld_cards),
         "emails_redacted": 0,
         "phones_redacted": 0,
         "dialling_uris_redacted": 0,
@@ -2481,9 +2573,10 @@ def assemble_member_record_from_db(
                 cid_s = str(cid)
                 card_created_at[cid_s] = cr_at
                 if imp_refs:
-                    card_implicated_refs.setdefault(cid_s, set()).update(
-                        r for r in imp_refs if isinstance(r, str)
-                    )
+                    clean_imp = [r for r in imp_refs if isinstance(r, str) and has_visible_character(r)]
+                    if clean_imp:
+                        elevated_cards.add(cid_s)
+                        card_implicated_refs.setdefault(cid_s, set()).update(clean_imp)
 
             if as_of_at is not None:
                 cur.execute(
@@ -2586,6 +2679,11 @@ def assemble_member_record_from_db(
                 third_party_refs.add(m_ref)
 
     # Derive immutable `as_of` projections strictly from sealed `timeline_rows`
+    delivery_id_by_key: dict[tuple[str, str, str], str] = {
+        (str(nid), rec_ref, ch): str(del_id)
+        for del_id, nid, _cid, rec_ref, ch, _ep, _cr_at in all_deliveries
+        if isinstance(rec_ref, str) and isinstance(ch, str)
+    }
     card_event_summary: dict[str, dict[str, Any]] = {}
     delivery_state_by_id: dict[str, str] = {}
     delivery_receipt_by_id: dict[str, str | None] = {}
@@ -2620,6 +2718,12 @@ def assemble_member_record_from_db(
                     delivery_status_at_by_id[did] = rec_iso
             elif literal == "delivery.endpoint_suppressed":
                 did = payload.get("delivery_id")
+                if not (isinstance(did, str) and did):
+                    nid = payload.get("notice_id")
+                    mref = payload.get("member_ref")
+                    ch = payload.get("channel")
+                    if isinstance(nid, str) and isinstance(mref, str) and isinstance(ch, str):
+                        did = delivery_id_by_key.get((nid, mref, ch))
                 if isinstance(did, str) and did:
                     delivery_state_by_id[did] = "endpoint_suppressed"
                     delivery_status_at_by_id[did] = rec_iso
