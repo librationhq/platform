@@ -321,8 +321,13 @@ class DispatchExpiryAttackR2(unittest.TestCase):
         card = self._card()
         notice = self._draft(node, card)
         self._sign_in()
-        r = self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "the outage affects the hall"})
+        [shown] = [n for n in self.client.get(
+            f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice]
+        r = self.client.post(
+            f"/api/console/notices/{notice}/approve",
+            json={"reason": "the outage affects the hall",
+                  "words_sha256": shown["words"]["words_sha256"]})
         self.assertEqual(r.status_code, 200, r.text)
 
         # beat 1: the worker dies inside b's provider call
@@ -487,8 +492,13 @@ class DispatchExpiryAttackR2(unittest.TestCase):
         card = self._card(("active", "owner_assigned", "impact_assessing"))
         notice = self._draft(node, card)
         self._sign_in()
-        r = self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "the stair is closed"})
+        [shown] = [n for n in self.client.get(
+            f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice]
+        r = self.client.post(
+            f"/api/console/notices/{notice}/approve",
+            json={"reason": "the stair is closed",
+                  "words_sha256": shown["words"]["words_sha256"]})
         self.assertEqual(r.status_code, 200, r.text)
         w = self._app("ex1r2-live-worker")
         out = worker.beat(w, tenant_id=T, now=NOW, email_adapter=Mail(),

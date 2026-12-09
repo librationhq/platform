@@ -1173,9 +1173,13 @@ class Lifecycle(unittest.TestCase):
         (I5 broken on `resolved`). Refused now by name, in the store and at
         the console's door; the same door still approves a live card."""
         self.assertEqual(self._sign_in().status_code, 200)
-        live, _, _ = self._drafted("livectl", phone="+12015550160", routed=True)
+        live, live_card, _ = self._drafted("livectl", phone="+12015550160", routed=True)
+        [shown_live] = [n for n in self.client.get(
+            f"/api/console/cards/{live_card}/notices").json()["notices"]
+            if n["notice_id"] == live]
         r = self.client.post(f"/api/console/notices/{live}/approve",
-                             json={"reason": "the outage affects the hall"})
+                             json={"reason": "the outage affects the hall",
+                                   "words_sha256": shown_live["words"]["words_sha256"]})
         self.assertEqual(r.status_code, 200, r.text)
         for i, base in enumerate(("resolved_pending_proof", "resolved")):
             draft, card, _ = self._drafted(
@@ -1210,9 +1214,13 @@ class Lifecycle(unittest.TestCase):
                 f"on {base!r} a resting draft was approved and armed toward "
                 f"an audience a named human discharged: {said}")
             self.assertIn(f"is {base!r}: it has left the live span", said)
+            [shown_draft] = [n for n in self.client.get(
+                f"/api/console/cards/{card}/notices").json()["notices"]
+                if n["notice_id"] == draft]
             r = self.client.post(
                 f"/api/console/notices/{draft}/approve",
-                json={"reason": "the outage affects the hall"})
+                json={"reason": "the outage affects the hall",
+                      "words_sha256": shown_draft["words"]["words_sha256"]})
             self.assertEqual(r.status_code, 409, r.text)
             self.assertIn("it has left the live span", r.json()["detail"])
             with self.conn.cursor() as cur:
@@ -1360,9 +1368,13 @@ class Lifecycle(unittest.TestCase):
                 f"reopened card: {said}")
             self.assertIn("is 'reopened_for_correction': ", said)
             self.assertIn("its only lawful ends are reject or withdraw", said)
+            [shown_stale] = [n for n in self.client.get(
+                f"/api/console/cards/{card}/notices").json()["notices"]
+                if n["notice_id"] == stale]
             r = self.client.post(
                 f"/api/console/notices/{stale}/approve",
-                json={"reason": "the outage affects the hall"})
+                json={"reason": "the outage affects the hall",
+                      "words_sha256": shown_stale["words"]["words_sha256"]})
             self.assertEqual(r.status_code, 409, r.text)
             self.assertIn("only the correction's own notice",
                           r.json()["detail"])

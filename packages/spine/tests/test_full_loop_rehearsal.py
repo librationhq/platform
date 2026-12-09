@@ -788,7 +788,8 @@ class FullLoopRehearsal(unittest.TestCase):
         # BINDS; and the name sealed is the SESSION's, never a caller string.
         self.client.cookies.clear()
         blind = self.client.post(f"/api/console/notices/{notice}/approve",
-                                 json={"reason": "no session"})
+                                 json={"reason": "no session",
+                                       "words_sha256": "0" * 64})
         self.assertEqual(blind.status_code, 401,
                          "an UNWITNESSED caller approved a notice — the one "
                          "invariant the acting plane exists for")
@@ -821,7 +822,8 @@ class FullLoopRehearsal(unittest.TestCase):
         signed = self.client.post(
             f"/api/console/notices/{notice}/approve",
             json={"reason": "the outage affects every Rehearsal Hall "
-                            "resident"})
+                            "resident",
+                  "words_sha256": draft_read["words"]["words_sha256"]})
         self.assertEqual(signed.status_code, 200, signed.text)
         self.assertEqual(signed.json()["approved_by"], SEAT,
                          "the sealed approver is not the seat the system "
@@ -1105,14 +1107,16 @@ class FullLoopRehearsal(unittest.TestCase):
             self.conn, tenant_id=T1, card_id=card, entities=[HALL],
             owner_ref=DESK, now=NOW)["notice_id"]
         self._sign_in()
-        shown_followup = [
+        followup_read = [
             n for n in self.client.get(
                 f"/api/console/cards/{card}/notices").json()["notices"]
-            if n["notice_id"] == followup][0]["recipient_count"]
+            if n["notice_id"] == followup][0]
+        shown_followup = followup_read["recipient_count"]
         self.assertEqual(
             self.client.post(f"/api/console/notices/{followup}/approve",
                              json={"reason": "the repair window is set and "
-                                             "the hall must be told"}
+                                             "the hall must be told",
+                                   "words_sha256": followup_read["words"]["words_sha256"]}
                              ).status_code, 200)
         with self.conn.cursor() as cur:
             cur.execute(

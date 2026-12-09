@@ -254,7 +254,8 @@ from packages.spine.console.posture import SendPosture, read_send_posture
 from packages.spine.console.quarantine_read import (
     OpenQuarantine, read_quarantine)
 from packages.spine.intake.damper import readmit_quarantined
-from packages.spine.notify.compose import record_approval
+from packages.spine.notify.compose import (
+    ApprovalRightRefused, record_approval)
 from packages.spine.notify.confession import authorize_confession_send
 from packages.spine.notify.correction import (
     issue_correction, reopen_for_correction)
@@ -1941,9 +1942,20 @@ def console_resolve_notice(
             raise HTTPException(status_code=409, detail=str(e)) from None
 
 
+_WORDS_SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+def _required_words_sha256(value: str) -> str:
+    if not _WORDS_SHA256.fullmatch(value):
+        raise ValueError(
+            "words_sha256 must be a 64-character hexadecimal SHA-256 digest "
+            "of the reviewed notice words")
+    return value.lower()
+
+
 # ── THE COVENANT-CENTRAL ACT — hold-to-sign (the approval's named human) ─────
 class ApproveIn(BaseModel):
-    """The approve body — a REASON, and only a reason.
+    """The approve body — a REASON and the reviewed `words_sha256` (#493).
 
     **THE APPROVER IS NOT HERE AND CANNOT BE.** That is the whole point of
     this route: `record_approval` has always taken `approver_ref` as an
@@ -1954,10 +1966,18 @@ class ApproveIn(BaseModel):
     signed, quietly discarding the client's stated approver and attributing to
     someone else is the reinterpretation the covenant distrusts (`WithdrawIn`'s
     posture, and `session.py::LoginIn`'s).
+
+    `words_sha256` is strictly required (64-char hex SHA-256 of the rendered
+    notice words read from `NoticeWords.words_sha256`): omitting it, sending
+    `null`, or sending a malformed digest fails closed with 422 before opening
+    the database, and a stale digest is refused under the notice lock with 409
+    before writing anything.
     """
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=2000)
+    words_sha256: str = Field(min_length=64, max_length=64)
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+    _sha = field_validator("words_sha256")(_required_words_sha256)
 
 
 @router.post("/notices/{notice_id}/approve")
@@ -2030,7 +2050,11 @@ def console_approve_notice(
         try:
             approval_id = record_approval(
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
-                approver_ref=operator.handle, reason=body.reason)
+                approver_ref=operator.handle, reason=body.reason,
+                expected_words_sha256=body.words_sha256,
+                enforce_approval_right=True)
+        except ApprovalRightRefused as e:
+            raise HTTPException(status_code=403, detail=str(e)) from None
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
     # The witnessed name rides back so the surface can say who signed without
@@ -2928,6 +2952,8 @@ def console_authorize_confession(
                 expiry=body.expiry,
                 authorizer={"operator_id": operator.operator_id,
                             "handle": operator.handle})
+        except ApprovalRightRefused as e:
+            raise HTTPException(status_code=403, detail=str(e)) from None
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
         with conn.cursor() as cur:

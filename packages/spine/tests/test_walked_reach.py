@@ -119,8 +119,12 @@ class WalkedReach(unittest.TestCase):
         notice, state = self._notice_of(card)
         self.assertEqual(state, "draft")
         self._sign_in()
+        [shown] = [n for n in self.client.get(
+            f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice]
         result = self.client.post(f"/api/console/notices/{notice}/approve",
-                                  json={"reason": "residents need the guidance"})
+                                  json={"reason": "residents need the guidance",
+                                        "words_sha256": shown["words"]["words_sha256"]})
         self.assertEqual(result.status_code, 200, result.text)
         return card, notice
 

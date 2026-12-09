@@ -314,7 +314,8 @@ class RecipientGuided(unittest.TestCase):
         self.assertEqual(shown["source"], "notice_columns")
         approve = f"/api/console/notices/{notice}/approve"
         why = {"reason": "every Loop Hall resident must know the stair is "
-                         "dark"}
+                         "dark",
+               "words_sha256": shown["words_sha256"]}
         self.client.cookies.clear()
         self.assertEqual(post(approve, why).status_code, 401,
                          "an unwitnessed caller authorized a notice")

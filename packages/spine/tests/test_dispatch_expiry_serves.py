@@ -363,8 +363,12 @@ class DispatchExpiryServes(unittest.TestCase):
         card = self._card()
         notice = self._draft(node, card)
         self._sign_in()
+        [shown] = [n for n in self.client.get(
+            f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice]
         r = self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "the outage affects the hall"})
+                             json={"reason": "the outage affects the hall",
+                                   "words_sha256": shown["words"]["words_sha256"]})
         self.assertEqual(r.status_code, 200, r.text)
         return card, notice
 

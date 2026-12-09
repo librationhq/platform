@@ -189,6 +189,16 @@ class StaleApprovals(unittest.TestCase):
         # ── A · TWO LIVE SESSIONS, TWO APPROVALS (refuses D1). Card A is
         # approved with SEAT's session AFTER OTHER_SEAT has signed in, so
         # the request's session is not the latest sign-in.
+        # `living-loop/v1` carries no building/zone above `space-loop-hall`,
+        # so grant `OTHER_SEAT` (`ops-lead`) the approver role on this test's
+        # fixture space (#636) before any snapshots are taken.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, "
+                "zone, granted_by) VALUES (%s, %s, 'approver', %s, "
+                "'j3-stale-fixture') ON CONFLICT DO NOTHING",
+                (T1, OTHER_SEAT, loop.HALL))
         card_a = self._report("The north stair of Loop Hall is dark.")
         card_b = self._report("The Loop Hall laundry room is flooding.")
         beat()
@@ -204,8 +214,12 @@ class StaleApprovals(unittest.TestCase):
             seat_session and other_session and seat_session != other_session,
             "A: SEAT and OTHER_SEAT do not hold two distinct sessions")
         present(seat_session)
+        [shown_a] = [n for n in self.client.get(
+            f"/api/console/cards/{card_a}/notices").json()["notices"]
+            if n["notice_id"] == notice_a]
         approving = snapshot()
-        r = post(f"/api/console/notices/{notice_a}/approve", why)
+        r = post(f"/api/console/notices/{notice_a}/approve",
+                 {**why, "words_sha256": shown_a["words"]["words_sha256"]})
         self.assertEqual(r.status_code, 200, r.text)
         approved = snapshot()
         # The digest half's standing control: the approval UPDATEs card A's
@@ -218,7 +232,11 @@ class StaleApprovals(unittest.TestCase):
                          "A: card A's approval changed spine.notices' row "
                          "count")
         present(other_session)
-        r = post(f"/api/console/notices/{notice_b}/approve", why)
+        [shown_b] = [n for n in self.client.get(
+            f"/api/console/cards/{card_b}/notices").json()["notices"]
+            if n["notice_id"] == notice_b]
+        r = post(f"/api/console/notices/{notice_b}/approve",
+                 {**why, "words_sha256": shown_b["words"]["words_sha256"]})
         self.assertEqual(r.status_code, 200, r.text)
         beat()                                  # the fold seals both
 

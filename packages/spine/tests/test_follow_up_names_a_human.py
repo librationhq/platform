@@ -521,7 +521,8 @@ class _Road(_Campus):
             self.assertEqual(r.status_code, 200, r.text)
         r = self.client(APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the people who use this entrance must be told"})
+            json={"reason": "the people who use this entrance must be told",
+                  "words_sha256": n["words"]["words_sha256"]})
         self.assertEqual(r.status_code, 200, r.text)
 
         def in_the_carriers_hands():
@@ -769,19 +770,20 @@ class TheSeatWorkingTheCardHoldsIt(_Campus):
 # ── (4) issue #560 ─────────────────────────────────────────────────────────
 class TheWithheldCorrectionIsHeldByItsAuthorizer(_Campus):
 
-    AUTHORIZER = DISPATCHER
+    AUTHORIZER = APPROVER
 
     def test_the_harmed_resident_whose_STOP_withheld_her_correction_is_held(
             self):
-        """She texts STOP through the carrier's inbound door; a seat that
-        holds no campus-wide grant issues the correction and authorizes its
-        confession through the console (the confession's approver, and so
-        its owner, is the correction's own human); the beat sends it, her
-        text is withheld for her STOP, and her follow-up opens. No card is
-        assigned; the campus's pager roster names an active on-call contact,
-        who ranks after the notice's owner. The authorizing seat holds it,
-        with the fallback window: a correction's owner is not a graph
-        node."""
+        """She texts STOP through the carrier's inbound door; an approving seat
+        (#636: a confession's approver holds the campus-wide approval right)
+        issues the correction and authorizes its confession through the console
+        (the confession's approver, and so its owner, is the correction's own
+        human); the beat sends it, her text is withheld for her STOP, and her
+        follow-up opens. No card is assigned; the campus's pager roster names
+        an active on-call contact, who ranks ahead of campus-wide approvers
+        and after the notice's owner. The authorizing seat holds it as
+        `notice_owner`, with the fallback window: a correction's owner is not
+        a graph node."""
         self._seat(ONCALL, "Own On-Call")
         self.roster(APPROVER, ONCALL)
         self.assertIn(ONCALL, self.eligible(),
@@ -799,9 +801,13 @@ class TheWithheldCorrectionIsHeldByItsAuthorizer(_Campus):
         d = assess_and_draft(self.conn, tenant_id=T, card_id=card,
                              entities=[node], owner_ref=DUTY, now=NOW)
         notice = str(d["notice_id"])
+        [shown] = [x for x in self.get(
+            f"/api/console/cards/{card}/notices")["notices"]
+            if x["notice_id"] == notice]
         r = self.client(APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the outage affects the hall"})
+            json={"reason": "the outage affects the hall",
+                  "words_sha256": shown["words"]["words_sha256"]})
         self.assertEqual(r.status_code, 200, r.text)
         fold_staging(self.conn, tenant_id=T)
         (approved,) = self._q(
@@ -1181,9 +1187,13 @@ class NamingRunsWhenNobodyIsUnreached(_Campus):
         notice = str(assess_and_draft(
             self.conn, tenant_id=T, card_id=card, entities=[node],
             owner_ref=DUTY, now=NOW, urgency="elevated")["notice_id"])
+        [shown] = [x for x in self.get(
+            f"/api/console/cards/{card}/notices")["notices"]
+            if x["notice_id"] == notice]
         r = self.client(APPROVER).post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the outage affects the hall"})
+            json={"reason": "the outage affects the hall",
+                  "words_sha256": shown["words"]["words_sha256"]})
         self.assertEqual(r.status_code, 200, r.text)
         out = worker.beat(app, tenant_id=T, adapter=_Wire(),
                           email_adapter=_Wire(), now=NOW,

@@ -286,8 +286,12 @@ class DeliveredAnyHour(_Journey):
         notice, state = self._notice_of(card)
         self.assertEqual(state, "draft")
         self._sign_in()
+        [shown] = [n for n in self.client.get(
+            f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice]
         r = self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "residents need the guidance"})
+                             json={"reason": "residents need the guidance",
+                                   "words_sha256": shown["words"]["words_sha256"]})
         self.assertEqual(r.status_code, 200, r.text)
         wire = pd.FakeWire(refuse={loop.EP[loop.WREN]})
         out = self._beat(wire=wire, sign=sign)
@@ -425,8 +429,12 @@ class ManualPathAnyHour(_Journey):
         notice, state = self._notice_of(card)
         self.assertEqual(state, "draft")
         self._sign_in()
+        [shown] = [n for n in self.client.get(
+            f"/api/console/cards/{card}/notices").json()["notices"]
+            if n["notice_id"] == notice]
         r = self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "residents need the guidance"})
+                             json={"reason": "residents need the guidance",
+                                   "words_sha256": shown["words"]["words_sha256"]})
         self.assertEqual(r.status_code, 200, r.text)
         wire = pd.FakeWire(refuse={loop.EP[loop.WREN]})
         out = self._beat(wire=wire, sign=sign)

@@ -125,6 +125,7 @@ function draftNotice(): CardNotice {
         + 'until this is cleared. If this is an emergency, call 911. — Meridian Ridge College',
       refusal: null,
       instruction: 'Use the Hargrove Hall entrance until this is cleared.',
+      words_sha256: 'c'.repeat(64),
     },
   }
 }

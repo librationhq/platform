@@ -371,6 +371,7 @@ class FictionalJourney(unittest.TestCase):
         notice = f"/api/console/notices/{draft['notice_id']}"
         approval = self.read(operator.post(f"{notice}/approve", json={
             "reason": "The elevator is out of service for the affected resident.",
+            "words_sha256": draft["words"]["words_sha256"],
         }))
         self.assertEqual(approval["approved_by"], "dean-rivera")
         campus.beat()

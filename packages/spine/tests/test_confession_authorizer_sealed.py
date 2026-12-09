@@ -46,7 +46,9 @@ from datetime import datetime, timedelta, timezone
 import psycopg
 
 from packages.spine import worker
-from packages.spine.notify.compose import compose_notice, record_approval
+from packages.spine.notify.compose import (
+    compose_notice, record_approval, words_digest)
+from packages.spine.notify.templates import render_body
 from packages.spine.notify.confession import mint_correction_audience
 from packages.spine.notify.draft import assess_and_draft
 from packages.spine.notify.freeze import set_freeze
@@ -532,7 +534,10 @@ class ConfessionAuthorizerSealed(unittest.TestCase):
             before = (self._counts(), self._state(notice))
             r = self.client.post(
                 f"/api/console/notices/{notice}/approve",
-                json={"reason": "a refused draft keeps its own reason"})
+                json={"reason": "a refused draft keeps its own reason",
+                      "words_sha256": words_digest(
+                          render_body(self.conn, tenant_id=T1,
+                                      notice_id=str(notice)))})
             self.assertEqual(r.status_code, 409, r.text)
             self.assertIn(says, r.json()["detail"])
             self.assertNotIn(self._NA1_SAYS, r.json()["detail"])

@@ -60,8 +60,10 @@ import psycopg  # noqa: E402
 from packages.spine.api.console_api import (  # noqa: E402
     RejectIn, console_reject_notice)
 from packages.spine.api.session import require_operator  # noqa: E402
+from packages.spine.notify.compose import words_digest  # noqa: E402
 from packages.spine.notify.dispatch import EpochStale, current_epoch  # noqa: E402,E501
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.notify.templates import render_body  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.worker import _arm_approved  # noqa: E402
 
@@ -174,6 +176,12 @@ class RejectRoute(unittest.TestCase):
                                 json=body)
 
     def _approve(self, notice, **body):
+        if "words_sha256" not in body:
+            try:
+                body["words_sha256"] = words_digest(
+                    render_body(self.conn, tenant_id=T1, notice_id=str(notice)))
+            except Exception:
+                body["words_sha256"] = "0" * 64
         return self.client.post(f"/api/console/notices/{notice}/approve",
                                 json=body)
 

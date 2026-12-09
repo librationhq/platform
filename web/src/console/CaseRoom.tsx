@@ -84,6 +84,9 @@ export type NoticeWords = {
   body: string | null
   refusal: string | null
   instruction: string | null
+  /** Lowercase SHA-256 hex digest of `body` (`compose.words_digest`, issue 493),
+   *  sent back on approval so changed words invalidate a stale review. */
+  words_sha256?: string | null
 }
 export type CardNotice = {
   notice_id: string
@@ -421,6 +424,8 @@ const APPROVABLE = ['draft', 'pending_approval']
  *  field here that could name one. Signed out, there is no button — DON'T 11,
  *  and §5.9's law in the founder's own caption: *"asking is free; acting signs
  *  your name."* */
+const WORDS_SHA256_RE = /^[0-9a-fA-F]{64}$/
+
 function SignPanel(
   { n, seat, onSigned }:
   { n: CardNotice; seat: Seat | null; onSigned: () => void },
@@ -436,7 +441,11 @@ function SignPanel(
   const [refused, setRefused] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const ready = hasVisibleCharacter(reason) && !sending
+  const wordsSha256 = typeof n.words.words_sha256 === 'string'
+    && WORDS_SHA256_RE.test(n.words.words_sha256)
+    ? n.words.words_sha256.toLowerCase()
+    : null
+  const ready = hasVisibleCharacter(reason) && wordsSha256 !== null && !sending
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
@@ -450,15 +459,20 @@ function SignPanel(
   }
 
   async function sign() {
+    if (wordsSha256 === null) return
     setRefused(null)
     try {
       const r = answer(await fetch(`/api/console/notices/${n.notice_id}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no approver
-        // field here and the server FORBIDS one (`ApproveIn`, extra=forbid) —
-        // the name comes from the session or the request is refused.
-        body: JSON.stringify({ reason }),
+        // THE BODY CARRIES A REASON AND THE REVIEWED WORDS DIGEST (issue 493).
+        // There is no approver field here and the server FORBIDS one
+        // (`ApproveIn`, extra=forbid) — the name comes from the session or
+        // the request is refused.
+        body: JSON.stringify({
+          reason,
+          words_sha256: wordsSha256,
+        }),
       }))
       if (!r.ok) {
         const body = await r.json().catch(() => null)

@@ -172,8 +172,11 @@ class Breaks(ReadsTheResult):
     #: walks, and 4b.2 after it.)
     SOUND = {
         "1.3": "NOT BUILT #464", "R4": "NOT BUILT #486",
-        "R5": "NOT BUILT #619", "R3": "NOT BUILT #493",
-        "1.5b": "NOT BUILT #636", "4c": "NOT BUILT #635",
+        "R5": "NOT BUILT #619", "4c": "NOT BUILT #635",
+        # (#493: ~~"R3": "NOT BUILT #493"~~: stale-words approval is refused
+        # with nothing written, so R3 is no longer marked)
+        # (#636: ~~"1.5b": "NOT BUILT #636"~~: a seat without the approval
+        # right is refused with nothing written, so 1.5b is no longer marked)
         # (#483, EX1's cure: ~~"5.2": "NOT BUILT #483"~~: an expired
         # dispatch leaves its follow-ups, so a sound walk walks 5.2, which
         # is no longer marked)
@@ -181,7 +184,8 @@ class Breaks(ReadsTheResult):
         # all sixteen floors' rows, so a sound walk walks F, which is no longer
         # marked)
         "R1": "REFUSED AS EXPECTED", "R2": "REFUSED AS EXPECTED",
-        "R5a": "REFUSED AS EXPECTED"}
+        "R5a": "REFUSED AS EXPECTED",
+        "R3": "REFUSED AS EXPECTED", "1.5b": "REFUSED AS EXPECTED"}
 
     #: The marked steps this run breaks NOT on their promise: each must
     #: print "FAILED (inside the mark of #n, not its promise)".
@@ -276,9 +280,15 @@ def _resolve_again_then_refuse(conn, *, tenant_id, task_id, actor_ref, reason):
 _approve = console_api.record_approval
 
 
-def _approve_then_refuse(conn, *, tenant_id, notice_id, approver_ref, reason):
+def _approve_then_refuse(conn, *, tenant_id, notice_id, approver_ref, reason,
+                         **_ignored):
     """1.5b and R3: the right check and the staleness check run AFTER the
-    approval is written, and the route answers a refusal."""
+    approval is written, and the route answers a refusal.
+
+    (#640 with #493 and #636: passes neither `enforce_approval_right` nor
+    `expected_words_sha256` into `_approve`, so the broken product writes the
+    approval before refusing — the exact defect the walk's `consistent` check
+    catches.)"""
     approval = _approve(conn, tenant_id=tenant_id, notice_id=notice_id,
                         approver_ref=approver_ref, reason=reason)
     if approver_ref == case.ASSIGNEE:
@@ -919,7 +929,10 @@ def _filed_with_other_words(conn, **kwargs):
 
 
 def _approval_recorded_as_the_dispatcher(conn, *, approver_ref, **kwargs):
-    """R3: the approval is recorded under the dispatcher, whoever pressed."""
+    """R3: the approval is recorded under the dispatcher, whoever pressed,
+    bypassing the #493 staleness check."""
+    kwargs.pop("expected_words_sha256", None)
+    kwargs.pop("enforce_approval_right", None)
     return _approve(conn, approver_ref=case.DISPATCHER, **kwargs)
 
 

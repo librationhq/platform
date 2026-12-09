@@ -64,11 +64,15 @@ FULL-LIST RENDER, a surface this repo does not yet have.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
+import re
 from collections import Counter
 from collections.abc import Mapping
 from datetime import datetime, timezone
 
+from packages.spine import roles
 from packages.spine.notify.freeze import _refuse_under_freeze
 from packages.spine.notify.locking import lock_notice_parent
 # **THE ONLY READER OF THE TEMPLATE STORE**, reused rather than re-queried:
@@ -572,10 +576,26 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
         return notice_id
 
 
+class ApprovalRightRefused(PermissionError):
+    """Raised when a seat lacks the approval right for a notice (#636)."""
+
+
+_HEX_SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+def words_digest(body: str) -> str:
+    """Canonical lowercase SHA-256 hex digest of a notice's rendered body
+    (#493), shared by the console read (`notice_read.py`) and approval guard
+    (`record_approval`)."""
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+
 def record_approval(conn, *, tenant_id: str, notice_id: str,
                     approver_ref: str, reason: str,
                     authorized_by: Mapping[str, str] | None = None,
-                    expiry: datetime | None = None) -> str:
+                    expiry: datetime | None = None,
+                    expected_words_sha256: str | None = None,
+                    enforce_approval_right: bool = False) -> str:
     """A named human's approval, and the notice's only lawful way to fly.
 
     §5.6's schema lock: the approval row carries *"the approver's
@@ -654,6 +674,12 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 "a confession's expiry must carry a timezone: a window "
                 "read in whatever timezone a session holds is not a fact "
                 "the chain may seal")
+    if expected_words_sha256 is not None:
+        if (not isinstance(expected_words_sha256, str)
+                or not _HEX_SHA256.fullmatch(expected_words_sha256)):
+            raise ValueError(
+                "expected_words_sha256 must be a 64-character hexadecimal "
+                "SHA-256 digest of the reviewed notice words")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT card_id, audience_idx, state, harm_correction, approval_id "
@@ -666,6 +692,12 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         card_id, audience_idx, state, harm_correction = (
             str(row[0]), row[1], row[2], row[3])
         prior_approval_id = row[4]
+        if enforce_approval_right and not roles.may_approve_notice(
+                conn, tenant_id=tenant_id, handle=approver_ref,
+                card_id=card_id, harm_correction=harm_correction):
+            raise ApprovalRightRefused(
+                f"seat {approver_ref!r} does not hold the approval right for "
+                f"this notice — no approval is recorded")
         if harm_correction:
             # **THE FREEZE RIDES THE APPROVAL, NOT ONE FUNCTION (the C1b
             # cure-3 door's F2).** Canon (ARCHITECTURE.md:695-698) requires
@@ -875,6 +907,37 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"never told these people and never will — so notice "
                 f"{notice_id!r} may be withdrawn or rejected, never approved "
                 f"toward them (§5.9: a discharge is permanent)")
+        # Re-verify the approval right under `lock_notice_parent` against the
+        # EXACT `snapshot_id` bound into `rendering_artifact` and
+        # `spine.approvals.snapshot_digest` (#636): prevents a concurrent
+        # reassessment from widening the audience between the early seat check
+        # and `NEWEST_SNAPSHOT` before a zoned approver seals it.
+        if enforce_approval_right and not roles.may_approve_notice(
+                conn, tenant_id=tenant_id, handle=approver_ref,
+                card_id=card_id, harm_correction=harm_correction,
+                snapshot_id=snapshot_id):
+            raise ApprovalRightRefused(
+                f"seat {approver_ref!r} does not hold the approval right for "
+                f"the assessment bound to this notice — no approval is recorded")
+        # Rebuild `rendering_artifact` unconditionally under `lock_notice_parent`
+        # so any concurrent content or `/instruction` edit between the pre-lock
+        # call and acquiring the notice lock is captured atomically (even on
+        # `notice-templates/v1` notices whose `rendered_body` ignores
+        # `instruction`, preventing a stale `instruction` seal from causing
+        # `ForeignSeal` at send/read time) and verified against
+        # `expected_words_sha256` (#493).
+        if expected_words_sha256 is not None or "rendered_body" in artifact:
+            artifact = rendering_artifact(conn, tenant_id=tenant_id,
+                                          snapshot_id=snapshot_id,
+                                          notice_id=notice_id)
+            if expected_words_sha256 is not None:
+                current_sha = words_digest(artifact["rendered_body"])
+                if not hmac.compare_digest(current_sha,
+                                           expected_words_sha256.lower()):
+                    raise ValueError(
+                        "the notice words changed after they were reviewed — "
+                        "refresh and review the current words before approving; "
+                        "no approval is recorded")
         # Preserve the existing lineage, freeze, state and slot refusals.
         # Check authorization against the locked notice before writing.
         if harm_correction and authorized_by is None:
