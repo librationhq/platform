@@ -22,9 +22,11 @@ row is still written, holder NULL, basis `none`, and a later beat names one.
 the tightest `governed_by` policy of the notice's owner in the graph release in
 force at the moment of naming. For urgency class u it is the minimum, over every
 governing policy and over u and every less urgent class, of the policy's named
-`ack_minutes` for that class, else routing's `_UNGOVERNED_ACK`. So a more
-urgent notice never gets a longer window, a looser policy never hides a tighter
-one, and no number is invented. Anything unreadable gives the fallback.
+`ack_minutes` (clamped by `sla_minutes` so `ack <= sla`, with absent or empty
+`sla_minutes={}` non-fatal for `ack_minutes`-only policies), else routing's
+`_UNGOVERNED_ACK`. So a more urgent notice never gets a longer window, a looser
+policy never hides a tighter one, and no number is invented. Anything unreadable
+gives the fallback.
 
 **THE DEADLINE** is the earlier of the follow-up's opening plus the window and
 every earlier holding's deadline: a later naming never extends the clock.
@@ -39,7 +41,8 @@ import logging
 
 from packages.spine.roles import CAMPUS_WIDE_SEATS, SHIELD_SEATS
 from packages.spine.route.resolve import (
-    _UNGOVERNED_ACK, _one_hop, _release_in_force, routing_edge_types)
+    _UNGOVERNED_ACK, _bands_for_urgency, _one_hop, _positive_minutes,
+    _release_in_force, routing_edge_types)
 from packages.spine.tenancy import assert_session_tenant
 
 _LOG = logging.getLogger(__name__)
@@ -109,6 +112,83 @@ def _named(value) -> int | None:
     return None
 
 
+def _policy_window(attrs, *, urgency: str | None) -> tuple[int, list[int]]:
+    """Compute `(window, named)` for one policy's `attrs` at `urgency`.
+
+    Honours both `ack_minutes` and `sla_minutes` (keeping `ack <= sla`, p14),
+    monotonicity across `_bands_for_urgency` (p15), and tight-policy clamping
+    on unrecognized / NULL urgencies (p16). Absent or empty `sla_minutes={}`
+    (including any empty `dict` subclass such as `OrderedDict()`) stays
+    non-fatal for `ack_minutes`-only policies; a non-dict `sla_minutes` or a
+    non-empty `sla_minutes` dict with missing/invalid values on an evaluated
+    band fails tight to `_FALLBACK_MINUTES` without loosening a tighter valid
+    clock. `named` lists every valid policy-named whole-minute value (`<= 1440`)
+    that may legitimately be credited to this policy when `window in named`.
+    """
+    if not isinstance(attrs, dict):
+        return _FALLBACK_MINUTES, []
+    ack_map = attrs.get("ack_minutes")
+    ack_dict = ack_map if isinstance(ack_map, dict) else {}
+    has_sla_key = "sla_minutes" in attrs
+    raw_sla = attrs.get("sla_minutes")
+    sla_optional = (
+        (not has_sla_key) or (isinstance(raw_sla, dict) and not raw_sla)
+    )
+    sla_malformed = (not sla_optional) and not isinstance(raw_sla, dict)
+    sla_dict = raw_sla if isinstance(raw_sla, dict) else {}
+
+    bands = _bands_for_urgency(ack_dict, sla_dict, urgency)
+    if bands is None:
+        tight: list[int] = []
+        for v in ack_dict.values():
+            m = _named(v)
+            if m is not None and m < _FALLBACK_MINUTES:
+                tight.append(m)
+        for v in sla_dict.values():
+            m = _positive_minutes(v)
+            if m is not None and m < _FALLBACK_MINUTES:
+                tight.append(m)
+        if tight:
+            return min(tight), tight
+        return _FALLBACK_MINUTES, []
+
+    named: list[int] = []
+    candidates: list[int] = []
+    for c in bands:
+        ack_val = _named(ack_dict.get(c))
+        if sla_optional:
+            if ack_val is not None:
+                named.append(ack_val)
+                candidates.append(ack_val)
+            else:
+                candidates.append(_FALLBACK_MINUTES)
+            continue
+        if sla_malformed:
+            if ack_val is not None and ack_val < _FALLBACK_MINUTES:
+                named.append(ack_val)
+                candidates.append(ack_val)
+            else:
+                candidates.append(_FALLBACK_MINUTES)
+            continue
+        sla_val = _positive_minutes(sla_dict.get(c))
+        if ack_val is not None and sla_val is not None:
+            eff = min(ack_val, sla_val)
+            named.append(eff)
+            candidates.append(eff)
+        else:
+            tight_axis = [
+                v for v in (ack_val, sla_val)
+                if v is not None and v < _FALLBACK_MINUTES
+            ]
+            if tight_axis:
+                eff = min(tight_axis)
+                named.append(eff)
+                candidates.append(eff)
+            else:
+                candidates.append(_FALLBACK_MINUTES)
+    return min(candidates), named
+
+
 def ack_window(conn, cur, *, tenant_id: str, owner_ref: str | None,
                urgency: str | None) -> tuple[int, str, str | None]:
     """`(minutes, window_source, window_policy)` for a notice owned by
@@ -119,8 +199,11 @@ def ack_window(conn, cur, *, tenant_id: str, owner_ref: str | None,
     graph is read inside its own savepoint, so a failure reading it gives the
     fallback and leaves the caller's transaction usable."""
     fallback = (_FALLBACK_MINUTES, "ungoverned", None)
+    outside_canonical = False
     if urgency not in URGENCY_ORDER or owner_ref is None:
-        return fallback
+        if owner_ref is None:
+            return fallback
+        outside_canonical = True
     try:
         with conn.transaction():
             release_id, ontology = _release_in_force(cur, tenant_id)
@@ -141,17 +224,14 @@ def ack_window(conn, cur, *, tenant_id: str, owner_ref: str | None,
         _LOG.warning("last-inch window: the graph could not be read; the "
                      "fallback window applies")
         return fallback
-    classes = URGENCY_ORDER[:URGENCY_ORDER.index(urgency) + 1]
+    if not outside_canonical:
+        URGENCY_ORDER.index(urgency)
     attrs_by_id = {node_id: attrs for node_id, attrs in rows}
     best: tuple[int, str, str | None] | None = None
     best_key: tuple[int, int, str] | None = None
     for policy in sorted(policy_list):
-        raw = attrs_by_id.get(policy)
-        attrs = raw if isinstance(raw, dict) else {}
-        minutes = attrs.get("ack_minutes")
-        minutes = minutes if isinstance(minutes, dict) else {}
-        named = [_named(minutes.get(c)) for c in classes]
-        window = min(_FALLBACK_MINUTES if n is None else n for n in named)
+        window, named = _policy_window(
+            attrs_by_id.get(policy), urgency=urgency)
         if window in named:
             cand = (window, "policy", policy)
             key = (window, 0, policy)

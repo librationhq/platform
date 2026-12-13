@@ -399,20 +399,140 @@ _UNGOVERNED_ACK = timedelta(minutes=5)
 _UNGOVERNED_SLA = timedelta(minutes=30)
 
 
-#: Hard upper bound on any policy clock in whole minutes (1 year, matching
+#: Hard upper bound on any policy SLA clock in whole minutes (1 year, matching
 #: `console_api.py`; safely below PostgreSQL `INT4` max and `datetime.max`
 #: overflow). Any value outside `[1, _MAX_POLICY_MINUTES]` fails tight.
 _MAX_POLICY_MINUTES = 525_600
 
+#: Hard upper bound on `ack_minutes` in whole minutes (24 hours, matching
+#: `0152`'s `last_inch_window_in_bounds` CHECK `<= 1440` and `owed._named`).
+_MAX_ACK_MINUTES = 1440
 
-def _positive_minutes(value) -> int | None:
+#: Canonical U4 urgency ladder (`triage/ratify.py::URGENCIES`,
+#: `notify/owed.py::URGENCY_ORDER`, `0075` CHECK), least urgent first.
+_CANONICAL_URGENCIES = ("routine", "elevated", "urgent", "critical")
+
+
+def _positive_minutes(
+        value, *, max_minutes: int = _MAX_POLICY_MINUTES) -> int | None:
     """An exact whole positive integer number of minutes in
-    `[1, _MAX_POLICY_MINUTES]`, matching `owed._named`'s whole-minute
-    discipline and rejecting booleans, floats, strings, zero, negatives,
-    and overflow/INT4-exceeding values."""
-    if type(value) is not int or value < 1 or value > _MAX_POLICY_MINUTES:
+    `[1, max_minutes]`, matching `owed._named`'s whole-minute discipline and
+    rejecting booleans, floats, strings, zero, negatives, and
+    overflow/INT4-exceeding values."""
+    if type(value) is not int or value < 1 or value > max_minutes:
         return None
     return value
+
+
+def _bands_for_urgency(ack_map, sla_map, urgency) -> list[str] | None:
+    """Return the urgency bands `<= urgency` to evaluate for one policy, or
+    `None` when `urgency` is unrecognized (p16).
+
+    Bridges both the canonical U4 ladder (`routine <= elevated <= urgent <=
+    critical`) and the legacy 3-band ladder (`normal <= urgent <= emergency`):
+    - Bottom rung (`normal` <-> `routine`): bridged symmetrically — `normal`
+      evaluates every present key in `("normal", "routine")` (or `["normal"]`
+      if neither is present) so a corrupt or single-axis `"normal"` key never
+      drops a tighter `"routine"` clock, and all canonical U4 rungs
+      (`routine`, `elevated`, `urgent`, `critical`) plus `emergency` include
+      `"normal"` iff `"normal"` is present on the policy.
+    - Top rung (`critical` <-> `emergency`): bridged symmetrically — include
+      `"emergency"` at `"critical"` when `"emergency"` is present, and include
+      `"critical"` at `"emergency"` when `"critical"` is present.
+    """
+    ack_d = ack_map if isinstance(ack_map, dict) else {}
+    sla_d = sla_map if isinstance(sla_map, dict) else {}
+    has_routine = ("routine" in ack_d) or ("routine" in sla_d)
+    has_normal = ("normal" in ack_d) or ("normal" in sla_d)
+    has_critical = ("critical" in ack_d) or ("critical" in sla_d)
+    has_emergency = ("emergency" in ack_d) or ("emergency" in sla_d)
+
+    if urgency in _CANONICAL_URGENCIES:
+        idx = _CANONICAL_URGENCIES.index(urgency)
+        bands = list(_CANONICAL_URGENCIES[:idx + 1])
+        if has_normal:
+            bands.append("normal")
+        if urgency == "critical" and has_emergency:
+            bands.append("emergency")
+        return bands
+    if urgency == "normal":
+        bands = [b for b in ("normal", "routine")
+                 if (b == "normal" and has_normal)
+                 or (b == "routine" and has_routine)]
+        return bands or ["normal"]
+    if urgency == "emergency":
+        bands = list(_CANONICAL_URGENCIES[:3])
+        if has_normal:
+            bands.append("normal")
+        if has_critical:
+            bands.append("critical")
+        bands.append("emergency")
+        return bands
+    return None
+
+
+def _band_clocks(ack_map, sla_map, band) -> tuple[timedelta, timedelta]:
+    """Evaluate one urgency band on one policy, failing tight on either
+    omitted/invalid axis while keeping `sla >= ack` (p14)."""
+    ack = _positive_minutes(
+        ack_map.get(band) if isinstance(ack_map, dict) else None,
+        max_minutes=_MAX_ACK_MINUTES)
+    sla = _positive_minutes(
+        sla_map.get(band) if isinstance(sla_map, dict) else None)
+    if ack is None or sla is None:
+        # An urgency the policy omits on either axis is not a reason to invent
+        # a generous clock or loosen a tighter named one (#1194). FAIL TOWARD
+        # THE SAFE DIRECTION on each axis while keeping `sla >= ack`.
+        ack_td = (_UNGOVERNED_ACK if ack is None
+                  else min(timedelta(minutes=ack), _UNGOVERNED_ACK))
+        sla_td = (_UNGOVERNED_SLA if sla is None
+                  else min(timedelta(minutes=sla), _UNGOVERNED_SLA))
+        return min(ack_td, sla_td), sla_td
+    ack_td = timedelta(minutes=ack)
+    sla_td = timedelta(minutes=sla)
+    return min(ack_td, sla_td), sla_td
+
+
+def _clocks_for_attrs(attrs, urgency) -> tuple[timedelta, timedelta]:
+    """Compute monotone `(ack, sla)` for one policy's `attrs` at `urgency`.
+
+    Enforces:
+    - p14 (`ack <= sla`);
+    - p15 (urgency monotonicity across both the canonical 4-band ladder
+      `routine <= elevated <= urgent <= critical` and the legacy 3-band ladder
+      `normal <= urgent <= emergency`, with omitted/invalid bands failing tight
+      to `(_UNGOVERNED_ACK, _UNGOVERNED_SLA)` and symmetric bridging at both
+      the bottom `normal <-> routine` and top `critical <-> emergency` rungs);
+    - p16 (unrecognized urgencies clamp `(_UNGOVERNED_ACK, _UNGOVERNED_SLA)`
+      against the tightest valid named clock in the policy, never loosening a
+      tighter safety clock).
+    """
+    if not isinstance(attrs, dict):
+        return _UNGOVERNED_ACK, _UNGOVERNED_SLA
+    ack_map = attrs.get("ack_minutes")
+    sla_map = attrs.get("sla_minutes")
+    bands = _bands_for_urgency(ack_map, sla_map, urgency)
+    if bands is not None:
+        pairs = [_band_clocks(ack_map, sla_map, b) for b in bands]
+        return min(a for a, _ in pairs), min(s for _, s in pairs)
+    # Unrecognized urgency (p16): never looser than (_UNGOVERNED_ACK,
+    # _UNGOVERNED_SLA) OR any valid named clock in this policy, keeping
+    # sla >= ack (p14).
+    ack_candidates = [_UNGOVERNED_ACK]
+    sla_candidates = [_UNGOVERNED_SLA]
+    if isinstance(ack_map, dict):
+        for v in ack_map.values():
+            m = _positive_minutes(v, max_minutes=_MAX_ACK_MINUTES)
+            if m is not None:
+                ack_candidates.append(timedelta(minutes=m))
+    if isinstance(sla_map, dict):
+        for v in sla_map.values():
+            m = _positive_minutes(v)
+            if m is not None:
+                sla_candidates.append(timedelta(minutes=m))
+    ack_td = min(ack_candidates)
+    sla_td = min(sla_candidates)
+    return min(ack_td, sla_td), sla_td
 
 
 def _tightest_clocks(cur, release_id, policies, urgency):
@@ -446,21 +566,4 @@ def _clocks(cur, release_id, policy, urgency):
                 "AND node_id = %s", (release_id, policy))
     row = cur.fetchone()
     attrs = row[0] if row and isinstance(row[0], dict) else {}
-    ack_map = attrs.get("ack_minutes")
-    sla_map = attrs.get("sla_minutes")
-    ack = _positive_minutes(
-        ack_map.get(urgency) if isinstance(ack_map, dict) else None)
-    sla = _positive_minutes(
-        sla_map.get(urgency) if isinstance(sla_map, dict) else None)
-    if ack is None or sla is None:
-        # An urgency the policy omits on either axis is not a reason to invent
-        # a generous clock or loosen a tighter named one (#1194). FAIL TOWARD
-        # THE SAFE DIRECTION on each axis while keeping `sla >= ack`.
-        ack_td = (_UNGOVERNED_ACK if ack is None
-                  else min(timedelta(minutes=ack), _UNGOVERNED_ACK))
-        sla_td = (_UNGOVERNED_SLA if sla is None
-                  else min(timedelta(minutes=sla), _UNGOVERNED_SLA))
-        return min(ack_td, sla_td), sla_td
-    ack_td = timedelta(minutes=ack)
-    sla_td = timedelta(minutes=sla)
-    return min(ack_td, sla_td), sla_td
+    return _clocks_for_attrs(attrs, urgency)

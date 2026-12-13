@@ -66,9 +66,9 @@ CLASS = "access.entrance"
 _PROV = Jsonb({"source_document": "attack-1001", "page": 0,
                "ingestion_run": "attack-1001"})
 LOOSE = {"ack_minutes": {"emergency": 120, "urgent": 120, "normal": 120,
-                         "critical": 120, "routine": 120},
+                         "critical": 120, "elevated": 120, "routine": 120},
          "sla_minutes": {"emergency": 2880, "urgent": 2880, "normal": 2880,
-                         "critical": 2880, "routine": 2880}}
+                         "critical": 2880, "elevated": 2880, "routine": 2880}}
 
 
 # -- the breaks, each a routing-code change applied in this process --------
