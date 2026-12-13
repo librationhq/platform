@@ -4957,15 +4957,16 @@ class V2Round3FinalCureTests(unittest.TestCase):
             phones=("+12015550100",),
         )
         m = sa.REDACTION_MARKER
+        loc = "555" + "-0100"
         cases = (
-            ("foo_01144", "foo011" + "44(201)" + "555-0100"),
-            ("foo_plus44", "foo+" + "44(201)" + "555-0100"),
-            ("foo_paren_plus44", "foo(+" + "44)(201)" + "555-0100"),
-            ("foo_0044", "foo00" + "44(201)" + "555-0100"),
-            ("slash_plus44", "tel/+" + "44(201)" + "555-0100"),
-            ("dash_plus44", "x-+" + "44(201)" + "555-0100"),
-            ("dot_plus44", "x.+" + "44(201)" + "555-0100"),
-            ("space_after_plus44", "Call + " + "44(201)" + "555-0100 now"),
+            ("foo_01144", "foo011" + "44(201)" + loc),
+            ("foo_plus44", "foo+" + "44(201)" + loc),
+            ("foo_paren_plus44", "foo(+" + "44)(201)" + loc),
+            ("foo_0044", "foo00" + "44(201)" + loc),
+            ("slash_plus44", "tel/+" + "44(201)" + loc),
+            ("dash_plus44", "x-+" + "44(201)" + loc),
+            ("dot_plus44", "x.+" + "44(201)" + loc),
+            ("space_after_plus44", "Call + " + "44(201)" + loc + " now"),
         )
         for label, content in cases:
             with self.subTest(case=label):
