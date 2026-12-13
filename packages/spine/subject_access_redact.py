@@ -35,6 +35,7 @@ from bisect import bisect_right
 import hashlib
 import html
 import json
+import math
 import re
 import unicodedata
 import urllib.parse
@@ -715,7 +716,43 @@ _PAREN_CC_PREFIX_RE = re.compile(r"\A\(\s*\+\s*([1-9]\d{0,2})\s*\)(.*)\Z")
 _WORD_AT_COMMON_TLDS = frozenset({
     "com", "org", "edu", "net", "gov", "mil", "int",
     "io", "co", "uk", "de", "fr", "ca", "au", "us",
+    "nz", "ie", "eu", "jp", "nl", "se", "ch", "es", "kr", "ac",
     "info", "biz", "app", "dev", "ai", "me", "xyz",
+})
+
+#: Closed set of common 4+ letter English prose sentence starters that should not
+#: be treated as an uncommon TLD after `. ` on bare-word ` at ` anchors.
+_PROSE_SENTENCE_STARTERS = frozenset({
+    "that", "this", "they", "them", "then", "there", "their", "these", "those",
+    "when", "what", "where", "which", "while", "with", "from", "into", "onto",
+    "over", "under", "after", "before", "about", "above", "below", "also",
+    "just", "only", "very", "some", "more", "most", "much", "many", "here",
+    "have", "were", "been", "will", "would", "could", "should", "still",
+    "never", "always", "every", "other", "please", "thank", "thanks", "sorry",
+    "hello", "note", "update", "check", "confirm", "confirmed", "reported",
+    "observed", "nothing", "nobody", "someone", "everyone", "however",
+    "because", "although", "since", "until",
+})
+
+#: 1-to-1 index-preserving confusable skeleton table folding Cyrillic & Greek
+#: Latin-lookalike letters to ASCII for obfuscated-email domain/local detection.
+_CONFUSABLE_LATIN_TRANS = str.maketrans({
+    # Cyrillic lowercase
+    0x0430: "a", 0x0432: "b", 0x0435: "e", 0x043A: "k", 0x043C: "m",
+    0x043D: "h", 0x043E: "o", 0x0440: "p", 0x0441: "c", 0x0442: "t",
+    0x0443: "y", 0x0445: "x", 0x0455: "s", 0x0456: "i", 0x0458: "j",
+    0x04BB: "h", 0x04CF: "l", 0x0501: "d", 0x051B: "q", 0x051D: "w",
+    # Cyrillic uppercase
+    0x0410: "A", 0x0412: "B", 0x0415: "E", 0x041A: "K", 0x041C: "M",
+    0x041D: "H", 0x041E: "O", 0x0420: "P", 0x0421: "C", 0x0422: "T",
+    0x0425: "X", 0x0405: "S", 0x0406: "I", 0x0408: "J", 0x04AE: "Y",
+    0x04C0: "I",
+    # Greek lookalikes
+    0x0391: "A", 0x0392: "B", 0x0395: "E", 0x0396: "Z", 0x0397: "H",
+    0x0399: "I", 0x039A: "K", 0x039C: "M", 0x039D: "N", 0x039F: "O",
+    0x03A1: "P", 0x03A4: "T", 0x03A5: "Y", 0x03A7: "X",
+    0x03B1: "a", 0x03B9: "i", 0x03BA: "k", 0x03BD: "v", 0x03BF: "o",
+    0x03C1: "p", 0x03C5: "u", 0x03C7: "x",
 })
 
 _UUID_RE = re.compile(
@@ -731,8 +768,8 @@ _SAFE_TOKEN_RE = re.compile(
     r"|(?<!\d)\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:?\d{2})?(?!\d)"
 )
 _NON_PHONE_BENIGN_RE = re.compile(
-    r"(?<![+\d])(?:19|20|21)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?!\d)"
-    r"|(?<![:+\d])(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?![:\d])"
+    r"(?<![+\d])(?:19|20|21)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?!\d)(?!(?:[ .:/-]\d{2,})(?!:))"
+    r"|(?<![:+\d])(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?![:\d])(?!(?:[ .:/-]\d{2,})(?!:))"
     r"|(?<![+.\d])(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}(?![.\d])"
 )
 _REPORTER_OF_UUID_RE = re.compile(
@@ -1613,18 +1650,31 @@ def _scan_obf_email_anchors(
 
             if step_plain_trail_ws:
                 if not is_explicit_at:
-                    # Bare-word ` at `: never cross into a Titlecase sentence starter (`Please`).
-                    # Allow advancing across up to 3 lowercase intermediate subdomain labels
-                    # (`bob at sub. example. edu`), committing `best_end` only once a common TLD
-                    # or an explicit obfuscated dot (`[dot]`, ` dot `, etc.) confirms the domain.
+                    # Bare-word ` at `: never cross into a Titlecase sentence starter (`Please`, `It`).
+                    # Allow advancing across up to 12 lowercase/uppercase intermediate subdomain
+                    # labels (`bob at a. b. c. d. example. org`, `bob at dept. campus. ac. uk`),
+                    # committing `best_end` on a common TLD, an explicit obfuscated dot, or a
+                    # 4+ letter alpha gTLD (`bob at example. church`) outside English prose starters.
                     if (
-                        len(next_lbl) >= 4
+                        len(next_lbl) >= 2
                         and next_lbl[0].isupper()
                         and next_lbl[1:].islower()
                     ):
                         break
-                    if not domain_saw_explicit_obf_dot and next_lbl.lower() not in _WORD_AT_COMMON_TLDS:
-                        if (next_lbl.islower() or next_lbl.isupper()) and word_at_plain_dot_pending < 3:
+                    lbl_low = next_lbl.lower()
+                    is_uncommon_gtld = (
+                        len(next_lbl) >= 4
+                        and next_lbl.isascii()
+                        and next_lbl.isalpha()
+                        and (next_lbl.islower() or next_lbl.isupper())
+                        and lbl_low not in _PROSE_SENTENCE_STARTERS
+                    )
+                    if (
+                        not domain_saw_explicit_obf_dot
+                        and lbl_low not in _WORD_AT_COMMON_TLDS
+                        and not is_uncommon_gtld
+                    ):
+                        if (next_lbl.islower() or next_lbl.isupper()) and word_at_plain_dot_pending < 12:
                             word_at_plain_dot_pending += 1
                             commit_this_label = False
                         else:
@@ -1669,37 +1719,42 @@ def _scan_obf_email_anchors(
 
 
 def _scan_obfuscated_email_spans(text: str) -> list[tuple[int, int]]:
-    """2-stage O(N) anchor-driven linear scanner for obfuscated emails."""
+    """2-stage O(N) anchor-driven linear scanner for obfuscated emails.
+
+    Applies 1-to-1 Cyrillic/Greek confusable Latin folding before scanning so
+    homoglyph-spoofed domains (e.g. `ex\\u0430mple`) are caught at exact indices.
+    """
     if not text:
         return []
+    scan_text = text if text.isascii() else text.translate(_CONFUSABLE_LATIN_TRANS)
 
     explicit_anchors: list[tuple[int, int]] = []
-    for m in _OBF_AT_EXPLICIT_ANCHOR_RE.finditer(text):
+    for m in _OBF_AT_EXPLICIT_ANCHOR_RE.finditer(scan_text):
         ms, me = m.start(), m.end()
         if explicit_anchors:
             prev_s, prev_e = explicit_anchors[-1]
-            gap = text[prev_e:ms]
+            gap = scan_text[prev_e:ms]
             if len(gap) <= 4 and (not gap or gap.isspace()):
                 explicit_anchors[-1] = (prev_s, me)
                 continue
         explicit_anchors.append((ms, me))
 
     pass1_spans = _scan_obf_email_anchors(
-        text, explicit_anchors, is_explicit_at=True
+        scan_text, explicit_anchors, is_explicit_at=True
     )
 
     word_anchors: list[tuple[int, int]] = []
-    if "at" in text.lower():
-        for m in _OBF_AT_WORD_ANCHOR_RE.finditer(text):
+    if "at" in scan_text.lower():
+        for m in _OBF_AT_WORD_ANCHOR_RE.finditer(scan_text):
             ms, me = m.start(), m.end()
-            if _consume_obf_dot_left(text, ms, max(0, ms - 24)) is not None:
+            if _consume_obf_dot_left(scan_text, ms, max(0, ms - 24)) is not None:
                 continue
             word_anchors.append((ms, me))
 
     if not word_anchors:
         return pass1_spans
     pass2_spans = _scan_obf_email_anchors(
-        text, word_anchors, is_explicit_at=False, blocked_spans=pass1_spans
+        scan_text, word_anchors, is_explicit_at=False, blocked_spans=pass1_spans
     )
     if not pass2_spans:
         return pass1_spans
@@ -2703,6 +2758,15 @@ class RequesterIdentity:
         object.__setattr__(self, "_wrapper_handle_set", frozenset(wrapper_set))
         object.__setattr__(self, "_encoded_handles", frozenset(encoded_set))
         object.__setattr__(self, "_has_phones", any(r.startswith("phone:") for r in self.canonical_refs))
+        object.__setattr__(
+            self,
+            "_withhold_handles_cf",
+            frozenset(
+                r[len("handle:"):].lstrip("@").casefold()
+                for r in self.canonical_refs
+                if r.startswith("handle:") and r[len("handle:"):].lstrip("@")
+            ),
+        )
 
     @classmethod
     def from_values(
@@ -2771,6 +2835,33 @@ class RequesterIdentity:
                 h = _try_canonical_identity(candidate, kind="handle")
                 if h is not None and h in self.canonical_refs:
                     return True
+        return False
+
+    def matches_for_withholding(self, candidate: Any) -> bool:
+        """Fail-closed identity matcher for W6-3 elevated-card withholding (DENY).
+
+        Unlike `matches()` (which is strictly exact on handle case and rejects
+        invisible spoof chars before GRANTING access), withholding strips Unicode
+        invisibles/soft-hyphens/combining marks, folds Unicode digits/dashes,
+        and matches handles case-insensitively with or without leading `@`.
+        """
+        if self.matches(candidate):
+            return True
+        if not isinstance(candidate, str) or not candidate:
+            return False
+        cleaned = _strip_invisible_spoof(candidate).strip()
+        if not cleaned:
+            return False
+        if self.matches(cleaned):
+            return True
+        # Handle case-fold and optional leading `@` equivalence
+        bare_cf = cleaned.lstrip("@").casefold()
+        if bare_cf and bare_cf in self._withhold_handles_cf:
+            return True
+        # Phone equivalence after digit/dash folding
+        folded_phone = _fold_unicode_digits(cleaned)
+        if self.matches(folded_phone, kind="phone"):
+            return True
         return False
 
     def primary_ref(self) -> str:
@@ -2952,7 +3043,8 @@ def _mask_own_encoded_handles_in_raw(text: str, requester: RequesterIdentity) ->
 def _may_contain_obfuscated_email(text: str) -> bool:
     if "@" in text or "%40" in text or "%2540" in text or "&#" in text:
         return True
-    return "at" in text.lower()
+    scan = text if text.isascii() else text.translate(_CONFUSABLE_LATIN_TRANS)
+    return "at" in scan.lower()
 
 
 def _own_obfuscated_email_spans(text: str, requester: RequesterIdentity) -> tuple[tuple[int, int], ...]:
@@ -3934,6 +4026,31 @@ def _safe_error_segment(key: Any, idx: int) -> str:
     return f".<key[{idx}]>"
 
 
+def _norm_id(val: Any) -> str | None:
+    """Canonicalize a UUID (`uuid.UUID`, hyphenated, hyphenless, `{braced}`,
+    `urn:uuid:`) to lowercase hyphenated form, or strip+lowercase non-UUID strings."""
+    if isinstance(val, uuid.UUID):
+        return str(val).lower()
+    if not isinstance(val, str):
+        return None
+    stripped = val.strip()
+    if not stripped:
+        return None
+    try:
+        return str(uuid.UUID(stripped)).lower()
+    except ValueError:
+        return stripped.lower()
+
+
+def _norm_key_name(key: str) -> str:
+    """Spoof-stripped, trimmed, lowercase key name for fail-closed schema checks."""
+    return _strip_invisible_spoof(key).strip().lower()
+
+
+def _is_non_finite_float(val: Any) -> bool:
+    return isinstance(val, float) and not math.isfinite(val)
+
+
 def _is_own_person_field_value(
     key_name: str | None,
     value: Any,
@@ -3944,19 +4061,23 @@ def _is_own_person_field_value(
         return False
     if requester.matches(value):
         return True
-    if key_name == "report_ref":
-        return value in own_report_ids or requester.matches(f"reporter-of:{value}")
+    key_low = key_name.strip().lower() if isinstance(key_name, str) else None
+    if key_low == "report_ref":
+        norm_v = _norm_id(value)
+        return (norm_v is not None and norm_v in own_report_ids) or requester.matches(f"reporter-of:{value}")
     return False
 
 
 def _validate_json_container(value: Any, *, start_depth: int, path: str) -> None:
-    """Iteratively validate that `value` contains only JSON-serializable types
-    and stays within `MAX_NESTING_DEPTH` (zero Python recursion)."""
+    """Iteratively validate that `value` contains only strict RFC 8259 JSON types
+    (rejecting non-finite floats NaN/Inf) and stays within `MAX_NESTING_DEPTH`."""
     stack: list[tuple[Any, int, str]] = [(value, start_depth, path)]
     while stack:
         node, cur_depth, cur_path = stack.pop()
         if cur_depth > MAX_NESTING_DEPTH:
             raise RedactionVerificationError(kinds=("nesting_depth_exceeded",), path=cur_path)
+        if _is_non_finite_float(node):
+            raise RedactionVerificationError(kinds=("non_finite_float",), path=cur_path)
         if node is None or isinstance(node, (bool, int, float, str)):
             continue
         if isinstance(node, (list, tuple)):
@@ -3992,14 +4113,18 @@ def _redact_value(
     if depth > MAX_NESTING_DEPTH:
         raise RedactionVerificationError(kinds=("nesting_depth_exceeded",), path=path)
 
+    key_low = _norm_key_name(key_name) if isinstance(key_name, str) else None
+
     # D3: Enforce `_PERSON_FIELD_KEYS` BEFORE scalar / dict branches so bool,
     # int, float, dict, list, tuple, and str are handled uniformly in lockstep
-    # with `verify_bundle_clean`.
-    if key_name in _PERSON_FIELD_KEYS:
+    # with `verify_bundle_clean` (including case-variant and spoofed key names).
+    if key_low in _PERSON_FIELD_KEYS:
         if value is None:
             return None
+        if _is_non_finite_float(value):
+            raise RedactionVerificationError(kinds=("non_finite_float",), path=path)
         if isinstance(value, str):
-            if _is_own_person_field_value(key_name, value, requester, own_report_ids):
+            if _is_own_person_field_value(key_low, value, requester, own_report_ids):
                 return value
             counts["third_party_fields_redacted"] += 1
             return REDACTION_MARKER
@@ -4014,9 +4139,11 @@ def _redact_value(
             out_list: list[Any] = []
             for idx, item in enumerate(value):
                 item_path = f"{path}[{idx}]"
+                if _is_non_finite_float(item):
+                    raise RedactionVerificationError(kinds=("non_finite_float",), path=item_path)
                 if item is None:
                     out_list.append(None)
-                elif _is_own_person_field_value(key_name, item, requester, own_report_ids):
+                elif _is_own_person_field_value(key_low, item, requester, own_report_ids):
                     out_list.append(item)
                 elif isinstance(item, (str, bool, int, float)):
                     counts["third_party_fields_redacted"] += 1
@@ -4031,6 +4158,9 @@ def _redact_value(
                     )
             return out_list
         raise RedactionVerificationError(kinds=("unsupported_value_type",), path=path)
+
+    if _is_non_finite_float(value):
+        raise RedactionVerificationError(kinds=("non_finite_float",), path=path)
 
     if value is None or isinstance(value, (bool, int, float)):
         return value
@@ -4077,9 +4207,10 @@ def _redact_value(
                     kinds=("unsupported_key_type",), path=f"{path}.<key[{idx}]>"
                 )
             norm_k = _strip_invisible_spoof(k)
-            if k == "_bitemporal_third_party" or norm_k == "_bitemporal_third_party":
+            norm_k_low = norm_k.strip().lower()
+            if norm_k_low == "_bitemporal_third_party":
                 continue
-            if k in _STRIP_LIST_KEYS or norm_k in _STRIP_LIST_KEYS:
+            if norm_k_low in _STRIP_LIST_KEYS:
                 if isinstance(v, (list, tuple)):
                     counts["third_party_recipients_stripped"] += sum(
                         1 for item in v if not requester.matches(item)
@@ -4103,9 +4234,10 @@ def _redact_value(
                 known_refs=() if is_fixed_key else known_refs,
                 counts=counts,
             )
-            if safe_k == "_bitemporal_third_party":
+            safe_k_low = _norm_key_name(safe_k)
+            if safe_k_low == "_bitemporal_third_party":
                 continue
-            if safe_k in _STRIP_LIST_KEYS:
+            if safe_k_low in _STRIP_LIST_KEYS:
                 if isinstance(v, (list, tuple)):
                     counts["third_party_recipients_stripped"] += sum(
                         1 for item in v if not requester.matches(item)
@@ -4114,7 +4246,11 @@ def _redact_value(
                     counts["third_party_fields_redacted"] += 1
                 continue
             seg = _safe_error_segment(safe_k, idx)
-            effective_key = safe_k if safe_k in _PERSON_FIELD_KEYS else k
+            effective_key = (
+                safe_k_low
+                if safe_k_low in _PERSON_FIELD_KEYS
+                else (norm_k_low if norm_k_low in _PERSON_FIELD_KEYS else k)
+            )
             out_dict[safe_k] = _redact_value(
                 v,
                 requester=requester,
@@ -4127,7 +4263,7 @@ def _redact_value(
                 in_free_payload=(
                     in_free_payload
                     or (k in _FREE_PAYLOAD_CONTAINER_KEYS)
-                    or (safe_k in _FREE_PAYLOAD_CONTAINER_KEYS)
+                    or (safe_k_low in _FREE_PAYLOAD_CONTAINER_KEYS)
                 ),
                 parent_key=key_name,
                 event_literal=event_literal,
@@ -4192,7 +4328,7 @@ def _is_verified_own_appeal_opened_event(
         return False
     anchored_own = (
         actor_ref.startswith("reporter-of:")
-        and actor_ref[len("reporter-of:"):] in own_report_ids
+        and _norm_id(actor_ref[len("reporter-of:"):]) in own_report_ids
         and not is_uncovered
     )
     if anchored_own:
@@ -4215,8 +4351,8 @@ def _is_verified_own_appeal(
     opened_by = appeal_row.get("opened_by")
     if not isinstance(opened_by, str) or not requester.matches(opened_by):
         return False
-    aid = appeal_row.get("appeal_id")
-    if isinstance(aid, str) and aid in unverified_appeal_ids:
+    aid = _norm_id(appeal_row.get("appeal_id"))
+    if aid is not None and aid in unverified_appeal_ids:
         return False
     via = appeal_row.get("via")
     if via == "self_asserted":
@@ -4235,7 +4371,7 @@ def _is_verified_own_appeal(
     if require_explicit_verification:
         anchored_own = (
             opened_by.startswith("reporter-of:")
-            and opened_by[len("reporter-of:"):] in own_report_ids
+            and _norm_id(opened_by[len("reporter-of:"):]) in own_report_ids
             and not is_uncovered
         )
         if not anchored_own and not (tier in VERIFIED_REPORT_TIERS and via != "self_asserted"):
@@ -4244,11 +4380,8 @@ def _is_verified_own_appeal(
 
 
 def _norm_card_id(cid: Any) -> str | None:
-    """Case-insensitive canonical string key for `card_id` comparisons (UUIDs)."""
-    if not isinstance(cid, str):
-        return None
-    stripped = cid.strip()
-    return stripped.lower() if stripped else None
+    """Canonical UUID/lowercase string key for `card_id` comparisons."""
+    return _norm_id(cid)
 
 
 def _withheld_elevated_card_ids(raw_bundle: dict, requester: RequesterIdentity) -> set[str]:
@@ -4256,8 +4389,13 @@ def _withheld_elevated_card_ids(raw_bundle: dict, requester: RequesterIdentity) 
     implicated_by_card: dict[str, set[str]] = {}
 
     def _add_implicated(cid: Any, refs: Any) -> None:
-        norm_cid = _norm_card_id(cid)
+        norm_cid = _norm_id(cid)
         if norm_cid is None:
+            return
+        if isinstance(refs, str):
+            if has_visible_character(refs):
+                elevated_cards.add(norm_cid)
+                implicated_by_card.setdefault(norm_cid, set()).add(refs.strip())
             return
         if isinstance(refs, (list, tuple, set)):
             clean_refs = [r.strip() for r in refs if isinstance(r, str) and has_visible_character(r)]
@@ -4265,41 +4403,47 @@ def _withheld_elevated_card_ids(raw_bundle: dict, requester: RequesterIdentity) 
                 elevated_cards.add(norm_cid)
                 implicated_by_card.setdefault(norm_cid, set()).update(clean_refs)
 
+    def _ci_values(mapping: dict, target_keys: tuple[str, ...]) -> list[Any]:
+        out_vals: list[Any] = []
+        for k, v in mapping.items():
+            if isinstance(k, str) and _norm_key_name(k) in target_keys:
+                out_vals.append(v)
+        return out_vals
+
     for card in raw_bundle.get("cards", ()):
         if not isinstance(card, dict):
             continue
-        norm_cid = _norm_card_id(card.get("card_id"))
+        norm_cid = _norm_id(card.get("card_id"))
         if norm_cid is not None:
             if card.get("shield_level") == "elevated" or card.get("elevated") is True:
                 elevated_cards.add(norm_cid)
-            _add_implicated(norm_cid, card.get("implicated_refs"))
-            _add_implicated(norm_cid, card.get("implicated_scope"))
+            for refs in _ci_values(card, ("implicated_refs", "implicated_scope")):
+                _add_implicated(norm_cid, refs)
 
     for report in raw_bundle.get("reports", ()):
         if not isinstance(report, dict):
             continue
-        norm_cid = _norm_card_id(report.get("card_id"))
+        norm_cid = _norm_id(report.get("card_id"))
         if norm_cid is not None:
-            if report.get("shield_level") == "elevated":
+            if report.get("shield_level") == "elevated" or report.get("elevated") is True:
                 elevated_cards.add(norm_cid)
-            _add_implicated(norm_cid, report.get("implicated_refs"))
+            for refs in _ci_values(report, ("implicated_refs", "implicated_scope")):
+                _add_implicated(norm_cid, refs)
 
     for event in raw_bundle.get("timeline", ()):
         if not isinstance(event, dict):
             continue
-        norm_cid = _norm_card_id(event.get("card_id"))
+        norm_cid = _norm_id(event.get("card_id"))
         payload = event.get("payload")
         if norm_cid is not None and isinstance(payload, dict):
-            for key in ("implicated_scope", "implicated_refs"):
-                refs = payload.get(key)
-                if isinstance(refs, (list, tuple)) and refs:
-                    elevated_cards.add(norm_cid)
+            for refs in _ci_values(payload, ("implicated_refs", "implicated_scope")):
+                if refs:
                     _add_implicated(norm_cid, refs)
 
     return {
         cid
         for cid, refs in implicated_by_card.items()
-        if cid in elevated_cards and any(requester.matches(r) for r in refs)
+        if cid in elevated_cards and any(requester.matches_for_withholding(r) for r in refs)
     }
 
 
@@ -4316,11 +4460,11 @@ def _collect_own_report_ids(
             report, requester, require_explicit_tier=require_explicit_tier
         ):
             continue
-        norm_cid = _norm_card_id(report.get("card_id"))
+        norm_cid = _norm_id(report.get("card_id"))
         if norm_cid is not None and norm_cid in withheld_cards:
             continue
-        rid = report.get("report_id")
-        if isinstance(rid, str) and rid:
+        rid = _norm_id(report.get("report_id"))
+        if rid is not None:
             out.add(rid)
     return out
 
@@ -4356,10 +4500,15 @@ def _harvest_third_party_refs(
     discovered: set[str] = set()
 
     def _maybe_add(val: Any) -> None:
+        if isinstance(val, uuid.UUID):
+            val = str(val)
         if isinstance(val, str) and has_visible_character(val) and not requester.matches(val):
             trimmed = val.strip()
-            if trimmed.casefold() != "anonymous" and trimmed not in own_report_ids:
+            norm_t = _norm_id(trimmed)
+            if trimmed.casefold() != "anonymous" and (norm_t is None or norm_t not in own_report_ids):
                 discovered.add(trimmed)
+                if norm_t is not None and norm_t != trimmed:
+                    discovered.add(norm_t)
 
     def _harvest_mapping(root: Any) -> None:
         stack: list[tuple[Any, int]] = [(root, 0)]
@@ -4369,13 +4518,8 @@ def _harvest_third_party_refs(
                 continue
             if isinstance(obj, dict):
                 for k, v in obj.items():
-                    norm_k = _strip_invisible_spoof(k) if isinstance(k, str) else ""
-                    if (
-                        k in _STRIP_LIST_KEYS
-                        or k in _PERSON_FIELD_KEYS
-                        or norm_k in _STRIP_LIST_KEYS
-                        or norm_k in _PERSON_FIELD_KEYS
-                    ):
+                    norm_k_low = _norm_key_name(k) if isinstance(k, str) else ""
+                    if norm_k_low in _STRIP_LIST_KEYS or norm_k_low in _PERSON_FIELD_KEYS:
                         if isinstance(v, (list, tuple)):
                             for item in v:
                                 _maybe_add(item)
@@ -4393,9 +4537,10 @@ def _harvest_third_party_refs(
             if not _is_verified_own_report(report, requester):
                 _maybe_add(report.get("reporter_ref"))
                 rid = report.get("report_id")
-                if isinstance(rid, str) and rid and rid not in own_report_ids:
+                norm_rid = _norm_id(rid)
+                if norm_rid is not None and norm_rid not in own_report_ids:
                     _maybe_add(rid)
-                    _maybe_add(f"reporter-of:{rid}")
+                    _maybe_add(f"reporter-of:{norm_rid}")
     for section in ("notices", "deliveries"):
         for item in raw_bundle.get(section, ()):
             if isinstance(item, dict):
@@ -4405,29 +4550,33 @@ def _harvest_third_party_refs(
                     item.get("recipient_ref")
                 ):
                     did = item.get("delivery_id")
-                    if isinstance(did, str) and did and did not in own_delivery_ids:
+                    norm_did = _norm_id(did)
+                    if norm_did is not None and norm_did not in own_delivery_ids:
                         _maybe_add(did)
                 _harvest_mapping(item)
     for app_row in raw_bundle.get("appeals", ()):
         if isinstance(app_row, dict):
             _maybe_add(app_row.get("opened_by"))
             aid = app_row.get("appeal_id")
-            if isinstance(aid, str) and aid and aid not in own_appeal_ids:
+            norm_aid = _norm_id(aid)
+            if norm_aid is not None and norm_aid not in own_appeal_ids:
                 _maybe_add(aid)
     for rr_task in raw_bundle.get("restore_reach_tasks", ()):
         if isinstance(rr_task, dict):
             tid = rr_task.get("task_id")
+            norm_tid = _norm_id(tid)
             mref = rr_task.get("member_ref")
             if not requester.matches(mref):
                 _maybe_add(mref)
-                if isinstance(tid, str) and tid and tid not in own_task_ids:
+                if norm_tid is not None and norm_tid not in own_task_ids:
                     _maybe_add(tid)
     for ask_row in raw_bundle.get("ride_back_asks", ()):
         if isinstance(ask_row, dict):
             ask_id = ask_row.get("ask_id")
-            rep_id = ask_row.get("report_id")
-            if rep_id not in own_report_ids:
-                if isinstance(ask_id, str) and ask_id and ask_id not in own_ask_ids:
+            norm_ask = _norm_id(ask_id)
+            norm_rep = _norm_id(ask_row.get("report_id"))
+            if norm_rep not in own_report_ids:
+                if norm_ask is not None and norm_ask not in own_ask_ids:
                     _maybe_add(ask_id)
     for pid in third_party_page_ids:
         _maybe_add(pid)
@@ -4440,30 +4589,35 @@ def _harvest_third_party_refs(
             _maybe_add(event.get("actor_ref"))
             if literal == "appeal.opened" and isinstance(payload, dict):
                 aid = payload.get("appeal_id")
-                if isinstance(aid, str) and aid and aid not in own_appeal_ids:
+                norm_aid = _norm_id(aid)
+                if norm_aid is not None and norm_aid not in own_appeal_ids:
                     _maybe_add(aid)
         if isinstance(literal, str) and literal.startswith("restore_reach."):
             if isinstance(payload, dict) and not requester.matches(payload.get("member_ref")):
                 _maybe_add(payload.get("member_ref"))
                 tid = payload.get("task_id")
-                if isinstance(tid, str) and tid and tid not in own_task_ids:
+                norm_tid = _norm_id(tid)
+                if norm_tid is not None and norm_tid not in own_task_ids:
                     _maybe_add(tid)
         if literal in _VERIFICATION_ASK_LITERALS and isinstance(payload, dict):
             ask_id = payload.get("ask_id")
-            if isinstance(ask_id, str) and ask_id and ask_id not in own_ask_ids:
+            norm_ask = _norm_id(ask_id)
+            if norm_ask is not None and norm_ask not in own_ask_ids:
                 _maybe_add(ask_id)
         if literal == "redirect.deflection_sealed" and isinstance(payload, dict):
             rref = payload.get("report_ref")
-            if isinstance(rref, str) and rref and rref not in own_report_ids:
+            norm_rref = _norm_id(rref)
+            if norm_rref is not None and norm_rref not in own_report_ids:
                 _maybe_add(rref)
         if isinstance(literal, str) and literal.startswith("page.") and isinstance(payload, dict):
             sk = payload.get("subject_kind")
             sid = payload.get("subject_id")
             pid = payload.get("page_id")
-            if sk == "restore_reach_high_need" and sid not in own_task_ids:
+            norm_sid = _norm_id(sid)
+            if sk == "restore_reach_high_need" and norm_sid not in own_task_ids:
                 _maybe_add(sid)
                 _maybe_add(pid)
-            elif sk == "appeal_unanswered" and sid not in own_appeal_ids:
+            elif sk == "appeal_unanswered" and norm_sid not in own_appeal_ids:
                 _maybe_add(sid)
                 _maybe_add(pid)
         _harvest_mapping(payload)
@@ -4767,15 +4921,15 @@ def _is_admitted_page_subject(
     third_party_entity_ids: set[str] | frozenset[str] = frozenset(),
 ) -> bool:
     sk = payload.get("subject_kind")
-    sid = payload.get("subject_id")
+    sid = _norm_id(payload.get("subject_id"))
     if sk == "restore_reach_high_need" or payload.get("class") == "high_need_unreached":
-        return isinstance(sid, str) and sid in own_task_ids
+        return sid is not None and sid in own_task_ids
     if sk == "appeal_unanswered":
-        return isinstance(sid, str) and sid in own_appeal_ids
+        return sid is not None and sid in own_appeal_ids
     if sk in _CARD_LEVEL_PAGE_SUBJECT_KINDS:
-        if isinstance(sid, str) and sid in third_party_entity_ids:
+        if sid is not None and sid in third_party_entity_ids:
             return False
-        if "report_ref" in payload and payload.get("report_ref") not in own_report_ids:
+        if "report_ref" in payload and _norm_id(payload.get("report_ref")) not in own_report_ids:
             return False
         return True
     return False
@@ -4817,8 +4971,8 @@ def _is_third_party_timeline_event(
     if literal in _APPEAL_LIFECYCLE_LITERALS:
         if not isinstance(payload, dict):
             return True
-        aid = payload.get("appeal_id")
-        return not (isinstance(aid, str) and aid in own_appeal_ids)
+        aid = _norm_id(payload.get("appeal_id"))
+        return not (aid is not None and aid in own_appeal_ids)
 
     if isinstance(literal, str) and literal.startswith("restore_reach."):
         if not isinstance(payload, dict):
@@ -4828,8 +4982,8 @@ def _is_third_party_timeline_event(
     if isinstance(literal, str) and literal.startswith("delivery."):
         if not isinstance(payload, dict):
             return True
-        did = payload.get("delivery_id")
-        if isinstance(did, str) and did:
+        did = _norm_id(payload.get("delivery_id"))
+        if did is not None:
             if did in third_party_delivery_ids:
                 return True
             if did in own_delivery_ids:
@@ -4853,33 +5007,33 @@ def _is_third_party_timeline_event(
     if literal in _REPORT_SCOPED_LITERALS:
         if not isinstance(payload, dict):
             return True
-        rref = payload.get("report_ref")
-        rid = payload.get("report_id")
+        rref = _norm_id(payload.get("report_ref"))
+        rid = _norm_id(payload.get("report_id"))
         return not (
-            (isinstance(rref, str) and rref in own_report_ids)
-            or (isinstance(rid, str) and rid in own_report_ids)
+            (rref is not None and rref in own_report_ids)
+            or (rid is not None and rid in own_report_ids)
         )
 
     if literal == "report.stale_escalated":
         if not isinstance(payload, dict):
             return True
         if payload.get("kind") == "appeal_unanswered" or "appeal_id" in payload:
-            aid = payload.get("appeal_id")
-            return not (isinstance(aid, str) and aid in own_appeal_ids)
+            aid = _norm_id(payload.get("appeal_id"))
+            return not (aid is not None and aid in own_appeal_ids)
         if "report_id" in payload or "report_ref" in payload:
-            rref = payload.get("report_ref")
-            rid = payload.get("report_id")
+            rref = _norm_id(payload.get("report_ref"))
+            rid = _norm_id(payload.get("report_id"))
             return not (
-                (isinstance(rref, str) and rref in own_report_ids)
-                or (isinstance(rid, str) and rid in own_report_ids)
+                (rref is not None and rref in own_report_ids)
+                or (rid is not None and rid in own_report_ids)
             )
         return False
 
     if isinstance(literal, str) and literal.startswith("page."):
         if not isinstance(payload, dict):
             return True
-        pid = payload.get("page_id")
-        if isinstance(pid, str) and pid in third_party_page_ids:
+        pid = _norm_id(payload.get("page_id"))
+        if pid is not None and pid in third_party_page_ids:
             return True
         sk = payload.get("subject_kind")
         if sk is not None or payload.get("class") == "high_need_unreached":
@@ -4890,18 +5044,18 @@ def _is_third_party_timeline_event(
                 own_task_ids=own_task_ids,
                 third_party_entity_ids=third_party_entity_ids,
             )
-        return not (isinstance(pid, str) and pid in own_page_ids and pid not in third_party_page_ids)
+        return not (pid is not None and pid in own_page_ids and pid not in third_party_page_ids)
 
     if literal in _VERIFICATION_ASK_LITERALS:
         if not isinstance(payload, dict):
             return True
-        ask_id = payload.get("ask_id")
-        rid = payload.get("report_id")
-        rref = payload.get("report_ref")
+        ask_id = _norm_id(payload.get("ask_id"))
+        rid = _norm_id(payload.get("report_id"))
+        rref = _norm_id(payload.get("report_ref"))
         return not (
-            (isinstance(ask_id, str) and ask_id in own_ask_ids)
-            or (isinstance(rid, str) and rid in own_report_ids)
-            or (isinstance(rref, str) and rref in own_report_ids)
+            (ask_id is not None and ask_id in own_ask_ids)
+            or (rid is not None and rid in own_report_ids)
+            or (rref is not None and rref in own_report_ids)
         )
 
     if literal in _SAFE_CARD_LEVEL_LITERALS or literal in SPLIT_ACT_LITERALS:
@@ -4957,8 +5111,8 @@ def verify_bundle_clean(
                 raise RedactionVerificationError(
                     kinds=("third_party_recipient",), path=f"$.{section}[{idx}]"
                 )
-            did = item.get("delivery_id")
-            if isinstance(did, str) and did:
+            did = _norm_id(item.get("delivery_id"))
+            if did is not None:
                 own_delivery_ids.add(did)
 
     unverified_appeal_ids: set[str] = set()
@@ -4972,8 +5126,10 @@ def verify_bundle_clean(
             )
         ):
             payload = event.get("payload")
-            if isinstance(payload, dict) and isinstance(payload.get("appeal_id"), str):
-                unverified_appeal_ids.add(payload["appeal_id"])
+            if isinstance(payload, dict):
+                aid_u = _norm_id(payload.get("appeal_id"))
+                if aid_u is not None:
+                    unverified_appeal_ids.add(aid_u)
 
     own_appeal_ids: set[str] = set()
     for idx, appeal_row in enumerate(bundle.get("appeals", ())):
@@ -4990,15 +5146,15 @@ def verify_bundle_clean(
             raise RedactionVerificationError(
                 kinds=("unverified_appeal",), path=f"$.appeals[{idx}]"
             )
-        aid = appeal_row.get("appeal_id")
-        if isinstance(aid, str) and aid:
+        aid = _norm_id(appeal_row.get("appeal_id"))
+        if aid is not None:
             own_appeal_ids.add(aid)
 
-    effective_own_task_ids: set[str] = {t for t in own_task_ids if isinstance(t, str) and t}
-    effective_own_ask_ids: set[str] = {a for a in own_ask_ids if isinstance(a, str) and a}
-    effective_own_page_ids: set[str] = {p for p in own_page_ids if isinstance(p, str) and p}
-    effective_tp_page_ids: set[str] = {p for p in third_party_page_ids if isinstance(p, str) and p}
-    effective_tp_delivery_ids: set[str] = {d for d in third_party_delivery_ids if isinstance(d, str) and d}
+    effective_own_task_ids: set[str] = {nid for t in own_task_ids if (nid := _norm_id(t)) is not None}
+    effective_own_ask_ids: set[str] = {nid for a in own_ask_ids if (nid := _norm_id(a)) is not None}
+    effective_own_page_ids: set[str] = {nid for p in own_page_ids if (nid := _norm_id(p)) is not None}
+    effective_tp_page_ids: set[str] = {nid for p in third_party_page_ids if (nid := _norm_id(p)) is not None}
+    effective_tp_delivery_ids: set[str] = {nid for d in third_party_delivery_ids if (nid := _norm_id(d)) is not None}
     for event in bundle.get("timeline", ()):
         if not isinstance(event, dict) or event.get("third_party_event_redacted") is True:
             continue
@@ -5007,15 +5163,20 @@ def verify_bundle_clean(
         if lit == "appeal.opened" and _is_verified_own_appeal_opened_event(
             event, effective_requester, own_report_ids=own_report_ids
         ):
-            if isinstance(payload, dict) and isinstance(payload.get("appeal_id"), str):
-                own_appeal_ids.add(payload["appeal_id"])
+            if isinstance(payload, dict):
+                aid_ev = _norm_id(payload.get("appeal_id"))
+                if aid_ev is not None:
+                    own_appeal_ids.add(aid_ev)
         elif isinstance(lit, str) and lit.startswith("restore_reach.") and isinstance(payload, dict):
-            if effective_requester.matches(payload.get("member_ref")) and isinstance(payload.get("task_id"), str):
-                effective_own_task_ids.add(payload["task_id"])
+            if effective_requester.matches(payload.get("member_ref")):
+                tid_ev = _norm_id(payload.get("task_id"))
+                if tid_ev is not None:
+                    effective_own_task_ids.add(tid_ev)
         elif lit in ("verification.confirmed", "verification.negative") and _is_member_authored_event(event):
             if effective_requester.matches(event.get("actor_ref")) and isinstance(payload, dict):
-                if isinstance(payload.get("ask_id"), str):
-                    effective_own_ask_ids.add(payload["ask_id"])
+                ask_ev = _norm_id(payload.get("ask_id"))
+                if ask_ev is not None:
+                    effective_own_ask_ids.add(ask_ev)
 
     for event in bundle.get("timeline", ()):
         if not isinstance(event, dict) or event.get("third_party_event_redacted") is True:
@@ -5023,8 +5184,8 @@ def verify_bundle_clean(
         lit = event.get("literal")
         payload = event.get("payload")
         if isinstance(lit, str) and lit.startswith("page.") and isinstance(payload, dict):
-            pid = payload.get("page_id")
-            if isinstance(pid, str) and pid and (
+            pid = _norm_id(payload.get("page_id"))
+            if pid is not None and (
                 payload.get("subject_kind") is not None or payload.get("class") == "high_need_unreached"
             ):
                 if _is_admitted_page_subject(
@@ -5105,7 +5266,9 @@ def verify_bundle_clean(
                 if "reached_at_end" in ev_payload:
                     reached = ev_payload["reached_at_end"]
                     if not isinstance(reached, list) or any(
-                        not isinstance(did, str) or did not in own_delivery_ids
+                        not isinstance(did, str)
+                        or (nd := _norm_id(did)) is None
+                        or nd not in own_delivery_ids
                         for did in reached
                     ):
                         raise RedactionVerificationError(
@@ -5121,7 +5284,11 @@ def verify_bundle_clean(
                     if (
                         aid_val is not None
                         and aid_val != REDACTION_MARKER
-                        and (not isinstance(aid_val, str) or aid_val not in effective_own_ask_ids)
+                        and (
+                            not isinstance(aid_val, str)
+                            or (na := _norm_id(aid_val)) is None
+                            or na not in effective_own_ask_ids
+                        )
                     ):
                         raise RedactionVerificationError(
                             kinds=("third_party_ask_id",),
@@ -5152,7 +5319,11 @@ def verify_bundle_clean(
     ) -> None:
         if depth > MAX_NESTING_DEPTH:
             raise RedactionVerificationError(kinds=("nesting_depth_exceeded",), path=path)
-        if node is None or isinstance(node, (bool, int, float)):
+        if node is None or isinstance(node, (bool, int)):
+            return
+        if isinstance(node, float):
+            if _is_non_finite_float(node):
+                raise RedactionVerificationError(kinds=("non_finite_float",), path=path)
             return
         if isinstance(node, str):
             found = _detect_surviving_third_party_kinds(
@@ -5182,12 +5353,12 @@ def verify_bundle_clean(
                         kinds=("unsupported_key_type",), path=f"{path}.<key[{idx}]>"
                     )
                 seg = _safe_error_segment(k, idx)
-                norm_k = _strip_invisible_spoof(k)
+                norm_k_low = _norm_key_name(k)
                 if (
                     k in _STRIP_LIST_KEYS
                     or k == "_bitemporal_third_party"
-                    or norm_k in _STRIP_LIST_KEYS
-                    or norm_k == "_bitemporal_third_party"
+                    or norm_k_low in _STRIP_LIST_KEYS
+                    or norm_k_low == "_bitemporal_third_party"
                 ):
                     raise RedactionVerificationError(
                         kinds=("forbidden_recipient_or_scope_key",),
@@ -5211,10 +5382,15 @@ def verify_bundle_clean(
                         v == REDACTION_MARKER or effective_requester.matches(v)
                     ):
                         continue
-                if k in _PERSON_FIELD_KEYS or norm_k in _PERSON_FIELD_KEYS:
-                    eff_k = k if k in _PERSON_FIELD_KEYS else norm_k
+                if k in _PERSON_FIELD_KEYS or norm_k_low in _PERSON_FIELD_KEYS:
+                    eff_k = k if k in _PERSON_FIELD_KEYS else norm_k_low
                     if v is None:
                         continue
+                    if _is_non_finite_float(v):
+                        raise RedactionVerificationError(
+                            kinds=("non_finite_float",),
+                            path=f"{path}{seg}",
+                        )
                     if isinstance(v, str):
                         if v != REDACTION_MARKER and not _is_own_person_field_value(
                             eff_k, v, effective_requester, own_report_ids
@@ -5228,6 +5404,11 @@ def verify_bundle_clean(
                         for item_idx, item in enumerate(v):
                             if item is None or item == REDACTION_MARKER:
                                 continue
+                            if _is_non_finite_float(item):
+                                raise RedactionVerificationError(
+                                    kinds=("non_finite_float",),
+                                    path=f"{path}{seg}[{item_idx}]",
+                                )
                             if not _is_own_person_field_value(
                                 eff_k, item, effective_requester, own_report_ids
                             ):
@@ -5299,18 +5480,18 @@ def redact_subject_access_bundle(
         for item in raw_bundle.get(section, ()):
             if not isinstance(item, dict):
                 continue
-            did = item.get("delivery_id")
+            did = _norm_id(item.get("delivery_id"))
             if _norm_card_id(item.get("card_id")) in withheld_cards:
-                if isinstance(did, str) and did:
+                if did is not None:
                     third_party_delivery_ids.add(did)
                 continue
             if item.get("_bitemporal_third_party") is not True and effective_requester.matches(
                 item.get("recipient_ref")
             ):
-                if isinstance(did, str) and did:
+                if did is not None:
                     own_delivery_ids.add(did)
             else:
-                if isinstance(did, str) and did:
+                if did is not None:
                     third_party_delivery_ids.add(did)
     third_party_delivery_ids -= own_delivery_ids
 
@@ -5323,8 +5504,10 @@ def redact_subject_access_bundle(
                 event, effective_requester, own_report_ids=own_report_ids
             ):
                 payload = event.get("payload")
-                if isinstance(payload, dict) and isinstance(payload.get("appeal_id"), str):
-                    unverified_appeal_ids.add(payload["appeal_id"])
+                if isinstance(payload, dict):
+                    aid_u = _norm_id(payload.get("appeal_id"))
+                    if aid_u is not None:
+                        unverified_appeal_ids.add(aid_u)
 
     own_appeal_ids: set[str] = set()
     for app_row in raw_bundle.get("appeals", ()):
@@ -5336,8 +5519,8 @@ def redact_subject_access_bundle(
             own_report_ids=own_report_ids,
             unverified_appeal_ids=unverified_appeal_ids,
         ):
-            aid = app_row.get("appeal_id")
-            if isinstance(aid, str) and aid:
+            aid = _norm_id(app_row.get("appeal_id"))
+            if aid is not None:
                 own_appeal_ids.add(aid)
     for event in raw_bundle.get("timeline", ()):
         if not isinstance(event, dict) or _norm_card_id(event.get("card_id")) in withheld_cards:
@@ -5346,16 +5529,18 @@ def redact_subject_access_bundle(
             event, effective_requester, own_report_ids=own_report_ids
         ):
             payload = event.get("payload")
-            if isinstance(payload, dict) and isinstance(payload.get("appeal_id"), str):
-                own_appeal_ids.add(payload["appeal_id"])
+            if isinstance(payload, dict):
+                aid_ev = _norm_id(payload.get("appeal_id"))
+                if aid_ev is not None:
+                    own_appeal_ids.add(aid_ev)
 
     own_task_ids: set[str] = set()
     third_party_entity_ids: set[str] = set()
     for rr_task in raw_bundle.get("restore_reach_tasks", ()):
         if not isinstance(rr_task, dict):
             continue
-        tid = rr_task.get("task_id")
-        if isinstance(tid, str) and tid:
+        tid = _norm_id(rr_task.get("task_id"))
+        if tid is not None:
             if _norm_card_id(rr_task.get("card_id")) in withheld_cards:
                 third_party_entity_ids.add(tid)
             elif effective_requester.matches(rr_task.get("member_ref")):
@@ -5368,8 +5553,8 @@ def redact_subject_access_bundle(
         lit = event.get("literal")
         payload = event.get("payload")
         if isinstance(lit, str) and lit.startswith("restore_reach.") and isinstance(payload, dict):
-            tid = payload.get("task_id")
-            if isinstance(tid, str) and tid:
+            tid = _norm_id(payload.get("task_id"))
+            if tid is not None:
                 if effective_requester.matches(payload.get("member_ref")):
                     own_task_ids.add(tid)
                 else:
@@ -5379,9 +5564,10 @@ def redact_subject_access_bundle(
     for ask_row in raw_bundle.get("ride_back_asks", ()):
         if not isinstance(ask_row, dict) or _norm_card_id(ask_row.get("card_id")) in withheld_cards:
             continue
-        ask_id = ask_row.get("ask_id")
-        if isinstance(ask_id, str) and ask_id:
-            if ask_row.get("report_id") in own_report_ids:
+        ask_id = _norm_id(ask_row.get("ask_id"))
+        if ask_id is not None:
+            ask_rid = _norm_id(ask_row.get("report_id"))
+            if ask_rid is not None and ask_rid in own_report_ids:
                 own_ask_ids.add(ask_id)
             else:
                 third_party_entity_ids.add(ask_id)
@@ -5392,8 +5578,8 @@ def redact_subject_access_bundle(
         payload = event.get("payload")
         if lit in ("verification.confirmed", "verification.negative") and _is_member_authored_event(event):
             if effective_requester.matches(event.get("actor_ref")) and isinstance(payload, dict):
-                ask_id = payload.get("ask_id")
-                if isinstance(ask_id, str) and ask_id:
+                ask_id = _norm_id(payload.get("ask_id"))
+                if ask_id is not None:
                     own_ask_ids.add(ask_id)
 
     own_page_ids: set[str] = set()
@@ -5401,8 +5587,11 @@ def redact_subject_access_bundle(
     for page_row in raw_bundle.get("pages", ()):
         if not isinstance(page_row, dict):
             continue
-        pid = page_row.get("page_id")
-        if not isinstance(pid, str) or not pid:
+        pid = _norm_id(page_row.get("page_id"))
+        if pid is None:
+            continue
+        if _norm_card_id(page_row.get("card_id")) in withheld_cards:
+            third_party_page_ids.add(pid)
             continue
         if _is_admitted_page_subject(
             page_row,
@@ -5415,13 +5604,13 @@ def redact_subject_access_bundle(
         else:
             third_party_page_ids.add(pid)
     for event in raw_bundle.get("timeline", ()):
-        if not isinstance(event, dict):
+        if not isinstance(event, dict) or _norm_card_id(event.get("card_id")) in withheld_cards:
             continue
         lit = event.get("literal")
         payload = event.get("payload")
         if isinstance(lit, str) and lit.startswith("page.") and isinstance(payload, dict):
-            pid = payload.get("page_id")
-            if isinstance(pid, str) and pid and (
+            pid = _norm_id(payload.get("page_id"))
+            if pid is not None and (
                 payload.get("subject_kind") is not None or payload.get("class") == "high_need_unreached"
             ):
                 if _is_admitted_page_subject(
@@ -5588,18 +5777,76 @@ def redact_subject_access_bundle(
             third_party_entity_ids=third_party_entity_ids,
         ):
             counts["third_party_timeline_events_redacted"] += 1
+            raw_lit = event.get("literal")
+            if isinstance(raw_lit, str) and raw_lit in _ALL_KNOWN_EVENT_LITERALS:
+                safe_lit: Any = _redact_text(
+                    raw_lit,
+                    requester=effective_requester,
+                    known_refs=(),
+                    counts=counts,
+                )
+            else:
+                safe_lit = _redact_value(
+                    raw_lit,
+                    requester=effective_requester,
+                    known_refs=known_refs,
+                    counts=counts,
+                    depth=2,
+                    path=f"$.timeline[{idx}].literal",
+                    own_report_ids=own_report_ids,
+                )
             stripped_ev: dict[str, Any] = {
-                "seq": event.get("seq"),
-                "event_id": event.get("event_id"),
-                "card_id": event.get("card_id"),
-                "literal": event.get("literal"),
+                "seq": _redact_value(
+                    event.get("seq"),
+                    requester=effective_requester,
+                    known_refs=known_refs,
+                    counts=counts,
+                    depth=2,
+                    path=f"$.timeline[{idx}].seq",
+                    own_report_ids=own_report_ids,
+                ),
+                "event_id": _redact_value(
+                    event.get("event_id"),
+                    requester=effective_requester,
+                    known_refs=known_refs,
+                    counts=counts,
+                    depth=2,
+                    path=f"$.timeline[{idx}].event_id",
+                    own_report_ids=own_report_ids,
+                ),
+                "card_id": _redact_value(
+                    event.get("card_id"),
+                    requester=effective_requester,
+                    known_refs=known_refs,
+                    counts=counts,
+                    depth=2,
+                    path=f"$.timeline[{idx}].card_id",
+                    own_report_ids=own_report_ids,
+                ),
+                "literal": safe_lit,
                 "actor_ref": REDACTION_MARKER,
-                "row_hash": event.get("row_hash"),
+                "row_hash": _redact_value(
+                    event.get("row_hash"),
+                    requester=effective_requester,
+                    known_refs=known_refs,
+                    counts=counts,
+                    depth=2,
+                    path=f"$.timeline[{idx}].row_hash",
+                    own_report_ids=own_report_ids,
+                ),
                 "payload": {},
                 "third_party_event_redacted": True,
             }
             if "prev_hash" in event:
-                stripped_ev["prev_hash"] = event["prev_hash"]
+                stripped_ev["prev_hash"] = _redact_value(
+                    event["prev_hash"],
+                    requester=effective_requester,
+                    known_refs=known_refs,
+                    counts=counts,
+                    depth=2,
+                    path=f"$.timeline[{idx}].prev_hash",
+                    own_report_ids=own_report_ids,
+                )
             safe_timeline.append(stripped_ev)
             continue
 
@@ -5614,7 +5861,11 @@ def redact_subject_access_bundle(
                 raw_reached = ev_payload["reached_at_end"]
                 if isinstance(raw_reached, list):
                     own_reached = [
-                        d for d in raw_reached if isinstance(d, str) and d in own_delivery_ids
+                        d
+                        for d in raw_reached
+                        if isinstance(d, str)
+                        and (nd := _norm_id(d)) is not None
+                        and nd in own_delivery_ids
                     ]
                     stripped_cnt = len(raw_reached) - len(own_reached)
                     if stripped_cnt > 0:
@@ -5632,7 +5883,11 @@ def redact_subject_access_bundle(
                 and "ask_id" in ev_payload
             ):
                 ask_val = ev_payload["ask_id"]
-                if ask_val is not None and (not isinstance(ask_val, str) or ask_val not in own_ask_ids):
+                if ask_val is not None and (
+                    not isinstance(ask_val, str)
+                    or (na := _norm_id(ask_val)) is None
+                    or na not in own_ask_ids
+                ):
                     counts["third_party_fields_redacted"] += 1
                     ev_payload.pop("ask_id", None)
         redacted_ev: dict[str, Any] = {}
@@ -5643,9 +5898,18 @@ def redact_subject_access_bundle(
                     path=f"$.timeline[{idx}].<key[{k_idx}]>",
                 )
             norm_ev_k = _strip_invisible_spoof(k)
-            if k == "_bitemporal_third_party" or norm_ev_k == "_bitemporal_third_party":
+            norm_ev_k_low = _norm_key_name(k)
+            if (
+                k == "_bitemporal_third_party"
+                or norm_ev_k == "_bitemporal_third_party"
+                or norm_ev_k_low == "_bitemporal_third_party"
+            ):
                 continue
-            if k in _STRIP_LIST_KEYS or norm_ev_k in _STRIP_LIST_KEYS:
+            if (
+                k in _STRIP_LIST_KEYS
+                or norm_ev_k in _STRIP_LIST_KEYS
+                or norm_ev_k_low in _STRIP_LIST_KEYS
+            ):
                 if isinstance(v, (list, tuple)):
                     counts["third_party_recipients_stripped"] += sum(
                         1 for item in v if not effective_requester.matches(item)
@@ -5660,9 +5924,10 @@ def redact_subject_access_bundle(
                 known_refs=() if is_fixed_ev_key else known_refs,
                 counts=counts,
             )
-            if safe_ev_k == "_bitemporal_third_party":
+            safe_ev_k_low = _norm_key_name(safe_ev_k)
+            if safe_ev_k == "_bitemporal_third_party" or safe_ev_k_low == "_bitemporal_third_party":
                 continue
-            if safe_ev_k in _STRIP_LIST_KEYS:
+            if safe_ev_k in _STRIP_LIST_KEYS or safe_ev_k_low in _STRIP_LIST_KEYS:
                 if isinstance(v, (list, tuple)):
                     counts["third_party_recipients_stripped"] += sum(
                         1 for item in v if not effective_requester.matches(item)
@@ -5683,7 +5948,14 @@ def redact_subject_access_bundle(
                 )
             else:
                 seg = _safe_error_segment(safe_ev_k, k_idx)
-                eff_ev_key = safe_ev_k if safe_ev_k in _PERSON_FIELD_KEYS else k
+                if safe_ev_k in _PERSON_FIELD_KEYS:
+                    eff_ev_key = safe_ev_k
+                elif safe_ev_k_low in _PERSON_FIELD_KEYS:
+                    eff_ev_key = safe_ev_k_low
+                elif norm_ev_k_low in _PERSON_FIELD_KEYS:
+                    eff_ev_key = norm_ev_k_low
+                else:
+                    eff_ev_key = k
                 redacted_ev[safe_ev_k] = _redact_value(
                     v,
                     requester=effective_requester,
@@ -5696,6 +5968,7 @@ def redact_subject_access_bundle(
                     in_free_payload=(
                         k in _FREE_PAYLOAD_CONTAINER_KEYS
                         or safe_ev_k in _FREE_PAYLOAD_CONTAINER_KEYS
+                        or norm_ev_k_low in _FREE_PAYLOAD_CONTAINER_KEYS
                     ),
                     event_literal=ev_literal,
                 )
@@ -5736,6 +6009,7 @@ def canonical_bundle_bytes(bundle: dict) -> bytes:
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=False,
+        allow_nan=False,
     ).encode("utf-8")
 
 
