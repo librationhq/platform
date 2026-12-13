@@ -101,9 +101,11 @@ class AnchoredAppealHitRecord(unittest.TestCase):
 
     def _pair(self, tag):
         plain = f"There is smoke in the fictional {tag} hall."
-        missed = plain.replace("smoke", "s\u200bmoke", 1)
+        # WIRE_GATE_CHECKLIST 4e closed U+200B evasion inside "smoke"; a
+        # space split still shares damper.content_key while missing tripwire.
+        missed = plain.replace("smoke", "s moke", 1)
         self.assertTrue(tripwire_hit(plain), "fixture: plain term missed")
-        self.assertFalse(tripwire_hit(missed), "fixture: U+200B still hit")
+        self.assertFalse(tripwire_hit(missed), "fixture: split term still hit")
         self.assertEqual(content_key(missed), content_key(plain),
                          "fixture: these words do not share the content key")
         return missed, plain
