@@ -215,9 +215,9 @@ ACTIVE = "drained_at IS NULL"
 #
 # 1. `_EN_STRONG`: unambiguous English function words, contractions
 #    (normalized via `_TYPOGRAPHIC`), and strictly English-only 2-letter
-#    function words (`it`, `if`, `up`, `be`, `at`).
+#    function words (`it`, `if`, `up`).
 _EN_STRONG = frozenset({
-    "it", "if", "up", "be", "at",
+    "it", "if", "up",
     "the", "and", "there", "for", "with", "this", "that",
     "from", "about", "out", "can", "please", "help", "she", "they",
     "you", "were", "been", "near", "under", "over", "into",
@@ -251,19 +251,24 @@ _EN_STRONG = frozenset({
 #    contained in any single language's `_LANG_HOMOGRAPHS` entry is never
 #    credited as English on its own without `_EN_STRONG` corroboration.
 _EN_WEAK = frozenset({
-    "a", "an", "am", "by", "he", "i", "in", "is", "my", "of", "on", "to", "we",
+    "a", "an", "am", "at", "be", "by", "he", "i", "in", "is",
+    "my", "of", "on", "to", "we",
     "not", "has", "was", "will", "are", "same", "most", "even",
 })
 
 _LANG_HOMOGRAPHS = (
-    frozenset({"on", "a"}),                                                # FR
-    frozenset({"in", "a", "i"}),                                           # IT
-    frozenset({"he", "a", "has"}),                                         # ES
+    frozenset({"a", "an", "on"}),                                          # FR
+    frozenset({"a", "i", "in"}),                                           # IT
+    frozenset({"a", "he", "has"}),                                         # ES
     frozenset({"a"}),                                                      # PT
     frozenset({"am", "an", "in", "was", "will", "not"}),                   # DE
-    frozenset({"a", "to", "on", "i", "by", "my", "was", "same", "most"}),  # PL
-    frozenset({"in", "is", "we", "of", "even"}),                           # NL
-    frozenset({"are", "a", "in"}),                                         # RO
+    frozenset({"a", "by", "i", "most", "my", "on", "same", "to", "was"}),  # PL
+    frozenset({"even", "in", "is", "of", "was", "we"}),                    # NL
+    frozenset({"a", "am", "an", "are", "in"}),                             # RO
+    frozenset({"at"}),                                                     # TL
+    frozenset({"at", "by", "i"}),                                          # NO/DA
+    frozenset({"a", "be"}),                                                # HU (a+be)
+    frozenset({"be", "is"}),                                               # HU (be+is)
 )
 
 # 3. `_NON_EN_STRONG`: strictly 3+ char unambiguous closed-class non-English
@@ -303,7 +308,7 @@ _NON_EN_STRONG = frozenset({
     "esse", "essa", "consigo", "consegue", "preciso", "precisa", "ajuda",
     # German (unaccented)
     "der", "das", "und", "ist", "sind", "nicht", "ein", "eine", "einem",
-    "einen", "einer", "eines", "dem", "mit", "auf", "bei", "vom", "zum",
+    "einen", "einer", "eines", "dem", "auf", "bei", "vom", "zum",
     "zur", "fuer", "unter", "nach", "seit", "ohne", "durch", "gegen",
     "aber", "oder", "weil", "dass", "wenn", "wann", "wie", "wer", "ich",
     "wir", "ihr", "sie", "uns", "euch", "mein", "meine", "dein", "sein",
@@ -333,6 +338,12 @@ _NON_EN_STRONG = frozenset({
     "foarte", "mult", "fara", "peste", "dupa", "catre", "despre",
     "acest", "aceasta", "aceste", "nostru", "noastra", "vostru",
     "poate", "putem", "puteti", "avea", "trebuie", "ajutor",
+    # Tagalog (unaccented)
+    "ang", "mga", "hindi", "dito", "doon", "wala", "kasi",
+    # Norwegian / Danish (unaccented)
+    "ikke", "eller", "skal", "hvordan", "ingen",
+    # Hungarian (unaccented)
+    "nem", "hogy", "egy", "vagy", "mert", "csak", "nincs", "tudok",
 })
 
 # 4. `_NON_EN_SHORT`: strictly 2-char closed-class non-English function words.

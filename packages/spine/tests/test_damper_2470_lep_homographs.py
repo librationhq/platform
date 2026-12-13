@@ -230,9 +230,9 @@ class Damper2470LepHomographsTest(unittest.TestCase):
         self.assertEqual(non_two_short, [])
         for lang_set in damper._LANG_HOMOGRAPHS:
             self.assertTrue(lang_set <= damper._EN_WEAK, f"{lang_set - damper._EN_WEAK} not in _EN_WEAK")
-        for english_word in ("dont", "pour", "para", "cant", "wont", "im"):
+        for english_word in ("dont", "pour", "para", "cant", "wont", "im", "mit"):
             self.assertNotIn(english_word, damper._NON_EN_STRONG)
-        for homograph in ("a", "an", "am", "by", "he", "i", "in", "is", "my", "of", "on", "to", "we"):
+        for homograph in ("a", "an", "am", "at", "be", "by", "he", "i", "in", "is", "my", "of", "on", "to", "we"):
             self.assertNotIn(homograph, damper._EN_STRONG)
             self.assertIn(homograph, damper._EN_WEAK)
 
@@ -379,6 +379,62 @@ class Damper2470LepHomographsTest(unittest.TestCase):
             "This is a de facto rule in Aspen Hall.",
             "This is a de facto policy for the building.",
             "The door at LA campus entrance is broken.",
+        ]
+        for body in cases:
+            with self.subTest(body=body):
+                self.assertEqual(
+                    damper.priority_of(body, source_channel="member_web"),
+                    "normal",
+                )
+
+    def test_sidekick_r1_omitted_homographs_and_at_be_lep_reports_stay_in_lep_lane(self):
+        """Side-Kick Round-1 [P1]: Romanian `am`+`in`/`a`, Dutch `was`+`in`,
+        French `an`+`on`+`a`, and 6-word unaccented Tagalog (`at`), Norwegian
+        (`at`), and Hungarian (`be`) reports must stay in `lep_low_confidence`."""
+        cases = [
+            # RO am + in / a
+            "Am gasit apa in holul de etaj",
+            "Am vazut o problema in sala",
+            "Am vazut apa in hol etaj",
+            "Am incercat a deschide usa in hol",
+            # NL was + in / is
+            "Er was water in gang twee",
+            "Het licht was kapot in gang",
+            "Licht was stuk in gang twee",
+            "Water was op vloer in gang twee",
+            # FR an + on + a
+            "On a casse porte chaque an",
+            # TL 6-word unaccented with `at`
+            "Sira pinto at bintana sa kwarto",
+            "Basa sahig at hagdan sa gusali",
+            "Walang ilaw at tubig sa banyo",
+            # NO/DA 6-word unaccented with `at` (+ `i`)
+            "Vi ser at lyset mangler i gang",
+            "Melder at doren sitter fast i bygg",
+            # HU 6-word unaccented with `be` (+ `a` / `is`)
+            "Lampa be ragadt folyoson masodik emelet",
+            "Viz folyik be a szoba falon",
+            "Ajto be van zarva ma is",
+            # DE with `mit` still stays LEP
+            "Wasser tropft mit starkem Druck in Flur 2",
+            "Mit Wasser in Flur 2 am Lift",
+        ]
+        for body in cases:
+            with self.subTest(body=body):
+                self.assertEqual(
+                    damper.priority_of(body, source_channel="member_web"),
+                    "lep_low_confidence",
+                )
+
+    def test_sidekick_r1_mit_lab_and_at_be_english_reports_stay_normal(self):
+        """Side-Kick Round-1 [P2] + [P1] regression guard: English reports
+        mentioning `MIT` or relying on `at`/`be` must remain `normal`."""
+        cases = [
+            "The MIT lab door is broken",
+            "The MIT lab door is broken in Aspen Hall",
+            "A MIT lab door is broken in Aspen Hall",
+            "The door at La Mesa Hall is broken.",
+            "A door lock is broken third floor",
         ]
         for body in cases:
             with self.subTest(body=body):
