@@ -775,6 +775,8 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
                  if not o[2] and o[1]["seq_from"] == first),
                 key=lambda o: (-o[1]["seq_to"], o[0])):
             to = cp["seq_to"]
+            if tenant_to is not None and to < tenant_to:
+                break
             if to not in roots:
                 inside = [e["row_hash"] for e in events
                           if type(e["seq"]) is int and e["seq"] <= to]
@@ -784,13 +786,14 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
             if verify_token(openssl, cp["_token"],
                             checkpoint_digest(roots[to], first, to),
                             ca_paths, log):
-                at = gen_time(openssl, cp["_token"])
-                when = (at.isoformat().replace("+00:00", "Z") if at
-                        else "an unreadable genTime")
-                lines.append(f"anchored: tenant chain seq {first}..{to} at "
-                             f"{when} (checkpoint {name})")
-                tenant_to = to
-                break
+                if tenant_to is None:
+                    at = gen_time(openssl, cp["_token"])
+                    when = (at.isoformat().replace("+00:00", "Z") if at
+                            else "an unreadable genTime")
+                    lines.append(f"anchored: tenant chain seq {first}..{to} at "
+                                 f"{when} (checkpoint {name})")
+                    tenant_to = to
+                continue
             lines.append(f"unverified: checkpoint {name} [timestamp] over "
                          f"the tenant chain through seq {to}")
         log(f"  tenant: {'through seq ' + str(tenant_to) if tenant_to is not None else 'no tenant checkpoint verified'}")
