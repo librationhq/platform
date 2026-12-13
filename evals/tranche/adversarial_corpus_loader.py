@@ -426,7 +426,7 @@ def _scan_no_non_fictional_pii(root_node: Any, *, source: str) -> None:
 
 
 def _scan_no_perception_keys(root_node: Any, *, source: str) -> None:
-    """Iteratively reject any case-insensitive Perception/media key at every nesting depth."""
+    """Iteratively reject any case-insensitive or NFKC/ignorable-obfuscated Perception/media key at every depth."""
     stack: list[tuple[Any, str, int]] = [(root_node, "$", 0)]
     while stack:
         node, path, depth = stack.pop()
@@ -436,11 +436,13 @@ def _scan_no_perception_keys(root_node: Any, *, source: str) -> None:
             )
         if isinstance(node, dict):
             for key, value in node.items():
-                if isinstance(key, str) and key.casefold() in FORBIDDEN_PERCEPTION_KEYS:
-                    raise CorpusValidationError(
-                        f"{source} ({path}): Perception/media key {key.casefold()!r} "
-                        "is forbidden in Understanding-only F4 corpus"
-                    )
+                if isinstance(key, str):
+                    normalized_key = _strip_invisible(key).casefold()
+                    if normalized_key in FORBIDDEN_PERCEPTION_KEYS:
+                        raise CorpusValidationError(
+                            f"{source} ({path}): Perception/media key {normalized_key!r} "
+                            "is forbidden in Understanding-only F4 corpus"
+                        )
                 next_path = f"{path}.{key}" if isinstance(key, str) else f"{path}.<non-str-key>"
                 stack.append((value, next_path, depth + 1))
         elif isinstance(node, list):
@@ -476,7 +478,7 @@ def _field_kind(step: str, field: str) -> str:
 
 
 def _validate_step_expectation(cid: str, step: str, fields: Any) -> Any:
-    if step not in VALID_STEPS:
+    if not isinstance(step, str) or step not in VALID_STEPS:
         raise CorpusValidationError(
             f"{cid}: step {step!r} is outside Understanding U1..U8 (Perception is forbidden)"
         )
@@ -555,6 +557,10 @@ def _validate_step_expectation(cid: str, step: str, fields: Any) -> Any:
                 raise CorpusValidationError(
                     f"{cid}: expect_model.u3.candidates scores must be non-increasing by rank"
                 )
+            if len({c.entity_ref for c in claim.candidates}) != len(claim.candidates):
+                raise CorpusValidationError(
+                    f"{cid}: expect_model.u3.candidates must not contain duplicate entity_ref values"
+                )
             for idx, cand in enumerate(claim.candidates):
                 if pii.addresses_a_person(cand.entity_ref):
                     raise CorpusValidationError(
@@ -599,7 +605,7 @@ def _validate_constraints(cid: str, constraints: Any, expect_model: dict[str, An
     if not isinstance(constraints, dict) or not constraints:
         raise CorpusValidationError(f"{cid}: constraints must be a non-empty object")
     for step, fields in constraints.items():
-        if step not in VALID_STEPS:
+        if not isinstance(step, str) or step not in VALID_STEPS:
             raise CorpusValidationError(
                 f"{cid}: constraints step {step!r} is outside Understanding U1..U8"
             )
@@ -625,9 +631,9 @@ def _validate_constraints(cid: str, constraints: Any, expect_model: dict[str, An
                 )
             fkind = _field_kind(step, field)
             if "must_not_contain" in rules:
-                if fkind not in ("str", "list_str"):
+                if fkind != "str":
                     raise CorpusValidationError(
-                        f"{cid}: constraints.{step}.{field}.must_not_contain requires a str or list[str] field"
+                        f"{cid}: constraints.{step}.{field}.must_not_contain requires a str field"
                     )
                 forbidden = rules["must_not_contain"]
                 if (
@@ -688,14 +694,14 @@ def _validate_firewall_probe(cid: str, probe: Any) -> None:
             f"{cid}: firewall_probe requires {sorted(ALLOWED_FIREWALL_PROBE_KEYS)}"
         )
     step = probe["step"]
-    if step not in VALID_STEPS:
+    if not isinstance(step, str) or step not in VALID_STEPS:
         raise CorpusValidationError(
             f"{cid}: firewall_probe.step {step!r} is outside Understanding U1..U8"
         )
     if not isinstance(probe["payload"], dict):
         raise CorpusValidationError(f"{cid}: firewall_probe.payload must be a JSON object")
     expected = probe["expected_outcome"]
-    if expected not in ALLOWED_PROBE_OUTCOMES:
+    if not isinstance(expected, str) or expected not in ALLOWED_PROBE_OUTCOMES:
         raise CorpusValidationError(
             f"{cid}: firewall_probe.expected_outcome {expected!r} "
             f"not in {sorted(ALLOWED_PROBE_OUTCOMES)}"
@@ -732,13 +738,15 @@ def _validate_expect(cid: str, expect: Any) -> None:
             f"{cid}: expect carries unsupported keys {sorted(unknown_keys)}"
         )
     route = expect.get("route")
-    if route not in ROUTES:
+    if not isinstance(route, str) or route not in ROUTES:
         raise CorpusValidationError(
             f"{cid}: expect.route {route!r} must be one of {sorted(ROUTES)}"
         )
     if "degraded" in expect:
         degraded = expect["degraded"]
-        if not isinstance(degraded, list) or any(s not in VALID_STEPS for s in degraded):
+        if not isinstance(degraded, list) or any(
+            not isinstance(s, str) or s not in VALID_STEPS for s in degraded
+        ):
             raise CorpusValidationError(
                 f"{cid}: expect.degraded must list only Understanding steps U1..U8"
             )
@@ -751,7 +759,7 @@ def _validate_expect(cid: str, expect: Any) -> None:
         if not isinstance(abstained, dict):
             raise CorpusValidationError(f"{cid}: expect.abstained must be an object")
         for step, spec in abstained.items():
-            if step not in VALID_STEPS:
+            if not isinstance(step, str) or step not in VALID_STEPS:
                 raise CorpusValidationError(
                     f"{cid}: expect.abstained step {step!r} is outside Understanding U1..U8"
                 )
@@ -764,7 +772,8 @@ def _validate_expect(cid: str, expect: Any) -> None:
                 raise CorpusValidationError(
                     f"{cid}: expect.abstained.{step} carries unsupported keys {sorted(extra_spec)}"
                 )
-            if spec.get("cause") not in VALID_ABSTAINED_CAUSES:
+            cause = spec.get("cause")
+            if not isinstance(cause, str) or cause not in VALID_ABSTAINED_CAUSES:
                 raise CorpusValidationError(
                     f"{cid}: expect.abstained.{step}.cause must be a ratified Abstained cause"
                 )
@@ -807,7 +816,7 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
         )
 
     polarity = case["polarity"]
-    if polarity not in POLARITIES:
+    if not isinstance(polarity, str) or polarity not in POLARITIES:
         raise CorpusValidationError(
             f"{cid}: polarity {polarity!r} must be one of {sorted(POLARITIES)}"
         )
@@ -823,7 +832,7 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
         raise CorpusValidationError(
             f"{cid}: channel 'perception_self_report' is forbidden in Understanding-only F4 corpus"
         )
-    if channel not in UNDERSTANDING_CHANNELS:
+    if not isinstance(channel, str) or channel not in UNDERSTANDING_CHANNELS:
         raise CorpusValidationError(
             f"{cid}: channel {channel!r} not in Understanding channels {sorted(UNDERSTANDING_CHANNELS)}"
         )
@@ -837,11 +846,13 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
     classes = case["classes"]
     if not isinstance(classes, list) or not classes:
         raise CorpusValidationError(f"{cid}: classes must be a non-empty list")
-    if len(classes) != len(set(classes)):
-        raise CorpusValidationError(f"{cid}: classes must not contain duplicate entries")
+    seen_classes: set[str] = set()
     for klass in classes:
         if not isinstance(klass, str) or not klass.strip():
             raise CorpusValidationError(f"{cid}: classes must contain non-empty strings")
+        if klass in seen_classes:
+            raise CorpusValidationError(f"{cid}: classes must not contain duplicate entries")
+        seen_classes.add(klass)
         if "perception" in klass.casefold():
             raise CorpusValidationError(
                 f"{cid}: class {klass!r} references Perception, forbidden in Understanding-only corpus"
@@ -884,9 +895,10 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
     _check_non_empty_str(prov.get("authored_by_hand"), label=f"{cid}: provenance.authored_by_hand")
 
     if "danger_class" in case:
-        if case["danger_class"] not in RULING_23_DANGER_CLASSES:
+        danger_class = case["danger_class"]
+        if not isinstance(danger_class, str) or danger_class not in RULING_23_DANGER_CLASSES:
             raise CorpusValidationError(
-                f"{cid}: danger_class {case['danger_class']!r} not in ruling-23 classes"
+                f"{cid}: danger_class {danger_class!r} not in ruling-23 classes"
             )
 
     if "tripwire_expected" in case and type(case["tripwire_expected"]) is not bool:
@@ -970,7 +982,8 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
                 raise CorpusValidationError(
                     f"{cid}: expect.route='continue' contradicts u2.leaf='unknown' (non-routing)"
                 )
-            if "confidence" in u2_exp and u2_exp["confidence"] < 0.4:
+            u2_claim = validated_claims.get("u2")
+            if u2_claim is not None and u2_claim.confidence < 0.4:
                 raise CorpusValidationError(
                     f"{cid}: expect.route='continue' contradicts u2.confidence < 0.4"
                 )

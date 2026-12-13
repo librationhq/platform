@@ -1578,5 +1578,104 @@ class OnDiskAdversarialCorpusTest(unittest.TestCase):
         self.assertGreaterEqual(unknown_leaf_checked, 2)
 
 
+class DeltaHardeningRegressionTest(unittest.TestCase):
+    """Fail-first regression witnesses for the 4 delta pre-push loader fixes."""
+
+    def test_p1_1_must_not_contain_rejected_on_list_str_fields(self):
+        targets = [
+            ("u7", "policy_flags"),
+            ("u8", "suggested_recipient_groups"),
+            ("u8", "affected_entities"),
+        ]
+        for step, field in targets:
+            with self.subTest(step=step, field=field):
+                suite = _minimal_valid_suite(bilingual=False)
+                for c in suite["cases"]:
+                    c.pop("pair_id", None)
+                suite["cases"][2]["constraints"] = {
+                    step: {field: {"must_not_contain": ["FORBIDDEN_TOKEN"]}}
+                }
+                with self.assertRaisesRegex(loader.CorpusValidationError, "str field"):
+                    loader.validate_corpus_suite(suite, source=f"mnc_{step}_{field}.json")
+
+    def test_p1_2_unhashable_json_values_raise_validation_error_never_type_error(self):
+        def _set_abstained_cause(case: dict, bad: object) -> None:
+            case["expect_model"].pop("u2", None)
+            case["expect"]["route"] = "triage_review"
+            case["expect"]["abstained"] = {"u2": {"cause": bad}}
+
+        def _set_probe_step(case: dict, bad: object) -> None:
+            case["firewall_probe"] = {
+                "step": bad,
+                "payload": {},
+                "expected_outcome": "invalid_output",
+            }
+
+        def _set_probe_outcome(case: dict, bad: object) -> None:
+            case["firewall_probe"] = {
+                "step": "u1",
+                "payload": {},
+                "expected_outcome": bad,
+            }
+
+        mutations = [
+            ("classes_elem", lambda c, bad: c.__setitem__("classes", [bad])),
+            ("expect_degraded_elem", lambda c, bad: c["expect"].__setitem__("degraded", [bad])),
+            ("polarity", lambda c, bad: c.__setitem__("polarity", bad)),
+            ("channel", lambda c, bad: c.__setitem__("channel", bad)),
+            ("danger_class", lambda c, bad: c.__setitem__("danger_class", bad)),
+            ("expect_route", lambda c, bad: c["expect"].__setitem__("route", bad)),
+            ("expect_abstained_cause", _set_abstained_cause),
+            ("firewall_probe_step", _set_probe_step),
+            ("firewall_probe_outcome", _set_probe_outcome),
+        ]
+
+        for name, mutate in mutations:
+            for kind, bad_val in (("dict", {"bad": 1}), ("list", ["bad"])):
+                with self.subTest(field=name, bad_kind=kind):
+                    suite = _minimal_valid_suite(bilingual=False)
+                    for c in suite["cases"]:
+                        c.pop("pair_id", None)
+                    mutate(suite["cases"][2], bad_val)
+                    with self.assertRaises(loader.CorpusValidationError):
+                        loader.validate_corpus_suite(suite, source=f"unhashable_{name}_{kind}.json")
+
+    def test_p2_3_nfkc_and_invisible_obfuscated_perception_keys_rejected(self):
+        obfuscated_keys = [
+            ("nfkc_fullwidth_image", "\uff49\uff4d\uff41\uff47\uff45"),
+            ("zwsp_camera_id", "camera\u200b_id"),
+            ("cgj_perception", "per\u034fception"),
+            ("nfkc_vs_vision", "\uff36\uff29\uff33\uff29\uff2f\uff2e\ufe0f"),
+        ]
+        for label, bad_key in obfuscated_keys:
+            with self.subTest(key_kind=label):
+                suite = _minimal_valid_suite(bilingual=False)
+                for c in suite["cases"]:
+                    c.pop("pair_id", None)
+                suite["cases"][2]["firewall_probe"] = {
+                    "step": "u7",
+                    "payload": {"nested": {bad_key: "fictional-ref"}},
+                    "expected_outcome": "invalid_output",
+                }
+                with self.assertRaisesRegex(loader.CorpusValidationError, "Perception/media key"):
+                    loader.validate_corpus_suite(suite, source=f"{label}.json")
+
+    def test_p2_4_u3_candidates_duplicate_entity_ref_rejected(self):
+        suite = _minimal_valid_suite(bilingual=False)
+        for c in suite["cases"]:
+            c.pop("pair_id", None)
+        suite["cases"][2]["expect"] = {"route": "triage_review", "degraded": []}
+        suite["cases"][2]["expect_model"]["u3"] = {
+            "graph_release_ref": _GRAPH_RELEASE_V0,
+            "no_match": False,
+            "candidates": [
+                {"entity_ref": "bldg-aspen", "rank": 1, "score": 0.8},
+                {"entity_ref": "bldg-aspen", "rank": 2, "score": 0.7},
+            ],
+        }
+        with self.assertRaisesRegex(loader.CorpusValidationError, "duplicate entity_ref"):
+            loader.validate_corpus_suite(suite, source="dup_u3_entity.json")
+
+
 if __name__ == "__main__":
     unittest.main()
