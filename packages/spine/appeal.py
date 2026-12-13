@@ -1045,6 +1045,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         raise ValueError("an appeal carries the identity that asks it")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        tenant_id = damper._canonical_tenant_id(tenant_id)
         card_id = None
         if report_id is not None:
             card_id, tier = _proved(cur, tenant_id, report_id)
@@ -1213,6 +1214,22 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             "held_by": held_by, "collapsed": False, "emergency": emergency}
 
 
+def _validate_storable_text(value: str | None, *, field: str) -> None:
+    """Refuse non-string, NUL, or lone-surrogate values before queuing into
+    `spine.intake_overflow` so poisoned rows cannot enter the queue and
+    dead-letter on drain."""
+    if value is None:
+        return
+    if not isinstance(value, str):
+        raise ValueError(f"{field} must be a string or None")
+    if "\x00" in value:
+        raise ValueError(f"{field} contains an unsupported null character")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError(f"{field} is not encodable as UTF-8") from None
+
+
 def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                   provenance: dict, receipt: str | None = None,
                   where: str | None = None,
@@ -1222,9 +1239,12 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
     body is refused before anything is written). An UN-ANCHORED appeal,
     and an ANCHORED one whose words trip the wire, then count against
     `member_web`'s cap (`damper.window_counts` counts every appeal as
-    landed) under the same per-channel lock, and past the cap are QUEUED in
+    landed) under the same canonical per-channel lock as
+    `damper.submit_report()`, and past the cap are QUEUED in
     `spine.intake_overflow` as a report is — never dropped, opened when the
-    queue drains. ~~An ANCHORED appeal births no card and is bounded by the
+    queue drains — with an atomic Ruling 165 card-free `degrade.entered`
+    throttle log (`scope='intake.damper'`, `cause='channel_cap'`, issue
+    #2475). ~~An ANCHORED appeal births no card and is bounded by the
     receipts admitted reports were given.~~ — doors 5063 and 5064, B1: one
     receipt bounded nothing once its words tripped the wire. A calm
     anchored appeal is bounded by its receipt's identity collapse (one open
@@ -1236,14 +1256,23 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
     `receipt_door.read` (no database) — one this campus's key did not sign
     is `NotYours` before anything else is asked. Returns
     `{"disposition": "appealed", …open_appeal}` or `{"disposition":
-    "queued"}`."""
+    "queued", "overflow_id": ...}`."""
     channel = "member_web"
     damper._validate(source_channel=channel, verification_tier="unverified",
                      content_text=words, provenance=provenance)
+    _validate_storable_text(words, field="words")
+    _validate_storable_text(by, field="by")
+    _validate_storable_text(where, field="where")
+    _validate_storable_text(when, field="when")
+    if receipt is None and (not isinstance(by, str)
+                            or not has_visible_character(by)):
+        raise ValueError("an appeal carries the identity that asks it")
     report_id = None
     if receipt is not None:
         # late: `receipt_door` reads her contest through this module
         from packages.spine.api import receipt_door
+        if not isinstance(receipt, str):
+            raise NotYours("no receipt this campus's key signed")
         report_id = receipt_door.read(receipt, tenant_id)
         if report_id is None:
             raise NotYours("no receipt this campus's key signed")
@@ -1251,34 +1280,59 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             return {"disposition": "appealed", **open_appeal(
                 conn, tenant_id=tenant_id, by=by, words=words,
                 report_id=report_id, provenance=provenance)}
-        with conn.cursor() as cur:
-            assert_session_tenant(cur, tenant_id)
-            _proved(cur, tenant_id, report_id)
     with conn.transaction():
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            tenant_id = damper._canonical_tenant_id(tenant_id)
+            if report_id is not None:
+                _proved(cur, tenant_id, report_id)
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                         (f"{tenant_id}:{channel}",))
         landed, queued = damper.window_counts(conn, tenant_id=tenant_id,
                                               source_channel=channel)
         if landed + queued >= damper.ADMISSION["unverified_per_window"]:
+            priority = damper.priority_of(words, source_channel=channel)
             with conn.cursor() as cur:
                 cur.execute(
                     "INSERT INTO spine.intake_overflow (tenant_id, payload, "
-                    "priority) VALUES (%s, %s, %s)",
+                    "priority) VALUES (%s, %s, %s) "
+                    "RETURNING overflow_id, enqueued_at, not_before",
                     (tenant_id, json.dumps({
-                        "source_channel": channel, "reporter_ref": by,
+                        "source_channel": channel,
+                        "reporter_ref": (None if report_id is not None
+                                         else by.strip()),
                         "verification_tier": "unverified",
                         "content_text": words, "provenance": provenance,
                         "occurred_at": None,
-                        "appeal": {"where": where, "when": when,
-                                   "report_id": report_id}}),
-                     damper.priority_of(words)))
+                        "appeal": {
+                            "where": None if report_id is not None else where,
+                            "when": None if report_id is not None else when,
+                            "report_id": report_id}}),
+                     priority))
+                overflow_id, enqueued_at, not_before = cur.fetchone()
+                throttle_event = damper._build_throttle_payload(
+                    cause=damper.THROTTLE_CAUSE_CAP,
+                    channel=channel,
+                    priority_lane=priority,
+                    deferred=False,
+                    deferral_seconds=0,
+                    window_seconds=damper.ADMISSION["window_seconds"],
+                    overflow_id=overflow_id,
+                    throttled_at=enqueued_at,
+                    not_before=not_before,
+                )
+                cur.execute(
+                    "INSERT INTO spine.event_staging "
+                    "(tenant_id, card_id, literal, payload) "
+                    "VALUES (%s, NULL, %s, %s)",
+                    (tenant_id, damper.THROTTLE_EVENT_LITERAL,
+                     json.dumps(throttle_event)))
             # ponytail: the overflow row is NOT a receipt — a queued appeal
             # gets no appeal id, as a queued report gets no report id
             # (door 5063's A4): once drained, an un-anchored one's author
             # cannot read its contest by id. A queued-row receipt is the
             # upgrade, for reports and appeals alike.
-            return {"disposition": "queued"}
+            return {"disposition": "queued", "overflow_id": str(overflow_id)}
         return {"disposition": "appealed", **open_appeal(
             conn, tenant_id=tenant_id, by=by, words=words, where=where,
             when=when, report_id=report_id, provenance=provenance)}

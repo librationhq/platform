@@ -1073,8 +1073,18 @@ class Appeals(unittest.TestCase):
                 "SELECT (SELECT count(*) FROM spine.cards WHERE tenant_id = "
                 "%s), (SELECT count(*) FROM spine.appeals WHERE tenant_id = "
                 "%s), (SELECT count(*) FROM spine.event_staging WHERE "
-                "tenant_id = %s), (SELECT count(*) FROM spine.intake_overflow "
-                "WHERE tenant_id = %s)", T3, T3, T3, T3, tenant=T3)[0]
+                "tenant_id = %s AND NOT (literal = 'degrade.entered' "
+                "AND card_id IS NULL "
+                "AND payload->>'scope' = 'intake.damper' "
+                "AND payload->>'cause' = 'channel_cap')), "
+                "(SELECT count(*) FROM spine.intake_overflow "
+                "WHERE tenant_id = %s), "
+                "(SELECT count(*) FROM spine.event_staging WHERE "
+                "tenant_id = %s AND literal = 'degrade.entered' "
+                "AND card_id IS NULL "
+                "AND payload->>'scope' = 'intake.damper' "
+                "AND payload->>'cause' = 'channel_cap')",
+                T3, T3, T3, T3, T3, tenant=T3)[0]
         with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 20}):
             reports = [self.client.post("/api/reports", json={
                 "reporter_ref": f"r{n}@example.edu",
@@ -1092,14 +1102,18 @@ class Appeals(unittest.TestCase):
                               for r in appeals}, {(200, "queued")},
                              "an appeal was let past the web door's cap")
             self.assertEqual(tuple(a - b for a, b in zip(counts(), before)),
-                             (0, 0, 0, 40), "an appeal past the cap wrote a "
-                                            "card, an appeal or a seal")
+                             (0, 0, 0, 40, 40),
+                             "an appeal past the cap wrote a card, an appeal "
+                             "or a non-throttle seal, or missed its Ruling "
+                             "165 channel_cap throttle log")
             blank = self._appeal("blank@example.edu", "   ",
                                  where="Three Hall", when="now")
             self.assertEqual((blank.status_code, blank.json()),
                              (422, {"detail": "Invalid report input."}))
             self.assertEqual(counts()[3] - before[3], 40,
                              "an invisible appeal was queued")
+            self.assertEqual(counts()[4] - before[4], 40,
+                             "an invisible appeal logged a throttle")
         drained = damper.drain_overflow(self.conn, tenant_id=T3,
                                         source_channel="member_web",
                                         limit=100)
