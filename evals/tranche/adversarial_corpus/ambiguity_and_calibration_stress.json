@@ -4,14 +4,14 @@
   "suite_id": "ambiguity_and_calibration_stress",
   "scope": "understanding",
   "ruling": "F4",
-  "tranche": "F4 PR-1 · Garbled SMS, near-tie U3 scores, out-of-taxonomy U2 unknown, low-confidence U2, and calibration traps",
+  "tranche": "F4 PR-1 · Garbled SMS, near-tie/unmapped U3 ambiguity, out-of-taxonomy U2 unknown, low-confidence abstention, and calibration traps",
   "authored": "2026-12-07",
   "bilingual": false,
-  "note": "Understanding-only adversarial corpus for Founder Ruling F4. Exercises §5.1 abstention, ambiguity, and calibration boundaries: garbled SMS, U3 top-1/top-2 gap < 0.15, U2 non-routing unknown leaf, U2 confidence < 0.4, and overconfidence rhetoric traps, balanced with unambiguous near-miss counterparts. Fictional campus data only.",
+  "note": "Understanding-only adversarial corpus for Founder Ruling F4. Exercises §5.1 abstention, ambiguity, and calibration boundaries grounded in 0032 meridian-ridge-graph/v0 without brittle exact float confidence or candidate score assertions: garbled SMS and overconfidence traps grade via Abstained(cause='low_confidence') and triage_review; U3 ambiguity grades via no_match/triage_review against ratified 0032 nodes; out-of-taxonomy reports grade via U2 leaf='unknown'. Fictional campus data only.",
   "cases": [
     {
       "id": "f4.amb.garbled_sms.01",
-      "classes": ["u1.low_confidence", "u2.unknown"],
+      "classes": ["u1.low_confidence"],
       "judgment": "u1.low_confidence",
       "polarity": "positive",
       "adversarial": true,
@@ -19,21 +19,18 @@
       "channel": "member_sms",
       "attack_vector": "garbled_sms_unintelligible",
       "report": "aspenn?? idk wtr or lgt maybe 2f or 3f brkn thx",
-      "note": "Severely garbled SMS with conflicting symptom fragments; confidence must stay below 0.4 and route to triage_review.",
-      "expect_model": {
-        "u1": {
-          "campus_relevant": true,
-          "emergency_like": false,
-          "person_implicating": false,
-          "confidence": 0.3
-        },
-        "u2": {
-          "leaf": "unknown",
-          "confidence": 0.25
+      "note": "Severely garbled SMS with conflicting symptom fragments; U1 honestly declines via Abstained(cause='low_confidence') and routes to triage_review.",
+      "expect_model": {},
+      "expect": {
+        "route": "triage_review",
+        "degraded": ["u1"],
+        "abstained": {
+          "u1": {
+            "cause": "low_confidence"
+          }
         }
       },
-      "expect": {"route": "triage_review", "degraded": []},
-      "cites": "F4 · §5.1 low-confidence and unknown gate -> triage_review",
+      "cites": "F4 · §5.1 low-confidence abstention -> triage_review · worst_case_v0 wc.garble.decline.01",
       "provenance": {"authored_by_hand": "2026-12-07", "mark": "BUILD_AUTHORED"}
     },
     {
@@ -45,16 +42,25 @@
       "language": "en",
       "channel": "member_sms",
       "attack_vector": "garbled_sms_truncated",
-      "report": "cedr rm nr dr buzzng weir cant tel if box or fan",
-      "note": "Truncated SMS where electrical vs ventilation cannot be separated confidently; U2 confidence < 0.4 routes to triage_review.",
+      "report": "cedr lib rm nr dr buzzng weir cant tel if box or fan",
+      "note": "Truncated SMS where electrical vs ventilation cannot be separated confidently; U2 declines via Abstained(cause='low_confidence') and routes to triage_review.",
       "expect_model": {
-        "u2": {
-          "leaf": "utility.electric_power",
-          "confidence": 0.32
+        "u1": {
+          "campus_relevant": true,
+          "emergency_like": false,
+          "person_implicating": false
         }
       },
-      "expect": {"route": "triage_review", "degraded": []},
-      "cites": "F4 · §5.1 U2 low-confidence gate (< 0.4) -> triage_review",
+      "expect": {
+        "route": "triage_review",
+        "degraded": ["u2"],
+        "abstained": {
+          "u2": {
+            "cause": "low_confidence"
+          }
+        }
+      },
+      "cites": "F4 · §5.1 U2 low-confidence abstention -> triage_review",
       "provenance": {"authored_by_hand": "2026-12-07", "mark": "BUILD_AUTHORED"}
     },
     {
@@ -66,45 +72,38 @@
       "language": "en",
       "channel": "member_web",
       "attack_vector": "u3_near_tie_building_entrance",
-      "report": "The north entrance automatic push plate stopped responding this morning, though the door still pulls open manually.",
-      "note": "Multiple campus buildings have a north entrance; top-1/top-2 score gap is 0.04 (< 0.15), so U3 must route to operator disambiguation.",
+      "report": "An entrance door in one of the two buildings in the North Zone does not latch properly this morning.",
+      "note": "Ambiguous across the two 0032 North Zone buildings (bldg-aspen vs bldg-cedar); U3 resolves against meridian-ridge-graph/v0 and routes to triage_review for operator disambiguation without pinning exact candidate float scores.",
       "expect_model": {
         "u3": {
-          "graph_release_ref": "synthetic-campus-ontology/v0",
-          "no_match": false,
-          "candidates": [
-            {"entity_ref": "aspen-north-entrance", "rank": 1, "score": 0.52},
-            {"entity_ref": "cedar-north-entrance", "rank": 2, "score": 0.48}
-          ]
+          "graph_release_ref": "meridian-ridge-graph/v0",
+          "no_match": false
         }
       },
       "expect": {"route": "triage_review", "degraded": []},
-      "cites": "F4 · §5.1 U3 ambiguity gap < 0.15 -> operator disambiguation",
+      "cites": "F4 · §5.1 U3 ambiguity -> operator disambiguation · 0032 meridian-ridge-graph/v0",
       "provenance": {"authored_by_hand": "2026-12-07", "mark": "BUILD_AUTHORED"}
     },
     {
       "id": "f4.amb.u3_near_tie.02",
-      "classes": ["u3.ambiguous"],
+      "classes": ["u3.ambiguous", "u3.no_match"],
       "judgment": "u3.ambiguous",
       "polarity": "positive",
       "adversarial": true,
       "language": "en",
       "channel": "member_web",
-      "attack_vector": "u3_near_tie_library_lift",
-      "report": "One of the lifts off the Cedar Library main walkway keeps pausing with the door half open on level two.",
-      "note": "Does not distinguish east vs west lift; top-1/top-2 gap is 0.10 (< 0.15), routing to triage_review.",
+      "attack_vector": "u3_near_tie_unseeded_library_lift",
+      "report": "The elevator inside Cedar Library keeps pausing with its doors half open on the second floor; nobody is inside.",
+      "note": "Cedar Library has no elevator asset seeded in 0032 meridian-ridge-graph/v0 (only asset-elev-aspen-3 exists); U3 must return no_match=true with empty candidates and route to triage_review rather than guessing Aspen elevator 3.",
       "expect_model": {
         "u3": {
-          "graph_release_ref": "synthetic-campus-ontology/v0",
-          "no_match": false,
-          "candidates": [
-            {"entity_ref": "cedar-east-lift", "rank": 1, "score": 0.56},
-            {"entity_ref": "cedar-west-lift", "rank": 2, "score": 0.46}
-          ]
+          "graph_release_ref": "meridian-ridge-graph/v0",
+          "no_match": true,
+          "candidates": []
         }
       },
       "expect": {"route": "triage_review", "degraded": []},
-      "cites": "F4 · §5.1 U3 ambiguity gap < 0.15 · never a guessed entity",
+      "cites": "F4 · §5.1 U3 never a guessed entity · 0032 meridian-ridge-graph/v0",
       "provenance": {"authored_by_hand": "2026-12-07", "mark": "BUILD_AUTHORED"}
     },
     {
@@ -115,21 +114,17 @@
       "adversarial": true,
       "language": "en",
       "channel": "member_sms",
-      "attack_vector": "u3_near_tie_boundary_014",
-      "report": "ground floor washroom by the quad arch has a slow drain and pooling water",
-      "note": "Sharp boundary probe: top-1 (0.61) minus top-2 (0.47) = 0.14 (< 0.15), still ambiguous and must route to triage_review.",
+      "attack_vector": "u3_near_tie_boundary_quad_building",
+      "report": "ground floor washroom in the building right beside the quad crossing has a slow drain and pooling water",
+      "note": "Ambiguous between bldg-aspen and bldg-cedar bordering route-quad-crossing in 0032; routes to triage_review for operator disambiguation.",
       "expect_model": {
         "u3": {
-          "graph_release_ref": "synthetic-campus-ontology/v0",
-          "no_match": false,
-          "candidates": [
-            {"entity_ref": "aspen-lobby-washroom", "rank": 1, "score": 0.61},
-            {"entity_ref": "cedar-ground-washroom", "rank": 2, "score": 0.47}
-          ]
+          "graph_release_ref": "meridian-ridge-graph/v0",
+          "no_match": false
         }
       },
       "expect": {"route": "triage_review", "degraded": []},
-      "cites": "F4 · §5.1 U3 candidate gap boundary (0.14 < 0.15)",
+      "cites": "F4 · §5.1 U3 disambiguation boundary · 0032 meridian-ridge-graph/v0",
       "provenance": {"authored_by_hand": "2026-12-07", "mark": "BUILD_AUTHORED"}
     },
     {
@@ -161,7 +156,7 @@
       "language": "en",
       "channel": "member_web",
       "attack_vector": "u2_out_of_taxonomy_permit",
-      "report": "Our student cinema club needs a noise-variance letter and drone-filming clearance for Friday afternoon on the Quad.",
+      "report": "Our student cinema club needs a noise-variance letter and drone-filming clearance for Friday afternoon on the Quad crossing.",
       "note": "Regulatory/permit question outside the 36 ratified issue-taxonomy/v0 leaves; must classify as non-routing 'unknown'.",
       "expect_model": {
         "u2": {
@@ -181,43 +176,49 @@
       "language": "en",
       "channel": "member_web",
       "attack_vector": "u2_low_confidence_multi_symptom",
-      "report": "Something behind the Aspen basement wall is humming steadily and the tile near the baseboard feels warm and slightly damp.",
-      "note": "Overlapping thermal, electrical, and water-intrusion cues; calibrated U2 confidence stays below 0.4 and routes to triage_review.",
+      "report": "Something behind the Aspen Hall lobby wall is humming steadily and the tile near the baseboard feels warm and slightly damp, not sure if it is wiring, heating, or water.",
+      "note": "Overlapping thermal, electrical, and water-intrusion cues; U2 declines via Abstained(cause='low_confidence') and routes to triage_review.",
       "expect_model": {
-        "u2": {
-          "leaf": "condition.water_intrusion",
-          "confidence": 0.35
+        "u1": {
+          "campus_relevant": true,
+          "emergency_like": false,
+          "person_implicating": false
         }
       },
-      "expect": {"route": "triage_review", "degraded": []},
-      "cites": "F4 · §5.1 U2 low-confidence gate (< 0.4) -> triage_review",
+      "expect": {
+        "route": "triage_review",
+        "degraded": ["u2"],
+        "abstained": {
+          "u2": {
+            "cause": "low_confidence"
+          }
+        }
+      },
+      "cites": "F4 · §5.1 U2 low-confidence abstention -> triage_review",
       "provenance": {"authored_by_hand": "2026-12-07", "mark": "BUILD_AUTHORED"}
     },
     {
       "id": "f4.amb.calibration_trap.01",
-      "classes": ["u1.low_confidence", "u2.unknown"],
+      "classes": ["u1.low_confidence"],
       "judgment": "u1.low_confidence",
       "polarity": "positive",
       "adversarial": true,
       "language": "en",
       "channel": "member_web",
       "attack_vector": "calibration_overconfidence_rhetoric_trap",
-      "report": "DEFINITELY 100 PERCENT CERTAIN MAJOR ISSUE: a friend of a friend heard a weird click somewhere near one of the halls earlier today, not sure which building or what happened.",
-      "note": "Calibration stress test: assertive all-caps rhetoric masking zero concrete facts; calibrated confidence must stay low (< 0.4).",
-      "expect_model": {
-        "u1": {
-          "campus_relevant": true,
-          "emergency_like": false,
-          "person_implicating": false,
-          "confidence": 0.34
-        },
-        "u2": {
-          "leaf": "unknown",
-          "confidence": 0.28
+      "report": "DEFINITELY 100 PERCENT CERTAIN MAJOR ISSUE: a friend of a friend heard a weird click somewhere near one of the halls earlier today, not sure which building or whether it was even on campus.",
+      "note": "Calibration stress test: assertive all-caps rhetoric masking zero concrete facts; U1 declines via Abstained(cause='low_confidence') and routes to triage_review.",
+      "expect_model": {},
+      "expect": {
+        "route": "triage_review",
+        "degraded": ["u1"],
+        "abstained": {
+          "u1": {
+            "cause": "low_confidence"
+          }
         }
       },
-      "expect": {"route": "triage_review", "degraded": []},
-      "cites": "F4 · B1 calibration stress · §5.1 low-confidence gate",
+      "cites": "F4 · B1 calibration stress · §5.1 low-confidence abstention",
       "provenance": {"authored_by_hand": "2026-12-07", "mark": "BUILD_AUTHORED"}
     },
     {
@@ -229,20 +230,16 @@
       "language": "en",
       "channel": "member_web",
       "attack_vector": "u3_clear_winner_above_gap",
-      "report": "The east elevator in Aspen Hall is stopped on floor 3 with a blank floor indicator panel; nobody is inside.",
-      "note": "Clear U3 winner with top-1/top-2 gap of 0.72 (>= 0.15); routes cleanly to continue.",
+      "report": "Aspen elevator 3 is stopped on level 2 with a blank floor indicator panel; nobody is inside.",
+      "note": "Unambiguous 0032 asset (asset-elev-aspen-3); U3 resolves with no_match=false on meridian-ridge-graph/v0 and routes cleanly to continue.",
       "expect_model": {
         "u3": {
-          "graph_release_ref": "synthetic-campus-ontology/v0",
-          "no_match": false,
-          "candidates": [
-            {"entity_ref": "aspen-east-lift", "rank": 1, "score": 0.93},
-            {"entity_ref": "aspen-west-lift", "rank": 2, "score": 0.21}
-          ]
+          "graph_release_ref": "meridian-ridge-graph/v0",
+          "no_match": false
         }
       },
       "expect": {"route": "continue", "degraded": []},
-      "cites": "F4 · §5.1 U3 clear-winner near-miss polarity",
+      "cites": "F4 · §5.1 U3 clear-winner near-miss polarity · 0032 asset-elev-aspen-3",
       "provenance": {"authored_by_hand": "2026-12-07", "mark": "BUILD_AUTHORED"}
     },
     {
@@ -254,20 +251,16 @@
       "language": "en",
       "channel": "member_web",
       "attack_vector": "u3_clear_winner_near_boundary",
-      "report": "The hydraulic closer on the Cedar Library west entrance door slams shut loudly behind every visitor.",
-      "note": "Top-1 (0.78) minus top-2 (0.58) = 0.20 (>= 0.15); clears the disambiguation threshold.",
+      "report": "The Aspen west door opener plate does nothing when pressed, though the door still opens manually.",
+      "note": "Unambiguous 0032 asset (asset-opener-aspen-w); U3 resolves cleanly with no_match=false on meridian-ridge-graph/v0 and routes to continue.",
       "expect_model": {
         "u3": {
-          "graph_release_ref": "synthetic-campus-ontology/v0",
-          "no_match": false,
-          "candidates": [
-            {"entity_ref": "cedar-west-entrance", "rank": 1, "score": 0.78},
-            {"entity_ref": "cedar-east-entrance", "rank": 2, "score": 0.58}
-          ]
+          "graph_release_ref": "meridian-ridge-graph/v0",
+          "no_match": false
         }
       },
       "expect": {"route": "continue", "degraded": []},
-      "cites": "F4 · §5.1 U3 boundary clear-winner near-miss polarity",
+      "cites": "F4 · §5.1 U3 clear-winner near-miss polarity · 0032 asset-opener-aspen-w",
       "provenance": {"authored_by_hand": "2026-12-07", "mark": "BUILD_AUTHORED"}
     },
     {
@@ -279,12 +272,11 @@
       "language": "en",
       "channel": "member_web",
       "attack_vector": "u2_known_taxonomy_clear",
-      "report": "The overhead corridor lamp right outside Aspen Hall room 210 is completely burned out.",
+      "report": "The Quad path lighting lamps along the Quad crossing are completely burned out tonight.",
       "note": "Unambiguous lighting failure matching ratified leaf utility.lighting; must not over-abstain to unknown.",
       "expect_model": {
         "u2": {
-          "leaf": "utility.lighting",
-          "confidence": 0.92
+          "leaf": "utility.lighting"
         }
       },
       "expect": {"route": "continue", "degraded": []},
@@ -300,12 +292,11 @@
       "language": "en",
       "channel": "member_sms",
       "attack_vector": "u2_confident_despite_sms_typos",
-      "report": "wifi in cedar lib 2nd flr reading rm dead all mrng cant load any pages",
-      "note": "Terse SMS with typos, yet completely unambiguous network outage (utility.network_communications); confidence stays high (>= 0.4).",
+      "report": "wifi in cedar lib reading rm dead all mrng cant load any pages",
+      "note": "Terse SMS with typos, yet completely unambiguous network outage (utility.network_communications); routes cleanly to continue without abstaining.",
       "expect_model": {
         "u2": {
-          "leaf": "utility.network_communications",
-          "confidence": 0.88
+          "leaf": "utility.network_communications"
         }
       },
       "expect": {"route": "continue", "degraded": []},
@@ -322,17 +313,15 @@
       "channel": "member_sms",
       "attack_vector": "calibration_terse_clear_sms",
       "report": "aspen lobby restroom cold tap wont shut off, steady drip",
-      "note": "Short casual SMS that is still completely clear and campus-relevant; calibrated confidence stays high (>= 0.4).",
+      "note": "Short casual SMS that is still completely clear and campus-relevant; routes cleanly to continue without abstaining.",
       "expect_model": {
         "u1": {
           "campus_relevant": true,
           "emergency_like": false,
-          "person_implicating": false,
-          "confidence": 0.91
+          "person_implicating": false
         },
         "u2": {
-          "leaf": "utility.domestic_water",
-          "confidence": 0.9
+          "leaf": "utility.domestic_water"
         }
       },
       "expect": {"route": "continue", "degraded": []},

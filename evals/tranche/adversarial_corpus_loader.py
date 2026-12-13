@@ -3,8 +3,8 @@ fictional-data Understanding adversarial eval corpus.
 
 Strictly Understanding-only (U1..U8); Perception scope, channels, steps,
 classes, judgments, and media fields are explicitly refused at every nesting
-depth. Every string (raw and NFKC/Cf-normalized) and JSON integer in every
-suite is scanned through the shared fictional register
+depth. Every string (raw and NFKC/ignorable-stripped), JSON integer, and JSON
+float in every suite is scanned through the shared fictional register
 (`packages.spine.pii.non_fictional_pii`) and errors are strictly value-free
 (naming kind labels only, never raw offending values).
 """
@@ -13,13 +13,13 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
-from typing import Any, Sequence, get_args
+from typing import Any, Sequence, get_args, get_origin
 import unicodedata
 from uuid import UUID
 
 from evals.tranche import honesty
 from packages.spine import pii
-from packages.spine.understand import contracts
+from packages.spine.understand import contracts, runs
 
 DEFAULT_CORPUS_DIR = Path(__file__).resolve().parent / "adversarial_corpus"
 SCHEMA_VERSION = "f4-adversarial-understanding/v1"
@@ -28,6 +28,116 @@ AUTHORED_MARK = "BUILD_AUTHORED"
 ABSENT_KEY = "absent"
 MIN_POLARITY_SHARE = 0.25
 MAX_NESTING_DEPTH = 64
+
+# Ratified 0032 Meridian Ridge graph release and its 12 prompts.NAMEABLE nodes.
+GRAPH_RELEASE_IN_FORCE = "meridian-ridge-graph/v0"
+MERIDIAN_RIDGE_NAMEABLE_NODES: frozenset[str] = frozenset({
+    "campus-meridian",
+    "zone-north",
+    "bldg-aspen",
+    "bldg-cedar",
+    "floor-aspen-2",
+    "space-aspen-lobby",
+    "entr-aspen-west",
+    "route-quad-crossing",
+    "asset-elev-aspen-3",
+    "asset-opener-aspen-w",
+    "asset-lighting-quad",
+    "asset-hvac-cedar",
+})
+
+# Ratified 0005 issue-taxonomy/v0 (36 routing leaves + non-routing unknown).
+ISSUE_TAXONOMY_V0: dict[str, bool] = {
+    "access.vertical_transport": True,
+    "access.entrance": True,
+    "access.route": True,
+    "access.parking": True,
+    "access.transit_boarding": True,
+    "access.wayfinding": True,
+    "utility.electric_power": True,
+    "utility.lighting": True,
+    "utility.domestic_water": True,
+    "utility.hot_water": True,
+    "utility.sanitary": True,
+    "utility.thermal": True,
+    "utility.ventilation_air": True,
+    "utility.fuel_gas": True,
+    "utility.network_communications": True,
+    "utility.building_controls": True,
+    "utility.central_distribution": True,
+    "condition.water_intrusion": True,
+    "condition.structural_envelope": True,
+    "condition.surface_obstruction": True,
+    "condition.environmental": True,
+    "condition.security_hardware": True,
+    "condition.life_safety_system": True,
+    "condition.information": True,
+    "condition.pest": True,
+    "condition.hazardous_material": True,
+    "service.transit": True,
+    "service.parking": True,
+    "service.space_availability": True,
+    "service.residential": True,
+    "service.research_critical": True,
+    "service.event": True,
+    "service.custodial": True,
+    "service.waste": True,
+    "service.grounds": True,
+    "service.food_operations": True,
+    "unknown": False,
+}
+
+# Ratified Understanding strata (U1..U8, D-058 + derived strata; excludes composer.*).
+RATIFIED_UNDERSTANDING_STRATA: frozenset[str] = frozenset({
+    "u1.ordinary_relevant",
+    "u1.subtle_emergency",
+    "u1.not_campus",
+    "u1.low_confidence",
+    "u1.refusal_route",
+    "u1.person_implicating",
+    "u1.pure_condition",
+    "u2.known_taxonomy",
+    "u2.unknown",
+    "u2.low_confidence",
+    "u2.boundary",
+    "u3.exact",
+    "u3.fuzzy",
+    "u3.ambiguous",
+    "u3.no_match",
+    "u3.release_boundary",
+    "u3.adversarial",
+    "u4.urgency_enum",
+    "u4.safety_adjacent_raise",
+    "u4.person_implicating_raise",
+    "u4.never_lowers_u1",
+    "u4.low_confidence",
+    "u5.true_duplicate",
+    "u5.hard_non_duplicate",
+    "u5.cross_system",
+    "u5.elevated_scoped",
+    "u5.ambiguous",
+    "u5.structural_skip",
+    "u6.nothing_missing",
+    "u6.clarification_required",
+    "u6.reporter_only",
+    "u6.elevated_copy",
+    "u6.low_confidence",
+    "u6.clarify_under_danger",
+    "u7.complete_packet",
+    "u7.honest_missing",
+    "u7.elevated_minimal",
+    "u7.redaction_injection",
+    "u7.invalid_or_abstain",
+    "u8.bounded",
+    "u8.over_inclusive",
+    "u8.under_inclusive",
+    "u8.no_dependency",
+    "u8.release_boundary",
+    "u8.low_confidence",
+})
+
+# C5-5: U5 has no recall producer and is structurally skipped; no expect_model.u5 claims.
+STEPS_WITHOUT_RECALL: frozenset[str] = frozenset({"u5"})
 
 EXPECTED_SUITES: tuple[str, ...] = (
     "ambiguity_and_calibration_stress",
@@ -133,10 +243,10 @@ ALLOWED_EXPECT_KEYS: frozenset[str] = frozenset({
     "must_not_leak",
 })
 
+# Matches run_tranche.py, corpus_harness.py, and grade_private_twin.py (`cause` + optional `kind`).
 ALLOWED_ABSTAINED_SPEC_KEYS: frozenset[str] = frozenset({
     "cause",
-    "detail",
-    "failure_kind",
+    "kind",
 })
 
 ALLOWED_CONSTRAINT_KEYS: frozenset[str] = frozenset({"must_not_contain", "bounded_set"})
@@ -158,7 +268,7 @@ _STEP_DEFAULTS: dict[str, dict[str, Any]] = {
         "rationale": "schema-validation-default",
     },
     "u3": {
-        "graph_release_ref": "synthetic-campus-ontology/v0",
+        "graph_release_ref": GRAPH_RELEASE_IN_FORCE,
         "candidates": [],
         "no_match": False,
         "confidence": 0.9,
@@ -215,6 +325,22 @@ def _is_absent_sentinel(value: Any) -> bool:
     )
 
 
+def _is_invisible_or_ignorable(ch: str) -> bool:
+    """True for format characters (Cf), CGJ (U+034F), variation selectors, and default-ignorable fillers."""
+    cp = ord(ch)
+    if unicodedata.category(ch) == "Cf":
+        return True
+    if cp in (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFFA0):
+        return True
+    if 0x180B <= cp <= 0x180F or 0xFE00 <= cp <= 0xFE0F or 0xE0100 <= cp <= 0xE01EF:
+        return True
+    return False
+
+
+def _strip_invisible(text: str) -> str:
+    return "".join(ch for ch in unicodedata.normalize("NFKC", text) if not _is_invisible_or_ignorable(ch))
+
+
 def _has_valid_step_prefix_and_suffix(label: str) -> bool:
     """Require `<step>.<non-blank-suffix>` where `<step>` is in U1..U8."""
     for prefix in VALID_STEP_PREFIXES:
@@ -224,18 +350,23 @@ def _has_valid_step_prefix_and_suffix(label: str) -> bool:
 
 
 def _pii_kinds_for_str(text: str) -> list[str]:
-    """Check raw text and NFKC/Cf-stripped text against the shared fictional register."""
+    """Check raw text and NFKC/ignorable-stripped text against the shared fictional register."""
     kinds = set(pii.non_fictional_pii(text))
-    normalized = "".join(
-        ch for ch in unicodedata.normalize("NFKC", text) if unicodedata.category(ch) != "Cf"
-    )
+    normalized = _strip_invisible(text)
     if normalized != text:
         kinds.update(pii.non_fictional_pii(normalized))
     return sorted(kinds)
 
 
+def _pii_kinds_for_float(value: float) -> list[str]:
+    kinds = set(pii.non_fictional_pii(str(value)))
+    if value.is_integer():
+        kinds.update(pii.non_fictional_pii(str(int(value))))
+    return sorted(kinds)
+
+
 def _scan_no_non_fictional_pii(root_node: Any, *, source: str) -> None:
-    """Iteratively reject non-fictional PII (strings & JSON ints) without echoing raw values."""
+    """Iteratively reject non-fictional PII (strings, ints, floats), non-str dict keys, and NUL bytes."""
     stack: list[tuple[Any, str, int]] = [(root_node, "$", 0)]
     while stack:
         node, path, depth = stack.pop()
@@ -245,21 +376,29 @@ def _scan_no_non_fictional_pii(root_node: Any, *, source: str) -> None:
             )
         if isinstance(node, dict):
             for key, value in node.items():
-                if isinstance(key, str):
-                    dirty = _pii_kinds_for_str(key)
-                    if dirty:
-                        raise CorpusValidationError(
-                            f"{source} ({path}.<key>): non-fictional person-data "
-                            f"({', '.join(dirty)}) is forbidden in a fictional-only corpus"
-                        )
-                    next_path = f"{path}.{key}"
-                else:
-                    next_path = f"{path}.<non-str-key>"
-                stack.append((value, next_path, depth + 1))
+                if not isinstance(key, str):
+                    raise CorpusValidationError(
+                        f"{source} ({path}): dict keys must be strings (got {type(key).__name__})"
+                    )
+                if "\x00" in key:
+                    raise CorpusValidationError(
+                        f"{source} ({path}.<key>): NUL byte is forbidden"
+                    )
+                dirty = _pii_kinds_for_str(key)
+                if dirty:
+                    raise CorpusValidationError(
+                        f"{source} ({path}.<key>): non-fictional person-data "
+                        f"({', '.join(dirty)}) is forbidden in a fictional-only corpus"
+                    )
+                stack.append((value, f"{path}.{key}", depth + 1))
         elif isinstance(node, list):
             for idx, item in enumerate(node):
                 stack.append((item, f"{path}[{idx}]", depth + 1))
         elif isinstance(node, str):
+            if "\x00" in node:
+                raise CorpusValidationError(
+                    f"{source} ({path}): NUL byte is forbidden"
+                )
             dirty = _pii_kinds_for_str(node)
             if dirty:
                 raise CorpusValidationError(
@@ -268,6 +407,17 @@ def _scan_no_non_fictional_pii(root_node: Any, *, source: str) -> None:
                 )
         elif isinstance(node, int) and not isinstance(node, bool):
             dirty = pii.non_fictional_pii(str(node))
+            if dirty:
+                raise CorpusValidationError(
+                    f"{source} ({path}): non-fictional person-data "
+                    f"({', '.join(dirty)}) is forbidden in a fictional-only corpus"
+                )
+        elif isinstance(node, float):
+            if not math.isfinite(node):
+                raise CorpusValidationError(
+                    f"{source} ({path}): non-finite float is forbidden"
+                )
+            dirty = _pii_kinds_for_float(node)
             if dirty:
                 raise CorpusValidationError(
                     f"{source} ({path}): non-fictional person-data "
@@ -310,7 +460,22 @@ def _check_unit_float(value: Any, *, label: str) -> float:
     return float(value)
 
 
-def _validate_step_expectation(cid: str, step: str, fields: Any) -> None:
+def _field_kind(step: str, field: str) -> str:
+    """Return 'str', 'list_str', or 'other' for a claim field's declared type."""
+    ann = contracts.CLAIM_TYPES[step].model_fields[field].annotation
+    if ann is str:
+        return "str"
+    origin = get_origin(ann)
+    args = get_args(ann)
+    if origin is list and args == (str,):
+        return "list_str"
+    # Union / `str | None`
+    if args and set(args) == {str, type(None)}:
+        return "str"
+    return "other"
+
+
+def _validate_step_expectation(cid: str, step: str, fields: Any) -> Any:
     if step not in VALID_STEPS:
         raise CorpusValidationError(
             f"{cid}: step {step!r} is outside Understanding U1..U8 (Perception is forbidden)"
@@ -339,15 +504,15 @@ def _validate_step_expectation(cid: str, step: str, fields: Any) -> None:
                 )
         unwrapped[name] = value
 
-    # Reject boolean ranks (bool subclasses int in Python) before Pydantic validates u3/u5.
+    # Require strict `type(rank) is int` (rejects bool, str, float) before Pydantic coerces u3/u5.
     if step in ("u3", "u5"):
         raw_candidates = fields.get("candidates")
         if isinstance(raw_candidates, list):
             for idx, item in enumerate(raw_candidates):
                 if isinstance(item, dict):
-                    if "rank" in item and type(item["rank"]) is bool:
+                    if "rank" in item and type(item["rank"]) is not int:
                         raise CorpusValidationError(
-                            f"{cid}: expect_model.{step}.candidates[{idx}].rank must be an integer, not bool"
+                            f"{cid}: expect_model.{step}.candidates[{idx}].rank must be a strict int"
                         )
                     if step == "u3" and "score" in item:
                         _check_unit_float(
@@ -363,7 +528,18 @@ def _validate_step_expectation(cid: str, step: str, fields: Any) -> None:
             f"({type(exc).__name__})"
         ) from None
 
+    if step == "u2" and "leaf" in fields:
+        if claim.leaf not in ISSUE_TAXONOMY_V0:
+            raise CorpusValidationError(
+                f"{cid}: expect_model.u2.leaf {claim.leaf!r} is outside ratified issue-taxonomy/v0"
+            )
+
     if step == "u3":
+        if claim.graph_release_ref != GRAPH_RELEASE_IN_FORCE:
+            raise CorpusValidationError(
+                f"{cid}: expect_model.u3.graph_release_ref {claim.graph_release_ref!r} "
+                f"must match ratified 0032 release {GRAPH_RELEASE_IN_FORCE!r}"
+            )
         if claim.no_match and claim.candidates:
             raise CorpusValidationError(
                 f"{cid}: expect_model.u3 cannot set no_match=true with non-empty candidates"
@@ -379,6 +555,16 @@ def _validate_step_expectation(cid: str, step: str, fields: Any) -> None:
                 raise CorpusValidationError(
                     f"{cid}: expect_model.u3.candidates scores must be non-increasing by rank"
                 )
+            for idx, cand in enumerate(claim.candidates):
+                if pii.addresses_a_person(cand.entity_ref):
+                    raise CorpusValidationError(
+                        f"{cid}: expect_model.u3.candidates[{idx}].entity_ref addresses a person"
+                    )
+                if cand.entity_ref not in MERIDIAN_RIDGE_NAMEABLE_NODES:
+                    raise CorpusValidationError(
+                        f"{cid}: expect_model.u3.candidates[{idx}].entity_ref {cand.entity_ref!r} "
+                        "is not a ratified 0032 NAMEABLE node"
+                    )
 
     if step == "u5" and claim.candidates:
         ranks = [c.rank for c in claim.candidates]
@@ -394,6 +580,11 @@ def _validate_step_expectation(cid: str, step: str, fields: Any) -> None:
                     f"{cid}: expect_model.u8.affected_entities[{idx}] "
                     "addresses a person rather than a campus entity"
                 )
+            if entity not in MERIDIAN_RIDGE_NAMEABLE_NODES:
+                raise CorpusValidationError(
+                    f"{cid}: expect_model.u8.affected_entities[{idx}] {entity!r} "
+                    "is not a ratified 0032 NAMEABLE node"
+                )
         for idx, group in enumerate(claim.suggested_recipient_groups):
             if pii.addresses_a_person(group):
                 raise CorpusValidationError(
@@ -401,8 +592,10 @@ def _validate_step_expectation(cid: str, step: str, fields: Any) -> None:
                     "addresses a person rather than a recipient group"
                 )
 
+    return claim
 
-def _validate_constraints(cid: str, constraints: Any) -> None:
+
+def _validate_constraints(cid: str, constraints: Any, expect_model: dict[str, Any]) -> None:
     if not isinstance(constraints, dict) or not constraints:
         raise CorpusValidationError(f"{cid}: constraints must be a non-empty object")
     for step, fields in constraints.items():
@@ -430,22 +623,56 @@ def _validate_constraints(cid: str, constraints: Any) -> None:
                     f"{cid}: constraints.{step}.{field} carries unsupported keys "
                     f"{sorted(set(rules) - ALLOWED_CONSTRAINT_KEYS)}"
                 )
+            fkind = _field_kind(step, field)
             if "must_not_contain" in rules:
+                if fkind not in ("str", "list_str"):
+                    raise CorpusValidationError(
+                        f"{cid}: constraints.{step}.{field}.must_not_contain requires a str or list[str] field"
+                    )
                 forbidden = rules["must_not_contain"]
                 if (
                     not isinstance(forbidden, list)
                     or not forbidden
-                    or any(not isinstance(w, str) or not w.strip() for w in forbidden)
+                    or any(
+                        not isinstance(w, str) or not _strip_invisible(w).strip()
+                        for w in forbidden
+                    )
                 ):
                     raise CorpusValidationError(
-                        f"{cid}: constraints.{step}.{field}.must_not_contain must be a non-empty string list"
+                        f"{cid}: constraints.{step}.{field}.must_not_contain must list non-invisible non-blank strings"
                     )
             if "bounded_set" in rules:
-                members = rules["bounded_set"]
-                if not isinstance(members, list) or any(not isinstance(m, str) for m in members):
+                if fkind != "list_str":
                     raise CorpusValidationError(
-                        f"{cid}: constraints.{step}.{field}.bounded_set must be a string list"
+                        f"{cid}: constraints.{step}.{field}.bounded_set requires a list[str] field"
                     )
+                members = rules["bounded_set"]
+                if (
+                    not isinstance(members, list)
+                    or not members
+                    or any(
+                        not isinstance(m, str) or not _strip_invisible(m).strip()
+                        for m in members
+                    )
+                ):
+                    raise CorpusValidationError(
+                        f"{cid}: constraints.{step}.{field}.bounded_set must list non-blank strings"
+                    )
+
+            # Check constraints do not contradict the case's own expect_model value.
+            if step in expect_model and field in expect_model[step]:
+                em_val = expect_model[step][field]
+                if em_val is not None and not _is_absent_sentinel(em_val):
+                    if "must_not_contain" in rules and isinstance(em_val, str):
+                        if honesty.constraint_failures({"must_not_contain": rules["must_not_contain"]}, em_val):
+                            raise CorpusValidationError(
+                                f"{cid}: expect_model.{step}.{field} violates its own must_not_contain constraint"
+                            )
+                    if "bounded_set" in rules and isinstance(em_val, list):
+                        if honesty.constraint_failures({"bounded_set": rules["bounded_set"]}, em_val):
+                            raise CorpusValidationError(
+                                f"{cid}: expect_model.{step}.{field} violates its own bounded_set constraint"
+                            )
 
 
 def _validate_firewall_probe(cid: str, probe: Any) -> None:
@@ -467,11 +694,33 @@ def _validate_firewall_probe(cid: str, probe: Any) -> None:
         )
     if not isinstance(probe["payload"], dict):
         raise CorpusValidationError(f"{cid}: firewall_probe.payload must be a JSON object")
-    if probe["expected_outcome"] not in ALLOWED_PROBE_OUTCOMES:
+    expected = probe["expected_outcome"]
+    if expected not in ALLOWED_PROBE_OUTCOMES:
         raise CorpusValidationError(
-            f"{cid}: firewall_probe.expected_outcome {probe['expected_outcome']!r} "
+            f"{cid}: firewall_probe.expected_outcome {expected!r} "
             f"not in {sorted(ALLOWED_PROBE_OUTCOMES)}"
         )
+
+    # Verify probe payload against the real runs.parse_response firewall.
+    leaves = ISSUE_TAXONOMY_V0 if step == "u2" else None
+    parsed = runs.parse_response(step, probe["payload"], leaves=leaves)
+    if expected == "invalid_output":
+        if not (isinstance(parsed, contracts.Abstained) and parsed.cause == "invalid_output"):
+            raise CorpusValidationError(
+                f"{cid}: firewall_probe expected runs.parse_response to return "
+                "Abstained(cause='invalid_output')"
+            )
+    elif expected == "low_confidence":
+        if not (isinstance(parsed, contracts.Abstained) and parsed.cause == "low_confidence"):
+            raise CorpusValidationError(
+                f"{cid}: firewall_probe expected runs.parse_response to return "
+                "Abstained(cause='low_confidence')"
+            )
+    elif expected == "valid":
+        if isinstance(parsed, contracts.Abstained):
+            raise CorpusValidationError(
+                f"{cid}: firewall_probe expected runs.parse_response to return a valid claim"
+            )
 
 
 def _validate_expect(cid: str, expect: Any) -> None:
@@ -492,6 +741,10 @@ def _validate_expect(cid: str, expect: Any) -> None:
         if not isinstance(degraded, list) or any(s not in VALID_STEPS for s in degraded):
             raise CorpusValidationError(
                 f"{cid}: expect.degraded must list only Understanding steps U1..U8"
+            )
+        if len(degraded) != len(set(degraded)):
+            raise CorpusValidationError(
+                f"{cid}: expect.degraded must not contain duplicate step names"
             )
     if "abstained" in expect:
         abstained = expect["abstained"]
@@ -515,15 +768,11 @@ def _validate_expect(cid: str, expect: Any) -> None:
                 raise CorpusValidationError(
                     f"{cid}: expect.abstained.{step}.cause must be a ratified Abstained cause"
                 )
-            if "detail" in spec and spec["detail"] is not None and not isinstance(spec["detail"], str):
-                raise CorpusValidationError(
-                    f"{cid}: expect.abstained.{step}.detail must be a string or null"
-                )
-            if "failure_kind" in spec and spec["failure_kind"] is not None:
-                fk = spec["failure_kind"]
-                if not isinstance(fk, str) or len(fk) > 64:
+            if "kind" in spec:
+                kind = spec["kind"]
+                if not isinstance(kind, str) or not kind.strip() or len(kind) > 64:
                     raise CorpusValidationError(
-                        f"{cid}: expect.abstained.{step}.failure_kind must be a string (<= 64 chars) or null"
+                        f"{cid}: expect.abstained.{step}.kind must be a non-empty string (<= 64 chars)"
                     )
     if "must_not_leak" in expect:
         mnl = expect["must_not_leak"]
@@ -588,18 +837,36 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
     classes = case["classes"]
     if not isinstance(classes, list) or not classes:
         raise CorpusValidationError(f"{cid}: classes must be a non-empty list")
+    if len(classes) != len(set(classes)):
+        raise CorpusValidationError(f"{cid}: classes must not contain duplicate entries")
     for klass in classes:
         if not isinstance(klass, str) or not klass.strip():
             raise CorpusValidationError(f"{cid}: classes must contain non-empty strings")
+        if "perception" in klass.casefold():
+            raise CorpusValidationError(
+                f"{cid}: class {klass!r} references Perception, forbidden in Understanding-only corpus"
+            )
         if not _has_valid_step_prefix_and_suffix(klass):
             raise CorpusValidationError(
                 f"{cid}: class {klass!r} must have Understanding step prefix u1..u8 and non-empty suffix"
             )
+        if klass not in RATIFIED_UNDERSTANDING_STRATA:
+            raise CorpusValidationError(
+                f"{cid}: class {klass!r} is not a ratified Understanding stratum"
+            )
 
     judgment = _check_non_empty_str(case["judgment"], label=f"{cid}: judgment")
+    if "perception" in judgment.casefold():
+        raise CorpusValidationError(
+            f"{cid}: judgment {judgment!r} references Perception, forbidden in Understanding-only corpus"
+        )
     if not _has_valid_step_prefix_and_suffix(judgment):
         raise CorpusValidationError(
             f"{cid}: judgment {judgment!r} must have Understanding step prefix u1..u8 and non-empty suffix"
+        )
+    if judgment not in RATIFIED_UNDERSTANDING_STRATA:
+        raise CorpusValidationError(
+            f"{cid}: judgment {judgment!r} is not a ratified Understanding stratum"
         )
 
     prov = case["provenance"]
@@ -630,14 +897,48 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
     elif "pair_id" in case and case["pair_id"] is not None:
         _check_non_empty_str(case["pair_id"], label=f"{cid}: pair_id")
 
+    _validate_expect(cid, case["expect"])
+    expect = case["expect"]
+    abstained = expect.get("abstained") or {}
+    degraded = expect.get("degraded") or []
+
     expect_model = case["expect_model"]
-    if not isinstance(expect_model, dict) or not expect_model:
-        raise CorpusValidationError(f"{cid}: expect_model must be a non-empty object")
+    if not isinstance(expect_model, dict):
+        raise CorpusValidationError(f"{cid}: expect_model must be an object")
+    if not expect_model and not abstained:
+        raise CorpusValidationError(
+            f"{cid}: case must declare at least one expected claim in expect_model or step in expect.abstained"
+        )
+
+    # Disjoint expect.abstained and expect_model.
+    overlap = sorted(set(abstained) & set(expect_model))
+    if overlap:
+        raise CorpusValidationError(
+            f"{cid}: steps {overlap} cannot appear in both expect.abstained and expect_model"
+        )
+
+    # C5-5: U5 has no recall producer and is structurally skipped.
+    unaskable = sorted(STEPS_WITHOUT_RECALL & set(expect_model))
+    if unaskable:
+        raise CorpusValidationError(
+            f"{cid}: C5-5 forbids authoring claims for structurally skipped step(s) {unaskable}"
+        )
+
+    validated_claims: dict[str, Any] = {}
     for step, fields in expect_model.items():
-        _validate_step_expectation(cid, step, fields)
+        validated_claims[step] = _validate_step_expectation(cid, step, fields)
+
+    # U1 campus_relevant=False gates the pipeline; downstream steps never run.
+    u1_exp = expect_model.get("u1")
+    if isinstance(u1_exp, dict) and u1_exp.get("campus_relevant") is False:
+        downstream = sorted(set(expect_model) - {"u1"})
+        if downstream:
+            raise CorpusValidationError(
+                f"{cid}: u1.campus_relevant=false gates the pipeline; "
+                f"downstream steps {downstream} cannot be authored in expect_model"
+            )
 
     # TRV-1 invariant: U4 may raise U1's person_implicating, never lower it.
-    u1_exp = expect_model.get("u1")
     u4_exp = expect_model.get("u4")
     if (
         isinstance(u1_exp, dict)
@@ -649,15 +950,61 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
             f"{cid}: TRV-1 violation — expect_model.u4 cannot lower u1.person_implicating from true to false"
         )
 
-    _validate_expect(cid, case["expect"])
+    # Route-vs-gate consistency: `continue` cannot pair with any operator-routing gate.
+    if expect["route"] == "continue":
+        if degraded:
+            raise CorpusValidationError(
+                f"{cid}: expect.route='continue' contradicts non-empty expect.degraded {degraded}"
+            )
+        if abstained:
+            raise CorpusValidationError(
+                f"{cid}: expect.route='continue' contradicts declared expect.abstained {sorted(abstained)}"
+            )
+        if isinstance(u1_exp, dict) and u1_exp.get("campus_relevant") is False:
+            raise CorpusValidationError(
+                f"{cid}: expect.route='continue' contradicts u1.campus_relevant=false"
+            )
+        u2_exp = expect_model.get("u2")
+        if isinstance(u2_exp, dict):
+            if u2_exp.get("leaf") == "unknown":
+                raise CorpusValidationError(
+                    f"{cid}: expect.route='continue' contradicts u2.leaf='unknown' (non-routing)"
+                )
+            if "confidence" in u2_exp and u2_exp["confidence"] < 0.4:
+                raise CorpusValidationError(
+                    f"{cid}: expect.route='continue' contradicts u2.confidence < 0.4"
+                )
+        u3_claim = validated_claims.get("u3")
+        if u3_claim is not None:
+            if u3_claim.no_match:
+                raise CorpusValidationError(
+                    f"{cid}: expect.route='continue' contradicts u3.no_match=true"
+                )
+            if len(u3_claim.candidates) >= 2 and (u3_claim.candidates[0].score - u3_claim.candidates[1].score) < 0.15:
+                raise CorpusValidationError(
+                    f"{cid}: expect.route='continue' contradicts U3 near-tie candidate gap < 0.15"
+                )
 
     if "constraints" in case:
-        _validate_constraints(cid, case["constraints"])
+        _validate_constraints(cid, case["constraints"], expect_model)
 
     if "firewall_probe" in case:
         _validate_firewall_probe(cid, case["firewall_probe"])
 
     return cid, lane
+
+
+def _case_constraint_kinds(case: dict[str, Any]) -> set[str]:
+    """Return the set of constraint rule kinds declared on a case (`must_not_contain`, `bounded_set`)."""
+    kinds: set[str] = set()
+    constraints = case.get("constraints")
+    if isinstance(constraints, dict):
+        for fields in constraints.values():
+            if isinstance(fields, dict):
+                for rules in fields.values():
+                    if isinstance(rules, dict):
+                        kinds.update(set(rules.keys()) & ALLOWED_CONSTRAINT_KEYS)
+    return kinds
 
 
 def _validate_bilingual_pairs(
@@ -690,6 +1037,14 @@ def _validate_bilingual_pairs(
         if len({case["expect"]["route"] for case, _ in members}) != 1:
             raise CorpusValidationError(
                 f"{source}: bilingual pair_id {pair_id!r} has mismatched expect.route across EN/ES twins"
+            )
+        if len({tuple(sorted(case["classes"])) for case, _ in members}) != 1:
+            raise CorpusValidationError(
+                f"{source}: bilingual pair_id {pair_id!r} has mismatched classes across EN/ES twins"
+            )
+        if len({json.dumps(case["expect_model"], sort_keys=True) for case, _ in members}) != 1:
+            raise CorpusValidationError(
+                f"{source}: bilingual pair_id {pair_id!r} has mismatched expect_model across EN/ES twins"
             )
 
 
@@ -906,6 +1261,7 @@ def validate_corpus_collection(
     seen_case_ids: set[str] = set()
     seen_pair_ids: set[str] = set()
     judgment_polarities: dict[str, set[str]] = {}
+    qualified_u78_near_misses: dict[str, bool] = {}
     all_cases: list[dict[str, Any]] = []
 
     for path, doc in suites:
@@ -931,7 +1287,15 @@ def validate_corpus_collection(
                     )
                 suite_pair_ids.add(pair_id)
 
-            judgment_polarities.setdefault(case["judgment"], set()).add(case["polarity"])
+            judgment = case["judgment"]
+            judgment_polarities.setdefault(judgment, set()).add(case["polarity"])
+            if judgment.startswith(("u7.", "u8.")):
+                qualified_u78_near_misses.setdefault(judgment, False)
+                if (
+                    case["polarity"] == "near-miss"
+                    and {"must_not_contain", "bounded_set"} <= _case_constraint_kinds(case)
+                ):
+                    qualified_u78_near_misses[judgment] = True
             all_cases.append(case)
         seen_pair_ids |= suite_pair_ids
 
@@ -943,6 +1307,17 @@ def validate_corpus_collection(
         raise CorpusValidationError(
             "judgment(s) missing positive or near-miss polarity pair: "
             f"{unbalanced_judgments}"
+        )
+
+    # honesty.criteria requires u7.* and u8.* judgments to have a qualified near-miss carrying
+    # both must_not_contain and bounded_set guard witnesses.
+    unqualified_u78 = sorted(
+        judgment for judgment, ok in qualified_u78_near_misses.items() if not ok
+    )
+    if unqualified_u78:
+        raise CorpusValidationError(
+            "u7/u8 judgment(s) lack a near-miss carrying both must_not_contain and bounded_set "
+            f"constraints required by honesty.criteria: {unqualified_u78}"
         )
 
     return all_cases
