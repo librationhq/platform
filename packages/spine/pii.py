@@ -148,15 +148,33 @@ _PUBLIC_CONTACT_URI = re.compile(
 )
 
 
+def _is_default_ignorable(ch: str, cat: str) -> bool:
+    """True for every Unicode `Default_Ignorable_Code_Point` (UAX #44): all
+    `Cf` format characters plus non-`Cf` invisibles (CGJ, Hangul/Khmer fillers,
+    Mongolian/BMP/supplementary Variation Selectors, and reserved ignorable
+    ranges). Preserves legitimate visible combining accents (e.g. `José`)."""
+    if cat == "Cf":
+        return True
+    cp = ord(ch)
+    return (
+        cp in (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D,
+               0x180F, 0x2065, 0x3164, 0xFFA0)
+        or 0xFE00 <= cp <= 0xFE0F
+        or 0xFFF0 <= cp <= 0xFFF8
+        or 0xE0000 <= cp <= 0xE0FFF
+    )
+
+
 def _normalize_contact_text(text: str) -> str:
-    """Fold Unicode NFKC glyphs, typographic dashes/spaces, and non-ASCII
-    decimal digits while stripping invisible format (`Cf`) and non-whitespace
-    control (`Cc`) characters so obfuscated contact shapes cannot bypass the
-    public-label person-data guard."""
+    """Fold Unicode NFKC glyphs, typographic dashes/spaces (`Zs`/`Zl`/`Zp`),
+    and non-ASCII decimal digits while stripping all Unicode
+    `Default_Ignorable_Code_Point` and non-whitespace `Cc` characters so
+    obfuscated contact shapes cannot bypass the public-label person-data
+    guard."""
     out: list[str] = []
     for ch in unicodedata.normalize("NFKC", text):
         cat = unicodedata.category(ch)
-        if cat == "Cf":
+        if _is_default_ignorable(ch, cat):
             continue
         if cat == "Cc":
             if ch.isspace():
@@ -164,13 +182,13 @@ def _normalize_contact_text(text: str) -> str:
             continue
         if cat == "Pd" or ch == "\u2212":
             out.append("-")
-        elif cat == "Zs":
+        elif cat in ("Zs", "Zl", "Zp"):
             out.append(" ")
         elif cat == "Nd" and not ch.isascii():
             out.append(str(unicodedata.digit(ch)))
         else:
             out.append(ch)
-    return "".join(out)
+    return re.sub(r" +", " ", "".join(out))
 
 
 def public_label_contact_kinds(text: str) -> list[str]:

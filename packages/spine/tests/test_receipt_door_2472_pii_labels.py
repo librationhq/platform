@@ -94,6 +94,28 @@ FORBIDDEN_LABELS: tuple[tuple[str, str], ...] = (
     ("underscore_prefixed_tel", "desk_tel:0101"),
     ("underscore_prefixed_sms", "ops_sms:0101"),
     ("digit_prefixed_tel", "1tel:0101"),
+    # Side-Kick R1 [P1]: non-Cf Default_Ignorable_Code_Point invisibles & Zl/Zp
+    ("cgj_in_tel", "t\u034fel:0101"),
+    ("vs15_in_mailto", "m\ufe0eailto:ops-desk"),
+    ("vs16_in_sms", "s\ufe0fms:0101"),
+    ("mongolian_fvs1_in_tel", "t\u180bel:0101"),
+    ("mongolian_fvs4_in_facetime", "f\u180facetime:ops-desk"),
+    ("hangul_filler_in_facetime", "f\u3164acetime:ops-desk"),
+    ("halfwidth_hangul_filler_in_sms", "s\uffa0ms:0101"),
+    ("hangul_choseong_filler_in_tel", "t\u115fel:0101"),
+    ("hangul_jungseong_filler_in_mailto", "m\u1160ailto:ops-desk"),
+    ("khmer_inherent_in_tel", "t\u17b4el:0101"),
+    ("vs17_supplement_in_tel", "t\U000E0100el:0101"),
+    ("default_ignorable_in_dialable_phone", _asm("+1\u180b201\u034f", "555\ufe0e0199")),
+    ("cgj_vs15_in_real_phone", _asm("415\u034f", "-", "867\ufe0e", "-", "5309")),
+    ("hangul_filler_in_fictional_phone", _asm("555\u3164", "-", "0199")),
+    ("line_sep_real_phone", _asm("415", "\u2028", "867", "\u2028", "5309")),
+    ("para_sep_real_phone", _asm("415", "\u2029", "867", "\u2029", "5309")),
+    ("line_sep_fictional_phone", _asm("555", "\u2028", "0199")),
+    ("para_sep_fictional_phone", _asm("555", "\u2029", "0199")),
+    ("line_sep_before_tel_colon", "tel\u2028:0101"),
+    ("para_sep_before_sms_colon", "sms\u2029:0101"),
+    ("line_sep_after_tel_colon", _asm("tel:\u2028+1201", "555", "0199")),
 )
 
 #: Ordinary institutional labels that must never be false-positive suppressed.
@@ -107,6 +129,11 @@ CLEAN_INSTITUTIONAL_LABELS: tuple[str, ...] = (
     "Hostel: South Annex",
     "Access — critical path",
     "Loop <Wing> & Annex",
+    "José",
+    "Jose\u0301",
+    "Café Nord",
+    "München Hall",
+    "François Annex",
 )
 
 
@@ -210,6 +237,18 @@ class ReceiptDoorPiiLabelsTest(unittest.TestCase):
     def test_role_rejects_every_dialling_uri_contact_and_pii_shape(self):
         for name, label in FORBIDDEN_LABELS:
             with self.subTest(shape=name):
+                self.assertTrue(
+                    pii.public_label_contact_kinds(label),
+                    f"public_label_contact_kinds() must flag ({name})",
+                )
+                self.assertIsNone(
+                    door._filled(door.SEATED["routed"], CLEAN_PLACE, label),
+                    f"_filled() must withhold contact/URI role ({name})",
+                )
+                self.assertIsNone(
+                    door._filled(door.SEATED["routed"], label, CLEAN_ROLE),
+                    f"_filled() must withhold contact/URI place ({name})",
+                )
                 store = _GraphStore(nodes={ROLE_NODE: ("duty_seat", label)})
                 self.assertIsNone(
                     door._role(store, ROLE_NODE),
