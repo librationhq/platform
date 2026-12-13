@@ -171,7 +171,10 @@ class Breaks(ReadsTheResult):
     #: (#640 with #651: ~~"4b": "NOT BUILT #651"~~: with #651 built, 4b
     #: walks, and 4b.2 after it.)
     SOUND = {
-        "1.3": "NOT BUILT #464", "R4": "NOT BUILT #486",
+        "1.3": "NOT BUILT #464",
+        # (#486: ~~"R4": "NOT BUILT #486"~~: inbound SMS deduplicates by
+        # carrier message id within the retention window, so a sound walk
+        # walks R4, which is no longer marked)
         "R5": "NOT BUILT #619", "R3": "NOT BUILT #493",
         "1.5b": "NOT BUILT #636", "4c": "NOT BUILT #635",
         # (#483, EX1's cure: ~~"5.2": "NOT BUILT #483"~~: an expired
@@ -1141,12 +1144,13 @@ _R4_DELIVERIES: dict = {}
 
 
 def _second_delivery_answered_queued(conn, **kwargs):
-    """R4 (class D): the second delivery of one text is filed as a report,
-    and its reply says it is queued and not yet processed."""
+    """R4 (class D): the delivery of a texted report is filed as a report,
+    and its reply says it is queued and not yet processed (which #486 also
+    records and replays on the duplicate delivery)."""
     out = _submit_r4(conn, **kwargs)
     key = kwargs.get("content_text")
     _R4_DELIVERIES[key] = _R4_DELIVERIES.get(key, 0) + 1
-    if _R4_DELIVERIES[key] == 2 and out.get("disposition") == "admitted":
+    if _R4_DELIVERIES[key] == 1 and out.get("disposition") == "admitted":
         _APPLIED3.add("R4")
         return {**out, "disposition": "overflowed"}
     return out

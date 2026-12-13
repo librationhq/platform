@@ -475,11 +475,13 @@ class Carrier:
                 if r.get("wire") in ("sms", "reply")
                 and r["endpoint"] == endpoint]
 
-    def text_in(self, client, *, from_number, body):
+    def text_in(self, client, *, from_number, body, message_id=None):
         """The inbound leg: her phone texts the campus; the carrier posts it
         to the product's webhook and hands the reply to her phone."""
-        r = client.post("/webhooks/sms/inbound",
-                        json={"from_number": from_number, "body": body})
+        payload = {"from_number": from_number, "body": body}
+        if message_id is not None:
+            payload["message_id"] = message_id
+        r = client.post("/webhooks/sms/inbound", json=payload)
         if r.status_code == 200 and r.json().get("reply"):
             self.store.add({"wire": "reply", "endpoint": from_number,
                             "body": r.json()["reply"], "client_ref": "reply"})
