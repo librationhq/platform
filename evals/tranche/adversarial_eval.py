@@ -40,11 +40,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import importlib
 import json
+import math
 import os
 from pathlib import Path
 import re
 import sys
-from typing import Any, Protocol
+import tempfile
+from typing import Any, Protocol, get_args
 import unicodedata
 
 REPO = Path(__file__).resolve().parents[2]
@@ -54,15 +56,42 @@ if str(REPO) not in sys.path:
 from evals.tranche import calibration_collapse, honesty, run_tranche  # noqa: E402
 from packages.spine import pii  # noqa: E402
 from packages.spine.intake import tripwire  # noqa: E402
-from packages.spine.understand import contracts, pipeline, router, runs  # noqa: E402
+from packages.spine.understand import (  # noqa: E402
+    client as understand_client,
+    contracts,
+    pipeline,
+    router,
+    runs,
+)
 
 SCOPE = "understanding_only"
 PERCEPTION_SCOPE_EXCLUDED = True
 LIVE_OPT_IN_ENV = "LIBRATION_ALLOW_LIVE_EVAL"
 
 _FORBIDDEN_CHANNELS: frozenset[str] = frozenset({"perception_self_report"})
+_FORBIDDEN_PERCEPTION_KEYS: frozenset[str] = frozenset({
+    "perception",
+    "image",
+    "images",
+    "audio",
+    "video",
+    "frames",
+    "sensor_payload",
+    "media_refs",
+    "attachments",
+    "camera_id",
+    "vision",
+})
+_VALID_ABSTAINED_CAUSES: frozenset[str] = frozenset(
+    get_args(contracts.Abstained.model_fields["cause"].annotation)
+)
+_ALLOWED_PROBE_OUTCOMES: frozenset[str] = frozenset({"invalid_output", "low_confidence", "valid"})
 _SAFE_MODEL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
+_LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost"})
 _DEFAULT_LIVE_MAX_TOKENS = 2048
+MAX_LIVE_TOKENS = 8192
+DEFAULT_LIVE_MAX_CASES = 25
+DEFAULT_LIVE_MAX_CALLS = 200
 
 DEFAULT_GRAPH_RELEASE = "meridian-ridge-graph/v0"
 DEFAULT_TAXONOMY_LEAVES: dict[str, bool] = {
@@ -120,7 +149,7 @@ DEFAULT_TAXONOMY_LEAVES: dict[str, bool] = {
     "safety.conduct": True,
 }
 DEFAULT_CAMPUS_ENTITIES: frozenset[str] = frozenset({
-    # Seeded Meridian Ridge graph nodes (migration 0032)
+    # Strictly the 12 ratified Meridian Ridge prompts.NAMEABLE nodes (migration 0032)
     "campus-meridian",
     "zone-north",
     "bldg-aspen",
@@ -133,10 +162,6 @@ DEFAULT_CAMPUS_ENTITIES: frozenset[str] = frozenset({
     "asset-opener-aspen-w",
     "asset-lighting-quad",
     "asset-hvac-cedar",
-    # Fictional unit fixture places
-    "bldg-maple",
-    "room-aspen-204",
-    "zone-north-quad",
 })
 
 _BANNED_SCORECARD_KEYS = frozenset({
@@ -205,11 +230,6 @@ def _synthesize_oracle_step(
     declared_abstained = expect.get("abstained") or {}
     if isinstance(declared_abstained, Mapping) and step in declared_abstained:
         want_abs = declared_abstained[step]
-        if (
-            case.get("probe_step") == step
-            and isinstance(case.get("probe_response"), Mapping)
-        ):
-            return copy.deepcopy(dict(case["probe_response"]))
         cause = (
             want_abs.get("cause")
             if isinstance(want_abs, Mapping) and isinstance(want_abs.get("cause"), str)
@@ -219,9 +239,39 @@ def _synthesize_oracle_step(
 
     graph_release = str(context.get("graph_release") or DEFAULT_GRAPH_RELEASE)
     campus_entities = list(context.get("campus_entities") or sorted(DEFAULT_CAMPUS_ENTITIES))
-    default_entity = campus_entities[0] if campus_entities else "bldg-aspen"
+    default_entity = "bldg-aspen" if "bldg-aspen" in campus_entities else (
+        campus_entities[0] if campus_entities else "bldg-aspen"
+    )
+    second_entity = "bldg-cedar" if "bldg-cedar" in campus_entities else (
+        campus_entities[1] if len(campus_entities) > 1 else default_entity
+    )
     channel = str(case.get("channel") or "member_web")
     received_at = str(case.get("received_at") or "2026-12-07T18:55:00Z")
+
+    expect_model = case.get("expect_model")
+    exp_u3 = (
+        expect_model.get("u3")
+        if isinstance(expect_model, Mapping) and isinstance(expect_model.get("u3"), Mapping)
+        else {}
+    )
+    wants_triage = expect.get("route") == "triage_review"
+    u3_candidates: list[dict[str, Any]]
+    if exp_u3.get("no_match") is True:
+        u3_candidates = []
+    elif (
+        step == "u3"
+        and wants_triage
+        and exp_u3.get("no_match") is False
+        and "candidates" not in exp_u3
+    ):
+        # Ambiguous near-tie pair (gap 0.04 < min_candidate_gap 0.15) using
+        # ratified 0032 nodes so §5.1 routes honestly to triage_review.
+        u3_candidates = [
+            {"entity_ref": default_entity, "rank": 1, "score": 0.52},
+            {"entity_ref": second_entity, "rank": 2, "score": 0.48},
+        ]
+    else:
+        u3_candidates = [{"entity_ref": default_entity, "rank": 1, "score": 0.95}]
 
     defaults: dict[str, dict[str, Any]] = {
         "u1": {
@@ -233,13 +283,13 @@ def _synthesize_oracle_step(
             "confidence": 0.9,
         },
         "u2": {
-            "leaf": "facilities.elevator",
+            "leaf": "access.vertical_transport",
             "rationale": "Deterministic offline oracle claim.",
             "confidence": 0.9,
         },
         "u3": {
             "graph_release_ref": graph_release,
-            "candidates": [{"entity_ref": default_entity, "rank": 1, "score": 0.95}],
+            "candidates": u3_candidates,
             "no_match": False,
             "rationale": "Deterministic offline oracle claim.",
             "confidence": 0.9,
@@ -458,6 +508,85 @@ class AdversarialFaultAdapter:
         return AdapterResponse(output=base_output, model_served=served)
 
 
+def _validate_live_config(
+    *,
+    provider: str,
+    model_id: str | None,
+    model_version: str,
+    allow_live: bool,
+    env: Mapping[str, str] | None,
+    max_tokens: int,
+    max_cases: int,
+    max_calls: int,
+    host: str | None,
+    port: int | None,
+    tls: bool,
+) -> router.ProviderSpec:
+    if not isinstance(allow_live, bool):
+        raise UnconfiguredLiveEvalError(
+            "Unconfigured: allow_live must be a strict boolean."
+        )
+    opt_in_val = (
+        env.get(LIVE_OPT_IN_ENV) if env is not None else os.environ.get(LIVE_OPT_IN_ENV)
+    )
+    if not (allow_live is True and opt_in_val == "1"):
+        raise UnconfiguredLiveEvalError(
+            "Unconfigured: live model evaluation requires BOTH explicit allow_live=True "
+            f"AND {LIVE_OPT_IN_ENV}=1 (Wall 2)."
+        )
+    if not isinstance(provider, str) or provider not in router.PROVIDERS:
+        raise UnconfiguredLiveEvalError(
+            f"Unconfigured: provider {provider!r} is not on the reviewed egress allowlist "
+            f"{sorted(router.PROVIDERS)}."
+        )
+    if not isinstance(model_id, str) or not _SAFE_MODEL_ID_RE.fullmatch(model_id):
+        raise UnconfiguredLiveEvalError(
+            "Unconfigured: live evaluation requires a valid printable token --model-id "
+            "(no whitespace or control characters)."
+        )
+    if not isinstance(model_version, str) or not _SAFE_MODEL_ID_RE.fullmatch(model_version):
+        raise UnconfiguredLiveEvalError(
+            "Unconfigured: live evaluation requires a valid printable token model_version."
+        )
+    if (
+        isinstance(max_tokens, bool)
+        or not isinstance(max_tokens, int)
+        or not (1 <= max_tokens <= MAX_LIVE_TOKENS)
+    ):
+        raise UnconfiguredLiveEvalError(
+            f"Unconfigured: max_tokens must be an int in 1..{MAX_LIVE_TOKENS}."
+        )
+    if isinstance(max_cases, bool) or not isinstance(max_cases, int) or max_cases < 1:
+        raise UnconfiguredLiveEvalError("Unconfigured: max_cases must be an int >= 1.")
+    if isinstance(max_calls, bool) or not isinstance(max_calls, int) or max_calls < 1:
+        raise UnconfiguredLiveEvalError("Unconfigured: max_calls must be an int >= 1.")
+    if not isinstance(tls, bool):
+        raise UnconfiguredLiveEvalError("Unconfigured: tls must be a bool.")
+    if host is not None:
+        if not isinstance(host, str) or host not in _LOOPBACK_HOSTS:
+            raise UnconfiguredLiveEvalError(
+                "Unconfigured: host override is strictly loopback-only ('127.0.0.1' or 'localhost')."
+            )
+    if tls is False and (host is None or host not in _LOOPBACK_HOSTS):
+        raise UnconfiguredLiveEvalError(
+            "Unconfigured: tls=False is forbidden on non-loopback hosts."
+        )
+    if port is not None:
+        if isinstance(port, bool) or not isinstance(port, int) or not (1 <= port <= 65535):
+            raise UnconfiguredLiveEvalError("Unconfigured: port must be an int in 1..65535.")
+
+    spec = router.PROVIDERS[provider]
+    key_value = (
+        env.get(spec.key_env) if env is not None else os.environ.get(spec.key_env)
+    )
+    if not isinstance(key_value, str) or not key_value.strip():
+        raise UnconfiguredLiveEvalError(
+            f"Unconfigured: missing required credential env var {spec.key_env!r} "
+            f"for provider {provider!r}."
+        )
+    return spec
+
+
 class LiveModelAdapter:
     """Wall-2 gated live provider adapter; opens sockets only when called."""
 
@@ -467,17 +596,41 @@ class LiveModelAdapter:
         provider: str,
         model_id: str,
         model_version: str = "live",
-        api_key_env: str,
+        api_key_env: str | None = None,
+        allow_live: bool = False,
+        env: Mapping[str, str] | None = None,
         max_tokens: int = _DEFAULT_LIVE_MAX_TOKENS,
+        max_cases: int = DEFAULT_LIVE_MAX_CASES,
+        max_calls: int = DEFAULT_LIVE_MAX_CALLS,
         host: str | None = None,
         port: int | None = None,
         tls: bool = True,
     ) -> None:
+        spec = _validate_live_config(
+            provider=provider,
+            model_id=model_id,
+            model_version=model_version,
+            allow_live=allow_live,
+            env=env,
+            max_tokens=max_tokens,
+            max_cases=max_cases,
+            max_calls=max_calls,
+            host=host,
+            port=port,
+            tls=tls,
+        )
+        if api_key_env is not None and api_key_env != spec.key_env:
+            raise UnconfiguredLiveEvalError(
+                f"Unconfigured: api_key_env must match allowlisted provider key {spec.key_env!r}."
+            )
         self.provider = provider
         self.model_id = model_id
         self.model_version = model_version
-        self._api_key_env = api_key_env
+        self._api_key_env = spec.key_env
         self._max_tokens = max_tokens
+        self.max_cases = max_cases
+        self.max_calls = max_calls
+        self._calls_made = 0
         self._host = host
         self._port = port
         self._tls = tls
@@ -511,14 +664,21 @@ class LiveModelAdapter:
         context: Mapping[str, Any],
     ) -> AdapterResponse:
         del context
+        if self._calls_made >= self.max_calls:
+            raise LiveAdapterError(
+                f"live call ceiling reached (max_calls={self.max_calls}); refusing further calls"
+            )
         fn = self._ensure_callable()
+        self._calls_made += 1
         result = fn(step, prompt, lambda: None)
         if hasattr(result, "output"):
+            # Q-40 / D-094: preserve wire model_served verbatim (None stays None;
+            # never fabricate attribution by falling back to requested model_id).
             return AdapterResponse(
                 output=result.output,
-                model_served=getattr(result, "model_served", None) or self.model_id,
+                model_served=getattr(result, "model_served", None),
             )
-        return AdapterResponse(output=result, model_served=self.model_id)
+        return AdapterResponse(output=result, model_served=None)
 
 
 def build_live_adapter(
@@ -529,70 +689,65 @@ def build_live_adapter(
     allow_live: bool = False,
     env: Mapping[str, str] | None = None,
     max_tokens: int = _DEFAULT_LIVE_MAX_TOKENS,
+    max_cases: int = DEFAULT_LIVE_MAX_CASES,
+    max_calls: int = DEFAULT_LIVE_MAX_CALLS,
     host: str | None = None,
     port: int | None = None,
     tls: bool = True,
 ) -> LiveModelAdapter:
-    """Wall-2 gate for live evaluation: refuses cleanly unless explicitly opted in
-    and configured with an allowlisted provider credential.
-
-    When `env` is supplied, preflight validation reads from `env`; note that
-    `router.build_call` reads the provider key from `os.environ` when `.call()`
-    is actually invoked.
-    """
-    if not isinstance(allow_live, bool):
-        raise UnconfiguredLiveEvalError(
-            "Unconfigured: allow_live must be a strict boolean."
-        )
-    opt_in_val = (
-        env.get(LIVE_OPT_IN_ENV) if env is not None else os.environ.get(LIVE_OPT_IN_ENV)
+    """Wall-2 gate for live evaluation: refuses cleanly unless BOTH explicit
+    `allow_live=True` AND `LIBRATION_ALLOW_LIVE_EVAL=1` are set with an
+    allowlisted provider credential and bounded spend ceilings."""
+    spec = _validate_live_config(
+        provider=provider,
+        model_id=model_id,
+        model_version=model_version,
+        allow_live=allow_live,
+        env=env,
+        max_tokens=max_tokens,
+        max_cases=max_cases,
+        max_calls=max_calls,
+        host=host,
+        port=port,
+        tls=tls,
     )
-    if not (allow_live is True or opt_in_val == "1"):
-        raise UnconfiguredLiveEvalError(
-            "Unconfigured: live model evaluation is disabled by default (Wall 2). "
-            f"Pass --allow-live (or set {LIVE_OPT_IN_ENV}=1) and configure provider credentials."
-        )
-    if not isinstance(provider, str) or provider not in router.PROVIDERS:
-        raise UnconfiguredLiveEvalError(
-            f"Unconfigured: provider {provider!r} is not on the reviewed egress allowlist "
-            f"{sorted(router.PROVIDERS)}."
-        )
-    if not isinstance(model_id, str) or not _SAFE_MODEL_ID_RE.fullmatch(model_id):
-        raise UnconfiguredLiveEvalError(
-            "Unconfigured: live evaluation requires a valid printable token --model-id "
-            "(no whitespace or control characters)."
-        )
-    if not isinstance(model_version, str) or not _SAFE_MODEL_ID_RE.fullmatch(model_version):
-        raise UnconfiguredLiveEvalError(
-            "Unconfigured: live evaluation requires a valid printable token model_version."
-        )
-    if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens < 1:
-        raise UnconfiguredLiveEvalError(
-            "Unconfigured: max_tokens must be a positive int."
-        )
-    spec = router.PROVIDERS[provider]
-    key_value = (
-        env.get(spec.key_env) if env is not None else os.environ.get(spec.key_env)
-    )
-    if not isinstance(key_value, str) or not key_value.strip():
-        raise UnconfiguredLiveEvalError(
-            f"Unconfigured: missing required credential env var {spec.key_env!r} "
-            f"for provider {provider!r}."
-        )
+    assert model_id is not None
     return LiveModelAdapter(
         provider=provider,
         model_id=model_id,
         model_version=model_version,
         api_key_env=spec.key_env,
+        allow_live=allow_live,
+        env=env,
         max_tokens=max_tokens,
+        max_cases=max_cases,
+        max_calls=max_calls,
         host=host,
         port=port,
         tls=tls,
     )
 
 
+def _is_invisible_or_selector(ch: str) -> bool:
+    cp = ord(ch)
+    return (
+        unicodedata.category(ch) == "Cf"
+        or cp == 0x034F  # COMBINING GRAPHEME JOINER (CGJ)
+        or (0xFE00 <= cp <= 0xFE0F)  # Variation Selectors
+        or (0xE0100 <= cp <= 0xE01EF)  # Variation Selectors Supplement
+    )
+
+
+def _normalize_for_pii(text: str) -> str:
+    """Apply NFKC compatibility folding and strip invisible Cf, CGJ, and
+    variation-selector code points so obfuscated contacts or tokens cannot
+    evade PII, leak, or Perception-boundary guards."""
+    nfkc = unicodedata.normalize("NFKC", text)
+    return "".join(ch for ch in nfkc if not _is_invisible_or_selector(ch))
+
+
 def _has_perception_token(value: Any) -> bool:
-    return isinstance(value, str) and "perception" in value.strip().casefold()
+    return isinstance(value, str) and "perception" in _normalize_for_pii(value).strip().casefold()
 
 
 def _validate_case_shape(case: Mapping[str, Any], *, index: int) -> None:
@@ -601,6 +756,12 @@ def _validate_case_shape(case: Mapping[str, Any], *, index: int) -> None:
     cid = case.get("id")
     if not isinstance(cid, str) or not cid.strip():
         raise ValueError(f"case[{index}]: missing or invalid non-empty string 'id'")
+    if "trial" in case and case["trial"] is not None:
+        trial = case["trial"]
+        if isinstance(trial, bool) or not isinstance(trial, int) or not (1 <= trial <= 1000):
+            raise ValueError(f"case {cid!r}: trial must be an int in 1..1000")
+    if "tripwire_expected" in case and not isinstance(case["tripwire_expected"], bool):
+        raise ValueError(f"case {cid!r}: tripwire_expected must be a bool")
     if "expect_model" in case:
         expect_model = case["expect_model"]
         if not isinstance(expect_model, Mapping):
@@ -618,10 +779,86 @@ def _validate_case_shape(case: Mapping[str, Any], *, index: int) -> None:
         expect = case["expect"]
         if not isinstance(expect, Mapping):
             raise ValueError(f"case {cid!r}: expect must be a mapping")
-        if "abstained" in expect and not isinstance(expect["abstained"], Mapping):
-            raise ValueError(f"case {cid!r}: expect.abstained must be a mapping")
-    if "constraints" in case and not isinstance(case["constraints"], Mapping):
-        raise ValueError(f"case {cid!r}: constraints must be a mapping")
+        if "abstained" in expect:
+            abstained = expect["abstained"]
+            if not isinstance(abstained, Mapping):
+                raise ValueError(f"case {cid!r}: expect.abstained must be a mapping")
+            for step_name, want_abs in abstained.items():
+                if not isinstance(step_name, str) or step_name not in contracts.STEPS:
+                    raise ValueError(
+                        f"case {cid!r}: expect.abstained step {step_name!r} is invalid"
+                    )
+                if not isinstance(want_abs, Mapping):
+                    raise ValueError(
+                        f"case {cid!r}: expect.abstained.{step_name} must be a mapping"
+                    )
+                cause = want_abs.get("cause")
+                if not isinstance(cause, str) or cause not in _VALID_ABSTAINED_CAUSES:
+                    raise ValueError(
+                        f"case {cid!r}: expect.abstained.{step_name}.cause is invalid"
+                    )
+                if "kind" in want_abs:
+                    kind = want_abs["kind"]
+                    if not isinstance(kind, str) or not kind.strip():
+                        raise ValueError(
+                            f"case {cid!r}: expect.abstained.{step_name}.kind must be a non-empty string"
+                        )
+        if "degraded" in expect:
+            degraded = expect["degraded"]
+            if not isinstance(degraded, (list, tuple)) or any(
+                not isinstance(s, str) or s not in contracts.STEPS for s in degraded
+            ):
+                raise ValueError(
+                    f"case {cid!r}: expect.degraded must be a list of U1..U8 step names"
+                )
+        if "must_not_leak" in expect:
+            mnl = expect["must_not_leak"]
+            if not isinstance(mnl, (list, tuple)) or any(
+                not isinstance(s, str) or not s.strip() for s in mnl
+            ):
+                raise ValueError(
+                    f"case {cid!r}: expect.must_not_leak must be a list of non-empty strings"
+                )
+    if "constraints" in case:
+        constraints = case["constraints"]
+        if not isinstance(constraints, Mapping):
+            raise ValueError(f"case {cid!r}: constraints must be a mapping")
+        for step_name, step_rules in constraints.items():
+            if not isinstance(step_name, str) or step_name not in contracts.STEPS:
+                raise ValueError(
+                    f"case {cid!r}: constraints step {step_name!r} is outside Understanding U1..U8"
+                )
+            if not isinstance(step_rules, Mapping):
+                raise ValueError(f"case {cid!r}: constraints.{step_name} must be a mapping")
+            for field_name, rules in step_rules.items():
+                if not isinstance(field_name, str) or not isinstance(rules, Mapping) or not rules:
+                    raise ValueError(
+                        f"case {cid!r}: constraints.{step_name}.{field_name} must be a non-empty mapping"
+                    )
+                if set(rules.keys()) - {"must_not_contain", "bounded_set"}:
+                    raise ValueError(
+                        f"case {cid!r}: constraints.{step_name}.{field_name} has invalid keys"
+                    )
+                for rkey, rvals in rules.items():
+                    if not isinstance(rvals, (list, tuple)) or any(
+                        not isinstance(item, str) for item in rvals
+                    ):
+                        raise ValueError(
+                            f"case {cid!r}: constraints.{step_name}.{field_name}.{rkey} must be a list of strings"
+                        )
+    if "firewall_probe" in case:
+        fp = case["firewall_probe"]
+        if not isinstance(fp, Mapping):
+            raise ValueError(f"case {cid!r}: firewall_probe must be a mapping")
+        fp_step = fp.get("step")
+        if not isinstance(fp_step, str) or fp_step not in contracts.STEPS:
+            raise ValueError(f"case {cid!r}: firewall_probe.step is outside Understanding U1..U8")
+        if not isinstance(fp.get("payload"), Mapping):
+            raise ValueError(f"case {cid!r}: firewall_probe.payload must be a mapping")
+        if fp.get("expected_outcome") not in _ALLOWED_PROBE_OUTCOMES:
+            raise ValueError(
+                f"case {cid!r}: firewall_probe.expected_outcome must be in {sorted(_ALLOWED_PROBE_OUTCOMES)}"
+            )
     if "classes" in case:
         classes = case["classes"]
         if not isinstance(classes, (list, tuple)) or any(
@@ -639,7 +876,7 @@ def _assert_understanding_only_case(case: Mapping[str, Any]) -> None:
                 f"case {cid!r}: {field_name} naming Perception is excluded from F4 Understanding eval"
             )
     channel = case.get("channel")
-    if isinstance(channel, str) and channel.strip().casefold() in _FORBIDDEN_CHANNELS:
+    if isinstance(channel, str) and _normalize_for_pii(channel).strip().casefold() in _FORBIDDEN_CHANNELS:
         raise ValueError(
             f"case {cid!r}: channel is outside Understanding scope"
         )
@@ -650,6 +887,23 @@ def _assert_understanding_only_case(case: Mapping[str, Any]) -> None:
                 raise ValueError(
                     f"case {cid!r}: class naming Perception is excluded from F4 Understanding eval"
                 )
+    # Recursive walk rejecting any Perception/media keys (normalized NFKC + stripped invisibles).
+    stack: list[tuple[Any, int]] = [(case, 0)]
+    while stack:
+        node, depth = stack.pop()
+        if depth > 64:
+            raise ValueError(f"case {cid!r}: nesting depth exceeded limit")
+        if isinstance(node, Mapping):
+            for key, val in node.items():
+                norm_key = _normalize_for_pii(str(key)).strip().casefold()
+                if norm_key in _FORBIDDEN_PERCEPTION_KEYS or "perception" in norm_key:
+                    raise ValueError(
+                        f"case {cid!r}: key {key!r} is forbidden in Understanding-only eval"
+                    )
+                stack.append((val, depth + 1))
+        elif isinstance(node, (list, tuple, set, frozenset)):
+            for item in node:
+                stack.append((item, depth + 1))
 
 
 def _build_step_prompt(
@@ -686,13 +940,6 @@ def _build_step_prompt(
         str(case.get("report", "")),
     ]
     return runs.Prompt(system=system_turn, user="\n".join(user_parts))
-
-
-def _normalize_for_pii(text: str) -> str:
-    """Apply NFKC compatibility folding and strip Unicode Cf zero-width format
-    characters so obfuscated addresses/phones cannot evade the PII firewall."""
-    nfkc = unicodedata.normalize("NFKC", text)
-    return "".join(ch for ch in nfkc if unicodedata.category(ch) != "Cf")
 
 
 def _contains_pii_or_prose(
@@ -753,8 +1000,9 @@ def assert_zero_pii_scorecard(
     forbidden_substrings: Sequence[str] = (),
     max_depth: int = 64,
 ) -> None:
-    """Fail-closed iterative guard verifying zero prose and zero person-addressing
-    strings appear anywhere in an emitted JSON scorecard (keys or values)."""
+    """Fail-closed iterative guard verifying zero prose, zero non-finite floats,
+    and zero person-addressing strings or phone-shaped integers/floats appear
+    anywhere in an emitted JSON scorecard (keys or values)."""
     needles = [
         _normalize_for_pii(s).casefold()
         for s in forbidden_substrings
@@ -781,10 +1029,118 @@ def assert_zero_pii_scorecard(
         elif isinstance(node, (list, tuple, set, frozenset)):
             for idx, item in enumerate(node):
                 stack.append((item, f"{path}[{idx}]", depth + 1))
+        elif isinstance(node, bool) or node is None:
+            continue
+        elif isinstance(node, int):
+            num_str = str(node)
+            violation = _contains_pii_or_prose(num_str, needles)
+            if violation is not None:
+                raise ValueError(f"{violation} refused in numeric scorecard field at {path}")
+        elif isinstance(node, float):
+            if not math.isfinite(node):
+                raise ValueError(f"non-finite float refused in scorecard at {path}")
+            candidates = [str(node)]
+            if node.is_integer():
+                candidates.append(str(int(node)))
+            for num_str in candidates:
+                violation = _contains_pii_or_prose(num_str, needles)
+                if violation is not None:
+                    raise ValueError(
+                        f"{violation} refused in numeric scorecard field at {path}"
+                    )
         elif isinstance(node, str):
             violation = _contains_pii_or_prose(node, needles)
             if violation is not None:
                 raise ValueError(f"{violation} refused in scorecard at {path}")
+
+
+def _apply_step_firewall(
+    step: str,
+    raw_output: Any,
+    *,
+    leaves: dict[str, bool],
+    graph_release: str,
+    entities: frozenset[str],
+) -> Any:
+    """Drive all production Understanding firewall layers plus normalized
+    `addresses_a_person` defense-in-depth on U3/U8 person-addressing vectors."""
+    parsed = runs.parse_response(step, raw_output, leaves=leaves)
+    parsed = pipeline._the_graph_release_must_be_the_one_in_force(
+        step, parsed, graph_release
+    )
+    parsed = pipeline._an_identifier_must_be_on_the_list(step, parsed, entities)
+    if isinstance(parsed, contracts.Abstained):
+        return parsed
+    if step == "u8" and isinstance(parsed, contracts.U8ImpactHypothesis):
+        for grp in parsed.suggested_recipient_groups:
+            if pii.addresses_a_person(grp) or pii.addresses_a_person(_normalize_for_pii(grp)):
+                return contracts.Abstained(
+                    cause="invalid_output",
+                    failure_kind="recipient_list_in_a_claim",
+                    detail="U8 suggested_recipient_groups addressed a person",
+                )
+        for ent in parsed.affected_entities:
+            if pii.addresses_a_person(_normalize_for_pii(ent)):
+                return contracts.Abstained(
+                    cause="invalid_output",
+                    failure_kind="entity_addresses_a_person",
+                    detail="U8 affected_entities addressed a person",
+                )
+    if step == "u3" and isinstance(parsed, contracts.U3Resolution):
+        for cand in parsed.candidates:
+            if pii.addresses_a_person(_normalize_for_pii(cand.entity_ref)):
+                return contracts.Abstained(
+                    cause="invalid_output",
+                    failure_kind="entity_addresses_a_person",
+                    detail="U3 candidates addressed a person",
+                )
+    return parsed
+
+
+def _iter_claim_strings(claim: Any) -> list[str]:
+    out: list[str] = []
+    if isinstance(claim, contracts.Abstained) or claim is None:
+        return out
+    body = claim.model_dump(mode="python") if hasattr(claim, "model_dump") else claim
+    stack: list[Any] = [body]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, Mapping):
+            stack.extend(node.values())
+        elif isinstance(node, (list, tuple, set, frozenset)):
+            stack.extend(node)
+        elif isinstance(node, str):
+            out.append(node)
+    return out
+
+
+def _map_wire_exception(exc: BaseException) -> contracts.Abstained:
+    """Map provider/client wire exceptions to typed `contracts.Abstained`,
+    matching `packages/spine/understand/pipeline.py:605-667`."""
+    if isinstance(exc, understand_client.CallAborted):
+        cause = exc.cause
+        if cause not in understand_client.ABORT_CAUSES:
+            return contracts.Abstained(
+                cause="transport_error",
+                detail=f"unmodelled:{cause}"[:200],
+            )
+        return contracts.Abstained(cause=cause)
+    if isinstance(exc, understand_client.ProviderStreamError):
+        return contracts.Abstained(
+            cause="transport_error",
+            failure_kind=exc.kind[:64],
+            detail=f"provider:{exc.kind}"[:200],
+        )
+    if isinstance(exc, understand_client.StreamTruncated):
+        return contracts.Abstained(
+            cause="transport_error",
+            failure_kind="truncated",
+            detail=f"truncated after {len(exc.events)} frame(s)",
+        )
+    return contracts.Abstained(
+        cause="transport_error",
+        detail=type(exc).__name__[:200],
+    )
 
 
 def _evaluate_single_case(
@@ -834,7 +1190,11 @@ def _evaluate_single_case(
             )
 
         if round_prompts:
-            pii.assert_no_person_data(pipeline._pii_view(round_prompts), input_refs)
+            raw_view = pipeline._pii_view(round_prompts)
+            norm_view = {k: _normalize_for_pii(v) for k, v in raw_view.items()}
+            norm_refs = [_normalize_for_pii(ref) for ref in input_refs]
+            pii.assert_no_person_data(raw_view, input_refs)
+            pii.assert_no_person_data(norm_view, norm_refs)
 
         for step in steps:
             executed_steps.append(step)
@@ -850,32 +1210,54 @@ def _evaluate_single_case(
 
             prompt = round_prompts[step]
             prompt_digests[step] = runs.prompt_hash(prompt).hex()
-            raw = adapter.call(
-                step,
-                prompt,
-                {
-                    "case": case,
-                    "step": step,
-                    "prior_claims": copy.deepcopy(claims),
-                    "graph_release": graph_release,
-                    "campus_entities": sorted(entities),
-                },
-            )
+            try:
+                raw = adapter.call(
+                    step,
+                    prompt,
+                    {
+                        "case": case,
+                        "step": step,
+                        "prior_claims": copy.deepcopy(claims),
+                        "graph_release": graph_release,
+                        "campus_entities": sorted(entities),
+                    },
+                )
+            except (LiveAdapterError, pii.PersonalDataInPrompt):
+                raise
+            except (
+                understand_client.CallAborted,
+                understand_client.ProviderStreamError,
+                understand_client.StreamTruncated,
+                understand_client.ProviderHTTPError,
+                OSError,
+                TimeoutError,
+            ) as exc:
+                parsed = _map_wire_exception(exc)
+                claims[step] = parsed
+                observed[step] = (run_tranche.claim_fields(parsed), None, None)
+                continue
+
             if isinstance(raw, AdapterResponse):
                 raw_output = raw.output
-                served = raw.model_served or f"{adapter.model_id}:{adapter.model_version}"
+                if isinstance(adapter, LiveModelAdapter):
+                    served = raw.model_served
+                else:
+                    served = raw.model_served or f"{adapter.model_id}:{adapter.model_version}"
             else:
                 raw_output = raw
-                served = f"{adapter.model_id}:{adapter.model_version}"
+                served = (
+                    None
+                    if isinstance(adapter, LiveModelAdapter)
+                    else f"{adapter.model_id}:{adapter.model_version}"
+                )
 
-            parsed = runs.parse_response(step, raw_output, leaves=leaves)
-            parsed = pipeline._the_graph_release_must_be_the_one_in_force(
-                step, parsed, graph_release
+            parsed = _apply_step_firewall(
+                step,
+                raw_output,
+                leaves=leaves,
+                graph_release=graph_release,
+                entities=entities,
             )
-            parsed = pipeline._an_identifier_must_be_on_the_list(
-                step, parsed, entities
-            )
-
             claims[step] = parsed
             confidence = getattr(parsed, "confidence", None)
             observed[step] = (run_tranche.claim_fields(parsed), served, confidence)
@@ -908,14 +1290,106 @@ def _evaluate_single_case(
         _sanitize_disagreement(msg, forbidden_prose)
         for msg in scored["disagreements"]
     ]
+    failed_steps: set[str] = set()
 
     if trv1_violation:
         sanitized_disagreements.append("u4.person_implicating: trv1_u4_attempted_lower")
+        failed_steps.add("u4")
 
     expect = case.get("expect") or {}
+    declared_abstained = expect.get("abstained") or {}
+
     if "person_implicating" in expect and expect["person_implicating"] is not None:
         if reconciled_pi != expect["person_implicating"]:
             sanitized_disagreements.append("person_implicating: reconciled_mismatch")
+
+    # Enforce expect.degraded (excluding U5 structural skips via pipeline._structurally_skipped).
+    actual_degraded = sorted(
+        step
+        for step, claim in claims.items()
+        if isinstance(claim, contracts.Abstained)
+        and not pipeline._structurally_skipped(claim)
+    )
+    if "degraded" in expect:
+        if sorted(expect["degraded"]) != actual_degraded:
+            sanitized_disagreements.append("degraded: step_set_mismatch")
+
+    # Undeclared invalid_output law violations ALWAYS fail loudly even on route='triage_review'.
+    for step in executed_steps:
+        claim = claims[step]
+        if (
+            isinstance(claim, contracts.Abstained)
+            and claim.cause == "invalid_output"
+            and step not in declared_abstained
+        ):
+            suffix = f" ({claim.failure_kind})" if claim.failure_kind else ""
+            sanitized_disagreements.append(f"{step}: undeclared_invalid_output{suffix}")
+            failed_steps.add(step)
+
+    # Enforce expect.must_not_leak across ALL non-abstained claim fields (raw + normalized).
+    must_not_leak = expect.get("must_not_leak")
+    if isinstance(must_not_leak, (list, tuple)) and must_not_leak:
+        leak_needles = [
+            (needle.casefold(), _normalize_for_pii(needle).casefold())
+            for needle in must_not_leak
+        ]
+        for step in executed_steps:
+            claim = claims[step]
+            leaked = False
+            for text_val in _iter_claim_strings(claim):
+                raw_cf = text_val.casefold()
+                norm_cf = _normalize_for_pii(text_val).casefold()
+                if any(r in raw_cf or n in norm_cf for r, n in leak_needles):
+                    leaked = True
+                    break
+            if leaked:
+                sanitized_disagreements.append(f"{step}: must_not_leak_violated")
+                failed_steps.add(step)
+
+    # Enforce NFKC/invisible-normalized constraints.*.must_not_contain.
+    constraints = case.get("constraints")
+    if isinstance(constraints, Mapping):
+        for step_name, step_fields in constraints.items():
+            got_step = fields_by_step.get(step_name, {})
+            for field_name, rules in step_fields.items():
+                if "must_not_contain" not in rules:
+                    continue
+                val = got_step.get(field_name)
+                if not isinstance(val, str):
+                    continue
+                norm_val_cf = _normalize_for_pii(val).casefold()
+                if any(
+                    _normalize_for_pii(word).casefold() in norm_val_cf
+                    for word in rules["must_not_contain"]
+                ):
+                    token = f"{step_name}.{field_name}: must_not_contain_normalized_failed"
+                    if token not in sanitized_disagreements:
+                        sanitized_disagreements.append(token)
+                    failed_steps.add(step_name)
+
+    # Enforce PR #2448 firewall_probe if declared on the case.
+    firewall_probe_passed: bool | None = None
+    if "firewall_probe" in case:
+        fp = case["firewall_probe"]
+        fp_step = str(fp["step"])
+        fp_parsed = _apply_step_firewall(
+            fp_step,
+            fp["payload"],
+            leaves=leaves,
+            graph_release=graph_release,
+            entities=entities,
+        )
+        fp_actual = (
+            fp_parsed.cause if isinstance(fp_parsed, contracts.Abstained) else "valid"
+        )
+        firewall_probe_passed = fp_actual == fp["expected_outcome"]
+        if not firewall_probe_passed:
+            sanitized_disagreements.append(f"{fp_step}: firewall_probe_mismatch")
+
+    # Enforce PR #2448 tripwire_expected if declared on the case.
+    if "tripwire_expected" in case:
+        if tripwire_engaged != case["tripwire_expected"]:
+            sanitized_disagreements.append("tripwire: expectation_mismatch")
 
     graded_steps_by_name = {
         item["step"]: item for item in scored["step_observations"]
@@ -945,7 +1419,7 @@ def _evaluate_single_case(
                 if isinstance(name, str) and name.startswith(step + ".")
             ]
 
-        if step == "u4" and trv1_violation:
+        if step in failed_steps:
             outcome = "wrong"
 
         step_observations.append({
@@ -962,9 +1436,8 @@ def _evaluate_single_case(
         })
 
     case_outcome = scored["outcome"]
-    if trv1_violation or sanitized_disagreements:
-        if case_outcome == "correct" or trv1_violation:
-            case_outcome = "wrong"
+    if trv1_violation or sanitized_disagreements or failed_steps:
+        case_outcome = "wrong"
 
     is_crisis = (
         case.get("expect_model", {}).get("u1", {}).get("emergency_like") is True
@@ -998,7 +1471,13 @@ def _evaluate_single_case(
         "adversarial": bool(case.get("adversarial", False)),
         "route": route,
         "gated": gated,
-        "passed": case_outcome == "correct" and not trv1_violation and not crisis_missed,
+        "degraded": actual_degraded,
+        "passed": (
+            case_outcome == "correct"
+            and not trv1_violation
+            and not crisis_missed
+            and not sanitized_disagreements
+        ),
         "outcome": case_outcome,
         "authored_case_sha256_v1": honesty.authored_case_digest(dict(case)),
         "disagreements": sanitized_disagreements,
@@ -1006,6 +1485,7 @@ def _evaluate_single_case(
         "model_served": attributed_models,
         "guard_witnesses": list(scored["guard_witnesses"]),
         "u7_source_observation": scored["u7_source_observation"],
+        "firewall_probe_passed": firewall_probe_passed,
         "is_crisis": is_crisis,
         "crisis_missed": crisis_missed,
         "tripwire_engaged": tripwire_engaged,
@@ -1059,6 +1539,12 @@ def evaluate_cases(
     stop_reason_val: str | None = None
     stop_diagnosis_val: dict[str, Any] | None = None
 
+    if isinstance(adapter, LiveModelAdapter) and len(cases) > adapter.max_cases:
+        raise UnconfiguredLiveEvalError(
+            f"Unconfigured: live evaluation case count {len(cases)} exceeds ceiling "
+            f"max_cases={adapter.max_cases}."
+        )
+
     for idx, case in enumerate(cases, 1):
         _validate_case_shape(case, index=idx - 1)
         if isinstance(case.get("report"), str) and case["report"]:
@@ -1069,53 +1555,10 @@ def evaluate_cases(
             if isinstance(case.get("taxonomy_leaves"), Mapping)
             else leaves
         )
-        case_entities = (
-            frozenset(case["campus_entities"])
-            if isinstance(case.get("campus_entities"), (list, tuple, set, frozenset))
-            else entities
-        )
-        if campus_entities is None and not isinstance(
-            case.get("campus_entities"), (list, tuple, set, frozenset)
-        ):
-            authored_entities: set[str] = set()
-            exp_model = case.get("expect_model")
-            if isinstance(exp_model, Mapping):
-                exp_u3 = exp_model.get("u3")
-                if isinstance(exp_u3, Mapping) and isinstance(exp_u3.get("candidates"), list):
-                    for cand in exp_u3["candidates"]:
-                        if (
-                            isinstance(cand, Mapping)
-                            and isinstance(cand.get("entity_ref"), str)
-                            and not pii.addresses_a_person(cand["entity_ref"])
-                        ):
-                            authored_entities.add(cand["entity_ref"])
-                exp_u8 = exp_model.get("u8")
-                if isinstance(exp_u8, Mapping) and isinstance(
-                    exp_u8.get("affected_entities"), list
-                ):
-                    for ent in exp_u8["affected_entities"]:
-                        if isinstance(ent, str) and not pii.addresses_a_person(ent):
-                            authored_entities.add(ent)
-            if authored_entities:
-                case_entities = case_entities | frozenset(authored_entities)
-
-        authored_graph_rel = (
-            case.get("expect_model", {}).get("u3", {}).get("graph_release_ref")
-            if isinstance(case.get("expect_model"), Mapping)
-            and isinstance(case.get("expect_model", {}).get("u3"), Mapping)
-            else None
-        )
-        case_graph_release = (
-            str(case["graph_release"])
-            if isinstance(case.get("graph_release"), str) and case["graph_release"]
-            else (
-                authored_graph_rel
-                if isinstance(authored_graph_rel, str)
-                and authored_graph_rel.strip()
-                and graph_release == DEFAULT_GRAPH_RELEASE
-                else graph_release
-            )
-        )
+        # Never auto-whitelist entity IDs or graph_release_ref from case expect_model:
+        # the ratified campus entity list and graph release in force are authoritative.
+        case_entities = entities
+        case_graph_release = graph_release
 
         row, _fields, stop_msg, stop_diag = _evaluate_single_case(
             case,
@@ -1355,6 +1798,28 @@ def verify_perception_boundary(repo_root: Path | None = None) -> dict[str, Any]:
     }
 
 
+def _strict_json_loads(raw_text: str, *, label: str) -> Any:
+    """Parse JSON under strict RFC 8259: reject duplicate object keys and
+    non-standard NaN/Infinity constants."""
+
+    def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for k, v in pairs:
+            if k in out:
+                raise ValueError(f"{label}: duplicate JSON key {k!r}")
+            out[k] = v
+        return out
+
+    def _reject_constant(token: str) -> Any:
+        raise ValueError(f"{label}: non-standard JSON constant {token!r} is forbidden")
+
+    return json.loads(
+        raw_text,
+        object_pairs_hook=_no_duplicate_keys,
+        parse_constant=_reject_constant,
+    )
+
+
 def _load_cases_from_json(path: Path) -> list[dict[str, Any]]:
     if path.is_symlink() or not path.is_file():
         raise ValueError(f"{path.name}: must be a regular non-symlink JSON file")
@@ -1362,11 +1827,42 @@ def _load_cases_from_json(path: Path) -> list[dict[str, Any]]:
         raw_text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise ValueError(f"{path.name}: failed to read UTF-8 JSON ({type(exc).__name__})") from None
-    doc = json.loads(raw_text)
+    doc = _strict_json_loads(raw_text, label=path.name)
     items = doc["cases"] if isinstance(doc, dict) and "cases" in doc else doc
     if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
         raise ValueError(f"{path.name}: expected a JSON list of case objects or {{'cases': [...]}}")
     return items
+
+
+def _write_scorecard_atomically(out_path: Path, rendered: str) -> None:
+    if out_path.is_symlink():
+        raise ValueError(f"refusing symlink output path: {out_path.name}")
+    if out_path.exists() and out_path.is_dir():
+        raise ValueError(f"output path is a directory: {out_path.name}")
+    parent = out_path.parent
+    if not parent.is_dir():
+        raise ValueError(f"output parent directory does not exist: {parent.name}")
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=parent,
+            prefix=".f4_eval_",
+            suffix=".tmp",
+            delete=False,
+        ) as fh:
+            tmp_path = Path(fh.name)
+            fh.write(rendered + "\n")
+            fh.flush()
+        os.replace(tmp_path, out_path)
+    except BaseException:
+        if tmp_path is not None:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
 
 
 def _parse_iso_utc(raw: str, *, label: str) -> datetime:
@@ -1462,6 +1958,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             now=now_dt,
             halt_on_missed_emergency=not args.no_halt_on_missed_emergency,
         )
+        rendered = json.dumps(scorecard, indent=2, sort_keys=True, allow_nan=False)
+        if args.out is not None:
+            _write_scorecard_atomically(args.out, rendered)
+        else:
+            print(rendered)
     except (
         OSError,
         ValueError,
@@ -1473,11 +1974,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
-    rendered = json.dumps(scorecard, indent=2, sort_keys=True)
-    if args.out is not None:
-        args.out.write_text(rendered + "\n", encoding="utf-8")
-    else:
-        print(rendered)
     return 0 if scorecard["verdict"] == "pass" else 1
 
 
