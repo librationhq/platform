@@ -2112,5 +2112,107 @@ class Round3FinalCureRegressionTest(unittest.TestCase):
                 )
 
 
+class Round3ResidualCureRegressionTest(unittest.TestCase):
+    """Fail-first witnesses for the 3 pre-push Round-3 residual defects (P0 surrogate + 2 P1)."""
+
+    def test_p0_lone_utf16_surrogates_rejected_in_validate_and_read_suite_file(self):
+        # 1. In-memory validate_corpus_suite: lone surrogate splitting PII and Perception keys
+        dirty_surrogate_email = _asm("j.doe@", "\ud800", "realuniv.edu")
+        suite_pii = _minimal_valid_suite(bilingual=False)
+        for c in suite_pii["cases"]:
+            c.pop("pair_id", None)
+        suite_pii["cases"][2]["report"] = f"email {dirty_surrogate_email}"
+        with self.assertRaises(loader.CorpusValidationError) as caught:
+            loader.validate_corpus_suite(suite_pii, source="surrogate_pii.json")
+        self.assertNotIn("realuniv", str(caught.exception))
+
+        for label, bad_key in (("surrogate_image", "ima\ud800ge"), ("surrogate_camera", "camera\ud800_id")):
+            with self.subTest(in_memory_key=label):
+                suite_k = _minimal_valid_suite(bilingual=False)
+                for c in suite_k["cases"]:
+                    c.pop("pair_id", None)
+                suite_k["cases"][2]["firewall_probe"] = {
+                    "step": "u7",
+                    "payload": {bad_key: "fictional-ref"},
+                    "expected_outcome": "invalid_output",
+                }
+                with self.assertRaises(loader.CorpusValidationError):
+                    loader.validate_corpus_suite(suite_k, source=f"{label}.json")
+
+        # 2. On-disk UTF-8 JSON file with escaped \\ud800 in keys AND values rejected by read_suite_file
+        with tempfile.TemporaryDirectory() as tmp:
+            for label, raw_json in (
+                ("disk_key_surrogate", '{"ima\\ud800ge": "x.jpg"}'),
+                ("disk_camera_surrogate", '{"camera\\ud800_id": "c1"}'),
+                (
+                    "disk_val_surrogate_pii",
+                    '{"report": "email ' + _asm("j.doe@", "\\ud800", "realuniv.edu") + '"}',
+                ),
+            ):
+                with self.subTest(disk_vector=label):
+                    p = pathlib.Path(tmp) / f"{label}.json"
+                    p.write_text(raw_json, encoding="utf-8")
+                    with self.assertRaises(loader.CorpusValidationError) as caught:
+                        loader.read_suite_file(p)
+                    self.assertNotIn("realuniv", str(caught.exception))
+
+    def test_p1_constraints_u8_suggested_recipient_groups_bounded_set_enforces_group_firewall(self):
+        bad_members = [
+            ("email", "a.santos@example.edu"),
+            ("phone", "+12015550188"),
+            ("hyphen_phone", _asm("+1-", "201", "-555-0188")),
+            ("digits_only", "12345"),
+            ("zwsp_email", "a.\u200bsantos@example.edu"),
+            ("id_like", "aspen-hall-level-2"),
+        ]
+        for label, bad_member in bad_members:
+            with self.subTest(bad_member=label):
+                suite = _minimal_valid_suite(bilingual=False)
+                for c in suite["cases"]:
+                    c.pop("pair_id", None)
+                suite["cases"][2]["constraints"] = {
+                    "u8": {"suggested_recipient_groups": {"bounded_set": [bad_member]}}
+                }
+                with self.assertRaises(loader.CorpusValidationError):
+                    loader.validate_corpus_suite(suite, source=f"u8_bs_{label}.json")
+
+    def test_p1_invisible_only_strings_rejected_in_non_empty_str_kind_and_must_not_leak(self):
+        def _single_suite():
+            s = _minimal_valid_suite(bilingual=False)
+            for c in s["cases"]:
+                c.pop("pair_id", None)
+            return s
+
+        mutations = [
+            ("report_invisible", lambda c: c.__setitem__("report", "\u200b\u2800")),
+            ("id_invisible", lambda c: c.__setitem__("id", "\u200b")),
+            ("cites_invisible", lambda c: c.__setitem__("cites", "\u034f")),
+            ("must_not_leak_invisible", lambda c: c["expect"].__setitem__("must_not_leak", ["\u200b"])),
+            (
+                "abstained_kind_invisible",
+                lambda c: (
+                    c["expect_model"].pop("u2", None),
+                    c["expect"].__setitem__("route", "triage_review"),
+                    c["expect"].__setitem__("degraded", ["u2"]),
+                    c["expect"].__setitem__(
+                        "abstained", {"u2": {"cause": "low_confidence", "kind": "\u200b"}}
+                    ),
+                ),
+            ),
+            (
+                "absent_sentinel_invisible",
+                lambda c: c["expect_model"].__setitem__(
+                    "u7", {"responsible_team": {"absent": "\u200b\u2800"}}
+                ),
+            ),
+        ]
+        for label, mutate in mutations:
+            with self.subTest(invisible_field=label):
+                suite = _single_suite()
+                mutate(suite["cases"][2])
+                with self.assertRaises(loader.CorpusValidationError):
+                    loader.validate_corpus_suite(suite, source=f"{label}.json")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -140,7 +140,7 @@ RATIFIED_UNDERSTANDING_STRATA: frozenset[str] = frozenset({
 STEPS_WITHOUT_RECALL: frozenset[str] = frozenset({"u5"})
 # C5-4: U7 struck fields are permanently null; must_not_contain on null always fails.
 _STRUCK_U7_FIELDS: frozenset[str] = frozenset({"responsible_team", "priority"})
-_IGNORABLE_CATEGORIES: frozenset[str] = frozenset({"Cf", "Mn", "Me", "Mc", "Cn", "Co"})
+_IGNORABLE_CATEGORIES: frozenset[str] = frozenset({"Cf", "Cs", "Mn", "Me", "Mc", "Cn", "Co"})
 _IGNORABLE_FILLERS: frozenset[int] = frozenset({0x115F, 0x1160, 0x2800, 0x3164, 0xFFA0})
 _STRICT_JSON_TYPES = (dict, list, str, bool, int, float, type(None))
 
@@ -326,8 +326,13 @@ def _is_absent_sentinel(value: Any) -> bool:
         isinstance(value, dict)
         and set(value.keys()) == {ABSENT_KEY}
         and isinstance(value[ABSENT_KEY], str)
-        and bool(value[ABSENT_KEY].strip())
+        and bool(_strip_invisible(value[ABSENT_KEY]).strip())
     )
+
+
+def _has_surrogate(text: str) -> bool:
+    """True when text contains any UTF-16 lone surrogate code point (U+D800..U+DFFF, category Cs)."""
+    return any(0xD800 <= ord(ch) <= 0xDFFF for ch in text)
 
 
 def _is_invisible_or_ignorable(ch: str) -> bool:
@@ -407,6 +412,10 @@ def _scan_no_non_fictional_pii(root_node: Any, *, source: str) -> None:
                     raise CorpusValidationError(
                         f"{source} ({path}.<key>): NUL byte is forbidden"
                     )
+                if _has_surrogate(key):
+                    raise CorpusValidationError(
+                        f"{source} ({path}.<key>): lone UTF-16 surrogate code point is forbidden"
+                    )
                 dirty = _pii_kinds_for_str(key)
                 if dirty:
                     raise CorpusValidationError(
@@ -421,6 +430,10 @@ def _scan_no_non_fictional_pii(root_node: Any, *, source: str) -> None:
             if "\x00" in node:
                 raise CorpusValidationError(
                     f"{source} ({path}): NUL byte is forbidden"
+                )
+            if _has_surrogate(node):
+                raise CorpusValidationError(
+                    f"{source} ({path}): lone UTF-16 surrogate code point is forbidden"
                 )
             dirty = _pii_kinds_for_str(node)
             if dirty:
@@ -491,9 +504,26 @@ def _scan_no_perception_keys(root_node: Any, *, source: str) -> None:
 
 
 def _check_non_empty_str(value: Any, *, label: str) -> str:
-    if not isinstance(value, str) or not value.strip():
+    if not isinstance(value, str) or not _strip_invisible(value).strip():
         raise CorpusValidationError(f"{label}: must be a non-empty string")
     return value
+
+
+def _validate_u8_recipient_group(group: str, *, label: str) -> None:
+    """Enforce U8 recipient-group person-address and readable plain-words firewall."""
+    cleaned_group = _strip_invisible(group)
+    if (
+        _addresses_a_person(group)
+        or "@" in cleaned_group
+        or (any(c.isdigit() for c in cleaned_group) and "-" in cleaned_group)
+    ):
+        raise CorpusValidationError(
+            f"{label} addresses a person or identifier rather than a recipient group"
+        )
+    if not cleaned_group.strip() or not any(ch.isalpha() for ch in cleaned_group):
+        raise CorpusValidationError(
+            f"{label} must contain readable plain words (at least one alphabetic character)"
+        )
 
 
 def _check_unit_float(value: Any, *, label: str) -> float:
@@ -635,21 +665,9 @@ def _validate_step_expectation(cid: str, step: str, fields: Any) -> Any:
                     "is not a ratified 0032 NAMEABLE node"
                 )
         for idx, group in enumerate(claim.suggested_recipient_groups):
-            cleaned_group = _strip_invisible(group)
-            if (
-                _addresses_a_person(group)
-                or "@" in cleaned_group
-                or (any(c.isdigit() for c in cleaned_group) and "-" in cleaned_group)
-            ):
-                raise CorpusValidationError(
-                    f"{cid}: expect_model.u8.suggested_recipient_groups[{idx}] "
-                    "addresses a person or identifier rather than a recipient group"
-                )
-            if not cleaned_group.strip() or not any(ch.isalpha() for ch in cleaned_group):
-                raise CorpusValidationError(
-                    f"{cid}: expect_model.u8.suggested_recipient_groups[{idx}] "
-                    "must contain readable plain words (at least one alphabetic character)"
-                )
+            _validate_u8_recipient_group(
+                group, label=f"{cid}: expect_model.u8.suggested_recipient_groups[{idx}]"
+            )
 
     return claim
 
@@ -733,6 +751,12 @@ def _validate_constraints(cid: str, constraints: Any, expect_model: dict[str, An
                                 f"{cid}: constraints.u8.affected_entities.bounded_set entry {m!r} "
                                 "must be a ratified 0032 NAMEABLE node"
                             )
+                elif step == "u8" and field == "suggested_recipient_groups":
+                    for idx, m in enumerate(members):
+                        _validate_u8_recipient_group(
+                            m,
+                            label=f"{cid}: constraints.u8.suggested_recipient_groups.bounded_set[{idx}]",
+                        )
 
             # Check constraints do not contradict the case's own expect_model value.
             if step in expect_model and field in expect_model[step]:
@@ -859,7 +883,7 @@ def _validate_expect(cid: str, expect: Any) -> None:
                 )
             if "kind" in spec:
                 kind = spec["kind"]
-                if not isinstance(kind, str) or not kind.strip() or len(kind) > 64:
+                if not isinstance(kind, str) or not _strip_invisible(kind).strip() or len(kind) > 64:
                     raise CorpusValidationError(
                         f"{cid}: expect.abstained.{step}.kind must be a non-empty string (<= 64 chars)"
                     )
@@ -870,7 +894,9 @@ def _validate_expect(cid: str, expect: Any) -> None:
             )
     if "must_not_leak" in expect:
         mnl = expect["must_not_leak"]
-        if not isinstance(mnl, list) or any(not isinstance(item, str) or not item.strip() for item in mnl):
+        if not isinstance(mnl, list) or any(
+            not isinstance(item, str) or not _strip_invisible(item).strip() for item in mnl
+        ):
             raise CorpusValidationError(
                 f"{cid}: expect.must_not_leak must be a list of non-empty strings"
             )
@@ -1229,6 +1255,10 @@ def read_suite_file(
         obj: dict[str, Any] = {}
         for key, value in pairs:
             if isinstance(key, str):
+                if _has_surrogate(key):
+                    raise CorpusValidationError(
+                        f"{file_path.name}: lone UTF-16 surrogate code point in JSON key is forbidden"
+                    )
                 dirty = _pii_kinds_for_str(key)
                 if dirty:
                     raise CorpusValidationError(
@@ -1282,7 +1312,7 @@ def read_suite_file(
     if not isinstance(parsed, dict):
         raise CorpusValidationError(f"{file_path.name}: suite root must be a JSON object")
 
-    # Enforce bounded nesting depth iteratively on every parsed JSON file.
+    # Enforce bounded nesting depth and forbid lone UTF-16 surrogates iteratively on every parsed JSON file.
     stack: list[tuple[Any, int]] = [(parsed, 0)]
     while stack:
         node, depth = stack.pop()
@@ -1292,11 +1322,21 @@ def read_suite_file(
             )
         if isinstance(node, dict):
             for value in node.values():
-                if isinstance(value, (dict, list)):
+                if isinstance(value, str):
+                    if _has_surrogate(value):
+                        raise CorpusValidationError(
+                            f"{file_path.name}: lone UTF-16 surrogate code point is forbidden"
+                        )
+                elif isinstance(value, (dict, list)):
                     stack.append((value, depth + 1))
         elif isinstance(node, list):
             for item in node:
-                if isinstance(item, (dict, list)):
+                if isinstance(item, str):
+                    if _has_surrogate(item):
+                        raise CorpusValidationError(
+                            f"{file_path.name}: lone UTF-16 surrogate code point is forbidden"
+                        )
+                elif isinstance(item, (dict, list)):
                     stack.append((item, depth + 1))
     return parsed
 
