@@ -707,7 +707,7 @@ export function Appeals({
   seat: Seat | null
   now?: () => number
 }) {
-  const [listing, setListing] = useState<Listing | 'failed' | null>(null)
+  const [listing, setListing] = useState<{ seat: string; data: Listing | 'failed' } | null>(null)
   const [said, setSaid] = useState('')
   const status = useRef<HTMLParagraphElement | null>(null)
   const landAfterSuccess = useRef(false)
@@ -723,17 +723,17 @@ export function Appeals({
     }
   }, [])
 
-  const load = useCallback(() => {
+  const load = useCallback((forSeat: string) => {
     const seq = ++reqSeq.current
     read('/api/console/appeals')
       .then(async (r) => {
         if (!r.ok) throw new Error(String(r.status))
         const body: unknown = await r.json()
         if (!valid(body)) throw new Error('incomplete')
-        if (!unmounted.current && seq === reqSeq.current) setListing(body)
+        if (!unmounted.current && seq === reqSeq.current) setListing({ seat: forSeat, data: body })
       })
       .catch(() => {
-        if (!unmounted.current && seq === reqSeq.current) setListing('failed')
+        if (!unmounted.current && seq === reqSeq.current) setListing({ seat: forSeat, data: 'failed' })
       })
     return () => {
       if (reqSeq.current === seq) reqSeq.current += 1
@@ -742,10 +742,11 @@ export function Appeals({
 
   const seatHandle = seat ? seat.handle : null
   useEffect(() => {
+    reqSeq.current += 1
     setListing(null)
     setSaid('')
     if (!seatHandle) return
-    return load()
+    return load(seatHandle)
   }, [seatHandle, load])
 
   useEffect(() => {
@@ -758,35 +759,36 @@ export function Appeals({
   const handleActed = useCallback((message: string) => {
     setSaid(message)
     landAfterSuccess.current = true
-    load()
-  }, [load])
+    if (seatHandle) load(seatHandle)
+  }, [load, seatHandle])
 
   const handleStale = useCallback((message: string) => {
     setSaid(message)
     landAfterSuccess.current = true
-    load()
-  }, [load])
+    if (seatHandle) load(seatHandle)
+  }, [load, seatHandle])
 
-  if (!seat || listing === null) return null
+  if (!seat || !seatHandle || listing === null || listing.seat !== seatHandle) return null
+  const data = listing.data
 
   return (
     <section className="holds" aria-label="Open appeals">
       <p className="exportnote">DRAFT, not locked</p>
       <p role="status" aria-live="polite" tabIndex={-1} ref={status}>{said}</p>
-      {listing === 'failed' && (
+      {data === 'failed' && (
         <p className="escrefused" role="status">
           Open appeals could not be read from this seat.
         </p>
       )}
-      {listing !== 'failed' && listing.appeals.length === 0 && (
+      {data !== 'failed' && data.appeals.length === 0 && (
         <p className="esccalm">No open appeals.</p>
       )}
-      {listing !== 'failed' && listing.appeals.length > 0 && (
+      {data !== 'failed' && data.appeals.length > 0 && (
         <div className="card esccard">
           <div className="escwhat">
-            {`${listing.appeals.length} open ${listing.appeals.length === 1 ? 'appeal' : 'appeals'}`}
+            {`${data.appeals.length} open ${data.appeals.length === 1 ? 'appeal' : 'appeals'}`}
           </div>
-          {listing.appeals.map((a) => (
+          {data.appeals.map((a) => (
             <AppealRow key={a.appeal_id} a={a} seat={seat} now={now} onActed={handleActed} onStale={handleStale} />
           ))}
         </div>

@@ -1222,7 +1222,7 @@ _GUARDED_DICT_OR_STR_THROW = re.compile(
     r"const\s+detail\s*=\s*typeof\s+(\w+)\?\.detail\s*===\s*'string'\s*"
     r"\?\s*\1\.detail\s*:\s*"
     r"\1\?\.detail\s*!==\s*null\s*&&\s*"
-    r"typeof\s+\1\??\.detail\s*===\s*'object'\s*&&\s*"
+    r"typeof\s+\1\?\.detail\s*===\s*'object'\s*&&\s*"
     r"!Array\.isArray\(\s*\1\.detail\s*\)\s*&&\s*"
     r"typeof\s+\(\s*\1\.detail\s+as\s+\{\s*message\?:\s*unknown\s*\}\s*\)"
     r"\.message\s*===\s*'string'\s*"
@@ -1347,6 +1347,9 @@ class NoReaderRendersARawDetail(unittest.TestCase):
                 ""))[0])
         self.assertTrue(_raw_detail_reads(
             dict_rule.replace("message === 'string'", "message === 'object'"))[0])
+        self.assertTrue(_raw_detail_reads(
+            dict_rule.replace("typeof parsed?.detail === 'object'",
+                              "typeof parsed.detail === 'object'"))[0])
 
     def test_every_detail_a_page_can_render_passed_the_typeof_rule(self):
         console = [p for p in self.SOURCES

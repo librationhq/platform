@@ -6,6 +6,7 @@
 // issue 1090 row disambiguation, and WCAG 2.2 AA axe checks. Fictional data only.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import axe from 'axe-core'
+import { useLayoutEffect, useRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Appeals, HOLD_MS, type OpenAppeal } from './Appeals'
@@ -1081,5 +1082,97 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
       expect(container.querySelectorAll('article.esc')).toHaveLength(0)
       unmount()
     }
+  })
+
+  it('drops in-flight handleActed GET across SEAT_A -> null -> SEAT_B and never commits a stale frame on direct seat switch', async () => {
+    const SEAT_B = { handle: 'ops-lead', display_name: 'Ops Lead' }
+    let getCount = 0
+    let resolveActedGet!: (r: Response) => void
+    let resolveSeatBGet!: (r: Response) => void
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') {
+        return Promise.resolve(json({ appeal_id: APPEAL_1, outcome: 'covered' }))
+      }
+      getCount++
+      if (getCount === 1) return Promise.resolve(json({ appeals: [anchoredHeldByMe()] }))
+      if (getCount === 2) return new Promise<Response>((res) => { resolveActedGet = res })
+      return new Promise<Response>((res) => { resolveSeatBGet = res })
+    })
+
+    const leakedOnSeatB: string[] = []
+    function FrameSpy({ seat }: { seat: typeof SEAT | null }) {
+      const box = useRef<HTMLDivElement | null>(null)
+      useLayoutEffect(() => {
+        if (seat?.handle === SEAT_B.handle && box.current?.querySelector('article')) {
+          leakedOnSeatB.push(box.current.textContent || '')
+        }
+      })
+      return (
+        <div ref={box}>
+          <Appeals seat={seat} now={() => NOW.getTime()} />
+        </div>
+      )
+    }
+
+    const view = render(<FrameSpy seat={SEAT} />)
+    const article = await screen.findByRole('article')
+
+    // Trigger handleActed() -> launches in-flight GET #2 for SEAT
+    fireEvent.change(within(article).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(article).getByRole('textbox'), { target: { value: 'Closing out.' } })
+    fireEvent.click(within(article).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(article).getByRole('button', { name: /Confirm: record this answer/ }))
+    await waitFor(() => expect(getCount).toBe(2))
+
+    // Direct seat -> null while GET #2 is still in flight
+    view.rerender(<FrameSpy seat={null} />)
+    expect(screen.queryByRole('article')).toBeNull()
+
+    // Stale GET #2 from SEAT resolves while seat === null -> MUST be ignored
+    await act(async () => {
+      resolveActedGet(json({ appeals: [anchoredHeldByMe()] }))
+    })
+
+    // Switch to SEAT_B while GET #3 is pending -> ZERO frames of SEAT's appeal may commit under SEAT_B
+    view.rerender(<FrameSpy seat={SEAT_B} />)
+    expect(leakedOnSeatB).toEqual([])
+    expect(screen.queryByRole('article')).toBeNull()
+
+    await act(async () => {
+      resolveSeatBGet(json({ appeals: [unheldAppeal()] }))
+    })
+    expect(await screen.findByRole('article')).toBeTruthy()
+    expect(screen.getByText(/smoke near Hargrove Hall/)).toBeTruthy()
+
+    // Direct SEAT_B -> SEAT switch with no intermediate null -> ZERO frames of SEAT_B's listing under SEAT
+    const leakedOnSeatA: string[] = []
+    function DirectSwitchSpy({ seat }: { seat: typeof SEAT | null }) {
+      const box = useRef<HTMLDivElement | null>(null)
+      useLayoutEffect(() => {
+        if (seat?.handle === SEAT.handle && box.current?.textContent?.includes('smoke near Hargrove Hall')) {
+          leakedOnSeatA.push(box.current.textContent)
+        }
+      })
+      return (
+        <div ref={box}>
+          <Appeals seat={seat} now={() => NOW.getTime()} />
+        </div>
+      )
+    }
+    view.unmount()
+
+    let switchGet = 0
+    vi.restoreAllMocks()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+      switchGet++
+      if (switchGet === 1) return Promise.resolve(json({ appeals: [unheldAppeal()] }))
+      return new Promise<Response>(() => {})
+    })
+    const direct = render(<DirectSwitchSpy seat={SEAT_B} />)
+    expect(await screen.findByText(/smoke near Hargrove Hall/)).toBeTruthy()
+    direct.rerender(<DirectSwitchSpy seat={SEAT} />)
+    expect(leakedOnSeatA).toEqual([])
+    direct.unmount()
   })
 })
