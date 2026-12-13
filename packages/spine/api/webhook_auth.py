@@ -1,0 +1,238 @@
+"""Provider webhook signature verification (WIRE_GATE_CHECKLIST §4.4d / §2b & §2c).
+
+Both provider webhooks (`POST /webhooks/sms/inbound` and
+`POST /webhooks/email/events`) verify request signatures BEFORE touching the
+database or mutating any state:
+
+* **Environment configuration** (read on every request, matching `session.py`,
+  `oidc.py` and `receipt_door.py` so secrets can rotate and tests can drive
+  both postures in one process):
+  - `SPINE_WEBHOOK_REQUIRE_SIGNATURE`: truthy (`1`, `true`, `yes`, `on`,
+    case-insensitive) latches enforcement ON. If set and a route's signing
+    secret is absent or blank, the route FAILS CLOSED (`503`).
+  - `SPINE_SMS_WEBHOOK_SECRET`: signing secret for `POST /webhooks/sms/inbound`.
+  - `SPINE_SMS_WEBHOOK_URL`: optional public URL override used when verifying
+    `X-Twilio-Signature` behind a TLS-terminating proxy/ALB (preserving the
+    incoming query string when the override carries none).
+  - `SPINE_EMAIL_WEBHOOK_SECRET`: signing secret for
+    `POST /webhooks/email/events`.
+* **Fail-closed rules:**
+  - Whenever a route's secret is configured (non-blank) OR
+    `SPINE_WEBHOOK_REQUIRE_SIGNATURE` is truthy, unsigned / malformed /
+    duplicate / invalid / tampered requests are refused with HTTP `403` and one
+    fixed anti-oracle detail string (`{"detail": "Invalid webhook signature."}`).
+  - Whenever `SPINE_WEBHOOK_REQUIRE_SIGNATURE` is truthy and the route's secret
+    is unset or blank — OR whenever the secret env var is explicitly present in
+    `os.environ` with a blank / invisible-only value — the route refuses with
+    HTTP `503` rather than silently accepting unsigned requests.
+  - When neither `SPINE_WEBHOOK_REQUIRE_SIGNATURE` nor the route's secret env
+    var is set, the route stays open for backwards-compatible local/sandbox
+    tests.
+* **Supported signature headers:**
+  - `POST /webhooks/sms/inbound`: `X-Twilio-Signature` (Twilio HMAC-SHA1 over
+    URL + sorted form params for `application/x-www-form-urlencoded`, or over
+    URL including a verified `bodySHA256=<hex>` query parameter for JSON /
+    non-form bodies) AND/OR `X-Libration-Signature` (`sha256=<64-lowercase-hex>`
+    HMAC-SHA256 over the exact raw body bytes). If both headers are sent, BOTH
+    must verify; duplicate headers of either kind are refused.
+  - `POST /webhooks/email/events`: `X-Libration-Signature`
+    (`sha256=<64-lowercase-hex>` HMAC-SHA256 over the exact raw body bytes).
+    Duplicate headers are refused.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import os
+import re
+from urllib.parse import parse_qsl, urlsplit
+
+from fastapi import HTTPException, Request
+
+from packages.spine.reasons import has_visible_character
+
+REQUIRE_ENV = "SPINE_WEBHOOK_REQUIRE_SIGNATURE"
+SMS_SECRET_ENV = "SPINE_SMS_WEBHOOK_SECRET"
+SMS_URL_ENV = "SPINE_SMS_WEBHOOK_URL"
+EMAIL_SECRET_ENV = "SPINE_EMAIL_WEBHOOK_SECRET"
+
+LIBRATION_SIGNATURE_HEADER = b"x-libration-signature"
+TWILIO_SIGNATURE_HEADER = b"x-twilio-signature"
+_CONTENT_TYPE_HEADER = b"content-type"
+
+_SHA256_HEADER_RE = re.compile(r"\Asha256=[0-9a-f]{64}\Z")
+_SHA256_HEX_RE = re.compile(r"\A[0-9a-f]{64}\Z")
+
+_INVALID_SIGNATURE = HTTPException(
+    status_code=403,
+    detail="Invalid webhook signature.",
+)
+_MISCONFIGURED_SIGNATURE = HTTPException(
+    status_code=503,
+    detail="Webhook signature verification is required but not configured.",
+)
+
+
+def signatures_required() -> bool:
+    """Is webhook signature enforcement latched ON via `SPINE_WEBHOOK_REQUIRE_SIGNATURE`?"""
+    return os.environ.get(REQUIRE_ENV, "").strip().lower() in (
+        "1", "true", "yes", "on"
+    )
+
+
+def _resolve_secret(env_name: str) -> bytes | None:
+    """Return the signing secret bytes if configured, `None` in unconfigured
+    sandbox mode, or raise 503 if enforcement is latched or the secret env var
+    is explicitly set to a blank/invisible value."""
+    present = env_name in os.environ
+    raw_value = os.environ.get(env_name)
+    valid = raw_value is not None and has_visible_character(raw_value)
+    if valid:
+        return os.fsencode(raw_value)
+    if signatures_required() or present:
+        raise _MISCONFIGURED_SIGNATURE
+    return None
+
+
+def sign_hmac_sha256(secret: bytes, raw_body: bytes) -> str:
+    """Return canonical `sha256=<64-lowercase-hex>` HMAC-SHA256 header value."""
+    digest = hmac.new(secret, raw_body, hashlib.sha256).hexdigest()
+    return f"sha256={digest}"
+
+
+def verify_hmac_sha256(secret: bytes, raw_body: bytes, header_value: str) -> bool:
+    """Constant-time verification of `X-Libration-Signature: sha256=<hex>`."""
+    if not isinstance(header_value, str) or not header_value.isascii():
+        return False
+    if _SHA256_HEADER_RE.match(header_value) is None:
+        return False
+    expected = sign_hmac_sha256(secret, raw_body).encode("ascii")
+    return hmac.compare_digest(expected, header_value.encode("ascii"))
+
+
+def _media_type(content_type: str | None) -> str:
+    if not content_type:
+        return ""
+    return content_type.split(";", 1)[0].strip().lower()
+
+
+def verify_twilio_signature(
+    secret: bytes,
+    url: str,
+    raw_body: bytes,
+    signature: str,
+    *,
+    content_type: str | None = None,
+) -> bool:
+    """Constant-time verification of Twilio's `X-Twilio-Signature` (HMAC-SHA1).
+
+    * For `application/x-www-form-urlencoded`: appends sorted `key + value`
+      form pairs to `url` and checks `base64(HMAC-SHA1(secret, payload))`.
+    * For JSON / non-form bodies: requires a unique `bodySHA256=<64-hex>` query
+      parameter in `url` matching `sha256(raw_body)` in constant time, and
+      checks `base64(HMAC-SHA1(secret, url))`. A JSON request without a valid
+      `bodySHA256` is always refused so the body cannot be tampered with.
+    """
+    if not isinstance(signature, str) or not signature or not signature.isascii():
+        return False
+    if len(signature) > 128:
+        return False
+
+    if _media_type(content_type) == "application/x-www-form-urlencoded":
+        try:
+            body_text = raw_body.decode("utf-8")
+        except UnicodeDecodeError:
+            return False
+        pairs = parse_qsl(body_text, keep_blank_values=True)
+        payload = url + "".join(
+            k + v for k, v in sorted(pairs, key=lambda kv: kv[0])
+        )
+        expected = base64.b64encode(
+            hmac.new(secret, payload.encode("utf-8"), hashlib.sha1).digest()
+        )
+        return hmac.compare_digest(expected, signature.encode("ascii"))
+
+    query_pairs = parse_qsl(urlsplit(url).query, keep_blank_values=True)
+    body_hashes = [v for k, v in query_pairs if k == "bodySHA256"]
+    if len(body_hashes) != 1:
+        return False
+    claimed_hash = body_hashes[0]
+    if not claimed_hash.isascii() or _SHA256_HEX_RE.match(claimed_hash) is None:
+        return False
+    actual_hash = hashlib.sha256(raw_body).hexdigest().encode("ascii")
+    body_ok = hmac.compare_digest(actual_hash, claimed_hash.encode("ascii"))
+
+    expected = base64.b64encode(
+        hmac.new(secret, url.encode("utf-8"), hashlib.sha1).digest()
+    )
+    sig_ok = hmac.compare_digest(expected, signature.encode("ascii"))
+    return bool(body_ok and sig_ok)
+
+
+def _sms_signed_url(request: Request) -> str:
+    configured = os.environ.get(SMS_URL_ENV)
+    if configured is not None and has_visible_character(configured):
+        base = configured.strip()
+        if "?" not in base and request.url.query:
+            return f"{base}?{request.url.query}"
+        return base
+    return str(request.url)
+
+
+def _header_values(request: Request, name: bytes) -> list[str]:
+    """Read every wire occurrence of header `name` from the ASGI scope,
+    matching Starlette's `Headers.getlist` latin-1 decoding."""
+    raw_list = request.scope.get("headers") or ()
+    return [
+        val.decode("latin-1")
+        for key, val in raw_list
+        if key.lower() == name
+    ]
+
+
+async def verify_sms_webhook(request: Request) -> None:
+    """FastAPI dependency guarding `POST /webhooks/sms/inbound`."""
+    secret = _resolve_secret(SMS_SECRET_ENV)
+    if secret is None:
+        return
+
+    libration_sigs = _header_values(request, LIBRATION_SIGNATURE_HEADER)
+    twilio_sigs = _header_values(request, TWILIO_SIGNATURE_HEADER)
+    if len(libration_sigs) > 1 or len(twilio_sigs) > 1:
+        raise _INVALID_SIGNATURE
+    if not libration_sigs and not twilio_sigs:
+        raise _INVALID_SIGNATURE
+
+    raw_body = await request.body()
+
+    if libration_sigs:
+        if not verify_hmac_sha256(secret, raw_body, libration_sigs[0]):
+            raise _INVALID_SIGNATURE
+    if twilio_sigs:
+        url = _sms_signed_url(request)
+        ct_values = _header_values(request, _CONTENT_TYPE_HEADER)
+        content_type = ct_values[0] if ct_values else None
+        if not verify_twilio_signature(
+            secret,
+            url,
+            raw_body,
+            twilio_sigs[0],
+            content_type=content_type,
+        ):
+            raise _INVALID_SIGNATURE
+
+
+async def verify_email_webhook(request: Request) -> None:
+    """FastAPI dependency guarding `POST /webhooks/email/events`."""
+    secret = _resolve_secret(EMAIL_SECRET_ENV)
+    if secret is None:
+        return
+
+    libration_sigs = _header_values(request, LIBRATION_SIGNATURE_HEADER)
+    if len(libration_sigs) != 1:
+        raise _INVALID_SIGNATURE
+
+    raw_body = await request.body()
+    if not verify_hmac_sha256(secret, raw_body, libration_sigs[0]):
+        raise _INVALID_SIGNATURE
