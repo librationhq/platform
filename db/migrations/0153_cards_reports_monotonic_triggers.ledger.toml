@@ -1,0 +1,8 @@
+# Issue #2176 (cards_reports_monotonic_triggers): expand-only BEFORE UPDATE
+# monotonicity and shield triggers on spine.reports and spine.cards.
+# Adds two ENABLE ALWAYS TRIGGER statements (reports_monotonic_shield_guard on
+# spine.reports and cards_monotonic_state_guard on spine.cards), zero new
+# tables (enable_rls = 0), and drops, replaces, or weakens nothing.
+weakenings = []
+always_triggers = 2
+enable_rls = 0
