@@ -716,6 +716,7 @@ class DatabaseRefusalContractTest(unittest.TestCase):
             ("packages/spine/notify/send.py", "_move"),
             ("packages/spine/ride_back.py", "_send_open"),
             ("packages/spine/page_delivery.py", "_attempt_open"),
+            ("packages/spine/member_sign_in.py", "_one"),
         ):
             tree = ast.parse((root / rel).read_text(encoding="utf-8"))
             fn = next(
@@ -1645,11 +1646,17 @@ class Round2RegressionWitnessTest(unittest.TestCase):
 
         # 1. Shared refusal_fence_sql canonicalizes BOTH sides identically with NFKC + whitespace collapse
         self.assertTrue(hasattr(refusal_mod, "refusal_fence_sql"))
-        for expr in ("o.tenant_id", "%(t)s", "spine.ride_back_asks.tenant_id", "p.tenant_id"):
+        for expr in (
+            "o.tenant_id",
+            "%(t)s",
+            "spine.ride_back_asks.tenant_id",
+            "p.tenant_id",
+            "spine.member_sign_ins.tenant_id",
+        ):
             sql = refusal_mod.refusal_fence_sql(expr)
-            self.assertIn("normalize(r.subject_ref, NFKC)", sql)
-            self.assertIn("normalize(t.slug, NFKC)", sql)
-            self.assertIn("[[:space:]]+", sql)
+            self.assertIn('casefold(normalize(r.subject_ref, NFKC) COLLATE "unicode")', sql)
+            self.assertIn('casefold(normalize(t.slug, NFKC) COLLATE "unicode")', sql)
+            self.assertIn(r"U&'[[:space:]\1680\2028\2029]+'", sql)
             self.assertIn("btrim(", sql)
             depth = 0
             for ch in sql:
@@ -1667,6 +1674,7 @@ class Round2RegressionWitnessTest(unittest.TestCase):
             ("packages/spine/notify/send.py", "_move"),
             ("packages/spine/ride_back.py", "_send_open"),
             ("packages/spine/page_delivery.py", "_attempt_open"),
+            ("packages/spine/member_sign_in.py", "_one"),
         ):
             tree = ast.parse((root / rel).read_text(encoding="utf-8"))
             fn = next(
@@ -1997,6 +2005,125 @@ class Round2RegressionWitnessTest(unittest.TestCase):
             / "db/migrations/0153_gate7_refusal_log.sql"
         ).read_text(encoding="utf-8")
         self.assertIn("SET search_path = pg_catalog, pg_temp", mig)
+
+    def test_f2_refusal_fence_sql_uses_pg18_unicode_casefold_and_nfkc_spaces(self):
+        from packages.spine.refusal import refusal_fence_sql
+
+        # Reject bare unqualified tenant_id so inner r.tenant_id / t.tenant_id can never shadow it
+        with self.assertRaises(ValueError):
+            refusal_fence_sql("tenant_id")
+
+        for expr in (
+            "o.tenant_id",
+            "%(t)s",
+            "spine.ride_back_asks.tenant_id",
+            "p.tenant_id",
+            "spine.member_sign_ins.tenant_id",
+        ):
+            sql = refusal_fence_sql(expr)
+            self.assertIn('casefold(normalize(r.subject_ref, NFKC) COLLATE "unicode")', sql)
+            self.assertIn('casefold(normalize(t.slug, NFKC) COLLATE "unicode")', sql)
+            self.assertNotIn("lower(normalize(", sql)
+            self.assertIn(r"U&'[[:space:]\1680\2028\2029]+'", sql)
+            depth = 0
+            for ch in sql:
+                if ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+                    self.assertGreaterEqual(depth, 0)
+            self.assertEqual(depth, 0)
+
+        # Python canonicalize_subject matches PG18 casefold + Unicode space collapse
+        self.assertEqual(
+            canonicalize_subject("customer", "straße\u1680campus"),
+            ("customer", "strasse campus"),
+        )
+        self.assertEqual(
+            canonicalize_subject("customer", "CAMPUS\u2028ς\u2029NORTH"),
+            ("customer", "campus σ north"),
+        )
+
+    def test_f3_member_sign_in_one_atomic_sql_fence_stops_toctou_refusal(self):
+        import ast
+        from unittest import mock
+
+        from packages.spine import member_sign_in
+
+        # 1. AST witness: member_sign_in._one must call refusal_fence_sql
+        root = pathlib.Path(__file__).resolve().parents[3]
+        tree = ast.parse((root / "packages/spine/member_sign_in.py").read_text(encoding="utf-8"))
+        fn = next(
+            n for n in ast.walk(tree)
+            if isinstance(n, ast.FunctionDef) and n.name == "_one"
+        )
+        calls = [
+            n.func.id for n in ast.walk(fn)
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+        ]
+        self.assertIn("refusal_fence_sql", calls, "member_sign_in._one missing refusal_fence_sql")
+
+        # 2. Behavior witness: refusal landing after _check() blocks UPDATE (rowcount=0)
+        #    and raises RefusedUseError before moved.append or wire_open.send()!
+        sign_in_id = "11111111-2222-4333-8444-555555555555"
+
+        class _ToctouCur(_FakeCursor):
+            def __init__(self, **kwargs):
+                super().__init__(**kwargs)
+                self.rowcount = 0
+
+            def execute(self, sql: str, params=None):
+                if "FOR UPDATE SKIP LOCKED" in sql:
+                    self.executed.append((sql, params))
+                    self._last_one = (sign_in_id,)
+                    self._last_all = [self._last_one]
+                    return
+                if "FROM spine.member_sign_ins s" in sql and "FOR UPDATE" in sql:
+                    self.executed.append((sql, params))
+                    self._last_one = ("queued", b"c" * 32, b"m" * 32, [1], False)
+                    self._last_all = [self._last_one]
+                    return
+                if "UPDATE spine.member_sign_ins SET state = 'sending'" in sql:
+                    self.executed.append((sql, params))
+                    # Atomic SQL NOT EXISTS (spine.refusal_log ...) fence blocks row
+                    self.rowcount = 0
+                    return
+                super().execute(sql, params)
+
+        conn, cur, rec = self._refused_conn(cursor_cls=_ToctouCur)
+        sent = []
+
+        class _OpenWire:
+            def send(self):
+                sent.append(True)
+                raise AssertionError("must never send SMS when SQL refusal fence returns rowcount=0")
+
+            def close(self):
+                pass
+
+        class _Adapter:
+            wire = "fake-sms"
+
+            def open_send(self, **kwargs):
+                return _OpenWire()
+
+        tried: list[str] = []
+        moved: list[str] = []
+        with mock.patch.object(
+            member_sign_in, "_check", return_value=(None, "+12025550142")
+        ):
+            with self.assertRaises(RefusedUseError) as caught:
+                member_sign_in._one(conn, T1, b"k" * 32, _Adapter(), tried, moved)
+        self.assertEqual(caught.exception.refusal_id, rec.refusal_id)
+        self.assertEqual(sent, [])
+        self.assertEqual(moved, [])
+        updates = [
+            sql for sql, _ in cur.executed
+            if "UPDATE spine.member_sign_ins SET state = 'sending'" in sql
+        ]
+        self.assertEqual(len(updates), 1)
+        self.assertIn("spine.refusal_log", updates[0])
+        self.assertIn("spine.member_sign_ins.tenant_id", updates[0])
 
 
 if __name__ == "__main__":

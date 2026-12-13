@@ -48,6 +48,7 @@ from packages.spine.refusal import (  # noqa: E402
     is_refused_db,
     list_refusals_db,
     record_refusal_db,
+    refusal_fence_sql,
 )
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -438,6 +439,68 @@ class Gate7RefusalLogPgTest(unittest.TestCase):
                 (T1, delivery_id),
             )
             self.assertEqual(cur.fetchone()[0], "queued")
+
+    def test_atomic_sql_fence_matches_unicode_casefold_and_nfkc_spaces_on_pg18(self):
+        """PG18 live witness (F2): `refusal_fence_sql` uses PG18 Unicode
+        `casefold(... COLLATE "unicode")` and collapses NFKC-surviving spaces
+        (U+1680, U+2028, U+2029) identically to Python `canonicalize_subject`."""
+        t_eszett = "00000000-0000-4000-8000-00000000007a"
+        t_space = "00000000-0000-4000-8000-00000000007b"
+        with self.owner.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
+                "VALUES (%s, 'straße-campus', 'Strasse Campus (synthetic)', true), "
+                "       (%s, 'straße\u1680campus\u2028north', 'Strasse Space Campus (synthetic)', true) "
+                "ON CONFLICT (tenant_id) DO NOTHING",
+                (t_eszett, t_space),
+            )
+
+        app_eszett = _app_conn(t_eszett)
+        app_space = _app_conn(t_space)
+        app4 = _app_conn(T4)
+        self.addCleanup(app_eszett.close)
+        self.addCleanup(app_space.close)
+        self.addCleanup(app4.close)
+
+        # Record refusals using canonical ASCII/casefolded forms
+        record_refusal_db(
+            app_eszett,
+            tenant_id=t_eszett,
+            subject_kind="customer",
+            subject_ref="strasse-campus",
+            reason="Gate 7 Unicode casefold witness.",
+            decided_by="Founder Name",
+            decided_at=FIXED_CLOCK,
+        )
+        record_refusal_db(
+            app_space,
+            tenant_id=t_space,
+            subject_kind="institution",
+            subject_ref="STRASSE CAMPUS NORTH",
+            reason="Gate 7 Unicode space + casefold witness.",
+            decided_by="Founder Name",
+            decided_at=FIXED_CLOCK,
+        )
+
+        fence_query = "SELECT " + refusal_fence_sql("%(t)s::uuid")
+        with app_eszett.cursor() as cur:
+            cur.execute(fence_query, {"t": t_eszett})
+            self.assertFalse(
+                cur.fetchone()[0],
+                "PG18 atomic SQL fence must block 'straße-campus' against 'strasse-campus'",
+            )
+        with app_space.cursor() as cur:
+            cur.execute(fence_query, {"t": t_space})
+            self.assertFalse(
+                cur.fetchone()[0],
+                "PG18 atomic SQL fence must block 'straße\\u1680campus\\u2028north' against 'strasse campus north'",
+            )
+        with app4.cursor() as cur:
+            cur.execute(fence_query, {"t": T4})
+            self.assertTrue(
+                cur.fetchone()[0],
+                "PG18 atomic SQL fence must allow unrefused tenant T4",
+            )
 
 
 if __name__ == "__main__":

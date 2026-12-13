@@ -637,7 +637,9 @@ class AppealPageClockSafety(unittest.TestCase):
             alls=[[], [], [], [(pid, APPEAL_KIND, OKAFOR, False, True)]],
         )
         with mock.patch.object(page_delivery, "send_frozen",
-                               return_value=(False, False)):
+                               return_value=(False, False)), \
+                mock.patch.object(page_delivery,
+                                  "assert_tenant_not_refused_cur"):
             out = page_delivery.deliver_due(c_backup, tenant_id=tenant,
                                             wire=wire)
         self.assertEqual((out["sent"], out["accepted"]), (1, 1), out)
@@ -657,6 +659,8 @@ class AppealPageClockSafety(unittest.TestCase):
         )
         with mock.patch.object(page_delivery, "send_frozen",
                                return_value=(False, False)), \
+                mock.patch.object(page_delivery,
+                                  "assert_tenant_not_refused_cur"), \
                 mock.patch.object(page_delivery, "assert_session_tenant"):
             out_none = page_delivery.deliver_due(
                 c_none, tenant_id=tenant, wire=wire_none)
@@ -776,7 +780,9 @@ class AppealPageClockSafety(unittest.TestCase):
                 alls=[[], [], [], [(str(pid), APPEAL_KIND, DEAN, True, True)]],
             )
             with mock.patch.object(page_delivery, "send_frozen",
-                                   return_value=(False, False)):
+                                   return_value=(False, False)), \
+                    mock.patch.object(page_delivery,
+                                      "assert_tenant_not_refused_cur"):
                 out_blank = page_delivery.deliver_due(
                     c_blank, tenant_id=tenant, wire=wire,
                     judgment=page_delivery.Judgment(clock=lambda: 0.0))

@@ -31,7 +31,7 @@ import secrets
 from packages.spine.notify.freeze import send_frozen
 from packages.spine.reasons import has_visible_character
 from packages.spine.refusal import (
-    RefusedUseError, assert_tenant_not_refused_cur)
+    RefusedUseError, assert_tenant_not_refused_cur, refusal_fence_sql)
 from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
                                             SendRefused, opened)
 from packages.spine.record_requests import fictional
@@ -258,8 +258,11 @@ def _one(conn, tenant_id: str, key: bytes, adapter, tried: list, moved: list) ->
                 return "contended"
             cur.execute("UPDATE spine.member_sign_ins SET state = 'sending', code_mac = %s, sent_at = now(), "
                         "expires_at = now() + make_interval(mins => %s) WHERE tenant_id = %s AND sign_in_id = %s "
-                        "AND state = 'queued'",
+                        "AND state = 'queued' AND " + refusal_fence_sql("spine.member_sign_ins.tenant_id"),
                         (code_mac(key, tenant_id, challenge, code), CODE_MINUTES, tenant_id, sign_in_id))
+            if cur.rowcount == 0:
+                assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
+                return "contended"
         moved.append(sign_in_id)
         try:
             wire_open.send()

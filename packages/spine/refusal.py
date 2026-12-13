@@ -334,9 +334,17 @@ def refusal_fence_sql(tenant_expr: str) -> str:
     Matches either an active `tenant` refusal for `tenant_expr` or a
     `customer`/`institution`/`government` refusal whose canonicalized
     `subject_ref` matches the tenant's canonicalized `spine.tenants.slug`.
-    Both sides apply identical NFKC normalization, lower-casing, whitespace
-    collapse, and trimming (PostgreSQL `normalize(..., NFKC)`).
+    Both sides apply identical NFKC normalization, PostgreSQL 18 Unicode
+    casefolding (`casefold(... COLLATE "unicode")`), whitespace collapse
+    (including NFKC-surviving Unicode spaces U+1680, U+2028, U+2029), and
+    trimming — matching `canonicalize_subject()` 1-for-1.
     """
+    if tenant_expr.strip().lower() == "tenant_id":
+        raise ValueError(
+            "refusal_fence_sql requires a qualified column or bound parameter "
+            "(not bare 'tenant_id', which would bind to inner r.tenant_id / t.tenant_id)"
+        )
+    ws_pat = r"U&'[[:space:]\1680\2028\2029]+'"
     return (
         "NOT EXISTS (SELECT 1 FROM spine.refusal_log r "
         f"WHERE r.tenant_id = {tenant_expr} "
@@ -345,10 +353,12 @@ def refusal_fence_sql(tenant_expr: str) -> str:
         "OR EXISTS (SELECT 1 FROM spine.tenants t "
         f"WHERE t.tenant_id = {tenant_expr} "
         "AND r.subject_kind IN ('customer', 'institution', 'government') "
-        "AND btrim(regexp_replace(lower(normalize(r.subject_ref, NFKC)), "
-        "'[[:space:]]+', ' ', 'g')) = "
-        "btrim(regexp_replace(lower(normalize(t.slug, NFKC)), "
-        "'[[:space:]]+', ' ', 'g')))))"
+        "AND btrim(regexp_replace("
+        'casefold(normalize(r.subject_ref, NFKC) COLLATE "unicode"), '
+        f"{ws_pat}, ' ', 'g')) = "
+        "btrim(regexp_replace("
+        'casefold(normalize(t.slug, NFKC) COLLATE "unicode"), '
+        f"{ws_pat}, ' ', 'g')))))"
     )
 
 
