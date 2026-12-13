@@ -635,6 +635,7 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
 
 def _frozen(cur, tenant_id: str, out: dict) -> bool:
     """Is a send freeze standing? If so, name it in the pass's result."""
+    assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
     platform, campus = send_frozen(cur, tenant_id)
     if not (platform or campus):
         return False
@@ -716,6 +717,8 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
         if page_id in touched:
             continue
         touched.add(page_id)
+        with conn.cursor() as cur:
+            assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
         _attempt(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot=slot,
                  try_no=TRIES, revision=revision, client_ref=first_attempt,
@@ -750,6 +753,8 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
         if page_id in touched:
             continue
         touched.add(page_id)
+        with conn.cursor() as cur:
+            assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
         attempt_id = uuid.uuid4()
         _attempt(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot="backup",
@@ -826,6 +831,8 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
                 continue
         else:
             slot, target_endpoint = "primary", endpoint
+        with conn.cursor() as cur:
+            assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
         attempt_id = uuid.uuid4()
         _attempt(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot=slot,
@@ -869,8 +876,6 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
     if judgment.closed():
         out["not_attempted"] = out.get("not_attempted", 0) + 1
         return
-    with conn.cursor() as cur:
-        assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
     attempt_id = attempt_id or uuid.uuid4()
     lease_token = uuid.uuid4()
     body = (BACKUP_BODY if slot == "backup" else PAGE_BODY).format(page_id=page_id)

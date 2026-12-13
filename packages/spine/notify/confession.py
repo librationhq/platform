@@ -76,6 +76,7 @@ from __future__ import annotations
 import json
 import threading
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from psycopg import pq
@@ -796,6 +797,32 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
 _ONE_CONFESSION_AT_A_TIME = threading.Lock()
 
 
+@dataclass(frozen=True)
+class AuthorizedConfession:
+    """Committed confession authorization read back inside the committing
+    transaction: notice id, sealed approver ref, and sealed authorizer handle."""
+    notice_id: str
+    approved_by: str
+    authorized_by: str
+
+
+def authorize_confession_send_record(
+    conn, *, tenant_id: str, card_id: str,
+    correction_event_id: str, expiry: datetime,
+    authorizer: Mapping[str, str],
+    urgency: str = "urgent",
+) -> AuthorizedConfession:
+    """Same C1c wiring as `authorize_confession_send`, returning the committed
+    `AuthorizedConfession(notice_id, approved_by, authorized_by)` read inside
+    the committing expiry/arming transaction so callers never need a post-commit
+    read that races concurrent withdrawals."""
+    return _run_under_confession_lease(
+        conn, tenant_id=tenant_id, card_id=card_id,
+        correction_event_id=correction_event_id, expiry=expiry,
+        authorizer=authorizer, urgency=urgency,
+        runner=_authorize_under_the_lease_record)
+
+
 def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
                               correction_event_id: str, expiry: datetime,
                               authorizer: Mapping[str, str],
@@ -1073,6 +1100,17 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     the selected window. The notice's applied expiry stays NULL and the
     notice has no dispatch item.
     """
+    return _run_under_confession_lease(
+        conn, tenant_id=tenant_id, card_id=card_id,
+        correction_event_id=correction_event_id, expiry=expiry,
+        authorizer=authorizer, urgency=urgency,
+        runner=_authorize_under_the_lease)
+
+
+def _run_under_confession_lease(conn, *, tenant_id: str, card_id: str,
+                                correction_event_id: str, expiry: datetime,
+                                authorizer: Mapping[str, str],
+                                urgency: str, runner):
     # Validate the instant before the audience can be sealed. Comparing an
     # aware datetime can succeed even if converting it to UTC would overflow.
     # Check the offset first because astimezone treats a naive value as local.
@@ -1218,7 +1256,7 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
             cur.execute("SELECT pg_advisory_lock(hashtextextended(%s, 0))",
                         (key,))
         try:
-            notice_id = _authorize_under_the_lease(
+            result = runner(
                 conn, tenant_id=tenant_id, card_id=card_id,
                 correction_event_id=correction_event_id, expiry=expiry_utc,
                 authorizer=authorizer, urgency=urgency)
@@ -1253,6 +1291,8 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
                     (key,))
                 released = cur.fetchone()[0]
     if not released:
+        notice_id = (result.notice_id
+                     if isinstance(result, AuthorizedConfession) else result)
         raise RuntimeError(
             f"the confession's lease on correction {correction_event_id!r} "
             f"was not held at release: notice {notice_id!r} IS composed, "
@@ -1260,13 +1300,25 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
             "and never instead of it. What failed is the mutual exclusion, "
             "so a concurrent second confession of this correction may have "
             "run unserialised and must be checked for")
-    return notice_id
+    return result
 
 
 def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
                                correction_event_id: str, expiry: datetime,
                                authorizer: Mapping[str, str],
                                urgency: str) -> str:
+    """C1c's act, everything the lease above protects. Returns the
+    confession's notice_id."""
+    return _authorize_under_the_lease_record(
+        conn, tenant_id=tenant_id, card_id=card_id,
+        correction_event_id=correction_event_id, expiry=expiry,
+        authorizer=authorizer, urgency=urgency).notice_id
+
+
+def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
+                                      correction_event_id: str, expiry: datetime,
+                                      authorizer: Mapping[str, str],
+                                      urgency: str) -> AuthorizedConfession:
     """C1c's act, everything the lease above protects. Returns the
     confession's notice_id.
 
@@ -1496,16 +1548,23 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
 
     with conn.transaction():
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
             # THE THIRD TRIAD LEG, seated while the notice is `approved`
             # and before any authorization exists to dispatch it. `expiry
             # IS NULL` makes this a CAS rather than an overwrite: this act
             # seats an expiry, it never revises one somebody else chose.
+            # RETURNING approval_id holds the row lock on spine.notices so
+            # no concurrent withdraw can clear approval_id before we read
+            # back the recorded approver and authorizer inside this same
+            # committing transaction.
             cur.execute(
                 "UPDATE spine.notices SET expiry = %s "
                 "WHERE tenant_id = %s AND notice_id = %s "
-                "AND state = 'approved' AND expiry IS NULL",
+                "AND state = 'approved' AND expiry IS NULL "
+                "RETURNING approval_id",
                 (expiry, tenant_id, notice_id))
-            if cur.rowcount != 1:
+            updated = cur.fetchone()
+            if updated is None or cur.rowcount != 1:
                 # **THIS REFUSAL IS EFFECTIVELY UNREACHABLE, AND SAYING SO
                 # IS THE DISCIPLINE** (`_bound_snapshot_id`'s caller and
                 # the card guard below both carry it). `notice_id` was
@@ -1526,6 +1585,39 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
                     "an explicit expiry (it moved out of 'approved', or "
                     "already carries one): refusing to arm a send whose "
                     "next-update is not the one this act chose")
+            approval_id = updated[0]
+            if approval_id is None:
+                raise RuntimeError(
+                    f"confession {notice_id!r} was approved with no recorded "
+                    f"approval_id before arming")
+            # Read the recorded approver and authorizer inside the committing
+            # transaction (never in a post-commit autocommit read that races
+            # concurrent withdraw). Exclude quarantined staging rows and break
+            # any tie deterministically.
+            cur.execute(
+                "SELECT a.approver_ref, s.payload->'authorized_by'->>'handle' "
+                "FROM spine.approvals a "
+                "JOIN spine.event_staging s ON s.tenant_id = a.tenant_id "
+                "  AND s.card_id = a.card_id AND s.literal = 'notice.approved' "
+                "  AND s.payload->>'notice_id' = %s "
+                "  AND s.payload->>'approval_id' = a.approval_id::text "
+                "WHERE a.tenant_id = %s AND a.approval_id = %s "
+                "  AND NOT EXISTS ("
+                "    SELECT 1 FROM spine.staging_quarantine q "
+                "    WHERE q.tenant_id = s.tenant_id "
+                "      AND q.staging_row->>'staging_id' = s.staging_id::text"
+                "  ) "
+                "ORDER BY s.created_at ASC, s.staging_seq ASC "
+                "LIMIT 1",
+                (str(notice_id), tenant_id, approval_id))
+            recorded = cur.fetchone()
+            if (recorded is None
+                    or not has_visible_character(recorded[0])
+                    or not has_visible_character(recorded[1])):
+                raise RuntimeError(
+                    f"confession {notice_id!r} was approved with no recorded "
+                    f"authorizer in its notice.approved")
+            approved_by, authorized_by = recorded
             # §5.7'S RAIL, AND THE REASON IT IS IN THIS TRANSACTION: an
             # armed confession carrying an expiry nobody chose is exactly
             # what the leg above exists to prevent, so the two land
@@ -1534,7 +1626,11 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
                 "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
                 "payload_ref) VALUES (%s,'notice.dispatch',%s)",
                 (tenant_id, json.dumps({"notice_id": str(notice_id)})))
-    return notice_id
+    return AuthorizedConfession(
+        notice_id=str(notice_id),
+        approved_by=approved_by,
+        authorized_by=authorized_by,
+    )
 
 
 #: Per-channel delivery states that mean the wire ACCEPTED this person's

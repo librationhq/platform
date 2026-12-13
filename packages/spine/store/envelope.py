@@ -10,9 +10,41 @@
 # calendar's own words). Recorded in the G-12 ledger entry; changing the
 # wrap mode is that slice's declared work, not a drift.
 import hashlib
+import json
 import secrets
+import uuid
 
 from packages.spine.tenancy import assert_session_tenant
+
+
+def _canonical_uuid(value) -> str:
+    raw = str(value).strip()
+    try:
+        return str(uuid.UUID(raw))
+    except (ValueError, AttributeError, TypeError):
+        return raw.lower()
+
+
+def _lock_slice(cur, *, tenant_id: str, person_ref: str | None,
+                card_id: str | None) -> None:
+    """Serialize all DEK-slice reads, mints, and shreds on (tenant, person, card).
+
+    Under PostgreSQL READ COMMITTED, row locks (`FOR SHARE` / `FOR UPDATE`)
+    alone cannot prevent `shred_envelope` from taking a pre-commit snapshot
+    (seeing only `report_content`), blocking on `LockRows` against a racing
+    `record_step`'s `FOR SHARE`, waking post-commit without re-scanning newly
+    committed `ai_prose` rows, and returning success while leaving an
+    unshredded `ai_prose` DEK + plaintext `spine.ai_prose` behind. Taking this
+    transaction-scoped advisory lock BEFORE reading `spine.dek_registry` ensures
+    every concurrent slice writer commits before `shred_envelope` snapshots the
+    slice (and vice versa).
+    """
+    key = json.dumps(
+        ["spine.dek_slice", _canonical_uuid(tenant_id),
+         person_ref or "anonymous",
+         None if card_id is None else _canonical_uuid(card_id)],
+        separators=(",", ":"))
+    cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (key,))
 
 
 def ensure_envelope(conn, *, tenant_id: str, person_ref: str,
@@ -23,6 +55,8 @@ def ensure_envelope(conn, *, tenant_id: str, person_ref: str,
     report that references it, or not at all.
     """
     with conn.cursor() as cur:
+        _lock_slice(cur, tenant_id=tenant_id, person_ref=person_ref,
+                    card_id=card_id)
         cur.execute(
             "SELECT dek_id, wrapped_dek FROM spine.dek_registry "
             "WHERE tenant_id = %s AND person_ref = %s AND data_class = %s "
@@ -122,14 +156,27 @@ def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
             # a campus instead of checking the one the caller named: the
             # wrong half for a destructive seam.
             assert_session_tenant(cur, tenant_id)
+            # Immutable slice coordinates — deliberately unlocked here so ALL
+            # row locks on spine.dek_registry are acquired strictly in the
+            # canonical ORDER BY data_class FOR UPDATE below (preventing an
+            # AB-BA deadlock against runs._slice_already_shredded's
+            # ORDER BY data_class FOR SHARE when shredding report_content
+            # concurrently with U2-U8).
             cur.execute(
                 "SELECT person_ref, card_id FROM spine.dek_registry "
-                "WHERE tenant_id = %s AND dek_id = %s FOR UPDATE",
+                "WHERE tenant_id = %s AND dek_id = %s",
                 (tenant_id, dek_id))
             row = cur.fetchone()
             if row is None:
                 raise ValueError(f"no envelope {dek_id!r} in this tenant")
             person_ref, card_id = row
+            # Serialize with concurrent slice readers/writers (`record_step`,
+            # `ensure_envelope`) BEFORE taking the `FOR UPDATE` snapshot below,
+            # so a racing `ai_prose` INSERT either commits before this snapshot
+            # (and is scrubbed+shredded here) or blocks until this shred commits
+            # (and then observes `shredded_at IS NOT NULL` and withholds).
+            _lock_slice(cur, tenant_id=tenant_id, person_ref=person_ref,
+                        card_id=card_id)
             # `IS NOT DISTINCT FROM` for the card, as `ensure_envelope`
             # has always used: S7-1's card-less slice (an un-anchored
             # appeal) is architecture-real and `= NULL` would match none
@@ -165,6 +212,8 @@ def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
                 "ORDER BY data_class FOR UPDATE",
                 (tenant_id, person_ref, card_id))
             slice_ = cur.fetchall()
+            if not slice_:
+                raise ValueError(f"no envelope {dek_id!r} in this tenant")
             for envelope_id, data_class in slice_:
                 scrub = _CONTENT_OF_CLASS.get(data_class)
                 if scrub is None:

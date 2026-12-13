@@ -66,7 +66,8 @@ from typing import Any, NamedTuple
 
 from pydantic import ValidationError
 
-from packages.spine.store.envelope import content_commitment, ensure_envelope
+from packages.spine.store.envelope import (
+    _lock_slice, content_commitment, ensure_envelope)
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.contracts import (
     Abstained, CLAIM_TYPES, MODEL_DECLINABLE_CAUSES, STEPS,
@@ -488,11 +489,12 @@ def parse_response(step: str, response: Any,
     return claim
 
 
-def _slice_already_shredded(conn, tenant_id: str, person_ref: str,
+def _slice_already_shredded(conn, tenant_id: str, person_ref: str | None,
                             card_id: str) -> bool:
-    """Has this person's `ai_prose` envelope on this card ALREADY been
-    erased? Then there is no shreddable home left and `record_step`
-    withholds, exactly as it does for an ancestry it cannot resolve.
+    """Has this person's `ai_prose` or `report_content` envelope on this card
+    ALREADY been erased? Then there is no shreddable home left and
+    `record_step` withholds, exactly as it does for an ancestry it cannot
+    resolve.
 
     **A DOOR PROVED THE ALTERNATIVE LIVE, AND IT IS NOT A CRASH THIS
     LANDING MAY LEAVE BEHIND.** `ensure_envelope` looks a slice up with
@@ -510,8 +512,7 @@ def _slice_already_shredded(conn, tenant_id: str, person_ref: str,
     — FOREVER, because the shredded row never goes away. It fails closed
     (`pipeline.py`'s `except BaseException` lands the card for a human
     and re-raises), but it fails closed PERMANENTLY, on a path with no
-    human in it: `worker.py::_pending_cards` carries no shredded-card
-    exclusion.
+    human in it.
 
     **WHY THE CURE IS HERE AND NOT IN THE CONSTRAINT OR IN
     `ensure_envelope`.** Widening that lookup, or making the constraint
@@ -522,31 +523,40 @@ def _slice_already_shredded(conn, tenant_id: str, person_ref: str,
     right on the merits where it bites: a new paraphrase is not re-stored
     under a dead envelope whose salt no longer exists.
 
-    **ITS SCOPE IS THE `ai_prose` CLASS ON THIS CARD, AND A THIRD DOOR
-    MEASURED THE GAP THAT LEAVES.** An erasure landing BEFORE the first
-    U-step marks no `ai_prose` envelope shredded, because none exists
-    yet — the slice at shred time is `report_content` alone — so a later
-    U-step mints a fresh one and stores. That prose stays ERASABLE:
-    `shred_envelope`'s slice query carries no `shredded_at` filter, so a
-    re-shred of her report envelope reaches it. It is not the P0's
-    shape, which is a paraphrase surviving the act that erased its
-    source. Closing it means keying on ANY shredded envelope in the
-    (person x card) slice — a behaviour change to the withholding rule,
-    and the founder's to weigh rather than a maker's, for the same
-    reason the paragraph above gives.
-
-    `fetchone`, not `fetchall` — this looks ONE thing up and is not a
-    set-computing reader; the tenant predicate is its own belt and
-    `_prose_slice`'s guard has already refused a session that cannot see
-    this campus, in this same transaction.
+    **SCOPE (#2371): BOTH `ai_prose` AND `report_content` ON THIS SLICE,
+    LOCKED `FOR SHARE` AGAINST CONCURRENT `shred_envelope`.**
+    An erasure landing BEFORE the first U-step marks `report_content`
+    shredded while no `ai_prose` envelope exists yet; checking only
+    `ai_prose` allowed a later `record_step` to mint a brand-new
+    unshredded `ai_prose` DEK after the member's erasure had already
+    completed. Checking `data_class IN ('ai_prose', 'report_content')`
+    scoped by `(tenant_id, person_ref, card_id)` closes the sequential
+    gap, and locking the slice rows `FOR SHARE` (without filtering
+    `shredded_at IS NOT NULL` in SQL, ordered by `data_class` to match
+    `shred_envelope`'s `FOR UPDATE` order) serializes against an
+    in-flight `shred_envelope` under PostgreSQL `READ COMMITTED` so a
+    racing `record_step` waits for the shred to commit and observes
+    `shredded_at IS NOT NULL` instead of minting a surviving `ai_prose`
+    envelope. Another person's slice on the same card stays untouched.
     """
+    person = person_ref or "anonymous"
     with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        # Serialize on the (tenant, person, card) slice BEFORE reading
+        # `spine.dek_registry`, matching `shred_envelope` and `ensure_envelope`,
+        # so an in-flight `record_step` minting `ai_prose` commits before a
+        # racing `shred_envelope` takes its `FOR UPDATE` snapshot (curing the
+        # PostgreSQL READ COMMITTED `LockRows` MVCC shred bypass).
+        _lock_slice(cur, tenant_id=tenant_id, person_ref=person,
+                    card_id=card_id)
         cur.execute(
-            "SELECT 1 FROM spine.dek_registry WHERE tenant_id = %s "
-            "AND person_ref = %s AND data_class = 'ai_prose' "
-            "AND card_id = %s AND shredded_at IS NOT NULL",
-            (tenant_id, person_ref, card_id))
-        return cur.fetchone() is not None
+            "SELECT shredded_at FROM spine.dek_registry "
+            "WHERE tenant_id = %s AND person_ref = %s "
+            "AND data_class IN ('ai_prose', 'report_content') "
+            "AND card_id = %s "
+            "ORDER BY data_class FOR SHARE",
+            (tenant_id, person, card_id))
+        return any(row[0] is not None for row in cur.fetchall())
 
 
 def record_step(conn, *, tenant_id: str, card_id: str, step: str,

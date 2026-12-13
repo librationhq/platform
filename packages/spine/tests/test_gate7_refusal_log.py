@@ -712,7 +712,7 @@ class DatabaseRefusalContractTest(unittest.TestCase):
 
         root = pathlib.Path(__file__).resolve().parents[3]
         for rel, fn_name in (
-            ("packages/spine/notify/dispatch.py", "proceed_to_wire"),
+            ("packages/spine/notify/dispatch.py", "proceed_to_wire_in_tx"),
             ("packages/spine/notify/send.py", "_move"),
             ("packages/spine/ride_back.py", "_send_open"),
             ("packages/spine/page_delivery.py", "_attempt_open"),
@@ -1415,23 +1415,14 @@ class Round2RegressionWitnessTest(unittest.TestCase):
         self.assertEqual(caught_due.exception.refusal_id, rec.refusal_id)
         self.assertEqual(wire_called, [])
 
-        # 3. page_delivery._attempt() stops BEFORE opening the wire
+        # 3. page_delivery._frozen() checks Gate 7 BEFORE send_frozen, and
+        #    deliver_due() stops mid-pass BEFORE opening the wire
         cur.executed.clear()
-        with self.assertRaises(RefusedUseError):
-            page_delivery._attempt(
-                conn,
-                page_delivery._counts(),
-                tenant_id=T1,
-                wire=_BoomWire(),
-                wire_name="fake-sms",
-                page_id="77777777-7777-4777-8777-777777777777",
-                slot="primary",
-                try_no=1,
-                revision=1,
-                client_ref="88888888-8888-4888-8888-888888888888",
-                endpoint="+12025550101",
-                judgment=page_delivery.Judgment(clock=lambda: 0.0),
-            )
+        with mock.patch.object(
+            page_delivery, "send_frozen", side_effect=AssertionError("must not check freeze before Gate 7")
+        ):
+            with self.assertRaises(RefusedUseError):
+                page_delivery._frozen(cur, T1, page_delivery._counts())
         self.assertEqual(wire_called, [])
 
         # 4. page_delivery._attempt_open() carries atomic SQL refusal_log fence & raises on refusal
@@ -1670,7 +1661,7 @@ class Round2RegressionWitnessTest(unittest.TestCase):
         # All four wire-fence modules call refusal_fence_sql
         root = pathlib.Path(__file__).resolve().parents[3]
         for rel, fn_name in (
-            ("packages/spine/notify/dispatch.py", "proceed_to_wire"),
+            ("packages/spine/notify/dispatch.py", "proceed_to_wire_in_tx"),
             ("packages/spine/notify/send.py", "_move"),
             ("packages/spine/ride_back.py", "_send_open"),
             ("packages/spine/page_delivery.py", "_attempt_open"),
@@ -1698,14 +1689,23 @@ class Round2RegressionWitnessTest(unittest.TestCase):
                 wire_opened.append(kwargs)
                 raise AssertionError("ride_back._send_one must not open wire for refused tenant")
 
-        with self.assertRaises(RefusedUseError):
-            ride_back._send_one(
-                conn,
-                T1,
-                "66666666-6666-4666-8666-666666666666",
-                _BoomWire(),
-                "w-rb",
-            )
+        fake_ask = {
+            "ask_id": "66666666-6666-4666-8666-666666666666",
+            "card_id": "77777777-7777-4777-8777-777777777777",
+            "state": "approved",
+            "approval_id": "88888888-8888-4888-8888-888888888888",
+            "report_id": "99999999-9999-4999-8999-999999999999",
+            "page_token": "tok",
+        }
+        with mock.patch.object(ride_back, "_lock", return_value=fake_ask):
+            with self.assertRaises(RefusedUseError):
+                ride_back._send_one(
+                    conn,
+                    T1,
+                    "66666666-6666-4666-8666-666666666666",
+                    _BoomWire(),
+                    "w-rb",
+                )
         self.assertEqual(wire_opened, [])
 
         # 3. member_sign_in._check checks Gate 7 BEFORE send_frozen
@@ -1729,6 +1729,12 @@ class Round2RegressionWitnessTest(unittest.TestCase):
                         (delivery_id, "member@example.edu", "+12025550101", "tok", "sms", FIXED_CLOCK)
                     ]
                     self._last_one = self._last_all[0]
+                    return
+                if "FROM spine.notices n" in sql and "spine.refusal_log" in sql:
+                    self.executed.append((sql, params))
+                    # Atomic SQL refusal_fence_sql("n.tenant_id") blocks turn before wire open
+                    self._last_one = None
+                    self._last_all = []
                     return
                 super().execute(sql, params)
 
@@ -1758,7 +1764,7 @@ class Round2RegressionWitnessTest(unittest.TestCase):
             "_drive_queued must not write endpoint_suppressed for a refused tenant",
         )
 
-        # Open-consent recipient: must refuse BEFORE opening wire!
+        # Open-consent recipient: _turn_is_open SQL refusal fence refuses BEFORE opening wire!
         dcur.executed.clear()
         with (
             mock.patch.object(send_mod, "_enclosure", return_value=None),
@@ -1769,7 +1775,6 @@ class Round2RegressionWitnessTest(unittest.TestCase):
             mock.patch.object(
                 send_mod, "_consent_why", return_value={("member@example.edu", "sms"): (None, None)}
             ),
-            mock.patch.object(send_mod, "_turn_is_open", return_value=None),
         ):
             with self.assertRaises(RefusedUseError):
                 send_mod._drive_queued(
@@ -1781,6 +1786,10 @@ class Round2RegressionWitnessTest(unittest.TestCase):
                     send_clock=FIXED_CLOCK,
                 )
         self.assertEqual(wire_opened, [])
+        self.assertTrue(
+            any("FROM spine.notices n" in sql and "spine.refusal_log" in sql for sql, _ in dcur.executed),
+            "_turn_is_open must apply refusal_fence_sql('n.tenant_id') before opening wire",
+        )
 
     def test_d7_record_refusal_db_refuses_autocommit_false_idle_connection(self):
         import psycopg

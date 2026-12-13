@@ -238,6 +238,7 @@ def askable(cur, tenant_id: str, card_id: str, *,
     third phase). The caller holds the card lock where it matters."""
     if at not in ("approve", "send", "answer", "withdraw"):
         raise ValueError(f"no such phase {at!r}")
+    assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
     if not _fictional(cur, tenant_id):
         return False, "not_fictional"
     try:
@@ -677,7 +678,6 @@ class _Refused:
 def _checked(conn, cur, tenant_id: str, ask_id: str):
     """The checks of T1, in their order: an outcome word (and the write it
     names), or `(ask, text, endpoint)` for an ask that may be sent now."""
-    assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
     ask = _lock(cur, tenant_id, ask_id)
     if ask is None or ask["state"] != "approved":
         return "contended"
