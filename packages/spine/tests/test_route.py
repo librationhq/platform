@@ -48,12 +48,25 @@ class RouteResolutionTest(unittest.TestCase):
             return resolve(cur, **kw)
 
     def test_an_elevator_report_resolves_to_the_vertical_transport_seat(self):
+        # 0032's `policy-access-critical` names legacy keys (`emergency`,
+        # `urgent`, `normal`) and omits canonical U4 `routine`/`elevated`.
+        # Per #2462, canonical U4 monotonicity keeps `urgent` at the tightest
+        # 5m/30m fallback (matching `routine`/`elevated` and `owed.ack_window`),
+        # while `normal` takes the policy's explicit 120m/1440m clock.
         got = self._resolve(issue_class="access.vertical_transport",
                             entities=["asset-elev-aspen-3"])
         self.assertIsInstance(got, Assignment)
         self.assertEqual(got.owner_ref, "seat-vertical-transport")
-        self.assertEqual(got.accepted_sla, timedelta(minutes=240))
-        self.assertEqual(got.ack_deadline, NOW + timedelta(minutes=15))
+        self.assertEqual(got.accepted_sla, timedelta(minutes=30))
+        self.assertEqual(got.ack_deadline, NOW + timedelta(minutes=5))
+
+        normal = self._resolve(issue_class="access.vertical_transport",
+                               entities=["asset-elev-aspen-3"],
+                               urgency="normal")
+        self.assertIsInstance(normal, Assignment)
+        self.assertEqual(normal.owner_ref, "seat-vertical-transport")
+        self.assertEqual(normal.accepted_sla, timedelta(minutes=1440))
+        self.assertEqual(normal.ack_deadline, NOW + timedelta(minutes=120))
 
     def test_a_QUARANTINED_seat_behind_an_ASSERTED_edge_NEVER_OWNS(self):
         """**THE WITNESS THE DESIGN PROMISED AND I NEVER BUILT — and its
