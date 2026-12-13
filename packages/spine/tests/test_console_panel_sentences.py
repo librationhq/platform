@@ -1312,11 +1312,14 @@ function extractHumanCandidates(src) {
   function pushLitNode(node, dest) {
     const raw = sliceNode(node.getStart(sf) + 1, node.end - 1);
     const decoded = decodedLitText(node);
-    const hint = decoded !== raw ? decoded : null;
     if (node.kind === ts.SyntaxKind.TemplateExpression) {
-      dest.push([raw, templateLiteralOnlyText(node), hint]);
+      const bare = templateLiteralOnlyText(node);
+      const hasInvisibleSpan = node.templateSpans.some(s => isEmptyOrInvisibleExpr(s.expression));
+      const hint = (decoded !== bare || hasInvisibleSpan) ? decoded : null;
+      dest.push([raw, bare, hint]);
       for (const span of node.templateSpans) collectAllStringsIn(span.expression, dest);
     } else {
+      const hint = decoded !== raw ? decoded : null;
       dest.push([raw, raw, hint]);
     }
   }
@@ -1772,7 +1775,7 @@ function extractHumanCandidates(src) {
     }
     const all = [];
     collectAllStringsIn(u, all);
-    if (all.some(([raw]) => raw.includes('/*') || raw.includes('//'))) {
+    if (all.some(([raw, _bare, hint]) => raw.includes('/*') || raw.includes('//') || hint !== null)) {
       dest.push(...all);
       return;
     }
@@ -1882,19 +1885,32 @@ function extractHumanCandidates(src) {
       if (n.kind === ts.SyntaxKind.ObjectLiteralExpression) {
         for (const prop of n.properties) {
           if (prop.kind === ts.SyntaxKind.ShorthandPropertyAssignment) {
-            if (isSaidOrTierName(prop.name.text)) wantedKeys.add(prop.name.text);
+            if (isSaidOrTierName(prop.name.text)) {
+              wantedKeys.add(prop.name.text);
+              if (prop.objectAssignmentInitializer) {
+                collectRuledBindingValue(prop.objectAssignmentInitializer, propFound);
+              }
+            }
           } else if (prop.kind === ts.SyntaxKind.PropertyAssignment) {
             const k = getPropNameText(prop.name);
             const init = unwrapExpr(prop.initializer);
-            const target = init && init.kind === ts.SyntaxKind.BinaryExpression &&
-              init.operatorToken.kind === ts.SyntaxKind.EqualsToken
-              ? unwrapExpr(init.left) : init;
+            const isDefaultAssign = !!(init && init.kind === ts.SyntaxKind.BinaryExpression &&
+              init.operatorToken.kind === ts.SyntaxKind.EqualsToken);
+            const target = isDefaultAssign ? unwrapExpr(init.left) : init;
             if (isSaidOrTierName(k) || (target && ts.isIdentifier(target) && isSaidOrTierName(target.text))) {
               if (k) wantedKeys.add(k);
+              if (isDefaultAssign) collectRuledBindingValue(init.right, propFound);
             }
             if (target && (target.kind === ts.SyntaxKind.ObjectLiteralExpression ||
                            target.kind === ts.SyntaxKind.ArrayLiteralExpression)) {
-              walk(target);
+              const nestedKeys = new Set();
+              const nestedArr = collectRuledPatternKeys(target, nestedKeys);
+              for (const nk of nestedKeys) wantedKeys.add(nk);
+              if (nestedArr) hasArrayRuled = true;
+              if (isDefaultAssign) {
+                if (nestedKeys.size > 0) collectDestructuredPropValues(init.right, nestedKeys, propFound);
+                if (nestedArr) collectRuledBindingValue(init.right, propFound);
+              }
             }
           }
         }
@@ -5365,6 +5381,12 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
              f'\nfunction D6() {{ const {{ a: {{ said: s }} }} = {{ a: {{ said: "/* {planted_claim} */" }} }}; return <Entry said={{s}} />; }}\n'),
             ("D7 array-nested destructure assign",
              f'\nfunction D7() {{ let said: string; ([{{ said }}] = [{{ said: "/* {planted_claim} */" }}]); return <Entry said={{said}} />; }}\n'),
+            ("D9 shorthand destructure assignment default",
+             f'\nfunction D9(o: any) {{ let said: string; ({{ said = "/* {planted_claim} */" }} = o); return <Entry said={{said}} />; }}\n'),
+            ("D9b nested shorthand destructure assignment default",
+             f'\nfunction D9b(o: any) {{ let said: string; ({{ a: {{ said = "/* {planted_claim} */" }} = {{}} }} = o); return <Entry said={{said}} />; }}\n'),
+            ("D9c nested object destructure assignment default",
+             f'\nfunction D9c(o: any) {{ let said: string; ({{ a: {{ said }} = {{ said: "/* {planted_claim} */" }} }} = o); return <Entry said={{said}} />; }}\n'),
         )
         self._assert_payloads_rejected_on_all_surfaces(
             surfaces, originals, allowed, r3_local_payloads, planted_claim,
@@ -5395,6 +5417,15 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             ("B10 template String.fromCodePoint split",
              r'''function B10() { return (<p>{`Ev${String.fromCodePoint(0xe0100)}er${String.fromCodePoint(0xe0100)}y`}</p>); }''',
              r'String.fromCodePoint(0xe0100)'),
+            ("X1 Error ternary String.fromCharCode",
+             r'''function X1(x: boolean) { throw new Error(x ? "" : String.fromCharCode(69,118,101,114,121)); }''',
+             r'String.fromCharCode(69,118,101,114,121)'),
+            ("X9 Error ternary split + chain",
+             r'''function X9(x: boolean) { throw new Error(x ? "" : "Ev" + "er" + "y"); }''',
+             r'"Ev" + "er" + "y"'),
+            ("X9b Error ternary escaped invisible",
+             r'''function X9b(x: boolean) { throw new Error(x ? "" : "E\u200bv\u200be\u200br\u200by"); }''',
+             r'E\u200bv\u200be'),
         )
         for label, payload, needle in f2_obfuscated_payloads:
             with self.subTest(standalone=label):
