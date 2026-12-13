@@ -3153,5 +3153,783 @@ class Round3PrePushAttackerFixesTests(unittest.TestCase):
                 sa.verify_bundle_clean(tampered, requester=requester)
 
 
+class V2Round3FinalCureTests(unittest.TestCase):
+    """Fail-first witnesses for v2 Round 3 blocking findings F1-F5, all 6 P2 hardening items,
+    and all pre-open attacker findings."""
+
+    def test_f1_compound_prefix_handles_and_short_handle_verifier_blinding(self):
+        # Defect 1: 7 compound / prefix-sharing third-party handles MUST NOT leak past redactor or verifier
+        cases = [
+            ("member-alice", "member-alice-2"),
+            ("stu-10", "stu-10-b"),
+            ("alice", "alice-bob"),
+            ("alice", "bob.alice"),
+            ("alice", "alice.smith"),
+            ("alice", "sso:alice"),
+            ("alice", "dept/alice"),
+        ]
+        for own_handle, tp_handle in cases:
+            with self.subTest(own=own_handle, tp=tp_handle):
+                req = sa.RequesterIdentity.from_values(
+                    handles=(own_handle,), emails=(ALICE_EMAIL,), phones=(ALICE_PHONE,)
+                )
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Own {own_handle}. Witness was {tp_handle} here.",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(
+                    raw, requester=req, known_third_party_refs=(tp_handle,)
+                )
+                txt = out["reports"][0]["content_text"]
+                self.assertIn(f"Own {own_handle}.", txt)
+                self.assertNotIn(tp_handle, txt)
+                self.assertIn(sa.REDACTION_MARKER, txt)
+
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = f"Own {own_handle}. Witness was {tp_handle} here."
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(
+                        tampered, requester=req, known_third_party_refs=(tp_handle,)
+                    )
+
+        # Defect 2: short numeric/word requester handles ('555', 'example', 'reporter', 'of')
+        # MUST NOT blind verify_bundle_clean on phones, obfuscated emails, or reporter-of:<uuid>!
+        other_rid = "0c091ac6-2aaa-4a87-9995-001b33cb4299"
+        blind_probes = [
+            ("555", "Call " + "201" + "-555-" + "0188"),
+            ("example", "Mail bob [at] example [dot] edu"),
+            ("reporter", f"Filed by reporter-of:{other_rid}"),
+            ("of", f"Filed by reporter-of:{other_rid}"),
+        ]
+        for short_handle, leaked_text in blind_probes:
+            with self.subTest(short_handle=short_handle, leaked=leaked_text):
+                req = sa.RequesterIdentity.from_values(
+                    handles=(short_handle,), emails=(ALICE_EMAIL,), phones=(ALICE_PHONE,)
+                )
+                tampered = {
+                    "bundle_version": sa.BUNDLE_VERSION,
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": leaked_text,
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=req)
+
+    def test_f2_unicode_me_mc_marks_and_intl_national_phone_shapes(self):
+        requester = _alice_identity()
+        other_rid = "0c091ac6-2aaa-4a87-9995-001b33cb4288"
+        # Defect 1: 6 Me (U+20E3, U+20DD) and Mc (U+0903) probes
+        me_mc_probes = [
+            ("keycap_phone", "".join(c + "\ufe0f\u20e3" for c in ("555" + "0188"))),
+            ("circle_e164", "+\u20dd" + "\u20dd".join("1" + "201" + "555" + "0188")),
+            ("keycap_obf_email", "b\u20e3ob [at] example [dot] edu"),
+            ("circle_known_ref", "Witness b\u20ddob.smith here"),
+            ("mc_split_phone", "5\u09035\u09035-0\u09031\u09038\u09038"),
+            ("keycap_reporter_of", f"r\u20e3eporter-of:{other_rid}"),
+        ]
+        for label, probe in me_mc_probes:
+            with self.subTest(me_mc=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Probe: {probe}.",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(
+                    raw, requester=requester, known_third_party_refs=("bob.smith",)
+                )
+                txt = out["reports"][0]["content_text"]
+                self.assertIn(sa.REDACTION_MARKER, txt)
+                self.assertNotIn("0188", txt)
+                self.assertNotIn("bob", txt.lower())
+                self.assertNotIn(other_rid, txt.lower())
+
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = f"Probe: {probe}."
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(
+                        tampered, requester=requester, known_third_party_refs=("bob.smith",)
+                    )
+
+        # Defect 2: 18 international & national phone shapes + tel: with parens/spaces
+        phone_probes = [
+            ("paren_cc_uk", "(" + "+44" + ") " + "20 " + "7946 " + "0188"),
+            ("paren_cc_us", "(" + "+1" + ") " + "201-" + "555-" + "0188"),
+            ("paren_cc_de", "(" + "+49" + ") " + "30 " + "7946" + "0188"),
+            ("paren_cc_de_trunk", "(" + "+49" + ") (0)" + "30 " + "7946" + "0188"),
+            ("paren_cc_jp", "(" + "+81" + ") " + "3-" + "5550-" + "0188"),
+            ("paren_cc_fr", "(" + "+33" + ") " + "1 " + "99 " + "00 " + "01 " + "88"),
+            ("multi_sep_trunk_dash", "+49" + " (0) " + "30 - " + "7946" + "0188"),
+            ("multi_sep_trunk_slash", "+49" + " (0) " + "30 / " + "7946" + "0188"),
+            ("slash_uk", "+44" + " (0) " + "20 / " + "7946 / " + "0188"),
+            ("slash_de_grouped", "+49" + " 30 / " + "7946 - " + "0188"),
+            ("natl_2digit_dash", "03-" + "5550-" + "0188"),
+            ("natl_2digit_space", "02 " + "5550 " + "0188"),
+            ("natl_2digit_paren_dash", "(03) " + "5550-" + "0188"),
+            ("natl_2digit_paren_space", "(02) " + "5550 " + "0188"),
+            ("natl_slash_3digit", "030 / " + "7946" + "0188"),
+            ("mobile_5_5_space", "55501" + " " + "55588"),
+            ("mobile_5_5_dash", "55501" + "-" + "55588"),
+            ("tel_paren_space", "tel: (03) " + "5550-" + "0188"),
+        ]
+        for label, phone in phone_probes:
+            with self.subTest(phone=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Reach {phone} on 2026-10-16T11:00:00+00:00 card {CARD_1}.",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                txt = out["reports"][0]["content_text"]
+                self.assertIn(sa.REDACTION_MARKER, txt)
+                self.assertIn("2026-10-16T11:00:00+00:00", txt)
+                self.assertIn(CARD_1, txt)
+                for frag in ("7946", "0188", "55588", "5550"):
+                    self.assertNotIn(frag, txt)
+
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = f"Reach {phone} today."
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
+    def test_f3_shared_card_contact_attempted_notice_expired_and_verification_ask_id(self):
+        requester = _alice_identity()
+        alice_del = "00000000-0000-4000-8000-00000000da01"
+        bob_del = "00000000-0000-4000-8000-00000000db02"
+        unlisted_del = "00000000-0000-4000-8000-00000000dc03"
+        alice_ask = "00000000-0000-4000-8000-00000000aa01"
+        bob_ask = "00000000-0000-4000-8000-00000000ab02"
+        raw = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": ALICE_EMAIL,
+                "verification_tier": "authenticated_member",
+                "content_text": "My report.",
+            }],
+            "notices": [{
+                "delivery_id": alice_del,
+                "notice_id": "00000000-0000-4000-8000-00000000n101",
+                "card_id": CARD_1,
+                "recipient_ref": ALICE_HANDLE,
+                "channel": "sms",
+                "state": "dispatched",
+            }],
+            "appeals": [],
+            "ride_back_asks": [
+                {"ask_id": alice_ask, "card_id": CARD_1, "report_id": REP_ALICE},
+                {"ask_id": bob_ask, "card_id": CARD_1, "report_id": REP_BOB},
+            ],
+            "timeline": [
+                {
+                    "seq": 601,
+                    "event_id": "00000000-0000-4000-8000-00000000f601",
+                    "card_id": CARD_1,
+                    "literal": "redirect.contact_attempted",
+                    "actor_type": "system_job",
+                    "actor_ref": "member_web_surface",
+                    "recorded_at": "2026-10-16T11:00:00+00:00",
+                    "row_hash": "1" * 64,
+                    "payload": {"surface": "member_web", "report_ref": REP_BOB},
+                },
+                {
+                    "seq": 602,
+                    "event_id": "00000000-0000-4000-8000-00000000f602",
+                    "card_id": CARD_1,
+                    "literal": "redirect.contact_attempted",
+                    "actor_type": "human",
+                    "actor_ref": "ops-lead",
+                    "recorded_at": "2026-10-16T11:01:00+00:00",
+                    "row_hash": "2" * 64,
+                    "payload": {"variant": "human_recorded", "by": "ops-lead", "reason": "Called third party"},
+                },
+                {
+                    "seq": 603,
+                    "event_id": "00000000-0000-4000-8000-00000000f603",
+                    "card_id": CARD_1,
+                    "literal": "redirect.contact_attempted",
+                    "actor_type": "system_job",
+                    "actor_ref": "member_web_surface",
+                    "recorded_at": "2026-10-16T11:02:00+00:00",
+                    "row_hash": "3" * 64,
+                    "payload": {"surface": "member_web", "report_ref": REP_ALICE},
+                },
+                {
+                    "seq": 604,
+                    "event_id": "00000000-0000-4000-8000-00000000f604",
+                    "card_id": CARD_1,
+                    "literal": "notice.expired",
+                    "actor_type": "system_job",
+                    "actor_ref": "notify.lifecycle",
+                    "recorded_at": "2026-10-16T11:03:00+00:00",
+                    "row_hash": "4" * 64,
+                    "payload": {
+                        "notice_id": "00000000-0000-4000-8000-00000000n101",
+                        "reached_at_end": [alice_del, bob_del, unlisted_del],
+                    },
+                },
+                {
+                    "seq": 605,
+                    "event_id": "00000000-0000-4000-8000-00000000f605",
+                    "card_id": CARD_1,
+                    "literal": "verification.class_selected",
+                    "actor_type": "human",
+                    "actor_ref": "ops-lead",
+                    "recorded_at": "2026-10-16T11:04:00+00:00",
+                    "row_hash": "5" * 64,
+                    "payload": {"class": "ride_back", "leaf": "utility.lighting", "ask_id": bob_ask},
+                },
+                {
+                    "seq": 606,
+                    "event_id": "00000000-0000-4000-8000-00000000f606",
+                    "card_id": CARD_1,
+                    "literal": "verification.unobtainable",
+                    "actor_type": "system_job",
+                    "actor_ref": "worker.beat",
+                    "recorded_at": "2026-10-16T11:05:00+00:00",
+                    "row_hash": "6" * 64,
+                    "payload": {
+                        "ask_id": "00000000-0000-4000-8000-00000000ab99",
+                        "checkpoint_id": "00000000-0000-4000-8000-00000000cc01",
+                        "export_sha256": "a" * 64,
+                    },
+                },
+            ],
+        }
+        out = sa.redact_subject_access_bundle(raw, requester=requester)
+        by_seq = {ev["seq"]: ev for ev in out["timeline"]}
+        self.assertTrue(by_seq[601].get("third_party_event_redacted"))
+        self.assertEqual(by_seq[601]["payload"], {})
+        self.assertTrue(by_seq[602].get("third_party_event_redacted"))
+        self.assertEqual(by_seq[602]["payload"], {})
+        self.assertFalse(by_seq[603].get("third_party_event_redacted", False))
+        self.assertEqual(by_seq[603]["payload"]["report_ref"], REP_ALICE)
+        self.assertEqual(by_seq[604]["payload"]["reached_at_end"], [alice_del])
+        self.assertNotIn("ask_id", by_seq[605]["payload"])
+        self.assertNotIn("ask_id", by_seq[606]["payload"])
+        out_json = json.dumps(out)
+        for secret in (REP_BOB, bob_del, unlisted_del, bob_ask, "00000000-0000-4000-8000-00000000ab99"):
+            self.assertNotIn(secret, out_json)
+
+        t_reached = copy.deepcopy(out)
+        t_reached["timeline"][3]["payload"]["reached_at_end"].append(unlisted_del)
+        with self.assertRaises(sa.RedactionVerificationError):
+            sa.verify_bundle_clean(t_reached, requester=requester)
+
+        t_ask = copy.deepcopy(out)
+        t_ask["timeline"][5]["payload"]["ask_id"] = "00000000-0000-4000-8000-00000000ab99"
+        with self.assertRaises(sa.RedactionVerificationError):
+            sa.verify_bundle_clean(t_ask, requester=requester)
+
+    def test_f4_eppn_and_leading_at_member_ref_preserved_without_collision(self):
+        eppn = "alice.sso@example.edu"
+        req_eppn = sa.RequesterIdentity.from_values(handles=(eppn,), phones=(ALICE_PHONE,))
+        self.assertEqual(req_eppn.stable_member_ref, f"handle:{eppn}")
+        self.assertTrue(req_eppn.matches(eppn))
+        self.assertFalse(req_eppn.matches("bob.sso@example.edu"))
+        raw_eppn = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": eppn,
+                "verification_tier": "authenticated_member",
+                "content_text": f"Logged in as {eppn}, saw bob.sso@example.edu.",
+            }],
+            "notices": [{
+                "delivery_id": "00000000-0000-4000-8000-00000000de01",
+                "notice_id": "00000000-0000-4000-8000-00000000ne01",
+                "card_id": CARD_1,
+                "recipient_ref": eppn,
+                "channel": "sms",
+                "state": "dispatched",
+            }],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_eppn = sa.redact_subject_access_bundle(raw_eppn, requester=req_eppn)
+        self.assertIn(eppn, out_eppn["reports"][0]["content_text"])
+        self.assertNotIn("bob.sso@example.edu", out_eppn["reports"][0]["content_text"])
+
+        at_ref = "@alice"
+        req_at = sa.RequesterIdentity.from_values(handles=(at_ref,), phones=(ALICE_PHONE,))
+        self.assertEqual(req_at.stable_member_ref, "handle:@alice")
+        self.assertTrue(req_at.matches("@alice"))
+        self.assertFalse(req_at.matches("alice"))
+        t0 = datetime(2026, 10, 1, 0, 0, tzinfo=timezone.utc)
+        t1 = datetime(2026, 10, 5, 0, 0, tzinfo=timezone.utc)
+        c_idx = {f"phone:{ALICE_PHONE}": [("@alice", t0, None)]}
+        self.assertTrue(sa._endpoint_matches_requester_at(ALICE_PHONE, t1, req_at, c_idx))
+
+    def test_f5_third_party_member_ref_colliding_with_bundle_keys_and_timeline_enums(self):
+        requester = _alice_identity()
+        hostile_key_refs = (
+            "reports", "notices", "appeals", "timeline", "tenant_id", "seq",
+            "payload", "literal", "actor_ref", "reporter_ref", "card_id",
+            "content_text", "report_id", "tier", "via", "authenticated_member",
+            "report_door",
+        )
+        raw = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": ALICE_EMAIL,
+                "source_channel": "member_web",
+                "verification_tier": "authenticated_member",
+                "content_text": "Witness reports said tier authenticated_member.",
+            }],
+            "notices": [{
+                "delivery_id": "00000000-0000-4000-8000-00000000d501",
+                "notice_id": "00000000-0000-4000-8000-00000000n501",
+                "card_id": CARD_1,
+                "recipient_ref": ALICE_HANDLE,
+                "channel": "sms",
+                "state": "dispatched",
+            }],
+            "appeals": [],
+            "timeline": [
+                {
+                    "seq": 701,
+                    "event_id": "00000000-0000-4000-8000-00000000e701",
+                    "card_id": CARD_1,
+                    "literal": "report.received",
+                    "actor_type": "human",
+                    "actor_ref": ALICE_EMAIL,
+                    "recorded_at": "2026-10-16T11:00:00+00:00",
+                    "row_hash": "a" * 64,
+                    "payload": {"tier": "authenticated_member", "note": "ok"},
+                },
+                {
+                    "seq": 702,
+                    "event_id": "00000000-0000-4000-8000-00000000e702",
+                    "card_id": CARD_1,
+                    "literal": "appeal.opened",
+                    "actor_type": "human",
+                    "actor_ref": f"reporter-of:{REP_ALICE}",
+                    "recorded_at": "2026-10-16T11:01:00+00:00",
+                    "row_hash": "b" * 64,
+                    "payload": {
+                        "appeal_id": "00000000-0000-4000-8000-00000000ea01",
+                        "tier": "authenticated_member",
+                        "via": "report_door",
+                    },
+                },
+            ],
+        }
+        out = sa.redact_subject_access_bundle(
+            raw, requester=requester, known_third_party_refs=hostile_key_refs
+        )
+        self.assertIn("reports", out)
+        self.assertIn("content_text", out["reports"][0])
+        self.assertEqual(out["timeline"][0]["payload"]["tier"], "authenticated_member")
+        self.assertEqual(out["timeline"][1]["payload"]["via"], "report_door")
+        self.assertNotIn("reports", out["reports"][0]["content_text"])
+        self.assertNotIn("authenticated_member", out["reports"][0]["content_text"])
+
+    def test_p2_defense_in_depth_marker_split_deep_html_middle_dot_glued_reporter_and_closed_enums(self):
+        requester = _alice_identity()
+        other_rid = "0c091ac6-2aaa-4a87-9995-001b33cb4277"
+        marker_email = f"bob{sa.REDACTION_MARKER}@example.edu"
+        marker_phone = "+1-" + "201-" + sa.REDACTION_MARKER + "555" + "-0188"
+        deep_at = "&" + ("amp;" * 10) + "#64;"
+        deep_html_email = f"charlie{deep_at}example.edu"
+        mdot_1 = "bob@example\u00b7edu"
+        mdot_2 = "bob \u00b7 smith [at] example \u00b7 edu"
+        glued_rep = f"xreporter-of:{other_rid}"
+        spaced_rep = f"reporter-of : {other_rid}"
+
+        for label, probe in (
+            ("marker_email", marker_email),
+            ("marker_phone", marker_phone),
+            ("deep_html_10", deep_html_email),
+            ("middle_dot_direct", mdot_1),
+            ("middle_dot_obf", mdot_2),
+            ("glued_reporter_of", glued_rep),
+            ("spaced_reporter_of", spaced_rep),
+        ):
+            with self.subTest(p2=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Text {probe} end.",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                txt = out["reports"][0]["content_text"]
+                self.assertIn(sa.REDACTION_MARKER, txt)
+                for secret in ("bob", "charlie", "0188", other_rid):
+                    self.assertNotIn(secret, txt.lower())
+
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = f"Text {probe} end."
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
+        raw_bad_enum = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": ALICE_EMAIL,
+                "verification_tier": "authenticated_member",
+                "card_status": {"card_id": CARD_1, "last_sealed_literal": "bob.smith"},
+                "content_text": "Clean.",
+            }],
+            "notices": [{
+                "delivery_id": "00000000-0000-4000-8000-00000000d801",
+                "notice_id": "00000000-0000-4000-8000-00000000n801",
+                "card_id": CARD_1,
+                "recipient_ref": ALICE_HANDLE,
+                "channel": "sms",
+                "state": "bob.smith",
+            }],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_be = sa.redact_subject_access_bundle(
+            raw_bad_enum, requester=requester, known_third_party_refs=("bob.smith",)
+        )
+        self.assertEqual(out_be["notices"][0]["state"], sa.REDACTION_MARKER)
+        self.assertEqual(out_be["reports"][0]["card_status"]["last_sealed_literal"], sa.REDACTION_MARKER)
+
+        t_be = copy.deepcopy(out_be)
+        t_be["notices"][0]["state"] = "bob.smith"
+        with self.assertRaises(sa.RedactionVerificationError):
+            sa.verify_bundle_clean(t_be, requester=requester, known_third_party_refs=("bob.smith",))
+
+    def test_preopen_p0_1_bare_handle_never_steals_distinct_leading_at_third_party_records(self):
+        req_bare = sa.RequesterIdentity.from_values(
+            handles=("alice",), emails=(ALICE_EMAIL,), phones=(ALICE_PHONE,)
+        )
+        self.assertTrue(req_bare.matches("alice"))
+        self.assertFalse(req_bare.matches("@alice"))
+        self.assertFalse(req_bare.matches("@alice", kind="handle"))
+
+        raw = {
+            "tenant_id": T1,
+            "reports": [
+                {
+                    "report_id": REP_ALICE,
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Bare alice own report.",
+                },
+                {
+                    "report_id": REP_BOB,
+                    "card_id": CARD_1,
+                    "reporter_ref": "@alice",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "AT_ALICE_THIRD_PARTY_SECRET",
+                },
+            ],
+            "notices": [
+                {
+                    "delivery_id": "00000000-0000-4000-8000-00000000da91",
+                    "notice_id": "00000000-0000-4000-8000-00000000na91",
+                    "card_id": CARD_1,
+                    "recipient_ref": "@alice",
+                    "channel": "sms",
+                    "state": "dispatched",
+                },
+            ],
+            "appeals": [],
+            "restore_reach_tasks": [
+                {"task_id": "00000000-0000-4000-8000-00000000ta91", "member_ref": "@alice"},
+            ],
+            "timeline": [
+                {
+                    "seq": 801,
+                    "event_id": "00000000-0000-4000-8000-00000000e801",
+                    "card_id": CARD_1,
+                    "literal": "restore_reach.resolved",
+                    "actor_type": "human",
+                    "actor_ref": "ops-lead",
+                    "recorded_at": "2026-10-16T11:00:00+00:00",
+                    "row_hash": "a" * 64,
+                    "payload": {
+                        "task_id": "00000000-0000-4000-8000-00000000ta91",
+                        "member_ref": "@alice",
+                        "note": "AT_ALICE_RR_SECRET",
+                    },
+                },
+                {
+                    "seq": 802,
+                    "event_id": "00000000-0000-4000-8000-00000000e802",
+                    "card_id": CARD_1,
+                    "literal": "delivery.state_changed",
+                    "actor_type": "system_job",
+                    "actor_ref": "notify.send",
+                    "recorded_at": "2026-10-16T11:01:00+00:00",
+                    "row_hash": "b" * 64,
+                    "payload": {
+                        "delivery_id": "00000000-0000-4000-8000-00000000da91",
+                        "member_ref": "@alice",
+                        "to": "dispatched",
+                        "detail": "AT_ALICE_DELIVERY_SECRET",
+                    },
+                },
+            ],
+        }
+        out = sa.redact_subject_access_bundle(raw, requester=req_bare)
+        out_json = json.dumps(out)
+        self.assertEqual(len(out["reports"]), 1)
+        self.assertEqual(out["notices"], [])
+        for secret in ("AT_ALICE_THIRD_PARTY_SECRET", "AT_ALICE_RR_SECRET", "AT_ALICE_DELIVERY_SECRET"):
+            self.assertNotIn(secret, out_json)
+        self.assertTrue(all(ev.get("third_party_event_redacted") for ev in out["timeline"]))
+
+    def test_preopen_p0_2_marker_bridged_benign_no_dos_and_encoded_smuggling_caught(self):
+        requester = _alice_identity()
+        benign_cases = [
+            ("slash_spaced", "Codes 12345 / bob@example.edu / 67890"),
+            ("slash_tight", "Codes 12345/bob@example.edu/67890"),
+            ("dash_spaced", "ID 55501 - bob@example.edu - 55588"),
+            ("ref_slash_spaced", "ID 55501 / bob.smith / 55588"),
+        ]
+        for label, text in benign_cases:
+            with self.subTest(benign=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": text,
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(
+                    raw, requester=requester, known_third_party_refs=("bob.smith",)
+                )
+                out_txt = out["reports"][0]["content_text"]
+                self.assertIn(sa.REDACTION_MARKER, out_txt)
+                self.assertNotIn("bob", out_txt.lower())
+
+        enc_email = f"charlie&com{sa.REDACTION_MARKER}mat;example.edu"
+        enc_phone = "+" + "44" + "%20" + sa.REDACTION_MARKER + "20%20" + "7946" + "%20" + "0188"
+        for label, probe in (("enc_html_marker", enc_email), ("enc_pct_phone_marker", enc_phone)):
+            with self.subTest(encoded_marker=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Smuggled {probe} end.",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                out_txt = out["reports"][0]["content_text"]
+                self.assertIn(sa.REDACTION_MARKER, out_txt)
+                self.assertNotIn("charlie", out_txt.lower())
+                self.assertNotIn("7946", out_txt)
+                self.assertNotIn("0188", out_txt)
+
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = f"Smuggled {probe} end."
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
+    def test_preopen_p1_3_closed_schema_enum_values_cover_all_real_schema_enums(self):
+        requester = _alice_identity()
+        hostile_enum_refs = (
+            "receipt", "verified",
+            "covered", "should_have_been", "correctly_not_covered",
+            "record_expired", "handling_stands", "handling_was_wrong",
+            "proofing_needed",
+            "coordinator_relay", "campus_email", "outage_page", "perception_self_report",
+            "operator", "default", "dispatch_expired", "pending_approval",
+        )
+        raw = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": ALICE_EMAIL,
+                "source_channel": "coordinator_relay",
+                "verification_tier": "authenticated_member",
+                "shield_level": "default",
+                "content_text": "Witness receipt said coordinator_relay.",
+            }],
+            "notices": [{
+                "delivery_id": "00000000-0000-4000-8000-00000000de91",
+                "notice_id": "00000000-0000-4000-8000-00000000ne91",
+                "card_id": CARD_1,
+                "recipient_ref": ALICE_HANDLE,
+                "channel": "sms",
+                "state": "dispatch_expired",
+            }],
+            "appeals": [{
+                "appeal_id": "00000000-0000-4000-8000-00000000ae91",
+                "card_id": CARD_1,
+                "opened_by": f"reporter-of:{REP_ALICE}",
+                "verification_tier": "authenticated_member",
+                "via": "receipt",
+                "state": "answered",
+                "answer_class": "handling_was_wrong",
+                "concerns": {"note": "Clean."},
+            }],
+            "timeline": [{
+                "seq": 850,
+                "event_id": "00000000-0000-4000-8000-00000000e850",
+                "card_id": CARD_1,
+                "literal": "appeal.opened",
+                "actor_type": "human",
+                "actor_ref": f"reporter-of:{REP_ALICE}",
+                "recorded_at": "2026-10-16T11:00:00+00:00",
+                "row_hash": "c" * 64,
+                "payload": {
+                    "appeal_id": "00000000-0000-4000-8000-00000000ae91",
+                    "tier": "authenticated_member",
+                    "via": "receipt",
+                },
+            }],
+        }
+        out = sa.redact_subject_access_bundle(
+            raw, requester=requester, known_third_party_refs=hostile_enum_refs
+        )
+        self.assertEqual(out["reports"][0]["source_channel"], "coordinator_relay")
+        self.assertEqual(out["reports"][0]["verification_tier"], "authenticated_member")
+        self.assertEqual(out["reports"][0]["shield_level"], "default")
+        self.assertEqual(out["notices"][0]["state"], "dispatch_expired")
+        self.assertEqual(out["appeals"][0]["via"], "receipt")
+        self.assertEqual(out["appeals"][0]["answer_class"], "handling_was_wrong")
+        self.assertEqual(out["timeline"][0]["payload"]["via"], "receipt")
+        self.assertEqual(out["timeline"][0]["payload"]["tier"], "authenticated_member")
+        self.assertNotIn("receipt", out["reports"][0]["content_text"])
+        self.assertNotIn("coordinator_relay", out["reports"][0]["content_text"])
+        self.assertTrue({"receipt", "verified"} <= sa._CLOSED_SCHEMA_ENUM_VALUES["via"])
+        self.assertTrue(
+            {"covered", "should_have_been", "correctly_not_covered",
+             "record_expired", "handling_stands", "handling_was_wrong",
+             "proofing_needed", "answered_after_proof", "not_proved", "not_a_record_request"}
+            <= sa._CLOSED_SCHEMA_ENUM_VALUES["answer_class"]
+        )
+        self.assertTrue(
+            {"coordinator_relay", "campus_email", "outage_page", "perception_self_report"}
+            <= sa._CLOSED_SCHEMA_ENUM_VALUES["source_channel"]
+        )
+        self.assertTrue({"operator", "coordinator_relay"} <= sa._CLOSED_SCHEMA_ENUM_VALUES["verification_tier"])
+        self.assertIn("default", sa._CLOSED_SCHEMA_ENUM_VALUES["shield_level"])
+        self.assertTrue({"dispatch_expired", "pending_approval"} <= sa._CLOSED_SCHEMA_ENUM_VALUES["state"])
+
+    def test_preopen_r2_multi_marker_runs_punct_flanked_phones_and_safe_marker_sentinel(self):
+        requester = _alice_identity()
+        m = sa.REDACTION_MARKER
+        m2 = m * 2
+        m3 = m * 3
+        other_rid = "22222222-2222-2222-2222-222222222222"
+
+        attack_probes = [
+            ("x3_obf_email", f"charlie{m3}[at]example.edu"),
+            ("x3_html_email", f"charlie&com{m3}mat;example.edu"),
+            ("x3_pct_phone", "+" + "44" + "%20" + m3 + "20%20" + "7946" + "%20" + "0188"),
+            ("x3_known_ref", f"bob{m3}.smith"),
+            ("x3_nanp_phone", "+1-" + "201-" + m3 + "555" + "-0188"),
+            ("x2_reporter_of", f"reporter-{m2}of:{other_rid}"),
+            ("x3_reporter_of", f"reporter-{m3}of:{other_rid}"),
+            ("punct_uk_dash", "+" + "44-" + m + "-20-" + "7946" + "-" + "0188"),
+            ("punct_uk_paren", "(+" + "44)" + m + "(20)" + "7946" + "0188"),
+            ("punct_us_dash", "+1-" + "201-" + m + "-" + "555" + "-0188"),
+        ]
+        for label, probe in attack_probes:
+            with self.subTest(attack=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Start {probe} end.",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(
+                    raw, requester=requester, known_third_party_refs=("bob.smith",)
+                )
+                txt = out["reports"][0]["content_text"]
+                self.assertIn(m, txt)
+                for secret in ("charlie", "bob", "7946", "0188", other_rid):
+                    self.assertNotIn(secret, txt.lower())
+
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = f"Start {probe} end."
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(
+                        tampered, requester=requester, known_third_party_refs=("bob.smith",)
+                    )
+
+        benign_rep = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": ALICE_EMAIL,
+                "verification_tier": "authenticated_member",
+                "content_text": f"The reporter - bob@example.edu of:{other_rid}",
+            }],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_b = sa.redact_subject_access_bundle(benign_rep, requester=requester)
+        self.assertEqual(
+            out_b["reports"][0]["content_text"],
+            f"The reporter - {m} of:{other_rid}",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

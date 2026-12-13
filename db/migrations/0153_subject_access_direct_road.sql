@@ -274,6 +274,8 @@ BEGIN
     RETURN NEW;
 END $$;
 
+REVOKE ALL ON FUNCTION spine.subject_access_direct_is_append_only() FROM PUBLIC;
+
 CREATE TRIGGER subject_access_direct_is_append_only
     BEFORE INSERT OR UPDATE OR DELETE ON spine.subject_access_direct_fulfillments
     FOR EACH ROW EXECUTE FUNCTION spine.subject_access_direct_is_append_only();

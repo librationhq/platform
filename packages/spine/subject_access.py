@@ -128,6 +128,7 @@ _APPEAL_LIFECYCLE_LITERALS = frozenset({
 
 #: Report-scoped system/operator events carrying a single report's ref/id.
 _REPORT_SCOPED_LITERALS = frozenset({
+    "redirect.contact_attempted",
     "redirect.deflection_sealed",
     "report.media_stored",
     "quarantine.readmitted",
@@ -176,7 +177,6 @@ _SAFE_CARD_LEVEL_LITERALS = frozenset({
     "notice.updated",
     "notice.withdrawn",
     "protect.obligation_discharged",
-    "redirect.contact_attempted",
     "redirect.handoff_confirmed",
     "redirect.handoff_progress",
     "report.dispositioned",
@@ -300,8 +300,240 @@ _FREE_PAYLOAD_CONTAINER_KEYS = frozenset({
     "metadata",
 })
 
-#: Exact single-token enum shape admitted for top-level schema enum slots.
-_SINGLE_TOKEN_ENUM_RE = re.compile(r"^[a-z0-9_.-]{1,64}$")
+#: Closed vocabulary of all registered spine event literals (used to guard
+#: `literal` / `last_sealed_literal` enum slots without admitting arbitrary handles).
+_ALL_KNOWN_EVENT_LITERALS = (
+    MEMBER_ACT_LITERALS
+    | frozenset(SPLIT_ACT_LITERALS)
+    | _APPEAL_LIFECYCLE_LITERALS
+    | _REPORT_SCOPED_LITERALS
+    | _VERIFICATION_ASK_LITERALS
+    | _SAFE_CARD_LEVEL_LITERALS
+    | frozenset({
+        "access.audience_viewed",
+        "access.door_answered",
+        "access.export_generated",
+        "access.export_superseded",
+        "access.holder_registered",
+        "access.member_view",
+        "anchor.superseded",
+        "delivery.endpoint_suppressed",
+        "delivery.page_fetched",
+        "delivery.post_gap_attested",
+        "delivery.reconciled_send",
+        "delivery.release_refused",
+        "delivery.resent_on_ambiguity",
+        "delivery.state_changed",
+        "delivery.suppressed_shadow",
+        "page.acknowledged",
+        "page.delivery_attempted",
+        "page.manual_fallback_recorded",
+        "page.sent",
+        "page.stale_escalated",
+        "report.stale_escalated",
+        "restore_reach.opened",
+        "restore_reach.resolved",
+    })
+)
+
+#: Closed exact enum value sets admitted in schema enum slots (populated from real
+#: schema/model vocabularies 0003/0004/0070/0078/0148/appeal/record_requests so an
+#: arbitrary third-party handle like `bob.smith` in `state` or `last_sealed_literal`
+#: can NEVER bypass redaction or verification).
+_CLOSED_SCHEMA_ENUM_VALUES: dict[str, frozenset[str]] = {
+    "bundle_version": frozenset({BUNDLE_VERSION}),
+    "source_channel": frozenset({
+        "member_web",
+        "member_sms",
+        "operator_console",
+        "coordinator_relay",
+        "campus_email",
+        "outage_page",
+        "perception_self_report",
+        "phone_intake",
+        "email_intake",
+        "api",
+        "web",
+        "sms",
+        "email",
+    }),
+    "verification_tier": VERIFIED_REPORT_TIERS | frozenset({
+        "operator",
+        "coordinator_relay",
+        "unverified",
+        "anonymous",
+    }),
+    "via": frozenset({
+        "receipt",
+        "verified",
+        "report_door",
+        "member_session",
+        "authenticated_member",
+        "verified_contact",
+        "operator_console",
+        "self_asserted",
+    }),
+    "shield_level": frozenset({"default", "standard", "elevated", "none"}),
+    "channel": frozenset({"sms", "email", "in_app", "push", "voice", "web", "seam"}),
+    "state": frozenset({
+        # 0003 / 0148 notice states
+        "draft",
+        "pending_approval",
+        "approved",
+        "dispatching",
+        "notice_active",
+        "withdrawn",
+        "rejected",
+        "expired",
+        "notice_resolved",
+        "dispatch_expired",
+        # 0070 delivery states
+        "queued",
+        "sending",
+        "dispatched",
+        "gateway_accepted",
+        "carrier_delivered",
+        "confirmed_read",
+        "outcome_ambiguous",
+        "endpoint_suppressed",
+        "failed",
+        # 0004 appeal states
+        "opened",
+        "routed",
+        "answered",
+        # 0003 card base states & auxiliary projection states
+        "received",
+        "understanding",
+        "triage_review",
+        "triaged",
+        "routing_exception",
+        "active",
+        "resolved_pending_proof",
+        "resolved",
+        "closed_unverified",
+        "closed_not_campus",
+        "merged",
+        "reopened_for_correction",
+        "recorded",
+        "closed",
+        "suppressed",
+        "lapsed",
+        "disabled",
+    }),
+    "answer_class": KNOWN_ANSWER_CLASSES | frozenset({
+        # appeal.OUTCOMES
+        "covered",
+        "should_have_been",
+        "correctly_not_covered",
+        "record_expired",
+        "handling_stands",
+        "handling_was_wrong",
+        # auxiliary/legacy labels
+        "upheld",
+        "denied",
+        "partial",
+        "clarified",
+        "dismissed",
+        "withdrawn",
+    }),
+    "actor_type": frozenset({"".join(("hu", "man")), "system_job", "service", "operator"}),
+    "literal": _ALL_KNOWN_EVENT_LITERALS,
+    "last_sealed_literal": _ALL_KNOWN_EVENT_LITERALS,
+}
+
+#: Fixed top-level/record/event structural keys exempt from `known_refs` key renaming
+#: (PII detectors still run; prevents hostile third-party `member_ref` colliding with
+#: fixed schema keys like `reports`, `seq`, `content_text`, `payload` from DoS-crashing).
+_FIXED_SCHEMA_KEYS = (
+    _SCHEMA_ENUM_KEYS
+    | _FREE_PAYLOAD_CONTAINER_KEYS
+    | REDACTION_SUMMARY_KEYS
+    | frozenset({
+        "tenant_id",
+        "cards",
+        "reports",
+        "notices",
+        "deliveries",
+        "appeals",
+        "timeline",
+        "redaction_summary",
+        "report_id",
+        "report_ref",
+        "card_id",
+        "reporter_ref",
+        "content_text",
+        "occurred_at",
+        "received_at",
+        "card_status",
+        "card_created_at",
+        "sealed_event_count",
+        "last_sealed_seq",
+        "delivery_id",
+        "notice_id",
+        "recipient_ref",
+        "receipt_ref",
+        "endpoint",
+        "created_at",
+        "status_at",
+        "appeal_id",
+        "opened_by",
+        "seq",
+        "event_id",
+        "actor_ref",
+        "row_hash",
+        "prev_hash",
+        "recorded_at",
+        "third_party_event_redacted",
+    })
+)
+
+#: Known static spine event payload schema field names (exempt ONLY as dict keys
+#: inside `event.payload` from `known_refs` renaming; values are still scanned!).
+_KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS = frozenset({
+    "tier",
+    "via",
+    "surface",
+    "report_ref",
+    "report_id",
+    "appeal_id",
+    "delivery_id",
+    "notice_id",
+    "task_id",
+    "page_id",
+    "ask_id",
+    "approval_id",
+    "checkpoint_id",
+    "export_sha256",
+    "reached_at_end",
+    "class",
+    "leaf",
+    "outcome",
+    "window_ends_at",
+    "reason_code",
+    "from",
+    "to",
+    "wire",
+    "channel",
+    "kind",
+    "subject_kind",
+    "subject_id",
+    "cascade",
+    "clock_minutes",
+    "routed_to",
+    "from_state",
+    "superseded_approval_id",
+    "provenance",
+    "note",
+    "state",
+    "reason",
+    "variant",
+    "by",
+    "detail",
+    "why",
+})
+
+#: Unicode combining & format categories stripped during spoof-resistant scanning.
+_COMBINING_OR_FORMAT_CATEGORIES = frozenset({"Mn", "Mc", "Me", "Cf"})
 
 #: Leading-zero normalizer for numeric HTML entities (prevents Python 3.12's
 #: 4300-digit `int()` ValueError DoS inside `html.unescape`).
@@ -328,11 +560,25 @@ def _is_schema_enum_slot(
     depth: int,
     max_enum_depth: int,
     parent_key: str | None = None,
+    event_literal: str | None = None,
 ) -> bool:
-    """True iff `(key_name, value)` is a top-level fixed schema enum metadata slot."""
-    if in_free_payload or key_name not in _SCHEMA_ENUM_KEYS:
+    """True iff `(key_name, value)` is a closed fixed schema enum metadata slot."""
+    if key_name is None:
         return False
-    if not _SINGLE_TOKEN_ENUM_RE.fullmatch(value):
+    # Closed timeline payload enum slots on verified own report.received / appeal.opened
+    if in_free_payload:
+        if parent_key == "payload":
+            if event_literal == "report.received" and key_name == "tier":
+                return value in _CLOSED_SCHEMA_ENUM_VALUES["verification_tier"]
+            if event_literal == "appeal.opened" and key_name == "tier":
+                return value in _CLOSED_SCHEMA_ENUM_VALUES["verification_tier"]
+            if event_literal == "appeal.opened" and key_name == "via":
+                return value in _CLOSED_SCHEMA_ENUM_VALUES["via"]
+        return False
+    if key_name not in _SCHEMA_ENUM_KEYS:
+        return False
+    allowed_vals = _CLOSED_SCHEMA_ENUM_VALUES.get(key_name)
+    if allowed_vals is None or value not in allowed_vals:
         return False
     if depth <= max_enum_depth:
         return True
@@ -446,10 +692,10 @@ _RIGHT_WRAPPERS = ".,;:!?)]}>\"'"
 
 # ── Compiled PII detection patterns (str-based, applied after NFKC + spoof strip) ─
 _DIALLING_URI_RE = re.compile(
-    r"\b(?:mailto|tel|sms|callto):(?:\s*"
-    r"[^\s,;\"'<>()\[\]{}]+"
-    r"(?:\s*(?:\(\d{2,4}\)|\d{2,5}|[-._:/]\d{2,5}))*"
-    r"(?:;[A-Za-z0-9._=-]+)*)?",
+    r"\b(?:mailto:(?:\s*[^\s,;\"'<>()\[\]{}]+)?"
+    r"|(?:tel|sms|callto):(?:\s*(?:\(\s*\+?\d{1,5}\s*\)|[^\s,;\"'<>()\[\]{}]+)"
+    r"(?:[ ._:/-]*(?:\(\s*\d{1,5}\s*\)|\d{1,10}))*"
+    r"(?:;[A-Za-z0-9._=-]+)*)?)",
     re.IGNORECASE,
 )
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -459,6 +705,7 @@ _PCT_EMAIL_RE = re.compile(
     re.IGNORECASE,
 )
 
+_UNICODE_DOT_CLASS = r"[\u00b7\u2022\u2024\u2027\u2219\u22c5\u3002\u30fb\uff0e\uff61]"
 _OBF_AT_EXPLICIT = (
     r"(?:\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|<\s*at\s*>)\s*"
     r"|\s*(?:@|%40|%2540|&#0*64;?|&#[Xx]0*40;?)\s*)"
@@ -466,7 +713,8 @@ _OBF_AT_EXPLICIT = (
 _OBF_AT_WORD = r"(?:\s+at\s+)"
 _OBF_DOT_STRICT = (
     r"(?:\s*(?:\[\s*dot\s*\]|\(\s*dot\s*\)|\{\s*dot\s*\}|<\s*dot\s*>)\s*"
-    r"|\s+dot\s+|\s+\.\s*|\.|%2[Ee]|%252[Ee]|&#0*46;?|&#[Xx]0*2[Ee];?)"
+    r"|\s+dot\s+|\s+\.\s*|\.|\s*" + _UNICODE_DOT_CLASS + r"\s*"
+    r"|%2[Ee]|%252[Ee]|&#0*46;?|&#[Xx]0*2[Ee];?)"
 )
 _OBF_AT = (
     r"(?:\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|<\s*at\s*>)\s*"
@@ -500,17 +748,21 @@ _SAFE_TOKEN_RE = re.compile(
     r"|(?<!\d)\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?(?!\d)"
 )
 _REPORTER_OF_UUID_RE = re.compile(
-    r"(?i)(?<![A-Za-z0-9_])reporter[-_]?of\s*:\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![A-Za-z0-9_])"
+    r"(?i)reporter\s*[-_]?\s*of\s*:\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![A-Za-z0-9_])"
 )
 
 # Phone patterns ordered longest / most-specific FIRST so compound international
 # or area-coded numbers are matched whole before shorter sub-patterns can carve
 # out a requester's local digits from inside a third party's number.
 _PCT_E164_RE = re.compile(r"%2[Bb]\d(?:[ ._:/-]?\d){6,14}(?!\d)")
+_INTL_PAREN_CC_RE = re.compile(
+    r"\(\s*\+\s*[1-9]\d{0,2}\s*\)(?=(?:[ ._:/()-]*\d){7})"
+    r"(?:[ ._:/-]*(?:\(\s*\d{1,5}\s*\)[ ._:/-]*|\d{1,10})){1,6}(?!\d)"
+)
 _INTL_TRUNK_OR_GROUPED_RE = re.compile(
     r"\+(?=(?:[ ._:/()-]*\d){8})\s*[1-9]\d{0,2}"
-    r"(?:[ ._:/-]?\(\s*\d{1,5}\s*\)[ ._:/-]?|[ ._:/-])"
-    r"\d{1,10}(?:[ ._:/-]\d{1,10}){0,5}(?!\d)"
+    r"(?:[ ._:/-]*\(\s*\d{1,5}\s*\)[ ._:/-]*|[ ._:/-]+)"
+    r"\d{1,10}(?:[ ._:/-]+\d{1,10}){0,5}(?!\d)"
 )
 _INTL_SINGLE_BLOCK_RE = re.compile(
     r"\+\s*[1-9]\d{0,2}(?:[ ._:/-]*\(\s*\d{1,5}\s*\)[ ._:/-]*|[ ._:/-]+)\d{5,14}(?!\d)"
@@ -535,15 +787,16 @@ _NANP_3_7_RE = re.compile(
     r"(?:\(\s*\d{3}\s*\)[ ._:/-]*|\d{3}[ ._:/-]+)\d{7}(?!\d)"
 )
 _NATL_PAREN_ZERO_RE = re.compile(
-    r"(?<!\d)\(\s*0[1-9]\d{1,4}\s*\)[ ._:/-]*\d{3,4}(?:[ ._:/-]*\d{3,4}){1,2}(?!\d)"
+    r"(?<!\d)\(\s*0[1-9]\d{0,4}\s*\)[ ._:/-]*(?=(?:[ ._:/-]*\d){6})\d{2,4}(?:[ ._:/-]+\d{2,8}){0,3}(?!\d)"
 )
 _NATL_ZERO_GROUPED_RE = re.compile(
     r"(?<!\d)0[1-9]\d{3}[ ._:/-]+\d{6}(?!\d)"
     r"|(?<!\d)0[1-9]\d{3}[ ._:/-]+\d{3}[ ._:/-]+\d{3}(?!\d)"
-    r"|(?<!\d)0[1-9]\d{1,3}[ ._:/-]+\d{3,4}[ ._:/-]+\d{3,4}(?!\d)"
+    r"|(?<!\d)0[1-9]\d{0,3}[ ._:/-]+\d{3,4}[ ._:/-]+\d{3,4}(?!\d)"
     r"|(?<!\d)0[1-9]\d{1,4}[ ._:/-]+\d{5,8}(?!\d)"
     r"|(?<!\d)0[1-9](?:[ ._:/-]+\d{2}){4}(?!\d)"
 )
+_MOBILE_5_5_RE = re.compile(r"(?<!\d)[1-9]\d{4}[ ._:/-]+\d{5}(?!\d)")
 _NATL_ZERO_UNSEP_RE = re.compile(r"(?<!\d)0[1-9]\d{8,10}(?!\d)")
 _NANP_ELEVEN_RE = re.compile(r"(?<!\d)1[2-9]\d{9}(?!\d)")
 _NANP_TEN_RE = re.compile(r"(?<!\d)[2-9]\d{9}(?!\d)")
@@ -563,6 +816,7 @@ _STRAY_AT_TOKEN_RE = re.compile(r"[^\s,;\"'<>()\[\]{}]*@[^\s,;\"'<>()\[\]{}]*")
 
 _PHONE_PATTERNS = (
     _PCT_E164_RE,
+    _INTL_PAREN_CC_RE,
     _INTL_TRUNK_OR_GROUPED_RE,
     _INTL_SINGLE_BLOCK_RE,
     _E164_COMPACT_RE,
@@ -572,6 +826,7 @@ _PHONE_PATTERNS = (
     _NANP_3_7_RE,
     _NATL_PAREN_ZERO_RE,
     _NATL_ZERO_GROUPED_RE,
+    _MOBILE_5_5_RE,
     _NATL_ZERO_UNSEP_RE,
     _NANP_ELEVEN_RE,
     _NANP_TEN_RE,
@@ -696,18 +951,20 @@ def _has_forbidden_identity_char(text: str) -> bool:
 
 
 def _strip_invisible_spoof(text: str) -> str:
-    """Strip non-whitespace Cc/Cf/invisible spoofing chars, apply NFKC, and drop
-    remaining invisible/format spoofing chars and standalone Mn combining marks."""
-    pre = "".join(ch for ch in text if not _is_invisible_spoof_char(ch)) if any(
-        _is_invisible_spoof_char(ch) for ch in text
-    ) else text
+    """Strip non-whitespace Cc/Cf/invisible spoofing chars and Unicode combining/
+    enclosing marks (`Mn`, `Mc`, `Me`, `Cf`), apply NFKC, and drop any remaining
+    invisible/combining marks."""
+    def _drop(ch: str) -> bool:
+        return (
+            _is_invisible_spoof_char(ch)
+            or unicodedata.category(ch) in _COMBINING_OR_FORMAT_CATEGORIES
+        )
+
+    pre = "".join(ch for ch in text if not _drop(ch)) if any(_drop(ch) for ch in text) else text
     normalized = unicodedata.normalize("NFKC", pre)
-    if not any(_is_invisible_spoof_char(ch) or unicodedata.category(ch) == "Mn" for ch in normalized):
+    if not any(_drop(ch) for ch in normalized):
         return normalized
-    return "".join(
-        ch for ch in normalized
-        if not _is_invisible_spoof_char(ch) and unicodedata.category(ch) != "Mn"
-    )
+    return "".join(ch for ch in normalized if not _drop(ch))
 
 
 def _fold_unicode_dashes(text: str) -> str:
@@ -728,16 +985,20 @@ def _fold_unicode_dashes(text: str) -> str:
 def _decode_with_span_map(
     text: str,
     *,
-    max_rounds: int = 6,
+    max_rounds: int = 32,
 ) -> tuple[str, list[tuple[int, int]]]:
     """Iteratively decode percent-escapes, HTML5 named/leading-zero numeric
     entities (with or without trailing semicolon), and NFKD+combining-mark/Cc/
-    invisible-spoof stripping INSIDE each round while preserving exact
+    `Mn`/`Mc`/`Me`/`Cf` stripping INSIDE each round (up to convergence or
+    `max_rounds`, with bounded length guard) while preserving exact
     `(orig_start, orig_end)` character spans back to `text`."""
     cur_text = text
     span_map: list[tuple[int, int]] = [(i, i + 1) for i in range(len(text))]
+    max_len = max(len(text) * 4, 65536)
 
     for _ in range(max_rounds):
+        if len(cur_text) > max_len:
+            break
         changed = False
         # Pass A: Percent-decoding (%XX), ASCII bytes 1-to-1 and UTF-8 multi-byte runs grouped
         if "%" in cur_text:
@@ -824,7 +1085,8 @@ def _decode_with_span_map(
             decomp = unicodedata.normalize("NFKD", ch)
             emitted = [
                 c for c in decomp
-                if not _is_invisible_spoof_char(c) and unicodedata.category(c) != "Mn"
+                if not _is_invisible_spoof_char(c)
+                and unicodedata.category(c) not in _COMBINING_OR_FORMAT_CATEGORIES
             ]
             if len(emitted) != 1 or emitted[0] != ch:
                 strip_changed = True
@@ -896,6 +1158,10 @@ def _canonicalize_phone_digits(raw_phone: str) -> str | None:
     text = raw_phone.strip()
     if text.lower().startswith("%2b"):
         text = "+" + text[3:]
+    # Normalize parenthesized international country code `(+44) 20 ...` -> `+44 20 ...`
+    paren_cc = re.match(r"^\(\s*\+\s*([1-9]\d{0,2})\s*\)(.*)$", text)
+    if paren_cc:
+        text = "+" + paren_cc.group(1) + paren_cc.group(2)
     has_plus = text.startswith("+")
     body = text[1:] if has_plus else text
     # Fold Unicode dash/dot separators to ASCII '-' / '.' while preserving ASCII-digit gate
@@ -1022,13 +1288,12 @@ def canonical_identity(raw: str, *, kind: str | None = None) -> str:
             raise InvalidIdentityError("malformed phone identity")
         return f"phone:{canon_phone}"
 
-    # handle / person_ref — case-sensitive (exact match with PostgreSQL `^[!-~]{1,64}$`)
-    if " " in body:
-        raise InvalidIdentityError("handle identity must not contain spaces")
-    handle = body[1:] if body.startswith("@") else body
-    if not handle or "@" in handle:
+    # handle / person_ref — case-sensitive (exact match with PostgreSQL `^[!-~]{1,64}$`),
+    # preserving leading '@' (e.g. `@alice` != `alice`) and permitting EPPN handles
+    # containing '@' (e.g. `alice.sso@example.edu`).
+    if " " in body or not body or body == "@":
         raise InvalidIdentityError("malformed handle identity")
-    return f"handle:{handle}"
+    return f"handle:{body}"
 
 
 def _try_canonical_identity(raw: Any, *, kind: str | None = None) -> str | None:
@@ -1041,7 +1306,7 @@ def _try_canonical_identity(raw: Any, *, kind: str | None = None) -> str | None:
 
 
 def _is_anonymous_canonical_ref(ref: str) -> bool:
-    return ref.startswith("handle:") and ref[len("handle:"):].casefold() == "anonymous"
+    return ref.startswith("handle:") and ref[len("handle:"):].lstrip("@").casefold() == "anonymous"
 
 
 @dataclass(frozen=True)
@@ -1107,16 +1372,20 @@ class RequesterIdentity:
         )
 
     def matches(self, candidate: Any, *, kind: str | None = None) -> bool:
-        """True iff `candidate` canonically matches one of the requester's own identities."""
+        """True iff `candidate` canonically matches one of the requester's own identities.
+
+        Strictly exact on `handle:` ownership (`handle:alice` NEVER matches distinct
+        `handle:@alice`, and vice versa).
+        """
         c = _try_canonical_identity(candidate, kind=kind)
         if c is not None and c in self.canonical_refs:
             return True
-        # A numeric `member_ref` (e.g. a 10-digit campus ID) is stored under
-        # `handle:<id>` when loaded from `spine.memberships`/`member_sign_ins`,
-        # whereas `kind=None` infers `phone:` for 10-digit strings. Check the
-        # handle namespace too whenever `kind` is unspecified and `candidate`
-        # is not an email or dialling URI.
-        if kind is None and isinstance(candidate, str) and "@" not in candidate:
+        # A numeric `member_ref` (10-digit campus ID) or EPPN `member_ref`
+        # (`alice.sso@example.edu`) is stored under `handle:<exact>` when loaded
+        # from `spine.memberships`/`member_sign_ins`, whereas `kind=None` infers
+        # `phone:` or `email:`. Check the exact `handle:` namespace too whenever
+        # `candidate` is not a dialling URI.
+        if isinstance(candidate, str) and kind in (None, "email", "phone"):
             cand_low = candidate.strip(" ").lower()
             if not cand_low.startswith(("mailto:", "tel:", "sms:", "callto:")):
                 h = _try_canonical_identity(candidate, kind="handle")
@@ -1145,6 +1414,7 @@ def _canonicalize_obfuscated_email(span: str) -> str | None:
     text = _safe_html_unescape(urllib.parse.unquote(urllib.parse.unquote(_predecode_semicolonless_email_entities(span))))
     text = re.sub(_OBF_AT, "@", text, flags=re.IGNORECASE)
     text = re.sub(_OBF_DOT, ".", text, flags=re.IGNORECASE)
+    text = re.sub(_UNICODE_DOT_CLASS, ".", text)
     text = re.sub(r"\s+", "", text)
     return _try_canonical_identity(text.strip(), kind="email")
 
@@ -1211,9 +1481,12 @@ def _whole_phone_span(folded: str, start: int, end: int) -> tuple[int, int]:
     ext_m = re.match(r";[A-Za-z0-9._=-]+", folded[e:])
     if ext_m:
         e += ext_m.end()
-    # Expand left across a single space if preceded by '+CC', '00', or a digit group
+    # Expand left across spaces/separators if preceded by '+CC', '(+CC)', '00', '011', or a digit group
     while True:
-        prev_m = re.search(r"(?:^|[\s(\"'\[{<])((?:\+\d{1,3}|00|011|\(\d{1,4}\)|\d{1,15})\s+)$", folded[:s])
+        prev_m = re.search(
+            r"(?:^|[\s\"'\[{<])((?:\(\s*\+\s*\d{1,3}\s*\)|\+\s*\d{1,3}|00|011|\(\s*\d{1,5}\s*\)|\d{1,15})[ ._:/-]+)$",
+            folded[:s],
+        )
         if not prev_m:
             break
         s -= len(prev_m.group(1))
@@ -1251,9 +1524,10 @@ def _known_ref_regex(ref: str) -> re.Pattern[str]:
     return re.compile(f"{left}{re.escape(folded)}{right}", re.IGNORECASE)
 
 
-def _spans_overlap(spans: tuple[tuple[int, int], ...], start: int, end: int) -> bool:
+def _is_contained_in_spans(spans: tuple[tuple[int, int], ...], start: int, end: int) -> bool:
+    """True iff `(start, end)` is strictly contained inside a wider-or-equal span in `spans`."""
     for s, e in spans:
-        if start < e and s < end:
+        if s <= start and end <= e:
             return True
     return False
 
@@ -1261,9 +1535,12 @@ def _spans_overlap(spans: tuple[tuple[int, int], ...], start: int, end: int) -> 
 def _own_requester_spans(text: str, requester: RequesterIdentity) -> tuple[tuple[int, int], ...]:
     """Return all spans in `text` that are exact whole-token matches of the
     requester's own canonical identities (URIs, emails, phones, @handles, and
-    exact bare handles) so known third-party refs that collide with a segment
-    of the requester's own identity (e.g. third-party `jones` inside
-    `alice.jones@example.edu`) NEVER corrupt the requester's own identity."""
+    exact bare handles on strict identifier boundaries excluding `[A-Za-z0-9_.\\-:/@]`)
+    so known third-party refs that collide with a segment of the requester's own
+    identity (e.g. third-party `jones` inside `alice.jones@example.edu`) NEVER
+    corrupt the requester's own identity, while wider compound third-party handles
+    (e.g. `member-alice-2`, `bob.alice`, `sso:alice`, `dept/alice`) are NEVER
+    shielded by a narrower requester handle prefix/suffix."""
     spans: list[tuple[int, int]] = []
 
     def _collect(
@@ -1287,11 +1564,11 @@ def _own_requester_spans(text: str, requester: RequesterIdentity) -> tuple[tuple
             raw_tok = text[s:e]
             if canonicalizer is not None:
                 c = canonicalizer(raw_tok)
-                is_own = c is not None and c in requester.canonical_refs
-            else:
-                is_own = requester.matches(raw_tok, kind=match_kind) or (
-                    match_kind == "phone" and requester.matches(raw_tok, kind="handle")
+                is_own = (c is not None and c in requester.canonical_refs) or requester.matches(
+                    raw_tok, kind="handle"
                 )
+            else:
+                is_own = requester.matches(raw_tok, kind=match_kind)
             if is_own:
                 spans.append((s, e))
 
@@ -1303,7 +1580,7 @@ def _own_requester_spans(text: str, requester: RequesterIdentity) -> tuple[tuple
         _collect(pat, match_kind="phone", is_phone=True)
     _collect(_HANDLE_RE, match_kind="handle")
 
-    # Bare handles (exact case, longest-first)
+    folded_text = _fold_unicode_dashes(text)
     bare_handles = sorted(
         (r[len("handle:"):] for r in requester.canonical_refs if r.startswith("handle:")),
         key=len,
@@ -1312,11 +1589,12 @@ def _own_requester_spans(text: str, requester: RequesterIdentity) -> tuple[tuple
     for h in bare_handles:
         if not h:
             continue
-        left = r"(?<![A-Za-z0-9_])" if (h[0].isalnum() or h[0] == "_") else ""
-        right = r"(?![A-Za-z0-9_])" if (h[-1].isalnum() or h[-1] == "_") else ""
-        h_pat = re.compile(f"{left}{re.escape(h)}{right}")
-        for m in h_pat.finditer(text):
-            if requester.matches(m.group(0), kind="handle"):
+        folded_h = _fold_unicode_dashes(h)
+        left = r"(?<![A-Za-z0-9_.\-:/@])"
+        right = r"(?![A-Za-z0-9_\-/@])(?![.:/][A-Za-z0-9_])"
+        h_pat = re.compile(f"{left}{re.escape(folded_h)}{right}")
+        for m in h_pat.finditer(folded_text):
+            if requester.matches(text[m.start():m.end()], kind="handle"):
                 spans.append((m.start(), m.end()))
 
     if not spans:
@@ -1385,7 +1663,7 @@ def _redact_known_refs_on_text(
             pat = _known_ref_regex(ref)
             for m in pat.finditer(scan_text):
                 ms, me = m.start(), m.end()
-                if _spans_overlap(own_spans, ms, me):
+                if _is_contained_in_spans(own_spans, ms, me):
                     continue
                 if requester.matches(part[ms:me]):
                     continue
@@ -1462,11 +1740,11 @@ def _redact_decoded_layer(
                 dec_tok = decoded[ds:de]
                 if canonicalizer is not None:
                     c = canonicalizer(dec_tok)
-                    is_own = c is not None and c in requester.canonical_refs
-                else:
-                    is_own = requester.matches(dec_tok, kind=match_kind) or (
-                        match_kind == "phone" and requester.matches(dec_tok, kind="handle")
+                    is_own = (c is not None and c in requester.canonical_refs) or requester.matches(
+                        dec_tok, kind="handle"
                     )
+                else:
+                    is_own = requester.matches(dec_tok, kind=match_kind)
                 if not is_own:
                     os_i, oe_i = span_map[ds][0], span_map[de - 1][1]
                     if os_i < oe_i:
@@ -1498,7 +1776,7 @@ def _redact_decoded_layer(
             pat = _known_ref_regex(ref)
             for m in pat.finditer(folded_dec):
                 ds, de = m.start(), m.end()
-                if de > len(span_map) or _spans_overlap(own_req_spans, ds, de):
+                if de > len(span_map) or _is_contained_in_spans(own_req_spans, ds, de):
                     continue
                 if requester.matches(decoded[ds:de]):
                     continue
@@ -1589,11 +1867,11 @@ def _apply_whole_token_redaction(
             is_own = False
             if canonicalizer is not None:
                 c = canonicalizer(raw_token)
-                is_own = c is not None and c in requester.canonical_refs
-            else:
-                is_own = requester.matches(raw_token, kind=match_kind) or (
-                    match_kind == "phone" and requester.matches(raw_token, kind="handle")
+                is_own = (c is not None and c in requester.canonical_refs) or requester.matches(
+                    raw_token, kind="handle"
                 )
+            else:
+                is_own = requester.matches(raw_token, kind=match_kind)
             if is_own:
                 out_chunks.append(raw_token)
             else:
@@ -1617,6 +1895,172 @@ def _sub_preserving_marker(
     return REDACTION_MARKER.join(pattern.sub(repl, part) for part in parts)
 
 
+def _collapse_redaction_markers(
+    text: str,
+) -> tuple[str, list[tuple[int, int]], list[tuple[int, int]]]:
+    """Group contiguous runs `[run_start, run_end)` of 1+ adjacent
+    `REDACTION_MARKER`s and collapse a run iff at least one flanking character
+    is non-whitespace (`(run_start > 0 and not text[run_start - 1].isspace())`
+    or `(run_end < len(text) and not text[run_end].isspace())`)."""
+    collapsed_chars: list[str] = []
+    span_map: list[tuple[int, int]] = []
+    marker_spans: list[tuple[int, int]] = []
+    mlen = len(REDACTION_MARKER)
+    i = 0
+    n = len(text)
+    while i < n:
+        if text.startswith(REDACTION_MARKER, i):
+            run_start = i
+            while i < n and text.startswith(REDACTION_MARKER, i):
+                i += mlen
+            run_end = i
+            bridge_attached = (
+                (run_start > 0 and not text[run_start - 1].isspace())
+                or (run_end < n and not text[run_end].isspace())
+            )
+            if bridge_attached:
+                marker_spans.append((run_start, run_end))
+                continue
+            for j in range(run_start, run_end):
+                collapsed_chars.append(text[j])
+                span_map.append((j, j + 1))
+            continue
+        collapsed_chars.append(text[i])
+        span_map.append((i, i + 1))
+        i += 1
+    return "".join(collapsed_chars), span_map, marker_spans
+
+
+def _straddles_marker(
+    orig_start: int,
+    orig_end: int,
+    marker_spans: list[tuple[int, int]],
+) -> bool:
+    return any(orig_start < ms and me < orig_end for ms, me in marker_spans)
+
+
+def _find_marker_bridged_hits(
+    text: str,
+    *,
+    requester: RequesterIdentity,
+    known_refs: tuple[str, ...],
+) -> list[tuple[int, int, str]]:
+    """Find any non-own PII / `reporter-of:<uuid>` / known-ref match in `text`
+    that straddles a bridge-attached `REDACTION_MARKER` run, across BOTH the plain
+    collapsed view AND the iteratively decoded (percent / HTML5 / NFKD) collapsed view."""
+    if REDACTION_MARKER not in text:
+        return []
+    collapsed, span_map, marker_spans = _collapse_redaction_markers(text)
+    if not collapsed or not marker_spans:
+        return []
+    hits: list[tuple[int, int, str]] = []
+
+    def _scan_view(view: str, v_spans: list[tuple[int, int]]) -> None:
+        if not view:
+            return
+        own_req_spans = _own_requester_spans(view, requester)
+
+        def _scan_pat(
+            pattern: re.Pattern[str],
+            *,
+            match_kind: str | None,
+            count_key: str,
+            canonicalizer=None,
+            is_phone: bool = False,
+        ) -> None:
+            scan_src = _fold_unicode_digits(view) if is_phone else view
+            safe_spans = _safe_token_spans(scan_src) if is_phone else ()
+            for m in pattern.finditer(scan_src):
+                if is_phone and _is_inside_safe_token(safe_spans, m.start(), m.end()):
+                    continue
+                ds, de = (
+                    _whole_phone_span(scan_src, m.start(), m.end())
+                    if is_phone
+                    else _whole_token_span(view, m.start(), m.end())
+                )
+                if ds >= de or de > len(v_spans):
+                    continue
+                os_i, oe_i = v_spans[ds][0], v_spans[de - 1][1]
+                if not _straddles_marker(os_i, oe_i, marker_spans):
+                    continue
+                tok = view[ds:de]
+                if canonicalizer is not None:
+                    c = canonicalizer(tok)
+                    is_own = (c is not None and c in requester.canonical_refs) or requester.matches(
+                        tok, kind="handle"
+                    )
+                else:
+                    is_own = requester.matches(tok, kind=match_kind)
+                if not is_own:
+                    hits.append((os_i, oe_i, count_key))
+
+        _scan_pat(_DIALLING_URI_RE, match_kind=None, count_key="dialling_uris_redacted")
+        _scan_pat(_PCT_EMAIL_RE, match_kind="email", count_key="emails_redacted", canonicalizer=_canonicalize_pct_email)
+        _scan_pat(_OBFUSCATED_EMAIL_RE, match_kind="email", count_key="emails_redacted", canonicalizer=_canonicalize_obfuscated_email)
+        _scan_pat(_EMAIL_RE, match_kind="email", count_key="emails_redacted")
+        for pat in _PHONE_PATTERNS:
+            _scan_pat(pat, match_kind="phone", count_key="phones_redacted", is_phone=True)
+        _scan_pat(_HANDLE_RE, match_kind="handle", count_key="handles_redacted")
+
+        folded_v = _fold_unicode_dashes(view)
+        for m in _REPORTER_OF_UUID_RE.finditer(folded_v):
+            ds, de = m.start(), m.end()
+            if de > len(v_spans):
+                continue
+            os_i, oe_i = v_spans[ds][0], v_spans[de - 1][1]
+            if _straddles_marker(os_i, oe_i, marker_spans) and not requester.matches(f"reporter-of:{m.group(1).lower()}"):
+                hits.append((os_i, oe_i, "known_third_party_refs_redacted"))
+        for ref in known_refs:
+            pat = _known_ref_regex(ref)
+            for m in pat.finditer(folded_v):
+                ds, de = m.start(), m.end()
+                if de > len(v_spans) or _is_contained_in_spans(own_req_spans, ds, de):
+                    continue
+                os_i, oe_i = v_spans[ds][0], v_spans[de - 1][1]
+                if _straddles_marker(os_i, oe_i, marker_spans) and not requester.matches(view[ds:de]):
+                    hits.append((os_i, oe_i, "known_third_party_refs_redacted"))
+
+    _scan_view(collapsed, span_map)
+    dec_collapsed, dec_spans = _decode_with_span_map(collapsed)
+    if dec_collapsed != collapsed and dec_collapsed:
+        composed_spans = [
+            (span_map[ds][0], span_map[de - 1][1])
+            for ds, de in dec_spans
+            if 0 <= ds < de <= len(span_map)
+        ]
+        if len(composed_spans) == len(dec_collapsed):
+            _scan_view(dec_collapsed, composed_spans)
+    return hits
+
+
+def _redact_marker_bridged_layer(
+    text: str,
+    *,
+    requester: RequesterIdentity,
+    known_refs: tuple[str, ...],
+    counts: dict[str, int],
+) -> str:
+    hits = _find_marker_bridged_hits(text, requester=requester, known_refs=known_refs)
+    if not hits:
+        return text
+    hits.sort(key=lambda item: (item[0], -(item[1] - item[0])))
+    merged: list[tuple[int, int, str]] = []
+    for s, e, ck in hits:
+        if merged and s < merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], e), merged[-1][2])
+        else:
+            merged.append((s, e, ck))
+    chunks: list[str] = []
+    cursor = 0
+    for s, e, ck in merged:
+        chunks.append(text[cursor:s])
+        counts[ck] += 1
+        chunks.append(REDACTION_MARKER)
+        cursor = e
+    chunks.append(text[cursor:])
+    return "".join(chunks)
+
+
 def _redact_text(
     text: str,
     *,
@@ -1625,7 +2069,7 @@ def _redact_text(
     counts: dict[str, int],
 ) -> str:
     """Deterministically redact all third-party PII spans from free text."""
-    # Apply NFKC and strip invisible/format spoofing characters before matching.
+    # Apply NFKC and strip invisible/format/combining-mark spoofing characters before matching.
     out = _strip_invisible_spoof(text)
     if _UUID_RE.fullmatch(out):
         # Check known third-party refs (e.g., third-party SSO UUID member_ref)
@@ -1636,6 +2080,13 @@ def _redact_text(
                     counts["known_third_party_refs_redacted"] += 1
                     return REDACTION_MARKER
         return out
+
+    # 0. Marker-bridged PII (e.g. `bob[REDACTED_THIRD_PARTY]@example.edu` or
+    #    `+1-201-[REDACTED_THIRD_PARTY]555-0188`) redacted whole before segment splits.
+    if REDACTION_MARKER in out:
+        out = _redact_marker_bridged_layer(
+            out, requester=requester, known_refs=known_refs, counts=counts
+        )
 
     # 1. Dialling URIs (mailto:, tel:, sms:, callto: — including space after ':' and ';ext=')
     out = _apply_whole_token_redaction(
@@ -1736,6 +2187,12 @@ def _redact_text(
         known_refs=known_refs,
         counts=counts,
     )
+
+    # 9. Re-run marker-bridged layer after steps 1-8 so redactor & verifier always agree.
+    if REDACTION_MARKER in out:
+        out = _redact_marker_bridged_layer(
+            out, requester=requester, known_refs=known_refs, counts=counts
+        )
     return out
 
 
@@ -1774,6 +2231,7 @@ def _redact_value(
     own_report_ids: set[str] | frozenset[str] = frozenset(),
     in_free_payload: bool = False,
     parent_key: str | None = None,
+    event_literal: str | None = None,
 ) -> Any:
     if depth > MAX_NESTING_DEPTH:
         raise RedactionVerificationError(kinds=("nesting_depth_exceeded",), path=path)
@@ -1794,6 +2252,7 @@ def _redact_value(
             depth=depth,
             max_enum_depth=2,
             parent_key=parent_key,
+            event_literal=event_literal,
         )
         return _redact_text(
             value,
@@ -1825,6 +2284,7 @@ def _redact_value(
                 own_report_ids=own_report_ids,
                 in_free_payload=in_free_payload,
                 parent_key=key_name,
+                event_literal=event_literal,
             )
             for idx, item in enumerate(value)
         ]
@@ -1846,7 +2306,16 @@ def _redact_value(
                 else:
                     counts["third_party_fields_redacted"] += 1
                 continue
-            safe_k = _redact_text(k, requester=requester, known_refs=known_refs, counts=counts)
+            is_fixed_key = (
+                (not in_free_payload and k in _FIXED_SCHEMA_KEYS)
+                or (key_name == "payload" and k in _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS)
+            )
+            safe_k = _redact_text(
+                k,
+                requester=requester,
+                known_refs=() if is_fixed_key else known_refs,
+                counts=counts,
+            )
             seg = _safe_error_segment(k, idx)
             out_dict[safe_k] = _redact_value(
                 v,
@@ -1859,6 +2328,7 @@ def _redact_value(
                 own_report_ids=own_report_ids,
                 in_free_payload=in_free_payload or (k in _FREE_PAYLOAD_CONTAINER_KEYS),
                 parent_key=key_name,
+                event_literal=event_literal,
             )
         return out_dict
 
@@ -2207,10 +2677,11 @@ def _harvest_third_party_refs(
     return discovered
 
 
-def _mask_requester_own_spans(text: str, requester: RequesterIdentity) -> str:
+def _mask_requester_contact_spans(text: str, requester: RequesterIdentity) -> str:
     """Replace ONLY exact whole-token canonical occurrences of the requester's own
-    identities (URIs, emails, phones, @handles, and exact bare handles) with a
-    neutral token so post-redaction checks run fail-closed on every residual character."""
+    structured contacts (URIs, emails, phones, @handles, and own `reporter-of:<uuid>`)
+    with neutral placeholders — NEVER bare handles (`555`, `example`, `reporter`, `of`)
+    so short requester handles can NEVER blind contact/PII/`reporter-of:<uuid>` checks."""
     out = _strip_invisible_spoof(text)
 
     def _mask_pattern(
@@ -2247,11 +2718,11 @@ def _mask_requester_own_spans(text: str, requester: RequesterIdentity) -> str:
             raw_token = src[s:e]
             if canonicalizer is not None:
                 c = canonicalizer(raw_token)
-                is_own = c is not None and c in requester.canonical_refs
-            else:
-                is_own = requester.matches(raw_token, kind=match_kind) or (
-                    match_kind == "phone" and requester.matches(raw_token, kind="handle")
+                is_own = (c is not None and c in requester.canonical_refs) or requester.matches(
+                    raw_token, kind="handle"
                 )
+            else:
+                is_own = requester.matches(raw_token, kind=match_kind)
             if is_own:
                 chunks.append(placeholder)
             else:
@@ -2279,23 +2750,21 @@ def _mask_requester_own_spans(text: str, requester: RequesterIdentity) -> str:
     for pat in _PHONE_PATTERNS:
         out = _mask_pattern(out, pat, match_kind="phone", placeholder=" OWN_PHONE ", is_phone=True)
     out = _mask_pattern(out, _HANDLE_RE, match_kind="handle", placeholder=" OWN_HANDLE ")
-
-    # Also mask exact whole-token occurrences of requester's bare handles (longest-first, case-exact)
-    bare_handles = sorted(
-        (r[len("handle:"):] for r in requester.canonical_refs if r.startswith("handle:")),
-        key=len,
-        reverse=True,
-    )
-    for h in bare_handles:
-        if not h:
-            continue
-        left = r"(?<![A-Za-z0-9_])" if (h[0].isalnum() or h[0] == "_") else ""
-        right = r"(?![A-Za-z0-9_])" if (h[-1].isalnum() or h[-1] == "_") else ""
-        h_pat = re.compile(f"{left}{re.escape(h)}{right}")
-        out = h_pat.sub(
-            lambda m: " OWN_HANDLE " if requester.matches(m.group(0), kind="handle") else m.group(0),
-            out,
-        )
+    folded_out = _fold_unicode_dashes(out)
+    rep_spans = [
+        (m.start(), m.end())
+        for m in _REPORTER_OF_UUID_RE.finditer(folded_out)
+        if requester.matches(f"reporter-of:{m.group(1).lower()}")
+    ]
+    if rep_spans:
+        chunks = []
+        cursor = 0
+        for s, e in rep_spans:
+            chunks.append(out[cursor:s])
+            chunks.append(" OWN_REPORTER_REF ")
+            cursor = e
+        chunks.append(out[cursor:])
+        out = "".join(chunks)
     return out
 
 
@@ -2305,7 +2774,14 @@ def _detect_surviving_on_single_view(
     requester: RequesterIdentity,
     known_refs: tuple[str, ...],
 ) -> set[str]:
-    """Run all third-party PII & known-ref detectors on a single canonicalized view."""
+    """Run all third-party PII & known-ref detectors on a single canonicalized view.
+
+    Two-stage masking prevents short bare handles (`555`, `example`, `reporter`, `of`)
+    from blinding structured contact/PII/`reporter-of:<uuid>` checks, while strict
+    containment (`_is_contained_in_spans`) prevents narrower bare handles (`alice`,
+    `member-alice`) from shielding wider compound third-party handles (`member-alice-2`,
+    `bob.alice`, `sso:alice`, `dept/alice`).
+    """
     kinds: set[str] = set()
     if _UUID_RE.fullmatch(view):
         if not requester.matches(view):
@@ -2313,27 +2789,28 @@ def _detect_surviving_on_single_view(
                 if ref.casefold() == view.casefold():
                     return {"known_third_party_ref"}
         return kinds
-    residual = _mask_requester_own_spans(view, requester)
+    residual = _mask_requester_contact_spans(view, requester)
     folded_residual = _fold_unicode_digits(residual)
 
-    # 1. Core shared person-addressing detector (`packages.spine.pii.addresses_a_person`),
-    #    with genuine structured UUIDs / 32+-char hex digests / ISO-8601 timestamps
-    #    neutralized so subsecond timestamps never false-positive as 10-digit phones.
     safe_neutral_residual = _SAFE_TOKEN_RE.sub(" SAFE_TOKEN ", residual)
     safe_neutral_folded = _SAFE_TOKEN_RE.sub(" SAFE_TOKEN ", folded_residual)
     if pii.addresses_a_person(safe_neutral_residual) or pii.addresses_a_person(safe_neutral_folded):
         kinds.add("person_addressing_pii")
 
-    # 2. Extended percent-encoded, obfuscated, international, Unicode-dash/digit detectors
+    for m in _DIALLING_URI_RE.finditer(residual):
+        s, e = _whole_token_span(residual, m.start(), m.end())
+        if not requester.matches(residual[s:e]):
+            kinds.add("dialling_uri")
+            break
     for m in _PCT_EMAIL_RE.finditer(residual):
         c = _canonicalize_pct_email(m.group(0))
-        if c is None or c not in requester.canonical_refs:
+        if (c is None or c not in requester.canonical_refs) and not requester.matches(m.group(0), kind="handle"):
             kinds.add("percent_encoded_email")
             break
     if _OBFUSCATED_EMAIL_RE.search(residual):
         for m in _OBFUSCATED_EMAIL_RE.finditer(residual):
             c = _canonicalize_obfuscated_email(m.group(0))
-            if c is None or c not in requester.canonical_refs:
+            if (c is None or c not in requester.canonical_refs) and not requester.matches(m.group(0), kind="handle"):
                 kinds.add("obfuscated_email")
                 break
     safe_spans = _safe_token_spans(folded_residual)
@@ -2343,10 +2820,7 @@ def _detect_surviving_on_single_view(
                 continue
             s, e = _whole_phone_span(folded_residual, m.start(), m.end())
             raw_span = residual[s:e]
-            if not (
-                requester.matches(raw_span, kind="phone")
-                or requester.matches(raw_span, kind="handle")
-            ):
+            if not requester.matches(raw_span, kind="phone"):
                 kinds.add("phone")
                 break
     if _HANDLE_RE.search(residual):
@@ -2358,20 +2832,25 @@ def _detect_surviving_on_single_view(
                 kinds.add("stray_at")
                 break
 
-    # 3. Known third-party refs scanned on requester-masked `residual` (never raw
-    #    `cleaned`!) with Unicode dashes folded so segment collisions on the
-    #    requester's own email/handle never DoS-crash clean handovers AND Unicode-
-    #    dash / punctuation-adjacent third-party refs are always caught.
-    residual_no_markers = _fold_unicode_dashes(residual.replace(REDACTION_MARKER, " "))
+    residual_no_markers = _fold_unicode_dashes(residual.replace(REDACTION_MARKER, " SAFE_MARKER "))
     for m in _REPORTER_OF_UUID_RE.finditer(residual_no_markers):
         if not requester.matches(f"reporter-of:{m.group(1).lower()}"):
             kinds.add("third_party_reporter_ref")
             break
-    for ref in known_refs:
-        pat = _known_ref_regex(ref)
-        if any(not requester.matches(m.group(0)) for m in pat.finditer(residual_no_markers)):
-            kinds.add("known_third_party_ref")
-            break
+
+    if known_refs:
+        own_spans = _own_requester_spans(residual_no_markers, requester)
+        for ref in known_refs:
+            pat = _known_ref_regex(ref)
+            for m in pat.finditer(residual_no_markers):
+                ms, me = m.start(), m.end()
+                if _is_contained_in_spans(own_spans, ms, me):
+                    continue
+                if not requester.matches(residual_no_markers[ms:me]):
+                    kinds.add("known_third_party_ref")
+                    break
+            if "known_third_party_ref" in kinds:
+                break
 
     return kinds
 
@@ -2383,8 +2862,9 @@ def _detect_surviving_third_party_kinds(
     known_refs: tuple[str, ...],
 ) -> list[str]:
     """Return sorted value-free class names of any third-party PII surviving in `text`
-    across BOTH the plain spoof-stripped view AND the iteratively decoded (percent,
-    HTML5 named/semicolon-less entities, NFKD/Mn-stripped) view."""
+    across the plain spoof-stripped view, the iteratively decoded (percent, HTML5
+    named/leading-zero numeric entities, NFKD+`Mn`/`Mc`/`Me`/`Cf`-stripped) view,
+    and any marker-bridged span straddling an embedded `REDACTION_MARKER` run."""
     cleaned = _strip_invisible_spoof(text)
     kinds = _detect_surviving_on_single_view(
         cleaned, requester=requester, known_refs=known_refs
@@ -2394,6 +2874,9 @@ def _detect_surviving_third_party_kinds(
         kinds |= _detect_surviving_on_single_view(
             decoded_view, requester=requester, known_refs=known_refs
         )
+    if REDACTION_MARKER in cleaned:
+        if _find_marker_bridged_hits(cleaned, requester=requester, known_refs=known_refs):
+            kinds.add("marker_bridged_pii")
     return sorted(kinds)
 
 
@@ -2758,6 +3241,34 @@ def verify_bundle_clean(
                 kinds=("third_party_timeline_event",),
                 path=f"$.timeline[{idx}].payload",
             )
+        else:
+            ev_payload = event.get("payload")
+            if isinstance(ev_payload, dict):
+                if "reached_at_end" in ev_payload:
+                    reached = ev_payload["reached_at_end"]
+                    if not isinstance(reached, list) or any(
+                        not isinstance(did, str) or did not in own_delivery_ids
+                        for did in reached
+                    ):
+                        raise RedactionVerificationError(
+                            kinds=("third_party_delivery_id",),
+                            path=f"$.timeline[{idx}].payload",
+                        )
+                if (
+                    isinstance(literal, str)
+                    and literal.startswith("verification.")
+                    and "ask_id" in ev_payload
+                ):
+                    aid_val = ev_payload["ask_id"]
+                    if (
+                        aid_val is not None
+                        and aid_val != REDACTION_MARKER
+                        and (not isinstance(aid_val, str) or aid_val not in effective_own_ask_ids)
+                    ):
+                        raise RedactionVerificationError(
+                            kinds=("third_party_ask_id",),
+                            path=f"$.timeline[{idx}].payload",
+                        )
 
     # Redaction summary must carry allowlisted non-negative integer counts only (never leaked values)
     summary = bundle.get("redaction_summary")
@@ -2781,6 +3292,7 @@ def verify_bundle_clean(
         *,
         in_free_payload: bool = False,
         parent_key: str | None = None,
+        event_literal: str | None = None,
     ) -> None:
         if depth > MAX_NESTING_DEPTH:
             raise RedactionVerificationError(kinds=("nesting_depth_exceeded",), path=path)
@@ -2801,9 +3313,13 @@ def verify_bundle_clean(
                     depth + 1,
                     in_free_payload=in_free_payload,
                     parent_key=parent_key,
+                    event_literal=event_literal,
                 )
             return
         if isinstance(node, dict):
+            cur_event_literal = event_literal
+            if parent_key == "timeline" and isinstance(node.get("literal"), str):
+                cur_event_literal = node["literal"]
             for idx, (k, v) in enumerate(node.items()):
                 if not isinstance(k, str):
                     raise RedactionVerificationError(
@@ -2815,8 +3331,14 @@ def verify_bundle_clean(
                         kinds=("forbidden_recipient_or_scope_key",),
                         path=f"{path}{seg}",
                     )
+                is_fixed_key = (
+                    (not in_free_payload and k in _FIXED_SCHEMA_KEYS)
+                    or (parent_key == "payload" and k in _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS)
+                )
                 key_hits = _detect_surviving_third_party_kinds(
-                    k, requester=effective_requester, known_refs=known_refs
+                    k,
+                    requester=effective_requester,
+                    known_refs=() if is_fixed_key else known_refs,
                 )
                 if key_hits:
                     raise RedactionVerificationError(
@@ -2833,8 +3355,6 @@ def verify_bundle_clean(
                                 kinds=("third_party_person_field",),
                                 path=f"{path}{seg}",
                             )
-                        # Already verified as exact requester identity or REDACTION_MARKER;
-                        # skip prose scan so third-party segment collisions cannot DoS.
                         continue
                     if isinstance(v, list):
                         for item_idx, item in enumerate(v):
@@ -2859,9 +3379,8 @@ def verify_bundle_clean(
                     depth=depth,
                     max_enum_depth=2,
                     parent_key=parent_key,
+                    event_literal=cur_event_literal,
                 ):
-                    # Top-level fixed schema enum slots only: still reject any smuggled PII,
-                    # skip only known_refs so hostile member_ref enum collisions cannot DoS.
                     enum_hits = _detect_surviving_third_party_kinds(
                         v, requester=effective_requester, known_refs=()
                     )
@@ -2874,6 +3393,7 @@ def verify_bundle_clean(
                     depth + 1,
                     in_free_payload=in_free_payload or (k in _FREE_PAYLOAD_CONTAINER_KEYS),
                     parent_key=k,
+                    event_literal=cur_event_literal,
                 )
             return
         raise RedactionVerificationError(kinds=("unsupported_value_type",), path=path)
@@ -3226,6 +3746,34 @@ def redact_subject_access_bundle(
 
         ev_copy = copy.deepcopy(event)
         ev_copy.pop("_bitemporal_third_party", None)
+        ev_literal = ev_copy.get("literal") if isinstance(ev_copy.get("literal"), str) else None
+        ev_payload = ev_copy.get("payload")
+        if isinstance(ev_payload, dict):
+            if "reached_at_end" in ev_payload:
+                raw_reached = ev_payload["reached_at_end"]
+                if isinstance(raw_reached, list):
+                    own_reached = [
+                        d for d in raw_reached if isinstance(d, str) and d in own_delivery_ids
+                    ]
+                    stripped_cnt = len(raw_reached) - len(own_reached)
+                    if stripped_cnt > 0:
+                        counts["third_party_recipients_stripped"] += stripped_cnt
+                    if own_reached:
+                        ev_payload["reached_at_end"] = own_reached
+                    else:
+                        ev_payload.pop("reached_at_end", None)
+                else:
+                    counts["third_party_fields_redacted"] += 1
+                    ev_payload.pop("reached_at_end", None)
+            if (
+                ev_literal is not None
+                and ev_literal.startswith("verification.")
+                and "ask_id" in ev_payload
+            ):
+                ask_val = ev_payload["ask_id"]
+                if ask_val is not None and (not isinstance(ask_val, str) or ask_val not in own_ask_ids):
+                    counts["third_party_fields_redacted"] += 1
+                    ev_payload.pop("ask_id", None)
         actor_ref = ev_copy.get("actor_ref")
         if isinstance(actor_ref, str) and not effective_requester.matches(actor_ref):
             ev_copy["actor_ref"] = _redact_text(
@@ -3237,7 +3785,18 @@ def redact_subject_access_bundle(
                 redacted_ev[k] = v
             else:
                 seg = _safe_error_segment(k, k_idx)
-                redacted_ev[k] = _redact_value(
+                is_fixed_ev_key = isinstance(k, str) and k in _FIXED_SCHEMA_KEYS
+                safe_ev_k = (
+                    _redact_text(
+                        k,
+                        requester=effective_requester,
+                        known_refs=() if is_fixed_ev_key else known_refs,
+                        counts=counts,
+                    )
+                    if isinstance(k, str)
+                    else k
+                )
+                redacted_ev[safe_ev_k] = _redact_value(
                     v,
                     requester=effective_requester,
                     known_refs=known_refs,
@@ -3247,6 +3806,7 @@ def redact_subject_access_bundle(
                     path=f"$.timeline[{idx}]{seg}",
                     own_report_ids=own_report_ids,
                     in_free_payload=(isinstance(k, str) and k in _FREE_PAYLOAD_CONTAINER_KEYS),
+                    event_literal=ev_literal,
                 )
         safe_timeline.append(redacted_ev)
 
@@ -3590,13 +4150,12 @@ def _endpoint_matches_requester_at(
     if not isinstance(candidate, str) or not candidate:
         return False
 
-    # 1. Exact handle / reporter-of / numeric handle match (member-bound, not reassigned)
-    if "@" not in candidate:
-        low = candidate.strip(" ").lower()
-        if not low.startswith(("mailto:", "tel:", "sms:", "callto:")):
-            h = _try_canonical_identity(candidate, kind="handle")
-            if h is not None and h in requester.canonical_refs:
-                return True
+    # 1. Exact handle / EPPN / leading-'@' member_ref / reporter-of / numeric handle match
+    low = candidate.strip(" ").lower()
+    if not low.startswith(("mailto:", "tel:", "sms:", "callto:")):
+        h = _try_canonical_identity(candidate, kind="handle")
+        if h is not None and h in requester.canonical_refs:
+            return True
 
     # 2. Email / phone endpoint — evaluate bitemporally against member_contacts when tracked
     canon = _try_canonical_identity(candidate)

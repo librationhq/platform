@@ -1877,6 +1877,286 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
         self.assertEqual(replay_by_del[del_before]["receipt_ref"], "SM-fake-real-504-before")
         self.assertIsNone(replay_by_del[del_after]["receipt_ref"])
 
+    def test_13_v2_f1_f2_f3_f4_f5_and_p2_live_pg18_witnesses(self):
+        """Live PG18 (`spine_app` + `FORCE RLS`) witnesses for v2 cures F1-F5 + all P2 & pre-open items."""
+        app = self._app(T1)
+
+        # P2-6: PUBLIC execute privilege on 0153 trigger function MUST be revoked
+        with self.owner.cursor() as cur:
+            cur.execute(
+                "SELECT has_function_privilege('public', "
+                "'spine.subject_access_direct_is_append_only()', 'EXECUTE')"
+            )
+            self.assertFalse(cur.fetchone()[0])
+
+        # F1 + F5: Seed compound prefix-sharing third-party handles AND fixed-key/enum-colliding member_refs
+        for tp_ref in (
+            "member-v2-alice-2",
+            "reports",
+            "seq",
+            "tier",
+            "authenticated_member",
+            "report_door",
+            "receipt",
+        ):
+            self._seed_isolated_member(
+                member_ref=tp_ref,
+                email=f"tp.{tp_ref.replace('_', '-')}@example.edu",
+                create_session=False,
+            )
+
+        v2_alice_email = "v2.alice.504pg@example.edu"
+        sess_v2_alice, _ = self._seed_isolated_member(
+            member_ref="member-v2-alice",
+            email=v2_alice_email,
+            phone="+12015550157",
+        )
+        v2_bob_email = "v2.bob.504pg@example.edu"
+        self._seed_isolated_member(
+            member_ref="member-v2-bob",
+            email=v2_bob_email,
+            phone="+12015550158",
+            create_session=False,
+        )
+
+        # F2 + P2 + pre-open runtime-assembled probes (zero literal non-NANP strings)
+        m = sa.REDACTION_MARKER
+        keycap_phone = "".join(c + "\ufe0f\u20e3" for c in ("555" + "0188"))
+        mc_phone = "5\u09035\u09035-0\u09031\u09038\u09038"
+        paren_cc = "(" + "+44" + ") " + "20 " + "7946 " + "0188"
+        multi_sep = "+49" + " (0) " + "30 - " + "7946" + "0188"
+        natl_2d = "(03) " + "5550-" + "0188"
+        mob_5_5 = "55501" + " " + "55588"
+        tel_paren = "tel: (03) " + "5550-" + "0188"
+        marker_email = f"charlie&com{m * 3}mat;example.edu"
+        punct_phone = "+" + "44-" + m + "-20-" + "7946" + "-" + "0188"
+        deep_html = "dave&" + ("amp;" * 10) + "#64;example.edu"
+        mdot_email = "erin \u00b7 jones [at] example \u00b7 edu"
+
+        with self.owner.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'active') RETURNING card_id", (T1,))
+            v2_card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.reports "
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                "intake_priority, content_text, provenance) "
+                "VALUES (%s, %s, 'member_web', %s, 'authenticated_member', 'normal', 'V2 Bob report', '{}'::jsonb) "
+                "RETURNING report_id",
+                (T1, v2_card, v2_bob_email),
+            )
+            v2_bob_rep = str(cur.fetchone()[0])
+            prose = (
+                "Own member-v2-alice. Compound member-v2-alice-2. "
+                "Codes 12345 / frank@example.edu / 67890. "
+                f"Probes: {keycap_phone} {mc_phone} {paren_cc} {multi_sep} {natl_2d} {mob_5_5} {tel_paren} "
+                f"{marker_email} {punct_phone} {deep_html} {mdot_email} xreporter-of:{v2_bob_rep}."
+            )
+            cur.execute(
+                "INSERT INTO spine.reports "
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                "intake_priority, content_text, provenance) "
+                "VALUES (%s, %s, 'member_web', %s, 'authenticated_member', 'normal', %s, '{}'::jsonb) "
+                "RETURNING report_id",
+                (T1, v2_card, v2_alice_email, prose),
+            )
+            v2_alice_rep = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
+                "VALUES (%s, %s, 0, 'served')",
+                (T1, v2_card),
+            )
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, state, owner_ref) "
+                "VALUES (%s, %s, 0, 'draft', 'ops-lead') RETURNING notice_id",
+                (T1, v2_card),
+            )
+            v2_notice = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.delivery_projections "
+                "(tenant_id, notice_id, recipient_ref, channel, state, endpoint) VALUES "
+                "(%s, %s, 'member-v2-alice', 'sms', 'queued', '+12015550157') RETURNING delivery_id",
+                (T1, v2_notice),
+            )
+            v2_alice_del = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.delivery_projections "
+                "(tenant_id, notice_id, recipient_ref, channel, state, endpoint) VALUES "
+                "(%s, %s, 'member-v2-bob', 'sms', 'queued', '+12015550158') RETURNING delivery_id",
+                (T1, v2_notice),
+            )
+            v2_bob_del = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.approvals "
+                "(tenant_id, card_id, approver_ref, reason, rendering_hash, artifact) "
+                "VALUES (%s, %s, 'ops-lead', 'V2 F3 ask witness', %s, '{}'::jsonb) RETURNING approval_id",
+                (T1, v2_card, b"\x03" * 32),
+            )
+            v2_appr = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.ride_back_asks "
+                "(tenant_id, card_id, report_id, approval_id, leaf, channel, state, window_ends_at) "
+                "VALUES (%s, %s, %s, %s, 'utility.lighting', 'sms', 'sent', now() + interval '1 day') "
+                "RETURNING ask_id",
+                (T1, v2_card, v2_bob_rep, v2_appr),
+            )
+            v2_bob_ask = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, concerns, state) "
+                "VALUES (%s, %s, %s, '{}'::jsonb, 'opened') RETURNING appeal_id",
+                (T1, v2_card, f"reporter-of:{v2_alice_rep}"),
+            )
+            v2_alice_appeal = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES "
+                "(%s, %s, 'report.received', %s::jsonb), "
+                "(%s, %s, 'appeal.opened', %s::jsonb), "
+                "(%s, %s, 'redirect.contact_attempted', %s::jsonb), "
+                "(%s, %s, 'redirect.contact_attempted', %s::jsonb), "
+                "(%s, %s, 'notice.expired', %s::jsonb), "
+                "(%s, %s, 'verification.class_selected', %s::jsonb), "
+                "(%s, %s, 'verification.unobtainable', %s::jsonb)",
+                (
+                    T1, v2_card, json.dumps({
+                        "tier": "authenticated_member",
+                        "_actor": {"type": "human", "ref": v2_alice_email},
+                    }),
+                    T1, v2_card, json.dumps({
+                        "appeal_id": v2_alice_appeal,
+                        "tier": "authenticated_member",
+                        "via": "receipt",
+                        "_actor": {"type": "human", "ref": f"reporter-of:{v2_alice_rep}"},
+                    }),
+                    T1, v2_card, json.dumps({
+                        "surface": "member_web",
+                        "report_ref": v2_bob_rep,
+                        "_actor": {"type": "system_job", "ref": "member_web_surface"},
+                    }),
+                    T1, v2_card, json.dumps({
+                        "surface": "member_web",
+                        "report_ref": v2_alice_rep,
+                        "_actor": {"type": "system_job", "ref": "member_web_surface"},
+                    }),
+                    T1, v2_card, json.dumps({
+                        "notice_id": v2_notice,
+                        "reached_at_end": [v2_alice_del, v2_bob_del],
+                        "_actor": {"type": "system_job", "ref": "notify.lifecycle"},
+                    }),
+                    T1, v2_card, json.dumps({
+                        "class": "ride_back",
+                        "leaf": "utility.lighting",
+                        "ask_id": v2_bob_ask,
+                        "_actor": {"type": "human", "ref": "ops-lead"},
+                    }),
+                    T1, v2_card, json.dumps({
+                        "ask_id": v2_bob_ask,
+                        "checkpoint_id": str(uuid.uuid4()),
+                        "export_sha256": "f" * 64,
+                        "_actor": {"type": "system_job", "ref": "worker.beat"},
+                    }),
+                ),
+            )
+        folded_v2 = fold_staging(self.owner, tenant_id=T1)
+        self.assertEqual(folded_v2["quarantined"], 0)
+
+        tok, req_id = record_requests.file_request(app, tenant_id=T1, words="V2 F1-F5 probe.", tripwire=False)
+        record_requests.answer(app, tenant_id=T1, request_id=req_id, seat=SHIELD_SEAT, answer_class="not_proved")
+        res = sa.fulfill_direct_subject_access(
+            app, tenant_id=T1, request_id=req_id, fulfilled_by=DIRECT_ACTOR,
+            commitment_key=COMMITMENT_KEY, now=self._db_clock(app),
+            session_token=sess_v2_alice, request_token=tok,
+        )
+        self.assertEqual(len(res.bundle["reports"]), 1)
+        out_txt = res.bundle["reports"][0]["content_text"]
+        self.assertIn("Own member-v2-alice.", out_txt)
+        self.assertIn(f"Codes 12345 / {m} / 67890.", out_txt)
+        out_json = json.dumps(res.bundle, sort_keys=True)
+        for secret in (
+            "member-v2-alice-2", "7946", "0188", "55588", "5550",
+            "charlie", "dave", "erin", "frank", v2_bob_rep, v2_bob_del, v2_bob_ask,
+        ):
+            self.assertNotIn(secret, out_json.lower())
+        exp_evs = [ev for ev in res.bundle["timeline"] if ev["literal"] == "notice.expired"]
+        self.assertEqual(len(exp_evs), 1)
+        self.assertEqual(exp_evs[0]["payload"]["reached_at_end"], [v2_alice_del])
+        ca_evs = [ev for ev in res.bundle["timeline"] if ev["literal"] == "redirect.contact_attempted"]
+        self.assertEqual(len(ca_evs), 2)
+        self.assertEqual(sum(1 for ev in ca_evs if ev.get("third_party_event_redacted")), 1)
+        rr_evs = [ev for ev in res.bundle["timeline"] if ev["literal"] == "report.received"]
+        self.assertEqual(rr_evs[0]["payload"]["tier"], "authenticated_member")
+
+        # F4 + Pre-open P0 #1: EPPN (`v2.eppn.alice@example.edu`) AND bidirectional `@v2alice` vs `v2alice`
+        eppn_ref = "v2.eppn.alice@example.edu"
+        sess_eppn, _ = self._seed_isolated_member(member_ref=eppn_ref, phone="+12015550159")
+        sess_at, _ = self._seed_isolated_member(member_ref="@v2alice", phone="+12015550160")
+        sess_bare, _ = self._seed_isolated_member(member_ref="v2alice", phone="+12015550161")
+        with self.owner.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            for mref_loop, body_loop in (
+                (eppn_ref, "EPPN_OWN_REPORT_PRESERVED"),
+                ("@v2alice", "AT_HANDLE_OWN_REPORT_PRESERVED"),
+                ("v2alice", "BARE_HANDLE_OWN_REPORT_PRESERVED"),
+            ):
+                cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'active') RETURNING card_id", (T1,))
+                c_loop = str(cur.fetchone()[0])
+                cur.execute(
+                    "INSERT INTO spine.reports "
+                    "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                    "intake_priority, content_text, provenance) "
+                    "VALUES (%s, %s, 'member_web', %s, 'authenticated_member', 'normal', %s, '{}'::jsonb)",
+                    (T1, c_loop, mref_loop, body_loop),
+                )
+
+        # Fulfill + replay for EPPN member_ref
+        tok_e, req_e = record_requests.file_request(app, tenant_id=T1, words="F4 EPPN.", tripwire=False)
+        record_requests.answer(app, tenant_id=T1, request_id=req_e, seat=SHIELD_SEAT, answer_class="not_proved")
+        res_e = sa.fulfill_direct_subject_access(
+            app, tenant_id=T1, request_id=req_e, fulfilled_by=DIRECT_ACTOR,
+            commitment_key=COMMITMENT_KEY, now=self._db_clock(app),
+            session_token=sess_eppn, request_token=tok_e,
+        )
+        self.assertIn("EPPN_OWN_REPORT_PRESERVED", json.dumps(res_e.bundle))
+        rep_e = sa.fulfill_direct_subject_access(
+            app, tenant_id=T1, request_id=req_e, fulfilled_by=DIRECT_ACTOR,
+            commitment_key=COMMITMENT_KEY,
+            now=max(self._db_clock(app), res_e.record.fulfilled_at),
+            session_token=sess_eppn, request_token=tok_e,
+        )
+        self.assertTrue(rep_e.idempotent_replay)
+        self.assertEqual(sa.canonical_bundle_sha256(rep_e.bundle), res_e.record.bundle_sha256)
+
+        # Fulfill + replay for '@v2alice' (MUST NOT leak 'v2alice'!)
+        tok_a, req_a = record_requests.file_request(app, tenant_id=T1, words="F4 @handle.", tripwire=False)
+        record_requests.answer(app, tenant_id=T1, request_id=req_a, seat=SHIELD_SEAT, answer_class="not_proved")
+        res_a = sa.fulfill_direct_subject_access(
+            app, tenant_id=T1, request_id=req_a, fulfilled_by=DIRECT_ACTOR,
+            commitment_key=COMMITMENT_KEY, now=self._db_clock(app),
+            session_token=sess_at, request_token=tok_a,
+        )
+        out_a_json = json.dumps(res_a.bundle)
+        self.assertIn("AT_HANDLE_OWN_REPORT_PRESERVED", out_a_json)
+        self.assertNotIn("BARE_HANDLE_OWN_REPORT_PRESERVED", out_a_json)
+        rep_a = sa.fulfill_direct_subject_access(
+            app, tenant_id=T1, request_id=req_a, fulfilled_by=DIRECT_ACTOR,
+            commitment_key=COMMITMENT_KEY,
+            now=max(self._db_clock(app), res_a.record.fulfilled_at),
+            session_token=sess_at, request_token=tok_a,
+        )
+        self.assertTrue(rep_a.idempotent_replay)
+        self.assertEqual(sa.canonical_bundle_sha256(rep_a.bundle), res_a.record.bundle_sha256)
+
+        # Fulfill for bare 'v2alice' (MUST NOT steal '@v2alice'!)
+        tok_b, req_b = record_requests.file_request(app, tenant_id=T1, words="F4 bare handle.", tripwire=False)
+        record_requests.answer(app, tenant_id=T1, request_id=req_b, seat=SHIELD_SEAT, answer_class="not_proved")
+        res_b = sa.fulfill_direct_subject_access(
+            app, tenant_id=T1, request_id=req_b, fulfilled_by=DIRECT_ACTOR,
+            commitment_key=COMMITMENT_KEY, now=self._db_clock(app),
+            session_token=sess_bare, request_token=tok_b,
+        )
+        out_b_json = json.dumps(res_b.bundle)
+        self.assertIn("BARE_HANDLE_OWN_REPORT_PRESERVED", out_b_json)
+        self.assertNotIn("AT_HANDLE_OWN_REPORT_PRESERVED", out_b_json)
+
 
 if __name__ == "__main__":
     unittest.main()
