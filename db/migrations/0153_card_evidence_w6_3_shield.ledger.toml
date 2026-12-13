@@ -1,0 +1,18 @@
+# Issue #2109 (Floor-2 [P0]): closes the W6-3 `implicated_refs` existence-
+# scoping gap left on `console.card_evidence` by 0038 and 0124. One flagged
+# shape: `CREATE OR REPLACE VIEW` on `console.card_evidence` to suppress rows
+# for an implicated reader on an elevated card (re-checking elevation per
+# 0038's belt, matching canonicalized `app.reader_seat`, `app.operator_ref`,
+# and `app.reader_operator_id`, and covering elevated+implicated cross-card
+# ancestors). All four 0030/0124 withholding arms, all ten projected columns,
+# `OWNER TO spine_console_owner`, `security_invoker = false`, and
+# `security_barrier = true` are preserved. Adds pure IMMUTABLE helper
+# `spine.canonical_operator_ref(text)` (`SET search_path = pg_catalog,
+# pg_temp`, NOT `SECURITY DEFINER`) and emits zero new GRANTs. Existing live
+# probes in db/apply_harness.py §4c (`named="permission denied"`) plus
+# packages/spine/tests/test_evidence_2109_w6_3.py re-witness the view's
+# privilege boundary, security_barrier, tenant isolation, and W6-3 scoping.
+# 0153 adds no ENABLE ALWAYS TRIGGER and no ENABLE ROW LEVEL SECURITY.
+weakenings = ["CREATE OR REPLACE VIEW"]
+always_triggers = 0
+enable_rls = 0

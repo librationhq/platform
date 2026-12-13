@@ -989,6 +989,18 @@ def console_queue(
         return served
 
 
+#: Flat 404 for the card evidence endpoint (issue #2109, W6-3): a missing
+#: card, a cross-campus card, and an elevated card whose implicated chain
+#: names the caller must produce one byte-identical refusal — never 403,
+#: 409, or 200 with withheld rows — so the route reveals neither existence
+#: nor elevation.
+_FLAT_MISS_EVIDENCE = (
+    "no evidence record is readable for that card from this seat — "
+    "it may not exist, may belong to another campus, or may not be "
+    "readable from this seat. This refusal does not say which, "
+    "deliberately.")
+
+
 @app.get("/api/console/cards/{card_id}/evidence",
          response_model=list[EvidenceRow])
 def console_card_evidence(
@@ -1008,23 +1020,32 @@ def console_card_evidence(
     A SEPARATE read from the queue, deliberately: opening one card is a
     different act from scanning a page, and `QueueRow` gains nothing.
 
-    This endpoint decides NOTHING about what may be seen. The shield
-    resolves inside the view at read time (X-2) — including for content
-    the member has since erased — and `read_evidence` only carries the
-    tenant context and the reduced role.
+    The shield resolves inside `console.card_evidence` (0153) and
+    `read_evidence` at read time (X-2 + W6-3) — including for content
+    the member has since erased and for elevated cards whose implicated
+    chain names this seat. Missing, cross-campus, and elevated+implicated
+    cards all answer with the byte-identical flat 404 `_FLAT_MISS_EVIDENCE`
+    (issue #2109).
 
     **BEHIND `require_operator`, LIKE ITS SIBLING** (ruling 213,
     2026-10-01: *"Every console route requires a witnessed operator
     session"*; landed 2026-11-24, #534). ~~"Like its sibling, it is
     UNAUTHENTICATED (Q-13): §6 declares Phase-1-local auth a non-goal, and
     that is a declared posture, not an oversight."~~ — retired with the
-    posture it described. The gate decides WHO may ask; the view still
-    decides what is withheld from them.
+    posture it described. The gate decides WHO may ask; the view and
+    `read_evidence` decide what is withheld or existence-scoped from them.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        served = read_evidence(conn, tenant_id=tenant_id,
-                               card_id=str(card_id))
+        served = read_evidence(
+            conn,
+            tenant_id=tenant_id,
+            card_id=str(card_id),
+            operator_ref=operator.handle,
+            operator_id=operator.operator_id,
+        )
+        if served is None:
+            raise HTTPException(status_code=404, detail=_FLAT_MISS_EVIDENCE)
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
