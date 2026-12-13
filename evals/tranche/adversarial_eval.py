@@ -2057,6 +2057,7 @@ _FORBIDDEN_DYNAMIC_MODULES: frozenset[str] = frozenset({
     "pydoc",
     "runpy",
     "builtins",
+    "zipimport",
 })
 _FORBIDDEN_DYNAMIC_NAMES: frozenset[str] = frozenset({
     "exec",
@@ -2077,6 +2078,8 @@ _FORBIDDEN_DYNAMIC_ATTRS: frozenset[str] = frozenset({
     "run_path",
     "resolve_name",
     "locate",
+    "safeimport",
+    "_gcd_import",
     "sourcefileloader",
     "extensionfileloader",
     "exec_module",
@@ -2102,7 +2105,10 @@ def _is_allowlisted_importlib_call(node: ast.Call) -> bool:
     if not (isinstance(arg0, ast.Constant) and isinstance(arg0.value, str)):
         return False
     target = _normalize_for_pii(arg0.value).strip().casefold()
-    return bool(target) and not target.startswith(".") and "perception" not in target
+    if not target or target.startswith(".") or "perception" in target:
+        return False
+    top_level = target.split(".")[0]
+    return top_level not in (_FORBIDDEN_DYNAMIC_MODULES | {"importlib", "sys"})
 
 
 def verify_perception_boundary(repo_root: Path | None = None) -> dict[str, Any]:
@@ -2190,7 +2196,10 @@ def verify_perception_boundary(repo_root: Path | None = None) -> dict[str, Any]:
                 elif mod_segments and (
                     mod_segments[0] in _FORBIDDEN_DYNAMIC_MODULES
                     or mod_segments[0] == "importlib"
-                    or (mod_segments == ["sys"] and "modules" in imported)
+                    or (
+                        mod_segments == ["sys"]
+                        and ("modules" in imported or "*" in imported)
+                    )
                 ):
                     bad_imports.append(
                         f"{rel}: forbidden dynamic loader import from {node.module or ''}"

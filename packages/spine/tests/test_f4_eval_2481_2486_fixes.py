@@ -688,6 +688,18 @@ class Issue2485VerifyPerceptionBoundaryHardeningTest(unittest.TestCase):
             ("importlib_bootstrap", "import importlib._bootstrap\n"),
             ("sys_alias_modules", "import sys as s\ns.modules['importlib']\n"),
             ("from_sys_modules", "from sys import modules as m\nm['importlib']\n"),
+            # Round 2 attacker P1 witnesses (#2485):
+            ("import_module_pydoc_safeimport", "import importlib\nimportlib.import_module('pydoc').safeimport('packages.perception')\n"),
+            ("import_module_bootstrap_gcd", "import importlib\nimportlib.import_module('importlib._bootstrap')._gcd_import('packages.perception')\n"),
+            ("import_module_importlib_util", "import importlib\nimportlib.import_module('importlib.util')\n"),
+            ("import_module_pkgutil", "import importlib\nimportlib.import_module('pkgutil')\n"),
+            ("import_module_runpy", "import importlib\nimportlib.import_module('runpy')\n"),
+            ("import_module_builtins", "import importlib\nimportlib.import_module('builtins')\n"),
+            ("import_module_importlib", "import importlib\nimportlib.import_module('importlib')\n"),
+            ("import_module_zipimport", "import importlib\nimportlib.import_module('zipimport')\n"),
+            ("import_module_sys", "import importlib\nimportlib.import_module('sys')\n"),
+            ("import_zipimport", "import zipimport\n"),
+            ("from_sys_star", "from sys import *\n"),
         ]
         for label, source in bypasses:
             with self.subTest(bypass=label):
