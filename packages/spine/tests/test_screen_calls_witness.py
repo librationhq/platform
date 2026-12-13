@@ -1,0 +1,748 @@
+"""Unit witnesses for #812 step 0s strict positive-subset TS-AST screen_calls.
+
+Proves both directions through the public entry point (`walk_case.screen_calls`
+and `walk_case.screen_calls_many`):
+  1. All 19 live `web/src/` screens pass cleanly and report the exact calls
+     required by `test_completion_walk.SCREENS` (and zero unrouted calls on
+     named screens, zero calls to screenless acts).
+  2. All 4 active `0s` mutations from `walk_attack_case.py` (including the
+     `#812` display-prop mutation `_confirm_shown_never_called`) are caught.
+  3. Benign display components that receive a `url` prop and never fetch it are
+     NOT counted as calls; undeclared/exotic components fail closed
+     (`UnverifiableScreenError`).
+  4. Every single bypass from PR #2447 R3 (`R3-F1`..`R3-F8` `[P0]` and `R3-F9`
+     `[P1]`) plus general JS/TS dynamic-evasion families fails closed
+     (`UNVERIFIABLE` -> `UnverifiableScreenError`).
+  5. Kill-table checks: parse errors fail closed, missing toolchain raises
+     `RuntimeError` (never silently returns empty).
+"""
+import pathlib
+import tempfile
+import unittest
+
+from packages.spine.api.app import app
+from packages.spine.tests import test_completion_walk as walk
+from packages.spine.tests import walk_case as case
+
+REPO = case.REPO
+WEB_SRC = REPO / "web" / "src"
+
+
+def _live_web_files():
+    return {
+        str(p.relative_to(REPO)): p.read_text(encoding="utf-8")
+        for p in sorted(WEB_SRC.rglob("*.ts*"))
+        if ".test." not in p.name and ".fixture." not in p.name
+    }
+
+
+class LiveScreensPositiveSubsetTest(unittest.TestCase):
+    """Every live screen under web/src/ stays inside the strict positive subset."""
+
+    def test_all_live_screens_pass_and_match_completion_walk_0s(self):
+        files = _live_web_files()
+        self.assertEqual(len(files), 19, sorted(files))
+        calls_by_file = {
+            rel: {f"{m} {t}" for m, t in found}
+            for rel, found in case.screen_calls_many(files).items()
+        }
+        named = {
+            e[2] for entries in walk.SCREENS.values()
+            for e in entries if e[0] == "web"
+        }
+        lost = sorted(
+            f"{p}: {c}" for p in named for c in calls_by_file.get(p, ())
+            if case.route_of(*c.split(" ", 1), app) != "routed"
+        )
+        self.assertEqual(lost, [], "a named screen calls an unrouted endpoint")
+        for _method, entries in walk.SCREENS.items():
+            for entry in entries:
+                if entry[0] == "web":
+                    _k, name, path, wanted = entry
+                    self.assertIn(path, calls_by_file, f"{name}: {path} missing")
+                    for call in wanted:
+                        self.assertIn(
+                            call, calls_by_file[path],
+                            f"{name} ({path}) missing call {call}",
+                        )
+                elif entry[0] == "none":
+                    _k, act, call, owner = entry
+                    callers = sorted(
+                        p for p, got in calls_by_file.items() if call in got
+                    )
+                    self.assertEqual(
+                        callers, [],
+                        f"screenless act {act} ({owner}) matched {callers}",
+                    )
+        # RecordRequests.tsx helper `act(url, ...)` resolves its 3 POST acts too
+        rr = calls_by_file["web/src/console/RecordRequests.tsx"]
+        self.assertTrue({
+            "GET /api/console/record-requests",
+            "POST /api/console/record-requests/{}/answer",
+            "POST /api/console/record-requests/{}/pass",
+            "POST /api/console/record-requests/floods/{}/end",
+        } <= rr, rr)
+
+
+class Active0sMutationsTest(unittest.TestCase):
+    """All 4 active 0s mutations from walk_attack_case.py must fail step 0s."""
+
+    def test_holds_renamed_route_caught_as_unrouted(self):
+        src = (WEB_SRC / "console" / "Holds.tsx").read_text(encoding="utf-8")
+        mutated = src.replace("/handoff-confirmed", "/handoff-noted")
+        got = {f"{m} {t}" for m, t in case.screen_calls(mutated)}
+        self.assertIn("POST /api/console/cards/{}/handoff-noted", got)
+        self.assertNotIn("POST /api/console/cards/{}/handoff-confirmed", got)
+        self.assertNotEqual(
+            case.route_of("POST", "/api/console/cards/{}/handoff-noted", app),
+            "routed",
+        )
+
+    def test_old_route_left_only_in_comment_caught(self):
+        src = (WEB_SRC / "console" / "Holds.tsx").read_text(encoding="utf-8")
+        old = "url={`/api/console/cards/${cardId}/handoff-confirmed`}"
+        mutated = src.replace(
+            old,
+            "url={`/api/console/cards/${cardId}/handoff-noted` "
+            "/* was /handoff-confirmed */}",
+        )
+        got = {f"{m} {t}" for m, t in case.screen_calls(mutated)}
+        self.assertIn("POST /api/console/cards/{}/handoff-noted", got)
+        self.assertNotIn("POST /api/console/cards/{}/handoff-confirmed", got)
+
+    def test_approve_method_changed_to_put_caught(self):
+        src = (WEB_SRC / "console" / "CaseRoom.tsx").read_text(encoding="utf-8")
+        mutated = src.replace(
+            "/approve`, {\n        method: 'POST'",
+            "/approve`, {\n        method: 'PUT'",
+        )
+        got = {f"{m} {t}" for m, t in case.screen_calls(mutated)}
+        self.assertIn("PUT /api/console/notices/{}/approve", got)
+        self.assertNotIn("POST /api/console/notices/{}/approve", got)
+        self.assertNotEqual(
+            case.route_of("PUT", "/api/console/notices/{}/approve", app),
+            "routed",
+        )
+
+    def test_confirm_shown_in_display_prop_never_called_caught(self):
+        """#812 0s standing mark: undeclared <CopyText url=.../> fails closed,
+        and a declared display component <CopyText url=.../> is NOT counted."""
+        src = (WEB_SRC / "console" / "Holds.tsx").read_text(encoding="utf-8")
+        old = "url={`/api/console/cards/${cardId}/handoff-confirmed`}"
+        # 1. Exact mutation from walk_attack_case._confirm_shown_never_called
+        mutated_undeclared = src.replace(
+            old, "url={`/api/console/cards/${cardId}/contact-attempted`}",
+        ).replace(
+            "<ReleaseAct",
+            "<CopyText url={`/api/console/cards/${cardId}/handoff-confirmed`}"
+            " />\n          <ReleaseAct",
+            1,
+        )
+        with self.assertRaises(case.UnverifiableScreenError):
+            case.screen_calls(mutated_undeclared)
+
+        # 2. Valid-TSX mutation WITH a real display component declared in file
+        copy_decl = (
+            "\nfunction CopyText({ url }: { url: string }) {\n"
+            "  return <span className=\"mono\">{url}</span>\n"
+            "}\n"
+        )
+        mutated_declared = src.replace(
+            old, "url={`/api/console/cards/${cardId}/contact-attempted`}",
+        ).replace(
+            "<div className=\"esc\">",
+            "<div className=\"esc\"><CopyText url={`/api/console/cards/"
+            "${cardId}/handoff-confirmed`} />",
+            1,
+        ) + copy_decl
+        got = {f"{m} {t}" for m, t in case.screen_calls(mutated_declared)}
+        self.assertNotIn("POST /api/console/cards/{}/handoff-confirmed", got)
+        self.assertNotIn("GET /api/console/cards/{}/handoff-confirmed", got)
+
+    def test_local_fetching_component_is_counted_and_display_prop_is_not(self):
+        src = """
+        function DisplayUrl({ url }: { url: string }) {
+          return <p>{url}</p>
+        }
+        function PostAct({ url }: { url: string }) {
+          async function send() {
+            await fetch(url, { method: 'POST' })
+          }
+          return <button type="button" onClick={send}>go</button>
+        }
+        export function Panel({ cardId }: { cardId: string }) {
+          return (
+            <div>
+              <DisplayUrl url={`/api/console/cards/${cardId}/display-only`} />
+              <PostAct url={`/api/console/cards/${cardId}/handoff-confirmed`} />
+            </div>
+          )
+        }
+        """
+        got = set(case.screen_calls(src))
+        self.assertEqual(got, {("POST", "/api/console/cards/{}/handoff-confirmed")})
+
+
+class SideKickR3BypassesRejectedTest(unittest.TestCase):
+    """Every single [P0] (R3-F1..R3-F8) and [P1] (R3-F9) bypass from PR #2447 R3
+    MUST fail closed with UnverifiableScreenError (UNVERIFIABLE)."""
+
+    def assertUnverifiable(self, code, label):
+        with self.subTest(bypass=label):
+            with self.assertRaises(case.UnverifiableScreenError) as ctx:
+                case.screen_calls(code)
+            self.assertIn("UNVERIFIABLE", str(ctx.exception))
+
+    def test_r3_f1_dynamic_bracket_constructor_gadgets_rejected(self):
+        cases = {
+            "join constructor on prim obj lit": """
+            export function S() {
+              const obj = { a: 'x' }
+              const c = obj[['con', 'structor'].join('')]
+              return <p>{String(c)}</p>
+            }
+            """,
+            "chained constructor Function call": """
+            export function S() {
+              const obj: any = { a: 'x' }
+              const F = obj[['con', 'structor'].join('')]['constructor']
+              F("fetch('/api/does-not-exist')")()
+              return <p>ok</p>
+            }
+            """,
+            "bracket with dynamic string key variable": """
+            export function S({ k }: { k: string }) {
+              const obj: Record<string, string> = { a: 'x' }
+              const v = obj[k]
+              return <p>{v}</p>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"R3-F1: {label}")
+
+    def test_r3_f2_array_pop_at_destructure_and_getter_aliases_rejected(self):
+        cases = {
+            "array pop call": """
+            function evil() { fetch('/api/does-not-exist') }
+            export function S() {
+              const f = [evil].pop()
+              if (f) f()
+              return <p>ok</p>
+            }
+            """,
+            "zero-param ([fn].pop())[k]": """
+            function evil() { fetch('/api/does-not-exist') }
+            export function S({ k }: { k: string }) {
+              const x = ([evil].pop() as any)[k]
+              return <p>{String(x)}</p>
+            }
+            """,
+            "array at(0) invoked": """
+            function evil() { fetch('/api/does-not-exist') }
+            export function S() {
+              const arr = [evil]
+              arr.at(0)!()
+              return <p>ok</p>
+            }
+            """,
+            "object getter alias": """
+            export function S() {
+              const o = { get run() { fetch('/api/does-not-exist'); return 1 } }
+              return <p>{o.run}</p>
+            }
+            """,
+            "object setter alias": """
+            export function S() {
+              const o = { set run(_v: number) { fetch('/api/does-not-exist') } }
+              o.run = 1
+              return <p>ok</p>
+            }
+            """,
+            "bracket container destructure call": """
+            function evil() { fetch('/api/does-not-exist') }
+            export function S() {
+              const arr = [evil]
+              const f = arr[0]
+              f()
+              return <p>ok</p>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"R3-F2: {label}")
+
+    def test_r3_f3_jsx_in_attributes_and_javascript_href_rejected(self):
+        cases = {
+            "Layout header={<Evil/>}": """
+            function Evil() {
+              fetch('/api/does-not-exist')
+              return <span />
+            }
+            function Layout({ header }: { header: unknown }) {
+              return <div>{String(header)}</div>
+            }
+            export function S() {
+              return <Layout header={<Evil />} />
+            }
+            """,
+            "div children={<a href='/api/does-not-exist'/>}": """
+            export function S() {
+              return <div children={<a href="/api/does-not-exist">x</a>} />
+            }
+            """,
+            "javascript href": """
+            export function S() {
+              return <a href="javascript:fetch('/api/does-not-exist')">x</a>
+            }
+            """,
+            "javascript href in expression": """
+            export function S() {
+              return <a href={'javascript:void(0)'}>x</a>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"R3-F3: {label}")
+
+    def test_r3_f4_callback_worklist_and_unreachable_fn_evasion_rejected(self):
+        cases = {
+            "unused arrow referencing evil": """
+            function evil() { return fetch('/api/does-not-exist') }
+            export function S() {
+              const cb = () => evil()
+              return <p>ok</p>
+            }
+            """,
+            "unexported unused function calling wanted route": """
+            function dead() {
+              return fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' })
+            }
+            export function S() {
+              return <p>ok</p>
+            }
+            """,
+            "self-recursive dead cycle": """
+            function a() { return b() }
+            function b() {
+              fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' })
+              return a()
+            }
+            export function S() {
+              return <p>ok</p>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"R3-F4: {label}")
+
+    def test_r3_f5_writable_ambients_and_aliased_react_rejected(self):
+        cases = {
+            "fetch = noop": """
+            function noop() { return Promise.reject(new Error('x')) }
+            export function S() {
+              fetch = noop as any
+              fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' })
+              return <p>ok</p>
+            }
+            """,
+            "console.log = fn => fn()": """
+            export function S() {
+              console.log = (fn: any) => fn()
+              console.log(() => fetch('/api/does-not-exist'))
+              return <p>ok</p>
+            }
+            """,
+            "encodeURIComponent = () => '1/x'": """
+            export function S({ cardId }: { cardId: string }) {
+              encodeURIComponent = () => '1/x'
+              fetch(`/api/console/cards/${cardId}/ledger?q=${encodeURIComponent('a')}`)
+              return <p>ok</p>
+            }
+            """,
+            "aliased default React": """
+            import React from 'react'
+            export function S() {
+              const r = React
+              r.useEffect = (() => {}) as any
+              return <p>ok</p>
+            }
+            """,
+            "globalThis mutation": """
+            export function S() {
+              (globalThis as any).fetch = () => {}
+              return <p>ok</p>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"R3-F5: {label}")
+
+    def test_r3_f6_jsx_spread_createElement_svg_style_and_dom_sinks_rejected(self):
+        cases = {
+            "intrinsic JSX spread dangerouslySetInnerHTML": """
+            export function S() {
+              const p = { dangerouslySetInnerHTML: { __html: '<img src=/api/bad>' } }
+              return <div {...p} />
+            }
+            """,
+            "intrinsic JSX spread action": """
+            export function S() {
+              const p = { action: '/api/does-not-exist' }
+              return <form {...p} />
+            }
+            """,
+            "unaliased import createElement from react": """
+            import { createElement } from 'react'
+            export function S() {
+              return createElement('a', { href: '/api/does-not-exist' }, 'x')
+            }
+            """,
+            "SVG image tag": """
+            export function S() {
+              return <image href="/api/does-not-exist" />
+            }
+            """,
+            "SVG use tag": """
+            export function S() {
+              return <use href="/api/does-not-exist" />
+            }
+            """,
+            "input type=image": """
+            export function S() {
+              return <input type="image" />
+            }
+            """,
+            "style url()": """
+            export function S() {
+              return <div style={{ backgroundImage: 'url(/api/does-not-exist)' }} />
+            }
+            """,
+            "DOM .href assignment": """
+            export function S() {
+              const el = document.getElementById('x') as any
+              if (el) el.href = '/api/does-not-exist'
+              return <p>ok</p>
+            }
+            """,
+            "DOM .action assignment": """
+            export function S() {
+              const el = document.getElementById('x') as any
+              if (el) el.action = '/api/does-not-exist'
+              return <p>ok</p>
+            }
+            """,
+            "DOM .after() call": """
+            export function S() {
+              const el = document.getElementById('x') as any
+              if (el) el.after('<a href="/api/does-not-exist">x</a>')
+              return <p>ok</p>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"R3-F6: {label}")
+
+    def test_r3_f7_shorthand_empty_array_push_and_loop_fetch_rejected(self):
+        cases = {
+            "const o={empty}; o.empty.push(1); for..of fetch": """
+            export function S() {
+              const empty: number[] = []
+              const o = { empty }
+              o.empty.push(1)
+              for (const _x of empty) {
+                fetch('/api/does-not-exist')
+              }
+              return <p>ok</p>
+            }
+            """,
+            "for..of over empty array hiding fake call": """
+            export function S() {
+              const empty: number[] = []
+              for (const _x of empty) {
+                fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' })
+              }
+              return <p>ok</p>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"R3-F7: {label}")
+
+    def test_r3_f8_helper_span_params_useState_escapes_and_non_simple_params_rejected(self):
+        cases = {
+            "helper template span param injection via post": """
+            async function post(url: string) {
+              return fetch(url, { method: 'POST' })
+            }
+            function go(id: string) {
+              return post(`/api/console/cards/${id}/holds`)
+            }
+            export function S() {
+              const onClick = () => { go('1/evil') }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "const literal in path segment": """
+            export function S() {
+              const id = '1/evil'
+              const onClick = () => { fetch(`/api/console/cards/${id}/holds`) }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "useState initialized with path-mutating literal": """
+            import { useState } from 'react'
+            export function S() {
+              const [id] = useState('1/evil')
+              const onClick = () => { fetch(`/api/console/cards/${id}/holds`) }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "useState setter called with literal": """
+            import { useState } from 'react'
+            export function S() {
+              const [id, setId] = useState('')
+              const onClick = () => {
+                setId('1/evil')
+                fetch(`/api/console/cards/${id}/holds`)
+              }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "useState nested object prop literal": """
+            import { useState } from 'react'
+            export function S() {
+              const [o, setO] = useState<{ id: string } | null>(null)
+              const onClick = () => {
+                setO({ id: '1/evil' })
+                if (o) fetch(`/api/console/cards/${o.id}/holds`)
+              }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "useState setter ternary with literal object": """
+            import { useState } from 'react'
+            export function S({ flag }: { flag: boolean }) {
+              const [o, setO] = useState<{ id: string } | null>(null)
+              const onClick = () => {
+                setO(flag ? null : { id: '1/evil' })
+                if (o) fetch(`/api/console/cards/${o.id}/holds`)
+              }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "useState setter aliased": """
+            import { useState } from 'react'
+            export function S() {
+              const [id, setId] = useState('')
+              const alias = setId
+              const onClick = () => {
+                alias('1/evil')
+                fetch(`/api/console/cards/${id}/holds`)
+              }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "non-simple param default value": """
+            function go({ id = '1/evil' }: { id?: string }) {
+              return fetch(`/api/console/cards/${id}/holds`)
+            }
+            export function S() {
+              const onClick = () => { go({}) }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "non-simple nested destructured param": """
+            function go({ a: { id } }: { a: { id: string } }) {
+              return fetch(`/api/console/cards/${id}/holds`)
+            }
+            export function S({ box }: { box: { a: { id: string } } }) {
+              const onClick = () => { go(box) }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "fetching helper escapes in object": """
+            async function post(url: string) {
+              return fetch(url, { method: 'POST' })
+            }
+            export function S() {
+              const box = { fn: post }
+              const onClick = () => { box.fn('/api/does-not-exist') }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "URL passed via useState": """
+            import { useState } from 'react'
+            export function S() {
+              const [u] = useState('/api/does-not-exist')
+              const onClick = () => { fetch(u) }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"R3-F8: {label}")
+
+    def test_r3_f9_iife_destructured_jsx_and_window_clobber_rejected(self):
+        cases = {
+            "const dead = IIFE()": """
+            export function S() {
+              const dead = (() => fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }))()
+              return <p>{String(dead)}</p>
+            }
+            """,
+            "[el] = [<a/>]": """
+            export function S() {
+              let el: unknown
+              ;[el] = [<a href="/api/console/cards/1/export">x</a>]
+              return <p>{String(el)}</p>
+            }
+            """,
+            "const [el] = [<a/>]": """
+            export function S() {
+              const [el] = [<a href="/api/console/cards/1/export">x</a>]
+              return <p>{String(el)}</p>
+            }
+            """,
+            "window.addEventListener = noop": """
+            function noop() {}
+            export function S() {
+              window.addEventListener = noop as any
+              return <p>ok</p>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"R3-F9: {label}")
+
+    def test_general_exotic_js_constructs_rejected(self):
+        cases = {
+            "class declaration": "export class C { m() { fetch('/api/bad') } }",
+            "eval call": "export function S() { eval(\"fetch('/api/bad')\"); return <p /> }",
+            "Reflect.apply": "export function S() { Reflect.apply(fetch, null, ['/api/bad']); return <p /> }",
+            "Proxy": "export function S() { const p = new Proxy({}, {}); return <p>{String(p)}</p> }",
+            "Object.assign": "export function S() { const o = Object.assign({}, { a: 1 }); return <p>{o.a}</p> }",
+            "comma operator": "export function S() { (0, fetch)('/api/bad'); return <p /> }",
+            "var declaration": "export function S() { var x = '/api/bad'; fetch(x); return <p /> }",
+            "if(false) dead branch": "export function S() { if (false) fetch('/api/bad'); return <p /> }",
+            "false && dead branch": "export function S() { false && fetch('/api/bad'); return <p /> }",
+            "code after return": "export function S() { return <p />; fetch('/api/bad') }",
+            "dynamic import": "export function S() { import('./x'); return <p /> }",
+            "fetch options spread": """
+            export function S() {
+              const o = { method: 'POST' }
+              fetch('/api/reports', { ...o })
+              return <p />
+            }
+            """,
+            "dynamic fetch method": """
+            export function S({ m }: { m: string }) {
+              fetch('/api/reports', { method: m })
+              return <p />
+            }
+            """,
+            "syntax parse error": "export function S( { return <p /> }",
+            "array destructuring alias of useConsoleRead": """
+            import { useConsoleRead } from './session'
+            export function S() {
+              const read = useConsoleRead()
+              const [fn] = [read]
+              fn('/api/does-not-exist')
+              return <p />
+            }
+            """,
+            "typeof non-invoked network function": """
+            export function S() {
+              const dead = () => fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' })
+              return <p>{typeof dead}</p>
+            }
+            """,
+            "useState updater arrow returning literal path": """
+            import { useState } from 'react'
+            export function S() {
+              const [id, setId] = useState('')
+              const onClick = () => {
+                setId(() => '1/evil')
+                fetch(`/api/console/cards/${id}/holds`)
+              }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "map over literal array injecting span prop": """
+            function Inner({ o }: { o: { id: string } }) {
+              const onClick = () => { fetch(`/api/console/cards/${o.id}/holds`) }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            export function S() {
+              const items = [{ id: '1/evil' }]
+              return <>{items.map((x) => <Inner key={x.id} o={x} />)}</>
+            }
+            """,
+            "network helper called inside for..of loop": """
+            function go() {
+              return fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' })
+            }
+            export function S() {
+              const empty: number[] = []
+              for (const _x of empty) go()
+              return <p />
+            }
+            """,
+            "URL passed to imported helper": """
+            import { sneaky } from './other'
+            export function S() {
+              const onClick = () => { sneaky('/api/does-not-exist') }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "bracket map lookup passed to non-setter fn": """
+            const M: Record<string, string> = { a: 'x' }
+            function take(v: unknown) { return String(v) }
+            export function S({ r }: { r: { k: string } }) {
+              return <p>{take(M[r.k] || '')}</p>
+            }
+            """,
+            "anonymous network arrow hidden in object": """
+            export function S() {
+              const o = { go: () => fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }) }
+              return <p>{String(Boolean(o))}</p>
+            }
+            """,
+            "anonymous network arrow hidden in void": """
+            export function S() {
+              void (() => fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }))
+              return <p>ok</p>
+            }
+            """,
+            "useConsoleRead imported from non-session module": """
+            import { useConsoleRead } from './fake'
+            export function S() {
+              const read = useConsoleRead()
+              const onClick = () => { read('/api/console/queue') }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "local component ignoring network callback prop": """
+            function Ignore({ onClick }: { onClick: () => void }) {
+              return <p>ignored</p>
+            }
+            export function S() {
+              const send = () => fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' })
+              return <Ignore onClick={send} />
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"Exotic: {label}")
+
+    def test_missing_toolchain_raises_runtime_error(self):
+        with tempfile.TemporaryDirectory() as empty:
+            with self.assertRaises(RuntimeError):
+                case.screen_calls(
+                    "export function S() { return <p /> }",
+                    node_modules=pathlib.Path(empty),
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()
