@@ -34,14 +34,20 @@ T1 = "00000000-0000-4000-8000-0000000008e1"
 T2 = "00000000-0000-4000-8000-0000000008e2"
 T3 = "00000000-0000-4000-8000-0000000008e3"
 T4 = "00000000-0000-4000-8000-0000000008e4"
+T5 = "00000000-0000-4000-8000-0000000008e5"
+T6 = "00000000-0000-4000-8000-0000000008e6"
 ONCALL_T1 = "warden-kofi"
 ONCALL_T2 = "warden-naomi"
 ONCALL_T3 = "warden-amara"
 ONCALL_T4 = "warden-tariq"
+ONCALL_T5 = "warden-sana"
+BACKUP_T5 = "warden-devon"
 EP_T1 = "+12015550171"
 EP_T2 = "+12015550172"
 EP_T3 = "+12015550173"
 EP_T4 = "+12015550174"
+EP_T5 = "+12015550175"
+EP_T5_BACKUP = "+12015550176"
 RELEASE_REF = "synthetic-campus-ontology/v0"
 BUSINESS_HOURS = lambda _now: "business_hours"  # noqa: E731
 AFTER_HOURS = lambda _now: "after_hours"  # noqa: E731
@@ -73,6 +79,7 @@ class HarmRiskPagingPgTest(unittest.TestCase):
                 (T2, "harm-risk-beta", "Harm Risk Beta College", ONCALL_T2, EP_T2),
                 (T3, "harm-risk-gamma", "Harm Risk Gamma College", ONCALL_T3, EP_T3),
                 (T4, "harm-risk-delta", "Harm Risk Delta College", ONCALL_T4, EP_T4),
+                (T5, "harm-risk-epsilon", "Harm Risk Epsilon College", ONCALL_T5, EP_T5),
             ):
                 cur.execute(
                     "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
@@ -91,6 +98,20 @@ class HarmRiskPagingPgTest(unittest.TestCase):
                     "%s, 'ops-lead') ON CONFLICT DO NOTHING",
                     (tid, seat, ep),
                 )
+            # Backup slot on T5 for R2-F1 overdue escalation witness
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T5,))
+            cur.execute(
+                "INSERT INTO spine.oncall_roster (tenant_id, revision, slot, "
+                "seat_ref, endpoint, set_by) VALUES (%s, 1, 'backup', %s, "
+                "%s, 'ops-lead') ON CONFLICT DO NOTHING",
+                (T5, BACKUP_T5, EP_T5_BACKUP),
+            )
+            # T6 has intentionally NO oncall_contacts and NO oncall_roster (R2-P2-2)
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s, %s, %s, true) ON CONFLICT DO NOTHING",
+                (T6, "harm-risk-zeta", "Harm Risk Zeta College"),
+            )
 
     @classmethod
     def tearDownClass(cls):
@@ -885,6 +906,157 @@ class HarmRiskPagingPgTest(unittest.TestCase):
         )
         self.assertEqual(r_step["harm_risk_pages"], 0, r_step)
         self.assertEqual(r_step["harm_risk_suppressed"], 1, r_step)
+
+    # ── 10. Round 2 R2-F1: window_at=None seals & escalates overdue harm-risk
+    def test_10_r2_f1_window_at_none_escalates_overdue_harm_risk_page_to_backup(self):
+        self._reset_global_signals()
+        self.addCleanup(self._reset_global_signals)
+
+        health = DbProviderHealth(
+            lambda: psycopg.connect(db_util.DSN, autocommit=True),
+            provider="anthropic",
+        )
+        for _ in range(4):
+            health.record(ok=False, latency_ms=25000)
+
+        app5 = self._app_conn(T5)
+        wire = _FakeSmsWire()
+        t1 = self._db_now()
+
+        rep1 = worker.beat(app5, tenant_id=T5, adapter=wire, window_at=None, now=t1)
+        self.assertEqual(rep1["errors"], {}, rep1)
+        self.assertEqual(rep1["page"].get("harm_risk_pages"), 1, rep1["page"])
+        self.assertEqual(wire.sent[0][0], EP_T5)
+
+        with app5.cursor() as cur:
+            cur.execute(
+                "SELECT page_id FROM spine.pages "
+                "WHERE tenant_id = %s AND subject_kind = %s AND acked_at IS NULL",
+                (T5, hrp.MODEL_SUBJECT_KIND),
+            )
+            page_id = str(cur.fetchone()[0])
+
+        # Move ack_deadline past now() so the unacknowledged page is overdue
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T5,))
+            cur.execute(
+                "UPDATE spine.pages SET ack_deadline = now() - interval '1 minute' "
+                "WHERE tenant_id = %s AND page_id = %s",
+                (T5, page_id),
+            )
+
+        # Beat 2 with window_at=None seals stale_sealed_at, stages
+        # page.stale_escalated, and page_delivery escalates & delivers to backup!
+        rep2 = worker.beat(
+            app5, tenant_id=T5, adapter=wire, window_at=None, now=t1 + timedelta(minutes=1)
+        )
+        self.assertEqual(rep2["errors"], {}, rep2)
+        self.assertEqual(rep2["page"].get("stale_pages"), 1, rep2["page"])
+        self.assertEqual(rep2["page_delivery"].get("escalated"), 1, rep2["page_delivery"])
+        self.assertTrue(
+            any(ep == EP_T5_BACKUP for ep, _body, _ref in wire.sent),
+            wire.sent,
+        )
+        with app5.cursor() as cur:
+            cur.execute(
+                "SELECT stale_sealed_at IS NOT NULL FROM spine.pages "
+                "WHERE tenant_id = %s AND page_id = %s",
+                (T5, page_id),
+            )
+            self.assertTrue(cur.fetchone()[0])
+            cur.execute(
+                "SELECT phase FROM spine.page_deliveries "
+                "WHERE tenant_id = %s AND page_id = %s",
+                (T5, page_id),
+            )
+            self.assertEqual(cur.fetchone()[0], "backup")
+
+    # ── 11. Round 2 R2-F2 & R2-F3: phone-smuggling tokens & infinity freeze ──
+    def test_11_r2_f2_phone_smuggling_tokens_and_r2_f3_infinity_freeze_fail_closed(self):
+        self._reset_global_signals()
+        self.addCleanup(self._reset_global_signals)
+
+        app5 = self._app_conn(T5)
+        now = self._db_now()
+
+        # R2-F2: phone-smuggling dated tokens in provider_health MUST be rejected
+        # per-row without silencing legitimate sibling provider 'fireworks-20261207'.
+        with self.admin.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.provider_health (provider, opened_at, outcomes) VALUES "
+                "('fireworks-20261207', %s, '[[false,25000]]'::jsonb), "
+                "('tel-99-20261207', %s, '[[false,25000]]'::jsonb), "
+                "('u201555-20261207', %s, '[[false,25000]]'::jsonb), "
+                "('p91-20261207', %s, '[[false,25000]]'::jsonb)",
+                (now, now, now, now),
+            )
+
+        # R2-F3: lawful INSERT into spine.tenant_send_freeze with updated_at = 'infinity'
+        # MUST NOT crash with psycopg.DataError; it normalizes to since=None and
+        # fails CLOSED, paging the active campus freeze!
+        with self.admin.transaction(), self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T5,))
+            cur.execute(
+                "SELECT set_config('app.freeze_actor', 'ops-lead', true), "
+                "set_config('app.freeze_reason', 'fictional infinity freeze witness', true)"
+            )
+            cur.execute(
+                "INSERT INTO spine.tenant_send_freeze "
+                "(tenant_id, frozen, thrown_by, reason, updated_at) "
+                "VALUES (%s, true, 'ops-lead', 'fictional infinity freeze witness', 'infinity'::timestamptz)",
+                (T5,),
+            )
+        self.addCleanup(
+            lambda: set_freeze(
+                self.admin,
+                actor_ref="ops-lead",
+                reason="lift fictional infinity freeze witness",
+                frozen=False,
+                tenant_id=T5,
+            )
+        )
+
+        res = hrp.sweep_harm_risk_pages(app5, tenant_id=T5, now=now)
+        self.assertIn(hrp.BREAKER_OPEN, res["detector_errors"], res)
+        self.assertNotIn(hrp.NOTIFY_SEND_FREEZE, res["detector_errors"], res)
+        self.assertEqual(res["harm_risk_pages"], 2, res)
+
+        with app5.cursor() as cur:
+            cur.execute(
+                "SELECT signal_kind, dedup_key FROM spine.harm_risk_episodes "
+                "WHERE tenant_id = %s AND resolved_at IS NULL",
+                (T5,),
+            )
+            open_eps = set(cur.fetchall())
+        self.assertIn((hrp.BREAKER_OPEN, "provider:fireworks-20261207"), open_eps)
+        self.assertIn((hrp.NOTIFY_SEND_FREEZE, "freeze:campus"), open_eps)
+        for bad in ("provider:tel-99-20261207", "provider:u201555-20261207", "provider:p91-20261207"):
+            self.assertNotIn((hrp.BREAKER_OPEN, bad), open_eps)
+
+    # ── 12. Round 2 R2-P2-2: window_at=None + missing oncall_contacts ────────
+    def test_12_r2_p2_2_window_at_none_and_missing_contact_surfaces_unconfigured(self):
+        self._reset_global_signals()
+        self.addCleanup(self._reset_global_signals)
+
+        health = DbProviderHealth(
+            lambda: psycopg.connect(db_util.DSN, autocommit=True),
+            provider="anthropic",
+        )
+        for _ in range(4):
+            health.record(ok=False, latency_ms=25000)
+
+        app6 = self._app_conn(T6)
+        rep = worker.beat(app6, tenant_id=T6, window_at=None, now=self._db_now())
+        self.assertEqual(rep["errors"], {}, rep)
+        self.assertEqual(
+            rep["page"].get("unconfigured"),
+            "calendar_window (the page fires after hours)",
+            rep["page"],
+        )
+        self.assertEqual(rep["page"].get("harm_risk_unpaged"), 1, rep["page"])
+        self.assertEqual(
+            rep["page"].get("harm_risk_unconfigured"), "oncall_contact", rep["page"]
+        )
 
 
 if __name__ == "__main__":

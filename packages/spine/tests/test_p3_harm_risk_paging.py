@@ -148,6 +148,17 @@ class _FakeCursor:
             self._rows = [(rows[0][0],)] if rows else []
             return
 
+        if "FROM spine.oncall_roster" in sql_norm and "slot = 'backup'" in sql_norm:
+            tid = str(params[0]).lower()
+            all_rows = self.db.oncall_roster.get(tid, [])
+            if not all_rows:
+                self._rows = []
+                return
+            max_rev = max(r[0] for r in all_rows)
+            backups = [r for r in all_rows if r[0] == max_rev and r[1] == "backup"]
+            self._rows = [(1,)] if backups else []
+            return
+
         if "FROM spine.provider_health" in sql_norm:
             rows = sorted(self.db.provider_health, key=lambda r: r[0])
             if "opened_at IS NOT NULL AS is_open" in sql_norm:
@@ -193,13 +204,29 @@ class _FakeCursor:
 
         if "FROM spine.send_policy WHERE policy_key = 'global_send_freeze'" in sql_norm:
             entry = self.db.send_policy.get("global_send_freeze")
-            self._rows = [entry] if entry is not None else []
+            if entry is None:
+                self._rows = []
+            else:
+                g_val, g_since = entry
+                if g_since in ("infinity", "-infinity", "bc"):
+                    if "pg_catalog.isfinite(updated_at)" not in sql_norm:
+                        raise psycopg.DataError("non-finite updated_at in send_policy")
+                    g_since = None
+                self._rows = [(g_val, g_since)]
             return
 
         if "FROM spine.tenant_send_freeze" in sql_norm:
             tid = str(params[0]).lower()
             entry = self.db.tenant_freeze.get(tid)
-            self._rows = [entry] if entry is not None else []
+            if entry is None:
+                self._rows = []
+            else:
+                c_frozen, c_since = entry
+                if c_since in ("infinity", "-infinity", "bc"):
+                    if "pg_catalog.isfinite(updated_at)" not in sql_norm:
+                        raise psycopg.DataError("non-finite updated_at in tenant_send_freeze")
+                    c_since = None
+                self._rows = [(c_frozen, c_since)]
             return
 
         if "FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'" in sql_norm:
@@ -414,8 +441,39 @@ class _FakeCursor:
             self._rows = [("shield-officer",)]
             return
 
-        if ("FROM spine.pages WHERE tenant_id = %s AND acked_at IS NULL" in sql_norm
-                or "FROM spine.restore_reach_tasks" in sql_norm
+        if "FROM spine.pages WHERE tenant_id = %s AND acked_at IS NULL" in sql_norm:
+            tid = str(params[0]).lower()
+            kinds_filter = set(params[1]) if len(params) > 1 else None
+            self._rows = [
+                (
+                    p["page_id"],
+                    p["subject_kind"],
+                    p["subject_id"],
+                    p["card_id"],
+                    p["ack_deadline"],
+                )
+                for p in self.db.pages
+                if p["tenant_id"] == tid
+                and p["acked_at"] is None
+                and p["stale_sealed_at"] is None
+                and p["ack_deadline"] < NOW
+                and (kinds_filter is None or p["subject_kind"] in kinds_filter)
+            ]
+            return
+
+        if sql_norm.startswith("UPDATE spine.pages SET stale_sealed_at = now()"):
+            tid, pid = str(params[0]).lower(), str(params[1])
+            for p in self.db.pages:
+                if (p["tenant_id"] == tid
+                        and p["page_id"] == pid
+                        and p["stale_sealed_at"] is None):
+                    p["stale_sealed_at"] = NOW
+                    self._rows = [(pid,)]
+                    return
+            self._rows = []
+            return
+
+        if ("FROM spine.restore_reach_tasks" in sql_norm
                 or "FROM spine.escalation_tasks" in sql_norm
                 or "FROM spine.appeal_clocks" in sql_norm
                 or "FROM spine.staging_quarantine" in sql_norm
@@ -1415,6 +1473,189 @@ class HarmRiskPagingEngineTest(unittest.TestCase):
         r_storm = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=t_step_back, policy=policy)
         self.assertEqual(r_storm["harm_risk_pages"], 0, r_storm)
         self.assertEqual(r_storm["harm_risk_suppressed"], 1, r_storm)
+
+    def test_r2_f1_window_at_none_seals_overdue_harm_risk_pages_for_escalation(self):
+        # R2-F1: when window_at is None, overdue harm_risk_model / harm_risk_notify
+        # pages MUST still get stale_sealed_at stamped and page.stale_escalated
+        # staged so page_delivery can escalate to backup / manual_required, while
+        # quiet beats preserve the exact legacy unconfigured dict.
+        beat_db = _InMemoryHarmRiskDB(session_tenant=T1)
+        beat_db.oncall_roster[T1].append((1, "backup", "warden-backup", "+12015550179"))
+        overdue_page_id = str(uuid.uuid4())
+        overdue_ep_id = str(uuid.uuid4())
+        beat_db.pages.append({
+            "page_id": overdue_page_id,
+            "tenant_id": T1,
+            "subject_kind": hrp.MODEL_SUBJECT_KIND,
+            "subject_id": overdue_ep_id,
+            "card_id": None,
+            "contact_ref": ONCALL_CONTACT[0],
+            "channel": ONCALL_CONTACT[1],
+            "ack_deadline": NOW - timedelta(minutes=5),
+            "acked_at": None,
+            "stale_sealed_at": None,
+        })
+        # Non-harm-risk overdue page stays untouched on the window_at=None path
+        other_page_id = str(uuid.uuid4())
+        beat_db.pages.append({
+            "page_id": other_page_id,
+            "tenant_id": T1,
+            "subject_kind": "escalation_task",
+            "subject_id": str(uuid.uuid4()),
+            "card_id": str(uuid.uuid4()),
+            "contact_ref": ONCALL_CONTACT[0],
+            "channel": ONCALL_CONTACT[1],
+            "ack_deadline": NOW - timedelta(minutes=5),
+            "acked_at": None,
+            "stale_sealed_at": None,
+        })
+
+        with patch.multiple(
+            worker,
+            _handoff=DEFAULT,
+            _expire=DEFAULT,
+            _sweep=DEFAULT,
+            _seal=DEFAULT,
+            _route_ratified=DEFAULT,
+            _draft_work_orders=DEFAULT,
+            sweep_stale=DEFAULT,
+            _appeal_clock=DEFAULT,
+            _record_request_clock=DEFAULT,
+            _mark_beat=DEFAULT,
+            _member_code=DEFAULT,
+        ), patch.object(page_delivery, "beat", return_value={}):
+            rep = worker.beat(beat_db, tenant_id=T1, window_at=None, now=NOW)
+
+        self.assertEqual(rep["errors"], {}, rep)
+        self.assertEqual(
+            rep["page"].get("unconfigured"),
+            "calendar_window (the page fires after hours)",
+            rep["page"],
+        )
+        self.assertEqual(rep["page"].get("stale_pages"), 1, rep["page"])
+        self.assertIsNotNone(beat_db.pages[0]["stale_sealed_at"])
+        self.assertIsNone(beat_db.pages[1]["stale_sealed_at"])
+        stale_seals = [
+            e for e in beat_db.event_staging if e["literal"] == "page.stale_escalated"
+        ]
+        self.assertEqual(len(stale_seals), 1)
+        self.assertEqual(stale_seals[0]["payload"]["page_id"], overdue_page_id)
+        self.assertEqual(stale_seals[0]["payload"]["cascade"], "backup")
+        self.assertEqual(stale_seals[0]["payload"]["scope"], "system")
+
+    def test_r2_f2_hardened_dated_token_dedup_key_and_metric_key_pii_firewall(self):
+        # R2-F2 (a): phone-smuggling dated tokens MUST be rejected!
+        for bad_provider in (
+            "tel-99-20261207",
+            "u201555-20261207",
+            "p91-20261207",
+            "p21-20190512",
+            "p-19000101",
+            "tel-20261207",
+            "sms-20261207",
+            "phone-20261207",
+            "a1b2c3-20261207",
+        ):
+            with self.subTest(bad_provider=bad_provider), self.assertRaises(ValueError):
+                hrp.sanitize_harm_risk_metrics({"provider": bad_provider})
+
+        # Legitimate dated provider tokens (year 2000..2099, <=2 non-adjacent prefix digits)
+        for ok_provider in ("fireworks-20261207", "claude-3-sonnet-20261207", "gpt-4o-20261207"):
+            with self.subTest(ok_provider=ok_provider):
+                clean = hrp.sanitize_harm_risk_metrics({"provider": ok_provider})
+                self.assertEqual(clean["provider"], ok_provider)
+
+        # R2-F2 (b): HarmRiskSignal.dedup_key rejects dialling URIs & phone-digit runs
+        digits_fictional = "201" + "555" + "0171"
+        for bad_key in (
+            "tel:" + digits_fictional,
+            "provider:tel:123",
+            "provider:x_tel:123",
+            "sms:123",
+            "provider:u201555-20261207",
+            "provider:p91-20261207",
+            "provider:a1b2c3d4e5f6g7",
+        ):
+            with self.subTest(bad_dedup_key=bad_key), self.assertRaises(ValueError):
+                hrp.HarmRiskSignal(
+                    signal_class="model",
+                    signal_kind=hrp.BREAKER_OPEN,
+                    dedup_key=bad_key,
+                    metrics={"provider": "anthropic"},
+                )
+
+        # R2-F2 (c): metric dictionary keys carrying >=7 digits / phone runs are refused
+        for bad_metric_key in ("metric_" + digits_fictional, "k_1234567", "a1b2c3d4e5f6g7"):
+            with self.subTest(bad_metric_key=bad_metric_key), self.assertRaises(ValueError):
+                hrp.sanitize_harm_risk_metrics({bad_metric_key: 1})
+
+    def test_r2_f3_non_finite_freeze_updated_at_fails_closed_without_crashing(self):
+        # R2-F3: non-finite updated_at ('infinity') on tenant_send_freeze or
+        # send_policy MUST NOT raise psycopg.DataError; it normalizes to
+        # since=None and fails CLOSED so BOTH freezes page immediately.
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+        db.send_policy["global_send_freeze"] = ({"frozen": True}, "infinity")
+        db.tenant_freeze[T1] = (True, "infinity")
+
+        res = hrp.sweep_harm_risk_pages(db, tenant_id=T1, now=NOW)
+        self.assertEqual(res["detector_errors"], {}, res)
+        self.assertEqual(res["harm_risk_pages"], 2, res)
+        self.assertEqual(
+            {e["dedup_key"] for e in db.episodes},
+            {"freeze:global", "freeze:campus"},
+        )
+
+    def test_r2_p2_1_paging_harm_risk_arm_redacts_raw_exception_text(self):
+        # R2-P2-1: on the primary configured path (window_at set + contact
+        # present), an exception raised by sweep_harm_risk_pages MUST NOT leak
+        # raw DB DETAIL/PII strings into PageLanePartial.
+        db = _InMemoryHarmRiskDB(session_tenant=T1)
+        with patch.object(
+            hrp,
+            "sweep_harm_risk_pages",
+            side_effect=RuntimeError("DETAIL: student@example.edu +12015550171"),
+        ):
+            with self.assertRaises(paging.PageLanePartial) as caught:
+                paging.sweep_pages(db, tenant_id=T1, window_at=BUSINESS_HOURS, now=NOW)
+        self.assertNotIn("student@example.edu", str(caught.exception))
+        self.assertNotIn("555", str(caught.exception))
+        self.assertIn("RuntimeError", str(caught.exception))
+
+    def test_r2_p2_2_window_at_none_and_missing_contact_surfaces_harm_risk_unconfigured(self):
+        # R2-P2-2: when BOTH window_at is None AND oncall_contacts is empty,
+        # report MUST surface harm_risk_unconfigured='oncall_contact' alongside
+        # harm_risk_unpaged so operators see why the harm-risk page could not fire.
+        beat_db = _InMemoryHarmRiskDB(session_tenant=T1)
+        beat_db.oncall_contacts.clear()
+        beat_db.provider_health = [
+            ("anthropic", NOW - timedelta(seconds=15), [[False, 25000]] * 4)
+        ]
+        with patch.multiple(
+            worker,
+            _handoff=DEFAULT,
+            _expire=DEFAULT,
+            _sweep=DEFAULT,
+            _seal=DEFAULT,
+            _route_ratified=DEFAULT,
+            _draft_work_orders=DEFAULT,
+            sweep_stale=DEFAULT,
+            _appeal_clock=DEFAULT,
+            _record_request_clock=DEFAULT,
+            _mark_beat=DEFAULT,
+            _member_code=DEFAULT,
+        ), patch.object(page_delivery, "beat", return_value={}):
+            rep = worker.beat(beat_db, tenant_id=T1, window_at=None, now=NOW)
+
+        self.assertEqual(rep["errors"], {}, rep)
+        self.assertEqual(
+            rep["page"]["unconfigured"],
+            "calendar_window (the page fires after hours)",
+            rep["page"],
+        )
+        self.assertEqual(rep["page"].get("harm_risk_unpaged"), 1, rep["page"])
+        self.assertEqual(
+            rep["page"].get("harm_risk_unconfigured"), "oncall_contact", rep["page"]
+        )
 
 
 if __name__ == "__main__":

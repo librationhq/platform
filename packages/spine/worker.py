@@ -1474,11 +1474,15 @@ def _page_lane(conn, *, tenant_id: str, window_at, now=None) -> dict:
     """The page organ: `sweep_pages`, whose arms are each guarded (round two
     of #528), with its partial report kept beside the arms' errors. When the
     campus has no `calendar_window` (`window_at is None`) or no
-    `oncall_contacts` row, any-hour harm-risk triggers still evaluate so
-    harm-risk episodes are recorded and paged rather than silently dropped,
+    `oncall_contacts` row, any-hour harm-risk triggers (and overdue harm-risk
+    stale sealing when `window_at is None`) still evaluate so harm-risk
+    episodes are recorded, paged, and escalated rather than silently dropped,
     while the honest `unconfigured` disclosure for skipped arms is preserved."""
-    from packages.spine.paging import PageLanePartial  # ponytail: local; the import block is a hot file
-    from packages.spine.harm_risk_paging import sweep_harm_risk_pages
+    from packages.spine.paging import PageLanePartial, sweep_stale_pages  # ponytail: local; the import block is a hot file
+    from packages.spine.harm_risk_paging import (
+        HARM_RISK_SUBJECT_KINDS,
+        sweep_harm_risk_pages,
+    )
 
     def _run_harm_risk(report: dict, lane_error: str | None) -> str | None:
         moment = now if now is not None else datetime.now(timezone.utc)
@@ -1490,6 +1494,8 @@ def _page_lane(conn, *, tenant_id: str, window_at, now=None) -> dict:
                 report["harm_risk_resolved"] = hr["harm_risk_resolved"]
             if hr["harm_risk_unpaged"]:
                 report["harm_risk_unpaged"] = hr["harm_risk_unpaged"]
+                if hr.get("unconfigured"):
+                    report["harm_risk_unconfigured"] = hr["unconfigured"]
             if hr["harm_risk_suppressed"]:
                 report["harm_risk_suppressed"] = hr["harm_risk_suppressed"]
             if hr["harm_risk_roster_unconfigured"]:
@@ -1508,7 +1514,18 @@ def _page_lane(conn, *, tenant_id: str, window_at, now=None) -> dict:
         report: dict = {
             "unconfigured": "calendar_window (the page fires after hours)"
         }
-        lane_error = _run_harm_risk(report, None)
+        lane_error: str | None = None
+        try:
+            stale_pages = sweep_stale_pages(
+                conn,
+                tenant_id=tenant_id,
+                subject_kinds=tuple(sorted(HARM_RISK_SUBJECT_KINDS)),
+            )
+            if stale_pages:
+                report["stale_pages"] = stale_pages
+        except Exception as exc:  # noqa: BLE001 — isolated stale sealing
+            lane_error = f"stale: {type(exc).__name__}"
+        lane_error = _run_harm_risk(report, lane_error)
         if lane_error is not None:
             raise _Partial(report, lane_error)
         return report

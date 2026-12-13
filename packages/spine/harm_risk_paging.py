@@ -120,7 +120,9 @@ _SAFE_TOKEN_RE = re.compile(r"^[A-Za-z0-9._:+/-]{1,64}$")
 _SAFE_DEDUP_KEY_RE = re.compile(r"^[A-Za-z0-9._:+/-]{1,128}$")
 _SAFE_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
 _PHONE_RUN_RE = re.compile(r"(?:\d[\s()._:/-]*){7,}")
-_DATED_TOKEN_RE = re.compile(r"^([A-Za-z][A-Za-z0-9._:/-]*)[-_]((?:19|20)\d{6})$")
+_DIALLING_SCHEME_RE = re.compile(r"(?:^|[^A-Za-z0-9])(?:tel|sms|mailto|callto):", re.I)
+_DATED_TOKEN_RE = re.compile(r"^([A-Za-z][A-Za-z0-9._:/-]*)[-_](20\d{6})$")
+_BANNED_DATED_PREFIX_SEGMENTS = frozenset({"tel", "sms", "phone", "callto", "mailto"})
 _ISO_STAMP_RE = re.compile(
     r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$"
 )
@@ -199,10 +201,11 @@ class HarmRiskSignal:
                 f"signal_class {self.signal_class!r} disagrees with "
                 f"signal_kind {self.signal_kind!r}"
             )
-        if not isinstance(self.dedup_key, str) or not _SAFE_DEDUP_KEY_RE.fullmatch(
-            self.dedup_key
-        ):
-            raise ValueError(f"unsafe harm-risk dedup_key: {self.dedup_key!r}")
+        _validate_safe_token(
+            self.dedup_key,
+            regex=_SAFE_DEDUP_KEY_RE,
+            label="harm-risk dedup_key",
+        )
         sanitize_harm_risk_metrics(self.metrics)
 
     @property
@@ -245,9 +248,10 @@ def _assert_connection_contract(conn) -> None:
 
 
 def _is_valid_dated_token(val: str) -> bool:
-    """True when `val` is a safe named token suffixed with a real YYYYMMDD
-    calendar date (e.g. `fireworks-20261207`) whose prefix carries no phone
-    digit sequence."""
+    """True when `val` is a safe named token suffixed with a real 2000..2099
+    `YYYYMMDD` calendar date (e.g. `fireworks-20261207`) whose prefix carries
+    no dialling/phone segment, no digit adjacent to the date separator, and
+    at most 2 digits total."""
     m = _DATED_TOKEN_RE.fullmatch(val)
     if m is None:
         return False
@@ -256,7 +260,33 @@ def _is_valid_dated_token(val: str) -> bool:
         datetime.strptime(date_part, "%Y%m%d")
     except ValueError:
         return False
-    return not _PHONE_RUN_RE.search(prefix) and sum(ch.isdigit() for ch in prefix) < 7
+    stripped_prefix = prefix.rstrip("._:/-")
+    if not stripped_prefix or not stripped_prefix[-1].isalpha():
+        return False
+    segments = set(re.split(r"[^a-z0-9]+", prefix.lower()))
+    if segments & _BANNED_DATED_PREFIX_SEGMENTS:
+        return False
+    return not _PHONE_RUN_RE.search(prefix) and sum(ch.isdigit() for ch in prefix) <= 2
+
+
+def _validate_safe_token(
+    val: Any,
+    *,
+    regex: re.Pattern[str],
+    label: str,
+) -> None:
+    """Fail-closed validation for bounded PII-free tokens (dedup keys & metric
+    string tokens): enforces regex, refuses `@`, dialling URIs (`tel:`, `sms:`,
+    `mailto:`, `callto:` even after `_`), `addresses_a_person`, and phone-like
+    digit runs (exempting only strictly validated 2000..2099 dated tokens)."""
+    if not isinstance(val, str) or not regex.fullmatch(val):
+        raise ValueError(f"unsafe {label}: {val!r}")
+    if "@" in val or _DIALLING_SCHEME_RE.search(val) or addresses_a_person(val):
+        raise ValueError(f"person-identifying value refused for {label}")
+    if not _is_valid_dated_token(val) and (
+        _PHONE_RUN_RE.search(val) or sum(ch.isdigit() for ch in val) >= 7
+    ):
+        raise ValueError(f"phone-like digit sequence refused for {label}")
 
 
 def sanitize_harm_risk_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
@@ -278,6 +308,12 @@ def sanitize_harm_risk_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"invalid harm-risk metric key: {key!r}")
         if key in _BANNED_METRIC_KEYS or (set(key.split("_")) & _BANNED_METRIC_KEYS):
             raise ValueError(f"banned PII-bearing metric key: {key!r}")
+        if (addresses_a_person(key)
+                or _PHONE_RUN_RE.search(key)
+                or sum(ch.isdigit() for ch in key) >= 7):
+            raise ValueError(
+                f"phone-like digit sequence refused for metric key: {key!r}"
+            )
         if val is None or isinstance(val, bool) or isinstance(val, int):
             clean[key] = val
         elif isinstance(val, float):
@@ -285,7 +321,7 @@ def sanitize_harm_risk_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(f"non-finite float for metric {key!r}")
             clean[key] = round(val, 6)
         elif isinstance(val, str):
-            if "@" in val or addresses_a_person(val):
+            if "@" in val or _DIALLING_SCHEME_RE.search(val) or addresses_a_person(val):
                 raise ValueError(f"person-identifying value refused for metric {key!r}")
             is_valid_iso = False
             if _ISO_STAMP_RE.fullmatch(val):
@@ -295,17 +331,7 @@ def sanitize_harm_risk_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
                 except ValueError:
                     is_valid_iso = False
             if not is_valid_iso:
-                if not _SAFE_TOKEN_RE.fullmatch(val):
-                    raise ValueError(
-                        f"free-text value refused for metric {key!r}: must be a "
-                        "bounded safe token or ISO-8601 UTC timestamp"
-                    )
-                if not _is_valid_dated_token(val) and (
-                    _PHONE_RUN_RE.search(val) or sum(ch.isdigit() for ch in val) >= 7
-                ):
-                    raise ValueError(
-                        f"phone-like digit sequence refused for metric {key!r}"
-                    )
+                _validate_safe_token(val, regex=_SAFE_TOKEN_RE, label=f"metric {key!r}")
             clean[key] = val
         else:
             raise ValueError(
@@ -700,15 +726,31 @@ def _collect_model_confidence_collapse(
 def _collect_notify_send_freeze(
     conn, *, tenant_id: str, now: datetime, policy: HarmRiskPolicy
 ) -> list[HarmRiskSignal]:
+    # Guard pg_catalog.isfinite(updated_at) + Python-representable bounds in
+    # SQL so a non-finite/BC stamp on send_policy or tenant_send_freeze never
+    # raises psycopg.DataError; it normalizes to NULL (since=None) and fails
+    # CLOSED per evaluate_notify_send_freeze.
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT value, updated_at FROM spine.send_policy "
+            "SELECT value, "
+            "  CASE WHEN updated_at IS NOT NULL "
+            "        AND pg_catalog.isfinite(updated_at) "
+            "        AND updated_at >= '2000-01-01Z' "
+            "        AND updated_at < '2100-01-01Z' "
+            "       THEN updated_at ELSE NULL END AS safe_updated_at "
+            "FROM spine.send_policy "
             "WHERE policy_key = 'global_send_freeze'"
         )
         g_row = cur.fetchone()
         cur.execute(
-            "SELECT frozen, updated_at FROM spine.tenant_send_freeze "
+            "SELECT frozen, "
+            "  CASE WHEN updated_at IS NOT NULL "
+            "        AND pg_catalog.isfinite(updated_at) "
+            "        AND updated_at >= '2000-01-01Z' "
+            "        AND updated_at < '2100-01-01Z' "
+            "       THEN updated_at ELSE NULL END AS safe_updated_at "
+            "FROM spine.tenant_send_freeze "
             "WHERE tenant_id = %s",
             (tenant_id,),
         )
