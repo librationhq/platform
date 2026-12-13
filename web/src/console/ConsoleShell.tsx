@@ -568,7 +568,8 @@ function FreezeSwitch(
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(route)
   const [holding, setHolding] = useState(false)
-  const [refused, setRefused] = useRefusal(route)
+  const [refused, setRefused] = useRefusal(
+    `${route}:${posture.campus_episode || 'none'}`)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const ready = hasVisibleCharacter(reason) && !sending

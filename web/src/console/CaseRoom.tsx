@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Entry } from './Entry'
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
-import { useAct, useConsoleRead, useDraft, useInFlight } from './session'
+import {
+  useAct, useActed, useConsoleRead, useDraft, useInFlight, useRefusal,
+} from './session'
 
 // THE CASE-ROOM — SCREEN 3, the notice/case READ half (DESIGN.md §5.6).
 //
@@ -433,7 +435,7 @@ function SignPanel(
   // this call as it is spelled there.
   const [sending, once] = useInFlight(`/api/console/notices/${n.notice_id}/approve`)
   const [holding, setHolding] = useState(false)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [refused, setRefused] = useRefusal(`/api/console/notices/${n.notice_id}/approve`)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const ready = hasVisibleCharacter(reason) && !sending
@@ -600,7 +602,7 @@ function SignPanel(
             className="reasonin"
             value={reason}
             disabled={sending}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => { setRefused(null); setReason(e.target.value) }}
           />
           <div className="actrow">
             <button
@@ -732,7 +734,7 @@ function RefusePanel(
   // by the address the fetch below posts to, written in place as above
   const [sending, once] = useInFlight(`/api/console/notices/${n.notice_id}/reject`)
   const [holding, setHolding] = useState(false)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [refused, setRefused] = useRefusal(`/api/console/notices/${n.notice_id}/reject`)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const ready = hasVisibleCharacter(reason) && !sending
@@ -810,7 +812,7 @@ function RefusePanel(
             className="reasonin"
             value={reason}
             disabled={sending}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => { setRefused(null); setReason(e.target.value) }}
           />
           <div className="actrow">
             <button
@@ -893,8 +895,7 @@ export function CaseRoom(
   // surface then shows (the named approver, the reason, the time) is the
   // RECORD's, read back from the wire. A component that painted "approved by
   // you" from its own memory would be showing a claim rather than the seal.
-  const [signed, setSigned] = useState(0)
-  const reload = useCallback(() => setSigned((n) => n + 1), [])
+  const [signed, reload] = useActed(`caseroom:${cardId}`)
 
   useEffect(() => {
     let live = true

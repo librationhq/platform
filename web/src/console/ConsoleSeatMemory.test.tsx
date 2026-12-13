@@ -17,10 +17,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import type { CardNotice } from './CaseRoom'
 import { FREEZE_HOLD_MS } from './ConsoleShell'
 import type { DispatchPage, OpenDispatch } from './Dispatch'
 import { HOLD_MS } from './Holds'
 import type { CardHolds } from './Holds'
+import type { Quarantined } from './Quarantine'
 import { router } from '../router'
 
 const DEAN = {
@@ -41,13 +43,21 @@ const SEAM = 'this seat has no witnessed session — an operator must sign in. '
   + 'This refusal does not say whether a session was absent, expired, or '
   + 'forged, deliberately.'
 const CARD = 'eeeeeeee-0000-4000-8000-000000000001'
+const NOTICE = 'aaaaaaaa-0000-4000-8000-000000000001'
+const QID = 'cccccccc-0000-4000-8000-000000000001'
+const QID_2 = 'cccccccc-0000-4000-8000-000000000002'
 const PAGE = 'cccccccc-0000-4000-8000-000000000011'
 const ATTEMPT_URL = `/api/console/cards/${CARD}/contact-attempted`
 const FREEZE_URL = '/api/console/send-posture/freeze'
 const ACK_URL = `/api/console/pages/${PAGE}/acknowledge`
+const APPROVE_URL = `/api/console/notices/${NOTICE}/approve`
+const REJECT_URL = `/api/console/notices/${NOTICE}/reject`
+const READMIT_URL = `/api/console/quarantine/${QID}/readmit`
+const READMIT_URL_2 = `/api/console/quarantine/${QID_2}/readmit`
 
 const EPISODE = {
   open: '77777777-0000-4000-8000-0000000000a0',
+  openAfter: '77777777-0000-4000-8000-0000000000a1',
   frozen: '77777777-0000-4000-8000-0000000000f1',
 }
 
@@ -69,6 +79,11 @@ const OPEN: Posture = {
   at: null,
   last_beat_at: null,
   campus_episode: EPISODE.open,
+}
+
+const OPEN_AFTER: Posture = {
+  ...OPEN,
+  campus_episode: EPISODE.openAfter,
 }
 
 const FROZEN: Posture = {
@@ -119,6 +134,42 @@ function openPage(): DispatchPage {
   }
 }
 
+function notice(state: string = 'draft'): CardNotice {
+  return {
+    notice_id: NOTICE,
+    state,
+    owner_ref: 'ops-lead',
+    urgency: 'urgent',
+    harm_correction: false,
+    expiry: '2026-08-14T20:00:00.000Z',
+    approval: state === 'approved'
+      ? { approver_ref: DEAN.handle, reason: 'confirmed on site', approved_at: '2026-08-14T10:00:00.000Z' }
+      : null,
+    recipient_count: 143,
+    deliveries: [],
+    confession: null,
+    words: {
+      source: 'notice_columns',
+      body: 'Campus notice about Cadwell Commons. Use the Hargrove Hall entrance until this is cleared. If this is an emergency, call 911. — Meridian Ridge College',
+      refusal: null,
+      instruction: 'Use the Hargrove Hall entrance until this is cleared.',
+    },
+  }
+}
+
+function quarantinedRow(id: string = QID): Quarantined {
+  return {
+    quarantine_id: id,
+    reason: 'undrainable intake_overflow row: ValueError',
+    quarantined_at: '2026-08-14T09:00:00.000Z',
+    source: 'spine.intake_overflow',
+    readmittable: true,
+    claimed_channel: 'member_sms',
+    claimed_tier: 'unverified',
+    claimed_lane: 'normal',
+  }
+}
+
 function world(initialHolds: CardHolds) {
   const w = {
     posts: [] as string[],
@@ -127,6 +178,8 @@ function world(initialHolds: CardHolds) {
     holds: initialHolds,
     posture: OPEN,
     dispatch: { pages: [openPage()], assignments: [], follow_ups: [] } as OpenDispatch,
+    notices: [] as CardNotice[],
+    quarantined: [] as Quarantined[],
     ended: false,
     seat: DEAN,
     onPost: null as null | ((url: string) => Promise<Response> | null),
@@ -153,7 +206,7 @@ function world(initialHolds: CardHolds) {
     }
     w.gets.push(url)
     if (url.endsWith('/escalations')) return Promise.resolve(json({ escalations: [] }))
-    if (url.endsWith('/quarantine')) return Promise.resolve(json({ quarantined: [] }))
+    if (url.endsWith('/quarantine')) return Promise.resolve(json({ quarantined: w.quarantined }))
     if (url.endsWith('/dispatch')) return Promise.resolve(json(w.dispatch))
     if (url.endsWith('/queue')) {
       return Promise.resolve(json({
@@ -161,7 +214,7 @@ function world(initialHolds: CardHolds) {
         backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 },
       }))
     }
-    if (url.endsWith('/notices')) return Promise.resolve(json({ card_id: CARD, notices: [] }))
+    if (url.endsWith('/notices')) return Promise.resolve(json({ card_id: CARD, notices: w.notices }))
     if (url.endsWith('/holds')) return Promise.resolve(json(w.holds))
     if (url.endsWith('/late-disposition')) return Promise.resolve(json({ detail: 'no such card' }, 404))
     if (url.includes('/ledger')) {
@@ -250,6 +303,8 @@ describe('PR 2452 Round 2 — D1: monotonic attempt_count draft keying (PROBE-1,
       'attempt #2 words already sealed on the server resurfaced at attempt_count 2').toBe('')
     expect(attemptHold(c).disabled,
       'attempt #2 hold re-armed with already-sealed words').toBe(true)
+    expect(attemptBox(c).closest('.escact')!.querySelector('p.refused[role="status"]'),
+      'stale Failed to fetch refusal leaked onto attempt_count 2').toBeNull()
   }, 30000)
 
   it('PROBE-2: after a lost-answer attempt at engaged, a later overlay_reengage back '
@@ -278,6 +333,8 @@ describe('PR 2452 Round 2 — D1: monotonic attempt_count draft keying (PROBE-1,
       'stale attempt #1 words from prior engaged episode resurfaced on overlay_reengage').toBe('')
     expect(attemptHold(c).disabled,
       'attempt hold armed with stale words from a prior emergency episode').toBe(true)
+    expect(attemptBox(c).closest('.escact')!.querySelector('p.refused[role="status"]'),
+      'stale Failed to fetch refusal from engaged:0 leaked onto engaged:1').toBeNull()
   }, 30000)
 })
 
@@ -431,5 +488,157 @@ describe('PR 2452 Round 2 — D2: cross-route in-flight settlement across SeatMe
     await act(async () => { w.held[0].resolve(json({ ok: true })) })
     await waitFor(() => expect(ackHold(c),
       'Mount #2 dispatch panel stayed stale after page ack settled 200').toBeUndefined())
+  }, 30000)
+
+  it('D2-R2-1 (CaseRoom SignPanel): 409 refusal and 200 OK settling after /console -> '
+     + '/emergency-help -> Back surface on live Mount #2 and refresh notices', async () => {
+    const CONFLICT = 'notice was already approved by another operator'
+    const w = world(texted('engaged', 0))
+    w.notices = [notice('draft')]
+    const c = await openConsole()
+    const signBox = () => c.querySelector(`#why-${NOTICE}`) as HTMLInputElement | null
+    const signHold = () => signBox()!.closest('.theact')!.querySelector('.signhold') as HTMLButtonElement
+    await waitFor(() => expect(signBox()).toBeTruthy())
+
+    // Leg 1: 409 refusal settles after route round-trip -> Mount #2 renders status, clears on edit.
+    fireEvent.change(signBox()!, { target: { value: 'confirmed hallway closure with facilities' } })
+    fireEvent.pointerDown(signHold())
+    await waitFor(() => expect(w.posts).toEqual([APPROVE_URL]), { timeout: HOLD_MS * 3 })
+    await toEmergencyHelpAndBack(c)
+    await waitFor(() => expect(signBox()!.matches(':disabled')).toBe(true))
+
+    await act(async () => { w.held[0].resolve(json({ detail: CONFLICT }, 409)) })
+    await waitFor(() => {
+      const status = signBox()!.closest('.theact')!.querySelector('p.refused[role="status"]')
+      expect(status, 'Mount #2 SignPanel swallowed the 409 refusal').toBeTruthy()
+      expect(status!.textContent).toContain(CONFLICT)
+      expect(signBox()!.matches(':disabled')).toBe(false)
+      expect(signHold().disabled).toBe(false)
+    })
+    fireEvent.change(signBox()!, { target: { value: 're-confirmed hallway closure with facilities' } })
+    expect(signBox()!.closest('.theact')!.querySelector('p.refused[role="status"]')).toBeNull()
+
+    // Leg 2: 200 OK settles after route round-trip -> Mount #2 re-reads /notices and hides SignPanel.
+    fireEvent.pointerDown(signHold())
+    await waitFor(() => expect(w.posts).toEqual([APPROVE_URL, APPROVE_URL]), { timeout: HOLD_MS * 3 })
+    await toEmergencyHelpAndBack(c)
+    await waitFor(() => expect(signBox()!.matches(':disabled')).toBe(true))
+
+    w.notices = [notice('approved')]
+    await act(async () => { w.held[1].resolve(json({ ok: true })) })
+    await waitFor(() => {
+      expect(signBox(), 'Mount #2 CaseRoom stayed stale at draft after SignPanel 200 OK').toBeNull()
+      expect(c.querySelector('section.caseroom')!.textContent).toContain('confirmed on site')
+    })
+  }, 30000)
+
+  it('D2-R2-1 (CaseRoom RefusePanel): 409 refusal and 200 OK settling after /console -> '
+     + '/emergency-help -> Back surface on live Mount #2 and refresh notices', async () => {
+    const CONFLICT = 'notice was signed while you were typing'
+    const w = world(texted('engaged', 0))
+    w.notices = [notice('draft')]
+    const c = await openConsole()
+    const refuseBox = () => c.querySelector(`#no-${NOTICE}`) as HTMLInputElement | null
+    const refuseHold = () => refuseBox()!.closest('.refuseact')!.querySelector('.signhold') as HTMLButtonElement
+    await waitFor(() => expect(refuseBox()).toBeTruthy())
+
+    // Leg 1: 409 refusal settles after route round-trip -> Mount #2 renders status, clears on edit.
+    fireEvent.change(refuseBox()!, { target: { value: 'wrong building named in draft' } })
+    fireEvent.pointerDown(refuseHold())
+    await waitFor(() => expect(w.posts).toEqual([REJECT_URL]), { timeout: HOLD_MS * 3 })
+    await toEmergencyHelpAndBack(c)
+    await waitFor(() => expect(refuseBox()!.matches(':disabled')).toBe(true))
+
+    await act(async () => { w.held[0].resolve(json({ detail: CONFLICT }, 409)) })
+    await waitFor(() => {
+      const status = refuseBox()!.closest('.refuseact')!.querySelector('p.refused[role="status"]')
+      expect(status, 'Mount #2 RefusePanel swallowed the 409 refusal').toBeTruthy()
+      expect(status!.textContent).toContain(CONFLICT)
+      expect(refuseBox()!.matches(':disabled')).toBe(false)
+      expect(refuseHold().disabled).toBe(false)
+    })
+    fireEvent.change(refuseBox()!, { target: { value: 'still wrong building named in draft' } })
+    expect(refuseBox()!.closest('.refuseact')!.querySelector('p.refused[role="status"]')).toBeNull()
+
+    // Leg 2: 200 OK settles after route round-trip -> Mount #2 re-reads /notices and hides RefusePanel.
+    fireEvent.pointerDown(refuseHold())
+    await waitFor(() => expect(w.posts).toEqual([REJECT_URL, REJECT_URL]), { timeout: HOLD_MS * 3 })
+    await toEmergencyHelpAndBack(c)
+    await waitFor(() => expect(refuseBox()!.matches(':disabled')).toBe(true))
+
+    w.notices = [notice('rejected')]
+    await act(async () => { w.held[1].resolve(json({ ok: true })) })
+    await waitFor(() => {
+      expect(refuseBox(), 'Mount #2 CaseRoom stayed stale at draft after RefusePanel 200 OK').toBeNull()
+    })
+  }, 30000)
+
+  it('D2-R2-2 (Quarantine overflowed): disposition=overflowed settling after /console -> '
+     + '/emergency-help -> Back renders .qqueued on Mount #2 and clears on next submit or seat switch', async () => {
+    const w = world(texted('engaged', 0))
+    w.quarantined = [quarantinedRow(QID), quarantinedRow(QID_2)]
+    const c = await openConsole()
+    const putBox = (id: string) => c.querySelector(`#put-${id}`) as HTMLInputElement | null
+    const putHold = (id: string) => c.querySelector(`#readmit-${id}`) as HTMLButtonElement | null
+    await waitFor(() => expect(putBox(QID)).toBeTruthy())
+
+    fireEvent.change(putBox(QID)!, { target: { value: 'real report rejected by transient parser fault' } })
+    fireEvent.pointerDown(putHold(QID)!)
+    await waitFor(() => expect(w.posts).toEqual([READMIT_URL]), { timeout: HOLD_MS * 3 })
+
+    await toEmergencyHelpAndBack(c)
+    await waitFor(() => expect(putBox(QID)!.matches(':disabled')).toBe(true))
+
+    // Server removes QID (leaving QID_2) and answers disposition=overflowed.
+    w.quarantined = [quarantinedRow(QID_2)]
+    await act(async () => {
+      w.held[0].resolve(json({ disposition: 'overflowed', overflow_id: 'o-1' }))
+    })
+
+    await waitFor(() => {
+      const queuedNote = c.querySelector('section.quarantine p.escrefused.qqueued[role="status"]')
+      expect(queuedNote, 'Mount #2 Quarantine dropped the overflowed disposition notice').toBeTruthy()
+      expect(queuedNote!.textContent).toContain('it went back into the queue, not onto the desk')
+      expect(putBox(QID)).toBeNull()
+    })
+
+    // Starting the next readmit clears the previous overflow note.
+    fireEvent.change(putBox(QID_2)!, { target: { value: 'second report from same fault' } })
+    fireEvent.pointerDown(putHold(QID_2)!)
+    await waitFor(() => expect(w.posts).toEqual([READMIT_URL, READMIT_URL_2]), { timeout: HOLD_MS * 3 })
+    await waitFor(() => expect(c.querySelector('section.quarantine .qqueued'),
+      'previous overflow note stayed visible after next readmit submitted').toBeNull())
+
+    // Non-overflowed readmit keeps .qqueued absent and empties the list cleanly.
+    w.quarantined = []
+    await act(async () => { w.held[1].resolve(json({ disposition: 'admitted' })) })
+    await waitFor(() => {
+      expect(c.querySelector('section.quarantine .esccalm')).toBeTruthy()
+      expect(c.querySelector('section.quarantine .qqueued')).toBeNull()
+    })
+  }, 30000)
+
+  it('D2-R2-3 (FreezeSwitch episode-scoped refusal): refusal from open episode ep1 '
+     + 'does not leak onto a later open episode ep3', async () => {
+    const CONFLICT = 'a colleague already stopped sends in ep1'
+    const w = world(texted('engaged', 0))
+    w.posture = OPEN
+    const c = await openConsole()
+    uncover(c)
+    fireEvent.change(freezeBox(c), { target: { value: 'smoke in Cadwell Commons' } })
+    fireEvent.pointerDown(freezeHold(c))
+    await waitFor(() => expect(w.posts).toEqual([FREEZE_URL]), { timeout: FREEZE_HOLD_MS * 3 })
+
+    // Refusal lands in ep1.
+    await act(async () => { w.held[0].resolve(json({ detail: CONFLICT }, 409)) })
+    await waitFor(() => {
+      expect(c.querySelector('.freezebox p.refused[role="status"]')?.textContent).toContain(CONFLICT)
+    })
+
+    // Colleague freezes (ep2) and lifts (ep3 = OPEN_AFTER); operator leaves and returns to ep3.
+    w.posture = OPEN_AFTER
+    await toEmergencyHelpAndBack(c)
+    expect(c.querySelector('.freezebox p.refused[role="status"]'),
+      'stale freeze refusal from ep1 leaked onto new open episode ep3').toBeNull()
   }, 30000)
 })

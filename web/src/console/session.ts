@@ -97,6 +97,9 @@ type SeatMemoryBacking = {
    *  refusals from an unmounted mount's in-flight act (cleared on next submit,
    *  edit, sign-in, or seat change). */
   refusals: Map<string, string>
+  /** Per-`${seat}|${key}` panel flags (e.g. quarantine `overflowed` disposition)
+   *  that must survive a route unmount+remount for the same seat. */
+  flags: Map<string, boolean>
   /** Currently mounted shell's seat identity and live `askSeam` callback, so a
    *  401 on an unmounted mount's in-flight act invokes the live shell's check. */
   liveSeat: string | null
@@ -111,6 +114,7 @@ function makeBacking(): SeatMemoryBacking {
     heard: new Set(),
     settled: new Map(),
     refusals: new Map(),
+    flags: new Map(),
     liveSeat: null,
     onSessionEnd: null,
     sessionOwned: false,
@@ -143,6 +147,10 @@ export type DraftStore = {
   refusal: (route: string) => string | null
   /** Records or clears the refusal message for `route` under this seat. */
   setRefusal: (route: string, message: string | null) => void
+  /** Reads a seat-scoped panel flag (defaults to `false`). */
+  flag: (key: string) => boolean
+  /** Sets or clears a seat-scoped panel flag. */
+  setFlag: (key: string, value: boolean) => void
   /** Invokes the live mounted shell's session-end seam check when a shell owns
    *  this backing. Returns `true` when owned by a shell so the caller does not
    *  invoke a possibly-unmounted fallback closure. */
@@ -187,10 +195,13 @@ export function useSeatMemory(
     for (const key of [...backing.settled.keys()]) {
       if (!key.startsWith(prefix)) backing.settled.delete(key)
     }
+    for (const key of [...backing.flags.keys()]) {
+      if (!key.startsWith(prefix)) backing.flags.delete(key)
+    }
   }, [seat, backing])
   return useMemo<DraftStore | null>(() => {
     if (seat === null) return null
-    const { words, marks, heard, settled, refusals } = backing
+    const { words, marks, heard, settled, refusals, flags } = backing
     const tell = () => { for (const changed of [...heard]) changed() }
     return {
       get: (key) => words.get(`${seat}|${key}`) || '',
@@ -223,6 +234,13 @@ export function useSeatMemory(
         const at = `${seat}|${route}`
         if (message) refusals.set(at, message)
         else refusals.delete(at)
+        tell()
+      },
+      flag: (key) => flags.get(`${seat}|${key}`) === true,
+      setFlag: (key, value) => {
+        const at = `${seat}|${key}`
+        if (value) flags.set(at, true)
+        else flags.delete(at)
         tell()
       },
       sessionEnded: () => {
@@ -292,6 +310,28 @@ export function useRefusal(
     if (store) store.setRefusal(route, message)
     else setValue(message)
   }, [store, route])
+  return [value, set]
+}
+
+/** `[value, setValue]` for a seat-scoped boolean panel flag (such as
+ *  Quarantine's `overflowed` disposition note). Inside `<SeatMemoryScope>` it
+ *  survives route unmount+remount for the same seat and wipes when another
+ *  seat signs in; standalone renders fall back to component state. */
+export function useSeatFlag(key: string): [boolean, (value: boolean) => void] {
+  const store = useContext(Drafts)
+  const [value, setValue] = useState<boolean>(
+    () => (store ? store.flag(key) : false),
+  )
+  useEffect(() => {
+    if (!store) return
+    const follow = () => setValue(store.flag(key))
+    follow()
+    return store.subscribe(follow)
+  }, [store, key])
+  const set = useCallback((next: boolean) => {
+    if (store) store.setFlag(key, next)
+    else setValue(next)
+  }, [store, key])
   return [value, set]
 }
 

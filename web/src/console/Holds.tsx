@@ -372,8 +372,8 @@ function Unsigned({ act }: { act: string }) {
  *  refuse. The reason travels AS TYPED — this posts `reason`, never a
  *  cleaned copy of it. */
 function ReleaseAct(
-  { id, draftKey = `release:${id}`, url, well, label, small, lead, meta, seat, row, onActed }:
-  { id: string; draftKey?: string; url: string; well: string; label: string; small: string
+  { id, draftKey = `release:${id}`, url, refusalKey = url, well, label, small, lead, meta, seat, row, onActed }:
+  { id: string; draftKey?: string; url: string; refusalKey?: string; well: string; label: string; small: string
     lead: React.ReactNode; meta: string; seat: Seat; row?: Row
     onActed: () => void },
 ) {
@@ -381,7 +381,7 @@ function ReleaseAct(
   const answer = useAct(setReason)
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
-  const [refused, setRefused] = useRefusal(url)
+  const [refused, setRefused] = useRefusal(refusalKey)
   const ready = hasVisibleCharacter(reason) && !sending
   const commit = () => once(release)
   async function release() {
@@ -634,6 +634,7 @@ function OverlayRow(
           <ReleaseAct
             id={`attempt-${cardId}`}
             draftKey={`release:attempt-${cardId}:${overlay}:${attemptCount}`}
+            refusalKey={`release:attempt-${cardId}:${overlay}:${attemptCount}`}
             url={`/api/console/cards/${cardId}/contact-attempted`}
             // ~~DRAFT — not seated (SR-5; ruling 126)~~ seated by his ruling
             // 267 (2026-10-13), the mark off at this landing: W-3 to W-7.

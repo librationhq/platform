@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { hasVisibleCharacter } from './reason'
 import {
   useAct, useActed, useConsoleRead, useDraft, useInFlight, useRefusal,
+  useSeatFlag,
 } from './session'
 
 // WHAT THE MACHINE DESTROYED — the OPEN `spine.staging_quarantine` rows for
@@ -165,8 +166,9 @@ const rowIds = (id: string) => ({ who: `q-who-${id}`, meta: `q-meta-${id}` })
  *  corrects or reaches anybody. What a person is told about a report that was
  *  destroyed and then restored is the T1 question the founder reserved. */
 function ReadmitAct(
-  { q, seat, onReadmitted }:
+  { q, seat, onStart, onReadmitted }:
   { q: Quarantined; seat: Seat | null
+    onStart?: () => void
     onReadmitted: (disposition: string) => void },
 ) {
   const [reason, setReason] = useDraft(`readmit:${q.quarantine_id}`)
@@ -194,6 +196,7 @@ function ReadmitAct(
 
   async function readmit() {
     setRefused(null)
+    onStart?.()
     try {
       const r = answer(await fetch(
         route,
@@ -329,8 +332,9 @@ function ReadmitAct(
  *  judgment, so it is amber and never red — DON'T 2/7). The predicate is the
  *  wire's own recomputed lane, never taste. */
 function QRow(
-  { q, seat, onReadmitted }:
+  { q, seat, onStart, onReadmitted }:
   { q: Quarantined; seat: Seat | null
+    onStart?: () => void
     onReadmitted: (disposition: string) => void },
 ) {
   const loud = q.claimed_lane === 'tripwire_lexicon'
@@ -379,7 +383,8 @@ function QRow(
           equally a human's problem); what it does not get is a button that
           would refuse. */}
       {q.readmittable
-        ? <ReadmitAct q={q} seat={seat} onReadmitted={onReadmitted} />
+        ? <ReadmitAct q={q} seat={seat} onStart={onStart}
+                      onReadmitted={onReadmitted} />
         : (
           // A43 readmit:noreport · A43-RAT 2026-08-15
           <p className="unsigned">
@@ -402,11 +407,12 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
   // …and the WORD the act answered with, kept across that re-read because the
   // row it belongs to is gone by then. Only `overflowed` is shown: it is the
   // fact the operator would otherwise have to assume away.
-  const [queued, setQueued] = useState(false)
+  const [queued, setQueued] = useSeatFlag('quarantine:overflowed')
+  const onStart = useCallback(() => setQueued(false), [setQueued])
   const onReadmitted = useCallback((disposition: string) => {
     setQueued(disposition === 'overflowed')
     markDone()
-  }, [markDone])
+  }, [setQueued, markDone])
 
   useEffect(() => {
     let live = true
@@ -512,7 +518,7 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
             {`${data.quarantined.length} destroyed · never became a report`}
           </div>
           {data.quarantined.map((q) => (
-            <QRow key={q.quarantine_id} q={q} seat={seat}
+            <QRow key={q.quarantine_id} q={q} seat={seat} onStart={onStart}
                   onReadmitted={onReadmitted} />
           ))}
         </div>
