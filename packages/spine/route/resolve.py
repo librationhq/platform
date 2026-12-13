@@ -399,10 +399,14 @@ _UNGOVERNED_ACK = timedelta(minutes=5)
 _UNGOVERNED_SLA = timedelta(minutes=30)
 
 
-#: Hard upper bound on any policy clock in whole minutes (1 year, matching
+#: Hard upper bound on any policy SLA clock in whole minutes (1 year, matching
 #: `console_api.py`; safely below PostgreSQL `INT4` max and `datetime.max`
 #: overflow). Any value outside `[1, _MAX_POLICY_MINUTES]` fails tight.
 _MAX_POLICY_MINUTES = 525_600
+
+#: Hard upper bound on `ack_minutes` in whole minutes (24 hours, matching
+#: `0152`'s `last_inch_window_in_bounds` CHECK `<= 1440` and `owed._named`).
+_MAX_ACK_MINUTES = 1440
 
 #: Canonical U4 urgency ladder (`triage/ratify.py::URGENCIES`,
 #: `notify/owed.py::URGENCY_ORDER`, `0075` CHECK), least urgent first.
@@ -413,12 +417,13 @@ _CANONICAL_URGENCIES = ("routine", "elevated", "urgent", "critical")
 _LEGACY_URGENCIES = ("normal", "urgent", "emergency")
 
 
-def _positive_minutes(value) -> int | None:
+def _positive_minutes(
+        value, *, max_minutes: int = _MAX_POLICY_MINUTES) -> int | None:
     """An exact whole positive integer number of minutes in
-    `[1, _MAX_POLICY_MINUTES]`, matching `owed._named`'s whole-minute
-    discipline and rejecting booleans, floats, strings, zero, negatives,
-    and overflow/INT4-exceeding values."""
-    if type(value) is not int or value < 1 or value > _MAX_POLICY_MINUTES:
+    `[1, max_minutes]`, matching `owed._named`'s whole-minute discipline and
+    rejecting booleans, floats, strings, zero, negatives, and
+    overflow/INT4-exceeding values."""
+    if type(value) is not int or value < 1 or value > max_minutes:
         return None
     return value
 
@@ -427,7 +432,8 @@ def _band_clocks(ack_map, sla_map, band) -> tuple[timedelta, timedelta]:
     """Evaluate one urgency band on one policy, failing tight on either
     omitted/invalid axis while keeping `sla >= ack` (p14)."""
     ack = _positive_minutes(
-        ack_map.get(band) if isinstance(ack_map, dict) else None)
+        ack_map.get(band) if isinstance(ack_map, dict) else None,
+        max_minutes=_MAX_ACK_MINUTES)
     sla = _positive_minutes(
         sla_map.get(band) if isinstance(sla_map, dict) else None)
     if ack is None or sla is None:
@@ -473,7 +479,8 @@ def _clocks_for_attrs(attrs, urgency) -> tuple[timedelta, timedelta]:
         pairs = [_band_clocks(ack_map, sla_map, b) for b in bands]
         return min(a for a, _ in pairs), min(s for _, s in pairs)
     if urgency == "normal":
-        return _band_clocks(ack_map, sla_map, "normal")
+        return _band_clocks(
+            ack_map, sla_map, "normal" if has_normal else "routine")
     if urgency == "emergency":
         bands = (*_CANONICAL_URGENCIES[:3], "normal", "emergency")
         pairs = [_band_clocks(ack_map, sla_map, b) for b in bands]
@@ -485,7 +492,7 @@ def _clocks_for_attrs(attrs, urgency) -> tuple[timedelta, timedelta]:
     sla_candidates = [_UNGOVERNED_SLA]
     if isinstance(ack_map, dict):
         for v in ack_map.values():
-            m = _positive_minutes(v)
+            m = _positive_minutes(v, max_minutes=_MAX_ACK_MINUTES)
             if m is not None:
                 ack_candidates.append(timedelta(minutes=m))
     if isinstance(sla_map, dict):

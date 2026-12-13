@@ -401,6 +401,96 @@ class ClocksMonotonicityAndSlaParityContractTest(unittest.TestCase):
         self.assertEqual(self._ack_window(cur_tight, None),
                          (5, "ungoverned", None))
 
+    def test_F1_legacy_normal_on_canonical_u4_policies_uses_routine_and_keeps_p15(
+            self):
+        """F1: on canonical U4 policies that omit `'normal'`, evaluating
+        `urgency='normal'` falls back to `'routine'` in BOTH `resolve()` and
+        `owed.ack_window()` — preventing `normal < urgent` inversion on single
+        and mixed multi-policy graphs and keeping `policy-tight-2m` at 2m/10m."""
+        # Single canonical U4 policy: normal -> routine (120m/480m) >= urgent (30m/240m).
+        cur_u4 = self._graph([
+            ("policy-u4", {
+                "ack_minutes": {"routine": 120, "elevated": 60,
+                                "urgent": 30, "critical": 15},
+                "sla_minutes": {"routine": 480, "elevated": 480,
+                                "urgent": 240, "critical": 60},
+            }),
+        ])
+        got_n, ow_n = self._assert_parity_and_p14(
+            cur_u4, "normal", label="F1_single_u4_normal")
+        got_u, ow_u = self._assert_parity_and_p14(
+            cur_u4, "urgent", label="F1_single_u4_urgent")
+        got_e, _ = self._assert_parity_and_p14(
+            cur_u4, "emergency", label="F1_single_u4_emergency")
+        self.assertEqual(got_n.ack_deadline, NOW + timedelta(minutes=120))
+        self.assertEqual(got_n.accepted_sla, timedelta(minutes=480))
+        self.assertEqual(ow_n, (120, "policy", "policy-u4"))
+        self.assertEqual(got_u.ack_deadline, NOW + timedelta(minutes=30))
+        self.assertEqual(got_u.accepted_sla, timedelta(minutes=240))
+        self.assertEqual(ow_u, (30, "policy", "policy-u4"))
+        self.assertGreaterEqual(got_n.ack_deadline, got_u.ack_deadline)
+        self.assertGreaterEqual(got_n.accepted_sla, got_u.accepted_sla)
+        self.assertGreaterEqual(got_u.ack_deadline, got_e.ack_deadline)
+        self.assertGreaterEqual(got_u.accepted_sla, got_e.accepted_sla)
+
+        # Mixed multi-policy: policy-a names normal=10/60 + U4 bands; policy-b
+        # is pure U4 (120/1440, no 'normal'). Both normal and urgent take 10/60.
+        cur_mix = self._graph([
+            ("policy-a-mixed", {
+                "ack_minutes": {"routine": 120, "elevated": 120,
+                                "normal": 10, "urgent": 60, "critical": 60},
+                "sla_minutes": {"routine": 1440, "elevated": 1440,
+                                "normal": 60, "urgent": 480, "critical": 480},
+            }),
+            ("policy-b-u4", _full_band_attrs(120, 1440)),
+        ])
+        mix_n, mix_ow_n = self._assert_parity_and_p14(
+            cur_mix, "normal", label="F1_mixed_normal")
+        mix_u, mix_ow_u = self._assert_parity_and_p14(
+            cur_mix, "urgent", label="F1_mixed_urgent")
+        self.assertEqual(mix_n.ack_deadline, NOW + timedelta(minutes=10))
+        self.assertEqual(mix_n.accepted_sla, timedelta(minutes=60))
+        self.assertEqual(mix_ow_n, (10, "policy", "policy-a-mixed"))
+        self.assertEqual(mix_u.ack_deadline, NOW + timedelta(minutes=10))
+        self.assertEqual(mix_u.accepted_sla, timedelta(minutes=60))
+        self.assertEqual(mix_ow_u, (10, "policy", "policy-a-mixed"))
+
+        # Tight canonical U4 policy (2m/10m) must NOT loosen to 5m/30m at 'normal'.
+        cur_tight = self._graph([
+            ("policy-tight-2m", _full_band_attrs(2, 10)),
+        ])
+        got_t, ow_t = self._assert_parity_and_p14(
+            cur_tight, "normal", label="F1_tight_2m_normal")
+        self.assertEqual(got_t.ack_deadline, NOW + timedelta(minutes=2))
+        self.assertEqual(got_t.accepted_sla, timedelta(minutes=10))
+        self.assertEqual(ow_t, (2, "policy", "policy-tight-2m"))
+
+    def test_F2_ack_minutes_upper_bound_1440_parity_between_resolve_and_owed(
+            self):
+        """F2: `ack_minutes > 1440` (e.g. 1441, 2000) fails tight to 5m/30m in
+        BOTH `resolve()` and `owed.ack_window()` (matching 0152 CHECK <= 1440),
+        while `ack_minutes=1440` and `sla_minutes=525_600` remain valid."""
+        for bad_ack in (1441, 2000):
+            with self.subTest(bad_ack=bad_ack):
+                cur_bad = self._graph([
+                    ("policy-over-ack", _full_band_attrs(bad_ack, 2880)),
+                ])
+                got, ow = self._assert_parity_and_p14(
+                    cur_bad, "urgent", label=f"F2_ack_{bad_ack}")
+                self.assertEqual(got.ack_deadline, NOW + timedelta(minutes=5))
+                self.assertEqual(got.accepted_sla, timedelta(minutes=30))
+                self.assertEqual(ow, (5, "ungoverned", None))
+
+        # Exact upper bounds: ack=1440 and sla=525_600 are accepted in both.
+        cur_exact = self._graph([
+            ("policy-exact-bounds", _full_band_attrs(1440, 525_600)),
+        ])
+        got_ok, ow_ok = self._assert_parity_and_p14(
+            cur_exact, "urgent", label="F2_exact_bounds")
+        self.assertEqual(got_ok.ack_deadline, NOW + timedelta(minutes=1440))
+        self.assertEqual(got_ok.accepted_sla, timedelta(minutes=525_600))
+        self.assertEqual(ow_ok, (1440, "policy", "policy-exact-bounds"))
+
     def test_attack_r1_and_r2_source_mutation_anchors_preserved(self):
         """Guard against breaking reviewer attack modules' source mutations:
         `test_follow_up_names_a_human_attack_r1.py:360` and

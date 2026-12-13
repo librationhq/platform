@@ -149,11 +149,14 @@ def _policy_window(attrs, *, urgency: str,
             return min(tight), tight
         return _FALLBACK_MINUTES, []
 
-    bands = list(classes)
     has_normal = ("normal" in ack_dict) or ("normal" in sla_dict)
-    if (urgency in ("urgent", "critical")
-            and has_normal and "normal" not in bands):
-        bands.append("normal")
+    if urgency == "normal":
+        bands = ["normal" if has_normal else "routine"]
+    else:
+        bands = list(classes)
+        if (urgency in ("urgent", "critical")
+                and has_normal and "normal" not in bands):
+            bands.append("normal")
 
     named: list[int] = []
     candidates: list[int] = []
