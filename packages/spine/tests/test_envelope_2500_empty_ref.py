@@ -1,0 +1,1184 @@
+"""Issue #2500 witness — empty-string reporter_ref/person_ref erasure parity.
+
+Post-#2388 (`worker._pending_cards`, `understand/prompts._reports`,
+`escalation.sweep_stale`, `understand/runs._slice_already_shredded`,
+`understand/runs.record_step`, and `envelope._lock_slice`) all fold empty-string
+`''` into the `'anonymous'` DEK slice alongside `NULL` and literal `'anonymous'`
+via `COALESCE(NULLIF(ref, ''), 'anonymous')` / `ref or 'anonymous'`.
+
+Before this cure, `packages/spine/store/envelope.py` had a sentinel split:
+  - `_CONTENT_OF_CLASS` matched only `reporter_ref = %s OR (%s = 'anonymous'
+    AND reporter_ref IS NULL)` (and the same for `ai_prose.person_ref`),
+    omitting `''`.
+  - `ensure_envelope` stored a raw `person_ref = ''` without normalizing to
+    `'anonymous'` even though `_lock_slice` locked `'anonymous'`.
+  - `shred_envelope` resolved `slice_` by raw `person_ref = %s` only, so a
+    legacy `dek_registry.person_ref = ''` row was split from sibling
+    `'anonymous'` envelopes on the same card.
+
+Kill table — failure modes refused by this witness:
+  1. Mixed anonymous card (`NULL` + `''` + `'anonymous'` reports and `ai_prose`):
+     `shred_envelope()` returns success and stamps `shredded_at` while leaving
+     plaintext `spine.reports.content_text` and `spine.ai_prose.prose` for `''`
+     unshredded.
+     -> Refused by `EnvelopeEmptyRefOfflineContract`
+        (`test_mixed_anonymous_card_erases_empty_string_reports_and_ai_prose`)
+        and `EnvelopeEmptyRefLivePgWitness`
+        (`test_mixed_anonymous_card_erases_null_empty_and_literal_without_touching_named_or_whitespace`).
+  2. Sole `reporter_ref = ''` / `person_ref = ''` slice under `'anonymous'` DEK:
+     `shred_envelope()` raises `ValueError("shred erased no content ...")` and
+     refuses erasure in either direction (`report_content` or `ai_prose`).
+     -> Refused by `EnvelopeEmptyRefOfflineContract`
+        (`test_sole_empty_string_ref_shreds_without_value_error`)
+        and `EnvelopeEmptyRefLivePgWitness`
+        (`test_sole_empty_string_ref_erases_report_and_ai_prose_without_value_error`).
+  3. `ensure_envelope(..., person_ref="")` creates a split `person_ref = ''`
+     envelope separate from `'anonymous'`, or a pre-existing legacy
+     `dek_registry.person_ref = ''` row splits from sibling `'anonymous'`
+     envelopes during `shred_envelope()`.
+     -> Refused by `EnvelopeEmptyRefOfflineContract`
+        (`test_ensure_envelope_empty_ref_and_legacy_empty_dek_stay_unified`)
+        and `EnvelopeEmptyRefLivePgWitness`
+        (`test_ensure_envelope_empty_person_ref_and_legacy_empty_dek_slice_shred_atomically`).
+  4. Sentinel over-erasure or broken refusal: shredding `'anonymous'` touches a
+     named reporter or a whitespace-only legacy `reporter_ref = '   '` row/DEK;
+     shredding a named reporter touches `NULL` / `''` / `'anonymous'`; or an
+     orphan `'anonymous'` DEK with no `NULL` / `''` / `'anonymous'` backing rows
+     silently succeeds instead of raising `ValueError`.
+     -> Refused by `EnvelopeEmptyRefOfflineContract`
+        (`test_named_and_whitespace_isolation_and_ghost_refusal`)
+        and `EnvelopeEmptyRefLivePgWitness`
+        (`test_anonymous_ghost_dek_still_refuses_and_rolls_back_when_no_null_empty_or_literal_row`).
+
+Fictional data only (`@example.edu`). Explicit fixed clocks only.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+import pathlib
+import sys
+import unittest
+import uuid
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+from psycopg.conninfo import make_conninfo  # noqa: E402
+
+from packages.spine import worker  # noqa: E402
+from packages.spine.store import envelope  # noqa: E402
+from packages.spine.store.envelope import (  # noqa: E402
+    ensure_envelope,
+    shred_envelope,
+)
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.understand import contracts as C  # noqa: E402
+from packages.spine.understand import prompts as P  # noqa: E402
+from packages.spine.understand.runs import record_step, report_ref  # noqa: E402
+
+T1 = db_util.TENANT
+FIXED_NOW = datetime(2026, 9, 15, 16, 0, tzinfo=timezone.utc)
+PERSON_NAMED = "member-2500-named@example.edu"
+WHITESPACE_REF = "   "
+
+
+def _norm_sql(sql: str) -> str:
+    return " ".join(sql.split())
+
+
+def _scrub_matches_row(
+    sql: str,
+    *,
+    col: str,
+    row_tenant: str,
+    row_card: str | None,
+    row_ref: str | None,
+    params: tuple,
+) -> bool:
+    """Faithfully evaluate envelope._CONTENT_OF_CLASS's emitted SQL predicate."""
+    low = _norm_sql(sql).lower()
+    if len(params) != 4:
+        raise AssertionError(f"expected 4 params in scrub SQL, got {len(params)}: {low}")
+    tenant_id, card_id, ref_eq, sentinel = params
+    if row_tenant != tenant_id:
+        return False
+    if card_id is None or row_card != card_id:
+        return False
+
+    # Direct SQL equality: col = %s (false when row_ref is NULL)
+    if row_ref is not None and row_ref == ref_eq:
+        return True
+
+    # Sentinel branch: %s = 'anonymous' AND ...
+    if sentinel == "anonymous":
+        if f"btrim({col})" in low or f"trim({col})" in low:
+            # Would wrongly swallow whitespace-only refs if ever introduced.
+            if row_ref is None or row_ref.strip() == "":
+                return True
+        if f"nullif({col}, '') is null" in low:
+            if row_ref is None or row_ref == "":
+                return True
+        if f"{col} is null" in low and row_ref is None:
+            return True
+        if f"{col} = ''" in low and row_ref == "":
+            return True
+    return False
+
+
+class _FakeTransaction:
+    def __init__(self, conn: _InMemoryEnvelopeConn):
+        self._conn = conn
+        self._snap = None
+
+    def __enter__(self):
+        self._snap = (
+            [dict(r) for r in self._conn.reports],
+            [dict(p) for p in self._conn.ai_prose],
+            [dict(d) for d in self._conn.deks],
+        )
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        if exc_type is not None and self._snap is not None:
+            self._conn.reports, self._conn.ai_prose, self._conn.deks = self._snap
+        return False
+
+
+class _InMemoryEnvelopeConn:
+    """Zero-DB fake executing envelope.py's actual emitted SQL predicates."""
+
+    def __init__(self, *, session_tenant: str = T1):
+        self.session_tenant = session_tenant
+        self.reports: list[dict] = []
+        self.ai_prose: list[dict] = []
+        self.deks: list[dict] = []
+        self.executed: list[tuple[str, tuple]] = []
+
+    def transaction(self):
+        return _FakeTransaction(self)
+
+    def cursor(self):
+        return _InMemoryEnvelopeCursor(self)
+
+
+class _InMemoryEnvelopeCursor:
+    def __init__(self, conn: _InMemoryEnvelopeConn):
+        self._conn = conn
+        self._rows: list[tuple] = []
+        self.rowcount = 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+    def execute(self, sql: str, params=()):
+        params = tuple(params)
+        self._conn.executed.append((sql, params))
+        low = _norm_sql(sql).lower()
+        self.rowcount = 0
+
+        if (
+            "spine.current_tenant()" in low
+            or "current_setting('app.tenant_id', true)" in low
+        ):
+            self._rows = [(self._conn.session_tenant,)]
+            return
+
+        if "pg_advisory_xact_lock(" in low:
+            self._rows = [(None,)]
+            return
+
+        # ensure_envelope lookup
+        if low.startswith("select dek_id, wrapped_dek from spine.dek_registry"):
+            tenant_id, person_ref, data_class, card_id = params
+            matched = [
+                (d["dek_id"], d["wrapped_dek"])
+                for d in self._conn.deks
+                if d["tenant_id"] == tenant_id
+                and d["person_ref"] == person_ref
+                and d["data_class"] == data_class
+                and d["card_id"] == card_id
+                and d["shredded_at"] is None
+            ]
+            self._rows = matched[:1]
+            return
+
+        # ensure_envelope insert
+        if low.startswith("insert into spine.dek_registry"):
+            tenant_id, person_ref, data_class, card_id, salt, salt_com = params
+            dek_id = str(uuid.uuid4())
+            self._conn.deks.append(
+                {
+                    "dek_id": dek_id,
+                    "tenant_id": tenant_id,
+                    "person_ref": person_ref,
+                    "data_class": data_class,
+                    "card_id": card_id,
+                    "wrapped_dek": bytes(salt),
+                    "salt_commitment": bytes(salt_com),
+                    "shredded_at": None,
+                }
+            )
+            self._rows = [(dek_id,)]
+            return
+
+        # shred_envelope coordinate lookup
+        if low.startswith("select person_ref, card_id from spine.dek_registry"):
+            tenant_id, dek_id = params
+            matched = [
+                (d["person_ref"], d["card_id"])
+                for d in self._conn.deks
+                if d["tenant_id"] == tenant_id and d["dek_id"] == dek_id
+            ]
+            self._rows = matched[:1]
+            return
+
+        # shred_envelope slice lookup
+        if low.startswith("select dek_id, data_class from spine.dek_registry"):
+            if len(params) == 3:
+                tenant_id, person_ref, card_id = params
+                matches_empty_sentinel = False
+                sentinel = None
+            elif len(params) == 4:
+                tenant_id, person_ref, sentinel, card_id = params
+                matches_empty_sentinel = (
+                    "person_ref = ''" in low
+                    or "nullif(person_ref, '') is null" in low
+                )
+            else:
+                raise AssertionError(f"unexpected slice lookup params: {params!r}")
+
+            rows = []
+            for d in self._conn.deks:
+                if d["tenant_id"] != tenant_id or d["card_id"] != card_id:
+                    continue
+                if d["person_ref"] == person_ref:
+                    rows.append((d["dek_id"], d["data_class"]))
+                elif (
+                    matches_empty_sentinel
+                    and sentinel == "anonymous"
+                    and d["person_ref"] == ""
+                ):
+                    rows.append((d["dek_id"], d["data_class"]))
+            rows.sort(key=lambda r: r[1])
+            self._rows = rows
+            return
+
+        # scrub spine.reports
+        if low.startswith("update spine.reports set content_text = ''"):
+            count = 0
+            for rep in self._conn.reports:
+                if _scrub_matches_row(
+                    sql,
+                    col="reporter_ref",
+                    row_tenant=rep["tenant_id"],
+                    row_card=rep["card_id"],
+                    row_ref=rep["reporter_ref"],
+                    params=params,
+                ):
+                    rep["content_text"] = ""
+                    count += 1
+            self.rowcount = count
+            self._rows = []
+            return
+
+        # scrub spine.ai_prose
+        if low.startswith("update spine.ai_prose set prose = '{}'::jsonb"):
+            count = 0
+            for prose in self._conn.ai_prose:
+                if _scrub_matches_row(
+                    sql,
+                    col="person_ref",
+                    row_tenant=prose["tenant_id"],
+                    row_card=prose["card_id"],
+                    row_ref=prose["person_ref"],
+                    params=params,
+                ):
+                    prose["prose"] = {}
+                    count += 1
+            self.rowcount = count
+            self._rows = []
+            return
+
+        # mark DEKs shredded
+        if low.startswith("update spine.dek_registry set wrapped_dek = %s"):
+            wrapped, tenant_id, dek_ids = params
+            target = set(dek_ids)
+            count = 0
+            for d in self._conn.deks:
+                if d["tenant_id"] == tenant_id and d["dek_id"] in target:
+                    d["wrapped_dek"] = bytes(wrapped)
+                    d["shredded_at"] = FIXED_NOW
+                    count += 1
+            self.rowcount = count
+            self._rows = []
+            return
+
+        raise AssertionError(f"unexpected SQL in zero-DB envelope fake: {low}")
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self):
+        return list(self._rows)
+
+
+class EnvelopeEmptyRefOfflineContract(unittest.TestCase):
+    """Zero-DB red-first witness for #2500 empty-string sentinel parity."""
+
+    def test_mixed_anonymous_card_erases_empty_string_reports_and_ai_prose(self):
+        """Harm 1: shredding 'anonymous' on a card with NULL + '' + 'anonymous'
+        must NEVER return success while leaving '' plaintext behind."""
+        conn = _InMemoryEnvelopeConn()
+        card_id = str(uuid.uuid4())
+
+        for label, ref in (
+            ("null", None),
+            ("empty", ""),
+            ("literal", "anonymous"),
+            ("named", PERSON_NAMED),
+            ("ws", WHITESPACE_REF),
+        ):
+            conn.reports.append(
+                {
+                    "id": label,
+                    "tenant_id": T1,
+                    "card_id": card_id,
+                    "reporter_ref": ref,
+                    "content_text": f"Sensitive report text for {label}.",
+                }
+            )
+            conn.ai_prose.append(
+                {
+                    "id": label,
+                    "tenant_id": T1,
+                    "card_id": card_id,
+                    "person_ref": ref,
+                    "prose": {"rationale": f"Paraphrase for {label}."},
+                }
+            )
+
+        anon_rep_dek, _ = ensure_envelope(
+            conn,
+            tenant_id=T1,
+            person_ref="anonymous",
+            data_class="report_content",
+            card_id=card_id,
+        )
+        anon_prose_dek, _ = ensure_envelope(
+            conn,
+            tenant_id=T1,
+            person_ref="anonymous",
+            data_class="ai_prose",
+            card_id=card_id,
+        )
+        named_rep_dek, _ = ensure_envelope(
+            conn,
+            tenant_id=T1,
+            person_ref=PERSON_NAMED,
+            data_class="report_content",
+            card_id=card_id,
+        )
+        ws_rep_dek, _ = ensure_envelope(
+            conn,
+            tenant_id=T1,
+            person_ref=WHITESPACE_REF,
+            data_class="report_content",
+            card_id=card_id,
+        )
+
+        shred_envelope(conn, tenant_id=T1, dek_id=anon_rep_dek)
+
+        reports_by_id = {r["id"]: r["content_text"] for r in conn.reports}
+        prose_by_id = {p["id"]: p["prose"] for p in conn.ai_prose}
+
+        for erased in ("null", "empty", "literal"):
+            self.assertEqual(
+                reports_by_id[erased],
+                "",
+                f"plaintext spine.reports survived shred_envelope for {erased!r}",
+            )
+            self.assertEqual(
+                prose_by_id[erased],
+                {},
+                f"plaintext spine.ai_prose survived shred_envelope for {erased!r}",
+            )
+
+        # Named and whitespace-only slices stay 100% untouched.
+        self.assertEqual(reports_by_id["named"], "Sensitive report text for named.")
+        self.assertEqual(prose_by_id["named"], {"rationale": "Paraphrase for named."})
+        self.assertEqual(reports_by_id["ws"], "Sensitive report text for ws.")
+        self.assertEqual(prose_by_id["ws"], {"rationale": "Paraphrase for ws."})
+
+        deks_by_id = {d["dek_id"]: d for d in conn.deks}
+        self.assertEqual(deks_by_id[anon_rep_dek]["wrapped_dek"], b"")
+        self.assertIsNotNone(deks_by_id[anon_rep_dek]["shredded_at"])
+        self.assertEqual(deks_by_id[anon_prose_dek]["wrapped_dek"], b"")
+        self.assertIsNotNone(deks_by_id[anon_prose_dek]["shredded_at"])
+        self.assertIsNone(deks_by_id[named_rep_dek]["shredded_at"])
+        self.assertIsNone(deks_by_id[ws_rep_dek]["shredded_at"])
+
+    def test_sole_empty_string_ref_shreds_without_value_error(self):
+        """Harm 2: a card whose ONLY anonymous row has reporter_ref/person_ref = ''
+        under an 'anonymous' DEK must shred cleanly (forward & reverse) instead
+        of raising ValueError."""
+        for direction in ("report_content", "ai_prose"):
+            with self.subTest(direction=direction):
+                conn = _InMemoryEnvelopeConn()
+                card_id = str(uuid.uuid4())
+                conn.reports.append(
+                    {
+                        "tenant_id": T1,
+                        "card_id": card_id,
+                        "reporter_ref": "",
+                        "content_text": "Sole empty-ref report plaintext.",
+                    }
+                )
+                conn.ai_prose.append(
+                    {
+                        "tenant_id": T1,
+                        "card_id": card_id,
+                        "person_ref": "",
+                        "prose": {"rationale": "Sole empty-ref paraphrase."},
+                    }
+                )
+                rep_dek, _ = ensure_envelope(
+                    conn,
+                    tenant_id=T1,
+                    person_ref="anonymous",
+                    data_class="report_content",
+                    card_id=card_id,
+                )
+                prose_dek, _ = ensure_envelope(
+                    conn,
+                    tenant_id=T1,
+                    person_ref="anonymous",
+                    data_class="ai_prose",
+                    card_id=card_id,
+                )
+
+                target = rep_dek if direction == "report_content" else prose_dek
+                shred_envelope(conn, tenant_id=T1, dek_id=target)
+
+                self.assertEqual(conn.reports[0]["content_text"], "")
+                self.assertEqual(conn.ai_prose[0]["prose"], {})
+                for d in conn.deks:
+                    self.assertEqual(d["wrapped_dek"], b"")
+                    self.assertIsNotNone(d["shredded_at"])
+
+    def test_ensure_envelope_empty_ref_and_legacy_empty_dek_stay_unified(self):
+        """Calling ensure_envelope(..., person_ref='') must canonicalize to
+        'anonymous', and a pre-existing legacy dek_registry.person_ref = '' row
+        must still shred together with sibling 'anonymous' envelopes."""
+        # Part A: ensure_envelope('', ...) canonicalizes to 'anonymous'
+        conn = _InMemoryEnvelopeConn()
+        card_a = str(uuid.uuid4())
+        dek_empty, salt_empty = ensure_envelope(
+            conn,
+            tenant_id=T1,
+            person_ref="",
+            data_class="report_content",
+            card_id=card_a,
+        )
+        dek_anon, salt_anon = ensure_envelope(
+            conn,
+            tenant_id=T1,
+            person_ref="anonymous",
+            data_class="report_content",
+            card_id=card_a,
+        )
+        self.assertEqual(dek_empty, dek_anon)
+        self.assertEqual(salt_empty, salt_anon)
+        self.assertEqual(conn.deks[0]["person_ref"], "anonymous")
+
+        # Part B: legacy pre-existing dek_registry.person_ref = '' row alongside
+        # an 'anonymous' ai_prose row — shredding EITHER dek_id shreds BOTH.
+        for start_from in ("legacy_empty_dek", "anonymous_prose_dek"):
+            with self.subTest(start_from=start_from):
+                conn_b = _InMemoryEnvelopeConn()
+                card_b = str(uuid.uuid4())
+                legacy_dek = str(uuid.uuid4())
+                conn_b.deks.append(
+                    {
+                        "dek_id": legacy_dek,
+                        "tenant_id": T1,
+                        "person_ref": "",
+                        "data_class": "report_content",
+                        "card_id": card_b,
+                        "wrapped_dek": b"\xaa" * 32,
+                        "salt_commitment": b"\xbb" * 32,
+                        "shredded_at": None,
+                    }
+                )
+                prose_dek, _ = ensure_envelope(
+                    conn_b,
+                    tenant_id=T1,
+                    person_ref="anonymous",
+                    data_class="ai_prose",
+                    card_id=card_b,
+                )
+                conn_b.reports.append(
+                    {
+                        "tenant_id": T1,
+                        "card_id": card_b,
+                        "reporter_ref": "",
+                        "content_text": "Legacy empty-dek report body.",
+                    }
+                )
+                conn_b.ai_prose.append(
+                    {
+                        "tenant_id": T1,
+                        "card_id": card_b,
+                        "person_ref": "",
+                        "prose": {"rationale": "Legacy empty-dek prose body."},
+                    }
+                )
+
+                target = legacy_dek if start_from == "legacy_empty_dek" else prose_dek
+                shred_envelope(conn_b, tenant_id=T1, dek_id=target)
+
+                self.assertEqual(conn_b.reports[0]["content_text"], "")
+                self.assertEqual(conn_b.ai_prose[0]["prose"], {})
+                for d in conn_b.deks:
+                    self.assertEqual(
+                        d["wrapped_dek"],
+                        b"",
+                        f"unshredded DEK left behind for person_ref={d['person_ref']!r}",
+                    )
+                    self.assertIsNotNone(d["shredded_at"])
+
+    def test_named_and_whitespace_isolation_and_ghost_refusal(self):
+        """Sentinel split integrity: shredding a named ref never touches NULL/''/
+        'anonymous', and an orphan 'anonymous' DEK with only named/whitespace
+        rows still refuses with ValueError and rolls back."""
+        # 1. Shredding named reporter leaves NULL, '', 'anonymous' untouched.
+        conn = _InMemoryEnvelopeConn()
+        card_id = str(uuid.uuid4())
+        for label, ref in (
+            ("null", None),
+            ("empty", ""),
+            ("literal", "anonymous"),
+            ("named", PERSON_NAMED),
+        ):
+            conn.reports.append(
+                {
+                    "id": label,
+                    "tenant_id": T1,
+                    "card_id": card_id,
+                    "reporter_ref": ref,
+                    "content_text": f"Keep or erase: {label}",
+                }
+            )
+            conn.ai_prose.append(
+                {
+                    "id": label,
+                    "tenant_id": T1,
+                    "card_id": card_id,
+                    "person_ref": ref,
+                    "prose": {"rationale": f"Prose: {label}"},
+                }
+            )
+        named_dek, _ = ensure_envelope(
+            conn,
+            tenant_id=T1,
+            person_ref=PERSON_NAMED,
+            data_class="report_content",
+            card_id=card_id,
+        )
+        ensure_envelope(
+            conn,
+            tenant_id=T1,
+            person_ref=PERSON_NAMED,
+            data_class="ai_prose",
+            card_id=card_id,
+        )
+        anon_dek, _ = ensure_envelope(
+            conn,
+            tenant_id=T1,
+            person_ref="anonymous",
+            data_class="report_content",
+            card_id=card_id,
+        )
+
+        shred_envelope(conn, tenant_id=T1, dek_id=named_dek)
+        by_id = {r["id"]: r["content_text"] for r in conn.reports}
+        p_by_id = {p["id"]: p["prose"] for p in conn.ai_prose}
+        self.assertEqual(by_id["named"], "")
+        self.assertEqual(p_by_id["named"], {})
+        for untouched in ("null", "empty", "literal"):
+            self.assertEqual(by_id[untouched], f"Keep or erase: {untouched}")
+            self.assertEqual(p_by_id[untouched], {"rationale": f"Prose: {untouched}"})
+        anon_row = next(d for d in conn.deks if d["dek_id"] == anon_dek)
+        self.assertIsNone(anon_row["shredded_at"])
+
+        # 2. Ghost 'anonymous' DEK on a card with ONLY named + whitespace rows refuses.
+        conn_ghost = _InMemoryEnvelopeConn()
+        ghost_card = str(uuid.uuid4())
+        conn_ghost.reports.extend(
+            [
+                {
+                    "tenant_id": T1,
+                    "card_id": ghost_card,
+                    "reporter_ref": PERSON_NAMED,
+                    "content_text": "Named content.",
+                },
+                {
+                    "tenant_id": T1,
+                    "card_id": ghost_card,
+                    "reporter_ref": WHITESPACE_REF,
+                    "content_text": "Whitespace-ref content.",
+                },
+            ]
+        )
+        ghost_dek, ghost_salt = ensure_envelope(
+            conn_ghost,
+            tenant_id=T1,
+            person_ref="anonymous",
+            data_class="report_content",
+            card_id=ghost_card,
+        )
+        with self.assertRaises(ValueError) as caught:
+            shred_envelope(conn_ghost, tenant_id=T1, dek_id=ghost_dek)
+        self.assertIn("erased no content", str(caught.exception))
+        self.assertEqual(conn_ghost.reports[0]["content_text"], "Named content.")
+        self.assertEqual(conn_ghost.reports[1]["content_text"], "Whitespace-ref content.")
+        self.assertEqual(conn_ghost.deks[0]["wrapped_dek"], ghost_salt)
+        self.assertIsNone(conn_ghost.deks[0]["shredded_at"])
+
+    def test_content_of_class_keeps_identical_sentinel_rule_across_classes(self):
+        """Both report_content and ai_prose must apply the exact same sentinel
+        rule covering literal 'anonymous', NULL, and empty string ''."""
+        report_where = " ".join(
+            envelope._CONTENT_OF_CLASS["report_content"].split()
+        ).split("WHERE ", 1)[1]
+        prose_where = " ".join(
+            envelope._CONTENT_OF_CLASS["ai_prose"].split()
+        ).split("WHERE ", 1)[1]
+        self.assertEqual(
+            report_where.replace("reporter_ref", "<person_col>"),
+            prose_where.replace("person_ref", "<person_col>"),
+        )
+        self.assertIn("reporter_ref = ''", report_where)
+        self.assertIn("person_ref = ''", prose_where)
+
+
+class EnvelopeEmptyRefLivePgWitness(unittest.TestCase):
+    """Live PostgreSQL 18 + spine_app + FORCE RLS witness for issue #2500."""
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.addClassCleanup(db_util.stop_db)
+        cls.conn = psycopg.connect(
+            make_conninfo(db_util.DSN, options="-c role=spine_app"),
+            autocommit=True,
+        )
+        cls.addClassCleanup(cls.conn.close)
+        with cls.conn.cursor() as cur:
+            cur.execute(
+                "SELECT current_user, r.rolsuper, r.rolbypassrls "
+                "FROM pg_roles r WHERE r.rolname = current_user"
+            )
+            who = cur.fetchone()
+            assert who == ("spine_app", False, False), f"expected spine_app, got {who}"
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def setUp(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def _q(self, sql: str, *params):
+        with self.conn.cursor() as cur:
+            cur.execute(sql, params)
+            return cur.fetchall() if cur.description else []
+
+    def _new_card(self) -> str:
+        return str(
+            self._q(
+                "INSERT INTO spine.cards (tenant_id, overlay) "
+                "VALUES (%s, 'none') RETURNING card_id",
+                T1,
+            )[0][0]
+        )
+
+    def _attach_report(
+        self,
+        *,
+        card_id: str,
+        reporter_ref: str | None,
+        content_text: str,
+        dek_person_ref: str | None = None,
+        create_dek: bool = True,
+    ) -> tuple[str, str | None]:
+        provenance = {
+            "source": "member_web",
+            "chain": "direct",
+            "time": FIXED_NOW.isoformat(),
+        }
+        with self.conn.transaction():
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.reports (tenant_id, card_id, "
+                    "source_channel, reporter_ref, verification_tier, "
+                    "content_text, provenance, intake_priority) VALUES "
+                    "(%s, %s::uuid, 'member_web', %s, 'unverified', %s, %s, 'normal') "
+                    "RETURNING report_id",
+                    (T1, card_id, reporter_ref, content_text, json.dumps(provenance)),
+                )
+                rep_id = str(cur.fetchone()[0])
+            dek_id = None
+            if create_dek:
+                person_arg = (
+                    dek_person_ref
+                    if dek_person_ref is not None
+                    else (reporter_ref or "anonymous")
+                )
+                dek_id, _salt = ensure_envelope(
+                    self.conn,
+                    tenant_id=T1,
+                    person_ref=person_arg,
+                    data_class="report_content",
+                    card_id=card_id,
+                )
+        return rep_id, dek_id
+
+    def _record_prose(self, *, card_id: str, report_id: str, rationale: str) -> str:
+        run_id, _out = record_step(
+            self.conn,
+            tenant_id=T1,
+            card_id=card_id,
+            step="u1",
+            model_id="claude-haiku-4-5",
+            model_version="20251001",
+            prompt="fictional 2500 empty-ref witness prompt",
+            input_refs=[report_ref(report_id)],
+            source_refs=[report_ref(report_id)],
+            response=C.U1Relevance(
+                rationale=rationale,
+                confidence=0.9,
+                campus_relevant=True,
+                emergency_like=False,
+                category_hint=rationale,
+                person_implicating=False,
+            ),
+        )
+        return run_id
+
+    def test_sole_empty_string_ref_erases_report_and_ai_prose_without_value_error(
+        self,
+    ):
+        """Harm 2 on live PG18 + spine_app: sole reporter_ref='' + ai_prose.person_ref=''
+        under the 'anonymous' slice shreds cleanly from EITHER report_content or
+        ai_prose dek_id, and Organ 1 excludes the erased card afterward."""
+        for direction in ("report_content", "ai_prose"):
+            with self.subTest(direction=direction):
+                card_id = self._new_card()
+                rep_id, rep_dek = self._attach_report(
+                    card_id=card_id,
+                    reporter_ref="",
+                    content_text="North courtyard gate hinge is broken.",
+                )
+                run_id = self._record_prose(
+                    card_id=card_id,
+                    report_id=rep_id,
+                    rationale="Paraphrase of broken north courtyard gate hinge.",
+                )
+
+                # Confirm verbatim '' stored in both spine.reports and spine.ai_prose,
+                # while dek_registry holds both classes under 'anonymous'.
+                self.assertEqual(
+                    self._q(
+                        "SELECT reporter_ref FROM spine.reports "
+                        "WHERE tenant_id = %s AND report_id = %s::uuid",
+                        T1,
+                        rep_id,
+                    ),
+                    [("",)],
+                )
+                self.assertEqual(
+                    self._q(
+                        "SELECT person_ref FROM spine.ai_prose "
+                        "WHERE tenant_id = %s AND run_id = %s::uuid",
+                        T1,
+                        run_id,
+                    ),
+                    [("",)],
+                )
+                envelopes = dict(
+                    self._q(
+                        "SELECT data_class, dek_id::text FROM spine.dek_registry "
+                        "WHERE tenant_id = %s AND card_id = %s::uuid "
+                        "AND person_ref = 'anonymous'",
+                        T1,
+                        card_id,
+                    )
+                )
+                self.assertEqual(set(envelopes), {"report_content", "ai_prose"})
+                self.assertEqual(envelopes["report_content"], rep_dek)
+
+                # Shred via either class — must NOT raise ValueError.
+                shred_envelope(self.conn, tenant_id=T1, dek_id=envelopes[direction])
+
+                self.assertEqual(
+                    self._q(
+                        "SELECT content_text FROM spine.reports "
+                        "WHERE tenant_id = %s AND report_id = %s::uuid",
+                        T1,
+                        rep_id,
+                    ),
+                    [("",)],
+                )
+                self.assertEqual(
+                    self._q(
+                        "SELECT prose FROM spine.ai_prose "
+                        "WHERE tenant_id = %s AND run_id = %s::uuid",
+                        T1,
+                        run_id,
+                    ),
+                    [({},)],
+                )
+                dek_rows = self._q(
+                    "SELECT data_class, wrapped_dek, shredded_at "
+                    "FROM spine.dek_registry "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid "
+                    "ORDER BY data_class",
+                    T1,
+                    card_id,
+                )
+                self.assertEqual(len(dek_rows), 2)
+                for _cls, wrapped, shredded_at in dek_rows:
+                    self.assertEqual(bytes(wrapped), b"")
+                    self.assertIsNotNone(shredded_at)
+
+                # Organ 1 seams stay aligned: erased card excluded.
+                pending_ids = {
+                    cid for cid, _refs in worker._pending_cards(self.conn, tenant_id=T1, limit=200)
+                }
+                self.assertNotIn(card_id, pending_ids)
+                self.assertEqual(P._reports(self.conn, card_id), [])
+
+    def test_mixed_anonymous_card_erases_null_empty_and_literal_without_touching_named_or_whitespace(
+        self,
+    ):
+        """Harm 1 on live PG18 + spine_app: shredding 'anonymous' erases NULL, '',
+        and literal 'anonymous' across both spine.reports and spine.ai_prose
+        without touching named or whitespace-only slices."""
+        card_id = self._new_card()
+        specs = [
+            ("null", None, "Basement light bulb out (null ref)."),
+            ("empty", "", "Basement ramp rail loose (empty ref)."),
+            ("literal", "anonymous", "Basement door latch sticking (literal ref)."),
+            ("named", PERSON_NAMED, "Basement floor tile chipped (named ref)."),
+            ("ws", WHITESPACE_REF, "Basement sign crooked (whitespace ref)."),
+        ]
+        reps = {}
+        runs = {}
+        deks = {}
+        for label, ref, body in specs:
+            rep_id, dek_id = self._attach_report(
+                card_id=card_id,
+                reporter_ref=ref,
+                content_text=body,
+            )
+            run_id = self._record_prose(
+                card_id=card_id,
+                report_id=rep_id,
+                rationale=f"Paraphrase ({label}): {body}",
+            )
+            reps[label] = rep_id
+            runs[label] = run_id
+            deks[label] = dek_id
+
+        # NULL, '', and 'anonymous' share ONE 'anonymous' report_content DEK.
+        self.assertEqual(deks["null"], deks["empty"])
+        self.assertEqual(deks["null"], deks["literal"])
+        self.assertNotEqual(deks["null"], deks["named"])
+        self.assertNotEqual(deks["null"], deks["ws"])
+
+        # Shred the 'anonymous' slice ONCE.
+        shred_envelope(self.conn, tenant_id=T1, dek_id=deks["null"])
+
+        for erased in ("null", "empty", "literal"):
+            self.assertEqual(
+                self._q(
+                    "SELECT content_text FROM spine.reports "
+                    "WHERE tenant_id = %s AND report_id = %s::uuid",
+                    T1,
+                    reps[erased],
+                ),
+                [("",)],
+                f"live PG18 spine.reports plaintext survived for {erased!r}",
+            )
+            self.assertEqual(
+                self._q(
+                    "SELECT prose FROM spine.ai_prose "
+                    "WHERE tenant_id = %s AND run_id = %s::uuid",
+                    T1,
+                    runs[erased],
+                ),
+                [({},)],
+                f"live PG18 spine.ai_prose plaintext survived for {erased!r}",
+            )
+
+        # Named and whitespace-only slices remain 100% intact.
+        for kept, expected_text in (
+            ("named", "Basement floor tile chipped (named ref)."),
+            ("ws", "Basement sign crooked (whitespace ref)."),
+        ):
+            self.assertEqual(
+                self._q(
+                    "SELECT content_text FROM spine.reports "
+                    "WHERE tenant_id = %s AND report_id = %s::uuid",
+                    T1,
+                    reps[kept],
+                ),
+                [(expected_text,)],
+            )
+            self.assertEqual(
+                self._q(
+                    "SELECT prose->>'rationale' FROM spine.ai_prose "
+                    "WHERE tenant_id = %s AND run_id = %s::uuid",
+                    T1,
+                    runs[kept],
+                ),
+                [(f"Paraphrase ({kept}): {expected_text}",)],
+            )
+            self.assertEqual(
+                self._q(
+                    "SELECT count(*) FROM spine.dek_registry "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid "
+                    "AND person_ref = %s AND shredded_at IS NULL",
+                    T1,
+                    card_id,
+                    PERSON_NAMED if kept == "named" else WHITESPACE_REF,
+                ),
+                [(2,)],
+            )
+
+        # Mirror: shredding a named reporter on a card with NULL/''/'anonymous'
+        # leaves all three anonymous forms 100% untouched.
+        card_mirror = self._new_card()
+        m_reps = {}
+        m_runs = {}
+        m_deks = {}
+        for label, ref, body in specs[:4]:
+            rep_id, dek_id = self._attach_report(
+                card_id=card_mirror,
+                reporter_ref=ref,
+                content_text=body,
+            )
+            run_id = self._record_prose(
+                card_id=card_mirror,
+                report_id=rep_id,
+                rationale=f"Mirror ({label}): {body}",
+            )
+            m_reps[label] = rep_id
+            m_runs[label] = run_id
+            m_deks[label] = dek_id
+
+        shred_envelope(self.conn, tenant_id=T1, dek_id=m_deks["named"])
+
+        self.assertEqual(
+            self._q(
+                "SELECT content_text FROM spine.reports "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                T1,
+                m_reps["named"],
+            ),
+            [("",)],
+        )
+        self.assertEqual(
+            self._q(
+                "SELECT prose FROM spine.ai_prose "
+                "WHERE tenant_id = %s AND run_id = %s::uuid",
+                T1,
+                m_runs["named"],
+            ),
+            [({},)],
+        )
+        for label, _ref, body in specs[:3]:
+            self.assertEqual(
+                self._q(
+                    "SELECT content_text FROM spine.reports "
+                    "WHERE tenant_id = %s AND report_id = %s::uuid",
+                    T1,
+                    m_reps[label],
+                ),
+                [(body,)],
+            )
+            self.assertEqual(
+                self._q(
+                    "SELECT prose->>'rationale' FROM spine.ai_prose "
+                    "WHERE tenant_id = %s AND run_id = %s::uuid",
+                    T1,
+                    m_runs[label],
+                ),
+                [(f"Mirror ({label}): {body}",)],
+            )
+
+    def test_ensure_envelope_empty_person_ref_and_legacy_empty_dek_slice_shred_atomically(
+        self,
+    ):
+        """ensure_envelope(person_ref='') canonicalizes to 'anonymous', AND a
+        pre-existing legacy dek_registry.person_ref = '' row shreds atomically
+        with sibling 'anonymous' envelopes from either dek_id."""
+        # (a) ensure_envelope(..., person_ref="") canonicalizes to 'anonymous'
+        card_a = self._new_card()
+        dek_empty, salt_empty = ensure_envelope(
+            self.conn,
+            tenant_id=T1,
+            person_ref="",
+            data_class="report_content",
+            card_id=card_a,
+        )
+        dek_anon, salt_anon = ensure_envelope(
+            self.conn,
+            tenant_id=T1,
+            person_ref="anonymous",
+            data_class="report_content",
+            card_id=card_a,
+        )
+        self.assertEqual(dek_empty, dek_anon)
+        self.assertEqual(salt_empty, salt_anon)
+        self.assertEqual(
+            self._q(
+                "SELECT person_ref FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND dek_id = %s::uuid",
+                T1,
+                dek_empty,
+            ),
+            [("anonymous",)],
+        )
+
+        # (b) Legacy raw SQL dek_registry(person_ref='') + record_step's
+        # dek_registry(person_ref='anonymous', data_class='ai_prose')
+        for start_from in ("legacy_empty_dek", "anonymous_prose_dek"):
+            with self.subTest(start_from=start_from):
+                card_b = self._new_card()
+                rep_id, _ = self._attach_report(
+                    card_id=card_b,
+                    reporter_ref="",
+                    content_text="Legacy empty DEK report content.",
+                    create_dek=False,
+                )
+                legacy_dek = str(
+                    self._q(
+                        "INSERT INTO spine.dek_registry (tenant_id, person_ref, "
+                        "data_class, card_id, wrapped_dek, salt_commitment) "
+                        "VALUES (%s, '', 'report_content', %s::uuid, %s, %s) "
+                        "RETURNING dek_id",
+                        T1,
+                        card_b,
+                        b"\x11" * 32,
+                        b"\x22" * 32,
+                    )[0][0]
+                )
+                run_id = self._record_prose(
+                    card_id=card_b,
+                    report_id=rep_id,
+                    rationale="Legacy empty DEK ai_prose content.",
+                )
+                prose_dek = str(
+                    self._q(
+                        "SELECT dek_id FROM spine.dek_registry "
+                        "WHERE tenant_id = %s AND card_id = %s::uuid "
+                        "AND data_class = 'ai_prose' AND person_ref = 'anonymous'",
+                        T1,
+                        card_b,
+                    )[0][0]
+                )
+
+                target = legacy_dek if start_from == "legacy_empty_dek" else prose_dek
+                shred_envelope(self.conn, tenant_id=T1, dek_id=target)
+
+                self.assertEqual(
+                    self._q(
+                        "SELECT content_text FROM spine.reports "
+                        "WHERE tenant_id = %s AND report_id = %s::uuid",
+                        T1,
+                        rep_id,
+                    ),
+                    [("",)],
+                )
+                self.assertEqual(
+                    self._q(
+                        "SELECT prose FROM spine.ai_prose "
+                        "WHERE tenant_id = %s AND run_id = %s::uuid",
+                        T1,
+                        run_id,
+                    ),
+                    [({},)],
+                )
+                remaining = self._q(
+                    "SELECT dek_id, person_ref, wrapped_dek, shredded_at "
+                    "FROM spine.dek_registry "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    T1,
+                    card_b,
+                )
+                self.assertEqual(len(remaining), 2)
+                for _did, _pref, wrapped, shredded_at in remaining:
+                    self.assertEqual(bytes(wrapped), b"")
+                    self.assertIsNotNone(shredded_at)
+
+    def test_anonymous_ghost_dek_still_refuses_and_rolls_back_when_no_null_empty_or_literal_row(
+        self,
+    ):
+        """An orphan 'anonymous' DEK on a card carrying ONLY named and
+        whitespace-ref rows must refuse with ValueError and mutate nothing."""
+        card_id = self._new_card()
+        rep_named, _ = self._attach_report(
+            card_id=card_id,
+            reporter_ref=PERSON_NAMED,
+            content_text="Named report on ghost card.",
+        )
+        rep_ws, _ = self._attach_report(
+            card_id=card_id,
+            reporter_ref=WHITESPACE_REF,
+            content_text="Whitespace report on ghost card.",
+        )
+        ghost_dek, ghost_salt = ensure_envelope(
+            self.conn,
+            tenant_id=T1,
+            person_ref="anonymous",
+            data_class="report_content",
+            card_id=card_id,
+        )
+
+        with self.assertRaises(ValueError) as caught:
+            shred_envelope(self.conn, tenant_id=T1, dek_id=ghost_dek)
+        self.assertIn("erased no content", str(caught.exception))
+
+        self.assertEqual(
+            self._q(
+                "SELECT content_text FROM spine.reports "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                T1,
+                rep_named,
+            ),
+            [("Named report on ghost card.",)],
+        )
+        self.assertEqual(
+            self._q(
+                "SELECT content_text FROM spine.reports "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                T1,
+                rep_ws,
+            ),
+            [("Whitespace report on ghost card.",)],
+        )
+        dek_after = self._q(
+            "SELECT wrapped_dek, shredded_at FROM spine.dek_registry "
+            "WHERE tenant_id = %s AND dek_id = %s::uuid",
+            T1,
+            ghost_dek,
+        )[0]
+        self.assertEqual(bytes(dek_after[0]), ghost_salt)
+        self.assertIsNone(dek_after[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

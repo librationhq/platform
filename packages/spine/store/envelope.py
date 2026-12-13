@@ -54,6 +54,7 @@ def ensure_envelope(conn, *, tenant_id: str, person_ref: str,
     Runs inside the caller's transaction — envelope birth commits with the
     report that references it, or not at all.
     """
+    person_ref = person_ref or "anonymous"
     with conn.cursor() as cur:
         _lock_slice(cur, tenant_id=tenant_id, person_ref=person_ref,
                     card_id=card_id)
@@ -87,18 +88,22 @@ def content_commitment(salt: bytes, content_text: str) -> dict:
 # Per-column encryption under the DEK is the deeper cure and lands with
 # the KMS slice; until then the shred ERASES the column outright, which
 # delivers the same promise to the person.
-# The sentinel is matched UNAMBIGUOUSLY (door F1): intake stores
-# `person_ref = reporter_ref or "anonymous"` because the registry column
-# is NOT NULL, so 'anonymous' means EITHER a NULL reporter OR a reporter
-# whose ref is literally that string. Both must erase — the first branch
-# catches the literal, the second the NULL. The earlier
-# `IS NOT DISTINCT FROM NULL` form silently matched neither.
+# The sentinel is matched UNAMBIGUOUSLY (door F1, #2500): intake, runs,
+# worker, prompts, escalation, and `_lock_slice` all fold `NULL` and `''`
+# into `person_ref = 'anonymous'` because the registry column is NOT NULL,
+# so `'anonymous'` means a NULL ref, an empty-string `''` ref, OR a ref
+# that is literally `'anonymous'`. All three must erase — the first branch
+# catches the literal, the second catches `NULL` and `''` (matching
+# `COALESCE(NULLIF(ref, ''), 'anonymous')` across Organ 1). The earlier
+# `IS NULL`-only form silently skipped `''` behind a successful shred or
+# raised `ValueError` on a sole `''` slice.
 _CONTENT_OF_CLASS = {
     "report_content": (
         "UPDATE spine.reports SET content_text = '' "
         "WHERE tenant_id = %s AND card_id = %s "
         "AND (reporter_ref = %s "
-        "     OR (%s = 'anonymous' AND reporter_ref IS NULL))"),
+        "     OR (%s = 'anonymous' "
+        "         AND (reporter_ref IS NULL OR reporter_ref = '')))"),
     # §5.0's W5-1: "a model's paraphrase is new bytes." Until 0124 those
     # bytes landed in `spine.ai_runs.output` — immutable at rest (0007
     # R4), so a shred could not reach them, and a door watched a member's
@@ -111,7 +116,8 @@ _CONTENT_OF_CLASS = {
         "UPDATE spine.ai_prose SET prose = '{}'::jsonb "
         "WHERE tenant_id = %s AND card_id = %s "
         "AND (person_ref = %s "
-        "     OR (%s = 'anonymous' AND person_ref IS NULL))"),
+        "     OR (%s = 'anonymous' "
+        "         AND (person_ref IS NULL OR person_ref = '')))"),
 }
 
 
@@ -170,12 +176,13 @@ def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
             if row is None:
                 raise ValueError(f"no envelope {dek_id!r} in this tenant")
             person_ref, card_id = row
+            canonical_person = person_ref or "anonymous"
             # Serialize with concurrent slice readers/writers (`record_step`,
             # `ensure_envelope`) BEFORE taking the `FOR UPDATE` snapshot below,
             # so a racing `ai_prose` INSERT either commits before this snapshot
             # (and is scrubbed+shredded here) or blocks until this shred commits
             # (and then observes `shredded_at IS NOT NULL` and withholds).
-            _lock_slice(cur, tenant_id=tenant_id, person_ref=person_ref,
+            _lock_slice(cur, tenant_id=tenant_id, person_ref=canonical_person,
                         card_id=card_id)
             # `IS NOT DISTINCT FROM` for the card, as `ensure_envelope`
             # has always used: S7-1's card-less slice (an un-anchored
@@ -207,10 +214,12 @@ def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
             # destructive primitive and is the founder's to rule.
             cur.execute(
                 "SELECT dek_id, data_class FROM spine.dek_registry "
-                "WHERE tenant_id = %s AND person_ref = %s "
+                "WHERE tenant_id = %s "
+                "AND (person_ref = %s "
+                "     OR (%s = 'anonymous' AND person_ref = '')) "
                 "AND card_id IS NOT DISTINCT FROM %s "
                 "ORDER BY data_class FOR UPDATE",
-                (tenant_id, person_ref, card_id))
+                (tenant_id, canonical_person, canonical_person, card_id))
             slice_ = cur.fetchall()
             if not slice_:
                 raise ValueError(f"no envelope {dek_id!r} in this tenant")
@@ -221,7 +230,8 @@ def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
                         f"data class {data_class!r} has no registered content "
                         "location — refusing to claim a shred it cannot make")
                 cur.execute(scrub,
-                            (tenant_id, card_id, person_ref, person_ref))
+                            (tenant_id, card_id, canonical_person,
+                             canonical_person))
                 if cur.rowcount == 0:
                     # The same rule one step further: refuse rather than
                     # report a shred that erased nothing. A silent no-op
