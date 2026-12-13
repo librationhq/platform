@@ -210,6 +210,11 @@ _CARD_LEVEL_PAGE_SUBJECT_KINDS = frozenset({
     "escalation_task",
     "emergency_handoff",
 })
+#: Closed vocabulary of all recognized `page.*` `subject_kind` enum values.
+_PAGE_SUBJECT_KINDS = _CARD_LEVEL_PAGE_SUBJECT_KINDS | frozenset({
+    "appeal_unanswered",
+    "restore_reach_high_need",
+})
 
 #: Closed set of allowlisted redaction_summary counter keys (matches 0153 trigger).
 #: Deliberately omits any elevated-card withholding counter to prevent W6-3 existence oracles.
@@ -495,6 +500,12 @@ _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS = frozenset({
     "surface",
     "report_ref",
     "report_id",
+    "reporter_ref",
+    "member_ref",
+    "recipient_ref",
+    "person_ref",
+    "endpoint",
+    "receipt_ref",
     "appeal_id",
     "delivery_id",
     "notice_id",
@@ -514,13 +525,22 @@ _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS = frozenset({
     "to",
     "wire",
     "channel",
+    "source_channel",
+    "verification_tier",
+    "content_text",
+    "occurred_at",
+    "card_id",
+    "card_created_at",
     "kind",
     "subject_kind",
     "subject_id",
     "cascade",
     "clock_minutes",
+    "clock_version",
     "routed_to",
     "from_state",
+    "to_state",
+    "concerns",
     "superseded_approval_id",
     "provenance",
     "note",
@@ -530,6 +550,48 @@ _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS = frozenset({
     "by",
     "detail",
     "why",
+    "ack_deadline",
+    "assignee",
+    "assignment_id",
+    "opened_reason",
+    "resolved_by",
+    "resolved_reason",
+    "high_need",
+    "ride_back",
+    "wo_id",
+    "their_ref",
+    "their_status",
+    "their_assignee",
+    "tracker",
+    "escalation_task_id",
+    "attempt_id",
+    "try_no",
+    "attempts_per_rung",
+    "minutes_per_contact",
+    "corrects_notice_id",
+    "corrects_event_id",
+    "supersedes_seq",
+    "disposition",
+    "disposition_reason",
+    "ratification_reason",
+    "override_reason",
+    "episode_id",
+    "packet_sha256",
+    "cause",
+    "scope",
+    "seat",
+    "seat_ref",
+    "route",
+    "resolve",
+    "step",
+    "steps_degraded",
+    "model",
+    "issue_class",
+    "urgency",
+    "safety_adjacent",
+    "needs_operator",
+    "ai_run_id",
+    "count",
 })
 
 #: Unicode combining & format categories stripped during spoof-resistant scanning.
@@ -565,7 +627,7 @@ def _is_schema_enum_slot(
     """True iff `(key_name, value)` is a closed fixed schema enum metadata slot."""
     if key_name is None:
         return False
-    # Closed timeline payload enum slots on verified own report.received / appeal.opened
+    # Closed timeline payload enum slots on verified own report.received / appeal.opened / page.*
     if in_free_payload:
         if parent_key == "payload":
             if event_literal == "report.received" and key_name == "tier":
@@ -574,6 +636,11 @@ def _is_schema_enum_slot(
                 return value in _CLOSED_SCHEMA_ENUM_VALUES["verification_tier"]
             if event_literal == "appeal.opened" and key_name == "via":
                 return value in _CLOSED_SCHEMA_ENUM_VALUES["via"]
+            if isinstance(event_literal, str) and event_literal.startswith("page."):
+                if key_name == "subject_kind":
+                    return value in _PAGE_SUBJECT_KINDS
+                if key_name == "class":
+                    return value == "high_need_unreached"
         return False
     if key_name not in _SCHEMA_ENUM_KEYS:
         return False
@@ -692,46 +759,47 @@ _RIGHT_WRAPPERS = ".,;:!?)]}>\"'"
 
 # ── Compiled PII detection patterns (str-based, applied after NFKC + spoof strip) ─
 _DIALLING_URI_RE = re.compile(
-    r"\b(?:mailto:(?:\s*[^\s,;\"'<>()\[\]{}]+)?"
+    r"(?<![A-Za-z0-9])(?:mailto:(?:\s*[^\s,;\"'<>()\[\]{}]+)?"
     r"|(?:tel|sms|callto):(?:\s*(?:\(\s*\+?\d{1,5}\s*\)|[^\s,;\"'<>()\[\]{}]+)"
     r"(?:[ ._:/-]*(?:\(\s*\d{1,5}\s*\)|\d{1,10}))*"
     r"(?:;[A-Za-z0-9._=-]+)*)?)",
     re.IGNORECASE,
 )
-_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_EMAIL_RE = re.compile(
+    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+)
 _PCT_EMAIL_RE = re.compile(
-    r"[A-Za-z0-9._%+-]+(?:%40|%2540|&#0*64;?|&#[Xx]0*40;?)"
+    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+(?:%40|%2540|&#0*64;?|&#[Xx]0*40;?)"
     r"[A-Za-z0-9.-]+(?:\.|%2[Ee]|%252[Ee]|&#0*46;?|&#[Xx]0*2[Ee];?)[A-Za-z]{2,}",
     re.IGNORECASE,
 )
 
 _UNICODE_DOT_CLASS = r"[\u00b7\u2022\u2024\u2027\u2219\u22c5\u3002\u30fb\uff0e\uff61]"
 _OBF_AT_EXPLICIT = (
-    r"(?:\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|<\s*at\s*>)\s*"
-    r"|\s*(?:@|%40|%2540|&#0*64;?|&#[Xx]0*40;?)\s*)"
+    r"(?:\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|<\s*at\s*>|\u3010\s*at\s*\u3011"
+    r"|@|%40|%2540|&#0*64;?|&#[Xx]0*40;?)\s*)"
 )
 _OBF_AT_WORD = r"(?:\s+at\s+)"
 _OBF_DOT_STRICT = (
-    r"(?:\s*(?:\[\s*dot\s*\]|\(\s*dot\s*\)|\{\s*dot\s*\}|<\s*dot\s*>)\s*"
-    r"|\s+dot\s+|\s+\.\s*|\.|\s*" + _UNICODE_DOT_CLASS + r"\s*"
-    r"|%2[Ee]|%252[Ee]|&#0*46;?|&#[Xx]0*2[Ee];?)"
+    r"(?:\s*(?:\[\s*dot\s*\]|\(\s*dot\s*\)|\{\s*dot\s*\}|<\s*dot\s*>|\u3010\s*dot\s*\u3011|"
+    + _UNICODE_DOT_CLASS
+    + r")\s*|\s+(?:dot\s+|\.+\s*)|\.+|(?:%2[Ee]|%252[Ee])+|&#0*46;?|&#[Xx]0*2[Ee];?)"
 )
 _OBF_AT = (
-    r"(?:\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|<\s*at\s*>)\s*"
-    r"|\s+at\s+|\s*(?:@|%40|%2540|&#0*64;?|&#[Xx]0*40;?)\s*)"
+    r"(?:\s*(?:\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|<\s*at\s*>|\u3010\s*at\s*\u3011"
+    r"|@|%40|%2540|&#0*64;?|&#[Xx]0*40;?)\s*|\s+at\s+)"
 )
 _OBF_DOT = _OBF_DOT_STRICT
+# Disjoint from `.` and `%2e`/`%252e`/`%40`/`%2540` so `(?:DOT LOCAL)*` has zero
+# ambiguous parses (strictly linear time; no catastrophic O(2^N) backtracking).
+_OBF_LOCAL_ATOM = r"(?:[A-Za-z0-9_+-]|%(?!2[Ee]|252[Ee]|40|2540))+"
 _OBFUSCATED_EMAIL_RE = re.compile(
-    r"\b[A-Za-z0-9._%+-]+(?:" + _OBF_DOT_STRICT + r"[A-Za-z0-9._%+-]+)*"
-    r"(?:"
-    + _OBF_AT_EXPLICIT +
-    r"[A-Za-z0-9-]+(?:" + _OBF_DOT_STRICT + r"[A-Za-z0-9-]+)*"
-    + _OBF_DOT_STRICT + r"[A-Za-z]{2,}"
-    r"|"
-    + _OBF_AT_WORD +
-    r"[A-Za-z0-9-]+(?:" + _OBF_DOT_STRICT + r"[A-Za-z0-9-]+)*"
-    + _OBF_DOT_STRICT + r"[A-Za-z]{2,}"
-    r")\b",
+    r"(?<![A-Za-z0-9._%+-])"
+    + _OBF_LOCAL_ATOM
+    + r"(?:" + _OBF_DOT_STRICT + _OBF_LOCAL_ATOM + r")*"
+    + _OBF_AT
+    + r"[A-Za-z0-9-]+(?:" + _OBF_DOT_STRICT + r"[A-Za-z0-9-]+)*"
+    + _OBF_DOT_STRICT + r"[A-Za-z]{2,}\b",
     re.IGNORECASE,
 )
 
@@ -742,10 +810,13 @@ _UUID_RE = re.compile(
     r"\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z",
     re.IGNORECASE,
 )
+_ISO_TIMESTAMP_RE = re.compile(
+    r"(?<!\d)\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:?\d{2})?(?!\d)"
+)
 _SAFE_TOKEN_RE = re.compile(
     r"(?<![0-9A-Za-z-])[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![0-9A-Za-z-])"
     r"|(?<![0-9A-Za-z])[0-9a-fA-F]{32,}(?![0-9A-Za-z])"
-    r"|(?<!\d)\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?(?!\d)"
+    r"|(?<!\d)\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:?\d{2})?(?!\d)"
 )
 _REPORTER_OF_UUID_RE = re.compile(
     r"(?i)reporter\s*[-_]?\s*of\s*:\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![A-Za-z0-9_])"
@@ -793,8 +864,9 @@ _NATL_ZERO_GROUPED_RE = re.compile(
     r"(?<!\d)0[1-9]\d{3}[ ._:/-]+\d{6}(?!\d)"
     r"|(?<!\d)0[1-9]\d{3}[ ._:/-]+\d{3}[ ._:/-]+\d{3}(?!\d)"
     r"|(?<!\d)0[1-9]\d{0,3}[ ._:/-]+\d{3,4}[ ._:/-]+\d{3,4}(?!\d)"
-    r"|(?<!\d)0[1-9]\d{1,4}[ ._:/-]+\d{5,8}(?!\d)"
-    r"|(?<!\d)0[1-9](?:[ ._:/-]+\d{2}){4}(?!\d)"
+    r"|(?<!\d)0[1-9]\d{0,4}[ ._:/-]+\d{5,8}(?!\d)"
+    r"|(?<!\d)0[1-9]\d{1,2}[ ._:/-]+\d{3}[ ._:/-]+\d{2}[ ._:/-]+\d{2}(?!\d)"
+    r"|(?<!\d)0[1-9]\d?(?:[ ._:/-]+\d{2}){4}(?!\d)"
 )
 _MOBILE_5_5_RE = re.compile(r"(?<!\d)[1-9]\d{4}[ ._:/-]+\d{5}(?!\d)")
 _NATL_ZERO_UNSEP_RE = re.compile(r"(?<!\d)0[1-9]\d{8,10}(?!\d)")
@@ -810,9 +882,18 @@ _SPACED_PHONE_RE = re.compile(
     r"|(?<!\d)(?:\d\s+){2}\d\s*[-._/:]\s*(?:\d\s+){3}\d(?!\d)"
     r"|(?<!\d)5\s+5\s+5\s+0\s+1\s+\d\s+\d(?!\d)"
     r"|(?<!\d)\+\s*\d(?:[ ._:/-]+\d){7,14}(?!\d)"
+    r"|(?<!\d)(?:\+\s*)?\d(?:[ .-]+\d){9,14}(?!\d)"
+    r"|(?<!\d)(?:(?:\+\s*)?1\.?[ _:/-]+)?"
+    r"(?:\(\s*(?:\d\.?){3}\s*\)[ _:/-]*|(?:\d\.?){3}[ _:/-]+)"
+    r"(?:\d\.?){3}[ _:/-]+(?:\d\.?){4}(?!\d)"
+    r"|(?<!\d)(?=(?:\d\.?){10})(?=(?:\d*\.){5})(?:\d\.?){10,15}(?!\d)"
+    r"|(?<!\d)\+\s*(?=(?:[ ._:/-]*\d){8})(?:\d\.?){1,4}(?:[ _:/-]+(?:\d\.?){1,6}){1,5}(?!\d)"
 )
 _HANDLE_RE = re.compile(r"(?<![A-Za-z0-9._%+-])@[A-Za-z0-9_][A-Za-z0-9._-]{1,63}")
-_STRAY_AT_TOKEN_RE = re.compile(r"[^\s,;\"'<>()\[\]{}]*@[^\s,;\"'<>()\[\]{}]*")
+_STRAY_AT_TOKEN_RE = re.compile(
+    r"(?<![^\s,;\"'<>()\[\]{}])[^\s,;\"'<>()\[\]{}]*@[^\s,;\"'<>()\[\]{}]*"
+)
+_ASCII_WS_TO_SPACE_TRANS = str.maketrans("\t\n\r\x0b\x0c\x1c\x1d\x1e\x1f", " " * 9)
 
 _PHONE_PATTERNS = (
     _PCT_E164_RE,
@@ -928,12 +1009,18 @@ def _is_invisible_spoof_char(ch: str) -> bool:
     cp = ord(ch)
     if cp in _FORBIDDEN_EXTRA_CODEPOINTS:
         return True
-    if 0x2060 <= cp <= 0x206F or 0xFE00 <= cp <= 0xFE0F:
-        return True
-    if 0x1D173 <= cp <= 0x1D17A or 0xE0000 <= cp <= 0xE01EF:
+    if (
+        0x2060 <= cp <= 0x206F
+        or 0xFDD0 <= cp <= 0xFDEF
+        or 0xFE00 <= cp <= 0xFE0F
+        or 0xFFF0 <= cp <= 0xFFF8
+        or (cp & 0xFFFE) == 0xFFFE
+        or 0x1D173 <= cp <= 0x1D17A
+        or 0xE0000 <= cp <= 0xE0FFF
+    ):
         return True
     cat = unicodedata.category(ch)
-    if cat == "Cf":
+    if cat in ("Cf", "Co"):
         return True
     return cat == "Cc" and ch not in ("\t", "\n", "\r")
 
@@ -1110,6 +1197,8 @@ def _fold_unicode_digits(text: str) -> str:
     Unicode middle-dot separators (`U+00B7`, etc.) 1-to-1 into ASCII '.',
     and any whitespace character 1-to-1 into ASCII ' ' without shifting
     character indices."""
+    if text.isascii():
+        return text.translate(_ASCII_WS_TO_SPACE_TRANS)
     out_chars: list[str] = []
     changed = False
     for ch in text:
@@ -1140,6 +1229,12 @@ def _safe_token_spans(text: str) -> tuple[tuple[int, int], ...]:
     """Return spans of genuine UUIDs, 32+-char hex digests, and ISO timestamps
     that must not be mistaken for phone numbers."""
     return tuple((m.start(), m.end()) for m in _SAFE_TOKEN_RE.finditer(text))
+
+
+def _iso_timestamp_spans(text: str) -> tuple[tuple[int, int], ...]:
+    """Return spans of genuine ISO-8601 timestamps so short numeric third-party
+    refs (e.g. `2026`) do not corrupt `received_at` / `recorded_at` timestamps."""
+    return tuple((m.start(), m.end()) for m in _ISO_TIMESTAMP_RE.finditer(text))
 
 
 def _is_inside_safe_token(
@@ -1658,12 +1753,13 @@ def _redact_known_refs_on_text(
     for part in parts:
         own_spans = _own_requester_spans(part, requester)
         scan_text = _fold_unicode_dashes(part)
+        iso_spans = _iso_timestamp_spans(scan_text)
         hit_spans: list[tuple[int, int]] = []
         for ref in known_refs:
             pat = _known_ref_regex(ref)
             for m in pat.finditer(scan_text):
                 ms, me = m.start(), m.end()
-                if _is_contained_in_spans(own_spans, ms, me):
+                if _is_contained_in_spans(own_spans, ms, me) or _is_contained_in_spans(iso_spans, ms, me):
                     continue
                 if requester.matches(part[ms:me]):
                     continue
@@ -1763,6 +1859,7 @@ def _redact_decoded_layer(
         _collect_decoded(_HANDLE_RE, match_kind="handle", count_key="handles_redacted")
 
         folded_dec = _fold_unicode_dashes(decoded)
+        iso_dec_spans = _iso_timestamp_spans(folded_dec)
         for m in _REPORTER_OF_UUID_RE.finditer(folded_dec):
             ds, de = m.start(), m.end()
             if de > len(span_map):
@@ -1776,7 +1873,11 @@ def _redact_decoded_layer(
             pat = _known_ref_regex(ref)
             for m in pat.finditer(folded_dec):
                 ds, de = m.start(), m.end()
-                if de > len(span_map) or _is_contained_in_spans(own_req_spans, ds, de):
+                if (
+                    de > len(span_map)
+                    or _is_contained_in_spans(own_req_spans, ds, de)
+                    or _is_contained_in_spans(iso_dec_spans, ds, de)
+                ):
                     continue
                 if requester.matches(decoded[ds:de]):
                     continue
@@ -1897,11 +1998,19 @@ def _sub_preserving_marker(
 
 def _collapse_redaction_markers(
     text: str,
+    *,
+    drop_adjacent_space: bool = False,
 ) -> tuple[str, list[tuple[int, int]], list[tuple[int, int]]]:
     """Group contiguous runs `[run_start, run_end)` of 1+ adjacent
     `REDACTION_MARKER`s and collapse a run iff at least one flanking character
     is non-whitespace (`(run_start > 0 and not text[run_start - 1].isspace())`
-    or `(run_end < len(text) and not text[run_end].isspace())`)."""
+    or `(run_end < len(text) and not text[run_end].isspace())`).
+
+    When `drop_adjacent_space=True`, a one-sided horizontal space immediately
+    adjacent to a bridge-attached marker run is also collapsed (excluding
+    benign sentence/clause punctuation followed by whitespace/end on the right)
+    so marker-split phones/domains like `bob@exam[REDACTED_THIRD_PARTY] ple.edu`
+    and `201-55 [REDACTED_THIRD_PARTY]5-0188` leave zero fragments."""
     collapsed_chars: list[str] = []
     span_map: list[tuple[int, int]] = []
     marker_spans: list[tuple[int, int]] = []
@@ -1914,12 +2023,27 @@ def _collapse_redaction_markers(
             while i < n and text.startswith(REDACTION_MARKER, i):
                 i += mlen
             run_end = i
-            bridge_attached = (
-                (run_start > 0 and not text[run_start - 1].isspace())
-                or (run_end < n and not text[run_end].isspace())
-            )
+            left_attached = run_start > 0 and not text[run_start - 1].isspace()
+            right_attached = run_end < n and not text[run_end].isspace()
+            bridge_attached = left_attached or right_attached
             if bridge_attached:
-                marker_spans.append((run_start, run_end))
+                eff_start, eff_end = run_start, run_end
+                if drop_adjacent_space:
+                    if left_attached and not right_attached:
+                        while i < n and text[i] in (" ", "\t"):
+                            i += 1
+                        eff_end = i
+                    elif right_attached and not left_attached:
+                        right_is_trailing_punct = (
+                            text[run_end] in _RIGHT_WRAPPERS
+                            and (run_end + 1 == n or text[run_end + 1].isspace())
+                        )
+                        if not right_is_trailing_punct:
+                            while collapsed_chars and collapsed_chars[-1] in (" ", "\t"):
+                                collapsed_chars.pop()
+                                popped_s, _ = span_map.pop()
+                                eff_start = popped_s
+                marker_spans.append((eff_start, eff_end))
                 continue
             for j in range(run_start, run_end):
                 collapsed_chars.append(text[j])
@@ -1948,11 +2072,18 @@ def _find_marker_bridged_hits_on_source(
 ) -> list[tuple[int, int, str]]:
     """Scan `src_text` (optionally mapped back to an outer string via `orig_spans`)
     for any non-own PII / `reporter-of:<uuid>` / known-ref straddling a
-    bridge-attached `REDACTION_MARKER` run across both plain and decoded views."""
+    bridge-attached `REDACTION_MARKER` run across plain, one-sided-space-collapsed,
+    and decoded views."""
     if REDACTION_MARKER not in src_text:
         return []
-    collapsed, span_map, marker_spans = _collapse_redaction_markers(src_text)
-    if not collapsed or not marker_spans:
+    collapsed_variants: list[tuple[str, list[tuple[int, int]], list[tuple[int, int]]]] = []
+    c_plain, sm_plain, ms_plain = _collapse_redaction_markers(src_text, drop_adjacent_space=False)
+    if c_plain and ms_plain:
+        collapsed_variants.append((c_plain, sm_plain, ms_plain))
+    c_tight, sm_tight, ms_tight = _collapse_redaction_markers(src_text, drop_adjacent_space=True)
+    if c_tight and ms_tight and c_tight != c_plain:
+        collapsed_variants.append((c_tight, sm_tight, ms_tight))
+    if not collapsed_variants:
         return []
     hits: list[tuple[int, int, str]] = []
 
@@ -1966,9 +2097,14 @@ def _find_marker_bridged_hits_on_source(
         os_i, oe_i = orig_spans[src_s][0], orig_spans[src_e - 1][1]
         return (os_i, oe_i) if os_i < oe_i else None
 
-    def _scan_view(view: str, v_spans: list[tuple[int, int]]) -> None:
+    def _scan_view(
+        view: str,
+        v_spans: list[tuple[int, int]],
+        marker_spans: list[tuple[int, int]],
+    ) -> None:
         if not view:
             return
+        own_obf_spans = _own_obfuscated_email_spans(view, requester)
         own_req_spans = _own_requester_spans(view, requester)
 
         def _scan_pat(
@@ -1978,11 +2114,14 @@ def _find_marker_bridged_hits_on_source(
             count_key: str,
             canonicalizer=None,
             is_phone: bool = False,
+            skip_own_obf: bool = False,
         ) -> None:
             scan_src = _fold_unicode_digits(view) if is_phone else view
             safe_spans = _safe_token_spans(scan_src) if is_phone else ()
             for m in pattern.finditer(scan_src):
                 if is_phone and _is_inside_safe_token(safe_spans, m.start(), m.end()):
+                    continue
+                if skip_own_obf and _is_inside_safe_token(own_obf_spans, m.start(), m.end()):
                     continue
                 ds, de = (
                     _whole_phone_span(scan_src, m.start(), m.end())
@@ -2014,8 +2153,10 @@ def _find_marker_bridged_hits_on_source(
         for pat in _PHONE_PATTERNS:
             _scan_pat(pat, match_kind="phone", count_key="phones_redacted", is_phone=True)
         _scan_pat(_HANDLE_RE, match_kind="handle", count_key="handles_redacted")
+        _scan_pat(_STRAY_AT_TOKEN_RE, match_kind=None, count_key="stray_at_redacted", skip_own_obf=True)
 
         folded_v = _fold_unicode_dashes(view)
+        iso_v_spans = _iso_timestamp_spans(folded_v)
         for m in _REPORTER_OF_UUID_RE.finditer(folded_v):
             ds, de = m.start(), m.end()
             if de > len(v_spans):
@@ -2029,7 +2170,11 @@ def _find_marker_bridged_hits_on_source(
             pat = _known_ref_regex(ref)
             for m in pat.finditer(folded_v):
                 ds, de = m.start(), m.end()
-                if de > len(v_spans) or _is_contained_in_spans(own_req_spans, ds, de):
+                if (
+                    de > len(v_spans)
+                    or _is_contained_in_spans(own_req_spans, ds, de)
+                    or _is_contained_in_spans(iso_v_spans, ds, de)
+                ):
                     continue
                 src_s, src_e = v_spans[ds][0], v_spans[de - 1][1]
                 if _straddles_marker(src_s, src_e, marker_spans) and not requester.matches(view[ds:de]):
@@ -2037,16 +2182,17 @@ def _find_marker_bridged_hits_on_source(
                     if mapped is not None:
                         hits.append((mapped[0], mapped[1], "known_third_party_refs_redacted"))
 
-    _scan_view(collapsed, span_map)
-    dec_collapsed, dec_spans = _decode_with_span_map(collapsed)
-    if dec_collapsed != collapsed and dec_collapsed:
-        composed_spans = [
-            (span_map[ds][0], span_map[de - 1][1])
-            for ds, de in dec_spans
-            if 0 <= ds < de <= len(span_map)
-        ]
-        if len(composed_spans) == len(dec_collapsed):
-            _scan_view(dec_collapsed, composed_spans)
+    for collapsed, span_map, marker_spans in collapsed_variants:
+        _scan_view(collapsed, span_map, marker_spans)
+        dec_collapsed, dec_spans = _decode_with_span_map(collapsed)
+        if dec_collapsed != collapsed and dec_collapsed:
+            composed_spans = [
+                (span_map[ds][0], span_map[de - 1][1])
+                for ds, de in dec_spans
+                if 0 <= ds < de <= len(span_map)
+            ]
+            if len(composed_spans) == len(dec_collapsed):
+                _scan_view(dec_collapsed, composed_spans, marker_spans)
     return hits
 
 
@@ -2793,6 +2939,7 @@ def _mask_requester_contact_spans(text: str, requester: RequesterIdentity) -> st
     for pat in _PHONE_PATTERNS:
         out = _mask_pattern(out, pat, match_kind="phone", placeholder=" \ue003 ", is_phone=True)
     out = _mask_pattern(out, _HANDLE_RE, match_kind="handle", placeholder=" \ue004 ")
+    out = _mask_pattern(out, _STRAY_AT_TOKEN_RE, match_kind="handle", placeholder=" \ue004 ")
     folded_out = _fold_unicode_dashes(out)
     rep_spans = [
         (m.start(), m.end())
@@ -2883,11 +3030,12 @@ def _detect_surviving_on_single_view(
 
     if known_refs:
         own_spans = _own_requester_spans(residual_no_markers, requester)
+        iso_spans = _iso_timestamp_spans(residual_no_markers)
         for ref in known_refs:
             pat = _known_ref_regex(ref)
             for m in pat.finditer(residual_no_markers):
                 ms, me = m.start(), m.end()
-                if _is_contained_in_spans(own_spans, ms, me):
+                if _is_contained_in_spans(own_spans, ms, me) or _is_contained_in_spans(iso_spans, ms, me):
                     continue
                 if not requester.matches(residual_no_markers[ms:me]):
                     kinds.add("known_third_party_ref")
@@ -3246,7 +3394,9 @@ def verify_bundle_clean(
                     kinds=("third_party_timeline_actor",),
                     path=f"$.timeline[{idx}].actor_ref",
                 )
-            if actor_ref == REDACTION_MARKER:
+            if actor_ref == REDACTION_MARKER and (
+                is_redacted_tp or not effective_requester.matches(actor_ref)
+            ):
                 if event.get("payload") != {} or "recorded_at" in event:
                     raise RedactionVerificationError(
                         kinds=("third_party_timeline_payload",),
