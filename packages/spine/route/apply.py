@@ -34,7 +34,11 @@ from packages.spine.statespec.model import (
     Aud, Base, CardState, INTERNAL_ACTIONS, NOTICE_IN_FLIGHT, Notice,
     NoticeObj, OVERLAY_LIVE, Overlay, Protect, Resolve, REFINEMENT,
     TERMINALS, actions, live_notice, obligations_met)
+from packages.spine.store.fold import HUMAN_ACT_LITERALS
 from packages.spine.tenancy import assert_session_tenant
+
+_HUMAN_ACTOR = "human"
+_ACTOR_TYPES = frozenset({_HUMAN_ACTOR, "ai_run", "system_job"})
 
 
 def _action(name, max_audiences=1, max_notices=1):
@@ -503,6 +507,9 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
                 if literal is not None and callable(payload):
                     payload = (early.take() if early is not None
                                else payload(before))
+                payload_json = (
+                    _prepare_staged_payload(literal, payload)
+                    if literal is not None else None)
                 _write(cur, tenant_id, card_id, action_name, before, after,
                        implicated_refs, added)
                 if literal is not None:
@@ -510,10 +517,76 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
                         "INSERT INTO spine.event_staging (tenant_id, "
                         "card_id, literal, payload, created_at) "
                         "VALUES (%s, %s, %s, %s, COALESCE(%s, now()))",
-                        (tenant_id, card_id, literal, json.dumps(payload), staged_at))
+                        (tenant_id, card_id, literal, payload_json, staged_at))
     if refused is not None:
         raise refused
     return after
+
+
+def _check_json_string(value: str) -> None:
+    if "\x00" in value:
+        raise ValueError("staged payload must not contain NUL characters")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError(
+            "staged payload strings must be valid UTF-8") from exc
+
+
+def _prepare_staged_payload(literal: str, payload) -> str:
+    """Validate a staging payload against `store/fold.py` and `spine.events`
+    invariants BEFORE `_write()` mutates `spine.cards`, returning strict JSON.
+
+    Mirrors `store/fold.py::fold_staging` and 0002's `spine.events` constraints
+    (including Founder Rulings P-5 and 126/EM-1: `HUMAN_ACT_LITERALS` refuse an
+    omitted or nameless human actor while allowing an explicit valid
+    `system_job`/`ai_run` declaration), so nothing staged here can be
+    permanently quarantined by the fold or break canonical recomputation.
+    """
+    if not isinstance(payload, dict):
+        raise ValueError(
+            f"staged payload for {literal!r} must be a dict, got "
+            f"{type(payload).__name__}")
+    if "_actor" in payload:
+        declared = payload["_actor"]
+        if not isinstance(declared, dict) or set(declared) != {"type", "ref"}:
+            raise ValueError(
+                f"_actor for {literal!r} must be a dict with exact keys "
+                "{'type', 'ref'}")
+        actor_type = declared["type"]
+        actor_ref = declared["ref"]
+        if not isinstance(actor_type, str) or actor_type not in _ACTOR_TYPES:
+            raise ValueError(
+                f"_actor.type for {literal!r} must be one of "
+                f"{sorted(_ACTOR_TYPES)!r}, got {actor_type!r}")
+        if (not isinstance(actor_ref, str)
+                or not has_visible_character(actor_ref)):
+            raise ValueError(
+                f"_actor.ref for {literal!r} must be a string with a visible "
+                "character")
+    elif literal in HUMAN_ACT_LITERALS:
+        raise ValueError(
+            f"human-act literal without its human: {literal}")
+
+    # Strict JSON first (catches cycles, NaN/Infinity, non-JSON values),
+    # then iterative walk for non-str dict keys, NUL bytes, and lone surrogates.
+    payload_json = json.dumps(payload, allow_nan=False)
+    stack = [payload]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, str):
+            _check_json_string(item)
+        elif isinstance(item, dict):
+            for k, v in item.items():
+                if not isinstance(k, str):
+                    raise ValueError(
+                        f"staged payload object keys must be strings, got "
+                        f"{type(k).__name__}")
+                _check_json_string(k)
+                stack.append(v)
+        elif isinstance(item, (list, tuple)):
+            stack.extend(item)
+    return payload_json
 
 
 def _seal_word(action_name, literal, rides):
@@ -527,6 +600,11 @@ def _seal_word(action_name, literal, rides):
             "staged by the caller in the same transaction — so there "
             "is no refinement row to check a word against, and a "
             "caller does not get to mint one at the write")
+    if literal is not None and rides is not None:
+        raise ValueError(
+            f"{action_name!r} cannot take both literal={literal!r} and "
+            f"rides={rides!r}: a move either stages a literal here or "
+            "rides one the surrounding act already staged, never both")
     for word in (literal, rides):
         if word is not None and word not in REFINEMENT[action_name]:
             raise ValueError(
@@ -789,7 +867,7 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
         "owner_ref": owner_ref,
         "override_reason": reason,
         "overrides": "routing_exception",
-        "_actor": {"type": "human", "ref": actor_ref},
+        "_actor": {"type": _HUMAN_ACTOR, "ref": actor_ref},
     }
     commit_action(conn, tenant_id, card_id, "manual_route", payload,
             expect_base="routing_exception")

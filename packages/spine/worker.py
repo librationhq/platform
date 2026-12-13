@@ -266,12 +266,14 @@ import subprocess
 import tempfile
 import time
 from collections import namedtuple
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from functools import partial
 
 import psycopg
 
 from packages.spine import ride_back
+from packages.spine.reasons import SQL_INVISIBLE_CHARS_REGEX
 from packages.spine.intake.damper import WORLD
 from packages.spine.escalation import (AppealClockPartial,
                                        sweep_appeal_clocks, sweep_stale)
@@ -292,7 +294,8 @@ from packages.spine.notify.correction import (BACK_TO_TRIAGE, DISPATCHED,
                                               correction_holds)
 from packages.spine.notify.restore_reach import open_restore_reach_tasks
 from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS, NotFictional,
-                                        Unsendable, _enclosure,
+                                        Unsendable, _any_fictional_only,
+                                        _enclosure, _require_fictional,
                                         check_sendable, mark_ambiguous,
                                         reconcile_ambiguous,
                                         record_unsendable, release_deferred,
@@ -498,9 +501,27 @@ def _pending_cards(conn, *, tenant_id: str, limit: int) -> list[tuple]:
             # to a human) and TIMED by the waiting clock.
             "WHERE c.tenant_id = %s AND c.base IN ('received', "
             "'understanding') "
+            # #2371: exclude erased/blanked/invisible-only reports so a member
+            # who exercised erasure before Organ 1 runs does not burn metered
+            # LLM calls on blank input or seal empty-input classifications.
+            # Uses 0107 clause (1) (C* + Z*, matching reasons.has_visible_character
+            # while still admitting lawful multi-line reports) so SQL and Python
+            # never split on U+200B / U+202E / other invisibles.
+            # Matches envelope._CONTENT_OF_CLASS's sentinel law for both
+            # named reporters and NULL/empty/literal 'anonymous'.
+            "  AND regexp_replace(r.content_text, %s, '', 'g') <> '' "
+            "  AND NOT EXISTS ("
+            "    SELECT 1 FROM spine.dek_registry d "
+            "    WHERE d.tenant_id = r.tenant_id "
+            "      AND d.card_id = r.card_id "
+            "      AND d.data_class = 'report_content' "
+            "      AND d.person_ref = COALESCE("
+            "          NULLIF(r.reporter_ref, ''), 'anonymous') "
+            "      AND d.shredded_at IS NOT NULL"
+            "  ) "
             "GROUP BY c.card_id, c.created_at "
             "ORDER BY c.created_at, c.card_id LIMIT %s",
-            (tenant_id, limit))
+            (tenant_id, SQL_INVISIBLE_CHARS_REGEX, limit))
         return [(str(c), [f"report:{r}" for r in refs])
                 for c, refs in cur.fetchall()]
 
@@ -784,7 +805,7 @@ def _expire(conn, *, tenant_id: str) -> dict:
 
 
 # ── organ 3: dispatch ────────────────────────────────────────────────────
-def _arm_approved(conn, *, tenant_id: str) -> int:
+def _arm_approved(conn, *, tenant_id: str, fictional_only: bool = False) -> int:
     """Put every ORDINARY approved-and-unarmed notice on §5.7's rail — never
     a confession. Returns how many were armed.
 
@@ -858,7 +879,8 @@ def _arm_approved(conn, *, tenant_id: str) -> int:
     — the suite arms notices on `triaged` fixture cards (door 4471 W1's
     ceiling); take the model's set when the fixtures route their cards.
     """
-    with conn.cursor() as cur:
+    tx = conn.transaction() if fictional_only else nullcontext()
+    with tx, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
@@ -878,7 +900,12 @@ def _arm_approved(conn, *, tenant_id: str) -> int:
             "                    AND o.payload_ref->>'notice_id' = "
             "                        n.notice_id::text)",
             (tenant_id, tenant_id, sorted(OFF_SPAN)))
-        return cur.rowcount
+        armed = cur.rowcount
+        if fictional_only:
+            # #2299: lock `outbox -> tenants FOR SHARE` inside the arming tx
+            # so a concurrent synthetic -> live cutover rolls back the INSERT.
+            _require_fictional(cur, tenant_id=tenant_id, lock=True)
+        return armed
 
 
 def _pending_items(conn, *, tenant_id: str) -> list[str]:
@@ -925,17 +952,58 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     caller that passes none gets `wall_clock()` once, here.
     """
     send_clock = send_clock or wall_clock()
+    adapters = {"sms": adapter, "email": email_adapter}
+    fictional_only = _any_fictional_only(adapters)
+    armed = 0
+    dispatched, refused = [], []
+    over_budget = 0
+    unsendable: dict[str, str] = {}
+    epoch_refused: set[str] = set()
+    resumed: dict = {}
+    swept: int | str = 0
+    reconciled: dict = {}
+    released: list = []
+
+    def _enclosure_stop() -> dict:
+        committed = (
+            armed or dispatched or refused or over_budget or resumed
+            or swept or (isinstance(reconciled, dict)
+                         and any(reconciled.values()))
+            or released or unsendable or epoch_refused
+        )
+        if not committed:
+            return {"enclosure": "not_fictional"}
+        partial_report = {
+            "enclosure": "not_fictional",
+            "armed": armed, "dispatched": dispatched, "refused": refused,
+            "released": released,
+            **({"over_budget": over_budget} if over_budget else {}),
+            **({"resumed": resumed} if resumed else {}),
+            **({"swept": swept} if swept else {}),
+            **({"reconcile": reconciled}
+               if isinstance(reconciled, dict) and any(reconciled.values())
+               else {}),
+        }
+        if unsendable:
+            raise _Partial(partial_report, (
+                f"the wire refused {len(unsendable)} notice(s) whose words "
+                "cannot be sent, recorded on each one's rows; every other "
+                "notice was driven: " + "; ".join(
+                    f"notice {nid!r} ({kind})"
+                    for nid, kind in sorted(unsendable.items()))))
+        return partial_report
+
     # **THE ENCLOSURE FIRST (#502 slice 2).** A wire that may carry only
     # fictional data, on a campus that is not synthetic: nothing is armed,
     # claimed, minted or moved, and the beat says why, in page delivery's
     # word. The send doors refuse the same way on their own
     # (`send._enclosure`); this answers for the whole organ at once.
     try:
-        _enclosure(conn, tenant_id=tenant_id,
-                   adapters={"sms": adapter, "email": email_adapter})
+        _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
+        armed = _arm_approved(conn, tenant_id=tenant_id,
+                              fictional_only=fictional_only)
     except NotFictional:
-        return {"enclosure": "not_fictional"}
-    armed = _arm_approved(conn, tenant_id=tenant_id)
+        return _enclosure_stop()
     se_batch = prioritize_pending_dispatches(
         conn, tenant_id=tenant_id, now=send_clock)
     if se_batch.mode_applied:
@@ -956,8 +1024,6 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         ]
     else:
         pending_ids = _pending_items(conn, tenant_id=tenant_id)
-    dispatched, refused = [], []
-    over_budget = 0
     for outbox_id in pending_ids:
         # THE BUDGET (#502): an item not begun once the beat's budget is
         # spent stays `pending`, and the next beat's fence re-validates it.
@@ -969,6 +1035,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                            claimant=claimant, adapter=adapter,
                            email_adapter=email_adapter,
                            send_clock=send_clock, budget=budget)
+        except NotFictional:
+            return _enclosure_stop()
         except EpochStale as exc:
             # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
             # lost claim. It is a refusal to send, never an ending: the
@@ -989,8 +1057,6 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # otherwise make every swept notice look busy for a minute — THEN the
     # rows stranded `sending` past it are called unknown. Each in its own
     # catch: neither may stop the reconcile or the release below.
-    unsendable: dict[str, str] = {}
-    epoch_refused: set[str] = set()
     try:
         resumed = _resume_stranded(conn, tenant_id=tenant_id,
                                    adapter=adapter,
@@ -999,12 +1065,17 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                                    unsendable=unsendable,
                                    epoch_refused=epoch_refused,
                                    budget=budget)
+    except NotFictional:
+        return _enclosure_stop()
     except Exception as exc:  # noqa: BLE001 — the resume, never the release
         resumed = {"error": f"{type(exc).__name__}: {exc}"}
     try:
         swept = mark_ambiguous(conn, tenant_id=tenant_id,
                                older_than_seconds=SEND_UNKNOWN_SECONDS,
-                               send_clock=send_clock)
+                               send_clock=send_clock,
+                               fictional_only=fictional_only)
+    except NotFictional:
+        return _enclosure_stop()
     except Exception as exc:  # noqa: BLE001 — the sweep, never the release
         swept = f"{type(exc).__name__}: {exc}"
     # THE AMBIGUOUS ROWS (AC-10; §5.6/B-14), BEFORE THE RELEASE, so a row
@@ -1016,6 +1087,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                                          adapter=adapter,
                                          email_adapter=email_adapter,
                                          now=send_clock)
+    except NotFictional:
+        return _enclosure_stop()
     except Exception as exc:  # noqa: BLE001 — the reconcile, never the release
         reconciled = {"error": f"{type(exc).__name__}: {exc}"}
     # THE HELD ROWS. `release_deferred` re-verifies the epoch per notice
@@ -1025,9 +1098,12 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # In this worker it is also the only door to a CASCADING notice's
     # email leg: `run_send` mints it held behind SMS, and this drives it
     # once due.
-    released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
-                                email_adapter=email_adapter,
-                                send_clock=send_clock, budget=budget)
+    try:
+        released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
+                                    email_adapter=email_adapter,
+                                    send_clock=send_clock, budget=budget)
+    except NotFictional:
+        return _enclosure_stop()
     # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.
@@ -1115,6 +1191,8 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
             "ORDER BY n.notice_id",
             (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
         stranded = [str(n) for (n,) in cur.fetchall()]
+    fictional_only = _any_fictional_only(
+        {"sms": adapter, "email": email_adapter})
     out = {"resumed": 0, "refused": 0}
     for notice_id in stranded:
         # #873: THE RELEASE'S ORDER — the epoch first, then the words. An
@@ -1136,7 +1214,8 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
             continue
         except Unsendable as refused:
             record_unsendable(conn, tenant_id=tenant_id,
-                              notice_id=notice_id, refused=refused)
+                              notice_id=notice_id, refused=refused,
+                              fictional_only=fictional_only)
             if unsendable is not None:
                 unsendable.setdefault(notice_id, refused.kind)
             out["refused"] += 1
@@ -1457,15 +1536,28 @@ def _draft_work_orders(conn, *, tenant_id: str,
     port = OwnStore(conn, tenant_id)
     drafted = in_flight = push_failed = 0
     failures: list[dict] = []
+    import inspect
+    _draft_params = inspect.signature(draft_work_order).parameters
+    _draft_kwargs = (
+        {"refuse_elevated": True}
+        if ("refuse_elevated" in _draft_params
+            or any(p.kind is inspect.Parameter.VAR_KEYWORD
+                   for p in _draft_params.values()))
+        else {}
+    )
     for card_id in cards:
         try:
             if _card_is_elevated(conn, tenant_id, card_id):
-                withheld += 1  # elevated since the set read: the belt
+                withheld += 1  # elevated since the set read: fast-path belt
                 continue
             out = draft_work_order(conn, tenant_id=tenant_id,
-                                   card_id=card_id, port=port)
+                                   card_id=card_id, port=port,
+                                   **_draft_kwargs)
             if isinstance(out, Refused):
-                in_flight += 1
+                if out.cause == "elevated_withheld":
+                    withheld += 1
+                else:
+                    in_flight += 1
             elif isinstance(out[1], Refused):
                 push_failed += 1
             else:
@@ -1542,7 +1634,8 @@ def _record_request_clock(conn, *, tenant_id: str) -> dict:
     return record_requests.sweep(conn, tenant_id=tenant_id)
 
 
-def _seal(conn, *, tenant_id: str, sign) -> dict:
+def _seal(conn, *, tenant_id: str, sign,
+          trusted_ca_pem: bytes | None = None) -> dict:
     """Fold, then anchor. Folding always runs; anchoring runs only when a
     TSA signer is configured (`anchor.py`: which authority is trusted is a
     founder/config choice).
@@ -1614,7 +1707,8 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
             checkpoint_card(conn, tenant_id=tenant_id, card_id=card_id,
                             sign=sign)
             report["anchored"] += 1
-        if checkpoint_tenant(conn, tenant_id=tenant_id, sign=sign):
+        if checkpoint_tenant(conn, tenant_id=tenant_id, sign=sign,
+                             trusted_ca_pem=trusted_ca_pem):
             report["tenant_anchored"] = 1
     except Exception as exc:  # noqa: BLE001 — what moved is still reported
         raise _Partial(report, f"ValueError: {exc}" if type(exc) is ValueError
@@ -2050,7 +2144,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     # the seals just staged, folded and anchored
     if resolved or returned or closed:
         try:
-            _seal(conn, tenant_id=tenant_id, sign=sign)
+            _seal(conn, tenant_id=tenant_id, sign=sign,
+                  trusted_ca_pem=trusted_ca_pem)
         except Exception as exc:  # noqa: BLE001 — the seals stand, and so
             # does their count; the chain organ retries what was refused
             raise _Partial(out, str(exc) if isinstance(exc, _Partial)
@@ -2274,7 +2369,8 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
           sms_adapter, "adapter (the SMS seam — no provider exists at T0)")
     organ("last_inch",
           lambda: _sweep(conn, tenant_id=tenant_id, now=now))
-    organ("chain", lambda: _seal(conn, tenant_id=tenant_id, sign=sign))
+    organ("chain", lambda: _seal(conn, tenant_id=tenant_id, sign=sign,
+                                 trusted_ca_pem=trusted_ca_pem))
     # ── organ 10: the terminal (D-7) ── RIGHT AFTER THE CHAIN, so the
     # tenant it exports is the one this beat just folded and anchored. Its
     # seam is BOTH halves of the proof: a signer to anchor with and the

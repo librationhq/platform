@@ -619,11 +619,52 @@ def _alternation(exact, stems) -> str:
 _PATTERN = re.compile(_alternation(
     _EXACT, _STEMS + _SELF_HARM_STEMS + _SEXUAL_VIOLENCE_STEMS))
 
+# Issue #2293: Unicode hyphens/dashes (all Unicode 16.0 `Pd` Dash_Punctuation
+# code points not already mapped to `-` by NFKD, plus `U+00AD` SOFT HYPHEN and
+# `U+2212` MINUS SIGN) fold statically to ASCII `-` for lexicon matching only,
+# never inside `_fold()` — `_fold()` also feeds `_THREAT_PUNCT` (`—`, `–`),
+# where folding em/en dashes to ASCII `-` would turn `-` into a clause barrier
+# in `_threat_words`, and `_PATTERN.pattern` is pinned by
+# `test_tripwire_spanish.py::test_P3`. Kept static (never runtime
+# `unicodedata.category(c) == "Pd"`) so Python 3.12 and 3.14 agree on `U+10D6E`.
+_LEXICON_DASHES = str.maketrans({
+    "\u00ad": "-",      # SOFT HYPHEN
+    "\u058a": "-",      # ARMENIAN HYPHEN
+    "\u05be": "-",      # HEBREW PUNCTUATION MAQAF
+    "\u1400": "-",      # CANADIAN SYLLABICS HYPHEN
+    "\u1806": "-",      # MONGOLIAN TODO SOFT HYPHEN
+    "\u2010": "-",      # HYPHEN
+    "\u2011": "-",      # NON-BREAKING HYPHEN (also NFKD -> U+2010)
+    "\u2012": "-",      # FIGURE DASH
+    "\u2013": "-",      # EN DASH (also NFKD target of U+FE32)
+    "\u2014": "-",      # EM DASH (also NFKD target of U+FE31, U+FE58)
+    "\u2015": "-",      # HORIZONTAL BAR
+    "\u2212": "-",      # MINUS SIGN
+    "\u2e17": "-",      # DOUBLE OBLIQUE HYPHEN
+    "\u2e1a": "-",      # HYPHEN WITH DIAERESIS
+    "\u2e3a": "-",      # TWO-EM DASH
+    "\u2e3b": "-",      # THREE-EM DASH
+    "\u2e40": "-",      # DOUBLE HYPHEN
+    "\u2e5d": "-",      # OBLIQUE HYPHEN
+    "\u301c": "-",      # WAVE DASH
+    "\u3030": "-",      # WAVY DASH
+    "\u30a0": "-",      # KATAKANA-HIRAGANA DOUBLE HYPHEN
+    "\U00010d6e": "-",  # GARAY HYPHEN
+    "\U00010ead": "-",  # YEZIDI HYPHENATION MARK
+})
+
+
+def _fold_lexicon(text: str) -> str:
+    """Fold text for lexicon matching (`_PATTERN` / `_SPANISH_PATTERN`),
+    normalizing Unicode hyphens and dashes to ASCII `-` without altering
+    `_fold()`'s `_THREAT_PUNCT` clause barriers."""
+    return _fold(text).translate(_LEXICON_DASHES)
+
 
 def tripwire_hit(content_text: str) -> bool:
     """The entries' expression, or the rule above (issue 1068); nothing
     else."""
-    return (_PATTERN.search(_fold(content_text)) is not None
+    return (_PATTERN.search(_fold_lexicon(content_text)) is not None
             or next(_threats(content_text), None) is not None)
 
 
@@ -675,7 +716,7 @@ def spanish_entry_hit(content_text: str) -> bool:
     """A Spanish entry, or a Spanish clause of the rule (issue 1068): what
     the SMS reply reads to add ruling 348's bilingual DRAFT. True only for
     a text `tripwire_hit` holds."""
-    return (_SPANISH_PATTERN.search(_fold(content_text)) is not None
+    return (_SPANISH_PATTERN.search(_fold_lexicon(content_text)) is not None
             or any(lang == "es" for _c, _a, lang in _threats(content_text)))
 
 

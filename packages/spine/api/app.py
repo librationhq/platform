@@ -172,6 +172,17 @@ def _report_form_available(request: Request) -> bool:
 
 @app.exception_handler(StarletteHTTPException)
 async def browser_http_error(request: Request, exc: StarletteHTTPException):
+    # Issue #2262: `console_spa` is a GET-only `/{spa_path:path}` catch-all
+    # registered last so real routes match first and the route census keeps
+    # seeing one stock APIRoute. When no earlier route matched and a non-GET
+    # request falls through to `console_spa`, Starlette records Match.PARTIAL
+    # and raises 405 + `Allow: GET` before `console_spa` runs. Turn that
+    # catch-all-only partial match back into a plain 404 (no `Allow` header)
+    # so machine misses stay flat JSON 404 and browser misses stay 404.
+    if (exc.status_code == HTTPStatus.METHOD_NOT_ALLOWED
+            and exc.detail == HTTPStatus.METHOD_NOT_ALLOWED.phrase
+            and getattr(request.scope.get("endpoint"), "_console_index", None) is not None):
+        exc = StarletteHTTPException(status_code=404)
     headlines = {
         HTTPStatus.NOT_FOUND: "That page does not exist",
         HTTPStatus.METHOD_NOT_ALLOWED: "This page does not support that action",
@@ -452,8 +463,9 @@ SMS_HELP_REPLY = (SMS_SAFETY_LINE + " Campus notices: reply STOP to opt "
                   "describe it in a message.")
 #: DRAFT, NOT SEATED: the founder's sentence to seat (rulings 211 and 201).
 #: It renders only on a fictional campus, followed by the DRAFT mark
-#: (`receipt_door.NOT_SEATED`); on any other campus STOP ALL is off and the
-#: text is filed as a report, as before (issue 532).
+#: (`receipt_door.NOT_SEATED`); on any other campus STOP ALL falls back to
+#: seated SMS STOP (`SMS_STOP_REPLY`), recording the SMS opt-out without
+#: touching email or filing a report (issue 532, #2322).
 SMS_STOP_ALL_DRAFT = ("If this number is registered for campus notices, "
                       "routine notices to you are now stopped by text and "
                       "by email. Emergency alerts may still be sent. Reply "
@@ -1419,12 +1431,19 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     keyword = body.body.strip().upper()
-    # STOP ALL (issue 532): never when the tripwire or a reserved word
-    # engages the text, and only where the campus is fictional.
+    # STOP ALL (issue 532, #2322): never when the tripwire or a reserved word
+    # engages the text. On a fictional campus (`synthetic = true`), STOP ALL
+    # stops routine SMS and email with the unseated DRAFT reply; on a
+    # non-fictional campus (`synthetic = false`), Ruling 201 withholds the
+    # unseated DRAFT and cross-channel stop, so fall back to seated SMS STOP
+    # (`_sms_consent` + `SMS_STOP_REPLY`) rather than filing a report.
     if (consent_commands.is_stop_all(body.body)
-            and not engages(body.body, SMS_CHANNEL)
-            and _sms_stop_all(tenant_id, body.from_number)):
-        return SmsInboundOut(reply=SMS_STOP_ALL_REPLY, disposition="consent")
+            and not engages(body.body, SMS_CHANNEL)):
+        if _sms_stop_all(tenant_id, body.from_number):
+            return SmsInboundOut(reply=SMS_STOP_ALL_REPLY,
+                                 disposition="consent")
+        _sms_consent(tenant_id, body.from_number, opted_out=True)
+        return SmsInboundOut(reply=SMS_STOP_REPLY, disposition="consent")
     if keyword in ("STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END",
                    "QUIT"):
         _sms_consent(tenant_id, body.from_number, opted_out=True)
@@ -1694,7 +1713,8 @@ def _sms_stop_all(tenant_id: str, endpoint: str) -> bool:
     """STOP ALL's one transaction (issue 532): the campus's `synthetic` flag
     is read, and on a fictional campus `consent_commands.stop_all` writes
     the act. False, with nothing written, anywhere else: its reply is an
-    unseated DRAFT, which cannot render there (ruling 201)."""
+    unseated DRAFT, which cannot render there (ruling 201), so `sms_inbound`
+    falls back to seated SMS STOP (`_sms_consent` + `SMS_STOP_REPLY`, #2322)."""
     with _conn() as conn:
         with conn.transaction(), conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
@@ -2541,6 +2561,10 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
         return FileResponse(index)
 
     console_spa._console_index = index
+    if target.exception_handlers.get(StarletteHTTPException) in (None, http_exception_handler):
+        target.exception_handlers[StarletteHTTPException] = browser_http_error
+        if target.middleware_stack is not None:
+            target.middleware_stack = None
 
 
 # **THE LAST STATEMENT IN THIS MODULE, BY LAW OF THE PARAGRAPH ABOVE.** Adding

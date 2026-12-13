@@ -118,17 +118,23 @@
 # No container, no network, stdlib only — it costs its shard nothing and
 # rides `evals/statespec_shards.py`'s auto-discovery (`GLOB = "test*.py"`)
 # with zero edits to `evals/`, exactly as `test_console_lexicon.py` does.
+import atexit
 import html
 import pathlib
 import re
+import shutil
+import tempfile
 import unicodedata
 import unittest
-from functools import cache
-from json import loads
-from subprocess import run
+from collections import Counter
+from functools import cache, lru_cache
+from json import dumps, loads
+from subprocess import PIPE, Popen
+from unittest import mock
 
-# The #447 docket has standard-library Python dependencies. Escaped JSX
-# string literals also use the same installed TypeScript scanner as the web build.
+# The #447 docket has standard-library Python dependencies. TSX comment
+# stripping and escaped JSX string literals use the same installed TypeScript
+# compiler API as the web build via one persistent Node worker.
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 CONSOLE = REPO / "web" / "src" / "console"
@@ -705,7 +711,7 @@ def rendered_source(name: str) -> str:
     row (the confession line is exactly that shape), and a sentence a comment
     happens to quote is not a sentence the surface renders.
     """
-    return _COMMENTS.sub(" ", source(name))
+    return strip_tsx_comments(source(name))
 
 
 def markers(name: str) -> list[tuple[str, str, int]]:
@@ -794,78 +800,1561 @@ def design_row(tag: str) -> str:
 # now enters the scan WHOLE, beside `Escalations.tsx`, `Quarantine.tsx` and
 # the `ConsoleShell.tsx` exception named in the module docstring.
 
-_COMMENTS = re.compile(r"\{/\*.*?\*/\}|/\*.*?\*/|//[^\n]*", re.S)
-#: A JSX text region: everything between a `>` and the next `<`. Deliberately
-#: NOT `[^<>{}]+` — three of the ratified sentences live inside expression
-#: containers (a ternary, a template literal), and a scan that skipped braces
-#: would be blind to exactly the shapes a new sentence is likeliest to arrive
-#: in. **`(?<!=)` is load-bearing and it was MEASURED, not guessed:** without
-#: it an arrow function's `=>` opens a "text region" that runs to the next
-#: generic, and the scan reports `useState` calls as prose — a guard crying
-#: about the machinery is one whose next reader loosens it.
-_JSX_TEXT = re.compile(r"(?<!=)>([^<>]+)<", re.S)
-#: The literal forms the sheets named, plus `aria-label` — the first of the
-#: THREE attributes that carry prose on these surfaces (`said` and `tier`
-#: joined it at A44, through `_PROP` below).
-_LITERAL = re.compile(r"""new Error\(\s*(['"`])(.+?)\1"""
-                      r"""|setRefused\(\s*(['"`])(.+?)\3"""
-                      r"""|aria-label=(")(.+?)\5""", re.S)
-#: **THE JSX-ATTRIBUTE ARM (A44).** `<Entry>` carries prose in its `said` and
-#: `tier` props — a plain string on the withheld variant, template literals
-#: (one of them a TERNARY holding two) on the delivery rungs. Row 1 of the
-#: A44 sheet lives entirely in these two props, so without this arm the most
-#: carefully measured row on that sheet would have ratified UNGUARDED, which
-#: is the exact failure tooth 4 exists to prevent. The value region tolerates
-#: one level of brace nesting, because `${…}` interpolations are exactly that.
-_PROP = re.compile(r"\b(?:said|tier)=(?:\{(?:[^{}]|\{[^{}]*\})*\}|\"[^\"]*\")",
-                   re.S)
-#: Every string or template literal inside such a region.
-_PROP_LITERAL = re.compile(r"(['\"`])(.+?)\1", re.S)
-#: An expression container with no string in it is machinery, never prose:
-#: `{seat.display_name}`, `{n.notice_id}`, `{age(q.quarantined_at)}`.
-_MACHINERY = re.compile(r"\{[^{}'\"`]*\}")
-#: A literal with no WORD in it is punctuation the JSX is JOINING with, never
-#: prose — `{parts.join(' · ')}`, `{held ? '◦' : '✕'}`, `{' '}`. Struck before
-#: the machinery test so the container behind it can be seen for what it is.
-#: **Measured, not guessed:** widening the bound to `CaseRoom.tsx` whole put
-#: two such containers in front of the scan, and a guard that reds on
-#: `parts.join` is one the next reader loosens rather than obeys.
-_PUNCT_LITERAL = re.compile(r"(['\"`])[^A-Za-z'\"`]*\1")
-#: The LEXICON's one home, reached through `sentence(…)`. Those words are
-#: `lexicon.ts`'s, each carrying its own cite there under
-#: `test_console_lexicon.py`'s DERIVED-domain guard — a panel cite for them
-#: would be this file claiming a sentence that does not live on its surface
-#: (§0.3 of the A44 sheet: lexicon-owned strings are not candidates).
-_LEXICON_CALL = re.compile(r"sentence\(`[^`]*`\)")
-#: The two ends of a text region that are not text at all: the CLOSE of the
-#: expression before it (`)} …`) and the OPEN of the one after it (`… {queued
-#: && (`). Both are quote-free by construction — a `{` that holds a string is
-#: a sentence in an expression container, which is precisely what three of
-#: the ratified rows are, so the classes exclude quotes and those survive.
-_TRAILING_CLOSE = re.compile(r"^[^{}'\"`]*\}")
-_LEADING_OPEN = re.compile(r"\{[^{}'\"`]*$")
+# Real TypeScript/JSX-aware comment stripper and AST-exact candidate extractor
+# powered by the installed `web/node_modules/typescript` compiler API
+# (`ts.createSourceFile(..., TSX)`):
+# - `strip`: strips `//` and `/* ... */` ONLY in JS/TS code trivia, inside JSX
+#   tags, and inside comment-only `{/* ... */}` JSX expression containers,
+#   preserving exact length and line numbers while leaving literal `//` and
+#   `/* ... */` inside JSX text, strings, templates, and regexes intact.
+# - `extract`: extracts human-readable candidate spans directly from the TS AST
+#   (JSX text/expression regions partitioned strictly at AST JSX tag boundaries,
+#   `new Error(...)`, `*setRefused(...)`, `*aria-label=...`, `said=...`, and
+#   `tier=...`) so regex/comment-stripping impedance mismatches cannot occur.
+# Served over one persistent Node worker to avoid per-call startup cost.
+_TSX_WORKER_SCRIPT = r"""
+const readline = require('node:readline');
+const ts = require('typescript');
+
+function scanMultiRootJsx(src) {
+  let pos = 0;
+  const topComments = [];
+  let count = 0;
+  while (pos < src.length) {
+    const lex = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, src.slice(pos));
+    let adv = 0;
+    while (true) {
+      const k = lex.scan();
+      if (k === ts.SyntaxKind.WhitespaceTrivia || k === ts.SyntaxKind.NewLineTrivia) {
+        adv = lex.getTextPos();
+      } else if (k === ts.SyntaxKind.SingleLineCommentTrivia ||
+                 (k === ts.SyntaxKind.MultiLineCommentTrivia &&
+                  lex.getTokenText().length >= 4 &&
+                  lex.getTokenText().endsWith('*/'))) {
+        topComments.push([pos + lex.getTokenPos(), pos + lex.getTextPos()]);
+        adv = lex.getTextPos();
+      } else {
+        break;
+      }
+    }
+    pos += adv;
+    if (pos >= src.length) break;
+    const ch = src[pos];
+    if (ch === '<') {
+      const sub = ts.createSourceFile('frag.tsx', src.slice(pos), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+      const st = sub.statements[0];
+      let expr = st && st.kind === ts.SyntaxKind.ExpressionStatement ? st.expression : null;
+      while (expr && expr.kind === ts.SyntaxKind.BinaryExpression) expr = expr.left;
+      if (!isJsxNode(expr) || expr.end <= 0) return null;
+      const solo = ts.createSourceFile('solo.tsx', src.slice(pos, pos + expr.end), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+      if (solo.parseDiagnostics.length > 0) return null;
+      pos += expr.end;
+      count += 1;
+    } else if (ch === '{') {
+      const sub = ts.createSourceFile('frag.tsx', '<>' + src.slice(pos) + '</>', ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+      const st = sub.statements[0];
+      const frag = st && st.kind === ts.SyntaxKind.ExpressionStatement ? st.expression : null;
+      const first = frag && frag.kind === ts.SyntaxKind.JsxFragment && frag.children && frag.children[0];
+      if (!first || first.kind !== ts.SyntaxKind.JsxExpression || first.end <= 2) return null;
+      const solo = ts.createSourceFile('solo.tsx', '<>' + src.slice(pos, pos + first.end - 2) + '</>', ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+      if (solo.parseDiagnostics.length > 0) return null;
+      pos += first.end - 2;
+      count += 1;
+    } else {
+      return null;
+    }
+  }
+  return count > 0 ? topComments : null;
+}
+
+function parseAndStripTsxComments(src) {
+  let sf = ts.createSourceFile('input.tsx', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let offset = 0;
+  let text = src;
+  const preCodeRanges = [];
+  const NON_LINEBREAK_UTF16 = /[^\r\n\v\f\x1c-\x1e\x85\u2028\u2029]/g;
+  if (sf.parseDiagnostics.length > 0 && src.includes('<') && src.includes('>')) {
+    // First try multi-root JSX sibling scan which strips leading, between-sibling,
+    // and trailing top-level JS comments before wrapping in `<>...</>` (`P1-5`).
+    const multiComments = scanMultiRootJsx(src);
+    if (multiComments !== null) {
+      let cleanSrc = src;
+      if (multiComments.length > 0) {
+        let buf = '';
+        let cur = 0;
+        for (const [lo, hi] of multiComments) {
+          buf += src.slice(cur, lo);
+          buf += src.slice(lo, hi).replace(NON_LINEBREAK_UTF16, ' ');
+          cur = hi;
+        }
+        buf += src.slice(cur);
+        cleanSrc = buf;
+      }
+      const wrapped = '<>' + cleanSrc + '</>';
+      const sfWrapped = ts.createSourceFile('input.tsx', wrapped, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+      if (sfWrapped.parseDiagnostics.length === 0) {
+        sf = sfWrapped;
+        offset = 2;
+        text = wrapped;
+        for (const r of multiComments) preCodeRanges.push(r);
+      }
+    } else {
+      // Fallback for synthetic bare-text-between-tags snippets (e.g. `<span>a</span> text <span>b</span>`):
+      // strip leading JS comments, wrap only if no top-level JsxText child carries `//` or `/*`.
+      const leadLex = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, src);
+      const leadComments = [];
+      let leadEnd = 0;
+      while (true) {
+        const k = leadLex.scan();
+        if (k === ts.SyntaxKind.WhitespaceTrivia || k === ts.SyntaxKind.NewLineTrivia) {
+          leadEnd = leadLex.getTextPos();
+        } else if (k === ts.SyntaxKind.SingleLineCommentTrivia ||
+                   (k === ts.SyntaxKind.MultiLineCommentTrivia &&
+                    leadLex.getTokenText().length >= 4 &&
+                    leadLex.getTokenText().endsWith('*/'))) {
+          leadComments.push([leadLex.getTokenPos(), leadLex.getTextPos()]);
+          leadEnd = leadLex.getTextPos();
+        } else {
+          break;
+        }
+      }
+      const rem = src.slice(leadEnd);
+      if (rem.length > 0 && (rem[0] === '<' || rem[0] === '{') && rem.includes('<') && rem.includes('>')) {
+        const wrapped = '<>' + rem + '</>';
+        const sfWrapped = ts.createSourceFile('input.tsx', wrapped, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+        if (sfWrapped.parseDiagnostics.length === 0) {
+          const st = sfWrapped.statements[0];
+          const frag = st && st.kind === ts.SyntaxKind.ExpressionStatement ? st.expression : null;
+          const hasTopCommentText = !!(
+            frag && frag.kind === ts.SyntaxKind.JsxFragment && frag.children &&
+            frag.children.some(c => c.kind === ts.SyntaxKind.JsxText &&
+              (c.text.includes('//') || c.text.includes('/*')))
+          );
+          if (!hasTopCommentText) {
+            sf = sfWrapped;
+            offset = 2 - leadEnd;
+            text = wrapped;
+            for (const r of leadComments) preCodeRanges.push(r);
+          }
+        }
+      }
+    }
+  }
+  const codeRanges = [];
+  const jsxCommentRanges = [];
+  function scanTriviaComments(start, end, record) {
+    if (end <= start) return false;
+    const slice = text.slice(start, end);
+    if (!slice.includes('/')) return false;
+    const lex = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, slice);
+    let found = false;
+    while (true) {
+      const kind = lex.scan();
+      if (kind === ts.SyntaxKind.EndOfFileToken) break;
+      if (kind === ts.SyntaxKind.SingleLineCommentTrivia ||
+          (kind === ts.SyntaxKind.MultiLineCommentTrivia &&
+           lex.getTokenText().length >= 4 &&
+           lex.getTokenText().endsWith('*/'))) {
+        if (record) {
+          codeRanges.push([start + lex.getTokenPos(), start + lex.getTextPos()]);
+        }
+        found = true;
+      }
+    }
+    return found;
+  }
+  function walk(node) {
+    if (node.kind === ts.SyntaxKind.JsxText) return;
+    if (node.kind === ts.SyntaxKind.JsxExpression && !node.expression) {
+      // Leading JS trivia BEFORE `{` (e.g. `data-x=/* ... */{}`) belongs to
+      // JS/TS code trivia and must always be recorded in `codeRanges`; only
+      // interior trivia strictly inside `{ ... }` marks a JSX comment container.
+      const braceStart = node.getStart(sf);
+      scanTriviaComments(node.pos, braceStart, true);
+      let hasComment = false;
+      for (const child of node.getChildren(sf)) {
+        const triviaLo = Math.max(child.pos, braceStart);
+        const triviaHi = child.getStart(sf);
+        if (triviaHi > triviaLo && scanTriviaComments(triviaLo, triviaHi, false)) {
+          hasComment = true;
+        }
+      }
+      if (hasComment) {
+        jsxCommentRanges.push([braceStart, node.end]);
+        return;
+      }
+    }
+    if (node.kind === ts.SyntaxKind.EndOfFileToken) {
+      scanTriviaComments(node.pos, node.end, true);
+      return;
+    }
+    const children = node.getChildren(sf);
+    if (children.length === 0) {
+      scanTriviaComments(node.pos, node.getStart(sf), true);
+      return;
+    }
+    for (const child of children) walk(child);
+  }
+  walk(sf);
+  let firstDiagPos = -1;
+  if (sf.parseDiagnostics.length > 0 && typeof sf.parseDiagnostics[0].start === 'number') {
+    const utf16Diag = Math.max(0, sf.parseDiagnostics[0].start - offset);
+    firstDiagPos = [...src.slice(0, utf16Diag)].length;
+  }
+  function clipAndMerge(list, extraSrcRanges) {
+    const clipped = [];
+    for (const [a, b] of list) {
+      const lo = Math.max(0, a - offset);
+      const hi = Math.min(src.length, b - offset);
+      if (hi > lo) clipped.push([lo, hi]);
+    }
+    if (extraSrcRanges) {
+      for (const [a, b] of extraSrcRanges) {
+        const lo = Math.max(0, a);
+        const hi = Math.min(src.length, b);
+        if (hi > lo) clipped.push([lo, hi]);
+      }
+    }
+    clipped.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+    const merged = [];
+    for (const [lo, hi] of clipped) {
+      if (merged.length && lo <= merged[merged.length - 1][1]) {
+        if (hi > merged[merged.length - 1][1]) merged[merged.length - 1][1] = hi;
+      } else {
+        merged.push([lo, hi]);
+      }
+    }
+    return merged;
+  }
+  const mergedJsxComments = clipAndMerge(jsxCommentRanges);
+  if (codeRanges.length === 0 && preCodeRanges.length === 0 && jsxCommentRanges.length === 0) {
+    return {
+      sf, offset, outUtf16: src, mergedJsxComments, firstDiagPos,
+      buildCodePointOut: () => src,
+      buildDocketOut: () => src,
+    };
+  }
+  const merged = clipAndMerge(codeRanges.concat(jsxCommentRanges), preCodeRanges);
+  // UTF-16 code-unit length-preserving buffer for AST slicing (NO `/u` flag so
+  // astral surrogate pairs U+10000+ keep 2 UTF-16 code units, matching TS AST
+  // positions identically), preserving all Python `.splitlines()` line breaks.
+  const NON_LINEBREAK_CP = /[^\r\n\v\f\x1c-\x1e\x85\u2028\u2029]/gu;
+  let outUtf16 = '';
+  let cur = 0;
+  for (const [lo, hi] of merged) {
+    outUtf16 += src.slice(cur, lo);
+    outUtf16 += src.slice(lo, hi).replace(NON_LINEBREAK_UTF16, ' ');
+    cur = hi;
+  }
+  outUtf16 += src.slice(cur);
+  function buildCodePointOut() {
+    let cpOut = '';
+    let pos = 0;
+    for (const [lo, hi] of merged) {
+      cpOut += src.slice(pos, lo);
+      cpOut += src.slice(lo, hi).replace(NON_LINEBREAK_CP, ' ');
+      pos = hi;
+    }
+    cpOut += src.slice(pos);
+    return cpOut;
+  }
+  function buildDocketOut() {
+    if (mergedJsxComments.length === 0) return buildCodePointOut();
+    const mergedCode = clipAndMerge(codeRanges, preCodeRanges);
+    const tagged = [];
+    for (const [lo, hi] of mergedCode) tagged.push([lo, hi, false]);
+    for (const [lo, hi] of mergedJsxComments) tagged.push([lo, hi, true]);
+    tagged.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+    let docket = '';
+    let pos = 0;
+    for (const [lo, hi, collapse] of tagged) {
+      if (hi <= pos) continue;
+      const start = Math.max(lo, pos);
+      docket += src.slice(pos, start);
+      if (!collapse) {
+        docket += src.slice(start, hi).replace(NON_LINEBREAK_CP, ' ');
+      }
+      pos = hi;
+    }
+    docket += src.slice(pos);
+    return docket;
+  }
+  return { sf, offset, outUtf16, mergedJsxComments, firstDiagPos, buildCodePointOut, buildDocketOut };
+}
+
+function isJsxNode(n) {
+  return n && (
+    n.kind === ts.SyntaxKind.JsxElement ||
+    n.kind === ts.SyntaxKind.JsxSelfClosingElement ||
+    n.kind === ts.SyntaxKind.JsxFragment
+  );
+}
+
+function isJsxTag(n) {
+  return n && (
+    n.kind === ts.SyntaxKind.JsxOpeningElement ||
+    n.kind === ts.SyntaxKind.JsxClosingElement ||
+    n.kind === ts.SyntaxKind.JsxSelfClosingElement ||
+    n.kind === ts.SyntaxKind.JsxOpeningFragment ||
+    n.kind === ts.SyntaxKind.JsxClosingFragment
+  );
+}
+
+function getJsxAttrName(attr) {
+  if (!attr.name) return '';
+  if (ts.isIdentifier(attr.name)) return attr.name.text;
+  if (ts.isJsxNamespacedName(attr.name)) return attr.name.namespace.text + ':' + attr.name.name.text;
+  return '';
+}
+
+function unwrapExpr(n) {
+  while (n && (
+    n.kind === ts.SyntaxKind.ParenthesizedExpression ||
+    n.kind === ts.SyntaxKind.AsExpression ||
+    n.kind === ts.SyntaxKind.TypeAssertionExpression ||
+    n.kind === ts.SyntaxKind.SatisfiesExpression ||
+    n.kind === ts.SyntaxKind.NonNullExpression
+  )) {
+    n = n.expression;
+  }
+  return n;
+}
+
+function extractHumanCandidates(src) {
+  const { sf, offset, outUtf16: out, mergedJsxComments, firstDiagPos } = parseAndStripTsxComments(src);
+  function sliceNode(lo, hi) {
+    const a = Math.max(0, lo - offset);
+    const b = Math.min(out.length, hi - offset);
+    return b > a ? out.slice(a, b) : '';
+  }
+  function sliceJsxSegment(lo, hi) {
+    const a = Math.max(0, lo - offset);
+    const b = Math.min(out.length, hi - offset);
+    if (b <= a) return '';
+    if (mergedJsxComments.length === 0) return out.slice(a, b);
+    let seg = '';
+    let cur = a;
+    for (const [jLo, jHi] of mergedJsxComments) {
+      if (jHi <= a) continue;
+      if (jLo >= b) break;
+      const cutLo = Math.max(a, jLo);
+      const cutHi = Math.min(b, jHi);
+      if (cutLo > cur) seg += out.slice(cur, cutLo);
+      cur = Math.max(cur, cutHi);
+    }
+    if (cur < b) seg += out.slice(cur, b);
+    return seg;
+  }
+  function firstJsxTagStart(n) {
+    let best = -1;
+    function w(c) {
+      if (best !== -1) return;
+      if (isJsxTag(c)) { best = c.getStart(sf); return; }
+      ts.forEachChild(c, w);
+    }
+    w(n);
+    return best;
+  }
+  function hasJsx(n) {
+    return firstJsxTagStart(n) !== -1;
+  }
+
+  const jsxFound = [];
+  const litFound = [];
+  const propFound = [];
+  const coveredRanges = [];
+  const seenAttrNodes = new Set();
+  const pendingAttrNodes = [];
+
+  function queueAttrNode(attrs) {
+    if (!attrs) return;
+    const key = attrs.pos + ':' + attrs.end;
+    if (!seenAttrNodes.has(key)) {
+      seenAttrNodes.add(key);
+      pendingAttrNodes.push(attrs);
+    }
+  }
+
+  function isCoveredIn(ranges, s, e) {
+    return ranges.some(([a, b]) => s >= a && e <= b);
+  }
+
+  function isStringOrTemplate(n) {
+    return n && (
+      n.kind === ts.SyntaxKind.StringLiteral ||
+      n.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral ||
+      n.kind === ts.SyntaxKind.TemplateExpression
+    );
+  }
+  function isInvisibleCodePoint(cp) {
+    if (cp < 0x20) return cp !== 0x09 && cp !== 0x0A && cp !== 0x0D;
+    if (cp < 0x7F) return false;
+    if (cp === 0x7F || cp === 0x2800 || cp === 0x00AD || cp === 0x034F ||
+        cp === 0x061C || cp === 0x3164 || cp === 0xFEFF || cp === 0xFFA0) return true;
+    if ((cp >= 0x115F && cp <= 0x1160) ||
+        (cp >= 0x17B4 && cp <= 0x17B5) ||
+        (cp >= 0x180B && cp <= 0x180F) ||
+        (cp >= 0x200B && cp <= 0x200F) ||
+        (cp >= 0x2028 && cp <= 0x202E) ||
+        (cp >= 0x2060 && cp <= 0x206F) ||
+        (cp >= 0xFE00 && cp <= 0xFE0F) ||
+        (cp >= 0xFFF0 && cp <= 0xFFF8) ||
+        (cp >= 0x1BCA0 && cp <= 0x1BCA3) ||
+        (cp >= 0x1D173 && cp <= 0x1D17A) ||
+        (cp >= 0xE0000 && cp <= 0xE0FFF)) return true;
+    if (cp >= 0x80 && cp <= 0x9F) return true;
+    return /\p{Format}/u.test(String.fromCodePoint(cp));
+  }
+  function isOnlyInvisibleText(str) {
+    for (const ch of str) {
+      if (!isInvisibleCodePoint(ch.codePointAt(0))) return false;
+    }
+    return true;
+  }
+  function evalStaticString(expr) {
+    const u = unwrapExpr(expr);
+    if (!u) return null;
+    if (u.kind === ts.SyntaxKind.StringLiteral ||
+        u.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral) {
+      return typeof u.text === 'string' ? u.text : null;
+    }
+    if (u.kind === ts.SyntaxKind.TemplateExpression) {
+      let acc = u.head.text || '';
+      for (const span of u.templateSpans) {
+        const sub = evalStaticString(span.expression);
+        if (sub === null) return null;
+        acc += sub + (span.literal.text || '');
+      }
+      return acc;
+    }
+    if (u.kind === ts.SyntaxKind.BinaryExpression && u.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+      const l = evalStaticString(u.left);
+      const r = evalStaticString(u.right);
+      return (l !== null && r !== null) ? (l + r) : null;
+    }
+    if (u.kind === ts.SyntaxKind.CallExpression && u.arguments && u.arguments.length > 0) {
+      const callee = unwrapExpr(u.expression);
+      let method = '';
+      if (callee && ts.isPropertyAccessExpression(callee) &&
+          ts.isIdentifier(unwrapExpr(callee.expression)) && unwrapExpr(callee.expression).text === 'String') {
+        method = callee.name.text;
+      } else if (callee && ts.isElementAccessExpression(callee) &&
+                 ts.isIdentifier(unwrapExpr(callee.expression)) && unwrapExpr(callee.expression).text === 'String' &&
+                 callee.argumentExpression) {
+        method = getStaticKey(callee.argumentExpression);
+      }
+      if (method === 'fromCharCode' || method === 'fromCodePoint') {
+        const nums = [];
+        for (const arg of u.arguments) {
+          const a = unwrapExpr(arg);
+          if (!a || a.kind !== ts.SyntaxKind.NumericLiteral) return null;
+          const v = Number(a.text);
+          if (!Number.isInteger(v) || v < 0 || v > 0x10FFFF) return null;
+          if (method === 'fromCharCode' && v > 0xFFFF) return null;
+          nums.push(v);
+        }
+        return method === 'fromCodePoint'
+          ? String.fromCodePoint(...nums)
+          : String.fromCharCode(...nums);
+      }
+    }
+    return null;
+  }
+  function isEmptyOrInvisibleExpr(expr) {
+    const val = evalStaticString(expr);
+    return val !== null && isOnlyInvisibleText(val);
+  }
+  function templateLiteralOnlyText(node) {
+    let acc = sliceNode(node.head.getStart(sf) + 1, node.head.end - 2);
+    for (const span of node.templateSpans) {
+      const lit = span.literal;
+      const lStart = lit.getStart(sf);
+      const part = lit.kind === ts.SyntaxKind.TemplateMiddle
+        ? sliceNode(lStart + 1, lit.end - 2)
+        : sliceNode(lStart + 1, lit.end - 1);
+      acc += (isEmptyOrInvisibleExpr(span.expression) ? '' : ' ') + part;
+    }
+    return acc;
+  }
+  function isSentenceCall(n) {
+    if (!n || n.kind !== ts.SyntaxKind.CallExpression) return false;
+    const callee = unwrapExpr(n.expression);
+    if (!callee || !ts.isIdentifier(callee) || callee.text !== 'sentence') return false;
+    if (!n.arguments || n.arguments.length !== 1) return false;
+    const arg = n.arguments[0];
+    if (arg.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral) return true;
+    if (arg.kind !== ts.SyntaxKind.TemplateExpression) return false;
+    let clean = true;
+    function checkSpan(c) {
+      if (!clean) return;
+      if (isJsxNode(c) || isStringOrTemplate(c)) {
+        clean = false;
+        return;
+      }
+      ts.forEachChild(c, checkSpan);
+    }
+    for (const span of arg.templateSpans) checkSpan(span.expression);
+    return clean;
+  }
+  function decodedLitText(node) {
+    if (node.kind === ts.SyntaxKind.TemplateExpression) {
+      let acc = node.head.text || '';
+      for (const span of node.templateSpans) {
+        const part = span.literal.text || '';
+        acc += (isEmptyOrInvisibleExpr(span.expression) ? '' : ' ') + part;
+      }
+      return acc;
+    }
+    return typeof node.text === 'string'
+      ? node.text
+      : sliceNode(node.getStart(sf) + 1, node.end - 1);
+  }
+  function pushLitNode(node, dest) {
+    const raw = sliceNode(node.getStart(sf) + 1, node.end - 1);
+    const decoded = decodedLitText(node);
+    if (node.kind === ts.SyntaxKind.TemplateExpression) {
+      const bare = templateLiteralOnlyText(node);
+      const hasInvisibleSpan = node.templateSpans.some(s => isEmptyOrInvisibleExpr(s.expression));
+      const hint = (decoded !== bare || hasInvisibleSpan) ? decoded : null;
+      dest.push([raw, bare, hint]);
+      for (const span of node.templateSpans) collectAllStringsIn(span.expression, dest);
+    } else {
+      const hint = decoded !== raw ? decoded : null;
+      dest.push([raw, raw, hint]);
+    }
+  }
+  function hasThreeLetterLeaf(node) {
+    let found = false;
+    function w(c) {
+      if (found || !c) return;
+      if (isStringOrTemplate(c)) {
+        const raw = sliceNode(c.getStart(sf) + 1, c.end - 1);
+        if (/[A-Za-z]{3,}/.test(raw)) { found = true; return; }
+        return;
+      }
+      ts.forEachChild(c, w);
+    }
+    w(node);
+    return found;
+  }
+  function tryPushSplitStaticPlus(node, dest) {
+    if (!node || node.kind !== ts.SyntaxKind.BinaryExpression ||
+        node.operatorToken.kind !== ts.SyntaxKind.PlusToken) return false;
+    const folded = evalStaticString(node);
+    if (folded !== null && !hasThreeLetterLeaf(node)) {
+      dest.push([sliceNode(node.getStart(sf), node.end), folded, folded]);
+      return true;
+    }
+    return false;
+  }
+  function tryPushStaticStringExpr(node, dest) {
+    if (!node) return false;
+    if (tryPushSplitStaticPlus(node, dest)) return true;
+    if (node.kind === ts.SyntaxKind.CallExpression) {
+      const folded = evalStaticString(node);
+      if (folded !== null) {
+        dest.push([sliceNode(node.getStart(sf), node.end), folded, folded]);
+        return true;
+      }
+    }
+    return false;
+  }
+  function collectAllStringsIn(n, dest) {
+    if (tryPushStaticStringExpr(n, dest)) return;
+    if (isStringOrTemplate(n)) {
+      pushLitNode(n, dest);
+      return;
+    }
+    ts.forEachChild(n, c => collectAllStringsIn(c, dest));
+  }
+
+  function extractRegionsFromSubtree(rootNode, spanLo, spanHi, stopAtShallowJsxSemi) {
+    const barriers = [];
+    const exprEscapedLits = [];
+    const exprSubstitutions = [];
+    const innerExprSubstitutions = [];
+    function collectBarriers(n) {
+      if (isJsxTag(n)) {
+        const s = n.getStart(sf);
+        const e = n.end;
+        if (s >= spanLo && e <= spanHi) {
+          barriers.push([s, e]);
+          queueAttrNode(n.attributes);
+        }
+        return;
+      }
+      if (n.kind === ts.SyntaxKind.JsxExpression && n.expression && !isSentenceCall(n.expression)) {
+        const s = n.getStart(sf);
+        const e = n.end;
+        if (s >= spanLo && e <= spanHi) {
+          const stat = evalStaticString(n.expression);
+          if (stat !== null) {
+            exprSubstitutions.push([s, e, stat]);
+          } else {
+            const u = unwrapExpr(n.expression);
+            if (u && u.kind === ts.SyntaxKind.TemplateExpression) {
+              exprSubstitutions.push([s, e, decodedLitText(u)]);
+            }
+          }
+        }
+      }
+      if ((isStringOrTemplate(n) || n.kind === ts.SyntaxKind.CallExpression) &&
+          !(n.parent && isSentenceCall(n.parent)) && !isSentenceCall(n)) {
+        const s = n.getStart(sf);
+        const e = n.end;
+        if (s >= spanLo && e <= spanHi) {
+          const stat = evalStaticString(n);
+          if (stat !== null) {
+            if (isOnlyInvisibleText(stat)) {
+              innerExprSubstitutions.push([s, e, '""']);
+            } else {
+              const raw = isStringOrTemplate(n) ? sliceNode(s + 1, e - 1) : '';
+              if (n.kind === ts.SyntaxKind.CallExpression || raw.includes('\\') || stat !== raw) {
+                innerExprSubstitutions.push([s, e, JSON.stringify(stat)]);
+                exprEscapedLits.push([s, e, stat]);
+              }
+            }
+          } else if (isStringOrTemplate(n)) {
+            const raw = sliceNode(s + 1, e - 1);
+            const dec = decodedLitText(n);
+            if (raw.includes('\\') || dec !== raw) {
+              exprEscapedLits.push([s, e, dec]);
+            }
+          }
+        }
+      }
+      // Block-bodied callback inside JSX returning JSX (e.g. `fates.map((d) => { ... return (<li/>) })`):
+      // walk parameter defaults (never swallowing default-param JSX/strings), collect any
+      // early non-JSX string returns, and skip only the statement preamble inside `n.body`
+      // up to the first JSX return expression or first JSX tag.
+      if ((n.kind === ts.SyntaxKind.ArrowFunction || n.kind === ts.SyntaxKind.FunctionExpression) &&
+          n.body && n.body.kind === ts.SyntaxKind.Block) {
+        const bodyStart = n.body.getStart(sf);
+        const tagStart = firstJsxTagStart(n.body);
+        if (tagStart !== -1 && bodyStart >= spanLo && tagStart <= spanHi) {
+          if (n.parameters) {
+            for (const p of n.parameters) collectBarriers(p);
+          }
+          let firstJsxReturnExprStart = tagStart;
+          function walkBodyReturns(stmtNode) {
+            if (!stmtNode) return;
+            if (stmtNode.kind === ts.SyntaxKind.ArrowFunction ||
+                stmtNode.kind === ts.SyntaxKind.FunctionExpression ||
+                stmtNode.kind === ts.SyntaxKind.FunctionDeclaration) {
+              return;
+            }
+            if (stmtNode.kind === ts.SyntaxKind.ReturnStatement && stmtNode.expression) {
+              if (!hasJsx(stmtNode.expression)) {
+                collectAllStringsIn(stmtNode.expression, propFound);
+              } else {
+                if (!isJsxNode(stmtNode.expression)) {
+                  collectNonJsxReturnBranches(stmtNode.expression);
+                }
+                const exprStart = stmtNode.expression.getStart(sf);
+                if (exprStart < firstJsxReturnExprStart) firstJsxReturnExprStart = exprStart;
+              }
+              return;
+            }
+            ts.forEachChild(stmtNode, walkBodyReturns);
+          }
+          ts.forEachChild(n.body, walkBodyReturns);
+          const preambleEnd = Math.min(tagStart, firstJsxReturnExprStart);
+          const preambleText = sliceNode(bodyStart, preambleEnd);
+          for (const m of (preambleText + '<').matchAll(/(?<!=)>([^<>]+)</g)) {
+            if (m[1]) jsxFound.push([m[1], null]);
+          }
+          if (/(?<!=)>/.test(preambleText) && (preambleText.includes('/*') || preambleText.includes('//'))) {
+            (function collectPreambleStrings(node) {
+              if (node.getStart(sf) >= preambleEnd) return;
+              if (node.end <= preambleEnd && tryPushStaticStringExpr(node, jsxFound)) return;
+              if (isStringOrTemplate(node)) {
+                if (node.end <= preambleEnd) pushLitNode(node, jsxFound);
+                return;
+              }
+              ts.forEachChild(node, collectPreambleStrings);
+            })(n.body);
+          }
+          barriers.push([bodyStart, preambleEnd]);
+          ts.forEachChild(n.body, collectBarriers);
+          return;
+        }
+      }
+      ts.forEachChild(n, collectBarriers);
+    }
+    if (Array.isArray(rootNode)) {
+      for (const r of rootNode) collectBarriers(r);
+    } else {
+      collectBarriers(rootNode);
+    }
+    barriers.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const merged = [];
+    for (const [s, e] of barriers) {
+      if (merged.length && s <= merged[merged.length - 1][1]) {
+        if (e > merged[merged.length - 1][1]) merged[merged.length - 1][1] = e;
+      } else {
+        merged.push([s, e]);
+      }
+    }
+    // Only for already-covered redundant inner arrow re-scans (outer block already
+    // emitted the full uncovered subtree with zero truncation).
+    let effectiveHi = spanHi;
+    if (stopAtShallowJsxSemi && !Array.isArray(rootNode)) {
+      function findShallowSemi(n, exprDepth) {
+        if (effectiveHi < spanHi) return;
+        if (n.kind === ts.SyntaxKind.JsxExpression) exprDepth += 1;
+        if (n.kind === ts.SyntaxKind.JsxText && exprDepth === 0) {
+          const s = n.getStart(sf);
+          const txt = sliceNode(s, n.end);
+          const semi = txt.indexOf(';');
+          if (semi !== -1 && !txt.includes('/*') && !txt.includes('//')) {
+            effectiveHi = Math.min(effectiveHi, s + semi);
+            return;
+          }
+        }
+        ts.forEachChild(n, c => findShallowSemi(c, exprDepth));
+      }
+      findShallowSemi(rootNode, 0);
+    }
+    const regions = [];
+    for (let i = 0; i + 1 < merged.length; i++) {
+      const e1 = merged[i][1];
+      const s2 = merged[i + 1][0];
+      if (e1 >= effectiveHi) break;
+      if (s2 > effectiveHi) break;
+      if (s2 > e1) {
+        const seg = sliceJsxSegment(e1, s2);
+        if (seg) {
+          let hint = null;
+          const outerSubs = exprSubstitutions
+            .filter(([es, ee]) => es >= e1 && ee <= s2);
+          const innerSubs = innerExprSubstitutions
+            .filter(([is, ie]) => is >= e1 && ie <= s2 && !outerSubs.some(([es, ee]) => is >= es && ie <= ee));
+          const subs = outerSubs.concat(innerSubs)
+            .sort((x, y) => x[0] - y[0] || (y[1] - x[1]));
+          const extras = exprEscapedLits.filter(
+            ([ls, le]) => ls >= e1 && le <= s2 && !subs.some(([es, ee]) => ls >= es && le <= ee)
+          );
+          if (subs.length > 0 || extras.length > 0) {
+            let built = '';
+            let cur = e1;
+            for (const [es, ee, rep] of subs) {
+              if (es < cur) continue;
+              if (es > cur) built += sliceJsxSegment(cur, es);
+              built += rep;
+              cur = ee;
+            }
+            if (cur < s2) built += sliceJsxSegment(cur, s2);
+            if (extras.length > 0) {
+              built += ' ' + extras.map(x => x[2]).join(' ');
+            }
+            hint = built;
+          }
+          regions.push([seg, null, hint]);
+        }
+      }
+    }
+    return regions;
+  }
+
+  function peelTypeWrappers(n) {
+    while (n && (
+      n.kind === ts.SyntaxKind.AsExpression ||
+      n.kind === ts.SyntaxKind.TypeAssertionExpression ||
+      n.kind === ts.SyntaxKind.SatisfiesExpression ||
+      n.kind === ts.SyntaxKind.NonNullExpression
+    )) {
+      n = n.expression;
+    }
+    return n;
+  }
+
+  function leftmostParen(n) {
+    let cur = peelTypeWrappers(n);
+    while (cur) {
+      if (cur.kind === ts.SyntaxKind.ParenthesizedExpression) return cur;
+      if (cur.kind === ts.SyntaxKind.BinaryExpression) {
+        cur = peelTypeWrappers(cur.left);
+      } else if (cur.kind === ts.SyntaxKind.ConditionalExpression) {
+        cur = peelTypeWrappers(cur.condition);
+      } else if (cur.kind === ts.SyntaxKind.PropertyAccessExpression ||
+                 cur.kind === ts.SyntaxKind.ElementAccessExpression ||
+                 cur.kind === ts.SyntaxKind.CallExpression) {
+        cur = peelTypeWrappers(cur.expression);
+      } else {
+        break;
+      }
+    }
+    return null;
+  }
+
+  function isAssignmentOp(op) {
+    return (
+      op === ts.SyntaxKind.EqualsToken ||
+      op === ts.SyntaxKind.PlusEqualsToken ||
+      op === ts.SyntaxKind.BarBarEqualsToken ||
+      op === ts.SyntaxKind.QuestionQuestionEqualsToken ||
+      op === ts.SyntaxKind.AmpersandAmpersandEqualsToken
+    );
+  }
+
+  function containsAssignment(node) {
+    let found = false;
+    function w(c) {
+      if (found || !c) return;
+      if (c.kind === ts.SyntaxKind.BinaryExpression && isAssignmentOp(c.operatorToken.kind)) {
+        found = true;
+        return;
+      }
+      ts.forEachChild(c, w);
+    }
+    w(node);
+    return found;
+  }
+
+  function isComparisonOp(op) {
+    return (
+      op === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+      op === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+      op === ts.SyntaxKind.EqualsEqualsToken ||
+      op === ts.SyntaxKind.ExclamationEqualsToken ||
+      op === ts.SyntaxKind.LessThanToken ||
+      op === ts.SyntaxKind.GreaterThanToken ||
+      op === ts.SyntaxKind.LessThanEqualsToken ||
+      op === ts.SyntaxKind.GreaterThanEqualsToken
+    );
+  }
+
+  // General recursive walk over any non-JSX return expression (skipping JSX
+  // nodes already scanned by `extractRegionsFromSubtree`, pure 1-arg backtick
+  // `sentence(...)` calls, and side-effect-free comparison predicates).
+  function collectNonJsxReturnBranches(expr) {
+    function walk(n) {
+      if (!n || isJsxNode(n) || isSentenceCall(n)) return;
+      if (tryPushStaticStringExpr(n, jsxFound)) return;
+      if (isStringOrTemplate(n)) {
+        pushLitNode(n, jsxFound);
+        return;
+      }
+      if (n.kind === ts.SyntaxKind.BinaryExpression &&
+          isComparisonOp(n.operatorToken.kind) &&
+          !containsAssignment(n)) {
+        return;
+      }
+      ts.forEachChild(n, walk);
+    }
+    walk(unwrapExpr(expr));
+  }
+
+  // Pass 1: ReturnStatement with ParenthesizedExpression (including type-wrapped
+  // `(expr) as any` and leftmost parenthesized `(expr) || ""` / `(expr).trim()`)
+  // and mixed JSX/string return/arrow expressions. Never returns early so nested
+  // returns/arrows inside JSX attributes are always visited.
+  function walkReturnParen(n) {
+    if (n.kind === ts.SyntaxKind.ReturnStatement && n.expression) {
+      const paren = leftmostParen(n.expression);
+      if (paren) {
+        collectNonJsxReturnBranches(n.expression);
+        const s = paren.getStart(sf);
+        const e = paren.end;
+        if (!isCoveredIn(coveredRanges, s, e) && hasJsx(paren)) {
+          jsxFound.push(...extractRegionsFromSubtree(paren, s, e, false));
+          coveredRanges.push([s, e]);
+        }
+      } else if (hasJsx(n.expression) && !isJsxNode(unwrapExpr(n.expression))) {
+        collectNonJsxReturnBranches(n.expression);
+      }
+    } else if (n.kind === ts.SyntaxKind.ArrowFunction && n.body &&
+               n.body.kind !== ts.SyntaxKind.Block &&
+               hasJsx(n.body) && !isJsxNode(unwrapExpr(n.body))) {
+      collectNonJsxReturnBranches(n.body);
+    }
+    ts.forEachChild(n, walkReturnParen);
+  }
+
+  // Pass 2: Unparenthesized `return <JSX>` and arrow `=> <JSX>` bodies.
+  function walkArrowJsx(n) {
+    if (n.kind === ts.SyntaxKind.ReturnStatement && n.expression && isJsxNode(n.expression)) {
+      const startPos = n.expression.getStart(sf);
+      let endPos = n.expression.end;
+      let nodes = [n.expression];
+      let stmt = n;
+      while (stmt.parent && stmt.parent.kind === ts.SyntaxKind.IfStatement) {
+        stmt = stmt.parent;
+      }
+      if (stmt.parent && stmt.parent.kind === ts.SyntaxKind.Block) {
+        const stmts = stmt.parent.statements;
+        const idx = stmts.indexOf(stmt);
+        if (idx !== -1 && idx + 1 < stmts.length) {
+          const firstEndText = sliceNode(stmts[idx].getStart(sf), stmts[idx].end).trimEnd();
+          const firstGap = sliceNode(stmts[idx].end, stmts[idx + 1].getStart(sf));
+          const firstHasSemi = firstEndText.endsWith(';') || firstGap.includes(';');
+          const secondText = sliceNode(stmts[idx + 1].getStart(sf), stmts[idx + 1].end);
+          if (!firstHasSemi || /^\s*(?:const\b|return\s*<)/.test(secondText)) {
+            nodes = [];
+            for (let k = idx; k < stmts.length; k++) {
+              nodes.push(stmts[k]);
+              endPos = stmts[k].end;
+              if (k + 1 < stmts.length) {
+                const kEndText = sliceNode(stmts[k].getStart(sf), stmts[k].end).trimEnd();
+                const gap = sliceNode(stmts[k].end, stmts[k + 1].getStart(sf));
+                const nextText = sliceNode(stmts[k + 1].getStart(sf), stmts[k + 1].end);
+                if ((kEndText.endsWith(';') || gap.includes(';')) && !/^\s*(?:const\b|return\s*<)/.test(nextText)) {
+                  break;
+                }
+              }
+            }
+          }
+        }
+      }
+      jsxFound.push(...extractRegionsFromSubtree(nodes, startPos, endPos, false));
+      coveredRanges.push([startPos, endPos]);
+    } else if (n.kind === ts.SyntaxKind.ArrowFunction && n.body && isJsxNode(n.body)) {
+      const startPos = n.body.getStart(sf);
+      const endPos = n.body.end;
+      const alreadyCovered = isCoveredIn(coveredRanges, startPos, endPos);
+      jsxFound.push(...extractRegionsFromSubtree(n.body, startPos, endPos, alreadyCovered));
+      if (!alreadyCovered) coveredRanges.push([startPos, endPos]);
+    }
+    ts.forEachChild(n, walkArrowJsx);
+  }
+
+  // Pass 3: Any other JSX node not covered above (e.g. `_return (<p>...</p>)`,
+  // standalone JSX, conditional `return ok && <p>...</p>`, or JSX inside props).
+  function walkOtherJsx(n, ranges) {
+    if (isJsxNode(n)) {
+      const s = n.getStart(sf);
+      const e = n.end;
+      if (!isCoveredIn(ranges, s, e)) {
+        jsxFound.push(...extractRegionsFromSubtree(n, s, e, false));
+        ranges.push([s, e]);
+        return;
+      }
+    }
+    ts.forEachChild(n, c => walkOtherJsx(c, ranges));
+  }
+
+  walkReturnParen(sf);
+  walkArrowJsx(sf);
+  walkOtherJsx(sf, coveredRanges);
+  // Fresh covered-range list per queued `JsxAttributes` node so nested JSX 2+
+  // levels deep inside JSX props is never masked by its enclosing prop node.
+  while (pendingAttrNodes.length > 0) {
+    const attrs = pendingAttrNodes.shift();
+    walkOtherJsx(attrs, []);
+  }
+
+  // Pass 4: AST-exact literals (`new Error(...)`, `*setRefused(...)`, `*aria-label=...`),
+  // JSX attributes (`said=...`, `tier=...`, `dangerouslySetInnerHTML=...`), and `.innerHTML`.
+  function leftmostExpr(n) {
+    let cur = unwrapExpr(n);
+    while (cur) {
+      if (cur.kind === ts.SyntaxKind.BinaryExpression) {
+        cur = unwrapExpr(cur.left);
+      } else if (cur.kind === ts.SyntaxKind.ConditionalExpression) {
+        cur = unwrapExpr(cur.condition);
+      } else if (cur.kind === ts.SyntaxKind.PropertyAccessExpression ||
+                 cur.kind === ts.SyntaxKind.ElementAccessExpression) {
+        cur = unwrapExpr(cur.expression);
+      } else if (cur.kind === ts.SyntaxKind.CallExpression &&
+                 (cur.expression.kind === ts.SyntaxKind.PropertyAccessExpression ||
+                  cur.expression.kind === ts.SyntaxKind.ElementAccessExpression)) {
+        cur = unwrapExpr(cur.expression);
+      } else {
+        break;
+      }
+    }
+    return cur;
+  }
+  function extractCallFirstArg(arg0, dest) {
+    const u = unwrapExpr(arg0);
+    if (!u) return;
+    if (tryPushStaticStringExpr(u, dest)) return;
+    if (isStringOrTemplate(u)) {
+      pushLitNode(u, dest);
+      return;
+    }
+    const all = [];
+    collectAllStringsIn(u, all);
+    if (all.some(([raw, _bare, hint]) => raw.includes('/*') || raw.includes('//') || hint !== null)) {
+      dest.push(...all);
+      return;
+    }
+    const left = leftmostExpr(u);
+    if (isStringOrTemplate(left)) {
+      pushLitNode(left, dest);
+    }
+  }
+
+  function isSaidOrTierName(name) {
+    return /(?:^|[^A-Za-z0-9_])(?:said|tier)$/.test(name);
+  }
+  function getStaticKey(expr) {
+    const u = unwrapExpr(expr);
+    if (u && (u.kind === ts.SyntaxKind.StringLiteral ||
+              u.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral)) {
+      return u.text || '';
+    }
+    return '';
+  }
+  function getPropNameText(nameNode) {
+    if (!nameNode) return '';
+    if (ts.isIdentifier(nameNode) ||
+        nameNode.kind === ts.SyntaxKind.StringLiteral ||
+        nameNode.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral ||
+        nameNode.kind === ts.SyntaxKind.PrivateIdentifier) {
+      return nameNode.text || '';
+    }
+    if (nameNode.kind === ts.SyntaxKind.ComputedPropertyName) {
+      return getStaticKey(nameNode.expression);
+    }
+    return '';
+  }
+  function getCalleeName(expr) {
+    const c = unwrapExpr(expr);
+    if (!c) return '';
+    if (ts.isIdentifier(c)) return c.text;
+    if (ts.isPropertyAccessExpression(c)) return c.name.text;
+    if (ts.isElementAccessExpression(c) && c.argumentExpression) {
+      return getStaticKey(c.argumentExpression);
+    }
+    return '';
+  }
+  function collectSpreadObjectProps(expr) {
+    function walk(n) {
+      if (!n || isJsxNode(n) || isSentenceCall(n)) return;
+      if (n.kind === ts.SyntaxKind.ObjectLiteralExpression) {
+        for (const prop of n.properties) {
+          if (prop.kind === ts.SyntaxKind.PropertyAssignment) {
+            const key = getPropNameText(prop.name);
+            if (key.endsWith('aria-label')) {
+              collectAllStringsIn(prop.initializer, litFound);
+            }
+            if (isSaidOrTierName(key) || key === 'dangerouslySetInnerHTML') {
+              collectAllStringsIn(prop.initializer, propFound);
+            }
+          } else if (prop.kind === ts.SyntaxKind.GetAccessor && prop.body) {
+            const key = getPropNameText(prop.name);
+            if (key.endsWith('aria-label')) {
+              collectAllStringsIn(prop.body, litFound);
+            }
+            if (isSaidOrTierName(key) || key === 'dangerouslySetInnerHTML') {
+              collectAllStringsIn(prop.body, propFound);
+            }
+          } else if (prop.kind === ts.SyntaxKind.SpreadAssignment) {
+            walk(prop.expression);
+          }
+        }
+        return;
+      }
+      ts.forEachChild(n, walk);
+    }
+    walk(expr);
+  }
+  function collectRuledPatternKeys(node, wantedKeys) {
+    let hasArrayRuled = false;
+    function walk(n) {
+      if (!n) return;
+      if (n.kind === ts.SyntaxKind.ObjectBindingPattern) {
+        for (const el of n.elements) {
+          const propKey = getPropNameText(el.propertyName || el.name);
+          const localKey = getPropNameText(el.name);
+          if (isSaidOrTierName(propKey) || isSaidOrTierName(localKey)) {
+            if (propKey) wantedKeys.add(propKey);
+            if (localKey) wantedKeys.add(localKey);
+          }
+          if (el.name && (el.name.kind === ts.SyntaxKind.ObjectBindingPattern ||
+                          el.name.kind === ts.SyntaxKind.ArrayBindingPattern)) {
+            walk(el.name);
+          }
+        }
+        return;
+      }
+      if (n.kind === ts.SyntaxKind.ArrayBindingPattern) {
+        for (const el of n.elements) {
+          if (el.kind === ts.SyntaxKind.BindingElement) {
+            if (el.name && (el.name.kind === ts.SyntaxKind.ObjectBindingPattern ||
+                            el.name.kind === ts.SyntaxKind.ArrayBindingPattern)) {
+              walk(el.name);
+            } else if (isSaidOrTierName(getPropNameText(el.name))) {
+              hasArrayRuled = true;
+            }
+          }
+        }
+        return;
+      }
+      if (n.kind === ts.SyntaxKind.ObjectLiteralExpression) {
+        for (const prop of n.properties) {
+          if (prop.kind === ts.SyntaxKind.ShorthandPropertyAssignment) {
+            if (isSaidOrTierName(prop.name.text)) {
+              wantedKeys.add(prop.name.text);
+              if (prop.objectAssignmentInitializer) {
+                collectRuledBindingValue(prop.objectAssignmentInitializer, propFound);
+              }
+            }
+          } else if (prop.kind === ts.SyntaxKind.PropertyAssignment) {
+            const k = getPropNameText(prop.name);
+            const init = unwrapExpr(prop.initializer);
+            const isDefaultAssign = !!(init && init.kind === ts.SyntaxKind.BinaryExpression &&
+              init.operatorToken.kind === ts.SyntaxKind.EqualsToken);
+            const target = isDefaultAssign ? unwrapExpr(init.left) : init;
+            if (isSaidOrTierName(k) || (target && ts.isIdentifier(target) && isSaidOrTierName(target.text))) {
+              if (k) wantedKeys.add(k);
+              if (isDefaultAssign) collectRuledBindingValue(init.right, propFound);
+            }
+            if (target && (target.kind === ts.SyntaxKind.ObjectLiteralExpression ||
+                           target.kind === ts.SyntaxKind.ArrayLiteralExpression)) {
+              const nestedKeys = new Set();
+              const nestedArr = collectRuledPatternKeys(target, nestedKeys);
+              for (const nk of nestedKeys) wantedKeys.add(nk);
+              if (nestedArr) hasArrayRuled = true;
+              if (isDefaultAssign) {
+                if (nestedKeys.size > 0) collectDestructuredPropValues(init.right, nestedKeys, propFound);
+                if (nestedArr) collectRuledBindingValue(init.right, propFound);
+              }
+            }
+          }
+        }
+        return;
+      }
+      if (n.kind === ts.SyntaxKind.ArrayLiteralExpression) {
+        for (const el of n.elements) {
+          const u = unwrapExpr(el);
+          if (!u) continue;
+          const target = u.kind === ts.SyntaxKind.BinaryExpression &&
+            u.operatorToken.kind === ts.SyntaxKind.EqualsToken
+            ? unwrapExpr(u.left) : u;
+          if (target && (target.kind === ts.SyntaxKind.ObjectLiteralExpression ||
+                         target.kind === ts.SyntaxKind.ArrayLiteralExpression)) {
+            walk(target);
+          } else if (target && ts.isIdentifier(target) && isSaidOrTierName(target.text)) {
+            hasArrayRuled = true;
+          }
+        }
+      }
+    }
+    walk(node);
+    return hasArrayRuled;
+  }
+  function collectDestructuredPropValues(expr, wantedKeys, dest) {
+    function walk(n) {
+      if (!n || isJsxNode(n) || isSentenceCall(n)) return;
+      if (n.kind === ts.SyntaxKind.ObjectLiteralExpression) {
+        for (const prop of n.properties) {
+          if (prop.kind === ts.SyntaxKind.PropertyAssignment) {
+            const key = getPropNameText(prop.name);
+            if (wantedKeys.has(key)) {
+              collectRuledBindingValue(prop.initializer, dest);
+            } else {
+              walk(prop.initializer);
+            }
+          } else if (prop.kind === ts.SyntaxKind.GetAccessor && prop.body) {
+            const key = getPropNameText(prop.name);
+            if (wantedKeys.has(key)) collectAllStringsIn(prop.body, dest);
+            else walk(prop.body);
+          } else if (prop.kind === ts.SyntaxKind.SpreadAssignment) {
+            walk(prop.expression);
+          }
+        }
+        return;
+      }
+      ts.forEachChild(n, walk);
+    }
+    walk(unwrapExpr(expr));
+  }
+  function collectRuledBindingValue(expr, dest) {
+    function walk(n) {
+      if (!n || isJsxNode(n) || isSentenceCall(n)) return;
+      if (tryPushStaticStringExpr(n, dest)) return;
+      if (isStringOrTemplate(n)) {
+        pushLitNode(n, dest);
+        return;
+      }
+      if (n.kind === ts.SyntaxKind.BinaryExpression &&
+          isComparisonOp(n.operatorToken.kind) &&
+          !containsAssignment(n)) {
+        return;
+      }
+      // Skip plain non-comment identifier-callee helper calls like
+      // `seatLabel({ at: 'out' })` (ConsoleShell.tsx:251), while still walking
+      // method calls (`"...".trim()`), IIFEs, and any comment-shaped arguments.
+      if (n.kind === ts.SyntaxKind.CallExpression) {
+        const callee = unwrapExpr(n.expression);
+        if (callee && ts.isIdentifier(callee)) {
+          const all = [];
+          if (n.arguments) {
+            for (const arg of n.arguments) collectAllStringsIn(arg, all);
+          }
+          if (all.some(([raw]) => raw.includes('/*') || raw.includes('//'))) {
+            dest.push(...all);
+          }
+          return;
+        }
+      }
+      ts.forEachChild(n, walk);
+    }
+    walk(unwrapExpr(expr));
+  }
+
+  function walkLiteralsAndProps(n) {
+    if (n.kind === ts.SyntaxKind.NewExpression && n.arguments && n.arguments.length > 0) {
+      if (getCalleeName(n.expression) === 'Error') {
+        extractCallFirstArg(n.arguments[0], litFound);
+      }
+    } else if (n.kind === ts.SyntaxKind.CallExpression && n.arguments && n.arguments.length > 0) {
+      const calleeName = getCalleeName(n.expression);
+      if (calleeName === 'Error' || calleeName.endsWith('setRefused')) {
+        extractCallFirstArg(n.arguments[0], litFound);
+      } else if (calleeName === 'insertAdjacentHTML' && n.arguments.length >= 2) {
+        collectAllStringsIn(n.arguments[1], propFound);
+      } else if (calleeName === 'createContextualFragment' ||
+                 calleeName === 'setHTML' ||
+                 calleeName === 'setHTMLUnsafe') {
+        collectAllStringsIn(n.arguments[0], propFound);
+      }
+    } else if (n.kind === ts.SyntaxKind.JsxAttribute && n.initializer) {
+      const name = getJsxAttrName(n);
+      if (name.endsWith('aria-label')) {
+        if (n.initializer.kind === ts.SyntaxKind.StringLiteral) {
+          pushLitNode(n.initializer, litFound);
+        } else if (n.initializer.kind === ts.SyntaxKind.JsxExpression && n.initializer.expression) {
+          collectAllStringsIn(n.initializer.expression, litFound);
+        }
+      }
+      if (isSaidOrTierName(name) || name === 'dangerouslySetInnerHTML') {
+        if (n.initializer.kind === ts.SyntaxKind.StringLiteral) {
+          pushLitNode(n.initializer, propFound);
+        } else if (n.initializer.kind === ts.SyntaxKind.JsxExpression && n.initializer.expression) {
+          collectAllStringsIn(n.initializer.expression, propFound);
+        }
+      }
+      if (n.initializer.kind === ts.SyntaxKind.JsxExpression && n.initializer.expression) {
+        const attrExpr = n.initializer.expression;
+        if (name === 'children' || (hasJsx(attrExpr) && !isJsxNode(unwrapExpr(attrExpr)))) {
+          collectNonJsxReturnBranches(attrExpr);
+        }
+      }
+    } else if (n.kind === ts.SyntaxKind.JsxSpreadAttribute && n.expression) {
+      collectSpreadObjectProps(n.expression);
+    } else if ((n.kind === ts.SyntaxKind.VariableDeclaration ||
+                n.kind === ts.SyntaxKind.Parameter ||
+                n.kind === ts.SyntaxKind.BindingElement ||
+                n.kind === ts.SyntaxKind.PropertyDeclaration) &&
+               n.initializer && n.name) {
+      if (n.name.kind === ts.SyntaxKind.ObjectBindingPattern ||
+          n.name.kind === ts.SyntaxKind.ArrayBindingPattern) {
+        const wanted = new Set();
+        const hasArrayRuled = collectRuledPatternKeys(n.name, wanted);
+        if (wanted.size > 0) {
+          collectDestructuredPropValues(n.initializer, wanted, propFound);
+        }
+        if (hasArrayRuled) {
+          collectRuledBindingValue(n.initializer, propFound);
+        }
+      } else if (isSaidOrTierName(getPropNameText(n.name))) {
+        collectRuledBindingValue(n.initializer, propFound);
+      }
+    } else if (n.kind === ts.SyntaxKind.BinaryExpression && isAssignmentOp(n.operatorToken.kind)) {
+      const lhs = unwrapExpr(n.left);
+      const lhsKey = lhs && ts.isElementAccessExpression(lhs) && lhs.argumentExpression
+        ? getStaticKey(lhs.argumentExpression)
+        : '';
+      const isInnerHtml =
+        (lhs && ts.isPropertyAccessExpression(lhs) && (lhs.name.text === 'innerHTML' || lhs.name.text === 'outerHTML')) ||
+        (lhsKey === 'innerHTML' || lhsKey === 'outerHTML');
+      if (isInnerHtml) {
+        collectAllStringsIn(n.right, propFound);
+      }
+      const isSaidOrTierLhs =
+        (lhs && ts.isIdentifier(lhs) && isSaidOrTierName(lhs.text)) ||
+        (lhs && ts.isPropertyAccessExpression(lhs) && isSaidOrTierName(lhs.name.text)) ||
+        (lhsKey && isSaidOrTierName(lhsKey));
+      if (isSaidOrTierLhs) {
+        collectRuledBindingValue(n.right, propFound);
+      } else if (lhs && (lhs.kind === ts.SyntaxKind.ObjectLiteralExpression ||
+                         lhs.kind === ts.SyntaxKind.ArrayLiteralExpression)) {
+        const wanted = new Set();
+        const hasArrayRuled = collectRuledPatternKeys(lhs, wanted);
+        if (wanted.size > 0) collectDestructuredPropValues(n.right, wanted, propFound);
+        if (hasArrayRuled) collectRuledBindingValue(n.right, propFound);
+      }
+    } else if (isStringOrTemplate(n)) {
+      const raw = sliceNode(n.getStart(sf) + 1, n.end - 1);
+      const decoded = decodedLitText(n);
+      const seenAria = new Set();
+      for (const textVal of (decoded === raw ? [raw] : [raw, decoded])) {
+        if (textVal.includes('aria-label')) {
+          for (const m of textVal.matchAll(/aria-label\s*=\s*(["'])(.+?)\1/gs)) {
+            if (m[2] && !seenAria.has(m[2])) {
+              seenAria.add(m[2]);
+              litFound.push([m[2], m[2]]);
+            }
+          }
+        }
+      }
+    }
+    ts.forEachChild(n, walkLiteralsAndProps);
+  }
+  walkLiteralsAndProps(sf);
+
+  return { candidates: jsxFound.concat(litFound, propFound), firstDiagPos };
+}
+
+function decodeStringLiteral(source) {
+  const lex = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard,
+    source, () => { throw new Error('Invalid quoted console wording'); });
+  if (lex.scan() !== ts.SyntaxKind.StringLiteral || lex.getTokenText() !== source) {
+    throw new Error('Expected one quoted console string');
+  }
+  return lex.getTokenValue();
+}
+
+const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+rl.on('line', line => {
+  if (!line) return;
+  try {
+    const req = JSON.parse(line);
+    let out;
+    if (req.op === 'literal') {
+      out = decodeStringLiteral(req.text);
+    } else if (req.op === 'extract') {
+      out = extractHumanCandidates(req.text);
+    } else if (req.op === 'strip_both') {
+      const parsed = parseAndStripTsxComments(req.text);
+      out = [parsed.buildCodePointOut(), parsed.buildDocketOut()];
+    } else if (req.op === 'strip_docket') {
+      out = parseAndStripTsxComments(req.text).buildDocketOut();
+    } else {
+      out = parseAndStripTsxComments(req.text).buildCodePointOut();
+    }
+    process.stdout.write(JSON.stringify({ ok: true, out }) + '\n');
+  } catch (err) {
+    process.stdout.write(JSON.stringify({ ok: false, error: err && err.message ? err.message : String(err) }) + '\n');
+  }
+});
+"""
+
+_TSX_WORKER: Popen[str] | None = None
 
 
-#: **THE SECOND PLACE JSX RENDERS, AND THE SCAN WAS BLIND TO IT** (the
-#: re-door's WAVE-4 F-4). `rendered()` found `return ( … )` and nothing
-#: else, so `const Aside = () => <p>a sentence nobody ruled</p>` — an
-#: arrow component, or any paren-less `return <…>` — put words on a ruled
-#: surface INVISIBLY. This matches the `=>` or `return` that is followed
-#: directly by a JSX tag; `_arrow_block` below finds where that expression
-#: ends. Nothing on this tree renders that way today (measured: zero new
-#: strings across all four surfaces), which is precisely why the arm has
-#: to exist before something does.
-_ARROW_JSX = re.compile(r"(?:=>|\breturn)\s*(?=<[A-Za-z])")
+def _close_tsx_worker() -> None:
+    global _TSX_WORKER
+    proc = _TSX_WORKER
+    _TSX_WORKER = None
+    if proc is None:
+        return
+    for stream in (proc.stdin, proc.stdout, proc.stderr):
+        if stream is not None:
+            try:
+                stream.close()
+            except OSError:
+                pass
+    try:
+        proc.wait(timeout=5)
+    except Exception:
+        proc.terminate()
+        try:
+            proc.wait(timeout=2)
+        except Exception:
+            proc.kill()
+            proc.wait(timeout=2)
 
 
-def _arrow_block(body: str, at: int) -> str:
-    """From `at` (a `<` opening a JSX expression) to where that expression
-    ends: the closer of whatever construct holds it, or a `;` at its own
-    nesting level. String literals are skipped, so a bracket inside a
-    sentence cannot end the block early. Bounded by construction — an
-    unbalanced closer or a statement end always arrives — so this can
-    never swallow the file the way an unbounded `>`…`<` scan does.
+atexit.register(_close_tsx_worker)
+
+
+def _tsx_worker() -> Popen[str]:
+    global _TSX_WORKER
+    if _TSX_WORKER is not None and _TSX_WORKER.poll() is None:
+        return _TSX_WORKER
+    _close_tsx_worker()
+    node = shutil.which("node")
+    if node is None:
+        raise RuntimeError("Node is required to parse TypeScript/JSX console sources")
+    _TSX_WORKER = Popen(
+        [node, "-e", _TSX_WORKER_SCRIPT],
+        cwd=REPO / "web",
+        stdin=PIPE,
+        stdout=PIPE,
+        stderr=PIPE,
+        text=True,
+        encoding="utf-8",
+    )
+    return _TSX_WORKER
+
+
+def _tsx_worker_call(op: str, text: str) -> str:
+    proc = _tsx_worker()
+    assert proc.stdin is not None and proc.stdout is not None
+    try:
+        proc.stdin.write(dumps({"op": op, "text": text}) + "\n")
+        proc.stdin.flush()
+        line = proc.stdout.readline()
+    except OSError as exc:
+        _close_tsx_worker()
+        raise RuntimeError(f"TypeScript TSX worker failed: {exc}") from exc
+    if not line:
+        err = proc.stderr.read() if proc.stderr is not None else ""
+        _close_tsx_worker()
+        raise RuntimeError(f"TypeScript TSX worker exited unexpectedly: {err.strip()}")
+    resp = loads(line)
+    if not resp.get("ok"):
+        raise ValueError(resp.get("error", "TypeScript TSX worker error"))
+    return resp["out"]
+
+
+@lru_cache(maxsize=4096)
+def _strip_tsx_comments_both_cached(text: str) -> tuple[str, str]:
+    spaced, collapsed = _tsx_worker_call("strip_both", text)
+    return spaced, collapsed
+
+
+def _strip_tsx_comments_cached(text: str) -> str:
+    return _strip_tsx_comments_both_cached(text)[0]
+
+
+def _strip_tsx_comments_docket_cached(text: str) -> str:
+    return _strip_tsx_comments_both_cached(text)[1]
+
+
+@lru_cache(maxsize=4096)
+def _extract_tsx_candidates_cached(
+    text: str,
+) -> tuple[tuple[tuple[str, str | None, str | None], ...], int]:
+    res = _tsx_worker_call("extract", text)
+    return (
+        tuple(
+            (item[0], item[1], item[2] if len(item) > 2 else None)
+            for item in res["candidates"]
+        ),
+        int(res["firstDiagPos"]),
+    )
+
+
+# Fail-closed fallback regexes used ONLY when `ts.createSourceFile` reports
+# `parseDiagnostics.length > 0` (e.g. an unclosed `/*` block comment or
+# malformed TSX), so syntax errors can never silently pass Tooth 4.
+_CLOSED_COMMENTS_FALLBACK = re.compile(r"\{/\*.*?\*/\}|/\*.*?\*/|//[^\n]*", re.S)
+_ARROW_JSX_FALLBACK = re.compile(r"(?:=>|\breturn)\s*(?=<(?:[A-Za-z]|\s*>))")
+_LITERAL_FALLBACK = re.compile(
+    r"""new\s+Error\s*\(\s*(['"`])(.+?)\1"""
+    r"""|setRefused\s*\(\s*(['"`])(.+?)\3"""
+    r"""|aria-label\s*=\s*(")(.+?)\5""",
+    re.S,
+)
+_PROP_FALLBACK = re.compile(
+    r"\b(?:said|tier)\s*=\s*(?:\{(?:[^{}]|\{[^{}]*\})*\}|\"[^\"]*\")",
+    re.S,
+)
+
+
+def _malformed_rendered_blocks(body: str) -> list[str]:
+    out, i = [], 0
+    while (at := body.find("return (", i)) != -1:
+        j, depth, quote = at + len("return ("), 1, ""
+        while j < len(body) and depth:
+            ch = body[j]
+            if quote:
+                if ch == "\\":
+                    j += 1
+                elif ch == quote:
+                    quote = ""
+            elif ch in "'\"`":
+                quote = ch
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+            j += 1
+        out.append(body[at:j])
+        i = j
+    for m in _ARROW_JSX_FALLBACK.finditer(body):
+        at = m.end()
+        j, depth, quote = at, 0, ""
+        while j < len(body):
+            ch = body[j]
+            if quote:
+                if ch == "\\":
+                    j += 1
+                elif ch == quote:
+                    quote = ""
+            elif ch in "'\"`":
+                quote = ch
+            elif ch in "({[":
+                depth += 1
+            elif ch in ")}]":
+                if not depth:
+                    break
+                depth -= 1
+            elif ch == ";" and not depth:
+                if not re.match(r"\s*(?:const\b|return\s+<)", body[j + 1:]):
+                    break
+            j += 1
+        out.append(body[at:j])
+    return out
+
+
+def _malformed_tsx_fallback_candidates(
+    text: str, first_diag_pos: int,
+) -> list[tuple[str, str | None]]:
+    """Fail-closed scan over malformed TSX / unclosed block comments."""
+    body = _CLOSED_COMMENTS_FALLBACK.sub(" ", text)
+    cands: list[tuple[str, str | None]] = []
+    for block in _malformed_rendered_blocks(body):
+        for m in _JSX_TEXT.finditer(block):
+            cands.append((m.group(1), None))
+    for m in _LITERAL_FALLBACK.finditer(body):
+        lit = m.group(2) or m.group(4) or m.group(6)
+        cands.append((lit, lit))
+    for prop in _PROP_FALLBACK.finditer(body):
+        for lit in _PROP_LITERAL.finditer(prop.group(0)):
+            cands.append((lit.group(2), lit.group(2)))
+    if first_diag_pos >= 0:
+        tail = _CLOSED_COMMENTS_FALLBACK.sub(" ", text[first_diag_pos:])
+        for m in _JSX_TEXT.finditer(tail):
+            cands.append((m.group(1), None))
+    return cands
+
+
+def strip_tsx_comments(text: str) -> str:
+    """Strip TypeScript/JSX comments only in code, tags, and `{/* */}` containers.
+
+    Uses the installed TypeScript TSX parser (`ts.createSourceFile`), preserves
+    code-point length and line numbers (replacing stripped comments with spaces
+    and keeping `\\r`/`\\n`), and leaves literal `//` and `/* ... */` inside JSX
+    text nodes and string/template/regex literals untouched.
     """
+    if "//" not in text and "/*" not in text:
+        return text
+    return _strip_tsx_comments_cached(text)
+
+
+def _strip_tsx_comments_for_docket(text: str) -> str:
+    """Like `strip_tsx_comments`, but collapses empty `{/* ... */}` JSX comment
+    containers to `""` (matching React's zero-character JSX output) so empty JSX
+    comments cannot split held words inside a released label."""
+    if "//" not in text and "/*" not in text:
+        return text
+    return _strip_tsx_comments_docket_cached(text)
+
+
+# Exact `main` (`5d06bc74`) legacy scanner retained for `human_strings`'s
+# mathematical monotonic union (`APPROVAL.md #7`): no input can ever lose a
+# string or multiplicity that `main` previously refused.
+_LEGACY_COMMENTS = re.compile(r"\{/\*.*?\*/\}|/\*.*?\*/|//[^\n]*", re.S)
+_LEGACY_LITERAL = re.compile(
+    r"""new Error\(\s*(['"`])(.+?)\1"""
+    r"""|setRefused\(\s*(['"`])(.+?)\3"""
+    r"""|aria-label=(")(.+?)\5""",
+    re.S,
+)
+_LEGACY_PROP = re.compile(
+    r"\b(?:said|tier)=(?:\{(?:[^{}]|\{[^{}]*\})*\}|\"[^\"]*\")",
+    re.S,
+)
+_LEGACY_ARROW_JSX = re.compile(r"(?:=>|\breturn)\s*(?=<[A-Za-z])")
+
+
+def _legacy_arrow_block(body: str, at: int) -> str:
     j, depth, quote = at, 0, ""
     while j < len(body):
         ch = body[j]
@@ -889,17 +2378,7 @@ def _arrow_block(body: str, at: int) -> str:
     return body[at:j]
 
 
-def rendered(body: str) -> list[str]:
-    """The `return ( … )` blocks and the arrow/paren-less JSX bodies — the
-    places JSX renders.
-
-    **THE BOUND IS ON THE SCAN'S DOMAIN AND IT COSTS NOTHING IT WANTED.** A
-    `>`…`<` scan over a whole `.tsx` reads TypeScript as prose: `useState<T>`
-    and `) => void` between them open a region that swallows the file's
-    machinery, and a guard that reds on `const [reason, setReason]` is one
-    the next reader loosens rather than obeys. Parens are counted with string
-    literals skipped, so a `(` inside a sentence cannot end the block early.
-    """
+def _legacy_rendered(body: str) -> list[str]:
     out, i = [], 0
     while (at := body.find("return (", i)) != -1:
         j, depth, quote = at + len("return ("), 1, ""
@@ -919,36 +2398,155 @@ def rendered(body: str) -> list[str]:
             j += 1
         out.append(body[at:j])
         i = j
-    out += [_arrow_block(body, m.end()) for m in _ARROW_JSX.finditer(body)]
+    out += [_legacy_arrow_block(body, m.end()) for m in _LEGACY_ARROW_JSX.finditer(body)]
     return out
 
 
-def human_strings(text: str) -> list[str]:
-    """Every human-readable string a reader could meet in `text`."""
-    body = _COMMENTS.sub(" ", text)
-    found = [m.group(1) for block in rendered(body)
+def legacy_human_strings(text: str) -> list[str]:
+    """Exact pre-#447 (`main` `5d06bc74`) extraction for monotonic union."""
+    body = _LEGACY_COMMENTS.sub(" ", text)
+    found = [m.group(1) for block in _legacy_rendered(body)
              for m in _JSX_TEXT.finditer(block)]
-    # The literal forms are read over the WHOLE body: `new Error(…)` and
-    # `setRefused(…)` live in the async handlers, never inside a render.
     found += [m.group(2) or m.group(4) or m.group(6)
-              for m in _LITERAL.finditer(body)]
-    # …and the prose that rides a JSX ATTRIBUTE rather than a text node.
-    found += [lit.group(2) for prop in _PROP.finditer(body)
+              for m in _LEGACY_LITERAL.finditer(body)]
+    found += [lit.group(2) for prop in _LEGACY_PROP.finditer(body)
               for lit in _PROP_LITERAL.finditer(prop.group(0))]
     out = []
     for raw in found:
         said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("", flat(raw))).strip()
         if not said:
             continue
-        # Strike the joining punctuation, then the lexicon's own words, then
-        # the machinery — and ask whether any WORD is left. `{' '}` answers
-        # no; `{loud ? 'emergency lane · destroyed' : 'destroyed'}` answers
-        # yes. The strikes are for the QUESTION only: what is stored is the
-        # string as the file writes it, so the row it is checked against is
-        # the row a reader would go and find.
         bare = _MACHINERY.sub(
-            "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
+            "", _LEGACY_LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
         if re.search(r"[A-Za-z]{3,}", bare):
+            out.append(said)
+    return out
+
+
+#: Used by `_scan_pieces` (ratified-fragment normaliser) and `routine_docket_view`.
+_JSX_TEXT = re.compile(r"(?<!=)>([^<>]+)<", re.S)
+#: Every string or template literal inside a ratified fragment / routine slot.
+_PROP_LITERAL = re.compile(r"(['\"`])(.+?)\1", re.S)
+#: An expression container with no string in it is machinery, never prose:
+#: `{seat.display_name}`, `{n.notice_id}`, `{age(q.quarantined_at)}`.
+_MACHINERY = re.compile(r"\{[^{}'\"`]*\}")
+#: A literal with no WORD in it is punctuation the JSX is JOINING with, never
+#: prose — `{parts.join(' · ')}`, `{held ? '◦' : '✕'}`, `{' '}`. Struck before
+#: the machinery test so the container behind it can be seen for what it is.
+#: **Measured, not guessed:** widening the bound to `CaseRoom.tsx` whole put
+#: two such containers in front of the scan, and a guard that reds on
+#: `parts.join` is one the next reader loosens rather than obeys.
+_PUNCT_LITERAL = re.compile(r"(['\"`])[^A-Za-z'\"`]*\1")
+#: The LEXICON's one home, reached through `sentence(…)`. Those words are
+#: `lexicon.ts`'s, each carrying its own cite there under
+#: `test_console_lexicon.py`'s DERIVED-domain guard — a panel cite for them
+#: would be this file claiming a sentence that does not live on its surface
+#: (§0.3 of the A44 sheet: lexicon-owned strings are not candidates).
+#: Tightened strictly to pure lexicon-key template calls (no nested quotes,
+#: tags, backslashes, or non-identifier `${...}` expressions) so prose inside
+#: `sentence(\`k ${"..."}\`)` is never swallowed; `_LEGACY_LEXICON_CALL` retains
+#: `main`'s regex solely for exact legacy/positive-presence parity.
+_LEGACY_LEXICON_CALL = re.compile(r"sentence\(`[^`]*`\)")
+_LEXICON_CALL = re.compile(
+    r"sentence\(`(?:[^`$'\"<>\\]|\$\{[A-Za-z_$][\w$.]*\})*`\)"
+)
+#: The two ends of a JSX text region that are not text at all: the CLOSE of
+#: the expression before it (`)} …`) and the OPEN of the one after it
+#: (`… {queued && (`). Both are quote-free by construction — a `{` that holds a
+#: string is a sentence in an expression container, which is precisely what
+#: three of the ratified rows are, so the classes exclude quotes and those
+#: survive.
+_TRAILING_CLOSE = re.compile(r"^[^{}'\"`]*\}")
+_LEADING_OPEN = re.compile(r"\{[^{}'\"`]*$")
+
+
+def _has_human_word(said: str, bare: str) -> bool:
+    """True if `bare` carries a 3+ letter word verbatim OR after HTML-entity
+    decoding, NFKC folding (fullwidth letters), and stripping Unicode
+    Default_Ignorable / invisible control characters (`#447` P0-3)."""
+    if re.search(r"[A-Za-z]{3,}", bare):
+        return True
+    for subject in (bare, said):
+        decoded = unicodedata.normalize("NFKC", html.unescape(subject))
+        cleaned = "".join(ch for ch in decoded if not _is_invisible_wording_char(ch))
+        if subject is said:
+            cleaned = _MACHINERY.sub(
+                "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", cleaned)))
+        if re.search(r"[A-Za-z]{3,}", cleaned):
+            return True
+    return False
+
+
+def human_strings(text: str) -> list[str]:
+    """Every human-readable string a reader could meet in `text`.
+
+    Extracted directly from the TypeScript TSX AST inside `_TSX_WORKER_SCRIPT`
+    so real JS/TS comments are ignored structurally while literal comment shapes,
+    escaped quotes, braces, `<`/`>`, template expressions, and regex literals
+    never desync or truncate JSX regions, error/refusal literals, or ruled props.
+    When TypeScript reports parse diagnostics (e.g., an unclosed `/*` block
+    comment or malformed TSX), fails closed by unioning a closed-comment scan.
+    Finally takes the multiset monotonic union with `legacy_human_strings(text)`
+    so `Counter(legacy_human_strings(s)) <= Counter(human_strings(s))` holds by
+    construction for every input (`APPROVAL.md #7`).
+    """
+    candidates, first_diag_pos = _extract_tsx_candidates_cached(text)
+    out: list[str] = []
+    seen_fallback: set[str] = set()
+    emitted_counts: Counter[str] = Counter()
+
+    def _emit(
+        cands: tuple[tuple[str, str | None, str | None], ...] | list[tuple[str, str | None]],
+        dedupe: bool,
+    ) -> None:
+        for item in cands:
+            raw, bare_override = item[0], item[1]
+            decoded_hint = item[2] if len(item) > 2 else None
+            if bare_override is None:
+                said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("", flat(raw))).strip()
+                if not said:
+                    continue
+                # Strike the joining punctuation, then the lexicon's own words, then
+                # the machinery — and ask whether any WORD is left. `{' '}` answers
+                # no; `{loud ? 'emergency lane · destroyed' : 'destroyed'}` answers
+                # yes. The strikes are for the QUESTION only: what is stored is the
+                # string as the file writes it, so the row it is checked against is
+                # the row a reader would go and find.
+                bare = _MACHINERY.sub(
+                    "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
+                has_word = _has_human_word(said, bare)
+                if not has_word and decoded_hint:
+                    hint_said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("", flat(decoded_hint))).strip()
+                    hint_bare = _MACHINERY.sub(
+                        "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", hint_said)))
+                    has_word = _has_human_word(hint_said, hint_bare)
+            else:
+                said = flat(raw).strip()
+                if not said:
+                    continue
+                bare_ast = flat(bare_override)
+                bare_main = _MACHINERY.sub(
+                    "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
+                has_word = (
+                    _has_human_word(said, bare_ast)
+                    or _has_human_word(said, bare_main)
+                    or (bool(decoded_hint) and _has_human_word(decoded_hint, decoded_hint))
+                )
+            if has_word:
+                if dedupe and said in seen_fallback:
+                    continue
+                seen_fallback.add(said)
+                emitted_counts[said] += 1
+                out.append(said)
+
+    _emit(candidates, dedupe=False)
+    if first_diag_pos >= 0:
+        _emit(_malformed_tsx_fallback_candidates(text, first_diag_pos), dedupe=True)
+    legacy_seen: Counter[str] = Counter()
+    for said in legacy_human_strings(text):
+        legacy_seen[said] += 1
+        if legacy_seen[said] > emitted_counts[said]:
+            emitted_counts[said] += 1
             out.append(said)
     return out
 
@@ -964,27 +2562,35 @@ def _routine_literal_value(literal: str) -> str:
         return literal[1:-1]
     # Compare the actual string value with the held words. The same locked
     # TypeScript package that builds the console reads the escape syntax.
-    scanner = """
-        const ts = require('typescript');
-        const source = require('node:fs').readFileSync(0, 'utf8');
-        const lex = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard,
-            source, () => { throw new Error('Invalid quoted console wording'); });
-        if (lex.scan() !== ts.SyntaxKind.StringLiteral || lex.getTokenText() !== source)
-            throw new Error('Expected one quoted console string');
-        process.stdout.write(JSON.stringify(lex.getTokenValue()));
-    """
-    read = run(["node", "-e", scanner], input=literal, text=True, capture_output=True,
-               cwd=REPO / "web", check=True)
-    return loads(read.stdout)
+    return _tsx_worker_call("literal", literal)
 
 
-# Characters browsers and JSX ignore or hide inside words (zero-width spaces,
-# joiners, soft hyphens, BOM, bidi controls, Braille blank, and Hangul fillers).
-_INVISIBLE_WORDING = frozenset(
-    "\u00ad\u034f\u061c\u115f\u1160\u180e"
-    "\u200b\u200c\u200d\u200e\u200f"
-    "\u2060\u2061\u2062\u2063\u2064"
-    "\u2800\u3164\ufeff\uffa0"
+# Unicode Default_Ignorable_Code_Point ranges (DerivedCoreProperties.txt):
+# soft hyphen, combining grapheme joiner, Arabic letter mark, Hangul fillers
+# (U+115F..1160, U+3164, U+FFA0), Khmer inherent vowels (U+17B4..17B5),
+# Mongolian free variation selectors & vowel separator (U+180B..180F),
+# zero-width/bidi/invisible math/format controls (U+200B..200F, U+202A..202E,
+# U+2060..206F, U+FEFF, U+FFF0..FFF8, U+1BCA0..1BCA3, U+1D173..1D17A),
+# variation selectors (U+FE00..FE0F, U+E0100..E01EF), and plane-14 ignorable
+# tag/selector blocks (U+E0000..E0FFF).
+_DEFAULT_IGNORABLE_RANGES: tuple[tuple[int, int], ...] = (
+    (0x00AD, 0x00AD),
+    (0x034F, 0x034F),
+    (0x061C, 0x061C),
+    (0x115F, 0x1160),
+    (0x17B4, 0x17B5),
+    (0x180B, 0x180F),
+    (0x200B, 0x200F),
+    (0x202A, 0x202E),
+    (0x2060, 0x206F),
+    (0x3164, 0x3164),
+    (0xFE00, 0xFE0F),
+    (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0),
+    (0xFFF0, 0xFFF8),
+    (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A),
+    (0xE0000, 0xE0FFF),
 )
 _QUOTE_FOLD = str.maketrans({
     "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"',
@@ -993,9 +2599,27 @@ _QUOTE_FOLD = str.maketrans({
 })
 
 
+def _is_default_ignorable(cp: int) -> bool:
+    for lo, hi in _DEFAULT_IGNORABLE_RANGES:
+        if cp < lo:
+            return False
+        if cp <= hi:
+            return True
+    return False
+
+
 def _is_invisible_wording_char(ch: str) -> bool:
+    cp = ord(ch)
+    if cp < 0x20:
+        # CSS Text Level 3 §4.1 only treats TAB, LF, CR (and SPACE 0x20) as
+        # white space; \v, \f, and 0x1C..0x1F are non-whitespace Cc controls.
+        return ch not in "\t\n\r"
+    if cp < 0x7F:
+        return False
+    if cp == 0x7F or cp == 0x2800 or _is_default_ignorable(cp):
+        return True
     cat = unicodedata.category(ch)
-    return ch in _INVISIBLE_WORDING or cat == "Cf" or (cat == "Cc" and not ch.isspace())
+    return cat in ("Cf", "Cc", "Zl", "Zp")
 
 
 def _is_boundary_char(ch: str) -> bool:
@@ -1066,7 +2690,7 @@ def _split_sentences(text: str) -> list[str]:
     out: list[str] = []
     for part in re.split(r"(?<=[.!?])\s+", flat(text)):
         cleaned = _strip_outer_non_alnum(part)
-        if len(re.findall(r"[A-Za-z]+", cleaned)) >= 3:
+        if len(re.findall(r"[A-Za-z]+", cleaned)) >= 3 or len(re.findall(r"[A-Za-z]+", _word_norm(part))) >= 3:
             out.append(part.strip())
             out.append(cleaned)
     return out
@@ -1234,23 +2858,11 @@ def _is_pure_condition(expr: str, *, allow_top_or: bool = False) -> bool:
     return parse_expr(allow_or=allow_top_or) and idx == len(tokens)
 
 
-def routine_docket_view(name: str, text: str) -> str:
-    """Name only the editable positions from #447's ruling on #575.
-
-    The panel table, cross-panel checks and rendered tests keep the real
-    source. This view is only for the two legacy source-string dockets.
-    Adjacent mixed text, interpolated facts and additional JSX remain
-    visible. A different layout must still account for its protected rows.
-    """
-    if name not in (SHELL, "LateDisposition.tsx"):
-        return text
-    # Strip comments before locating components, sections, or released slots so
-    # comments mentioning `function SignIn` or `<section ...>` can neither crash
-    # nor unscope component bounds.
-    text = _COMMENTS.sub(" ", text)
-    # The release applies to routine copy. A label cannot claim a seated
-    # sentence or a still-held docket entry even when it occupies a routine
-    # position. This comparison happens before substituting the position.
+@cache
+def _held_wording_tables() -> tuple[
+    frozenset[str], frozenset[str], frozenset[str],
+    frozenset[str], frozenset[str], frozenset[str],
+]:
     registered = set().union(*surface_fragments().values())
     for entry in SHELL_DOCKET | set(LATE_DISPOSITION_PENDING):
         if not entry.startswith(("routine ", "routine_", "{routine === ")) and "'routine " not in entry:
@@ -1283,42 +2895,169 @@ def routine_docket_view(name: str, text: str) -> str:
                 held_compact.add(compact)
                 if is_multi:
                     held_compact_multi.add(compact)
+    return (
+        frozenset(held), frozenset(held_multi), frozenset(held_norm),
+        frozenset(held_norm_multi), frozenset(held_compact), frozenset(held_compact_multi),
+    )
 
-    def repeats_held(word: str, allow_live: frozenset[str]) -> bool:
-        keys = _held_keys(word)
-        if allow_live and all(_strip_outer_non_alnum(k) in allow_live for k in keys):
-            return False
-        if keys & held:
-            return True
-        candidates = [word, *(_split_sentences(word))]
-        for cand in candidates:
-            cand_keys = _held_keys(cand)
-            if allow_live and all(_strip_outer_non_alnum(k) in allow_live for k in cand_keys):
+
+def routine_docket_view(name: str, text: str) -> str:
+    """Name only the editable positions from #447's ruling on #575.
+
+    The panel table, cross-panel checks and rendered tests keep the real
+    source. This view is only for the two legacy source-string dockets.
+    Adjacent mixed text, interpolated facts and additional JSX remain
+    visible. A different layout must still account for its protected rows.
+    """
+    if name not in (SHELL, "LateDisposition.tsx"):
+        return text
+    # Strip comments only in code, tags, and `{/* ... */}` containers so
+    # comments mentioning `function SignIn` or `<section ...>` can neither crash
+    # nor unscope component bounds, while literal `/* */` or `//` in JSX text
+    # stays visible. Validate both space-blanked and JSX-comment-collapsed views
+    # when `{/* ... */}` comments are present so neither `Ho{/* c */}ld` nor
+    # `Hold{/* c */}to` can slip past held-word checks.
+    if "//" not in text and "/*" not in text:
+        spaced = collapsed = text
+    else:
+        spaced, collapsed = _strip_tsx_comments_both_cached(text)
+    view_spaced = _apply_routine_docket_slots(name, spaced)
+    if collapsed != spaced:
+        return _apply_routine_docket_slots(name, collapsed)
+    return view_spaced
+
+
+def _multiset_union_lists(primary: list[str], extra: list[str]) -> list[str]:
+    counts: Counter[str] = Counter(primary)
+    seen: Counter[str] = Counter()
+    out = list(primary)
+    for said in extra:
+        seen[said] += 1
+        if seen[said] > counts[said]:
+            counts[said] += 1
+            out.append(said)
+    return out
+
+
+def _surface_human_strings(where: str, body: str) -> list[str]:
+    """Tooth-4 strings for one ruled surface, strictly monotonic over `main`.
+
+    For docketed surfaces (`ConsoleShell.tsx`, `LateDisposition.tsx`), unions:
+    1. `human_strings(routine_docket_view(where, body))` (collapsed JSX comments,
+       catching `{/* c */}` and `{// c\\n}` mid-word splits),
+    2. `human_strings(view_spaced)` whenever collapsing `{/* ... */}` alters
+       non-whitespace token boundaries (catching splits like `Se{/* c */}nds`),
+    3. `legacy_human_strings(view_legacy)` (exact `5d06bc74` pipeline over
+       `_LEGACY_COMMENTS.sub(" ", body)`), guaranteeing end-to-end Tooth-4
+       monotonicity against `main` (`APPROVAL.md #7`).
+    """
+    if where not in (SHELL, "LateDisposition.tsx"):
+        return human_strings(body)
+    if "//" not in body and "/*" not in body:
+        spaced = collapsed = body
+    else:
+        spaced, collapsed = _strip_tsx_comments_both_cached(body)
+    view_spaced = _apply_routine_docket_slots(where, spaced)
+    view_collapsed = _apply_routine_docket_slots(where, collapsed) if collapsed != spaced else view_spaced
+    out = human_strings(view_collapsed)
+    if view_collapsed != view_spaced and flat(view_collapsed) != flat(view_spaced):
+        out = _multiset_union_lists(out, human_strings(view_spaced))
+    legacy_body = _LEGACY_COMMENTS.sub(" ", body)
+    if legacy_body != collapsed:
+        out = _multiset_union_lists(
+            out,
+            legacy_human_strings(_apply_routine_docket_slots(where, legacy_body)),
+        )
+    return out
+
+
+_NON_JSX_SAID_PREFIX = re.compile(r"(?:\b(?:const|let|var)\s+|\.)\Z")
+
+
+def _rendered_presence_strings(where: str, body: str) -> list[str]:
+    """Positive-presence strings bound strictly to rendered JSX/legacy extraction.
+
+    Negative-only AST sinks (`const said = ...`, unspaced `const said="..."`,
+    DOM HTML sinks, unreturned JSX) must fail Tooth 4 when carrying unratified
+    prose, but must NEVER satisfy positive presence checks (`found == 110`,
+    `SHELL_DOCKET - shell_said == []`, `LATE_DISPOSITION_PENDING`) when a real
+    rendered sentence is deleted (`P1-1` / `F4`).
+    """
+    if where in (SHELL, "LateDisposition.tsx"):
+        body = _apply_routine_docket_slots(where, _LEGACY_COMMENTS.sub(" ", body))
+    clean = _LEGACY_COMMENTS.sub(" ", body)
+    blocks = _legacy_rendered(clean)
+    found = [m.group(1) for block in blocks for m in _JSX_TEXT.finditer(block)]
+    found += [m.group(2) or m.group(4) or m.group(6)
+              for m in _LEGACY_LITERAL.finditer(clean)]
+    # Scope `said=`/`tier=` positive presence strictly to rendered JSX blocks,
+    # excluding JS variable declarations (`const/let/var said="..."`) and member
+    # assignments (`o.said="..."`).
+    for block in blocks:
+        for prop in _LEGACY_PROP.finditer(block):
+            if _NON_JSX_SAID_PREFIX.search(block[:prop.start()]):
                 continue
-            for key in cand_keys:
-                cleaned = _strip_outer_non_alnum(key)
-                if cleaned in held or cleaned in held_multi:
-                    return True
-                for phrase in held_multi:
-                    idx = key.find(phrase)
-                    while idx != -1:
-                        before = key[idx - 1] if idx > 0 else " "
-                        after = key[idx + len(phrase)] if idx + len(phrase) < len(key) else " "
-                        if _is_boundary_char(before) and _is_boundary_char(after):
-                            return True
-                        idx = key.find(phrase, idx + 1)
-            norm = _word_norm(cand)
-            if norm and norm not in allow_live:
-                if norm in held_norm:
-                    return True
-                padded = f" {norm} "
-                if any(f" {phrase} " in padded for phrase in held_norm_multi):
-                    return True
-            if _has_invisible_wording_char(cand):
-                compact = _compact_wording(cand)
-                if compact in held_compact or any(phrase in compact for phrase in held_compact_multi):
-                    return True
+            for lit in _PROP_LITERAL.finditer(prop.group(0)):
+                found.append(lit.group(2))
+    out = []
+    for raw in found:
+        said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("", flat(raw))).strip()
+        if not said:
+            continue
+        bare = _MACHINERY.sub(
+            "", _LEGACY_LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
+        if re.search(r"[A-Za-z]{3,}", bare):
+            out.append(said)
+    return out
+
+
+@lru_cache(maxsize=4096)
+def _repeats_held(word: str, allow_live: frozenset[str]) -> bool:
+    (
+        held, held_multi, held_norm,
+        held_norm_multi, held_compact, held_compact_multi,
+    ) = _held_wording_tables()
+    keys = _held_keys(word)
+    if allow_live and all(_strip_outer_non_alnum(k) in allow_live for k in keys):
         return False
+    if keys & held:
+        return True
+    candidates = [word, *(_split_sentences(word))]
+    for cand in candidates:
+        cand_keys = _held_keys(cand)
+        if allow_live and all(_strip_outer_non_alnum(k) in allow_live for k in cand_keys):
+            continue
+        for key in cand_keys:
+            cleaned = _strip_outer_non_alnum(key)
+            if cleaned in held or cleaned in held_multi:
+                return True
+            for phrase in held_multi:
+                idx = key.find(phrase)
+                while idx != -1:
+                    before = key[idx - 1] if idx > 0 else " "
+                    after = key[idx + len(phrase)] if idx + len(phrase) < len(key) else " "
+                    if _is_boundary_char(before) and _is_boundary_char(after):
+                        return True
+                    idx = key.find(phrase, idx + 1)
+        norm = _word_norm(cand)
+        if norm and norm not in allow_live:
+            if norm in held_norm:
+                return True
+            padded = f" {norm} "
+            if any(f" {phrase} " in padded for phrase in held_norm_multi):
+                return True
+        if _has_invisible_wording_char(cand):
+            compact = _compact_wording(cand)
+            if compact in held_compact or any(phrase in compact for phrase in held_compact_multi):
+                return True
+    return False
+
+
+def _apply_routine_docket_slots(name: str, text: str) -> str:
+    # The release applies to routine copy. A label cannot claim a seated
+    # sentence or a still-held docket entry even when it occupies a routine
+    # position. This comparison happens before substituting the position.
+    repeats_held = _repeats_held
 
     def apply_slot(
         subject: str,
@@ -1346,7 +3085,7 @@ def routine_docket_view(name: str, text: str) -> str:
                     words = [
                         supplied,
                         *(part for part in re.split(r"\{[^{}]+\}", supplied)
-                          if re.search(r"[A-Za-z]{3,}", part)),
+                          if _has_human_word(part, part)),
                         *(m.group(2) for m in _PROP_LITERAL.finditer(supplied)),
                     ]
                 if any(repeats_held(word, allow_live) for word in words):
@@ -1602,11 +3341,12 @@ class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
         region); twelve is that measurement plus one line of slack, and it
         is two orders of magnitude away from "somewhere in the file".
         """
+        stripped_lines = {name: rendered_source(name).splitlines() for name in ruled_surfaces()}
         for key, _cites, line, where in every_marker():
             with self.subTest(key=key, at=f"{where}:{line}"):
-                lines = source(where).splitlines()
-                window = flat(_COMMENTS.sub(" ", "\n".join(
-                    lines[max(0, line - 1 - _NEAR):line + _NEAR])))
+                lines = stripped_lines[where]
+                window = flat("\n".join(
+                    lines[max(0, line - 1 - _NEAR):line + _NEAR]))
                 self.assertTrue(
                     any(flat(f) in window for f in TABLE[key][1]),
                     f"{where}:{line} carries the `{key}` cite and the "
@@ -1767,8 +3507,10 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         """
         allowed = surface_fragments()
         found = 0
+        present_found = 0
         for where, body in self.panels():
-            for said in human_strings(routine_docket_view(where, body)):
+            present_found += len(_rendered_presence_strings(where, body))
+            for said in _surface_human_strings(where, body):
                 found += 1
                 if where == SHELL and said in SHELL_DOCKET:
                     continue
@@ -1799,10 +3541,16 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             110, found, f"the JSX-text scan found {found} human-readable "
             "strings across the ruled surfaces — it reads 110, so the regex "
             "has gone deaf or a panel has lost its words")
+        self.assertEqual(
+            110, present_found, f"rendered presence count read {present_found} "
+            "(expected 110) — a rendered sentence cannot be replaced by a "
+            "dead binding or unreturned JSX")
         # AND THE DOCKET IS A LIST OF THINGS THAT ARE REALLY THERE. An
         # entry that stops matching is a sentence that moved — the exemption
-        # must not outlive the string it was written for.
-        shell_said = set(human_strings(routine_docket_view(SHELL, source(SHELL))))
+        # must not outlive the string it was written for. Positive presence
+        # reads strictly from rendered/legacy extraction so dead bindings or
+        # unreturned JSX cannot mask a deleted shell sentence (`P1-1`).
+        shell_said = set(_rendered_presence_strings(SHELL, source(SHELL)))
         self.assertEqual(
             [], sorted(SHELL_DOCKET - shell_said),
             "the shell docket names strings the shell no longer renders: "
@@ -1840,11 +3588,17 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
 
     def test_pending_LateDisposition_words_match_the_exact_docket(self):
         """Keep every pending or mixed row, in order, around the released positions."""
+        late_src = source("LateDisposition.tsx")
         self.assertEqual(
             LATE_DISPOSITION_PENDING,
-            tuple(human_strings(routine_docket_view("LateDisposition.tsx", source("LateDisposition.tsx")))),
+            tuple(_surface_human_strings("LateDisposition.tsx", late_src)),
             "LateDisposition pending wording changed. Review and update its "
             "explicit docket; pending words are never founder-ratified words")
+        self.assertEqual(
+            LATE_DISPOSITION_PENDING,
+            tuple(_rendered_presence_strings("LateDisposition.tsx", late_src)),
+            "LateDisposition rendered presence changed — a rendered sentence "
+            "cannot be replaced by a dead binding or unreturned JSX")
 
     def test_released_slots_leave_their_mixed_neighbours_visible(self):
         sign_in = ('<section className="card signin" aria-label="Operator access">'
@@ -2420,6 +4174,1270 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         self.assertRegex(_CITE.sub("", hidden), r"[A-Za-z]",
                          "the smuggled authority must survive the cite "
                          "strike, which is what makes tooth 2 red on it")
+
+    def test_default_ignorable_unicode_and_escapes_cannot_hide_held_words(self):
+        """#447 cure: any Unicode Default_Ignorable_Code_Point (variation
+        selectors, supplemental selectors, Mongolian FVS, Khmer inherent
+        vowels, Hangul fillers, CGJ, tag/shorthand controls), HTML numeric/named
+        entities, or JS unicode escapes cannot disguise held words in a
+        released slot."""
+        heading = '<section className="card signin" aria-label="Sign in"><h3>{}</h3></section>'
+        region = '<section className="card signin" aria-label="{}"><h3>Sign in</h3></section>'
+        button = "<button type=\"submit\">{{state === 'sending' ? 'Opening…' : '{}'}}</button>"
+        late_h3 = '<h3>{}</h3>{{data.audiences.length === 0 && <p>No rows</p>}}'
+        disguised = (
+            # Direct Default_Ignorable_Code_Point characters (mid-word & between words)
+            (SHELL, heading, "Hold\ufe00 to stop every send"),
+            (SHELL, heading, "Ho\ufe0fld to stop every send"),
+            (SHELL, heading, "Hold\U000e0100 to stop every send"),
+            (SHELL, heading, "Ho\U000e01efld to stop every send"),
+            (SHELL, heading, "Hold\u180b to\u180c stop\u180d every\u180f send"),
+            (SHELL, heading, "Hold\u17b4 to stop every\u17b5 send"),
+            (SHELL, heading, "Hold\u115f to\u1160 stop\u3164 every\uffa0 send"),
+            (SHELL, heading, "Ho\u034fld to stop every\U000e0020\U000e007fsend"),
+            (SHELL, heading, "Hold\U0001bca0 to stop every send"),
+            (late_h3_surface := "LateDisposition.tsx", late_h3,
+             "No\ufe00 audience rows recorded.\U000e0100 This does not establish readiness."),
+            # HTML entities decoding to variation selectors / soft hyphen
+            (SHELL, heading, "Hold&#xfe0e; to stop every send"),
+            (SHELL, heading, "Ho&#xe0100;ld to stop every send"),
+            (SHELL, region, "Sign in with your campus&shy; account"),
+            (SHELL, region, "Sign in with your campus&#xfe0e; account"),
+            # JS/TS unicode escapes in quoted routine slots
+            (SHELL, button, r"Hold\uFE00 to stop every send"),
+            (SHELL, button, r"Hold\u{E0100} to stop every send"),
+            (SHELL, button, r"Ho\u180Bld to stop every\u17B4 send"),
+            # Non-CSS-whitespace Cc controls (\v, \f, FS..US, NEL) & entities
+            (SHELL, button, r"Ho\vld to stop every send"),
+            (SHELL, button, r"Ho\fld to stop every send"),
+            (SHELL, button, r"Ho\x1cld to stop every send"),
+            (SHELL, button, r"Ho\x1dld to stop every send"),
+            (SHELL, button, r"Ho\x1eld to stop every send"),
+            (SHELL, button, r"Ho\x1fld to stop every send"),
+            (SHELL, button, r"Ho\u0085ld to stop every send"),
+            (SHELL, heading, "Ho\vld to stop every send"),
+            (SHELL, heading, "Ho\fld to stop every send"),
+            (SHELL, heading, "Ho\x1cld to stop every send"),
+            (SHELL, heading, "Ho\x1dld to stop every send"),
+            (SHELL, heading, "Ho\x1eld to stop every send"),
+            (SHELL, heading, "Ho\x1fld to stop every send"),
+            (SHELL, heading, "Ho\u0085ld to stop every send"),
+            (SHELL, heading, "Ho&#x0c;ld to stop every send"),
+            (SHELL, heading, "Ho\u2028ld to stop every send"),
+            # Combined comment-shape JSX text + invisible selector
+            (SHELL, heading, "Console /* Hold\ufe00 to stop every send */"),
+        )
+        for name, template, words in disguised:
+            with self.subTest(surface=name, words=words), self.assertRaisesRegex(AssertionError, "wording"):
+                routine_docket_view(name, template.format(words))
+        # Lawful routine labels (including visible punctuation) still pass.
+        self.assertEqual(
+            routine_docket_view(SHELL, heading.format("Console access — staff…")),
+            routine_docket_view(SHELL, heading.format("Console access")),
+        )
+        self.assertEqual(
+            routine_docket_view(late_h3_surface, late_h3.format("Audience records")),
+            routine_docket_view(late_h3_surface, late_h3.format("Audience history")),
+        )
+
+    def _assert_surface_rejects_planted(
+        self,
+        surf: str,
+        mutated: str,
+        expected_substrs: str | tuple[str, ...] | list[str],
+        allowed: dict[str, set[str]],
+    ) -> None:
+        """Direct single-surface Tooth-4 rejection proof without TemporaryDirectory
+        overhead or re-scanning untouched surfaces (`P1-4`)."""
+        needles = (expected_substrs,) if isinstance(expected_substrs, str) else tuple(expected_substrs)
+        scanned = _surface_human_strings(surf, mutated)
+        if surf == "LateDisposition.tsx":
+            self.assertNotEqual(LATE_DISPOSITION_PENDING, tuple(scanned))
+            for needle in needles:
+                self.assertTrue(
+                    any(needle in s for s in scanned),
+                    f"{surf}: expected {needle!r} in scanned strings",
+                )
+            return
+        surf_allowed = allowed.get(surf, frozenset())
+        unratified = [
+            s for s in scanned
+            if not (surf == SHELL and s in SHELL_DOCKET) and s not in surf_allowed
+        ]
+        for needle in needles:
+            self.assertTrue(
+                any(needle in s for s in unratified),
+                f"{surf}: expected unratified string containing {needle!r}, got {unratified!r}",
+            )
+
+    def _assert_payloads_rejected_on_all_surfaces(
+        self,
+        surfaces: tuple[str, ...],
+        originals: dict[str, str],
+        allowed: dict[str, set[str]],
+        payloads: tuple[tuple[str, str], ...],
+        planted_claim: str,
+        *,
+        solo_labels: frozenset[str] = frozenset(),
+    ) -> None:
+        """Verify every payload individually in isolation via `human_strings` AND
+        verify every payload across all 5 surfaces via unique-marker batching (one
+        full-surface parse per surface instead of N×5 redundant 35KB parses)."""
+        batched_chunks: list[str] = []
+        batched_needles: list[str] = []
+        solo_items: list[tuple[str, str]] = []
+        for idx, (label, payload) in enumerate(payloads):
+            with self.subTest(standalone=label):
+                scanned = human_strings(payload)
+                self.assertTrue(
+                    any(planted_claim in s for s in scanned),
+                    f"standalone {label} dropped: {scanned!r}",
+                )
+            if label in solo_labels:
+                solo_items.append((label, payload))
+            else:
+                marker = f"Every campus has been reached case {idx}."
+                self.assertIn(planted_claim, payload)
+                batched_chunks.append(payload.replace(planted_claim, marker))
+                batched_needles.append(marker)
+        combined = "\n".join(batched_chunks)
+        for surf in surfaces:
+            if batched_chunks:
+                with self.subTest(surface=surf, batch_size=len(batched_chunks)):
+                    self._assert_surface_rejects_planted(
+                        surf, originals[surf] + combined, batched_needles, allowed,
+                    )
+            for label, payload in solo_items:
+                with self.subTest(surface=surf, payload=label):
+                    self._assert_surface_rejects_planted(
+                        surf, originals[surf] + payload, planted_claim, allowed,
+                    )
+
+    def test_tsx_comment_stripping_keeps_jsx_text_and_strips_only_real_comments(self):
+        """#447 cure: `strip_tsx_comments` strips comments only in JS/TS code,
+        inside JSX tags, and in `{/* ... */}` JSX comment containers; literal
+        `//` and `/* ... */` inside JSX text stay visible to the scan and to
+        released-slot held-word checks."""
+        # 1. Literal `/* */` and `//` inside JSX text remain visible to human_strings.
+        jsx_cases = (
+            ("block comment shape in JSX text",
+             "function F() { return (<p>/* Every campus has been reached. */</p>) }",
+             "/* Every campus has been reached. */"),
+            ("line comment shape on one JSX line",
+             "function F() { return (<p>// Every campus has been reached.</p>) }",
+             "// Every campus has been reached."),
+            ("line comment shape before newline in JSX text",
+             "function F() { return (<p>// Every campus has been reached.\n</p>) }",
+             "// Every campus has been reached."),
+            ("unclosed block comment opener in JSX text",
+             "function F() { return (<p>/* Every campus has been reached.</p>) }",
+             "/* Every campus has been reached."),
+            ("nested JSX inside expression container",
+             "function F({ ok }: { ok: boolean }) { return (<div>{/* real comment */}{ok && <span>// Every campus has been reached.</span>}</div>) }",
+             "// Every campus has been reached."),
+            ("nested JSX inside ternary and callback with real code comment",
+             "function F({ items }: { items: string[] }) { return (<div>{items.map<JSX.Element>((x) => { /* real code comment */ return <span>/* Every campus has been reached. */</span> })}</div>) }",
+             "/* Every campus has been reached. */"),
+            ("JSX fragment text",
+             "function F() { return (<>/* Every campus has been reached. */</>) }",
+             "/* Every campus has been reached. */"),
+            ("comment shape in Error string literal",
+             'function F() { throw new Error("/* Every campus has been reached. */") }',
+             "/* Every campus has been reached. */"),
+            # Attacker R1 P1 #1: division after TS non-null `!` and contextual `of`/`await`
+            ("division after TS non-null assertion !",
+             "function F(posture: any) { return (<div>{(posture as any).x! / 1}<p>1/2 /* Every campus has been reached. */</p></div>) }",
+             "1/2 /* Every campus has been reached. */"),
+            ("division after TS non-null assertion ! with line comment shape",
+             "function F(read: any) { return (<div>{(read as any).x! / 1}<p>1/2 // Everyone on this card was reached.\n</p></div>) }",
+             "1/2 // Everyone on this card was reached."),
+            ("division after contextual identifier `of`",
+             "function F() { return (<div>{((of: number) => of / 1)(2)}<p>1/2 /* Every campus has been reached. */</p></div>) }",
+             "1/2 /* Every campus has been reached. */"),
+            ("division after contextual identifier `await`",
+             "function F() { return (<div>{((await: number) => await / 1)(2)}<p>1/2 /* Every campus has been reached. */</p></div>) }",
+             "1/2 /* Every campus has been reached. */"),
+            # Attacker R1 P1 #2: spaced/commented fragments, `extends` bool prop,
+            # spaced/commented closing tags, and template-literal generic types
+            ("spaced JSX fragment < >",
+             "function F() { return (<div>{true && < >/* Every campus has been reached. */</>}</div>) }",
+             "/* Every campus has been reached. */"),
+            ("newline JSX fragment",
+             "function F() { return (<div>{true && <\n>/* Every campus has been reached. */</>}</div>) }",
+             "/* Every campus has been reached. */"),
+            ("commented JSX fragment < /* c */ >",
+             "function F() { return (<div>{true && < /* c */ >/* Every campus has been reached. */</>}</div>) }",
+             "/* Every campus has been reached. */"),
+            ("boolean shorthand prop named extends",
+             "function F() { return <Card extends>/* Every campus has been reached. */</Card> }",
+             "/* Every campus has been reached. */"),
+            ("boolean shorthand prop named extends with sibling attribute",
+             'function F() { return (<div><Card extends id="x">/* Every campus has been reached. */</Card></div>) }',
+             "/* Every campus has been reached. */"),
+            ("spaced closing tag </ p> with body starting with (",
+             "function F() { return (<div>{true && <p>(!) /* Every campus has been reached. */</ p>}</div>) }",
+             "(!) /* Every campus has been reached. */"),
+            ("commented closing tag </ /* c */ p>",
+             "function F() { return (<div>{true && <p>(!) /* Every campus has been reached. */</ /* c */ p>}</div>) }",
+             "(!) /* Every campus has been reached. */"),
+            ("template-literal type inside JSX generic args",
+             "function F() { return <Box<`a<b`>>/* Every campus has been reached. */</Box> }",
+             "/* Every campus has been reached. */"),
+            # Attacker R1 P2 #4: CRLF string line-continuation
+            ("CRLF string line-continuation in Error literal",
+             'function F() { throw new Error("hello \\\r\n/* Every campus has been reached. */") }',
+             "hello \\ /* Every campus has been reached. */"),
+        )
+        for label, snippet, expected in jsx_cases:
+            with self.subTest(case=label):
+                self.assertIn(expected, human_strings(snippet))
+
+        # Real-surface end-to-end mutations (ConsoleShell.tsx & LateDisposition.tsx)
+        # for the Attacker R1 division/fragment/closing-tag repros.
+        shell_src = source(SHELL)
+        late_src = source("LateDisposition.tsx")
+        shell_anchor = '<span className="k">Sends</span>'
+        late_anchor = "</summary>"
+        self.assertIn(shell_anchor, shell_src)
+        self.assertIn(late_anchor, late_src)
+        for label, payload in (
+            ("shell non-null ! / 1", "{(posture as any).x! / 1}<p>1/2 /* Every campus has been reached. */</p>"),
+            ("shell of / 1", "{((of: number) => of / 1)(2)}<p>1/2 /* Every campus has been reached. */</p>"),
+            ("shell await / 1", "{((await: number) => await / 1)(2)}<p>1/2 /* Every campus has been reached. */</p>"),
+            ("shell spaced fragment", "{true && < >/* Every campus has been reached. */</>}"),
+            ("shell spaced closing tag", "{true && <p>(!) /* Every campus has been reached. */</ p>}"),
+        ):
+            with self.subTest(live_repro=label):
+                mutated = shell_src.replace(shell_anchor, shell_anchor + payload, 1)
+                scanned = human_strings(routine_docket_view(SHELL, mutated))
+                self.assertTrue(any("Every campus has been reached." in s for s in scanned), scanned)
+        late_mutated = late_src.replace(
+            late_anchor,
+            late_anchor + "{(read as any).x! / 1}<p>1/2 // Everyone on this card was reached.\n</p>",
+            1,
+        )
+        late_scanned = tuple(human_strings(routine_docket_view("LateDisposition.tsx", late_mutated)))
+        self.assertNotEqual(LATE_DISPOSITION_PENDING, late_scanned)
+        self.assertTrue(any("Everyone on this card was reached." in s for s in late_scanned), late_scanned)
+
+        # 2. Real JSX comments and real JS/TS code comments are still stripped
+        #    (including TS 5 `<const T,>` and `<p>(x: p) => p` + JSDoc).
+        real_comments = """
+            /** JSDoc: Every campus has been reached. */
+            // Top-level code comment: Every campus has been reached.
+            /* Block code comment: Everyone on this card was reached. */
+            const id = <T,>(x: T) => x
+            const cid = <const T,>(x: T) => x
+            // Code comment after <const T,>: Every campus has been reached.
+            type Fn = <T>(x: T) => T
+            type Pn = <p>(x: p) => p
+            // Code comment after <p>(x: p) => p: Every campus has been reached.
+            function Panel({ n, obj }: { n: number; obj: { default: number } }) {
+              const [s] = useState<string>('ok')
+              const less = n < 3 && obj.default < 5
+              const re = /http:\\/\\/[a-z]+/
+              // Another code comment after generics/regex: Nobody needs to act.
+              return (
+                <section /* tag comment: Every campus has been reached. */ className="card">
+                  {/* JSX block comment: Every campus has been reached. */}
+                  { /* Spaced JSX comment: Everyone on this card was reached. */ }
+                  {// JSX line comment: Nobody needs to act.
+                  }
+                  <p>Visible label</p>
+                </section>
+              )
+            }
+        """
+        self.assertEqual(["Visible label"], human_strings(real_comments))
+
+        # 3. Released slots: literal `/* */` or `//` in JSX text exposes held
+        #    words, while a real `{/* ... */}` JSX comment is ignored.
+        for bad_heading in (
+            "Console /* Hold to stop every send */",
+            "Console/*Hold to stop every send*/",
+            "Console // Hold to stop every send",
+        ):
+            with self.subTest(bad_heading=bad_heading), self.assertRaisesRegex(AssertionError, "wording"):
+                routine_docket_view(
+                    SHELL,
+                    f'<section className="card signin" aria-label="Sign in"><h3>{bad_heading}</h3></section>',
+                )
+        commented_heading = (
+            '<section className="card signin" aria-label="Sign in">'
+            '<h3>{/* Hold to stop every send */}Console access</h3></section>'
+        )
+        plain_heading = (
+            '<section className="card signin" aria-label="Sign in">'
+            '<h3>Console access</h3></section>'
+        )
+        self.assertEqual(
+            flat(routine_docket_view(SHELL, commented_heading)),
+            flat(routine_docket_view(SHELL, plain_heading)),
+        )
+
+        # 4. Attacker R2-1: trailing comments before or inside a trailing
+        #    `/** ... */` JSDoc at EOF must still be stripped (TypeScript
+        #    attaches trailing JSDoc as children of EndOfFileToken).
+        eof_only = "// SECRET1\n/* SECRET2 */\n/** SECRET3 */"
+        eof_stripped = strip_tsx_comments(eof_only)
+        self.assertEqual(len(eof_only), len(eof_stripped))
+        self.assertEqual(eof_only.count("\n"), eof_stripped.count("\n"))
+        self.assertEqual("", eof_stripped.strip())
+
+        eof_doc_snippet = (
+            'export function F() { return (<p>Visible</p>) }\n'
+            '// new Error("Every campus has been reached.")\n'
+            '/** trailing doc */'
+        )
+        self.assertEqual(["Visible"], human_strings(eof_doc_snippet))
+
+        # Deleting a ratified fragment (`act:readmit.small`) from Quarantine.tsx
+        # and hiding it in a `// ...` comment above a trailing `/** ... */`
+        # JSDoc at EOF must fail Tooth 1 (`test_every_ratified_sentence_is_IN_ITS_FILE`).
+        readmit_frag = TABLE["act:readmit.small"][1][0]
+        quarantine_src = source(QUARANTINE)
+        self.assertIn(readmit_frag, quarantine_src)
+        smuggled_quarantine = (
+            quarantine_src.replace(readmit_frag, "re-admitted quietly", 1)
+            + f"\n// {readmit_frag}\n/** trailing doc */"
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            copy = pathlib.Path(folder)
+            for path in CONSOLE.glob("*.tsx"):
+                shutil.copyfile(path, copy / path.name)
+            (copy / QUARANTINE).write_text(smuggled_quarantine)
+            result = unittest.TestResult()
+            with mock.patch(f"{__name__}.CONSOLE", copy):
+                TheRatifiedSentencesAreReallyThere(
+                    "test_every_ratified_sentence_is_IN_ITS_FILE"
+                ).run(result)
+        self.assertEqual(1, len(result.failures), f"Tooth 1 must fail when ratified fragment lives only in EOF comment: {result.failures + result.errors}")
+        self.assertIn("act:readmit.small", result.failures[0][1])
+
+        # 5. Side-Kick R1 P0-1 / P0-2: length-preserving comment blanking leaves
+        #    multi-space or newline gaps between `return` and `(`, `new` and
+        #    `Error(`, and `setRefused` and `(`. Every shape must still fail
+        #    Tooth 4 on all five surfaces.
+        planted_claim = "Every campus has been reached."
+        gap_payloads = (
+            ("return/*c*/(...)", f"\nfunction SideKickA() {{ return/*c*/(<p>{planted_claim}</p>) }}\n"),
+            ("return/*\\n*/(...)", f"\nfunction SideKickB() {{ return/*\n*/(<p>{planted_claim}</p>) }}\n"),
+            ("new/*c*/Error(...)", f'\nfunction SideKickC() {{ throw new/*c*/Error("{planted_claim}") }}\n'),
+            ("new/*\\n*/Error(...)", f'\nfunction SideKickD() {{ throw new/*\n*/Error("{planted_claim}") }}\n'),
+            ("setRefused/*c*/(...)", f'\nfunction SideKickE(setRefused: (s: string) => void) {{ setRefused/*c*/("{planted_claim}") }}\n'),
+            # APPROVAL.md #7 non-loosening vs main: JsxText delimiters `)` / `;` / `]`
+            # inside comment shapes must not terminate rendered() or _arrow_block() early,
+            # and `_setRefused` / `_return (` / `_aria-label=` remain caught.
+            ("JsxText /* ) */ in return (...)", f"\nfunction NonLoosenA() {{ return (<div><p>/* ) */</p><p>{planted_claim}</p></div>) }}\n"),
+            ("JsxText // )\\n in return (...)", f"\nfunction NonLoosenB() {{ return (<div><p>// )\n</p><p>{planted_claim}</p></div>) }}\n"),
+            ("JsxText /* ; */ in arrow JSX", f"\nconst NonLoosenC = () => <div><p>/* ; */</p><p>{planted_claim}</p></div>\n"),
+            ("JsxText /* ] */ in arrow JSX", f"\nconst NonLoosenD = () => <div><p>/* ] */</p><p>{planted_claim}</p></div>\n"),
+            ("_setRefused(...)", f'\nfunction NonLoosenE(_setRefused: (s: string) => void) {{ _setRefused("{planted_claim}") }}\n'),
+            ("_return (...)", f"\nfunction NonLoosenF(_return: (x: unknown) => void) {{ _return (<p>{planted_claim}</p>) }}\n"),
+            ("_aria-label=...", f'\nfunction NonLoosenG() {{ return <div _aria-label="{planted_claim}" /> }}\n'),
+            # Split-node JsxText comment shapes (`/* ` in one node, `)` / `;` in another)
+            ("split JsxText /* ) */", f"\nfunction NonLoosenH() {{ return (<div><p>/* </p><p>) */</p><p>{planted_claim}</p></div>) }}\n"),
+            ("split JsxText /* <span>)</span> */", f"\nfunction NonLoosenI() {{ return (<div><p>/* </p><span>)</span><p>*/</p><p>{planted_claim}</p></div>) }}\n"),
+            ("split arrow JsxText /* ; */", f"\nconst NonLoosenJ = () => <div><p>/* </p><p>; */</p><p>{planted_claim}</p></div>\n"),
+            ("split arrow JsxText // ;", f"\nconst NonLoosenK = () => <div><p>// </p><p>;</p><p>{planted_claim}</p></div>\n"),
+            # Attribute/string `/*` paired with JsxText `; */` (D18 / D19)
+            ('attr title="/*" + JsxText ; */', f'\nconst NonLoosenL = () => <div title="/*"><p>; */</p><p>{planted_claim}</p></div>\n'),
+            ('expr {"/*"} + JsxText ; */', f'\nconst NonLoosenM = () => <div>{{"/*"}}<p>; */</p><p>{planted_claim}</p></div>\n'),
+            # Side-Kick R2 P0 #1: "return(", `return\n(`, my_return(...), obj.return(...)
+            ('str "return(" before return (...)', f'\nfunction R2P01a() {{ const s = "return("; return (<div>{{")"}}<p>{planted_claim}</p></div>) }}\n'),
+            ('tpl `return\\n(` before return (...)', f'\nfunction R2P01b() {{ const s = `return\n(`; return (<div>{{`)`}}<p>{planted_claim}</p></div>) }}\n'),
+            ('my_return(/"/) before return (...)', f'\nfunction R2P01c(my_return: (x: RegExp) => void) {{ my_return(/"/); return (<div>{{")"}}<p>{planted_claim}</p></div>) }}\n'),
+            ('obj.return(/"/) before return (...)', f'\nfunction R2P01d(obj: {{ return: (x: RegExp) => void }}) {{ obj.return(/"/); return (<div>{{")"}}<p>{planted_claim}</p></div>) }}\n'),
+            # Side-Kick R2 P0 #2: TemplateExpression and RegularExpressionLiteral in JSX
+            ('TemplateExpression /* ) */ in return (...)', f'\nfunction R2P02a() {{ return (<div>{{`${{`/* ) */`}}`}}<p>{planted_claim}</p></div>) }}\n'),
+            ('RegularExpressionLiteral /[/* ) */]/ in return (...)', f'\nfunction R2P02b() {{ return (<div>{{/[/* ) */]/}}<p>{planted_claim}</p></div>) }}\n'),
+            ('TemplateExpression /* ; */ in arrow JSX', f'\nconst R2P02c = () => <div>{{`${{`/* ; */`}}`}}<p>{planted_claim}</p></div>\n'),
+            ('RegularExpressionLiteral /[/* ; */]/ in arrow JSX', f'\nconst R2P02d = () => <div>{{/[/* ; */]/}}<p>{planted_claim}</p></div>\n'),
+            # Side-Kick R2 P0 #3: escaped quotes in comment-shaped new Error / setRefused
+            ('new Error("/* \\" */ ...")', f'\nfunction R2P03a() {{ throw new Error("/* \\" */ {planted_claim}") }}\n'),
+            ("new Error('/* \\' */ ...')", f"\nfunction R2P03b() {{ throw new Error('/* \\' */ {planted_claim}') }}\n"),
+            ('setRefused(`/* \\` */ ...`)', f'\nfunction R2P03c(setRefused: (s: string) => void) {{ setRefused(`/* \\` */ {planted_claim}`) }}\n'),
+            ('setRefused("/* \\" */ ...")', f'\nfunction R2P03d(setRefused: (s: string) => void) {{ setRefused("/* \\" */ {planted_claim}") }}\n'),
+            # Side-Kick R2 P0 #4: {, }, \" inside comment-shaped said/tier props
+            ('said={"/* } */ ..."}', f'\nfunction R2P04a() {{ return <Entry said={{"/* }} */ {planted_claim}"}} /> }}\n'),
+            ('tier={"... /* } */"}', f'\nfunction R2P04b() {{ return <Entry tier={{"{planted_claim} /* }} */"}} /> }}\n'),
+            ('said={"/* {{ */ ... /* }} */"}', f'\nfunction R2P04c() {{ return <Entry said={{"/* {{{{ */ {planted_claim} /* }}}} */"}} /> }}\n'),
+            ('tier={"/* \\" */ ..."}', f'\nfunction R2P04d() {{ return <Entry tier={{"/* \\" */ {planted_claim}"}} /> }}\n'),
+            # Side-Kick R2 P0 #5: visible JSX prose adjacent to < / > in comment-shaped JSX expressions
+            ('JSX expr {"/* < */"} + prose', f'\nfunction R2P05a() {{ return (<p>{{"/* < */"}} {planted_claim}</p>) }}\n'),
+            ('JSX prose + expr {"/* > */"}', f'\nfunction R2P05b() {{ return (<p>{planted_claim} {{"/* > */"}}</p>) }}\n'),
+            ('JSX expr {"/* > */"} + prose', f'\nfunction R2P05c() {{ return (<p>{{"/* > */"}} {planted_claim}</p>) }}\n'),
+            # Additional AST-exact regressions: JSX in prop, braces in Error, + concat, arrow prose
+            ('JSX embedded in JSX prop', f'\nfunction R2AstA() {{ return <Outer slot={{<p>{planted_claim}</p>}} /> }}\n'),
+            ('new Error("/* { */ ... /* } */")', f'\nfunction R2AstB() {{ throw new Error("/* {{ */ {planted_claim} /* }} */") }}\n'),
+            ('new Error("/* " + " */ ...")', f'\nfunction R2AstC() {{ throw new Error("/* " + " */ {planted_claim}") }}\n'),
+            ('JSX prose before block-bodied arrow callback', f'\nfunction R2AstD(xs: number[]) {{ return (<p>{planted_claim} {{xs.map((x) => {{ const k = x; return <span key={{k}} /> }})}}</p>) }}\n'),
+            ('JSX prose after simple arrow expression', f'\nfunction R2AstE() {{ return (<p>{{[1].map(x => x)}} {planted_claim}</p>) }}\n'),
+            # Differential Attacker R3 P0-1: JSX nested 2+ levels inside JSX props
+            ('nested JSX prop 2 levels', f'\nfunction R3P01a() {{ return (<Outer a={{<Inner b={{<p>{planted_claim}</p>}} />}} />) }}\n'),
+            ('modal div tooltip nested prop', f'\nfunction R3P01b() {{ return (<Modal body={{<div><Tooltip content={{<p>{planted_claim}</p>}} /></div>}} />) }}\n'),
+            ('nested spread JSX prop', f'\nfunction R3P01c() {{ return (<Outer {{...{{ a: <Inner {{...{{ b: <p>{planted_claim}</p> }}}} /> }}}} />) }}\n'),
+            ('block-bodied arrow JSX prop', f'\nfunction R3P01d() {{ return (<Outer render={{() => {{ const a = 1; return <Inner slot={{<p>{planted_claim}</p>}} /> }}}} />) }}\n'),
+            # Differential Attacker R3 P0-2: block-bodied callback default param JSX & early returns
+            ('block callback default-param JSX', f'\nfunction R3P02a(xs: unknown[]) {{ return (<div>{{xs.map((x = <p>{planted_claim}</p>) => {{ return <span /> }})}}</div>) }}\n'),
+            ('block callback early string return', f"\nfunction R3P02b(xs: number[]) {{ return (<div>{{xs.map((x) => {{ if (x > 0) return '{planted_claim}'; return <span /> }})}}</div>) }}\n"),
+            ('block callback ternary string+JSX return', f"\nfunction R3P02c(xs: number[]) {{ return (<div>{{xs.map((x) => {{ return x > 0 ? '{planted_claim}' : <span /> }})}}</div>) }}\n"),
+            ('block callback default-param string', f'\nfunction R3P02d(xs: unknown[]) {{ return (<div>{{xs.map((x = "{planted_claim}") => {{ return <span /> }})}}</div>) }}\n'),
+            # Differential Attacker R3 P0-3: leftmost call/member/binary/ternary Error/setRefused args
+            ('new Error("...".trim())', f'\nfunction R3P03a() {{ throw new Error("{planted_claim}".trim()) }}\n'),
+            ('new Error("...".slice(0))', f'\nfunction R3P03b() {{ throw new Error("{planted_claim}".slice(0)) }}\n'),
+            ('new Error("..." || fb)', f'\nfunction R3P03c(fb: string) {{ throw new Error("{planted_claim}" || fb) }}\n'),
+            ('new Error("..." ?? fb)', f'\nfunction R3P03d(fb: string) {{ throw new Error("{planted_claim}" ?? fb) }}\n'),
+            ('new Error("..." && other)', f'\nfunction R3P03e(other: string) {{ throw new Error("{planted_claim}" && other) }}\n'),
+            ('new Error("..." ? a : b)', f'\nfunction R3P03f(a: string, b: string) {{ throw new Error("{planted_claim}" ? a : b) }}\n'),
+            ("new Error(`${'...'}` + '!')", f"\nfunction R3P03g() {{ throw new Error(`${{'{planted_claim}'}}` + '!') }}\n"),
+            ('setRefused("...".trim())', f'\nfunction R3P03h(setRefused: (s: string) => void) {{ setRefused("{planted_claim}".trim()) }}\n'),
+            # Differential Attacker R3 P0-4: dangerouslySetInnerHTML & .innerHTML
+            ('dangerouslySetInnerHTML <p>', f"\nfunction R3P04a() {{ return (<div dangerouslySetInnerHTML={{{{ __html: '<p>{planted_claim}</p>' }}}} />) }}\n"),
+            ('dangerouslySetInnerHTML aria-label', f"""\nfunction R3P04b() {{ return (<div dangerouslySetInnerHTML={{{{ __html: '<span aria-label="{planted_claim}"></span>' }}}} />) }}\n"""),
+            ('el.innerHTML aria-label', f"""\nfunction R3P04c(el: HTMLElement) {{ el.innerHTML = '<span aria-label="{planted_claim}"></span>' }}\n"""),
+            ('el.innerHTML template <p>', f'\nfunction R3P04d(el: HTMLElement) {{ el.innerHTML = `<p>{planted_claim}</p>` }}\n'),
+            # Differential Attacker R3 P0-5: prefixed/namespaced said / tier attributes
+            ('data-said attribute', f'\nfunction R3P05a() {{ return (<Entry data-said="{planted_claim}" />) }}\n'),
+            ('data-tier attribute', f'\nfunction R3P05b() {{ return (<Entry data-tier="{planted_claim}" />) }}\n'),
+            ('ns:said attribute', f'\nfunction R3P05c() {{ return (<Entry ns:said="{planted_claim}" />) }}\n'),
+            ('ns:tier attribute', f'\nfunction R3P05d() {{ return (<Entry ns:tier="{planted_claim}" />) }}\n'),
+            # Fail-closed parse diagnostics / unclosed block comment
+            ('unclosed block comment before JSX', f'\n/* unclosed block comment\nfunction R3FailClosed() {{ return (<p>{planted_claim}</p>) }}\n'),
+            # Delta Attacker R3 P0-6: preamble `>` expressions & nested helper returns in block-bodied JSX callbacks
+            ('block callback preamble ternary after >', f"\nfunction R3P06a(xs: number[]) {{ return (<div>{{xs.map((x) => {{ const msg = x > 0 ? '{planted_claim}' : ''; return <span>{{msg}}</span> }})}}</div>) }}\n"),
+            ('block callback nested helper return after >', f"\nfunction R3P06b(xs: number[]) {{ return (<div>{{xs.map((x) => {{ const helper = () => {{ if (x > 0) return '{planted_claim}'; return '' }}; return <span>{{helper()}}</span> }})}}</div>) }}\n"),
+            ('block callback preamble > with comment-shaped <', f"\nfunction R3P06c(xs: number[]) {{ return (<div>{{xs.map((x) => {{ const msg = x > 0 ? '/* < */ {planted_claim}' : ''; return <span>{{msg}}</span> }})}}</div>) }}\n"),
+            # Delta Attacker R3 P0-6b: preamble comment-shaped < inside IfStatement containing JSX
+            ('block callback if-block renders s after comment <', f"\nfunction R3P06d(xs: number[]) {{ return (<div>{{xs.map((x) => {{ let s = ''; if (x > 0) {{ s = '/* < */ {planted_claim}'; return <span>{{s}}</span> }} return <span /> }})}}</div>) }}\n"),
+            ('block callback if-no-brace else-jsx after comment <', f"\nfunction R3P06e(xs: number[]) {{ return (<div>{{xs.map((x) => {{ let s = ''; if (x > 0) s = '/* < */ {planted_claim}'; else return <span />; return <span>{{s}}</span> }})}}</div>) }}\n"),
+            ('block callback if-block else-jsx after comment <', f"\nfunction R3P06f(xs: number[]) {{ return (<div>{{xs.map((x) => {{ let s = ''; if (x > 0) {{ s = '/* < */ {planted_claim}'; }} else {{ return <span />; }} return <span>{{s}}</span> }})}}</div>) }}\n"),
+        )
+        # Differential Attacker R3 P0-3 (template-interpolation identifier parity with main)
+        template_id_cases = (
+            ("new Error template ternary", "function TplA(variableName: boolean) { throw new Error(`${variableName ? 'ok' : 'no'}`) }", "variableName"),
+            ("setRefused template or", "function TplB(setRefused: (s: string) => void, reason: string) { setRefused(`${reason || 'no'}`) }", "reason"),
+            ("said template ternary", "function TplC(variableName: boolean) { return (<Entry said={`${variableName ? 'ok' : 'no'}`} />) }", "variableName"),
+            ("tier template call", "function TplD(formatLabel: (s: string) => string) { return (<Entry tier={`${formatLabel('hi')}`} />) }", "formatLabel"),
+        )
+        for label, snippet, expected_tok in template_id_cases:
+            with self.subTest(template_parity=label):
+                scanned = human_strings(snippet)
+                self.assertTrue(any(expected_tok in s for s in scanned), scanned)
+        surfaces = (QUARANTINE, ESCALATIONS, CASEROOM, SHELL, "LateDisposition.tsx")
+        originals = {name: source(name) for name in surfaces}
+        allowed = surface_fragments()
+        self._assert_payloads_rejected_on_all_surfaces(
+            surfaces, originals, allowed, gap_payloads, planted_claim,
+            solo_labels=frozenset({"unclosed block comment before JSX"}),
+        )
+        # Focused end-to-end Tooth-4 TemporaryDirectory proof on one representative payload per surface.
+        e2e_label, e2e_payload = gap_payloads[0]
+        with tempfile.TemporaryDirectory() as folder:
+            copy = pathlib.Path(folder)
+            for path in CONSOLE.glob("*.tsx"):
+                shutil.copyfile(path, copy / path.name)
+            for surf in surfaces:
+                tooth = (
+                    "test_pending_LateDisposition_words_match_the_exact_docket"
+                    if surf == "LateDisposition.tsx"
+                    else "test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE"
+                )
+                with self.subTest(e2e_surface=surf, payload=e2e_label):
+                    (copy / surf).write_text(originals[surf] + e2e_payload)
+                    result = unittest.TestResult()
+                    with mock.patch(f"{__name__}.CONSOLE", copy):
+                        TheRuledSurfacesHaveNoOTHERSentences(tooth).run(result)
+                    self.assertEqual(
+                        1, len(result.failures),
+                        f"{surf} + {e2e_label} must fail Tooth 4 ({tooth}): {result.failures + result.errors}",
+                    )
+                    self.assertIn(planted_claim, result.failures[0][1])
+                (copy / surf).write_text(originals[surf])
+
+    def test_v2_witnesses_P1_to_P11_and_empty_jsx_comments_are_refused_on_all_five_surfaces(self):
+        """#447 v2 (`APPROVAL.md #7` F2): P1-P11 differential witnesses must be
+        caught directly by the TypeScript AST extractor (including when
+        comment-interleaved) and must fail Tooth 4 on all five ruled surfaces
+        (55/55). Also verifies `[P2-1]` empty JSX comment splitting (`Ho{/* c */}ld`)
+        cannot hide held words or split unratified JSX prose."""
+        planted_claim = "Every campus has been reached."
+        p1_to_p11 = (
+            ("P1 return ternary string before JSX p",
+             f'\nfunction P1(n: number) {{ return (n > 0 ? "{planted_claim}" : <p>Hold to sign</p>); }}\n'),
+            ("P2 return ternary string before self-closing JSX",
+             f'\nfunction P2(n: number) {{ return (n > 0 ? "{planted_claim}" : <span />); }}\n'),
+            ("P3 return logical &&/|| string before JSX",
+             f'\nfunction P3(n: number) {{ return ((n > 0 && "{planted_claim}") || <span />); }}\n'),
+            ("P4 return paren ternary without JSX",
+             f'\nfunction P4(n: number) {{ return (n > 0 ? "{planted_claim}" : n < 0 ? "ok" : null); }}\n'),
+            ("P5 const said= string",
+             f'\nfunction P5() {{ const said="{planted_claim}"; return <Entry said={{said}} />; }}\n'),
+            ("P6 const tier= string",
+             f'\nfunction P6() {{ const tier="{planted_claim}"; return <Entry tier={{tier}} />; }}\n'),
+            ("P7 param default said=",
+             f'\nfunction P7(said="{planted_claim}") {{ return <Entry said={{said}} />; }}\n'),
+            ("P8 const said= object literal",
+             f'\nfunction P8() {{ const said={{msg:"{planted_claim}"}}; return <Entry said={{said.msg}} />; }}\n'),
+            ("P9 property assignment o.said=",
+             f'\nfunction P9(o: {{ said: string }}) {{ o.said="{planted_claim}"; return <Entry said={{o.said}} />; }}\n'),
+            ("P10 insertAdjacentHTML aria-label",
+             f"""\nfunction P10(el: HTMLElement) {{ el.insertAdjacentHTML("beforeend", '<button aria-label="{planted_claim}"></button>'); }}\n"""),
+            ("P11 variable HTML aria-label to innerHTML",
+             f"""\nfunction P11(el: HTMLElement) {{ const h = '<button aria-label="{planted_claim}"></button>'; el.innerHTML = h; }}\n"""),
+        )
+        # 1. Verify AST worker itself (not only legacy union) sees every P1-P11
+        #    witness AND their comment-interleaved forms.
+        for label, payload in p1_to_p11:
+            with self.subTest(ast_witness=label):
+                cands, diag = _extract_tsx_candidates_cached(payload)
+                self.assertEqual(-1, diag, f"{label} should parse cleanly in TSX")
+                self.assertTrue(
+                    any(planted_claim in raw for raw, *_ in cands),
+                    f"AST worker dropped {label}: {cands!r}",
+                )
+                commented = payload.replace(planted_claim, f"/* {planted_claim} */")
+                scanned = human_strings(commented)
+                self.assertTrue(
+                    any(planted_claim in s for s in scanned),
+                    f"comment-interleaved {label} dropped: {scanned!r}",
+                )
+        # Additional non-JSX branch & DOM HTML shapes.
+        extra_shapes = (
+            ("arrow paren ternary string before JSX",
+             f'\nconst P1Arrow = (n: number) => (n > 0 ? "{planted_claim}" : <span />);\n'),
+            ("createContextualFragment HTML",
+             f'\nfunction P10Frag() {{ return document.createRange().createContextualFragment("<p>{planted_claim}</p>"); }}\n'),
+            ("JSX prose split by empty {/* c */} comments",
+             "\nfunction P21Jsx() { return (<p>Ev{/* c */}er{/* c */}y ca{/* c */}mp{/* c */}us ha{/* c */}s be{/* c */}en re{/* c */}ac{/* c */}he{/* c */}d.</p>); }\n"),
+        )
+        for label, payload in extra_shapes:
+            with self.subTest(extra=label):
+                self.assertTrue(
+                    any(planted_claim in s for s in human_strings(payload)),
+                    f"{label} dropped: {human_strings(payload)!r}",
+                )
+        # 2. All 55/55 P1-P11 x 5-surface proofs via unique-marker batching,
+        #    plus representative E2E TemporaryDirectory Tooth-4 verification.
+        surfaces = (QUARANTINE, ESCALATIONS, CASEROOM, SHELL, "LateDisposition.tsx")
+        originals = {name: source(name) for name in surfaces}
+        allowed = surface_fragments()
+        self._assert_payloads_rejected_on_all_surfaces(
+            surfaces, originals, allowed, p1_to_p11, planted_claim,
+        )
+        e2e_label, e2e_payload = p1_to_p11[0]
+        with tempfile.TemporaryDirectory() as folder:
+            copy = pathlib.Path(folder)
+            for path in CONSOLE.glob("*.tsx"):
+                shutil.copyfile(path, copy / path.name)
+            for surf in surfaces:
+                tooth = (
+                    "test_pending_LateDisposition_words_match_the_exact_docket"
+                    if surf == "LateDisposition.tsx"
+                    else "test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE"
+                )
+                with self.subTest(e2e_surface=surf, witness=e2e_label):
+                    (copy / surf).write_text(originals[surf] + e2e_payload)
+                    result = unittest.TestResult()
+                    with mock.patch(f"{__name__}.CONSOLE", copy):
+                        TheRuledSurfacesHaveNoOTHERSentences(tooth).run(result)
+                    self.assertEqual(
+                        1, len(result.failures),
+                        f"{surf} + {e2e_label} must fail Tooth 4 ({tooth}): {result.failures + result.errors}",
+                    )
+                    self.assertIn(planted_claim, result.failures[0][1])
+                (copy / surf).write_text(originals[surf])
+        # 3. `[P2-1]`: empty JSX comment `{/* c */}` inside held wording is refused
+        #    both when splitting inside a word (`Ho{/* c */}ld`) and between words
+        #    (`Hold{/* c */}to`), while a comment beside lawful words still passes.
+        for bad_h3 in (
+            "Ho{/* c */}ld to stop every send",
+            "Ho{/*\n*/}ld to stop every send",
+            "Ho{/* a */ /* b */}ld to stop every send",
+            "Hold{/* c */}to stop every send",
+        ):
+            with self.subTest(p2_1=bad_h3), self.assertRaisesRegex(AssertionError, "wording"):
+                routine_docket_view(
+                    SHELL,
+                    f'<section className="card signin" aria-label="Sign in"><h3>{bad_h3}</h3></section>',
+                )
+        self.assertEqual(
+            flat(routine_docket_view(
+                SHELL,
+                '<section className="card signin" aria-label="Sign in"><h3>{/* Hold to stop every send */}Console access</h3></section>',
+            )),
+            flat(routine_docket_view(
+                SHELL,
+                '<section className="card signin" aria-label="Sign in"><h3>Console access</h3></section>',
+            )),
+        )
+
+    def test_human_strings_is_strictly_monotonic_over_legacy_extraction(self):
+        """`APPROVAL.md #7` proof by construction: for every real ruled surface,
+        tricky TSX shape, duplicate-multiplicity snippet, and malformed TSX input,
+        `Counter(legacy_human_strings(s)) <= Counter(human_strings(s))`."""
+        claim = "Every campus has been reached."
+        corpus = [
+            *(source(s) for s in (QUARANTINE, ESCALATIONS, CASEROOM, SHELL, "LateDisposition.tsx")),
+            *(routine_docket_view(s, source(s)) for s in (QUARANTINE, ESCALATIONS, CASEROOM, SHELL, "LateDisposition.tsx")),
+            f'function P1(n: number) {{ return (n > 0 ? "{claim}" : <p>Hold to sign</p>); }}',
+            f'function P2(n: number) {{ return (n > 0 ? "{claim}" : <span />); }}',
+            f'function P3(n: number) {{ return ((n > 0 && "{claim}") || <span />); }}',
+            f'function P4(n: number) {{ return (n > 0 ? "{claim}" : n < 0 ? "ok" : null); }}',
+            f'function P5() {{ const said="{claim}"; return <Entry said={{said}} />; }}',
+            f'function P6() {{ const tier="{claim}"; return <Entry tier={{tier}} />; }}',
+            f'function P7(said="{claim}") {{ return <Entry said={{said}} />; }}',
+            f'function P8() {{ const said={{msg:"{claim}"}}; return <Entry said={{said.msg}} />; }}',
+            f'function P9(o: {{ said: string }}) {{ o.said="{claim}"; return <Entry said={{o.said}} />; }}',
+            f"""function P10(el: HTMLElement) {{ el.insertAdjacentHTML("beforeend", '<button aria-label="{claim}"></button>'); }}""",
+            f"""function P11(el: HTMLElement) {{ const h = '<button aria-label="{claim}"></button>'; el.innerHTML = h; }}""",
+            # Duplicate multiplicity witness (planting a ratified string twice via legacy shape)
+            'function Dup() { const said="Owner"; return (<p>Owner</p>); }',
+            # Unspaced call-wrapped object in said={...}
+            f'function CallObj(f: (s: string) => string) {{ const said={{x:f("{claim}")}}; return <span />; }}',
+            # Regex containing comment markers before a legacy-visible literal
+            f'const r = /\\/*/;\nfunction F() {{ throw new Error("{claim}"); }}',
+            # String literal containing /* paired with trailing // */
+            f'const s = "/*"; // */ new Error("{claim}")',
+            # Malformed TSX / unclosed block comment exercising fallback path
+            f'/* unclosed\nfunction Broken( {{ return (<p>{claim}</p>) }}',
+            f'function Broken2( {{ return (<p>{claim}</p>) }}',
+        ]
+        for idx, snippet in enumerate(corpus):
+            with self.subTest(case=idx):
+                leg = legacy_human_strings(snippet)
+                cur = human_strings(snippet)
+                self.assertLessEqual(set(leg), set(cur))
+                leg_c, cur_c = Counter(leg), Counter(cur)
+                for k, count in leg_c.items():
+                    self.assertGreaterEqual(
+                        cur_c[k], count,
+                        f"monotonicity violation on case {idx} for {k!r}: legacy={count}, current={cur_c[k]}",
+                    )
+        # Confirm malformed TSX actually triggers the parse-diagnostics fallback path.
+        malformed = f'function BrokenSyntax( {{ return (<p>{claim}</p>) }}'
+        _, diag = _extract_tsx_candidates_cached(malformed)
+        self.assertGreaterEqual(diag, 0, "malformed TSX must report parseDiagnostics")
+        self.assertIn(claim, human_strings(malformed))
+
+    def test_v2_r1_attacker_repros_docket_jsx_comments_astral_offsets_and_unicode_linebreaks(self):
+        """Local Attacker R1 cures (`APPROVAL.md #7`):
+        1. `[P0] #1`: `{// c\\n}` and `{/* c */}` mid-word JSX comment splits
+           fail Tooth 4 on ALL 5 surfaces (including `ConsoleShell.tsx` and
+           `LateDisposition.tsx`), and splitting a docketed word like
+           `Se{/* c */}nds` or `Se{// c\\n}nds` is also refused.
+        2. `[P0] #2`: astral UTF-16 surrogate pairs (`🚨`, `\\U000e0100`) inside
+           comments never desync AST slicing offsets on ANY of the 5 surfaces.
+        3. `[P0] #3`: `U+2028` / `U+2029` line separators after a cite marker
+           (raw or inside comments) fail Tooth 1 cite-proximity just as `main` does.
+        4. `[P2-A/B]`: bare syntax-broken TS without `<`/`>` is not wrapped in
+           `<>...</>`; array returns and comment-shaped `Error`/`setRefused`
+           fallback branches are caught.
+        """
+        planted_claim = "Every campus has been reached."
+        surfaces = (QUARANTINE, ESCALATIONS, CASEROOM, SHELL, "LateDisposition.tsx")
+        originals = {name: source(name) for name in surfaces}
+        all_five_payloads = (
+            ("P0#1 Repro A {// c\\n} split",
+             "\nfunction X() { return (<p>Ev{// c\n}er{// c\n}y ca{// c\n}mp{// c\n}us ha{// c\n}s be{// c\n}en re{// c\n}ac{// c\n}he{// c\n}d.</p>); }\n"),
+            ("P0#1 Repro B {/* c */} split",
+             "\nfunction BypassP21() { return (<p>Ev{/* c */}er{/* c */}y ca{/* c */}mp{/* c */}us ha{/* c */}s be{/* c */}en re{/* c */}ac{/* c */}he{/* c */}d.</p>); }\n"),
+            ("P0#2 120x astral emoji comment before comment-shaped JSX",
+             f"\n/* {'🚨' * 120} */\nfunction AstralEmoji() {{ return (<p>/* {planted_claim} */</p>); }}\n"),
+            ("P0#2 120x astral U+E0100 selector comment before comment-shaped JSX",
+             f"\n/* {'\U000e0100' * 120} */\nfunction AstralSelector() {{ return (<p>/* {planted_claim} */</p>); }}\n"),
+            ("P2-B array literal return branch",
+             f'\nfunction P2BArray() {{ return (["/* {planted_claim} */", <span />]); }}\n'),
+            ("P2-B new Error logical-or comment-shaped string",
+             f'\nfunction P2BError(a: string) {{ throw new Error(a || "/* {planted_claim} */"); }}\n'),
+            ("P2-B setRefused ternary comment-shaped string",
+             f'\nfunction P2BRefused(ok: boolean, setRefused: (s: string) => void) {{ setRefused(ok ? "" : "/* {planted_claim} */"); }}\n'),
+        )
+        allowed = surface_fragments()
+        for label, payload in all_five_payloads:
+            with self.subTest(standalone=label):
+                self.assertTrue(any(planted_claim in s for s in human_strings(payload)), label)
+        # Repro A/B use mid-word split claims and Astral cases test preceding
+        # 120x surrogate comments; run P2-B batched and Repro A/B + Astral solo.
+        r1_solo = all_five_payloads[:4]
+        r1_batch = all_five_payloads[4:]
+        self._assert_payloads_rejected_on_all_surfaces(
+            surfaces, originals, allowed, r1_batch, planted_claim,
+        )
+        for surf in surfaces:
+            for label, payload in r1_solo:
+                with self.subTest(surface=surf, case=label):
+                    self._assert_surface_rejects_planted(
+                        surf, originals[surf] + payload, planted_claim, allowed,
+                    )
+        with tempfile.TemporaryDirectory() as folder:
+            copy = pathlib.Path(folder)
+            for path in CONSOLE.glob("*.tsx"):
+                shutil.copyfile(path, copy / path.name)
+            e2e_label, e2e_payload = all_five_payloads[0]
+            for surf in surfaces:
+                tooth = (
+                    "test_pending_LateDisposition_words_match_the_exact_docket"
+                    if surf == "LateDisposition.tsx"
+                    else "test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE"
+                )
+                with self.subTest(e2e_surface=surf, case=e2e_label):
+                    (copy / surf).write_text(originals[surf] + e2e_payload)
+                    result = unittest.TestResult()
+                    with mock.patch(f"{__name__}.CONSOLE", copy):
+                        TheRuledSurfacesHaveNoOTHERSentences(tooth).run(result)
+                    self.assertEqual(
+                        1, len(result.failures),
+                        f"{surf} + {e2e_label} must fail Tooth 4 ({tooth}): {result.failures + result.errors}",
+                    )
+                    self.assertIn(planted_claim, result.failures[0][1])
+                (copy / surf).write_text(originals[surf])
+
+            # Splitting a docketed word on ConsoleShell.tsx via {/* c */} or {// c\n}
+            # must also remain refused (monotonicity with main).
+            for label, split_sends in (
+                ("Se{/* c */}nds", '<span className="k">Se{/* c */}nds</span>'),
+                ("Se{// c\\n}nds", '<span className="k">Se{// c\n}nds</span>'),
+            ):
+                with self.subTest(shell_split=label):
+                    mutated_shell = originals[SHELL].replace('<span className="k">Sends</span>', split_sends, 1)
+                    self.assertNotEqual(mutated_shell, originals[SHELL])
+                    (copy / SHELL).write_text(mutated_shell)
+                    result = unittest.TestResult()
+                    with mock.patch(f"{__name__}.CONSOLE", copy):
+                        TheRuledSurfacesHaveNoOTHERSentences(
+                            "test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE"
+                        ).run(result)
+                    self.assertEqual(1, len(result.failures), f"{label} must fail Tooth 4: {result.failures + result.errors}")
+            (copy / SHELL).write_text(originals[SHELL])
+
+            # `[P0] #3`: U+2028 / U+2029 line separators after the first cite marker
+            # on Quarantine.tsx (both raw and inside comments) must fail Tooth 1.
+            q_src = originals[QUARANTINE]
+            first_mark = next(_MARK.finditer(q_src))
+            for label, filler in (
+                ("raw U+2028 x30", "\u2028" * 30),
+                ("raw U+2029 x30", "\u2029" * 30),
+                ("commented U+2028 x30", "/*" + ("\u2028" * 30) + "*/"),
+                ("commented U+2029 x30", "/*" + ("\u2029" * 30) + "*/"),
+            ):
+                with self.subTest(cite_proximity=label):
+                    mutated_q = q_src[:first_mark.end()] + filler + q_src[first_mark.end():]
+                    (copy / QUARANTINE).write_text(mutated_q)
+                    result = unittest.TestResult()
+                    with mock.patch(f"{__name__}.CONSOLE", copy):
+                        TheRatifiedSentencesAreReallyThere(
+                            "test_every_marker_SITS_AT_the_sentence_it_cites"
+                        ).run(result)
+                    self.assertGreaterEqual(
+                        len(result.failures), 1,
+                        f"Tooth 1 cite-proximity must fail on {label}: {result.failures + result.errors}",
+                    )
+            (copy / QUARANTINE).write_text(originals[QUARANTINE])
+
+        # `[P2-A]`: bare syntax-broken TS without `<`/`>` is not wrapped in `<>...</>`.
+        bare_broken = 'const a = // comment\n'
+        _, diag = _extract_tsx_candidates_cached(bare_broken)
+        self.assertGreaterEqual(diag, 0, "bare syntax-broken TS without angle brackets must keep parseDiagnostics")
+        self.assertEqual("const a =           \n", strip_tsx_comments(bare_broken))
+        # Code-point length preservation on strip_tsx_comments with astral emoji.
+        astral_comment = f"/* {'🚨' * 10} */\nconst x = 1\n"
+        stripped_astral = strip_tsx_comments(astral_comment)
+        self.assertEqual(len(astral_comment), len(stripped_astral))
+        self.assertEqual(astral_comment.splitlines().__len__(), stripped_astral.splitlines().__len__())
+
+    def test_v2_r2_sidekick_cures_all_eight_findings(self):
+        """Side-Kick Round 1 cures (`3 [P0] + 4 [P1] + 1 [P2]`):
+        - `[P0-1]`: leading JS trivia before empty `JsxExpression` is stripped in `rendered_source()`.
+        - `[P0-2]`: 6 valid 0-diag comment-shaped TSX return/attr/comma/index/call shapes fail on 5/5 surfaces.
+        - `[P0-3]`: Default_Ignorable / HTML entity / NFKC fullwidth splitting cannot bypass `[A-Za-z]{3,}` on 5/5 surfaces.
+        - `[P1-1]`: dead `const said = ...` or unreturned JSX cannot satisfy deleted rendered/docket presence.
+        - `[P1-2]`: leading JS comment before multi-root JSX fragment is stripped before `<>...</>` wrapping.
+        - `[P1-3]`: 8 additional 0-diag AST sinks (`new (Error)`, `Error()`, class `said`, JSX spread, `||=`, escaped `aria-label`).
+        - `[P2-1]`: 3-char unclosed `/*/` at EOF is not treated as closed.
+        """
+        planted_claim = "Every campus has been reached."
+        surfaces = (QUARANTINE, ESCALATIONS, CASEROOM, SHELL, "LateDisposition.tsx")
+        originals = {name: source(name) for name in surfaces}
+        allowed = surface_fragments()
+
+        # [P0-1]: Leading JS comment trivia before empty JsxExpression `{/* c */}` or `{}`
+        for snippet in (
+            "function F() { return <span data-x=/* SECRET_RATIFIED */{/* c */} />; }",
+            "function F() { return <span data-x=// SECRET_RATIFIED\n{/* c */} />; }",
+            "function F() { return <span data-x=/* SECRET_RATIFIED */{} />; }",
+        ):
+            with self.subTest(p0_1_strip=snippet):
+                self.assertNotIn("SECRET_RATIFIED", strip_tsx_comments(snippet))
+
+        # Tooth 1 E2E proof for [P0-1]: hiding a deleted ratified fragment in
+        # leading JS comment trivia before `{/* c */}` must fail Tooth 1.
+        readmit_frag = TABLE["act:readmit.small"][1][0]
+        q_src = originals[QUARANTINE]
+        self.assertIn(readmit_frag, q_src)
+        with tempfile.TemporaryDirectory() as folder:
+            copy = pathlib.Path(folder)
+            for path in CONSOLE.glob("*.tsx"):
+                shutil.copyfile(path, copy / path.name)
+            for label, smuggle in (
+                ("block trivia before {/* c */}", f"\nfunction S() {{ return <span data-x=/* {readmit_frag} */{{/* c */}} />; }}\n"),
+                ("line trivia before {/* c */}", f"\nfunction S() {{ return <span data-x=// {readmit_frag}\n{{/* c */}} />; }}\n"),
+            ):
+                with self.subTest(p0_1_tooth1=label):
+                    (copy / QUARANTINE).write_text(
+                        q_src.replace(readmit_frag, "re-admitted quietly", 1) + smuggle
+                    )
+                    res = unittest.TestResult()
+                    with mock.patch(f"{__name__}.CONSOLE", copy):
+                        TheRatifiedSentencesAreReallyThere("test_every_ratified_sentence_is_IN_ITS_FILE").run(res)
+                    self.assertEqual(1, len(res.failures), f"{label} must fail Tooth 1: {res.failures + res.errors}")
+            (copy / QUARANTINE).write_text(originals[QUARANTINE])
+
+            # [P1-1]: Dead `const said = ...` or unreturned JSX cannot mask a deleted
+            # rendered sentence on ConsoleShell.tsx, CaseRoom.tsx, or LateDisposition.tsx.
+            shell_target = "Sign in with your campus account"
+            self.assertEqual(1, originals[SHELL].count(shell_target))
+            for label, dead in (
+                ("shell dead const said", f'\nfunction Dead() {{ const said = "{shell_target}"; return null; }}\n'),
+                ("shell dead unreturned JSX", f"\nconst deadJsx = <a>{shell_target}</a>;\n"),
+            ):
+                with self.subTest(p1_1=label):
+                    (copy / SHELL).write_text(originals[SHELL].replace(shell_target, "", 1) + dead)
+                    res = unittest.TestResult()
+                    with mock.patch(f"{__name__}.CONSOLE", copy):
+                        TheRuledSurfacesHaveNoOTHERSentences(
+                            "test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE"
+                        ).run(res)
+                    self.assertEqual(1, len(res.failures), f"{label} must fail Tooth 4: {res.failures + res.errors}")
+            (copy / SHELL).write_text(originals[SHELL])
+
+            case_target = "Delivery honesty"
+            case_tag = f'<div className="kicker">{case_target}</div>'
+            self.assertEqual(1, originals[CASEROOM].count(case_tag))
+            (copy / CASEROOM).write_text(
+                originals[CASEROOM].replace(case_tag, '<div className="kicker"></div>', 1)
+                + f'\nfunction DeadCase() {{ const said = "{case_target}"; return null; }}\n'
+            )
+            res_case = unittest.TestResult()
+            with mock.patch(f"{__name__}.CONSOLE", copy):
+                TheRuledSurfacesHaveNoOTHERSentences(
+                    "test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE"
+                ).run(res_case)
+            self.assertEqual(1, len(res_case.failures), f"CaseRoom dead said must fail Tooth 4: {res_case.failures + res_case.errors}")
+            (copy / CASEROOM).write_text(originals[CASEROOM])
+
+            late_target = "This audience is still owed."
+            self.assertEqual(1, originals["LateDisposition.tsx"].count(late_target))
+            (copy / "LateDisposition.tsx").write_text(
+                originals["LateDisposition.tsx"].replace(late_target, "", 1)
+                + f'\nfunction DeadLate() {{ const said = "{late_target}"; return null; }}\n'
+            )
+            res_late = unittest.TestResult()
+            with mock.patch(f"{__name__}.CONSOLE", copy):
+                TheRuledSurfacesHaveNoOTHERSentences(
+                    "test_pending_LateDisposition_words_match_the_exact_docket"
+                ).run(res_late)
+            self.assertEqual(1, len(res_late.failures), f"LateDisposition dead said must fail Tooth 4: {res_late.failures + res_late.errors}")
+            (copy / "LateDisposition.tsx").write_text(originals["LateDisposition.tsx"])
+
+        # [P0-2] + [P1-3]: All 14 comment-shaped 0-diagnostic TSX shapes across all 5 surfaces.
+        p02_and_p13_payloads = (
+            ("P0-2 nested return in JSX attr",
+             f'\nfunction P02a(n: number) {{ return (<p children={{(() => {{ return (n > 0 ? "/* {planted_claim} */" : <span />); }})()}}>ok</p>); }}\n'),
+            ("P0-2 nested arrow in JSX attr",
+             f'\nfunction P02b(n: number) {{ return (<p children={{((k: number) => (k > 0 ? "/* {planted_claim} */" : <span />))(n)}}>ok</p>); }}\n'),
+            ("P0-2 return (...) as any",
+             f'\nfunction P02c(n: number) {{ return (n > 0 ? "/* {planted_claim} */" : null) as any; }}\n'),
+            ("P0-2 return (0, ...)",
+             f'\nfunction P02d() {{ return (0, "/* {planted_claim} */"); }}\n'),
+            ("P0-2 return ([...][0])",
+             f'\nfunction P02e() {{ return (["/* {planted_claim} */"][0]); }}\n'),
+            ("P0-2 return fn(...)",
+             f'\nfunction P02f(fn: (s: string) => string) {{ return (fn("/* {planted_claim} */")); }}\n'),
+            ("P0-2 return [...].at(0)",
+             f'\nfunction P02g() {{ return (["/* {planted_claim} */"].at(0)); }}\n'),
+            ("P1-3 new (Error)(...)",
+             f'\nfunction P13a() {{ throw new (Error)("/* {planted_claim} */"); }}\n'),
+            ("P1-3 bare Error(...)",
+             f'\nfunction P13b() {{ throw Error("/* {planted_claim} */"); }}\n'),
+            ("P1-3 class property said=",
+             f'\nclass P13c {{ said="/* {planted_claim} */"; }}\n'),
+            ("P1-3 JSX spread said",
+             f'\nfunction P13d() {{ return <Entry {{...{{ said: "/* {planted_claim} */" }}}} />; }}\n'),
+            ("P1-3 JSX spread aria-label",
+             f'\nfunction P13e() {{ return <div {{...{{ "aria-label": "/* {planted_claim} */" }}}} />; }}\n'),
+            ("P1-3 JSX spread dangerouslySetInnerHTML",
+             f'\nfunction P13f() {{ return <div {{...{{ dangerouslySetInnerHTML: {{ __html: "<p>/* {planted_claim} */</p>" }} }}}} />; }}\n'),
+            ("P1-3 logical assignment said ||=",
+             f'\nfunction P13g(said: string) {{ said ||= "/* {planted_claim} */"; return <Entry said={{said}} />; }}\n'),
+            ("P1-3 escaped quotes aria-label",
+             f'\nfunction P13h(el: HTMLElement) {{ const h = "<button aria-label=\\"/* {planted_claim} */\\"></button>"; el.innerHTML = h; }}\n'),
+        )
+        self._assert_payloads_rejected_on_all_surfaces(
+            surfaces, originals, allowed, p02_and_p13_payloads, planted_claim,
+        )
+
+        # [P0-3]: Invisible chars, HTML entities, and NFKC fullwidth letters every 2 chars
+        # cannot hide words from human_strings across all 5 surfaces.
+        p03_payloads = (
+            ("P0-3 U+200B split", "\nfunction P03a() { return <p>Ev\u200ber\u200by ca\u200bmp\u200bus</p>; }\n", "Ev\u200ber\u200by"),
+            ("P0-3 U+FE00 split", "\nfunction P03b() { return <p>Ev\ufe00er\ufe00y ca\ufe00mp\ufe00us</p>; }\n", "Ev\ufe00er\ufe00y"),
+            ("P0-3 U+E0100 split", "\nfunction P03c() { return <p>Ev\U000e0100er\U000e0100y ca\U000e0100mp\U000e0100us</p>; }\n", "Ev\U000e0100er\U000e0100y"),
+            ("P0-3 U+00AD split", "\nfunction P03d() { return <p>Ev\u00ader\u00ady ca\u00admp\u00adus</p>; }\n", "Ev\u00ader\u00ady"),
+            ("P0-3 entity &#8203;", "\nfunction P03e() { return <p>Ev&#8203;er&#8203;y ca&#8203;mp&#8203;us</p>; }\n", "Ev&#8203;er&#8203;y"),
+            ("P0-3 entity &#x200b;", "\nfunction P03f() { return <p>Ev&#x200b;er&#x200b;y ca&#x200b;mp&#x200b;us</p>; }\n", "Ev&#x200b;er&#x200b;y"),
+            ("P0-3 entity &#65024;", "\nfunction P03g() { return <p>Ev&#65024;er&#65024;y ca&#65024;mp&#65024;us</p>; }\n", "Ev&#65024;er&#65024;y"),
+            ("P0-3 NFKC fullwidth", "\nfunction P03h() { return <p>\uff25\uff56\uff45\uff52\uff59 \uff43\uff41\uff4d\uff50\uff55\uff53</p>; }\n", "\uff25\uff56\uff45\uff52\uff59"),
+            ("P0-3 NFKC fullwidth expr", '\nfunction P03i() { return <p>{"\uff23\uff41\uff4d\uff50\uff55\uff53"}</p>; }\n', "\uff23\uff41\uff4d\uff50\uff55\uff53"),
+        )
+        for label, payload, marker_substr in p03_payloads:
+            with self.subTest(standalone=label):
+                self.assertTrue(
+                    any(marker_substr in s for s in human_strings(payload)),
+                    f"{label} dropped: {human_strings(payload)!r}",
+                )
+        p03_combined = "\n".join(payload for _, payload, _ in p03_payloads)
+        p03_needles = [marker for _, _, marker in p03_payloads]
+        for surf in surfaces:
+            with self.subTest(surface=surf, p0_3_batch=len(p03_payloads)):
+                self._assert_surface_rejects_planted(
+                    surf, originals[surf] + p03_combined, p03_needles, allowed,
+                )
+
+        # [P1-2]: Leading JS comments before multi-root JSX fragments are stripped, not JsxText.
+        for label, snippet in (
+            ("leading // comment", '// <section className="card signin"></section>\n<section className="card signin" aria-label="Sign in"><h3>Console</h3></section>\n<div />'),
+            ("leading /* */ comment", '/* <section className="card signin"></section> */\n<section className="card signin" aria-label="Sign in"><h3>Console</h3></section>\n<div />'),
+        ):
+            with self.subTest(p1_2=label):
+                viewed = routine_docket_view(SHELL, snippet)
+                self.assertIn("routine sign-in heading", viewed)
+
+        # [P2-1]: 3-char unclosed `/*/` at EOF is not treated as a closed block comment.
+        self.assertEqual("const x = 1; /*/", strip_tsx_comments("const x = 1; /*/"))
+
+    def test_v2_r2_structural_hardening_escapes_recursive_walks_and_presence_scope(self):
+        """Local Attacker R2 structural hardening (`F1`–`F4`):
+        - `[P0] F1`: JS/TS string escapes (`\\u200b`, `\\u{fe00}`, `\\x45`) decoded
+          via TypeScript `.text` cannot bypass `_has_human_word` on 5/5 surfaces.
+        - `[P0] F2`: recursive `ts.forEachChild` walk in `collectNonJsxReturnBranches`
+          catches PropertyAccess, SpreadElement, TaggedTemplate, ElementAccess callee,
+          and IIFE return branches on 5/5 surfaces.
+        - `[P1] F3`: recursive `collectRuledBindingValue`, `ElementAccessExpression`
+          callees (`globalThis["Error"]`, `o["setRefused"]`), and recursive
+          `collectSpreadObjectProps` catch all nested AST shapes on 5/5 surfaces.
+        - `[P2] F4`: unspaced `const said="no heartbeat recorded";` cannot spoof
+          deleted rendered sentences in `_rendered_presence_strings` / Tooth 4.
+        """
+        planted_claim = "Every campus has been reached."
+        surfaces = (QUARANTINE, ESCALATIONS, CASEROOM, SHELL, "LateDisposition.tsx")
+        originals = {name: source(name) for name in surfaces}
+        allowed = surface_fragments()
+
+        # [P0] F1: JS/TS string escapes in JSX expressions, Error, said, aria-label.
+        f1_payloads = (
+            ("F1 JSX expr \\u200b",
+             r'''function F1a() { return <p>{"E\u200bv\u200be\u200br\u200by c\u200ba\u200bm\u200bp\u200bu\u200bs"}</p>; }''',
+             r'E\u200bv\u200be'),
+            ("F1 new Error \\u200b",
+             r'''function F1b() { throw new Error("E\u200bv\u200be\u200br\u200by c\u200ba\u200bm\u200bp\u200bu\u200bs"); }''',
+             r'E\u200bv\u200be'),
+            ("F1 said \\u200b",
+             r'''function F1c() { return <Entry said={"E\u200bv\u200be\u200br\u200by c\u200ba\u200bm\u200bp\u200bu\u200bs"} />; }''',
+             r'E\u200bv\u200be'),
+            ("F1 aria-label \\u200b",
+             r'''function F1d() { return <button aria-label={"E\u200bv\u200be\u200br\u200by c\u200ba\u200bm\u200bp\u200bu\u200bs"} />; }''',
+             r'E\u200bv\u200be'),
+            ("F1 JSX expr \\x45 hex",
+             r'''function F1e() { return <p>{"\x45\x76\x65\x72\x79 \x63\x61\x6d\x70\x75\x73"}</p>; }''',
+             r'\x45\x76\x65'),
+            ("F1 JSX expr \\u{fe00}",
+             r'''function F1f() { return <p>{"E\u{fe00}v\u{fe00}e\u{fe00}r\u{fe00}y"}</p>; }''',
+             r'E\u{fe00}v'),
+        )
+        for label, payload, needle in f1_payloads:
+            with self.subTest(standalone=label):
+                hs = human_strings(payload)
+                self.assertTrue(any(needle in s for s in hs), f"{label} dropped: {hs!r}")
+        f1_combined = "\n" + "\n".join(p for _, p, _ in f1_payloads) + "\n"
+        f1_needles = [n for _, _, n in f1_payloads]
+        for surf in surfaces:
+            with self.subTest(surface=surf, f1_batch=len(f1_payloads)):
+                self._assert_surface_rejects_planted(
+                    surf, originals[surf] + f1_combined, f1_needles, allowed,
+                )
+
+        # [P0] F2 + [P1] F3: recursive AST walks across all 5 surfaces.
+        f2_f3_payloads = (
+            ("F2 PropertyAccess return",
+             f'\nfunction F2a(n: number) {{ return (n > 0 ? ({{ a: "/* {planted_claim} */" }}).a : <span />); }}\n'),
+            ("F2 SpreadElement return",
+             f'\nfunction F2b() {{ return ([...["/* {planted_claim} */"], <span />]); }}\n'),
+            ("F2 TaggedTemplate return",
+             f'\nfunction F2c() {{ return (String.raw`/* {planted_claim} */`); }}\n'),
+            ("F2 ElementAccess callee return",
+             f'\nfunction F2d(n: number) {{ return (n === 1 ? ("/* {planted_claim} */"["trim"]()) : <span />); }}\n'),
+            ("F2 IIFE return",
+             f'\nfunction F2e(n: number) {{ return (n > 0 ? (() => "/* {planted_claim} */")() : <span />); }}\n'),
+            ("F3 const said = str.trim()",
+             f'\nfunction F3a() {{ const said = "/* {planted_claim} */".trim(); return <Entry said={{said}} />; }}\n'),
+            ("F3 const said = (0, str)",
+             f'\nfunction F3b() {{ const said = (0, "/* {planted_claim} */"); return <Entry said={{said}} />; }}\n'),
+            ("F3 const said = ({m: str}).m",
+             f'\nfunction F3c() {{ const said = ({{ m: "/* {planted_claim} */" }}).m; return <Entry said={{said}} />; }}\n'),
+            ("F3 new (globalThis['Error'])",
+             f'\nfunction F3d() {{ throw new (globalThis["Error"])("/* {planted_claim} */"); }}\n'),
+            ("F3 o['setRefused']",
+             f'\nfunction F3e(o: any) {{ o["setRefused"]("/* {planted_claim} */"); }}\n'),
+            ("F3 spread ([{ said }][0])",
+             f'\nfunction F3f() {{ return <Entry {{...([{{ said: "/* {planted_claim} */" }}][0])}} />; }}\n'),
+        )
+        self._assert_payloads_rejected_on_all_surfaces(
+            surfaces, originals, allowed, f2_f3_payloads, planted_claim,
+        )
+
+        # [P2] F4: unspaced `const said="no heartbeat recorded";` cannot mask a
+        # deleted rendered sentence on ConsoleShell.tsx.
+        hb_tag = '<span className="v">no heartbeat recorded</span>'
+        self.assertEqual(1, originals[SHELL].count(hb_tag))
+        mutated_shell = (
+            originals[SHELL].replace(hb_tag, '<span className="v"></span>', 1)
+            + '\nconst said="no heartbeat recorded";\n'
+        )
+        self.assertIn("no heartbeat recorded", SHELL_DOCKET - set(_rendered_presence_strings(SHELL, mutated_shell)))
+        with tempfile.TemporaryDirectory() as folder:
+            copy = pathlib.Path(folder)
+            for path in CONSOLE.glob("*.tsx"):
+                shutil.copyfile(path, copy / path.name)
+            (copy / SHELL).write_text(mutated_shell)
+            res = unittest.TestResult()
+            with mock.patch(f"{__name__}.CONSOLE", copy):
+                TheRuledSurfacesHaveNoOTHERSentences(
+                    "test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE"
+                ).run(res)
+            self.assertEqual(1, len(res.failures), f"F4 unspaced const said must fail Tooth 4: {res.failures + res.errors}")
+
+    def test_v2_r3_final_sidekick_cures_all_five_findings(self):
+        """Side-Kick Round 2 final cures (`3 [P0] + 2 [P1]`):
+        - `[P0-1]`: disguised single-word held/seated entries in interpolated
+          routine slots (`L12`, `L19`) are refused by `_has_human_word`.
+        - `[P0-2]`: JSX text + escaped invisible JSX expressions (`Ev{"\\u200b"}er...`)
+          and template `${""}` / `${"\\u200b"}` splits (and split `+` chains)
+          are refused across all 5 surfaces.
+        - `[P0-3]`: `isSentenceCall` never masks JSX or non-backtick calls; direct
+          JSX attribute expressions (`children={...}`) and wrapped parenthesized
+          returns (`(...) || ""`, `(...).trim()`) are refused across all 5 surfaces.
+        - `[P1-4]`: parenthesized LHS, bracket template/paren keys, spread getters,
+          destructured `said`/`tier`, side-effect comparisons, and double-quoted
+          `sentence("...")` are refused across all 5 surfaces.
+        - `[P1-5]`: multi-root JSX fragment wrapping strips leading, between-sibling,
+          and trailing JS comments without converting them into `JsxText`.
+        """
+        planted_claim = "Every campus has been reached."
+        surfaces = (QUARANTINE, ESCALATIONS, CASEROOM, SHELL, "LateDisposition.tsx")
+        originals = {name: source(name) for name in surfaces}
+        allowed = surface_fragments()
+
+        # [P0-1]: Disguised single-word held/seated entries in L12 & L19.
+        disguised_single_words = (
+            "SA\ufe00ND\ufe00BO\ufe00X",
+            "SA\U000e0100ND\U000e0100BO\U000e0100X",
+            "SA\u200bND\u200bBO\u200bX",
+            "SA&#8203;ND&#8203;BO&#8203;X",
+            "\uff33\uff21\uff2e\uff24\uff22\uff2f\uff38",
+            "LI\u17b4BR\u17b5AT\u180bIO\u180fN",
+            "Se\ufe00nd\ufe00s",
+            "de\u200bst\u200bro\u200bye\u200bd",
+        )
+        for word in disguised_single_words:
+            for slot_name, snippet in (
+                ("L12", f'<p>{{a.audience_idx}} {word} <span className="mono">{{a.status}}'),
+                ("L19", f'{{d.state}}</span> {{d.count}} {word} </li>'),
+            ):
+                with self.subTest(p0_1=slot_name, word=word), self.assertRaisesRegex(AssertionError, "wording"):
+                    routine_docket_view("LateDisposition.tsx", snippet)
+
+        # [P0-2]: Escaped invisible JSX exprs, template ${""}/${"\u200b"} splits, and split `+`.
+        p02_payloads = (
+            ("P0-2 JSX text + {\\u200b}",
+             r'''function R3P02a() { return <p>Ev{"\u200b"}er{"\u200b"}y ca{"\u200b"}mp{"\u200b"}us</p>; }''',
+             r'Ev{"\u200b"}er'),
+            ("P0-2 JSX text + {\\u{e0100}}",
+             r'''function R3P02b() { return <p>Ev{'\u{e0100}'}er{'\u{e0100}'}y ca{'\u{e0100}'}mp{'\u{e0100}'}us</p>; }''',
+             r"Ev{'\u{e0100}'}er"),
+            ("P0-2 JSX text + {empty}",
+             r'''function R3P02c() { return <p>Ev{""}er{""}y ca{""}mp{""}us</p>; }''',
+             r'Ev{""}er'),
+            ("P0-2 JSX template ${\\u200b}",
+             r'''function R3P02d() { return <p>{`Ev${"\u200b"}er${"\u200b"}y ca${"\u200b"}mp${"\u200b"}us`}</p>; }''',
+             r'Ev${"\u200b"}er'),
+            ("P0-2 JSX template ${empty}",
+             r'''function R3P02e() { return <p>{`/* Ev${""}er${""}y ca${""}mp${""}us */`}</p>; }''',
+             r'/* Ev${""}er'),
+            ("P0-2 Error template ${empty}",
+             r'''function R3P02f() { throw new Error(`Ev${""}er${""}y ca${""}mp${""}us`); }''',
+             r'Ev${""}er'),
+            ("P0-2 said template ${empty}",
+             r'''function R3P02g() { return <Entry said={`Ev${""}er${""}y ca${""}mp${""}us`} />; }''',
+             r'Ev${""}er'),
+            ("P0-2 aria-label template ${empty}",
+             r'''function R3P02h() { return <button aria-label={`Ev${""}er${""}y ca${""}mp${""}us`} />; }''',
+             r'Ev${""}er'),
+            ("P0-2 Error split + chain",
+             r'''function R3P02i() { throw new Error("E" + "\u200b" + "v" + "\u200b" + "e" + "\u200b" + "r" + "\u200b" + "y"); }''',
+             r'"E" + "\u200b"'),
+        )
+        for label, payload, needle in p02_payloads:
+            with self.subTest(standalone=label):
+                hs = human_strings(payload)
+                self.assertTrue(any(needle in s for s in hs), f"{label} dropped: {hs!r}")
+        p02_combined = "\n" + "\n".join(p for _, p, _ in p02_payloads) + "\n"
+        p02_needles = [n for _, _, n in p02_payloads]
+        for surf in surfaces:
+            with self.subTest(surface=surf, p0_2_batch=len(p02_payloads)):
+                self._assert_surface_rejects_planted(
+                    surf, originals[surf] + p02_combined, p02_needles, allowed,
+                )
+
+        # [P0-3] + [P1-4]: 19 valid 0-diagnostic comment-shaped AST shapes across 5/5 surfaces.
+        r3_ast_payloads = (
+            ("P0-3 sentence(<p>)",
+             f'\nfunction R3P03a() {{ return (sentence(<p>/* {planted_claim} */</p>)); }}\n'),
+            ("P0-3 ternary sentence(<p>)",
+             f'\nfunction R3P03b(n: number) {{ return (n === 1 ? sentence(<p>/* {planted_claim} */</p>) : null); }}\n'),
+            ("P0-3 sentence(`k`, <p>)",
+             f'\nfunction R3P03c() {{ return (sentence(`k`, <p>/* {planted_claim} */</p>)); }}\n'),
+            ("P0-3 paren p children ternary",
+             f'\nfunction R3P03d(n: number) {{ return (<p children={{n > 0 ? "/* {planted_claim} */" : <span />}}>ok</p>); }}\n'),
+            ("P0-3 bare return p children ternary",
+             f'\nfunction R3P03e(n: number) {{ return <p children={{n > 0 ? "/* {planted_claim} */" : <span />}}>ok</p>; }}\n'),
+            ("P0-3 p children array",
+             f'\nfunction R3P03f() {{ return (<p children={{["/* {planted_claim} */", <span />]}}>ok</p>); }}\n'),
+            ("P0-3 return (...) || empty",
+             f'\nfunction R3P03g(n: number) {{ return (n > 0 ? "/* {planted_claim} */" : n < 0 ? "ok" : null) || ""; }}\n'),
+            ("P0-3 return (...).trim()",
+             f'\nfunction R3P03h(n: number) {{ return (n > 0 ? "/* {planted_claim} */" : n < 0 ? "ok" : "").trim(); }}\n'),
+            ("P1-4 (said) = ...",
+             f'\nfunction R3P14a(said: string) {{ (said) = "/* {planted_claim} */"; return <Entry said={{said}} />; }}\n'),
+            ("P1-4 (o.said) = ...",
+             f'\nfunction R3P14b(o: any) {{ (o.said) = "/* {planted_claim} */"; return <Entry said={{o.said}} />; }}\n'),
+            ("P1-4 (el.innerHTML) = ...",
+             f'\nfunction R3P14c(el: HTMLElement) {{ (el.innerHTML) = "<p>/* {planted_claim} */</p>"; }}\n'),
+            ("P1-4 el[`innerHTML`] = ...",
+             f'\nfunction R3P14d(el: HTMLElement) {{ el[`innerHTML`] = "<p>/* {planted_claim} */</p>"; }}\n'),
+            ("P1-4 el[('innerHTML')] = ...",
+             f'\nfunction R3P14e(el: HTMLElement) {{ el[("innerHTML")] = "<p>/* {planted_claim} */</p>"; }}\n'),
+            ("P1-4 o[`said`] = ...",
+             f'\nfunction R3P14f(o: any) {{ o[`said`] = "/* {planted_claim} */"; }}\n'),
+            ("P1-4 spread get said()",
+             f'\nfunction R3P14g() {{ return <Entry {{...{{ get said() {{ return "/* {planted_claim} */"; }} }}}} />; }}\n'),
+            ("P1-4 destructure const { said }",
+             f'\nfunction R3P14h() {{ const {{ said }} = {{ said: "/* {planted_claim} */" }}; return <Entry said={{said}} />; }}\n'),
+            ("P1-4 destructured assignment ({ said } = ...)",
+             f'\nfunction R3P14i(said: string) {{ ({{ said }} = {{ said: "/* {planted_claim} */" }}); return <Entry said={{said}} />; }}\n'),
+            ("P1-4 comparison side-effect",
+             f'\nfunction R3P14j() {{ let m = ""; return ((m = "/* {planted_claim} */") !== "" ? m : <span />); }}\n'),
+            ("P1-4 const said = sentence(\"...\")",
+             f'\nfunction R3P14k() {{ const said = sentence("/* {planted_claim} */"); return <Entry said={{said}} />; }}\n'),
+        )
+        self._assert_payloads_rejected_on_all_surfaces(
+            surfaces, originals, allowed, r3_ast_payloads, planted_claim,
+        )
+
+        # [P1-5]: Trailing & between-sibling JS comments in multi-root JSX fragments.
+        self.assertNotIn("SECRET", strip_tsx_comments("<div />\n<span />\n// SECRET"))
+        self.assertNotIn("SECRET", strip_tsx_comments("<div />\n/* SECRET */\n<span />"))
+        for label, snip in (
+            ("trailing // section",
+             '<section className="card signin" aria-label="Sign in"><h3>Console</h3></section>\n<div />\n// <section className="card signin"></section>'),
+            ("trailing /* section */",
+             '<section className="card signin" aria-label="Sign in"><h3>Console</h3></section>\n<div />\n/* <section className="card signin"></section> */'),
+            ("between-sibling // section",
+             '<section className="card signin" aria-label="Sign in"><h3>Console</h3></section>\n// <section className="card signin"></section>\n<div />'),
+            ("between-sibling /* section */",
+             '<section className="card signin" aria-label="Sign in"><h3>Console</h3></section>\n/* <section className="card signin"></section> */\n<div />'),
+        ):
+            with self.subTest(p1_5=label):
+                viewed = routine_docket_view(SHELL, snip)
+                self.assertIn("routine sign-in heading", viewed)
+
+        # Final Round 3 local-attacker cures (Findings 1–3):
+        # - Finding 1: `_LEXICON_CALL` never swallows quoted/nested prose inside `sentence(...)`.
+        # - Finding 2: conditional/logical invisible JSX exprs, `String.fromCharCode`/`fromCodePoint`,
+        #   and split `+` chains in return / `const said` / template expressions.
+        # - Finding 3: nested object/array destructuring of `said`/`tier` (declaration & assignment).
+        r3_local_payloads = (
+            ("C3 sentence template comment-shaped string",
+             f'\nfunction C3() {{ return (<p>{{sentence(`k ${{"/* {planted_claim} */"}}`)}}</p>); }}\n'),
+            ("C3b sentence template plain string",
+             f'\nfunction C3b() {{ return (<p>{{sentence(`k ${{"{planted_claim}"}}`)}}</p>); }}\n'),
+            ("D3 nested object destructure const",
+             f'\nfunction D3() {{ const {{ a: {{ said }} }} = {{ a: {{ said: "/* {planted_claim} */" }} }}; return <Entry said={{said}} />; }}\n'),
+            ("D4 nested object destructure assign",
+             f'\nfunction D4() {{ let said: string; ({{ a: {{ said }} }} = {{ a: {{ said: "/* {planted_claim} */" }} }}); return <Entry said={{said}} />; }}\n'),
+            ("D5 array-nested destructure const",
+             f'\nfunction D5() {{ const [{{ said }}] = [{{ said: "/* {planted_claim} */" }}]; return <Entry said={{said}} />; }}\n'),
+            ("D6 nested renamed destructure const",
+             f'\nfunction D6() {{ const {{ a: {{ said: s }} }} = {{ a: {{ said: "/* {planted_claim} */" }} }}; return <Entry said={{s}} />; }}\n'),
+            ("D7 array-nested destructure assign",
+             f'\nfunction D7() {{ let said: string; ([{{ said }}] = [{{ said: "/* {planted_claim} */" }}]); return <Entry said={{said}} />; }}\n'),
+            ("D9 shorthand destructure assignment default",
+             f'\nfunction D9(o: any) {{ let said: string; ({{ said = "/* {planted_claim} */" }} = o); return <Entry said={{said}} />; }}\n'),
+            ("D9b nested shorthand destructure assignment default",
+             f'\nfunction D9b(o: any) {{ let said: string; ({{ a: {{ said = "/* {planted_claim} */" }} = {{}} }} = o); return <Entry said={{said}} />; }}\n'),
+            ("D9c nested object destructure assignment default",
+             f'\nfunction D9c(o: any) {{ let said: string; ({{ a: {{ said }} = {{ said: "/* {planted_claim} */" }} }} = o); return <Entry said={{said}} />; }}\n'),
+        )
+        self._assert_payloads_rejected_on_all_surfaces(
+            surfaces, originals, allowed, r3_local_payloads, planted_claim,
+        )
+
+        f2_obfuscated_payloads = (
+            ("A1 conditional invisible \\u200b JSX expr",
+             r'''function A1(x: boolean) { return (<p>Ev{x ? "" : "\u200b"}er{x ? "" : "\u200b"}y ca{x ? "" : "\u200b"}mp{x ? "" : "\u200b"}us</p>); }''',
+             r'Ev{x ? "" : "\u200b"}er'),
+            ("A2 logical-or invisible \\u200b JSX expr",
+             r'''function A2(x: any) { return (<p>Ev{x || "\u200b"}er{x || "\u200b"}y ca{x || "\u200b"}mp{x || "\u200b"}us</p>); }''',
+             r'Ev{x || "\u200b"}er'),
+            ("A3 conditional String.fromCharCode JSX expr",
+             r'''function A3(x: boolean) { return (<p>Ev{x ? "" : String.fromCharCode(0x200b)}er{x ? "" : String.fromCharCode(0x200b)}y</p>); }''',
+             r'String.fromCharCode(0x200b)'),
+            ("A4 conditional \\u{fe00} & \\u034f JSX expr",
+             r'''function A4(x: boolean) { return (<p>Ev{x ? "" : "\u{fe00}"}er{x ? "" : "\u034f"}y</p>); }''',
+             r'\u{fe00}'),
+            ("B1 return split + chain",
+             r'''function B1() { return ("Ev" + "er" + "y " + "ca" + "mp" + "us " + "ha" + "s " + "be" + "en " + "re" + "ac" + "he" + "d."); }''',
+             r'"Ev" + "er"'),
+            ("B3 const said split + chain",
+             r'''function B3() { const said = "Ev" + "er" + "y " + "ca" + "mp" + "us"; return <Entry said={said} />; }''',
+             r'"Ev" + "er"'),
+            ("B9 template String.fromCharCode split",
+             r'''function B9() { return (<p>{`Ev${String.fromCharCode(0x200b)}er${String.fromCharCode(0x200b)}y`}</p>); }''',
+             r'Ev${String.fromCharCode(0x200b)}er'),
+            ("B10 template String.fromCodePoint split",
+             r'''function B10() { return (<p>{`Ev${String.fromCodePoint(0xe0100)}er${String.fromCodePoint(0xe0100)}y`}</p>); }''',
+             r'String.fromCodePoint(0xe0100)'),
+            ("X1 Error ternary String.fromCharCode",
+             r'''function X1(x: boolean) { throw new Error(x ? "" : String.fromCharCode(69,118,101,114,121)); }''',
+             r'String.fromCharCode(69,118,101,114,121)'),
+            ("X9 Error ternary split + chain",
+             r'''function X9(x: boolean) { throw new Error(x ? "" : "Ev" + "er" + "y"); }''',
+             r'"Ev" + "er" + "y"'),
+            ("X9b Error ternary escaped invisible",
+             r'''function X9b(x: boolean) { throw new Error(x ? "" : "E\u200bv\u200be\u200br\u200by"); }''',
+             r'E\u200bv\u200be'),
+        )
+        for label, payload, needle in f2_obfuscated_payloads:
+            with self.subTest(standalone=label):
+                hs = human_strings(payload)
+                self.assertTrue(any(needle in s for s in hs), f"{label} dropped: {hs!r}")
+        f2_combined = "\n" + "\n".join(p for _, p, _ in f2_obfuscated_payloads) + "\n"
+        f2_needles = [n for _, _, n in f2_obfuscated_payloads]
+        for surf in surfaces:
+            with self.subTest(surface=surf, f2_batch=len(f2_obfuscated_payloads)):
+                self._assert_surface_rejects_planted(
+                    surf, originals[surf] + f2_combined, f2_needles, allowed,
+                )
 
 
 if __name__ == "__main__":
