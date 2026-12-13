@@ -4,7 +4,7 @@ import {
 
 import { hasVisibleCharacter } from './reason'
 import {
-  useAct, useConsoleRead, useDraft, useInFlight,
+  useAct, useActed, useConsoleRead, useDraft, useInFlight, useRefusal,
 } from './session'
 
 // THE HOLDS — what keeps THIS card open, and the four acts that let a named
@@ -195,6 +195,10 @@ export type CardHolds = {
   unrendered_web?: boolean
   // J6 round 2, always served: PS-108's minutes (`UNRENDERED_MINUTES`).
   unrendered_minutes?: number
+  // issue 941: monotonic count of `redirect.contact_attempted` events staged
+  // for this card (`holds.py`'s default is 0). Optional so fixtures predating
+  // it still type.
+  attempt_count?: number
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -377,7 +381,7 @@ function ReleaseAct(
   const answer = useAct(setReason)
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [refused, setRefused] = useRefusal(url)
   const ready = hasVisibleCharacter(reason) && !sending
   const commit = () => once(release)
   async function release() {
@@ -406,7 +410,7 @@ function ReleaseAct(
         aria-describedby={row && row.description}
         value={reason}
         disabled={sending}
-        onChange={(ev) => setReason(ev.target.value)}
+        onChange={(ev) => { setRefused(null); setReason(ev.target.value) }}
       />
       <HoldToSign
         ready={ready}
@@ -487,10 +491,10 @@ const BARE_REACH = 'This person appealed on the web, and this case holds no '
 
 function OverlayRow(
   { cardId, overlay, smsOnly, attemptOpen, renderedLate, unrendered, minutes,
-    seat, onActed }:
+    attemptCount = 0, seat, onActed }:
   { cardId: string; overlay: string; smsOnly: boolean; attemptOpen: boolean
     renderedLate: boolean; unrendered: boolean; minutes: number | undefined
-    seat: Seat | null; onActed: () => void },
+    attemptCount?: number; seat: Seat | null; onActed: () => void },
 ) {
   const releasable = overlay === RELEASABLE_OVERLAY
   const attemptable = smsOnly || attemptOpen
@@ -629,7 +633,7 @@ function OverlayRow(
         ? (
           <ReleaseAct
             id={`attempt-${cardId}`}
-            draftKey={`release:attempt-${cardId}:${overlay}`}
+            draftKey={`release:attempt-${cardId}:${overlay}:${attemptCount}`}
             url={`/api/console/cards/${cardId}/contact-attempted`}
             // ~~DRAFT — not seated (SR-5; ruling 126)~~ seated by his ruling
             // 267 (2026-10-13), the mark off at this landing: W-3 to W-7.
@@ -886,8 +890,7 @@ export function Holds(
   // A RE-READ AFTER EVERY ACT, not a local state patch (the siblings'
   // precedent): what the surface then shows is the RECORD's answer to what
   // still holds, read back from the wire.
-  const [acted, setActed] = useState(0)
-  const onActed = useCallback(() => setActed((n) => n + 1), [])
+  const [acted, onActed] = useActed(`holds:${cardId}`)
 
   useEffect(() => {
     let live = true
@@ -993,6 +996,7 @@ export function Holds(
                       renderedLate={data.rendered_after_attempt === true}
                       unrendered={data.unrendered_web === true}
                       minutes={data.unrendered_minutes}
+                      attemptCount={data.attempt_count}
                       seat={seat} onActed={onActed} />
         </div>
       )}

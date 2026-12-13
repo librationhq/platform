@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
-import { useAct, useConsoleRead, useDraft, useInFlight } from './session'
+import {
+  useAct, useActed, useConsoleRead, useDraft, useInFlight, useRefusal,
+} from './session'
 
 // THE LAST INCH — the OPEN restore-reach tasks a named human must work
 // (safety fork #2). An unreached HIGH-NEED person landing LOUDLY on the
@@ -153,7 +155,7 @@ function ResolveAct(
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(route)
   const [holding, setHolding] = useState(false)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [refused, setRefused] = useRefusal(route)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const ready = hasVisibleCharacter(reason) && !sending
@@ -249,7 +251,7 @@ function ResolveAct(
         disabled={sending}
         aria-labelledby={`esc-who-${e.task_id} walk-label-${e.task_id}`}
         aria-describedby={`esc-meta-${e.task_id}`}
-        onChange={(ev) => setReason(ev.target.value)}
+        onChange={(ev) => { setRefused(null); setReason(ev.target.value) }}
       />
       <div className="actrow">
         <button
@@ -405,8 +407,7 @@ export function Escalations({ seat = null }: { seat?: Seat | null } = {}) {
   // "who is still unreached", read back from the wire. A component that
   // removed the row from its own memory would be showing a claim about the
   // last inch instead of the last inch.
-  const [closed, setClosed] = useState(0)
-  const onResolved = useCallback(() => setClosed((n) => n + 1), [])
+  const [closed, onResolved] = useActed('escalations')
 
   useEffect(() => {
     let live = true

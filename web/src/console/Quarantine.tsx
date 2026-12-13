@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
-import { useAct, useConsoleRead, useDraft, useInFlight } from './session'
+import {
+  useAct, useActed, useConsoleRead, useDraft, useInFlight, useRefusal,
+} from './session'
 
 // WHAT THE MACHINE DESTROYED — the OPEN `spine.staging_quarantine` rows for
 // this campus, and the named human who can put one back. Read from
@@ -173,7 +175,7 @@ function ReadmitAct(
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(route)
   const [holding, setHolding] = useState(false)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [refused, setRefused] = useRefusal(route)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const ready = hasVisibleCharacter(reason) && !sending
@@ -260,7 +262,7 @@ function ReadmitAct(
         aria-describedby={row.meta}
         value={reason}
         disabled={sending}
-        onChange={(ev) => setReason(ev.target.value)}
+        onChange={(ev) => { setRefused(null); setReason(ev.target.value) }}
       />
       <div className="actrow">
         <button
@@ -396,15 +398,15 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
   // A RE-READ AFTER THE ACT, not a local state patch (the `Escalations.tsx`
   // precedent): the list the surface then shows is the RECORD's answer to
   // "what is still destroyed and unreconciled", read back from the wire.
-  const [done, setDone] = useState(0)
+  const [done, markDone] = useActed('quarantine')
   // …and the WORD the act answered with, kept across that re-read because the
   // row it belongs to is gone by then. Only `overflowed` is shown: it is the
   // fact the operator would otherwise have to assume away.
   const [queued, setQueued] = useState(false)
   const onReadmitted = useCallback((disposition: string) => {
     setQueued(disposition === 'overflowed')
-    setDone((n) => n + 1)
-  }, [])
+    markDone()
+  }, [markDone])
 
   useEffect(() => {
     let live = true

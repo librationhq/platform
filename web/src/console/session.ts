@@ -90,6 +90,31 @@ type SeatMemoryBacking = {
   words: Map<string, string>
   marks: Map<string, object>
   heard: Set<() => void>
+  /** Per-`${seat}|${scope}` monotonic accepted-act epoch so a remounted panel
+   *  re-reads when an unmounted mount's in-flight act settles 200 OK. */
+  settled: Map<string, number>
+  /** Per-`${seat}|${route}` last refusal message so a remounted form displays
+   *  refusals from an unmounted mount's in-flight act (cleared on next submit,
+   *  edit, sign-in, or seat change). */
+  refusals: Map<string, string>
+  /** Currently mounted shell's seat identity and live `askSeam` callback, so a
+   *  401 on an unmounted mount's in-flight act invokes the live shell's check. */
+  liveSeat: string | null
+  onSessionEnd: SessionCheck | null
+  sessionOwned: boolean
+}
+
+function makeBacking(): SeatMemoryBacking {
+  return {
+    words: new Map(),
+    marks: new Map(),
+    heard: new Set(),
+    settled: new Map(),
+    refusals: new Map(),
+    liveSeat: null,
+    onSessionEnd: null,
+    sessionOwned: false,
+  }
 }
 
 const SeatMemoryContext = createContext<SeatMemoryBacking | null>(null)
@@ -99,9 +124,7 @@ const SeatMemoryContext = createContext<SeatMemoryBacking | null>(null)
  *  written to browser storage, and isolated per mounted `<SeatMemoryScope>`. */
 export function SeatMemoryScope({ children }: { children: ReactNode }) {
   const backing = useRef<SeatMemoryBacking | null>(null)
-  if (backing.current === null) {
-    backing.current = { words: new Map(), marks: new Map(), heard: new Set() }
-  }
+  if (backing.current === null) backing.current = makeBacking()
   return createElement(SeatMemoryContext.Provider, { value: backing.current }, children)
 }
 
@@ -112,6 +135,18 @@ export type DraftStore = {
   sending: (route: string) => boolean
   /** Marks the act in flight; the returned call clears this mark only. */
   send: (route: string) => () => void
+  /** Number of accepted acts recorded for `scope` under this seat. */
+  acted: (scope: string) => number
+  /** Increments the accepted-act epoch for `scope` under this seat. */
+  markActed: (scope: string) => void
+  /** Last refusal message for `route` under this seat, or `null`. */
+  refusal: (route: string) => string | null
+  /** Records or clears the refusal message for `route` under this seat. */
+  setRefusal: (route: string, message: string | null) => void
+  /** Invokes the live mounted shell's session-end seam check when a shell owns
+   *  this backing. Returns `true` when owned by a shell so the caller does not
+   *  invoke a possibly-unmounted fallback closure. */
+  sessionEnded: () => boolean
   subscribe: (changed: () => void) => () => void
 }
 
@@ -120,22 +155,42 @@ export const Drafts = createContext<DraftStore | null>(null)
 /** Page-scoped seat memory (from `<SeatMemoryScope>` in `router.tsx`, or
  *  local refs when rendered standalone outside a scope) for the seat at the
  *  console (`null` while no seat is): lost on reload or router unmount. */
-export function useSeatMemory(seat: string | null): DraftStore | null {
+export function useSeatMemory(
+  seat: string | null,
+  onSessionEnd?: SessionCheck,
+): DraftStore | null {
   const shared = useContext(SeatMemoryContext)
-  const ownWords = useRef(new Map<string, string>())
-  const ownMarks = useRef(new Map<string, object>())
-  const ownHeard = useRef(new Set<() => void>())
-  const words = shared ? shared.words : ownWords.current
-  const marks = shared ? shared.marks : ownMarks.current
-  const heard = shared ? shared.heard : ownHeard.current
+  const own = useRef<SeatMemoryBacking | null>(null)
+  if (own.current === null) own.current = makeBacking()
+  const backing = shared ? shared : own.current
+  useEffect(() => {
+    if (onSessionEnd === undefined) return
+    backing.sessionOwned = true
+    backing.liveSeat = seat
+    backing.onSessionEnd = onSessionEnd
+    return () => {
+      if (backing.onSessionEnd === onSessionEnd) {
+        backing.onSessionEnd = null
+        backing.liveSeat = null
+      }
+    }
+  }, [backing, seat, onSessionEnd])
   useEffect(() => {
     if (seat === null) return
-    for (const key of [...words.keys()]) {
-      if (!key.startsWith(`${seat}|`)) words.delete(key)
+    const prefix = `${seat}|`
+    for (const key of [...backing.words.keys()]) {
+      if (!key.startsWith(prefix)) backing.words.delete(key)
     }
-  }, [seat, words])
+    for (const key of [...backing.refusals.keys()]) {
+      if (!key.startsWith(prefix)) backing.refusals.delete(key)
+    }
+    for (const key of [...backing.settled.keys()]) {
+      if (!key.startsWith(prefix)) backing.settled.delete(key)
+    }
+  }, [seat, backing])
   return useMemo<DraftStore | null>(() => {
     if (seat === null) return null
+    const { words, marks, heard, settled, refusals } = backing
     const tell = () => { for (const changed of [...heard]) changed() }
     return {
       get: (key) => words.get(`${seat}|${key}`) || '',
@@ -148,6 +203,7 @@ export function useSeatMemory(seat: string | null): DraftStore | null {
       send: (route) => {
         const at = `${seat}|${route}`
         const mine = {}
+        refusals.delete(at)
         marks.set(at, mine)
         tell()
         return () => {
@@ -156,12 +212,87 @@ export function useSeatMemory(seat: string | null): DraftStore | null {
           tell()
         }
       },
+      acted: (scope) => settled.get(`${seat}|${scope}`) || 0,
+      markActed: (scope) => {
+        const at = `${seat}|${scope}`
+        settled.set(at, (settled.get(at) || 0) + 1)
+        tell()
+      },
+      refusal: (route) => refusals.get(`${seat}|${route}`) || null,
+      setRefusal: (route, message) => {
+        const at = `${seat}|${route}`
+        if (message) refusals.set(at, message)
+        else refusals.delete(at)
+        tell()
+      },
+      sessionEnded: () => {
+        if (!backing.sessionOwned) return false
+        if (backing.liveSeat === seat && backing.onSessionEnd) {
+          backing.onSessionEnd()
+        }
+        return true
+      },
       subscribe: (changed) => {
         heard.add(changed)
         return () => { heard.delete(changed) }
       },
     }
-  }, [seat, words, marks, heard])
+  }, [seat, backing])
+}
+
+/** Clears stored act refusals in `<SeatMemoryScope>` (called on fresh sign-in
+ *  so a pre-sign-in 401 refusal does not linger after the seat signs back in). */
+export function useClearRefusals(): () => void {
+  const shared = useContext(SeatMemoryContext)
+  return useCallback(() => {
+    if (!shared || shared.refusals.size === 0) return
+    shared.refusals.clear()
+    for (const changed of [...shared.heard]) changed()
+  }, [shared])
+}
+
+/** `[acted, markActed]` for a panel scope (`holds:<cardId>`, `send-posture`,
+ *  etc.). Inside `<SeatMemoryScope>` the epoch lives in seat memory so a
+ *  remounted panel re-reads when an unmounted mount's in-flight act settles
+ *  200 OK; standalone renders fall back to component state. */
+export function useActed(scope: string): [number, () => void] {
+  const store = useContext(Drafts)
+  const [epoch, setEpoch] = useState(() => (store ? store.acted(scope) : 0))
+  useEffect(() => {
+    if (!store) return
+    const follow = () => setEpoch(store.acted(scope))
+    follow()
+    return store.subscribe(follow)
+  }, [store, scope])
+  const bump = useCallback(() => {
+    if (store) store.markActed(scope)
+    else setEpoch((n) => n + 1)
+  }, [store, scope])
+  return [epoch, bump]
+}
+
+/** `[refused, setRefused]` for the act posted to `route`. Inside
+ *  `<SeatMemoryScope>` the last refusal lives in seat memory so a remounted
+ *  form renders a refusal from an unmounted mount's in-flight act; standalone
+ *  renders fall back to component state. */
+export function useRefusal(
+  route: string,
+): [string | null, (message: string | null) => void] {
+  const store = useContext(Drafts)
+  const [value, setValue] = useState<string | null>(
+    () => (store ? store.refusal(route) : null),
+  )
+  useEffect(() => {
+    if (!store) return
+    const follow = () => setValue(store.refusal(route))
+    follow()
+    return store.subscribe(follow)
+  }, [store, route])
+  const set = useCallback((message: string | null) => {
+    if (store) store.setRefusal(route, message)
+    else setValue(message)
+  }, [store, route])
+  return [value, set]
 }
 
 const NOBODY = () => () => {}
@@ -261,10 +392,11 @@ export function useAct(
   ...words: Array<(value: string) => void>
 ): (r: Response) => Response {
   const check = useContext(SessionEnds)
+  const store = useContext(Drafts)
   return useCallback((r: Response) => {
-    if (r.status === 401) check()
+    if (r.status === 401 && (!store || !store.sessionEnded())) check()
     if (r.ok) for (const set of words) set('')
     return r
   // the setters are this act's own, fixed in number at its call site
-  }, [check, ...words])
+  }, [check, store, ...words])
 }
