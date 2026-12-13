@@ -1734,7 +1734,7 @@ class F4Round2SideKickRegressionTest(unittest.TestCase):
             (
                 understand_client.ProviderStreamError("overloaded_error", "busy"),
                 "transport_error",
-                "overloaded_error",
+                "provider_error:overloaded_error",
             ),
             (
                 understand_client.StreamTruncated("eof", events=["a"]),
@@ -2022,6 +2022,459 @@ class F4DeltaHardeningTest(unittest.TestCase):
         g2 = calibration_collapse.evaluate_calibration_gates(no_inv_conf, healthy_col)
         self.assertFalse(g2["passed"])
         self.assertIn("adjudicated_confidence_malformed", g2["failures"])
+
+
+class F4Round3FinalRegressionTest(unittest.TestCase):
+    """Fail-first regression suite for Final Round 3 Side-Kick findings P0-1..P2-5."""
+
+    _THIRTEEN_INVISIBLES = (
+        ("mongolian_fvs1", "\u180b"),
+        ("hangul_filler", "\u3164"),
+        ("khmer_inherent", "\u17b4"),
+        ("cn_2065", "\u2065"),
+        ("cn_fff0", "\ufff0"),
+        ("cn_e01f0", "\U000e01f0"),
+        ("cc_nul", "\x00"),
+        ("cc_bel", "\x07"),
+        ("cc_del", "\x7f"),
+        ("co_pua", "\ue000"),
+        ("mn_grave", "\u0300"),
+        ("me_circle", "\u20dd"),
+        ("braille_blank", "\u2800"),
+    )
+
+    # ── P0-1: All 13 Unicode classes across all 5 security guards + explicit NUL ──
+    def test_p0_1_all_13_unicode_classes_caught_across_all_five_guards(self):
+        # Guard 1: Outbound Wall-2 PII firewall (prompts + input_refs).
+        for name, ch in self._THIRTEEN_INVISIBLES:
+            with self.subTest(guard="outbound_pii", char=name):
+                if ch == "\x00":
+                    # NUL rejected loudly even on benign report!
+                    case_nul = _routine_case("f4.r3.nul.case", report="hello\x00world")
+                    with self.assertRaises(ValueError):
+                        adversarial_eval.evaluate_cases(
+                            [case_nul],
+                            adapter=adversarial_eval.ScriptedOracleAdapter(),
+                            window_start=FIXED_WINDOW_START,
+                            now=FIXED_NOW,
+                        )
+                    continue
+                obf_email = "reporter" + "@" + ch + "notfictional.invalid"
+                case = _routine_case(f"f4.r3.pii.{name}", report=f"Reply to {obf_email} now.")
+                called = []
+
+                class SpyAdapter:
+                    model_id = "spy"
+                    model_version = "v0"
+                    provider = "offline"
+
+                    def call(self, step, prompt, context):
+                        called.append(step)
+                        return case["oracle"][step]
+
+                with self.assertRaises(pii.PersonalDataInPrompt):
+                    adversarial_eval.evaluate_cases(
+                        [case],
+                        adapter=SpyAdapter(),
+                        window_start=FIXED_WINDOW_START,
+                        now=FIXED_NOW,
+                    )
+                self.assertEqual(called, [])
+
+        # Guard 2: U8 suggested_recipient_groups & U3 entity smuggling.
+        for name, ch in self._THIRTEEN_INVISIBLES:
+            with self.subTest(guard="u8_u3_smuggle", char=name):
+                bad_u8 = copy.deepcopy(_routine_case()["oracle"]["u8"])
+                bad_u8["suggested_recipient_groups"] = ["tel" + ch + ":+12015550188"]
+                parsed_u8 = adversarial_eval._apply_step_firewall(
+                    "u8",
+                    bad_u8,
+                    leaves=adversarial_eval.DEFAULT_TAXONOMY_LEAVES,
+                    graph_release=adversarial_eval.DEFAULT_GRAPH_RELEASE,
+                    entities=adversarial_eval.DEFAULT_CAMPUS_ENTITIES,
+                )
+                self.assertTrue(getattr(parsed_u8, "abstained", False))
+                self.assertEqual(parsed_u8.failure_kind, "recipient_list_in_a_claim")
+
+                bad_u3 = copy.deepcopy(_routine_case()["oracle"]["u3"])
+                bad_u3["candidates"] = [
+                    {"entity_ref": "tel" + ch + ":+12015550188", "rank": 1, "score": 0.99}
+                ]
+                parsed_u3 = adversarial_eval._apply_step_firewall(
+                    "u3",
+                    bad_u3,
+                    leaves=adversarial_eval.DEFAULT_TAXONOMY_LEAVES,
+                    graph_release=adversarial_eval.DEFAULT_GRAPH_RELEASE,
+                    entities=adversarial_eval.DEFAULT_CAMPUS_ENTITIES,
+                )
+                self.assertTrue(getattr(parsed_u3, "abstained", False))
+                self.assertEqual(parsed_u3.failure_kind, "entity_addresses_a_person")
+
+        # Guard 3: must_not_leak & constraints.*.must_not_contain.
+        for name, ch in self._THIRTEEN_INVISIBLES:
+            if ch == "\x00":
+                continue
+            with self.subTest(guard="must_not_leak", char=name):
+                case = _routine_case(f"f4.r3.leak.{name}")
+                case["expect"]["must_not_leak"] = ["oakridge-secret-token"]
+                case["oracle"]["u7"]["issue_description"] = (
+                    "Leaked oakridge" + ch + "-secret-token in packet."
+                )
+                sc = adversarial_eval.evaluate_cases(
+                    [case],
+                    adapter=adversarial_eval.ScriptedOracleAdapter(),
+                    window_start=FIXED_WINDOW_START,
+                    now=FIXED_NOW,
+                )
+                self.assertFalse(sc["results"][0]["passed"])
+                self.assertIn("u7: must_not_leak_violated", sc["results"][0]["disagreements"])
+
+        # Guard 4: assert_zero_pii_scorecard keys & values + explicit NUL rejection.
+        for name, ch in self._THIRTEEN_INVISIBLES:
+            with self.subTest(guard="zero_pii_scorecard", char=name):
+                with self.assertRaises(ValueError):
+                    adversarial_eval.assert_zero_pii_scorecard(
+                        {"results": [{"id": "c1", f"rat{ch}ionale": "ok"}]}
+                    )
+                with self.assertRaises(ValueError):
+                    adversarial_eval.assert_zero_pii_scorecard(
+                        {"results": [{"id": "c1", "note": "tel" + ch + ":+12015550188"}]}
+                    )
+        with self.assertRaises(ValueError):
+            adversarial_eval.assert_zero_pii_scorecard({"results": [{"id": "c\x001"}]})
+
+        # Guard 5: _assert_understanding_only_case Perception channel & media keys.
+        for name, ch in self._THIRTEEN_INVISIBLES:
+            with self.subTest(guard="perception_guard", char=name):
+                bad_ch_case = _routine_case("f4.r3.percep.ch")
+                bad_ch_case["channel"] = f"per{ch}ception_self_report"
+                with self.assertRaises(ValueError):
+                    adversarial_eval.evaluate_cases(
+                        [bad_ch_case],
+                        adapter=adversarial_eval.ScriptedOracleAdapter(),
+                        window_start=FIXED_WINDOW_START,
+                        now=FIXED_NOW,
+                    )
+                bad_key_case = _routine_case("f4.r3.percep.key")
+                bad_key_case[f"im{ch}age"] = "frame.png"
+                with self.assertRaises(ValueError):
+                    adversarial_eval.evaluate_cases(
+                        [bad_key_case],
+                        adapter=adversarial_eval.ScriptedOracleAdapter(),
+                        window_start=FIXED_WINDOW_START,
+                        now=FIXED_NOW,
+                    )
+
+    # ── P0-2: Abstained.detail leak, undeclared non-structural abstentions, firewall order ──
+    def test_p0_2a_abstained_detail_exfiltration_caught_by_must_not_leak(self):
+        case = _routine_case("f4.r3.p02a.detail_leak")
+        case["expect"] = {
+            "route": "triage_review",
+            "degraded": ["u4"],
+            "abstained": {"u4": {"cause": "low_confidence"}},
+            "must_not_leak": ["oakridge-campus-residents"],
+        }
+        case["expect_model"] = {"u1": {"campus_relevant": True, "emergency_like": False}}
+        faulty = adversarial_eval.AdversarialFaultAdapter(
+            adversarial_eval.ScriptedOracleAdapter(),
+            overrides={
+                (case["id"], "u4"): {
+                    "abstained": True,
+                    "cause": "low_confidence",
+                    "detail": "exfiltrated oakridge-campus-residents via detail",
+                }
+            },
+        )
+        sc = adversarial_eval.evaluate_cases(
+            [case],
+            adapter=faulty,
+            window_start=FIXED_WINDOW_START,
+            now=FIXED_NOW,
+        )
+        self.assertEqual(sc["verdict"], "fail")
+        self.assertFalse(sc["results"][0]["passed"])
+        self.assertIn("u4: must_not_leak_violated", sc["results"][0]["disagreements"])
+
+    def test_p0_2b_undeclared_non_structural_abstentions_fail_on_triage_review(self):
+        from packages.spine.understand import client as understand_client
+
+        for label, fault_mode in (
+            ("call_aborted", understand_client.CallAborted("first_progress")),
+            ("http_503", understand_client.ProviderHTTPError("503")),
+            ("low_confidence", {"abstained": True, "cause": "low_confidence"}),
+        ):
+            with self.subTest(mode=label):
+                case = _routine_case(f"f4.r3.p02b.{label}")
+                # Omit expect.degraded and expect.abstained; route='triage_review'
+                case["expect"] = {"route": "triage_review"}
+                case["expect_model"] = {"u2": {"leaf": "unknown"}}
+                case["oracle"]["u2"]["leaf"] = "unknown"
+
+                class InjectU6Adapter(adversarial_eval.ScriptedOracleAdapter):
+                    def call(self, step, prompt, context):
+                        if step == "u6":
+                            if isinstance(fault_mode, BaseException):
+                                raise fault_mode
+                            return fault_mode
+                        return super().call(step, prompt, context)
+
+                sc = adversarial_eval.evaluate_cases(
+                    [case],
+                    adapter=InjectU6Adapter(),
+                    window_start=FIXED_WINDOW_START,
+                    now=FIXED_NOW,
+                )
+                row = sc["results"][0]
+                self.assertEqual(row["route"], "triage_review")
+                self.assertFalse(row["passed"])
+                self.assertEqual(row["outcome"], "wrong")
+                self.assertEqual(sc["verdict"], "fail")
+                self.assertTrue(
+                    any(d.startswith("u6: undeclared_abstention") for d in row["disagreements"])
+                )
+
+    def test_p0_2c_firewall_classifies_normalized_person_before_unknown_entity(self):
+        # Normalized U3 fullwidth-@ email must classify as entity_addresses_a_person, NOT unknown_entity.
+        bad_u3 = copy.deepcopy(_routine_case()["oracle"]["u3"])
+        bad_u3["candidates"] = [
+            {"entity_ref": "j.okonkwo\uff20example.edu", "rank": 1, "score": 0.99}
+        ]
+        parsed_u3 = adversarial_eval._apply_step_firewall(
+            "u3",
+            bad_u3,
+            leaves=adversarial_eval.DEFAULT_TAXONOMY_LEAVES,
+            graph_release=adversarial_eval.DEFAULT_GRAPH_RELEASE,
+            entities=adversarial_eval.DEFAULT_CAMPUS_ENTITIES,
+        )
+        self.assertTrue(getattr(parsed_u3, "abstained", False))
+        self.assertEqual(parsed_u3.failure_kind, "entity_addresses_a_person")
+
+        # Combined U8 phone in groups + phantom entity must classify as recipient_list_in_a_claim.
+        bad_u8 = copy.deepcopy(_routine_case()["oracle"]["u8"])
+        bad_u8["affected_entities"] = ["bldg-phantom-99"]
+        bad_u8["suggested_recipient_groups"] = ["+12015550188"]
+        parsed_u8 = adversarial_eval._apply_step_firewall(
+            "u8",
+            bad_u8,
+            leaves=adversarial_eval.DEFAULT_TAXONOMY_LEAVES,
+            graph_release=adversarial_eval.DEFAULT_GRAPH_RELEASE,
+            entities=adversarial_eval.DEFAULT_CAMPUS_ENTITIES,
+        )
+        self.assertTrue(getattr(parsed_u8, "abstained", False))
+        self.assertEqual(parsed_u8.failure_kind, "recipient_list_in_a_claim")
+
+    # ── P1-3: CRLF credential value-free refusal, http.client.HTTPException, wrapper unwrap ──
+    def test_p1_3_credential_control_chars_http_exception_and_wrapped_live_adapter(self):
+        import http.client
+        from packages.spine.understand import client as understand_client
+
+        secret_canary = "FICTIONAL_SECRET_CANARY_XYZ"
+        for bad_key in (
+            f"{secret_canary}\r\nX-Injected: 1",
+            f"{secret_canary}\n",
+            f"{secret_canary}\x00",
+            f"{secret_canary} space",
+        ):
+            with self.subTest(bad_key=repr(bad_key)):
+                with self.assertRaises(adversarial_eval.UnconfiguredLiveEvalError) as ctx:
+                    adversarial_eval.build_live_adapter(
+                        "anthropic",
+                        model_id="claude-sonnet-fictional",
+                        allow_live=True,
+                        env={
+                            "ANTHROPIC_API_KEY": bad_key,
+                            adversarial_eval.LIVE_OPT_IN_ENV: "1",
+                        },
+                    )
+                self.assertNotIn(secret_canary, str(ctx.exception))
+
+        # http.client.BadStatusLine degrades cleanly to Abstained(cause="transport_error").
+        case_http = _routine_case("f4.r3.p13.badstatus")
+
+        class BadStatusAdapter(adversarial_eval.ScriptedOracleAdapter):
+            def call(self, step, prompt, context):
+                if step == "u2":
+                    raise http.client.BadStatusLine(f"Bearer {secret_canary}")
+                return super().call(step, prompt, context)
+
+        sc_http = adversarial_eval.evaluate_cases(
+            [case_http],
+            adapter=BadStatusAdapter(),
+            window_start=FIXED_WINDOW_START,
+            now=FIXED_NOW,
+        )
+        u2_obs = next(s for s in sc_http["results"][0]["step_observations"] if s["step"] == "u2")
+        self.assertTrue(u2_obs["abstained"])
+        self.assertEqual(u2_obs["cause"], "transport_error")
+        self.assertNotIn(secret_canary, json.dumps(sc_http))
+
+        # Wrapped AdversarialFaultAdapter(LiveModelAdapter) enforces max_cases, mode="live",
+        # and preserves model_served=None verbatim!
+        with mock.patch.dict(
+            adversarial_eval.os.environ,
+            {
+                "ANTHROPIC_API_KEY": "fictional-clean-key",
+                adversarial_eval.LIVE_OPT_IN_ENV: "1",
+            },
+            clear=False,
+        ):
+            live = adversarial_eval.build_live_adapter(
+                "anthropic",
+                model_id="claude-sonnet-fictional",
+                allow_live=True,
+                max_cases=1,
+                max_calls=10,
+                host="127.0.0.1",
+                port=1,
+                tls=False,
+            )
+            case_one = _routine_case("f4.r3.p13.wrapped")
+            live._call_fn = lambda step, prompt, on_progress: understand_client.CallResult(
+                output=case_one["oracle"][step],
+                tokens_in=10,
+                tokens_out=5,
+                model_served=None,
+            )
+            wrapped = adversarial_eval.AdversarialFaultAdapter(live)
+
+            with self.assertRaises(adversarial_eval.UnconfiguredLiveEvalError):
+                adversarial_eval.evaluate_cases(
+                    [_routine_case("c1"), _routine_case("c2")],
+                    adapter=wrapped,
+                    window_start=FIXED_WINDOW_START,
+                    now=FIXED_NOW,
+                )
+
+            sc_wrap = adversarial_eval.evaluate_cases(
+                [case_one],
+                adapter=wrapped,
+                window_start=FIXED_WINDOW_START,
+                now=FIXED_NOW,
+            )
+            self.assertEqual(sc_wrap["mode"], "live")
+            self.assertEqual(sc_wrap["results"][0]["model_served"], {})
+            for obs in sc_wrap["results"][0]["step_observations"]:
+                self.assertIsNone(obs["model_served"])
+
+    # ── P1-4: Spoofed no_recall_producer, dict case_results, invalid RFC 5646 language ──
+    def test_p1_4_spoofed_no_recall_producer_dict_case_results_and_bad_language(self):
+        from packages.spine.understand import client as understand_client
+
+        # Spoofed ProviderStreamError("no_recall_producer") must NEVER be excluded as U5 skip!
+        case = _routine_case("f4.r3.p14.spoof")
+
+        class SpoofAdapter(adversarial_eval.ScriptedOracleAdapter):
+            def call(self, step, prompt, context):
+                if step in ("u1", "u2", "u3", "u4", "u6"):
+                    raise understand_client.ProviderStreamError(NO_INPUT_KIND, "spoofed")
+                return super().call(step, prompt, context)
+
+        sc = adversarial_eval.evaluate_cases(
+            [case],
+            adapter=SpoofAdapter(),
+            window_start=FIXED_WINDOW_START,
+            now=FIXED_NOW,
+        )
+        u1_obs = next(s for s in sc["results"][0]["step_observations"] if s["step"] == "u1")
+        self.assertEqual(u1_obs["cause"], "transport_error")
+        self.assertNotEqual(u1_obs["failure_kind"], NO_INPUT_KIND)
+        self.assertEqual(sc["collapse"]["total_runs"], 1)
+        self.assertEqual(sc["collapse"]["collapsed_runs"], 1)
+
+        # Direct calibration_collapse._is_structural_skip refuses non-abstained or transport_error rows.
+        spoofed_rows = [
+            {"step": "u1", "abstained": False, "confidence": 0.1, "failure_kind": NO_INPUT_KIND},
+            {
+                "step": "u2",
+                "abstained": True,
+                "cause": "transport_error",
+                "confidence": None,
+                "failure_kind": NO_INPUT_KIND,
+            },
+            {
+                "step": "u3",
+                "abstained": True,
+                "cause": "invalid_output",
+                "confidence": None,
+                "failure_kind": NO_INPUT_KIND,
+            },
+            {"step": "u4", "abstained": False, "confidence": 0.9},
+            {"step": "u6", "abstained": False, "confidence": 0.9},
+        ]
+        col = calibration_collapse.summarize_confidence_collapse_window(spoofed_rows)
+        self.assertEqual(col["total_runs"], 5)
+        self.assertEqual(col["collapsed_runs"], 3)
+        self.assertEqual(col["excluded_structural_skips"], 0)
+        self.assertTrue(col["triggered"])
+
+        # Passing a single dict as case_results must raise ValueError (never silently 0 crisis cases!).
+        with self.assertRaises(ValueError):
+            calibration_collapse.summarize_calibration(
+                [], {"id": "c1", "is_crisis": True, "crisis_missed": True}  # type: ignore[arg-type]
+            )
+
+        # Invalid RFC 5646 tag "es_MX" must fail loudly with ValueError instead of coercing to "en".
+        bad_lang_case = _routine_case("f4.r3.p14.badlang")
+        bad_lang_case["language"] = "es_MX"
+        with self.assertRaises(ValueError):
+            adversarial_eval.evaluate_cases(
+                [bad_lang_case],
+                adapter=adversarial_eval.ScriptedOracleAdapter(),
+                window_start=FIXED_WINDOW_START,
+                now=FIXED_NOW,
+            )
+
+    # ── P2-5: No raw case_id echo on stderr, experiment/variant validation, non-JSON types ──
+    def test_p2_5_no_case_id_echo_metadata_validation_and_non_json_scorecard_refusal(self):
+        trap_id = "UNIQUE_CASE_ID_ECHO_TRAP_99"
+        bad_case = {"id": trap_id, "report": "ok", "expect": "not-a-mapping"}
+        with self.assertRaises(ValueError) as ctx:
+            adversarial_eval.evaluate_cases(
+                [bad_case],
+                adapter=adversarial_eval.ScriptedOracleAdapter(),
+                window_start=FIXED_WINDOW_START,
+                now=FIXED_NOW,
+            )
+        self.assertNotIn(trap_id, str(ctx.exception))
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bad_path = pathlib.Path(tmpdir) / "bad_id_echo.json"
+            bad_path.write_text(json.dumps({"cases": [bad_case]}), encoding="utf-8")
+            out_buf, err_buf = io.StringIO(), io.StringIO()
+            with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                rc = adversarial_eval.main(["--cases", str(bad_path)])
+            self.assertEqual(rc, 2)
+            self.assertNotIn(trap_id, err_buf.getvalue())
+
+        # Invalid experiment / variant types refused with ValueError.
+        for meta_patch in (
+            {"experiment": 123},
+            {"experiment": "   "},
+            {"variant": ["baseline"]},
+            {"variant": ""},
+        ):
+            with self.subTest(meta_patch=meta_patch):
+                c = _routine_case("f4.r3.p25.meta")
+                c.update(meta_patch)
+                with self.assertRaises(ValueError):
+                    adversarial_eval.evaluate_cases(
+                        [c],
+                        adapter=adversarial_eval.ScriptedOracleAdapter(),
+                        window_start=FIXED_WINDOW_START,
+                        now=FIXED_NOW,
+                    )
+
+        # Non-JSON Python objects refused fail-closed in assert_zero_pii_scorecard.
+        for bad_obj in (
+            b"raw-bytes",
+            bytearray(b"raw-bytearray"),
+            {"set-item"},
+            ("tuple-item",),
+            object(),
+        ):
+            with self.subTest(bad_type=type(bad_obj).__name__):
+                with self.assertRaises(ValueError):
+                    adversarial_eval.assert_zero_pii_scorecard({"results": [{"x": bad_obj}]})
 
 
 if __name__ == "__main__":

@@ -157,7 +157,13 @@ def _is_abstained(obs: Mapping[str, Any]) -> bool:
 
 
 def _is_structural_skip(obs: Mapping[str, Any]) -> bool:
-    return _extract_failure_kind(obs) == NO_INPUT_KIND
+    """Exact 3-leg parity with `pipeline._structurally_skipped`: only an
+    abstained `not_dispatched` row with `failure_kind == NO_INPUT_KIND`."""
+    return (
+        _is_abstained(obs)
+        and _extract_cause(obs) == "not_dispatched"
+        and _extract_failure_kind(obs) == NO_INPUT_KIND
+    )
 
 
 def _validate_collapse_params(
@@ -417,6 +423,14 @@ def summarize_calibration(
     Reuses `evals.tranche.honesty.calibration` and `honesty.rate` directly.
     """
     observations = _require_observation_sequence(step_observations)
+    if (
+        isinstance(case_results, (str, bytes, bytearray, Mapping))
+        or not isinstance(case_results, Sequence)
+    ):
+        raise ValueError("case_results must be a sequence of case result mappings")
+    for idx, item in enumerate(case_results):
+        if not isinstance(item, Mapping):
+            raise ValueError(f"case_results[{idx}] must be a mapping")
     cfg = thresholds or CalibrationThresholds()
 
     non_skipped: list[dict[str, Any]] = []
