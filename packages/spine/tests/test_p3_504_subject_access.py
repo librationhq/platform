@@ -4798,6 +4798,92 @@ class V2Round3FinalCureTests(unittest.TestCase):
                 with self.assertRaises(sa.RedactionVerificationError):
                     sa.verify_bundle_clean(tampered, requester=requester)
 
+    def test_sidekick_r2_p1_reg1_paren_glued_after_digit_and_2paren_local_555(self):
+        requester = sa.RequesterIdentity.from_values(
+            handles=(ALICE_HANDLE,),
+            emails=(ALICE_EMAIL,),
+            phones=("+12015550100",),
+        )
+        m = sa.REDACTION_MARKER
+        cases = (
+            # 1. Handover DoS crashes (own phone preserved + glued third-party paren phone redacted)
+            (
+                "own_glued_nanp_sep",
+                "Call 201-" + "555" + "-0100(201)" + "794-0188 now",
+                f"Call 201-555-0100{m} now",
+            ),
+            (
+                "own_glued_uk_paren",
+                "Call 201-" + "555" + "-0100(020)" + "7946-0188 now",
+                f"Call 201-555-0100{m} now",
+            ),
+            (
+                "own_glued_nanp_3_7",
+                "Call 201-" + "555" + "-0100(201)" + "7940188 now",
+                f"Call 201-555-0100{m} now",
+            ),
+            # 2. Complete 10/11-digit third-party phone leaks after trailing digit
+            (
+                "ref_digit_glued_nanp",
+                "Ref1(201)" + "794-0188 now",
+                f"Ref1{m} now",
+            ),
+            (
+                "ref_digit_glued_uk",
+                "Ref1(020)" + "7946-0188 now",
+                f"Ref1{m} now",
+            ),
+            # 3. Partial third-party area-code leaks
+            (
+                "own_glued_nanp_555",
+                "Call 201-" + "555" + "-0100(201)" + "555-0188 now",
+                f"Call 201-555-0100{m} now",
+            ),
+            (
+                "own_glued_ch_paren",
+                "Call 201-" + "555" + "-0100(044) " + "555 01 99 now",
+                f"Call 201-555-0100{m} now",
+            ),
+            (
+                "ref_digit_glued_nanp_555",
+                "Ref1(201)" + "555-0188 now",
+                f"Ref1{m} now",
+            ),
+            (
+                "ref_digit_glued_ch_paren",
+                "Ref1(044) " + "555 01 99 now",
+                f"Ref1{m} now",
+            ),
+            # 4. 2-paren local fictional 555-01xx
+            (
+                "local_555_two_parens",
+                "Call 5(5)5-0(1)" + "88 now",
+                f"Call {m} now",
+            ),
+        )
+        for label, content, expected in cases:
+            with self.subTest(case=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": content,
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                self.assertEqual(out["reports"][0]["content_text"], expected)
+
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = content
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
 
 if __name__ == "__main__":
     unittest.main()

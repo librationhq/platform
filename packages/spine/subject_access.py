@@ -855,16 +855,18 @@ _INTL_00_RE = re.compile(
     r"|(?<!\d)00[1-9]\d{7,14}(?!\d)"
 )
 _SEP_NANP_RE = re.compile(
-    r"(?<!\d)(?:\+\s{0,2}1[ ._:/-]{1,4}|1[ ._:/-]{1,4})?"
+    r"(?:(?:\+\s{0,2}1[ ._:/-]{1,4}|(?<!\d)1[ ._:/-]{1,4})"
     r"(?:\(\s{0,2}\d{3}\s{0,2}\)[ ._:/-]{0,4}|\d{3}[ ._:/-]{1,4})"
+    r"|\(\s{0,2}\d{3}\s{0,2}\)[ ._:/-]{0,4}|(?<!\d)\d{3}[ ._:/-]{1,4})"
     r"\d{3}[ ._:/-]{1,4}\d{4}(?!\d)"
 )
 _NANP_3_7_RE = re.compile(
-    r"(?<!\d)(?:\+\s{0,2}1[ ._:/-]{1,4}|1[ ._:/-]{1,4})?"
-    r"(?:\(\s{0,2}\d{3}\s{0,2}\)[ ._:/-]{0,4}|\d{3}[ ._:/-]{1,4})\d{7}(?!\d)"
+    r"(?:(?:\+\s{0,2}1[ ._:/-]{1,4}|(?<!\d)1[ ._:/-]{1,4})"
+    r"(?:\(\s{0,2}\d{3}\s{0,2}\)[ ._:/-]{0,4}|\d{3}[ ._:/-]{1,4})"
+    r"|\(\s{0,2}\d{3}\s{0,2}\)[ ._:/-]{0,4}|(?<!\d)\d{3}[ ._:/-]{1,4})\d{7}(?!\d)"
 )
 _NATL_PAREN_ZERO_RE = re.compile(
-    r"(?<!\d)\(\s{0,2}0[1-9]\d{0,4}\s{0,2}\)[ ._:/-]{0,4}(?=(?:[ ._:/-]{0,4}\d){6})\d{2,4}(?:[ ._:/-]{1,4}\d{2,8}){0,3}(?!\d)"
+    r"\(\s{0,2}0[1-9]\d{0,4}\s{0,2}\)[ ._:/-]{0,4}(?=(?:[ ._:/-]{0,4}\d){6})\d{2,4}(?:[ ._:/-]{1,4}\d{2,8}){0,3}(?!\d)"
 )
 _NATL_ZERO_GROUPED_RE = re.compile(
     r"(?<!\d)0[1-9]\d{3}[ ._:/-]{1,4}\d{6}(?!\d)"
@@ -882,26 +884,28 @@ _SEP_LOCAL_FICTIONAL_RE = re.compile(
     r"(?<!\d)5[ ._:/-]{0,4}5[ ._:/-]{0,4}5[ ._:/-]{0,4}0[ ._:/-]{0,4}1[ ._:/-]{0,4}\d[ ._:/-]{0,4}\d(?!\d)"
 )
 _PAREN_DIGIT_PHONE_RE = re.compile(
-    r"(?<!\d)(?=(?:[0-9 ._:/()-]{0,18}\(\d\)){3})"
-    r"(?:\+\s{0,2})?(?:\(\d\)|\d)(?:[ ._:/-]{0,3}(?:\(\d\)|\d)){9,14}(?!\d)"
-    r"|(?<!\d)(?=(?:[0-9 ._:/()-]{0,18}\(\d\)){3})"
-    r"(?:\(5\)|5)[ ._:/-]{0,3}(?:\(5\)|5)[ ._:/-]{0,3}(?:\(5\)|5)[ ._:/-]{0,3}"
+    r"(?=(?:[0-9 ._:/()-]{0,18}\(\d\)){3})"
+    r"(?:\+\s{0,2}(?:\(\d\)|\d)|\(\d\)|(?<!\d)\d)(?:[ ._:/-]{0,3}(?:\(\d\)|\d)){9,14}(?!\d)"
+    r"|(?=(?:[0-9 ._:/()-]{0,18}\(\d\)){2})"
+    r"(?:\(5\)|(?<!\d)5)[ ._:/-]{0,3}(?:\(5\)|5)[ ._:/-]{0,3}(?:\(5\)|5)[ ._:/-]{0,3}"
     r"(?:\(0\)|0)[ ._:/-]{0,3}(?:\(1\)|1)[ ._:/-]{0,3}(?:\(\d\)|\d)[ ._:/-]{0,3}(?:\(\d\)|\d)(?!\d)"
 )
 _SPACED_PHONE_RE = re.compile(
-    r"(?<!\d)(?:(?:\+\s{0,2})?1[ ._:/-]{1,4})?"
+    r"(?:(?:\+\s{0,2}1[ ._:/-]{1,4}|(?<!\d)1[ ._:/-]{1,4})"
     r"(?:\(\s{0,2}(?:\d\s{1,3}){2}\d\s{0,2}\)|(?:\d\s{1,3}){2}\d)"
+    r"|\(\s{0,2}(?:\d\s{1,3}){2}\d\s{0,2}\)|(?<!\d)(?:\d\s{1,3}){2}\d)"
     r"(?:\s{0,3}[-._/:]\s{0,3}|\s{1,3})"
     r"(?:\d\s{1,3}){2}\d(?:\s{0,3}[-._/:]\s{0,3}|\s{1,3})(?:\d\s{1,3}){3}\d(?!\d)"
     r"|(?<!\d)(?:\d\s{1,3}){2}\d\s{0,3}[-._/:]\s{0,3}(?:\d\s{1,3}){3}\d(?!\d)"
     r"|(?<!\d)5\s{1,3}5\s{1,3}5\s{1,3}0\s{1,3}1\s{1,3}\d\s{1,3}\d(?!\d)"
-    r"|(?<!\d)\+\s{0,2}\d(?:[ ._:/-]{1,4}\d){7,14}(?!\d)"
-    r"|(?<!\d)(?:\+\s{0,2})?\d(?:[ ._:/-]{1,4}\d){9,14}(?!\d)"
-    r"|(?<!\d)(?:(?:\+\s{0,2})?1\.?[ _:/-]{1,4})?"
+    r"|\+\s{0,2}\d(?:[ ._:/-]{1,4}\d){7,14}(?!\d)"
+    r"|(?:\+\s{0,2}\d|(?<!\d)\d)(?:[ ._:/-]{1,4}\d){9,14}(?!\d)"
+    r"|(?:(?:\+\s{0,2}1\.?[ _:/-]{1,4}|(?<!\d)1\.?[ _:/-]{1,4})"
     r"(?:\(\s{0,2}(?:\d\.?){3}\s{0,2}\)[ _:/-]{0,4}|(?:\d\.?){3}[ _:/-]{1,4})"
+    r"|\(\s{0,2}(?:\d\.?){3}\s{0,2}\)[ _:/-]{0,4}|(?<!\d)(?:\d\.?){3}[ _:/-]{1,4})"
     r"(?:\d\.?){3}[ _:/-]{1,4}(?:\d\.?){4}(?!\d)"
     r"|(?<!\d)(?=(?:\d\.?){10})(?=(?:\d{0,5}\.){5})(?:\d\.?){10,15}(?!\d)"
-    r"|(?<!\d)\+\s{0,2}(?=(?:[ ._:/-]{0,4}\d){8})(?:\d\.?){1,4}(?:[ _:/-]{1,4}(?:\d\.?){1,6}){1,5}(?!\d)"
+    r"|\+\s{0,2}(?=(?:[ ._:/-]{0,4}\d){8})(?:\d\.?){1,4}(?:[ _:/-]{1,4}(?:\d\.?){1,6}){1,5}(?!\d)"
 )
 _HANDLE_RE = re.compile(r"(?<![A-Za-z0-9._%+-])@[A-Za-z0-9_][A-Za-z0-9._-]{1,63}")
 _STRAY_AT_TOKEN_RE = re.compile(
@@ -1619,15 +1623,27 @@ def _whole_phone_span(
     s, e = start, end
     n = len(folded)
     # First expand across contiguous non-whitespace phone-like/extension chars,
-    # consuming balanced `(\d)` units atomically and never shearing an unmatched paren.
-    while s > min_start and not folded[s - 1].isspace() and folded[s - 1] not in _LEFT_WRAPPERS:
-        if folded[s - 1] == ")":
-            if s - 3 >= min_start and folded[s - 3] == "(" and folded[s - 2].isdigit():
-                s -= 3
-                continue
-            break
-        s -= 1
-    while e < n and not folded[e].isspace() and folded[e] not in _RIGHT_WRAPPERS:
+    # consuming balanced `(\d)` units atomically and never crossing an area-code
+    # opening `(` on the left or opening brackets (`[`, `{`, `<`, `"`, `'`) on the right.
+    starts_at_area_paren = (
+        s < n
+        and folded[s] == "("
+        and not (s + 2 < n and folded[s + 1].isdigit() and folded[s + 2] == ")")
+    )
+    if not starts_at_area_paren:
+        while s > min_start and not folded[s - 1].isspace() and folded[s - 1] not in _LEFT_WRAPPERS:
+            if folded[s - 1] == ")":
+                if s - 3 >= min_start and folded[s - 3] == "(" and folded[s - 2].isdigit():
+                    s -= 3
+                    continue
+                break
+            s -= 1
+    while (
+        e < n
+        and not folded[e].isspace()
+        and folded[e] not in _RIGHT_WRAPPERS
+        and folded[e] not in "[{<\"'"
+    ):
         if folded[e] == "(":
             if e + 2 < n and folded[e + 1].isdigit() and folded[e + 2] == ")":
                 e += 3
@@ -2056,7 +2072,7 @@ def _apply_whole_token_redaction(
                 s, e = _whole_token_span(part, m.start(), m.end())
             if s >= e:
                 continue
-            if spans and s <= spans[-1][1]:
+            if spans and s < spans[-1][1]:
                 spans[-1] = (spans[-1][0], max(spans[-1][1], e))
             else:
                 spans.append((s, e))
@@ -2241,9 +2257,10 @@ def _find_marker_bridged_hits_on_source(
                     ds, de = _whole_token_span(view, m.start(), m.end())
                 if ds >= de or de > len(v_spans):
                     continue
-                src_s, src_e = v_spans[ds][0], v_spans[de - 1][1]
-                if not _straddles_marker(src_s, src_e, marker_spans):
+                core_s, core_e = v_spans[m.start()][0], v_spans[m.end() - 1][1]
+                if not _straddles_marker(core_s, core_e, marker_spans):
                     continue
+                src_s, src_e = v_spans[ds][0], v_spans[de - 1][1]
                 tok = view[ds:de]
                 if canonicalizer is not None:
                     c = canonicalizer(tok)
@@ -3037,7 +3054,7 @@ def _mask_requester_contact_spans(text: str, requester: RequesterIdentity) -> st
                 s, e = _whole_token_span(src, m.start(), m.end())
             if s >= e:
                 continue
-            if spans and s <= spans[-1][1]:
+            if spans and s < spans[-1][1]:
                 spans[-1] = (spans[-1][0], max(spans[-1][1], e))
             else:
                 spans.append((s, e))
