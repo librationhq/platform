@@ -1089,6 +1089,68 @@ class CollectorRoutes(unittest.TestCase):
         self.assertEqual(attempts, ["w0", "w1"])
         self.assertEqual(retired, ["w0"])
 
+    def test_one_shot_iterators_and_invalid_sequences_across_collector_boundaries(self):
+        # 1. _completed_native_refusal accepts one-shot iterators/generators and rejects non-ordered iterables.
+        self.assertTrue(ac5_collector._completed_native_refusal(iter(ac5_collector.REFUSAL)))
+        self.assertTrue(ac5_collector._completed_native_refusal(e for e in ac5_collector.REFUSAL))
+        self.assertFalse(ac5_collector._completed_native_refusal(iter(())))
+        for bad_events in (None, 42, "[]", b"[]", bytearray(b"[]"), memoryview(b"[]"), {"a": 1}, set(ac5_collector.REFUSAL)):
+            with self.subTest(bad_events=type(bad_events).__name__):
+                self.assertFalse(ac5_collector._completed_native_refusal(bad_events))
+
+        # 2. collect_run handles empty and non-empty one-shot generator rosters identically to tuples.
+        empty_run = ac5_collector.collect_run(
+            self.client, "fictional-empty-roster", self.drive, roster=(f for f in ()), poll_seconds=0.001,
+        )
+        self.assertEqual(empty_run.observations, ())
+        self.assertEqual(empty_run.priority, ())
+
+        sample_roster = qualifier.fixtures()[:3]
+        gen_run = ac5_collector.collect_run(
+            self.client, "fictional-gen-roster", self.drive, roster=(f for f in sample_roster), poll_seconds=0.001,
+        )
+        self.assertEqual([obs.fixture_key for obs in gen_run.observations], [f.key for f in sample_roster])
+
+        for bad_roster in ("abc", b"abc", bytearray(b"abc"), memoryview(b"abc"), {"a": sample_roster[0]}, {sample_roster[0]}, 42):
+            with self.subTest(bad_roster=type(bad_roster).__name__):
+                with self.assertRaises(TypeError):
+                    ac5_collector.collect_run(
+                        self.client, "fictional-bad-roster", self.drive, roster=bad_roster, poll_seconds=0.001,
+                    )
+
+        # 3. _sample_page accepts a one-shot iterator of Receipt instances without exhausting it before indexing.
+        r0 = ac5_collector.Receipt(gen_run.observations[0].intake_card_id, gen_run.observations[0].intake_id)
+        r1 = ac5_collector.Receipt(gen_run.observations[1].intake_card_id, gen_run.observations[1].intake_id)
+        _at, _rows, page, ev, prior = ac5_collector._sample_page(
+            self.client, (r for r in (r0, r1)), self.evidence_window,
+        )
+        self.assertIsNotNone(page)
+        self.assertEqual(len(ev), 2)
+        self.assertIn(r0.report_id, prior)
+        with self.assertRaises(ValueError):
+            ac5_collector._sample_page(self.client, iter(()), self.evidence_window)
+        for bad_receipts in (None, "abc", b"abc", {"r": r0}, {r0}):
+            with self.subTest(bad_receipts=type(bad_receipts).__name__):
+                with self.assertRaises(TypeError):
+                    ac5_collector._sample_page(self.client, bad_receipts, self.evidence_window)
+
+        # 4. write_transcript accepts one-shot generators (including empty) and rejects non-ordered iterables.
+        with TemporaryDirectory() as tmp:
+            gen_path = Path(tmp) / "gen.json"
+            ac5_collector.write_transcript(gen_path, (r for r in (gen_run,)))
+            restored = qualifier.transcript(gen_path)
+            self.assertEqual(len(restored), 1)
+            self.assertEqual(restored[0].run_id, gen_run.run_id)
+
+            empty_path = Path(tmp) / "empty.json"
+            ac5_collector.write_transcript(empty_path, iter(()))
+            self.assertEqual(qualifier.transcript(empty_path), ())
+
+            for bad_runs in (None, "abc", b"abc", bytearray(b"abc"), memoryview(b"abc"), {"r": gen_run}, {1}):
+                with self.subTest(bad_write_runs=type(bad_runs).__name__):
+                    with self.assertRaises(TypeError):
+                        ac5_collector.write_transcript(Path(tmp) / "bad.json", bad_runs)
+
 
 _BASELINE_CAMPAIGN_PAIR = None
 
