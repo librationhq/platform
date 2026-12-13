@@ -18,7 +18,7 @@ import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { CardNotice } from './CaseRoom'
-import { FREEZE_HOLD_MS } from './ConsoleShell'
+import { ConsoleShell, FREEZE_HOLD_MS } from './ConsoleShell'
 import type { DispatchPage, OpenDispatch } from './Dispatch'
 import { HOLD_MS } from './Holds'
 import type { CardHolds } from './Holds'
@@ -46,6 +46,7 @@ const CARD = 'eeeeeeee-0000-4000-8000-000000000001'
 const NOTICE = 'aaaaaaaa-0000-4000-8000-000000000001'
 const QID = 'cccccccc-0000-4000-8000-000000000001'
 const QID_2 = 'cccccccc-0000-4000-8000-000000000002'
+const REQ = 'dddddddd-0000-4000-8000-000000000077'
 const PAGE = 'cccccccc-0000-4000-8000-000000000011'
 const ATTEMPT_URL = `/api/console/cards/${CARD}/contact-attempted`
 const FREEZE_URL = '/api/console/send-posture/freeze'
@@ -54,6 +55,7 @@ const APPROVE_URL = `/api/console/notices/${NOTICE}/approve`
 const REJECT_URL = `/api/console/notices/${NOTICE}/reject`
 const READMIT_URL = `/api/console/quarantine/${QID}/readmit`
 const READMIT_URL_2 = `/api/console/quarantine/${QID_2}/readmit`
+const REQ_ANSWER_URL = `/api/console/record-requests/${REQ}/answer`
 
 const EPISODE = {
   open: '77777777-0000-4000-8000-0000000000a0',
@@ -180,8 +182,15 @@ function world(initialHolds: CardHolds) {
     dispatch: { pages: [openPage()], assignments: [], follow_ups: [] } as OpenDispatch,
     notices: [] as CardNotice[],
     quarantined: [] as Quarantined[],
+    recordRequests: null as null | {
+      requests: Array<Record<string, unknown>>
+      floods: Array<Record<string, unknown>>
+      reference_is: string
+      second_seat?: boolean
+    },
     ended: false,
     seat: DEAN,
+    onWhoami: null as null | (() => Promise<Response> | null),
     onPost: null as null | ((url: string) => Promise<Response> | null),
   }
   vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
@@ -192,6 +201,10 @@ function world(initialHolds: CardHolds) {
     }
     if (url.endsWith('/session/whoami')) {
       w.gets.push(url)
+      if (w.onWhoami) {
+        const custom = w.onWhoami()
+        if (custom) return custom
+      }
       return Promise.resolve(w.ended ? json({ detail: SEAM }, 401) : json(w.seat))
     }
     if (init?.method === 'POST') {
@@ -208,6 +221,11 @@ function world(initialHolds: CardHolds) {
     if (url.endsWith('/escalations')) return Promise.resolve(json({ escalations: [] }))
     if (url.endsWith('/quarantine')) return Promise.resolve(json({ quarantined: w.quarantined }))
     if (url.endsWith('/dispatch')) return Promise.resolve(json(w.dispatch))
+    if (url.endsWith('/record-requests')) {
+      return Promise.resolve(w.recordRequests
+        ? json(w.recordRequests)
+        : json({ detail: 'not a shield seat' }, 403))
+    }
     if (url.endsWith('/queue')) {
       return Promise.resolve(json({
         rows: [], total: 0, assist_banner: null,
@@ -640,5 +658,226 @@ describe('PR 2452 Round 2 — D2: cross-route in-flight settlement across SeatMe
     await toEmergencyHelpAndBack(c)
     expect(c.querySelector('.freezebox p.refused[role="status"]'),
       'stale freeze refusal from ep1 leaked onto new open episode ep3').toBeNull()
+  }, 30000)
+})
+
+describe('PR 2452 Round 3 — sessionGen (D1), RecordRequests (D2), pendingSessionCheck (D3), standalone clear (D4)', () => {
+  it('ADV-1 & ADV-2 (D1): stale Session 1 401 never kills Session 2 on /whoami 500 '
+     + 'and never poisons live Session 2 DOM with a stale refusal', async () => {
+    const w = world(texted('engaged', 0))
+    const c = await openConsole()
+    fireEvent.change(attemptBox(c), { target: { value: 'rang desk in session 1' } })
+    fireEvent.pointerDown(attemptHold(c))
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+
+    // Session 1 ends; Dean signs back in as Session 2.
+    w.ended = true
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await screen.findByRole('alert')
+    fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: DEAN.handle } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(masthead(c)).toBe(DEAN.seat))
+    await waitFor(() => expect(attemptBox(c)).toBeTruthy())
+
+    // Now /whoami would fail with 500 if asked, and Session 1's stale POST settles 401.
+    const whoamiBefore = w.gets.filter((u) => u.endsWith('/session/whoami')).length
+    w.onWhoami = () => Promise.resolve(new Response('seam unavailable', { status: 500 }))
+    await act(async () => { w.held[0].resolve(json({ detail: SEAM }, 401)) })
+    await act(async () => { await Promise.resolve() })
+
+    // ADV-1: Session 2 is NOT kicked out and /whoami was not even re-asked for stale Session 1.
+    expect(w.gets.filter((u) => u.endsWith('/session/whoami')).length,
+      'stale Session 1 401 triggered a /whoami check on Session 2').toBe(whoamiBefore)
+    expect(masthead(c),
+      'stale Session 1 401 kicked Dean out of fresh Session 2').toBe(DEAN.seat)
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    // ADV-2: Live Session 2 DOM has zero stale "no witnessed session" refusal, and form re-arms.
+    await waitFor(() => expect(attemptBox(c).matches(':disabled')).toBe(false))
+    expect(attemptBox(c).closest('.escact')!.querySelector('p.refused[role="status"]'),
+      'stale Session 1 401 poisoned live Session 2 DOM with a refusal').toBeNull()
+  }, 30000)
+
+  it('ADV-3A & ADV-3B (D2 RecordRequests): in-flight answer stays disarmed across '
+     + '/emergency-help -> Back (no duplicate POST) and settles 409 / 200 on Mount 2', async () => {
+    const w = world(texted('engaged', 0))
+    w.recordRequests = {
+      reference_is: 'a reference for finding the request',
+      second_seat: true,
+      floods: [],
+      requests: [{
+        request_id: REQ,
+        reference: 'RR-0041',
+        state: 'waiting',
+        age_minutes: 12,
+        final_class: null,
+        passed_by: null,
+        words: 'what records does this campus hold?',
+      }],
+    }
+    const c = await openConsole()
+    const rrSection = () => c.querySelector('section[aria-label="Record requests"]') as HTMLElement
+    const answerSelect = () => rrSection().querySelector('select') as HTMLSelectElement
+    const answerBtn = () => c.querySelector(`#answer-${REQ}`) as HTMLButtonElement | null
+    await waitFor(() => expect(answerBtn()).toBeTruthy())
+
+    // Select choice and hold until POST #1 leaves.
+    fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
+    fireEvent.pointerDown(answerBtn()!)
+    await waitFor(() => expect(w.posts).toEqual([REQ_ANSWER_URL]), { timeout: HOLD_MS * 3 })
+
+    // ADV-3A: Leave to /emergency-help and return while POST #1 is in flight.
+    await toEmergencyHelpAndBack(c)
+    await waitFor(() => expect(answerBtn()).toBeTruthy())
+    expect(answerSelect().value).toBe('not_proved')
+    expect(answerSelect().disabled, 'RecordRequests select remained editable while in flight').toBe(true)
+    expect(answerBtn()!.disabled, 'RecordRequests hold re-armed across route round-trip').toBe(true)
+
+    // Attempt both hold and Enter/click confirm-step routes: zero duplicate POSTs!
+    fireEvent.click(answerBtn()!)
+    fireEvent.keyDown(answerBtn()!, { key: 'Enter' })
+    fireEvent.pointerDown(answerBtn()!)
+    await act(async () => { await new Promise((r) => setTimeout(r, 2 * HOLD_MS)) })
+    fireEvent.pointerUp(answerBtn()!)
+    expect(w.posts.filter((u) => u === REQ_ANSWER_URL),
+      'RecordRequests fired a duplicate POST across route round-trip').toHaveLength(1)
+
+    // ADV-3B Leg 1: 409 refusal settles on Mount 2 -> status line renders refusal and form re-arms.
+    await act(async () => { w.held[0].resolve(json({ detail: 'conflict' }, 409)) })
+    await waitFor(() => {
+      expect(rrSection().querySelector('[role="status"]')!.textContent)
+        .toContain('Refused: it already has that answer')
+      expect(answerSelect().disabled).toBe(false)
+      expect(answerBtn()!.disabled).toBe(false)
+    })
+
+    // ADV-3B Leg 2: Submit again, route round-trip, settle 200 OK -> Mount 2 re-reads and shows Answered.
+    fireEvent.pointerDown(answerBtn()!)
+    await waitFor(() => expect(w.posts).toEqual([REQ_ANSWER_URL, REQ_ANSWER_URL]),
+      { timeout: HOLD_MS * 3 })
+    await toEmergencyHelpAndBack(c)
+    await waitFor(() => expect(answerBtn()!.disabled).toBe(true))
+
+    w.recordRequests = {
+      reference_is: 'a reference for finding the request',
+      second_seat: true,
+      floods: [],
+      requests: [{
+        request_id: REQ,
+        reference: 'RR-0041',
+        state: 'answered',
+        age_minutes: 12,
+        final_class: 'not_proved',
+        final_by: DEAN.handle,
+        passed_by: null,
+        words: 'what records does this campus hold?',
+      }],
+    }
+    await act(async () => { w.held[1].resolve(json({ ok: true })) })
+    await waitFor(() => {
+      expect(answerBtn(), 'Mount 2 RecordRequests stayed stale after 200 OK').toBeNull()
+      expect(rrSection().textContent).toContain('Answered: not_proved')
+      expect(rrSection().querySelector('[role="status"]')!.textContent)
+        .toContain('Answer recorded for RR-0041.')
+    })
+  }, 30000)
+
+  it('ADV-4A (D3): 401 settling while unmounted on /emergency-help routes Mount 2 '
+     + 'to sign-in on /whoami 500 instead of stranding on seat error', async () => {
+    const w = world(texted('engaged', 0))
+    const c = await openConsole()
+    fireEvent.change(attemptBox(c), { target: { value: 'rang desk before leaving' } })
+    fireEvent.pointerDown(attemptHold(c))
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+
+    // Navigate away to /emergency-help (ConsoleShell unmounts).
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(c.querySelector('main[data-emergency-help]')).toBeTruthy())
+    expect(c.querySelector('.console')).toBeNull()
+
+    // While unmounted, POST settles 401.
+    await act(async () => { w.held[0].resolve(json({ detail: SEAM }, 401)) })
+    await act(async () => { await Promise.resolve() })
+
+    // Return to /console while /whoami returns 500: must show SignIn alert, NEVER "the seat could not be read".
+    w.onWhoami = () => Promise.resolve(new Response('seam failed', { status: 500 }))
+    await act(async () => { router.history.back() })
+
+    await screen.findByRole('alert')
+    expect(masthead(c),
+      'Mount 2 stranded on seat error instead of routing refusal-preceded failure to sign-in')
+      .toBe('no operator signed in')
+    expect(screen.getByLabelText('Operator handle')).toBeTruthy()
+  }, 30000)
+
+  it('ADV-4B (D3): 401 settling during Mount 2 loading flushes latched re-check '
+     + 'once Mount 2 resolves and clears stale 401 refusal if fresh whoami confirms session', async () => {
+    const w = world(texted('engaged', 0))
+    const c = await openConsole()
+    fireEvent.change(attemptBox(c), { target: { value: 'rang desk before loading window' } })
+    fireEvent.pointerDown(attemptHold(c))
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(c.querySelector('main[data-emergency-help]')).toBeTruthy())
+
+    // Hold Mount 2's initial /whoami so Mount 2 sits in seat.at === 'loading'.
+    let resolveInitialWhoami!: (r: Response) => void
+    let mount2WhoamiCalls = 0
+    w.onWhoami = () => {
+      mount2WhoamiCalls += 1
+      if (mount2WhoamiCalls === 1) {
+        return new Promise<Response>((yes) => { resolveInitialWhoami = yes })
+      }
+      return Promise.resolve(json(DEAN))
+    }
+    await act(async () => { router.history.back() })
+    await waitFor(() => expect(mount2WhoamiCalls).toBe(1))
+
+    // While Mount 2 is in loading, Mount 1's POST settles 401.
+    await act(async () => { w.held[0].resolve(json({ detail: SEAM }, 401)) })
+    await act(async () => { await Promise.resolve() })
+
+    // Now Mount 2's initial /whoami resolves 200 OK DEAN.
+    await act(async () => { resolveInitialWhoami(json(DEAN)) })
+
+    // Mount 2 MUST flush the latched check (whoami #2) and clear the stale 401 refusal once confirmed!
+    await waitFor(() => {
+      expect(mount2WhoamiCalls,
+        'Mount 2 never re-checked /whoami after 401 settled during loading').toBeGreaterThanOrEqual(2)
+      expect(masthead(c)).toBe(DEAN.seat)
+      expect(attemptBox(c)).toBeTruthy()
+      expect(attemptBox(c).closest('.escact')!.querySelector('p.refused[role="status"]'),
+        'stale 401 refusal lingered on live signed-in form after fresh whoami confirmed session')
+        .toBeNull()
+    })
+  }, 30000)
+
+  it('ADV-5 (D4): standalone ConsoleShell outside SeatMemoryScope clears stale 401 refusal on sign-in', async () => {
+    const w = world(texted('engaged', 0))
+    window.history.replaceState({}, '', `/console?card=${CARD}`)
+    const view = render(<ConsoleShell />)
+    const c = view.container
+    await waitFor(() => expect(attemptBox(c)).toBeTruthy())
+
+    fireEvent.change(attemptBox(c), { target: { value: 'rang desk on standalone shell' } })
+    fireEvent.pointerDown(attemptHold(c))
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+
+    // Hold re-check whoami briefly so the 401 refusal lands in own.current.refusals, then resolve 401.
+    w.ended = true
+    await act(async () => { w.held[0].resolve(json({ detail: SEAM }, 401)) })
+    await screen.findByRole('alert')
+
+    // Sign back in on the standalone ConsoleShell.
+    fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: DEAN.handle } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(masthead(c)).toBe(DEAN.seat))
+    await waitFor(() => expect(attemptBox(c)).toBeTruthy())
+
+    expect(attemptBox(c).closest('.escact')!.querySelector('p.refused[role="status"]'),
+      'standalone ConsoleShell kept stale 401 refusal after re-signing in').toBeNull()
   }, 30000)
 })

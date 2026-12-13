@@ -97,15 +97,30 @@ type SeatMemoryBacking = {
    *  refusals from an unmounted mount's in-flight act (cleared on next submit,
    *  edit, sign-in, or seat change). */
   refusals: Map<string, string>
+  /** Refusal keys written after a 401 answer (cleared when a fresh `/whoami`
+   *  confirms the live session, or on sign-in). */
+  authRefusals: Set<string>
+  /** Count of current-gen 401 answers awaiting their follow-up `setRefusal`. */
+  pendingAuthRefusals: number
   /** Per-`${seat}|${key}` panel flags (e.g. quarantine `overflowed` disposition)
    *  that must survive a route unmount+remount for the same seat. */
   flags: Map<string, boolean>
+  /** Monotonic session generation: bumped on session end (`out`), sign-in, or
+   *  seat switch — never on route unmount/remount within the same session. */
+  sessionGen: number
+  lastSeat: string | null
+  lastState: SeatLifecycleState | null
+  /** Latched when a current-gen act receives 401 while the shell is unmounted
+   *  or still in `loading`; flushed once Mount #2 resolves or fails `/whoami`. */
+  pendingSessionCheck: { seat: string; gen: number } | null
   /** Currently mounted shell's seat identity and live `askSeam` callback, so a
    *  401 on an unmounted mount's in-flight act invokes the live shell's check. */
   liveSeat: string | null
   onSessionEnd: SessionCheck | null
   sessionOwned: boolean
 }
+
+export type SeatLifecycleState = 'loading' | 'in' | 'out' | 'error'
 
 function makeBacking(): SeatMemoryBacking {
   return {
@@ -114,10 +129,99 @@ function makeBacking(): SeatMemoryBacking {
     heard: new Set(),
     settled: new Map(),
     refusals: new Map(),
+    authRefusals: new Set(),
+    pendingAuthRefusals: 0,
     flags: new Map(),
+    sessionGen: 1,
+    lastSeat: null,
+    lastState: null,
+    pendingSessionCheck: null,
     liveSeat: null,
     onSessionEnd: null,
     sessionOwned: false,
+  }
+}
+
+function createDraftStore(
+  backing: SeatMemoryBacking,
+  seat: string,
+  gen: number,
+): DraftStore {
+  const { words, marks, heard, settled, refusals, flags } = backing
+  const tell = () => { for (const changed of [...heard]) changed() }
+  return {
+    get: (key) => words.get(`${seat}|${key}`) || '',
+    set: (key, value) => {
+      if (value) words.set(`${seat}|${key}`, value)
+      else words.delete(`${seat}|${key}`)
+      tell()
+    },
+    sending: (route) => marks.has(`${seat}|${route}`),
+    send: (route) => {
+      const at = `${seat}|${route}`
+      const mine = {}
+      refusals.delete(at)
+      backing.authRefusals.delete(at)
+      marks.set(at, mine)
+      tell()
+      return () => {
+        if (marks.get(at) !== mine) return
+        marks.delete(at)
+        tell()
+      }
+    },
+    acted: (scope) => settled.get(`${seat}|${scope}`) || 0,
+    markActed: (scope) => {
+      const at = `${seat}|${scope}`
+      settled.set(at, (settled.get(at) || 0) + 1)
+      tell()
+    },
+    refusal: (route) => refusals.get(`${seat}|${route}`) || null,
+    setRefusal: (route, message) => {
+      // Stale act from an ended session must never poison the live session's
+      // DOM with an outdated refusal (ADV-2).
+      if (gen !== backing.sessionGen) return
+      const at = `${seat}|${route}`
+      if (message) {
+        refusals.set(at, message)
+        if (backing.pendingAuthRefusals > 0) {
+          backing.pendingAuthRefusals -= 1
+          backing.authRefusals.add(at)
+        } else {
+          backing.authRefusals.delete(at)
+        }
+      } else {
+        refusals.delete(at)
+        backing.authRefusals.delete(at)
+      }
+      tell()
+    },
+    flag: (key) => flags.get(`${seat}|${key}`) === true,
+    setFlag: (key, value) => {
+      const at = `${seat}|${key}`
+      if (value) flags.set(at, true)
+      else flags.delete(at)
+      tell()
+    },
+    sessionEnded: () => {
+      if (!backing.sessionOwned) return false
+      // Stale act from an ended session must never trigger a seam check on a
+      // newer session (ADV-1).
+      if (gen !== backing.sessionGen) return true
+      backing.pendingAuthRefusals += 1
+      if (backing.liveSeat === seat && backing.onSessionEnd) {
+        backing.onSessionEnd()
+      } else {
+        // Shell is unmounted (/emergency-help) or still in loading: latch so
+        // Mount #2 flushes it once /whoami settles (ADV-4A, ADV-4B).
+        backing.pendingSessionCheck = { seat, gen }
+      }
+      return true
+    },
+    subscribe: (changed) => {
+      heard.add(changed)
+      return () => { heard.delete(changed) }
+    },
   }
 }
 
@@ -163,26 +267,11 @@ export const Drafts = createContext<DraftStore | null>(null)
 /** Page-scoped seat memory (from `<SeatMemoryScope>` in `router.tsx`, or
  *  local refs when rendered standalone outside a scope) for the seat at the
  *  console (`null` while no seat is): lost on reload or router unmount. */
-export function useSeatMemory(
-  seat: string | null,
-  onSessionEnd?: SessionCheck,
-): DraftStore | null {
+export function useSeatMemory(seat: string | null): DraftStore | null {
   const shared = useContext(SeatMemoryContext)
   const own = useRef<SeatMemoryBacking | null>(null)
   if (own.current === null) own.current = makeBacking()
   const backing = shared ? shared : own.current
-  useEffect(() => {
-    if (onSessionEnd === undefined) return
-    backing.sessionOwned = true
-    backing.liveSeat = seat
-    backing.onSessionEnd = onSessionEnd
-    return () => {
-      if (backing.onSessionEnd === onSessionEnd) {
-        backing.onSessionEnd = null
-        backing.liveSeat = null
-      }
-    }
-  }, [backing, seat, onSessionEnd])
   useEffect(() => {
     if (seat === null) return
     const prefix = `${seat}|`
@@ -192,6 +281,9 @@ export function useSeatMemory(
     for (const key of [...backing.refusals.keys()]) {
       if (!key.startsWith(prefix)) backing.refusals.delete(key)
     }
+    for (const key of [...backing.authRefusals]) {
+      if (!key.startsWith(prefix)) backing.authRefusals.delete(key)
+    }
     for (const key of [...backing.settled.keys()]) {
       if (!key.startsWith(prefix)) backing.settled.delete(key)
     }
@@ -199,74 +291,134 @@ export function useSeatMemory(
       if (!key.startsWith(prefix)) backing.flags.delete(key)
     }
   }, [seat, backing])
+  const gen = backing.sessionGen
   return useMemo<DraftStore | null>(() => {
     if (seat === null) return null
-    const { words, marks, heard, settled, refusals, flags } = backing
-    const tell = () => { for (const changed of [...heard]) changed() }
-    return {
-      get: (key) => words.get(`${seat}|${key}`) || '',
-      set: (key, value) => {
-        if (value) words.set(`${seat}|${key}`, value)
-        else words.delete(`${seat}|${key}`)
-        tell()
-      },
-      sending: (route) => marks.has(`${seat}|${route}`),
-      send: (route) => {
-        const at = `${seat}|${route}`
-        const mine = {}
-        refusals.delete(at)
-        marks.set(at, mine)
-        tell()
-        return () => {
-          if (marks.get(at) !== mine) return
-          marks.delete(at)
-          tell()
-        }
-      },
-      acted: (scope) => settled.get(`${seat}|${scope}`) || 0,
-      markActed: (scope) => {
-        const at = `${seat}|${scope}`
-        settled.set(at, (settled.get(at) || 0) + 1)
-        tell()
-      },
-      refusal: (route) => refusals.get(`${seat}|${route}`) || null,
-      setRefusal: (route, message) => {
-        const at = `${seat}|${route}`
-        if (message) refusals.set(at, message)
-        else refusals.delete(at)
-        tell()
-      },
-      flag: (key) => flags.get(`${seat}|${key}`) === true,
-      setFlag: (key, value) => {
-        const at = `${seat}|${key}`
-        if (value) flags.set(at, true)
-        else flags.delete(at)
-        tell()
-      },
-      sessionEnded: () => {
-        if (!backing.sessionOwned) return false
-        if (backing.liveSeat === seat && backing.onSessionEnd) {
-          backing.onSessionEnd()
-        }
-        return true
-      },
-      subscribe: (changed) => {
-        heard.add(changed)
-        return () => { heard.delete(changed) }
-      },
-    }
-  }, [seat, backing])
+    return createDraftStore(backing, seat, gen)
+  }, [seat, backing, gen])
 }
 
-/** Clears stored act refusals in `<SeatMemoryScope>` (called on fresh sign-in
- *  so a pre-sign-in 401 refusal does not linger after the seat signs back in). */
-export function useClearRefusals(): () => void {
+/** Shell-level seat memory lifecycle binding (used by `ConsoleShell`). Works
+ *  identically inside `<SeatMemoryScope>` (router root) and on standalone
+ *  `<ConsoleShell />` renders (using `own.current`), tracking monotonic
+ *  `sessionGen`, flushing latched `pendingSessionCheck` checks on remount, and
+ *  clearing refusals on sign-in or confirmed `/whoami` (ADV-1..ADV-5). */
+export function useSeatSession(
+  seat: string | null,
+  state: SeatLifecycleState,
+  onSessionEnd: SessionCheck,
+  onPendingError: () => void,
+): {
+  drafts: DraftStore | null
+  resetForSignIn: () => void
+  clearAuthRefusals: () => void
+} {
   const shared = useContext(SeatMemoryContext)
-  return useCallback(() => {
-    if (!shared || shared.refusals.size === 0) return
-    shared.refusals.clear()
-    for (const changed of [...shared.heard]) changed()
-  }, [shared])
+  const own = useRef<SeatMemoryBacking | null>(null)
+  if (own.current === null) own.current = makeBacking()
+  const backing = shared ? shared : own.current
+
+  // Synchronously advance `sessionGen` on real session transitions (idempotent
+  // under React StrictMode double-renders), NEVER on route unmount/remount
+  // within the same session (`in -> unmounted -> loading -> in`).
+  if (state === 'out' && backing.lastState !== 'out') {
+    backing.sessionGen += 1
+    backing.lastState = 'out'
+    backing.pendingAuthRefusals = 0
+  } else if (state === 'in' && seat !== null) {
+    if (backing.lastSeat !== null && backing.lastSeat !== seat) {
+      backing.sessionGen += 1
+      backing.pendingSessionCheck = null
+      backing.pendingAuthRefusals = 0
+    }
+    backing.lastSeat = seat
+    backing.lastState = 'in'
+  } else if (state === 'error') {
+    backing.lastState = 'error'
+  }
+  const gen = backing.sessionGen
+
+  useEffect(() => {
+    backing.sessionOwned = true
+    if (state === 'in' && seat !== null) {
+      backing.liveSeat = seat
+      backing.onSessionEnd = onSessionEnd
+      const pending = backing.pendingSessionCheck
+      if (pending !== null) {
+        backing.pendingSessionCheck = null
+        if (pending.seat === seat && pending.gen === backing.sessionGen) {
+          onSessionEnd()
+        }
+      }
+    } else {
+      backing.liveSeat = null
+      backing.onSessionEnd = null
+      if (
+        (state === 'error' || state === 'out')
+        && backing.pendingSessionCheck !== null
+      ) {
+        backing.pendingSessionCheck = null
+        onPendingError()
+      }
+    }
+    return () => {
+      if (backing.onSessionEnd === onSessionEnd) {
+        backing.onSessionEnd = null
+        backing.liveSeat = null
+      }
+    }
+  }, [backing, seat, state, onSessionEnd, onPendingError])
+
+  useEffect(() => {
+    if (seat === null) return
+    const prefix = `${seat}|`
+    for (const key of [...backing.words.keys()]) {
+      if (!key.startsWith(prefix)) backing.words.delete(key)
+    }
+    for (const key of [...backing.refusals.keys()]) {
+      if (!key.startsWith(prefix)) backing.refusals.delete(key)
+    }
+    for (const key of [...backing.authRefusals]) {
+      if (!key.startsWith(prefix)) backing.authRefusals.delete(key)
+    }
+    for (const key of [...backing.settled.keys()]) {
+      if (!key.startsWith(prefix)) backing.settled.delete(key)
+    }
+    for (const key of [...backing.flags.keys()]) {
+      if (!key.startsWith(prefix)) backing.flags.delete(key)
+    }
+  }, [seat, backing])
+
+  const drafts = useMemo<DraftStore | null>(() => {
+    if (seat === null) return null
+    return createDraftStore(backing, seat, gen)
+  }, [seat, backing, gen])
+
+  const resetForSignIn = useCallback(() => {
+    backing.sessionGen += 1
+    backing.pendingSessionCheck = null
+    backing.pendingAuthRefusals = 0
+    backing.authRefusals.clear()
+    if (backing.refusals.size > 0) {
+      backing.refusals.clear()
+      for (const changed of [...backing.heard]) changed()
+    }
+  }, [backing])
+
+  const clearAuthRefusals = useCallback(() => {
+    backing.pendingAuthRefusals = 0
+    if (backing.authRefusals.size === 0) return
+    let removed = false
+    for (const key of [...backing.authRefusals]) {
+      if (backing.refusals.delete(key)) removed = true
+    }
+    backing.authRefusals.clear()
+    if (removed) {
+      for (const changed of [...backing.heard]) changed()
+    }
+  }, [backing])
+
+  return { drafts, resetForSignIn, clearAuthRefusals }
 }
 
 /** `[acted, markActed]` for a panel scope (`holds:<cardId>`, `send-posture`,

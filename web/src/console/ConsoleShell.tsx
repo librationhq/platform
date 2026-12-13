@@ -15,8 +15,8 @@ import { RecordRequests } from './RecordRequests'
 import { Storm } from './Storm'
 import { hasVisibleCharacter } from './reason'
 import {
-  Drafts, SessionEnds, useAct, useActed, useClearRefusals, useConsoleRead,
-  useDraft, useInFlight, useRefusal, useSeatMemory,
+  Drafts, SessionEnds, useAct, useActed, useConsoleRead,
+  useDraft, useInFlight, useRefusal, useSeatSession,
 } from './session'
 
 // THE OPERATOR CONSOLE'S SHELL — pilot arc A · phase 1B, the first React
@@ -118,7 +118,8 @@ function sameSeat(a: WhoAmI, b: WhoAmI): boolean {
 
 function useSeat(): {
   seat: SeatState; refresh: () => void
-  recheck: (asked: SeatState, refused: boolean) => void
+  recheck: (asked: SeatState, refused: boolean, onConfirmed?: () => void) => void
+  endFromError: () => void
 } {
   const [seat, setSeat] = useState<SeatState>({ at: 'loading' })
   const refresh = useCallback(() => {
@@ -161,7 +162,9 @@ function useSeat(): {
   //     there is, so the console stops naming her and offers the sign-in. A
   //     look with no refusal behind it (the tab coming back into view) that
   //     fails changes nothing.
-  const recheck = useCallback((asked: SeatState, refused: boolean) => {
+  const recheck = useCallback((
+    asked: SeatState, refused: boolean, onConfirmed?: () => void,
+  ) => {
     if (asked.at !== 'in') return
     const end = () => setSeat((now) => (now === asked
       ? { at: 'out', ended: true } : now))
@@ -170,12 +173,19 @@ function useSeat(): {
         if (r.status === 401) return end()
         if (!r.ok) throw new Error(r.statusText)
         const w = (await r.json()) as WhoAmI
-        setSeat((now) => (now === asked && !sameSeat(asked.who, w)
-          ? { at: 'in', who: w } : now))
+        if (sameSeat(asked.who, w)) {
+          if (refused && onConfirmed) onConfirmed()
+          return
+        }
+        setSeat((now) => (now === asked ? { at: 'in', who: w } : now))
       })
       .catch(() => { if (refused) end() })
   }, [])
-  return { seat, refresh, recheck }
+  const endFromError = useCallback(() => {
+    setSeat((now) => (now.at === 'error' || now.at === 'out'
+      ? { at: 'out', ended: true } : now))
+  }, [])
+  return { seat, refresh, recheck, endFromError }
 }
 
 /** THE T1 CROSSING's front door — the exact path `session.py` names inside its
@@ -965,10 +975,14 @@ function askedCard(): string | null {
 
 export function ConsoleShell() {
   const card = askedCard()
-  const { seat, refresh, recheck } = useSeat()
+  const { seat, refresh, recheck, endFromError } = useSeat()
+  const clearAuthRef = useRef<() => void>(() => {})
   // What a refused read or act asks: the seam, about the seat on screen when
   // it was made (a read keeps the function of the render it was made under).
-  const askSeam = useCallback(() => recheck(seat, true), [recheck, seat])
+  const askSeam = useCallback(
+    () => recheck(seat, true, () => clearAuthRef.current()),
+    [recheck, seat],
+  )
   // WHO IS TYPING: the seat the room belongs to. The room is keyed by it, so
   // a different seat (another tab's sign-in, found by a re-check) is the
   // session change it is: every panel remounts under the new seat.
@@ -1020,12 +1034,14 @@ export function ConsoleShell() {
   // long as this shell stays mounted: leaving the console's route and coming
   // back mounts a new shell with none (`session.ts::useSeatMemory`, issue
   // 941, slice 0; slice 0b moves it to the page).
-  const drafts = useSeatMemory(typist, askSeam)
-  const clearRefusals = useClearRefusals()
+  const { drafts, resetForSignIn, clearAuthRefusals } = useSeatSession(
+    typist, seat.at, askSeam, endFromError,
+  )
+  clearAuthRef.current = clearAuthRefusals
   const onSignedIn = useCallback(() => {
-    clearRefusals()
+    resetForSignIn()
     refresh()
-  }, [clearRefusals, refresh])
+  }, [resetForSignIn, refresh])
   // RULING 213 (2026-10-01, issue 534): "Every console route requires a witnessed
   // operator session." So the console SIGNS IN BEFORE IT READS: every read
   // below mounts only while a seat stands, and none is made while the seat
