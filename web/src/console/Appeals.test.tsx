@@ -630,4 +630,177 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     })
     expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
   })
+
+  it('ignores out-of-order GET responses after handleActed so answered appeals cannot resurrect (P1)', async () => {
+    const deferredGets: Array<(r: Response) => void> = []
+    let getIndex = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') {
+        return Promise.resolve(json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle }))
+      }
+      getIndex++
+      if (getIndex === 1) {
+        return Promise.resolve(json({ appeals: [anchoredHeldByMe(), unanchoredHeldByMe()] }))
+      }
+      return new Promise<Response>((resolve) => {
+        deferredGets.push(resolve)
+      })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2))
+    const articles = screen.getAllByRole('article')
+
+    // Commit answer on appeal 1 -> fires GET #2 (stays pending)
+    fireEvent.change(within(articles[0]).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(articles[0]).getByRole('textbox'), { target: { value: 'First answer.' } })
+    fireEvent.click(within(articles[0]).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect(deferredGets).toHaveLength(1))
+
+    // Commit answer on appeal 2 before GET #2 returns -> fires GET #3 (stays pending)
+    fireEvent.change(within(articles[1]).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(articles[1]).getByLabelText(/Why this answer/i), { target: { value: 'Second answer.' } })
+    fireEvent.click(within(articles[1]).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect(deferredGets).toHaveLength(2))
+
+    // Fast GET #3 resolves FIRST with empty list (both answered)
+    await act(async () => {
+      deferredGets[1](json({ appeals: [] }))
+    })
+    expect(await screen.findByText('No open appeals.')).toBeTruthy()
+
+    // Slower GET #2 resolves LATER carrying stale appeal 2 -> MUST BE IGNORED
+    await act(async () => {
+      deferredGets[0](json({ appeals: [unanchoredHeldByMe()] }))
+    })
+    expect(screen.queryAllByRole('article')).toHaveLength(0)
+    expect(screen.getByText('No open appeals.')).toBeTruthy()
+  })
+
+  it('cancels an active hold timer if ready flips false or draft changes mid-hold under shared Drafts.Provider (P1)', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'POST') {
+        posts.push({ url: String(input), body: JSON.parse(String(init.body)) })
+        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [anchoredHeldByMe()] })
+    })
+
+    // Two sibling mounts sharing one Drafts.Provider: mutating draft in mount B
+    // flips mount A's ready to false (or changes its text) mid-hold.
+    function SharedHost() {
+      const memory = useSeatMemory('t-1|op-1|walk-second-look')
+      return (
+        <main className="console">
+          <Drafts.Provider value={memory}>
+            <div data-testid="mount-a"><Appeals seat={SEAT} now={() => NOW.getTime()} /></div>
+            <div data-testid="mount-b"><Appeals seat={SEAT} now={() => NOW.getTime()} /></div>
+          </Drafts.Provider>
+        </main>
+      )
+    }
+
+    render(<SharedHost />)
+    const mountA = screen.getByTestId('mount-a')
+    const mountB = screen.getByTestId('mount-b')
+    await waitFor(() => {
+      expect(within(mountA).queryByRole('article')).toBeTruthy()
+      expect(within(mountB).queryByRole('article')).toBeTruthy()
+    })
+
+    const selectA = within(mountA).getByRole('combobox')
+    const reasonA = within(mountA).getByRole('textbox')
+    const holdA = within(mountA).getByRole('button', { name: /Hold to record this answer/ })
+    const reasonB = within(mountB).getByRole('textbox')
+
+    // Arm mount A
+    fireEvent.change(selectA, { target: { value: 'covered' } })
+    fireEvent.change(reasonA, { target: { value: 'Initial draft before clear.' } })
+    expect((holdA as HTMLButtonElement).disabled).toBe(false)
+
+    // Case 1: start hold on A, then mount B clears the shared draft mid-hold (ready flips false)
+    vi.useFakeTimers()
+    fireEvent.pointerDown(holdA)
+    await act(async () => { await vi.advanceTimersByTimeAsync(Math.floor(HOLD_MS / 2)) })
+    fireEvent.change(reasonB, { target: { value: '' } })
+    expect((holdA as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(posts).toHaveLength(0)
+
+    // Case 2: re-arm, start hold on A, then mount B mutates the reason text mid-hold
+    fireEvent.change(reasonB, { target: { value: 'First text.' } })
+    expect((holdA as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.pointerDown(holdA)
+    await act(async () => { await vi.advanceTimersByTimeAsync(Math.floor(HOLD_MS / 2)) })
+    fireEvent.change(reasonB, { target: { value: 'Different text written mid-hold.' } })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(posts).toHaveLength(0)
+  })
+
+  it('fails closed to amber read-failure admission when this_seat or emergency is missing/malformed (P2)', async () => {
+    const missingSeat = { ...anchoredHeldByMe(), this_seat: undefined }
+    const missingEmergency = { ...anchoredHeldByMe(), emergency: undefined }
+
+    for (const badItem of [missingSeat, missingEmergency]) {
+      vi.restoreAllMocks()
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ appeals: [badItem] }))
+      const { container, unmount } = render(
+        <MemoryHost>
+          <Appeals seat={SEAT} now={() => NOW.getTime()} />
+        </MemoryHost>,
+      )
+      await waitFor(() => {
+        const refusal = container.querySelector('p.escrefused[role="status"]')
+        expect(refusal?.textContent).toContain('could not be read')
+      })
+      expect(container.querySelectorAll('article.esc')).toHaveLength(0)
+      expect(container.querySelectorAll('button')).toHaveLength(0)
+      unmount()
+    }
+  })
+
+  it('does not let a keyboard Space-hold swallow the next short-click confirm step (P2)', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') {
+        postCount++
+        return json({ detail: 'temporary refusal on first attempt' }, 409)
+      }
+      return json({ appeals: [unheldAppeal()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const article = await screen.findByRole('article')
+    const reasonInput = within(article).getByRole('textbox')
+    const holdBtn = within(article).getByRole('button', { name: /Hold to take over/ })
+
+    fireEvent.change(reasonInput, { target: { value: 'Covering overnight desk.' } })
+
+    // Complete a keyboard Space-hold that gets refused (409) — no click follows Space
+    vi.useFakeTimers()
+    fireEvent.keyDown(holdBtn, { key: ' ' })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    fireEvent.keyUp(holdBtn, { key: ' ' })
+    vi.useRealTimers()
+    await waitFor(() => expect(postCount).toBe(1))
+    await waitFor(() => {
+      expect(article.querySelector('p.refused[role="status"]')?.textContent)
+        .toBe('temporary refusal on first attempt')
+    })
+
+    // Immediate short click MUST open the issue 961 confirm step (not be swallowed!)
+    fireEvent.click(holdBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).not.toBeNull()
+  })
 })

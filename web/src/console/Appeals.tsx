@@ -47,7 +47,7 @@ export type OpenAppeal = {
   opened_at: string
   overlay: string
   emergency: boolean
-  this_seat?: AppealThisSeat
+  this_seat: AppealThisSeat
 }
 
 export type Seat = { handle: string; display_name?: string }
@@ -149,6 +149,15 @@ function parseCheckedCards(raw: string): string[] {
     .filter((part) => part.length > 0)
 }
 
+function isThisSeat(v: unknown): v is AppealThisSeat {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  const s = v as Record<string, unknown>
+  return typeof s.may_answer === 'boolean'
+    && typeof s.may_take_over === 'boolean'
+    && (typeof s.code === 'string' || s.code === null)
+    && (typeof s.message === 'string' || s.message === null)
+}
+
 function isAppeal(v: unknown): v is OpenAppeal {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false
   const a = v as Record<string, unknown>
@@ -159,6 +168,8 @@ function isAppeal(v: unknown): v is OpenAppeal {
     && a.concerns !== null && typeof a.concerns === 'object' && !Array.isArray(a.concerns)
     && typeof a.opened_at === 'string'
     && typeof a.overlay === 'string'
+    && typeof a.emergency === 'boolean'
+    && isThisSeat(a.this_seat)
 }
 
 function valid(v: unknown): v is Listing {
@@ -167,11 +178,12 @@ function valid(v: unknown): v is Listing {
   return Array.isArray(o.appeals) && o.appeals.every(isAppeal)
 }
 
-/** Shared hold + #961 accessible confirm-step ceremony. One `sending` flag
+/** Shared hold + issue 961 accessible confirm-step ceremony. One `sending` flag
  *  from `useInFlight` disarms both the hold and confirm paths together. */
 function HoldToSign({
   ready,
   sending,
+  draftKey,
   label,
   small,
   weight,
@@ -181,6 +193,7 @@ function HoldToSign({
 }: {
   ready: boolean
   sending: boolean
+  draftKey?: string
   label: string
   small: string
   weight: string
@@ -193,26 +206,40 @@ function HoldToSign({
   const [confirming, setConfirming] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const held = useRef(false)
+  const pointerHold = useRef(false)
+  const readyRef = useRef(ready)
+  const sendingRef = useRef(sending)
+  const onCommitRef = useRef(onCommit)
+  readyRef.current = ready
+  sendingRef.current = sending
+  onCommitRef.current = onCommit
   const control = useRef<HTMLButtonElement | null>(null)
   const stepRef = useRef<HTMLDivElement | null>(null)
 
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
+    pointerHold.current = false
     setHolding(false)
   }, [])
 
   useEffect(() => stop, [stop])
+  useEffect(() => { if (!ready || sending) stop() }, [ready, sending, stop])
+  useEffect(() => { stop() }, [draftKey, stop])
   useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
 
   const commit = () => {
+    const wasPointer = pointerHold.current
     stop()
-    held.current = true
-    void onCommit()
+    if (!readyRef.current || sendingRef.current) return
+    if (wasPointer) held.current = true
+    void onCommitRef.current()
   }
 
-  function start() {
-    if (!ready || sending || timer.current !== null) return
+  function start(fromPointer: boolean) {
+    if (!readyRef.current || sendingRef.current || timer.current !== null) return
+    held.current = false
+    pointerHold.current = fromPointer
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
   }
@@ -228,9 +255,9 @@ function HoldToSign({
   }
 
   async function confirm() {
-    if (!ready || sending) return
+    if (!readyRef.current || sendingRef.current) return
     try {
-      await onCommit()
+      await onCommitRef.current()
     } finally {
       close(true)
     }
@@ -247,7 +274,7 @@ function HoldToSign({
         disabled={!ready}
         aria-labelledby={`${named.name} ${named.act}`}
         aria-describedby={`${named.description} ${weightId}`}
-        onPointerDown={start}
+        onPointerDown={() => start(true)}
         onPointerUp={stop}
         onPointerLeave={stop}
         onPointerCancel={stop}
@@ -260,7 +287,7 @@ function HoldToSign({
             ev.preventDefault()
             if (!ev.repeat) openStep()
           }
-          if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start() }
+          if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start(false) }
         }}
         onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
         onBlur={stop}
@@ -428,6 +455,7 @@ function AnswerAct({
       <HoldToSign
         ready={ready}
         sending={sending}
+        draftKey={`${outcome}\u0000${policy}\u0000${cards}\u0000${reason}`}
         label="Hold to record this answer"
         small={`answered by ${by(seat)} · reason required · sealed`}
         weight={WEIGHT.answer}
@@ -491,6 +519,7 @@ function TakeOverAct({
       <HoldToSign
         ready={ready}
         sending={sending}
+        draftKey={reason}
         label="Hold to take over this appeal"
         small={`taken over by ${by(seat)} · reason required · sealed`}
         weight={WEIGHT.takeOver}
@@ -524,8 +553,8 @@ function AppealRow({
   const when = a.concerns.uncovered_claim?.when
   const elapsed = age(a.opened_at, now)
 
-  const mayAnswer = a.this_seat ? a.this_seat.may_answer : a.held_by === seat.handle
-  const mayTakeOver = a.this_seat ? a.this_seat.may_take_over : a.held_by !== seat.handle
+  const mayAnswer = a.this_seat ? a.this_seat.may_answer : false
+  const mayTakeOver = a.this_seat ? a.this_seat.may_take_over : false
   const seatMessage = a.this_seat?.message ?? null
 
   const kicker = loud
@@ -584,19 +613,33 @@ export function Appeals({
   const [said, setSaid] = useState('')
   const status = useRef<HTMLParagraphElement | null>(null)
   const landAfterSuccess = useRef(false)
+  const reqSeq = useRef(0)
+  const unmounted = useRef(false)
   const read = useConsoleRead()
 
+  useEffect(() => {
+    unmounted.current = false
+    return () => {
+      unmounted.current = true
+      reqSeq.current += 1
+    }
+  }, [])
+
   const load = useCallback(() => {
-    let live = true
+    const seq = ++reqSeq.current
     read('/api/console/appeals')
       .then(async (r) => {
         if (!r.ok) throw new Error(String(r.status))
         const body: unknown = await r.json()
         if (!valid(body)) throw new Error('incomplete')
-        if (live) setListing(body)
+        if (!unmounted.current && seq === reqSeq.current) setListing(body)
       })
-      .catch(() => { if (live) setListing('failed') })
-    return () => { live = false }
+      .catch(() => {
+        if (!unmounted.current && seq === reqSeq.current) setListing('failed')
+      })
+    return () => {
+      if (reqSeq.current === seq) reqSeq.current += 1
+    }
   }, [read])
 
   useEffect(() => (seat ? load() : undefined), [seat, load])
