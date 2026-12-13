@@ -35,6 +35,7 @@ import os
 import pathlib
 import sys
 import unittest
+import uuid
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -49,13 +50,15 @@ from packages.spine.pii import non_fictional_pii  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
-T1 = db_util.TENANT
-# T2 intentionally carries hex letters (`247a`) so T2.upper() != T2 tests real
-# uppercase UUID lock-key canonicalization against PostgreSQL's `hashtext()`.
-T2 = "00000000-0000-4000-8000-00000000247a"
 PROBE = "appeal_2475_app_probe"
 PROBE_PASSWORD = "appeal-2475-probe"
 TEST_SECRET = "test-session-secret-appeal-2475-pg"
+
+
+def _fresh_synthetic_tenant_id(suffix_hex: str) -> str:
+    """Mint a unique UUID guaranteed to carry a hex letter (`suffix_hex`) so
+    `tid.upper() != tid` always exercises PostgreSQL's `hashtext()` case check."""
+    return f"00000000-0000-4000-8000-{uuid.uuid4().hex[:11]}{suffix_hex}"
 
 
 class AppealOverflowThrottleLogPgTest(unittest.TestCase):
@@ -73,13 +76,6 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
                 "NOCREATEROLE NOREPLICATION"
             )
             cur.execute("GRANT spine_app TO " + PROBE)
-            cur.execute(
-                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
-                "synthetic) VALUES (%s, 'appeal-2475-neighbour', "
-                "'Appeal 2475 Neighbour College (synthetic)', true) "
-                "ON CONFLICT (tenant_id) DO NOTHING",
-                (T2,),
-            )
         cls.addClassCleanup(cls._drop_probe)
         cls.app_dsn = make_conninfo(
             db_util.DSN,
@@ -87,9 +83,9 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
             password=PROBE_PASSWORD,
             options="-c role=spine_app",
         )
-        cls.app = cls._app_conn(T1)
+        cls.app = cls._app_conn(db_util.TENANT)
         cls.addClassCleanup(cls.app.close)
-        cls.app_t2 = cls._app_conn(T2)
+        cls.app_t2 = cls._app_conn(db_util.TENANT)
         cls.addClassCleanup(cls.app_t2.close)
 
     @classmethod
@@ -107,47 +103,36 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
         )
         return conn
 
-    def setUp(self):
-        self.enterContext(mock.patch.dict(os.environ, {"SPINE_SESSION_SECRET": TEST_SECRET}))
+    def _provision_tenant(self, suffix_hex: str) -> str:
+        tid = _fresh_synthetic_tenant_id(suffix_hex)
+        tag = tid[-12:]
         with self.owner.cursor() as cur:
-            cur.execute("DELETE FROM intake_meta.content_keys")
-            cur.execute("DELETE FROM spine.intake_overflow")
-            cur.execute("DELETE FROM spine.staging_quarantine")
-            cur.execute("DELETE FROM spine.appeal_clocks")
-            cur.execute("DELETE FROM spine.appeals")
-            cur.execute("DELETE FROM spine.reports")
-            cur.execute("DELETE FROM spine.dek_registry")
-            tenants = cur.execute(
-                "SELECT DISTINCT tenant_id FROM spine.cards"
-            ).fetchall()
-            for (tenant,) in tenants:
-                cur.execute(
-                    "SELECT set_config('app.tenant_id', %s, false)",
-                    (str(tenant),),
-                )
-                cur.execute(
-                    "DELETE FROM spine.cards WHERE tenant_id = %s", (tenant,)
-                )
             cur.execute(
-                "SELECT set_config('app.tenant_id', %s, false)", (T1,)
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s, %s, %s, true)",
+                (tid, f"appeal-2475-{tag}", f"Appeal 2475 College {tag} (synthetic)"),
             )
-        self.app.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
-        self.app_t2.execute("SELECT set_config('app.tenant_id', %s, false)", (T2,))
-        self._seen_oids = {
-            row["overflow_id"]
-            for row in damper.read_throttle_log(self.app, tenant_id=T1, limit=500)
-        }
+        return tid
 
-    def _new_throttle_logs(self, conn=None, tenant_id: str = T1) -> list[dict]:
-        rows = damper.read_throttle_log(
-            conn or self.app, tenant_id=tenant_id, limit=500
+    def setUp(self):
+        """Isolate every test on its own fresh synthetic campus pair so no
+        permanent/immutable table (`spine.appeals`, `spine.appeal_clocks` #634,
+        `spine.events`) ever needs a DELETE between tests."""
+        self.enterContext(mock.patch.dict(os.environ, {"SPINE_SESSION_SECRET": TEST_SECRET}))
+        self.tenant_id = self._provision_tenant("a")
+        self.other_tenant_id = self._provision_tenant("b")
+        self.app.execute("SELECT set_config('app.tenant_id', %s, false)", (self.tenant_id,))
+        self.app_t2.execute("SELECT set_config('app.tenant_id', %s, false)", (self.other_tenant_id,))
+
+    def _throttle_logs(self, conn=None, tenant_id: str | None = None) -> list[dict]:
+        return damper.read_throttle_log(
+            conn or self.app, tenant_id=tenant_id or self.tenant_id, limit=500
         )
-        return [r for r in rows if r["overflow_id"] not in self._seen_oids]
 
     def _seed_web_report(self, text: str = "Loop Hall corridor lamp is out.") -> dict:
         out = damper.submit_report(
             self.app,
-            tenant_id=T1,
+            tenant_id=self.tenant_id,
             source_channel="member_web",
             reporter_ref="seed-reporter@example.edu",
             verification_tier="unverified",
@@ -166,8 +151,8 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
         self.assertEqual(who, ("spine_app", False, False))
 
         seeded = self._seed_web_report()
-        signed_receipt = receipt_door.token(T1, seeded["report_id"])
-        self.assertEqual(self._new_throttle_logs(), [])
+        signed_receipt = receipt_door.token(self.tenant_id, seeded["report_id"])
+        self.assertEqual(self._throttle_logs(), [])
 
         calm_by = "clara.appeal@example.edu"
         calm_words = "The south study room in Loop Hall was closed and there is no notice on the door."
@@ -182,19 +167,19 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
             # Calm anchored appeal is NOT cap-gated -> 0 throttle logs.
             calm_anchored = appeal.submit_appeal(
                 self.app,
-                tenant_id=T1,
+                tenant_id=self.tenant_id,
                 by=None,
                 words="The corridor lamp was still broken after it was closed.",
                 receipt=signed_receipt,
                 provenance={"source": "member_web", "chain": "direct"},
             )
             self.assertEqual(calm_anchored["disposition"], "appealed")
-            self.assertEqual(self._new_throttle_logs(), [])
+            self.assertEqual(self._throttle_logs(), [])
 
             # Three queued appeals across all three priority lanes.
             q_normal = appeal.submit_appeal(
                 self.app,
-                tenant_id=T1,
+                tenant_id=self.tenant_id,
                 by=calm_by,
                 words=calm_words,
                 where="Loop Hall south study room",
@@ -203,7 +188,7 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
             )
             q_lep = appeal.submit_appeal(
                 self.app,
-                tenant_id=T1,
+                tenant_id=self.tenant_id,
                 by=lep_by,
                 words=lep_words,
                 where="Laboratorio Sur",
@@ -212,7 +197,7 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
             )
             q_alarm = appeal.submit_appeal(
                 self.app,
-                tenant_id=T1,
+                tenant_id=self.tenant_id,
                 by=None,
                 words=alarm_words,
                 receipt=signed_receipt,
@@ -224,10 +209,10 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
             self.assertIn("overflow_id", res)
 
         # Fold as spine_app -> 0127 card_scope CHECK must pass with 0 quarantined.
-        folded = fold_staging(self.app, tenant_id=T1)
+        folded = fold_staging(self.app, tenant_id=self.tenant_id)
         self.assertEqual(folded["quarantined"], 0, f"throttle events quarantined: {folded}")
 
-        logs = self._new_throttle_logs()
+        logs = self._throttle_logs()
         by_oid = {r["overflow_id"]: r for r in logs}
         self.assertEqual(
             set(by_oid),
@@ -258,7 +243,7 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
 
         # Drain as spine_app -> all 3 open into appeals and overflow rows scrub cleanly.
         drained = damper.drain_overflow(
-            self.app, tenant_id=T1, source_channel="member_web", limit=10
+            self.app, tenant_id=self.tenant_id, source_channel="member_web", limit=10
         )
         self.assertEqual(len(drained), 3)
         self.assertEqual(drained[0]["priority"], "tripwire_lexicon")
@@ -267,45 +252,46 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
             "SELECT count(*) FROM spine.intake_overflow "
             "WHERE tenant_id = %s AND drained_at IS NOT NULL "
             "AND payload <> jsonb_build_object('source_channel', source_channel)",
-            (T1,),
+            (self.tenant_id,),
         ).fetchone()[0]
         self.assertEqual(bad_scrub, 0)
 
         # Ruling 172 maintenance purge removes finished overflow rows.
         self.owner.execute(
             "DELETE FROM spine.intake_overflow WHERE tenant_id = %s AND drained_at IS NOT NULL",
-            (T1,),
+            (self.tenant_id,),
         )
         remaining = self.owner.execute(
             "SELECT count(*) FROM spine.intake_overflow WHERE tenant_id = %s",
-            (T1,),
+            (self.tenant_id,),
         ).fetchone()[0]
         self.assertEqual(remaining, 0)
 
         # Durable throttle logs survive drain, scrub, and purge.
-        survived = {r["overflow_id"]: r for r in self._new_throttle_logs()}
+        survived = {r["overflow_id"]: r for r in self._throttle_logs()}
         self.assertEqual(set(survived), set(by_oid))
 
     def test_uppercase_and_braced_tenant_uuid_shares_real_pg_advisory_lock_with_submit_report(self):
         """Hold the exact PostgreSQL advisory lock `damper.submit_report()`
         takes (`hashtext(f"{lowercase_uuid}:member_web")`) on `holder`, and
-        prove `appeal.submit_appeal()` called with uppercase (`T2.upper() != T2`)
-        and braced (`f"{{{T2}}}"`) UUIDs blocks on that exact same lock
+        prove `appeal.submit_appeal()` called with uppercase (`tid.upper() != tid`)
+        and braced (`f"{{{tid}}}"`) UUIDs blocks on that exact same lock
         (raising `LockNotAvailable`)."""
-        self.assertNotEqual(T2.upper(), T2, "T2 must contain hex letters a-f")
-        holder = self._app_conn(T2)
-        contender = self._app_conn(T2)
+        tid = self.other_tenant_id
+        self.assertNotEqual(tid.upper(), tid, "tid must contain hex letters a-f")
+        holder = self._app_conn(tid)
+        contender = self._app_conn(tid)
         self.addCleanup(holder.close)
         self.addCleanup(contender.close)
 
         with holder.transaction():
             holder.execute(
                 "SELECT pg_advisory_xact_lock(hashtext(%s))",
-                (f"{T2}:member_web",),
+                (f"{tid}:member_web",),
             )
             contender.execute("SET lock_timeout = '150ms'")
             try:
-                for spelling in (T2.upper(), f"{{{T2}}}", f"urn:uuid:{T2}"):
+                for spelling in (tid.upper(), f"{{{tid}}}", f"urn:uuid:{tid}"):
                     with self.subTest(spelling=spelling):
                         with self.assertRaises(psycopg.errors.LockNotAvailable):
                             appeal.submit_appeal(
@@ -320,11 +306,11 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
             finally:
                 contender.execute("SET lock_timeout = '0'")
 
-        # Once released, uppercase tenant_id queues and logs under canonical lowercase T2.
+        # Once released, uppercase tenant_id queues and logs under canonical lowercase tid.
         with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 0}):
             out = appeal.submit_appeal(
                 contender,
-                tenant_id=T2.upper(),
+                tenant_id=tid.upper(),
                 by="after-release@example.edu",
                 words="Appeal after advisory lock released.",
                 where="East Annex",
@@ -334,7 +320,7 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
         self.assertEqual(out["disposition"], "queued")
         logs = {
             r["overflow_id"]
-            for r in damper.read_throttle_log(self.app_t2, tenant_id=T2, limit=500)
+            for r in damper.read_throttle_log(self.app_t2, tenant_id=tid, limit=500)
         }
         self.assertIn(out["overflow_id"], logs)
 
@@ -342,7 +328,7 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
         with mock.patch.dict(damper.ADMISSION, {"unverified_per_window": 0}):
             out = appeal.submit_appeal(
                 self.app,
-                tenant_id=T1,
+                tenant_id=self.tenant_id,
                 by="tenant-one@example.edu",
                 words="Queued appeal on campus one.",
                 where="Hall One",
@@ -350,17 +336,19 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
                 provenance={"source": "member_web", "chain": "direct"},
             )
         self.assertEqual(out["disposition"], "queued")
-        fold_staging(self.app, tenant_id=T1)
+        fold_staging(self.app, tenant_id=self.tenant_id)
 
-        # T2 under spine_app + FORCE RLS sees 0 throttle logs from T1.
-        t2_logs = damper.read_throttle_log(self.app_t2, tenant_id=T2, limit=100)
+        # Other tenant under spine_app + FORCE RLS sees 0 throttle logs from tenant_id.
+        t2_logs = damper.read_throttle_log(
+            self.app_t2, tenant_id=self.other_tenant_id, limit=100
+        )
         self.assertNotIn(out["overflow_id"], {r["overflow_id"] for r in t2_logs})
 
         # Mismatched tenant_id vs session GUC fails closed.
         with self.assertRaises(ValueError):
             appeal.submit_appeal(
                 self.app_t2,
-                tenant_id=T1,
+                tenant_id=self.tenant_id,
                 by="cross@example.edu",
                 words="Cross-tenant appeal attempt.",
                 provenance={"source": "member_web", "chain": "direct"},
@@ -372,7 +360,7 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
             with self.assertRaises(ValueError) as err:
                 appeal.submit_appeal(
                     self.app_t2,
-                    tenant_id=T2,
+                    tenant_id=self.other_tenant_id,
                     by="unset@example.edu",
                     words="Unset GUC appeal attempt.",
                     provenance={"source": "member_web", "chain": "direct"},
@@ -380,7 +368,8 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
             self.assertIn("app.tenant_id", str(err.exception))
         finally:
             self.app_t2.execute(
-                "SELECT set_config('app.tenant_id', %s, false)", (T2,)
+                "SELECT set_config('app.tenant_id', %s, false)",
+                (self.other_tenant_id,),
             )
 
     def test_pre_queue_validation_rejects_blank_by_and_nul_without_poisoning_overflow(self):
@@ -395,16 +384,16 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         appeal.submit_appeal(
                             self.app,
-                            tenant_id=T1,
+                            tenant_id=self.tenant_id,
                             provenance={"source": "member_web", "chain": "direct"},
                             **bad_kwargs,
                         )
         queued = self.owner.execute(
             "SELECT count(*) FROM spine.intake_overflow WHERE tenant_id = %s",
-            (T1,),
+            (self.tenant_id,),
         ).fetchone()[0]
         self.assertEqual(queued, 0)
-        self.assertEqual(self._new_throttle_logs(), [])
+        self.assertEqual(self._throttle_logs(), [])
 
 
 if __name__ == "__main__":
