@@ -1016,7 +1016,7 @@ def assert_zero_pii_scorecard(
         if isinstance(node, Mapping):
             for key, val in node.items():
                 key_s = str(key)
-                if key_s.casefold() in _BANNED_SCORECARD_KEYS:
+                if _normalize_for_pii(key_s).strip().casefold() in _BANNED_SCORECARD_KEYS:
                     raise ValueError(
                         f"banned prose key {key_s!r} refused in scorecard at {path}"
                     )
@@ -1550,13 +1550,9 @@ def evaluate_cases(
         if isinstance(case.get("report"), str) and case["report"]:
             forbidden_prose.append(case["report"])
 
-        case_leaves = (
-            dict(case["taxonomy_leaves"])
-            if isinstance(case.get("taxonomy_leaves"), Mapping)
-            else leaves
-        )
-        # Never auto-whitelist entity IDs or graph_release_ref from case expect_model:
-        # the ratified campus entity list and graph release in force are authoritative.
+        # Never auto-whitelist taxonomy leaves, entity IDs, or graph_release_ref from
+        # untrusted case payloads: the ratified release & campus allowlist are authoritative.
+        case_leaves = leaves
         case_entities = entities
         case_graph_release = graph_release
 
@@ -1834,20 +1830,31 @@ def _load_cases_from_json(path: Path) -> list[dict[str, Any]]:
     return items
 
 
+_OS_ROOT_SYMLINK_DIRS: frozenset[str] = frozenset({"/", "/var", "/tmp", "/etc"})
+
+
 def _write_scorecard_atomically(out_path: Path, rendered: str) -> None:
     if out_path.is_symlink():
         raise ValueError(f"refusing symlink output path: {out_path.name}")
     if out_path.exists() and out_path.is_dir():
         raise ValueError(f"output path is a directory: {out_path.name}")
     parent = out_path.parent
+    for ancestor in (parent, *parent.parents):
+        if str(ancestor) in _OS_ROOT_SYMLINK_DIRS:
+            continue
+        if ancestor.is_symlink():
+            raise ValueError(f"refusing symlinked output parent directory: {ancestor.name}")
     if not parent.is_dir():
         raise ValueError(f"output parent directory does not exist: {parent.name}")
+    resolved_parent = parent.resolve()
+    if not (resolved_parent / out_path.name).is_relative_to(resolved_parent):
+        raise ValueError(f"output path escapes resolved parent directory: {out_path.name}")
     tmp_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
             mode="w",
             encoding="utf-8",
-            dir=parent,
+            dir=resolved_parent,
             prefix=".f4_eval_",
             suffix=".tmp",
             delete=False,
@@ -1855,7 +1862,9 @@ def _write_scorecard_atomically(out_path: Path, rendered: str) -> None:
             tmp_path = Path(fh.name)
             fh.write(rendered + "\n")
             fh.flush()
-        os.replace(tmp_path, out_path)
+        if out_path.is_symlink():
+            raise ValueError(f"refusing symlink output path: {out_path.name}")
+        os.replace(tmp_path, resolved_parent / out_path.name)
     except BaseException:
         if tmp_path is not None:
             try:

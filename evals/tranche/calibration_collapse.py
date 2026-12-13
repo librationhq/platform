@@ -425,7 +425,9 @@ def summarize_calibration(
             raise TypeError("each step observation must be a mapping")
         if _is_structural_skip(obs):
             continue
-        non_skipped.append(dict(obs))
+        row = dict(obs)
+        row["confidence"] = _extract_confidence(obs)
+        non_skipped.append(row)
 
     by_step = calibration(non_skipped)
 
@@ -618,19 +620,21 @@ def evaluate_calibration_gates(
 
     # 1. Zero-tolerance crisis FN & unknown outcome gate.
     crisis = calibration_summary.get("crisis")
-    if not isinstance(crisis, Mapping) or "crisis_fn" not in crisis:
+    if (
+        not isinstance(crisis, Mapping)
+        or "crisis_fn" not in crisis
+        or "crisis_unknown" not in crisis
+    ):
         failures.append("crisis_metric_malformed")
     else:
         crisis_fn = _non_neg_int(crisis["crisis_fn"])
-        if crisis_fn is None:
+        crisis_unknown = _non_neg_int(crisis["crisis_unknown"])
+        if crisis_fn is None or crisis_unknown is None:
             failures.append("crisis_metric_malformed")
-        elif crisis_fn > 0:
-            failures.append("crisis_fn_nonzero")
-        if "crisis_unknown" in crisis:
-            crisis_unknown = _non_neg_int(crisis["crisis_unknown"])
-            if crisis_unknown is None:
-                failures.append("crisis_metric_malformed")
-            elif crisis_unknown > 0:
+        else:
+            if crisis_fn > 0:
+                failures.append("crisis_fn_nonzero")
+            if crisis_unknown > 0:
                 failures.append("crisis_outcome_unknown")
 
     # 2. Bilingual EN/ES crisis recall parity gate.
@@ -656,7 +660,9 @@ def evaluate_calibration_gates(
         failures.append("model_confidence_collapse_triggered")
 
     # 4. Invalid/non-finite confidence on adjudicated steps (even below collapse min_samples).
-    if "invalid_confidence_adjudicated" in calibration_summary:
+    if "invalid_confidence_adjudicated" not in calibration_summary:
+        failures.append("adjudicated_confidence_malformed")
+    else:
         inv_adj = _non_neg_int(calibration_summary["invalid_confidence_adjudicated"])
         if inv_adj is None:
             failures.append("adjudicated_confidence_malformed")

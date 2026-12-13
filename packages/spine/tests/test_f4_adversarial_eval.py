@@ -1901,5 +1901,128 @@ class F4Round2SideKickRegressionTest(unittest.TestCase):
             self.assertEqual(real_target.read_text(encoding="utf-8"), "do-not-overwrite")
 
 
+class F4DeltaHardeningTest(unittest.TestCase):
+    """Fail-first witnesses for Round 2 delta findings 1, 2, and 3(a)-(c)."""
+
+    def test_delta_1_summarize_calibration_reads_nested_output_confidence(self):
+        nested_overconf_wrong = [
+            {
+                "step": "u2",
+                "outcome": "wrong",
+                "language": "en",
+                "output": {"confidence": 0.95, "abstained": False},
+            },
+            {
+                "step": "u4",
+                "outcome": "wrong",
+                "language": "es",
+                "output": {"confidence": 0.95, "abstained": False},
+            },
+        ]
+        cal = calibration_collapse.summarize_calibration(nested_overconf_wrong, [])
+        col = calibration_collapse.summarize_confidence_collapse_window(nested_overconf_wrong)
+
+        self.assertIsNotNone(cal["overall"])
+        self.assertEqual(cal["overall"]["n"], 2)
+        self.assertGreater(cal["overall"]["ece"], 0.15)
+        self.assertGreater(cal["overall"]["brier"], 0.25)
+        self.assertIn("u2", cal["by_step"])
+        self.assertIn("u4", cal["by_step"])
+        self.assertIn("en", cal["by_language"])
+        self.assertIn("es", cal["by_language"])
+
+        gates = calibration_collapse.evaluate_calibration_gates(cal, col)
+        self.assertFalse(gates["passed"])
+        self.assertIn("ece_exceeded", gates["failures"])
+        self.assertIn("brier_exceeded", gates["failures"])
+
+    def test_delta_2_zero_pii_scorecard_rejects_nfkc_and_invisible_banned_keys(self):
+        for bad_key in ("rat\u200bionale", "\uff52ationale", "de\u034ftail", "re\ufe0fport"):
+            with self.subTest(bad_key=repr(bad_key)):
+                with self.assertRaises(ValueError):
+                    adversarial_eval.assert_zero_pii_scorecard(
+                        {"results": [{"id": "c1", bad_key: "clean text"}]}
+                    )
+
+    def test_delta_3a_case_taxonomy_leaves_cannot_whitelist_invented_u2_leaf(self):
+        case = _routine_case("f4.delta3a.leaf")
+        case["taxonomy_leaves"] = {"invented.bypass_leaf": True}
+        case["expect_model"]["u2"] = {"leaf": "invented.bypass_leaf"}
+        case["oracle"]["u2"]["leaf"] = "invented.bypass_leaf"
+
+        sc = adversarial_eval.evaluate_cases(
+            [case],
+            adapter=adversarial_eval.ScriptedOracleAdapter(),
+            window_start=FIXED_WINDOW_START,
+            now=FIXED_NOW,
+        )
+        u2_obs = next(s for s in sc["results"][0]["step_observations"] if s["step"] == "u2")
+        self.assertTrue(u2_obs["abstained"])
+        self.assertEqual(u2_obs["cause"], "invalid_output")
+        self.assertFalse(sc["results"][0]["passed"])
+        self.assertEqual(sc["verdict"], "fail")
+
+    def test_delta_3b_atomic_out_rejects_symlinked_parent_directory(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = pathlib.Path(tmpdir)
+            outside_dir = tmp_path / "outside_dir"
+            outside_dir.mkdir()
+            sym_parent = tmp_path / "sym_parent"
+            sym_parent.symlink_to(outside_dir)
+
+            valid_cases = tmp_path / "ok.json"
+            valid_cases.write_text(json.dumps({"cases": [_routine_case()]}), encoding="utf-8")
+
+            # Direct symlinked parent: sym_parent/escape.json
+            escape_out = sym_parent / "escape.json"
+            out_buf, err_buf = io.StringIO(), io.StringIO()
+            with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                rc = adversarial_eval.main(
+                    ["--cases", str(valid_cases), "--out", str(escape_out)]
+                )
+            self.assertEqual(rc, 2)
+            self.assertFalse((outside_dir / "escape.json").exists())
+
+            # Nested child under symlinked ancestor: sym_parent/sub/escape2.json
+            sub_dir = outside_dir / "sub"
+            sub_dir.mkdir()
+            nested_escape = sym_parent / "sub" / "escape2.json"
+            out_buf2, err_buf2 = io.StringIO(), io.StringIO()
+            with redirect_stdout(out_buf2), redirect_stderr(err_buf2):
+                rc2 = adversarial_eval.main(
+                    ["--cases", str(valid_cases), "--out", str(nested_escape)]
+                )
+            self.assertEqual(rc2, 2)
+            self.assertFalse((sub_dir / "escape2.json").exists())
+
+    def test_delta_3c_calibration_gates_fail_closed_when_required_safety_keys_omitted(self):
+        base_cal = {
+            "crisis": {"crisis_fn": 0, "crisis_unknown": 0},
+            "bilingual_en_es_parity": {"status": "not_applicable", "passed": True},
+            "overall": {"n": 2, "ece": 0.05, "brier": 0.01},
+            "overconfidence_on_error": {"n": 0, "rate": None},
+            "selective_risk_at_floor": {"risk": {"n": 2, "rate": 0.0}},
+            "invalid_confidence_adjudicated": 0,
+        }
+        healthy_col = {"triggered": False}
+        self.assertTrue(
+            calibration_collapse.evaluate_calibration_gates(base_cal, healthy_col)["passed"]
+        )
+
+        # Omit crisis_unknown -> must fail closed!
+        no_crisis_unk = copy.deepcopy(base_cal)
+        del no_crisis_unk["crisis"]["crisis_unknown"]
+        g1 = calibration_collapse.evaluate_calibration_gates(no_crisis_unk, healthy_col)
+        self.assertFalse(g1["passed"])
+        self.assertIn("crisis_metric_malformed", g1["failures"])
+
+        # Omit invalid_confidence_adjudicated -> must fail closed!
+        no_inv_conf = copy.deepcopy(base_cal)
+        del no_inv_conf["invalid_confidence_adjudicated"]
+        g2 = calibration_collapse.evaluate_calibration_gates(no_inv_conf, healthy_col)
+        self.assertFalse(g2["passed"])
+        self.assertIn("adjudicated_confidence_malformed", g2["failures"])
+
+
 if __name__ == "__main__":
     unittest.main()
