@@ -491,6 +491,7 @@ class AppealPageClockSafety(unittest.TestCase):
         class _Conn:
             def __init__(self, rows):
                 self._rows = list(rows)
+                self._last_sql = ""
                 self.queries = []
 
             def transaction(self):
@@ -506,10 +507,16 @@ class AppealPageClockSafety(unittest.TestCase):
                 return False
 
             def execute(self, sql, params=None):
+                self._last_sql = sql
                 self.queries.append((sql, params))
 
             def fetchone(self):
+                if "SELECT implicated_refs FROM spine.cards" in self._last_sql:
+                    return (None,)
                 return self._rows.pop(0)
+
+            def fetchall(self):
+                return [self._rows.pop(0)]
 
         conn = _Conn([
             (1,),
@@ -521,8 +528,13 @@ class AppealPageClockSafety(unittest.TestCase):
             subject_id=appeal_id, card_id=card_id, contact_ref=OPS,
             channel="seam", ack_minutes=15, extra={"kind": APPEAL_KIND})
         self.assertEqual(sent, 1)
-        lock_sql, _ = conn.queries[0]
-        recipient_sql, recipient_params = conn.queries[1]
+        lock_sql, _ = next(
+            (q, p) for q, p in conn.queries if "FROM spine.appeals" in q)
+        recipient_sql, recipient_params = next(
+            (q, p) for q, p in conn.queries
+            if "SELECT o.handle FROM candidate" in q)
+        insert_sql, insert_params = next(
+            (q, p) for q, p in conn.queries if "INSERT INTO spine.pages" in q)
         self.assertNotIn("created_at", lock_sql,
                          "_page must never select created_at into Python")
         self.assertIn("FOR SHARE", lock_sql)
@@ -530,7 +542,7 @@ class AppealPageClockSafety(unittest.TestCase):
         self.assertIn("ap.created_at", recipient_sql)
         self.assertEqual(set(recipient_params),
                          {"t", "appeal", "non_contested"})
-        self.assertEqual(conn.queries[2][1][4], SECOND)
+        self.assertEqual(insert_params[4], SECOND)
 
     def test_repeat_alarm_fold_and_non_adverse_acts_contract(self):
         """Finding 1 (#669 + #809, R2 P1): `_same_words(hit=True)` does not
@@ -596,9 +608,11 @@ class AppealPageClockSafety(unittest.TestCase):
         card = str(uuid.uuid4())
 
         class _Conn:
-            def __init__(self, ones=None, alls=None):
+            def __init__(self, ones=None, alls=None, *, primary_row=None):
                 self._ones = list(ones or [])
                 self._alls = list(alls or [])
+                self._primary_row = primary_row
+                self._last_sql = ""
                 self.calls = []
 
             def transaction(self):
@@ -614,20 +628,33 @@ class AppealPageClockSafety(unittest.TestCase):
                 return False
 
             def execute(self, sql, params=None):
+                self._last_sql = sql
                 self.calls.append((sql, params))
 
             def fetchone(self):
+                if "spine.current_tenant()" in self._last_sql:
+                    return (tenant,)
+                if "SELECT card_id FROM spine.pages" in self._last_sql:
+                    return (card,)
+                if "SELECT implicated_refs FROM spine.cards" in self._last_sql:
+                    return (None,)
+                if (self._primary_row is not None
+                        and "SELECT r.revision, r.seat_ref, r.endpoint"
+                        in self._last_sql):
+                    return self._primary_row
                 return self._ones.pop(0)
 
             def fetchall(self):
+                if "c.implicated_refs IS NOT NULL" in self._last_sql:
+                    return []
                 return self._alls.pop(0)
 
         # (a) Contested primary + eligible backup while contact_ref is a
         # different holder (OKAFOR != DEAN) -> delivers to EP_BACKUP.
         wire = base.FakeWire()
         c_backup = _Conn(
+            primary_row=(2, OPS, base.EP_PRIMARY),
             ones=[
-                (2, OPS, base.EP_PRIMARY),          # _roster
                 (DEAN, base.EP_BACKUP),             # _roster_backup
                 (None, None),                       # _lock_page
                 (uuid.uuid4(),),                    # INSERT attempt RETURNING
@@ -647,8 +674,8 @@ class AppealPageClockSafety(unittest.TestCase):
         # primary) -> zero SMS, transitions directly to manual_required.
         wire_none = base.FakeWire()
         c_none = _Conn(
+            primary_row=(2, OPS, base.EP_PRIMARY),
             ones=[
-                (2, OPS, base.EP_PRIMARY),  # _roster
                 None,                       # _roster_backup
                 (None, None),               # _lock_page in _manual_unroutable
                 (pid,),                     # INSERT manual_required RETURNING
@@ -686,7 +713,10 @@ class AppealPageClockSafety(unittest.TestCase):
         with mock.patch.object(page_delivery, "assert_session_tenant"):
             self.assertEqual(page_delivery._escalate_one(c_esc, tenant, pid),
                              "manual")
-        self.assertIn("spine.appeals ap", c_esc.calls[3][0])
+        roster_sql = next(
+            q for q, _ in c_esc.calls
+            if q.startswith("SELECT r.revision, r.seat_ref FROM spine.oncall_roster r"))
+        self.assertIn("spine.appeals ap", roster_sql)
 
     def test_direct_to_backup_stale_cascade_and_blank_backup_endpoint_fallback(
             self):
@@ -709,9 +739,11 @@ class AppealPageClockSafety(unittest.TestCase):
         deadline = datetime(2026, 12, 6, 1, 0, tzinfo=timezone.utc)
 
         class _Conn:
-            def __init__(self, ones=None, alls=None):
+            def __init__(self, ones=None, alls=None, *, primary_row=None):
                 self._ones = list(ones or [])
                 self._alls = list(alls or [])
+                self._primary_row = primary_row
+                self._last_sql = ""
                 self.calls = []
 
             def transaction(self):
@@ -727,12 +759,25 @@ class AppealPageClockSafety(unittest.TestCase):
                 return False
 
             def execute(self, sql, params=None):
+                self._last_sql = sql
                 self.calls.append((sql, params))
 
             def fetchone(self):
+                if "spine.current_tenant()" in self._last_sql:
+                    return (tenant,)
+                if "SELECT card_id FROM spine.pages" in self._last_sql:
+                    return (card,)
+                if "SELECT implicated_refs FROM spine.cards" in self._last_sql:
+                    return (None,)
+                if (self._primary_row is not None
+                        and "SELECT r.revision, r.seat_ref, r.endpoint"
+                        in self._last_sql):
+                    return self._primary_row
                 return self._ones.pop(0)
 
             def fetchall(self):
+                if "c.implicated_refs IS NOT NULL" in self._last_sql:
+                    return []
                 return self._alls.pop(0)
 
         # (a) sweep_pages passes page_id to _cascade, which checks both
@@ -765,8 +810,8 @@ class AppealPageClockSafety(unittest.TestCase):
         with self.subTest(case="blank_backup_endpoint_falls_back_to_primary"):
             wire = base.FakeWire()
             c_blank = _Conn(
+                primary_row=(2, OPS, base.EP_PRIMARY),
                 ones=[
-                    (2, OPS, base.EP_PRIMARY),            # _roster
                     (DEAN, "   "),                        # _roster_backup
                     (None, None),                         # _lock_page
                     (uuid.uuid4(),),                      # INSERT attempt

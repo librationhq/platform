@@ -106,6 +106,124 @@ def _ack_minutes(cur) -> int:
     return row[0]["minutes"]
 
 
+#: Non-seat sentinel stored in `spine.pages.contact_ref` when every
+#: configured on-call seat is implicated on a card (W6-3). Contains a space
+#: so it can never match a valid `spine.operators.handle` (`^[!-~]{1,64}$`),
+#: names no implicated seat, and reveals nothing about implication. Paired
+#: in the same transaction with a `spine.page_deliveries` row in
+#: `phase = 'manual_required'` so non-implicated operators immediately see
+#: the obligation on `/api/console/pages/manual-required` and `/dispatch`
+#: while `page_delivery` dials no implicated phone.
+MANUAL_REQUIRED_CONTACT = "manual required"
+
+
+def _normalize_seat_ref(ref: object) -> str:
+    """Case-insensitive, whitespace-trimmed seat identifier for W6-3
+    implicated-seat matching.
+
+    Non-string values (including `None` and `bytes`) normalize to `""`.
+    `.strip()` is evaluated in a standalone assignment before any boolean
+    check so AST emptiness-gate guards stay satisfied."""
+    if not isinstance(ref, str):
+        return ""
+    cleaned = ref.strip().casefold()
+    return cleaned
+
+
+def seat_is_implicated(seat: object, implicated_refs) -> bool:
+    """True when `seat` matches any handle in `implicated_refs` (case-
+    insensitive, whitespace-trimmed). Handles a scalar `str` safely as a
+    single-element set, ignores `bytes` and non-`str` elements without
+    raising, and returns False when `seat` is blank or `implicated_refs`
+    is absent/empty."""
+    if not isinstance(seat, str) or not implicated_refs:
+        return False
+    if isinstance(implicated_refs, (bytes, bytearray)):
+        return False
+    target = _normalize_seat_ref(seat)
+    if not target:
+        return False
+    if isinstance(implicated_refs, str):
+        candidates = (implicated_refs,)
+    else:
+        candidates = implicated_refs
+    for ref in candidates:
+        if not isinstance(ref, str):
+            continue
+        candidate = _normalize_seat_ref(ref)
+        if candidate and candidate == target:
+            return True
+    return False
+
+
+def card_implicated_refs(cur, *, tenant_id: str, card_id,
+                         lock_share: bool = False) -> tuple[str, ...] | None:
+    """Read `spine.cards.implicated_refs` for `(tenant_id, card_id)`.
+    When `lock_share=True`, takes `FOR SHARE` on the card row (always call
+    BEFORE locking `spine.appeals` or `spine.pages` to keep the global lock
+    order `cards -> appeals -> pages`)."""
+    if card_id is None:
+        return None
+    suffix = " FOR SHARE" if lock_share else ""
+    cur.execute(
+        "SELECT implicated_refs FROM spine.cards "
+        "WHERE tenant_id = %s AND card_id = %s" + suffix,
+        (tenant_id, card_id))
+    row = cur.fetchone()
+    if row is None or not row[0]:
+        return None
+    refs = row[0]
+    if isinstance(refs, (bytes, bytearray)):
+        return None
+    if isinstance(refs, str):
+        return (refs,)
+    try:
+        return tuple(refs)
+    except TypeError:
+        return None
+
+
+def _select_non_implicated_contact(
+        contact_ref: str,
+        roster_seats: list[tuple[str, str]],
+        implicated_refs) -> str | None:
+    """Choose the first non-implicated on-call seat in priority order:
+    `contact_ref`, then current roster `primary`, then current roster `backup`.
+    Returns None when every configured seat is implicated on this card."""
+    if not implicated_refs:
+        return contact_ref
+    if not seat_is_implicated(contact_ref, implicated_refs):
+        return contact_ref
+    for _slot, seat_ref in roster_seats:
+        if not seat_is_implicated(seat_ref, implicated_refs):
+            return seat_ref
+    return None
+
+
+class PageImplicatedRefused(ValueError):
+    """The acting seat is named in the card's `implicated_refs` (W6-3)."""
+
+
+def page_implicated_for_seat(conn, *, tenant_id: str, page_id: str,
+                             seat: str) -> bool:
+    """True when `page_id` rides on a card whose `implicated_refs` names
+    `seat` (case-insensitive, whitespace-trimmed). Read-only; tenant-scoped."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT c.implicated_refs "
+            "FROM spine.pages p "
+            "JOIN spine.cards c ON c.tenant_id = p.tenant_id "
+            "  AND c.card_id = p.card_id "
+            "WHERE p.tenant_id = %s AND c.tenant_id = %s "
+            "  AND p.page_id = %s",
+            (tenant_id, tenant_id, page_id))
+        row = cur.fetchone()
+    if row is None or not row[0]:
+        return False
+    return seat_is_implicated(seat, row[0])
+
+
 def _appeal_seat_eligible_sql(seat_expr: str, appeal_id_expr: str) -> str:
     """SQL boolean predicate over `%(t)s` and `%(non_contested)s`: True iff
     `seat_expr` is an active, non-shield operator of this campus who is not
@@ -128,47 +246,68 @@ def _appeal_seat_eligible_sql(seat_expr: str, appeal_id_expr: str) -> str:
     )
 
 
-def _cascade(cur, tenant_id: str, *, subject_kind: str | None = None,
-             subject_id=None, page_id=None) -> str:
+def _cascade(cur, tenant_id: str, *, card_id=None,
+             subject_kind: str | None = None, subject_id=None,
+             page_id=None) -> str:
     """What the stale seal may truthfully say: `backup` when the campus's
-    newest on-call roster revision names an eligible backup seat, else
-    `none_configured`. For `APPEAL_KIND`, the backup seat must also be
-    active, non-shield, and non-contested on that appeal (issue #730,
-    evaluated strictly inside SQL), and the page must not already have
-    targeted the backup slot directly (via a backup delivery attempt or via
-    `pages.contact_ref` naming the current backup seat). A pure read on the
-    sweep's own cursor."""
+    newest on-call roster revision names an eligible backup seat that is NOT
+    implicated on `card_id` (W6-3), else `none_configured`. For `APPEAL_KIND`,
+    the backup seat must also be active, non-shield, and non-contested on that
+    appeal (issue #730, evaluated strictly inside SQL). Whenever `page_id` is
+    provided, a page that is already in `page_deliveries` (`backup` or
+    `manual_required`), already had a `backup` delivery attempt, already names
+    the current backup seat in `pages.contact_ref`, or names
+    `MANUAL_REQUIRED_CONTACT` seals `none_configured` rather than claiming a
+    further backup cascade. A pure read on the sweep's own cursor."""
+    already_past_primary_sql = ""
+    base_params: dict = {"t": tenant_id}
+    if page_id is not None:
+        base_params["page_id"] = page_id
+        base_params["manual_contact"] = MANUAL_REQUIRED_CONTACT
+        already_past_primary_sql = (
+            "  AND NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
+            "    WHERE d.tenant_id = %(t)s AND d.page_id = %(page_id)s "
+            "      AND d.phase IN ('backup', 'manual_required')) "
+            "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
+            "    WHERE a.tenant_id = %(t)s AND a.page_id = %(page_id)s "
+            "      AND a.slot = 'backup') "
+            "  AND NOT EXISTS (SELECT 1 FROM spine.pages p "
+            "    WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
+            "      AND (p.contact_ref = r.seat_ref "
+            "           OR p.contact_ref = %(manual_contact)s))"
+        )
     if subject_kind == APPEAL_KIND and subject_id is not None:
         from packages.spine.appeal import _NON_CONTESTED_ACTS
 
-        already_backup_sql = ""
-        params: dict = {"t": tenant_id, "appeal": str(subject_id),
+        params: dict = {**base_params, "appeal": str(subject_id),
                         "non_contested": _NON_CONTESTED_ACTS}
-        if page_id is not None:
-            params["page_id"] = page_id
-            already_backup_sql = (
-                "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
-                "    WHERE a.tenant_id = %(t)s AND a.page_id = %(page_id)s "
-                "      AND a.slot = 'backup') "
-                "  AND NOT EXISTS (SELECT 1 FROM spine.pages p "
-                "    WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
-                "      AND p.contact_ref = r.seat_ref)"
-            )
         cur.execute(
-            "SELECT 1 FROM spine.oncall_roster r WHERE r.tenant_id = %(t)s "
+            "SELECT r.seat_ref FROM spine.oncall_roster r "
+            "WHERE r.tenant_id = %(t)s "
             "  AND r.slot = 'backup' AND r.revision = (SELECT max(m.revision) "
             "    FROM spine.oncall_roster m WHERE m.tenant_id = %(t)s) "
             "  AND " + _appeal_seat_eligible_sql("r.seat_ref",
                                                  "%(appeal)s::uuid")
-            + already_backup_sql,
+            + already_past_primary_sql,
             params)
-        return "backup" if cur.fetchone() is not None else "none_configured"
-    cur.execute(
-        "SELECT 1 FROM spine.oncall_roster r WHERE r.tenant_id = %s "
-        "  AND r.slot = 'backup' AND r.revision = (SELECT max(m.revision) "
-        "    FROM spine.oncall_roster m WHERE m.tenant_id = %s)",
-        (tenant_id, tenant_id))
-    return "backup" if cur.fetchone() is not None else "none_configured"
+        row = cur.fetchone()
+    else:
+        cur.execute(
+            "SELECT r.seat_ref FROM spine.oncall_roster r "
+            "WHERE r.tenant_id = %(t)s "
+            "  AND r.slot = 'backup' AND r.revision = (SELECT max(m.revision) "
+            "    FROM spine.oncall_roster m WHERE m.tenant_id = %(t)s)"
+            + already_past_primary_sql,
+            base_params)
+        row = cur.fetchone()
+    if row is None:
+        return "none_configured"
+    if card_id is not None:
+        implicated = card_implicated_refs(
+            cur, tenant_id=tenant_id, card_id=card_id)
+        if seat_is_implicated(row[0], implicated):
+            return "none_configured"
+    return "backup"
 
 
 class PageLanePartial(Exception):
@@ -251,8 +390,10 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                         # §8.4's honesty: the seal names the backup only
                         # when the current roster names one (and for an
                         # appeal page, one that is eligible on that appeal),
-                        # and says `none_configured` otherwise.
+                        # and is not implicated on `card_id` (W6-3); says
+                        # `none_configured` otherwise.
                         "cascade": _cascade(cur, tenant_id,
+                                            card_id=card_id,
                                             subject_kind=subject_kind,
                                             subject_id=subject_id,
                                             page_id=page_id),
@@ -312,6 +453,7 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                 (tenant_id,))
             unreached = cur.fetchall()
         for task_id, card_id, notice_id in unreached:
+            manual_hits: list[bool] = []
             out["high_need_pages"] += _page(
                 conn, tenant_id=tenant_id,
                 subject_kind="restore_reach_high_need",
@@ -319,7 +461,11 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                 contact_ref=contact_ref, channel=channel,
                 ack_minutes=ack_minutes,
                 extra={"class": "high_need_unreached",
-                       "notice_id": str(notice_id)})
+                       "notice_id": str(notice_id)},
+                manual_required=manual_hits)
+            if manual_hits:
+                out["manual_required_pages"] = (
+                    out.get("manual_required_pages", 0) + 1)
 
 
     _guarded('high need', _high_need_arm)
@@ -416,11 +562,16 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                 (tenant_id,))
             breaches = cur.fetchall()
         for task_id, card_id, kind in breaches:
+            manual_hits: list[bool] = []
             out["pages_sent"] += _page(
                 conn, tenant_id=tenant_id, subject_kind="escalation_task",
                 subject_id=str(task_id), card_id=card_id,
                 contact_ref=contact_ref, channel=channel,
-                ack_minutes=ack_minutes, extra={"kind": kind})
+                ack_minutes=ack_minutes, extra={"kind": kind},
+                manual_required=manual_hits)
+            if manual_hits:
+                out["manual_required_pages"] = (
+                    out.get("manual_required_pages", 0) + 1)
 
     _guarded('escalation tasks', _task_arm)
 
@@ -447,11 +598,16 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                 (APPEAL_KIND, tenant_id))
             unanswered = cur.fetchall()
         for appeal_id, card_id in unanswered:
+            manual_hits: list[bool] = []
             out["pages_sent"] += _page(
                 conn, tenant_id=tenant_id, subject_kind=APPEAL_KIND,
                 subject_id=str(appeal_id), card_id=card_id,
                 contact_ref=contact_ref, channel=channel,
-                ack_minutes=ack_minutes, extra={"kind": APPEAL_KIND})
+                ack_minutes=ack_minutes, extra={"kind": APPEAL_KIND},
+                manual_required=manual_hits)
+            if manual_hits:
+                out["manual_required_pages"] = (
+                    out.get("manual_required_pages", 0) + 1)
 
     _guarded('appeals', _appeal_arm)
 
@@ -487,19 +643,22 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
 
 
 def _appeal_page_recipient(cur, *, tenant_id: str, appeal_id: str,
-                           fallback: str) -> str:
-    """THE SEAT TO PAGE FOR AN UNANSWERED APPEAL (issue #730).
+                           fallback: str,
+                           implicated_refs=None) -> str | None:
+    """THE SEAT TO PAGE FOR AN UNANSWERED APPEAL (issue #730 + W6-3).
 
-    Selects the first active, non-shield, non-contested seat of this campus
-    in priority order: the campus's on-call contact (0120), the appeal's
-    current holder (`ap.routed_to`), the current on-call roster's backup
-    (0134), the registry's campus-wide seats (`roles.CAMPUS_WIDE_SEATS`),
+    Selects the first active, non-shield, non-contested, non-implicated seat
+    of this campus in priority order: the campus's on-call contact (0120), the
+    appeal's current holder (`ap.routed_to`), the current on-call roster's
+    backup (0134), the registry's campus-wide seats (`roles.CAMPUS_WIDE_SEATS`),
     then any other active seat in `spine.operators` (by handle). When every
     active non-shield seat on the campus is contested, prefers an active
-    non-shield seat in that same order ahead of `fallback` (never paging a
-    shield seat while any active non-shield operator exists), falling back
-    to `fallback` only when the campus has no active non-shield operator at
-    all.
+    non-shield non-implicated seat in that same order ahead of `fallback`
+    (never paging a shield seat while any active non-shield operator exists),
+    falling back to `fallback` only when it is not implicated and no candidate
+    survived. Returns None when every candidate and `fallback` are implicated
+    on the appeal's card (W6-3), so `_page` routes to `MANUAL_REQUIRED_CONTACT`
+    + `phase = 'manual_required'`.
 
     Reads `spine.appeals` (`card_id`, `routed_to`, `created_at`) strictly
     inside SQL so non-Python-representable timestamps (BC dates,
@@ -539,23 +698,43 @@ def _appeal_page_recipient(cur, *, tenant_id: str, appeal_id: str,
         "  ON o.tenant_id = %(t)s AND o.handle = candidate.ref AND o.active "
         "WHERE o.handle NOT IN (" + SHIELD_SEATS + ") "
         "ORDER BY EXISTS (SELECT 1 FROM contested k WHERE k.handle = o.handle),"
-        "  candidate.step, candidate.rank, o.handle LIMIT 1",
+        "  candidate.step, candidate.rank, o.handle",
         {"t": tenant_id,
          "appeal": str(appeal_id),
          "non_contested": _NON_CONTESTED_ACTS})
-    row = cur.fetchone()
-    return row[0] if row is not None else fallback
+    for (handle,) in cur.fetchall():
+        if not seat_is_implicated(handle, implicated_refs):
+            return handle
+    if seat_is_implicated(fallback, implicated_refs):
+        return None
+    return fallback
 
 
 def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
           contact_ref, channel, ack_minutes, extra,
           mark_quarantine=False, request_id=None,
-          interim_too=False) -> int:
+          interim_too=False, manual_required=None) -> int:
     """One page: the row, the seal, and (for a quarantine subject) the
     reserved `paged_at` mark — one transaction, mirroring
     `escalation._open`'s three-writes shape. Returns 1 if a page was
     sent, 0 if this subject was already paged (the unique holds; telling
     the on-call again every beat would bury the page that mattered).
+
+    **W6-3 reporter shield:** when `contact_ref` is implicated on `card_id`,
+    advances to the first non-implicated seat on the campus's current
+    `oncall_roster`. When ALL configured on-call seats are implicated on
+    `card_id`, NEVER names an implicated seat in `spine.pages.contact_ref`
+    and NEVER drops urgent/high-need/appeal obligations silently: records
+    the page under `MANUAL_REQUIRED_CONTACT` with a `spine.page_deliveries`
+    row in `phase = 'manual_required'` in the same transaction so
+    non-implicated operators immediately see the obligation on
+    `/api/console/pages/manual-required` and `/api/console/dispatch` while
+    `page_delivery` dials zero implicated phones. (Exception: for
+    `subject_kind == 'emergency_handoff'`, migration `0127`'s immutable
+    `eh_page_guard` trigger requires `contact_ref = oncall_contacts.contact_ref`;
+    refusing with 0 avoids both naming an implicated seat and triggering
+    `eh_page_binding`, while the episode stays surfaced on the emergency
+    handoff manual desk.)
 
     (2026-11-22, issue #634, round two: a page for an unanswered appeal is
     written only while she is still unanswered, read again in this
@@ -563,16 +742,20 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
     `FOR UPDATE` (`appeal.answer_appeal`) excludes: an answer that committed
     after the arm's read finds no page written, and one that comes later
     waits for this page. Returns 0, writing nothing, when she was answered
-    since the read. THE ORDER: the appeal's row first, then the page and its
-    seal, as her answer (the appeal's row, then its seal) and the sweep's
-    re-check (the appeal's row, then the clock and its seal) take them;
-    none of the three takes the appeal's row after another lock it holds.
-    Issue #730: under that same lock, the recipient is chosen from active,
-    non-shield, non-contested seats so an unanswered appeal is never paged
-    only to a seat she contests when an eligible seat exists.
-    Other subjects are untouched.)"""
+    since the read. THE ORDER: the card's row (`FOR SHARE`, W6-3) first,
+    then the appeal's row, then the page and its seal, matching `appeal.py`
+    and `triage/handoff.py` (`cards -> appeals -> pages`). Issue #730: under
+    that same lock, the recipient is chosen from active, non-shield,
+    non-contested, non-implicated seats so an unanswered appeal is never paged
+    only to a seat she contests or implicates when an eligible seat exists.)"""
     with conn.transaction():
         with conn.cursor() as cur:
+            direct_manual = False
+            implicated_refs = None
+            if card_id is not None:
+                implicated_refs = card_implicated_refs(
+                    cur, tenant_id=tenant_id, card_id=card_id,
+                    lock_share=True)
             if subject_kind == APPEAL_KIND:
                 cur.execute(
                     "SELECT 1 FROM spine.appeals WHERE tenant_id = %s "
@@ -580,9 +763,14 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                     (tenant_id, subject_id))
                 if cur.fetchone() is None:
                     return 0   # answered since the arm's read: no page
-                contact_ref = _appeal_page_recipient(
+                chosen = _appeal_page_recipient(
                     cur, tenant_id=tenant_id, appeal_id=subject_id,
-                    fallback=contact_ref)
+                    fallback=contact_ref, implicated_refs=implicated_refs)
+                if chosen is None:
+                    contact_ref = MANUAL_REQUIRED_CONTACT
+                    direct_manual = True
+                else:
+                    contact_ref = chosen
             elif subject_kind in (RECORD_KIND, FLOOD_KIND):
                 # (issue #528) the appeal's rule for a record request: an
                 # answer (`record_requests.answer`, FOR UPDATE) or a closed
@@ -600,6 +788,23 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                      interim_too))
                 if cur.fetchone() is None:
                     return 0
+            elif seat_is_implicated(contact_ref, implicated_refs):
+                if subject_kind == "emergency_handoff":
+                    return 0
+                cur.execute(
+                    "SELECT r.slot, r.seat_ref FROM spine.oncall_roster r "
+                    "WHERE r.tenant_id = %s AND r.revision = ("
+                    "  SELECT max(m.revision) FROM spine.oncall_roster m "
+                    "  WHERE m.tenant_id = %s) "
+                    "ORDER BY CASE r.slot WHEN 'primary' THEN 0 ELSE 1 END",
+                    (tenant_id, tenant_id))
+                selected = _select_non_implicated_contact(
+                    contact_ref, cur.fetchall(), implicated_refs)
+                if selected is None:
+                    contact_ref = MANUAL_REQUIRED_CONTACT
+                    direct_manual = True
+                else:
+                    contact_ref = selected
             cur.execute(
                 "INSERT INTO spine.pages (tenant_id, subject_kind, "
                 "subject_id, card_id, contact_ref, channel, ack_deadline) "
@@ -629,6 +834,16 @@ def _page(conn, *, tenant_id, subject_kind, subject_id, card_id,
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s, %s, %s, %s)",
                 (tenant_id, card_id, "page.sent", json.dumps(payload)))
+            if direct_manual:
+                cur.execute(
+                    "INSERT INTO spine.page_deliveries (tenant_id, page_id, "
+                    "sealed_cascade, phase, escalated_at, "
+                    "manual_required_at) VALUES (%s, %s, 'none_configured', "
+                    "'manual_required', now(), now()) "
+                    "ON CONFLICT (tenant_id, page_id) DO NOTHING",
+                    (tenant_id, page_id))
+                if manual_required is not None:
+                    manual_required.append(True)
             if mark_quarantine:
                 cur.execute(
                     "UPDATE spine.staging_quarantine SET paged_at = now() "
@@ -645,18 +860,28 @@ def page_addressed_to(conn, *, tenant_id: str, page_id: str,
 
     A page addresses: the seat its row names (`contact_ref`); the seat of
     each delivery attempt of it, read from the roster revision and slot
-    the attempt was bound to; and the backup seat of the roster revision
+    the attempt was bound to; the backup seat of the roster revision
     its escalation was bound to, with or without an attempt (no SMS seam
-    configured still escalates). A later roster revision addresses
+    configured still escalates); and — once a manual-path fallback with
+    `outcome = 'reached'` has been recorded for the page — the seat named
+    in `reached_ref` and the witnessing `actor_ref` who recorded it (so an
+    all-implicated `MANUAL_REQUIRED_CONTACT` page can be acknowledged after
+    human contact succeeds). A later roster revision addresses
     nothing already sent. The seat is compared exactly, letter case
     included. No code in this tree removes these rows or rewrites the
     columns compared here, so a seat addressed stays addressed.
 
+    W6-3: a seat named in `implicated_refs` on the page's card is never
+    admitted.
+
     Issue #730: for an unanswered-appeal page whose `contact_ref` skipped
-    `seat` (`p.contact_ref <> seat`), delivery-attempt and escalation legs
-    do not admit a seat that is contested on that appeal (or a shield
-    seat), so a contested primary on a primary-only roster cannot
+    `seat` (`p.contact_ref <> seat`), delivery-attempt, escalation, and
+    manual-fallback legs do not admit a seat that is contested on that appeal
+    (or a shield seat), so a contested primary on a primary-only roster cannot
     acknowledge and silence the page."""
+    if page_implicated_for_seat(conn, tenant_id=tenant_id,
+                                page_id=page_id, seat=seat):
+        return False
     from packages.spine.appeal import (
         _NON_CONTESTED_ACTS, _contested_sql, _opened_seq_sql)
     from packages.spine.roles import SHIELD_SEATS
@@ -671,7 +896,6 @@ def page_addressed_to(conn, *, tenant_id: str, page_id: str,
         + _contested_sql("ap.card_id", "ap.created_at",
                          _opened_seq_sql("ap.appeal_id::text"))
         + ") k WHERE k.handle = %(seat)s))))")
-
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -696,6 +920,14 @@ def page_addressed_to(conn, *, tenant_id: str, page_id: str,
             "  WHERE d.tenant_id = %(t)s AND p.tenant_id = %(t)s "
             "    AND r.tenant_id = %(t)s "
             "    AND d.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
+            "    AND " + not_blocked_appeal_seat + ") "
+            "OR EXISTS (SELECT 1 FROM spine.page_manual_fallbacks mf "
+            "  JOIN spine.pages p ON p.tenant_id = mf.tenant_id "
+            "    AND p.page_id = mf.page_id "
+            "  WHERE mf.tenant_id = %(t)s AND p.tenant_id = %(t)s "
+            "    AND mf.page_id = %(page_id)s "
+            "    AND mf.outcome = 'reached' "
+            "    AND (mf.reached_ref = %(seat)s OR mf.actor_ref = %(seat)s) "
             "    AND " + not_blocked_appeal_seat + ")",
             {"t": tenant_id, "page_id": page_id, "seat": seat,
              "appeal_kind": APPEAL_KIND,
@@ -718,6 +950,20 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT card_id FROM spine.pages "
+                "WHERE tenant_id = %s AND page_id = %s",
+                (tenant_id, page_id))
+            page_card = cur.fetchone()
+            if page_card is not None and page_card[0] is not None:
+                implicated_refs = card_implicated_refs(
+                    cur, tenant_id=tenant_id, card_id=page_card[0],
+                    lock_share=True)
+                if seat_is_implicated(actor_ref, implicated_refs):
+                    raise PageImplicatedRefused(
+                        f"no UNACKED page {page_id!r} in this campus — it may "
+                        "be already acknowledged, or not exist. Nothing was "
+                        "written")
             cur.execute(
                 "UPDATE spine.pages SET acked_at = now(), acked_by = %s "
                 "WHERE tenant_id = %s AND page_id = %s "
