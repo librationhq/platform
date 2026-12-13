@@ -73,7 +73,7 @@ from packages.spine.notify.token import commit_fields
 from packages.spine.pii import non_fictional_pii
 from packages.spine.reasons import has_visible_character
 from packages.spine.refusal import (
-    RefusedUseError, assert_tenant_not_refused_cur)
+    RefusedUseError, assert_tenant_not_refused_cur, refusal_fence_sql)
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
@@ -677,6 +677,7 @@ class _Refused:
 def _checked(conn, cur, tenant_id: str, ask_id: str):
     """The checks of T1, in their order: an outcome word (and the write it
     names), or `(ask, text, endpoint)` for an ask that may be sent now."""
+    assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
     ask = _lock(cur, tenant_id, ask_id)
     if ask is None or ask["state"] != "approved":
         return "contended"
@@ -722,15 +723,8 @@ def _send_open(conn, tenant_id: str, ask_id: str, adapter, claimant: str,
                 "UPDATE spine.ride_back_asks SET state = 'sending', "
                 "claimant = %s, sending_at = now() "
                 "WHERE tenant_id = %s AND ask_id = %s "
-                "AND NOT EXISTS (SELECT 1 FROM spine.refusal_log r "
-                "WHERE r.tenant_id = %s "
-                "AND ((r.subject_kind = 'tenant' "
-                "AND r.subject_ref = %s::uuid::text) "
-                "OR EXISTS (SELECT 1 FROM spine.tenants t "
-                "WHERE t.tenant_id = %s "
-                "AND r.subject_kind IN ('customer', 'institution', 'government') "
-                "AND lower(btrim(r.subject_ref)) = lower(btrim(t.slug)))))",
-                (claimant, tenant_id, ask_id, tenant_id, tenant_id, tenant_id))
+                "AND " + refusal_fence_sql("spine.ride_back_asks.tenant_id"),
+                (claimant, tenant_id, ask_id))
             if cur.rowcount == 0:
                 assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
                 return "contended"

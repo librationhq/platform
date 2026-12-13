@@ -391,7 +391,8 @@ class MemberWordsPython(unittest.TestCase):
         words = WORDS["page_delivery"]
         conn = MagicMock()
         wire = MagicMock()
-        with (patch.object(page_delivery, "_lock_page", return_value=True),
+        with (patch.object(page_delivery, "assert_tenant_not_refused_cur"),
+              patch.object(page_delivery, "_lock_page", return_value=True),
               patch.object(page_delivery, "_frozen", return_value=False),
               patch.object(page_delivery, "_settle", return_value=True)):
             for slot, key in (("primary", "PAGE_BODY"), ("backup", "BACKUP_BODY")):
@@ -475,6 +476,7 @@ class MemberWordsPython(unittest.TestCase):
 
         base = "https://notice.example.edu"
         with (patch.dict(send.os.environ, SPINE_PAGE_BASE_URL=base),
+              patch.object(send, "assert_tenant_not_refused_cur"),
               patch.object(send, "_signed_audience", return_value=([], [], [])),
               patch.object(send, "_consent_why", return_value={
                   (receiver, "email"): (None, None), (receiver, "sms"): (None, None),
@@ -525,6 +527,7 @@ class MemberWordsPython(unittest.TestCase):
         base = "https://notice.example.edu"
         ask = {"card_id": TOKEN, "approval_id": TOKEN, "report_id": TOKEN, "page_token": TOKEN}
         with (patch.dict(ride_back.os.environ, SPINE_PAGE_BASE_URL=base),
+              patch.object(ride_back, "assert_tenant_not_refused_cur"),
               patch.object(ride_back, "_lock", return_value={**ask, "state": "approved"}),
               patch.object(ride_back, "askable", return_value=(True, None)),
               patch.object(ride_back, "send_frozen", return_value=[]),

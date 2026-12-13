@@ -142,7 +142,7 @@ import uuid
 import psycopg
 
 from packages.spine.refusal import (
-    RefusedUseError, assert_tenant_not_refused_db)
+    RefusedUseError, assert_tenant_not_refused_db, refusal_fence_sql)
 from packages.spine.statespec.model import NOTICE_TERMINAL
 from packages.spine.tenancy import assert_session_tenant
 
@@ -1061,18 +1061,7 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             # Gate 7 hard-stop inside the atomic wire fence: a refusal
             # recorded between current_epoch and this UPDATE still blocks
             # execution with zero TOCTOU window.
-            "  AND NOT EXISTS (SELECT 1 FROM spine.refusal_log r "
-            "                  WHERE r.tenant_id = o.tenant_id "
-            "                    AND ((r.subject_kind = 'tenant' "
-            "                          AND r.subject_ref = o.tenant_id::text) "
-            "                         OR EXISTS ("
-            "                             SELECT 1 FROM spine.tenants t "
-            "                             WHERE t.tenant_id = o.tenant_id "
-            "                               AND r.subject_kind IN ("
-            "                                   'customer', 'institution', "
-            "                                   'government') "
-            "                               AND lower(btrim(r.subject_ref)) = "
-            "                                   lower(btrim(t.slug)))))",
+            "  AND " + refusal_fence_sql("o.tenant_id"),
             {"t": tenant_id, "o": outbox_id, "c": claimant,
              "n": payload["notice_id"]})
         if cur.rowcount != 1:

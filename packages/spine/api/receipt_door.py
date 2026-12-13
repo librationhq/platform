@@ -531,6 +531,18 @@ def deflection_page(queued: bool) -> str:
         _drafted(CONTEST_QUEUED if queued else CONTEST_RECEIVED))
 
 
+def refused_deflection_page() -> str:
+    """The honest §5.8 deflection when an emergency contest is stopped (0 rows
+    written): carries the safety line, 911 heading, both deflection sentences,
+    and `UNAVAILABLE`, without claiming the campus received or will see what
+    was submitted."""
+    return ride_back._html(
+        DEFLECTION_HEADING, _p(ride_back.SAFETY),
+        f"<h1>{html.escape(DEFLECTION_HEADING)}</h1>",
+        *(_drafted(s) for s in DEFLECTION_SAYS),
+        _p(UNAVAILABLE))
+
+
 def refused_page() -> str:
     """The one page for every link that opens nothing here."""
     return _page(_p(REFUSED))

@@ -81,6 +81,7 @@ import time
 import psycopg
 
 from packages.spine.intake import damper
+from packages.spine.refusal import RefusalCheckError
 
 # ponytail: the tick interval is NOT a rate limit and must never be
 # mistaken for one — the WINDOW is, and it is enforced per row under the
@@ -254,6 +255,22 @@ def run_forever(dsn: str, *, tenant_id: str,
             # killed the process on the reconnect attempt — while the
             # docstring claimed only non-WORLD errors could do that.
             print(f"drain: the world failed ({type(exc).__name__}) — "
+                  f"reconnecting in {BACKOFF_SECONDS}s", flush=True)
+            try:
+                if conn is not None:
+                    conn.close()
+            except Exception:
+                pass
+            conn = None
+            time.sleep(BACKOFF_SECONDS)
+        except RefusalCheckError as exc:
+            # Gate 7 wraps DB errors fail-closed in RefusalCheckError while
+            # chaining the underlying cause: reconnect when the cause is a
+            # WORLD failure, and propagate recorded refusals / non-WORLD
+            # errors loudly.
+            if not isinstance(exc.__cause__, damper.WORLD):
+                raise
+            print(f"drain: the world failed ({type(exc.__cause__).__name__}) — "
                   f"reconnecting in {BACKOFF_SECONDS}s", flush=True)
             try:
                 if conn is not None:

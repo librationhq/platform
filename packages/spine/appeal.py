@@ -285,7 +285,10 @@ from packages.spine.intake.damper import content_key
 from packages.spine.intake.intake import intake_report
 from packages.spine.intake.tripwire import TRIPWIRE_VERSION, tripwire_hit
 from packages.spine.reasons import has_visible_character
-from packages.spine.refusal import assert_tenant_not_refused_db
+from packages.spine.refusal import (
+    assert_tenant_not_refused_cur,
+    assert_tenant_not_refused_db,
+)
 from packages.spine.statespec.model import REOPENABLE
 from packages.spine.tenancy import assert_session_tenant
 
@@ -1045,6 +1048,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         raise ValueError("an appeal carries the identity that asks it")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
         card_id = None
         if report_id is not None:
             card_id, tier = _proved(cur, tenant_id, report_id)
@@ -1247,14 +1251,16 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         report_id = receipt_door.read(receipt, tenant_id)
         if report_id is None:
             raise NotYours("no receipt this campus's key signed")
+        assert_tenant_not_refused_db(conn, tenant_id=tenant_id)
         if not tripwire_hit(words):
-            assert_tenant_not_refused_db(conn, tenant_id=tenant_id)
             return {"disposition": "appealed", **open_appeal(
                 conn, tenant_id=tenant_id, by=by, words=words,
                 report_id=report_id, provenance=provenance)}
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             _proved(cur, tenant_id, report_id)
+    else:
+        assert_tenant_not_refused_db(conn, tenant_id=tenant_id)
     with conn.transaction():
         assert_tenant_not_refused_db(conn, tenant_id=tenant_id)
         with conn.cursor() as cur:

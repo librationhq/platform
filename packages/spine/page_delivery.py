@@ -149,6 +149,10 @@ from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
 from packages.spine.notify.twilio_shape import DEADLINE_FLOOR
 from packages.spine.paging import _appeal_seat_eligible_sql
 from packages.spine.reasons import has_visible_character
+from packages.spine.refusal import (
+    assert_tenant_not_refused_cur,
+    refusal_fence_sql,
+)
 from packages.spine.tenancy import assert_session_tenant
 
 #: PROVISIONAL (ruling 72; exchange/PROVISIONAL_SETTINGS.md, PS-117): the
@@ -258,6 +262,7 @@ def beat(conn, *, tenant_id: str, wire, now=None, judgment=None) -> dict:
     _connection(conn)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
     with conn.cursor() as cur:
         cur.execute("SELECT synthetic FROM spine.tenants "
                     "WHERE tenant_id = %s", (tenant_id,))
@@ -650,6 +655,7 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
     wire_name = wire.wire
     touched: set = set()
     with conn.cursor() as cur:
+        assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
         _frozen(cur, tenant_id, out)
 
     # step 5: a lease that ran out is declared unknown, sealed.
@@ -863,6 +869,8 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
     if judgment.closed():
         out["not_attempted"] = out.get("not_attempted", 0) + 1
         return
+    with conn.cursor() as cur:
+        assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
     attempt_id = attempt_id or uuid.uuid4()
     lease_token = uuid.uuid4()
     body = (BACKUP_BODY if slot == "backup" else PAGE_BODY).format(page_id=page_id)
@@ -953,6 +961,7 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                 "      d.tenant_id = p.tenant_id AND d.page_id = p.page_id "
                 "      AND d.phase = 'manual_required' "
                 "      AND d.roster_revision IS NULL))))))) "
+                "  AND " + refusal_fence_sql("p.tenant_id") + " "
                 "ON CONFLICT ON CONSTRAINT page_delivery_one_try DO NOTHING "
                 "RETURNING attempt_id",
                 {"t": tenant_id, "attempt_id": attempt_id, "slot": slot,
@@ -962,6 +971,7 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                  "page_id": page_id, "appeal_kind": APPEAL_KIND,
                  "non_contested": _NON_CONTESTED_ACTS})
             if cur.fetchone() is None:
+                assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
                 closed_unwritten()
                 return  # answered, or another worker holds this try
     began = judgment.now()

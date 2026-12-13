@@ -63,6 +63,7 @@ from packages.spine import access, record_requests, ride_back
 from packages.spine.api import receipt_door, session
 from packages.spine.intake.tripwire import tripwire_hit
 from packages.spine.reasons import has_visible_character
+from packages.spine.refusal import RefusedUseError
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -311,6 +312,17 @@ def _unavailable(guidance: tuple[str, ...], words: str | None) -> HTMLResponse:
     return _composed(guidance, *parts, status=503)
 
 
+def _refused(guidance: tuple[str, ...]) -> HTMLResponse:
+    """Gate 7 hard-stop response: 403 with truthful 911 deflection when words
+    trip the wire, never claiming the question or report was saved."""
+    return _composed(
+        guidance,
+        _p(receipt_door.UNAVAILABLE),
+        receipt_door._drafted(ROW_14),
+        status=403,
+    )
+
+
 def _tenant() -> str:
     return os.environ["SPINE_TENANT_ID"]
 
@@ -402,6 +414,8 @@ def _file(words: str, base: str) -> HTMLResponse:
                                  _form(_keepable(words)), status=422)
             token, request_id = record_requests.file_request(
                 conn, tenant_id=tenant_id, words=words, tripwire=hit)
+    except RefusedUseError:
+        return _refused(guidance)
     except psycopg.Error as exc:
         # by class only: never her words, never a token
         log.warning("ask door: the request could not be written (%s)",
@@ -501,6 +515,8 @@ def _report(words: str) -> HTMLResponse:
                         "SELECT overlay FROM spine.cards WHERE tenant_id = %s "
                         "AND card_id = %s", (tenant_id, out["card_id"]))
                     engaged = cur.fetchone()[0] == "engaged"
+    except RefusedUseError:
+        return _refused(guidance)
     except psycopg.Error as exc:
         log.warning("ask door: the report could not be filed (%s)",
                     type(exc).__name__)

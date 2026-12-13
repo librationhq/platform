@@ -280,7 +280,8 @@ from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget
 from packages.spine.notify.wires import assemble_wires
 from packages.spine.notify.compose import OFF_SPAN
 from packages.spine.notify.dispatch import EpochStale, verify_hold_epoch
-from packages.spine.refusal import RefusedUseError
+from packages.spine.refusal import (
+    RefusedUseError, assert_tenant_not_refused_db)
 from packages.spine.notify.draft import assess_and_draft
 from packages.spine.notify.living_audience import observe_standing_notices
 from packages.spine.notify.lifecycle import (complete_recalls,
@@ -2090,6 +2091,16 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     now = now or datetime.now(timezone.utc)
     claimant = claimant or f"spine.worker:{os.getpid()}"
     out: dict = {"errors": {}}
+    try:
+        assert_tenant_not_refused_db(conn, tenant_id=tenant_id)
+    except RefusedUseError as exc:
+        if conn.closed or isinstance(exc.__cause__, WORLD):
+            raise psycopg.OperationalError(
+                "the connection failed during the gate7 check"
+            ) from exc.__cause__
+        out["refused"] = str(exc)
+        out["errors"]["gate7"] = f"{type(exc).__name__}: {exc}"
+        return out
     # THE GOVERNED HANDOFF FAKE RIDES THE EXISTING SEAM, recognised by its
     # exact concrete type — never a subclass, never a `wire` string a caller
     # chooses (Contract §5). With it in the seam the ordinary SMS organ gets

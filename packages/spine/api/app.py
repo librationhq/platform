@@ -56,7 +56,8 @@ from packages.spine.notify.send import (BrokenSeal, ForeignSeal, LegacySeal,
                                         stop_email_by_link,
                                         verified_signed_words)
 from packages.spine.reasons import has_visible_character
-from packages.spine.refusal import RefusedUseError
+from packages.spine.refusal import (RefusedUseError,
+                                    assert_tenant_not_refused_cur)
 from packages.spine.tenancy import assert_session_tenant, session_tenant
 from packages.spine.understand.health_store import (
     DbProviderHealth, health_provider)
@@ -898,9 +899,10 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                     return refused
                 except RefusedUseError:
                     # Gate 7 hard-stop: admission/storage is refused (0 rows
-                    # written), while Floor 1 preserves existing ratified 911
-                    # deflection HTML when words trip the wire.
-                    page = (receipt_door.deflection_page(queued=False)
+                    # written), while Floor 1 preserves 911/crisis guidance
+                    # when words trip the wire without claiming the campus
+                    # received or saved what was submitted.
+                    page = (receipt_door.refused_deflection_page()
                             if tripwire_hit(body.content_text)
                             else receipt_door.unavailable_page())
                     return HTMLResponse(page, status_code=403,
@@ -1469,7 +1471,18 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
         _sms_consent(tenant_id, body.from_number, opted_out=True)
         return SmsInboundOut(reply=SMS_STOP_REPLY, disposition="consent")
     if keyword in ("START", "UNSTOP", "YES"):
-        _sms_consent(tenant_id, body.from_number, opted_out=False)
+        try:
+            _sms_consent(tenant_id, body.from_number, opted_out=False)
+        except RefusedUseError:
+            return JSONResponse(
+                status_code=403,
+                content={
+                    "reply": SMS_SAFETY_LINE,
+                    "disposition": "refused",
+                    "emergency_redirect": False,
+                    "refused": True,
+                },
+            )
         return SmsInboundOut(reply=SMS_START_REPLY, disposition="consent")
     if keyword == "INFO":
         return SmsInboundOut(reply=SMS_HELP_REPLY, disposition="help")
@@ -1698,6 +1711,10 @@ def _sms_consent(tenant_id: str, endpoint: str, *, opted_out: bool) -> None:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
             assert_session_tenant(cur, tenant_id)
+            if not opted_out:
+                # Gate 7 hard-stop: SMS opt-in (START/UNSTOP/YES) is refused
+                # for a refused tenant, while STOP opt-out remains lawful.
+                assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
             # IDEMPOTENT: supersede-then-insert ONLY the live rows
             # whose consent actually changes. member_contacts is
             # append-only and undeletable (0069/0070), so a repeated STOP

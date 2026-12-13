@@ -146,7 +146,11 @@ from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.notify.provider import SendNotAttempted, opened
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.reasons import has_visible_character
-from packages.spine.refusal import RefusedUseError
+from packages.spine.refusal import (
+    RefusedUseError,
+    assert_tenant_not_refused_cur,
+    refusal_fence_sql,
+)
 from packages.spine.tenancy import assert_session_tenant
 
 _ACTOR = {"type": "system_job", "ref": "notify.send"}
@@ -279,14 +283,7 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
             "AND NOT COALESCE((SELECT f.frozen "
             "FROM spine.tenant_send_freeze f "
             "WHERE f.tenant_id = %(t)s), false) "
-            "AND NOT EXISTS (SELECT 1 FROM spine.refusal_log r "
-            "WHERE r.tenant_id = %(t)s "
-            "AND ((r.subject_kind = 'tenant' "
-            "AND r.subject_ref = %(t)s::uuid::text) "
-            "OR EXISTS (SELECT 1 FROM spine.tenants t "
-            "WHERE t.tenant_id = %(t)s "
-            "AND r.subject_kind IN ('customer', 'institution', 'government') "
-            "AND lower(btrim(r.subject_ref)) = lower(btrim(t.slug)))))")
+            "AND " + refusal_fence_sql("%(t)s"))
     with conn.transaction():
         with conn.cursor() as cur:
             if to == "sending" and notice_id is None:
@@ -1411,6 +1408,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             # never touched, and a row something else moved refuses as
             # `_move` does, which `release_deferred` records per notice.
             with conn.transaction(), conn.cursor() as cur:
+                assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
                 cur.execute(
                     "UPDATE spine.delivery_projections SET "
                     "state = 'endpoint_suppressed', detail = %s, "
@@ -1459,6 +1457,8 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         # notice again under its parent lock. Every path that hands a row to
         # a wire (`run_send`, `resume_send`, `release_deferred`, and the
         # bound's own move below) comes through here.
+        with conn.cursor() as cur:
+            assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
         _turn_is_open(conn, tenant_id=tenant_id, notice_id=notice_id)
         # **ASK THE WIRE FIRST, THEN MOVE THE ROW (#502).** The schema has no
         # way back out of `sending` (0144), so a send that provably never
@@ -1496,6 +1496,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             # (`detail` is mutable; a same-state write is lawful) and stays
             # owed: the next pass tries it again.
             with conn.transaction(), conn.cursor() as cur:
+                assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
                 cur.execute(
                     "UPDATE spine.delivery_projections SET detail = %s "
                     "WHERE tenant_id = %s AND delivery_id = %s "

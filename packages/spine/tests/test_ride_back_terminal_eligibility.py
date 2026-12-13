@@ -133,6 +133,7 @@ class FictionalTerminalEligibility(unittest.TestCase):
     def setUp(self):
         self.store = FictionalStore()
         for name, result in (
+            ("assert_tenant_not_refused_db", None),
             ("_handoff", {}), ("_expire", {}), ("_sweep", {}), ("_seal", {}),
             ("_draft_work_orders", {}), ("sweep_stale", {}), ("_mark_beat", None),
             # issue #634: the appeal clock's organ, stubbed like its siblings

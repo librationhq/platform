@@ -84,7 +84,8 @@ CREATE POLICY tenant_isolation ON spine.refusal_log
 
 -- (3)
 CREATE FUNCTION spine.a_refusal_record_is_kept()
-RETURNS trigger LANGUAGE plpgsql AS $$
+RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     RAISE EXCEPTION USING ERRCODE = 'check_violation',
         MESSAGE = 'spine.refusal_log is append-only (Gate 7): a recorded '

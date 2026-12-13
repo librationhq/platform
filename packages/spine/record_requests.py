@@ -103,6 +103,7 @@ import uuid
 
 from packages.spine import roles
 from packages.spine.intake.damper import content_key
+from packages.spine.refusal import assert_tenant_not_refused_cur
 from packages.spine.tenancy import assert_session_tenant
 
 #: The clock's policy row (the migration's arm, the appeal clock's shape).
@@ -275,6 +276,7 @@ def file_request(conn, *, tenant_id: str, words: str,
     key = content_key(words)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
         cur.execute(_LOCK, (tenant_id,))
         # the group: an open, ungrouped request with the same words filed
         # inside the window (the seats' list shows them together; nothing

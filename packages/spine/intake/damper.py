@@ -78,7 +78,12 @@ import psycopg
 
 from packages.spine.intake.intake import PRIORITY_ORDER, engages, intake_report
 from packages.spine.reasons import has_visible_character
-from packages.spine.refusal import assert_tenant_not_refused_db
+from packages.spine.refusal import (
+    RefusalCheckError,
+    RefusedUseError,
+    assert_tenant_not_refused_cur,
+    assert_tenant_not_refused_db,
+)
 from packages.spine.tenancy import assert_session_tenant
 
 # Registry seeds — founder-ratifiable values, named here so his number
@@ -161,7 +166,8 @@ WORLD = (psycopg.OperationalError, psycopg.InternalError,
 # so both are held here; the arrival's log line names the SQLSTATE and
 # does not claim which.
 MISSING_RIGHT = (psycopg.errors.InsufficientPrivilege,)
-NOT_THE_ROW = WORLD + MISSING_RIGHT
+GATE7_REFUSAL = (RefusedUseError, RefusalCheckError)
+NOT_THE_ROW = WORLD + MISSING_RIGHT + GATE7_REFUSAL
 
 _log = logging.getLogger(__name__)
 
@@ -1151,6 +1157,7 @@ def drain_overflow(conn, *, tenant_id: str, source_channel: str,
 
 def _drain_locked(conn, *, tenant_id: str, source_channel: str,
                   limit: int) -> list[dict]:
+    assert_tenant_not_refused_db(conn, tenant_id=tenant_id)
     drained = []
     for _ in range(limit):
         claimed: dict = {}
@@ -1546,6 +1553,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
             # THE CAS. The three columns move TOGETHER — 0101's
             # `staging_quarantine_reconciled_together` refuses any other
             # shape, so this statement is the only spelling the schema

@@ -25,7 +25,8 @@ class WorkerNoticeClock(unittest.TestCase):
         self.clock = self.enterContext(patch.object(
             worker, "wall_clock", create=True, return_value=SEND_TIME))
         self.organs = self.enterContext(patch.multiple(
-            worker, _handoff=DEFAULT, _expire=DEFAULT, _sweep=DEFAULT, _seal=DEFAULT,
+            worker, assert_tenant_not_refused_db=DEFAULT,
+            _handoff=DEFAULT, _expire=DEFAULT, _sweep=DEFAULT, _seal=DEFAULT,
             _draft_work_orders=DEFAULT, sweep_stale=DEFAULT, _mark_beat=DEFAULT,
             # issue #634: the appeal clock's organ, stubbed like its siblings
             _appeal_clock=DEFAULT,

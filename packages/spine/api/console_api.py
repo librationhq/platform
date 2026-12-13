@@ -275,6 +275,7 @@ from packages.spine.pii import non_fictional_pii
 from packages.spine.protect import discharge_audience
 from packages.spine.proof.export import export_card
 from packages.spine.reasons import has_visible_character
+from packages.spine.refusal import RefusedUseError
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
 from packages.spine.understand.router import PROVIDERS
@@ -931,6 +932,8 @@ def console_readmit_quarantined(
             # destroyed.
             raise HTTPException(status_code=404,
                                 detail=_FLAT_MISS_QUARANTINE) from None
+        except RefusedUseError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from None
         except ValueError as e:
             # every conflict, carrying the act's own sentence: already
             # re-admitted (naming the OPERATOR and the clock), not a report,

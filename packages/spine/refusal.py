@@ -27,6 +27,13 @@ Design invariants:
      carry only structured non-PII metadata (`subject_kind`, `refusal_id`,
      `decided_at`, `fail_closed_cause`), never raw `subject_ref`, `reason`,
      or `decided_by`.
+  5. Subject-kind coverage: tenant-scoped admission, intake, appeal, record-
+     request, worker, and outbound wire paths automatically check `tenant`
+     (UUID) plus `customer`/`institution`/`government` (matched against the
+     tenant's canonicalized `spine.tenants.slug`). Pre-onboarding and domain /
+     use-case callers screen `domain` and `use_case` entries directly through
+     `RefusalLog.assert_not_refused`, `assert_not_refused_db`, or the
+     `also_check` parameter on `assert_tenant_not_refused_*`.
 """
 from __future__ import annotations
 
@@ -264,6 +271,87 @@ def _record_digest(prev_digest: str, rec: RefusalRecord) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+def _normalize_also_check(
+    also_check: Iterable[tuple[str, str]],
+) -> list[tuple[str, str]]:
+    """Validate `also_check` into `(subject_kind, subject_ref)` pairs; fail closed."""
+    if isinstance(also_check, (str, bytes)):
+        err = RefusalCheckError(
+            subject_kind="tenant", fail_closed_cause="invalid_subject"
+        )
+        _log_refusal_block(err)
+        raise err
+    try:
+        pairs = list(also_check)
+    except TypeError as exc:
+        err = RefusalCheckError(
+            subject_kind="tenant", fail_closed_cause="invalid_subject"
+        )
+        _log_refusal_block(err)
+        raise err from exc
+    out: list[tuple[str, str]] = []
+    for item in pairs:
+        if not isinstance(item, (tuple, list)) or len(item) != 2:
+            err = RefusalCheckError(
+                subject_kind="tenant", fail_closed_cause="invalid_subject"
+            )
+            _log_refusal_block(err)
+            raise err
+        out.append((item[0], item[1]))
+    return out
+
+
+def _require_durable_conn(conn) -> None:
+    """Refuse `autocommit=False` IDLE (or closed) connections so refusals are never lost."""
+    if conn is None or getattr(conn, "closed", False):
+        raise ValueError("record_refusal_db requires an open database connection")
+    autocommit = getattr(conn, "autocommit", None)
+    info = getattr(conn, "info", None)
+    status = getattr(info, "transaction_status", None) if info is not None else None
+    if status is not None:
+        import psycopg
+
+        in_tx = status == psycopg.pq.TransactionStatus.INTRANS
+        if not in_tx and not autocommit:
+            raise ValueError(
+                "record_refusal_db requires an active transaction "
+                "(with conn.transaction():) or an autocommit=True connection; "
+                "refusing an autocommit=False IDLE connection so Gate 7 "
+                "refusals are never left silently uncommitted"
+            )
+    elif autocommit is False:
+        raise ValueError(
+            "record_refusal_db requires an active transaction "
+            "(with conn.transaction():) or an autocommit=True connection; "
+            "refusing an autocommit=False connection so Gate 7 refusals are "
+            "never left silently uncommitted"
+        )
+
+
+def refusal_fence_sql(tenant_expr: str) -> str:
+    """Return an atomic SQL `NOT EXISTS (...)` fence against `spine.refusal_log`.
+
+    Matches either an active `tenant` refusal for `tenant_expr` or a
+    `customer`/`institution`/`government` refusal whose canonicalized
+    `subject_ref` matches the tenant's canonicalized `spine.tenants.slug`.
+    Both sides apply identical NFKC normalization, lower-casing, whitespace
+    collapse, and trimming (PostgreSQL `normalize(..., NFKC)`).
+    """
+    return (
+        "NOT EXISTS (SELECT 1 FROM spine.refusal_log r "
+        f"WHERE r.tenant_id = {tenant_expr} "
+        "AND ((r.subject_kind = 'tenant' "
+        f"AND r.subject_ref = ({tenant_expr})::uuid::text) "
+        "OR EXISTS (SELECT 1 FROM spine.tenants t "
+        f"WHERE t.tenant_id = {tenant_expr} "
+        "AND r.subject_kind IN ('customer', 'institution', 'government') "
+        "AND btrim(regexp_replace(lower(normalize(r.subject_ref, NFKC)), "
+        "'[[:space:]]+', ' ', 'g')) = "
+        "btrim(regexp_replace(lower(normalize(t.slug, NFKC)), "
+        "'[[:space:]]+', ' ', 'g')))))"
+    )
+
+
 def _log_refusal_block(err: RefusedUseError) -> None:
     """Emit a structured warning with ZERO PII (no raw subject_ref/reason/decider)."""
     logger.warning(
@@ -447,22 +535,7 @@ class RefusalLog:
         self.assert_not_refused(
             subject_kind="tenant", subject_ref=canon_tenant, tenant_id=canon_tenant
         )
-        try:
-            pairs = list(also_check)
-        except TypeError as exc:
-            err = RefusalCheckError(
-                subject_kind="tenant", fail_closed_cause="invalid_subject"
-            )
-            _log_refusal_block(err)
-            raise err from exc
-        for item in pairs:
-            if not isinstance(item, (tuple, list)) or len(item) != 2:
-                err = RefusalCheckError(
-                    subject_kind="tenant", fail_closed_cause="invalid_subject"
-                )
-                _log_refusal_block(err)
-                raise err
-            kind, ref = item
+        for kind, ref in _normalize_also_check(also_check):
             self.assert_not_refused(
                 subject_kind=kind, subject_ref=ref, tenant_id=canon_tenant
             )
@@ -515,6 +588,7 @@ def record_refusal_db(
     refusal_id: str | None = None,
 ) -> RefusalRecord:
     """Append a permanent Gate 7 refusal row into `spine.refusal_log`."""
+    _require_durable_conn(conn)
     tenant_id = _canonical_uuid(tenant_id, label="tenant_id")
     kind, canon_ref = canonicalize_subject(subject_kind, subject_ref)
     if kind == "tenant" and canon_ref != tenant_id:
@@ -594,9 +668,15 @@ def _find_matching_refusal_cur(
     try:
         try:
             assert_session_tenant(cur, tenant_id)
-        except Exception as exc:
+        except ValueError as exc:
             err = RefusalCheckError(
                 subject_kind="tenant", fail_closed_cause="session_context"
+            )
+            _log_refusal_block(err)
+            raise err from exc
+        except Exception as exc:
+            err = RefusalCheckError(
+                subject_kind="tenant", fail_closed_cause="unreadable_log"
             )
             _log_refusal_block(err)
             raise err from exc
@@ -703,7 +783,7 @@ def assert_tenant_not_refused_cur(
         raise err from exc
 
     subjects: list[tuple[str, str]] = [("tenant", canon_tenant)]
-    subjects.extend(also_check)
+    subjects.extend(_normalize_also_check(also_check))
     match = _find_matching_refusal_cur(
         cur,
         tenant_id=canon_tenant,
@@ -792,7 +872,7 @@ def assert_tenant_not_refused_db(
         raise err from exc
 
     subjects: list[tuple[str, str]] = [("tenant", canon_tenant)]
-    subjects.extend(also_check)
+    subjects.extend(_normalize_also_check(also_check))
     match = _find_matching_refusal_db(
         conn,
         tenant_id=canon_tenant,

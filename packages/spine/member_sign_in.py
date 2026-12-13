@@ -91,6 +91,7 @@ def request(conn, *, tenant_id: str, challenge_hash: bytes, endpoint: str) -> No
     if key is None:
         raise ValueError("SPINE_SESSION_SECRET is unset or has no visible character")
     with conn.cursor() as cur:
+        assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
         cur.execute(_REQUEST, {"t": tenant_id, "c": challenge_hash, "e": endpoint,
                                "h": handle_mac(key, tenant_id, endpoint)})
 
@@ -172,9 +173,9 @@ def _check(cur, tenant_id: str, row) -> tuple[str | None, str | None]:
     _state, _challenge, mac, contact_ids, stale = row
     cur.execute("SELECT pg_advisory_xact_lock(hashtextextended('member_code:' || %s || ':sms:' || %s, 0))",
                 (tenant_id, mac.hex()))
+    assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
     if any(send_frozen(cur, tenant_id)):
         return "frozen", None
-    assert_tenant_not_refused_cur(cur, tenant_id=tenant_id)
     if stale:
         return "stale", None
     assert_session_tenant(cur, tenant_id)
