@@ -259,24 +259,6 @@ class _Texts(HTMLParser):
             self._open = None
 
 
-def statements_refused(exc):
-    """Every database error in an error's chain, with the statement the
-    product sent that drew it (the query on psycopg's own `execute` frame):
-    [(query, error)], the first refused first."""
-    out = []
-    for e in reversed(_chain(exc)):
-        if not isinstance(e, psycopg.Error):
-            continue
-        query, tb = None, e.__traceback__
-        while tb is not None:
-            f = tb.tb_frame
-            if f.f_code.co_name == "execute" and "query" in f.f_locals:
-                query = str(f.f_locals["query"])
-            tb = tb.tb_next
-        out.append((query or "?", e))
-    return out
-
-
 class RolesSeen:
     """While it is open: for every statement the product sends that names
     `view`, the role the database says the session is acting as right
@@ -311,19 +293,6 @@ def page_words(html):
     reader.close()
     reader._end()
     return reader.texts
-
-
-def _chain(exc):
-    """An error, the errors it groups, and their causes, in order."""
-    seen, todo = [], [exc]
-    while todo:
-        e = todo.pop(0)
-        if e is None or any(e is s for s in seen):
-            continue
-        seen.append(e)
-        todo += list(getattr(e, "exceptions", ())) + [e.__cause__,
-                                                     e.__context__]
-    return seen
 
 
 class Unbuilt(AssertionError):
