@@ -1,0 +1,633 @@
+// Issue 652 (Founder Ruling F3 Phase 3B PR-1): Open appeals operator panel.
+// Fail-first public-entry-point witnesses covering calm state, read failures,
+// populated anchored & un-anchored appeals, hold ceremony (HOLD_MS = 900),
+// issue 961 keyboard Enter confirm step, shared useInFlight single-flight guard,
+// useDraft/useAct lifecycle, 403/404/409/422 refusal rendering, F5 DRAFT mark,
+// issue 1090 row disambiguation, and WCAG 2.2 AA axe checks. Fictional data only.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import axe from 'axe-core'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { Appeals, HOLD_MS, type OpenAppeal } from './Appeals'
+import { Drafts, SessionEnds, useSeatMemory } from './session'
+
+const SEAT = { handle: 'walk-second-look', display_name: 'Walk Second Look' }
+const NOW = new Date('2026-12-13T17:00:00.000Z')
+const OPENED_1 = '2026-12-13T16:15:00.000Z'
+const OPENED_2 = '2026-12-13T15:00:00.000Z'
+
+const APPEAL_1 = '11111111-0000-4000-8000-000000000651'
+const APPEAL_2 = '22222222-0000-4000-8000-000000000652'
+const APPEAL_3 = '33333333-0000-4000-8000-000000000653'
+const APPEAL_4 = '44444444-0000-4000-8000-000000000654'
+const CARD_1 = 'aaaaaaaa-0000-4000-8000-000000000001'
+const CARD_2 = 'bbbbbbbb-0000-4000-8000-000000000002'
+const CARD_3 = 'cccccccc-0000-4000-8000-000000000003'
+const CARD_4 = 'dddddddd-0000-4000-8000-000000000004'
+const REPORT_1 = 'eeeeeeee-0000-4000-8000-000000000001'
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+function anchoredHeldByMe(over: Partial<OpenAppeal> = {}): OpenAppeal {
+  return {
+    appeal_id: APPEAL_1,
+    card_id: CARD_1,
+    state: 'routed',
+    held_by: SEAT.handle,
+    concerns: {
+      report_id: REPORT_1,
+      description: 'Fictional contest: Aspen west door opener still stuck.',
+    },
+    opened_at: OPENED_1,
+    overlay: 'none',
+    emergency: false,
+    this_seat: {
+      may_answer: true,
+      may_take_over: false,
+      code: null,
+      message: null,
+    },
+    ...over,
+  }
+}
+
+function unanchoredHeldByMe(over: Partial<OpenAppeal> = {}): OpenAppeal {
+  return {
+    appeal_id: APPEAL_2,
+    card_id: CARD_2,
+    state: 'routed',
+    held_by: SEAT.handle,
+    concerns: {
+      uncovered_claim: {
+        description: 'Fictional question: should I have been told about Cadwell Commons?',
+        where: 'Cadwell Commons north entry',
+        when: 'Tuesday evening',
+      },
+    },
+    opened_at: OPENED_2,
+    overlay: 'none',
+    emergency: false,
+    this_seat: {
+      may_answer: true,
+      may_take_over: false,
+      code: null,
+      message: null,
+    },
+    ...over,
+  }
+}
+
+function unheldAppeal(over: Partial<OpenAppeal> = {}): OpenAppeal {
+  return {
+    appeal_id: APPEAL_3,
+    card_id: CARD_3,
+    state: 'opened',
+    held_by: null,
+    concerns: {
+      report_id: 'eeeeeeee-0000-4000-8000-000000000003',
+      description: 'Fictional emergency contest: smoke near Hargrove Hall.',
+    },
+    opened_at: OPENED_1,
+    overlay: 'engaged',
+    emergency: true,
+    this_seat: {
+      may_answer: false,
+      may_take_over: true,
+      code: 'not_held',
+      message: 'Nobody holds this appeal yet, so nobody can answer it. Take it over first, with your reason. Nothing was written.',
+    },
+    ...over,
+  }
+}
+
+function contestedAppeal(over: Partial<OpenAppeal> = {}): OpenAppeal {
+  return {
+    appeal_id: APPEAL_4,
+    card_id: CARD_4,
+    state: 'routed',
+    held_by: 'ops-lead',
+    concerns: {
+      report_id: 'eeeeeeee-0000-4000-8000-000000000004',
+      description: 'Fictional contested report at Meridian Ridge.',
+    },
+    opened_at: OPENED_2,
+    overlay: 'none',
+    emergency: false,
+    this_seat: {
+      may_answer: false,
+      may_take_over: false,
+      code: 'contested',
+      message: 'Your own act stands on the report she contests, so you cannot answer this appeal or take it over: another seat must. Nothing was written.',
+    },
+    ...over,
+  }
+}
+
+function MemoryHost({
+  seatKey = 't-1|op-1|walk-second-look',
+  onSessionEnd = () => {},
+  children,
+}: {
+  seatKey?: string | null
+  onSessionEnd?: () => void
+  children: React.ReactNode
+}) {
+  const memory = useSeatMemory(seatKey)
+  return (
+    <main className="console">
+      <SessionEnds.Provider value={onSessionEnd}>
+        <Drafts.Provider value={memory}>{children}</Drafts.Provider>
+      </SessionEnds.Provider>
+    </main>
+  )
+}
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
+  it('renders calm empty state and exactly one F5 DRAFT mark when no appeals are open', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ appeals: [] }))
+    const { container } = render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const section = await screen.findByRole('region', { name: 'Open appeals' })
+    expect(await within(section).findByText('No open appeals.')).toBeTruthy()
+    const marks = [...container.querySelectorAll('p.exportnote')]
+      .filter((el) => el.textContent === 'DRAFT, not locked')
+    expect(marks).toHaveLength(1)
+    expect(section.querySelectorAll('button')).toHaveLength(0)
+  })
+
+  it('renders amber admission (never calm) on read failure and notifies session seam on 401', async () => {
+    const ended = vi.fn()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ detail: 'sign in required' }, 401))
+    const { container } = render(
+      <MemoryHost onSessionEnd={ended}>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    await waitFor(() => {
+      const refusal = container.querySelector('p.escrefused[role="status"]')
+      expect(refusal?.textContent).toContain('could not be read')
+    })
+    expect(ended).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('.esccalm')).toBeNull()
+  })
+
+  it('lists open appeals with distinct acts per seat permission and renders F5 DRAFT mark once', async () => {
+    const appeals = [unheldAppeal(), anchoredHeldByMe(), unanchoredHeldByMe(), contestedAppeal()]
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ appeals }))
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const section = await screen.findByRole('region', { name: 'Open appeals' })
+    await waitFor(() => expect(section.querySelectorAll('article.esc')).toHaveLength(4))
+
+    // Exactly one DRAFT mark for the whole panel
+    const marks = [...section.querySelectorAll('p.exportnote')]
+      .filter((el) => el.textContent === 'DRAFT, not locked')
+    expect(marks).toHaveLength(1)
+
+    // Emergency/live-overlay row uses .esc.high (amber attention)
+    const articles = [...section.querySelectorAll('article.esc')]
+    expect(articles[0].classList.contains('high')).toBe(true)
+    expect(articles[1].classList.contains('high')).toBe(false)
+
+    // Unheld row offers take-over only (never answer)
+    expect(within(articles[0] as HTMLElement).queryByRole('button', { name: /Hold to take over/ })).toBeTruthy()
+    expect(within(articles[0] as HTMLElement).queryByRole('button', { name: /Hold to record this answer/ })).toBeNull()
+
+    // Anchored held-by-me row offers answer with all 6 outcomes and NO checked-cards box
+    const anchoredSelect = within(articles[1] as HTMLElement).getByRole('combobox')
+    expect(within(anchoredSelect).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual([
+      '', 'covered', 'should_have_been', 'correctly_not_covered', 'record_expired',
+      'handling_stands', 'handling_was_wrong',
+    ])
+    expect(within(articles[1] as HTMLElement).queryByLabelText(/Checked card/i)).toBeNull()
+
+    // Un-anchored held-by-me row offers ONLY the 4 coverage/expired outcomes (no handling outcomes)
+    const unanchoredSelect = within(articles[2] as HTMLElement).getByRole('combobox')
+    expect(within(unanchoredSelect).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual([
+      '', 'covered', 'should_have_been', 'correctly_not_covered', 'record_expired',
+    ])
+    expect(articles[2].textContent).toContain('Cadwell Commons north entry')
+    expect(articles[2].textContent).toContain('Tuesday evening')
+
+    // Contested row renders server message and offers ZERO buttons
+    expect(articles[3].textContent).toContain('Your own act stands on the report she contests')
+    expect(within(articles[3] as HTMLElement).queryAllByRole('button')).toHaveLength(0)
+  })
+
+  it('arms strictly on hasVisibleCharacter (rejects whitespace and zero-width chars) and holds for HOLD_MS = 900', async () => {
+    expect(HOLD_MS).toBe(900)
+    const posts: Array<{ url: string; body: unknown }> = []
+    let open = [anchoredHeldByMe()]
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        open = []
+        return json({ appeal_id: APPEAL_1, outcome: 'handling_stands', answered_by: SEAT.handle })
+      }
+      return json({ appeals: open })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const article = await screen.findByRole('article')
+    const select = within(article).getByRole('combobox')
+    const reasonInput = within(article).getByRole('textbox')
+    const holdBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+
+    // Ring carries data-safety-motion
+    const ring = holdBtn.querySelector('.holdring')
+    expect(ring?.hasAttribute('data-safety-motion')).toBe(true)
+
+    // Choose outcome, try invisible reasons: button stays disabled
+    fireEvent.change(select, { target: { value: 'handling_stands' } })
+    for (const bad of ['', '   ', '\u200b', '\ufeff', '\u200d\u3000']) {
+      fireEvent.change(reasonInput, { target: { value: bad } })
+      expect((holdBtn as HTMLButtonElement).disabled).toBe(true)
+    }
+
+    // Visible reason arms button
+    fireEvent.change(reasonInput, { target: { value: 'Checked dispatch and notice record.' } })
+    expect((holdBtn as HTMLButtonElement).disabled).toBe(false)
+
+    // Hold ceremony: HOLD_MS - 1 commits nothing; early release cancels
+    vi.useFakeTimers()
+    fireEvent.pointerDown(holdBtn)
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS - 1) })
+    fireEvent.pointerUp(holdBtn)
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(posts).toHaveLength(0)
+
+    // Full hold commits once with exact body
+    fireEvent.pointerDown(holdBtn)
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    // Trailing click after hold must not open confirm step
+    fireEvent.click(holdBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+    expect(posts).toEqual([{
+      url: `/api/console/appeals/${APPEAL_1}/answer`,
+      body: { outcome: 'handling_stands', reason: 'Checked dispatch and notice record.' },
+    }])
+  })
+
+  it('sends policy only for record_expired and checked_cards for un-anchored non-expired answers', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({ appeal_id: APPEAL_2, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [unanchoredHeldByMe()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const article = await screen.findByRole('article')
+    const select = within(article).getByRole('combobox')
+    const reasonInput = within(article).getByLabelText(/Why this answer/i)
+    const holdBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+
+    // 1. Un-anchored + covered: checked_cards defaults to [] when blank, or splits UUIDs
+    fireEvent.change(select, { target: { value: 'covered' } })
+    const cardsInput = within(article).getByLabelText(/Checked card IDs/i)
+    fireEvent.change(cardsInput, { target: { value: `${CARD_1}, ${CARD_3}` } })
+    fireEvent.change(reasonInput, { target: { value: 'Verified both cards for Cadwell Commons.' } })
+    fireEvent.click(holdBtn)
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]).toEqual({
+      url: `/api/console/appeals/${APPEAL_2}/answer`,
+      body: {
+        outcome: 'covered',
+        reason: 'Verified both cards for Cadwell Commons.',
+        checked_cards: [CARD_1, CARD_3],
+      },
+    })
+
+    // 2. Un-anchored + record_expired: policy is required, checked_cards is omitted
+    fireEvent.change(select, { target: { value: 'record_expired' } })
+    expect(within(article).queryByLabelText(/Checked card IDs/i)).toBeNull()
+    const policyInput = within(article).getByLabelText(/Retention policy/i)
+    fireEvent.change(reasonInput, { target: { value: 'Record aged past schedule.' } })
+    expect((holdBtn as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(policyInput, { target: { value: 'retention-30d' } })
+    expect((holdBtn as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(holdBtn)
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect(posts).toHaveLength(2))
+    expect(posts[1]).toEqual({
+      url: `/api/console/appeals/${APPEAL_2}/answer`,
+      body: {
+        outcome: 'record_expired',
+        reason: 'Record aged past schedule.',
+        policy: 'retention-30d',
+      },
+    })
+  })
+
+  it('supports issue 961 keyboard Enter confirm step, Escape/Cancel focus restore, and blur dismissal without moving focus', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    let open = [unheldAppeal()]
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        open = []
+        return json({ appeal_id: APPEAL_3, held_by: SEAT.handle, taken_from: null })
+      }
+      return json({ appeals: open })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const article = await screen.findByRole('article')
+    const reasonInput = within(article).getByRole('textbox')
+    const holdBtn = within(article).getByRole('button', { name: /Hold to take over/ })
+
+    fireEvent.change(reasonInput, { target: { value: 'Covering overnight desk.' } })
+
+    // Repeated Enter opens nothing
+    fireEvent.keyDown(holdBtn, { key: 'Enter', repeat: true })
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+
+    // Enter opens confirm step and focuses the group itself (not Confirm)
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const step = screen.getByRole('group', { name: /Confirm:/ })
+    expect(document.activeElement).toBe(step)
+
+    // Second Enter on group commits nothing
+    fireEvent.keyDown(step, { key: 'Enter' })
+    expect(posts).toHaveLength(0)
+
+    // Escape dismisses and restores focus to hold button
+    fireEvent.keyDown(step, { key: 'Escape' })
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+    expect(document.activeElement).toBe(holdBtn)
+
+    // Cancel dismisses and restores focus to hold button
+    fireEvent.click(holdBtn)
+    const step2 = screen.getByRole('group', { name: /Confirm:/ })
+    fireEvent.click(within(step2).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+    expect(document.activeElement).toBe(holdBtn)
+
+    // Blur leaving confirm step closes without moving focus back
+    fireEvent.click(holdBtn)
+    const step3 = screen.getByRole('group', { name: /Confirm:/ })
+    fireEvent.blur(step3, { relatedTarget: reasonInput })
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).toBeNull()
+    expect(document.activeElement).not.toBe(holdBtn)
+
+    // Enter + click Confirm posts take-over once
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const step4 = screen.getByRole('group', { name: /Confirm:/ })
+    fireEvent.click(within(step4).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]).toEqual({
+      url: `/api/console/appeals/${APPEAL_3}/take-over`,
+      body: { reason: 'Covering overnight desk.' },
+    })
+  })
+
+  it('uses one shared useInFlight guard to disarm both hold and confirm paths while pending', async () => {
+    let releasePost!: (r: Response) => void
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') {
+        postCount++
+        return new Promise<Response>((res) => { releasePost = res })
+      }
+      return Promise.resolve(json({ appeals: [unheldAppeal()] }))
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const article = await screen.findByRole('article')
+    const reasonInput = within(article).getByRole('textbox')
+    const holdBtn = within(article).getByRole('button', { name: /Hold to take over/ })
+
+    fireEvent.change(reasonInput, { target: { value: 'Taking over while on shift.' } })
+    fireEvent.click(holdBtn)
+    const step = screen.getByRole('group', { name: /Confirm:/ })
+    const confirmBtn = within(step).getByRole('button', { name: /Confirm:/ })
+
+    fireEvent.click(confirmBtn)
+    await waitFor(() => expect(postCount).toBe(1))
+    expect((holdBtn as HTMLButtonElement).disabled).toBe(true)
+    expect((reasonInput as HTMLInputElement).disabled).toBe(true)
+
+    // Attempting hold or second confirm click while pending sends nothing
+    fireEvent.pointerDown(holdBtn)
+    fireEvent.click(confirmBtn)
+    expect(postCount).toBe(1)
+
+    await act(async () => {
+      releasePost(json({ appeal_id: APPEAL_3, held_by: SEAT.handle, taken_from: null }))
+    })
+    await waitFor(() => expect((reasonInput as HTMLInputElement).value).toBe(''))
+  })
+
+  it('empties drafts on 200 acceptance and keeps drafts + renders server detail on 403/404/409/422 refusals', async () => {
+    const refusals: Array<[number, unknown, string]> = [
+      [403, { detail: { code: 'contested', message: 'Your own act stands on the report she contests.' } },
+        'Your own act stands on the report she contests.'],
+      [404, { detail: 'no appeal is readable for that id from this seat' },
+        'no appeal is readable for that id from this seat'],
+      [409, { detail: 'this appeal is answered already, and an answer is sealed (0112)' },
+        'this appeal is answered already, and an answer is sealed (0112)'],
+      [422, { detail: 'an answer carries its reason' },
+        'an answer carries its reason'],
+    ]
+    let nextReply: [number, unknown] = [403, refusals[0][1]]
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') return json(nextReply[1], nextReply[0])
+      return json({ appeals: [anchoredHeldByMe()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const article = await screen.findByRole('article')
+    const select = within(article).getByRole('combobox')
+    const reasonInput = within(article).getByRole('textbox')
+    const holdBtn = within(article).getByRole('button', { name: /Hold to record this answer/ })
+
+    fireEvent.change(select, { target: { value: 'covered' } })
+    fireEvent.change(reasonInput, { target: { value: 'Draft reason that must survive refusal.' } })
+
+    for (const [status, body, expected] of refusals) {
+      nextReply = [status, body]
+      fireEvent.click(holdBtn)
+      const step = screen.getByRole('group', { name: /Confirm:/ })
+      fireEvent.click(within(step).getByRole('button', { name: /Confirm:/ }))
+      await waitFor(() => {
+        const refused = article.querySelector('p.refused[role="status"]')
+        expect(refused?.textContent).toBe(expected)
+      })
+      // Draft survives refusal
+      expect((reasonInput as HTMLInputElement).value).toBe('Draft reason that must survive refusal.')
+      expect((select as HTMLSelectElement).value).toBe('covered')
+    }
+
+    // Now accept (200): draft is emptied
+    nextReply = [200, { appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle }]
+    fireEvent.click(holdBtn)
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect((reasonInput as HTMLInputElement).value).toBe(''))
+    expect((select as HTMLSelectElement).value).toBe('')
+  })
+
+  it('commits on Space-hold at HOLD_MS and preserves drafts and in-flight lock across remount under Drafts.Provider', async () => {
+    let releasePost!: (r: Response) => void
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') {
+        postCount++
+        return new Promise<Response>((res) => { releasePost = res })
+      }
+      return Promise.resolve(json({ appeals: [anchoredHeldByMe(), unheldAppeal()] }))
+    })
+
+    function Host({ show }: { show: boolean }) {
+      const memory = useSeatMemory('t-1|op-1|walk-second-look')
+      return (
+        <main className="console">
+          <Drafts.Provider value={memory}>
+            {show && <Appeals seat={SEAT} now={() => NOW.getTime()} />}
+          </Drafts.Provider>
+        </main>
+      )
+    }
+
+    const view = render(<Host show />)
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2))
+    const articles = screen.getAllByRole('article')
+
+    // Type distinct drafts in answer row and take-over row
+    fireEvent.change(within(articles[0]).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(articles[0]).getByRole('textbox'), { target: { value: 'Answer draft survives remount.' } })
+    fireEvent.change(within(articles[1]).getByRole('textbox'), { target: { value: 'Take-over draft survives remount.' } })
+
+    // Unmount and remount under same seat memory: both drafts come back cleanly separated
+    view.rerender(<Host show={false} />)
+    view.rerender(<Host show />)
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2))
+    const remounted = screen.getAllByRole('article')
+    expect((within(remounted[0]).getByRole('combobox') as HTMLSelectElement).value).toBe('covered')
+    expect((within(remounted[0]).getByRole('textbox') as HTMLInputElement).value).toBe('Answer draft survives remount.')
+    expect((within(remounted[1]).getByRole('textbox') as HTMLInputElement).value).toBe('Take-over draft survives remount.')
+
+    // Space-hold on take-over button: early release cancels, full HOLD_MS sends once
+    const takeOverBtn = within(remounted[1]).getByRole('button', { name: /Hold to take over/ })
+    vi.useFakeTimers()
+    fireEvent.keyDown(takeOverBtn, { key: ' ' })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS - 1) })
+    fireEvent.keyUp(takeOverBtn, { key: ' ' })
+    expect(postCount).toBe(0)
+
+    fireEvent.keyDown(takeOverBtn, { key: ' ' })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(postCount).toBe(1)
+    vi.useRealTimers()
+
+    // Remount while pending: take-over stays disarmed, answer row stays armed
+    view.rerender(<Host show={false} />)
+    view.rerender(<Host show />)
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2))
+    const duringPending = screen.getAllByRole('article')
+    expect((within(duringPending[1]).getByRole('button', { name: /Hold to take over/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(duringPending[0]).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement).disabled).toBe(false)
+
+    // Settle pending request -> take-over draft empties
+    await act(async () => {
+      releasePost(json({ appeal_id: APPEAL_3, held_by: SEAT.handle, taken_from: null }))
+    })
+    await waitFor(() => {
+      expect((within(duringPending[1]).getByRole('textbox') as HTMLInputElement).value).toBe('')
+    })
+    // Answer draft untouched
+    expect((within(duringPending[0]).getByRole('textbox') as HTMLInputElement).value).toBe('Answer draft survives remount.')
+  })
+
+  it('disambiguates repeated row controls (issue 1090) and passes axe WCAG 2.2 AA', async () => {
+    const appeals = [anchoredHeldByMe(), unanchoredHeldByMe(), unheldAppeal()]
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ appeals }))
+    const { container } = render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const section = await screen.findByRole('region', { name: 'Open appeals' })
+    await waitFor(() => expect(section.querySelectorAll('article.esc')).toHaveLength(3))
+
+    // No duplicate IDs anywhere in the panel
+    const ids = [...section.querySelectorAll('[id]')].map((el) => el.id)
+    expect(new Set(ids).size).toBe(ids.length)
+
+    // Every repeated combobox, textbox, and hold button carries aria-labelledby + aria-describedby naming its own appeal ID
+    const articles = [...section.querySelectorAll('article.esc')]
+    const names = new Set<string>()
+    for (const [idx, appeal] of appeals.entries()) {
+      const row = articles[idx] as HTMLElement
+      const controls = [...row.querySelectorAll('select, input, button.signhold')]
+      expect(controls.length).toBeGreaterThan(0)
+      for (const ctrl of controls) {
+        const labelledBy = ctrl.getAttribute('aria-labelledby') ?? ''
+        const describedBy = ctrl.getAttribute('aria-describedby') ?? ''
+        expect(labelledBy).toContain(`appeal-who-${appeal.appeal_id}`)
+        expect(describedBy).toContain(`appeal-meta-${appeal.appeal_id}`)
+        const resolvedName = labelledBy
+          .split(/\s+/)
+          .map((id) => document.getElementById(id)?.textContent ?? '')
+          .join(' ')
+        expect(resolvedName).toContain(appeal.appeal_id)
+        expect(resolvedName).not.toContain('Fictional')
+        names.add(resolvedName)
+      }
+    }
+    // Every control has a distinct accessible name
+    expect(names.size).toBeGreaterThanOrEqual(7)
+
+    // WCAG 2.2 AA axe scan
+    const result = await axe.run(container, {
+      runOnly: {
+        type: 'tag',
+        values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+      },
+      resultTypes: ['violations'],
+    })
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+})
