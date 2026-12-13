@@ -115,10 +115,13 @@ EXEMPT = {
         "loud by accident (unpacking None), not by design; docketed",
 }
 
+_EQ = r"(?:=|OPERATOR\s*\(\s*pg_catalog\.=\s*\))"
+
 #: The tenant-scoped filter, keyed on the QUERY shape not a fixed spelling:
-#: `tenant_id = %s`, `tenant_id=%s`, and the named-param `tenant_id = %(t)s`
-#: (with any qualifier, `d.tenant_id = %(t)s`) all read the same subject.
-_TENANT_FILTER = re.compile(r"tenant_id\s*=\s*%(?:s|\([^)]*\)s)")
+#: `tenant_id = %s`, `tenant_id=%s`, `tenant_id OPERATOR(pg_catalog.=) %s`,
+#: and the named-param `tenant_id = %(t)s` (with any qualifier,
+#: `d.tenant_id = %(t)s`) all read the same subject.
+_TENANT_FILTER = re.compile(rf"tenant_id\s*{_EQ}\s*%(?:s|\([^)]*\)s)")
 
 
 def _reads_tenant_scoped_set(src: str) -> bool:
@@ -204,9 +207,9 @@ _SCOPING = re.compile(
     # (`SET a = %s, tenant_id = %s`) would still read as evidence — no
     # such statement exists in the tree, and post-Gate-A the policy's
     # WITH CHECK is the wall for the write itself.
-    r"(?<!SET )tenant_id\s*=\s*%(?:s|\([^)]*\)s)"
-    r"|tenant_id\s*=\s*spine\.current_tenant\(\)"
-    r"|\w+\.tenant_id\s*=\s*\w+\.tenant_id",
+    rf"(?<!SET )tenant_id\s*{_EQ}\s*%(?:s|\([^)]*\)s)"
+    rf"|tenant_id\s*{_EQ}\s*spine\.current_tenant\(\)"
+    rf"|\w+\.tenant_id\s*{_EQ}\s*\w+\.tenant_id",
     re.IGNORECASE)
 
 _TOUCHES = re.compile(
