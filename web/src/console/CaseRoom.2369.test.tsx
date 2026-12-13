@@ -147,16 +147,59 @@ describe('Issue 2369 — SignPanel never arms over the 5 guaranteed-409 states',
     }
   })
 
-  it('does not mount a headless SignPanel on a prior-approval_id unwordable draft with signed body', async () => {
-    const { container, unmount } = await mountCase(baseDraft({
-      approvable: false,
-      unapprovable_reason: 'unwordable',
-      recipient_count: 143,
-      words: { source: 'signed_artifact', body: 'Prior signed body.', refusal: null },
-    }))
-    expect(container.querySelector('.theact:not(.refuseact)')).toBeNull()
-    expect(container.querySelector('.refuseact .signhold')).toBeTruthy()
-    unmount()
+  it('does not mount SignPanel on a prior-approval draft (Leg a stale body, Leg b missing body, or unwordable signed body)', async () => {
+    const priorApproval = {
+      approver_ref: 'dean-okonkwo',
+      reason: 'prior seal',
+      approved_at: '2026-08-14T14:00:00.000Z',
+    }
+    const cases: Array<Partial<CardNotice>> = [
+      {
+        approvable: false,
+        unapprovable_reason: 'unwordable',
+        recipient_count: 143,
+        words: {
+          source: 'signed_artifact',
+          body: 'Prior signed body.',
+          refusal: null,
+          instruction: null,
+        },
+      },
+      {
+        approvable: false,
+        unapprovable_reason: 'prior_approval',
+        approval: priorApproval,
+        recipient_count: 143,
+        words: {
+          source: 'signed_artifact',
+          body: 'Prior signed body.',
+          refusal: null,
+          instruction: 'Use the Hargrove Hall entrance.',
+        },
+      },
+      {
+        approvable: false,
+        unapprovable_reason: 'prior_approval',
+        approval: priorApproval,
+        recipient_count: 143,
+        words: {
+          source: 'signed_artifact',
+          body: null,
+          refusal: `notice '${N1}' carries an approval with no signed words`,
+          instruction: null,
+        },
+      },
+    ]
+    for (const over of cases) {
+      for (const state of ['draft', 'pending_approval'] as const) {
+        const { container, unmount } = await mountCase(baseDraft({ state, ...over }))
+        expect(container.querySelector('.theact:not(.refuseact)')).toBeNull()
+        expect(container.textContent).not.toContain('phones will ring')
+        expect(container.textContent).not.toContain('Hold to sign')
+        expect(container.querySelector('.refuseact .signhold')).toBeTruthy()
+        unmount()
+      }
+    }
   })
 
   it('arms SignPanel normally on an approvable ordinary draft and pending_approval', async () => {
