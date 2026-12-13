@@ -1909,8 +1909,10 @@ class _Said:
 #: which keeps every staged row whether it was then folded or quarantined
 #: (`store/fold.py` marks it `folded` and never deletes it; 0131 refuses a
 #: DELETE), through its card-literal index (0013). The test is guarded: a
-#: payload that is not an object answers NULL, never an error, and the
-#: comparison is text, so a malformed row names nothing.
+#: payload that is not an object or a `corrects_notice_id` that is not a valid
+#: unpadded UUID string (canonical, uppercase, 32-hex, or braced) answers NULL,
+#: never an error (`::uuid` is never cast on untrusted JSON text, so `22P02`
+#: cannot fire under any planner order), and a malformed row names nothing.
 _NOTICE_WORDS = (
     "SELECT n.notice_id::text, n.harm_correction, a.artifact, "
     "       a.rendering_hash, n.template_release, n.template_id, "
@@ -1920,8 +1922,15 @@ _NOTICE_WORDS = (
     "               AND s.literal = 'correction.issued' "
     "               AND s.card_id = n.card_id "
     "               AND CASE WHEN jsonb_typeof(s.payload) = 'object' "
-    "                   THEN s.payload->>'corrects_notice_id' END "
-    "                   = n.notice_id::text "
+    "                         AND jsonb_typeof(s.payload->'corrects_notice_id')"
+    "                             = 'string' "
+    "                         AND (s.payload->>'corrects_notice_id') ~* "
+    "                             '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-"
+    "[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}|[{][0-9a-f]{8}-[0-9a-f]{4}-"
+    "[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[}]|[{][0-9a-f]{32}[}])$' "
+    "                   THEN lower(translate("
+    "                        s.payload->>'corrects_notice_id', '-{}', '')) END "
+    "                   = replace(n.notice_id::text, '-', '') "
     "             ORDER BY s.created_at, s.staging_id) "
     "FROM spine.delivery_projections d "
     "JOIN spine.notices n ON n.tenant_id = d.tenant_id "

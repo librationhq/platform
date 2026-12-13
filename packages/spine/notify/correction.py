@@ -36,6 +36,7 @@ ratification).
 from __future__ import annotations
 
 import json
+import uuid
 
 from packages.spine.notify.confession import confession_told_first
 from packages.spine.reasons import has_visible_character
@@ -44,10 +45,29 @@ from packages.spine.statespec.model import REOPENABLE, Notice
 from packages.spine.tenancy import assert_session_tenant
 
 
+def _canonical_uuid(value, *, field: str) -> str:
+    """Validate and canonicalize a UUID reference to its lowercase hyphenated
+    RFC 4122 text form before querying or staging (#2352).
+
+    PostgreSQL's `uuid` parser accepts uppercase, 32-hex, braced, and
+    whitespace-padded spellings; staging the raw caller string would leave a
+    non-canonical id behind an existence check that accepted it.
+    """
+    if isinstance(value, uuid.UUID):
+        return str(value)
+    if not isinstance(value, str) or not value.isascii():
+        raise ValueError(f"{field} is not a valid UUID")
+    try:
+        return str(uuid.UUID(value.strip()))
+    except ValueError:
+        raise ValueError(f"{field} is not a valid UUID") from None
+
+
 def issue_correction(conn, *, tenant_id: str, card_id: str,
-                     corrects_event_id: str, reason: str, actor_ref: str,
+                     corrects_event_id: str | uuid.UUID, reason: str,
+                     actor_ref: str,
                      harmed_recipients: list[str] | None = None,
-                     corrects_notice_id: str | None = None) -> bool:
+                     corrects_notice_id: str | uuid.UUID | None = None) -> bool:
     """Stage a `correction.issued` event; return whether it is a
     harm_correction (i.e. names harmed people, so its re-notify must
     never wait).
@@ -71,6 +91,11 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
     if not has_visible_character(reason):
         raise ValueError(
             "a correction states why the record is being corrected")
+    corrects_event_id = _canonical_uuid(
+        corrects_event_id, field="corrects_event_id")
+    if corrects_notice_id is not None:
+        corrects_notice_id = _canonical_uuid(
+            corrects_notice_id, field="corrects_notice_id")
     with conn.transaction(), conn.cursor() as cur:
         cur.execute(
             "SELECT 1 FROM spine.events WHERE event_id = %s "
