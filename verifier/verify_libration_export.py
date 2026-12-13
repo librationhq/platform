@@ -241,7 +241,7 @@ def row_defect(c):
                 b64(v)
             except (TypeError, ValueError):  # binascii.Error is a ValueError
                 return f"[{k}] not base64"
-        elif not isinstance(v, int):  # never coerced: "5" and 5.0 are not 5
+        elif type(v) is not int:  # never coerced: "5", 5.0 and True are not 5
             return f"[{k}] not an integer"
         elif not 0 <= v < 2**64:
             return f"[{k}] out of range"
@@ -660,15 +660,16 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
     # one — look that row up by seq when a stranger needs the difference.
     if expected_head is not None:
         seq, pin = events[-1]["seq"], expected_head["seq"]
-        if seq == pin and events[-1]["row_hash"] != expected_head["row_hash"]:
-            return False, (f"RED [truncation]: the chain head is seq {pin}, "
+        if (type(seq) is type(pin) and seq == pin
+                and events[-1]["row_hash"] != expected_head["row_hash"]):
+            return False, (f"RED [truncation]: the chain head is seq {pin!r}, "
                            "the pinned seq, but its row_hash is not the "
                            "pinned row_hash — the head, or an earlier event "
                            "with the chain re-derived after it, was "
                            "rewritten")
-        if seq != pin:
-            how = (f"not the pinned head seq {pin} (not an integer)"
-                   if type(seq) is not int else
+        if type(seq) is not int or type(pin) is not int or seq != pin:
+            how = (f"not the pinned head seq {pin!r} (not an integer)"
+                   if type(seq) is not int or type(pin) is not int else
                    f"short of the pinned head seq {pin} — the events after "
                    f"seq {seq} are missing (a dropped tail)" if seq < pin else
                    f"past the pinned head seq {pin} — the bundle runs beyond "
@@ -693,6 +694,9 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
                 m["leaf_hash"]
     cards = {}
     for e in events:
+        if v2 and type(e["seq"]) is not int:
+            return False, (f"RED [merkle]: event seq {e['seq']!r} — "
+                           "[seq] not an integer")
         if e["card_id"] is not None:
             if not isinstance(e["card_id"], str):
                 return False, (f"RED [merkle]: event seq {e['seq']!r} — "
@@ -774,7 +778,7 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
     first, tenant_to = events[0]["seq"], None
     if (v2 and scoped is None and not gapped
             and events[0]["prev_hash"] in (None, b"")
-            and type(first) is int):
+            and all(type(e["seq"]) is int for e in events)):
         roots = {}
         for name, cp, _ in sorted(
                 (o for o in checkpoints
@@ -784,8 +788,7 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
             if tenant_to is not None and to < tenant_to:
                 break
             if to not in roots:
-                inside = [e["row_hash"] for e in events
-                          if type(e["seq"]) is int and e["seq"] <= to]
+                inside = [e["row_hash"] for e in events if e["seq"] <= to]
                 roots[to] = tenant_root(inside) if inside else None
             if roots[to] is None or roots[to] != cp["root_hash"]:
                 continue  # not a tenant checkpoint over this bundle's chain

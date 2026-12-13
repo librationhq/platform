@@ -337,7 +337,7 @@ def _defect(cp) -> str | None:
                 base64.b64decode(v, validate=True)
             except (TypeError, ValueError):  # binascii.Error is a ValueError
                 return "[tsa1_ref] not base64"
-        elif k.startswith("seq") and not isinstance(v, int):
+        elif k.startswith("seq") and type(v) is not int:
             return f"[{k}] not an integer"
         elif k.startswith("seq") and not 0 <= v < 2**64:
             return f"[{k}] out of range"
@@ -629,12 +629,13 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     #     CLI — look the pinned seq's row up when the difference matters.
     if expected_head is not None:
         seq, pin = events[-1]["seq"], expected_head["seq"]
-        if seq == pin and events[-1]["row_hash"] != expected_head["row_hash"]:
+        if (type(seq) is type(pin) and seq == pin
+                and events[-1]["row_hash"] != expected_head["row_hash"]):
             return _fail("truncation", f"the chain head is seq {pin!r}, the "
                          "pinned seq, but its row_hash is not the pinned "
                          "row_hash — the head, or an earlier event with the "
                          "chain re-derived after it, was rewritten")
-        if seq != pin:
+        if type(seq) is not int or type(pin) is not int or seq != pin:
             return _fail("truncation", f"the chain head is seq {seq!r}, " + (
                 f"not the pinned head seq {pin!r} (not an integer)"
                 if type(seq) is not int or type(pin) is not int else
@@ -661,6 +662,9 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
                 m["leaf_hash"]
     cards = {}
     for e in events:
+        if v2 and type(e["seq"]) is not int:
+            return _fail("merkle", f"event seq {e['seq']!r}: [seq] "
+                         "not an integer")
         if e["card_id"] is not None:
             if not isinstance(e["card_id"], str):
                 return _fail("merkle", f"event seq {e['seq']!r}: [card_id] "
@@ -748,7 +752,7 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     first, tenant_to = events[0]["seq"], None
     if (v2 and scoped is None and not gapped
             and events[0]["prev_hash"] in (None, b"")
-            and type(first) is int):
+            and all(type(e["seq"]) is int for e in events)):
         roots = {}
         for name, cp, _ in sorted(
                 (o for o in rows if not o[2] and o[1]["seq_from"] == first),
@@ -757,8 +761,7 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
             if tenant_to is not None and to < tenant_to:
                 break
             if to not in roots:
-                inside = [e["row_hash"] for e in events
-                          if type(e["seq"]) is int and e["seq"] <= to]
+                inside = [e["row_hash"] for e in events if e["seq"] <= to]
                 roots[to] = _tenant_root(inside) if inside else None
             if roots[to] is None or roots[to] != cp["root_hash"]:
                 continue  # not a tenant checkpoint over this bundle's chain
