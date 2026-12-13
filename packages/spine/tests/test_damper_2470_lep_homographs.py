@@ -212,16 +212,29 @@ class Damper2470LepHomographsTest(unittest.TestCase):
         )
 
     def test_stopword_tables_have_no_short_homographs_and_are_disjoint(self):
-        short_en = [w for w in damper._COMMON_EN if len(w) < 3]
-        self.assertEqual(short_en, [], f"1-2 letter words in _COMMON_EN: {short_en}")
-        en_non_en = set(damper._COMMON_EN) & set(damper._COMMON_NON_EN)
-        self.assertEqual(en_non_en, set(), f"overlap between EN and non-EN tables: {en_non_en}")
-        weak_en = set(damper._WEAK_EN_HOMOGRAPHS) & set(damper._COMMON_EN)
-        self.assertEqual(weak_en, set(), f"overlap between weak and strong EN tables: {weak_en}")
-        weak_non_en = set(damper._WEAK_EN_HOMOGRAPHS) & set(damper._COMMON_NON_EN)
-        self.assertEqual(weak_non_en, set(), f"overlap between weak EN and non-EN tables: {weak_non_en}")
+        sets = (
+            ("_EN_STRONG", damper._EN_STRONG),
+            ("_EN_WEAK", damper._EN_WEAK),
+            ("_NON_EN_STRONG", damper._NON_EN_STRONG),
+            ("_NON_EN_SHORT", damper._NON_EN_SHORT),
+        )
+        for i in range(len(sets)):
+            for j in range(i + 1, len(sets)):
+                n1, s1 = sets[i]
+                n2, s2 = sets[j]
+                overlap = set(s1) & set(s2)
+                self.assertEqual(overlap, set(), f"overlap between {n1} and {n2}: {overlap}")
+        short_non_en_strong = [w for w in damper._NON_EN_STRONG if len(w) < 3]
+        self.assertEqual(short_non_en_strong, [])
+        non_two_short = [w for w in damper._NON_EN_SHORT if len(w) != 2]
+        self.assertEqual(non_two_short, [])
+        for lang_set in damper._LANG_HOMOGRAPHS:
+            self.assertTrue(lang_set <= damper._EN_WEAK, f"{lang_set - damper._EN_WEAK} not in _EN_WEAK")
         for english_word in ("dont", "pour", "para", "cant", "wont", "im"):
-            self.assertNotIn(english_word, damper._COMMON_NON_EN)
+            self.assertNotIn(english_word, damper._NON_EN_STRONG)
+        for homograph in ("a", "an", "am", "by", "he", "i", "in", "is", "my", "of", "on", "to", "we"):
+            self.assertNotIn(homograph, damper._EN_STRONG)
+            self.assertIn(homograph, damper._EN_WEAK)
 
     def test_english_words_not_hijacked_by_non_en_collisions_or_repetition(self):
         """Attacker finding #1: ordinary English (`dont`, `pour`, `para`) and
@@ -305,6 +318,73 @@ class Damper2470LepHomographsTest(unittest.TestCase):
                 self.assertEqual(
                     damper.priority_of(body, source_channel="member_web"),
                     "lep_low_confidence",
+                )
+
+    def test_r2_same_language_homograph_pairs_never_rescue_lep_reports(self):
+        """Round-2 structural finding: any weak-homograph set contained in a
+        single language's homograph table must never rescue an unaccented LEP
+        report to `normal`."""
+        cases = [
+            # FR
+            "On a casse la fenetre du couloir nord",
+            "On a ferme la porte de la salle",
+            "On a trouve une fuite au deuxieme etage",
+            "On a entendu un bruit au troisieme etage",
+            # IT
+            "La porta in bagno a destra non chiude",
+            "I bagni in edificio nord non funzionano",
+            "I rubinetti a piano terra perdono acqua",
+            "La luce in corridoio a sinistra si spegne",
+            # ES
+            "He ido a ver la fuga en Aspen",
+            # PL
+            "A to na korytarzu na parterze przecieka",
+            "On i koledzy utkneli na trzecim pietrze",
+            "To by pomoglo naprawic kran na parterze",
+            # DE
+            "Am Eingang in Gebaeude 3 fehlt Licht",
+            "Was in Flur 2 an Wand tropft stark",
+            "Er will in Flur 2 am Lift helfen",
+            "Not in Flur 2 am Ausgang Nord",
+            # NL
+            "Is er water in de gang op vloer 2",
+            "We staan in de donkere gang op vloer 2",
+            "De lamp is kapot of los in de gang",
+            # RO
+            "El are o problema in camera sa",
+            "A cazut lumina in holul de la etaj",
+            "S a spart geamul in sala 204",
+        ]
+        for body in cases:
+            with self.subTest(body=body):
+                self.assertEqual(
+                    damper.priority_of(body, source_channel="member_web"),
+                    "lep_low_confidence",
+                )
+
+    def test_r2_multi_digit_spam_and_borrowed_english_phrases_stay_normal(self):
+        """Round-2 structural finding: pure-digit padding with <5 distinct
+        alphabetic words must stay `normal`, and English reports containing a
+        borrowed 2-letter phrase (`en route`, `de facto`, `LA`) stay `normal`."""
+        cases = [
+            "x 1 2 3 4 5",
+            "hello 1 2 3 4 5",
+            "broken door 1 2 3 4",
+            "spam message 1 2 3 4",
+            "Aspen Hall 1 2 3 4",
+            "Room 204 door 3 lock 5",
+            "Call 555-0142 ext 12 room 204",
+            "The student is en route to Aspen Hall.",
+            "The student is en route to the clinic.",
+            "This is a de facto rule in Aspen Hall.",
+            "This is a de facto policy for the building.",
+            "The door at LA campus entrance is broken.",
+        ]
+        for body in cases:
+            with self.subTest(body=body):
+                self.assertEqual(
+                    damper.priority_of(body, source_channel="member_web"),
+                    "normal",
                 )
 
 
