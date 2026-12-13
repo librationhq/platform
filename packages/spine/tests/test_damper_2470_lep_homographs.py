@@ -166,6 +166,7 @@ class Damper2470LepHomographsTest(unittest.TestCase):
             "I can't open the door because it's jammed.",
             "I can\u2019t open the door \u2014 it\u2019s stuck.",
             "The door at La Mesa Hall is broken and will not lock.",
+            "The door at Del Mar Hall is broken.",
             "The elevator in De La Salle Hall is out of service.",
             "The door is non-functional in Aspen Hall.",
             "Water is leaking from the ceiling in the third floor hallway.",
@@ -213,8 +214,98 @@ class Damper2470LepHomographsTest(unittest.TestCase):
     def test_stopword_tables_have_no_short_homographs_and_are_disjoint(self):
         short_en = [w for w in damper._COMMON_EN if len(w) < 3]
         self.assertEqual(short_en, [], f"1-2 letter words in _COMMON_EN: {short_en}")
-        overlap = set(damper._COMMON_EN) & set(damper._COMMON_NON_EN)
-        self.assertEqual(overlap, set(), f"overlap between EN and non-EN tables: {overlap}")
+        en_non_en = set(damper._COMMON_EN) & set(damper._COMMON_NON_EN)
+        self.assertEqual(en_non_en, set(), f"overlap between EN and non-EN tables: {en_non_en}")
+        weak_en = set(damper._WEAK_EN_HOMOGRAPHS) & set(damper._COMMON_EN)
+        self.assertEqual(weak_en, set(), f"overlap between weak and strong EN tables: {weak_en}")
+        weak_non_en = set(damper._WEAK_EN_HOMOGRAPHS) & set(damper._COMMON_NON_EN)
+        self.assertEqual(weak_non_en, set(), f"overlap between weak EN and non-EN tables: {weak_non_en}")
+        for english_word in ("dont", "pour", "para", "cant", "wont", "im"):
+            self.assertNotIn(english_word, damper._COMMON_NON_EN)
+
+    def test_english_words_not_hijacked_by_non_en_collisions_or_repetition(self):
+        """Attacker finding #1: ordinary English (`dont`, `pour`, `para`) and
+        repeated-token spam must stay `normal`."""
+        cases = [
+            "I dont know what is wrong in Aspen Hall",
+            "People dont see the wet floor sign in Aspen",
+            "The door dont open in Aspen Hall",
+            "I dont have a key to room 204",
+            "Water began to pour out of a pipe",
+            "A guy tried to pour oil on the stairs",
+            "Water started to pour in Aspen Hall basement",
+            "A para transit van is blocking the ramp",
+            "dont dont",
+            "pour pour",
+            "the door is broken dont dont",
+            "nicht nicht",
+            "the door is broken nicht nicht",
+        ]
+        for body in cases:
+            with self.subTest(body=body):
+                self.assertEqual(
+                    damper.priority_of(body, source_channel="member_web"),
+                    "normal",
+                )
+
+    def test_ordinary_english_with_short_words_contractions_and_repeat_padding_stays_normal(self):
+        """Attacker finding #2: ordinary English campus reports relying on
+        short English function words or contractions, plus repeated-token
+        denominator padding, must stay `normal`."""
+        cases = [
+            "A pipe is leaking in Aspen Hall on floor 2",
+            "My door lock is broken in Aspen Hall",
+            "Water is leaking in a bathroom at Cedar Library",
+            "A window is broken at Cedar Hall room 204",
+            "We need a technician to come fix a broken door",
+            "I am locked in a room at Aspen Hall",
+            "It is dark on Ash Walk at night",
+            "He fell on a wet floor in Aspen Hall",
+            "We've got a leaking pipe in Aspen Hall",
+            "I'll be waiting at a bench in Aspen",
+            "I cant open a door in Aspen Hall",
+            "ac in cedar blowing warm again, third floor sticky to work on",
+            "the door is broken a a a a a a a a a a",
+            "the door is broken in aspen a a a a a a a a a a",
+        ]
+        for body in cases:
+            with self.subTest(body=body):
+                self.assertEqual(
+                    damper.priority_of(body, source_channel="member_web"),
+                    "normal",
+                )
+
+    def test_unaccented_lep_with_3plus_homographs_and_room_numbers_stays_in_lep_lane(self):
+        """Attacker finding #3: unaccented PL/DE/ES/NL/RO reports containing
+        3+ letter cross-language homographs (`has`, `was`, `will`, `not`,
+        `are`, `same`, `most`, `even`) or 6-token room/floor numbers stay in
+        `lep_low_confidence`."""
+        cases = [
+            "U was tez woda leci z sufitu",
+            "Same drzwi sa zepsute w budynku",
+            "Most za akademikiem ma zepsute swiatlo",
+            "Was passiert in Raum 204 im Nordbau",
+            "Not in Raum 204 im zweiten Stock",
+            "Er will in Raum 204 gehen Tuer klemmt",
+            "Has visto a mi hermano en Aspen Hall",
+            "Wil even melden dat de kraan lekt",
+            "El are o problema in camera lui",
+            "La puerta del cuarto 204 fallo",
+            "El bano del piso 3 gotea",
+            "Heizung im Zimmer 204 geht kaputt",
+            "Kran w pokoju 204 caly cieknie",
+            # Additional adversarial multi-homograph unaccented LEP probes
+            "He abierto a mi amigo la entrada",
+            "To ma byc my problem w sali",
+            "On a vu la porte fermee ce matin",
+            "Non riesco a entrare in ufficio",
+        ]
+        for body in cases:
+            with self.subTest(body=body):
+                self.assertEqual(
+                    damper.priority_of(body, source_channel="member_web"),
+                    "lep_low_confidence",
+                )
 
 
 if __name__ == "__main__":
