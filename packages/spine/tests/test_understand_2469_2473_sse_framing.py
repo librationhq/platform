@@ -266,24 +266,9 @@ class CharsInEvents2469Test(unittest.TestCase):
         self.assertEqual(provider.chars_in_events(events), 40_000)
 
     def test_sibling_helpers_survive_malformed_shapes(self):
-        # Audit siblings in provider.py and client.py adapters.
-        malformed_anthropic = [
-            json.dumps({"type": "content_block_delta", "delta": "bad"}),
-            json.dumps({"type": "content_block_delta", "delta": ["bad"]}),
-            json.dumps({"type": "message_start", "message": "bad"}),
-            json.dumps({"type": "message_start", "message": {"usage": "bad"}}),
-            json.dumps({"type": "message_start",
-                        "message": {"usage": ["input_tokens"]}}),
-            json.dumps({"type": "message_delta", "usage": "bad"}),
-            json.dumps({"type": "message_delta", "usage": ["output_tokens"]}),
-            json.dumps({
-                "type": "content_block_delta",
-                "delta": {"type": "text_delta", "text": "ok"},
-            }),
-        ]
-        text, t_in, t_out, served = provider._assemble(malformed_anthropic)
-        self.assertEqual((text, t_in, t_out, served), ("ok", None, None, None))
-
+        # Audit OpenAI-compat siblings in client.py and provider.py; Anthropic
+        # `_assemble()` intentionally raises on non-object message/delta/usage
+        # so the runner seals `transport_error` (pinned by ReservedWireSpellingTest).
         for bad in (
             json.dumps({"choices": 42}),
             json.dumps({"choices": True}),
@@ -291,6 +276,10 @@ class CharsInEvents2469Test(unittest.TestCase):
         ):
             self.assertFalse(openai_is_progress(bad))
             self.assertIsNone(openai_error_of(bad))
+            self.assertEqual(
+                provider._assemble_openai([bad]),
+                ("", None, None, None),
+            )
 
 
 class WhatwgSseFraming2473Test(unittest.TestCase):

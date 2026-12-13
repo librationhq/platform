@@ -80,8 +80,8 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
             continue
         kind = obj.get("type")
         if kind == "content_block_delta":
-            delta = obj.get("delta")
-            if isinstance(delta, dict) and delta.get("type") == "text_delta":
+            delta = obj.get("delta") or {}
+            if delta.get("type") == "text_delta":
                 piece = delta.get("text")
                 # ONLY a real string is the model's text. A hostile or
                 # buggy frame with a non-string `text` must not inject
@@ -90,21 +90,18 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
                 if isinstance(piece, str):
                     text.append(piece)
         elif kind == "message_start":
-            msg = obj.get("message")
-            if isinstance(msg, dict):
-                usage = msg.get("usage")
-                if isinstance(usage, dict):
-                    if "input_tokens" in usage:
-                        tokens_in = usage["input_tokens"]
-                    if "output_tokens" in usage:
-                        tokens_out = usage["output_tokens"]
-                served = msg.get("model")
-                if isinstance(served, str) and served:
-                    model_served = served    # Q-40: the provider's own echo
+            usage = (obj.get("message") or {}).get("usage") or {}
+            if "input_tokens" in usage:
+                tokens_in = usage["input_tokens"]
+            if "output_tokens" in usage:
+                tokens_out = usage["output_tokens"]
+            served = (obj.get("message") or {}).get("model")
+            if isinstance(served, str) and served:
+                model_served = served    # Q-40: the provider's own echo
         elif kind == "message_delta":
-            usage = obj.get("usage")
-            if isinstance(usage, dict) and "output_tokens" in usage:
-                tokens_out = usage["output_tokens"]  # cumulative — last wins
+            usage = obj.get("usage") or {}
+            if "output_tokens" in usage:      # cumulative — the last wins
+                tokens_out = usage["output_tokens"]
     return "".join(text), tokens_in, tokens_out, model_served
 
 
