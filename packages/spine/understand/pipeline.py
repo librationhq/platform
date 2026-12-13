@@ -1686,8 +1686,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     # rather than looking untouched for the whole hard-timeout budget.
     # Also captures §5.1a's deterministic intake distress state (live overlay
     # or `tripwire_lexicon` report) before any model call runs (#2471).
-    intake_distress = bool(
-        enter_understanding(conn, tenant_id=tenant_id, card_id=card_id)
+    intake_distress = (
+        enter_understanding(conn, tenant_id=tenant_id, card_id=card_id) is True
     )
     # BEFORE ANY MODEL CALL: a release nobody ratified must fail before
     # seven unerasable `ai_runs` rows exist, not after.
@@ -1750,11 +1750,15 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                 built, input_refs, model_for, None,
                 leaves, taxonomy_release, provider=provider)
             degraded.append(step)
-        _seal_pipeline(conn, tenant_id, card_id,
-                       "understand.pipeline_degraded", degraded,
-                       ["spend_ceiling"], gated=False, route="triage_review")
+        sealed_distress = _seal_pipeline(
+            conn, tenant_id, card_id,
+            "understand.pipeline_degraded", degraded,
+            ["spend_ceiling"], gated=False, route="triage_review")
+        if sealed_distress is True:
+            intake_distress = True
         return {"claims": claims, "runs": runs, "route": "triage_review",
-                "degraded": degraded, "causes": ["spend_ceiling"]}
+                "degraded": degraded, "causes": ["spend_ceiling"],
+                "intake_distress": intake_distress}
 
     # THE CARD'S OWN CLOCK (D-135; TWO-PHASE since D-137): one deadline
     # for the whole pass, armed at pass start. At its expiry the card
@@ -1975,30 +1979,31 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                else "understand.pipeline_completed")
     # THE ROUTE IS DECIDED BEFORE THE SEAL, because the seal and the card
     # move are now ONE transaction (§5.7) and the move needs to know.
-    # §5.1a distress precedence (#2471): a card carrying a live emergency
-    # overlay or a `tripwire_lexicon` report can never be talked into
-    # `route='continue'` or omit `clarify_responder_only` by model claims.
+    # §5.1a distress floor (#2471): tracks continue when U2/U3 are confident
+    # (ARCHITECTURE.md:258, 1505), while a live emergency overlay or
+    # `tripwire_lexicon` report forces `clarify_responder_only: true` whenever
+    # U6 drafted a question and propagates `intake_distress` to `walk.py`.
     has_drafted_question = bool(
         getattr(claims.get("u6"), "drafted_question", None)
     )
     route = ("triage_review"
              if _needs_an_operator(claims, leaves) or _gated(claims)
-             or intake_distress
              else "continue")
     clarify_responder_only = (
         _no_question_when_they_may_be_in_danger(claims)
         or (intake_distress and has_drafted_question)
     )
-    sealed_route = _seal_pipeline(
+    sealed_distress = _seal_pipeline(
         conn, tenant_id, card_id, literal, degraded, causes,
         gated=_gated(claims), route=route,
         clarify_responder_only=clarify_responder_only,
         served_mismatch=served_mismatch, landed=landed,
         has_drafted_question=has_drafted_question)
-    if isinstance(sealed_route, str):
-        route = sealed_route
+    if sealed_distress is True:
+        intake_distress = True
     return {"claims": claims, "runs": runs, "route": route,
-            "landed": landed, "degraded": degraded, "causes": causes}
+            "landed": landed, "degraded": degraded, "causes": causes,
+            "intake_distress": intake_distress}
 
 
 def _seal(conn, tenant_id, card_id, step, response, built, input_refs,
@@ -2173,22 +2178,23 @@ def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
                    clarify_responder_only: bool = False,
                    served_mismatch: list[str] | None = None,
                    landed: bool = False,
-                   has_drafted_question: bool = False) -> str:
+                   has_drafted_question: bool = False) -> bool:
     # §5.7 ATOMICITY: the domain mutation and its proof-event staging row
     # commit in ONE transaction. A card that moved with no event is an
     # unexplained state change in an append-only system; an event for a
     # move that did not happen is a record of something that is not so.
     # Both are worse than neither.
+    seal_distress = False
     with conn.transaction():
         with conn.cursor() as cur:
             # Re-verify §5.1a intake distress under the card lock so a
             # mid-pass overlay engagement (repeat alarm, native refusal, or
             # tripwire report) cannot slip between `enter_understanding` and
             # the seal (#2471).
-            if _intake_distress_engaged(cur, tenant_id, card_id, lock=True):
-                route = "triage_review"
-                if has_drafted_question:
-                    clarify_responder_only = True
+            seal_distress = _intake_distress_engaged(
+                cur, tenant_id, card_id, lock=True)
+            if seal_distress and has_drafted_question:
+                clarify_responder_only = True
             # §5.1 created `{cause}` to carry THE CAUSE. The first version wrote
             # the constant "abstention" — "the pipeline degraded because a step
             # abstained" — a tautology in the one slot that matters: §5.1a(iv)
@@ -2279,4 +2285,4 @@ def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
                             f"the degraded landing found the card in "
                             f"{now!r}, not `understanding` — the card did "
                             "NOT reach triage_review")
-    return route
+    return seal_distress

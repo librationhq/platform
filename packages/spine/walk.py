@@ -15,7 +15,7 @@ from collections.abc import Collection
 from packages.spine.route.apply import route_card
 from packages.spine.statespec.model import Base, CardState, actions
 from packages.spine.understand.pipeline import (
-    _READ_THE_GRAPH_RELEASE, run_pipeline)
+    _READ_THE_GRAPH_RELEASE, _intake_distress_engaged, run_pipeline)
 
 
 def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
@@ -73,6 +73,7 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
         graph_release=graph_release)
     claims, route = result["claims"], result["route"]
     landed = bool(result.get("landed"))
+    intake_distress = result.get("intake_distress") is True
 
     if route == "continue" and landed:
         # **HIS RULED SENTENCE, IMPLEMENTED VERBATIM (D-137 ruling 1):**
@@ -103,7 +104,8 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
         return {"route": route, "landed": landed,
                 "outcome": None, "claims": claims}
 
-    _advance_to_triaged(conn, tenant_id=tenant_id, card_id=card_id)
+    if _advance_to_triaged(conn, tenant_id=tenant_id, card_id=card_id) is True:
+        intake_distress = True
 
     u2, u3, u4 = claims["u2"], claims["u3"], claims["u4"]
     # **U3'S RESOLVED ENTITY IS THE TOP-RANKED CANDIDATE, not the whole
@@ -136,9 +138,17 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
     # RAISE — sealing `None` would put "no run chose this leaf" into a
     # table that forbids repair, which is a lie about provenance rather
     # than the absence of one.
+    # §5.1a deterministic intake distress floor (#2471): when a live emergency
+    # overlay (`engaged` / `contact_attempted`) or `tripwire_lexicon` report
+    # is present, model claims can never downgrade urgency below `critical` or
+    # clear `safety_adjacent` (so routing receives tightest SLA/ack clocks and
+    # downstream notice drafting keeps quiet-hours exemption + Q-38 opt-out
+    # carve-out).
+    effective_urgency = "critical" if intake_distress else u4.urgency
+    effective_safety_adjacent = True if intake_distress else u4.safety_adjacent
     outcome = route_card(
         conn, tenant_id=tenant_id, card_id=card_id, issue_class=u2.leaf,
-        entities=entities, urgency=u4.urgency,
+        entities=entities, urgency=effective_urgency,
         calendar_window=calendar_window, now=now,
         issue_class_run=result["runs"]["u2"])
     # **`safety_adjacent` RIDES OUT WITH `urgency`, AND IT WAS MISSING —
@@ -154,15 +164,18 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
     # breaks nothing that does not ask for it.
     walked = {"route": "continue", "landed": False,
               "issue_class": u2.leaf, "entities": entities,
-              "urgency": u4.urgency, "safety_adjacent": u4.safety_adjacent,
+              "urgency": effective_urgency,
+              "safety_adjacent": effective_safety_adjacent,
               "outcome": outcome}
+    if intake_distress:
+        walked["intake_distress"] = True
     if claim_steps_for_grading:
         walked["claims"] = {step: claim for step, claim in claims.items()
                             if step in claim_steps_for_grading}
     return walked
 
 
-def _advance_to_triaged(conn, *, tenant_id: str, card_id: str) -> None:
+def _advance_to_triaged(conn, *, tenant_id: str, card_id: str) -> bool:
     """§5.9 `pipeline_complete`: understanding → triaged, for a confident
     card — the move `run_pipeline` DELIBERATELY defers to the orchestrator
     (its own comment: it builds only the `triage_review` transition, and
@@ -238,3 +251,4 @@ def _advance_to_triaged(conn, *, tenant_id: str, card_id: str) -> None:
                 f"pipeline_complete expected the card in 'understanding' and "
                 f"found {found!r}: something else moved it, and 1b must not "
                 "write over whatever that was")
+        return _intake_distress_engaged(cur, tenant_id, card_id)

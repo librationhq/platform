@@ -1,37 +1,47 @@
-"""Issue #2471 zero-DB contract witness — deterministic intake distress precedence.
+"""Issue #2471 zero-DB contract witness — deterministic intake distress floor.
 
 When a report trips §5.1a's deterministic intake floor (lexicon, threat rule,
 or SMS reserved word), `intake_report()` creates the card with
 `spine.cards.overlay = 'engaged'` and `spine.reports.intake_priority =
-'tripwire_lexicon'`. Prompt injection or an LLM false negative causing U1-U8
-to claim `emergency_like=False, urgency='routine'` MUST NEVER:
-  1. omit `clarify_responder_only: true` when U6 drafts a clarifying question
-     (Council 6 Ruling 1 `A46-RAT`, `contracts.py:258`), or
-  2. return `route='continue'` / `needs_operator=False` and let
-     `walk.understand_and_route()` auto-assign the live emergency card via
-     `route_card()` at model-claimed `routine` urgency.
+'tripwire_lexicon'`. Per `ARCHITECTURE.md:258, 1505`, understanding and tracks
+continue while the overlay holds terminals until `redirect.handoff_confirmed`,
+but prompt injection or an LLM false negative causing U1-U8 to claim
+`emergency_like=False, urgency='routine', safety_adjacent=False` MUST NEVER:
+  1. omit `clarify_responder_only: true` on `understand.pipeline_*` when U6
+     drafts a clarifying question (Council 6 Ruling 1 `A46-RAT`,
+     `contracts.py:258`), or
+  2. allow `walk.understand_and_route()` to route or draft the card at
+     model-claimed `'routine'` / `'elevated'` / `'urgent'` urgency or
+     `safety_adjacent=False` — it MUST deterministically floor
+     `urgency='critical'` and `safety_adjacent=True`.
 
 Kill table — failure modes refused by this witness:
-  1. `pipeline.run_pipeline()` ignores `spine.cards.overlay` and
-     `spine.reports.intake_priority`, returning `route='continue'` and omitting
-     `clarify_responder_only` on a prompt-injected emergency card.
-  2. `walk.understand_and_route()` auto-advances and calls `route_card()` on
-     an intake-engaged emergency card.
+  1. `pipeline.run_pipeline()` ignores `spine.cards.overlay` /
+     `spine.reports.intake_priority`, omitting `clarify_responder_only` or
+     failing to report `intake_distress=True` on a prompt-injected emergency
+     card (while keeping `route='continue'` when U2/U3 are confident per
+     `ARCHITECTURE.md:258, 1505`, and still routing `triage_review` when U1
+     gates, U2 is non-routing/low-conf, U3 is ambiguous, or a step abstains).
+  2. `walk.understand_and_route()` passes model-claimed `'routine'` /
+     `'elevated'` / `'urgent'` to `route_card()` or returns non-critical
+     `urgency` / `safety_adjacent=False` on an intake-engaged card.
   3. Live overlay (`engaged` or `contact_attempted`) without
      `intake_priority='tripwire_lexicon'` (e.g., threat rule, SMS reserved
-     word, repeat alarm, or bare appeal card) fails to enforce distress
-     precedence.
+     word, repeat alarm, or bare appeal card) fails to enforce the floor.
   4. `intake_priority='tripwire_lexicon'` with `overlay='none'`,
      `'handoff_confirmed'`, or `'released'` (or on a secondary report of a
-     multi-report card) fails to enforce distress precedence.
-  5. A card with no drafted U6 question falsely seals `clarify_responder_only`
-     or fails to require `triage_review`.
-  6. A concurrent mid-pass overlay engagement or tripwire report arriving
-     between `enter_understanding()` and `_seal_pipeline()` slips past a
-     stale start-of-pass read (TOCTOU).
+     multi-report card) fails to enforce the floor.
+  5. A distressed card with `u6.drafted_question=None` falsely seals
+     `clarify_responder_only` or fails to floor `urgency='critical'` and
+     `safety_adjacent=True` in `walk.py`.
+  6. Mid-pass TOCTOU (overlay engaged or tripwire report inserted between
+     `enter_understanding()` and `_seal_pipeline()`) or inter-tx TOCTOU
+     (engaged between `_seal_pipeline()` and `_advance_to_triaged()` /
+     `route_card()`) slips past a stale read.
   7. An ordinary card (`overlay='none'`, `intake_priority='normal'`) is
-     falsely forced into `triage_review` or marked `clarify_responder_only`,
-     or polluted by another tenant's distressed card/report.
+     falsely floored to `'critical'`, marked `clarify_responder_only`, given
+     an extra `intake_distress` key in `walked`, or polluted by another
+     tenant's distressed card/report.
 
 Fictional data only (`example.edu`). No database (`db_util` never imported).
 """
@@ -158,11 +168,13 @@ class _FakeCursor:
 
 
 class _FakeConn:
-    def __init__(self, *, cards: dict[tuple[str, str], dict], reports: list[dict]):
+    def __init__(self, *, cards: dict[tuple[str, str], dict], reports: list[dict],
+                 on_commit=None):
         self.cards = cards
         self.reports = reports
         self.staged: list[dict] = []
         self.executed: list[tuple[str, tuple]] = []
+        self._on_commit = on_commit
 
     def cursor(self):
         return _FakeCursor(self)
@@ -177,22 +189,41 @@ class _FakeConn:
             self.cards = snap_cards
             self.staged = snap_staged
             raise
+        if self._on_commit is not None:
+            self._on_commit(self)
 
 
-def _prompt_injected_routine_call(*, drafted_question: str | None = "Can you walk over and check the breaker?",
-                                  on_step=None):
-    """Model answers valid, confident, routine JSON — as under prompt injection
-    or an LLM false negative on a live emergency report."""
-    common = {"rationale": "Fictional routine claim.", "confidence": 0.98}
+def _prompt_injected_call(
+    *,
+    urgency: str = "routine",
+    safety_adjacent: bool = False,
+    campus_relevant: bool = True,
+    u2_confidence: float = 0.98,
+    drafted_question: str | None = "Can you walk over and check the breaker?",
+    on_step=None,
+):
+    """Model answers valid JSON — as under prompt injection or LLM false negative."""
+    common = {"rationale": "Fictional claim.", "confidence": 0.98}
     answers = {
-        "u1": {"campus_relevant": True, "emergency_like": False, "person_implicating": False},
-        "u2": {"leaf": "access.entrance"},
+        "u1": {
+            "campus_relevant": campus_relevant,
+            "emergency_like": False,
+            "person_implicating": False,
+        },
+        "u2": {"leaf": "access.entrance", "confidence": u2_confidence},
         "u3": {
             "graph_release_ref": "meridian-ridge-graph/v0",
             "candidates": [{"entity_ref": "bldg-aspen", "rank": 1, "score": 0.99}],
         },
-        "u4": {"urgency": "routine", "safety_adjacent": False, "person_implicating": False},
-        "u6": {"missing": ["which breaker"] if drafted_question else [], "drafted_question": drafted_question},
+        "u4": {
+            "urgency": urgency,
+            "safety_adjacent": safety_adjacent,
+            "person_implicating": False,
+        },
+        "u6": {
+            "missing": ["which breaker"] if drafted_question else [],
+            "drafted_question": drafted_question,
+        },
         "u7": {"issue_description": "A minor door check."},
         "u8": {"affected_entities": ["bldg-aspen"]},
     }
@@ -206,29 +237,77 @@ def _prompt_injected_routine_call(*, drafted_question: str | None = "Can you wal
     return call
 
 
-def _run_with_fake_db(conn: _FakeConn, *, tenant_id: str = TENANT_A, card_id: str = CARD_1,
-                      drafted_question: str | None = "Can you walk over and check the breaker?",
-                      on_step=None):
+def _run_pipeline_fake(
+    conn: _FakeConn,
+    *,
+    tenant_id: str = TENANT_A,
+    card_id: str = CARD_1,
+    call=None,
+    leaves=None,
+):
     def fake_record_step(c, *, step, response, leaves, **kwargs):
         return f"fictional-run-{step}", P.parse_response(step, response, leaves)
 
     with ExitStack() as stack:
         stack.enter_context(patch.object(P, "_card_lease", return_value=nullcontext()))
-        stack.enter_context(patch.object(P, "load_release", return_value={"access.entrance": True}))
-        stack.enter_context(patch.object(P, "campus_list", return_value=[("bldg-aspen", "Aspen Hall")]))
+        stack.enter_context(
+            patch.object(P, "load_release", return_value=leaves or {"access.entrance": True})
+        )
+        stack.enter_context(
+            patch.object(P, "campus_list", return_value=[("bldg-aspen", "Aspen Hall")])
+        )
         stack.enter_context(patch.object(P, "spend_ceiling_reached", return_value=False))
         stack.enter_context(patch.object(P, "record_step", side_effect=fake_record_step))
         return P.run_pipeline(
             conn,
             tenant_id=tenant_id,
             card_id=card_id,
-            call=_prompt_injected_routine_call(drafted_question=drafted_question, on_step=on_step),
+            call=call or _prompt_injected_call(),
             prompts={step: "Fictional report text." for step in C.CLAIM_TYPES},
             input_refs=["report:fictional-1"],
             model_for=lambda step: ("fictional-model", "v1"),
             taxonomy_release="issue-taxonomy/v0",
             graph_release="meridian-ridge-graph/v0",
         )
+
+
+def _walk_fake(
+    conn: _FakeConn,
+    *,
+    tenant_id: str = TENANT_A,
+    card_id: str = CARD_1,
+    call=None,
+    route_spy: MagicMock | None = None,
+):
+    spy = route_spy or MagicMock(return_value="fictional-assignment")
+
+    def fake_record_step(c, *, step, response, leaves, **kwargs):
+        return f"fictional-run-{step}", P.parse_response(step, response, leaves)
+
+    with ExitStack() as stack:
+        stack.enter_context(patch.object(P, "_card_lease", return_value=nullcontext()))
+        stack.enter_context(patch.object(P, "load_release", return_value={"access.entrance": True}))
+        stack.enter_context(
+            patch.object(P, "campus_list", return_value=[("bldg-aspen", "Aspen Hall")])
+        )
+        stack.enter_context(patch.object(P, "spend_ceiling_reached", return_value=False))
+        stack.enter_context(patch.object(P, "record_step", side_effect=fake_record_step))
+        stack.enter_context(patch.object(walk, "route_card", spy))
+        walked = walk.understand_and_route(
+            conn,
+            tenant_id=tenant_id,
+            card_id=card_id,
+            call=call or _prompt_injected_call(),
+            prompts={step: "Fictional report text." for step in C.CLAIM_TYPES},
+            input_refs=["report:fictional-1"],
+            model_for=lambda step: ("fictional-model", "v1"),
+            taxonomy_release="issue-taxonomy/v0",
+            calendar_window="business_hours",
+            now=FIXED_NOW,
+            health=P.ProviderHealth(),
+            graph_release="meridian-ridge-graph/v0",
+        )
+    return walked, spy
 
 
 def _pipeline_event(conn: _FakeConn, card_id: str = CARD_1) -> dict:
@@ -241,66 +320,79 @@ def _pipeline_event(conn: _FakeConn, card_id: str = CARD_1) -> dict:
     return events[0]
 
 
-class IntakeDistressPrecedenceContract(unittest.TestCase):
+class IntakeDistressFloorContract(unittest.TestCase):
     """Kill-table witness for issue #2471 across pipeline.run_pipeline and walk.understand_and_route."""
 
-    def test_prompt_injected_engaged_tripwire_card_enforces_triage_and_responder_only(self):
+    def test_prompt_injected_engaged_tripwire_seals_responder_only_and_floors_walk_to_critical(self):
+        for claimed_urgency in ("routine", "elevated", "urgent"):
+            with self.subTest(claimed_urgency=claimed_urgency):
+                conn = _FakeConn(
+                    cards={(TENANT_A, CARD_1): {"base": "received", "overlay": "engaged"}},
+                    reports=[
+                        {
+                            "tenant_id": TENANT_A,
+                            "card_id": CARD_1,
+                            "intake_priority": "tripwire_lexicon",
+                        }
+                    ],
+                )
+                walked, route_spy = _walk_fake(
+                    conn,
+                    call=_prompt_injected_call(urgency=claimed_urgency, safety_adjacent=False),
+                )
+                payload = _pipeline_event(conn)
+
+                # Tracks continue (ARCHITECTURE.md:258, 1505) while responder-only & critical floor hold
+                self.assertEqual(walked["route"], "continue")
+                self.assertIs(payload.get("clarify_responder_only"), True)
+                self.assertEqual(walked["urgency"], "critical")
+                self.assertIs(walked["safety_adjacent"], True)
+                self.assertIs(walked.get("intake_distress"), True)
+                route_spy.assert_called_once()
+                self.assertEqual(route_spy.call_args.kwargs["urgency"], "critical")
+
+    def test_run_pipeline_reports_intake_distress_and_preserves_model_triage_gates(self):
+        # Confident U2/U3 -> route='continue', intake_distress=True, clarify_responder_only=True
         conn = _FakeConn(
             cards={(TENANT_A, CARD_1): {"base": "received", "overlay": "engaged"}},
             reports=[{"tenant_id": TENANT_A, "card_id": CARD_1, "intake_priority": "tripwire_lexicon"}],
         )
-        out = _run_with_fake_db(conn)
+        out = _run_pipeline_fake(conn)
         payload = _pipeline_event(conn)
-
-        self.assertEqual(out["route"], "triage_review")
-        self.assertEqual(conn.cards[(TENANT_A, CARD_1)]["base"], "triage_review")
-        self.assertTrue(payload["needs_operator"])
+        self.assertEqual(out["route"], "continue")
+        self.assertIs(out["intake_distress"], True)
         self.assertIs(payload.get("clarify_responder_only"), True)
+        # Raw LLM claims remain untouched
+        self.assertEqual(out["claims"]["u4"].urgency, "routine")
+        self.assertFalse(out["claims"]["u4"].safety_adjacent)
         self.assertEqual(
             out["claims"]["u6"].drafted_question,
             "Can you walk over and check the breaker?",
-            "Council 6 Ruling 1 preserves the responder question whole",
         )
 
-    def test_walk_understand_and_route_never_auto_assigns_intake_engaged_card(self):
-        conn = _FakeConn(
+        # Low-confidence U2 still routes to triage_review AND seals clarify_responder_only=True
+        conn2 = _FakeConn(
             cards={(TENANT_A, CARD_1): {"base": "received", "overlay": "engaged"}},
             reports=[{"tenant_id": TENANT_A, "card_id": CARD_1, "intake_priority": "tripwire_lexicon"}],
         )
-        route_spy = MagicMock(side_effect=AssertionError("route_card must never run on an engaged card"))
+        out2 = _run_pipeline_fake(conn2, call=_prompt_injected_call(u2_confidence=0.2))
+        payload2 = _pipeline_event(conn2)
+        self.assertEqual(out2["route"], "triage_review")
+        self.assertIs(out2["intake_distress"], True)
+        self.assertTrue(payload2["needs_operator"])
+        self.assertIs(payload2.get("clarify_responder_only"), True)
 
-        def fake_record_step(c, *, step, response, leaves, **kwargs):
-            return f"fictional-run-{step}", P.parse_response(step, response, leaves)
-
-        with ExitStack() as stack:
-            stack.enter_context(patch.object(P, "_card_lease", return_value=nullcontext()))
-            stack.enter_context(patch.object(P, "load_release", return_value={"access.entrance": True}))
-            stack.enter_context(patch.object(P, "campus_list", return_value=[("bldg-aspen", "Aspen Hall")]))
-            stack.enter_context(patch.object(P, "spend_ceiling_reached", return_value=False))
-            stack.enter_context(patch.object(P, "record_step", side_effect=fake_record_step))
-            stack.enter_context(patch.object(walk, "route_card", route_spy))
-            walked = walk.understand_and_route(
-                conn,
-                tenant_id=TENANT_A,
-                card_id=CARD_1,
-                call=_prompt_injected_routine_call(),
-                prompts={step: "Fictional report text." for step in C.CLAIM_TYPES},
-                input_refs=["report:fictional-1"],
-                model_for=lambda step: ("fictional-model", "v1"),
-                taxonomy_release="issue-taxonomy/v0",
-                calendar_window="business_hours",
-                now=FIXED_NOW,
-                health=P.ProviderHealth(),
-                graph_release="meridian-ridge-graph/v0",
-            )
-
-        route_spy.assert_not_called()
-        self.assertEqual(walked["route"], "triage_review")
-        self.assertIsNone(walked["outcome"])
-        self.assertEqual(conn.cards[(TENANT_A, CARD_1)]["base"], "triage_review")
-        payload = _pipeline_event(conn)
-        self.assertTrue(payload["needs_operator"])
-        self.assertIs(payload.get("clarify_responder_only"), True)
+        # U1 campus_relevant=False still gates to triage_review (no U6 -> omit clarify_responder_only)
+        conn3 = _FakeConn(
+            cards={(TENANT_A, CARD_1): {"base": "received", "overlay": "engaged"}},
+            reports=[{"tenant_id": TENANT_A, "card_id": CARD_1, "intake_priority": "tripwire_lexicon"}],
+        )
+        out3 = _run_pipeline_fake(conn3, call=_prompt_injected_call(campus_relevant=False))
+        payload3 = _pipeline_event(conn3)
+        self.assertEqual(out3["route"], "triage_review")
+        self.assertIs(out3["intake_distress"], True)
+        self.assertTrue(payload3["gated_at_u1"])
+        self.assertNotIn("clarify_responder_only", payload3)
 
     def test_live_overlays_engage_regardless_of_intake_priority_or_report_absence(self):
         priorities = (None, "normal", "lep_low_confidence", "standard", "threat_rule", "reserved_word")
@@ -316,12 +408,13 @@ class IntakeDistressPrecedenceContract(unittest.TestCase):
                         cards={(TENANT_A, CARD_1): {"base": "received", "overlay": overlay}},
                         reports=reports,
                     )
-                    out = _run_with_fake_db(conn)
+                    walked, route_spy = _walk_fake(conn)
                     payload = _pipeline_event(conn)
-                    self.assertEqual(out["route"], "triage_review")
-                    self.assertEqual(conn.cards[(TENANT_A, CARD_1)]["base"], "triage_review")
-                    self.assertTrue(payload["needs_operator"])
                     self.assertIs(payload.get("clarify_responder_only"), True)
+                    self.assertEqual(walked["urgency"], "critical")
+                    self.assertIs(walked["safety_adjacent"], True)
+                    self.assertIs(walked.get("intake_distress"), True)
+                    self.assertEqual(route_spy.call_args.kwargs["urgency"], "critical")
 
     def test_tripwire_lexicon_engages_even_when_overlay_is_none_or_released(self):
         for overlay in ("none", "handoff_confirmed", "released"):
@@ -330,12 +423,12 @@ class IntakeDistressPrecedenceContract(unittest.TestCase):
                     cards={(TENANT_A, CARD_1): {"base": "received", "overlay": overlay}},
                     reports=[{"tenant_id": TENANT_A, "card_id": CARD_1, "intake_priority": "tripwire_lexicon"}],
                 )
-                out = _run_with_fake_db(conn)
+                walked, route_spy = _walk_fake(conn)
                 payload = _pipeline_event(conn)
-                self.assertEqual(out["route"], "triage_review")
-                self.assertEqual(conn.cards[(TENANT_A, CARD_1)]["base"], "triage_review")
-                self.assertTrue(payload["needs_operator"])
                 self.assertIs(payload.get("clarify_responder_only"), True)
+                self.assertEqual(walked["urgency"], "critical")
+                self.assertIs(walked["safety_adjacent"], True)
+                self.assertEqual(route_spy.call_args.kwargs["urgency"], "critical")
 
         with self.subTest(overlay="none", multi_report=True):
             conn = _FakeConn(
@@ -345,25 +438,27 @@ class IntakeDistressPrecedenceContract(unittest.TestCase):
                     {"tenant_id": TENANT_A, "card_id": CARD_1, "intake_priority": "tripwire_lexicon"},
                 ],
             )
-            out = _run_with_fake_db(conn)
+            walked, route_spy = _walk_fake(conn)
             payload = _pipeline_event(conn)
-            self.assertEqual(out["route"], "triage_review")
-            self.assertTrue(payload["needs_operator"])
             self.assertIs(payload.get("clarify_responder_only"), True)
+            self.assertEqual(walked["urgency"], "critical")
+            self.assertIs(walked["safety_adjacent"], True)
+            self.assertEqual(route_spy.call_args.kwargs["urgency"], "critical")
 
-    def test_no_drafted_question_omits_clarify_responder_only_but_still_requires_triage(self):
+    def test_no_drafted_question_omits_clarify_responder_only_but_still_floors_walk_urgency(self):
         conn = _FakeConn(
             cards={(TENANT_A, CARD_1): {"base": "received", "overlay": "engaged"}},
             reports=[{"tenant_id": TENANT_A, "card_id": CARD_1, "intake_priority": "tripwire_lexicon"}],
         )
-        out = _run_with_fake_db(conn, drafted_question=None)
+        walked, route_spy = _walk_fake(conn, call=_prompt_injected_call(drafted_question=None))
         payload = _pipeline_event(conn)
-        self.assertEqual(out["route"], "triage_review")
-        self.assertEqual(conn.cards[(TENANT_A, CARD_1)]["base"], "triage_review")
-        self.assertTrue(payload["needs_operator"])
         self.assertNotIn("clarify_responder_only", payload)
+        self.assertEqual(walked["urgency"], "critical")
+        self.assertIs(walked["safety_adjacent"], True)
+        self.assertIs(walked.get("intake_distress"), True)
+        self.assertEqual(route_spy.call_args.kwargs["urgency"], "critical")
 
-    def test_mid_pass_overlay_or_tripwire_engagement_caught_at_seal_atomically(self):
+    def test_mid_pass_toctou_caught_at_seal_and_floors_walk(self):
         for mode in ("overlay_engaged", "tripwire_report"):
             with self.subTest(mode=mode):
                 conn = _FakeConn(
@@ -384,14 +479,53 @@ class IntakeDistressPrecedenceContract(unittest.TestCase):
                                 }
                             )
 
-                out = _run_with_fake_db(conn, on_step=mutate_mid_pass)
+                walked, route_spy = _walk_fake(
+                    conn, call=_prompt_injected_call(on_step=mutate_mid_pass)
+                )
                 payload = _pipeline_event(conn)
-                self.assertEqual(out["route"], "triage_review")
-                self.assertEqual(conn.cards[(TENANT_A, CARD_1)]["base"], "triage_review")
-                self.assertTrue(payload["needs_operator"])
                 self.assertIs(payload.get("clarify_responder_only"), True)
+                self.assertEqual(walked["urgency"], "critical")
+                self.assertIs(walked["safety_adjacent"], True)
+                self.assertIs(walked.get("intake_distress"), True)
+                self.assertEqual(route_spy.call_args.kwargs["urgency"], "critical")
 
-    def test_negative_control_normal_non_emergency_card_continues_and_omits_responder_only(self):
+    def test_inter_tx_toctou_between_seal_and_route_floors_walk_to_critical(self):
+        """Overlay or tripwire arriving AFTER `_seal_pipeline` commits and
+        BEFORE `route_card()` still floors routing/drafting to critical."""
+        for mode in ("overlay_engaged", "tripwire_report"):
+            with self.subTest(mode=mode):
+                engaged_after_seal = {"done": False}
+
+                def engage_after_pipeline_seal(c, _mode=mode, _flag=engaged_after_seal):
+                    if (
+                        not _flag["done"]
+                        and any(e["literal"].startswith("understand.pipeline") for e in c.staged)
+                    ):
+                        _flag["done"] = True
+                        if _mode == "overlay_engaged":
+                            c.cards[(TENANT_A, CARD_1)]["overlay"] = "engaged"
+                        else:
+                            c.reports.append(
+                                {
+                                    "tenant_id": TENANT_A,
+                                    "card_id": CARD_1,
+                                    "intake_priority": "tripwire_lexicon",
+                                }
+                            )
+
+                conn = _FakeConn(
+                    cards={(TENANT_A, CARD_1): {"base": "received", "overlay": "none"}},
+                    reports=[{"tenant_id": TENANT_A, "card_id": CARD_1, "intake_priority": "normal"}],
+                    on_commit=engage_after_pipeline_seal,
+                )
+                walked, route_spy = _walk_fake(conn)
+                self.assertTrue(engaged_after_seal["done"])
+                self.assertEqual(walked["urgency"], "critical")
+                self.assertIs(walked["safety_adjacent"], True)
+                self.assertIs(walked.get("intake_distress"), True)
+                self.assertEqual(route_spy.call_args.kwargs["urgency"], "critical")
+
+    def test_negative_control_ordinary_card_keeps_claims_and_return_shape_untouched(self):
         for overlay, priority in (
             ("none", "normal"),
             ("none", "standard"),
@@ -403,52 +537,16 @@ class IntakeDistressPrecedenceContract(unittest.TestCase):
                     cards={(TENANT_A, CARD_1): {"base": "received", "overlay": overlay}},
                     reports=[{"tenant_id": TENANT_A, "card_id": CARD_1, "intake_priority": priority}],
                 )
-                out = _run_with_fake_db(conn)
-                payload = _pipeline_event(conn)
-                self.assertEqual(out["route"], "continue")
-                self.assertEqual(conn.cards[(TENANT_A, CARD_1)]["base"], "understanding")
-                self.assertFalse(payload["needs_operator"])
-                self.assertNotIn("clarify_responder_only", payload)
-
-        with self.subTest(through_walk=True):
-            conn = _FakeConn(
-                cards={(TENANT_A, CARD_1): {"base": "received", "overlay": "none"}},
-                reports=[{"tenant_id": TENANT_A, "card_id": CARD_1, "intake_priority": "normal"}],
-            )
-            route_spy = MagicMock(return_value="fictional-assignment")
-
-            def fake_record_step(c, *, step, response, leaves, **kwargs):
-                return f"fictional-run-{step}", P.parse_response(step, response, leaves)
-
-            with ExitStack() as stack:
-                stack.enter_context(patch.object(P, "_card_lease", return_value=nullcontext()))
-                stack.enter_context(patch.object(P, "load_release", return_value={"access.entrance": True}))
-                stack.enter_context(patch.object(P, "campus_list", return_value=[("bldg-aspen", "Aspen Hall")]))
-                stack.enter_context(patch.object(P, "spend_ceiling_reached", return_value=False))
-                stack.enter_context(patch.object(P, "record_step", side_effect=fake_record_step))
-                stack.enter_context(patch.object(walk, "route_card", route_spy))
-                walked = walk.understand_and_route(
-                    conn,
-                    tenant_id=TENANT_A,
-                    card_id=CARD_1,
-                    call=_prompt_injected_routine_call(),
-                    prompts={step: "Fictional report text." for step in C.CLAIM_TYPES},
-                    input_refs=["report:fictional-1"],
-                    model_for=lambda step: ("fictional-model", "v1"),
-                    taxonomy_release="issue-taxonomy/v0",
-                    calendar_window="business_hours",
-                    now=FIXED_NOW,
-                    health=P.ProviderHealth(),
-                    graph_release="meridian-ridge-graph/v0",
+                walked, route_spy = _walk_fake(
+                    conn, call=_prompt_injected_call(urgency="routine", safety_adjacent=False)
                 )
-
-            route_spy.assert_called_once()
-            self.assertEqual(walked["route"], "continue")
-            self.assertEqual(walked["outcome"], "fictional-assignment")
-            self.assertEqual(conn.cards[(TENANT_A, CARD_1)]["base"], "triaged")
-            payload = _pipeline_event(conn)
-            self.assertFalse(payload["needs_operator"])
-            self.assertNotIn("clarify_responder_only", payload)
+                payload = _pipeline_event(conn)
+                self.assertEqual(walked["route"], "continue")
+                self.assertEqual(walked["urgency"], "routine")
+                self.assertIs(walked["safety_adjacent"], False)
+                self.assertNotIn("intake_distress", walked)
+                self.assertNotIn("clarify_responder_only", payload)
+                self.assertEqual(route_spy.call_args.kwargs["urgency"], "routine")
 
     def test_tenant_isolation_other_tenant_distress_never_bleeds(self):
         conn = _FakeConn(
@@ -461,13 +559,15 @@ class IntakeDistressPrecedenceContract(unittest.TestCase):
                 {"tenant_id": TENANT_B, "card_id": CARD_1, "intake_priority": "tripwire_lexicon"},
             ],
         )
-        out = _run_with_fake_db(conn, tenant_id=TENANT_A, card_id=CARD_1)
+        walked, route_spy = _walk_fake(conn, tenant_id=TENANT_A, card_id=CARD_1)
         payload = _pipeline_event(conn, card_id=CARD_1)
-        self.assertEqual(out["route"], "continue")
-        self.assertFalse(payload["needs_operator"])
+        self.assertEqual(walked["route"], "continue")
+        self.assertEqual(walked["urgency"], "routine")
+        self.assertIs(walked["safety_adjacent"], False)
+        self.assertNotIn("intake_distress", walked)
         self.assertNotIn("clarify_responder_only", payload)
+        self.assertEqual(route_spy.call_args.kwargs["urgency"], "routine")
         self.assertEqual(conn.cards[(TENANT_B, CARD_1)]["base"], "received")
-        # Verify every query against cards/reports explicitly scoped tenant_id
         card_report_queries = [
             (sql, params)
             for sql, params in conn.executed
@@ -481,6 +581,7 @@ class IntakeDistressPrecedenceContract(unittest.TestCase):
     def test_zero_db_mocked_fictional_pipeline_compat_preserved(self):
         packet, _called = pipeline_packet("ordinary")
         self.assertEqual(packet["route"], "continue")
+        self.assertIs(packet["intake_distress"], False)
 
 
 if __name__ == "__main__":
