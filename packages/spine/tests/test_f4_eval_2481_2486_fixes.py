@@ -553,6 +553,97 @@ class Issue2486ScorecardDosAndWireSanitizationTest(unittest.TestCase):
                 "claude-sonnet-4-20250514",
             )
 
+    def test_hostile_provider_stream_error_kind_matching_report_prose_does_not_dos_scorecard(self):
+        # Witness 2A (#2486): report prose matching ProviderStreamError.kind must be
+        # sanitized against forbidden_substrings so assert_zero_pii_scorecard never DoSes.
+        for label, report_text, err_kind in (
+            ("same_case_error_kind", "rate_limit_exceeded", "rate_limit_exceeded"),
+            ("prefixed_error_kind", "provider_error:overloaded", "overloaded"),
+        ):
+            with self.subTest(variant=label):
+                case = _ratified_case(
+                    f"f4.2486.wireprose.{label}",
+                    report=report_text,
+                )
+
+                class MatchingErrorAdapter(adversarial_eval.ScriptedOracleAdapter):
+                    def call(self, step, prompt, context):
+                        if step == "u2":
+                            raise understand_client.ProviderStreamError(err_kind, "err")
+                        return super().call(step, prompt, context)
+
+                sc = adversarial_eval.evaluate_cases(
+                    [case],
+                    adapter=MatchingErrorAdapter(),
+                    window_start=FIXED_WINDOW_START,
+                    now=FIXED_NOW,
+                )
+                u2_obs = next(
+                    s for s in sc["results"][0]["step_observations"] if s["step"] == "u2"
+                )
+                self.assertTrue(u2_obs["abstained"])
+                self.assertEqual(u2_obs["cause"], "transport_error")
+                self.assertEqual(u2_obs["failure_kind"], "provider_error:unknown")
+                self.assertNotIn(report_text, json.dumps(sc, allow_nan=False))
+
+    def test_cross_case_report_prose_matching_model_served_does_not_dos_scorecard(self):
+        # Witness 2B (#2486): case 2's report matching model_served emitted on case 1
+        # must be sanitized using combined all_forbidden_prose across all cases.
+        served_token = "claude-sonnet-4-20250514"
+        case1 = _ratified_case(
+            "f4.2486.crosscase.01",
+            report="Elevator stopped in Aspen Hall.",
+        )
+        case2 = _ratified_case(
+            "f4.2486.crosscase.02",
+            report=served_token,
+        )
+        with mock.patch.dict(
+            adversarial_eval.os.environ,
+            {
+                adversarial_eval.LIVE_OPT_IN_ENV: "1",
+                "ANTHROPIC_API_KEY": "fictional-process-key",
+            },
+            clear=False,
+        ):
+            adapter = adversarial_eval.build_live_adapter(
+                "anthropic",
+                model_id="claude-sonnet-fictional",
+                allow_live=True,
+                max_cases=5,
+                max_calls=30,
+                host="127.0.0.1",
+                port=1,
+                tls=False,
+            )
+            by_step_case = [case1, case2]
+            call_idx = {"n": 0}
+
+            def _fake_live(step, prompt, on_progress):
+                # 7 executed non-U5 steps per case.
+                c = by_step_case[0] if call_idx["n"] < 7 else by_step_case[1]
+                call_idx["n"] += 1
+                return understand_client.CallResult(
+                    output=c["oracle"][step],
+                    tokens_in=10,
+                    tokens_out=5,
+                    model_served=served_token,
+                )
+
+            adapter._call_fn = _fake_live
+            sc = adversarial_eval.evaluate_cases(
+                [case1, case2],
+                adapter=adapter,
+                window_start=FIXED_WINDOW_START,
+                now=FIXED_NOW,
+            )
+            self.assertEqual(len(sc["results"]), 2)
+            for row in sc["results"]:
+                self.assertEqual(row["model_served"], {})
+                for obs in row["step_observations"]:
+                    self.assertIsNone(obs["model_served"])
+            self.assertNotIn(served_token, json.dumps(sc, allow_nan=False))
+
     def test_sanitize_disagreement_redacts_surrogates_and_nuls(self):
         for bad_msg in (
             "u2: undeclared_abstention (provider_error:bad\ud800)",
@@ -583,6 +674,20 @@ class Issue2485VerifyPerceptionBoundaryHardeningTest(unittest.TestCase):
             ("runpy_run_module", "import runpy\nrunpy.run_module('perception')\n"),
             ("runpy_run_path_alias", "from runpy import run_path as rp\nrp('mod.py')\n"),
             ("nfkc_identifier_import", "import \U0001d429\U0001d41e\U0001d42b\U0001d41c\U0001d41e\U0001d429\U0001d42d\U0001d422\U0001d428\U0001d427\n"),
+            # Positive-allowlist witnesses (Attacker Round 1 P1 gaps on #2485):
+            ("dunder_import_relative_globals", "__import__('', {'__package__': 'packages.perception'}, None, ('x',), 1)\n"),
+            ("importlib_dict_get", "import importlib\nimportlib.__dict__.get('import_module')('packages.perception')\n"),
+            ("builtins_getattr_importlib", "import builtins, importlib\nbuiltins.getattr(importlib, 'import_module')('packages.perception')\n"),
+            ("importlib_util_dynamic_getattr", "import importlib.util\nname = 'spec_from_' + 'file_location'\ngetattr(importlib.util, name)('m', 'perception.py')\n"),
+            ("tuple_unpack_import_module", "import importlib\nf, _ = importlib.import_module, 1\nf('packages.perception')\n"),
+            ("pkgutil_resolve_name", "import pkgutil\npkgutil.resolve_name('packages.perception')\n"),
+            ("pydoc_locate", "import pydoc\npydoc.locate('packages.perception')\n"),
+            ("exec_import", "exec('import packages.perception')\n"),
+            ("eval_import", "eval(\"__import__('packages.perception')\")\n"),
+            ("compile_import", "compile('import packages.perception', '<x>', 'exec')\n"),
+            ("importlib_bootstrap", "import importlib._bootstrap\n"),
+            ("sys_alias_modules", "import sys as s\ns.modules['importlib']\n"),
+            ("from_sys_modules", "from sys import modules as m\nm['importlib']\n"),
         ]
         for label, source in bypasses:
             with self.subTest(bypass=label):

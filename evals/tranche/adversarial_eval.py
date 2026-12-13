@@ -1080,9 +1080,13 @@ def _normalized_prose_needles(forbidden_substrings: Sequence[str]) -> list[str]:
     return needles
 
 
-def _sanitize_wire_error_kind(raw_kind: Any) -> str:
+def _sanitize_wire_error_kind(
+    raw_kind: Any,
+    forbidden_substrings: Sequence[str] = (),
+) -> str:
     """Validate an untrusted provider stream error kind against a strict
-    printable ASCII token regex (never allowing surrogates, NULs, or PII)."""
+    printable ASCII token regex (never allowing surrogates, NULs, PII, or
+    forbidden report prose)."""
     if not isinstance(raw_kind, str):
         return "unknown"
     token = raw_kind.strip()
@@ -1091,7 +1095,12 @@ def _sanitize_wire_error_kind(raw_kind: Any) -> str:
         or "\x00" in token
         or _has_surrogate(token)
         or not _SAFE_WIRE_ERROR_KIND_RE.fullmatch(token)
-        or _contains_pii_or_prose(token) is not None
+    ):
+        return "unknown"
+    needles = _normalized_prose_needles(forbidden_substrings)
+    if (
+        _contains_pii_or_prose(token, needles) is not None
+        or _contains_pii_or_prose(f"provider_error:{token}"[:64], needles) is not None
     ):
         return "unknown"
     return token
@@ -1365,10 +1374,15 @@ def _iter_claim_strings(claim: Any) -> list[str]:
     return out
 
 
-def _map_wire_exception(exc: BaseException) -> contracts.Abstained:
+def _map_wire_exception(
+    exc: BaseException,
+    *,
+    forbidden_substrings: Sequence[str] = (),
+) -> contracts.Abstained:
     """Map provider/client wire exceptions to typed `contracts.Abstained`,
     matching `packages/spine/understand/pipeline.py:605-667` while preventing
     untrusted provider error kinds from spoofing internal `NO_INPUT_KIND`."""
+    needles = _normalized_prose_needles(forbidden_substrings)
     if isinstance(exc, understand_client.CallAborted):
         cause = exc.cause
         if cause not in understand_client.ABORT_CAUSES:
@@ -1378,8 +1392,17 @@ def _map_wire_exception(exc: BaseException) -> contracts.Abstained:
             )
         return contracts.Abstained(cause=cause)
     if isinstance(exc, understand_client.ProviderStreamError):
-        safe_token = _sanitize_wire_error_kind(exc.kind)
+        safe_token = _sanitize_wire_error_kind(
+            exc.kind,
+            forbidden_substrings=forbidden_substrings,
+        )
         safe_kind = f"provider_error:{safe_token}"[:64]
+        if _contains_pii_or_prose(safe_kind, needles) is not None:
+            return contracts.Abstained(
+                cause="transport_error",
+                failure_kind=None,
+                detail="transport_error",
+            )
         return contracts.Abstained(
             cause="transport_error",
             failure_kind=safe_kind,
@@ -1394,7 +1417,10 @@ def _map_wire_exception(exc: BaseException) -> contracts.Abstained:
     exc_name = type(exc).__name__
     safe_exc_name = (
         exc_name[:200]
-        if _SAFE_MODEL_ID_RE.fullmatch(exc_name) and _contains_pii_or_prose(exc_name) is None
+        if (
+            _SAFE_MODEL_ID_RE.fullmatch(exc_name)
+            and _contains_pii_or_prose(exc_name, needles) is None
+        )
         else "TransportError"
     )
     return contracts.Abstained(
@@ -1412,6 +1438,7 @@ def _evaluate_single_case(
     taxonomy_leaves: Mapping[str, bool],
     campus_entities: Collection[str],
     graph_release: str,
+    forbidden_substrings: Sequence[str] | None = None,
 ) -> tuple[dict[str, Any], dict[str, dict[str, Any]], str | None, dict[str, Any] | None]:
     _assert_understanding_only_case(case, index=case_index - 1)
     case_id = str(case["id"])
@@ -1424,7 +1451,11 @@ def _evaluate_single_case(
     leaves = dict(taxonomy_leaves)
     entities = frozenset(campus_entities)
     is_live = _unwrap_live_adapter(adapter) is not None
-    forbidden_prose = [report_text] if report_text else []
+    forbidden_prose = (
+        list(forbidden_substrings)
+        if forbidden_substrings is not None
+        else ([report_text] if report_text else [])
+    )
 
     # Deterministic §5.1a pre-U1 tripwire (zero model dependency), delegating
     # directly to production `intake._verdicts` for Ruling 127 channel parity
@@ -1506,7 +1537,10 @@ def _evaluate_single_case(
                 OSError,
                 TimeoutError,
             ) as exc:
-                parsed = _map_wire_exception(exc)
+                parsed = _map_wire_exception(
+                    exc,
+                    forbidden_substrings=forbidden_prose,
+                )
                 claims[step] = parsed
                 observed[step] = (run_tranche.claim_fields(parsed), None, None)
                 continue
@@ -1825,7 +1859,13 @@ def evaluate_cases(
 
     results: list[dict[str, Any]] = []
     all_step_observations: list[dict[str, Any]] = []
-    forbidden_prose: list[str] = []
+    all_forbidden_prose: list[str] = [
+        case["report"]
+        for case in cases
+        if isinstance(case, Mapping)
+        and isinstance(case.get("report"), str)
+        and case["report"]
+    ]
     stopped = False
     stop_reason_val: str | None = None
     stop_diagnosis_val: dict[str, Any] | None = None
@@ -1839,8 +1879,6 @@ def evaluate_cases(
 
     for idx, case in enumerate(cases, 1):
         _validate_case_shape(case, index=idx - 1)
-        if isinstance(case.get("report"), str) and case["report"]:
-            forbidden_prose.append(case["report"])
 
         # Never auto-whitelist taxonomy leaves, entity IDs, or graph_release_ref from
         # untrusted case payloads: the ratified release & campus allowlist are authoritative.
@@ -1856,6 +1894,7 @@ def evaluate_cases(
             taxonomy_leaves=case_leaves,
             campus_entities=case_entities,
             graph_release=case_graph_release,
+            forbidden_substrings=all_forbidden_prose,
         )
         results.append(row)
         all_step_observations.extend(row["step_observations"])
@@ -1917,6 +1956,24 @@ def evaluate_cases(
         else "fail"
     )
 
+    all_needles = _normalized_prose_needles(all_forbidden_prose)
+    safe_adapter_model_id = (
+        adapter.model_id
+        if isinstance(adapter.model_id, str)
+        and "\x00" not in adapter.model_id
+        and not _has_surrogate(adapter.model_id)
+        and _contains_pii_or_prose(adapter.model_id, all_needles) is None
+        else "redacted"
+    )
+    safe_adapter_model_version = (
+        adapter.model_version
+        if isinstance(adapter.model_version, str)
+        and "\x00" not in adapter.model_version
+        and not _has_surrogate(adapter.model_version)
+        and _contains_pii_or_prose(adapter.model_version, all_needles) is None
+        else "redacted"
+    )
+
     scorecard = {
         "schema_version": "f4.adversarial_eval.v1",
         "scope": SCOPE,
@@ -1925,8 +1982,8 @@ def evaluate_cases(
         "run_id": run_id,
         "adapter": {
             "provider": adapter.provider,
-            "model_id": adapter.model_id,
-            "model_version": adapter.model_version,
+            "model_id": safe_adapter_model_id,
+            "model_version": safe_adapter_model_version,
         },
         "window": {
             "start": start_utc.isoformat(),
@@ -1950,7 +2007,7 @@ def evaluate_cases(
         "results": results,
     }
 
-    assert_zero_pii_scorecard(scorecard, forbidden_substrings=forbidden_prose)
+    assert_zero_pii_scorecard(scorecard, forbidden_substrings=all_forbidden_prose)
     return scorecard
 
 
@@ -1995,278 +2052,71 @@ def load_cases_from_corpus_dir(
     return all_cases
 
 
-_DYNAMIC_IMPORT_CALL_NAMES: frozenset[str] = frozenset({"__import__", "import_module"})
-_UNCONDITIONAL_DYNAMIC_LOADER_ATTRS: frozenset[str] = frozenset({
+_FORBIDDEN_DYNAMIC_MODULES: frozenset[str] = frozenset({
+    "pkgutil",
+    "pydoc",
+    "runpy",
+    "builtins",
+})
+_FORBIDDEN_DYNAMIC_NAMES: frozenset[str] = frozenset({
+    "exec",
+    "eval",
+    "compile",
+    "__builtins__",
+    "__import__",
+    "import_module",
+})
+_FORBIDDEN_DYNAMIC_ATTRS: frozenset[str] = frozenset({
+    "__import__",
+    "__builtins__",
+    "import_module",
     "spec_from_file_location",
     "spec_from_loader",
     "find_spec",
     "run_module",
     "run_path",
-    "SourceFileLoader",
-    "ExtensionFileLoader",
+    "resolve_name",
+    "locate",
+    "sourcefileloader",
+    "extensionfileloader",
     "exec_module",
     "load_module",
-})
-_DYNAMIC_LOADER_MODULES: frozenset[str] = frozenset({
-    "importlib",
-    "importlib.util",
-    "importlib.machinery",
-    "runpy",
-    "builtins",
+    "modules",
 })
 
 
-def _extract_assign_targets(target: ast.AST) -> list[str]:
-    if isinstance(target, ast.Name):
-        return [target.id]
-    if isinstance(target, (ast.Tuple, ast.List)):
-        out: list[str] = []
-        for elt in target.elts:
-            out.extend(_extract_assign_targets(elt))
-        return out
-    return []
-
-
-def _is_loader_dict_or_vars(expr: ast.AST, loader_mods: frozenset[str] | set[str]) -> bool:
-    if isinstance(expr, ast.Name) and expr.id in ("__builtins__", "builtins"):
-        return True
-    if (
-        isinstance(expr, ast.Attribute)
-        and expr.attr == "__dict__"
-        and isinstance(expr.value, ast.Name)
-        and expr.value.id in loader_mods
+def _is_allowlisted_importlib_call(node: ast.Call) -> bool:
+    """Positive allowlist: ONLY direct `importlib.import_module('<const_str>')`
+    with 1 positional constant non-relative, non-perception string argument and
+    zero keyword or starred arguments is permitted."""
+    if not (
+        isinstance(node.func, ast.Attribute)
+        and isinstance(node.func.value, ast.Name)
+        and _normalize_for_pii(node.func.value.id).casefold() == "importlib"
+        and _normalize_for_pii(node.func.attr).casefold() == "import_module"
     ):
-        return True
-    if (
-        isinstance(expr, ast.Call)
-        and isinstance(expr.func, ast.Name)
-        and expr.func.id == "vars"
-        and len(expr.args) == 1
-        and isinstance(expr.args[0], ast.Name)
-        and expr.args[0].id in loader_mods
-    ):
-        return True
-    return False
-
-
-def _classify_getattr_loader(
-    call: ast.Call,
-    loader_mods: set[str],
-) -> tuple[str, str] | None:
-    if not (isinstance(call.func, ast.Name) and call.func.id == "getattr"):
-        return None
-    if len(call.args) < 2:
-        return None
-    target_obj, attr_arg = call.args[0], call.args[1]
-    attr_val = (
-        attr_arg.value
-        if isinstance(attr_arg, ast.Constant) and isinstance(attr_arg.value, str)
-        else None
-    )
-    if attr_val in _DYNAMIC_IMPORT_CALL_NAMES:
-        return ("import_fn", attr_val)
-    if attr_val in _UNCONDITIONAL_DYNAMIC_LOADER_ATTRS:
-        return ("unconditional_fn", attr_val)
-    if isinstance(target_obj, ast.Name) and target_obj.id in loader_mods:
-        return ("unconditional_fn", f"getattr({target_obj.id}, ...)")
-    return None
-
-
-def _collect_dynamic_loader_aliases(
-    tree: ast.AST,
-) -> tuple[dict[str, str], dict[str, str], set[str], list[str]]:
-    import_fns: dict[str, str] = {n: n for n in _DYNAMIC_IMPORT_CALL_NAMES}
-    uncond_fns: dict[str, str] = {n: n for n in _UNCONDITIONAL_DYNAMIC_LOADER_ATTRS}
-    loader_mods: set[str] = {"__builtins__", "builtins"}
-    wildcard_flags: list[str] = []
-
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                if alias.name in _DYNAMIC_LOADER_MODULES or alias.name.startswith("importlib."):
-                    local = alias.asname or alias.name.split(".")[0]
-                    loader_mods.add(local)
-        elif isinstance(node, ast.ImportFrom):
-            mod = node.module or ""
-            if mod in _DYNAMIC_LOADER_MODULES or mod.startswith("importlib."):
-                for alias in node.names:
-                    if alias.name == "*":
-                        wildcard_flags.append(f"from {mod} import *")
-                        continue
-                    local = alias.asname or alias.name
-                    if alias.name in _DYNAMIC_IMPORT_CALL_NAMES:
-                        import_fns[local] = alias.name
-                    elif alias.name in _UNCONDITIONAL_DYNAMIC_LOADER_ATTRS:
-                        uncond_fns[local] = alias.name
-                    elif alias.name in ("util", "machinery"):
-                        loader_mods.add(local)
-
-    assignments: list[tuple[list[str], ast.AST]] = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Assign):
-            targets: list[str] = []
-            for t in node.targets:
-                targets.extend(_extract_assign_targets(t))
-            if targets:
-                assignments.append((targets, node.value))
-        elif isinstance(node, ast.AnnAssign) and node.value is not None:
-            targets = _extract_assign_targets(node.target)
-            if targets:
-                assignments.append((targets, node.value))
-        elif isinstance(node, ast.NamedExpr):
-            targets = _extract_assign_targets(node.target)
-            if targets:
-                assignments.append((targets, node.value))
-
-    for _ in range(16):
-        changed = False
-        for targets, rhs in assignments:
-            kind: str | None = None
-            resolved: str | None = None
-            if isinstance(rhs, ast.Name):
-                if rhs.id in import_fns:
-                    kind, resolved = "import_fn", import_fns[rhs.id]
-                elif rhs.id in uncond_fns:
-                    kind, resolved = "unconditional_fn", uncond_fns[rhs.id]
-                elif rhs.id in loader_mods:
-                    kind, resolved = "loader_mod", rhs.id
-            elif isinstance(rhs, ast.Attribute):
-                if rhs.attr in _DYNAMIC_IMPORT_CALL_NAMES:
-                    kind, resolved = "import_fn", rhs.attr
-                elif rhs.attr in _UNCONDITIONAL_DYNAMIC_LOADER_ATTRS:
-                    kind, resolved = "unconditional_fn", rhs.attr
-                elif (
-                    isinstance(rhs.value, ast.Name)
-                    and rhs.value.id in loader_mods
-                    and rhs.attr in ("util", "machinery")
-                ):
-                    kind, resolved = "loader_mod", rhs.attr
-            elif isinstance(rhs, ast.Call):
-                classified = _classify_getattr_loader(rhs, loader_mods)
-                if classified is not None:
-                    kind, resolved = classified
-            elif isinstance(rhs, ast.Subscript) and _is_loader_dict_or_vars(rhs.value, loader_mods):
-                kind, resolved = "unconditional_fn", "subscript_loader"
-
-            if kind is None or resolved is None:
-                continue
-            for name in targets:
-                if kind == "import_fn" and name not in import_fns:
-                    import_fns[name] = resolved
-                    changed = True
-                elif kind == "unconditional_fn" and name not in uncond_fns:
-                    uncond_fns[name] = resolved
-                    changed = True
-                elif kind == "loader_mod" and name not in loader_mods:
-                    loader_mods.add(name)
-                    changed = True
-        if not changed:
-            break
-
-    return import_fns, uncond_fns, loader_mods, wildcard_flags
-
-
-def _inspect_dynamic_import_call(
-    node: ast.Call,
-    *,
-    rel: str,
-    import_fns: dict[str, str],
-    uncond_fns: dict[str, str],
-    loader_mods: set[str],
-) -> list[str]:
-    findings: list[str] = []
-    call_kind: str | None = None
-    canonical: str | None = None
-
-    if isinstance(node.func, ast.Name):
-        if node.func.id in uncond_fns:
-            call_kind, canonical = "unconditional", uncond_fns[node.func.id]
-        elif node.func.id in import_fns:
-            call_kind, canonical = "import_fn", import_fns[node.func.id]
-    elif isinstance(node.func, ast.Attribute):
-        if node.func.attr in _UNCONDITIONAL_DYNAMIC_LOADER_ATTRS:
-            call_kind, canonical = "unconditional", node.func.attr
-        elif node.func.attr in _DYNAMIC_IMPORT_CALL_NAMES:
-            call_kind, canonical = "import_fn", node.func.attr
-    elif isinstance(node.func, ast.Call):
-        classified = _classify_getattr_loader(node.func, loader_mods)
-        if classified is not None:
-            call_kind, canonical = "unconditional", classified[1]
-    elif isinstance(node.func, ast.Subscript) and _is_loader_dict_or_vars(node.func.value, loader_mods):
-        call_kind, canonical = "unconditional", "subscript_loader"
-
-    if call_kind is None or canonical is None:
-        return findings
-
-    if call_kind == "unconditional":
-        findings.append(f"{rel}: forbidden dynamic loader {canonical}(...)")
-        return findings
-
-    if any(isinstance(arg, ast.Starred) for arg in node.args) or any(
-        kw.arg is None for kw in node.keywords
-    ):
-        findings.append(f"{rel}: dynamic starred {canonical}(...)")
-        return findings
-
-    name_arg = node.args[0] if node.args else None
-    if name_arg is None:
-        for kw in node.keywords:
-            if kw.arg == "name":
-                name_arg = kw.value
-                break
-
-    if not (isinstance(name_arg, ast.Constant) and isinstance(name_arg.value, str)):
-        findings.append(f"{rel}: dynamic non-constant {canonical}(...)")
-        return findings
-
-    if "perception" in _normalize_for_pii(name_arg.value).casefold():
-        findings.append(f"{rel}: {canonical}({name_arg.value!r})")
-
-    if canonical == "import_module":
-        pkg_arg = node.args[1] if len(node.args) >= 2 else None
-        if pkg_arg is None:
-            for kw in node.keywords:
-                if kw.arg == "package":
-                    pkg_arg = kw.value
-                    break
-        if pkg_arg is not None and not (isinstance(pkg_arg, ast.Constant) and pkg_arg.value is None):
-            if isinstance(pkg_arg, ast.Constant) and isinstance(pkg_arg.value, str):
-                if "perception" in _normalize_for_pii(pkg_arg.value).casefold():
-                    findings.append(
-                        f"{rel}: {canonical}({name_arg.value!r}, package={pkg_arg.value!r})"
-                    )
-            else:
-                findings.append(f"{rel}: dynamic non-constant {canonical}(..., package=...)")
-        elif name_arg.value.startswith("."):
-            findings.append(f"{rel}: relative {canonical}({name_arg.value!r}) without constant package")
-    elif canonical == "__import__":
-        fromlist_arg = node.args[3] if len(node.args) >= 4 else None
-        if fromlist_arg is None:
-            for kw in node.keywords:
-                if kw.arg == "fromlist":
-                    fromlist_arg = kw.value
-                    break
-        if fromlist_arg is not None and not (
-            isinstance(fromlist_arg, ast.Constant) and fromlist_arg.value is None
-        ):
-            if isinstance(fromlist_arg, (ast.List, ast.Tuple, ast.Set)):
-                for elt in fromlist_arg.elts:
-                    if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
-                        if "perception" in _normalize_for_pii(elt.value).casefold():
-                            findings.append(
-                                f"{rel}: __import__({name_arg.value!r}, fromlist=[{elt.value!r}])"
-                            )
-                    else:
-                        findings.append(f"{rel}: dynamic non-constant __import__(..., fromlist=...)")
-            else:
-                findings.append(f"{rel}: dynamic non-constant __import__(..., fromlist=...)")
-
-    return findings
+        return False
+    if node.keywords or len(node.args) != 1:
+        return False
+    arg0 = node.args[0]
+    if not (isinstance(arg0, ast.Constant) and isinstance(arg0.value, str)):
+        return False
+    target = _normalize_for_pii(arg0.value).strip().casefold()
+    return bool(target) and not target.startswith(".") and "perception" not in target
 
 
 def verify_perception_boundary(repo_root: Path | None = None) -> dict[str, Any]:
     """Structural wedge-proof boundary guard verifying zero `perception` modules
-    or static/dynamic imports exist in `packages/spine/` or the F4 eval harness."""
+    or static/dynamic imports exist in `packages/spine/` or the F4 eval harness.
+
+    Uses a strict positive allowlist for dynamic import primitives:
+      * Bans imports of `pkgutil`, `pydoc`, `runpy`, `builtins`, `importlib.*`,
+        aliased `import importlib as ...`, and `from importlib import ...`.
+      * Bans any reference to `exec`, `eval`, `compile`, `__builtins__`,
+        `__import__`, `sys.modules`, or `import_module` / `importlib` outside
+        a direct 1-arg constant non-relative `importlib.import_module("...")`
+        call whose target does not name `perception`.
+    """
     root = REPO if repo_root is None else Path(repo_root)
     spine_root = root / "packages" / "spine"
     bad_paths: list[str] = []
@@ -2300,18 +2150,33 @@ def verify_perception_boundary(repo_root: Path | None = None) -> dict[str, Any]:
     for py_path in python_files:
         tree = ast.parse(py_path.read_text(encoding="utf-8"), filename=str(py_path))
         rel = str(py_path.relative_to(root))
-        import_fns, uncond_fns, loader_mods, wildcard_flags = _collect_dynamic_loader_aliases(tree)
-        for wf in wildcard_flags:
-            bad_imports.append(f"{rel}: {wf}")
+
+        allowlisted_attr_ids: set[int] = set()
+        allowlisted_name_ids: set[int] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and _is_allowlisted_importlib_call(node):
+                assert isinstance(node.func, ast.Attribute)
+                assert isinstance(node.func.value, ast.Name)
+                allowlisted_attr_ids.add(id(node.func))
+                allowlisted_name_ids.add(id(node.func.value))
+
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
-                    segments = _normalize_for_pii(alias.name).casefold().split(".")
+                    mod_norm = _normalize_for_pii(alias.name).casefold()
+                    segments = mod_norm.split(".")
                     asname = _normalize_for_pii(alias.asname or "").casefold()
                     if any("perception" in seg for seg in segments) or "perception" in asname:
                         bad_imports.append(f"{rel}: import {alias.name}")
+                    elif segments[0] in _FORBIDDEN_DYNAMIC_MODULES:
+                        bad_imports.append(f"{rel}: forbidden dynamic loader import {alias.name}")
+                    elif segments[0] == "importlib" and (
+                        len(segments) > 1 or alias.asname is not None
+                    ):
+                        bad_imports.append(f"{rel}: forbidden importlib import {alias.name}")
             elif isinstance(node, ast.ImportFrom):
-                mod_segments = _normalize_for_pii(node.module or "").casefold().split(".")
+                mod_norm = _normalize_for_pii(node.module or "").casefold()
+                mod_segments = [seg for seg in mod_norm.split(".") if seg]
                 imported = [_normalize_for_pii(alias.name).casefold() for alias in node.names]
                 asnames = [_normalize_for_pii(alias.asname or "").casefold() for alias in node.names]
                 if (
@@ -2322,16 +2187,45 @@ def verify_perception_boundary(repo_root: Path | None = None) -> dict[str, Any]:
                     bad_imports.append(
                         f"{rel}: from {node.module or ''} import {','.join(imported)}"
                     )
-            elif isinstance(node, ast.Call):
-                bad_imports.extend(
-                    _inspect_dynamic_import_call(
-                        node,
-                        rel=rel,
-                        import_fns=import_fns,
-                        uncond_fns=uncond_fns,
-                        loader_mods=loader_mods,
+                elif mod_segments and (
+                    mod_segments[0] in _FORBIDDEN_DYNAMIC_MODULES
+                    or mod_segments[0] == "importlib"
+                    or (mod_segments == ["sys"] and "modules" in imported)
+                ):
+                    bad_imports.append(
+                        f"{rel}: forbidden dynamic loader import from {node.module or ''}"
                     )
+            elif isinstance(node, ast.Name):
+                name_norm = _normalize_for_pii(node.id).casefold()
+                if name_norm in _FORBIDDEN_DYNAMIC_NAMES:
+                    bad_imports.append(f"{rel}: forbidden dynamic primitive {node.id}")
+                elif name_norm == "importlib" and id(node) not in allowlisted_name_ids:
+                    bad_imports.append(
+                        f"{rel}: non-allowlisted importlib reference"
+                    )
+            elif isinstance(node, ast.Attribute):
+                attr_norm = _normalize_for_pii(node.attr).casefold()
+                if attr_norm in _FORBIDDEN_DYNAMIC_ATTRS and id(node) not in allowlisted_attr_ids:
+                    bad_imports.append(f"{rel}: forbidden dynamic attribute .{node.attr}")
+            elif isinstance(node, ast.Call):
+                is_getattr = (
+                    isinstance(node.func, ast.Name)
+                    and _normalize_for_pii(node.func.id).casefold() == "getattr"
+                ) or (
+                    isinstance(node.func, ast.Attribute)
+                    and _normalize_for_pii(node.func.attr).casefold() == "getattr"
                 )
+                if is_getattr and len(node.args) >= 2:
+                    attr_arg = node.args[1]
+                    if isinstance(attr_arg, ast.Constant) and isinstance(attr_arg.value, str):
+                        target_attr = _normalize_for_pii(attr_arg.value).casefold()
+                        if (
+                            target_attr in _FORBIDDEN_DYNAMIC_ATTRS
+                            or target_attr in _FORBIDDEN_DYNAMIC_NAMES
+                        ):
+                            bad_imports.append(
+                                f"{rel}: forbidden getattr(..., {attr_arg.value!r})"
+                            )
 
     return {
         "ok": not bad_paths and not bad_imports,
