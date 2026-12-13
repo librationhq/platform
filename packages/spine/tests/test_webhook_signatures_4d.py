@@ -15,7 +15,7 @@ Zero-DB unit witnesses for BOTH provider webhooks on `packages.spine.api.app`:
 
 Independent signature computation (stdlib `hmac`/`hashlib`/`base64`) drives
 every test through the real FastAPI `app` public entry point. Fictional data
-only (`+120155501xx`, `example.edu`).
+only (`555-01xx`, `example.edu`).
 """
 from __future__ import annotations
 
@@ -447,6 +447,121 @@ class SmsWebhookSignatureTests(unittest.TestCase):
         self.assertEqual(r_email.status_code, 503, r_email.text)
         self.assertFalse(opened.called)
 
+    def test_f2_unrecognized_or_invisible_require_latch_fails_closed_503(self):
+        raw = self._raw_sms(body="STOP")
+        for bad_val in ("required", "enabled", "tru", "   ", "\u200b", "2"):
+            with self.subTest(require_value=repr(bad_val)):
+                with _clean_webhook_env(SPINE_WEBHOOK_REQUIRE_SIGNATURE=bad_val):
+                    with (
+                        mock.patch.object(api, "_conn") as opened,
+                        mock.patch.object(api, "_sms_consent") as consent,
+                    ):
+                        r = self.client.post(
+                            "/webhooks/sms/inbound",
+                            content=raw,
+                            headers={"content-type": "application/json"},
+                        )
+                    self.assertEqual(r.status_code, 503, f"{bad_val!r}: {r.text}")
+                    self.assertFalse(opened.called)
+                    self.assertFalse(consent.called)
+        # Explicit falsy values + empty string keep unconfigured sandbox open
+        info_raw = self._raw_sms(body="INFO")
+        for off_val in ("", "0", "false", "no", "off", " FALSE "):
+            with self.subTest(off_value=repr(off_val)):
+                with _clean_webhook_env(SPINE_WEBHOOK_REQUIRE_SIGNATURE=off_val):
+                    r = self.client.post(
+                        "/webhooks/sms/inbound",
+                        content=info_raw,
+                        headers={"content-type": "application/json"},
+                    )
+                    self.assertEqual(r.status_code, 200, f"{off_val!r}: {r.text}")
+
+    def test_f3_non_utf8_and_deep_json_still_enforce_signature_and_latch(self):
+        payloads = (
+            ("non_utf8", b'{"from_number":"+12015550140","body":"STOP\xff"}'),
+            ("deep_json", b"[" * 50000 + b"]" * 50000),
+        )
+        for label, raw in payloads:
+            with self.subTest(payload=label):
+                # Secret configured: unsigned -> 403, validly signed -> 400
+                with _clean_webhook_env(SPINE_SMS_WEBHOOK_SECRET=SMS_SECRET):
+                    r_unsigned = self.client.post(
+                        "/webhooks/sms/inbound",
+                        content=raw,
+                        headers={"content-type": "application/json"},
+                    )
+                    r_signed = self.client.post(
+                        "/webhooks/sms/inbound",
+                        content=raw,
+                        headers={
+                            "content-type": "application/json",
+                            "X-Libration-Signature": _hmac_sha256_header(SMS_SECRET, raw),
+                        },
+                    )
+                self.assertEqual(r_unsigned.status_code, 403, f"{label}: {r_unsigned.text}")
+                self.assertEqual(r_signed.status_code, 400, f"{label}: {r_signed.text}")
+
+                # Require latch without secret -> 503
+                with _clean_webhook_env(SPINE_WEBHOOK_REQUIRE_SIGNATURE="1"):
+                    r_misconf = self.client.post(
+                        "/webhooks/sms/inbound",
+                        content=raw,
+                        headers={"content-type": "application/json"},
+                    )
+                self.assertEqual(r_misconf.status_code, 503, f"{label}: {r_misconf.text}")
+
+                # Unconfigured sandbox -> 400 unchanged
+                with _clean_webhook_env():
+                    r_sandbox = self.client.post(
+                        "/webhooks/sms/inbound",
+                        content=raw,
+                        headers={"content-type": "application/json"},
+                    )
+                self.assertEqual(r_sandbox.status_code, 400, f"{label}: {r_sandbox.text}")
+
+    def test_f4_sms_webhook_url_override_preserves_query_and_strips_fragment(self):
+        raw = self._raw_sms(body="INFO")
+        tampered = self._raw_sms(body="STOP")
+        configured_with_query = "https://campus.example.edu/webhooks/sms/inbound?source=twilio"
+        full_signed_url, sig = _twilio_json_url_and_sig(
+            SMS_SECRET, configured_with_query, raw
+        )
+        wire_query = full_signed_url.split("?", 1)[1]
+
+        for override in (configured_with_query, configured_with_query + "#frag"):
+            with self.subTest(override=override):
+                with _clean_webhook_env(
+                    SPINE_SMS_WEBHOOK_SECRET=SMS_SECRET,
+                    SPINE_SMS_WEBHOOK_URL=override,
+                ):
+                    ok = self.client.post(
+                        f"/webhooks/sms/inbound?{wire_query}",
+                        content=raw,
+                        headers={
+                            "content-type": "application/json",
+                            "X-Twilio-Signature": sig,
+                        },
+                    )
+                    bad_query = self.client.post(
+                        f"/webhooks/sms/inbound?{wire_query.replace('source=twilio', 'source=evil')}",
+                        content=raw,
+                        headers={
+                            "content-type": "application/json",
+                            "X-Twilio-Signature": sig,
+                        },
+                    )
+                    bad_body = self.client.post(
+                        f"/webhooks/sms/inbound?{wire_query}",
+                        content=tampered,
+                        headers={
+                            "content-type": "application/json",
+                            "X-Twilio-Signature": sig,
+                        },
+                    )
+                self.assertEqual(ok.status_code, 200, ok.text)
+                self.assertEqual(bad_query.status_code, 403, bad_query.text)
+                self.assertEqual(bad_body.status_code, 403, bad_body.text)
+
 
 class EmailWebhookSignatureTests(unittest.TestCase):
     def setUp(self):
@@ -474,6 +589,64 @@ class EmailWebhookSignatureTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json(), {"disposition": "accepted"})
         record.assert_called_once()
+
+    def test_f2_unrecognized_or_invisible_require_latch_fails_closed_503(self):
+        raw = self._raw_email()
+        for bad_val in ("required", "enabled", "tru", "   ", "\u200b"):
+            with self.subTest(require_value=repr(bad_val)):
+                with _clean_webhook_env(SPINE_WEBHOOK_REQUIRE_SIGNATURE=bad_val):
+                    with (
+                        mock.patch.object(api, "_conn") as opened,
+                        mock.patch.object(api, "record_dlr") as record,
+                    ):
+                        r = self.client.post(
+                            "/webhooks/email/events",
+                            content=raw,
+                            headers={"content-type": "application/json"},
+                        )
+                    self.assertEqual(r.status_code, 503, f"{bad_val!r}: {r.text}")
+                    self.assertFalse(opened.called)
+                    self.assertFalse(record.called)
+
+    def test_f3_non_utf8_and_deep_json_still_enforce_signature_and_latch(self):
+        payloads = (
+            ("non_utf8", b'{"provider_ref":"SES-fake-4d-001","event":"\xff"}'),
+            ("deep_json", b"[" * 50000 + b"]" * 50000),
+        )
+        for label, raw in payloads:
+            with self.subTest(payload=label):
+                with _clean_webhook_env(SPINE_EMAIL_WEBHOOK_SECRET=EMAIL_SECRET):
+                    r_unsigned = self.client.post(
+                        "/webhooks/email/events",
+                        content=raw,
+                        headers={"content-type": "application/json"},
+                    )
+                    r_signed = self.client.post(
+                        "/webhooks/email/events",
+                        content=raw,
+                        headers={
+                            "content-type": "application/json",
+                            "X-Libration-Signature": _hmac_sha256_header(EMAIL_SECRET, raw),
+                        },
+                    )
+                self.assertEqual(r_unsigned.status_code, 403, f"{label}: {r_unsigned.text}")
+                self.assertEqual(r_signed.status_code, 400, f"{label}: {r_signed.text}")
+
+                with _clean_webhook_env(SPINE_WEBHOOK_REQUIRE_SIGNATURE="1"):
+                    r_misconf = self.client.post(
+                        "/webhooks/email/events",
+                        content=raw,
+                        headers={"content-type": "application/json"},
+                    )
+                self.assertEqual(r_misconf.status_code, 503, f"{label}: {r_misconf.text}")
+
+                with _clean_webhook_env():
+                    r_sandbox = self.client.post(
+                        "/webhooks/email/events",
+                        content=raw,
+                        headers={"content-type": "application/json"},
+                    )
+                self.assertEqual(r_sandbox.status_code, 400, f"{label}: {r_sandbox.text}")
         self.assertEqual(record.call_args.kwargs["provider_ref"], "SES-fake-4d-001")
         self.assertEqual(record.call_args.kwargs["status"], "delivered")
         self.assertEqual(record.call_args.kwargs["channel"], "email")
@@ -613,6 +786,64 @@ class EmailWebhookSignatureTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json(), {"disposition": "accepted"})
         record.assert_called_once()
+
+    def test_f2_unrecognized_or_invisible_require_latch_fails_closed_503(self):
+        raw = self._raw_email()
+        for bad_val in ("required", "enabled", "tru", "   ", "\u200b"):
+            with self.subTest(require_value=repr(bad_val)):
+                with _clean_webhook_env(SPINE_WEBHOOK_REQUIRE_SIGNATURE=bad_val):
+                    with (
+                        mock.patch.object(api, "_conn") as opened,
+                        mock.patch.object(api, "record_dlr") as record,
+                    ):
+                        r = self.client.post(
+                            "/webhooks/email/events",
+                            content=raw,
+                            headers={"content-type": "application/json"},
+                        )
+                    self.assertEqual(r.status_code, 503, f"{bad_val!r}: {r.text}")
+                    self.assertFalse(opened.called)
+                    self.assertFalse(record.called)
+
+    def test_f3_non_utf8_and_deep_json_still_enforce_signature_and_latch(self):
+        payloads = (
+            ("non_utf8", b'{"provider_ref":"SES-fake-4d-001","event":"\xff"}'),
+            ("deep_json", b"[" * 50000 + b"]" * 50000),
+        )
+        for label, raw in payloads:
+            with self.subTest(payload=label):
+                with _clean_webhook_env(SPINE_EMAIL_WEBHOOK_SECRET=EMAIL_SECRET):
+                    r_unsigned = self.client.post(
+                        "/webhooks/email/events",
+                        content=raw,
+                        headers={"content-type": "application/json"},
+                    )
+                    r_signed = self.client.post(
+                        "/webhooks/email/events",
+                        content=raw,
+                        headers={
+                            "content-type": "application/json",
+                            "X-Libration-Signature": _hmac_sha256_header(EMAIL_SECRET, raw),
+                        },
+                    )
+                self.assertEqual(r_unsigned.status_code, 403, f"{label}: {r_unsigned.text}")
+                self.assertEqual(r_signed.status_code, 400, f"{label}: {r_signed.text}")
+
+                with _clean_webhook_env(SPINE_WEBHOOK_REQUIRE_SIGNATURE="1"):
+                    r_misconf = self.client.post(
+                        "/webhooks/email/events",
+                        content=raw,
+                        headers={"content-type": "application/json"},
+                    )
+                self.assertEqual(r_misconf.status_code, 503, f"{label}: {r_misconf.text}")
+
+                with _clean_webhook_env():
+                    r_sandbox = self.client.post(
+                        "/webhooks/email/events",
+                        content=raw,
+                        headers={"content-type": "application/json"},
+                    )
+                self.assertEqual(r_sandbox.status_code, 400, f"{label}: {r_sandbox.text}")
 
 
 class TwilioFormVerifierUnitTests(unittest.TestCase):

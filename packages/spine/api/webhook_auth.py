@@ -46,7 +46,7 @@ import hashlib
 import hmac
 import os
 import re
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
 from fastapi import HTTPException, Request
 
@@ -63,6 +63,8 @@ _CONTENT_TYPE_HEADER = b"content-type"
 
 _SHA256_HEADER_RE = re.compile(r"\Asha256=[0-9a-f]{64}\Z")
 _SHA256_HEX_RE = re.compile(r"\A[0-9a-f]{64}\Z")
+_TRUTHY_LATCH = frozenset({"1", "true", "yes", "on"})
+_FALSY_LATCH = frozenset({"0", "false", "no", "off"})
 
 _INVALID_SIGNATURE = HTTPException(
     status_code=403,
@@ -75,22 +77,39 @@ _MISCONFIGURED_SIGNATURE = HTTPException(
 
 
 def signatures_required() -> bool:
-    """Is webhook signature enforcement latched ON via `SPINE_WEBHOOK_REQUIRE_SIGNATURE`?"""
-    return os.environ.get(REQUIRE_ENV, "").strip().lower() in (
-        "1", "true", "yes", "on"
-    )
+    """Is webhook signature enforcement latched ON via `SPINE_WEBHOOK_REQUIRE_SIGNATURE`?
+
+    * Unset, empty string `""`, or explicit falsy (`0`, `false`, `no`, `off`,
+      case-insensitive, stripped) -> `False`.
+    * Explicit truthy (`1`, `true`, `yes`, `on`, case-insensitive, stripped)
+      -> `True`.
+    * Any other present value (unrecognized/mistyped or whitespace/invisible-only)
+      fails closed with HTTP `503` (`_MISCONFIGURED_SIGNATURE`).
+    """
+    raw = os.environ.get(REQUIRE_ENV)
+    if raw is None or raw == "":
+        return False
+    if not has_visible_character(raw):
+        raise _MISCONFIGURED_SIGNATURE
+    normalized = raw.strip().lower()
+    if normalized in _TRUTHY_LATCH:
+        return True
+    if normalized in _FALSY_LATCH:
+        return False
+    raise _MISCONFIGURED_SIGNATURE
 
 
 def _resolve_secret(env_name: str) -> bytes | None:
     """Return the signing secret bytes if configured, `None` in unconfigured
-    sandbox mode, or raise 503 if enforcement is latched or the secret env var
-    is explicitly set to a blank/invisible value."""
+    sandbox mode, or raise 503 if enforcement is latched/misconfigured or the
+    secret env var is explicitly set to a blank/invisible value."""
+    required = signatures_required()
     present = env_name in os.environ
     raw_value = os.environ.get(env_name)
     valid = raw_value is not None and has_visible_character(raw_value)
     if valid:
         return os.fsencode(raw_value)
-    if signatures_required() or present:
+    if required or present:
         raise _MISCONFIGURED_SIGNATURE
     return None
 
@@ -173,11 +192,11 @@ def verify_twilio_signature(
 def _sms_signed_url(request: Request) -> str:
     configured = os.environ.get(SMS_URL_ENV)
     if configured is not None and has_visible_character(configured):
-        base = configured.strip()
-        if "?" not in base and request.url.query:
-            return f"{base}?{request.url.query}"
-        return base
-    return str(request.url)
+        parts = urlsplit(configured.strip())
+        query = request.url.query or parts.query
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, query, ""))
+    parts = urlsplit(str(request.url))
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, ""))
 
 
 def _header_values(request: Request, name: bytes) -> list[str]:

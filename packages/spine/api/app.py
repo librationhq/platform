@@ -68,6 +68,25 @@ class Refusal(BaseModel):
     detail: str
 
 
+async def _webhook_auth_override(request: Request) -> JSONResponse | None:
+    """Enforce provider webhook signature verification before body-parse or
+    validation refusals on `/webhooks/sms/inbound` and `/webhooks/email/events`."""
+    endpoint = request.scope.get("endpoint")
+    if endpoint is not sms_inbound and endpoint is not email_events:
+        return None
+    try:
+        if endpoint is sms_inbound:
+            await webhook_auth.verify_sms_webhook(request)
+        else:
+            await webhook_auth.verify_email_webhook(request)
+    except HTTPException as auth_exc:
+        return JSONResponse(
+            status_code=auth_exc.status_code,
+            content={"detail": auth_exc.detail},
+        )
+    return None
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_refused(request: Request, exc: RequestValidationError):
     """Every validation refusal, on every route, gives back nothing the caller
@@ -88,18 +107,10 @@ async def validation_refused(request: Request, exc: RequestValidationError):
     validator's sentence or a fixed one (a pydantic message can quote the
     input; `uuid_parsing` names the character it failed on).
     """
+    auth_refusal = await _webhook_auth_override(request)
+    if auth_refusal is not None:
+        return auth_refusal
     endpoint = request.scope.get("endpoint")
-    if endpoint is sms_inbound or endpoint is email_events:
-        try:
-            if endpoint is sms_inbound:
-                await webhook_auth.verify_sms_webhook(request)
-            else:
-                await webhook_auth.verify_email_webhook(request)
-        except HTTPException as auth_exc:
-            return JSONResponse(
-                status_code=auth_exc.status_code,
-                content={"detail": auth_exc.detail},
-            )
     if endpoint is create_report:
         return JSONResponse(status_code=422, content={"detail": "Invalid report input."})
     if endpoint is sms_inbound:
@@ -183,6 +194,10 @@ def _report_form_available(request: Request) -> bool:
 
 @app.exception_handler(StarletteHTTPException)
 async def browser_http_error(request: Request, exc: StarletteHTTPException):
+    if exc.status_code == HTTPStatus.BAD_REQUEST:
+        auth_refusal = await _webhook_auth_override(request)
+        if auth_refusal is not None:
+            return auth_refusal
     # Issue #2262: `console_spa` is a GET-only `/{spa_path:path}` catch-all
     # registered last so real routes match first and the route census keeps
     # seeing one stock APIRoute. When no earlier route matched and a non-GET
