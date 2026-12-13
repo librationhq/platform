@@ -34,7 +34,11 @@ the framework's 500 (the same answer a database outage gives those routes) and
 serves nothing. A member page is never withheld for its seal: `seal_page`
 logs the failure by exception class and route template only, the receipt
 door's posture (`api/app.py`). A refusal that serves no person's data seals
-nothing. Redisplaying the holder's existing status still records that read.
+nothing. Redisplaying the holder's existing status still records that read,
+subject to the public-link restraint (`PAGE_SEAL_LIMIT` rows per
+`(tenant_id, route, subjects)` inside `PAGE_SEAL_WINDOW_SECONDS`, #1433) so a
+fetch loop on one public link cannot append unbounded permanent rows to the
+chain; witnessed console reads through `seal()` are never restrained.
 
 **REFS ONLY (D8).** The payload is `scope`, `route`, `purpose`, `seat`,
 `subjects`, `count`, `at` (the export adds `tenant`, `events`, `as_of`), and
@@ -55,6 +59,7 @@ unwitnessed reader (a receipt link's holder, an `/ask/{token}` holder) seals
 MD-4's reasoning for its own `access.member_view` (the member-record access
 convention), whose `scope` convention this keeps.
 """
+import hashlib
 import json
 import logging
 import os
@@ -95,6 +100,13 @@ _HANDLE = re.compile(r"[!-~]{1,64}")
 PERSON_DATA = "person_data"
 OWN_RATIFIED_SEAL = "own_ratified_seal"
 NO_PERSON_DATA = "no_person_data"
+
+#: Restraint on per-read seals at the unauthenticated public member doors
+#: (#1433): at most `PAGE_SEAL_LIMIT` `access.member_view` rows per
+#: `(tenant_id, route, canonical subjects)` within `PAGE_SEAL_WINDOW_SECONDS`
+#: (<= 24h). Witnessed console reads through `seal()` are never restrained.
+PAGE_SEAL_LIMIT = 10
+PAGE_SEAL_WINDOW_SECONDS = 3600
 
 #: **EVERY ROUTE THE APP SERVES, CLASSIFIED (D5).** person_data:
 #: (literal, scope, purpose). own_ratified_seal and no_person_data: the
@@ -383,9 +395,76 @@ def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
         (tenant_id, card_id, literal, body))
 
 
+def _canonical_subjects(subjects: dict | None) -> dict[str, list[str]]:
+    """Canonical subject map (sorted keys and sorted deduplicated ids)."""
+    return {
+        kind: sorted(set(ids))
+        for kind, ids in sorted((subjects or {}).items())
+    }
+
+
+def _page_seal_lock_key(tenant_id: str, route: str, subjects_json: str) -> str:
+    """Opaque per-`(tenant_id, route, subjects)` advisory lock key."""
+    digest = hashlib.sha256(
+        f"{tenant_id}\x00{route}\x00{subjects_json}".encode("utf-8")
+    ).hexdigest()
+    return f"access.page:{digest}"
+
+
+def _require_utc(now: datetime | None) -> datetime | None:
+    if now is None:
+        return None
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("clock timestamp must be timezone-aware")
+    return now.astimezone(timezone.utc)
+
+
+def _page_seal_under_cap(
+    cur,
+    route: str,
+    *,
+    tenant_id: str,
+    subjects_json: str,
+    lock_key: str,
+    limit: int | None = None,
+    window_seconds: int | None = None,
+    now: datetime | None = None,
+) -> bool:
+    """Serialize on the per-link advisory xact lock and check whether this
+    `(tenant_id, route, subjects)` bucket is still below the window cap."""
+    cap = PAGE_SEAL_LIMIT if limit is None else limit
+    window = (PAGE_SEAL_WINDOW_SECONDS if window_seconds is None
+              else window_seconds)
+    if cap <= 0:
+        return False
+    if window <= 0:
+        raise ValueError("page seal window must be positive")
+    at = _require_utc(now)
+    literal = _SEAL[route][0]
+    cur.execute(
+        "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+        (lock_key,))
+    try:
+        assert_session_tenant(cur, tenant_id)
+    except ValueError:
+        raise Refused("the access record requires its bound tenant") from None
+    cur.execute(
+        "SELECT 1 FROM spine.event_staging "
+        "WHERE tenant_id = %s "
+        "AND literal = %s "
+        "AND card_id IS NULL "
+        "AND payload->>'route' = %s "
+        "AND payload->'subjects' = %s::jsonb "
+        "AND created_at >= COALESCE(%s::timestamptz, now()) "
+        "  - make_interval(secs => %s) "
+        "LIMIT %s",
+        (tenant_id, literal, route, subjects_json, at, window, cap))
+    return len(cur.fetchall()) < cap
+
+
 def seal(cur, route: str, *, tenant_id: str, seat, served=None,
          subjects: dict | None = None, card_id: str | None = None,
-         extra: dict | None = None) -> None:
+         extra: dict | None = None, now: datetime | None = None) -> None:
     """Stage `route`'s one access row. `seat` is the `WitnessedOperator`
     from `require_operator`, or None where no person is proven (D7).
     `subjects` adds ids the response does not itself carry."""
@@ -400,27 +479,47 @@ def seal(cur, route: str, *, tenant_id: str, seat, served=None,
         raise Refused("an export seal requires the witnessed seat")
     actor = ({"type": "human", "ref": handle} if handle is not None
              else {"type": "system_job", "ref": scope})
+    at = _require_utc(now) or datetime.now(timezone.utc)
     stage(cur, tenant_id=tenant_id, literal=literal, card_id=card_id,
           actor=actor, payload={
               "scope": scope, "route": route, "purpose": purpose,
               "seat": handle, "subjects": found,
               "count": sum(len(ids) for ids in found.values()),
-              "at": datetime.now(timezone.utc).isoformat(),
+              "at": at.isoformat(),
               **(extra or {})})
 
 
-def seal_page(route: str, *, tenant_id: str, subjects: dict) -> None:
+def seal_page(route: str, *, tenant_id: str, subjects: dict,
+              now: datetime | None = None) -> bool:
     """A member page's seal, on its own connection, FAIL-OPEN (D4): the page
     renders whatever happens here, and a failure is logged by exception
-    class and route template only."""
+    class and route template only. Restrained per `(tenant_id, route,
+    subjects)` to `PAGE_SEAL_LIMIT` rows per `PAGE_SEAL_WINDOW_SECONDS`
+    (#1433) under a transaction-scoped advisory lock so a fetch loop on one
+    public link cannot append unbounded permanent rows to the chain."""
     try:
+        if ROUTES.get(route) != PERSON_DATA:
+            raise Refused("that route is not classified as a person-data read")
+        at = _require_utc(now)
+        canonical = _canonical_subjects(subjects)
+        subjects_json = json.dumps(
+            canonical, separators=(",", ":"), sort_keys=True)
+        lock_key = _page_seal_lock_key(tenant_id, route, subjects_json)
         with psycopg.connect(os.environ["SPINE_DATABASE_URL"],
                              autocommit=True) as conn:
-            with conn.cursor() as cur:
-                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+            with conn.transaction(), conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                             (tenant_id,))
+                if not _page_seal_under_cap(
+                    cur, route, tenant_id=tenant_id,
+                    subjects_json=subjects_json, lock_key=lock_key,
+                    now=at,
+                ):
+                    return False
                 seal(cur, route, tenant_id=tenant_id, seat=None,
-                     subjects=subjects)
+                     subjects=canonical, now=at)
+                return True
     except Exception as exc:  # noqa: BLE001 — the page is never withheld
         _log.warning("access seal failed (%s) on %s", type(exc).__name__,
                      route)
+        return False
