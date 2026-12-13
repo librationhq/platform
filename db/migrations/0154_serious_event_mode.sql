@@ -1,7 +1,7 @@
--- 0153_serious_event_mode.sql — Phase 3 [P1] Notify Channel Serious-Event Mode
+-- 0154_serious_event_mode.sql — Phase 3 [P1] Notify Channel Serious-Event Mode
 -- (3_Engineering.md §7 line 242: "The notify channel: signed sends, caps, a
 -- kill switch, a serious-event mode").
--- Physical gapless slot 0153 off base 47db9384 (logical slot 0167 per #564
+-- Physical gapless slot 0154 off base cfb4db83 (logical slot 0167 per #564
 -- Option A; re-keyed at landing if another migration lands first).
 --
 -- WHAT THIS ADDS, expand-only:
@@ -283,6 +283,6 @@ ALTER TABLE spine.serious_event_modes
     ENABLE ALWAYS TRIGGER a_serious_event_mode_is_kept_by_truncate;
 
 INSERT INTO spine.schema_migrations (version, file_sha256)
-VALUES ('0153', '(computed by the apply harness at apply time)');
+VALUES ('0154', '(computed by the apply harness at apply time)');
 
 COMMIT;

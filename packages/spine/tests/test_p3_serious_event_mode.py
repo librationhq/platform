@@ -107,9 +107,9 @@ class ReasonAndBoundsValidationTest(unittest.TestCase):
                 with self.assertRaises(se.SeriousEventError):
                     se.validate_serious_event_reason(value)
 
-    def test_0153_sql_visibility_regex_covers_0107_and_extra_invisible_ranges(self):
-        """Cure #5: 0153 SQL CHECK regex unifies 0107 ranges + extra non-visible code points."""
-        sql_text = (REPO / "db" / "migrations" / "0153_serious_event_mode.sql").read_text(
+    def test_0154_sql_visibility_regex_covers_0107_and_extra_invisible_ranges(self):
+        """Cure #5: 0154 SQL CHECK regex unifies 0107 ranges + extra non-visible code points."""
+        sql_text = (REPO / "db" / "migrations" / "0154_serious_event_mode.sql").read_text(
             encoding="utf-8"
         )
         for token in (
@@ -1596,11 +1596,11 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
                     now=QUIET_NOW,
                 )
 
-    def test_d7_migration_0153_trigger_and_hygiene_guards(self):
-        """D7: 0153 SQL enforces active approver + zone coverage + exact renewal
+    def test_d7_migration_0154_trigger_and_hygiene_guards(self):
+        """D7: 0154 SQL enforces active approver + zone coverage + exact renewal
         continuity with zero btrim/BETWEEN/SELECT-INTO.
         """
-        sql_path = REPO / "db" / "migrations" / "0153_serious_event_mode.sql"
+        sql_path = REPO / "db" / "migrations" / "0154_serious_event_mode.sql"
         sql = sql_path.read_text(encoding="utf-8")
         self.assertIn("ended_reason <> 'renewed' OR ended_at > activated_at", sql)
         self.assertIn("NEW.activated_at = prev.ended_at", sql)

@@ -254,7 +254,7 @@ class AccessMatrixTest(unittest.TestCase):
             len(self.surfaces), 96,
             f"the surface count moved to {len(self.surfaces)}. A table or "
             "view entered or left the system. (95→96 for Phase 3 [P1] "
-            "serious_event_mode (0153): spine.serious_event_modes, durable "
+            "serious_event_mode (0154): spine.serious_event_modes, durable "
             "append-only per-tenant serious-event mode episodes, "
             "tenant-scoped, RLS-ENABLED and RLS-FORCED, no grant to any "
             "matrix role: the migration writes no GRANT, and spine_app's "

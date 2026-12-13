@@ -1,7 +1,7 @@
 """Phase 3 [P1] Notify Channel Serious-Event Mode — end-to-end live PG18 suite.
 
 Runs under the unprivileged runtime role `spine_app` (NOSUPERUSER, NOBYPASSRLS,
-FORCE RLS) against migrations 0001..0153.
+FORCE RLS) against migrations 0001..0154.
 
 Covers:
   1. Role-gated authorization (`roles.holds`: campus-wide `approver` admitted;
@@ -11,7 +11,7 @@ Covers:
   2. Full lifecycle (activate -> active window -> renew with audit chain ->
      early stand-down -> auto-expiry at `expires_at` -> re-activation after
      expiry), causal timestamp discipline, no silent overwrites.
-  3. Schema immutability (0153 ENABLE ALWAYS row + TRUNCATE triggers refuse
+  3. Schema immutability (0154 ENABLE ALWAYS row + TRUNCATE triggers refuse
      DELETE, TRUNCATE, rewriting activation fields, and re-ending; CHECKs
      refuse invisible/bidi/Braille-blank/variation-selector reasons and
      unbounded TTLs even via bare SQL).
@@ -1085,7 +1085,7 @@ class SeriousEventModePGTest(unittest.TestCase):
         self.assertIn(ord_aspen_2, deferred_ids)
         self.assertNotIn(ord_maple_1, deferred_ids)
 
-    # ── 8. F6: Migration 0153 schema audit witnesses under spine_app ────────
+    # ── 8. F6: Migration 0154 schema audit witnesses under spine_app ────────
 
     def test_f6_schema_guards_refuse_forged_pre_ended_rows_bad_end_times_and_invalid_supersession(self):
         # 1. Forged pre-ended historical row on INSERT is refused under spine_app
@@ -1118,7 +1118,7 @@ class SeriousEventModePGTest(unittest.TestCase):
                     ),
                 )
 
-        # 1b. Defense-in-Depth Note 1: raw SQL INSERT/UPDATE by shield seats is refused by 0153 trigger
+        # 1b. Defense-in-Depth Note 1: raw SQL INSERT/UPDATE by shield seats is refused by 0154 trigger
         with self.app.cursor() as cur:
             for shield_seat in ("shield-officer", "shield-backup"):
                 with self.subTest(raw_sql_shield_insert=shield_seat):
@@ -1141,7 +1141,7 @@ class SeriousEventModePGTest(unittest.TestCase):
             scope_zone="bldg-aspen",
         )
         with self.app.cursor() as cur:
-            # Defense-in-Depth Note 1: raw SQL UPDATE ending an episode as shield-backup is refused by 0153 trigger
+            # Defense-in-Depth Note 1: raw SQL UPDATE ending an episode as shield-backup is refused by 0154 trigger
             with self.assertRaises(psycopg.errors.CheckViolation):
                 cur.execute(
                     "UPDATE spine.serious_event_modes "

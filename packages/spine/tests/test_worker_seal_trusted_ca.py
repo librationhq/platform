@@ -429,6 +429,7 @@ class WorkerSealTrustedCaTests(unittest.TestCase):
             sweep_stale=DEFAULT,
             _appeal_clock=DEFAULT,
             _record_request_clock=DEFAULT,
+            _expire_serious_event_modes=DEFAULT,
             _member_code=DEFAULT,
             _mark_beat=DEFAULT,
             complete_recalls=DEFAULT,
@@ -441,6 +442,7 @@ class WorkerSealTrustedCaTests(unittest.TestCase):
             ),
         ))
         worker.complete_recalls.return_value = 0
+        worker._expire_serious_event_modes.return_value = []
         worker._corrected.return_value = {}
         worker._verdict_errors.return_value = []
         worker._current_machine_selection.return_value = None

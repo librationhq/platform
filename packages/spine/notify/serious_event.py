@@ -22,7 +22,7 @@ Design invariants (fail-closed by construction):
        this module never reads any wall clock or SQL `now()`/`clock_timestamp()`.
      - Strict half-open active window: `activated_at <= now < expires_at`. At
        `now == expires_at` serious-event mode is immediately inactive.
-     - Append-only durable audit history in `spine.serious_event_modes` (0153)
+     - Append-only durable audit history in `spine.serious_event_modes` (0154)
        with per-scope live uniqueness (`tenant_id, COALESCE(scope_zone, '')`),
        plus atomic proof-chain staging (`degrade.entered` / `degrade.exited`)
        in `spine.event_staging` inside the same PostgreSQL transaction.
@@ -90,7 +90,7 @@ DEFAULT_TTL_MINUTES = 60
 MAX_RENEWALS_PER_CHAIN = 3
 MAX_CHAIN_DURATION_MINUTES = 480
 
-#: Maximum length of a recorded operational reason (matches 0083 / 0153).
+#: Maximum length of a recorded operational reason (matches 0083 / 0154).
 MAX_REASON_LENGTH = 512
 
 #: Default per-beat cap on in-scope ordinary notices scheduled during an active
@@ -125,7 +125,7 @@ SERIOUS_EVENT_URGENCIES = frozenset({"urgent", "critical"})
 #: Allowed notify delivery channel identifiers.
 VALID_CHANNELS = frozenset({"sms", "email", "in_app", "push", "voice"})
 
-#: Valid ending reasons on `spine.serious_event_modes` (0153).
+#: Valid ending reasons on `spine.serious_event_modes` (0154).
 VALID_ENDED_REASONS = frozenset({"stood_down", "expired", "renewed"})
 
 #: Shared printable ASCII name law (`0138`: `[!-~]{1,64}`), rejecting control

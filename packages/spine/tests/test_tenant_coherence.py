@@ -284,7 +284,7 @@ class TenantCoherenceTest(unittest.TestCase):
         self.assertEqual(
             governed, 67,
             f"the governed foreign-key count moved to {governed} (64 → 67 "
-            "for Phase 3 [P1] serious_event_mode (0153): "
+            "for Phase 3 [P1] serious_event_mode (0154): "
             "spine.serious_event_modes adds three tenancy-carrying edges, "
             "each composite (tenant_id, …) per the law — activated_by "
             "(tenant_id, activated_by) into operators, ended_by "
@@ -472,7 +472,7 @@ class TenantCoherenceTest(unittest.TestCase):
         self.assertEqual(
             len(triggers), 552,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(536 → 552 for Phase 3 [P1] serious_event_mode (0153): four "
+            "(536 → 552 for Phase 3 [P1] serious_event_mode (0154): four "
             "FKs ×4 = +16 — serious_event_modes→tenants and its three "
             "composite edges (activated_by→operators, ended_by→operators, "
             "supersedes_mode_id→serious_event_modes), each RI ENABLE ALWAYS "
