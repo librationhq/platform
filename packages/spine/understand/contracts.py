@@ -151,12 +151,13 @@ class Abstained(BaseModel):
     about a report's content. `transport_error` is the wire's failure
     and carries no such inference.
 
-    The Anthropic provider converts its trusted native `stop_reason` of
-    `refusal` to this typed result only after transport completes. A row
-    sealed by a provider that did not read that reason records the same
-    wire as `invalid_output`, because its empty text is off contract. A
-    model's refusal JSON remains rejected; this asserts no new refusal
-    semantics for other protocols.
+    The Anthropic (`stop_reason == "refusal"`) and OpenAI-compatible
+    (`delta.refusal`, `message.refusal`, `finish_reason` in
+    `{"content_filter", "refusal"}`) providers convert their trusted
+    native refusal signals to this typed result only after transport
+    completes. A row sealed by a provider that did not read that signal
+    records the same wire as `invalid_output`, because its empty text is
+    off contract. A model's refusal JSON remains rejected.
 
     **`spend_ceiling` IS A BUDGET, NOT A WIRE FACT.** Every cause above is
     about a step that was attempted, or the provider's health, or the
