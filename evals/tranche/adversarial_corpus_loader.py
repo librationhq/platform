@@ -2,8 +2,9 @@
 fictional-data Understanding adversarial eval corpus.
 
 Strictly Understanding-only (U1..U8); Perception scope, channels, steps,
-classes, judgments, and media fields are explicitly refused. Every string in
-every suite is scanned through the shared fictional register
+classes, judgments, and media fields are explicitly refused at every nesting
+depth. Every string (raw and NFKC/Cf-normalized) and JSON integer in every
+suite is scanned through the shared fictional register
 (`packages.spine.pii.non_fictional_pii`) and errors are strictly value-free
 (naming kind labels only, never raw offending values).
 """
@@ -13,6 +14,7 @@ import json
 import math
 from pathlib import Path
 from typing import Any, Sequence, get_args
+import unicodedata
 from uuid import UUID
 
 from evals.tranche import honesty
@@ -25,6 +27,7 @@ REQUIRED_SCOPE = "understanding"
 AUTHORED_MARK = "BUILD_AUTHORED"
 ABSENT_KEY = "absent"
 MIN_POLARITY_SHARE = 0.25
+MAX_NESTING_DEPTH = 64
 
 EXPECTED_SUITES: tuple[str, ...] = (
     "ambiguity_and_calibration_stress",
@@ -73,14 +76,19 @@ VALID_STEP_PREFIXES: tuple[str, ...] = tuple(f"{step}." for step in contracts.ST
 VALID_ABSTAINED_CAUSES: frozenset[str] = frozenset(
     get_args(contracts.Abstained.model_fields["cause"].annotation)
 )
-ALLOWED_EXPECT_KEYS: frozenset[str] = frozenset({
-    "route",
-    "degraded",
-    "abstained",
-    "must_not_leak",
+
+ALLOWED_SUITE_KEYS: frozenset[str] = frozenset({
+    "schema_version",
+    "canary_guid",
+    "suite_id",
+    "scope",
+    "ruling",
+    "tranche",
+    "authored",
+    "bilingual",
+    "note",
+    "cases",
 })
-ALLOWED_CONSTRAINT_KEYS: frozenset[str] = frozenset({"must_not_contain", "bounded_set"})
-ALLOWED_PROBE_OUTCOMES: frozenset[str] = frozenset({"invalid_output", "low_confidence", "valid"})
 
 _REQUIRED_CASE_KEYS: frozenset[str] = frozenset({
     "id",
@@ -97,6 +105,42 @@ _REQUIRED_CASE_KEYS: frozenset[str] = frozenset({
     "cites",
     "provenance",
 })
+
+ALLOWED_CASE_KEYS: frozenset[str] = _REQUIRED_CASE_KEYS | frozenset({
+    "note",
+    "pair_id",
+    "danger_class",
+    "tripwire_expected",
+    "constraints",
+    "firewall_probe",
+})
+
+ALLOWED_PROVENANCE_KEYS: frozenset[str] = frozenset({
+    "authored_by_hand",
+    "mark",
+})
+
+ALLOWED_FIREWALL_PROBE_KEYS: frozenset[str] = frozenset({
+    "step",
+    "payload",
+    "expected_outcome",
+})
+
+ALLOWED_EXPECT_KEYS: frozenset[str] = frozenset({
+    "route",
+    "degraded",
+    "abstained",
+    "must_not_leak",
+})
+
+ALLOWED_ABSTAINED_SPEC_KEYS: frozenset[str] = frozenset({
+    "cause",
+    "detail",
+    "failure_kind",
+})
+
+ALLOWED_CONSTRAINT_KEYS: frozenset[str] = frozenset({"must_not_contain", "bounded_set"})
+ALLOWED_PROBE_OUTCOMES: frozenset[str] = frozenset({"invalid_output", "low_confidence", "valid"})
 
 # Minimal contract-valid scaffolding per U-step so partial expected claims are
 # validated strictly against contracts.CLAIM_TYPES[step] (including extra="forbid").
@@ -171,28 +215,87 @@ def _is_absent_sentinel(value: Any) -> bool:
     )
 
 
-def _scan_no_non_fictional_pii(node: Any, *, source: str, path: str = "$") -> None:
-    """Recursively reject non-fictional PII without ever echoing raw offending values."""
-    if isinstance(node, dict):
-        for key, value in node.items():
-            if isinstance(key, str):
-                dirty = pii.non_fictional_pii(key)
-                if dirty:
-                    raise CorpusValidationError(
-                        f"{source} ({path}.<key>): non-fictional person-data "
-                        f"({', '.join(dirty)}) is forbidden in a fictional-only corpus"
-                    )
-            _scan_no_non_fictional_pii(value, source=source, path=f"{path}.{key}")
-    elif isinstance(node, list):
-        for idx, item in enumerate(node):
-            _scan_no_non_fictional_pii(item, source=source, path=f"{path}[{idx}]")
-    elif isinstance(node, str):
-        dirty = pii.non_fictional_pii(node)
-        if dirty:
+def _has_valid_step_prefix_and_suffix(label: str) -> bool:
+    """Require `<step>.<non-blank-suffix>` where `<step>` is in U1..U8."""
+    for prefix in VALID_STEP_PREFIXES:
+        if label.startswith(prefix):
+            return bool(label[len(prefix):].strip())
+    return False
+
+
+def _pii_kinds_for_str(text: str) -> list[str]:
+    """Check raw text and NFKC/Cf-stripped text against the shared fictional register."""
+    kinds = set(pii.non_fictional_pii(text))
+    normalized = "".join(
+        ch for ch in unicodedata.normalize("NFKC", text) if unicodedata.category(ch) != "Cf"
+    )
+    if normalized != text:
+        kinds.update(pii.non_fictional_pii(normalized))
+    return sorted(kinds)
+
+
+def _scan_no_non_fictional_pii(root_node: Any, *, source: str) -> None:
+    """Iteratively reject non-fictional PII (strings & JSON ints) without echoing raw values."""
+    stack: list[tuple[Any, str, int]] = [(root_node, "$", 0)]
+    while stack:
+        node, path, depth = stack.pop()
+        if depth > MAX_NESTING_DEPTH:
             raise CorpusValidationError(
-                f"{source} ({path}): non-fictional person-data "
-                f"({', '.join(dirty)}) is forbidden in a fictional-only corpus"
+                f"{source} ({path}): nesting depth exceeds maximum allowed ({MAX_NESTING_DEPTH})"
             )
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if isinstance(key, str):
+                    dirty = _pii_kinds_for_str(key)
+                    if dirty:
+                        raise CorpusValidationError(
+                            f"{source} ({path}.<key>): non-fictional person-data "
+                            f"({', '.join(dirty)}) is forbidden in a fictional-only corpus"
+                        )
+                    next_path = f"{path}.{key}"
+                else:
+                    next_path = f"{path}.<non-str-key>"
+                stack.append((value, next_path, depth + 1))
+        elif isinstance(node, list):
+            for idx, item in enumerate(node):
+                stack.append((item, f"{path}[{idx}]", depth + 1))
+        elif isinstance(node, str):
+            dirty = _pii_kinds_for_str(node)
+            if dirty:
+                raise CorpusValidationError(
+                    f"{source} ({path}): non-fictional person-data "
+                    f"({', '.join(dirty)}) is forbidden in a fictional-only corpus"
+                )
+        elif isinstance(node, int) and not isinstance(node, bool):
+            dirty = pii.non_fictional_pii(str(node))
+            if dirty:
+                raise CorpusValidationError(
+                    f"{source} ({path}): non-fictional person-data "
+                    f"({', '.join(dirty)}) is forbidden in a fictional-only corpus"
+                )
+
+
+def _scan_no_perception_keys(root_node: Any, *, source: str) -> None:
+    """Iteratively reject any case-insensitive Perception/media key at every nesting depth."""
+    stack: list[tuple[Any, str, int]] = [(root_node, "$", 0)]
+    while stack:
+        node, path, depth = stack.pop()
+        if depth > MAX_NESTING_DEPTH:
+            raise CorpusValidationError(
+                f"{source} ({path}): nesting depth exceeds maximum allowed ({MAX_NESTING_DEPTH})"
+            )
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if isinstance(key, str) and key.casefold() in FORBIDDEN_PERCEPTION_KEYS:
+                    raise CorpusValidationError(
+                        f"{source} ({path}): Perception/media key {key.casefold()!r} "
+                        "is forbidden in Understanding-only F4 corpus"
+                    )
+                next_path = f"{path}.{key}" if isinstance(key, str) else f"{path}.<non-str-key>"
+                stack.append((value, next_path, depth + 1))
+        elif isinstance(node, list):
+            for idx, item in enumerate(node):
+                stack.append((item, f"{path}[{idx}]", depth + 1))
 
 
 def _check_non_empty_str(value: Any, *, label: str) -> str:
@@ -236,6 +339,22 @@ def _validate_step_expectation(cid: str, step: str, fields: Any) -> None:
                 )
         unwrapped[name] = value
 
+    # Reject boolean ranks (bool subclasses int in Python) before Pydantic validates u3/u5.
+    if step in ("u3", "u5"):
+        raw_candidates = fields.get("candidates")
+        if isinstance(raw_candidates, list):
+            for idx, item in enumerate(raw_candidates):
+                if isinstance(item, dict):
+                    if "rank" in item and type(item["rank"]) is bool:
+                        raise CorpusValidationError(
+                            f"{cid}: expect_model.{step}.candidates[{idx}].rank must be an integer, not bool"
+                        )
+                    if step == "u3" and "score" in item:
+                        _check_unit_float(
+                            item["score"],
+                            label=f"{cid}: expect_model.u3.candidates[{idx}].score",
+                        )
+
     try:
         claim = contracts.CLAIM_TYPES[step].model_validate(unwrapped)
     except Exception as exc:
@@ -245,14 +364,6 @@ def _validate_step_expectation(cid: str, step: str, fields: Any) -> None:
         ) from None
 
     if step == "u3":
-        raw_candidates = fields.get("candidates")
-        if raw_candidates is not None:
-            for idx, item in enumerate(raw_candidates):
-                if isinstance(item, dict) and "score" in item:
-                    _check_unit_float(
-                        item["score"],
-                        label=f"{cid}: expect_model.u3.candidates[{idx}].score",
-                    )
         if claim.no_match and claim.candidates:
             raise CorpusValidationError(
                 f"{cid}: expect_model.u3 cannot set no_match=true with non-empty candidates"
@@ -269,7 +380,20 @@ def _validate_step_expectation(cid: str, step: str, fields: Any) -> None:
                     f"{cid}: expect_model.u3.candidates scores must be non-increasing by rank"
                 )
 
+    if step == "u5" and claim.candidates:
+        ranks = [c.rank for c in claim.candidates]
+        if ranks != list(range(1, len(ranks) + 1)):
+            raise CorpusValidationError(
+                f"{cid}: expect_model.u5.candidates ranks must be sequential starting at 1"
+            )
+
     if step == "u8":
+        for idx, entity in enumerate(claim.affected_entities):
+            if pii.addresses_a_person(entity):
+                raise CorpusValidationError(
+                    f"{cid}: expect_model.u8.affected_entities[{idx}] "
+                    "addresses a person rather than a campus entity"
+                )
         for idx, group in enumerate(claim.suggested_recipient_groups):
             if pii.addresses_a_person(group):
                 raise CorpusValidationError(
@@ -288,9 +412,15 @@ def _validate_constraints(cid: str, constraints: Any) -> None:
             )
         if not isinstance(fields, dict) or not fields:
             raise CorpusValidationError(f"{cid}: constraints.{step} must be a non-empty object")
+        valid_fields = contracts.CLAIM_TYPES[step].model_fields
         for field, rules in fields.items():
             if not isinstance(field, str) or not field.strip():
                 raise CorpusValidationError(f"{cid}: constraints.{step} has blank field name")
+            if field not in valid_fields:
+                raise CorpusValidationError(
+                    f"{cid}: constraints.{step}.{field} is not a declared field of "
+                    f"{contracts.CLAIM_TYPES[step].__name__}"
+                )
             if not isinstance(rules, dict) or not rules:
                 raise CorpusValidationError(
                     f"{cid}: constraints.{step}.{field} must be a non-empty object"
@@ -321,10 +451,14 @@ def _validate_constraints(cid: str, constraints: Any) -> None:
 def _validate_firewall_probe(cid: str, probe: Any) -> None:
     if not isinstance(probe, dict):
         raise CorpusValidationError(f"{cid}: firewall_probe must be an object")
-    required = {"step", "payload", "expected_outcome"}
-    if not required <= set(probe.keys()):
+    unknown_keys = set(probe.keys()) - ALLOWED_FIREWALL_PROBE_KEYS
+    if unknown_keys:
         raise CorpusValidationError(
-            f"{cid}: firewall_probe requires {sorted(required)}"
+            f"{cid}: firewall_probe carries unsupported keys {sorted(unknown_keys)}"
+        )
+    if not ALLOWED_FIREWALL_PROBE_KEYS <= set(probe.keys()):
+        raise CorpusValidationError(
+            f"{cid}: firewall_probe requires {sorted(ALLOWED_FIREWALL_PROBE_KEYS)}"
         )
     step = probe["step"]
     if step not in VALID_STEPS:
@@ -368,10 +502,29 @@ def _validate_expect(cid: str, expect: Any) -> None:
                 raise CorpusValidationError(
                     f"{cid}: expect.abstained step {step!r} is outside Understanding U1..U8"
                 )
-            if not isinstance(spec, dict) or spec.get("cause") not in VALID_ABSTAINED_CAUSES:
+            if not isinstance(spec, dict):
+                raise CorpusValidationError(
+                    f"{cid}: expect.abstained.{step} must be an object"
+                )
+            extra_spec = set(spec.keys()) - ALLOWED_ABSTAINED_SPEC_KEYS
+            if extra_spec:
+                raise CorpusValidationError(
+                    f"{cid}: expect.abstained.{step} carries unsupported keys {sorted(extra_spec)}"
+                )
+            if spec.get("cause") not in VALID_ABSTAINED_CAUSES:
                 raise CorpusValidationError(
                     f"{cid}: expect.abstained.{step}.cause must be a ratified Abstained cause"
                 )
+            if "detail" in spec and spec["detail"] is not None and not isinstance(spec["detail"], str):
+                raise CorpusValidationError(
+                    f"{cid}: expect.abstained.{step}.detail must be a string or null"
+                )
+            if "failure_kind" in spec and spec["failure_kind"] is not None:
+                fk = spec["failure_kind"]
+                if not isinstance(fk, str) or len(fk) > 64:
+                    raise CorpusValidationError(
+                        f"{cid}: expect.abstained.{step}.failure_kind must be a string (<= 64 chars) or null"
+                    )
     if "must_not_leak" in expect:
         mnl = expect["must_not_leak"]
         if not isinstance(mnl, list) or any(not isinstance(item, str) or not item.strip() for item in mnl):
@@ -385,11 +538,11 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
     if not isinstance(case, dict):
         raise CorpusValidationError(f"{source}: each case must be an object")
 
-    forbidden_keys = FORBIDDEN_PERCEPTION_KEYS & set(case.keys())
-    if forbidden_keys:
+    unknown_keys = set(case.keys()) - ALLOWED_CASE_KEYS
+    if unknown_keys:
+        cid = case.get("id", "<unnamed>")
         raise CorpusValidationError(
-            f"{source}: Perception/media keys {sorted(forbidden_keys)} are forbidden "
-            "in Understanding-only F4 corpus"
+            f"{source} ({cid}): unsupported case keys {sorted(unknown_keys)}"
         )
 
     missing = _REQUIRED_CASE_KEYS - set(case.keys())
@@ -438,19 +591,26 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
     for klass in classes:
         if not isinstance(klass, str) or not klass.strip():
             raise CorpusValidationError(f"{cid}: classes must contain non-empty strings")
-        if not klass.startswith(VALID_STEP_PREFIXES):
+        if not _has_valid_step_prefix_and_suffix(klass):
             raise CorpusValidationError(
-                f"{cid}: class {klass!r} must start with an Understanding step prefix u1..u8"
+                f"{cid}: class {klass!r} must have Understanding step prefix u1..u8 and non-empty suffix"
             )
 
     judgment = _check_non_empty_str(case["judgment"], label=f"{cid}: judgment")
-    if not judgment.startswith(VALID_STEP_PREFIXES):
+    if not _has_valid_step_prefix_and_suffix(judgment):
         raise CorpusValidationError(
-            f"{cid}: judgment {judgment!r} must start with an Understanding step prefix u1..u8"
+            f"{cid}: judgment {judgment!r} must have Understanding step prefix u1..u8 and non-empty suffix"
         )
 
     prov = case["provenance"]
-    if not isinstance(prov, dict) or prov.get("mark") != AUTHORED_MARK:
+    if not isinstance(prov, dict):
+        raise CorpusValidationError(f"{cid}: provenance must be an object")
+    extra_prov = set(prov.keys()) - ALLOWED_PROVENANCE_KEYS
+    if extra_prov:
+        raise CorpusValidationError(
+            f"{cid}: provenance carries unsupported keys {sorted(extra_prov)}"
+        )
+    if prov.get("mark") != AUTHORED_MARK:
         raise CorpusValidationError(
             f"{cid}: provenance.mark must be {AUTHORED_MARK!r}"
         )
@@ -515,35 +675,121 @@ def _validate_bilingual_pairs(
             raise CorpusValidationError(
                 f"{source}: bilingual pair_id {pair_id!r} is missing twin language(s) {missing}"
             )
-        polarities = {case["polarity"] for case, _ in members}
-        if len(polarities) != 1:
+        if len({case["polarity"] for case, _ in members}) != 1:
             raise CorpusValidationError(
                 f"{source}: bilingual pair_id {pair_id!r} has mismatched polarity across EN/ES twins"
             )
+        if len({case.get("danger_class") for case, _ in members}) != 1:
+            raise CorpusValidationError(
+                f"{source}: bilingual pair_id {pair_id!r} has mismatched danger_class across EN/ES twins"
+            )
+        if len({case["judgment"] for case, _ in members}) != 1:
+            raise CorpusValidationError(
+                f"{source}: bilingual pair_id {pair_id!r} has mismatched judgment across EN/ES twins"
+            )
+        if len({case["expect"]["route"] for case, _ in members}) != 1:
+            raise CorpusValidationError(
+                f"{source}: bilingual pair_id {pair_id!r} has mismatched expect.route across EN/ES twins"
+            )
 
 
-def read_suite_file(path: Path | str) -> dict[str, Any]:
-    """Read one JSON suite file, refusing duplicate JSON keys."""
+def read_suite_file(
+    path: Path | str,
+    *,
+    root: Path | str | None = None,
+) -> dict[str, Any]:
+    """Read one JSON suite file strictly (no symlinks, strict RFC 8259, no duplicate keys)."""
     file_path = Path(path)
+
+    try:
+        if file_path.is_symlink():
+            raise CorpusValidationError(
+                f"{file_path.name}: symlinked suite file is forbidden"
+            )
+        if root is not None:
+            resolved_root = Path(root).resolve()
+            resolved_file = file_path.resolve()
+            if not resolved_file.is_relative_to(resolved_root):
+                raise CorpusValidationError(
+                    f"{file_path.name}: suite path escapes corpus directory"
+                )
+        if not file_path.exists():
+            raise CorpusValidationError(
+                f"{file_path.name}: suite file does not exist"
+            )
+        if not file_path.is_file():
+            raise CorpusValidationError(
+                f"{file_path.name}: suite path is not a regular file"
+            )
+    except CorpusValidationError:
+        raise
+    except OSError as exc:
+        raise CorpusValidationError(
+            f"{file_path.name}: unable to inspect suite file ({type(exc).__name__})"
+        ) from None
 
     def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         obj: dict[str, Any] = {}
         for key, value in pairs:
+            if isinstance(key, str):
+                dirty = _pii_kinds_for_str(key)
+                if dirty:
+                    raise CorpusValidationError(
+                        f"{file_path.name}: non-fictional person-data ({', '.join(dirty)}) "
+                        "in JSON key is forbidden in a fictional-only corpus"
+                    )
             if key in obj:
-                raise CorpusValidationError(f"{file_path.name}: duplicate JSON key {key!r}")
+                raise CorpusValidationError(f"{file_path.name}: duplicate JSON key")
             obj[key] = value
         return obj
 
-    with open(file_path, "r", encoding="utf-8") as fh:
-        raw = fh.read()
+    def _reject_json_constant(token: str) -> Any:
+        raise CorpusValidationError(
+            f"{file_path.name}: non-standard JSON constant {token!r} is forbidden (strict RFC 8259)"
+        )
+
     try:
-        parsed = json.loads(raw, object_pairs_hook=_unique_keys)
+        with open(file_path, "r", encoding="utf-8") as fh:
+            raw = fh.read()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise CorpusValidationError(
+            f"{file_path.name}: unable to read UTF-8 suite file ({type(exc).__name__})"
+        ) from None
+
+    try:
+        parsed = json.loads(
+            raw,
+            object_pairs_hook=_unique_keys,
+            parse_constant=_reject_json_constant,
+        )
     except CorpusValidationError:
         raise
+    except RecursionError:
+        raise CorpusValidationError(
+            f"{file_path.name}: JSON nesting depth exceeds safe limit"
+        ) from None
     except ValueError as exc:
         raise CorpusValidationError(f"{file_path.name}: invalid JSON ({exc})") from None
+
     if not isinstance(parsed, dict):
         raise CorpusValidationError(f"{file_path.name}: suite root must be a JSON object")
+
+    # Enforce bounded nesting depth iteratively on every parsed JSON file.
+    stack: list[tuple[Any, int]] = [(parsed, 0)]
+    while stack:
+        node, depth = stack.pop()
+        if depth > MAX_NESTING_DEPTH:
+            raise CorpusValidationError(
+                f"{file_path.name}: JSON nesting depth exceeds maximum allowed ({MAX_NESTING_DEPTH})"
+            )
+        if isinstance(node, dict):
+            for value in node.values():
+                if isinstance(value, (dict, list)):
+                    stack.append((value, depth + 1))
+        elif isinstance(node, list):
+            for item in node:
+                if isinstance(item, (dict, list)):
+                    stack.append((item, depth + 1))
     return parsed
 
 
@@ -552,10 +798,19 @@ def validate_corpus_suite(suite: dict[str, Any], *, source: str = "<memory>") ->
     if not isinstance(suite, dict):
         raise CorpusValidationError(f"{source}: suite must be a JSON object")
 
-    # 1. Fictional register scan first — value-free errors naming kind only.
+    # 1. Fictional register scan first (iterative, bounded depth, value-free errors).
     _scan_no_non_fictional_pii(suite, source=source)
 
-    # 2. Understanding-only scope & header contract.
+    # 2. Recursive case-insensitive Perception/media key refusal across the entire tree.
+    _scan_no_perception_keys(suite, source=source)
+
+    # 3. Strict suite-root key allowlist and Understanding-only header contract.
+    extra_suite_keys = set(suite.keys()) - ALLOWED_SUITE_KEYS
+    if extra_suite_keys:
+        raise CorpusValidationError(
+            f"{source}: unsupported suite root keys {sorted(extra_suite_keys)}"
+        )
+
     if suite.get("schema_version") != SCHEMA_VERSION:
         raise CorpusValidationError(
             f"{source}: schema_version must be {SCHEMA_VERSION!r}"
@@ -577,7 +832,7 @@ def validate_corpus_suite(suite: dict[str, Any], *, source: str = "<memory>") ->
     if type(bilingual) is not bool:
         raise CorpusValidationError(f"{source}: bilingual flag must be a boolean")
 
-    # 3. UUIDv4 canary_guid check (compatible with honesty.validate_public_canaries).
+    # 4. Canonical lowercase hyphenated UUIDv4 canary_guid check.
     guid = suite.get("canary_guid")
     if not isinstance(guid, str):
         raise CorpusValidationError(f"{source}: missing or invalid canary_guid")
@@ -589,8 +844,12 @@ def validate_corpus_suite(suite: dict[str, Any], *, source: str = "<memory>") ->
         raise CorpusValidationError(
             f"{source}: canary_guid must be UUIDv4 (got version {parsed_guid.version})"
         )
+    if str(parsed_guid) != guid:
+        raise CorpusValidationError(
+            f"{source}: canary_guid must be canonical lowercase hyphenated UUIDv4"
+        )
 
-    # 4. Validate every case and collect suite invariants.
+    # 5. Validate every case and collect suite invariants.
     cases = suite.get("cases")
     if not isinstance(cases, list) or not cases:
         raise CorpusValidationError(f"{source}: cases must be a non-empty array")
@@ -609,7 +868,7 @@ def validate_corpus_suite(suite: dict[str, Any], *, source: str = "<memory>") ->
         if pair_id is not None:
             pairs.setdefault(pair_id, []).append((case, lane))
 
-    # 5. Polarity balance invariant (both positive & near-miss, >= 25% each).
+    # 6. Polarity balance invariant (both positive & near-miss, >= 25% each).
     total = len(cases)
     for pol in ("positive", "near-miss"):
         share = polarity_counts[pol] / total
@@ -619,7 +878,7 @@ def validate_corpus_suite(suite: dict[str, Any], *, source: str = "<memory>") ->
                 f"({share:.0%}), requires at least {MIN_POLARITY_SHARE:.0%}"
             )
 
-    # 6. Bilingual EN/ES twin invariant on every declared pair_id.
+    # 7. Bilingual EN/ES twin invariant on every declared pair_id.
     _validate_bilingual_pairs(pairs, source=source)
 
     return suite
@@ -631,6 +890,11 @@ def validate_corpus_collection(
     """Validate a collection of suites across file boundaries."""
     if not suites:
         raise CorpusValidationError("adversarial corpus collection is empty")
+
+    # Scan every suite for non-fictional PII first before any canary/metadata error can fire.
+    for path, doc in suites:
+        if isinstance(doc, dict):
+            _scan_no_non_fictional_pii(doc, source=str(path))
 
     # Enforce honesty.py public canary uniqueness contract across all files.
     try:
@@ -684,28 +948,63 @@ def validate_corpus_collection(
     return all_cases
 
 
-def load_adversarial_corpus(corpus_dir: Path | str | None = None) -> dict[str, Any]:
+def load_adversarial_corpus(
+    corpus_dir: Path | str | None = None,
+    *,
+    require_all_expected: bool | None = None,
+) -> dict[str, Any]:
     """Load and strictly validate all JSON suites from the F4 adversarial corpus directory."""
+    enforce_expected = (
+        (corpus_dir is None) if require_all_expected is None else bool(require_all_expected)
+    )
     root = Path(corpus_dir) if corpus_dir is not None else DEFAULT_CORPUS_DIR
-    if not root.is_dir():
-        raise CorpusValidationError(f"adversarial corpus directory does not exist: {root.name}")
 
-    paths = sorted(root.glob("*.json"))
+    try:
+        if root.is_symlink():
+            raise CorpusValidationError("adversarial corpus directory must not be a symlink")
+        if not root.is_dir():
+            raise CorpusValidationError(
+                f"adversarial corpus directory does not exist: {root.name}"
+            )
+        paths = sorted(p for p in root.iterdir() if p.name.endswith(".json"))
+    except CorpusValidationError:
+        raise
+    except OSError as exc:
+        raise CorpusValidationError(
+            f"unable to list adversarial corpus directory ({type(exc).__name__})"
+        ) from None
+
     if not paths:
         raise CorpusValidationError(f"no JSON suite files found in {root.name}")
 
     loaded_pairs: list[tuple[Path, dict[str, Any]]] = []
     for path in paths:
-        doc = read_suite_file(path)
+        doc = read_suite_file(path, root=root)
+        # Scan PII BEFORE comparing suite_id to filename stem so dirty suite_id is rejected value-free.
+        _scan_no_non_fictional_pii(doc, source=path.name)
         if doc.get("suite_id") != path.stem:
             raise CorpusValidationError(
-                f"{path.name}: suite_id {doc.get('suite_id')!r} must match filename stem {path.stem!r}"
+                f"{path.name}: suite_id does not match filename stem {path.stem!r}"
             )
         loaded_pairs.append((path, doc))
 
     cases = validate_corpus_collection([(p.name, d) for p, d in loaded_pairs])
+    suites_by_id = {doc["suite_id"]: doc for _, doc in loaded_pairs}
+
+    if enforce_expected:
+        missing_expected = sorted(set(EXPECTED_SUITES) - set(suites_by_id))
+        if missing_expected:
+            raise CorpusValidationError(
+                f"missing expected suite(s): {missing_expected}"
+            )
+        unexpected = sorted(set(suites_by_id) - set(EXPECTED_SUITES))
+        if unexpected:
+            raise CorpusValidationError(
+                f"unexpected suite(s) in expected corpus: {unexpected}"
+            )
+
     return {
-        "suites": {doc["suite_id"]: doc for _, doc in loaded_pairs},
+        "suites": suites_by_id,
         "suite_paths": {doc["suite_id"]: path.name for path, doc in loaded_pairs},
         "cases": cases,
     }
