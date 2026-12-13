@@ -67,7 +67,7 @@ def _injected_routine_call(*, drafted_question: str | None = "Can you walk over 
         "u2": {"leaf": "access.entrance"},
         "u3": {
             "graph_release_ref": "meridian-ridge-graph/v0",
-            "candidates": [{"entity_ref": "bldg-aspen", "rank": 1, "score": 0.99}],
+            "candidates": [{"entity_ref": "entr-aspen-west", "rank": 1, "score": 0.99}],
         },
         "u4": {"urgency": "routine", "safety_adjacent": False, "person_implicating": False},
         "u6": {
@@ -349,7 +349,7 @@ class IntakeDistressFloorLivePg(unittest.TestCase):
             tenant_id=T1,
             card_id=c1,
             issue_class="access.entrance",
-            entities=["bldg-aspen"],
+            entities=["entr-aspen-west"],
             urgency="routine",
             calendar_window="business_hours",
             now=FIXED_NOW,
@@ -386,7 +386,7 @@ class IntakeDistressFloorLivePg(unittest.TestCase):
             card_id=c2,
             actor_ref="ops-lead@example.edu",
             issue_class="access.entrance",
-            entity_ref="bldg-aspen",
+            entity_ref="entr-aspen-west",
             urgency="routine",
             safety_adjacent=False,
             reason="Fictional stale routine ratification.",
