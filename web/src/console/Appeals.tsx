@@ -85,6 +85,13 @@ const WEIGHT = {
   takeOver: 'Makes this appeal yours and seals the hand-over in your name with your reason. Her response clock keeps running.',
 }
 
+const OUTCOME_CAVEAT: Partial<Record<string, string>> = {
+  should_have_been: 'This answer sends no correction by itself. Reopening the card and issuing any correction is your next act from the card.',
+  handling_was_wrong: 'Recording that handling was wrong requires the report to be reopened for correction first from the card.',
+}
+
+const cardHref = (cardId: string) => `/console?card=${encodeURIComponent(cardId)}`
+
 type Named = { act: string; name: string; description: string }
 
 const appealIds = (id: string) => ({
@@ -104,14 +111,16 @@ function age(iso: string, now: () => number): string {
   return `${Math.floor(hours / 24)}d`
 }
 
-/** One act's POST: surfaces the server's own string `detail` verbatim and
- *  falls back on non-string object/list details (W-1), passing every response
- *  through `useAct`. */
+/** One act's POST: surfaces the server's own string `detail` or structured
+ *  `detail.message` (403 NotThisSeat, 409 already_yours, 503 CardBusy) verbatim
+ *  and falls back on non-string/list details, passing every response through
+ *  `useAct`. */
 async function post(
   url: string,
   body: unknown,
   fallback: string,
   answer: (r: Response) => Response,
+  onStatus?: (status: number) => void,
 ): Promise<void> {
   const r = answer(await fetch(url, {
     method: 'POST',
@@ -119,8 +128,16 @@ async function post(
     body: JSON.stringify(body),
   }))
   if (!r.ok) {
+    onStatus?.(r.status)
     const parsed = await r.json().catch(() => null)
-    const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
+    const detail = typeof parsed?.detail === 'string'
+      ? parsed.detail
+      : parsed?.detail !== null
+        && typeof parsed?.detail === 'object'
+        && !Array.isArray(parsed.detail)
+        && typeof (parsed.detail as { message?: unknown }).message === 'string'
+        ? (parsed.detail as { message: string }).message
+        : null
     throw new Error(detail || `${fallback} (${r.status})`)
   }
 }
@@ -130,6 +147,28 @@ function parseCheckedCards(raw: string): string[] {
     .split(/[\s,]+/)
     .map((part) => part.trim())
     .filter((part) => part.length > 0)
+}
+
+function isConcerns(v: unknown): v is AppealConcerns {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  const c = v as Record<string, unknown>
+  if (c.report_id !== undefined && typeof c.report_id !== 'string') return false
+  if (c.description !== undefined && typeof c.description !== 'string') return false
+  if (c.emergency !== undefined) {
+    if (!c.emergency || typeof c.emergency !== 'object' || Array.isArray(c.emergency)) return false
+    const e = c.emergency as Record<string, unknown>
+    if (typeof e.card_id !== 'string' || typeof e.report_id !== 'string') return false
+  }
+  if (c.uncovered_claim !== undefined) {
+    if (!c.uncovered_claim || typeof c.uncovered_claim !== 'object' || Array.isArray(c.uncovered_claim)) {
+      return false
+    }
+    const u = c.uncovered_claim as Record<string, unknown>
+    if (u.description !== undefined && typeof u.description !== 'string') return false
+    if (u.where !== undefined && u.where !== null && typeof u.where !== 'string') return false
+    if (u.when !== undefined && u.when !== null && typeof u.when !== 'string') return false
+  }
+  return true
 }
 
 function isThisSeat(v: unknown): v is AppealThisSeat {
@@ -148,7 +187,7 @@ function isAppeal(v: unknown): v is OpenAppeal {
     && typeof a.card_id === 'string'
     && typeof a.state === 'string'
     && (typeof a.held_by === 'string' || a.held_by === null)
-    && a.concerns !== null && typeof a.concerns === 'object' && !Array.isArray(a.concerns)
+    && isConcerns(a.concerns)
     && typeof a.opened_at === 'string'
     && typeof a.overlay === 'string'
     && typeof a.emergency === 'boolean'
@@ -193,6 +232,8 @@ function HoldToSign({
   const readyRef = useRef(ready)
   const sendingRef = useRef(sending)
   const onCommitRef = useRef(onCommit)
+  const returnFocusRef = useRef(false)
+  const lastDraft = useRef(draftKey)
   readyRef.current = ready
   sendingRef.current = sending
   onCommitRef.current = onCommit
@@ -206,10 +247,37 @@ function HoldToSign({
     setHolding(false)
   }, [])
 
+  const cancelHold = useCallback(() => {
+    held.current = false
+    stop()
+  }, [stop])
+
   useEffect(() => stop, [stop])
-  useEffect(() => { if (!ready || sending) stop() }, [ready, sending, stop])
-  useEffect(() => { stop() }, [draftKey, stop])
+  useEffect(() => {
+    if (!ready) {
+      stop()
+      setConfirming(false)
+    }
+  }, [ready, stop])
+  useEffect(() => {
+    if (sending) stop()
+  }, [sending, stop])
+  useEffect(() => {
+    if (lastDraft.current !== draftKey) {
+      lastDraft.current = draftKey
+      stop()
+      setConfirming(false)
+    }
+  }, [draftKey, stop])
   useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
+  useEffect(() => {
+    if (!returnFocusRef.current || confirming || sending) return
+    returnFocusRef.current = false
+    const at = document.activeElement
+    if (!at || at === document.body || at === stepRef.current) {
+      control.current?.focus()
+    }
+  }, [confirming, sending])
 
   const commit = () => {
     const wasPointer = pointerHold.current
@@ -233,16 +301,26 @@ function HoldToSign({
   }
 
   function close(dismissed: boolean) {
+    if (dismissed) {
+      if (sendingRef.current) {
+        returnFocusRef.current = true
+      } else {
+        control.current?.focus()
+      }
+    }
     setConfirming(false)
-    if (dismissed) control.current?.focus()
   }
 
   async function confirm() {
     if (!readyRef.current || sendingRef.current) return
+    const hadFocus = Boolean(stepRef.current?.contains(document.activeElement))
     try {
       await onCommitRef.current()
     } finally {
-      close(true)
+      const at = document.activeElement
+      const stillHere = !at || at === document.body || Boolean(stepRef.current?.contains(at))
+      returnFocusRef.current = hadFocus && stillHere
+      setConfirming(false)
     }
   }
 
@@ -254,13 +332,16 @@ function HoldToSign({
         ref={control}
         id={named.act}
         className={`fill signhold${holding ? ' holding' : ''}`}
-        disabled={!ready}
+        disabled={!ready || sending}
         aria-labelledby={`${named.name} ${named.act}`}
         aria-describedby={`${named.description} ${weightId}`}
-        onPointerDown={() => start(true)}
+        onPointerDown={(ev) => {
+          if (ev.button !== 0) return
+          start(true)
+        }}
         onPointerUp={stop}
-        onPointerLeave={stop}
-        onPointerCancel={stop}
+        onPointerLeave={cancelHold}
+        onPointerCancel={cancelHold}
         onClick={() => {
           if (held.current) { held.current = false; return }
           openStep()
@@ -273,7 +354,7 @@ function HoldToSign({
           if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start(false) }
         }}
         onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
-        onBlur={stop}
+        onBlur={cancelHold}
       >
         {label}
         <small>{small}</small>
@@ -293,6 +374,7 @@ function HoldToSign({
           }}
           onBlur={(ev) => {
             const next = ev.relatedTarget as Node | null
+            if (sendingRef.current && !next) return
             if (!next || !stepRef.current?.contains(next)) close(false)
           }}
         >
@@ -304,7 +386,7 @@ function HoldToSign({
             id={confirmId}
             aria-labelledby={`${named.name} ${confirmId}`}
             aria-describedby={named.description}
-            disabled={sending || !ready}
+            disabled={!ready || sending}
             onClick={() => { void confirm() }}
           >
             {CONFIRM(label)}
@@ -322,10 +404,12 @@ function AnswerAct({
   a,
   seat,
   onActed,
+  onStale,
 }: {
   a: OpenAppeal
   seat: Seat
   onActed: (said: string) => void
+  onStale: (said: string) => void
 }) {
   const anchored = typeof a.concerns.report_id === 'string'
   const outcomes = anchored ? ALL_OUTCOMES : COVERAGE_OUTCOMES
@@ -340,12 +424,12 @@ function AnswerAct({
   const needsPolicy = outcome === 'record_expired'
   const needsCards = !anchored && !needsPolicy
   const ready = hasVisibleCharacter(reason)
-    && !sending
     && Boolean(outcome)
     && (!needsPolicy || hasVisibleCharacter(policy))
 
   async function submit() {
     setRefused(null)
+    let status = 0
     const body: Record<string, unknown> = { outcome, reason }
     if (needsPolicy) {
       body.policy = policy
@@ -358,10 +442,13 @@ function AnswerAct({
         body,
         'the appeal answer was refused',
         answer,
+        (s) => { status = s },
       )
       onActed(`Answer recorded for appeal ${a.appeal_id}.`)
     } catch (err) {
-      setRefused((err as Error).message)
+      const msg = (err as Error).message
+      setRefused(msg)
+      if (status === 403 || status === 409) onStale(msg)
     }
   }
 
@@ -370,6 +457,8 @@ function AnswerAct({
   const cardsLabelId = `appeal-cards-label-${a.appeal_id}`
   const reasonLabelId = `appeal-answer-reason-label-${a.appeal_id}`
   const chosenLabel = outcomes.find(([v]) => v === outcome)?.[1]
+  const caveat = OUTCOME_CAVEAT[outcome]
+  const confirmRecords = chosenLabel && caveat ? `${chosenLabel} — ${caveat}` : chosenLabel
 
   return (
     <div className="escact">
@@ -387,6 +476,7 @@ function AnswerAct({
         <option value="">Choose an outcome</option>
         {outcomes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
+      {caveat && <p className="escmeta">{caveat}</p>}
 
       {needsPolicy && (
         <>
@@ -442,7 +532,7 @@ function AnswerAct({
         label="Hold to record this answer"
         small={`answered by ${by(seat)} · reason required · sealed`}
         weight={WEIGHT.answer}
-        records={chosenLabel}
+        records={confirmRecords}
         named={{ act: `appeal-answer-act-${a.appeal_id}`, name: ids.who, description: ids.meta }}
         onCommit={() => once(submit)}
       />
@@ -456,30 +546,36 @@ function TakeOverAct({
   a,
   seat,
   onActed,
+  onStale,
 }: {
   a: OpenAppeal
   seat: Seat
   onActed: (said: string) => void
+  onStale: (said: string) => void
 }) {
   const [reason, setReason] = useDraft(`appeal:take-over:reason:${a.appeal_id}`)
   const answer = useAct(setReason)
   const [sending, once] = useInFlight(`/api/console/appeals/${a.appeal_id}/take-over`)
   const [refused, setRefused] = useState<string | null>(null)
   const ids = appealIds(a.appeal_id)
-  const ready = hasVisibleCharacter(reason) && !sending
+  const ready = hasVisibleCharacter(reason)
 
   async function submit() {
     setRefused(null)
+    let status = 0
     try {
       await post(
         `/api/console/appeals/${a.appeal_id}/take-over`,
         { reason },
         'taking this appeal over was refused',
         answer,
+        (s) => { status = s },
       )
       onActed(`Took over appeal ${a.appeal_id}.`)
     } catch (err) {
-      setRefused((err as Error).message)
+      const msg = (err as Error).message
+      setRefused(msg)
+      if (status === 403 || status === 409) onStale(msg)
     }
   }
 
@@ -520,14 +616,17 @@ function AppealRow({
   seat,
   now,
   onActed,
+  onStale,
 }: {
   a: OpenAppeal
   seat: Seat
   now: () => number
   onActed: (said: string) => void
+  onStale: (said: string) => void
 }) {
   const ids = appealIds(a.appeal_id)
   const loud = LIVE_OVERLAYS.has(a.overlay) || Boolean(a.emergency)
+  const hasEmergency = loud || Boolean(a.concerns.emergency)
   const anchored = typeof a.concerns.report_id === 'string'
   const words = anchored
     ? a.concerns.description
@@ -568,6 +667,22 @@ function AppealRow({
           <> · emergency card <span className="mono">{a.concerns.emergency.card_id}</span></>
         )}
       </div>
+      <p className="escmeta">Reporter identity is withheld on this surface to protect who asked.</p>
+      {hasEmergency && (
+        <>
+          <p className="escmeta">
+            Live emergency hold: answering this appeal does not release the emergency hold, and releasing the hold does not answer her appeal.
+          </p>
+          <div className="actrow">
+            <a className="ghost" href={cardHref(a.card_id)}>Open card {a.card_id}</a>
+            {a.concerns.emergency && a.concerns.emergency.card_id !== a.card_id && (
+              <a className="ghost" href={cardHref(a.concerns.emergency.card_id)}>
+                Open emergency card {a.concerns.emergency.card_id}
+              </a>
+            )}
+          </div>
+        </>
+      )}
       {(where || when) && (
         <p className="escmeta">
           {where && <>Where: {where}</>}
@@ -579,8 +694,8 @@ function AppealRow({
       {!mayAnswer && !mayTakeOver && seatMessage && (
         <p className="unsigned">{seatMessage}</p>
       )}
-      {mayAnswer && <AnswerAct a={a} seat={seat} onActed={onActed} />}
-      {!mayAnswer && mayTakeOver && <TakeOverAct a={a} seat={seat} onActed={onActed} />}
+      {mayAnswer && <AnswerAct a={a} seat={seat} onActed={onActed} onStale={onStale} />}
+      {!mayAnswer && mayTakeOver && <TakeOverAct a={a} seat={seat} onActed={onActed} onStale={onStale} />}
     </article>
   )
 }
@@ -625,7 +740,13 @@ export function Appeals({
     }
   }, [read])
 
-  useEffect(() => (seat ? load() : undefined), [seat, load])
+  const seatHandle = seat ? seat.handle : null
+  useEffect(() => {
+    setListing(null)
+    setSaid('')
+    if (!seatHandle) return
+    return load()
+  }, [seatHandle, load])
 
   useEffect(() => {
     if (!landAfterSuccess.current) return
@@ -635,6 +756,12 @@ export function Appeals({
   }, [listing])
 
   const handleActed = useCallback((message: string) => {
+    setSaid(message)
+    landAfterSuccess.current = true
+    load()
+  }, [load])
+
+  const handleStale = useCallback((message: string) => {
     setSaid(message)
     landAfterSuccess.current = true
     load()
@@ -660,7 +787,7 @@ export function Appeals({
             {`${listing.appeals.length} open ${listing.appeals.length === 1 ? 'appeal' : 'appeals'}`}
           </div>
           {listing.appeals.map((a) => (
-            <AppealRow key={a.appeal_id} a={a} seat={seat} now={now} onActed={handleActed} />
+            <AppealRow key={a.appeal_id} a={a} seat={seat} now={now} onActed={handleActed} onStale={handleStale} />
           ))}
         </div>
       )}

@@ -457,22 +457,28 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     await waitFor(() => expect((reasonInput as HTMLInputElement).value).toBe(''))
   })
 
-  it('empties drafts on 200 acceptance and keeps drafts + follows W-1 detail contract on 403/404/409/422 refusals', async () => {
-    const refusals: Array<[number, unknown, string]> = [
+  it('empties drafts on 200 acceptance and keeps drafts + surfaces string and structured dict detail on 403/404/409/422/503 refusals (P0-1)', async () => {
+    let getCount = 0
+    const refusals: Array<[number, unknown, string, boolean]> = [
       [403, { detail: { code: 'contested', message: 'Your own act stands on the report she contests.' } },
-        'the appeal answer was refused (403)'],
+        'Your own act stands on the report she contests.', true],
       [404, { detail: 'no appeal is readable for that id from this seat' },
-        'no appeal is readable for that id from this seat'],
+        'no appeal is readable for that id from this seat', false],
+      [409, { detail: { code: 'already_yours', message: 'You already hold this appeal. Nothing was written.' } },
+        'You already hold this appeal. Nothing was written.', true],
       [409, { detail: 'this appeal is answered already, and an answer is sealed (0112)' },
-        'this appeal is answered already, and an answer is sealed (0112)'],
+        'this appeal is answered already, and an answer is sealed (0112)', true],
       [422, { detail: 'an answer carries its reason' },
-        'an answer carries its reason'],
+        'an answer carries its reason', false],
       [422, { detail: [{ loc: ['body', 'reason'], msg: 'Field required' }] },
-        'the appeal answer was refused (422)'],
+        'the appeal answer was refused (422)', false],
+      [503, { detail: { code: 'card_busy', message: 'Another transaction holds the card this appeal concerns.' } },
+        'Another transaction holds the card this appeal concerns.', false],
     ]
     let nextReply: [number, unknown] = [403, refusals[0][1]]
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
       if (init?.method === 'POST') return json(nextReply[1], nextReply[0])
+      getCount++
       return json({ appeals: [anchoredHeldByMe()] })
     })
 
@@ -489,7 +495,8 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     fireEvent.change(select, { target: { value: 'covered' } })
     fireEvent.change(reasonInput, { target: { value: 'Draft reason that must survive refusal.' } })
 
-    for (const [status, body, expected] of refusals) {
+    for (const [status, body, expected, shouldRefresh] of refusals) {
+      const getsBefore = getCount
       nextReply = [status, body]
       fireEvent.click(holdBtn)
       const step = screen.getByRole('group', { name: /Confirm:/ })
@@ -498,10 +505,25 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
         const refused = article.querySelector('p.refused[role="status"]')
         expect(refused?.textContent).toBe(expected)
       })
+      if (shouldRefresh) {
+        await waitFor(() => expect(getCount).toBe(getsBefore + 1))
+      } else {
+        expect(getCount).toBe(getsBefore)
+      }
       // Draft survives refusal
       expect((reasonInput as HTMLInputElement).value).toBe('Draft reason that must survive refusal.')
       expect((select as HTMLSelectElement).value).toBe('covered')
     }
+
+    // Non-JSON 502 error body falls back cleanly without throwing TypeError
+    nextReply = [502, null]
+    vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async () => new Response('bad gateway', { status: 502 }))
+    fireEvent.click(holdBtn)
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => {
+      const refused = article.querySelector('p.refused[role="status"]')
+      expect(refused?.textContent).toBe('the appeal answer was refused (502)')
+    })
 
     // Now accept (200): draft is emptied
     nextReply = [200, { appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle }]
@@ -804,5 +826,260 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     // Immediate short click MUST open the issue 961 confirm step (not be swallowed!)
     fireEvent.click(holdBtn)
     expect(screen.queryByRole('group', { name: /Confirm:/ })).not.toBeNull()
+  })
+
+  it('announces 409 refusal in top status region and refreshes when a colleague already answered the appeal (P0-1)', async () => {
+    let open = [anchoredHeldByMe()]
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') {
+        open = []
+        return json({ detail: 'this appeal is answered already, and an answer is sealed (0112)' }, 409)
+      }
+      return json({ appeals: open })
+    })
+
+    const { container } = render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(article).getByRole('textbox'), { target: { value: 'My stale answer.' } })
+    fireEvent.click(within(article).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+
+    // Row disappears on refresh, yet the refusal survives in the top status region
+    await waitFor(() => expect(screen.queryByRole('article')).toBeNull())
+    expect(screen.getByText('No open appeals.')).toBeTruthy()
+    const topStatus = container.querySelector('section.holds > p[role="status"]')
+    expect(topStatus?.textContent).toBe('this appeal is answered already, and an answer is sealed (0112)')
+  })
+
+  it('renders reporter-withheld line, emergency card links + hold-independence notice, and outcome caveats (P0-2)', async () => {
+    const bornEmergencyCard = '99999999-0000-4000-8000-000000000999'
+    const emergencyWithBorn = unheldAppeal({
+      concerns: {
+        report_id: 'eeeeeeee-0000-4000-8000-000000000003',
+        description: 'Fictional emergency contest: smoke near Hargrove Hall.',
+        emergency: { card_id: bornEmergencyCard, report_id: 'eeeeeeee-0000-4000-8000-000000000999' },
+      },
+    })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ appeals: [emergencyWithBorn, anchoredHeldByMe()] }))
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2))
+    const [emergRow, calmRow] = screen.getAllByRole('article')
+
+    // Explicit reporter-withheld line on every row
+    expect(emergRow.textContent).toContain('Reporter identity is withheld on this surface to protect who asked.')
+    expect(calmRow.textContent).toContain('Reporter identity is withheld on this surface to protect who asked.')
+
+    // Emergency row links to both card_id and concerns.emergency.card_id with .ghost class and hold-independence notice
+    const cardLink = within(emergRow).getByRole('link', { name: `Open card ${CARD_3}` })
+    expect(cardLink.classList.contains('ghost')).toBe(true)
+    expect(cardLink.getAttribute('href')).toBe(`/console?card=${encodeURIComponent(CARD_3)}`)
+    const bornLink = within(emergRow).getByRole('link', { name: `Open emergency card ${bornEmergencyCard}` })
+    expect(bornLink.classList.contains('ghost')).toBe(true)
+    expect(bornLink.getAttribute('href')).toBe(`/console?card=${encodeURIComponent(bornEmergencyCard)}`)
+    expect(emergRow.textContent).toContain('answering this appeal does not release the emergency hold')
+    expect(emergRow.textContent).toContain('releasing the hold does not answer her appeal')
+
+    // Calm row has no emergency hold-independence notice
+    expect(calmRow.textContent).not.toContain('answering this appeal does not release the emergency hold')
+
+    // Outcome caveats for should_have_been and handling_was_wrong (shown under select AND inside confirm step)
+    const select = within(calmRow).getByRole('combobox')
+    const reason = within(calmRow).getByRole('textbox')
+    const holdBtn = within(calmRow).getByRole('button', { name: /Hold to record this answer/ })
+    fireEvent.change(reason, { target: { value: 'Checking caveat text.' } })
+
+    fireEvent.change(select, { target: { value: 'should_have_been' } })
+    expect(calmRow.textContent).toContain('This answer sends no correction by itself.')
+    fireEvent.click(holdBtn)
+    const step1 = screen.getByRole('group', { name: /Confirm:/ })
+    expect(step1.textContent).toContain('This answer sends no correction by itself.')
+    fireEvent.click(within(step1).getByRole('button', { name: 'Cancel' }))
+
+    fireEvent.change(select, { target: { value: 'handling_was_wrong' } })
+    expect(calmRow.textContent).toContain('requires the report to be reopened for correction first')
+    fireEvent.click(holdBtn)
+    const step2 = screen.getByRole('group', { name: /Confirm:/ })
+    expect(step2.textContent).toContain('requires the report to be reopened for correction first')
+  })
+
+  it('restores focus in standalone mount after confirm refusal (PROBE-2A) and never steals focus if operator tabbed away (PROBE-2B)', async () => {
+    // PROBE-2A: standalone <Appeals /> (no Drafts.Provider) — focus returns to hold button after async setOwn(false)
+    let releaseFirst!: (r: Response) => void
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') return new Promise<Response>((res) => { releaseFirst = res })
+      return Promise.resolve(json({ appeals: [anchoredHeldByMe(), unanchoredHeldByMe()] }))
+    })
+
+    render(<Appeals seat={SEAT} now={() => NOW.getTime()} />)
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2))
+    const [row1, row2] = screen.getAllByRole('article')
+    fireEvent.change(within(row1).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row1).getByRole('textbox'), { target: { value: 'Standalone confirm test.' } })
+    const hold1 = within(row1).getByRole('button', { name: /Hold to record this answer/ })
+
+    fireEvent.click(hold1)
+    const step1 = screen.getByRole('group', { name: /Confirm:/ })
+    const confirm1 = within(step1).getByRole('button', { name: /Confirm:/ })
+    confirm1.focus()
+    fireEvent.click(confirm1)
+    await act(async () => {
+      releaseFirst(json({ detail: { code: 'card_busy', message: 'Card busy right now.' } }, 503))
+    })
+    await waitFor(() => expect(document.activeElement).toBe(hold1))
+
+    // PROBE-2B: operator moves focus to row 2 while row 1 POST is pending -> row 1 settling MUST NOT steal focus
+    let releaseSecond!: (r: Response) => void
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      if (init?.method === 'POST') return new Promise<Response>((res) => { releaseSecond = res })
+      return Promise.resolve(json({ appeals: [anchoredHeldByMe(), unanchoredHeldByMe()] }))
+    })
+    fireEvent.click(hold1)
+    const step2 = screen.getByRole('group', { name: /Confirm:/ })
+    const confirm2 = within(step2).getByRole('button', { name: /Confirm:/ })
+    confirm2.focus()
+    fireEvent.click(confirm2)
+
+    const select2 = within(row2).getByRole('combobox')
+    select2.focus()
+    expect(document.activeElement).toBe(select2)
+
+    await act(async () => {
+      releaseSecond(json({ detail: { code: 'card_busy', message: 'Card busy again.' } }, 503))
+    })
+    await waitFor(() => {
+      expect(row1.querySelector('p.refused[role="status"]')?.textContent).toBe('Card busy again.')
+    })
+    expect(document.activeElement).toBe(select2)
+  })
+
+  it('closes an open confirm step if draft mutates or becomes invalid under shared Drafts.Provider (PROBE-2C)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json({ appeals: [anchoredHeldByMe()] }))
+    function SharedHost() {
+      const memory = useSeatMemory('t-1|op-1|walk-second-look')
+      return (
+        <main className="console">
+          <Drafts.Provider value={memory}>
+            <div data-testid="mount-a"><Appeals seat={SEAT} now={() => NOW.getTime()} /></div>
+            <div data-testid="mount-b"><Appeals seat={SEAT} now={() => NOW.getTime()} /></div>
+          </Drafts.Provider>
+        </main>
+      )
+    }
+
+    render(<SharedHost />)
+    const mountA = screen.getByTestId('mount-a')
+    const mountB = screen.getByTestId('mount-b')
+    await waitFor(() => {
+      expect(within(mountA).queryByRole('article')).toBeTruthy()
+      expect(within(mountB).queryByRole('article')).toBeTruthy()
+    })
+
+    fireEvent.change(within(mountA).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(mountA).getByRole('textbox'), { target: { value: 'Original draft.' } })
+    const holdA = within(mountA).getByRole('button', { name: /Hold to record this answer/ })
+    fireEvent.click(holdA)
+    expect(within(mountA).queryByRole('group', { name: /Confirm:/ })).not.toBeNull()
+
+    // Mutate draft from mount B -> confirm step on mount A MUST close
+    fireEvent.change(within(mountB).getByRole('textbox'), { target: { value: 'Changed text.' } })
+    await waitFor(() => expect(within(mountA).queryByRole('group', { name: /Confirm:/ })).toBeNull())
+  })
+
+  it('ignores non-primary pointer buttons (PROBE-2E) and clears held flag on leave/cancel/blur (PROBE-2D)', async () => {
+    let postCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'POST') {
+        postCount++
+        return json({ detail: { code: 'card_busy', message: 'Busy.' } }, 503)
+      }
+      return json({ appeals: [unheldAppeal()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const article = await screen.findByRole('article')
+    fireEvent.change(within(article).getByRole('textbox'), { target: { value: 'Pointer checks.' } })
+    const holdBtn = within(article).getByRole('button', { name: /Hold to take over/ })
+
+    // PROBE-2E: right-click (button: 2) and middle-click (button: 1) start no hold
+    vi.useFakeTimers()
+    fireEvent.pointerDown(holdBtn, { button: 2 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    fireEvent.pointerDown(holdBtn, { button: 1 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    expect(postCount).toBe(0)
+
+    // PROBE-2D: primary pointer hold completes, pointer leaves without click -> held resets so next short click opens confirm
+    fireEvent.pointerDown(holdBtn, { button: 0 })
+    await act(async () => { await vi.advanceTimersByTimeAsync(HOLD_MS) })
+    fireEvent.pointerLeave(holdBtn)
+    vi.useRealTimers()
+    await waitFor(() => expect(postCount).toBe(1))
+    await waitFor(() => expect((holdBtn as HTMLButtonElement).disabled).toBe(false))
+
+    fireEvent.click(holdBtn)
+    expect(screen.queryByRole('group', { name: /Confirm:/ })).not.toBeNull()
+  })
+
+  it('clears prior seat listing and status immediately when seat prop changes (PROBE-5) and fails closed on malformed nested concerns (PROBE-6)', async () => {
+    // PROBE-5: direct seat prop switch clears prior seat data before new GET resolves
+    let resolveSeatB!: (r: Response) => void
+    let callNum = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+      callNum++
+      if (callNum === 1) return Promise.resolve(json({ appeals: [anchoredHeldByMe()] }))
+      return new Promise<Response>((res) => { resolveSeatB = res })
+    })
+
+    const view = render(<Appeals seat={SEAT} now={() => NOW.getTime()} />)
+    expect(await screen.findByRole('article')).toBeTruthy()
+
+    // Switch seat directly while seat B's GET is pending -> seat A's appeal MUST disappear immediately
+    view.rerender(<Appeals seat={{ handle: 'ops-lead', display_name: 'Ops Lead' }} now={() => NOW.getTime()} />)
+    expect(screen.queryByRole('article')).toBeNull()
+
+    await act(async () => {
+      resolveSeatB(json({ appeals: [] }))
+    })
+    expect(await screen.findByText('No open appeals.')).toBeTruthy()
+    view.unmount()
+
+    // PROBE-6: malformed nested concerns fail closed to amber admission instead of crashing render
+    const badConcerns = [
+      { ...anchoredHeldByMe(), concerns: { report_id: 42 } },
+      { ...anchoredHeldByMe(), concerns: { description: ['not-a-string'] } },
+      { ...anchoredHeldByMe(), concerns: { report_id: REPORT_1, emergency: [] } },
+      { ...anchoredHeldByMe(), concerns: { report_id: REPORT_1, emergency: { card_id: 123, report_id: 'r' } } },
+      { ...anchoredHeldByMe(), concerns: { uncovered_claim: 'not-an-object' } },
+      { ...anchoredHeldByMe(), concerns: { uncovered_claim: { description: { bad: true } } } },
+    ]
+    for (const bad of badConcerns) {
+      vi.restoreAllMocks()
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ appeals: [bad] }))
+      const { container, unmount } = render(
+        <MemoryHost>
+          <Appeals seat={SEAT} now={() => NOW.getTime()} />
+        </MemoryHost>,
+      )
+      await waitFor(() => {
+        expect(container.querySelector('p.escrefused[role="status"]')?.textContent)
+          .toContain('could not be read')
+      })
+      expect(container.querySelectorAll('article.esc')).toHaveLength(0)
+      unmount()
+    }
   })
 })
