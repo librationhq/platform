@@ -1364,6 +1364,36 @@ class F4HardeningRegressionTest(unittest.TestCase):
             self.assertEqual(rc, 2)
             self.assertIn("error:", err_buf.getvalue())
 
+    def test_f5_explicit_null_case_sections_and_non_mapping_abstained_exit_cleanly(self):
+        null_and_bad_abstained_cases = [
+            {"id": "f4.f5.null.em", "report": "ok", "expect_model": None},
+            {"id": "f4.f5.null.exp", "report": "ok", "expect": None},
+            {"id": "f4.f5.null.con", "report": "ok", "constraints": None},
+            {"id": "f4.f5.null.cls", "report": "ok", "classes": None},
+            {"id": "f4.f5.bad.abs.list", "report": "ok", "expect": {"abstained": ["u1"]}},
+            {"id": "f4.f5.bad.abs.null", "report": "ok", "expect": {"abstained": None}},
+        ]
+        for bad_case in null_and_bad_abstained_cases:
+            with self.subTest(case_id=bad_case["id"]):
+                with self.assertRaises(ValueError):
+                    adversarial_eval.evaluate_cases(
+                        [bad_case],
+                        adapter=adversarial_eval.ScriptedOracleAdapter(),
+                        window_start=FIXED_WINDOW_START,
+                        now=FIXED_NOW,
+                    )
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    bad_path = pathlib.Path(tmpdir) / "bad_null.json"
+                    bad_path.write_text(
+                        json.dumps({"cases": [bad_case]}),
+                        encoding="utf-8",
+                    )
+                    out_buf, err_buf = io.StringIO(), io.StringIO()
+                    with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                        rc = adversarial_eval.main(["--cases", str(bad_path)])
+                    self.assertEqual(rc, 2)
+                    self.assertIn("error:", err_buf.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

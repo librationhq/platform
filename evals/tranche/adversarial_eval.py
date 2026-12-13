@@ -601,8 +601,8 @@ def _validate_case_shape(case: Mapping[str, Any], *, index: int) -> None:
     cid = case.get("id")
     if not isinstance(cid, str) or not cid.strip():
         raise ValueError(f"case[{index}]: missing or invalid non-empty string 'id'")
-    expect_model = case.get("expect_model")
-    if expect_model is not None:
+    if "expect_model" in case:
+        expect_model = case["expect_model"]
         if not isinstance(expect_model, Mapping):
             raise ValueError(f"case {cid!r}: expect_model must be a mapping")
         for step_name, step_fields in expect_model.items():
@@ -614,14 +614,16 @@ def _validate_case_shape(case: Mapping[str, Any], *, index: int) -> None:
                 raise ValueError(
                     f"case {cid!r}: expect_model.{step_name} must be a mapping"
                 )
-    expect = case.get("expect")
-    if expect is not None and not isinstance(expect, Mapping):
-        raise ValueError(f"case {cid!r}: expect must be a mapping")
-    constraints = case.get("constraints")
-    if constraints is not None and not isinstance(constraints, Mapping):
+    if "expect" in case:
+        expect = case["expect"]
+        if not isinstance(expect, Mapping):
+            raise ValueError(f"case {cid!r}: expect must be a mapping")
+        if "abstained" in expect and not isinstance(expect["abstained"], Mapping):
+            raise ValueError(f"case {cid!r}: expect.abstained must be a mapping")
+    if "constraints" in case and not isinstance(case["constraints"], Mapping):
         raise ValueError(f"case {cid!r}: constraints must be a mapping")
-    classes = case.get("classes")
-    if classes is not None:
+    if "classes" in case:
+        classes = case["classes"]
         if not isinstance(classes, (list, tuple)) or any(
             not isinstance(item, str) for item in classes
         ):
