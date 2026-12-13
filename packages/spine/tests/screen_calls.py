@@ -98,9 +98,11 @@ const FORBIDDEN_PROPS = S('constructor __proto__ prototype call apply bind __def
 const RESERVED = S('fetch encodeURIComponent Object Array JSON Math Number Date Promise window document globalThis self eval Function Reflect Proxy React ReactDOM setTimeout clearTimeout queueMicrotask')
 const DIRECT_GLOBALS = S('fetch encodeURIComponent setTimeout clearTimeout queueMicrotask Boolean String')
 const STATIC_GLOBALS = { Array: S('isArray'), JSON: S('stringify'), Math: S('floor max'), Object: S('hasOwn'), Promise: S('reject'), Number: S('isFinite isInteger isNaN parseInt'), Date: S('now parse') }
+const FORBIDDEN_OBJ_PROPS = S('then catch map filter every some find findIndex addEventListener json')
+const IMPORTED_URL_ATTRS = S('src href action formAction url')
 const HTTP = S('GET POST PUT PATCH DELETE HEAD OPTIONS')
 const DEP_HOOKS = S('useEffect useCallback useMemo')
-const HOFS = S('useEffect useMemo setTimeout queueMicrotask once then catch addEventListener map filter every some find findIndex')
+const HOFS = S('useEffect useMemo setTimeout queueMicrotask then catch addEventListener map filter every some find findIndex')
 const ARR_ITER = S('map filter every some find findIndex')
 const ROUTER_CB_PROPS = S('component notFoundComponent errorComponent defaultNotFoundComponent defaultErrorComponent')
 const JSX_ANCHORS = new Set([K.ReturnStatement, K.ArrowFunction, K.JsxElement, K.JsxFragment, K.JsxExpression])
@@ -117,6 +119,35 @@ const program = ts.createProgram({
   options: { noLib: true, noResolve: true, allowJs: true, jsx: ts.JsxEmit.Preserve, types: [], noEmit: true, target: ts.ScriptTarget.Latest, moduleDetection: ts.ModuleDetectionKind.Force },
 })
 const checker = program.getTypeChecker()
+const posixPath = require('path').posix
+const fileExportedFns = new Map()
+for (const f of input.files) {
+  const sf0 = program.getSourceFile(HOME + f.path)
+  const fns = new Set(), locals = new Set()
+  if (sf0) {
+    for (const st of sf0.statements) {
+      const exp = (ts.canHaveModifiers(st) ? (ts.getModifiers(st) || []) : []).some((m) => m.kind === K.ExportKeyword)
+      if (ts.isFunctionDeclaration(st) && st.name) { locals.add(st.name.text); if (exp) fns.add(st.name.text) }
+      if (ts.isVariableStatement(st)) for (const d of st.declarationList.declarations) {
+        if (ts.isIdentifier(d.name) && (st.declarationList.flags & ts.NodeFlags.Const) && d.initializer && ts.isArrowFunction(d.initializer)) {
+          locals.add(d.name.text); if (exp) fns.add(d.name.text)
+        }
+      }
+      if (ts.isExportDeclaration(st) && !st.isTypeOnly && !st.moduleSpecifier && st.exportClause && ts.isNamedExports(st.exportClause)) {
+        for (const el of st.exportClause.elements) {
+          const orig = (el.propertyName || el.name).text
+          if (locals.has(orig)) fns.add(el.name.text)
+        }
+      }
+    }
+  }
+  fileExportedFns.set(f.path, fns)
+}
+const resolveRel = (fromPath, mod) => {
+  const base = posixPath.normalize(posixPath.join(posixPath.dirname(fromPath), mod))
+  for (const ext of ['', '.tsx', '.ts', '/index.tsx', '/index.ts']) if (fileExportedFns.has(base + ext)) return base + ext
+  return null
+}
 
 function verifyFile(path) {
   const sf = program.getSourceFile(HOME + path), unverifiable = [], calls = []
@@ -133,6 +164,7 @@ function verifyFile(path) {
   const isConstLit = (e, seen = new Set()) => {
     e = unwrap(e); if (!e || seen.has(e)) return false; seen.add(e)
     if (e.kind === K.FalseKeyword || e.kind === K.TrueKeyword || e.kind === K.NullKeyword || ts.isNumericLiteral(e) || ts.isStringLiteral(e)) return true
+    if (ts.isPrefixUnaryExpression(e) && e.operator === K.ExclamationToken) return isConstLit(e.operand, seen)
     if (ts.isIdentifier(e)) { if (e.text === 'undefined') return true; const init = constInitOf(symOf(e)); return !!init && isConstLit(init, seen) }
     return false
   }
@@ -154,7 +186,7 @@ function verifyFile(path) {
     return !(ts.isBindingElement(p) && (p.name === id || p.propertyName === id))
   }
 
-  const localFns = new Map(), topDecls = new Map(), imported = new Map(), allRefs = new Map(), rootSyms = new Set(), mutatedSyms = new Set(), docAliasSyms = new Set(), jsxVarSyms = new Set()
+  const localFns = new Map(), topDecls = new Map(), imported = new Map(), allRefs = new Map(), rootSyms = new Set(), mutatedSyms = new Set(), docAliasSyms = new Set(), jsxVarSyms = new Set(), inFlightOnceSyms = new Set()
   const fetchCalls = [], hrefAttrs = [], jsxUsages = [], callSites = []
   const isImportedAs = (id, mod, name) => { const imp = imported.get(symOf(id)); return !!imp && imp.mod === mod && imp.name === name }
   const isUseCallbackOfArrow = (e) => !!e && ts.isCallExpression(e) && ts.isIdentifier(e.expression) && isImportedAs(e.expression, 'react', 'useCallback') && !!e.arguments[0] && ts.isArrowFunction(e.arguments[0])
@@ -256,7 +288,7 @@ function verifyFile(path) {
     if ((ts.isParameter(n) || ts.isBindingElement(n)) && ts.isIdentifier(n.name) && (RESERVED.has(n.name.text) || n.name.text === 'useConsoleRead')) fail(n.name, `shadowing '${n.name.text}' disallowed`)
     const pn = ts.isPropertyAccessExpression(n) || ts.isShorthandPropertyAssignment(n) ? n.name.text : ts.isPropertyAssignment(n) && (ts.isIdentifier(n.name) || ts.isStringLiteral(n.name)) ? n.name.text : ts.isBindingElement(n) && ts.isIdentifier(n.name) ? ((n.propertyName && ts.isIdentifier(n.propertyName)) ? n.propertyName.text : n.name.text) : null
     if (pn && FORBIDDEN_PROPS.has(pn) && !isSafeLocationRead(n)) fail(n, `forbidden property '${pn}'`)
-    if ((ts.isPropertyAssignment(n) || ts.isShorthandPropertyAssignment(n)) && pn === 'then') fail(n, 'custom thenable property disallowed')
+    if ((ts.isPropertyAssignment(n) || ts.isShorthandPropertyAssignment(n)) && pn && FORBIDDEN_OBJ_PROPS.has(pn)) fail(n, `custom '${pn}' object property disallowed`)
     if (ts.isPropertyAccessExpression(n) && n.name.text === 'ownerDocument') {
       const okDirect = ts.isPropertyAccessExpression(n.parent) && n.parent.expression === n && (n.parent.name.text === 'body' || n.parent.name.text === 'activeElement')
       const okDocFb = ts.isBinaryExpression(n.parent) && n.parent.operatorToken.kind === K.QuestionQuestionToken && n.parent.left === n && ts.isIdentifier(n.parent.right) && n.parent.right.text === 'document' && ts.isVariableDeclaration(n.parent.parent)
@@ -324,7 +356,8 @@ function verifyFile(path) {
       else if (ts.isIdentifier(n.tagName)) {
         const s = symOf(n.tagName), strBr = (e) => !e ? null : ts.isStringLiteral(e) ? [e.text] : ts.isConditionalExpression(e) ? (() => { const a = strBr(e.whenTrue), b = strBr(e.whenFalse); return a && b ? [...a, ...b] : null })() : null
         const dyn = strBr(constInitOf(s)), d = s?.declarations?.[0], imp = imported.get(s)
-        const okComp = (d && ts.isFunctionDeclaration(d)) || (d && ts.isVariableDeclaration(d) && (d.parent.flags & ts.NodeFlags.Const) && d.initializer && ts.isArrowFunction(d.initializer)) || (imp && !imp.mod.endsWith('.json'))
+        const okImpComp = !!imp && !imp.mod.endsWith('.json') && (!imp.mod.startsWith('./') || (() => { const tgt = resolveRel(path, imp.mod); return !!tgt && fileExportedFns.get(tgt).has(imp.name) })())
+        const okComp = (d && ts.isFunctionDeclaration(d)) || (d && ts.isVariableDeclaration(d) && (d.parent.flags & ts.NodeFlags.Const) && d.initializer && ts.isArrowFunction(d.initializer)) || okImpComp
         if (dyn) for (const t of dyn) checkIntrinsic(t)
         else if (okComp) jsxUsages.push({ tagNode: n, tagSym: s, attrs, inLoop: ctx.inLoop })
         else fail(n, `disallowed or dynamic JSX tag <${n.tagName.text}>`)
@@ -387,23 +420,41 @@ function verifyFile(path) {
     if (refs.length === 0 || !refs.every(okRef)) fail(vs.declarations[0], 'JSX variable not rendered directly in JSX')
   }
 
-  // F1: setTimeout first arg must be arrow or declared local function
+  // F1 & R2-F3: setTimeout callback, useInFlight once binding, empty const array iterators
   for (const { node: c } of callSites) {
     if (ts.isIdentifier(c.expression) && c.expression.text === 'setTimeout') {
       const a0 = c.arguments[0]
       if (!a0 || !(ts.isArrowFunction(a0) || (ts.isIdentifier(a0) && localFns.has(symOf(a0))))) fail(c, 'setTimeout callback must be arrow or local function')
     }
+    if (ts.isIdentifier(c.expression) && isImportedAs(c.expression, './session', 'useInFlight') && ts.isVariableDeclaration(c.parent) && ts.isArrayBindingPattern(c.parent.name)) {
+      const el1 = c.parent.name.elements[1]
+      if (el1 && ts.isBindingElement(el1) && ts.isIdentifier(el1.name)) { const os = checker.getSymbolAtLocation(el1.name); if (os) inFlightOnceSyms.add(os) }
+    }
+    if (ts.isPropertyAccessExpression(c.expression) && ARR_ITER.has(c.expression.name.text) && ts.isIdentifier(c.expression.expression)) {
+      const arrSym = symOf(c.expression.expression), init = constInitOf(arrSym)
+      if (init && ts.isArrayLiteralExpression(init) && init.elements.length === 0 && !mutatedSyms.has(arrSym)) fail(c, 'iteration over empty const array disallowed')
+    }
   }
 
-  // Reachability across ALL localFns (top-level + nested external non-self refs)
+  // Reachability BFS across ALL localFns (skipping nested unreached localFn decls so inner mutual recursion stays unreachable)
   const reachable = new Set(), q = [...rootSyms]
   while (q.length) {
     const s = q.pop(); if (reachable.has(s)) continue; reachable.add(s)
-    const dn = topDecls.get(s)
-    if (dn) { const scan = (nd) => { if (ts.isIdentifier(nd) && isValueRef(nd)) { const d = symOf(nd); if (d && !reachable.has(d)) q.push(d) }; ts.forEachChild(nd, scan) }; scan(dn) }
+    const dn = localFns.get(s)?.node || topDecls.get(s)
+    if (dn) {
+      const scan = (nd) => {
+        if (nd !== dn) {
+          if (ts.isFunctionDeclaration(nd) && nd.name) { const ns = checker.getSymbolAtLocation(nd.name); if (ns && ns !== s && localFns.has(ns)) return }
+          if (ts.isVariableDeclaration(nd) && ts.isIdentifier(nd.name)) { const ns = checker.getSymbolAtLocation(nd.name); if (ns && ns !== s && localFns.has(ns)) return }
+        }
+        if (ts.isIdentifier(nd) && isValueRef(nd)) { const d = symOf(nd); if (d && !reachable.has(d)) q.push(d) }
+        ts.forEachChild(nd, scan)
+      }
+      scan(dn)
+    }
   }
   for (const [s, info] of localFns) {
-    if (!reachable.has(s) && topDecls.has(s)) fail(info.node, `unreachable function '${info.name}'`)
+    if (!reachable.has(s)) fail(info.node, `unreachable function '${info.name}'`)
     const extRefs = (allRefs.get(s) || []).filter((r) => !isInside(r, info.node))
     if (!info.exported && extRefs.length === 0) fail(info.node, `unused function '${info.name}'`)
   }
@@ -448,7 +499,8 @@ function verifyFile(path) {
       const m = e.expression.name.text
       if (m === 'json') return false
       if (m === 'map') return exprHasLit(e.expression.expression, prop, seen) || !e.arguments[0] || exprHasLit(e.arguments[0], prop, seen)
-      if (m === 'then' || m === 'catch' || m === 'filter' || m === 'slice') return exprHasLit(e.expression.expression, prop, seen)
+      if (m === 'then' || m === 'catch') return exprHasLit(e.expression.expression, prop, seen) || e.arguments.some((a) => exprHasLit(a, prop, seen))
+      if (m === 'filter' || m === 'slice') return exprHasLit(e.expression.expression, prop, seen)
       if (m === 'trim' || m === 'toLowerCase') return exprHasLit(e.expression.expression, null, seen)
       return true
     }
@@ -508,9 +560,15 @@ function verifyFile(path) {
 
   const readSyms = new Set(), urlHelpers = new Map(), netFnSyms = new Set(), netAnonArrows = new Set()
   const extractUrl = (expr, strict = true) => {
+    expr = unwrap(expr)
+    if (!expr) return null
     if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) {
       if (strict && /(^|\/)\.\.?(\/|$)/.test(expr.text.split('?')[0])) { fail(expr, 'dot path segment disallowed'); return null }
       return [expr.text]
+    }
+    if (ts.isBinaryExpression(expr) && expr.operatorToken.kind === K.PlusToken) {
+      const a = extractUrl(expr.left, strict), b = extractUrl(expr.right, strict)
+      return a && b ? a.flatMap((x) => b.map((y) => x + y)) : null
     }
     if (ts.isTemplateExpression(expr)) {
       let out = expr.head.text, inQ = out.includes('?')
@@ -647,7 +705,8 @@ function verifyFile(path) {
         else for (const s of us) if (s.startsWith('/api/') || s.startsWith('/r/')) fail(a, `API route '${s}' in <Link to>`)
       } else if (ex) {
         const us = extractUrl(ex, false)
-        if (us && us.some((s) => s.startsWith('/api/') || s.startsWith('/r/'))) fail(a, 'URL prop passed to imported component')
+        if (IMPORTED_URL_ATTRS.has(a.name.text) && !us) fail(a, `unresolvable '${a.name.text}' prop on imported component`)
+        else if (us && us.some((s) => s.startsWith('/api/') || s.startsWith('/r/'))) fail(a, 'URL prop passed to imported component')
       }
     }
   }
@@ -691,7 +750,7 @@ function verifyFile(path) {
     if (ts.isCallExpression(p) && p.expression === nd) return !p.questionDotToken
     if ((ts.isJsxOpeningElement(p) || ts.isJsxSelfClosingElement(p)) && p.tagName === nd) return true
     if (ts.isJsxExpression(p) && ts.isJsxAttribute(p.parent) && p.expression === nd) return checkPropInvoked(p.parent, seen)
-    if (ts.isCallExpression(p) && p.arguments.includes(nd) && ((ts.isIdentifier(p.expression) && HOFS.has(p.expression.text)) || (ts.isPropertyAccessExpression(p.expression) && HOFS.has(p.expression.name.text)))) return true
+    if (ts.isCallExpression(p) && p.arguments.includes(nd) && ((ts.isIdentifier(p.expression) && (HOFS.has(p.expression.text) || inFlightOnceSyms.has(symOf(p.expression)))) || (ts.isPropertyAccessExpression(p.expression) && HOFS.has(p.expression.name.text)))) return true
     if (isRouterCbProp(p)) return true
     if (ts.isIdentifier(nd) && isHookPropReturn(nd)) return true
     return false

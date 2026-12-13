@@ -111,12 +111,19 @@ class Active0sMutationsTest(unittest.TestCase):
         self.assertNotIn("POST /api/console/cards/{}/handoff-confirmed", got)
 
     def test_approve_method_changed_to_put_caught(self):
-        src = (WEB_SRC / "console" / "CaseRoom.tsx").read_text(encoding="utf-8")
-        mutated = src.replace(
+        files = _live_web_files()
+        files["web/src/console/CaseRoom.tsx"] = files[
+            "web/src/console/CaseRoom.tsx"
+        ].replace(
             "/approve`, {\n        method: 'POST'",
             "/approve`, {\n        method: 'PUT'",
         )
-        got = {f"{m} {t}" for m, t in case.screen_calls(mutated)}
+        got = {
+            f"{m} {t}"
+            for m, t in case.screen_calls_many(files)[
+                "web/src/console/CaseRoom.tsx"
+            ]
+        }
         self.assertIn("PUT /api/console/notices/{}/approve", got)
         self.assertNotIn("POST /api/console/notices/{}/approve", got)
         self.assertNotEqual(
@@ -1112,6 +1119,166 @@ class LocalAttackerF1ToF10Test(unittest.TestCase):
         }
         for label, code in cases.items():
             self.assertUnverifiable(code, f"F10: {label}")
+
+
+class LocalAttackerR2F1ToF3Test(unittest.TestCase):
+    """Red-first regression witnesses for the 3 residual Pass-2 [P0]s (R2-F1..R2-F3)."""
+
+    def assertUnverifiableMany(self, files, label):
+        with self.subTest(finding=label):
+            with self.assertRaises(case.UnverifiableScreenError) as ctx:
+                case.screen_calls_many(files)
+            self.assertIn("UNVERIFIABLE", str(ctx.exception))
+
+    def assertUnverifiable(self, code, label):
+        self.assertUnverifiableMany({"web/src/Screen.tsx": code}, label)
+
+    def test_r2_f1_cross_file_string_tag_and_wrapped_url_prop_rejected(self):
+        self.assertUnverifiableMany(
+            {
+                "web/src/Tags.ts": "export const Img: any = 'img'\n",
+                "web/src/Screen.tsx": (
+                    "import { Img } from './Tags'\n"
+                    "export function S() {\n"
+                    "  return <Img className='x' />\n"
+                    "}\n"
+                ),
+            },
+            "R2-F1: cross-file exported string tag",
+        )
+        self.assertUnverifiableMany(
+            {
+                "web/src/Screen.tsx": (
+                    "import { Missing } from './Missing'\n"
+                    "export function S() {\n"
+                    "  return <Missing />\n"
+                    "}\n"
+                ),
+            },
+            "R2-F1: missing target file for imported JSX tag",
+        )
+        self.assertUnverifiableMany(
+            {
+                "web/src/Other.tsx": "export function Other({ href }: { href: string }) { return <p>{href}</p> }\n",
+                "web/src/Screen.tsx": (
+                    "import { Other } from './Other'\n"
+                    "export function S() {\n"
+                    "  return <Other href={('/api/does-not-exist') as any} />\n"
+                    "}\n"
+                ),
+            },
+            "R2-F1: wrapped as-any URL prop on imported component",
+        )
+        self.assertUnverifiableMany(
+            {
+                "web/src/Other.tsx": "export function Other({ src }: { src: string }) { return <p>{src}</p> }\n",
+                "web/src/Screen.tsx": (
+                    "import { Other } from './Other'\n"
+                    "export function S() {\n"
+                    "  return <Other src={'/api/' + 'does-not-exist'} />\n"
+                    "}\n"
+                ),
+            },
+            "R2-F1: concatenated URL prop on imported component",
+        )
+        self.assertUnverifiableMany(
+            {
+                "web/src/Other.tsx": "export function Other({ action }: { action: string }) { return <p>{action}</p> }\n",
+                "web/src/Screen.tsx": (
+                    "import { Other } from './Other'\n"
+                    "export function S({ dyn }: { dyn: string }) {\n"
+                    "  return <Other action={dyn} />\n"
+                    "}\n"
+                ),
+            },
+            "R2-F1: unresolvable action prop on imported component",
+        )
+
+    def test_r2_f2_fake_json_and_then_catch_callback_literals_rejected(self):
+        cases = {
+            "fake object json() returning traversal": """
+            export function S() {
+              const fake = { json: () => '../secret' }
+              const id = fake.json()
+              const onClick = () => { fetch(`/api/console/cards/${id}/holds`) }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "then(() => '../secret') in span origin": """
+            import { useState, useEffect } from 'react'
+            export function S() {
+              const [id, setId] = useState('')
+              useEffect(() => {
+                fetch('/api/console/queue').then(() => '../secret').then((v) => setId(v))
+              }, [])
+              const onClick = () => { fetch(`/api/console/cards/${id}/holds`) }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "catch(() => '../secret') in span origin": """
+            import { useState, useEffect } from 'react'
+            export function S() {
+              const [id, setId] = useState('')
+              useEffect(() => {
+                fetch('/api/console/queue').then((r) => r.json()).catch(() => '../secret').then((v) => setId(v))
+              }, [])
+              const onClick = () => { fetch(`/api/console/cards/${id}/holds`) }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"R2-F2: {label}")
+
+    def test_r2_f3_inner_mutual_recursion_fake_once_hof_props_empty_const_and_not_true_rejected(self):
+        cases = {
+            "inner mutual recursion deadA <-> deadB": """
+            export function S() {
+              function deadA() { return deadB() }
+              function deadB() {
+                fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' })
+                return deadA()
+              }
+              return <p>ok</p>
+            }
+            """,
+            "fake local once() HOF": """
+            function once(_fn: () => unknown) {}
+            export function S() {
+              once(() => fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }))
+              return <p>ok</p>
+            }
+            """,
+            "custom object with map property": """
+            export function S() {
+              const fake = { map: (_fn: () => unknown) => [] }
+              fake.map(() => fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }))
+              return <p>ok</p>
+            }
+            """,
+            "custom object with addEventListener property": """
+            export function S() {
+              const fake = { addEventListener: (_e: string, _fn: () => unknown) => {} }
+              fake.addEventListener('x', () => fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }))
+              return <p>ok</p>
+            }
+            """,
+            "const EMPTY = []; EMPTY.map(...)": """
+            export function S() {
+              const EMPTY: number[] = []
+              EMPTY.map(() => fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }))
+              return <p>ok</p>
+            }
+            """,
+            "if (!true) fetch(...)": """
+            export function S() {
+              if (!true) fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' })
+              return <p>ok</p>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"R2-F3: {label}")
 
 
 if __name__ == "__main__":
