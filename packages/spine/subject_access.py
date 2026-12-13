@@ -854,6 +854,7 @@ _ASCII_WS_TO_SPACE_TRANS = str.maketrans("\t\n\r\x0b\x0c\x1c\x1d\x1e\x1f", " " *
 _ASCII_CTRL_SPOOF_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _ASCII_FORBIDDEN_IDENTITY_RE = re.compile(r"[\x00-\x1f\x7f]")
 _DIGIT_RE = re.compile(r"\d")
+_PLAIN_DIGITS_RE = re.compile(r"\d+")
 _PHONE_ATOM_START_RE = re.compile(
     r"\d|\+ {0,2}[\d(]|\( {0,2}(?:\( {0,2})?\+? {0,2}\d|\[ {0,2}\+? {0,2}\d|%2[bB]\d"
 )
@@ -862,14 +863,14 @@ _PHONE_LEX_RE = re.compile(
     r"(?P<pct>%2[bB](?P<pct_d>\d+))"
     r"|(?P<pplus>\+ {0,2}\( {0,2}(?P<pplus_d>\d{1,6}(?:[ .:/-]{1,3}\d{1,6}){0,4}) {0,2}\))"
     r"|(?P<plus>\+ {0,2}(?P<plus_d>\d+))"
-    r"|(?P<nested_pplus>\( {0,2}\( {0,2}\+ {0,2}(?P<nested_pplus_d>\d{1,6}(?:[ .:/-]{1,3}\d{1,6}){0,3}) {0,2}\) {0,2}\))"
+    r"|(?P<nested_paren>\( {0,2}\( {0,2}(?P<nested_paren_d>\+? {0,2}\d{1,6}(?:[ .:/-]{1,3}\d{1,6}){0,3}) {0,2}\) {0,2}\))"
     r"|(?P<paren_plus>\( {0,2}\+ {0,2}(?P<paren_plus_d>\d{1,6}(?:[ .:/-]{1,3}\d{1,6}){0,4}) {0,2}\))"
     r"|(?P<paren>\( {0,2}(?P<paren_d>\d{1,6}(?:[ .:/-]{1,3}\d{1,6}){0,5}) {0,2}\))"
     r"|(?P<bracket>\[ {0,2}(?P<bracket_d>\+ {0,2}\d{1,5}(?:[ .:/-]{1,3}\d{1,5}){0,3}|\d{1,6}(?:[ .:/-]{1,3}\d{1,6}){0,3}) {0,2}\])"
     r"|(?P<plain>\d+)"
 )
 _URI_PAREN_PLUS_RE = re.compile(
-    r"\(\s{0,2}\(\s{0,2}\+\s{0,2}\d{1,6}(?:[ \t.:/-]{1,3}\d{1,6}){0,3}\s{0,2}\)\s{0,2}\)"
+    r"\(\s{0,2}\(\s{0,2}\+?\s{0,2}\d{1,6}(?:[ \t.:/-]{1,3}\d{1,6}){0,3}\s{0,2}\)\s{0,2}\)"
     r"|\(\s{0,2}\+?\s{0,2}\d{1,6}(?:[ \t.:/-]{1,3}\d{1,6}){0,5}\s{0,2}\)"
     r"|\[\s{0,2}\+?\s{0,2}\d{1,6}(?:[ \t.:/-]{1,3}\d{1,6}){0,3}\s{0,2}\]"
 )
@@ -948,19 +949,24 @@ def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
                 pos = ws_pos
                 while pos < n and not text[pos].isspace() and text[pos] not in _URI_DELIM_CHARS:
                     pos += 1
-                # Extend across an obfuscated email starting at or inside the mailto body
-                if pos < n:
-                    if not obf_checked:
-                        obf_checked = True
-                        if _may_contain_obfuscated_email(text):
-                            obf_spans = _scan_obfuscated_email_spans(text)
-                    if obf_spans:
-                        while obf_idx < len(obf_spans) and obf_spans[obf_idx][1] <= ws_pos:
-                            obf_idx += 1
-                        if obf_idx < len(obf_spans):
-                            os_i, oe_i = obf_spans[obf_idx]
-                            if ws_pos <= os_i <= pos and oe_i > pos:
-                                pos = oe_i
+            # Extend across an obfuscated email starting at or immediately inside
+            # the mailto body (including wrapped forms like `mailto:(bob [at] example [dot] org)`).
+            if ws_pos < n and (
+                pos > m.end() or text[ws_pos] in _LEFT_WRAPPERS
+            ):
+                if not obf_checked:
+                    obf_checked = True
+                    if _may_contain_obfuscated_email(text):
+                        obf_spans = _scan_obfuscated_email_spans(text)
+                if obf_spans:
+                    while obf_idx < len(obf_spans) and obf_spans[obf_idx][1] <= ws_pos:
+                        obf_idx += 1
+                    if obf_idx < len(obf_spans):
+                        os_i, oe_i = obf_spans[obf_idx]
+                        if ws_pos <= os_i <= max(pos, ws_pos + 2) and oe_i > pos:
+                            pos = oe_i
+                            if ws_pos < os_i and pos < n and text[pos] in ")]}>\"'":
+                                pos += 1
             spans.append((s, pos))
             last_end = pos
             continue
@@ -1468,6 +1474,10 @@ def _try_lex_phone_atom(
     """Try to lex ONE phone atom at `pos` in C-speed O(len(atom)) with zero backtracking."""
     if pos >= n:
         return None
+    if folded[pos].isdigit():
+        dm = _PLAIN_DIGITS_RE.match(folded, pos)
+        if dm is not None:
+            return _PhoneAtom(pos, dm.end(), dm.group(0), "plain", False, sep_before)
     m = _PHONE_LEX_RE.match(folded, pos)
     if m is None:
         return None
@@ -1487,10 +1497,11 @@ def _try_lex_phone_atom(
         raw_d = m.group("paren_plus_d")
         digits = raw_d if raw_d.isdigit() else "".join(c for c in raw_d if c.isdigit())
         return _PhoneAtom(pos, end, digits, "paren_plus", True, sep_before)
-    if kind == "nested_pplus":
-        raw_d = m.group("nested_pplus_d")
+    if kind == "nested_paren":
+        raw_d = m.group("nested_paren_d")
+        has_p = raw_d.startswith("+")
         digits = raw_d if raw_d.isdigit() else "".join(c for c in raw_d if c.isdigit())
-        return _PhoneAtom(pos, end, digits, "paren_plus", True, sep_before)
+        return _PhoneAtom(pos, end, digits, "paren_plus" if has_p else "paren", has_p, sep_before)
     if kind == "pplus":
         raw_d = m.group("pplus_d")
         digits = raw_d if raw_d.isdigit() else "".join(c for c in raw_d if c.isdigit())
@@ -1498,6 +1509,8 @@ def _try_lex_phone_atom(
     if kind == "bracket":
         raw_d = m.group("bracket_d")
         has_p = raw_d.startswith("+")
+        if not has_p and ("." in raw_d or "-" in raw_d or ":" in raw_d) and _NON_PHONE_BENIGN_RE.fullmatch(raw_d):
+            return None
         digits = raw_d if raw_d.isdigit() else "".join(c for c in raw_d if c.isdigit())
         return _PhoneAtom(pos, end, digits, "paren_plus" if has_p else "paren", has_p, sep_before)
     return _PhoneAtom(pos, end, m.group("pct_d"), "pct_plus", True, sep_before)

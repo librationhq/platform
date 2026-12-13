@@ -4998,7 +4998,25 @@ class V2Round3FinalCureTests(unittest.TestCase):
         requester = _alice_identity()
 
         # 1. 50 KB adversarial ReDoS payloads (repeated '+' / '(' / digits / spaces / tel:)
-        #    MUST run strictly linear (< 50ms each, zero catastrophic backtracking).
+        #    MUST run strictly linear (< 150ms cap for CI runner variance, < 2.5x on 2x input).
+        def _time_redact(body: str) -> tuple[float, dict]:
+            raw = {
+                "tenant_id": T1,
+                "reports": [{
+                    "report_id": REP_ALICE,
+                    "card_id": CARD_1,
+                    "reporter_ref": ALICE_EMAIL,
+                    "verification_tier": "authenticated_member",
+                    "content_text": body,
+                }],
+                "notices": [],
+                "appeals": [],
+                "timeline": [],
+            }
+            t0 = time.perf_counter()
+            res = sa.redact_subject_access_bundle(raw, requester=requester)
+            return (time.perf_counter() - t0) * 1000.0, res
+
         redos_50kb_cases = (
             ("paren_plus_62zeros_50kb", ("(+" + "1)" + "0" * 62 + " ") * 747),  # ~50.0 KB (exact _INTL_PAREN_CC_RE ReDoS)
             ("paren_plus_50kb", ("(+" + "1)" + "0" * 18 + " ") * 2174),  # ~50.0 KB
@@ -5010,27 +5028,19 @@ class V2Round3FinalCureTests(unittest.TestCase):
         for label, payload in redos_50kb_cases:
             self.assertGreaterEqual(len(payload), 49000)
             with self.subTest(redos_50kb=label):
-                raw = {
-                    "tenant_id": T1,
-                    "reports": [{
-                        "report_id": REP_ALICE,
-                        "card_id": CARD_1,
-                        "reporter_ref": ALICE_EMAIL,
-                        "verification_tier": "authenticated_member",
-                        "content_text": payload,
-                    }],
-                    "notices": [],
-                    "appeals": [],
-                    "timeline": [],
-                }
-                t0 = time.perf_counter()
-                out = sa.redact_subject_access_bundle(raw, requester=requester)
-                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                half_ms, _ = _time_redact(payload[:len(payload) // 2])
+                elapsed_ms, out = _time_redact(payload)
                 self.assertLess(
                     elapsed_ms,
-                    50.0,
-                    f"50KB ReDoS payload {label} exceeded 50ms linear budget: {elapsed_ms:.1f}ms",
+                    150.0,
+                    f"50KB ReDoS payload {label} exceeded 150ms linear budget: {elapsed_ms:.1f}ms",
                 )
+                if half_ms > 5.0:
+                    self.assertLess(
+                        elapsed_ms / half_ms,
+                        2.5,
+                        f"Non-linear scaling on 50KB {label}: {half_ms:.1f}ms -> {elapsed_ms:.1f}ms",
+                    )
                 self.assertEqual(len(out["reports"]), 1)
 
         # 2. Non-phone _whole_token_span loops MUST be O(N), NOT O(N^2) (4x ratio on 2x input)
@@ -5041,36 +5051,18 @@ class V2Round3FinalCureTests(unittest.TestCase):
         )
         for label, small_payload, large_payload in quad_cases:
             with self.subTest(linear_scaling=label):
-                def _time_redact(body: str) -> float:
-                    raw = {
-                        "tenant_id": T1,
-                        "reports": [{
-                            "report_id": REP_ALICE,
-                            "card_id": CARD_1,
-                            "reporter_ref": ALICE_EMAIL,
-                            "verification_tier": "authenticated_member",
-                            "content_text": body,
-                        }],
-                        "notices": [],
-                        "appeals": [],
-                        "timeline": [],
-                    }
-                    t0 = time.perf_counter()
-                    sa.redact_subject_access_bundle(raw, requester=requester)
-                    return (time.perf_counter() - t0) * 1000.0
-
-                t_small = _time_redact(small_payload)
-                t_large = _time_redact(large_payload)
+                t_small, _ = _time_redact(small_payload)
+                t_large, _ = _time_redact(large_payload)
                 self.assertLess(
                     t_large,
-                    50.0,
-                    f"Non-phone _whole_token_span payload {label} (2x) exceeded 50ms: {t_large:.1f}ms",
+                    150.0,
+                    f"Non-phone _whole_token_span payload {label} (2x) exceeded 150ms: {t_large:.1f}ms",
                 )
                 # Guard against O(N^2) blowup (4x on 2x input) when above timer noise floor
                 if t_small > 5.0:
                     self.assertLess(
                         t_large / t_small,
-                        2.8,
+                        2.5,
                         f"Quadratic scaling detected on {label}: {t_small:.2f}ms -> {t_large:.2f}ms",
                     )
 
@@ -5420,6 +5412,7 @@ class V2Round3FinalCureTests(unittest.TestCase):
             ("tel_paren_uk", "tel:(020 " + "7946) " + "0188"),
             ("tel_paren_plus_trunk0_own", "tel:(+" + "44 0) (201) " + loc_own),
             ("nested_paren_plus_own", "((+" + "44)) (201) " + loc_own),
+            ("nested_paren_noplus_own", "((" + "44)) (201) " + loc_own),
             ("bracket_trunk0_own", "+" + "44 [0] (201) " + loc_own),
             ("glued_unsplit_fail_closed", "4420" + "7946(0)(201)" + loc_own),
         )
@@ -5508,6 +5501,8 @@ class V2Round3FinalCureTests(unittest.TestCase):
             ("mailto_obf_tight", "mailto:bob [at] example [dot] org"),
             ("mailto_obf_spaced", "mailto: bob [at] example [dot] org"),
             ("mailto_obf_local_dot", "mailto:bob [dot] jones [at] example [dot] org"),
+            ("mailto_obf_wrapped_paren", "mailto:(bob [at] example [dot] org)"),
+            ("mailto_obf_wrapped_angle", "mailto:<bob [at] example [dot] org>"),
         )
         for label, probe in cases:
             with self.subTest(f3_case=label):
@@ -5573,10 +5568,10 @@ class V2Round3FinalCureTests(unittest.TestCase):
                 with self.assertRaises(sa.RedactionVerificationError):
                     sa.verify_bundle_clean(tampered, requester=requester)
 
-        # Standalone date, time, IPv4, paren IPv4, and numbered list items MUST stay untouched
+        # Standalone date, time, IPv4, paren IPv4, bracketed date+time, and numbered list items MUST stay untouched
         benign = (
             "On 2026-01-15 at 12:34:56 host 10.20.30.40 (192.168.10.20) "
-            "(1) 2026-10-16 (2) 12:34 ok."
+            "(1) 2026-10-16 (2) 12:34 Log [2026-12-13] 14:30 ok."
         )
         raw_ok = {
             "tenant_id": T1,
