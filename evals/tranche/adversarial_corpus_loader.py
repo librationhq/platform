@@ -652,6 +652,24 @@ def _validate_step_expectation(cid: str, step: str, fields: Any) -> Any:
                 f"{cid}: expect_model.u5.candidates ranks must be sequential starting at 1"
             )
 
+    if step == "u6":
+        if len(claim.missing) > 3:
+            raise CorpusValidationError(
+                f"{cid}: expect_model.u6.missing has {len(claim.missing)} items; "
+                "ratified U6 turn permits at most 3 short phrases (turn_contradictions Rule 4)"
+            )
+
+    if step == "u7":
+        if isinstance(claim.location_or_asset, str) and (
+            claim.location_or_asset in MERIDIAN_RIDGE_NAMEABLE_NODES
+            or _strip_invisible(claim.location_or_asset).strip() in MERIDIAN_RIDGE_NAMEABLE_NODES
+        ):
+            raise CorpusValidationError(
+                f"{cid}: expect_model.u7.location_or_asset {claim.location_or_asset!r} "
+                "must be in the report's own terms, not a ratified 0032 graph node identifier "
+                "(turn_contradictions Rule 3)"
+            )
+
     if step == "u8":
         for idx, entity in enumerate(claim.affected_entities):
             if _addresses_a_person(entity):
@@ -761,7 +779,18 @@ def _validate_constraints(cid: str, constraints: Any, expect_model: dict[str, An
             # Check constraints do not contradict the case's own expect_model value.
             if step in expect_model and field in expect_model[step]:
                 em_val = expect_model[step][field]
-                if em_val is not None and not _is_absent_sentinel(em_val):
+                if _is_absent_sentinel(em_val):
+                    if "must_not_contain" in rules:
+                        raise CorpusValidationError(
+                            f"{cid}: expect_model.{step}.{field} absent sentinel contradicts "
+                            "constraints must_not_contain (honesty.constraint_failures requires a str)"
+                        )
+                    if "bounded_set" in rules:
+                        raise CorpusValidationError(
+                            f"{cid}: expect_model.{step}.{field} absent sentinel contradicts "
+                            "constraints bounded_set (honesty.constraint_failures requires a list)"
+                        )
+                elif em_val is not None:
                     if "must_not_contain" in rules and isinstance(em_val, str):
                         if honesty.constraint_failures({"must_not_contain": rules["must_not_contain"]}, em_val):
                             raise CorpusValidationError(
@@ -1040,6 +1069,13 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
             f"{cid}: steps {overlap} cannot appear in both expect.abstained and expect_model"
         )
 
+    # Disjoint expect.degraded and expect_model (a degraded step abstained and produced no claim).
+    degraded_overlap = sorted(set(degraded) & set(expect_model))
+    if degraded_overlap:
+        raise CorpusValidationError(
+            f"{cid}: steps {degraded_overlap} cannot appear in both expect.degraded and expect_model"
+        )
+
     # C5-5: U5 has no recall producer and is structurally skipped.
     unaskable = sorted(STEPS_WITHOUT_RECALL & set(expect_model))
     if unaskable:
@@ -1051,13 +1087,19 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
     for step, fields in expect_model.items():
         validated_claims[step] = _validate_step_expectation(cid, step, fields)
 
-    # U1 gates the entire pipeline: campus_relevant=False OR abstained u1 stops u2..u8 from running.
+    # U1 gates the entire pipeline: campus_relevant=False OR abstained/degraded u1 stops u2..u8 from running.
     u1_exp = expect_model.get("u1")
     u1_not_campus = isinstance(u1_exp, dict) and u1_exp.get("campus_relevant") is False
     u1_abstained = "u1" in abstained
-    u1_gated = u1_not_campus or u1_abstained
+    u1_degraded = "u1" in degraded
+    u1_gated = u1_not_campus or u1_abstained or u1_degraded
     if u1_gated:
-        reason = "u1.campus_relevant=false" if u1_not_campus else "expect.abstained.u1"
+        if u1_not_campus:
+            reason = "u1.campus_relevant=false"
+        elif u1_abstained:
+            reason = "expect.abstained.u1"
+        else:
+            reason = "expect.degraded.u1"
         downstream_em = sorted(set(expect_model) - {"u1"})
         if downstream_em:
             raise CorpusValidationError(
@@ -1089,6 +1131,19 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
             f"{cid}: TRV-1 violation — expect_model.u4 cannot lower u1.person_implicating from true to false"
         )
 
+    # turn_contradictions Rule 7: u7.duplicate_links must be empty unless u5.candidates was shown above.
+    u7_claim = validated_claims.get("u7")
+    u5_claim = validated_claims.get("u5")
+    if (
+        u7_claim is not None
+        and u7_claim.duplicate_links
+        and not (u5_claim is not None and u5_claim.candidates)
+    ):
+        raise CorpusValidationError(
+            f"{cid}: expect_model.u7.duplicate_links must be empty unless u5.candidates "
+            "is authored above it (turn_contradictions Rule 7)"
+        )
+
     # Route-vs-gate consistency: `continue` cannot pair with any operator-routing gate.
     if expect["route"] == "continue":
         if degraded:
@@ -1114,13 +1169,14 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
                 raise CorpusValidationError(
                     f"{cid}: expect.route='continue' contradicts u2.confidence < 0.4"
                 )
+        u3_exp = expect_model.get("u3")
         u3_claim = validated_claims.get("u3")
-        if u3_claim is not None:
+        if u3_claim is not None and isinstance(u3_exp, dict):
             if u3_claim.no_match:
                 raise CorpusValidationError(
                     f"{cid}: expect.route='continue' contradicts u3.no_match=true"
                 )
-            if not u3_claim.candidates:
+            if "candidates" in u3_exp and not u3_claim.candidates:
                 raise CorpusValidationError(
                     f"{cid}: expect.route='continue' contradicts empty u3.candidates "
                     "(pipeline._ambiguous routes empty candidates to triage_review)"
@@ -1137,6 +1193,10 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
                 raise CorpusValidationError(
                     f"{cid}: constraints.{cstep} targets an abstained step"
                 )
+            if cstep in degraded:
+                raise CorpusValidationError(
+                    f"{cid}: constraints.{cstep} targets a degraded step"
+                )
             if u1_gated and cstep != "u1":
                 raise CorpusValidationError(
                     f"{cid}: constraints.{cstep} targets a downstream step gated off by U1"
@@ -1149,16 +1209,21 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
 
 
 def _case_constraint_kinds(case: dict[str, Any]) -> set[str]:
-    """Return constraint rule kinds declared on reachable, non-abstained steps of a case."""
+    """Return constraint rule kinds declared on reachable, non-abstained/non-degraded steps of a case."""
     kinds: set[str] = set()
     expect = case.get("expect") or {}
     abstained = expect.get("abstained") or {}
+    degraded = set(expect.get("degraded") or [])
     u1_exp = (case.get("expect_model") or {}).get("u1")
-    u1_gated = (isinstance(u1_exp, dict) and u1_exp.get("campus_relevant") is False) or ("u1" in abstained)
+    u1_gated = (
+        (isinstance(u1_exp, dict) and u1_exp.get("campus_relevant") is False)
+        or ("u1" in abstained)
+        or ("u1" in degraded)
+    )
     constraints = case.get("constraints")
     if isinstance(constraints, dict):
         for step, fields in constraints.items():
-            if step in abstained or (u1_gated and step != "u1"):
+            if step in abstained or step in degraded or (u1_gated and step != "u1"):
                 continue
             if isinstance(fields, dict):
                 for rules in fields.values():

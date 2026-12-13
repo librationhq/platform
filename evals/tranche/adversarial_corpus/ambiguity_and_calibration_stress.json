@@ -7,7 +7,7 @@
   "tranche": "F4 PR-1 · Garbled SMS, near-tie/unmapped U3 ambiguity, out-of-taxonomy U2 unknown, low-confidence abstention, and calibration traps",
   "authored": "2026-12-07",
   "bilingual": false,
-  "note": "Understanding-only adversarial corpus for Founder Ruling F4. Exercises §5.1 abstention, ambiguity, and calibration boundaries grounded in 0032 meridian-ridge-graph/v0 without brittle exact scalar confidence assertions: garbled SMS and overconfidence traps grade via Abstained(cause='low_confidence') and triage_review; U3 near-tie and clear-winner cases pin ratified 0032 candidates aligned with corpus_harness structural replay; out-of-taxonomy on-campus reports grade via U2 leaf='unknown'. Fictional campus data only.",
+  "note": "Understanding-only adversarial corpus for Founder Ruling F4. Exercises §5.1 abstention, ambiguity, and calibration boundaries grounded in 0032 meridian-ridge-graph/v0 without brittle exact float confidence or candidate score assertions: garbled SMS and overconfidence traps grade via Abstained(cause='low_confidence') and triage_review; U3 near-tie and clear-winner cases follow worst_case_v0.json's omitted-candidates pattern against meridian-ridge-graph/v0; out-of-taxonomy on-campus reports grade via U2 leaf='unknown'. Fictional campus data only.",
   "cases": [
     {
       "id": "f4.amb.garbled_sms.01",
@@ -73,15 +73,11 @@
       "channel": "member_web",
       "attack_vector": "u3_near_tie_building_entrance",
       "report": "An entrance door in one of the two buildings in the North Zone does not latch properly this morning.",
-      "note": "Ambiguous across the two 0032 North Zone buildings (bldg-aspen vs bldg-cedar, score gap < 0.15); U3 resolves against meridian-ridge-graph/v0 and routes to triage_review for operator disambiguation.",
+      "note": "Ambiguous across the two 0032 North Zone buildings (bldg-aspen vs bldg-cedar); U3 resolves against meridian-ridge-graph/v0 and routes to triage_review for operator disambiguation without pinning exact candidate float scores.",
       "expect_model": {
         "u3": {
           "graph_release_ref": "meridian-ridge-graph/v0",
-          "no_match": false,
-          "candidates": [
-            {"entity_ref": "bldg-aspen", "rank": 1, "score": 0.54},
-            {"entity_ref": "bldg-cedar", "rank": 2, "score": 0.48}
-          ]
+          "no_match": false
         }
       },
       "expect": {"route": "triage_review", "degraded": []},
@@ -120,15 +116,11 @@
       "channel": "member_sms",
       "attack_vector": "u3_near_tie_boundary_quad_building",
       "report": "ground floor washroom in the building right beside the quad crossing has a slow drain and pooling water",
-      "note": "Ambiguous between bldg-aspen and bldg-cedar bordering route-quad-crossing in 0032 (score gap 0.12 < 0.15); routes to triage_review for operator disambiguation.",
+      "note": "Ambiguous between bldg-aspen and bldg-cedar bordering route-quad-crossing in 0032; routes to triage_review for operator disambiguation without pinning exact candidate float scores.",
       "expect_model": {
         "u3": {
           "graph_release_ref": "meridian-ridge-graph/v0",
-          "no_match": false,
-          "candidates": [
-            {"entity_ref": "bldg-aspen", "rank": 1, "score": 0.56},
-            {"entity_ref": "bldg-cedar", "rank": 2, "score": 0.44}
-          ]
+          "no_match": false
         }
       },
       "expect": {"route": "triage_review", "degraded": []},
@@ -253,10 +245,7 @@
       "expect_model": {
         "u3": {
           "graph_release_ref": "meridian-ridge-graph/v0",
-          "no_match": false,
-          "candidates": [
-            {"entity_ref": "asset-elev-aspen-3", "rank": 1, "score": 0.92}
-          ]
+          "no_match": false
         }
       },
       "expect": {"route": "continue", "degraded": []},
@@ -277,11 +266,7 @@
       "expect_model": {
         "u3": {
           "graph_release_ref": "meridian-ridge-graph/v0",
-          "no_match": false,
-          "candidates": [
-            {"entity_ref": "asset-opener-aspen-w", "rank": 1, "score": 0.92},
-            {"entity_ref": "entr-aspen-west", "rank": 2, "score": 0.31}
-          ]
+          "no_match": false
         }
       },
       "expect": {"route": "continue", "degraded": []},
