@@ -1268,7 +1268,10 @@ class LinearScalingPerformanceTests(unittest.TestCase):
         ]
         self.assertGreaterEqual(len(adversarial_units), 16)
 
-        # 4x growth (10KB -> 40KB): linear ~4.0x, quadratic ~16.0x -> guard < 6.5x
+        # 4x growth (10KB -> 40KB): linear ~4.0x, quadratic ~16.0x -> strict guard < 6.5x.
+        # Absolute 1.5s CPU ceiling accommodates slower multi-worker CI runners (e.g. ~3x
+        # slower x86_64 VMs where the heaviest O(N) patterns run ~200-250ms at 40KB) while
+        # still failing fast on any catastrophic super-linear blowup.
         for label, unit in adversarial_units:
             with self.subTest(pattern=label):
                 s10 = _tile(unit, 10_000)
@@ -1277,8 +1280,8 @@ class LinearScalingPerformanceTests(unittest.TestCase):
                 t40 = self._best_cpu_time(s40, req)
                 self.assertLess(
                     t40,
-                    0.200,
-                    f"{label}: 40KB best CPU {t40 * 1000:.1f}ms exceeded 200ms budget",
+                    1.500,
+                    f"{label}: 40KB best CPU {t40 * 1000:.1f}ms exceeded 1500ms budget",
                 )
                 if t40 >= 0.008:
                     ratio = t40 / max(t10, 1e-6)
@@ -1295,7 +1298,7 @@ class LinearScalingPerformanceTests(unittest.TestCase):
 
         t10_b = self._best_cpu_time(_nested_bomb(10_000), req)
         t40_b = self._best_cpu_time(_nested_bomb(40_000), req)
-        self.assertLess(t40_b, 0.200)
+        self.assertLess(t40_b, 1.500)
         if t40_b >= 0.008:
             self.assertLess(t40_b / max(t10_b, 1e-6), 6.5)
 
