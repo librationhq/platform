@@ -4884,6 +4884,72 @@ class V2Round3FinalCureTests(unittest.TestCase):
                 with self.assertRaises(sa.RedactionVerificationError):
                     sa.verify_bundle_clean(tampered, requester=requester)
 
+    def test_sidekick_r2_p1_reg2_intl_prefix_attached_to_area_paren(self):
+        requester = sa.RequesterIdentity.from_values(
+            handles=(ALICE_HANDLE,),
+            emails=(ALICE_EMAIL,),
+            phones=("+12015550100",),
+        )
+        m = sa.REDACTION_MARKER
+        third_party_cases = (
+            ("intl_plus44", "Call +" + "44(201)" + "555-0100 now"),
+            ("intl_0044", "Call 00" + "44(201)" + "555-0100 now"),
+            ("intl_01144", "Call 011" + "44(201)" + "555-0100 now"),
+            ("intl_plus49", "Call +" + "49(201)" + "555-0100 now"),
+            ("intl_paren_plus44", "Call (+" + "44)(201)" + "555-0100 now"),
+            ("intl_plus2", "Call +" + "2(201)" + "555-0100 now"),
+            ("digit2_prefix", "Call 2" + "(201)" + "555-0100 now"),
+        )
+        for label, content in third_party_cases:
+            with self.subTest(third_party=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": content,
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                self.assertEqual(out["reports"][0]["content_text"], f"Call {m} now")
+
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = content
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
+        # Requester's own `+1(201)555-0100`, `1(201)555-0100`, and glued own+third-party MUST still pass!
+        for label, content, expected in (
+            ("own_plus1_paren", "Call +" + "1(201)" + "555-0100 now", "Call +" + "1(201)" + "555-0100 now"),
+            ("own_1_paren", "Call 1" + "(201)" + "555-0100 now", "Call 1" + "(201)" + "555-0100 now"),
+            (
+                "own_glued_third_party",
+                "Call 201-" + "555" + "-0100(201)" + "794-0188 now",
+                f"Call 201-555-0100{m} now",
+            ),
+        ):
+            with self.subTest(own_preserved=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": content,
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                self.assertEqual(out["reports"][0]["content_text"], expected)
+
 
 if __name__ == "__main__":
     unittest.main()

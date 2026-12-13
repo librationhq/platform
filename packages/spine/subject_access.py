@@ -924,6 +924,13 @@ _PUNCTUATED_UNICODE_DIGIT_TRANS = str.maketrans({
 })
 # Precompiled local-window boundary patterns for `_whole_phone_span` (O(1) per step).
 _PHONE_EXT_RE = re.compile(r";[A-Za-z0-9._=-]+")
+_PHONE_ATTACHED_CC_RE = re.compile(
+    r"(?:^|[\s\"'\[{<:,;=(])"
+    r"((?:\(\s{0,2}\+\s{0,2}[1-9]\d{0,2}\s{0,2}\)|\+[1-9]\d{0,4}|00[1-9]\d{0,2}|011[1-9]\d{0,2}|[1-9]))\Z"
+)
+_PHONE_LEFT_PAREN_GROUP_RE = re.compile(
+    r"(\(\s{0,2}(?:\+\s{0,2})?\d{1,5}\s{0,2}\))\Z"
+)
 _PHONE_PREV_GROUP_RE = re.compile(
     r"(?:^|[\s\"'\[{<])"
     r"((?:\(\s{0,2}\+\s{0,2}\d{1,3}\s{0,2}\)|\+\s{0,2}\d{1,3}|00|011|\(\s{0,2}\d{1,5}\s{0,2}\)|\d{1,15})[ ._:/-]{1,4})\Z"
@@ -1623,19 +1630,40 @@ def _whole_phone_span(
     s, e = start, end
     n = len(folded)
     # First expand across contiguous non-whitespace phone-like/extension chars,
-    # consuming balanced `(\d)` units atomically and never crossing an area-code
-    # opening `(` on the left or opening brackets (`[`, `{`, `<`, `"`, `'`) on the right.
+    # consuming balanced `(\d)` units atomically and checking attached country-code
+    # prefixes before area-code `(` without crossing unrelated digits/labels (`Ref1`,
+    # glued own phone) or opening brackets (`[`, `{`, `<`, `"`, `'`) on the right.
+    def _expand_attached_cc(pos: int) -> int:
+        win_start = max(min_start, pos - 16)
+        cc_m = _PHONE_ATTACHED_CC_RE.search(folded[win_start:pos])
+        if not cc_m:
+            return pos
+        cand_s = pos - len(cc_m.group(1))
+        if cand_s >= min_start and (
+            cand_s == 0 or folded[cand_s - 1] in " \t\n\r\"'[{<:,;=("
+        ):
+            return cand_s
+        return pos
+
     starts_at_area_paren = (
         s < n
         and folded[s] == "("
         and not (s + 2 < n and folded[s + 1].isdigit() and folded[s + 2] == ")")
     )
-    if not starts_at_area_paren:
+    if starts_at_area_paren:
+        s = _expand_attached_cc(s)
+    else:
         while s > min_start and not folded[s - 1].isspace() and folded[s - 1] not in _LEFT_WRAPPERS:
             if folded[s - 1] == ")":
                 if s - 3 >= min_start and folded[s - 3] == "(" and folded[s - 2].isdigit():
                     s -= 3
                     continue
+                win_start = max(min_start, s - 12)
+                lp_m = _PHONE_LEFT_PAREN_GROUP_RE.search(folded[win_start:s])
+                if lp_m:
+                    cand_s = s - len(lp_m.group(1))
+                    if cand_s >= min_start:
+                        s = _expand_attached_cc(cand_s)
                 break
             s -= 1
     while (
