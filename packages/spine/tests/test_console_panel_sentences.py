@@ -1114,13 +1114,28 @@ function extractHumanCandidates(src) {
     }
     return parts.join(' ');
   }
+  function isSentenceCall(n) {
+    if (!n || n.kind !== ts.SyntaxKind.CallExpression) return false;
+    const callee = unwrapExpr(n.expression);
+    return !!(callee && ts.isIdentifier(callee) && callee.text === 'sentence');
+  }
+  function decodedLitText(node) {
+    if (node.kind === ts.SyntaxKind.TemplateExpression) {
+      return [node.head.text, ...node.templateSpans.map(s => s.literal.text)].join(' ');
+    }
+    return typeof node.text === 'string'
+      ? node.text
+      : sliceNode(node.getStart(sf) + 1, node.end - 1);
+  }
   function pushLitNode(node, dest) {
     const raw = sliceNode(node.getStart(sf) + 1, node.end - 1);
+    const decoded = decodedLitText(node);
+    const hint = decoded !== raw ? decoded : null;
     if (node.kind === ts.SyntaxKind.TemplateExpression) {
-      dest.push([raw, templateLiteralOnlyText(node)]);
+      dest.push([raw, templateLiteralOnlyText(node), hint]);
       for (const span of node.templateSpans) collectAllStringsIn(span.expression, dest);
     } else {
-      dest.push([raw, raw]);
+      dest.push([raw, raw, hint]);
     }
   }
   function collectAllStringsIn(n, dest) {
@@ -1133,6 +1148,7 @@ function extractHumanCandidates(src) {
 
   function extractRegionsFromSubtree(rootNode, spanLo, spanHi, stopAtShallowJsxSemi) {
     const barriers = [];
+    const exprEscapedLits = [];
     function collectBarriers(n) {
       if (isJsxTag(n)) {
         const s = n.getStart(sf);
@@ -1142,6 +1158,17 @@ function extractHumanCandidates(src) {
           queueAttrNode(n.attributes);
         }
         return;
+      }
+      if (isSentenceCall(n)) return;
+      if (isStringOrTemplate(n)) {
+        const s = n.getStart(sf);
+        const e = n.end;
+        if (s >= spanLo && e <= spanHi) {
+          const raw = sliceNode(s + 1, e - 1);
+          if (raw.includes('\\')) {
+            exprEscapedLits.push([s, e, decodedLitText(n)]);
+          }
+        }
       }
       // Block-bodied callback inside JSX returning JSX (e.g. `fates.map((d) => { ... return (<li/>) })`):
       // walk parameter defaults (never swallowing default-param JSX/strings), collect any
@@ -1242,7 +1269,17 @@ function extractHumanCandidates(src) {
       if (s2 > effectiveHi) break;
       if (s2 > e1) {
         const seg = sliceJsxSegment(e1, s2);
-        if (seg) regions.push([seg, null]);
+        if (seg) {
+          let hint = null;
+          if (exprEscapedLits.length > 0) {
+            const parts = [];
+            for (const [ls, le, dec] of exprEscapedLits) {
+              if (ls >= e1 && le <= s2) parts.push(dec);
+            }
+            if (parts.length > 0) hint = parts.join(' ');
+          }
+          regions.push([seg, null, hint]);
+        }
       }
     }
     return regions;
@@ -1260,58 +1297,35 @@ function extractHumanCandidates(src) {
     return n;
   }
 
+  function isComparisonOp(op) {
+    return (
+      op === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+      op === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+      op === ts.SyntaxKind.EqualsEqualsToken ||
+      op === ts.SyntaxKind.ExclamationEqualsToken ||
+      op === ts.SyntaxKind.LessThanToken ||
+      op === ts.SyntaxKind.GreaterThanToken ||
+      op === ts.SyntaxKind.LessThanEqualsToken ||
+      op === ts.SyntaxKind.GreaterThanEqualsToken
+    );
+  }
+
+  // General recursive walk over any non-JSX return expression (skipping JSX
+  // nodes already scanned by `extractRegionsFromSubtree`, `sentence(...)` calls,
+  // and comparison-only binary predicates like `state === 'sending'`).
   function collectNonJsxReturnBranches(expr) {
-    const u = unwrapExpr(expr);
-    if (!u || isJsxNode(u)) return;
-    if (isStringOrTemplate(u)) {
-      pushLitNode(u, jsxFound);
-      return;
-    }
-    if (u.kind === ts.SyntaxKind.ArrayLiteralExpression) {
-      for (const el of u.elements) collectNonJsxReturnBranches(el);
-      return;
-    }
-    if (u.kind === ts.SyntaxKind.ObjectLiteralExpression) {
-      for (const prop of u.properties) {
-        if (prop.kind === ts.SyntaxKind.PropertyAssignment) {
-          collectNonJsxReturnBranches(prop.initializer);
-        } else if (prop.kind === ts.SyntaxKind.SpreadAssignment) {
-          collectNonJsxReturnBranches(prop.expression);
-        }
+    function walk(n) {
+      if (!n || isJsxNode(n) || isSentenceCall(n)) return;
+      if (isStringOrTemplate(n)) {
+        pushLitNode(n, jsxFound);
+        return;
       }
-      return;
-    }
-    if (u.kind === ts.SyntaxKind.ConditionalExpression) {
-      collectNonJsxReturnBranches(u.whenTrue);
-      collectNonJsxReturnBranches(u.whenFalse);
-      return;
-    }
-    if (u.kind === ts.SyntaxKind.BinaryExpression) {
-      const op = u.operatorToken.kind;
-      if (op === ts.SyntaxKind.BarBarToken ||
-          op === ts.SyntaxKind.AmpersandAmpersandToken ||
-          op === ts.SyntaxKind.QuestionQuestionToken ||
-          op === ts.SyntaxKind.PlusToken ||
-          op === ts.SyntaxKind.CommaToken) {
-        collectNonJsxReturnBranches(u.left);
-        collectNonJsxReturnBranches(u.right);
+      if (n.kind === ts.SyntaxKind.BinaryExpression && isComparisonOp(n.operatorToken.kind)) {
+        return;
       }
-      return;
+      ts.forEachChild(n, walk);
     }
-    if (u.kind === ts.SyntaxKind.ElementAccessExpression) {
-      collectNonJsxReturnBranches(u.expression);
-      return;
-    }
-    if (u.kind === ts.SyntaxKind.CallExpression) {
-      const callee = unwrapExpr(u.expression);
-      if (callee && ts.isIdentifier(callee) && callee.text === 'sentence') return;
-      if (callee && callee.kind === ts.SyntaxKind.PropertyAccessExpression) {
-        collectNonJsxReturnBranches(callee.expression);
-      }
-      if (u.arguments) {
-        for (const arg of u.arguments) collectNonJsxReturnBranches(arg);
-      }
-    }
+    walk(unwrapExpr(expr));
   }
 
   // Pass 1: ReturnStatement with ParenthesizedExpression (including type-wrapped
@@ -1473,81 +1487,81 @@ function extractHumanCandidates(src) {
     }
     return '';
   }
+  function getCalleeName(expr) {
+    const c = unwrapExpr(expr);
+    if (!c) return '';
+    if (ts.isIdentifier(c)) return c.text;
+    if (ts.isPropertyAccessExpression(c)) return c.name.text;
+    if (ts.isElementAccessExpression(c) && c.argumentExpression) {
+      const arg = unwrapExpr(c.argumentExpression);
+      if (arg && (arg.kind === ts.SyntaxKind.StringLiteral ||
+                  arg.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral)) {
+        return arg.text || '';
+      }
+    }
+    return '';
+  }
   function collectSpreadObjectProps(expr) {
-    const u = unwrapExpr(expr);
-    if (!u) return;
-    if (u.kind === ts.SyntaxKind.ObjectLiteralExpression) {
-      for (const prop of u.properties) {
-        if (prop.kind === ts.SyntaxKind.PropertyAssignment) {
-          const key = getPropNameText(prop.name);
-          if (key.endsWith('aria-label')) {
-            collectAllStringsIn(prop.initializer, litFound);
+    function walk(n) {
+      if (!n || isJsxNode(n) || isSentenceCall(n)) return;
+      if (n.kind === ts.SyntaxKind.ObjectLiteralExpression) {
+        for (const prop of n.properties) {
+          if (prop.kind === ts.SyntaxKind.PropertyAssignment) {
+            const key = getPropNameText(prop.name);
+            if (key.endsWith('aria-label')) {
+              collectAllStringsIn(prop.initializer, litFound);
+            }
+            if (isSaidOrTierName(key) || key === 'dangerouslySetInnerHTML') {
+              collectAllStringsIn(prop.initializer, propFound);
+            }
+          } else if (prop.kind === ts.SyntaxKind.SpreadAssignment) {
+            walk(prop.expression);
           }
-          if (isSaidOrTierName(key) || key === 'dangerouslySetInnerHTML') {
-            collectAllStringsIn(prop.initializer, propFound);
-          }
-        } else if (prop.kind === ts.SyntaxKind.SpreadAssignment) {
-          collectSpreadObjectProps(prop.expression);
         }
+        return;
       }
-      return;
+      ts.forEachChild(n, walk);
     }
-    if (u.kind === ts.SyntaxKind.ConditionalExpression) {
-      collectSpreadObjectProps(u.whenTrue);
-      collectSpreadObjectProps(u.whenFalse);
-      return;
-    }
-    if (u.kind === ts.SyntaxKind.BinaryExpression) {
-      const op = u.operatorToken.kind;
-      if (op === ts.SyntaxKind.BarBarToken ||
-          op === ts.SyntaxKind.AmpersandAmpersandToken ||
-          op === ts.SyntaxKind.QuestionQuestionToken) {
-        collectSpreadObjectProps(u.left);
-        collectSpreadObjectProps(u.right);
-      }
-    }
+    walk(expr);
   }
   function collectRuledBindingValue(expr, dest) {
-    const u = unwrapExpr(expr);
-    if (!u) return;
-    if (isStringOrTemplate(u)) {
-      pushLitNode(u, dest);
-      return;
-    }
-    if (u.kind === ts.SyntaxKind.ObjectLiteralExpression ||
-        u.kind === ts.SyntaxKind.ArrayLiteralExpression) {
-      collectAllStringsIn(u, dest);
-      return;
-    }
-    if (u.kind === ts.SyntaxKind.ConditionalExpression) {
-      collectRuledBindingValue(u.whenTrue, dest);
-      collectRuledBindingValue(u.whenFalse, dest);
-      return;
-    }
-    if (u.kind === ts.SyntaxKind.BinaryExpression) {
-      const op = u.operatorToken.kind;
-      if (op === ts.SyntaxKind.BarBarToken ||
-          op === ts.SyntaxKind.AmpersandAmpersandToken ||
-          op === ts.SyntaxKind.QuestionQuestionToken ||
-          op === ts.SyntaxKind.PlusToken) {
-        collectRuledBindingValue(u.left, dest);
-        collectRuledBindingValue(u.right, dest);
+    function walk(n) {
+      if (!n || isJsxNode(n) || isSentenceCall(n)) return;
+      if (isStringOrTemplate(n)) {
+        pushLitNode(n, dest);
+        return;
       }
+      if (n.kind === ts.SyntaxKind.BinaryExpression && isComparisonOp(n.operatorToken.kind)) {
+        return;
+      }
+      // Skip plain non-comment identifier-callee helper calls like
+      // `seatLabel({ at: 'out' })` (ConsoleShell.tsx:251), while still walking
+      // method calls (`"...".trim()`), IIFEs, and any comment-shaped arguments.
+      if (n.kind === ts.SyntaxKind.CallExpression) {
+        const callee = unwrapExpr(n.expression);
+        if (callee && ts.isIdentifier(callee)) {
+          const all = [];
+          if (n.arguments) {
+            for (const arg of n.arguments) collectAllStringsIn(arg, all);
+          }
+          if (all.some(([raw]) => raw.includes('/*') || raw.includes('//'))) {
+            dest.push(...all);
+          }
+          return;
+        }
+      }
+      ts.forEachChild(n, walk);
     }
+    walk(unwrapExpr(expr));
   }
 
   function walkLiteralsAndProps(n) {
     if (n.kind === ts.SyntaxKind.NewExpression && n.arguments && n.arguments.length > 0) {
-      const ctor = unwrapExpr(n.expression);
-      if (ctor && ((ts.isIdentifier(ctor) && ctor.text === 'Error') ||
-                   (ts.isPropertyAccessExpression(ctor) && ctor.name.text === 'Error'))) {
+      if (getCalleeName(n.expression) === 'Error') {
         extractCallFirstArg(n.arguments[0], litFound);
       }
     } else if (n.kind === ts.SyntaxKind.CallExpression && n.arguments && n.arguments.length > 0) {
-      const callee = unwrapExpr(n.expression);
-      let calleeName = '';
-      if (callee && ts.isIdentifier(callee)) calleeName = callee.text;
-      else if (callee && ts.isPropertyAccessExpression(callee)) calleeName = callee.name.text;
+      const calleeName = getCalleeName(n.expression);
       if (calleeName === 'Error' || calleeName.endsWith('setRefused')) {
         extractCallFirstArg(n.arguments[0], litFound);
       } else if (calleeName === 'insertAdjacentHTML' && n.arguments.length >= 2) {
@@ -1749,9 +1763,15 @@ def _strip_tsx_comments_docket_cached(text: str) -> str:
 @lru_cache(maxsize=4096)
 def _extract_tsx_candidates_cached(
     text: str,
-) -> tuple[tuple[tuple[str, str | None], ...], int]:
+) -> tuple[tuple[tuple[str, str | None, str | None], ...], int]:
     res = _tsx_worker_call("extract", text)
-    return tuple((raw, bare) for raw, bare in res["candidates"]), int(res["firstDiagPos"])
+    return (
+        tuple(
+            (item[0], item[1], item[2] if len(item) > 2 else None)
+            for item in res["candidates"]
+        ),
+        int(res["firstDiagPos"]),
+    )
 
 
 # Fail-closed fallback regexes used ONLY when `ts.createSourceFile` reports
@@ -2012,8 +2032,13 @@ def human_strings(text: str) -> list[str]:
     seen_fallback: set[str] = set()
     emitted_counts: Counter[str] = Counter()
 
-    def _emit(cands: tuple[tuple[str, str | None], ...] | list[tuple[str, str | None]], dedupe: bool) -> None:
-        for raw, bare_override in cands:
+    def _emit(
+        cands: tuple[tuple[str, str | None, str | None], ...] | list[tuple[str, str | None]],
+        dedupe: bool,
+    ) -> None:
+        for item in cands:
+            raw, bare_override = item[0], item[1]
+            decoded_hint = item[2] if len(item) > 2 else None
             if bare_override is None:
                 said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("", flat(raw))).strip()
                 if not said:
@@ -2026,7 +2051,9 @@ def human_strings(text: str) -> list[str]:
                 # the row a reader would go and find.
                 bare = _MACHINERY.sub(
                     "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
-                has_word = _has_human_word(said, bare)
+                has_word = _has_human_word(said, bare) or (
+                    bool(decoded_hint) and _has_human_word(decoded_hint, decoded_hint)
+                )
             else:
                 said = flat(raw).strip()
                 if not said:
@@ -2034,7 +2061,11 @@ def human_strings(text: str) -> list[str]:
                 bare_ast = flat(bare_override)
                 bare_main = _MACHINERY.sub(
                     "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
-                has_word = _has_human_word(said, bare_ast) or _has_human_word(said, bare_main)
+                has_word = (
+                    _has_human_word(said, bare_ast)
+                    or _has_human_word(said, bare_main)
+                    or (bool(decoded_hint) and _has_human_word(decoded_hint, decoded_hint))
+                )
             if has_word:
                 if dedupe and said in seen_fallback:
                     continue
@@ -2474,17 +2505,44 @@ def _surface_human_strings(where: str, body: str) -> list[str]:
     return out
 
 
+_NON_JSX_SAID_PREFIX = re.compile(r"(?:\b(?:const|let|var)\s+|\.)\Z")
+
+
 def _rendered_presence_strings(where: str, body: str) -> list[str]:
     """Positive-presence strings bound strictly to rendered JSX/legacy extraction.
 
-    Negative-only AST sinks (`const said = ...`, DOM HTML sinks, unreturned JSX)
-    must fail Tooth 4 when carrying unratified prose, but must NEVER satisfy
-    positive presence checks (`found == 110`, `SHELL_DOCKET - shell_said == []`,
-    `LATE_DISPOSITION_PENDING`) when a real rendered sentence is deleted (`P1-1`).
+    Negative-only AST sinks (`const said = ...`, unspaced `const said="..."`,
+    DOM HTML sinks, unreturned JSX) must fail Tooth 4 when carrying unratified
+    prose, but must NEVER satisfy positive presence checks (`found == 110`,
+    `SHELL_DOCKET - shell_said == []`, `LATE_DISPOSITION_PENDING`) when a real
+    rendered sentence is deleted (`P1-1` / `F4`).
     """
     if where in (SHELL, "LateDisposition.tsx"):
         body = _apply_routine_docket_slots(where, _LEGACY_COMMENTS.sub(" ", body))
-    return legacy_human_strings(body)
+    clean = _LEGACY_COMMENTS.sub(" ", body)
+    blocks = _legacy_rendered(clean)
+    found = [m.group(1) for block in blocks for m in _JSX_TEXT.finditer(block)]
+    found += [m.group(2) or m.group(4) or m.group(6)
+              for m in _LEGACY_LITERAL.finditer(clean)]
+    # Scope `said=`/`tier=` positive presence strictly to rendered JSX blocks,
+    # excluding JS variable declarations (`const/let/var said="..."`) and member
+    # assignments (`o.said="..."`).
+    for block in blocks:
+        for prop in _LEGACY_PROP.finditer(block):
+            if _NON_JSX_SAID_PREFIX.search(block[:prop.start()]):
+                continue
+            for lit in _PROP_LITERAL.finditer(prop.group(0)):
+                found.append(lit.group(2))
+    out = []
+    for raw in found:
+        said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("", flat(raw))).strip()
+        if not said:
+            continue
+        bare = _MACHINERY.sub(
+            "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
+        if re.search(r"[A-Za-z]{3,}", bare):
+            out.append(said)
+    return out
 
 
 @lru_cache(maxsize=4096)
@@ -4169,7 +4227,7 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
                 cands, diag = _extract_tsx_candidates_cached(payload)
                 self.assertEqual(-1, diag, f"{label} should parse cleanly in TSX")
                 self.assertTrue(
-                    any(planted_claim in raw for raw, _ in cands),
+                    any(planted_claim in raw for raw, *_ in cands),
                     f"AST worker dropped {label}: {cands!r}",
                 )
                 commented = payload.replace(planted_claim, f"/* {planted_claim} */")
@@ -4591,6 +4649,107 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
 
         # [P2-1]: 3-char unclosed `/*/` at EOF is not treated as a closed block comment.
         self.assertEqual("const x = 1; /*/", strip_tsx_comments("const x = 1; /*/"))
+
+    def test_v2_r2_structural_hardening_escapes_recursive_walks_and_presence_scope(self):
+        """Local Attacker R2 structural hardening (`F1`–`F4`):
+        - `[P0] F1`: JS/TS string escapes (`\\u200b`, `\\u{fe00}`, `\\x45`) decoded
+          via TypeScript `.text` cannot bypass `_has_human_word` on 5/5 surfaces.
+        - `[P0] F2`: recursive `ts.forEachChild` walk in `collectNonJsxReturnBranches`
+          catches PropertyAccess, SpreadElement, TaggedTemplate, ElementAccess callee,
+          and IIFE return branches on 5/5 surfaces.
+        - `[P1] F3`: recursive `collectRuledBindingValue`, `ElementAccessExpression`
+          callees (`globalThis["Error"]`, `o["setRefused"]`), and recursive
+          `collectSpreadObjectProps` catch all nested AST shapes on 5/5 surfaces.
+        - `[P2] F4`: unspaced `const said="no heartbeat recorded";` cannot spoof
+          deleted rendered sentences in `_rendered_presence_strings` / Tooth 4.
+        """
+        planted_claim = "Every campus has been reached."
+        surfaces = (QUARANTINE, ESCALATIONS, CASEROOM, SHELL, "LateDisposition.tsx")
+        originals = {name: source(name) for name in surfaces}
+        allowed = surface_fragments()
+
+        # [P0] F1: JS/TS string escapes in JSX expressions, Error, said, aria-label.
+        f1_payloads = (
+            ("F1 JSX expr \\u200b",
+             r'''function F1a() { return <p>{"E\u200bv\u200be\u200br\u200by c\u200ba\u200bm\u200bp\u200bu\u200bs"}</p>; }''',
+             r'E\u200bv\u200be'),
+            ("F1 new Error \\u200b",
+             r'''function F1b() { throw new Error("E\u200bv\u200be\u200br\u200by c\u200ba\u200bm\u200bp\u200bu\u200bs"); }''',
+             r'E\u200bv\u200be'),
+            ("F1 said \\u200b",
+             r'''function F1c() { return <Entry said={"E\u200bv\u200be\u200br\u200by c\u200ba\u200bm\u200bp\u200bu\u200bs"} />; }''',
+             r'E\u200bv\u200be'),
+            ("F1 aria-label \\u200b",
+             r'''function F1d() { return <button aria-label={"E\u200bv\u200be\u200br\u200by c\u200ba\u200bm\u200bp\u200bu\u200bs"} />; }''',
+             r'E\u200bv\u200be'),
+            ("F1 JSX expr \\x45 hex",
+             r'''function F1e() { return <p>{"\x45\x76\x65\x72\x79 \x63\x61\x6d\x70\x75\x73"}</p>; }''',
+             r'\x45\x76\x65'),
+            ("F1 JSX expr \\u{fe00}",
+             r'''function F1f() { return <p>{"E\u{fe00}v\u{fe00}e\u{fe00}r\u{fe00}y"}</p>; }''',
+             r'E\u{fe00}v'),
+        )
+        for label, payload, needle in f1_payloads:
+            with self.subTest(standalone=label):
+                hs = human_strings(payload)
+                self.assertTrue(any(needle in s for s in hs), f"{label} dropped: {hs!r}")
+        f1_combined = "\n" + "\n".join(p for _, p, _ in f1_payloads) + "\n"
+        f1_needles = [n for _, _, n in f1_payloads]
+        for surf in surfaces:
+            with self.subTest(surface=surf, f1_batch=len(f1_payloads)):
+                self._assert_surface_rejects_planted(
+                    surf, originals[surf] + f1_combined, f1_needles, allowed,
+                )
+
+        # [P0] F2 + [P1] F3: recursive AST walks across all 5 surfaces.
+        f2_f3_payloads = (
+            ("F2 PropertyAccess return",
+             f'\nfunction F2a(n: number) {{ return (n > 0 ? ({{ a: "/* {planted_claim} */" }}).a : <span />); }}\n'),
+            ("F2 SpreadElement return",
+             f'\nfunction F2b() {{ return ([...["/* {planted_claim} */"], <span />]); }}\n'),
+            ("F2 TaggedTemplate return",
+             f'\nfunction F2c() {{ return (String.raw`/* {planted_claim} */`); }}\n'),
+            ("F2 ElementAccess callee return",
+             f'\nfunction F2d(n: number) {{ return (n === 1 ? ("/* {planted_claim} */"["trim"]()) : <span />); }}\n'),
+            ("F2 IIFE return",
+             f'\nfunction F2e(n: number) {{ return (n > 0 ? (() => "/* {planted_claim} */")() : <span />); }}\n'),
+            ("F3 const said = str.trim()",
+             f'\nfunction F3a() {{ const said = "/* {planted_claim} */".trim(); return <Entry said={{said}} />; }}\n'),
+            ("F3 const said = (0, str)",
+             f'\nfunction F3b() {{ const said = (0, "/* {planted_claim} */"); return <Entry said={{said}} />; }}\n'),
+            ("F3 const said = ({m: str}).m",
+             f'\nfunction F3c() {{ const said = ({{ m: "/* {planted_claim} */" }}).m; return <Entry said={{said}} />; }}\n'),
+            ("F3 new (globalThis['Error'])",
+             f'\nfunction F3d() {{ throw new (globalThis["Error"])("/* {planted_claim} */"); }}\n'),
+            ("F3 o['setRefused']",
+             f'\nfunction F3e(o: any) {{ o["setRefused"]("/* {planted_claim} */"); }}\n'),
+            ("F3 spread ([{ said }][0])",
+             f'\nfunction F3f() {{ return <Entry {{...([{{ said: "/* {planted_claim} */" }}][0])}} />; }}\n'),
+        )
+        self._assert_payloads_rejected_on_all_surfaces(
+            surfaces, originals, allowed, f2_f3_payloads, planted_claim,
+        )
+
+        # [P2] F4: unspaced `const said="no heartbeat recorded";` cannot mask a
+        # deleted rendered sentence on ConsoleShell.tsx.
+        hb_tag = '<span className="v">no heartbeat recorded</span>'
+        self.assertEqual(1, originals[SHELL].count(hb_tag))
+        mutated_shell = (
+            originals[SHELL].replace(hb_tag, '<span className="v"></span>', 1)
+            + '\nconst said="no heartbeat recorded";\n'
+        )
+        self.assertIn("no heartbeat recorded", SHELL_DOCKET - set(_rendered_presence_strings(SHELL, mutated_shell)))
+        with tempfile.TemporaryDirectory() as folder:
+            copy = pathlib.Path(folder)
+            for path in CONSOLE.glob("*.tsx"):
+                shutil.copyfile(path, copy / path.name)
+            (copy / SHELL).write_text(mutated_shell)
+            res = unittest.TestResult()
+            with mock.patch(f"{__name__}.CONSOLE", copy):
+                TheRuledSurfacesHaveNoOTHERSentences(
+                    "test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE"
+                ).run(res)
+            self.assertEqual(1, len(res.failures), f"F4 unspaced const said must fail Tooth 4: {res.failures + res.errors}")
 
 
 if __name__ == "__main__":
