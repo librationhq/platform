@@ -210,13 +210,106 @@ ACTIVE = "drained_at IS NULL"
 #     floor is 6 words because below that a stopword ratio is noise,
 #     not signal. Closing that gap needs the content-key store (leg 1)
 #     or the model (§5.1), and it is docketed, not pretended away.
-_COMMON_EN = {
-    "the", "a", "an", "is", "in", "on", "and", "to", "of", "it",
-    "there", "not", "at", "my", "we", "for", "with", "this", "that",
-    "has", "was", "are", "be", "from", "by", "about", "out", "up",
-    "if", "can", "will", "please", "help", "i", "he", "she", "they",
-    "you", "were", "been", "near", "under", "over", "into",
-}
+# Issue #2470: 1-2 letter cross-language homographs (`a`, `he`, `on`, `in`,
+# `an`, `to`, `my`, `is`, `i`, etc.) are excluded from `_COMMON_EN` because
+# they are high-frequency function words in unaccented Spanish, French,
+# Italian, Portuguese, German, and Polish and previously dropped real LEP
+# reports to `normal`. Every entry here is 3+ characters (including standard
+# English contractions normalized via `_TYPOGRAPHIC`).
+_COMMON_EN = frozenset({
+    "the", "and", "there", "not", "for", "with", "this", "that",
+    "has", "was", "are", "from", "about", "out", "can", "will",
+    "please", "help", "she", "they", "you", "were", "been",
+    "near", "under", "over", "into",
+    "have", "had", "does", "did", "but", "all", "any", "some",
+    "our", "your", "their", "his", "her", "its", "him", "them",
+    "who", "what", "when", "where", "which", "why", "how",
+    "because", "could", "would", "should", "just", "now", "here",
+    "very", "after", "before", "between", "through", "around",
+    "down", "off", "only", "other", "being", "cannot",
+    "something", "someone", "somebody", "somewhere", "everyone",
+    "everything", "nothing", "anyone", "anything", "anywhere", "nobody",
+    "behind", "outside", "inside", "along", "across", "above", "below",
+    "toward", "towards", "without", "within", "against", "during",
+    "until", "since", "while", "although", "though", "whether",
+    "again", "same", "then", "than", "these", "those", "such", "much",
+    "more", "most", "many", "few", "both", "each", "every", "another",
+    "either", "neither", "own", "too", "really", "always", "never",
+    "already", "almost", "enough", "even", "ever", "often", "away",
+    "back", "else",
+    "can't", "don't", "won't", "isn't", "aren't", "wasn't", "weren't",
+    "doesn't", "didn't", "haven't", "hasn't", "couldn't", "wouldn't",
+    "shouldn't", "i'm", "we're", "they're", "you're", "it's", "that's",
+    "there's", "he's", "she's", "wont", "isnt", "doesnt", "didnt",
+})
+
+# High-frequency unaccented function words for Spanish, French, Italian,
+# Portuguese, German, and Polish (issue #2470), chosen to be disjoint from
+# `_COMMON_EN` and common English words/campus place-name particles.
+_COMMON_NON_EN = frozenset({
+    # Spanish (unaccented)
+    "que", "para", "por", "pero", "esta", "este", "esto", "estos", "estas",
+    "muy", "una", "unos", "unas", "donde", "cuando", "porque", "quien",
+    "quienes", "nadie", "nada", "algo", "todo", "todos", "toda", "todas",
+    "puedo", "puede", "pueden", "podemos", "tiene", "tienen", "tengo",
+    "estoy", "estan", "estamos", "viene", "vienen", "venir", "hacer",
+    "aqui", "alli", "ahora", "hoy", "ayer", "desde", "hasta", "entre",
+    "sobre", "tambien", "ayuda",
+    # French (unaccented)
+    "dans", "pour", "avec", "pas", "mais", "qui", "quoi", "dont", "sont",
+    "nous", "vous", "elles", "tous", "toute", "toutes", "rien", "personne",
+    "peux", "peut", "pouvons", "pouvez", "peuvent", "besoin", "faire",
+    "etre", "avoir", "chez", "sous", "vers", "depuis", "alors", "aussi",
+    "ici", "tres", "trop", "aucun", "aucune", "notre", "votre", "leur",
+    "leurs", "cette", "c'est", "n'est", "j'ai", "qu'il", "s'il",
+    # Italian (unaccented)
+    "che", "gli", "degli", "delle", "della", "dello", "nella", "nello",
+    "nelle", "negli", "sulla", "dalla", "alla", "allo", "alle", "agli",
+    "quando", "perche", "nessuno", "niente", "nulla", "tutto", "tutti",
+    "posso", "puo", "possiamo", "possono", "sono", "siamo", "siete",
+    "abbiamo", "hanno", "stato", "stata", "questo", "questa", "questi",
+    "queste", "quello", "quella", "anche", "ancora", "molto", "poco",
+    "oggi", "bene", "senza", "sopra", "sotto", "dopo", "mio", "miei",
+    "tuo", "tua", "nostro", "nostra", "vostro", "loro",
+    # Portuguese (unaccented)
+    "nao", "umas", "pelo", "pela", "pelos", "pelas", "onde", "ninguem",
+    "tudo", "tenho", "temos", "estou", "estao", "fazer", "agora", "hoje",
+    "ontem", "muito", "menos", "tambem", "meu", "minha", "meus", "minhas",
+    "seu", "sua", "seus", "suas", "nosso", "nossa", "isso", "isto",
+    "esse", "essa", "consigo", "consegue", "preciso", "precisa", "ajuda",
+    # German (unaccented)
+    "der", "das", "und", "ist", "sind", "nicht", "ein", "eine", "einem",
+    "einen", "einer", "eines", "dem", "mit", "auf", "bei", "vom", "zum",
+    "zur", "fuer", "unter", "nach", "seit", "ohne", "durch", "gegen",
+    "aber", "oder", "weil", "dass", "wenn", "wann", "wie", "wer", "ich",
+    "wir", "ihr", "sie", "uns", "euch", "mein", "meine", "dein", "sein",
+    "seine", "unser", "unsere", "kann", "kannst", "konnen", "muss",
+    "mussen", "darf", "soll", "wird", "werden", "habe", "haben", "hatte",
+    "gibt", "geben", "hier", "dort", "jetzt", "heute", "gestern", "immer",
+    "noch", "schon", "sehr", "mehr", "keine", "kein", "keinen", "alles",
+    "nichts", "niemand", "etwas", "bitte", "hilfe",
+    # Polish (unaccented)
+    "jest", "nie", "czy", "dla", "bez", "nad", "przed", "przez", "przy",
+    "oraz", "albo", "lub", "kto", "kogo", "czego", "gdzie", "kiedy",
+    "dlaczego", "ktory", "ktora", "ktore", "tego", "tej", "tym", "tych",
+    "taki", "taka", "takie", "moj", "moja", "moje", "moim", "nasz",
+    "nasza", "nasze", "wasz", "mnie", "jemu", "niego", "moge", "moze",
+    "mozemy", "moga", "masz", "mamy", "macie", "maja", "byl", "byla",
+    "bylo", "byli", "bedzie", "bede", "tutaj", "teraz", "dzis", "dzisiaj",
+    "wczoraj", "bardzo", "juz", "jeszcze", "tylko", "zawsze", "nigdy",
+    "nikt", "wszystko", "prosze", "pomoc",
+})
+
+# Explicit Latin-letter range (0x0041..0x024F, excluding U+00D7/U+00F7 math
+# symbols) so word tokenization after `_script_evidence` drops punctuation,
+# brackets, underscores, emoji, and pure-digit padding without reading
+# CPython's `\w` Unicode table. Alphanumeric runs stay intact so hex tags or
+# room identifiers like `304B` never fragment into spurious letter tokens.
+_LEP_LETTER_CLASS = "A-Za-z\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f"
+_LEP_WORD_RE = re.compile(
+    rf"[{_LEP_LETTER_CLASS}0-9]+(?:'[{_LEP_LETTER_CLASS}0-9]+)*"
+)
+_LEP_HAS_LETTER_RE = re.compile(rf"[{_LEP_LETTER_CLASS}]")
 
 
 # Door F7: an iOS smart apostrophe, an em dash or an emoji is NOT
@@ -472,18 +565,27 @@ def _script_evidence(text: str) -> bool:
 def _looks_lep_or_low_confidence(text: str) -> bool:
     if _script_evidence(text):
         return True  # non-Latin-1 script or genuinely accented text
-    words = [w.strip(".,;:!?¿¡\"'").lower() for w in text.split()]
+    normalized = text.translate(_TYPOGRAPHIC).lower()
+    words = [
+        w for w in _LEP_WORD_RE.findall(normalized)
+        if _LEP_HAS_LETTER_RE.search(w)
+    ]
     if not words:
+        return False
+    en_hits = sum(1 for w in words if w in _COMMON_EN)
+    non_en_hits = sum(1 for w in words if w in _COMMON_NON_EN)
+    if non_en_hits >= 2 and non_en_hits > en_hits:
         return True
-    # A short sentence carries too few function words to judge: "An
-    # ordinary report about a door" is plain English with one hit. Below
-    # the floor, only script evidence decides — guessing from ratio here
-    # would mis-order the queue on sentence length, which is not a
-    # language signal at all.
+    # A short sentence carries too few function words to judge by English
+    # stopword ratio alone: below the floor, only script evidence or clear
+    # positive non-English function-word evidence decides — guessing from
+    # ratio here would mis-order the queue on sentence length, which is not
+    # a language signal at all.
     if len(words) < 6:
         return False
-    hits = sum(1 for w in words if w in _COMMON_EN)
-    return (hits / len(words)) < 0.15
+    if non_en_hits >= 1 and non_en_hits >= en_hits:
+        return True
+    return (en_hits / len(words)) < 0.10
 
 
 def priority_of(content_text: str, *,
