@@ -266,6 +266,7 @@ import subprocess
 import tempfile
 import time
 from collections import namedtuple
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from functools import partial
 
@@ -288,7 +289,8 @@ from packages.spine.notify.correction import (BACK_TO_TRIAGE, DISPATCHED,
                                               correction_holds)
 from packages.spine.notify.restore_reach import open_restore_reach_tasks
 from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS, NotFictional,
-                                        Unsendable, _enclosure,
+                                        Unsendable, _any_fictional_only,
+                                        _enclosure, _require_fictional,
                                         check_sendable, mark_ambiguous,
                                         reconcile_ambiguous,
                                         record_unsendable, release_deferred,
@@ -768,7 +770,7 @@ def _expire(conn, *, tenant_id: str) -> dict:
 
 
 # ── organ 3: dispatch ────────────────────────────────────────────────────
-def _arm_approved(conn, *, tenant_id: str) -> int:
+def _arm_approved(conn, *, tenant_id: str, fictional_only: bool = False) -> int:
     """Put every ORDINARY approved-and-unarmed notice on §5.7's rail — never
     a confession. Returns how many were armed.
 
@@ -842,7 +844,8 @@ def _arm_approved(conn, *, tenant_id: str) -> int:
     — the suite arms notices on `triaged` fixture cards (door 4471 W1's
     ceiling); take the model's set when the fixtures route their cards.
     """
-    with conn.cursor() as cur:
+    tx = conn.transaction() if fictional_only else nullcontext()
+    with tx, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
@@ -862,7 +865,12 @@ def _arm_approved(conn, *, tenant_id: str) -> int:
             "                    AND o.payload_ref->>'notice_id' = "
             "                        n.notice_id::text)",
             (tenant_id, tenant_id, sorted(OFF_SPAN)))
-        return cur.rowcount
+        armed = cur.rowcount
+        if fictional_only:
+            # #2299: lock `outbox -> tenants FOR SHARE` inside the arming tx
+            # so a concurrent synthetic -> live cutover rolls back the INSERT.
+            _require_fictional(cur, tenant_id=tenant_id, lock=True)
+        return armed
 
 
 def _pending_items(conn, *, tenant_id: str) -> list[str]:
@@ -909,19 +917,58 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     caller that passes none gets `wall_clock()` once, here.
     """
     send_clock = send_clock or wall_clock()
+    adapters = {"sms": adapter, "email": email_adapter}
+    fictional_only = _any_fictional_only(adapters)
+    armed = 0
+    dispatched, refused = [], []
+    over_budget = 0
+    unsendable: dict[str, str] = {}
+    epoch_refused: set[str] = set()
+    resumed: dict = {}
+    swept: int | str = 0
+    reconciled: dict = {}
+    released: list = []
+
+    def _enclosure_stop() -> dict:
+        committed = (
+            armed or dispatched or refused or over_budget or resumed
+            or swept or (isinstance(reconciled, dict)
+                         and any(reconciled.values()))
+            or released or unsendable or epoch_refused
+        )
+        if not committed:
+            return {"enclosure": "not_fictional"}
+        partial_report = {
+            "enclosure": "not_fictional",
+            "armed": armed, "dispatched": dispatched, "refused": refused,
+            "released": released,
+            **({"over_budget": over_budget} if over_budget else {}),
+            **({"resumed": resumed} if resumed else {}),
+            **({"swept": swept} if swept else {}),
+            **({"reconcile": reconciled}
+               if isinstance(reconciled, dict) and any(reconciled.values())
+               else {}),
+        }
+        if unsendable:
+            raise _Partial(partial_report, (
+                f"the wire refused {len(unsendable)} notice(s) whose words "
+                "cannot be sent, recorded on each one's rows; every other "
+                "notice was driven: " + "; ".join(
+                    f"notice {nid!r} ({kind})"
+                    for nid, kind in sorted(unsendable.items()))))
+        return partial_report
+
     # **THE ENCLOSURE FIRST (#502 slice 2).** A wire that may carry only
     # fictional data, on a campus that is not synthetic: nothing is armed,
     # claimed, minted or moved, and the beat says why, in page delivery's
     # word. The send doors refuse the same way on their own
     # (`send._enclosure`); this answers for the whole organ at once.
     try:
-        _enclosure(conn, tenant_id=tenant_id,
-                   adapters={"sms": adapter, "email": email_adapter})
+        _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
+        armed = _arm_approved(conn, tenant_id=tenant_id,
+                              fictional_only=fictional_only)
     except NotFictional:
-        return {"enclosure": "not_fictional"}
-    armed = _arm_approved(conn, tenant_id=tenant_id)
-    dispatched, refused = [], []
-    over_budget = 0
+        return _enclosure_stop()
     for outbox_id in _pending_items(conn, tenant_id=tenant_id):
         # THE BUDGET (#502): an item not begun once the beat's budget is
         # spent stays `pending`, and the next beat's fence re-validates it.
@@ -933,6 +980,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                            claimant=claimant, adapter=adapter,
                            email_adapter=email_adapter,
                            send_clock=send_clock, budget=budget)
+        except NotFictional:
+            return _enclosure_stop()
         except EpochStale as exc:
             # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
             # lost claim. It is a refusal to send, never an ending: the
@@ -953,8 +1002,6 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # otherwise make every swept notice look busy for a minute — THEN the
     # rows stranded `sending` past it are called unknown. Each in its own
     # catch: neither may stop the reconcile or the release below.
-    unsendable: dict[str, str] = {}
-    epoch_refused: set[str] = set()
     try:
         resumed = _resume_stranded(conn, tenant_id=tenant_id,
                                    adapter=adapter,
@@ -963,12 +1010,17 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                                    unsendable=unsendable,
                                    epoch_refused=epoch_refused,
                                    budget=budget)
+    except NotFictional:
+        return _enclosure_stop()
     except Exception as exc:  # noqa: BLE001 — the resume, never the release
         resumed = {"error": f"{type(exc).__name__}: {exc}"}
     try:
         swept = mark_ambiguous(conn, tenant_id=tenant_id,
                                older_than_seconds=SEND_UNKNOWN_SECONDS,
-                               send_clock=send_clock)
+                               send_clock=send_clock,
+                               fictional_only=fictional_only)
+    except NotFictional:
+        return _enclosure_stop()
     except Exception as exc:  # noqa: BLE001 — the sweep, never the release
         swept = f"{type(exc).__name__}: {exc}"
     # THE AMBIGUOUS ROWS (AC-10; §5.6/B-14), BEFORE THE RELEASE, so a row
@@ -980,6 +1032,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
                                          adapter=adapter,
                                          email_adapter=email_adapter,
                                          now=send_clock)
+    except NotFictional:
+        return _enclosure_stop()
     except Exception as exc:  # noqa: BLE001 — the reconcile, never the release
         reconciled = {"error": f"{type(exc).__name__}: {exc}"}
     # THE HELD ROWS. `release_deferred` re-verifies the epoch per notice
@@ -989,9 +1043,12 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # In this worker it is also the only door to a CASCADING notice's
     # email leg: `run_send` mints it held behind SMS, and this drives it
     # once due.
-    released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
-                                email_adapter=email_adapter,
-                                send_clock=send_clock, budget=budget)
+    try:
+        released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
+                                    email_adapter=email_adapter,
+                                    send_clock=send_clock, budget=budget)
+    except NotFictional:
+        return _enclosure_stop()
     # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.
@@ -1075,6 +1132,8 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
             "ORDER BY n.notice_id",
             (tenant_id, send_clock, SEND_UNKNOWN_SECONDS))
         stranded = [str(n) for (n,) in cur.fetchall()]
+    fictional_only = _any_fictional_only(
+        {"sms": adapter, "email": email_adapter})
     out = {"resumed": 0, "refused": 0}
     for notice_id in stranded:
         # #873: THE RELEASE'S ORDER — the epoch first, then the words. An
@@ -1096,7 +1155,8 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
             continue
         except Unsendable as refused:
             record_unsendable(conn, tenant_id=tenant_id,
-                              notice_id=notice_id, refused=refused)
+                              notice_id=notice_id, refused=refused,
+                              fictional_only=fictional_only)
             if unsendable is not None:
                 unsendable.setdefault(notice_id, refused.kind)
             out["refused"] += 1
