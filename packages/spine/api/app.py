@@ -19,6 +19,7 @@ import logging
 import os
 import pathlib
 import re
+import stat
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -32,12 +33,22 @@ import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+)
+from fastapi.routing import iter_route_contexts
 from fastapi.staticfiles import StaticFiles
 from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
                       field_validator, model_serializer, model_validator)
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import URL
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.routing import Match, get_route_path
 
 from packages.spine import access, appeal, ride_back
 from packages.spine import consent_commands
@@ -145,16 +156,127 @@ def _app_root_path(request: Request) -> str:
 
 
 def _mounted_console_index(target: FastAPI) -> Path | None:
-    for route in reversed(target.routes):
+    for route in target.routes:
         index = getattr(getattr(route, "endpoint", None), "_console_index", None)
         if index is not None:
             return index
     return None
 
 
+def _mounted_console_assets(target: FastAPI) -> StaticFiles | None:
+    for route in target.routes:
+        if (getattr(route, "name", None) == "console-assets"
+                and isinstance(getattr(route, "app", None), StaticFiles)):
+            return route.app
+    return None
+
+
+def _earlier_partial_allow(request: Request, current_endpoint: object) -> list[str]:
+    """Return allowed HTTP methods for routes registered before `console_spa`
+    whose path matches `request` with `Match.PARTIAL` (issue #2458).
+
+    Starlette's router prefers a later `Match.FULL` (`GET /{spa_path:path}`)
+    over an earlier `Match.PARTIAL` (any POST/PUT/DELETE/PATCH-only route).
+    Inspecting routes ahead of `console_spa` preserves the exact 405 + `Allow`
+    behavior those routes produce when no console build is mounted, while
+    keeping route-ordering invariants intact if `console_spa` is moved first.
+    """
+    probe_scope = {
+        "type": request.scope["type"],
+        "method": request.scope["method"],
+        "path": request.scope["path"],
+        "root_path": request.scope.get("root_path", ""),
+        "headers": request.scope.get("headers", []),
+    }
+    routes = getattr(getattr(request.app, "router", None), "routes", ())
+    allowed: list[str] = []
+    seen: set[str] = set()
+    for route in routes:
+        if getattr(route, "endpoint", None) is current_endpoint:
+            break
+        for ctx in iter_route_contexts([route]):
+            if ctx.endpoint is current_endpoint:
+                return allowed
+            match, _child = ctx.matches(probe_scope)
+            if match == Match.PARTIAL:
+                for method in sorted(ctx.methods or ()):
+                    if method not in seen:
+                        seen.add(method)
+                        allowed.append(method)
+    return allowed
+
+
+def _earlier_trailing_slash_redirect(
+    request: Request, current_endpoint: object,
+) -> RedirectResponse | None:
+    """Mirror Starlette's `redirect_slashes` (both strip-slash and add-slash,
+    for GET and non-GET requests) for routes registered before `console_spa`,
+    so trailing-slash mismatches 307-redirect with `_PAGE_HEADERS` instead of
+    being swallowed as 200 SPA HTML or downgraded to 404 (#2458)."""
+    router = getattr(request.app, "router", None)
+    if not getattr(router, "redirect_slashes", False):
+        return None
+    route_path = get_route_path(request.scope)
+    if route_path == "/":
+        return None
+    if route_path.endswith("/"):
+        alt_path = request.scope["path"].rstrip("/")
+        if not alt_path:
+            return None
+    else:
+        alt_path = request.scope["path"] + "/"
+    probe_scope = {
+        "type": request.scope["type"],
+        "method": request.scope["method"],
+        "path": alt_path,
+        "root_path": request.scope.get("root_path", ""),
+        "headers": request.scope.get("headers", []),
+    }
+    for route in getattr(router, "routes", ()):
+        if getattr(route, "endpoint", None) is current_endpoint:
+            break
+        if (getattr(route, "name", None) == "console-assets"
+                and isinstance(getattr(route, "app", None), StaticFiles)):
+            continue
+        for ctx in iter_route_contexts([route]):
+            if ctx.endpoint is current_endpoint:
+                return None
+            match, _child = ctx.matches(probe_scope)
+            if match != Match.NONE:
+                redirect_scope = dict(request.scope)
+                redirect_scope["path"] = alt_path
+                return RedirectResponse(
+                    url=str(URL(scope=redirect_scope)),
+                    status_code=HTTPStatus.TEMPORARY_REDIRECT,
+                    headers=dict(_PAGE_HEADERS),
+                )
+    return None
+
+
+async def _is_missing_console_asset_405(request: Request, exc: StarletteHTTPException) -> bool:
+    """True when a `StaticFiles` 405 on the mounted `/assets` route targets a
+    missing file or directory rather than an existing regular asset (#2458)."""
+    endpoint = request.scope.get("endpoint")
+    if (exc.status_code != HTTPStatus.METHOD_NOT_ALLOWED
+            or exc.detail != HTTPStatus.METHOD_NOT_ALLOWED.phrase
+            or not isinstance(endpoint, StaticFiles)
+            or endpoint is not _mounted_console_assets(request.app)):
+        return False
+    try:
+        full_path, stat_result = await run_in_threadpool(
+            endpoint.lookup_path, endpoint.get_path(request.scope),
+        )
+    except (OSError, ValueError):
+        return True
+    return not (full_path and stat_result and stat.S_ISREG(stat_result.st_mode))
+
+
 def _wants_member_error_page(request: Request, default_media: str) -> bool:
+    assets = _mounted_console_assets(request.app)
+    if assets is not None and request.scope.get("endpoint") is assets:
+        return False
     path = request.scope["path"]
-    root = _app_root_path(request)
+    root = request.scope.get("root_path", "").rstrip("/") or _app_root_path(request)
     if root and (path == root or path.startswith(f"{root}/")):
         path = path[len(root):]
     segment = next((piece.casefold() for piece in path.split("/") if piece), "")
@@ -172,17 +294,25 @@ def _report_form_available(request: Request) -> bool:
 
 @app.exception_handler(StarletteHTTPException)
 async def browser_http_error(request: Request, exc: StarletteHTTPException):
-    # Issue #2262: `console_spa` is a GET-only `/{spa_path:path}` catch-all
-    # registered last so real routes match first and the route census keeps
-    # seeing one stock APIRoute. When no earlier route matched and a non-GET
-    # request falls through to `console_spa`, Starlette records Match.PARTIAL
-    # and raises 405 + `Allow: GET` before `console_spa` runs. Turn that
-    # catch-all-only partial match back into a plain 404 (no `Allow` header)
-    # so machine misses stay flat JSON 404 and browser misses stay 404.
+    # Issue #2262 / #2458: `console_spa` is a GET-only `/{spa_path:path}`
+    # catch-all registered last so real routes match first and the route census
+    # keeps seeing one stock APIRoute. When no earlier route matched and a
+    # non-GET request falls through to `console_spa`, Starlette records
+    # Match.PARTIAL and raises 405 + `Allow: GET` before `console_spa` runs.
+    # Turn that catch-all-only partial match back into a plain 404 (no `Allow`
+    # header) — while leaving GET 405s raised by `console_spa` itself for
+    # earlier Match.PARTIAL routes intact — and turn non-GET 405s for missing
+    # `/assets/*` files into flat JSON 404s.
     if (exc.status_code == HTTPStatus.METHOD_NOT_ALLOWED
             and exc.detail == HTTPStatus.METHOD_NOT_ALLOWED.phrase
+            and request.method != "GET"
             and getattr(request.scope.get("endpoint"), "_console_index", None) is not None):
+        redirect = _earlier_trailing_slash_redirect(request, request.scope["endpoint"])
+        if redirect is not None:
+            return redirect
         exc = StarletteHTTPException(status_code=404)
+    elif await _is_missing_console_asset_405(request, exc):
+        return await http_exception_handler(request, StarletteHTTPException(status_code=404))
     headlines = {
         HTTPStatus.NOT_FOUND: "That page does not exist",
         HTTPStatus.METHOD_NOT_ALLOWED: "This page does not support that action",
@@ -2531,7 +2661,7 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
                  name="console-assets")
 
     @target.get("/{spa_path:path}", include_in_schema=False)
-    def console_spa(spa_path: str) -> FileResponse:
+    def console_spa(request: Request, spa_path: str) -> Response:
         """The SPA shell for a client-routed path — `/console`,
         `/emergency-help`, and deep links like `/console/cards/{id}` that
         TanStack Router resolves in the browser. Typed into the address bar
@@ -2542,6 +2672,21 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
         would describe every path in the world as an endpoint, and D-003's
         generated-TS seam reads that document.
         """
+        # Issue #2458: never shadow an earlier route whose path matched with
+        # `Match.PARTIAL` (e.g. `POST /n/{token}/{word}`, `POST /api/*`,
+        # `POST /webhooks/*`), or bypass Starlette's `redirect_slashes` on
+        # trailing-slash URLs of earlier routes (e.g. `/n/{token}/`,
+        # `/n/{token}/{word}/`, `/api/reports/`). Checked before prefix/index
+        # 404s so those endpoints preserve `405`/`307` + `Allow` + `_PAGE_HEADERS`.
+        allowed = _earlier_partial_allow(request, console_spa)
+        if allowed:
+            raise HTTPException(
+                status_code=HTTPStatus.METHOD_NOT_ALLOWED,
+                headers={"Allow": ", ".join(allowed)},
+            )
+        redirect = _earlier_trailing_slash_redirect(request, console_spa)
+        if redirect is not None:
+            return redirect
         # `{spa_path:path}` arrives WITHOUT its leading slash, so the first
         # NON-EMPTY segment is the whole test — and it is `==`-then-prefix
         # rather than `startswith("api/")` so bare `/api` is refused too.
@@ -2550,9 +2695,10 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
         # `//api/...` made the first segment EMPTY and `/API/...` beat a
         # case-sensitive compare — three literals reached the SPA shell with
         # the operator gate never consulted. Empty segments drop; the first
-        # real segment casefolds. The witness drives all six shapes.
+        # real segment casefolds. Bare `/assets` (which does not match
+        # `Mount("/assets")`) and its case/slash variants are refused too.
         segments = [seg for seg in spa_path.split("/") if seg]
-        if segments and segments[0].casefold() in _MACHINE_PREFIXES:
+        if segments and segments[0].casefold() in (*_MACHINE_PREFIXES, "assets"):
             raise HTTPException(status_code=404)
         if not index.is_file():
             # No build shipped. 404 is the honest answer; an empty page or a
