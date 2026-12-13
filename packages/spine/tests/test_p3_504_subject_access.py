@@ -4950,6 +4950,49 @@ class V2Round3FinalCureTests(unittest.TestCase):
                 out = sa.redact_subject_access_bundle(raw, requester=requester)
                 self.assertEqual(out["reports"][0]["content_text"], expected)
 
+    def test_sidekick_r2_p1_reg2b_attached_intl_prefix_after_non_ws_or_space_after_plus(self):
+        requester = sa.RequesterIdentity.from_values(
+            handles=(ALICE_HANDLE,),
+            emails=(ALICE_EMAIL,),
+            phones=("+12015550100",),
+        )
+        m = sa.REDACTION_MARKER
+        cases = (
+            ("foo_01144", "foo011" + "44(201)" + "555-0100"),
+            ("foo_plus44", "foo+" + "44(201)" + "555-0100"),
+            ("foo_paren_plus44", "foo(+" + "44)(201)" + "555-0100"),
+            ("foo_0044", "foo00" + "44(201)" + "555-0100"),
+            ("slash_plus44", "tel/+" + "44(201)" + "555-0100"),
+            ("dash_plus44", "x-+" + "44(201)" + "555-0100"),
+            ("dot_plus44", "x.+" + "44(201)" + "555-0100"),
+            ("space_after_plus44", "Call + " + "44(201)" + "555-0100 now"),
+        )
+        for label, content in cases:
+            with self.subTest(case=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": content,
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                txt = out["reports"][0]["content_text"]
+                self.assertIn(m, txt)
+                self.assertNotIn("0100", txt)
+                self.assertNotIn("44", txt)
+
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = content
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -925,8 +925,13 @@ _PUNCTUATED_UNICODE_DIGIT_TRANS = str.maketrans({
 # Precompiled local-window boundary patterns for `_whole_phone_span` (O(1) per step).
 _PHONE_EXT_RE = re.compile(r";[A-Za-z0-9._=-]+")
 _PHONE_ATTACHED_CC_RE = re.compile(
-    r"(?:^|[\s\"'\[{<:,;=(])"
-    r"((?:\(\s{0,2}\+\s{0,2}[1-9]\d{0,2}\s{0,2}\)|\+[1-9]\d{0,4}|00[1-9]\d{0,2}|011[1-9]\d{0,2}|[1-9]))\Z"
+    r"(?:"
+    r"\(\s{0,2}\+\s{0,2}[1-9]\d{0,2}\s{0,2}\)"
+    r"|\+\s{0,2}[1-9]\d{0,4}"
+    r"|(?<!\d)00[1-9]\d{0,2}"
+    r"|(?<!\d)011[1-9]\d{0,2}"
+    r"|(?:(?<=\A)|(?<=[\s\"'\[{<:,;=(]))[1-9]"
+    r")\Z"
 )
 _PHONE_LEFT_PAREN_GROUP_RE = re.compile(
     r"(\(\s{0,2}(?:\+\s{0,2})?\d{1,5}\s{0,2}\))\Z"
@@ -1634,16 +1639,8 @@ def _whole_phone_span(
     # prefixes before area-code `(` without crossing unrelated digits/labels (`Ref1`,
     # glued own phone) or opening brackets (`[`, `{`, `<`, `"`, `'`) on the right.
     def _expand_attached_cc(pos: int) -> int:
-        win_start = max(min_start, pos - 16)
-        cc_m = _PHONE_ATTACHED_CC_RE.search(folded[win_start:pos])
-        if not cc_m:
-            return pos
-        cand_s = pos - len(cc_m.group(1))
-        if cand_s >= min_start and (
-            cand_s == 0 or folded[cand_s - 1] in " \t\n\r\"'[{<:,;=("
-        ):
-            return cand_s
-        return pos
+        cc_m = _PHONE_ATTACHED_CC_RE.search(folded, max(min_start, pos - 16), pos)
+        return cc_m.start() if cc_m else pos
 
     starts_at_area_paren = (
         s < n
