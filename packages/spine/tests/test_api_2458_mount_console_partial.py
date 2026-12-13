@@ -324,6 +324,83 @@ class MountConsoleMatchPartialRegressionTest(unittest.TestCase):
                 reply = self.client.get(miss_path, headers=HTML, follow_redirects=False)
                 self._assert_flat_json_404(reply, "GET", f"GET {miss_path}")
 
+    def test_all_routes_all_methods_trailing_slash_307_parity_with_unmounted(self):
+        """Every registered route on `api.app` across all 7 HTTP methods
+        (`GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`) must
+        return `307` on a trailing-slash URL when mounted, matching unmounted
+        Starlette `redirect_slashes=True` (and carrying `_PAGE_HEADERS` on
+        `/n/` routes), while genuine trailing-slash misses remain `404`."""
+        all_methods = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+        templates = sorted({
+            ctx.path
+            for ctx in iter_route_contexts(_strip_console_routes(api.app.router.routes))
+            if ctx.path and ctx.path != "/" and not ctx.path.endswith("/")
+            and not (ctx.path == "/ask" or ctx.path.startswith("/ask/"))
+        })
+        # Guard against a vacuous sweep (76 non-/ask routes -> 532 method pairs,
+        # 456 non-GET pairs; `/ask*` strips trailing `/` in `DoorPolicy` without redirecting).
+        self.assertGreaterEqual(len(templates), 76)
+
+        for template in templates:
+            concrete = _materialize_path(template)
+            slash_path = f"{concrete}/"
+            for method in all_methods:
+                with self.subTest(method=method, template=template):
+                    reply = self.client.request(
+                        method, slash_path, headers=HTML, follow_redirects=False,
+                    )
+                    self.assertEqual(
+                        reply.status_code, 307,
+                        f"{method} {slash_path} ({template}): expected 307, got {reply.status_code}",
+                    )
+                    self.assertEqual(
+                        reply.headers.get("location"),
+                        f"{BASE_URL}{concrete}",
+                        f"{method} {slash_path}: wrong Location",
+                    )
+                    if template.startswith("/n/"):
+                        for header_name, expected_val in api._PAGE_HEADERS.items():
+                            self.assertEqual(
+                                reply.headers.get(header_name.lower()),
+                                expected_val,
+                                f"{method} {slash_path}: missing {header_name}",
+                            )
+
+        # `/ask*` trailing-slash requests are rewritten internally by `DoorPolicy`
+        # (never redirected); verify wrong methods still return 405, not 307/404.
+        for method, path in (
+            ("PUT", "/ask/"),
+            ("DELETE", f"/ask/{FICTIONAL_UUID}/"),
+            ("PUT", "/ask/report/"),
+        ):
+            with self.subTest(ask_method=method, ask_path=path):
+                r = self.client.request(method, path, headers=HTML, follow_redirects=False)
+                self.assertEqual(r.status_code, 405, f"{method} {path}")
+
+        # Query string preserved on non-GET trailing-slash 307 redirects.
+        for method, path, expected_loc in (
+            ("POST", "/api/reports/?src=t", f"{BASE_URL}/api/reports?src=t"),
+            ("POST", f"/n/{FICTIONAL_UUID}/yes/?k=v", f"{BASE_URL}/n/{FICTIONAL_UUID}/yes?k=v"),
+            ("PUT", "/api/console/oncall/roster/?v=2", f"{BASE_URL}/api/console/oncall/roster?v=2"),
+            ("HEAD", "/healthz/?probe=1", f"{BASE_URL}/healthz?probe=1"),
+        ):
+            with self.subTest(qs_method=method, qs_path=path):
+                r = self.client.request(method, path, headers=HTML, follow_redirects=False)
+                self.assertEqual(r.status_code, 307)
+                self.assertEqual(r.headers.get("location"), expected_loc)
+
+        # Genuine trailing-slash misses must stay 404 (no 307, no Allow).
+        for method in ("POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"):
+            for miss_path in ("/api/nonexistent/", "/webhooks/nonexistent/"):
+                with self.subTest(miss_method=method, miss_path=miss_path):
+                    r = self.client.request(method, miss_path, headers=HTML, follow_redirects=False)
+                    self._assert_flat_json_404(r, method, f"{method} {miss_path}")
+            for browser_miss in ("/no-such-page/", "/n/"):
+                with self.subTest(browser_miss_method=method, path=browser_miss):
+                    r = self.client.request(method, browser_miss, headers=HTML, follow_redirects=False)
+                    self.assertEqual(r.status_code, 404)
+                    self.assertNotIn("allow", r.headers)
+
 
 class MountConsolePrefixedAndIsolatedPartialTest(unittest.TestCase):
     """Exercise prefixed `root_path`, sub-app mounts, multi-method partials,
@@ -564,6 +641,158 @@ class MountConsolePrefixedAndIsolatedPartialTest(unittest.TestCase):
             r_bare = client.get("/assets", headers=HTML)
             self.assertEqual(r_bare.status_code, 404)
             self.assertNotIn("allow", r_bare.headers)
+
+    def test_non_get_trailing_slash_redirects_under_root_path_and_subapp(self):
+        """Non-GET trailing-slash requests preserve `307` + prefix + query string
+        + `_PAGE_HEADERS` under both `root_path` and mounted sub-apps, while
+        genuine trailing-slash misses stay `404`."""
+        def _assert_non_get_redirects(client: TestClient, label: str) -> None:
+            for method in ("POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"):
+                for path, expected_suffix in (
+                    ("/campus/api/action/?k=v", "/campus/api/action?k=v"),
+                    ("/campus/api/sub/do/", "/campus/api/sub/do"),
+                    (f"/campus/n/{FICTIONAL_UUID}/yes/", f"/campus/n/{FICTIONAL_UUID}/yes"),
+                    (f"/campus/n/{FICTIONAL_UUID}/", f"/campus/n/{FICTIONAL_UUID}"),
+                ):
+                    r = client.request(method, path, headers=HTML, follow_redirects=False)
+                    self.assertEqual(r.status_code, 307, f"{label} {method} {path}")
+                    self.assertEqual(r.headers.get("location"), f"{BASE_URL}{expected_suffix}")
+                    if "/n/" in path:
+                        for header_name, expected_val in api._PAGE_HEADERS.items():
+                            self.assertEqual(r.headers.get(header_name.lower()), expected_val)
+
+                for miss in ("/campus/api/nonexistent/", "/campus/no-such-page/", "/campus/n/"):
+                    r = client.request(method, miss, headers=HTML, follow_redirects=False)
+                    self.assertEqual(r.status_code, 404, f"{label} {method} {miss}")
+                    self.assertNotIn("allow", r.headers, f"{label} {method} {miss}")
+
+        with self.subTest(mode="root_path"):
+            target = self._build_app(with_browser_handlers=True)
+            api.mount_console(target, self.dist)
+            with TestClient(
+                target, base_url=BASE_URL, root_path="/campus", raise_server_exceptions=False,
+            ) as client:
+                _assert_non_get_redirects(client, "root_path")
+
+        with self.subTest(mode="subapp_mount"):
+            parent = FastAPI()
+            child = self._build_app(with_browser_handlers=True)
+            api.mount_console(child, self.dist)
+            parent.mount("/campus", child)
+            with TestClient(parent, base_url=BASE_URL, raise_server_exceptions=False) as client:
+                _assert_non_get_redirects(client, "subapp_mount")
+
+    def test_double_mount_console_follows_first_match_assets_and_index(self):
+        """Calling `mount_console` twice on one app must inspect the FIRST
+        (Starlette-dispatched) `/assets` mount and `console_spa` index."""
+        dist1 = pathlib.Path(self._tmpdir.name) / "dist1"
+        dist2 = pathlib.Path(self._tmpdir.name) / "dist2"
+        (dist1 / "assets").mkdir(parents=True)
+        (dist2 / "assets").mkdir(parents=True)
+        (dist1 / "assets" / "first.js").write_text("// first\n", encoding="utf-8")
+        (dist2 / "assets" / "second.js").write_text("// second\n", encoding="utf-8")
+        (dist2 / "index.html").write_text(SHELL, encoding="utf-8")
+        # Intentionally leave `dist1/index.html` absent so first-match index is missing.
+
+        target = self._build_app(with_browser_handlers=True)
+        api.mount_console(target, dist1)
+        api.mount_console(target, dist2)
+        self.assertEqual(api._mounted_console_index(target), dist1 / "index.html")
+
+        with TestClient(target, base_url=BASE_URL, raise_server_exceptions=False) as client:
+            # Missing asset on POST/GET must return flat JSON 404 (not 405 or HTML).
+            for method, path in (
+                ("POST", "/assets/missing.js"),
+                ("PUT", "/assets/missing.js"),
+                ("GET", "/assets/missing.js"),
+                ("POST", "/assets/second.js"),
+                ("GET", "/assets/second.js"),
+            ):
+                with self.subTest(method=method, path=path):
+                    r = client.request(method, path, headers=HTML)
+                    self.assertEqual(r.status_code, 404, f"{method} {path}: {r.status_code} {r.text!r}")
+                    self.assertNotIn("allow", r.headers)
+                    self.assertTrue(r.headers["content-type"].startswith("application/json"))
+                    self.assertEqual(r.json(), {"detail": "Not Found"})
+
+            # Existing file in first mount serves 200 on GET and 405 on POST.
+            self.assertEqual(client.get("/assets/first.js").status_code, 200)
+            first_post = client.post("/assets/first.js", headers=HTML)
+            self.assertEqual(first_post.status_code, 405)
+            self.assertIn("GET", first_post.headers.get("allow", ""))
+
+            # First `console_spa` lacks `index.html`, so error page must not offer `/` report form.
+            err = client.post("/no-such-page", headers=HTML)
+            self.assertEqual(err.status_code, 404)
+            self.assertNotIn('href="/"', err.text)
+
+    def test_add_slash_redirect_slashes_symmetry_for_routes_and_mounts(self):
+        """Earlier routes ending with `/` (e.g. `@app.get('/dir/')`) and earlier
+        user `Mount`s (e.g. `app.mount('/sub', sub)`) must 307-redirect on
+        bare paths across all HTTP methods, without turning bare `/assets` into
+        a redirect or breaking SPA paths."""
+        def _make_target(*, redirect_slashes: bool = True) -> FastAPI:
+            target = FastAPI(
+                redirect_slashes=redirect_slashes,
+                exception_handlers={
+                    StarletteHTTPException: api.browser_http_error,
+                    Exception: api.browser_server_error,
+                },
+            )
+            sub = FastAPI()
+
+            @sub.get("/")
+            def sub_root():
+                return {"sub": True}
+
+            @target.get("/dir/")
+            def dir_get():
+                return {"dir": True}
+
+            @target.post("/submit/")
+            def submit_post():
+                return {"submitted": True}
+
+            target.mount("/sub", sub)
+            api.mount_console(target, self.dist)
+            return target
+
+        all_methods = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+        for prefix in ("", "/campus"):
+            target = _make_target(redirect_slashes=True)
+            with TestClient(
+                target, base_url=BASE_URL, root_path=prefix, raise_server_exceptions=False,
+            ) as client:
+                for method in all_methods:
+                    for path, expected_suffix in (
+                        (f"{prefix}/dir", f"{prefix}/dir/"),
+                        (f"{prefix}/dir?x=1", f"{prefix}/dir/?x=1"),
+                        (f"{prefix}/submit", f"{prefix}/submit/"),
+                        (f"{prefix}/sub", f"{prefix}/sub/"),
+                    ):
+                        with self.subTest(prefix=prefix, method=method, path=path):
+                            r = client.request(method, path, headers=HTML, follow_redirects=False)
+                            self.assertEqual(r.status_code, 307, f"{method} {path}: {r.status_code}")
+                            self.assertEqual(r.headers.get("location"), f"{BASE_URL}{expected_suffix}")
+
+                # Bare `/assets` must stay flat JSON 404 (never 307 -> `/assets/`).
+                for method in ("GET", "POST", "PUT", "DELETE", "HEAD"):
+                    r = client.request(method, f"{prefix}/assets", headers=HTML, follow_redirects=False)
+                    self.assertEqual(r.status_code, 404, f"{method} {prefix}/assets")
+                    self.assertNotIn("allow", r.headers)
+                    if method != "HEAD":
+                        self.assertEqual(r.json(), {"detail": "Not Found"})
+
+                # Genuine SPA paths stay 200 SPA HTML.
+                for spa_path in (f"{prefix}/", f"{prefix}/console", f"{prefix}/queue", f"{prefix}/n/"):
+                    r = client.get(spa_path, headers=HTML, follow_redirects=False)
+                    self.assertEqual((r.status_code, r.text), (200, SHELL), spa_path)
+
+        # `redirect_slashes=False` must not redirect `/dir` or `/sub`.
+        no_redir = _make_target(redirect_slashes=False)
+        with TestClient(no_redir, base_url=BASE_URL, raise_server_exceptions=False) as client:
+            self.assertEqual(client.get("/dir", headers=HTML, follow_redirects=False).status_code, 200)
+            self.assertEqual(client.post("/dir", headers=JSON, follow_redirects=False).status_code, 404)
 
 
 if __name__ == "__main__":

@@ -156,7 +156,7 @@ def _app_root_path(request: Request) -> str:
 
 
 def _mounted_console_index(target: FastAPI) -> Path | None:
-    for route in reversed(target.routes):
+    for route in target.routes:
         index = getattr(getattr(route, "endpoint", None), "_console_index", None)
         if index is not None:
             return index
@@ -164,7 +164,7 @@ def _mounted_console_index(target: FastAPI) -> Path | None:
 
 
 def _mounted_console_assets(target: FastAPI) -> StaticFiles | None:
-    for route in reversed(target.routes):
+    for route in target.routes:
         if (getattr(route, "name", None) == "console-assets"
                 and isinstance(getattr(route, "app", None), StaticFiles)):
             return route.app
@@ -209,36 +209,42 @@ def _earlier_partial_allow(request: Request, current_endpoint: object) -> list[s
 def _earlier_trailing_slash_redirect(
     request: Request, current_endpoint: object,
 ) -> RedirectResponse | None:
-    """Mirror Starlette's `redirect_slashes` for routes registered before
-    `console_spa` so trailing-slash URLs (e.g. `/n/{token}/`,
-    `/n/{token}/{word}/`, `/api/reports/`) 307-redirect with `_PAGE_HEADERS`
-    instead of being swallowed by the SPA catch-all (#2458)."""
+    """Mirror Starlette's `redirect_slashes` (both strip-slash and add-slash,
+    for GET and non-GET requests) for routes registered before `console_spa`,
+    so trailing-slash mismatches 307-redirect with `_PAGE_HEADERS` instead of
+    being swallowed as 200 SPA HTML or downgraded to 404 (#2458)."""
     router = getattr(request.app, "router", None)
     if not getattr(router, "redirect_slashes", False):
         return None
     route_path = get_route_path(request.scope)
-    if route_path == "/" or not route_path.endswith("/"):
+    if route_path == "/":
         return None
-    stripped_path = request.scope["path"].rstrip("/")
-    if not stripped_path:
-        return None
+    if route_path.endswith("/"):
+        alt_path = request.scope["path"].rstrip("/")
+        if not alt_path:
+            return None
+    else:
+        alt_path = request.scope["path"] + "/"
     probe_scope = {
         "type": request.scope["type"],
         "method": request.scope["method"],
-        "path": stripped_path,
+        "path": alt_path,
         "root_path": request.scope.get("root_path", ""),
         "headers": request.scope.get("headers", []),
     }
     for route in getattr(router, "routes", ()):
         if getattr(route, "endpoint", None) is current_endpoint:
             break
+        if (getattr(route, "name", None) == "console-assets"
+                and isinstance(getattr(route, "app", None), StaticFiles)):
+            continue
         for ctx in iter_route_contexts([route]):
             if ctx.endpoint is current_endpoint:
                 return None
             match, _child = ctx.matches(probe_scope)
             if match != Match.NONE:
                 redirect_scope = dict(request.scope)
-                redirect_scope["path"] = stripped_path
+                redirect_scope["path"] = alt_path
                 return RedirectResponse(
                     url=str(URL(scope=redirect_scope)),
                     status_code=HTTPStatus.TEMPORARY_REDIRECT,
@@ -301,6 +307,9 @@ async def browser_http_error(request: Request, exc: StarletteHTTPException):
             and exc.detail == HTTPStatus.METHOD_NOT_ALLOWED.phrase
             and request.method != "GET"
             and getattr(request.scope.get("endpoint"), "_console_index", None) is not None):
+        redirect = _earlier_trailing_slash_redirect(request, request.scope["endpoint"])
+        if redirect is not None:
+            return redirect
         exc = StarletteHTTPException(status_code=404)
     elif await _is_missing_console_asset_405(request, exc):
         return await http_exception_handler(request, StarletteHTTPException(status_code=404))
