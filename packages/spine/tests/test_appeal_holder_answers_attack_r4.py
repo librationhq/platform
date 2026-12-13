@@ -634,7 +634,7 @@ class AppealPageClockSafety(unittest.TestCase):
                 (pid, "backup", 1, "fake", 2),      # _settle UPDATE
                 (card, DEAN),                       # _settle SELECT
             ],
-            alls=[[], [], [], [(pid, APPEAL_KIND, OKAFOR, False, True)]],
+            alls=[[], [], [], [(pid, APPEAL_KIND, OKAFOR, None, False, True)]],
         )
         with mock.patch.object(page_delivery, "send_frozen",
                                return_value=(False, False)):
@@ -653,7 +653,7 @@ class AppealPageClockSafety(unittest.TestCase):
                 (None, None),               # _lock_page in _manual_unroutable
                 (pid,),                     # INSERT manual_required RETURNING
             ],
-            alls=[[], [], [], [(pid, APPEAL_KIND, SECOND, False, False)]],
+            alls=[[], [], [], [(pid, APPEAL_KIND, SECOND, None, False, False)]],
         )
         with mock.patch.object(page_delivery, "send_frozen",
                                return_value=(False, False)), \
@@ -773,7 +773,7 @@ class AppealPageClockSafety(unittest.TestCase):
                     (str(pid), "primary", 1, "fake", 2),  # _settle UPDATE
                     (card, OPS),                          # _settle SELECT
                 ],
-                alls=[[], [], [], [(str(pid), APPEAL_KIND, DEAN, True, True)]],
+                alls=[[], [], [], [(str(pid), APPEAL_KIND, DEAN, None, True, True)]],
             )
             with mock.patch.object(page_delivery, "send_frozen",
                                    return_value=(False, False)):

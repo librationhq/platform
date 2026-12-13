@@ -44,8 +44,8 @@ THE MANUAL PATH (PG-2): a second router, `/api/console/pages`. `GET
 /manual-required` lists this campus's unanswered pages whose manual
 path is due (including an expired backup before a worker beat) and has
 no record yet, with an operator prompt, and
-per page only its id, subject kind, two times and the stale seal's
-cascade. `POST /{page_id}/manual-fallback` records the outcome of the
+per page only its id, subject kind, two times, the stale seal's
+cascade, and its nullable `item_count` (0153, issue #1522 / R12 A). `POST /{page_id}/manual-fallback` records the outcome of the
 campus's own manual path once, as the witnessed seat
 (`page_delivery.record_manual_fallback`); `reached_ref`, given exactly
 when the outcome is `reached`, passes the roster's own seat-ref screen.
@@ -259,7 +259,7 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
         cur.execute(
             "SELECT d.page_id::text, p.subject_kind, d.escalated_at, "
             "       COALESCE(d.manual_required_at, d.backup_deadline), "
-            "       d.sealed_cascade "
+            "       d.sealed_cascade, p.item_count "
             "FROM spine.page_deliveries d "
             "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
             "  AND p.page_id = d.page_id "
@@ -276,8 +276,9 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
         pages = [{"page_id": page_id, "subject_kind": kind,
                   "escalated_at": escalated.isoformat(),
                   "manual_required_at": manual.isoformat(),
-                  "cascade": cascade}
-                 for page_id, kind, escalated, manual, cascade
+                  "cascade": cascade,
+                  "item_count": item_count}
+                 for page_id, kind, escalated, manual, cascade, item_count
                  in cur.fetchall()]
     return {"pages": pages, "prompt": MANUAL_PATH_PROMPT}
 

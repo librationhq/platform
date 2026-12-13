@@ -79,7 +79,8 @@ SELECT p.page_id, p.subject_kind, p.subject_id, p.card_id, p.contact_ref,
                   (d.phase = 'backup' AND
                    d.backup_deadline <= clock_timestamp()))
             THEN COALESCE(d.manual_required_at, d.backup_deadline)
-       END AS manual_required_at
+       END AS manual_required_at,
+       p.item_count
 FROM spine.pages p
 LEFT JOIN spine.page_deliveries d ON d.tenant_id = p.tenant_id
   AND d.page_id = p.page_id
@@ -231,6 +232,10 @@ class DispatchPage(BaseModel):
     #: Every recorded delivery attempt for this page, oldest first; empty
     #: when none was made (no roster, no SMS seam, a freeze, or not yet).
     attempts: list[DispatchAttempt]
+    #: How many waiting items a counted `record_request_unanswered` page
+    #: carries (0153, issue #1522 / founder R12 A); None for single-subject
+    #: pages. Zero person data.
+    item_count: int | None = None
 
 
 class DispatchAssignment(BaseModel):
@@ -331,10 +336,11 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
                 contact_ref=contact_ref, channel=channel, sent_at=sent_at,
                 ack_deadline=ack_deadline, stale_sealed_at=stale_sealed_at,
                 manual_required_at=manual_required_at,
-                attempts=attempts[str(page_id)])
+                attempts=attempts[str(page_id)],
+                item_count=item_count)
             for (page_id, subject_kind, subject_id, card_id, contact_ref,
                  channel, sent_at, ack_deadline, stale_sealed_at,
-                 manual_required_at)
+                 manual_required_at, item_count)
             in page_rows],
         assignments=[
             DispatchAssignment(

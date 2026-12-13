@@ -168,14 +168,15 @@ class AccessRecords(unittest.TestCase):
 
     def test_manual_queue_serves_only_page_metadata(self):
         now = datetime(2026, 11, 21, tzinfo=timezone.utc)
-        self.cursor.fetchall.return_value = [(PAGE, "escalation_task", now, now, "backup")]
+        self.cursor.fetchall.return_value = [(PAGE, "escalation_task", now, now, "backup", None)]
         with patch.object(oncall_roster, "_conn") as conn:
             conn.return_value.__enter__.return_value = self.conn
             result = self.client.get("/api/console/pages/manual-required")
         self.assertEqual(result.status_code, 200)
         [page] = result.json()["pages"]
         self.assertEqual(set(page), {"page_id", "subject_kind", "escalated_at",
-                                     "manual_required_at", "cascade"})
+                                     "manual_required_at", "cascade", "item_count"})
+        self.assertIsNone(page["item_count"])
         self.assertEqual(page["page_id"], PAGE)
         self.assertEqual(access.ROUTES["GET /api/console/pages/manual-required"],
                          access.NO_PERSON_DATA)

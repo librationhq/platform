@@ -1509,9 +1509,10 @@ class Escalation(unittest.TestCase):
         [item] = [p for p in r.json()["pages"] if p["page_id"] == page]
         self.assertEqual(set(item), {"page_id", "subject_kind",
                                      "escalated_at", "manual_required_at",
-                                     "cascade"})
-        self.assertEqual((item["subject_kind"], item["cascade"]),
-                         ("escalation_task", "backup"))
+                                     "cascade", "item_count"})
+        self.assertEqual((item["subject_kind"], item["cascade"],
+                          item["item_count"]),
+                         ("escalation_task", "backup", None))
         r = self.client.post(_fallback(page), json={"outcome": "attempted"})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json(), {"page_id": page, "outcome": "attempted",

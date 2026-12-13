@@ -149,6 +149,8 @@ from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
 from packages.spine.notify.twilio_shape import DEADLINE_FLOOR
 from packages.spine.paging import _appeal_seat_eligible_sql
 from packages.spine.reasons import has_visible_character
+from packages.spine.record_requests import (
+    UNANSWERED_KIND as RECORD_KIND, anyone_can_read, page_subject)
 from packages.spine.tenancy import assert_session_tenant
 
 #: PROVISIONAL (ruling 72; exchange/PROVISIONAL_SETTINGS.md, PS-117): the
@@ -169,6 +171,38 @@ BACKUP_BODY = ("Libration page: you are the named backup, and an urgent "
                "item has gone unanswered. Sign in to the console and open "
                "the dispatch list to acknowledge it (ref {page_id}). No "
                "details are sent by text.")
+
+# DRAFT (A6, #1522 / R12 A): operator words, unseated — shown marked DRAFT on
+# fictional campuses until the founder seats them.
+RECORD_REQUEST_COUNTED_BODY = (
+    "Libration page (DRAFT): {count_phrase} waiting for an answer. Sign in to "
+    "the console and open the dispatch list to acknowledge this page "
+    "(ref {page_id}). No details are sent by text.")
+
+# DRAFT (A6, #1522 / R12 A): operator words, unseated — shown marked DRAFT on
+# fictional campuses until the founder seats them.
+RECORD_REQUEST_COUNTED_BACKUP_BODY = (
+    "Libration page (DRAFT): you are the named backup, and {count_phrase} "
+    "gone unanswered. Sign in to the console and open the dispatch list to "
+    "acknowledge this page (ref {page_id}). No details are sent by text.")
+
+
+def _page_body(*, slot: str, page_id, subject_kind: str | None = None,
+               item_count: int | None = None) -> str:
+    """Format the SMS body for a page attempt (zero PII: counts and page_id
+    ref only, never a requester or question text)."""
+    if subject_kind == RECORD_KIND and item_count is not None:
+        if slot == "backup":
+            phrase = (f"{item_count} question has" if item_count == 1
+                      else f"{item_count} questions have")
+            return RECORD_REQUEST_COUNTED_BACKUP_BODY.format(
+                count_phrase=phrase, page_id=page_id)
+        phrase = (f"{item_count} question is" if item_count == 1
+                  else f"{item_count} questions are")
+        return RECORD_REQUEST_COUNTED_BODY.format(
+            count_phrase=phrase, page_id=page_id)
+    return (BACKUP_BODY if slot == "backup" else PAGE_BODY).format(
+        page_id=page_id)
 
 #: PROVISIONAL (ruling 72; PS-118): the backup's ack clock, a send-policy
 #: row read loudly as `paging._ack_minutes` reads the primary's.
@@ -672,7 +706,7 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
     with conn.cursor() as cur:
         cur.execute(
             "SELECT a.page_id, a.slot, a.roster_revision, a.attempt_id, "
-            "       r.endpoint "
+            "       r.endpoint, p.subject_kind, p.item_count "
             "FROM spine.page_delivery_attempts a "
             "JOIN spine.pages p ON p.tenant_id = a.tenant_id "
             "  AND p.page_id = a.page_id "
@@ -706,20 +740,23 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
             {"t": tenant_id, "appeal_kind": APPEAL_KIND,
              "non_contested": _NON_CONTESTED_ACTS})
         resends = cur.fetchall()
-    for page_id, slot, revision, first_attempt, endpoint in resends:
+    for (page_id, slot, revision, first_attempt, endpoint,
+         subject_kind, item_count) in resends:
         if page_id in touched:
             continue
         touched.add(page_id)
         _attempt(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot=slot,
                  try_no=TRIES, revision=revision, client_ref=first_attempt,
-                 endpoint=endpoint, judgment=judgment)
+                 endpoint=endpoint, judgment=judgment,
+                 subject_kind=subject_kind, item_count=item_count)
 
     # The bound backup seat gets the first try once, through the same
     # freeze-aware, one-try arbiter as the primary.
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT d.page_id, d.roster_revision, r.endpoint "
+            "SELECT d.page_id, d.roster_revision, r.endpoint, "
+            "       p.subject_kind, p.item_count "
             "FROM spine.page_deliveries d "
             "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
             "  AND p.page_id = d.page_id "
@@ -740,7 +777,7 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
             {"t": tenant_id, "appeal_kind": APPEAL_KIND,
              "non_contested": _NON_CONTESTED_ACTS})
         backups = cur.fetchall()
-    for page_id, revision, endpoint in backups:
+    for page_id, revision, endpoint, subject_kind, item_count in backups:
         if page_id in touched:
             continue
         touched.add(page_id)
@@ -748,7 +785,8 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
         _attempt(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot="backup",
                  try_no=1, revision=revision, client_ref=attempt_id,
-                 endpoint=endpoint, attempt_id=attempt_id, judgment=judgment)
+                 endpoint=endpoint, attempt_id=attempt_id, judgment=judgment,
+                 subject_kind=subject_kind, item_count=item_count)
 
     # steps 2-4: a first try for every unanswered page with none, unless
     # `_attempt` holds it.
@@ -776,7 +814,7 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
         backup_elig_sql = "FALSE"
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT p.page_id, p.subject_kind, p.contact_ref, "
+            "SELECT p.page_id, p.subject_kind, p.contact_ref, p.item_count, "
             "  CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
             + _appeal_seat_eligible_sql("%(primary_seat)s::text",
                                         "p.subject_id")
@@ -792,7 +830,7 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
             "ORDER BY p.sent_at, p.page_id",
             due_params)
         due = cur.fetchall()
-    for (page_id, subject_kind, contact_ref, primary_eligible,
+    for (page_id, subject_kind, contact_ref, item_count, primary_eligible,
          backup_eligible) in due:
         if page_id in touched:
             continue
@@ -825,7 +863,8 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
                  wire_name=wire_name, page_id=page_id, slot=slot,
                  try_no=1, revision=revision, client_ref=attempt_id,
                  endpoint=target_endpoint, attempt_id=attempt_id,
-                 judgment=judgment)
+                 judgment=judgment, subject_kind=subject_kind,
+                 item_count=item_count)
     return out
 
 
@@ -843,8 +882,53 @@ class _Refused:
         pass
 
 
+def _live_record_request_count(
+    conn, *, tenant_id: str, page_id, fallback_count: int,
+) -> int:
+    """Compute how many record requests carried by a counted page are still
+    unanswered at send time (#1522, R12 A).
+
+    Reads the HMAC subject commitments carried in
+    `spine.record_request_page_items`, checks whether any active shield seat
+    exists (`record_requests.anyone_can_read`, matching `paging.py`), and
+    counts currently open unanswered unscrubbed requests whose commitment is
+    in that set. Returns 0 when every carried question has already been
+    answered (suppressing a stale SMS cleanly), or `fallback_count` only when
+    no membership rows exist (synthetic direct-insert fixture)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT subject_id::text FROM spine.record_request_page_items "
+            "WHERE tenant_id = %s AND page_id = %s",
+            (tenant_id, page_id))
+        carried_subjects = {s for (s,) in cur.fetchall()}
+    if not carried_subjects:
+        return fallback_count
+    has_shield_seat = anyone_can_read(conn, tenant_id)
+    with conn.cursor() as cur:
+        if has_shield_seat:
+            cur.execute(
+                "SELECT r.request_id, r.seal_salt "
+                "FROM spine.record_requests r "
+                "WHERE r.tenant_id = %s AND r.final_class IS NULL "
+                "  AND r.interim_class IS NULL AND r.seal_salt IS NOT NULL",
+                (tenant_id,))
+        else:
+            cur.execute(
+                "SELECT r.request_id, r.seal_salt "
+                "FROM spine.record_requests r "
+                "WHERE r.tenant_id = %s AND r.final_class IS NULL "
+                "  AND r.seal_salt IS NOT NULL",
+                (tenant_id,))
+        rows = cur.fetchall()
+    return sum(
+        1 for rid, salt in rows
+        if page_subject(bytes(salt), tenant_id, RECORD_KIND, rid)
+        in carried_subjects)
+
+
 def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
-             try_no, revision, client_ref, endpoint, judgment, attempt_id=None):
+             try_no, revision, client_ref, endpoint, judgment, attempt_id=None,
+             subject_kind=None, item_count=None):
     """The wire opened, the freeze read, intent (committed), act, fenced result.
 
     **THE WIRE IS ASKED FIRST (#502 slice 2).** `provider.opened` connects and writes nothing. A provider that
@@ -860,12 +944,20 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
     no row, counted `not_attempted`, the page still owed. The time inside
     `opened` is this try's first wire time; a refusal there is judged by
     what `opened` raised, never by the `_Refused` stand-in."""
+    if subject_kind == RECORD_KIND and item_count is not None:
+        live_count = _live_record_request_count(
+            conn, tenant_id=tenant_id, page_id=page_id,
+            fallback_count=item_count)
+        if live_count == 0:
+            return
+        item_count = live_count
     if judgment.closed():
         out["not_attempted"] = out.get("not_attempted", 0) + 1
         return
     attempt_id = attempt_id or uuid.uuid4()
     lease_token = uuid.uuid4()
-    body = (BACKUP_BODY if slot == "backup" else PAGE_BODY).format(page_id=page_id)
+    body = _page_body(slot=slot, page_id=page_id,
+                      subject_kind=subject_kind, item_count=item_count)
     refusal = None
     began = judgment.now()
     try:

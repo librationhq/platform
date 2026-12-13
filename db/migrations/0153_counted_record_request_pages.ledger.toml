@@ -1,0 +1,12 @@
+# Issue #1522 (founder R12 A, 2 December 2026: "One counted text per round"):
+# 0153 adds nullable positive spine.pages.item_count (restricted to
+# record_request_unanswered) with an ENABLE ALWAYS immutability trigger on
+# spine.pages, and the append-only HMAC-commitment table
+# spine.record_request_page_items (one row per paged subject commitment, zero
+# raw request_id for 0147 post-scrub unlinkability), its row guard and its
+# TRUNCATE guard (three ENABLE ALWAYS triggers total), and its row-level
+# security (one ENABLE). It removes, replaces, widens, and grants nothing, so
+# it declares no weakening and no widening.
+weakenings = []
+always_triggers = 3
+enable_rls = 1
