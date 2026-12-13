@@ -4638,6 +4638,119 @@ class V2Round3FinalCureTests(unittest.TestCase):
         with self.assertRaises(sa.RedactionVerificationError):
             sa.verify_bundle_clean(tampered_65, requester=requester)
 
+    def test_sidekick_r2_delta_p0_polynomial_and_cubic_dos_all_under_100ms(self):
+        requester = _alice_identity()
+        dos_probes = (
+            ("p0_1a_cubic_phone_span", "01 " * 1000 + "!"),
+            ("p0_1b_spaced_phone_ws", "2 0 1" + " " * 5000 + "!"),
+            ("p0_1b_plus_ws_10k", "+" + " " * 10000 + "!"),
+            ("p0_1b_natl_paren_ws", "(01)" + " " * 5000 + "!"),
+            ("p0_1b_reporter_of_ws", "reporter" + " " * 5000 + "!"),
+            ("p0_1c_obf_bracket_dot", "a [dot] " * 1000 + "a!"),
+            ("p0_1c_obf_cjk_dot", "a\u3010dot\u3011" * 1000 + "a!"),
+            ("p0_1c_obf_html_dot", "a&#46;" * 1000 + "!"),
+            ("p0_1c_obf_mid_dot", "a\u00b7" * 1000 + "a!"),
+            ("p0_1c_obf_word_dot", "a" + " dot " * 1000 + "!"),
+            ("p0_1c_obf_domain_dot", "a@b" + " [dot] c" * 500 + "!"),
+        )
+        for label, payload in dos_probes:
+            with self.subTest(dos_probe=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": payload,
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                t0 = time.perf_counter()
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                self.assertLess(
+                    elapsed_ms,
+                    100.0,
+                    f"End-to-end redact_subject_access_bundle exceeded 100ms on {label}: {elapsed_ms:.1f}ms",
+                )
+                self.assertEqual(len(out["reports"]), 1)
+
+    def test_sidekick_r2_delta_p1_nfkc_punctuated_digits_separators_and_de_mobile(self):
+        requester = _alice_identity()
+        probes = (
+            # P1-5a: NFKC digit-full-stop (U+2488..U+2490)
+            ("5a_uk_fullstop", "0\u24890 \u248e\u2490\u248b\u248d 0\u2488" + "88"),
+            ("5a_intl_uk_fullstop", "+\u248b\u248b \u24890 \u248e\u2490\u248b\u248d 0\u2488" + "88"),
+            ("5a_paren_nanp_fullstop", "(\u24890\u2488) \u248c\u248c\u248c-0\u2488" + "88"),
+            ("5a_plus1_nanp_fullstop", "+\u2488 \u24890\u2488 \u248c\u248c\u248c 0\u2488" + "88"),
+            ("5a_jp_fullstop", "0\u248a-\u248c\u248c\u248c0\u2488\u2490\u2490\u2490"),
+            ("5a_html_fullstop", "0&#x2489;0 " + "7946" + " 0188"),
+            ("5a_dingbat_circled", "\u27770\u2776-\u277a\u277a\u277a-0\u2776" + "88"),
+            # P1-5b: NFKC parenthesized digits (U+2474..U+247C) & literal already-decomposed
+            ("5b_raw_paren_nanp", "\u24750\u2474-\u2478\u2478\u2478-0\u2474" + "88"),
+            ("5b_raw_paren_uk", "0\u24750-\u247a\u247c\u2477\u2479-0\u2474" + "88"),
+            ("5b_literal_paren_nanp", "(2)0(1)-(5)(5)(5)-0(1)" + "88"),
+            ("5b_literal_paren_uk", "0(2)0-(7)(9)(4)(6)-0(1)" + "88"),
+            # P1-5c: Single-digit '/', '_', ':' separated non-555-01xx phones
+            ("5c_slash_single_digits", "/".join("020794" + "60188")),
+            ("5c_underscore_single_digits", "_".join("020794" + "60188")),
+            ("5c_colon_single_digits", ":".join("020794" + "60188")),
+            # P1-5d: German 4+2+2+2+2 national mobile
+            ("5d_de_4_2_2_2_2_mobile", "0171" + " 55 " + "50 " + "18 " + "89"),
+        )
+        for label, probe in probes:
+            with self.subTest(phone_probe=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Call {probe} now",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                txt = out["reports"][0]["content_text"]
+                self.assertEqual(
+                    txt,
+                    f"Call {sa.REDACTION_MARKER} now",
+                    f"Incomplete redaction on {label}: {txt!r}",
+                )
+
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = f"Call {probe} now"
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
+        # Benign prose MUST NOT false-positive on widened patterns
+        benign = (
+            "(1) 2026-10-16 (2) 12:34 "
+            "uuid 00000000-0000-4000-8000-000000000099 "
+            "ts 2026-10-16T11:00:00Z ip 192.168.10.20 hotel: lobby"
+        )
+        raw_ok = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": ALICE_EMAIL,
+                "verification_tier": "authenticated_member",
+                "content_text": benign,
+            }],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_ok = sa.redact_subject_access_bundle(raw_ok, requester=requester)
+        self.assertEqual(out_ok["reports"][0]["content_text"], benign)
+
 
 if __name__ == "__main__":
     unittest.main()
