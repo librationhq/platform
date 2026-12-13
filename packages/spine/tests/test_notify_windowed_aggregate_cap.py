@@ -1070,16 +1070,16 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         self.assertEqual(writes, [])
 
     def test_f3_thaw_lease_is_short_bounded_and_requires_queued_rows(self):
-        # F3: THAW_LEASE_SECONDS is a short lease (120s), Source 1 gates thaw_at
-        # on thaw_cutoff + EXISTS(queued) + not held, and clear_notice_thaw
-        # releases the lease cleanly on drive exit (replaced thaw_fp lockout
-        # which caused R2-D1).
+        # F3: THAW_LEASE_SECONDS is a short lease (60s, <= SEND_UNKNOWN_SECONDS),
+        # Source 1 gates thaw_at on thaw_cutoff + EXISTS(queued) + not held, and
+        # clear_notice_thaw releases the lease cleanly on drive exit (replaced
+        # thaw_fp lockout which caused R2-D1).
         from packages.spine.notify.aggregate_cap import THAW_LEASE_SECONDS
 
-        self.assertEqual(THAW_LEASE_SECONDS, 120)
+        self.assertEqual(THAW_LEASE_SECONDS, 60)
 
         nid = "550e8400-e29b-41d4-a716-4466554400f3"
-        # Source 1 SQL must gate thaw_at on thaw_cutoff (120s) + EXISTS(queued).
+        # Source 1 SQL must gate thaw_at on thaw_cutoff (60s) + EXISTS(queued).
         queries: list[tuple[str, object]] = []
 
         class SourceInspectCursor:
@@ -1115,7 +1115,7 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         src1_sql, src1_params = src1[0]
         self.assertIn("thaw_cutoff", src1_sql)
         self.assertIn("d.state = 'queued'", src1_sql)
-        self.assertEqual(src1_params["thaw_cutoff"], NOW - timedelta(seconds=120))
+        self.assertEqual(src1_params["thaw_cutoff"], NOW - timedelta(seconds=THAW_LEASE_SECONDS))
 
     def test_f4_resolve_notice_recipients_counts_only_counted_projections_post_mint(self):
         # F4: Once delivery_projections exist for a notice, _resolve_notice_recipients
@@ -1451,7 +1451,7 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         # R2-F1 (P0): A pure thaw_at lease on an aged-out notice (base_in_window=False)
         # MUST be classified as InFlightDispatch (always evaluated regardless of
         # include_live_claims) and NOT PriorDispatch, so a lawful urgent notice
-        # arriving within 120s fails closed transiently WITHOUT being permanently
+        # arriving within THAW_LEASE_SECONDS (60s) fails closed transiently WITHOUT being permanently
         # bricked by a sticky aggregate_cap_hold.
         from packages.spine.notify.aggregate_cap import should_stamp_aggregate_cap_hold
 
@@ -1995,7 +1995,8 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         usql, uparams = updates[0]
         self.assertIn("thaw_cutoff", usql)
         self.assertIn("thaw_lease_id", usql)
-        self.assertEqual(uparams["thaw_cutoff"], NOW - timedelta(seconds=120))
+        from packages.spine.notify.aggregate_cap import THAW_LEASE_SECONDS
+        self.assertEqual(uparams["thaw_cutoff"], NOW - timedelta(seconds=THAW_LEASE_SECONDS))
 
     def test_f_r3_2_worker_resume_stranded_precheck_passes_stamp_thaw_false(self):
         # F-R3-2 (P0): worker._resume_stranded's pre-check at worker.py:1088
@@ -2468,6 +2469,109 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         self.assertIn("d.notice_id = %(n)s::uuid", sql)
         self.assertEqual(params["o"], outbox_upper.lower())
         self.assertEqual(params["n"], notice_upper.lower())
+
+    def test_thaw_lease_bounded_by_send_unknown_seconds_no_recovery_split_brain(self):
+        # Regression witness for merge_group ejection (test_67 / completion_walk):
+        # THAW_LEASE_SECONDS MUST NOT exceed PS-5's dead-worker threshold
+        # (SEND_UNKNOWN_SECONDS = 60). Live workers renew thaw_at before every
+        # wire call, while a SIGKILLed worker cannot release its lease. If
+        # THAW_LEASE_SECONDS > SEND_UNKNOWN_SECONDS, _resume_stranded arriving
+        # past SEND_UNKNOWN_SECONDS hits a split-brain EpochStale lockout.
+        from packages.spine.notify.aggregate_cap import THAW_LEASE_SECONDS
+        from packages.spine.notify.send import SEND_UNKNOWN_SECONDS
+
+        # (a) Mandatory invariant: thaw lease ceiling <= PS-5 dead-worker ceiling.
+        self.assertLessEqual(
+            THAW_LEASE_SECONDS,
+            SEND_UNKNOWN_SECONDS,
+            "THAW_LEASE_SECONDS must not exceed SEND_UNKNOWN_SECONDS or "
+            "_resume_stranded suffers a split-brain thaw-lease lockout after SIGKILL",
+        )
+
+        nid = "550e8400-e29b-41d4-a716-446655440067"
+
+        class StatefulOutboxThawCursor:
+            """Simulates the outbox row's thaw_at / thaw_lease_id guard in SQL."""
+
+            def __init__(self):
+                self.thaw_at: datetime | None = None
+                self.thaw_lease_id: str | None = None
+                self.rowcount = 0
+                self._last_sql = ""
+
+            def execute(self, sql, params=None):
+                self._last_sql = sql
+                upper = sql.lstrip().upper()
+                if upper.startswith("UPDATE"):
+                    held_by_other = (
+                        self.thaw_at is not None
+                        and self.thaw_at > params["thaw_cutoff"]
+                        and bool(self.thaw_lease_id)
+                        and self.thaw_lease_id != params["lease_id"]
+                    )
+                    if held_by_other:
+                        self.rowcount = 0
+                    else:
+                        self.thaw_at = datetime.fromisoformat(params["thaw_at"])
+                        self.thaw_lease_id = params["lease_id"]
+                        self.rowcount = 1
+                else:
+                    self.rowcount = 1
+
+            def fetchone(self):
+                if "current_setting" in self._last_sql or "app.tenant_id" in self._last_sql:
+                    return (T_CAMPUS_A,)
+                if "FROM spine.delivery_projections" in self._last_sql:
+                    return (10, NOW - timedelta(hours=1))
+                if "FROM spine.outbox" in self._last_sql:
+                    return ("executed", self.thaw_lease_id)
+                return (T_CAMPUS_A,)
+
+        cur = StatefulOutboxThawCursor()
+
+        # Worker 1 acquires the thaw lease at t = NOW, then is SIGKILLed mid-dispatch.
+        dead_worker_lease = stamp_notice_thaw(
+            cur,
+            tenant_id=T_CAMPUS_A,
+            notice_id=nid,
+            thawed_at=NOW,
+            window_seconds=WINDOW_SECONDS,
+        )
+        self.assertIsInstance(dead_worker_lease, str)
+        self.assertEqual(cur.thaw_lease_id, dead_worker_lease)
+        self.assertEqual(cur.thaw_at, NOW)
+
+        # (b) Concurrent live worker arriving within < THAW_LEASE_SECONDS (59s)
+        # MUST still fail closed with EpochStale("another worker holds an active thaw lease").
+        with self.assertRaises(EpochStale) as live_conflict:
+            stamp_notice_thaw(
+                cur,
+                tenant_id=T_CAMPUS_A,
+                notice_id=nid,
+                thawed_at=NOW + timedelta(seconds=59),
+                window_seconds=WINDOW_SECONDS,
+            )
+        self.assertNotIsInstance(live_conflict.exception, AggregateCapExceeded)
+        self.assertIn(
+            "another worker holds an active thaw lease",
+            str(live_conflict.exception).lower(),
+        )
+        self.assertEqual(cur.thaw_lease_id, dead_worker_lease)
+
+        # (c) Recovery worker arriving past SEND_UNKNOWN_SECONDS (61s after SIGKILL)
+        # MUST succeed cleanly and acquire a fresh thaw_lease_id != dead_worker_lease.
+        recovery_clock = NOW + timedelta(seconds=SEND_UNKNOWN_SECONDS + 1)
+        recovery_lease = stamp_notice_thaw(
+            cur,
+            tenant_id=T_CAMPUS_A,
+            notice_id=nid,
+            thawed_at=recovery_clock,
+            window_seconds=WINDOW_SECONDS,
+        )
+        self.assertIsInstance(recovery_lease, str)
+        self.assertNotEqual(recovery_lease, dead_worker_lease)
+        self.assertEqual(cur.thaw_lease_id, recovery_lease)
+        self.assertEqual(cur.thaw_at, recovery_clock)
 
 
 if __name__ == "__main__":

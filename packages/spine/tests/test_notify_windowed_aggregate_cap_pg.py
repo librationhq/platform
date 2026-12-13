@@ -2352,13 +2352,13 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
             self.assertEqual(adp1.sent, [])
             self.assertEqual([r for r in out1 if r["notice_id"] == n1][0]["over_budget"], 80)
 
-            # Also simulate an expired prior thaw_at (e.g. Beat 1 crashed 125s ago).
+            # Also simulate an expired prior thaw_at (e.g. Beat 1 crashed >THAW_LEASE_SECONDS ago).
             with self.conn.cursor() as cur:
                 cur.execute(
                     "UPDATE spine.outbox SET payload_ref = payload_ref || %s::jsonb "
                     "WHERE tenant_id = %s AND outbox_id = %s",
                     (json.dumps({
-                        "thaw_at": (now_db - timedelta(seconds=125)).isoformat(),
+                        "thaw_at": (now_db - timedelta(seconds=THAW_LEASE_SECONDS + 5)).isoformat(),
                         "thaw_lease_id": "stale-beat1-lease",
                     }), tid, o1),
                 )
@@ -2398,9 +2398,9 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
 
     def test_r2_d2_slow_fanout_renews_thaw_lease_and_fences_expired_lease_mid_drive(self):
         # Side-Kick Round 2 P0 (PG-R2-D2):
-        # (A) Mid-drive renewal keeps thaw_at live across >120s fan-outs so a
+        # (A) Mid-drive renewal keeps thaw_at live across >60s fan-outs so a
         #     concurrent 100-person N2 is refused (`total_wire_sent == 100 <= 150`).
-        # (B) If a single row stalls >120s so thaw_at actually expires and N2
+        # (B) If a single row stalls >60s so thaw_at actually expires and N2
         #     lawfully enters (`40 + 100 = 140 <= 150`), renew_notice_thaw
         #     catches the breach before row 41 and halts N1 (`total == 140 <= 150`).
         now_db = self._base_clock
@@ -2433,8 +2433,8 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
             return nid, oid
 
         try:
-            # Part A: Near-expiry (110s) backdate on row 40 -> row 41 renews ->
-            # Worker B on row 42 is REFUSED!
+            # Part A: Near-expiry (50s < THAW_LEASE_SECONDS=60s) backdate on row 40 ->
+            # row 41 renews -> Worker B on row 42 is REFUSED!
             tid_a = self._fresh_tenant("pg-r2-d2-renew")
             _, o_a1 = seed_aged_100(tid_a, "r2d2a1")
             _, _, o_a2 = self._create_notice(
@@ -2452,7 +2452,7 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
                             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid_a,))
                             cur.execute(
                                 "UPDATE spine.outbox SET payload_ref = payload_ref || "
-                                "jsonb_build_object('thaw_at', to_char((clock_timestamp() - interval '110 seconds') AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"+00:00\"')) "
+                                "jsonb_build_object('thaw_at', to_char((clock_timestamp() - interval '50 seconds') AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"+00:00\"')) "
                                 "WHERE tenant_id = %s AND outbox_id = %s",
                                 (tid_a, o_a1),
                             )
@@ -2481,7 +2481,7 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
             self.assertEqual(len(adp_a1.sent), 100)
             self.assertEqual(len(adp_a2.sent), 0)
 
-            # Part B: Full >120s lapse on row 40 -> N2 enters (40 + 100 = 140 <= 150) ->
+            # Part B: Full >60s lapse on row 40 -> N2 enters (40 + 100 = 140 <= 150) ->
             # N1 halts before row 41 (`total_wire_sent == 140 <= 150`, NEVER 200)!
             tid_b = self._fresh_tenant("pg-r2-d2-lapse")
             n_b1, o_b1 = seed_aged_100(tid_b, "r2d2b1")
@@ -2500,7 +2500,7 @@ class WindowedAggregateCapPGTest(unittest.TestCase):
                             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid_b,))
                             cur.execute(
                                 "UPDATE spine.outbox SET payload_ref = payload_ref || "
-                                "jsonb_build_object('thaw_at', to_char((clock_timestamp() - interval '130 seconds') AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"+00:00\"')) "
+                                "jsonb_build_object('thaw_at', to_char((clock_timestamp() - interval '70 seconds') AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"+00:00\"')) "
                                 "WHERE tenant_id = %s AND outbox_id = %s",
                                 (tid_b, o_b1),
                             )

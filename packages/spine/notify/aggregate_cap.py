@@ -65,7 +65,15 @@ MAX_AGGREGATE_CAP_WINDOW_SECONDS = 366 * 86400
 #: moving rows into `sending` / `dispatched` (where Source 2 carries the full
 #: `window_seconds` accounting) so unroutable/stalled rows never permanently
 #: consume cap slots across beats.
-THAW_LEASE_SECONDS = 120
+#:
+#: Mandatory invariant: `THAW_LEASE_SECONDS <= SEND_UNKNOWN_SECONDS` (matching
+#: PS-5's 60s dead-worker ceiling in `packages.spine.notify.send` and
+#: `claim_for_send`'s `lease_seconds=60`). Live drives extend their lease via
+#: `renew_notice_thaw` before every wire call, so a longer lease never protects
+#: live workers — it only creates a split-brain lockout when a worker is
+#: SIGKILLed mid-dispatch and `_resume_stranded` takes over past
+#: `SEND_UNKNOWN_SECONDS`.
+THAW_LEASE_SECONDS = 60
 
 #: Namespace prefix for the per-tenant transaction-scoped advisory lock that
 #: serializes aggregate-cap accounting, fence transitions, and hold thaws.
