@@ -761,20 +761,37 @@ class HumanActActor(unittest.TestCase):
                 f"become a wall in front of the act it exists to record")
             self.assertEqual(card_free_seals(), [(literal, "human", handle)])
         with self.subTest(literal=literal, human=False):
-            self._stage(None, literal,
-                        {k: v for k, v in staged.items() if k != "_actor"})
-            self.assertEqual(
-                fold_staging(self.conn, tenant_id=T),
-                {"sealed": 0, "quarantined": 1},
-                f"{literal} folded with no human behind it")
-            self.assertEqual(
-                self._q("SELECT reason FROM spine.staging_quarantine "
-                        "WHERE tenant_id=%s ORDER BY created_at DESC "
-                        "LIMIT 1", T)[0][0],
-                f"human-act literal without its human: {literal}")
-            self.assertEqual(
-                card_free_seals(), [(literal, "human", handle)],
-                f"a second {literal} reached the chain beside the human's")
+            if literal in ("emergency_handoff.artifact_ratified",
+                           "emergency_handoff.artifact_revoked"):
+                # 0153 (#2177): staging guard refuses _actor-less artifact rows
+                # upfront before they can enter event_staging or DoS proof checks.
+                with self.assertRaises(psycopg.errors.CheckViolation) as refused:
+                    self._stage(None, literal,
+                                {k: v for k, v in staged.items() if k != "_actor"})
+                self.assertEqual(refused.exception.diag.constraint_name,
+                                 "eh_artifact_staging_guard")
+                self.assertEqual(
+                    fold_staging(self.conn, tenant_id=T),
+                    {"sealed": 0, "quarantined": 0},
+                    f"{literal} left an unexpected row pending after schema refusal")
+                self.assertEqual(
+                    card_free_seals(), [(literal, "human", handle)],
+                    f"a second {literal} reached the chain beside the human's")
+            else:
+                self._stage(None, literal,
+                            {k: v for k, v in staged.items() if k != "_actor"})
+                self.assertEqual(
+                    fold_staging(self.conn, tenant_id=T),
+                    {"sealed": 0, "quarantined": 1},
+                    f"{literal} folded with no human behind it")
+                self.assertEqual(
+                    self._q("SELECT reason FROM spine.staging_quarantine "
+                            "WHERE tenant_id=%s ORDER BY created_at DESC "
+                            "LIMIT 1", T)[0][0],
+                    f"human-act literal without its human: {literal}")
+                self.assertEqual(
+                    card_free_seals(), [(literal, "human", handle)],
+                    f"a second {literal} reached the chain beside the human's")
 
     # ── 1 · THE F5 DRIVE, INVERTED ───────────────────────────────────────
     def test_the_F5_DRIVE_QUARANTINES_instead_of_INHERITING_the_HUMANS_ACT(
