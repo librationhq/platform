@@ -457,16 +457,18 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     await waitFor(() => expect((reasonInput as HTMLInputElement).value).toBe(''))
   })
 
-  it('empties drafts on 200 acceptance and keeps drafts + renders server detail on 403/404/409/422 refusals', async () => {
+  it('empties drafts on 200 acceptance and keeps drafts + follows W-1 detail contract on 403/404/409/422 refusals', async () => {
     const refusals: Array<[number, unknown, string]> = [
       [403, { detail: { code: 'contested', message: 'Your own act stands on the report she contests.' } },
-        'Your own act stands on the report she contests.'],
+        'the appeal answer was refused (403)'],
       [404, { detail: 'no appeal is readable for that id from this seat' },
         'no appeal is readable for that id from this seat'],
       [409, { detail: 'this appeal is answered already, and an answer is sealed (0112)' },
         'this appeal is answered already, and an answer is sealed (0112)'],
       [422, { detail: 'an answer carries its reason' },
         'an answer carries its reason'],
+      [422, { detail: [{ loc: ['body', 'reason'], msg: 'Field required' }] },
+        'the appeal answer was refused (422)'],
     ]
     let nextReply: [number, unknown] = [403, refusals[0][1]]
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {

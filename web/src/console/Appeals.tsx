@@ -104,26 +104,9 @@ function age(iso: string, now: () => number): string {
   return `${Math.floor(hours / 24)}d`
 }
 
-function serverDetail(parsed: unknown): string | null {
-  if (!parsed || typeof parsed !== 'object') return null
-  const detail = (parsed as { detail?: unknown }).detail
-  if (typeof detail === 'string' && hasVisibleCharacter(detail)) return detail
-  if (detail && typeof detail === 'object' && !Array.isArray(detail)) {
-    const msg = (detail as { message?: unknown }).message
-    if (typeof msg === 'string' && hasVisibleCharacter(msg)) return msg
-  }
-  if (Array.isArray(detail)) {
-    const parts = detail
-      .map((item) => (item && typeof item === 'object' && typeof (item as { msg?: unknown }).msg === 'string'
-        ? (item as { msg: string }).msg : ''))
-      .filter((part) => hasVisibleCharacter(part))
-    if (parts.length > 0) return parts.join('; ')
-  }
-  return null
-}
-
-/** One act's POST: surfaces the server's own `detail` (string or structured
- *  object message) verbatim, passing every response through `useAct`. */
+/** One act's POST: surfaces the server's own string `detail` verbatim and
+ *  falls back on non-string object/list details (W-1), passing every response
+ *  through `useAct`. */
 async function post(
   url: string,
   body: unknown,
@@ -137,7 +120,7 @@ async function post(
   }))
   if (!r.ok) {
     const parsed = await r.json().catch(() => null)
-    const detail = serverDetail(parsed)
+    const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
     throw new Error(detail || `${fallback} (${r.status})`)
   }
 }
@@ -555,7 +538,7 @@ function AppealRow({
 
   const mayAnswer = a.this_seat ? a.this_seat.may_answer : false
   const mayTakeOver = a.this_seat ? a.this_seat.may_take_over : false
-  const seatMessage = a.this_seat?.message ?? null
+  const seatMessage = a.this_seat && a.this_seat.message ? a.this_seat.message : null
 
   const kicker = loud
     ? (a.held_by === seat.handle
