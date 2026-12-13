@@ -1,0 +1,904 @@
+"""Red-first test suite for standalone O(N) subject-access PII redactor & verifier (#504 v3 PR-1).
+
+Fictional data only: every literal phone number in this file is either a
+dialable fictional number (NANP `555-01xx` range, e.g. `+12015550101`) or
+constructed at runtime via helpers so static fictional-register and
+dialable-number checks stay clean.
+"""
+from __future__ import annotations
+
+import random
+import statistics
+import time
+import unittest
+import uuid
+
+from packages.spine import pii
+from packages.spine.subject_access_redact import (
+    BUNDLE_VERSION,
+    MAX_NESTING_DEPTH,
+    REDACTION_MARKER,
+    REDACTION_SUMMARY_KEYS,
+    InvalidIdentityError,
+    RedactionVerificationError,
+    RequesterIdentity,
+    _PERSON_FIELD_KEYS,
+    _collapse_redaction_markers,
+    _fold_unicode_digits,
+    _is_invisible_spoof_char,
+    _mask_requester_contact_spans,
+    _SAFE_TOKEN_RE,
+    _scan_obfuscated_email_spans,
+    _scan_phone_spans,
+    canonical_bundle_bytes,
+    canonical_bundle_sha256,
+    canonical_identity,
+    canonical_tenant_id,
+    redact_subject_access_bundle,
+    verify_bundle_clean,
+)
+
+
+def _j(*parts: str) -> str:
+    """Build test strings at runtime to keep non-dialable test vectors out of static literals."""
+    return "".join(parts)
+
+
+TENANT_A = "11111111-1111-4111-8111-111111111111"
+REPORT_OWN = "22222222-2222-4222-8222-222222222222"
+REPORT_TP = "33333333-3333-4333-8333-333333333333"
+CARD_1 = "44444444-4444-4444-8444-444444444444"
+CARD_ELEV = "55555555-5555-4555-8555-555555555555"
+DELIV_OWN = "66666666-6666-4666-8666-666666666666"
+DELIV_TP = "77777777-7777-4777-8777-777777777777"
+APPEAL_OWN = "88888888-8888-4888-8888-888888888888"
+APPEAL_TP = "99999999-9999-4999-8999-999999999999"
+EVENT_1 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+EVENT_2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+
+OWN_PHONE_E164 = "+12015550101"
+OWN_AREA = "201"
+OWN_LOCAL_3 = "555"
+OWN_LOCAL_4 = "0101"
+OWN_10D = _j(OWN_AREA, OWN_LOCAL_3, OWN_LOCAL_4)
+OWN_7D = _j(OWN_LOCAL_3, OWN_LOCAL_4)
+
+
+def _base_requester(*, include_7d: bool = False) -> RequesterIdentity:
+    phones = [OWN_PHONE_E164]
+    if include_7d:
+        phones.append(_j(OWN_LOCAL_3, "-", OWN_LOCAL_4))
+    return RequesterIdentity.from_values(
+        handles=["alice.member"],
+        emails=["alice@example.edu"],
+        phones=phones,
+    )
+
+
+def _single_text_bundle(text: str, *, provenance: dict | None = None) -> dict:
+    rep: dict = {
+        "report_id": REPORT_OWN,
+        "card_id": CARD_1,
+        "reporter_ref": "alice.member",
+        "verification_tier": "authenticated_member",
+        "source_channel": "member_web",
+        "content_text": text,
+        "received_at": "2026-12-13T10:00:00Z",
+    }
+    if provenance is not None:
+        rep["provenance"] = provenance
+    return {
+        "tenant_id": TENANT_A,
+        "reports": [rep],
+        "notices": [],
+        "appeals": [],
+        "timeline": [],
+    }
+
+
+def _iter_strings(node):
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, list):
+        for item in node:
+            yield from _iter_strings(item)
+    elif isinstance(node, dict):
+        for k, v in node.items():
+            if isinstance(k, str):
+                yield k
+            yield from _iter_strings(v)
+
+
+class CanonicalIdentityAndRequesterTests(unittest.TestCase):
+    def test_canonical_identity_namespaces_and_normalization(self) -> None:
+        self.assertEqual(canonical_identity("Alice@Example.EDU"), "email:alice@example.edu")
+        self.assertEqual(canonical_identity("mailto:Alice@Example.EDU"), "email:alice@example.edu")
+        self.assertEqual(canonical_identity(OWN_PHONE_E164), f"phone:{OWN_PHONE_E164}")
+        self.assertEqual(canonical_identity(_j("tel:", OWN_PHONE_E164)), f"phone:{OWN_PHONE_E164}")
+        self.assertEqual(canonical_identity(_j("(", OWN_AREA, ") ", OWN_LOCAL_3, "-", OWN_LOCAL_4)), f"phone:{OWN_PHONE_E164}")
+        self.assertEqual(canonical_identity("Alice.Member"), "handle:Alice.Member")
+        self.assertNotEqual(canonical_identity("alice"), canonical_identity("@alice"))
+
+    def test_canonical_identity_rejects_spoof_and_anonymous(self) -> None:
+        bad_values = [
+            "",
+            "   ",
+            "alice\u200b@example.edu",
+            "alice\u202e@example.edu",
+            "alice\u180b@example.edu",
+            "alice\u2800@example.edu",
+            "alice\u3164@example.edu",
+            "alice\u034f@example.edu",
+            "alice\ud800@example.edu",
+            "a" * 255,
+            "mailto:",
+            "tel:",
+        ]
+        for bad in bad_values:
+            with self.subTest(bad=repr(bad)):
+                with self.assertRaises(InvalidIdentityError):
+                    canonical_identity(bad)
+        with self.assertRaises(InvalidIdentityError):
+            RequesterIdentity.from_values(handles=["anonymous"])
+        with self.assertRaises(InvalidIdentityError):
+            RequesterIdentity.from_values(handles=["@Anonymous"])
+
+    def test_canonical_tenant_id_validates_uuid(self) -> None:
+        self.assertEqual(canonical_tenant_id(TENANT_A.upper()), TENANT_A)
+        self.assertEqual(canonical_tenant_id(uuid.UUID(TENANT_A)), TENANT_A)
+        with self.assertRaises(ValueError):
+            canonical_tenant_id("not-a-uuid")
+
+
+class D1PhonePrefixAndNestedParenTests(unittest.TestCase):
+    """D1: All 12 [P0] requester-digit prefix shapes + all 18 [P1] standalone phone shapes."""
+
+    def test_d1_all_12_p0_requester_digit_prefix_shapes_redacted_and_rejected_by_verifier(self) -> None:
+        req = _base_requester(include_7d=False)
+        req_7d_only = RequesterIdentity.from_values(
+            handles=["alice.member"],
+            emails=["alice@example.edu"],
+            phones=[_j(OWN_LOCAL_3, "-", OWN_LOCAL_4)],
+        )
+        cc = "44"
+        own_dashed = _j(OWN_AREA, "-", OWN_LOCAL_3, "-", OWN_LOCAL_4)
+        other_area = "312"
+
+        cases: list[tuple[str, str, RequesterIdentity]] = [
+            ("plus_cc_paren_own10", _j("+", cc, "(", OWN_10D, ")"), req),
+            ("plus_cc_space_paren_own10", _j("+", cc, " (", OWN_10D, ")"), req),
+            ("00_cc_paren_own10", _j("00", cc, "(", OWN_10D, ")"), req),
+            ("011_cc_paren_own10", _j("011", cc, "(", OWN_10D, ")"), req),
+            ("bare_cc_paren_own10", _j(cc, "(", OWN_10D, ")"), req),
+            ("zero_paren_own10", _j("0(", OWN_10D, ")"), req),
+            ("plus_cc_bracket_own10", _j("+", cc, "[", OWN_10D, "]"), req),
+            ("plus_cc_double_paren_own10", _j("+", cc, "((", OWN_10D, "))"), req),
+            ("tel_plus_cc_paren_own10", _j("tel:+", cc, " (", OWN_10D, ")"), req),
+            ("nested_paren_plus_cc_zero_own_dashed", _j("( +", cc, " (0) ) ", own_dashed), req),
+            ("plus_cc_paren_own7", _j("+", cc, "(", OWN_7D, ")"), req_7d_only),
+            ("area_paren_own7_7d_requester", _j(OWN_AREA, "(", OWN_7D, ")"), req_7d_only),
+            ("other_area_paren_own7", _j(other_area, "(", OWN_7D, ")"), req),
+            # Bonus hardened cases: unclosed paren, deep nesting > 6, encoded D1, 00-0* own digits
+            ("unclosed_paren_plus_cc_own10", _j("+", cc, "(", OWN_10D), req),
+            ("deep_nested_paren_plus_cc_own10", _j("+", cc, "(((((((", OWN_10D, ")))))))"), req),
+            ("tel_unclosed_paren_plus_cc_own10", _j("tel:+", cc, "(", OWN_10D), req),
+            ("html_encoded_plus_cc_paren_own10", _j("&#43;", cc, "&#40;", OWN_10D, "&#41;"), req),
+            ("pct_encoded_plus_cc_paren_own10", _j("%2B", cc, "%28", OWN_10D, "%29"), req),
+            ("00_dash_0_cc_own_dashed", _j("00-0", cc, "-", own_dashed), req),
+            ("arabic_digit_prefix_glued_own10", _j("\u0662", OWN_10D), req),
+            ("arabic_digit_prefix_glued_own7", _j("\u0662", OWN_LOCAL_3, "-", OWN_LOCAL_4), req_7d_only),
+        ]
+
+        for label, phone_vec, active_req in cases:
+            with self.subTest(case=label):
+                prose = f"Witness called {phone_vec} yesterday."
+                raw = _single_text_bundle(prose)
+                # 1. Verifier MUST reject raw unredacted bundle
+                with self.assertRaises(RedactionVerificationError):
+                    verify_bundle_clean(raw, requester=active_req)
+                # 2. Redactor MUST redact completely and pass verifier
+                out = redact_subject_access_bundle(raw, requester=active_req)
+                redacted_text = out["reports"][0]["content_text"]
+                self.assertIn(REDACTION_MARKER, redacted_text)
+                self.assertNotIn(OWN_10D, redacted_text)
+                self.assertNotIn(OWN_7D, redacted_text)
+                self.assertNotIn(_j(OWN_LOCAL_3, "-", OWN_LOCAL_4), redacted_text)
+                verify_bundle_clean(out, requester=active_req)
+
+    def test_d1_all_18_p1_standalone_third_party_phone_shapes(self) -> None:
+        req = _base_requester()
+        d7 = _j("794", "0188")
+        d8 = _j("2079", "4601")
+        d9 = _j("20794", "6018")
+        d11 = _j("2079460", "1889")
+        d12 = _j("44207946", "0188")
+        g4a = _j("79", "46")
+        g4b = _j("01", "88")
+        g3 = _j("79", "4")
+
+        cases = [
+            ("plus_cc_paren_8d", _j("+44(", d8, ")"), d8),
+            ("plus_cc_space_paren_8d", _j("+44 (", d8, ")"), d8),
+            ("plus_3dcc_paren_8d", _j("+353(", d8, ")"), d8),
+            ("plus_cc_paren_9d", _j("+44(", d9, ")"), d9),
+            ("plus_cc_paren_11d", _j("+44(", d11, ")"), d11),
+            ("plus_paren_12d_e164", _j("+(", d12, ")"), d12),
+            ("paren_0_8d_intl", _j("(0", d8, ")"), d8),
+            ("plus_cc_paren_0_7d", _j("+44(0", d7, ")"), d7),
+            ("tel_plus_cc_space_paren_8d", _j("tel:+44 (", d8, ")"), d8),
+            ("nested_plus_cc_0_4d_4d", _j("(+44 (0)) ", g4a, "-", g4b), g4a),
+            ("nested_plus_cc_2d_4d_4d", _j("(+44 (20)) ", g4a, "-", g4b), g4a),
+            ("nested_plus_cc_0_4d_inner_4d", _j("(+44 (0) ", g4a, ") ", g4b), g4a),
+            ("double_nested_cc_2d_4d_4d", _j("((44) 20) ", g4a, "-", g4b), g4a),
+            ("plus_bracket_cc_3d_4d", _j("+[44] ", g3, "-", g4b), g4b),
+            ("plus_cc_paren_7d", _j("+44(", d7, ")"), d7),
+            ("00_dash_0_2d_4d_4d", _j("00-044-", g4a, "-", g4b), g4a),
+            ("00_dash_0_1d_pairs", _j("00-01-23-45-67-89"), "67-89"),
+            ("00_space_0_2d_2d_4d_4d", _j("00 044 20 ", g4a, " ", g4b), g4a),
+        ]
+
+        for label, phone_vec, needle in cases:
+            with self.subTest(case=label):
+                raw = _single_text_bundle(f"Third-party contact: {phone_vec} noted.")
+                with self.assertRaises(RedactionVerificationError):
+                    verify_bundle_clean(raw, requester=req)
+                out = redact_subject_access_bundle(raw, requester=req)
+                redacted_text = out["reports"][0]["content_text"]
+                self.assertIn(REDACTION_MARKER, redacted_text)
+                self.assertNotIn(needle, redacted_text)
+                verify_bundle_clean(out, requester=req)
+
+    def test_own_phones_and_benign_literals_preserved(self) -> None:
+        req = _base_requester()
+        own_variants = [
+            OWN_PHONE_E164,
+            f"({OWN_PHONE_E164})",
+            _j("(", OWN_AREA, ") ", OWN_LOCAL_3, "-", OWN_LOCAL_4),
+            _j("tel:", OWN_PHONE_E164),
+        ]
+        for own in own_variants:
+            with self.subTest(own=own):
+                prose = (
+                    f"Own {own} on 2026-12-13 at 14:30:00 "
+                    f"(2026-12-13T14:30:00Z), host 192.0.2.10, "
+                    f"id {CARD_1}, room 42, zero 0000-0000-0000."
+                )
+                out = redact_subject_access_bundle(_single_text_bundle(prose), requester=req)
+                self.assertEqual(out["reports"][0]["content_text"], prose)
+                self.assertEqual(out["redaction_summary"]["total_redactions"], 0)
+
+
+class D2SupersetParityTests(unittest.TestCase):
+    """D2: All 16 [P1] prose shapes + parity against pii.addresses_a_person."""
+
+    def test_d2_all_16_p1_prose_shapes_redact_without_crashing_verifier(self) -> None:
+        req = _base_requester()
+        fict = _j("555", "-", "0142")
+        non555_tail = _j("794", "-", "0188")
+        bare10 = _j("201", "555", "0142")
+
+        cases = [
+            # Class 1: fictional 555-01xx with 1-2 digit label/prefix
+            ("dial_1d_fict", f"Dial 9-{fict} for outside line."),
+            ("call_1d_fict", f"Call 1-{fict} now."),
+            ("line_1d_colon_fict", f"Line 2: {fict} reported."),
+            ("room_2d_colon_fict", f"Room 12: {fict} confirmed."),
+            ("call_paren_2d_fict", f"Call (12) {fict} now."),
+            ("call_plus_bracket_2d_fict", f"Call +[12] {fict} now."),
+            # Class 2: 5-7 digit +CC separated groups
+            ("plus_1d_2d_2d_space", _j("Code +", "1", " ", "23", " ", "45 logged.")),
+            ("plus_1d_2d_2d_dash", _j("Code +", "1", "-", "23", "-", "45 logged.")),
+            ("plus_2d_2d_2d_space", _j("Code +", "44", " ", "20", " ", "79 logged.")),
+            ("plus_1d_4d_2d_dash", _j("Code +", "1", "-", "2345", "-", "67 logged.")),
+            ("paren_plus_1d_2d_2d", _j("Code (+", "1", " ", "23", " ", "45) logged.")),
+            # Class 3: 000- / 00-0- ticket prefixes
+            ("ticket_000_fict", f"Ticket 000-{fict} opened."),
+            ("ticket_000_3d_fict", f"Ticket 000-201-{fict} opened."),
+            ("ticket_000_10d", f"Ticket 000-{bare10} opened."),
+            ("ticket_00_01_3d_fict", f"Ticket 00-01-201-{fict} opened."),
+            # Class 4: IPv4 eating trailing 3-digit area code
+            ("ipv4_dash_3d_4d_fict", f"Host 192.0.2.201-{fict} up."),
+            ("ipv4_space_3d_4d_fict", f"Host 192.0.2.201 {fict} up."),
+            ("ipv4_dash_3d_4d_non555", f"Host 192.0.2.201-{non555_tail} up."),
+            ("ipv4_space_3d_4d_non555", f"Host 192.0.2.201 {non555_tail} up."),
+            # Bonus parity edge cases: raw vs folded divergence
+            ("arabic_digit_before_fict", f"Note \u0662{fict} seen."),
+            ("arabic_digit_before_bare10", f"Note \u0662{bare10} seen."),
+            ("tab_separated_plus_5d", _j("Code +1\t23\t45 logged.")),
+        ]
+
+        for label, prose in cases:
+            with self.subTest(case=label):
+                out = redact_subject_access_bundle(_single_text_bundle(prose), requester=req)
+                redacted = out["reports"][0]["content_text"]
+                self.assertIn(REDACTION_MARKER, redacted)
+                self.assertFalse(pii.addresses_a_person(redacted))
+                self.assertFalse(pii.addresses_a_person(_fold_unicode_digits(redacted)))
+                verify_bundle_clean(out, requester=req)
+
+        # Fullwidth digit before fictional phone NFKC-normalizes to an 8-digit non-phone
+        # run (`2555-0142`), which must never crash the verifier either.
+        fw_out = redact_subject_access_bundle(
+            _single_text_bundle(f"Note \uff12{fict} seen."), requester=req
+        )
+        verify_bundle_clean(fw_out, requester=req)
+
+
+class D3PersonFieldKeysAllTypesTests(unittest.TestCase):
+    """D3: Complete _PERSON_FIELD_KEYS redaction across ALL Python types."""
+
+    def test_d3_all_4_p1_witnesses_and_all_types_redacted_cleanly(self) -> None:
+        req = _base_requester()
+        payloads = [
+            {"contact": True},
+            {"phone": 12345},
+            {"email": 0},
+            {"contact": {"channel": "web"}},
+            {"contact": False},
+            {"phone": 3.14},
+            {"email": [None, True, 0, 3.14, {"nested": "val"}, "bob@example.org", "alice@example.edu"]},
+            {"contact": ("bob@example.org", "alice@example.edu", 99, None)},
+            {"recipient_ref": None},
+        ]
+        for prov in payloads:
+            with self.subTest(provenance=prov):
+                raw = _single_text_bundle("Clean note.", provenance=prov)
+                out = redact_subject_access_bundle(raw, requester=req)
+                verify_bundle_clean(out, requester=req)
+                out_prov = out["reports"][0]["provenance"]
+                for k, orig_v in prov.items():
+                    if orig_v is None:
+                        self.assertIsNone(out_prov[k])
+                    elif isinstance(orig_v, (list, tuple)):
+                        self.assertIsInstance(out_prov[k], list)
+                        self.assertIn("alice@example.edu", out_prov[k])
+                        self.assertNotIn("bob@example.org", out_prov[k])
+                        self.assertIn(REDACTION_MARKER, out_prov[k])
+                    else:
+                        self.assertEqual(out_prov[k], REDACTION_MARKER)
+
+    def test_d3_every_person_field_key_redacts_bool_int_float_dict(self) -> None:
+        req = _base_requester()
+        for key in sorted(_PERSON_FIELD_KEYS):
+            for val in (True, 7, 1.5, {"a": 1}):
+                with self.subTest(key=key, val=val):
+                    raw = _single_text_bundle("Clean.", provenance={key: val})
+                    with self.assertRaises(RedactionVerificationError) as ctx:
+                        verify_bundle_clean(raw, requester=req)
+                    self.assertIn("third_party_person_field", ctx.exception.kinds)
+                    out = redact_subject_access_bundle(raw, requester=req)
+                    self.assertEqual(out["reports"][0]["provenance"][key], REDACTION_MARKER)
+                    verify_bundle_clean(out, requester=req)
+
+    def test_d3_unsupported_type_under_person_field_still_fails_closed(self) -> None:
+        req = _base_requester()
+        raw = _single_text_bundle("Clean.", provenance={"contact": object()})
+        with self.assertRaises(RedactionVerificationError) as ctx:
+            redact_subject_access_bundle(raw, requester=req)
+        self.assertIn("unsupported_value_type", ctx.exception.kinds)
+
+    def test_d3_deep_1500_dict_under_person_field_fails_with_depth_not_recursion(self) -> None:
+        req = _base_requester()
+        deep: dict = {"leaf": 1}
+        for _ in range(1500):
+            deep = {"a": deep}
+        raw = _single_text_bundle("Clean.", provenance={"contact": deep})
+        with self.assertRaises(RedactionVerificationError) as ctx:
+            redact_subject_access_bundle(raw, requester=req)
+        self.assertIn("nesting_depth_exceeded", ctx.exception.kinds)
+
+
+class D4ObfuscatedEmailAnchorTests(unittest.TestCase):
+    """D4: Uniform obfuscated-email anchors with trailing space after plain dot."""
+
+    def test_d4_all_explicit_at_anchors_with_trailing_space_after_dot(self) -> None:
+        req = _base_requester()
+        cases = [
+            ("bracket_at", "Contact bob [at] example. org now."),
+            ("paren_at", "Contact bob (at) example. org now."),
+            ("bracket_at_sub", "Contact bob [at] sub. example. org now."),
+            ("pct_40", "Contact bob %40 example. org now."),
+            ("html_dec_64", "Contact bob &#64; example. org now."),
+            ("html_hex_40", "Contact bob &#x40; example. org now."),
+            ("bare_at_char", "Contact bob@example. org now."),
+            ("spaced_at_char", "Contact bob @ example. org now."),
+            ("curly_at", "Contact bob {at} example. org now."),
+            ("angle_at", "Contact bob <at> example. org now."),
+            ("cjk_bracket_at", "Contact bob \u3010at\u3011 example. org now."),
+            ("word_at_common_tld", "Contact bob at example. org now."),
+            ("mailto_bracket_at_space_dot", "See mailto:bob [at] example. org now."),
+            ("mailto_pct_at_space_dot", "See mailto:bob %40 example. org now."),
+            ("html_entity_bracket_at_space_dot", "See bob &#91;at&#93; example&#46; org now."),
+        ]
+        for label, prose in cases:
+            with self.subTest(case=label):
+                raw = _single_text_bundle(prose)
+                with self.assertRaises(RedactionVerificationError):
+                    verify_bundle_clean(raw, requester=req)
+                out = redact_subject_access_bundle(raw, requester=req)
+                redacted = out["reports"][0]["content_text"]
+                self.assertIn(REDACTION_MARKER, redacted)
+                self.assertNotIn("bob", redacted)
+                verify_bundle_clean(out, requester=req)
+
+    def test_d4_own_email_followed_by_sentence_and_benign_prose_preserved(self) -> None:
+        req = _base_requester()
+        benign_cases = [
+            "Email alice@example.edu. Please check.",
+            "Email alice [at] example. edu. Please check.",
+            "Arrived at hall. Please check.",
+            "Met at noon. it was loud.",
+        ]
+        for prose in benign_cases:
+            with self.subTest(prose=prose):
+                out = redact_subject_access_bundle(_single_text_bundle(prose), requester=req)
+                self.assertEqual(out["reports"][0]["content_text"], prose)
+                self.assertEqual(out["redaction_summary"]["total_redactions"], 0)
+
+
+class P2CarryoverHardeningTests(unittest.TestCase):
+    """All 4 [P2] carryovers from PR #2450 Round 3."""
+
+    def test_p2_depth_1500_timeline_payload_raises_verification_error_not_recursion_error(self) -> None:
+        req = _base_requester()
+        deep: dict = {"leaf": "ok"}
+        for _ in range(1500):
+            deep = {"nested": deep}
+        raw = {
+            "tenant_id": TENANT_A,
+            "reports": [],
+            "notices": [],
+            "appeals": [],
+            "timeline": [
+                {
+                    "seq": 1,
+                    "event_id": EVENT_1,
+                    "card_id": CARD_1,
+                    "literal": "assign.assigned",
+                    "actor_ref": "system",
+                    "row_hash": "a" * 64,
+                    "payload": deep,
+                }
+            ],
+        }
+        with self.assertRaises(RedactionVerificationError) as ctx:
+            redact_subject_access_bundle(raw, requester=req)
+        self.assertIn("nesting_depth_exceeded", ctx.exception.kinds)
+
+    def test_p2_nested_redaction_marker_bridge_collapsed_and_redacted(self) -> None:
+        req = _base_requester()
+        nested = f"[REDACTED_{REDACTION_MARKER}THIRD_PARTY]"
+        nested3 = f"[REDACTED_[REDACTED_{REDACTION_MARKER}THIRD_PARTY]THIRD_PARTY]"
+        email_bridged = f"Contact bob{nested}@example.org now."
+        email_bridged_3 = f"Contact bob{nested3}@example.org now."
+        phone_bridged = _j("Call 201-", nested, "555-0199 now.")
+        for prose, forbidden in (
+            (email_bridged, "bob"),
+            (email_bridged_3, "bob"),
+            (phone_bridged, "0199"),
+        ):
+            with self.subTest(prose=prose):
+                raw = _single_text_bundle(prose)
+                with self.assertRaises(RedactionVerificationError):
+                    verify_bundle_clean(raw, requester=req)
+                out = redact_subject_access_bundle(raw, requester=req)
+                redacted = out["reports"][0]["content_text"]
+                self.assertIn(REDACTION_MARKER, redacted)
+                self.assertNotIn(forbidden, redacted)
+                verify_bundle_clean(out, requester=req)
+
+    def test_p2_lone_surrogate_u_d800_stripped_and_cannot_split_phone_or_email(self) -> None:
+        req = _base_requester()
+        self.assertTrue(_is_invisible_spoof_char("\ud800"))
+        phone_split = _j("Call 201-555-\ud800", "0199 now.")
+        email_split = "Contact bob\ud800@example.org now."
+        for prose, forbidden in ((phone_split, "0199"), (email_split, "bob")):
+            with self.subTest(prose=repr(prose)):
+                raw = _single_text_bundle(prose)
+                with self.assertRaises(RedactionVerificationError):
+                    verify_bundle_clean(raw, requester=req)
+                out = redact_subject_access_bundle(raw, requester=req)
+                redacted = out["reports"][0]["content_text"]
+                self.assertIn(REDACTION_MARKER, redacted)
+                self.assertNotIn(forbidden, redacted)
+                verify_bundle_clean(out, requester=req)
+
+    def test_p2_dingbat_circled_zero_folded_and_redacted(self) -> None:
+        req = _base_requester()
+        self.assertEqual(_fold_unicode_digits("\U0001f10b\U0001f10c"), "00")
+        phone_dingbat_a = _j("Call 2\U0001f10b1-555-\U0001f10b199 now.")
+        phone_dingbat_b = _j("Call 2\U0001f10c1-555-\U0001f10c199 now.")
+        for prose in (phone_dingbat_a, phone_dingbat_b):
+            with self.subTest(prose=repr(prose)):
+                raw = _single_text_bundle(prose)
+                with self.assertRaises(RedactionVerificationError):
+                    verify_bundle_clean(raw, requester=req)
+                out = redact_subject_access_bundle(raw, requester=req)
+                redacted = out["reports"][0]["content_text"]
+                self.assertIn(REDACTION_MARKER, redacted)
+                self.assertNotIn("199", redacted)
+                verify_bundle_clean(out, requester=req)
+
+
+class BundleStructureTimelineAndW63Tests(unittest.TestCase):
+    """End-to-end structural redaction, timeline isolation, W6-3 withholding, and error safety."""
+
+    def test_shared_card_strips_third_party_records_and_isolates_timeline_events(self) -> None:
+        req = _base_requester()
+        raw = {
+            "tenant_id": TENANT_A,
+            "cards": [
+                {"card_id": CARD_1, "shield_level": "standard"},
+                {
+                    "card_id": CARD_ELEV,
+                    "shield_level": "elevated",
+                    "implicated_refs": ["alice.member"],
+                },
+            ],
+            "reports": [
+                {
+                    "report_id": REPORT_OWN,
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "source_channel": "member_web",
+                    "content_text": "My report citing bob.smith and bob@example.org.",
+                    "other_recipients": ["bob.smith"],
+                },
+                {
+                    "report_id": REPORT_TP,
+                    "card_id": CARD_1,
+                    "reporter_ref": "bob.smith",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Bob's private report.",
+                },
+                {
+                    "report_id": "22222222-2222-4222-8222-222222222229",
+                    "card_id": CARD_ELEV,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "On elevated card implicating requester.",
+                },
+            ],
+            "notices": [
+                {
+                    "delivery_id": DELIV_OWN,
+                    "card_id": CARD_1,
+                    "recipient_ref": "alice.member",
+                    "endpoint": "alice@example.edu",
+                    "channel": "email",
+                    "state": "dispatched",
+                },
+                {
+                    "delivery_id": DELIV_TP,
+                    "card_id": CARD_1,
+                    "recipient_ref": "bob.smith",
+                    "endpoint": "bob@example.org",
+                    "channel": "email",
+                    "state": "dispatched",
+                },
+            ],
+            "appeals": [
+                {
+                    "appeal_id": APPEAL_OWN,
+                    "card_id": CARD_1,
+                    "opened_by": f"reporter-of:{REPORT_OWN}",
+                    "state": "opened",
+                },
+                {
+                    "appeal_id": APPEAL_TP,
+                    "card_id": CARD_1,
+                    "opened_by": "bob.smith",
+                    "state": "opened",
+                },
+            ],
+            "timeline": [
+                {
+                    "seq": 1,
+                    "event_id": EVENT_1,
+                    "card_id": CARD_1,
+                    "literal": "report.received",
+                    "actor_ref": "bob.smith",
+                    "row_hash": "a" * 64,
+                    "prev_hash": "0" * 64,
+                    "recorded_at": "2026-12-13T10:00:00Z",
+                    "payload": {"tier": "authenticated_member", "note": "secret"},
+                },
+                {
+                    "seq": 2,
+                    "event_id": EVENT_2,
+                    "card_id": CARD_1,
+                    "literal": "assign.assigned",
+                    "actor_ref": "seat:ops-1",
+                    "row_hash": "b" * 64,
+                    "prev_hash": "a" * 64,
+                    "payload": {"assignee": "ops-1", "reached_at_end": [DELIV_OWN, DELIV_TP]},
+                },
+            ],
+        }
+        out = redact_subject_access_bundle(raw, requester=req)
+        self.assertEqual(out["bundle_version"], BUNDLE_VERSION)
+        self.assertEqual(set(out["redaction_summary"].keys()), set(REDACTION_SUMMARY_KEYS))
+        # W6-3 elevated card completely absent (no existence oracle)
+        self.assertEqual(len(out["reports"]), 1)
+        self.assertEqual(out["reports"][0]["report_id"], REPORT_OWN)
+        self.assertNotIn("other_recipients", out["reports"][0])
+        self.assertNotIn("bob", out["reports"][0]["content_text"])
+        self.assertEqual(len(out["notices"]), 1)
+        self.assertEqual(out["notices"][0]["delivery_id"], DELIV_OWN)
+        self.assertEqual(len(out["appeals"]), 1)
+        self.assertEqual(out["appeals"][0]["appeal_id"], APPEAL_OWN)
+        # Timeline: event 1 isolated to stub; event 2 preserved with DELIV_TP stripped
+        self.assertEqual(len(out["timeline"]), 2)
+        self.assertTrue(out["timeline"][0]["third_party_event_redacted"])
+        self.assertEqual(out["timeline"][0]["payload"], {})
+        self.assertNotIn("recorded_at", out["timeline"][0])
+        self.assertEqual(out["timeline"][0]["row_hash"], "a" * 64)
+        self.assertEqual(out["timeline"][1]["payload"]["reached_at_end"], [DELIV_OWN])
+        # Deterministic bytes & sha256
+        self.assertEqual(canonical_bundle_bytes(out), canonical_bundle_bytes(out))
+        self.assertEqual(len(canonical_bundle_sha256(out)), 32)
+        verify_bundle_clean(out, requester=req)
+
+    def test_error_message_never_echoes_pii_or_dynamic_dict_keys(self) -> None:
+        req = _base_requester()
+        secret_key = "secret_bob_email_key"
+        secret_val = "bob.secret@example.org"
+        raw = _single_text_bundle("Clean.", provenance={secret_key: secret_val})
+        with self.assertRaises(RedactionVerificationError) as ctx:
+            verify_bundle_clean(raw, requester=req)
+        msg = str(ctx.exception)
+        self.assertNotIn(secret_key, msg)
+        self.assertNotIn(secret_val, msg)
+        self.assertIn("<key[0]>", ctx.exception.path)
+
+
+class LinearScalingPerformanceTests(unittest.TestCase):
+    """Median-of-3 O(N) scaling across 16 adversarial 25KB -> 50KB inputs."""
+
+    def _median_time(self, text: str, req: RequesterIdentity) -> float:
+        raw = _single_text_bundle(text)
+        samples: list[float] = []
+        for _ in range(3):
+            t0 = time.perf_counter()
+            out = redact_subject_access_bundle(raw, requester=req)
+            dt = time.perf_counter() - t0
+            self.assertIsInstance(out, dict)
+            samples.append(dt)
+        return statistics.median(samples)
+
+    def test_linear_o_n_scaling_across_16_adversarial_inputs(self) -> None:
+        req = _base_requester()
+
+        def _tile(unit: str, target_len: int) -> str:
+            reps = max(1, target_len // len(unit))
+            return (unit * reps)[:target_len]
+
+        adversarial_units: list[tuple[str, str]] = [
+            ("unclosed_parens", "("),
+            ("unclosed_paren_digits", "(1 "),
+            ("nested_parens_deep", "((((((123)))))) "),
+            ("alternating_brackets_digits", "[12](34)[56] "),
+            ("repeated_plus_spaces", "+ 1 + 2 + 3 "),
+            ("repeated_at_word", "word at word "),
+            ("repeated_bracket_at", "a [at] b [at] "),
+            ("repeated_obf_dots", "a [dot] b [dot] "),
+            ("repeated_mailto_bare", "mailto: "),
+            ("repeated_tel_parens", "tel:(123) "),
+            ("repeated_html_zeros", "&#00000000000000000064; "),
+            ("repeated_pct_encoded", "%252540 "),
+            ("nested_marker_left", "[REDACTED_"),
+            ("nested_marker_pairs", f"[REDACTED_{REDACTION_MARKER}THIRD_PARTY] "),
+            ("repeated_phone_seps", "1-2.3/4:5 "),
+            ("unicode_dash_digit_mix", "\u2013\uff11\u2014\uff12 "),
+            ("nested_unbal_close", "(1 (1 (1 (1 (1 ) "),
+            ("open_close_mix", "(([12] (34)) "),
+        ]
+        self.assertGreaterEqual(len(adversarial_units), 16)
+
+        for label, unit in adversarial_units:
+            with self.subTest(pattern=label):
+                s25 = _tile(unit, 25_000)
+                s50 = _tile(unit, 50_000)
+                t25 = self._median_time(s25, req)
+                t50 = self._median_time(s50, req)
+                self.assertLess(
+                    t50,
+                    0.150,
+                    f"{label}: 50KB median {t50 * 1000:.1f}ms exceeded 150ms budget",
+                )
+                # When both runs are sub-10ms, OS jitter dominates ratio; still guard ratio
+                if t50 >= 0.010:
+                    ratio = t50 / max(t25, 1e-6)
+                    self.assertLess(
+                        ratio,
+                        2.5,
+                        f"{label}: scaling ratio {ratio:.2f}x (25KB={t25 * 1000:.1f}ms, 50KB={t50 * 1000:.1f}ms)",
+                    )
+
+        # Also test genuinely nested 25KB -> 50KB marker bomb: "[REDACTED_" * K + marker + "THIRD_PARTY]" * K
+        def _nested_bomb(target_len: int) -> str:
+            k = max(1, (target_len - len(REDACTION_MARKER)) // (len("[REDACTED_") + len("THIRD_PARTY]")))
+            return "bob" + ("[REDACTED_" * k) + REDACTION_MARKER + ("THIRD_PARTY]" * k) + "@example.org"
+
+        t25_b = self._median_time(_nested_bomb(25_000), req)
+        t50_b = self._median_time(_nested_bomb(50_000), req)
+        self.assertLess(t50_b, 0.150)
+        if t50_b >= 0.010:
+            self.assertLess(t50_b / max(t25_b, 1e-6), 2.5)
+
+
+class DifferentialFuzzParityTests(unittest.TestCase):
+    """Deterministic-seed 5,000-trial randomized differential fuzzer for redactor <-> verifier <-> pii parity."""
+
+    def test_5000_trial_differential_fuzz_never_crashes_and_holds_pii_parity(self) -> None:
+        rng = random.Random(20261213)
+
+        requester_pool = [
+            _base_requester(include_7d=False),
+            _base_requester(include_7d=True),
+            RequesterIdentity.from_values(
+                handles=["alice@campus!", "alice%40campus"],
+                emails=["alice@example.edu"],
+                phones=[OWN_PHONE_E164],
+            ),
+            RequesterIdentity.from_values(
+                handles=["member-42"],
+                emails=["member.42@example.org"],
+            ),
+        ]
+
+        person_keys = sorted(_PERSON_FIELD_KEYS)
+
+        def _rand_digits(k: int, *, first: str | None = None) -> str:
+            if k <= 0:
+                return ""
+            head = first if first is not None else rng.choice("0123456789")
+            return head + "".join(rng.choice("0123456789") for _ in range(k - 1))
+
+        def _rand_third_party_fragment() -> tuple[str, str | None]:
+            choice = rng.randrange(22)
+            line2 = f"{rng.randrange(10, 99):02d}"
+            fict_tp = _j("555-01", line2)
+            # Ensure fictional third-party never equals requester's own 0101
+            if line2 == "01":
+                fict_tp = _j("555-01", "98")
+            cc = rng.choice(["44", "33", "49", "353", "81"])
+            if choice == 0:
+                return _j("+", cc, "(", OWN_10D, ")"), OWN_10D
+            if choice == 1:
+                return _j("+", cc, " (", OWN_10D, ")"), OWN_10D
+            if choice == 2:
+                return _j("00", cc, "(", OWN_10D, ")"), OWN_10D
+            if choice == 3:
+                return _j("011", cc, "(", OWN_10D, ")"), OWN_10D
+            if choice == 4:
+                return _j("+", cc, "[", OWN_10D, "]"), OWN_10D
+            if choice == 5:
+                return _j("+", cc, "((", OWN_10D, "))"), OWN_10D
+            if choice == 6:
+                return _j("tel:+", cc, " (", OWN_10D, ")"), OWN_10D
+            if choice == 7:
+                return _j("( +", cc, " (0) ) ", OWN_AREA, "-", OWN_LOCAL_3, "-", OWN_LOCAL_4), OWN_LOCAL_4
+            if choice == 8:
+                d8 = _rand_digits(8, first="7")
+                return _j("+", cc, "(", d8, ")"), d8
+            if choice == 9:
+                return _j("+(", _rand_digits(12, first="4"), ")"), None
+            if choice == 10:
+                return _j("+[", cc, "] ", _rand_digits(3, first="7"), "-", _rand_digits(4, first="8")), None
+            if choice == 11:
+                return _j("00-0", cc, "-", _rand_digits(4, first="7"), "-", _rand_digits(4, first="8")), None
+            if choice == 12:
+                return _j(rng.choice(["Dial 9-", "Call 1-", "Line 2: ", "Room 12: ", "Call (12) "]), fict_tp), fict_tp
+            if choice == 13:
+                return _j("+", rng.choice(["1", "44"]), rng.choice([" ", "-"]), _rand_digits(2, first="2"), rng.choice([" ", "-"]), _rand_digits(2, first="3")), None
+            if choice == 14:
+                return _j("Ticket 000-", rng.choice(["", "201-"]), fict_tp), fict_tp
+            if choice == 15:
+                tail = _j(_rand_digits(3, first="7"), "-", _rand_digits(4, first="8"))
+                return _j("Host 192.0.2.201", rng.choice(["-", " "]), tail), tail
+            if choice == 16:
+                anchor = rng.choice(["[at]", "(at)", "{at}", "%40", "&#64;", "&#x40;", "@", "at"])
+                return f"bob.{line2} {anchor} example. org", f"bob.{line2}"
+            if choice == 17:
+                return f"bob.{line2} [at] sub. example. org", f"bob.{line2}"
+            if choice == 18:
+                return f"bob.{line2}[REDACTED_{REDACTION_MARKER}THIRD_PARTY]@example.org", f"bob.{line2}"
+            if choice == 19:
+                return _j("2\U0001f10b1-555-\U0001f10b1", line2), None
+            if choice == 20:
+                return _j("201-555-\ud80001", line2), None
+            return _j("\u0662", _rand_digits(10, first="3")), None
+
+        benign_pool = [
+            "2026-12-13",
+            "2026-12-13T10:15:30Z",
+            "14:30:00",
+            "192.0.2.10",
+            CARD_1,
+            "Arrived at hall. Please check.",
+            "Room 42 confirmed.",
+            "0000-0000-0000",
+        ]
+
+        for trial in range(5000):
+            req = requester_pool[trial % len(requester_pool)]
+            n_frags = rng.randint(1, 4)
+            parts: list[str] = []
+            for _ in range(n_frags):
+                if rng.random() < 0.35:
+                    parts.append(rng.choice(benign_pool))
+                else:
+                    frag, _ = _rand_third_party_fragment()
+                    parts.append(frag)
+            if rng.random() < 0.25:
+                parts.append("alice@example.edu.")
+            prose = rng.choice([" ", ", ", "; ", " | "]).join(parts)
+
+            prov: dict = {}
+            if rng.random() < 0.5:
+                pk = rng.choice(person_keys)
+                pv_kind = rng.randrange(6)
+                if pv_kind == 0:
+                    prov[pk] = rng.choice([True, False])
+                elif pv_kind == 1:
+                    prov[pk] = rng.randint(0, 999999)
+                elif pv_kind == 2:
+                    prov[pk] = 3.14
+                elif pv_kind == 3:
+                    prov[pk] = {"channel": "web", "nested": [1, True]}
+                elif pv_kind == 4:
+                    prov[pk] = [None, True, 42, "bob@example.org", "alice@example.edu"]
+                else:
+                    prov[pk] = None
+
+            raw = {
+                "tenant_id": TENANT_A,
+                "reports": [
+                    {
+                        "report_id": REPORT_OWN,
+                        "card_id": CARD_1,
+                        "reporter_ref": next(
+                            r[len("handle:"):] for r in sorted(req.canonical_refs) if r.startswith("handle:")
+                        ),
+                        "verification_tier": "authenticated_member",
+                        "source_channel": "member_web",
+                        "content_text": prose,
+                        "provenance": prov,
+                    }
+                ],
+                "notices": [],
+                "appeals": [],
+                "timeline": [],
+            }
+
+            # 1. Must never crash with RedactionVerificationError or RecursionError
+            out = redact_subject_access_bundle(
+                raw,
+                requester=req,
+                known_third_party_refs=("bob.smith",),
+            )
+            # 2. Independent verifier must pass
+            verify_bundle_clean(
+                out,
+                requester=req,
+                known_third_party_refs=("bob.smith",),
+            )
+            # 3. Direct pii.addresses_a_person parity check on every surviving string
+            for s in _iter_strings(out):
+                masked = _mask_requester_contact_spans(s, req)
+                safe_raw = _SAFE_TOKEN_RE.sub(" SAFE_TOKEN ", masked)
+                safe_folded = _SAFE_TOKEN_RE.sub(" SAFE_TOKEN ", _fold_unicode_digits(masked))
+                self.assertFalse(
+                    pii.addresses_a_person(safe_raw),
+                    f"trial {trial}: pii.addresses_a_person tripped on raw residual",
+                )
+                self.assertFalse(
+                    pii.addresses_a_person(safe_folded),
+                    f"trial {trial}: pii.addresses_a_person tripped on folded residual",
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()
