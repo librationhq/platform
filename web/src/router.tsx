@@ -14,6 +14,7 @@ import { ReportPage } from './ReportPage'
 import { EmergencyHelp } from './EmergencyHelp'
 import { SafetyFrame } from './SafetyLine'
 import { ConsoleShell } from './console/ConsoleShell'
+import { SeatMemoryScope } from './console/session'
 
 // The permanent document banner survives startup and route failures. A frame
 // supplies one native banner when this actual router is rendered standalone.
@@ -36,7 +37,7 @@ function Stranded({ missing = false }: { missing?: boolean }) {
 }
 
 const rootRoute = createRootRoute({
-  component: () => <SafetyFrame><Outlet /></SafetyFrame>,
+  component: () => <SafetyFrame><SeatMemoryScope><Outlet /></SeatMemoryScope></SafetyFrame>,
   notFoundComponent: () => <Stranded missing />,
   errorComponent: () => <Stranded />,
 })

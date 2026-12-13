@@ -1,7 +1,8 @@
 import {
-  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
-  useSyncExternalStore,
+  createContext, createElement, useCallback, useContext, useEffect, useMemo,
+  useRef, useState, useSyncExternalStore,
 } from 'react'
+import type { ReactNode } from 'react'
 
 // EVERY CONSOLE READ NEEDS A SEAT — ruling 213 (2026-10-01; issue 534): "Every
 // console route requires a witnessed operator session." So a 401 from any
@@ -33,14 +34,17 @@ export function useConsoleRead(): (url: string) => Promise<Response> {
   )
 }
 
-// HER TYPED WORDS OUTLIVE A SESSION THAT ENDED, IN MEMORY ONLY, FOR AS LONG
-// AS THE CONSOLE'S SHELL IS MOUNTED. A reason can hold a person's words, so
-// it is never written to browser storage: the shell keeps a map in memory,
-// scoped to the seat that typed
-// it, and drops every other seat's words when a different seat signs in.
-// When the session ends the act panels unmount; when the same seat signs in
-// again each panel's well is handed back what she had typed. Outside the
-// shell there is no store and this is plain component state.
+// HER TYPED WORDS OUTLIVE A SESSION THAT ENDED, AND OUTLIVE LEAVING THE
+// CONSOLE'S ROUTE INSIDE THE SAME PAGE, IN MEMORY ONLY (`<SeatMemoryScope>`
+// at the router root in `router.tsx`). A reason can hold a person's words, so
+// it is never written to browser storage: the router's page scope keeps a map
+// in memory, scoped to the seat that typed it, and drops every other seat's
+// words when a different seat signs in. When the session ends or she leaves
+// `/console` and comes back inside the same page, the act panels unmount; when
+// the same seat returns or signs in again, each panel's well is handed back
+// what she had typed. Outside `<SeatMemoryScope>` (a standalone shell or test
+// render) `useSeatMemory` falls back to component-local refs; outside the
+// shell there is no store and `useDraft` is plain component state.
 //
 // A KEY NAMES ONE ACT ON ONE ITEM (round three): the item's own id, never a
 // position, and the act's direction where one control offers two (the
@@ -53,11 +57,11 @@ export function useConsoleRead(): (url: string) => Promise<Response> {
 // emptied, or it stands armed with words already sealed. So the store is
 // one the forms subscribe to, and two mounts of one key show one value.
 //
-// AN ACT IN FLIGHT IS THE SEAT'S, NOT THE FORM'S (issue 941, slice 0). It
-// was the form's own state, so a panel that read again while an act was
-// pending remounted the form ARMED, with her words, and one more hold sent
-// a second request in her name (the attacker's probe OWN-3, measured on
-// main). The mark lives here, beside her words:
+// AN ACT IN FLIGHT IS THE SEAT'S, NOT THE FORM'S (issue 941). It was once the
+// form's own state, so a panel that read again while an act was pending
+// remounted the form ARMED, with her words, and one more hold sent a second
+// request in her name (the attacker's probe OWN-3, measured on main). The
+// mark lives here, beside her words:
 //   * KEYED BY THE ACT'S ROUTE, the URL its request is posted to, not by
 //     its draft's key: the route names the act the server records (one
 //     item, one act), two forms offering one act share it, and the two
@@ -71,17 +75,36 @@ export function useConsoleRead(): (url: string) => Promise<Response> {
 //     any kind (accepted, refused, the session ended) or a request that
 //     failed with no answer arms the form again, so neither leaves it dead.
 //     A request that never settles is not cleared: there is no timeout in
-//     this slice, so every mount of its act under the shell stays disarmed
-//     until it settles, the page reloads, or she leaves the console's
-//     route, and nothing on screen says the act is pending. Nothing here
-//     asks the server whether the act was recorded (issue 941's later
-//     slices).
-//   * THE SHELL'S MEMORY ONLY: it lives as long as the console's shell is
-//     mounted. A reload loses it, as it loses her words, and so does leaving
-//     the console's route inside the page and coming back (a new shell
-//     starts with none; slice 0b of issue 941 moves it to the page). Nothing
-//     would ever clear a mark that outlived the page. Two tabs, or two
-//     shells in one page, share nothing.
+//     this slice, so every mount of its act under the page scope stays
+//     disarmed until it settles or the page reloads (or the router unmounts),
+//     and nothing on screen says the act is pending. Nothing here asks the
+//     server whether the act was recorded (issue 941's later slices).
+//   * THE PAGE'S MEMORY ONLY: held in `<SeatMemoryScope>` at the router root
+//     (`router.tsx`), never written to browser storage and never module-global.
+//     It survives leaving `/console` (for example via the standing safety line
+//     to `/emergency-help`) and returning inside the same page, and is lost on
+//     a page reload or router unmount. Nothing would ever clear a mark that
+//     outlived the page. Two tabs, or two independent `<SeatMemoryScope>`
+//     trees, share nothing.
+type SeatMemoryBacking = {
+  words: Map<string, string>
+  marks: Map<string, object>
+  heard: Set<() => void>
+}
+
+const SeatMemoryContext = createContext<SeatMemoryBacking | null>(null)
+
+/** Page-scoped backing for `useSeatMemory`, mounted at the router root
+ *  (`router.tsx`). Strictly in memory: lost on reload or unmount, never
+ *  written to browser storage, and isolated per mounted `<SeatMemoryScope>`. */
+export function SeatMemoryScope({ children }: { children: ReactNode }) {
+  const backing = useRef<SeatMemoryBacking | null>(null)
+  if (backing.current === null) {
+    backing.current = { words: new Map(), marks: new Map(), heard: new Set() }
+  }
+  return createElement(SeatMemoryContext.Provider, { value: backing.current }, children)
+}
+
 export type DraftStore = {
   get: (key: string) => string
   set: (key: string, value: string) => void
@@ -94,46 +117,51 @@ export type DraftStore = {
 
 export const Drafts = createContext<DraftStore | null>(null)
 
-/** The shell's memory for the seat at it (`null` while no seat is): it
- *  lives as long as the shell is mounted. */
+/** Page-scoped seat memory (from `<SeatMemoryScope>` in `router.tsx`, or
+ *  local refs when rendered standalone outside a scope) for the seat at the
+ *  console (`null` while no seat is): lost on reload or router unmount. */
 export function useSeatMemory(seat: string | null): DraftStore | null {
-  const words = useRef(new Map<string, string>())
-  const marks = useRef(new Map<string, object>())
-  const heard = useRef(new Set<() => void>())
+  const shared = useContext(SeatMemoryContext)
+  const ownWords = useRef(new Map<string, string>())
+  const ownMarks = useRef(new Map<string, object>())
+  const ownHeard = useRef(new Set<() => void>())
+  const words = shared ? shared.words : ownWords.current
+  const marks = shared ? shared.marks : ownMarks.current
+  const heard = shared ? shared.heard : ownHeard.current
   useEffect(() => {
     if (seat === null) return
-    for (const key of [...words.current.keys()]) {
-      if (!key.startsWith(`${seat}|`)) words.current.delete(key)
+    for (const key of [...words.keys()]) {
+      if (!key.startsWith(`${seat}|`)) words.delete(key)
     }
-  }, [seat])
+  }, [seat, words])
   return useMemo<DraftStore | null>(() => {
     if (seat === null) return null
-    const tell = () => { for (const changed of [...heard.current]) changed() }
+    const tell = () => { for (const changed of [...heard]) changed() }
     return {
-      get: (key) => words.current.get(`${seat}|${key}`) || '',
+      get: (key) => words.get(`${seat}|${key}`) || '',
       set: (key, value) => {
-        if (value) words.current.set(`${seat}|${key}`, value)
-        else words.current.delete(`${seat}|${key}`)
+        if (value) words.set(`${seat}|${key}`, value)
+        else words.delete(`${seat}|${key}`)
         tell()
       },
-      sending: (route) => marks.current.has(`${seat}|${route}`),
+      sending: (route) => marks.has(`${seat}|${route}`),
       send: (route) => {
         const at = `${seat}|${route}`
         const mine = {}
-        marks.current.set(at, mine)
+        marks.set(at, mine)
         tell()
         return () => {
-          if (marks.current.get(at) !== mine) return
-          marks.current.delete(at)
+          if (marks.get(at) !== mine) return
+          marks.delete(at)
           tell()
         }
       },
       subscribe: (changed) => {
-        heard.current.add(changed)
-        return () => { heard.current.delete(changed) }
+        heard.add(changed)
+        return () => { heard.delete(changed) }
       },
     }
-  }, [seat])
+  }, [seat, words, marks, heard])
 }
 
 const NOBODY = () => () => {}
