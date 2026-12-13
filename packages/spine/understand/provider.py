@@ -80,8 +80,8 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
             continue
         kind = obj.get("type")
         if kind == "content_block_delta":
-            delta = obj.get("delta") or {}
-            if delta.get("type") == "text_delta":
+            delta = obj.get("delta")
+            if isinstance(delta, dict) and delta.get("type") == "text_delta":
                 piece = delta.get("text")
                 # ONLY a real string is the model's text. A hostile or
                 # buggy frame with a non-string `text` must not inject
@@ -90,18 +90,21 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
                 if isinstance(piece, str):
                     text.append(piece)
         elif kind == "message_start":
-            usage = (obj.get("message") or {}).get("usage") or {}
-            if "input_tokens" in usage:
-                tokens_in = usage["input_tokens"]
-            if "output_tokens" in usage:
-                tokens_out = usage["output_tokens"]
-            served = (obj.get("message") or {}).get("model")
-            if isinstance(served, str) and served:
-                model_served = served    # Q-40: the provider's own echo
+            msg = obj.get("message")
+            if isinstance(msg, dict):
+                usage = msg.get("usage")
+                if isinstance(usage, dict):
+                    if "input_tokens" in usage:
+                        tokens_in = usage["input_tokens"]
+                    if "output_tokens" in usage:
+                        tokens_out = usage["output_tokens"]
+                served = msg.get("model")
+                if isinstance(served, str) and served:
+                    model_served = served    # Q-40: the provider's own echo
         elif kind == "message_delta":
-            usage = obj.get("usage") or {}
-            if "output_tokens" in usage:      # cumulative — the last wins
-                tokens_out = usage["output_tokens"]
+            usage = obj.get("usage")
+            if isinstance(usage, dict) and "output_tokens" in usage:
+                tokens_out = usage["output_tokens"]  # cumulative — last wins
     return "".join(text), tokens_in, tokens_out, model_served
 
 
@@ -340,28 +343,29 @@ def chars_in_events(events) -> int:
     was green around a corpse. So: a string event is parsed as JSON
     here, an unparseable one counts zero, and the pipeline witness now
     drives REAL chunks through a truncation and demands tokens_out > 0."""
-    import json as _json
     total = 0
     for ev in events or ():
         if isinstance(ev, str):
             try:
-                ev = _json.loads(ev)
+                ev = json.loads(ev)
             except ValueError:
                 continue
         if not isinstance(ev, dict):
             continue
-        try:
-            choices = ev.get("choices")
-            if choices:
-                delta = (choices[0] or {}).get("delta") or {}
-                content = delta.get("content")
-                if isinstance(content, str):
-                    total += len(content)
-                continue
-            if ev.get("type") == "content_block_delta":
-                text = (ev.get("delta") or {}).get("text")
+        choices = ev.get("choices")
+        if isinstance(choices, list) and choices:
+            first = choices[0]
+            if isinstance(first, dict):
+                delta = first.get("delta")
+                if isinstance(delta, dict):
+                    content = delta.get("content")
+                    if isinstance(content, str):
+                        total += len(content)
+            continue
+        if ev.get("type") == "content_block_delta":
+            delta = ev.get("delta")
+            if isinstance(delta, dict):
+                text = delta.get("text")
                 if isinstance(text, str):
                     total += len(text)
-        except (AttributeError, IndexError, TypeError):
-            continue
     return total

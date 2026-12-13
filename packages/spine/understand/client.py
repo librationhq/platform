@@ -117,6 +117,8 @@ import time
 MAX_FRAME_BYTES = 4 * 1024 * 1024
 #: What one call may accumulate across ALL frames.
 MAX_STREAM_BYTES = 8 * 1024 * 1024
+_UTF8_BOM = b"\xef\xbb\xbf"
+_READ_CHUNK_BYTES = 65536
 
 
 def _socket_timeout(first_progress: float, hard_timeout: float) -> float:
@@ -414,21 +416,23 @@ def openai_is_progress(data: str) -> bool:
         return False
     if isinstance(frame.get("usage"), dict):
         return True
-    for choice in frame.get("choices") or []:
-        if not isinstance(choice, dict):
-            continue
-        if isinstance(choice.get("usage"), dict):
-            return True
-        delta = choice.get("delta")
-        if not isinstance(delta, dict):
-            continue
-        if isinstance(delta.get("content"), str) and delta["content"]:
-            return True
-        if isinstance(delta.get("reasoning_content"), str) \
-                and delta["reasoning_content"]:
-            return True
-        if delta.get("tool_calls"):
-            return True
+    choices = frame.get("choices")
+    if isinstance(choices, list):
+        for choice in choices:
+            if not isinstance(choice, dict):
+                continue
+            if isinstance(choice.get("usage"), dict):
+                return True
+            delta = choice.get("delta")
+            if not isinstance(delta, dict):
+                continue
+            if isinstance(delta.get("content"), str) and delta["content"]:
+                return True
+            if isinstance(delta.get("reasoning_content"), str) \
+                    and delta["reasoning_content"]:
+                return True
+            if delta.get("tool_calls"):
+                return True
     return False
 
 
@@ -469,11 +473,13 @@ def openai_error_of(data: str):
             # directions door-measured on this build.
             err = err if isinstance(err, dict) else {}
             return (str(err.get("type", "error")), str(err.get("message", "")))
-        for choice in frame.get("choices") or []:
-            if isinstance(choice, dict) and \
-                    choice.get("finish_reason") == "content_filter":
-                return ("content_filter",
-                        "the provider filtered the completion")
+        choices = frame.get("choices")
+        if isinstance(choices, list):
+            for choice in choices:
+                if isinstance(choice, dict) and \
+                        choice.get("finish_reason") == "content_filter":
+                    return ("content_filter",
+                            "the provider filtered the completion")
         return None
     except (ValueError, AttributeError):
         return None
@@ -504,6 +510,135 @@ CallResult = namedtuple("CallResult",
 #: OpenAI-compatible wires. Default None so every bare fake and every
 #: pre-router construction stays valid; the seal treats None as
 #: "provider did not say", never as agreement.
+
+
+class _SSEParser:
+    """Bounded WHATWG SSE (§9.2.5–§9.2.6) incremental framing parser.
+
+    Strips at most one leading UTF-8 BOM at the start of the stream, splits
+    lines on CRLF, LF, or bare CR (including CRLF split across chunks),
+    ignores comments and non-`data` fields, strips at most one leading ASCII
+    space after `data:`, buffers consecutive `data:` lines joined with `\\n`
+    while enforcing `max_frame_bytes` on both single lines and the assembled
+    event payload, enforces `max_stream_bytes` across all wire bytes, and
+    dispatches completed events on each blank line (discarding any trailing
+    unterminated event at EOF per §9.2.6).
+    """
+
+    def __init__(self, max_frame_bytes: int, max_stream_bytes: int):
+        self._max_frame_bytes = max_frame_bytes
+        self._max_stream_bytes = max_stream_bytes
+        self._bom_pending = True
+        self._bom_buf = bytearray()
+        self._line_buf = bytearray()
+        self._pending_cr = False
+        self._data_lines: list[str] = []
+        self._event_bytes = 0
+        self._total_bytes = 0
+
+    def _add_total(self, n: int) -> None:
+        self._total_bytes += n
+        if self._total_bytes > self._max_stream_bytes:
+            raise ProviderStreamError(
+                "oversized_stream",
+                f"{self._total_bytes} bytes accumulated, cap "
+                f"{self._max_stream_bytes}")
+
+    def _process_line(self, raw_line: bytes) -> str | None:
+        if not raw_line:
+            if not self._data_lines:
+                return None
+            payload = "\n".join(self._data_lines)
+            self._data_lines.clear()
+            self._event_bytes = 0
+            return payload
+        if raw_line.startswith(b":"):
+            return None
+        if b":" in raw_line:
+            field, _, value = raw_line.partition(b":")
+            if value.startswith(b" "):
+                value = value[1:]
+        else:
+            field, value = raw_line, b""
+        if field == b"data":
+            added = len(value) + (1 if self._data_lines else 0)
+            self._event_bytes += added
+            if self._event_bytes > self._max_frame_bytes:
+                raise ProviderStreamError(
+                    "oversized_frame",
+                    f"frame exceeds the {self._max_frame_bytes}-byte limit")
+            self._data_lines.append(value.decode("utf-8", "replace"))
+        return None
+
+    def feed(self, chunk: bytes):
+        if not chunk:
+            return
+        if self._bom_pending:
+            need = len(_UTF8_BOM) - len(self._bom_buf)
+            take = chunk[:need]
+            self._bom_buf.extend(take)
+            chunk = chunk[len(take):]
+            if (len(self._bom_buf) < len(_UTF8_BOM)
+                    and _UTF8_BOM.startswith(self._bom_buf)):
+                return
+            self._bom_pending = False
+            if self._bom_buf == _UTF8_BOM:
+                self._bom_buf.clear()
+                self._add_total(len(_UTF8_BOM))
+            else:
+                chunk = bytes(self._bom_buf) + chunk
+                self._bom_buf.clear()
+
+        pos = 0
+        n = len(chunk)
+        while pos < n:
+            if self._pending_cr:
+                self._pending_cr = False
+                if chunk[pos] == 0x0A:      # LF completing a CRLF pair
+                    self._add_total(1)
+                    pos += 1
+                    continue
+            nl = chunk.find(b"\n", pos)
+            cr = chunk.find(b"\r", pos)
+            if nl == -1 and cr == -1:
+                seg_len = n - pos
+                if len(self._line_buf) + seg_len > self._max_frame_bytes:
+                    raise ProviderStreamError(
+                        "oversized_frame",
+                        f"frame exceeds the {self._max_frame_bytes}-byte limit")
+                self._add_total(seg_len)
+                self._line_buf.extend(chunk[pos:])
+                break
+            if nl != -1 and (cr == -1 or nl < cr):
+                sep = nl
+                is_cr = False
+            else:
+                sep = cr
+                is_cr = True
+            seg_len = sep - pos
+            if len(self._line_buf) + seg_len > self._max_frame_bytes:
+                raise ProviderStreamError(
+                    "oversized_frame",
+                    f"frame exceeds the {self._max_frame_bytes}-byte limit")
+            self._add_total(seg_len + 1)
+            if self._line_buf:
+                self._line_buf.extend(chunk[pos:sep])
+                raw_line = bytes(self._line_buf)
+                self._line_buf.clear()
+            else:
+                raw_line = chunk[pos:sep]
+            pos = sep + 1
+            if is_cr:
+                self._pending_cr = True
+            event = self._process_line(raw_line)
+            if event is not None:
+                yield event
+
+    def finish(self) -> None:
+        if self._bom_buf:
+            pending = len(self._bom_buf)
+            self._bom_buf.clear()
+            self._add_total(pending)
 
 
 def stream_call(*, host: str, port: int, path: str, headers: dict,
@@ -555,70 +690,60 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
             # "RuntimeError" — 429, 401 and 529 want different responses
             # and flattening them is docketed.
             raise ProviderHTTPError(f"provider returned HTTP {resp.status}")
-        total = 0
+        parser = _SSEParser(MAX_FRAME_BYTES, MAX_STREAM_BYTES)
+        read_chunk = getattr(resp, "read1", resp.read)
+        read_size = max(1, min(_READ_CHUNK_BYTES, MAX_FRAME_BYTES + 1))
         done = False
-        while True:
+        while not done:
             # BOUNDED. `http.client` caps HEADER lines at 65 536 and the
             # body at none: a door fed one unterminated line and measured
             # RSS go from 20.9 MB to 4063.8 MB inside a 4.2s budget. At §5.1's
             # 30s backstop that is multi-gigabyte, and an OOM takes every
-            # concurrent card with it.
-            # Read one extra byte to distinguish an exact-limit frame
-            # from a longer one when readline honors its size argument.
-            # Some Python versions can also return more than requested
-            # for chunked responses, so check the actual length below.
-            line = resp.readline(MAX_FRAME_BYTES + 1)
-            if not line:
+            # concurrent card with it. Reading bounded chunks via `read1`
+            # keeps partial-chunk progress immediate without ever blocking
+            # to fill a full buffer, while `_SSEParser` enforces both
+            # `MAX_FRAME_BYTES` (single line and assembled multiline `data:`)
+            # and `MAX_STREAM_BYTES` across WHATWG SSE (§9.2.5–§9.2.6) lines.
+            raw = read_chunk(read_size)
+            if not raw:
                 break
-            if len(line) > MAX_FRAME_BYTES:
-                raise ProviderStreamError(
-                    "oversized_frame",
-                    f"frame exceeds the {MAX_FRAME_BYTES}-byte limit")
-            total += len(line)
-            if total > MAX_STREAM_BYTES:
-                raise ProviderStreamError(
-                    "oversized_stream",
-                    f"{total} bytes accumulated, cap {MAX_STREAM_BYTES}")
-            line = line.strip()
-            if not line.startswith(b"data:"):
-                continue
-            data = line[5:].strip().decode("utf-8", "replace")
-            chunks.append(data)
-            # THE PROVIDER SAYS WHAT COUNTS AS PROGRESS, TOO. This fired
-            # on the first `data:` line whatever it was — the same guess
-            # the sentinel was, one field over. `is_terminal` moved to
-            # the adapter in the commit that found it; `on_progress` did
-            # not, and a documented keep-alive then bought a stalled
-            # provider 7.5x §5.1's budget while the row named the wrong
-            # one.
-            failure = adapter.error_of(data)
-            if failure is not None:
-                raise ProviderStreamError(*failure)
-            if adapter.is_progress(data):
-                # EVERY real frame resets the liveness window — AND
-                # reports to the runner. The previous line here fired the
-                # runner's callback "only on the FIRST, which is the
-                # signal it actually wants" — a belief the FIRST LIVE
-                # WIRE falsified (2026-08-20, the golden elevator on
-                # kimi-k3-us): the runner's own liveness window
-                # (`pipeline._wait_alive`, door-driven; its once-then-dies
-                # witness's own docstring: "a cure that bounds the wait
-                # without re-arming the window walks through the upper
-                # bound alone") re-arms on this
-                # callback, so a once-only callback made every honest
-                # stream outliving first-progress+budget die as
-                # `first_progress` one layer up. Loopback fakes finish in
-                # milliseconds and could never see it. The two windows
-                # now read the SAME liveness: per documented frame, here
-                # and there.
-                dog.progressed()
-                on_progress()
-            # THE PROVIDER SAYS WHEN IT IS FINISHED. This module does
-            # not get to guess, and guessing is exactly what `[DONE]`
-            # was.
-            if adapter.is_terminal(data):
-                done = True
-                break
+            for data in parser.feed(raw):
+                chunks.append(data)
+                # THE PROVIDER SAYS WHAT COUNTS AS PROGRESS, TOO. This fired
+                # on the first `data:` line whatever it was — the same guess
+                # the sentinel was, one field over. `is_terminal` moved to
+                # the adapter in the commit that found it; `on_progress` did
+                # not, and a documented keep-alive then bought a stalled
+                # provider 7.5x §5.1's budget while the row named the wrong
+                # one.
+                failure = adapter.error_of(data)
+                if failure is not None:
+                    raise ProviderStreamError(*failure)
+                if adapter.is_progress(data):
+                    # EVERY real frame resets the liveness window — AND
+                    # reports to the runner. The previous line here fired the
+                    # runner's callback "only on the FIRST, which is the
+                    # signal it actually wants" — a belief the FIRST LIVE
+                    # WIRE falsified (2026-08-20, the golden elevator on
+                    # kimi-k3-us): the runner's own liveness window
+                    # (`pipeline._wait_alive`, door-driven; its once-then-dies
+                    # witness's own docstring: "a cure that bounds the wait
+                    # without re-arming the window walks through the upper
+                    # bound alone") re-arms on this
+                    # callback, so a once-only callback made every honest
+                    # stream outliving first-progress+budget die as
+                    # `first_progress` one layer up. Loopback fakes finish in
+                    # milliseconds and could never see it. The two windows
+                    # now read the SAME liveness: per documented frame, here
+                    # and there.
+                    dog.progressed()
+                    on_progress()
+                # THE PROVIDER SAYS WHEN IT IS FINISHED. This module does
+                # not get to guess, and guessing is exactly what `[DONE]`
+                # was.
+                if adapter.is_terminal(data):
+                    done = True
+                    break
         # DID WE END THIS? `shutdown(SHUT_RDWR)` makes the pending recv
         # return EOF — b"" — rather than raise, so the read loop above
         # exits NORMALLY on an abort and a truncated stream would be
@@ -627,6 +752,8 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
         # immutable `ai_runs` row under a `step_completed` literal.
         if dog.cause is not None:
             raise CallAborted(dog.cause)
+        if not done:
+            parser.finish()
         # AND A STREAM THE PROVIDER TRUNCATED IS NOT AN ANSWER EITHER.
         # Red-first caught this for OUR abort; the provider hanging up
         # mid-stream is the commoner case and the identical harm — a
