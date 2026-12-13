@@ -186,11 +186,12 @@ function HoldToSign(
       accepted = await send()
     } finally {
       if (accepted) {
-        close(false)
-      } else {
+        if (confirmingRef.current) close(false)
+        else returnFocus.current = false
+      } else if (confirmingRef.current) {
         const at = document.activeElement
-        const stillHere = confirmingRef.current
-          && (!at || at === document.body || stepRef.current?.contains(at) === true)
+        const stillHere = !at || at === document.body
+          || stepRef.current?.contains(at) === true
         close(stillHere)
       }
     }
@@ -229,7 +230,15 @@ function HoldToSign(
       }}
       onBlur={(ev) => {
         const next = ev.relatedTarget as Node | null
-        if (!next || !stepRef.current?.contains(next)) close(false)
+        if (!next) {
+          // Disabling the Confirm button while the act is in flight fires a
+          // synthetic blur with `relatedTarget === null`: keep the step open
+          // so a 409 refusal still returns focus to the hold control.
+          if (inFlight.current) return
+          close(false)
+          return
+        }
+        if (!stepRef.current?.contains(next)) close(false)
       }}>
       <small>{small}</small>{' '}
       {records && <p className="wnote">{records}</p>}

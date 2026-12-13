@@ -110,6 +110,10 @@ type SeatMemoryBacking = {
   /** Monotonic session generation: bumped on session end (`out`), sign-in, or
    *  seat switch — never on route unmount/remount within the same session. */
   sessionGen: number
+  /** The `sessionGen` immediately prior to entering `out`, so `useEffect` can
+   *  verify a latched `pendingSessionCheck` belonged to the session that just
+   *  ended before promoting `{ at: 'out' }` -> `{ at: 'out', ended: true }`. */
+  endedFromGen: number | null
   lastSeat: string | null
   lastState: SeatLifecycleState | null
   /** Monotonic sequence for 401-triggered session checks (R3-1). */
@@ -145,6 +149,7 @@ function makeBacking(): SeatMemoryBacking {
     authRefusals: new Map(),
     flags: new Map(),
     sessionGen: 1,
+    endedFromGen: null,
     lastSeat: null,
     lastState: null,
     sessionCheckSeq: 0,
@@ -252,9 +257,9 @@ function createDraftStore(
     },
     sessionEnded: () => {
       if (!backing.sessionOwned) return false
-      // Stale act from an ended session must never trigger a seam check on a
-      // newer session (ADV-1).
-      if (gen !== backing.sessionGen) return null
+      // Stale act from an ended session or another seat must never trigger a
+      // seam check on a newer session (ADV-1, R1-P0).
+      if (gen !== backing.sessionGen || backing.lastSeat !== seat) return null
       const epoch = backing.authConfirmedEpoch
       if (backing.liveSeat === seat && backing.onSessionEnd) {
         // `onSessionEnd` (`askSeam`) latches `pendingSessionCheck` and
@@ -394,6 +399,7 @@ export function useSeatSession<W = unknown>(
   // `{ at: 'out', ended: true }` (R3-A3), then cleared immediately (and on
   // `out -> in` re-entry, R3-3).
   if (state === 'out' && backing.lastState !== 'out') {
+    backing.endedFromGen = backing.sessionGen
     backing.sessionGen += 1
     backing.lastState = 'out'
     backing.recheckInFlight = null
@@ -401,6 +407,7 @@ export function useSeatSession<W = unknown>(
     backing.authRefusals.clear()
     backing.flags.clear()
   } else if (state === 'in' && seat !== null) {
+    backing.endedFromGen = null
     if (backing.lastState === 'out') {
       backing.pendingSessionCheck = null
       backing.recheckInFlight = null
@@ -419,6 +426,7 @@ export function useSeatSession<W = unknown>(
     backing.lastSeat = seat
     backing.lastState = 'in'
   } else if (state === 'error') {
+    backing.endedFromGen = null
     backing.lastState = 'error'
   }
   const gen = backing.sessionGen
@@ -482,8 +490,14 @@ export function useSeatSession<W = unknown>(
         (state === 'error' || state === 'out')
         && backing.pendingSessionCheck !== null
       ) {
+        const pending = backing.pendingSessionCheck
+        const expectedGen = state === 'out' ? backing.endedFromGen : backing.sessionGen
+        const matches = expectedGen !== null
+          && pending.gen === expectedGen
+          && pending.seat === backing.lastSeat
         backing.pendingSessionCheck = null
-        onPendingError()
+        if (state === 'out') backing.endedFromGen = null
+        if (matches) onPendingError()
       }
     }
     return () => {
@@ -534,6 +548,7 @@ export function useSeatSession<W = unknown>(
 
   const resetForSignIn = useCallback(() => {
     backing.sessionGen += 1
+    backing.endedFromGen = null
     backing.pendingSessionCheck = null
     backing.recheckInFlight = null
     backing.authRefusals.clear()
@@ -549,7 +564,7 @@ export function useSeatSession<W = unknown>(
   const captureCheckSeq = useCallback(() => backing.sessionCheckSeq, [backing])
 
   const beginRecheck = useCallback((seatKey: string, expectedGen: number) => {
-    if (expectedGen !== backing.sessionGen) return null
+    if (expectedGen !== backing.sessionGen || backing.lastSeat !== seatKey) return null
     const seq = ++backing.sessionCheckSeq
     backing.pendingSessionCheck = { seat: seatKey, gen: expectedGen, seq }
     backing.recheckInFlight = { seat: seatKey, gen: expectedGen, seq }
@@ -560,30 +575,31 @@ export function useSeatSession<W = unknown>(
     seatKey: string, expectedGen: number, seq: number,
   ) => {
     if (backing.recheckInFlight?.seq === seq) backing.recheckInFlight = null
-    if (expectedGen !== backing.sessionGen) return
-    clearAuthRefusals(expectedGen)
+    if (expectedGen !== backing.sessionGen || backing.lastSeat !== seatKey) return
+    const pending = backing.pendingSessionCheck
     if (
-      backing.pendingSessionCheck !== null
-      && backing.pendingSessionCheck.seat === seatKey
-      && backing.pendingSessionCheck.gen === expectedGen
-      && backing.pendingSessionCheck.seq <= seq
+      pending === null
+      || pending.seat !== seatKey
+      || pending.gen !== expectedGen
+      || pending.seq > seq
     ) {
-      backing.pendingSessionCheck = null
+      // A newer 401 check (`pending.seq > seq`) is still outstanding or this
+      // check was already superseded: never wipe newer active 401 refusals.
+      return
     }
+    backing.pendingSessionCheck = null
+    clearAuthRefusals(expectedGen)
   }, [backing, clearAuthRefusals])
 
   const finishRecheckEnded = useCallback((
     seatKey: string, expectedGen: number, seq: number,
   ) => {
     if (backing.recheckInFlight?.seq === seq) backing.recheckInFlight = null
-    if (expectedGen !== backing.sessionGen) return
+    if (expectedGen !== backing.sessionGen || backing.lastSeat !== seatKey) return
     if (backing.liveState === 'in' && backing.liveSeat === seatKey && backing.onForceEnd) {
       backing.pendingSessionCheck = null
       backing.onForceEnd()
-    } else if (
-      (backing.liveState === 'error' || backing.liveState === 'out')
-      && backing.onPendingError
-    ) {
+    } else if (backing.liveState === 'error' && backing.onPendingError) {
       backing.pendingSessionCheck = null
       backing.onPendingError()
     } else {
@@ -599,7 +615,7 @@ export function useSeatSession<W = unknown>(
     seatKey: string, expectedGen: number, seq: number, nextWho: W,
   ) => {
     if (backing.recheckInFlight?.seq === seq) backing.recheckInFlight = null
-    if (expectedGen !== backing.sessionGen) return
+    if (expectedGen !== backing.sessionGen || backing.lastSeat !== seatKey) return
     if (backing.liveState === 'in' && backing.liveSeat === seatKey && backing.onSeatSwitch) {
       backing.pendingSessionCheck = null
       backing.onSeatSwitch(nextWho)

@@ -23,6 +23,7 @@ import type { DispatchPage, OpenDispatch } from './Dispatch'
 import { HOLD_MS } from './Holds'
 import type { CardHolds } from './Holds'
 import type { Quarantined } from './Quarantine'
+import { RecordRequests } from './RecordRequests'
 import { router } from '../router'
 
 const DEAN = {
@@ -192,6 +193,7 @@ function world(initialHolds: CardHolds) {
     seat: DEAN,
     onWhoami: null as null | (() => Promise<Response> | null),
     onPost: null as null | ((url: string) => Promise<Response> | null),
+    onGet: null as null | ((url: string) => Promise<Response> | null),
   }
   vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
     const url = String(input)
@@ -218,6 +220,10 @@ function world(initialHolds: CardHolds) {
       })
     }
     w.gets.push(url)
+    if (w.onGet) {
+      const customGet = w.onGet(url)
+      if (customGet) return customGet
+    }
     if (url.endsWith('/escalations')) return Promise.resolve(json({ escalations: [] }))
     if (url.endsWith('/quarantine')) return Promise.resolve(json({ quarantined: w.quarantined }))
     if (url.endsWith('/dispatch')) return Promise.resolve(json(w.dispatch))
@@ -1470,5 +1476,295 @@ describe('PR 2452 v2 — R3-1/R3-2/R3-3 regression witnesses', () => {
       'R3-C1: Session 1 Quarantine .qqueued flag leaked into Session 2').toBeNull()
     expect(rrSection().querySelector('[role="status"]')!.textContent,
       'R3-C1: Session 1 record-requests:said leaked into Session 2').toBe('')
+  }, 30000)
+})
+
+describe('PR 2499 Round 1 — P0/P1 Side-Kick attack witnesses', () => {
+  it('R1-P0-1: unmounted stale S1 askSeam after S1 -> out -> S2 on Mount 1 never latches '
+     + 'pendingSessionCheck under S2 gen or kicks S2 to SignIn on Mount 2 /whoami 500', async () => {
+    const w = world(texted('engaged', 0))
+    let resolveS1Escalations!: (r: Response) => void
+    let escCalls = 0
+    w.onGet = (url) => {
+      if (url.endsWith('/escalations')) {
+        escCalls += 1
+        if (escCalls === 1) {
+          return new Promise<Response>((yes) => { resolveS1Escalations = yes })
+        }
+      }
+      return null
+    }
+    const c = await openConsole()
+    await waitFor(() => expect(resolveS1Escalations).toBeTypeOf('function'))
+
+    // While Mount 1 stays mounted: Session 1 ends -> Dean signs back in as Session 2.
+    w.ended = true
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await screen.findByRole('alert')
+    fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: DEAN.handle } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(masthead(c)).toBe(DEAN.seat))
+    await waitFor(() => expect(attemptBox(c)).toBeTruthy())
+
+    // Unmount Mount 1 (mountedRef.current becomes false while sessionGenRef.current === S2).
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(c.querySelector('main[data-emergency-help]')).toBeTruthy())
+
+    // Track any spurious /whoami recheck triggered by stale S1 read settling 401.
+    let staleWhoamiFired = 0
+    w.onWhoami = () => {
+      staleWhoamiFired += 1
+      return Promise.resolve(new Response('seam down', { status: 500 }))
+    }
+
+    // Stale Session 1 read settles 401 while Mount 1 is unmounted!
+    await act(async () => { resolveS1Escalations(json({ detail: SEAM }, 401)) })
+    await act(async () => { await Promise.resolve() })
+    expect(staleWhoamiFired,
+      'R1-P0-1: stale unmounted S1 askSeam bypassed staleness guard and fired /whoami under S2 gen')
+      .toBe(0)
+
+    // Return to /console (Mount 2) where /whoami returns 500: MUST show seat error, NOT false SignIn alert!
+    w.onWhoami = () => Promise.resolve(new Response('seam failed', { status: 500 }))
+    await act(async () => { router.history.back() })
+
+    await waitFor(() => {
+      expect(masthead(c),
+        'R1-P0-1: stale S1 401 poisoned S2 Mount 2 into SignIn alert on /whoami 500')
+        .toBe('the seat could not be read')
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+  }, 30000)
+
+  it('R1-P0-2: unmounted stale DEAN S1 askSeam after DEAN -> LEAD seat switch on Mount 1 '
+     + 'never poisons LEAD Mount 2 with a false SignIn alert on /whoami 500', async () => {
+    const w = world(texted('engaged', 0))
+    let resolveDeanEscalations!: (r: Response) => void
+    let escCalls = 0
+    w.onGet = (url) => {
+      if (url.endsWith('/escalations')) {
+        escCalls += 1
+        if (escCalls === 1) {
+          return new Promise<Response>((yes) => { resolveDeanEscalations = yes })
+        }
+      }
+      return null
+    }
+    const c = await openConsole()
+    await waitFor(() => expect(resolveDeanEscalations).toBeTypeOf('function'))
+
+    // Another tab switches cookie to LEAD; focus look updates Mount 1 from DEAN -> LEAD.
+    w.seat = LEAD
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(masthead(c)).toBe(LEAD.seat))
+
+    // Unmount Mount 1 (mountedRef.current becomes false while live seat is LEAD).
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(c.querySelector('main[data-emergency-help]')).toBeTruthy())
+
+    let staleWhoamiFired = 0
+    w.onWhoami = () => {
+      staleWhoamiFired += 1
+      return Promise.resolve(json({ detail: SEAM }, 401))
+    }
+
+    // Stale DEAN read settles 401 while Mount 1 is unmounted!
+    await act(async () => { resolveDeanEscalations(json({ detail: SEAM }, 401)) })
+    await act(async () => { await Promise.resolve() })
+    expect(staleWhoamiFired,
+      'R1-P0-2: stale unmounted DEAN askSeam fired /whoami under LEAD session')
+      .toBe(0)
+
+    // Return to /console (Mount 2) where /whoami returns 500: LEAD must see seat error, NOT false SignIn alert!
+    w.onWhoami = () => Promise.resolve(new Response('seam failed', { status: 500 }))
+    await act(async () => { router.history.back() })
+
+    await waitFor(() => {
+      expect(masthead(c),
+        'R1-P0-2: stale DEAN 401 poisoned LEAD Mount 2 into false SignIn alert')
+        .toBe('the seat could not be read')
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+  }, 30000)
+
+  it('R1-P1-1: out-of-order older seq=1 whoami 200 OK never wipes newer active seq=2 '
+     + '401 refusal while whoami #2 is still pending', async () => {
+    const w = world(texted('engaged', 0))
+    w.recordRequests = {
+      reference_is: 'a reference for finding the request',
+      second_seat: true,
+      floods: [],
+      requests: [{
+        request_id: REQ,
+        reference: 'RR-0401',
+        state: 'waiting',
+        age_minutes: 6,
+        final_class: null,
+        passed_by: null,
+        words: 'concurrent recheck ordering test',
+      }],
+    }
+    const c = await openConsole()
+    const rrSection = () => c.querySelector('section[aria-label="Record requests"]') as HTMLElement
+    const answerSelect = () => rrSection().querySelector('select') as HTMLSelectElement
+    const answerBtn = () => c.querySelector(`#answer-${REQ}`) as HTMLButtonElement
+    await waitFor(() => expect(answerBtn()).toBeTruthy())
+
+    // Fire BOTH Holds attempt POST and RecordRequests answer POST.
+    fireEvent.change(attemptBox(c), { target: { value: 'act 1 in R1-P1-1' } })
+    fireEvent.pointerDown(attemptHold(c))
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+
+    fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
+    fireEvent.pointerDown(answerBtn())
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]),
+      { timeout: HOLD_MS * 3 })
+
+    // Hold BOTH /whoami rechecks (#1 for seq=1, #2 for seq=2).
+    let whoamiSeq = 0
+    let resolveWhoami1!: (r: Response) => void
+    let resolveWhoami2!: (r: Response) => void
+    w.onWhoami = () => {
+      whoamiSeq += 1
+      if (whoamiSeq === 1) {
+        return new Promise<Response>((yes) => { resolveWhoami1 = yes })
+      }
+      return new Promise<Response>((yes) => { resolveWhoami2 = yes })
+    }
+
+    // Act #1 settles 401 -> starts /whoami #1 (seq=1).
+    await act(async () => { w.held[0].resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => expect(whoamiSeq).toBe(1))
+
+    // Act #2 settles 401 -> starts /whoami #2 (seq=2) and paints RecordRequests 401 refusal.
+    await act(async () => { w.held[1].resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => {
+      expect(whoamiSeq).toBe(2)
+      expect(rrSection().querySelector('[role="status"]')!.textContent)
+        .toContain('The act was refused (401).')
+    })
+
+    // Older /whoami #1 (seq=1) resolves 200 OK BEFORE /whoami #2 (seq=2)!
+    await act(async () => { resolveWhoami1(json(DEAN)) })
+    await act(async () => { await Promise.resolve() })
+
+    // Active seq=2 401 refusal MUST still stand while /whoami #2 is pending!
+    expect(rrSection().querySelector('[role="status"]')!.textContent,
+      'R1-P1-1: stale seq=1 whoami 200 OK wiped newer active seq=2 401 refusal')
+      .toContain('The act was refused (401).')
+
+    // Once /whoami #2 (seq=2) resolves 200 OK, BOTH 401 refusals clear cleanly.
+    await act(async () => { resolveWhoami2(json(DEAN)) })
+    await waitFor(() => {
+      expect(rrSection().querySelector('[role="status"]')!.textContent).toBe('')
+      expect(attemptBox(c).closest('.escact')!.querySelector('p.refused[role="status"]')).toBeNull()
+    })
+  }, 30000)
+
+  it('R1-P1-2A: pressing Cancel or Escape while RecordRequests Confirm POST is in flight '
+     + 'returns focus to #answer-* when POST settles 409 instead of stranding on body', async () => {
+    const reqListing = {
+      reference_is: 'a reference for finding the request',
+      second_seat: true,
+      floods: [],
+      requests: [{
+        request_id: REQ,
+        reference: 'RR-0402',
+        state: 'waiting',
+        age_minutes: 8,
+        final_class: null,
+        passed_by: null,
+        words: 'cancel while sending focus witness',
+      }],
+    }
+    let resolvePost!: (r: Response) => void
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'POST') {
+        return new Promise<Response>((yes) => { resolvePost = yes })
+      }
+      if (String(input).endsWith('/record-requests')) return Promise.resolve(json(reqListing))
+      return Promise.resolve(json({ detail: 'not found' }, 404))
+    })
+    const { container: c } = render(<RecordRequests seat={DEAN} />)
+    const rrSection = () => c.querySelector('section[aria-label="Record requests"]') as HTMLElement
+    const answerSelect = () => rrSection().querySelector('select') as HTMLSelectElement
+    const answerBtn = () => c.querySelector(`#answer-${REQ}`) as HTMLButtonElement
+    await waitFor(() => expect(answerBtn()).toBeTruthy())
+
+    fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
+    fireEvent.click(answerBtn())
+    const confirmBtn = c.querySelector(`#answer-${REQ}-confirm`) as HTMLButtonElement
+    fireEvent.click(confirmBtn)
+    await waitFor(() => {
+      expect(resolvePost).toBeTypeOf('function')
+      expect(answerBtn().disabled).toBe(true)
+    })
+
+    // While POST is in flight and #answer-* is disabled, operator clicks Cancel.
+    const cancelBtn = Array.from(rrSection().querySelectorAll('button'))
+      .find((b) => b.textContent === 'Cancel') as HTMLButtonElement
+    expect(cancelBtn).toBeTruthy()
+    fireEvent.click(cancelBtn)
+    expect(c.querySelector(`#answer-${REQ}-confirm`)).toBeNull()
+
+    // POST settles 409 -> #answer-* re-enables and MUST receive focus (not body)!
+    await act(async () => { resolvePost(json({ detail: 'conflict' }, 409)) })
+    await waitFor(() => {
+      expect(answerBtn().disabled).toBe(false)
+      expect(rrSection().querySelector('[role="status"]')!.textContent)
+        .toContain('Refused: it already has that answer')
+    })
+    expect(document.activeElement,
+      'R1-P1-2A: confirm() finally overwrote returnFocus after Cancel, stranding focus on body')
+      .toBe(answerBtn())
+  }, 30000)
+
+  it('R1-P1-2B: synthetic blur (relatedTarget=null) from disabling Confirm while POST is in flight '
+     + 'does not close step or strand focus on body when POST settles 409', async () => {
+    const w = world(texted('engaged', 0))
+    w.recordRequests = {
+      reference_is: 'a reference for finding the request',
+      second_seat: true,
+      floods: [],
+      requests: [{
+        request_id: REQ,
+        reference: 'RR-0403',
+        state: 'waiting',
+        age_minutes: 9,
+        final_class: null,
+        passed_by: null,
+        words: 'disable blur race witness',
+      }],
+    }
+    const c = await openConsole()
+    const rrSection = () => c.querySelector('section[aria-label="Record requests"]') as HTMLElement
+    const answerSelect = () => rrSection().querySelector('select') as HTMLSelectElement
+    const answerBtn = () => c.querySelector(`#answer-${REQ}`) as HTMLButtonElement
+    await waitFor(() => expect(answerBtn()).toBeTruthy())
+
+    fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
+    fireEvent.click(answerBtn())
+    const confirmBtn = c.querySelector(`#answer-${REQ}-confirm`) as HTMLButtonElement
+    act(() => { confirmBtn.focus() })
+    fireEvent.click(confirmBtn)
+    await waitFor(() => expect(w.posts).toEqual([REQ_ANSWER_URL]))
+
+    // Simulate browser blurring the newly disabled Confirm button (`relatedTarget: null`).
+    fireEvent.blur(confirmBtn, { relatedTarget: null })
+    expect(c.querySelector(`#answer-${REQ}-confirm`),
+      'R1-P1-2B: disable-blur prematurely closed confirm step while POST was in flight')
+      .toBeTruthy()
+
+    // POST settles 409 -> focus MUST return to #answer-* (not stranded on body)!
+    await act(async () => { w.held[0].resolve(json({ detail: 'conflict' }, 409)) })
+    await waitFor(() => {
+      expect(answerBtn().disabled).toBe(false)
+      expect(rrSection().querySelector('[role="status"]')!.textContent)
+        .toContain('Refused: it already has that answer')
+    })
+    expect(document.activeElement,
+      'R1-P1-2B: disable-blur prevented 409 refusal from returning focus to #answer-*')
+      .toBe(answerBtn())
   }, 30000)
 })

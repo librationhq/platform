@@ -129,16 +129,10 @@ function useSeat(captureCheckSeqRef: { current: () => number }): {
   endLive: () => void
   switchSeat: (who: WhoAmI) => void
   liveSeatRef: { current: SeatState }
-  mountedRef: { current: boolean }
 } {
   const [seat, setSeat] = useState<SeatState>({ at: 'loading' })
   const liveSeatRef = useRef<SeatState>(seat)
   liveSeatRef.current = seat
-  const mountedRef = useRef(true)
-  useEffect(() => {
-    mountedRef.current = true
-    return () => { mountedRef.current = false }
-  }, [])
   const refresh = useCallback(() => {
     setSeat({ at: 'loading' })
     const refreshSeq = captureCheckSeqRef.current()
@@ -221,7 +215,7 @@ function useSeat(captureCheckSeqRef: { current: () => number }): {
   }, [])
   return {
     seat, refresh, recheck, endFromError, endLive, switchSeat,
-    liveSeatRef, mountedRef,
+    liveSeatRef,
   }
 }
 
@@ -1017,20 +1011,8 @@ export function ConsoleShell() {
   const captureCheckSeqRef = useRef<() => number>(() => 0)
   const {
     seat, refresh, recheck, endFromError, endLive, switchSeat,
-    liveSeatRef, mountedRef,
+    liveSeatRef,
   } = useSeat(captureCheckSeqRef)
-  const sessionGenRef = useRef(0)
-  const recheckLifecycleRef = useRef<{
-    beginRecheck: (seatKey: string, expectedGen: number) => number | null
-    finishRecheckConfirmed: (seatKey: string, expectedGen: number, seq: number) => void
-    finishRecheckEnded: (seatKey: string, expectedGen: number, seq: number) => void
-    finishRecheckSwitched: (seatKey: string, expectedGen: number, seq: number, nextWho: WhoAmI) => void
-  }>({
-    beginRecheck: () => null,
-    finishRecheckConfirmed: () => {},
-    finishRecheckEnded: () => {},
-    finishRecheckSwitched: () => {},
-  })
   // WHO IS TYPING: the seat the room belongs to. The room is keyed by it, so
   // a different seat (another tab's sign-in, found by a re-check) is the
   // session change it is: every panel remounts under the new seat.
@@ -1039,23 +1021,58 @@ export function ConsoleShell() {
     : null
   const confirmedRefreshSeq = seat.at === 'in' && seat.refreshSeq !== undefined
     ? seat.refreshSeq : -1
-  // What a refused read or act asks: the seam, about the seat on screen when
-  // it was made (a read keeps the function of the render it was made under).
-  // Routed through `backing`'s lifecycle hooks so an unmount mid-flight never
-  // drops `401`/`500`/`200` settlement (R3-1).
+  // Stable per-mount forwarder so `useSeatSession` can run BEFORE `askSeam`
+  // is built and `askSeam` captures the immutable render-time `sessionGen`
+  // (never reading a mutable ref after unmount, R1-P0).
+  const askSeamRef = useRef<() => void>(() => {})
+  const onSessionEnd = useCallback(() => { askSeamRef.current() }, [])
+  // HER TYPED WORDS, in memory only while this shell is mounted (never
+  // browser storage: a
+  // reason can hold a person's words), under the seat that typed them. They
+  // outlive a session that ended, so the same seat signing in again gets
+  // them back; a different seat signing in drops every other seat's words;
+  // and the moment the server accepts the act they were typed for, they are
+  // emptied (`session.ts::useAct`, round three): a draft survives a refusal,
+  // never its own act.
+  // Beside them, which of her acts are in flight, under the same seat, so a
+  // form that remounts while its act is pending comes back disarmed, for as
+  // long as this shell stays mounted: leaving the console's route and coming
+  // back mounts a new shell with none (`session.ts::useSeatMemory`, issue
+  // 941, slice 0; slice 0b moves it to the page).
+  const {
+    drafts,
+    sessionGen,
+    resetForSignIn,
+    captureCheckSeq,
+    beginRecheck,
+    finishRecheckConfirmed,
+    finishRecheckEnded,
+    finishRecheckSwitched,
+  } = useSeatSession<WhoAmI>(
+    typist, seat.at, onSessionEnd, endFromError, endLive, switchSeat, confirmedRefreshSeq,
+  )
+  captureCheckSeqRef.current = captureCheckSeq
+  // What a refused read or act asks: the seam, about the seat and generation
+  // on screen when it was made (a read keeps the function of the render it was
+  // made under). Captures immutable `seat`, `typist`, and `sessionGen`, and
+  // rejects stale callbacks even after unmount (`liveSeatRef.current !== seat`),
+  // while routing same-session unmount-remount settlement through `backing`
+  // (R3-1, R1-P0).
   const askSeam = useCallback(() => {
     if (seat.at !== 'in' || typist === null) return
-    if (mountedRef.current && liveSeatRef.current !== seat) return
-    const expectedGen = sessionGenRef.current
-    const hooks = recheckLifecycleRef.current
-    const seq = hooks.beginRecheck(typist, expectedGen)
+    if (liveSeatRef.current !== seat) return
+    const seq = beginRecheck(typist, sessionGen)
     if (seq === null) return
     recheck(seat, true, {
-      onConfirmed: () => hooks.finishRecheckConfirmed(typist, expectedGen, seq),
-      onEnded: () => hooks.finishRecheckEnded(typist, expectedGen, seq),
-      onSwitched: (w) => hooks.finishRecheckSwitched(typist, expectedGen, seq, w),
+      onConfirmed: () => finishRecheckConfirmed(typist, sessionGen, seq),
+      onEnded: () => finishRecheckEnded(typist, sessionGen, seq),
+      onSwitched: (w) => finishRecheckSwitched(typist, sessionGen, seq, w),
     })
-  }, [recheck, seat, typist, liveSeatRef, mountedRef])
+  }, [
+    recheck, seat, typist, sessionGen, liveSeatRef,
+    beginRecheck, finishRecheckConfirmed, finishRecheckEnded, finishRecheckSwitched,
+  ])
+  askSeamRef.current = askSeam
   const roomKey = typist === null ? seat.at : typist
   // A SEAT CHANGE UNDER HER (another tab's seat, found by a look) remounts
   // the room, and the box she was typing in goes with it: focus would fall
@@ -1088,39 +1105,6 @@ export function ConsoleShell() {
       document.removeEventListener('visibilitychange', look)
     }
   }, [seat, recheck])
-  // HER TYPED WORDS, in memory only while this shell is mounted (never
-  // browser storage: a
-  // reason can hold a person's words), under the seat that typed them. They
-  // outlive a session that ended, so the same seat signing in again gets
-  // them back; a different seat signing in drops every other seat's words;
-  // and the moment the server accepts the act they were typed for, they are
-  // emptied (`session.ts::useAct`, round three): a draft survives a refusal,
-  // never its own act.
-  // Beside them, which of her acts are in flight, under the same seat, so a
-  // form that remounts while its act is pending comes back disarmed, for as
-  // long as this shell stays mounted: leaving the console's route and coming
-  // back mounts a new shell with none (`session.ts::useSeatMemory`, issue
-  // 941, slice 0; slice 0b moves it to the page).
-  const {
-    drafts,
-    sessionGen,
-    resetForSignIn,
-    captureCheckSeq,
-    beginRecheck,
-    finishRecheckConfirmed,
-    finishRecheckEnded,
-    finishRecheckSwitched,
-  } = useSeatSession<WhoAmI>(
-    typist, seat.at, askSeam, endFromError, endLive, switchSeat, confirmedRefreshSeq,
-  )
-  sessionGenRef.current = sessionGen
-  captureCheckSeqRef.current = captureCheckSeq
-  recheckLifecycleRef.current = {
-    beginRecheck,
-    finishRecheckConfirmed,
-    finishRecheckEnded,
-    finishRecheckSwitched,
-  }
   const onSignedIn = useCallback(() => {
     resetForSignIn()
     refresh()
