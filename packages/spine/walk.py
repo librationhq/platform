@@ -152,11 +152,20 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
     # carve-out).
     effective_urgency = "critical" if intake_distress else u4.urgency
     effective_safety_adjacent = True if intake_distress else u4.safety_adjacent
+
+    def _mark_distress() -> None:
+        nonlocal intake_distress
+        intake_distress = True
+
     outcome = route_card(
         conn, tenant_id=tenant_id, card_id=card_id, issue_class=u2.leaf,
         entities=entities, urgency=effective_urgency,
         calendar_window=calendar_window, now=now,
-        issue_class_run=result["runs"]["u2"])
+        issue_class_run=result["runs"]["u2"],
+        on_distress=_mark_distress)
+    if intake_distress:
+        effective_urgency = "critical"
+        effective_safety_adjacent = True
     # **`safety_adjacent` RIDES OUT WITH `urgency`, AND IT WAS MISSING —
     # measured by ARC-δ's worker, which is the first thing that ever
     # carried this return on to §5.6's composition.** U4 answers TWO

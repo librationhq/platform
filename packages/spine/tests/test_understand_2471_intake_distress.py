@@ -856,6 +856,228 @@ class IntakeDistressFloorContract(unittest.TestCase):
                     else:
                         self.assertNotIn("intake_distress", walked)
 
+    def test_route_card_inter_tx_distress_propagates_to_walk_and_worker_even_after_handoff_confirmed(self):
+        """Local Attacker Finding 1 (P1): when distress engages AFTER
+        `_advance_to_triaged` (or after `worker._route_ratified`'s pre-check)
+        and BEFORE `route_card` acquires `FOR UPDATE` — and even if the
+        overlay transitions `engaged -> handoff_confirmed` on a `normal`-
+        priority card before `assess_and_draft` — `on_distress` keeps distress
+        sticky into `walked` and `assess_and_draft`."""
+        from datetime import timedelta
+
+        fake_assignment = Assignment(
+            owner_ref="seat-aspen-ops",
+            backups=(),
+            accepted_sla=timedelta(minutes=15),
+            ack_deadline=FIXED_NOW + timedelta(minutes=5),
+            rule_path=(("bldg-aspen", "routed_to", "seat-aspen-ops"),),
+            release_id="meridian-ridge-graph/v0",
+            reached=("bldg-aspen",),
+            unknown_entities=(),
+        )
+
+        # (a) walk.understand_and_route: overlay engages strictly between
+        # _advance_to_triaged() and route_card() FOR UPDATE; real route_card runs!
+        with self.subTest(caller="walk.understand_and_route"):
+            conn = _FakeConn(
+                cards={(TENANT_A, CARD_1): {"base": "received", "overlay": "none"}},
+                reports=[{"tenant_id": TENANT_A, "card_id": CARD_1, "intake_priority": "normal"}],
+            )
+            real_advance = walk._advance_to_triaged
+
+            def advance_then_engage(c, *, tenant_id, card_id):
+                distress = real_advance(c, tenant_id=tenant_id, card_id=card_id)
+                self.assertFalse(distress)
+                # Concurrent repeat alarm engages overlay AFTER _advance_to_triaged
+                c.cards[(tenant_id, card_id)]["overlay"] = "engaged"
+                return distress
+
+            seen_resolve_urgency = []
+
+            def fake_resolve(cur, *, urgency, **kw):
+                seen_resolve_urgency.append(urgency)
+                return fake_assignment
+
+            def fake_record_step(c, *, step, response, leaves, **kwargs):
+                return f"fictional-run-{step}", P.parse_response(step, response, leaves)
+
+            with ExitStack() as stack:
+                stack.enter_context(patch.object(P, "_card_lease", return_value=nullcontext()))
+                stack.enter_context(
+                    patch.object(P, "load_release", return_value={"access.entrance": True})
+                )
+                stack.enter_context(
+                    patch.object(P, "campus_list", return_value=[("bldg-aspen", "Aspen Hall")])
+                )
+                stack.enter_context(patch.object(P, "spend_ceiling_reached", return_value=False))
+                stack.enter_context(patch.object(P, "record_step", side_effect=fake_record_step))
+                stack.enter_context(
+                    patch.object(walk, "_advance_to_triaged", side_effect=advance_then_engage)
+                )
+                stack.enter_context(
+                    patch.object(route_apply, "resolve", side_effect=fake_resolve)
+                )
+                stack.enter_context(
+                    patch.object(route_apply, "_card_is_elevated", return_value=False)
+                )
+                stack.enter_context(patch.object(route_apply, "commit_action"))
+                walked = walk.understand_and_route(
+                    conn,
+                    tenant_id=TENANT_A,
+                    card_id=CARD_1,
+                    call=_prompt_injected_call(urgency="routine", safety_adjacent=False),
+                    prompts={step: "Fictional report text." for step in C.CLAIM_TYPES},
+                    input_refs=["report:fictional-1"],
+                    model_for=lambda step: ("fictional-model", "v1"),
+                    taxonomy_release="issue-taxonomy/v0",
+                    calendar_window="business_hours",
+                    now=FIXED_NOW,
+                    health=P.ProviderHealth(),
+                    graph_release="meridian-ridge-graph/v0",
+                )
+
+            self.assertEqual(seen_resolve_urgency, ["critical"])
+            self.assertEqual(walked["urgency"], "critical")
+            self.assertIs(walked["safety_adjacent"], True)
+            self.assertIs(walked.get("intake_distress"), True)
+
+        # (b) worker._route_ratified: overlay engages strictly between pre-check
+        # and route_card() FOR UPDATE, then confirms handoff (overlay ->
+        # handoff_confirmed on a normal-priority card) BEFORE assess_and_draft().
+        with self.subTest(caller="worker._route_ratified"):
+            conn = _FakeConn(
+                cards={(TENANT_A, CARD_1): {"base": "triaged", "overlay": "none"}},
+                reports=[{"tenant_id": TENANT_A, "card_id": CARD_1, "intake_priority": "normal"}],
+            )
+            stale_claims = {
+                "issue_class": "access.entrance",
+                "entities": ["bldg-aspen"],
+                "urgency": "routine",
+                "safety_adjacent": False,
+            }
+            real_route_card = route_apply.route_card
+            seen_resolve_urgency = []
+
+            def engage_then_route_then_confirm(c, **kw):
+                # Engage right before route_card acquires FOR UPDATE
+                c.cards[(TENANT_A, CARD_1)]["overlay"] = "engaged"
+                out = real_route_card(c, **kw)
+                # Responder confirms handoff BEFORE assess_and_draft runs
+                c.cards[(TENANT_A, CARD_1)]["overlay"] = "handoff_confirmed"
+                return out
+
+            def fake_resolve(cur, *, urgency, **kw):
+                seen_resolve_urgency.append(urgency)
+                return fake_assignment
+
+            draft_spy = MagicMock(return_value={"notice_id": "fictional-notice-1"})
+            with ExitStack() as stack:
+                stack.enter_context(
+                    patch.object(worker, "_ratified_claims", return_value=stale_claims)
+                )
+                stack.enter_context(
+                    patch.object(worker, "route_card", side_effect=engage_then_route_then_confirm)
+                )
+                stack.enter_context(
+                    patch.object(route_apply, "resolve", side_effect=fake_resolve)
+                )
+                stack.enter_context(
+                    patch.object(route_apply, "_card_is_elevated", return_value=False)
+                )
+                stack.enter_context(patch.object(route_apply, "commit_action"))
+                stack.enter_context(patch.object(worker, "assess_and_draft", draft_spy))
+                summary = worker._route_ratified(
+                    conn,
+                    tenant_id=TENANT_A,
+                    window_at=lambda _now: "business_hours",
+                    now=FIXED_NOW,
+                )
+
+            self.assertEqual(summary["failures"], [])
+            self.assertEqual(seen_resolve_urgency, ["critical"])
+            self.assertEqual(draft_spy.call_args.kwargs["urgency"], "critical")
+            self.assertIs(draft_spy.call_args.kwargs["safety_adjacent"], True)
+
+    def test_land_for_a_human_preserves_clarify_responder_only_after_d137_landing_and_operator_advance(self):
+        """Local Attacker Finding 2 (P1): a D-137 early-landed card (`landed=True`)
+        is advanced by an operator (`triage_review -> triaged`) while Round 3 is
+        still running; U6 seals a drafted question, then sibling U7 raises into
+        `_land_for_a_human`. Passing `landed=True` preserves the operator's base
+        AND commits `understand.pipeline_degraded` with `clarify_responder_only=True`."""
+        conn = _FakeConn(
+            cards={(TENANT_A, CARD_1): {"base": "received", "overlay": "engaged"}},
+            reports=[{"tenant_id": TENANT_A, "card_id": CARD_1, "intake_priority": "tripwire_lexicon"}],
+        )
+        real_collect = P._collect_round
+        collect_calls = {"n": 0}
+
+        def force_d137_deadline_on_round_3(
+            pending, health, round_started, leaves, *, wake, on_result, wait_until=None
+        ):
+            collect_calls["n"] += 1
+            # Simulate D-137 deadline expiring on Round 3 before U6/U7/U8 return
+            if "u6" in pending and wait_until is not None:
+                return {}, pending
+            return real_collect(
+                pending, health, round_started, leaves,
+                wake=wake, on_result=on_result, wait_until=wait_until,
+            )
+
+        def record_step_u6_then_operator_advances_then_u7_raises(
+            c, *, step, response, leaves, **kwargs
+        ):
+            if step == "u6":
+                # After D-137 landed the card in triage_review, an operator ratified it
+                self.assertEqual(conn.cards[(TENANT_A, CARD_1)]["base"], "triage_review")
+                conn.cards[(TENANT_A, CARD_1)]["base"] = "triaged"
+                return f"fictional-run-{step}", P.parse_response(step, response, leaves)
+            if step == "u7":
+                raise RuntimeError("fictional post-landing u7 failure")
+            return f"fictional-run-{step}", P.parse_response(step, response, leaves)
+
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(P, "_card_lease", return_value=nullcontext()))
+            stack.enter_context(
+                patch.object(P, "load_release", return_value={"access.entrance": True})
+            )
+            stack.enter_context(
+                patch.object(P, "campus_list", return_value=[("bldg-aspen", "Aspen Hall")])
+            )
+            stack.enter_context(patch.object(P, "spend_ceiling_reached", return_value=False))
+            stack.enter_context(
+                patch.object(P, "_collect_round", side_effect=force_d137_deadline_on_round_3)
+            )
+            stack.enter_context(
+                patch.object(
+                    P,
+                    "record_step",
+                    side_effect=record_step_u6_then_operator_advances_then_u7_raises,
+                )
+            )
+            with self.assertRaisesRegex(RuntimeError, "fictional post-landing u7 failure"):
+                P.run_pipeline(
+                    conn,
+                    tenant_id=TENANT_A,
+                    card_id=CARD_1,
+                    call=_prompt_injected_call(
+                        urgency="routine",
+                        safety_adjacent=False,
+                        drafted_question="Which floor are you on?",
+                    ),
+                    prompts={step: "Fictional report text." for step in C.CLAIM_TYPES},
+                    input_refs=["report:fictional-1"],
+                    model_for=lambda step: ("fictional-model", "v1"),
+                    taxonomy_release="issue-taxonomy/v0",
+                    graph_release="meridian-ridge-graph/v0",
+                )
+
+        # Operator's advance is preserved, NOT rewound, AND degraded seal carries clarify_responder_only
+        self.assertEqual(conn.cards[(TENANT_A, CARD_1)]["base"], "triaged")
+        payload = _pipeline_event(conn)
+        self.assertEqual(payload["build_failed"], "RuntimeError")
+        self.assertTrue(payload["needs_operator"])
+        self.assertIs(payload.get("clarify_responder_only"), True)
+
 
 if __name__ == "__main__":
     unittest.main()

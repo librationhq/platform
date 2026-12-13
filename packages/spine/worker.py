@@ -1374,12 +1374,17 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
             effective_safety_adjacent = (
                 True if intake_distress else bool(claims.get("safety_adjacent"))
             )
+            def _mark_distress() -> None:
+                nonlocal intake_distress
+                intake_distress = True
+
             outcome = route_card(
                 conn, tenant_id=tenant_id, card_id=card_id,
                 issue_class=claims["issue_class"],
                 entities=list(claims["entities"]),
                 urgency=effective_urgency,
-                calendar_window=window_at(now), now=now)
+                calendar_window=window_at(now), now=now,
+                on_distress=_mark_distress)
             routed += 1
             if not isinstance(outcome, Assignment):
                 # A `RoutingException` — no owner resolved, so there is no
@@ -1401,10 +1406,11 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
                 # bare line number carries nothing to recover from",
                 # applied to a source-side cite nothing gates.
                 continue
-            # Re-check §5.1a intake distress before drafting in case an overlay
-            # or tripwire report landed between routing and drafting (#2471).
-            if (not intake_distress
-                    and _card_intake_distress(conn, tenant_id, card_id)):
+            # Sticky distress from route_card's FOR UPDATE lock + re-check
+            # before drafting in case an overlay or tripwire report landed
+            # between routing and drafting (#2471).
+            if (intake_distress
+                    or _card_intake_distress(conn, tenant_id, card_id)):
                 effective_urgency = "critical"
                 effective_safety_adjacent = True
             # The class the human ratified must reach the notice — the same

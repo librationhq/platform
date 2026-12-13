@@ -25,6 +25,7 @@ decoration.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 import dataclasses
 import json
 
@@ -713,7 +714,8 @@ def _card_is_elevated(conn, tenant_id, card_id) -> bool:
 
 def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
                entities: list[str], urgency: str, calendar_window: str,
-               now, issue_class_run: str | None = None
+               now, issue_class_run: str | None = None,
+               on_distress: Callable[[], None] | None = None
                ) -> Assignment | RoutingException:
     """Resolve, then move the card and seal the reason — atomically.
 
@@ -800,12 +802,11 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
             # the caller the chain hop by hop. The sealed record names the
             # protected set exactly once, as `implicated_scope`, where the
             # audit needs it — a return value is not the audit.
-            return RoutingException(
+            outcome = RoutingException(
                 reason=reason, reached=outcome.reached, partial_path=(),
                 release_id=outcome.release_id,
                 unknown_entities=outcome.unknown_entities)
-
-        if isinstance(outcome, Assignment):
+        elif isinstance(outcome, Assignment):
             payload = {
                 "owner_ref": outcome.owner_ref,
                 "issue_class": issue_class,
@@ -857,6 +858,8 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
                 payload["intake_distress"] = True
             commit_action(conn, tenant_id, card_id, "routing_exception", payload,
                     expect_base="triaged")
+    if intake_distress and on_distress is not None:
+        on_distress()
     return outcome
 
 

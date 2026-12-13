@@ -1491,7 +1491,7 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     A U6 draft is observed only if the answer supplied the field.
     """
     with _card_lease(conn, tenant_id, card_id):
-        pass_state = {"intake_distress": False}
+        pass_state = {"intake_distress": False, "landed": False}
         try:
             result = _run_pass(conn, tenant_id=tenant_id, card_id=card_id,
                                call=call, prompts=prompts,
@@ -1502,7 +1502,8 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
         except BaseException as exc:      # noqa: BLE001 — landed, then re-raised
             _land_for_a_human(
                 conn, tenant_id, card_id, type(exc).__name__,
-                intake_distress=pass_state["intake_distress"])
+                intake_distress=pass_state["intake_distress"],
+                landed=bool(pass_state.get("landed")))
             raise
     # Sealed, routed and released. The annotation changes no field, no JSON
     # and no comparison; it lets a copy of this result say what a compact
@@ -1521,7 +1522,8 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
 
 
 def _land_for_a_human(conn, tenant_id, card_id, why: str,
-                      *, intake_distress: bool = False) -> dict:
+                      *, intake_distress: bool = False,
+                      landed: bool = False) -> dict:
     """**A PASS THAT DIED MID-FLIGHT MUST NOT LEAVE THE CARD STRANDED.**
 
     F-11, and the third door's P2-1 with it — ONE guard, because both are
@@ -1589,6 +1591,7 @@ def _land_for_a_human(conn, tenant_id, card_id, why: str,
             gated=False, route="triage_review",
             clarify_responder_only=distress,
             build_failed=why,
+            landed=landed,
             has_drafted_question=True)
         if sealed_distress is True:
             distress = True
@@ -1948,6 +1951,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                     degraded.append(step)
                 if isinstance(claims[step], Abstained) and claims[step].cause == 'refusal':
                     landed = True
+                    if _pass_state is not None:
+                        _pass_state["landed"] = True
             except BaseException as exc:
                 # An early seal can fail while sibling calls are still live.
                 # Retain the failure, collect those calls, then raise it.
@@ -1963,6 +1968,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                     _land_the_card(conn, tenant_id, card_id,
                                    BUDGETS["card_landing_seconds"])
                     landed = True
+                    if _pass_state is not None:
+                        _pass_state["landed"] = True
                 except BaseException as exc:
                     seal_failures.append(exc)
             # The same unresolved calls retain their own budgets and
