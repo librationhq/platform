@@ -348,8 +348,9 @@ const ALLOWED_DOCUMENT_PROPS = new Set([
 const ALLOWED_OBJECT_PROPS = new Set(['hasOwn', 'keys', 'values', 'entries', 'fromEntries', 'is', 'freeze'])
 const FORBIDDEN_PROPS = new Set([
   '__proto__', 'prototype', 'constructor', 'defaultView', 'opener', 'fetch',
-  'innerHTML', 'outerHTML', 'insertAdjacentHTML', 'setHTMLUnsafe',
-  'appendChild', 'append', 'prepend', 'replaceWith', 'replaceChildren',
+  'innerHTML', 'outerHTML', 'insertAdjacentHTML', 'insertAdjacentElement', 'setHTMLUnsafe',
+  'appendChild', 'append', 'prepend', 'replaceWith', 'replaceChildren', 'insertBefore', 'replaceChild',
+  'setAttribute', 'setAttributeNS', 'setAttributeNode', 'setAttributeNodeNS',
   'getRootNode', 'createElement', 'write', 'writeln', 'setTimeout', 'setInterval', 'view',
   'call', 'apply', 'bind',
   'globalThis', 'top', 'parent', 'frames', 'self', 'eval', 'Function',
@@ -1409,7 +1410,7 @@ function analyzeScreen(text, isTsx) {
   }
   function isSafePathHookCall(call, visiting) {
     if (!ts.isCallExpression(call) || call.questionDotToken) return false
-    if (isReactHook(call.expression, new Set(['useState', 'useRef']))) {
+    if (isReactHook(call.expression, new Set(['useState']))) {
       return call.arguments.length === 0 || isSafeStateInit(call.arguments[0], visiting)
     }
     const c = unwrap(call.expression)

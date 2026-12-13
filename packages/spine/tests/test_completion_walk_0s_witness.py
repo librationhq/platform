@@ -2598,6 +2598,65 @@ class Round3PrePushAttackerRegressionsTest(unittest.TestCase):
         self.assertIn(("GET", "/api/does-not-exist"), got)
         self.assertNotIn(("POST", "/api/reports"), got)
 
+    def test_f6_aliased_useRef_and_dom_attribute_insertion_sinks(self):
+        cases = [
+            (
+                "aliased_useRef_path_mutation",
+                "import { useRef } from 'react'\n"
+                "export function S() {\n"
+                "  const r = useRef('')\n"
+                "  const a = r\n"
+                "  a.current = '1/does-not-exist'\n"
+                "  fetch(`/api/console/cards/${r.current}/handoff-confirmed`, { method: 'POST' })\n"
+                "}",
+            ),
+            (
+                "setAttribute_javascript_href",
+                "export function S() {\n"
+                "  document.getElementById('a')?.setAttribute('href', 'javascript:fetch(\"/api/console/does-not-exist\")')\n"
+                "}",
+            ),
+            (
+                "setAttributeNS_sink",
+                "export function S() {\n"
+                "  document.getElementById('a')?.setAttributeNS(null, 'href', 'javascript:alert(1)')\n"
+                "}",
+            ),
+            (
+                "setAttributeNode_sink",
+                "export function S(attr: any) {\n"
+                "  document.getElementById('a')?.setAttributeNode(attr)\n"
+                "}",
+            ),
+            (
+                "setAttributeNodeNS_sink",
+                "export function S(attr: any) {\n"
+                "  document.getElementById('a')?.setAttributeNodeNS(attr)\n"
+                "}",
+            ),
+            (
+                "insertAdjacentElement_sink",
+                "export function S() {\n"
+                "  (document.body as any).insertAdjacentElement('beforeend', document.activeElement)\n"
+                "}",
+            ),
+            (
+                "insertBefore_sink",
+                "export function S(el: any) {\n"
+                "  document.body.insertBefore(el, null)\n"
+                "}",
+            ),
+            (
+                "replaceChild_sink",
+                "export function S(a: any, b: any) {\n"
+                "  document.body.replaceChild(a, b)\n"
+                "}",
+            ),
+        ]
+        for name, src in cases:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src, require_unverifiable=True)
+
 
 if __name__ == "__main__":
     unittest.main()
