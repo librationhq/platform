@@ -151,6 +151,28 @@ from packages.spine.tenancy import assert_session_tenant
 _ACTOR = {"type": "system_job", "ref": "notify.send"}
 _LOG = logging.getLogger(__name__)
 
+#: Notice priority tiers for per-beat send scheduling (#945; `cascade.py` classes):
+#:   0 — `harm_correction` (confession: "we tell that person first", §5.6)
+#:   1 — `safety_adjacent` or `urgency IN ('critical', 'urgent')` (parallel emergency band)
+#:   2 — `urgency = 'elevated'` or `NULL` (unclassified; overrides quiet hours)
+#:   3 — `routine` (quiet-hours comfort class) or missing notice row
+NOTICE_PRIORITY_SQL = (
+    "CASE "
+    "WHEN n.notice_id IS NULL THEN 3 "
+    "WHEN n.harm_correction THEN 0 "
+    "WHEN n.safety_adjacent OR n.urgency IN ('critical', 'urgent') THEN 1 "
+    "WHEN n.urgency = 'elevated' OR n.urgency IS NULL THEN 2 "
+    "ELSE 3 END"
+)
+
+
+class RowMoved(EpochStale):
+    """A delivery row left its expected state before this worker's CAS landed:
+    another worker or sweeper moved it first. Subclass of `EpochStale` so
+    direct callers (`record_dlr`, `reconcile_ambiguous`, `_move` witnesses)
+    keep catching `EpochStale`; inside `_drive_queued` (DD-049) a lost race
+    writes, seals and counts nothing and costs only that row."""
+
 #: §5.6a'S EVIDENCE TABLE AT THE ACCEPT (ARCHITECTURE.md:843): what a
 #: provider's "yes" GROUNDS, per channel. This is one line of code and a
 #: whole rung of honesty.
@@ -344,8 +366,7 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                             "the notice ended or reached its own expiry "
                             "(#483), and no wire handoff occurred; its end "
                             "withdraws the queued rows")
-                from packages.spine.notify.dispatch import EpochStale
-                raise EpochStale(
+                raise RowMoved(
                     f"delivery {delivery_id!r} was not in {expect!r} — "
                     "something else moved it (a concurrent resumer or "
                     "sweeper), and this worker must not write over "
@@ -611,6 +632,25 @@ def _signed_audience(cur, *, tenant_id, traces):
     members = [m for (m,) in cur.fetchall()]
     withdrawn = [m for m in signed_people if m not in set(members)]
     return signed_people, members, withdrawn
+
+
+def _high_need_members(cur, *, tenant_id: str, traces) -> set[str]:
+    """Declared high-need members from the approval's sealed traces (#945;
+    ruling 202; DD-048). Used to order rows inside `_drive_queued` so a
+    declared high-need person never waits behind ordinary recipients when a
+    beat's budget runs out. Issues no query when no trace marks high-need."""
+    high_refs = sorted({ref for t in traces if t.get("high_need") is True
+                        for ref in t.get("reason_refs", ())})
+    if not high_refs:
+        return set()
+    cur.execute(
+        "SELECT DISTINCT member_ref FROM spine.memberships "
+        "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+        "UNION "
+        "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
+        "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[])",
+        (tenant_id, high_refs, tenant_id, high_refs))
+    return {m for (m,) in cur.fetchall()}
 
 
 def _declared_wires(adapters) -> dict:
@@ -1351,6 +1391,15 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         # signed artifact names (read at the head, `_signed_head`).
         _, _, withdrawn = _signed_audience(cur, tenant_id=tenant_id,
                                            traces=traces)
+        # #945 / ruling 202 / DD-048: declared high-need recipients go first,
+        # then oldest-due rows first, then deterministic `(recipient_ref, channel)`.
+        high_need = _high_need_members(cur, tenant_id=tenant_id, traces=traces)
+        queued.sort(key=lambda row: (
+            0 if row[1] in high_need else 1,
+            (0, 0) if row[5] is None else (1, row[5]),
+            row[1],
+            row[4],
+        ))
         # D-24 / F-22: the consent read, again, for the rows about to be
         # driven — the ROW'S address, the NOTICE ROW'S class, and (arc
         # 5b) the member's own withdrawal.
@@ -1406,11 +1455,9 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                     "AND delivery_id = %s AND state = 'queued'",
                     (why, send_clock, tenant_id, delivery_id))
                 if cur.rowcount != 1:
-                    raise EpochStale(
-                        f"delivery {delivery_id!r} was not 'queued' — "
-                        "something else moved it (a concurrent resumer "
-                        "or sweeper), and this worker must not write "
-                        "over whatever that was")
+                    # DD-049: another worker moved this row first — record no
+                    # refusal and keep driving the notice's remaining rows.
+                    continue
                 _seal(cur, tenant_id, card_id,
                       "delivery.endpoint_suppressed",
                       {"notice_id": str(notice_id),
@@ -1471,10 +1518,14 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                 # follow-up open for as long as it waits (restore_reach.py),
                 # so a wire that stays unreachable fails it, by the edges the
                 # schema has, and her human is asked at once (R6).
+                try:
+                    _move(conn, tenant_id=tenant_id, card_id=card_id,
+                          delivery_id=delivery_id, expect="queued", to="sending",
+                          notice_id=notice_id, send_clock=send_clock, **said)
+                except RowMoved:
+                    # DD-049: another worker already moved this row.
+                    continue
                 counts["failed"] += 1
-                _move(conn, tenant_id=tenant_id, card_id=card_id,
-                      delivery_id=delivery_id, expect="queued", to="sending",
-                      notice_id=notice_id, send_clock=send_clock, **said)
                 _move(conn, tenant_id=tenant_id, card_id=card_id,
                       delivery_id=delivery_id, expect="sending", to="failed",
                       detail=NOT_ATTEMPTED_PAST_BOUND, notice_id=notice_id,
@@ -1495,6 +1546,10 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             _move(conn, tenant_id=tenant_id, card_id=card_id,
                   delivery_id=delivery_id, expect="queued", to="sending",
                   notice_id=notice_id, send_clock=send_clock, **said)
+        except RowMoved:
+            if wire_open is not None:
+                wire_open.close()  # DD-049: lost race writes and seals nothing
+            continue
         except BaseException:
             if wire_open is not None:
                 wire_open.close()  # the row could not move: nothing is written
@@ -1622,7 +1677,9 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
 def release_deferred(conn, *, tenant_id: str, adapter,
                      email_adapter=None,
                      send_clock: datetime | None = None,
-                     budget=None) -> list[dict]:
+                     budget=None,
+                     min_priority: int | None = None,
+                     max_priority: int | None = None) -> list[dict]:
     """Drive every delivery whose HOLD HAS ELAPSED — the other half of the
     quiet-hours law, and the reason the first half is not a trap.
 
@@ -1669,26 +1726,32 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         # Due rows only, and their notices' identities — one statement, so
         # a notice that activates between the scan and the drive cannot
         # strand its own rows a second time.
+        priority_sql = ""
+        params: list = [tenant_id, send_clock]
+        if min_priority is not None:
+            priority_sql += f" AND ({NOTICE_PRIORITY_SQL}) >= %s"
+            params.append(min_priority)
+        if max_priority is not None:
+            priority_sql += f" AND ({NOTICE_PRIORITY_SQL}) <= %s"
+            params.append(max_priority)
         cur.execute(
-            # NULL genuinely means DUE NOW this time. `24482a8` claimed
-            # this cure and deleted a REDUNDANT clause while
-            # `deferred_until <= now()` — which NULL fails — sat one line
-            # below; the RED-first witness this cure lacked now exists
-            # and went red against that tree. Ordered by OLDEST DUE
-            # FIRST (not by uuid): the longest-waiting notice releases
-            # first, and the order is a fact a witness can arrange
-            # rather than a die roll.
+            # NULL genuinely means DUE NOW this time. Ordered by PRIORITY FIRST
+            # (`NOTICE_PRIORITY_SQL`, #945), then OLDEST DUE FIRST using
+            # `COALESCE(d.deferred_until, d.created_at)` so NULL-clock tails
+            # are ordered by their true age rather than by random UUID.
             "SELECT d.notice_id, n.card_id, "
-            "       min(d.deferred_until) AS due_since "
+            "       min(COALESCE(d.deferred_until, d.created_at)) AS due_since "
             "FROM spine.delivery_projections d "
             "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
             "  AND n.notice_id = d.notice_id "
             "WHERE d.tenant_id = %s AND d.state = 'queued' "
             "  AND (d.deferred_until IS NULL OR d.deferred_until <= %s) "
             "  AND n.state IN ('dispatching','notice_active') "
-            "GROUP BY d.notice_id, n.card_id "
-            "ORDER BY due_since ASC NULLS FIRST, d.notice_id",
-            (tenant_id, send_clock))
+            + priority_sql +
+            " GROUP BY d.notice_id, n.notice_id, n.card_id, n.harm_correction, "
+            "          n.safety_adjacent, n.urgency "
+            "ORDER BY (" + NOTICE_PRIORITY_SQL + "), due_since ASC, d.notice_id",
+            tuple(params))
         due = [(n, c) for n, c, _ in cur.fetchall()]
     released = []
     for notice_id, card_id in due:
