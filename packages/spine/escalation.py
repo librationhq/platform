@@ -226,7 +226,33 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
             "  AND now() - c.created_at > make_interval(mins => %s) "
             "  AND NOT EXISTS (SELECT 1 FROM spine.appeals a "
             "    WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
-            "    AND a.concerns ? 'uncovered_claim')",
+            "    AND a.concerns ? 'uncovered_claim') "
+            # #2371: an all-shredded `received` card (`overlay = 'none'`) is
+            # intentionally excluded from Organ 1 (`worker._pending_cards`),
+            # so it would otherwise sit past 240m and open `card_waiting_received`
+            # / re-page forever. Require at least one report row so bare
+            # waiting-card witnesses stay clocked, and keep active-overlay or
+            # partially-unshredded cards on the clock.
+            "  AND NOT ("
+            "    c.base = 'received' AND c.overlay = 'none' "
+            "    AND EXISTS ("
+            "      SELECT 1 FROM spine.reports r "
+            "      WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id"
+            "    ) "
+            "    AND NOT EXISTS ("
+            "      SELECT 1 FROM spine.reports r "
+            "      WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id "
+            "        AND NOT EXISTS ("
+            "          SELECT 1 FROM spine.dek_registry d "
+            "          WHERE d.tenant_id = r.tenant_id "
+            "            AND d.card_id = r.card_id "
+            "            AND d.data_class = 'report_content' "
+            "            AND d.person_ref = COALESCE("
+            "                NULLIF(r.reporter_ref, ''), 'anonymous') "
+            "            AND d.shredded_at IS NOT NULL"
+            "        )"
+            "    )"
+            "  )",
             (tenant_id, list(_CARD_WAITING_BASES), waiting["minutes"]))
         stuck = cur.fetchall()
     for card_id, base, since in stuck:

@@ -64,10 +64,14 @@ not taken**: see the report's law-ambiguity list.
 from __future__ import annotations
 
 import hashlib
+import re
+import unicodedata
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Literal
 
+import psycopg
 from pydantic import BaseModel, ConfigDict
 
 # THE VERIFIER'S OWN CANONICALIZER, IMPORTED RATHER THAN RE-TYPED. It is
@@ -225,6 +229,157 @@ FROM spine.events
 WHERE tenant_id = %(t)s
 ORDER BY seq
 """
+
+_READER_GUCS = """
+SELECT current_setting('app.reader_seat', true),
+       current_setting('app.operator_ref', true),
+       current_setting('app.reader_operator_id', true),
+       current_setting('app.operator_id', true)
+"""
+
+_ELEVATED_IMPLICATED = """
+SELECT c.implicated_refs
+FROM spine.cards c
+WHERE c.tenant_id = %(t)s
+  AND c.card_id = %(card_id)s
+  AND c.implicated_refs IS NOT NULL
+  AND cardinality(c.implicated_refs) > 0
+  AND EXISTS (
+      SELECT 1
+      FROM spine.reports r
+      WHERE r.tenant_id = %(t)s
+        AND r.card_id = c.card_id
+        AND r.shield_level = 'elevated'
+  )
+"""
+
+_TENANT_OPERATORS = """
+SELECT operator_id, handle
+FROM spine.operators
+WHERE tenant_id = %(t)s
+"""
+
+_MAX_UNWRAP_DEPTH = 16
+_STRICT_UUID_RE = re.compile(
+    r"^(?:[0-9a-f]{32}|"
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+)
+
+
+def _canonical_seat_ref(raw: object) -> str | None:
+    """Canonicalize a seat handle or UUID ref for W6-3 comparison.
+
+    Strips all Unicode `Cf` format chars before NFKC normalization, strips all
+    Python `str.isspace()` whitespace chars, applies `.casefold()`, and does a
+    bounded recursive unwrap of `{...}` and `urn:uuid:` / `uuid:` / `urn:`
+    wrappers. Normalizes to lowercase dashed UUID ONLY when the unwrapped core
+    is a strict 32-hex or 8-4-4-4-12 UUID; non-UUID handles stay intact.
+    """
+    if isinstance(raw, uuid.UUID):
+        return str(raw).lower()
+    if not isinstance(raw, str):
+        return None
+    s = "".join(ch for ch in raw if unicodedata.category(ch) != "Cf")
+    s = unicodedata.normalize("NFKC", s)
+    s = "".join(ch for ch in s if not ch.isspace())
+    s = s.casefold()
+    if not s:
+        return None
+    base = s
+    candidate = base
+    for _ in range(_MAX_UNWRAP_DEPTH):
+        if len(candidate) >= 2 and candidate[0] == "{" and candidate[-1] == "}":
+            candidate = candidate[1:-1]
+            continue
+        unwrapped = False
+        for prefix in ("urn:uuid:", "uuid:", "urn:"):
+            if candidate.startswith(prefix):
+                candidate = candidate[len(prefix):]
+                unwrapped = True
+                break
+        if not unwrapped:
+            break
+    if _STRICT_UUID_RE.match(candidate):
+        return str(uuid.UUID(candidate))
+    return base
+
+
+@contextmanager
+def _read_snapshot(conn):
+    """Run all ledger queries inside ONE REPEATABLE READ READ ONLY snapshot
+    when the connection is idle, or join an already-open caller transaction."""
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if tx_status == psycopg.pq.TransactionStatus.IDLE:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+                )
+                yield cur
+    else:
+        with conn.cursor() as cur:
+            yield cur
+
+
+def _assert_not_implicated_elevated(
+    cur,
+    *,
+    tenant_id: str,
+    card_id: uuid.UUID,
+    raw_card_id: str,
+    reader_seat: str | None,
+    operator_id: str | None,
+) -> None:
+    """Enforce Floor-2 W6-3 existence-scoping for elevated cards (#2353).
+
+    Fails closed (raises `LookupError(raw_card_id)`, collapsing onto the flat
+    404 miss before any event or cutoff check) whenever ANY explicit identity
+    (`reader_seat`, `operator_id`) or ANY of the four W6-3 session GUCs
+    (`app.reader_seat`, `app.operator_ref`, `app.reader_operator_id`,
+    `app.operator_id`) matches `spine.cards.implicated_refs` on an elevated
+    card — directly or via tenant-scoped `spine.operators` handle <-> UUID
+    alias expansion inside the same read snapshot.
+    """
+    cur.execute(_READER_GUCS)
+    guc_row = cur.fetchone() or ()
+    caller_claims = {
+        canon
+        for raw in (reader_seat, operator_id, *guc_row)
+        if (canon := _canonical_seat_ref(raw)) is not None
+    }
+    if not caller_claims:
+        return
+    cur.execute(_ELEVATED_IMPLICATED, {"t": tenant_id, "card_id": str(card_id)})
+    row = cur.fetchone()
+    if row is None or not row[0]:
+        return
+    implicated_claims = {
+        canon
+        for ref in row[0]
+        if (canon := _canonical_seat_ref(ref)) is not None
+    }
+    if not implicated_claims:
+        return
+    if caller_claims & implicated_claims:
+        raise LookupError(raw_card_id)
+    cur.execute(_TENANT_OPERATORS, {"t": tenant_id})
+    expanded_caller = set(caller_claims)
+    expanded_implicated = set(implicated_claims)
+    for op_id, op_handle in cur.fetchall():
+        aliases = {
+            canon
+            for raw in (op_id, op_handle)
+            if (canon := _canonical_seat_ref(raw)) is not None
+        }
+        if not aliases:
+            continue
+        if aliases & caller_claims:
+            expanded_caller.update(aliases)
+        if aliases & implicated_claims:
+            expanded_implicated.update(aliases)
+    if expanded_caller & expanded_implicated:
+        raise LookupError(raw_card_id)
 # ponytail: the whole tenant chain, in memory, per ledger read. That is the
 # genesis-rooting law's price and it is the honest one at T0 (a campus has
 # hundreds of events, not millions). The upgrade path is the one
@@ -354,14 +509,17 @@ def _walk(rows) -> tuple[int, list[str]]:
     return len(rows), breaks
 
 
-def read_ledger(conn, *, tenant_id: str, card_id: str) -> CardLedger:
+def read_ledger(conn, *, tenant_id: str, card_id: str,
+                reader_seat: str | None = None,
+                operator_id: str | None = None) -> CardLedger:
     """One card's sealed entries, and the condition of the chain under them.
 
-    Raises `LookupError` when this card has no events in this tenant. The
-    caller turns that into ONE flat refusal (`console_api.py`): a card that
-    does not exist, a card in another campus, and a card nothing has sealed
-    yet must be indistinguishable from outside, or the route is an
-    enumeration oracle for an unauthenticated caller.
+    Raises `LookupError` when this card has no events in this tenant or when
+    W6-3 existence-scoping withholds an elevated card from an implicated seat.
+    The caller turns that into ONE flat refusal (`console_api.py`): a card that
+    does not exist, a card in another campus, a card nothing has sealed yet,
+    and an elevated card implicating the caller must be indistinguishable from
+    outside, or the route is an enumeration oracle.
     """
     # AS A UUID, NOT AS A STRING THE CALLER HAPPENED TO TYPE. `tenancy.py`
     # carries the same normalisation for the same measured reason — "a door
@@ -373,7 +531,7 @@ def read_ledger(conn, *, tenant_id: str, card_id: str) -> CardLedger:
         wanted = uuid.UUID(str(card_id))
     except (ValueError, AttributeError, TypeError):
         raise LookupError(card_id) from None
-    with conn.cursor() as cur:
+    with _read_snapshot(conn) as cur:
         # A SET from spine.events, a FORCE-RLS table. ~~"with the GUC unset
         # RLS returns EMPTY"~~ — RETIRED 2026-08-21 (the re-door's quarantine
         # F-2, whose class this is): the app connects as `postgres`
@@ -386,6 +544,9 @@ def read_ledger(conn, *, tenant_id: str, card_id: str) -> CardLedger:
         # SESSION may see that tenant at all, and refuses loudly (naming
         # app.tenant_id) rather than reading empty.
         assert_session_tenant(cur, tenant_id)
+        _assert_not_implicated_elevated(
+            cur, tenant_id=tenant_id, card_id=wanted, raw_card_id=card_id,
+            reader_seat=reader_seat, operator_id=operator_id)
         cur.execute(_EVENTS, {"t": tenant_id})
         cols = [d.name for d in cur.description]
         rows = [dict(zip(cols, r)) for r in cur.fetchall()]
@@ -437,12 +598,16 @@ ORDER BY seq
 
 
 def read_ledger_as_recorded(conn, *, tenant_id: str, card_id: str,
-                            recorded_before: datetime) -> AsRecordedLedger:
+                            recorded_before: datetime,
+                            reader_seat: str | None = None,
+                            operator_id: str | None = None) -> AsRecordedLedger:
     """Read one SQL snapshot; inclusive stored time, presentation by sequence.
 
     A card with sealed events but none in the selection is readable and empty.
-    Missing/foreign/unsealed cards share LookupError. No current card, graph,
-    membership or pending-staging read supplies an invented historical answer.
+    Missing/foreign/unsealed cards and elevated cards implicating the caller
+    share LookupError (checked before evaluating `recorded_before`, closing
+    the pre-birth existence oracle). No current card, graph, membership or
+    pending-staging read supplies an invented historical answer.
     Like the incumbent, this walks the whole tenant chain in memory; no
     bounded-prefix or performance claim follows from the timestamp filter.
     """
@@ -455,8 +620,11 @@ def read_ledger_as_recorded(conn, *, tenant_id: str, card_id: str,
         wanted = uuid.UUID(str(card_id))
     except (ValueError, AttributeError, TypeError):
         raise LookupError(card_id) from None
-    with conn.cursor() as cur:
+    with _read_snapshot(conn) as cur:
         assert_session_tenant(cur, tenant_id)
+        _assert_not_implicated_elevated(
+            cur, tenant_id=tenant_id, card_id=wanted, raw_card_id=card_id,
+            reader_seat=reader_seat, operator_id=operator_id)
         # One SELECT supplies presence, selection, chain and observation clock.
         # No second read can mix a newer committed tail into the same answer.
         cur.execute(_AS_RECORDED_EVENTS, {"t": tenant_id})

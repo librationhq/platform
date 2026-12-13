@@ -811,8 +811,11 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         self.assertNotIn("claimed_at = now()", claim_src)
 
         wire_src = inspect.getsource(dispatch_mod.proceed_to_wire)
-        self.assertIn("o.lease_expires_at > clock_timestamp()", wire_src)
+        wire_tx_src = inspect.getsource(dispatch_mod.proceed_to_wire_in_tx)
+        self.assertIn("proceed_to_wire_in_tx(", wire_src)
+        self.assertIn("o.lease_expires_at > clock_timestamp()", wire_tx_src)
         self.assertNotIn("o.lease_expires_at > now()", wire_src)
+        self.assertNotIn("o.lease_expires_at > now()", wire_tx_src)
 
     def test_candidate_two_human_is_honored_even_past_single_sig_cap_or_hold(self):
         prior = PriorDispatch(
@@ -2572,6 +2575,107 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         self.assertNotEqual(recovery_lease, dead_worker_lease)
         self.assertEqual(cur.thaw_lease_id, recovery_lease)
         self.assertEqual(cur.thaw_at, recovery_clock)
+
+    def test_fictional_only_proceed_to_wire_in_tx_stamps_hold_with_tenant_for_share_and_aborts_on_cutover(self):
+        # Merge contract (#655 + #2299): when fictional_only=True hits a Gate-6
+        # rolling-window cap breach inside proceed_to_wire_in_tx (run_send's
+        # atomic mint tx), it stamps aggregate_cap_hold, locks spine.tenants
+        # FOR SHARE, never sets state='executed', and returns AggregateCapExceeded
+        # (so the caller commits the durable hold, skips notice/delivery mints,
+        # releases outbox, and raises); if cutover flips synthetic=False, it
+        # raises NotFictional so the transaction rolls back the hold.
+        from unittest.mock import patch
+
+        nid = "550e8400-e29b-41d4-a716-446655440099"
+        oid = "550e8400-e29b-41d4-a716-446655440098"
+        aid = "550e8400-e29b-41d4-a716-446655440097"
+        over_cap = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("fic-b", 80),
+            prior_dispatches=[
+                PriorDispatch(
+                    tenant_id=T_CAMPUS_A,
+                    notice_id="n-fic-a",
+                    dispatched_at=NOW - timedelta(minutes=2),
+                    recipients=_people("fic-a", 80),
+                )
+            ],
+        )
+
+        class RecordingTxCur:
+            def __init__(self, *, synthetic: bool):
+                self.synthetic = synthetic
+                self.sqls: list[str] = []
+                self.rowcount = 1
+                self._last = ""
+
+            def execute(self, sql, params=None):
+                self._last = sql
+                self.sqls.append(sql)
+                self.rowcount = 1
+
+            def fetchone(self):
+                if "SELECT spine.current_tenant()" in self._last:
+                    return (T_CAMPUS_A,)
+                if "FROM spine.send_policy" in self._last:
+                    return ({"cap": 150, "window_seconds": WINDOW_SECONDS}, 1)
+                if "SELECT synthetic FROM spine.tenants" in self._last:
+                    return (self.synthetic,)
+                return (None,)
+
+        # (a) Synthetic campus: stamps hold + FOR SHARE lock, returns AggregateCapExceeded.
+        cur_syn = RecordingTxCur(synthetic=True)
+        with patch.object(
+            dispatch_mod,
+            "check_windowed_aggregate_cap",
+            return_value=(over_cap, NOW),
+        ):
+            refusal = dispatch_mod.proceed_to_wire_in_tx(
+                cur_syn,
+                tenant_id=T_CAMPUS_A,
+                outbox_id=oid,
+                claimant="w-fic-1",
+                notice_id=nid,
+                pinned_approval_id=aid,
+                window_clock=NOW,
+                fictional_only=True,
+            )
+        self.assertIsInstance(refusal, AggregateCapExceeded)
+        self.assertTrue(
+            any("aggregate_cap_hold" in s for s in cur_syn.sqls),
+            "must stamp durable aggregate_cap_hold before returning refusal",
+        )
+        self.assertTrue(
+            any("SELECT synthetic FROM spine.tenants" in s and "FOR SHARE" in s for s in cur_syn.sqls),
+            "must lock spine.tenants FOR SHARE inside tx when fictional_only=True",
+        )
+        self.assertFalse(
+            any("SET state = 'executed'" in s for s in cur_syn.sqls),
+            "must not advance outbox to executed on aggregate-cap refusal",
+        )
+
+        # (b) Concurrent synthetic -> live cutover: raises NotFictional (rolls back tx).
+        cur_live = RecordingTxCur(synthetic=False)
+        with patch.object(
+            dispatch_mod,
+            "check_windowed_aggregate_cap",
+            return_value=(over_cap, NOW),
+        ):
+            with self.assertRaises(dispatch_mod.NotFictional):
+                dispatch_mod.proceed_to_wire_in_tx(
+                    cur_live,
+                    tenant_id=T_CAMPUS_A,
+                    outbox_id=oid,
+                    claimant="w-fic-2",
+                    notice_id=nid,
+                    pinned_approval_id=aid,
+                    window_clock=NOW,
+                    fictional_only=True,
+                )
+
 
 
 if __name__ == "__main__":

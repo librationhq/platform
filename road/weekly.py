@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""road/weekly.py: the road, measured for one week from GitHub alone. One page, under 60 lines; exit 1 if a
-tripwire fired (2 if GitHub could not be read).
+"""road/weekly.py: the road, measured for one week. One page under 60 lines.
+Exit 1 if a tripwire fired or 2 if required GitHub evidence could not be read.
 
     weekly.py                          the last whole week (Monday to Sunday, UTC)
     weekly.py --end 2026-11-16         the week that ends before that day (00:00 UTC)
     weekly.py --weeks 4 --out DIR      four weeks, oldest first; each page (and its table of landings) kept in DIR
     weekly.py --data FILE              also keep what was read, cut down to the fields used (no person's login)
     weekly.py --from FILE              compute from such a file: no call
+    weekly.py --compute-credit FILE    add the billing owner's dated, account-wide compute credit reading
     weekly.py --functional-since YYYY-MM-DD  explicit first active UTC day for historical readings
     weekly.py --self-test              the arithmetic and the tripwires on a small made-up week: no call
 
@@ -52,6 +53,7 @@ DEFINITIONS
 Standard library only. A fresh reading uses the road's Python 3.12 toolchain.
 Saved input and --self-test also run on Python 3.9 or newer."""
 import argparse, datetime, hashlib, json, os, re, statistics, subprocess, sys
+from decimal import Decimal
 
 # ---- THE TRIPWIRES (root's first values). A tripwire fires when its number is OVER its limit. ----
 TRIPWIRES = {
@@ -70,6 +72,24 @@ FUNCTIONAL_JOB = "functional-checks"
 FUNCTIONAL_UTC = datetime.time(3, 37, tzinfo=datetime.timezone.utc)
 ONE_DAY = datetime.timedelta(days=1)
 LEAD_DAYS = 14                                  # runs older than this before the first week are not read
+
+COMPUTE_CREDIT_LIMIT = 80
+CREDIT_SNAPSHOT_HELP = """The owner supplies the billing account's total included compute credit and
+credit used month to date in USD. This includes eligible Actions and cloud
+sandbox compute or memory. Runner minutes and billed overages are separate.
+
+Run road/weekly.py --compute-credit FILE. Example owner file
+  {"kind": "github-included-compute-credit-usd", "billing_account": "example-billing",
+   "billing_month": "2026-06", "as_of": "2026-06-01T10:00:00Z",
+   "used_usd": "83.00", "included_usd": "100.00"}
+
+Take the reading before running the report. Pass the same file again when using --from.
+The latest full week uses the billing month and time of the GitHub reading.
+Earlier or custom pages use the end of the covered dates as the cutoff and
+the billing month immediately before it. Billing months start at midnight UTC.
+The owner reading must be at or before that page's cutoff and within 24 hours to show
+current utilization. An older reading from the same month still alerts if it reached 80%.
+"""
 
 REPO = os.environ.get("ENACT_REPO", "librationhq/platform")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -377,6 +397,61 @@ def functional_start(data, explicit_date):
 
 # ---------------------------------------------------------------- computing
 
+def read_compute_credit(path):
+    if path is None:
+        return None, "supply an owner reading with --compute-credit"
+    try:
+        with open(path, encoding="utf-8") as fh:
+            entry = json.load(fh)
+        account, month = entry["billing_account"], entry["billing_month"]
+        as_of = T(entry["as_of"])
+        money = [entry["used_usd"], entry["included_usd"]]
+        if (entry["kind"] != "github-included-compute-credit-usd"
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,79}", account)
+                or not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", month)
+                or as_of is None
+                or not all(re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,12})?", amount) for amount in money)):
+            return None, "incompatible owner reading"
+        used, included = map(Decimal, money)
+        if included == 0:
+            return None, "owner reading has no positive included credit"
+        return (account, month, as_of, used, included), None
+    except (OSError, ValueError, TypeError, KeyError):
+        return None, "unreadable or incompatible owner reading"
+
+
+def compute_credit_tripwire(credit, start, end, read_at, latest=None):
+    if latest is None:
+        read_monday = (read_at.replace(hour=0, minute=0, second=0, microsecond=0)
+                       - datetime.timedelta(days=read_at.weekday()))
+        latest_week = end == read_monday and end - start == datetime.timedelta(days=7)
+    else:
+        latest_week = bool(latest) and end - start == datetime.timedelta(days=7)
+    cutoff = read_at if latest_week else min(end, read_at)
+    month = f"{read_at if latest_week else end - datetime.timedelta(seconds=1):%Y-%m}"
+    limit = COMPUTE_CREDIT_LIMIT
+    label = f"monthly included compute credit ({month}, alert at {limit}%)"
+    snapshot, reason = credit
+    if snapshot is None:
+        return f"{label}: unknown ({reason})", False
+
+    account, snapshot_month, as_of, used, included = snapshot
+    if snapshot_month != month:
+        return f"{label}: unknown (owner reading is for {snapshot_month})", False
+    # A closed month's total can be dated at the instant its credit resets.
+    at_past_cutoff = not latest_week and as_of == end
+    if as_of > cutoff or (f"{as_of:%Y-%m}" != month and not at_past_cutoff):
+        return f"{label}: unknown (owner reading is outside the reporting cutoff or billing month)", False
+
+    label = f"monthly included compute credit ({month}, billing account {account}, as of {instant_text((as_of, ''))})"
+    amount = f"${used:f} of ${included:f} used"
+    fired = used * 100 >= included * limit
+    if cutoff - as_of > datetime.timedelta(days=1):
+        stale = f"{label}: unknown current usage (stale owner reading, {amount})"
+        return (f"{stale}. Last reading reached {limit}%: FIRED" if fired else stale), fired
+    return f"{label}: {amount} (alert at {limit}%): {'FIRED' if fired else 'quiet'}", fired
+
+
 def minutes(a, b):
     if not a or not b:
         return 0.0
@@ -486,7 +561,8 @@ def functional_week(data, start, end, explicit_date):
     return line, wire, bool(unavailable)
 
 
-def week(data, start, end, functional_since=None):
+def week(data, start, end, functional_since=None,
+         credit=(None, "supply an owner reading with --compute-credit"), latest=None):
     """-> (the page's lines, the table's rows, tripwires fired, unknown daily evidence)"""
     prs, runs = data["prs"], data["runs"]
     landings = sorted((p for p in prs if start <= T(p["merged"]) < end), key=lambda p: github_instant(p["merged"]))
@@ -553,7 +629,7 @@ def week(data, start, end, functional_since=None):
     num = lambda x, d=1: "n/a" if x is None else f"{x:,.{d}f}"
     deferred = data.get("expected_failure_counts", {}).get(end.date().isoformat(), "unavailable in saved data")
     L = [f"THE ROAD, WEEK {start.date()} to {(end - datetime.timedelta(days=1)).date()} (Monday to Sunday, UTC)   {data['repo']}",
-         f"from GitHub alone, read {data['read_at']}; definitions: road/weekly.py, first lines", "",
+         f"GitHub data read {data['read_at']}. Definitions in road/weekly.py.", "",
          f"landings (pull requests merged into main)      {n}",
          f"hours from opened to merged                    median {num(med([r['hours'] for r in rows]))}   p90 {num(p90([r['hours'] for r in rows]))}",
          f"commits after opening, per landing             median {num(med([r['commits_after'] for r in rows]), 0)}   most {num(max([r['commits_after'] for r in rows], default=None), 0)}",
@@ -602,7 +678,9 @@ def week(data, start, end, functional_since=None):
         wires.append((what, count, 0, None))
         if details:
             L.append(f"  {details}")
-    fired = 0
+    credit_line, credit_fired = compute_credit_tripwire(credit, start, end, read_at, latest=latest)
+    L.append(credit_line)
+    fired = int(credit_fired)
     L += ["", "TRIPWIRES (fires when over its limit)"]
     for i, (what, value, limit, empty) in enumerate(wires, 1):
         state = f"not evaluated: {empty}" if value is None else ("FIRED" if value > limit else "quiet")
@@ -686,10 +764,13 @@ def self_test():
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description="Report weekly GitHub activity and the included compute credit alert.",
+                                 epilog=CREDIT_SNAPSHOT_HELP,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--end"); ap.add_argument("--days", type=int, default=7); ap.add_argument("--weeks", type=int, default=1)
     ap.add_argument("--out"); ap.add_argument("--data"); ap.add_argument("--from", dest="source")
     ap.add_argument("--functional-since", type=datetime.date.fromisoformat, metavar="YYYY-MM-DD")
+    ap.add_argument("--compute-credit", metavar="FILE", help="include the billing owner's account-wide reading")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
     if a.self_test:
@@ -728,10 +809,12 @@ def main(argv=None):
         return 2
     any_fired = 0
     unknown_daily_evidence = False
+    credit = read_compute_credit(a.compute_credit)
     for i in range(a.weeks - 1, -1, -1):
         start, stop = end - (i + 1) * span, end - i * span
+        latest = None if a.end else (i == 0 and a.days == 7)
         try:
-            lines, rows, fired, unknown = week(data, start, stop, functional_since)
+            lines, rows, fired, unknown = week(data, start, stop, functional_since, credit, latest=latest)
         except ValueError as error:
             print(f"weekly.py: {error}", file=sys.stderr)
             return 2

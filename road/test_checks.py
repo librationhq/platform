@@ -4786,5 +4786,258 @@ class Weekly(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout[-400:] + done.stderr[-400:])
         self.assertIn("self-test: OK", done.stdout)
 
+class WeeklyComputeCredit(Tmp):
+    def snapshot(self, **fields):
+        return {"kind": "github-included-compute-credit-usd", "billing_account": "example-billing",
+                "billing_month": "2026-06", "as_of": "2026-06-01T10:00:00Z",
+                "used_usd": "80.00", "included_usd": "100.00", **fields}
+
+    def reading(self, **fields):
+        return {"repo": "example/work", "read_at": "2026-06-01T11:00:00Z", "runs_from": "2026-05-01",
+                "calls": 0, "prs": [], "runs": [], "commits": {}, **fields}
+
+    def report(self, snapshot=None, *, end="2026-06-01", read_at="2026-06-01T11:00:00Z",
+               weeks=1, days=7, reading_fields=None):
+        reading = put(self.dir, "reading.json", json.dumps(
+            self.reading(read_at=read_at, **(reading_fields or {}))))
+        args = ["--from", reading, "--end", end, "--days", str(days), "--weeks", str(weeks)]
+        if snapshot is not None:
+            credit = put(self.dir, "credit.json", json.dumps(snapshot))
+            args += ["--compute-credit", credit]
+        return subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "weekly.py"), *args],
+                              capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"})
+
+    def credit_lines(self, report):
+        return [line for line in report.stdout.splitlines() if "monthly included compute credit" in line]
+
+    def test_alert_is_inclusive_and_accepts_monday_after_month_rollover(self):
+        for used, code, status in [("79.90", 0, "quiet"), ("80.00", 1, "FIRED"), ("83.00", 1, "FIRED")]:
+            with self.subTest(used=used):
+                report = self.report(self.snapshot(used_usd=used))
+                self.assertEqual(report.returncode, code, report.stdout + report.stderr)
+                line, = self.credit_lines(report)
+                self.assertIn("2026-06, billing account example-billing, as of 2026-06-01T10:00:00Z", line)
+                self.assertIn(f"${used} of $100.00 used", line)
+                self.assertTrue(line.endswith(status), line)
+
+    def test_fractional_allowance_compares_unrounded_values(self):
+        for used, code, state in (("0.999999999999", 0, "quiet"), ("1.00", 1, "FIRED")):
+            with self.subTest(used=used):
+                report = self.report(self.snapshot(used_usd=used, included_usd="1.25"))
+                self.assertEqual(report.returncode, code, report.stderr)
+                line, = self.credit_lines(report)
+                self.assertTrue(line.endswith(state), line)
+
+    def test_missing_owner_snapshot_is_unknown_for_old_offline_readings(self):
+        report = self.report()
+        self.assertEqual(report.returncode, 0, report.stderr)
+        line, = self.credit_lines(report)
+        self.assertIn("unknown", line)
+        self.assertIn("--compute-credit", line)
+
+    def test_stale_snapshot_flags_unknown_and_preserves_an_observed_threshold(self):
+        for used, code in [("79.90", 0), ("83.00", 1)]:
+            with self.subTest(used=used):
+                report = self.report(self.snapshot(used_usd=used, as_of="2026-06-06T10:00:00Z"),
+                                     end="2026-06-08", read_at="2026-06-08T11:00:00Z")
+                self.assertEqual(report.returncode, code, report.stdout + report.stderr)
+                line, = self.credit_lines(report)
+                self.assertIn("unknown", line)
+                self.assertIn("stale", line)
+                self.assertEqual("FIRED" in line, code == 1)
+
+    def test_wrong_units_future_and_invalid_amounts_are_unknown(self):
+        for fields in [{"kind": "runner-minutes"}, {"as_of": "2026-06-01T11:00:01Z"},
+                       {"billing_month": "2026-05"}, {"used_usd": "NaN"}, {"included_usd": "0"}]:
+            with self.subTest(fields=fields):
+                report = self.report(self.snapshot(**fields))
+                self.assertEqual(report.returncode, 0, report.stdout + report.stderr)
+                line, = self.credit_lines(report)
+                self.assertIn("unknown", line)
+                self.assertNotIn("quiet", line)
+
+    def test_later_owner_snapshot_does_not_supply_an_earlier_week(self):
+        report = self.report(self.snapshot(), weeks=2)
+        self.assertEqual(report.returncode, 1, report.stdout + report.stderr)
+        old, latest = self.credit_lines(report)
+        self.assertIn("2026-05", old)
+        self.assertIn("unknown", old)
+        self.assertTrue(latest.endswith("FIRED"), latest)
+        archived = self.report(self.snapshot(billing_month="2026-05", as_of="2026-06-01T00:00:00Z"),
+                               read_at="2026-06-08T11:00:00Z")
+        self.assertEqual(archived.returncode, 1, archived.stdout + archived.stderr)
+        line, = self.credit_lines(archived)
+        self.assertIn("2026-05, billing account example-billing", line)
+        self.assertTrue(line.endswith("FIRED"), line)
+
+
+    def test_a_disabled_schedule_and_an_overdue_slot_keep_their_exact_results(self):
+        started = "2026-06-01T03:37:00Z"
+        fields = {"runs_through": "2026-06-03", "expected_failure_counts": {"2026-06-03": 3},
+                  "functional_activation": {"path": ".github/workflows/daily-functional.yml",
+                                            "default_branch": "main", "state": "interrupted",
+                                            "workflow_created_at": started, "landing_merged_at": started,
+                                            "active_from": started}}
+        report = self.report(self.snapshot(as_of="2026-06-02T23:00:00Z"),
+                             end="2026-06-03", read_at="2026-06-03T11:00:00Z",
+                             days=1, reading_fields=fields)
+        self.assertEqual(report.returncode, 1, report.stderr)
+        self.assertIn("interrupted on main (Actions workflow disabled)", report.stdout)
+        self.assertIn("functional checks overdue: 1 (limit 0): FIRED", report.stdout)
+        self.assertIn("test methods marked expected failure at week end  3", report.stdout)
+        line, = self.credit_lines(report)
+        self.assertTrue(line.endswith("FIRED"), line)
+
+    def test_legacy_run_coverage_can_be_unknown_while_the_credit_alert_fires(self):
+        report = self.report(self.snapshot(as_of="2026-06-02T23:00:00Z"),
+                             end="2026-06-03", read_at="2026-06-03T11:00:00Z",
+                             days=1, reading_fields={"functional_since": "2026-06-01"})
+        self.assertEqual(report.returncode, 2, report.stderr)
+        self.assertIn("2026-06-01 run evidence unavailable", report.stdout)
+        self.assertNotIn("functional checks overdue", report.stdout)
+        self.assertIn("unavailable in saved data", report.stdout)
+        line, = self.credit_lines(report)
+        self.assertTrue(line.endswith("FIRED"), line)
+
+    def test_replay_uses_the_same_owner_file_without_storing_it_in_github_data(self):
+        data = self.reading(read_at="2026-06-03T11:00:00Z", runs_through="2026-06-03")
+        file = os.path.join(self.dir, "saved.json")
+        credit = put(self.dir, "credit.json", json.dumps(self.snapshot(as_of="2026-06-02T23:00:00Z")))
+        args = ["--end", "2026-06-03", "--days", "1"]
+        with (patch.object(weekly, "fetch", return_value=dict(data)),
+              patch.object(weekly, "fetch_expected_failure_counts", return_value={"2026-06-03": 4}),
+              patch.object(weekly, "gh", side_effect=AssertionError("unexpected API request")),
+              patch.object(weekly, "CALLS", 0), contextlib.redirect_stdout(io.StringIO()) as live):
+            self.assertEqual(weekly.main([*args, "--data", file, "--functional-since", "2026-06-01",
+                                          "--compute-credit", credit]), 1)
+        with open(file, encoding="utf-8") as saved_file:
+            saved = json.load(saved_file)
+        self.assertEqual(saved, {**data, "functional_since": "2026-06-01",
+                                 "expected_failure_counts": {"2026-06-03": 4}})
+        with (patch.object(weekly, "gh", side_effect=AssertionError("replay is offline")),
+              contextlib.redirect_stdout(io.StringIO()) as replay):
+            self.assertEqual(weekly.main([*args, "--from", file, "--compute-credit", credit]), 1)
+        self.assertEqual(replay.getvalue(), live.getvalue())
+        with (patch.object(weekly, "gh", side_effect=AssertionError("replay is offline")),
+              contextlib.redirect_stdout(io.StringIO()) as no_aggregate):
+            self.assertEqual(weekly.main([*args, "--from", file]), 1)
+        self.assertIn("functional checks overdue: 1 (limit 0): FIRED", no_aggregate.getvalue())
+        self.assertIn("unknown (supply an owner reading with --compute-credit)", no_aggregate.getvalue())
+
+    def test_live_microsecond_read_at_detects_latest_week_and_preserves_subsecond_as_of(self):
+        import datetime
+        utc = datetime.timezone.utc
+        cases = (
+            ("monday_rollover", datetime.datetime(2026, 6, 1, 11, 0, 0, 500000, tzinfo=utc),
+             "2026-06-01", "2026-06-01T10:00:00Z", "85.00", 1, "FIRED"),
+            ("mid_week_rollover", datetime.datetime(2026, 6, 3, 11, 0, 0, 482913, tzinfo=utc),
+             "2026-06-01", "2026-06-03T10:55:00.482913Z", "90.00", 1, "FIRED"),
+            ("mid_month_live", datetime.datetime(2026, 6, 10, 11, 0, 0, 500000, tzinfo=utc),
+             "2026-06-08", "2026-06-10T10:55:00.250000Z", "82.00", 1, "FIRED"),
+            ("mid_week_quiet", datetime.datetime(2026, 6, 3, 11, 0, 0, 482913, tzinfo=utc),
+             "2026-06-01", "2026-06-03T10:55:00Z", "79.99", 0, "quiet"),
+        )
+        for label, now_dt, end_date, as_of_str, used, code, status in cases:
+            with self.subTest(case=label):
+                read_at_str = weekly.instant_text((now_dt, ""))
+                report = self.report(
+                    self.snapshot(billing_month="2026-06", as_of=as_of_str, used_usd=used),
+                    end=end_date, read_at=read_at_str,
+                )
+                self.assertEqual(report.returncode, code, report.stdout + report.stderr)
+                line, = self.credit_lines(report)
+                expected_as_of = weekly.instant_text((weekly.T(as_of_str), ""))
+                self.assertIn(f"2026-06, billing account example-billing, as of {expected_as_of}", line)
+                self.assertTrue(line.endswith(status), line)
+
+        # Sub-second as_of 1 microsecond past read_at is still rejected as outside reporting cutoff.
+        future_micro = self.report(
+            self.snapshot(billing_month="2026-06", as_of="2026-06-03T11:00:00.482914Z", used_usd="90.00"),
+            end="2026-06-01", read_at="2026-06-03T11:00:00.482913Z",
+        )
+        self.assertEqual(future_micro.returncode, 0, future_micro.stdout + future_micro.stderr)
+        line, = self.credit_lines(future_micro)
+        self.assertIn("outside the reporting cutoff", line)
+
+    def test_exact_24h_boundary_month_mismatch_account_pattern_and_default_window_edges(self):
+        # Exactly 24h old is current (quiet, not stale); 24h + 1us is stale.
+        at_24h = self.report(
+            self.snapshot(used_usd="79.90", as_of="2026-06-07T11:00:00Z"),
+            end="2026-06-08", read_at="2026-06-08T11:00:00Z",
+        )
+        self.assertEqual(at_24h.returncode, 0, at_24h.stdout + at_24h.stderr)
+        line, = self.credit_lines(at_24h)
+        self.assertTrue(line.endswith("quiet"), line)
+        self.assertNotIn("stale", line)
+
+        past_24h = self.report(
+            self.snapshot(used_usd="79.90", as_of="2026-06-07T10:59:59.999999Z"),
+            end="2026-06-08", read_at="2026-06-08T11:00:00Z",
+        )
+        self.assertEqual(past_24h.returncode, 0, past_24h.stdout + past_24h.stderr)
+        line, = self.credit_lines(past_24h)
+        self.assertIn("stale", line)
+        self.assertIn("unknown", line)
+
+        # June label with a May as_of is refused as outside the billing month.
+        wrong_month = self.report(
+            self.snapshot(billing_month="2026-06", as_of="2026-05-31T23:59:59Z", used_usd="90.00"),
+            end="2026-06-01", read_at="2026-06-01T11:00:00Z",
+        )
+        self.assertEqual(wrong_month.returncode, 0, wrong_month.stdout + wrong_month.stderr)
+        line, = self.credit_lines(wrong_month)
+        self.assertIn("outside the reporting cutoff or billing month", line)
+
+        # A newline or invalid billing account name is refused as incompatible.
+        for bad_account in ("example-billing\ninjected", "-leading-dash", ""):
+            with self.subTest(bad_account=bad_account):
+                bad = self.report(self.snapshot(billing_account=bad_account))
+                self.assertEqual(bad.returncode, 0, bad.stdout + bad.stderr)
+                line, = self.credit_lines(bad)
+                self.assertIn("incompatible owner reading", line)
+
+        # Default runs across Monday midnight: --weeks 3 marks only the final page latest; --days 1 is not latest.
+        import datetime
+        utc = datetime.timezone.utc
+        started = datetime.datetime(2026, 6, 7, 23, 58, tzinfo=utc)
+
+        class Fixed(datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return started if tz is None else started.astimezone(tz)
+
+        fake_dt = types.ModuleType("datetime")
+        fake_dt.__dict__.update(datetime.__dict__)
+        fake_dt.datetime = Fixed
+        credit = put(self.dir, "midnight_credit.json", json.dumps(
+            self.snapshot(billing_month="2026-06", as_of="2026-06-07T23:50:00Z", used_usd="95.00")))
+        reading = {"repo": "example/work", "read_at": "2026-06-08T00:00:30.250000Z",
+                   "runs_from": "2026-05-01", "runs_through": "2026-06-08",
+                   "calls": 0, "prs": [], "runs": [], "commits": {}}
+        with (patch.object(weekly, "datetime", fake_dt),
+              patch.object(weekly, "fetch", return_value=dict(reading)),
+              patch.object(weekly, "fetch_expected_failure_counts", return_value={}),
+              patch.object(weekly, "gh", side_effect=AssertionError("no call")),
+              contextlib.redirect_stdout(io.StringIO()) as out):
+            code = weekly.main(["--weeks", "3", "--functional-since", "2026-07-01", "--compute-credit", credit])
+        lines = [l for l in out.getvalue().splitlines() if "monthly included compute credit" in l]
+        self.assertEqual(code, 1, lines)
+        self.assertEqual(len(lines), 3, lines)
+        self.assertIn("2026-05", lines[0]); self.assertIn("unknown", lines[0])
+        self.assertIn("2026-05", lines[1]); self.assertIn("unknown", lines[1])
+        self.assertTrue(lines[2].endswith("FIRED"), lines[2])
+
+        with (patch.object(weekly, "datetime", fake_dt),
+              patch.object(weekly, "fetch", return_value=dict(reading)),
+              patch.object(weekly, "fetch_expected_failure_counts", return_value={}),
+              patch.object(weekly, "gh", side_effect=AssertionError("no call")),
+              contextlib.redirect_stdout(io.StringIO()) as out):
+            code = weekly.main(["--days", "1", "--functional-since", "2026-07-01", "--compute-credit", credit])
+        lines = [l for l in out.getvalue().splitlines() if "monthly included compute credit" in l]
+        self.assertEqual(code, 0, lines)
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn("2026-05", lines[0]); self.assertIn("unknown", lines[0])
+
+
 if __name__ == "__main__":
     unittest.main()

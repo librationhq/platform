@@ -91,6 +91,22 @@ gap was open.
 from __future__ import annotations
 
 
+#: Store half (0107 clause (1), Unicode 16.0): every character in Unicode
+#: `Other` (C*: Cc, Cf, Cs, Co) and `Separator` (Z*: Zs, Zl, Zp), matching
+#: `db/migrations/0107_a_stated_line_must_be_visible.sql` clause (1) byte for
+#: byte. Passed to PostgreSQL `regexp_replace(col, %s, '', 'g') <> ''` when a
+#: SQL filter must match `has_visible_character` without 0107/0109 clause (2)'s
+#: single-line restriction (report bodies may lawfully contain newlines).
+SQL_INVISIBLE_CHARS_REGEX = (
+    r"[\u0000-\u0020\u007F-\u00A0\u00AD\u0600-\u0605\u061C\u06DD\u070F"
+    r"\u0890-\u0891\u08E2\u1680\u180E\u2000-\u200F\u2028-\u202F"
+    r"\u205F-\u2064\u2066-\u206F\u3000\uE000-\uF8FF\uFEFF\uFFF9-\uFFFB"
+    r"\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3"
+    r"\U0001D173-\U0001D17A\U000E0001\U000E0020-\U000E007F"
+    r"\U000F0000-\U000FFFFD\U00100000-\U0010FFFD]"
+)
+
+
 def has_visible_character(reason: str | None) -> bool:
     """True when `reason` contains at least one character a human can see.
 
