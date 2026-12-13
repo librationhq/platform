@@ -1232,6 +1232,32 @@ function extractHumanCandidates(src) {
       const r = evalStaticString(u.right);
       return (l !== null && r !== null) ? (l + r) : null;
     }
+    if (u.kind === ts.SyntaxKind.CallExpression && u.arguments && u.arguments.length > 0) {
+      const callee = unwrapExpr(u.expression);
+      let method = '';
+      if (callee && ts.isPropertyAccessExpression(callee) &&
+          ts.isIdentifier(unwrapExpr(callee.expression)) && unwrapExpr(callee.expression).text === 'String') {
+        method = callee.name.text;
+      } else if (callee && ts.isElementAccessExpression(callee) &&
+                 ts.isIdentifier(unwrapExpr(callee.expression)) && unwrapExpr(callee.expression).text === 'String' &&
+                 callee.argumentExpression) {
+        method = getStaticKey(callee.argumentExpression);
+      }
+      if (method === 'fromCharCode' || method === 'fromCodePoint') {
+        const nums = [];
+        for (const arg of u.arguments) {
+          const a = unwrapExpr(arg);
+          if (!a || a.kind !== ts.SyntaxKind.NumericLiteral) return null;
+          const v = Number(a.text);
+          if (!Number.isInteger(v) || v < 0 || v > 0x10FFFF) return null;
+          if (method === 'fromCharCode' && v > 0xFFFF) return null;
+          nums.push(v);
+        }
+        return method === 'fromCodePoint'
+          ? String.fromCodePoint(...nums)
+          : String.fromCharCode(...nums);
+      }
+    }
     return null;
   }
   function isEmptyOrInvisibleExpr(expr) {
@@ -1318,8 +1344,20 @@ function extractHumanCandidates(src) {
     }
     return false;
   }
+  function tryPushStaticStringExpr(node, dest) {
+    if (!node) return false;
+    if (tryPushSplitStaticPlus(node, dest)) return true;
+    if (node.kind === ts.SyntaxKind.CallExpression) {
+      const folded = evalStaticString(node);
+      if (folded !== null) {
+        dest.push([sliceNode(node.getStart(sf), node.end), folded, folded]);
+        return true;
+      }
+    }
+    return false;
+  }
   function collectAllStringsIn(n, dest) {
-    if (tryPushSplitStaticPlus(n, dest)) return;
+    if (tryPushStaticStringExpr(n, dest)) return;
     if (isStringOrTemplate(n)) {
       pushLitNode(n, dest);
       return;
@@ -1331,6 +1369,7 @@ function extractHumanCandidates(src) {
     const barriers = [];
     const exprEscapedLits = [];
     const exprSubstitutions = [];
+    const innerExprSubstitutions = [];
     function collectBarriers(n) {
       if (isJsxTag(n)) {
         const s = n.getStart(sf);
@@ -1356,14 +1395,28 @@ function extractHumanCandidates(src) {
           }
         }
       }
-      if (isStringOrTemplate(n) && !(n.parent && isSentenceCall(n.parent))) {
+      if ((isStringOrTemplate(n) || n.kind === ts.SyntaxKind.CallExpression) &&
+          !(n.parent && isSentenceCall(n.parent)) && !isSentenceCall(n)) {
         const s = n.getStart(sf);
         const e = n.end;
         if (s >= spanLo && e <= spanHi) {
-          const raw = sliceNode(s + 1, e - 1);
-          const dec = decodedLitText(n);
-          if (raw.includes('\\') || dec !== raw) {
-            exprEscapedLits.push([s, e, dec]);
+          const stat = evalStaticString(n);
+          if (stat !== null) {
+            if (isOnlyInvisibleText(stat)) {
+              innerExprSubstitutions.push([s, e, '""']);
+            } else {
+              const raw = isStringOrTemplate(n) ? sliceNode(s + 1, e - 1) : '';
+              if (n.kind === ts.SyntaxKind.CallExpression || raw.includes('\\') || stat !== raw) {
+                innerExprSubstitutions.push([s, e, JSON.stringify(stat)]);
+                exprEscapedLits.push([s, e, stat]);
+              }
+            }
+          } else if (isStringOrTemplate(n)) {
+            const raw = sliceNode(s + 1, e - 1);
+            const dec = decodedLitText(n);
+            if (raw.includes('\\') || dec !== raw) {
+              exprEscapedLits.push([s, e, dec]);
+            }
           }
         }
       }
@@ -1410,6 +1463,7 @@ function extractHumanCandidates(src) {
           if (/(?<!=)>/.test(preambleText) && (preambleText.includes('/*') || preambleText.includes('//'))) {
             (function collectPreambleStrings(node) {
               if (node.getStart(sf) >= preambleEnd) return;
+              if (node.end <= preambleEnd && tryPushStaticStringExpr(node, jsxFound)) return;
               if (isStringOrTemplate(node)) {
                 if (node.end <= preambleEnd) pushLitNode(node, jsxFound);
                 return;
@@ -1468,9 +1522,12 @@ function extractHumanCandidates(src) {
         const seg = sliceJsxSegment(e1, s2);
         if (seg) {
           let hint = null;
-          const subs = exprSubstitutions
-            .filter(([es, ee]) => es >= e1 && ee <= s2)
-            .sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+          const outerSubs = exprSubstitutions
+            .filter(([es, ee]) => es >= e1 && ee <= s2);
+          const innerSubs = innerExprSubstitutions
+            .filter(([is, ie]) => is >= e1 && ie <= s2 && !outerSubs.some(([es, ee]) => is >= es && ie <= ee));
+          const subs = outerSubs.concat(innerSubs)
+            .sort((x, y) => x[0] - y[0] || (y[1] - x[1]));
           const extras = exprEscapedLits.filter(
             ([ls, le]) => ls >= e1 && le <= s2 && !subs.some(([es, ee]) => ls >= es && le <= ee)
           );
@@ -1570,6 +1627,7 @@ function extractHumanCandidates(src) {
   function collectNonJsxReturnBranches(expr) {
     function walk(n) {
       if (!n || isJsxNode(n) || isSentenceCall(n)) return;
+      if (tryPushStaticStringExpr(n, jsxFound)) return;
       if (isStringOrTemplate(n)) {
         pushLitNode(n, jsxFound);
         return;
@@ -1707,7 +1765,7 @@ function extractHumanCandidates(src) {
   function extractCallFirstArg(arg0, dest) {
     const u = unwrapExpr(arg0);
     if (!u) return;
-    if (tryPushSplitStaticPlus(u, dest)) return;
+    if (tryPushStaticStringExpr(u, dest)) return;
     if (isStringOrTemplate(u)) {
       pushLitNode(u, dest);
       return;
@@ -1789,6 +1847,78 @@ function extractHumanCandidates(src) {
     }
     walk(expr);
   }
+  function collectRuledPatternKeys(node, wantedKeys) {
+    let hasArrayRuled = false;
+    function walk(n) {
+      if (!n) return;
+      if (n.kind === ts.SyntaxKind.ObjectBindingPattern) {
+        for (const el of n.elements) {
+          const propKey = getPropNameText(el.propertyName || el.name);
+          const localKey = getPropNameText(el.name);
+          if (isSaidOrTierName(propKey) || isSaidOrTierName(localKey)) {
+            if (propKey) wantedKeys.add(propKey);
+            if (localKey) wantedKeys.add(localKey);
+          }
+          if (el.name && (el.name.kind === ts.SyntaxKind.ObjectBindingPattern ||
+                          el.name.kind === ts.SyntaxKind.ArrayBindingPattern)) {
+            walk(el.name);
+          }
+        }
+        return;
+      }
+      if (n.kind === ts.SyntaxKind.ArrayBindingPattern) {
+        for (const el of n.elements) {
+          if (el.kind === ts.SyntaxKind.BindingElement) {
+            if (el.name && (el.name.kind === ts.SyntaxKind.ObjectBindingPattern ||
+                            el.name.kind === ts.SyntaxKind.ArrayBindingPattern)) {
+              walk(el.name);
+            } else if (isSaidOrTierName(getPropNameText(el.name))) {
+              hasArrayRuled = true;
+            }
+          }
+        }
+        return;
+      }
+      if (n.kind === ts.SyntaxKind.ObjectLiteralExpression) {
+        for (const prop of n.properties) {
+          if (prop.kind === ts.SyntaxKind.ShorthandPropertyAssignment) {
+            if (isSaidOrTierName(prop.name.text)) wantedKeys.add(prop.name.text);
+          } else if (prop.kind === ts.SyntaxKind.PropertyAssignment) {
+            const k = getPropNameText(prop.name);
+            const init = unwrapExpr(prop.initializer);
+            const target = init && init.kind === ts.SyntaxKind.BinaryExpression &&
+              init.operatorToken.kind === ts.SyntaxKind.EqualsToken
+              ? unwrapExpr(init.left) : init;
+            if (isSaidOrTierName(k) || (target && ts.isIdentifier(target) && isSaidOrTierName(target.text))) {
+              if (k) wantedKeys.add(k);
+            }
+            if (target && (target.kind === ts.SyntaxKind.ObjectLiteralExpression ||
+                           target.kind === ts.SyntaxKind.ArrayLiteralExpression)) {
+              walk(target);
+            }
+          }
+        }
+        return;
+      }
+      if (n.kind === ts.SyntaxKind.ArrayLiteralExpression) {
+        for (const el of n.elements) {
+          const u = unwrapExpr(el);
+          if (!u) continue;
+          const target = u.kind === ts.SyntaxKind.BinaryExpression &&
+            u.operatorToken.kind === ts.SyntaxKind.EqualsToken
+            ? unwrapExpr(u.left) : u;
+          if (target && (target.kind === ts.SyntaxKind.ObjectLiteralExpression ||
+                         target.kind === ts.SyntaxKind.ArrayLiteralExpression)) {
+            walk(target);
+          } else if (target && ts.isIdentifier(target) && isSaidOrTierName(target.text)) {
+            hasArrayRuled = true;
+          }
+        }
+      }
+    }
+    walk(node);
+    return hasArrayRuled;
+  }
   function collectDestructuredPropValues(expr, wantedKeys, dest) {
     function walk(n) {
       if (!n || isJsxNode(n) || isSentenceCall(n)) return;
@@ -1796,10 +1926,15 @@ function extractHumanCandidates(src) {
         for (const prop of n.properties) {
           if (prop.kind === ts.SyntaxKind.PropertyAssignment) {
             const key = getPropNameText(prop.name);
-            if (wantedKeys.has(key)) collectRuledBindingValue(prop.initializer, dest);
+            if (wantedKeys.has(key)) {
+              collectRuledBindingValue(prop.initializer, dest);
+            } else {
+              walk(prop.initializer);
+            }
           } else if (prop.kind === ts.SyntaxKind.GetAccessor && prop.body) {
             const key = getPropNameText(prop.name);
             if (wantedKeys.has(key)) collectAllStringsIn(prop.body, dest);
+            else walk(prop.body);
           } else if (prop.kind === ts.SyntaxKind.SpreadAssignment) {
             walk(prop.expression);
           }
@@ -1813,6 +1948,7 @@ function extractHumanCandidates(src) {
   function collectRuledBindingValue(expr, dest) {
     function walk(n) {
       if (!n || isJsxNode(n) || isSentenceCall(n)) return;
+      if (tryPushStaticStringExpr(n, dest)) return;
       if (isStringOrTemplate(n)) {
         pushLitNode(n, dest);
         return;
@@ -1888,23 +2024,16 @@ function extractHumanCandidates(src) {
                 n.kind === ts.SyntaxKind.BindingElement ||
                 n.kind === ts.SyntaxKind.PropertyDeclaration) &&
                n.initializer && n.name) {
-      if (n.name.kind === ts.SyntaxKind.ObjectBindingPattern) {
+      if (n.name.kind === ts.SyntaxKind.ObjectBindingPattern ||
+          n.name.kind === ts.SyntaxKind.ArrayBindingPattern) {
         const wanted = new Set();
-        for (const el of n.name.elements) {
-          const propKey = getPropNameText(el.propertyName || el.name);
-          const localKey = getPropNameText(el.name);
-          if (isSaidOrTierName(propKey) || isSaidOrTierName(localKey)) {
-            if (propKey) wanted.add(propKey);
-          }
-        }
+        const hasArrayRuled = collectRuledPatternKeys(n.name, wanted);
         if (wanted.size > 0) {
           collectDestructuredPropValues(n.initializer, wanted, propFound);
         }
-      } else if (n.name.kind === ts.SyntaxKind.ArrayBindingPattern) {
-        const hasRuled = n.name.elements.some(
-          el => el.kind === ts.SyntaxKind.BindingElement && isSaidOrTierName(getPropNameText(el.name))
-        );
-        if (hasRuled) collectRuledBindingValue(n.initializer, propFound);
+        if (hasArrayRuled) {
+          collectRuledBindingValue(n.initializer, propFound);
+        }
       } else if (isSaidOrTierName(getPropNameText(n.name))) {
         collectRuledBindingValue(n.initializer, propFound);
       }
@@ -1925,19 +2054,12 @@ function extractHumanCandidates(src) {
         (lhsKey && isSaidOrTierName(lhsKey));
       if (isSaidOrTierLhs) {
         collectRuledBindingValue(n.right, propFound);
-      } else if (lhs && lhs.kind === ts.SyntaxKind.ObjectLiteralExpression) {
+      } else if (lhs && (lhs.kind === ts.SyntaxKind.ObjectLiteralExpression ||
+                         lhs.kind === ts.SyntaxKind.ArrayLiteralExpression)) {
         const wanted = new Set();
-        for (const prop of lhs.properties) {
-          if (prop.kind === ts.SyntaxKind.ShorthandPropertyAssignment && isSaidOrTierName(prop.name.text)) {
-            wanted.add(prop.name.text);
-          } else if (prop.kind === ts.SyntaxKind.PropertyAssignment) {
-            const k = getPropNameText(prop.name);
-            if (isSaidOrTierName(k) || (ts.isIdentifier(prop.initializer) && isSaidOrTierName(prop.initializer.text))) {
-              if (k) wanted.add(k);
-            }
-          }
-        }
+        const hasArrayRuled = collectRuledPatternKeys(lhs, wanted);
         if (wanted.size > 0) collectDestructuredPropValues(n.right, wanted, propFound);
+        if (hasArrayRuled) collectRuledBindingValue(n.right, propFound);
       }
     } else if (isStringOrTemplate(n)) {
       const raw = sliceNode(n.getStart(sf) + 1, n.end - 1);
@@ -2279,7 +2401,7 @@ def legacy_human_strings(text: str) -> list[str]:
         if not said:
             continue
         bare = _MACHINERY.sub(
-            "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
+            "", _LEGACY_LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
         if re.search(r"[A-Za-z]{3,}", bare):
             out.append(said)
     return out
@@ -2304,7 +2426,14 @@ _PUNCT_LITERAL = re.compile(r"(['\"`])[^A-Za-z'\"`]*\1")
 #: `test_console_lexicon.py`'s DERIVED-domain guard — a panel cite for them
 #: would be this file claiming a sentence that does not live on its surface
 #: (§0.3 of the A44 sheet: lexicon-owned strings are not candidates).
-_LEXICON_CALL = re.compile(r"sentence\(`[^`]*`\)")
+#: Tightened strictly to pure lexicon-key template calls (no nested quotes,
+#: tags, backslashes, or non-identifier `${...}` expressions) so prose inside
+#: `sentence(\`k ${"..."}\`)` is never swallowed; `_LEGACY_LEXICON_CALL` retains
+#: `main`'s regex solely for exact legacy/positive-presence parity.
+_LEGACY_LEXICON_CALL = re.compile(r"sentence\(`[^`]*`\)")
+_LEXICON_CALL = re.compile(
+    r"sentence\(`(?:[^`$'\"<>\\]|\$\{[A-Za-z_$][\w$.]*\})*`\)"
+)
 #: The two ends of a JSX text region that are not text at all: the CLOSE of
 #: the expression before it (`)} …`) and the OPEN of the one after it
 #: (`… {queued && (`). Both are quote-free by construction — a `{` that holds a
@@ -2860,7 +2989,7 @@ def _rendered_presence_strings(where: str, body: str) -> list[str]:
         if not said:
             continue
         bare = _MACHINERY.sub(
-            "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
+            "", _LEGACY_LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
         if re.search(r"[A-Za-z]{3,}", bare):
             out.append(said)
     return out
@@ -5215,6 +5344,69 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             with self.subTest(p1_5=label):
                 viewed = routine_docket_view(SHELL, snip)
                 self.assertIn("routine sign-in heading", viewed)
+
+        # Final Round 3 local-attacker cures (Findings 1–3):
+        # - Finding 1: `_LEXICON_CALL` never swallows quoted/nested prose inside `sentence(...)`.
+        # - Finding 2: conditional/logical invisible JSX exprs, `String.fromCharCode`/`fromCodePoint`,
+        #   and split `+` chains in return / `const said` / template expressions.
+        # - Finding 3: nested object/array destructuring of `said`/`tier` (declaration & assignment).
+        r3_local_payloads = (
+            ("C3 sentence template comment-shaped string",
+             f'\nfunction C3() {{ return (<p>{{sentence(`k ${{"/* {planted_claim} */"}}`)}}</p>); }}\n'),
+            ("C3b sentence template plain string",
+             f'\nfunction C3b() {{ return (<p>{{sentence(`k ${{"{planted_claim}"}}`)}}</p>); }}\n'),
+            ("D3 nested object destructure const",
+             f'\nfunction D3() {{ const {{ a: {{ said }} }} = {{ a: {{ said: "/* {planted_claim} */" }} }}; return <Entry said={{said}} />; }}\n'),
+            ("D4 nested object destructure assign",
+             f'\nfunction D4() {{ let said: string; ({{ a: {{ said }} }} = {{ a: {{ said: "/* {planted_claim} */" }} }}); return <Entry said={{said}} />; }}\n'),
+            ("D5 array-nested destructure const",
+             f'\nfunction D5() {{ const [{{ said }}] = [{{ said: "/* {planted_claim} */" }}]; return <Entry said={{said}} />; }}\n'),
+            ("D6 nested renamed destructure const",
+             f'\nfunction D6() {{ const {{ a: {{ said: s }} }} = {{ a: {{ said: "/* {planted_claim} */" }} }}; return <Entry said={{s}} />; }}\n'),
+            ("D7 array-nested destructure assign",
+             f'\nfunction D7() {{ let said: string; ([{{ said }}] = [{{ said: "/* {planted_claim} */" }}]); return <Entry said={{said}} />; }}\n'),
+        )
+        self._assert_payloads_rejected_on_all_surfaces(
+            surfaces, originals, allowed, r3_local_payloads, planted_claim,
+        )
+
+        f2_obfuscated_payloads = (
+            ("A1 conditional invisible \\u200b JSX expr",
+             r'''function A1(x: boolean) { return (<p>Ev{x ? "" : "\u200b"}er{x ? "" : "\u200b"}y ca{x ? "" : "\u200b"}mp{x ? "" : "\u200b"}us</p>); }''',
+             r'Ev{x ? "" : "\u200b"}er'),
+            ("A2 logical-or invisible \\u200b JSX expr",
+             r'''function A2(x: any) { return (<p>Ev{x || "\u200b"}er{x || "\u200b"}y ca{x || "\u200b"}mp{x || "\u200b"}us</p>); }''',
+             r'Ev{x || "\u200b"}er'),
+            ("A3 conditional String.fromCharCode JSX expr",
+             r'''function A3(x: boolean) { return (<p>Ev{x ? "" : String.fromCharCode(0x200b)}er{x ? "" : String.fromCharCode(0x200b)}y</p>); }''',
+             r'String.fromCharCode(0x200b)'),
+            ("A4 conditional \\u{fe00} & \\u034f JSX expr",
+             r'''function A4(x: boolean) { return (<p>Ev{x ? "" : "\u{fe00}"}er{x ? "" : "\u034f"}y</p>); }''',
+             r'\u{fe00}'),
+            ("B1 return split + chain",
+             r'''function B1() { return ("Ev" + "er" + "y " + "ca" + "mp" + "us " + "ha" + "s " + "be" + "en " + "re" + "ac" + "he" + "d."); }''',
+             r'"Ev" + "er"'),
+            ("B3 const said split + chain",
+             r'''function B3() { const said = "Ev" + "er" + "y " + "ca" + "mp" + "us"; return <Entry said={said} />; }''',
+             r'"Ev" + "er"'),
+            ("B9 template String.fromCharCode split",
+             r'''function B9() { return (<p>{`Ev${String.fromCharCode(0x200b)}er${String.fromCharCode(0x200b)}y`}</p>); }''',
+             r'Ev${String.fromCharCode(0x200b)}er'),
+            ("B10 template String.fromCodePoint split",
+             r'''function B10() { return (<p>{`Ev${String.fromCodePoint(0xe0100)}er${String.fromCodePoint(0xe0100)}y`}</p>); }''',
+             r'String.fromCodePoint(0xe0100)'),
+        )
+        for label, payload, needle in f2_obfuscated_payloads:
+            with self.subTest(standalone=label):
+                hs = human_strings(payload)
+                self.assertTrue(any(needle in s for s in hs), f"{label} dropped: {hs!r}")
+        f2_combined = "\n" + "\n".join(p for _, p, _ in f2_obfuscated_payloads) + "\n"
+        f2_needles = [n for _, _, n in f2_obfuscated_payloads]
+        for surf in surfaces:
+            with self.subTest(surface=surf, f2_batch=len(f2_obfuscated_payloads)):
+                self._assert_surface_rejects_planted(
+                    surf, originals[surf] + f2_combined, f2_needles, allowed,
+                )
 
 
 if __name__ == "__main__":
