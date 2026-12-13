@@ -119,7 +119,10 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from packages.spine.intake.damper import INTAKE_SOURCE, priority_of
+from packages.spine.intake.damper import (
+    INTAKE_SOURCE, _sql_norm_ref, _sql_uuid32, priority_of,
+    resolve_operator_refs, uuid_hex_refs)
+from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
 #: The marker `intake/damper.py`'s two writers put on a REPORT-shaped row.
@@ -143,12 +146,296 @@ from packages.spine.tenancy import assert_session_tenant
 # a three-week-old row before today's would be reading the archive while the
 # machine is still destroying reports. `quarantine_id` is the stable final
 # tiebreak so two reads render one order.
-_OPEN = """
-SELECT q.quarantine_id, q.reason, q.created_at, q.staging_row
-FROM spine.staging_quarantine q
-WHERE q.tenant_id = %(t)s AND q.reconciled_at IS NULL
-ORDER BY q.created_at DESC, q.quarantine_id
-"""
+#
+# W6-3 EXISTENCE-SCOPING (#2108): any quarantine row linked to a card whose
+# `implicated_refs` names the reading seat (by canonicalized handle or
+# directory UUID) is withheld, whether linked via direct `card_id`,
+# `report_id`/`queued_report_id`/`overflow_id`/`appeal.report_id`,
+# `staging_id`/`quarantine.readmitted` (`event_staging`),
+# `event_id`/`quarantine.readmitted` (`events`), or `appeal_id` (`appeals`).
+_OPEN = (
+    "SELECT q.quarantine_id, q.reason, q.created_at, q.staging_row "
+    "FROM spine.staging_quarantine q "
+    "WHERE q.tenant_id = %(t)s "
+    "  AND q.reconciled_at IS NULL "
+    "  AND NOT EXISTS ("
+    "      SELECT 1 "
+    "      FROM pg_catalog.jsonb_array_elements_text("
+    "          CASE WHEN pg_catalog.jsonb_typeof(q.staging_row->'payload'->'_w6_3_shield'->'implicated_refs') = 'array' "
+    "               THEN q.staging_row->'payload'->'_w6_3_shield'->'implicated_refs' "
+    "               ELSE '[]'::jsonb END"
+    "      ) AS wref(val) "
+    "      WHERE wref.val IS NOT NULL "
+    "        AND ("
+    + _sql_norm_ref("wref.val") + " = ANY (%(seat_refs)s::text[]) "
+    "            OR ("
+    + _sql_uuid32("wref.val") + " OPERATOR(pg_catalog.~) '^[0-9a-f]{32}$' "
+    "                AND " + _sql_uuid32("wref.val")
+    + " = ANY (%(seat_uuid_hex)s::text[])"
+    "            )"
+    "        )"
+    "  ) "
+    "  AND NOT EXISTS ("
+    "      SELECT 1 "
+    "      FROM spine.cards c "
+    "      WHERE c.tenant_id = %(t)s "
+    "        AND c.implicated_refs IS NOT NULL "
+    "        AND EXISTS ("
+    "            SELECT 1 "
+    "            FROM pg_catalog.unnest(c.implicated_refs) AS ref "
+    "            WHERE ref IS NOT NULL "
+    "              AND ("
+    + _sql_norm_ref("ref") + " = ANY (%(seat_refs)s::text[]) "
+    "                  OR ("
+    + _sql_uuid32("ref") + " OPERATOR(pg_catalog.~) '^[0-9a-f]{32}$' "
+    "                      AND " + _sql_uuid32("ref")
+    + " = ANY (%(seat_uuid_hex)s::text[])"
+    "                  )"
+    "              )"
+    "        ) "
+    "        AND ("
+    "            pg_catalog.replace(c.card_id::text, '-', '') = ANY (ARRAY["
+    + _sql_uuid32("q.staging_row->>'card_id'") + ", "
+    + _sql_uuid32("q.staging_row->>'readmitted_card_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->>'card_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->'appeal'->>'card_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->'emergency'->>'card_id'")
+    + "]) "
+    "            OR EXISTS ("
+    "                SELECT 1 "
+    "                FROM pg_catalog.jsonb_array_elements_text("
+    "                    CASE WHEN pg_catalog.jsonb_typeof(q.staging_row->'payload'->'subjects'->'card') = 'array' "
+    "                         THEN q.staging_row->'payload'->'subjects'->'card' "
+    "                         ELSE '[]'::jsonb END"
+    "                ) AS sc(val) "
+    "                WHERE " + _sql_uuid32("sc.val")
+    + " = pg_catalog.replace(c.card_id::text, '-', '')"
+    "            ) "
+    "            OR EXISTS ("
+    "                SELECT 1 "
+    "                FROM pg_catalog.jsonb_array_elements_text("
+    "                    CASE WHEN pg_catalog.jsonb_typeof(q.staging_row->'payload'->'_w6_3_shield'->'linked_card_ids') = 'array' "
+    "                         THEN q.staging_row->'payload'->'_w6_3_shield'->'linked_card_ids' "
+    "                         ELSE '[]'::jsonb END"
+    "                ) AS wc(val) "
+    "                WHERE " + _sql_uuid32("wc.val")
+    + " = pg_catalog.replace(c.card_id::text, '-', '')"
+    "            ) "
+    "            OR EXISTS ("
+    "                SELECT 1 "
+    "                FROM spine.reports r "
+    "                WHERE r.tenant_id = %(t)s "
+    "                  AND r.card_id = c.card_id "
+    "                  AND ("
+    "                      pg_catalog.replace(r.report_id::text, '-', '') = ANY (ARRAY["
+    + _sql_uuid32("q.staging_row->>'report_id'") + ", "
+    + _sql_uuid32("q.staging_row->>'overflow_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->>'report_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->>'queued_report_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->'appeal'->>'report_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->'emergency'->>'report_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->'provenance'->'contest'->>'report_id'")
+    + "]) "
+    "                      OR EXISTS ("
+    "                          SELECT 1 "
+    "                          FROM pg_catalog.jsonb_array_elements_text("
+    "                              CASE WHEN pg_catalog.jsonb_typeof(q.staging_row->'payload'->'subjects'->'report') = 'array' "
+    "                                   THEN q.staging_row->'payload'->'subjects'->'report' "
+    "                                   ELSE '[]'::jsonb END"
+    "                          ) AS sr(val) "
+    "                          WHERE " + _sql_uuid32("sr.val")
+    + " = pg_catalog.replace(r.report_id::text, '-', '')"
+    "                      )"
+    "                  )"
+    "            ) "
+    "            OR EXISTS ("
+    "                SELECT 1 "
+    "                FROM spine.event_staging s "
+    "                WHERE s.tenant_id = %(t)s "
+    "                  AND s.card_id = c.card_id "
+    "                  AND ("
+    "                      pg_catalog.replace(s.staging_id::text, '-', '') = "
+    + _sql_uuid32("q.staging_row->>'staging_id'")
+    + "                      OR (s.literal = 'quarantine.readmitted' "
+    "                          AND " + _sql_uuid32("s.payload->>'quarantine_id'")
+    + " = pg_catalog.replace(q.quarantine_id::text, '-', ''))"
+    "                  )"
+    "            ) "
+    "            OR EXISTS ("
+    "                SELECT 1 "
+    "                FROM spine.events e "
+    "                WHERE e.tenant_id = %(t)s "
+    "                  AND e.card_id = c.card_id "
+    "                  AND ("
+    "                      pg_catalog.replace(e.event_id::text, '-', '') = ANY (ARRAY["
+    + _sql_uuid32("q.staging_row->>'event_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->>'event_id'")
+    + "]) "
+    "                      OR (e.literal = 'quarantine.readmitted' "
+    "                          AND " + _sql_uuid32("e.payload->>'quarantine_id'")
+    + " = pg_catalog.replace(q.quarantine_id::text, '-', ''))"
+    "                  )"
+    "            ) "
+    "            OR EXISTS ("
+    "                SELECT 1 "
+    "                FROM spine.appeals a "
+    "                WHERE a.tenant_id = %(t)s "
+    "                  AND a.card_id = c.card_id "
+    "                  AND ("
+    "                      pg_catalog.replace(a.appeal_id::text, '-', '') = ANY (ARRAY["
+    + _sql_uuid32("q.staging_row->>'appeal_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->>'appeal_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->'appeal'->>'appeal_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->'provenance'->'contest'->>'appeal_id'")
+    + "]) "
+    "                      OR EXISTS ("
+    "                          SELECT 1 "
+    "                          FROM pg_catalog.jsonb_array_elements_text("
+    "                              CASE WHEN pg_catalog.jsonb_typeof(q.staging_row->'payload'->'subjects'->'appeal') = 'array' "
+    "                                   THEN q.staging_row->'payload'->'subjects'->'appeal' "
+    "                                   ELSE '[]'::jsonb END"
+    "                          ) AS sa(val) "
+    "                          WHERE " + _sql_uuid32("sa.val")
+    + " = pg_catalog.replace(a.appeal_id::text, '-', '')"
+    "                      )"
+    "                  )"
+    "            ) "
+    "            OR EXISTS ("
+    "                SELECT 1 "
+    "                FROM spine.notices n "
+    "                WHERE n.tenant_id = %(t)s "
+    "                  AND n.card_id = c.card_id "
+    "                  AND ("
+    "                      pg_catalog.replace(n.notice_id::text, '-', '') = ANY (ARRAY["
+    + _sql_uuid32("q.staging_row->>'notice_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->>'notice_id'")
+    + "]) "
+    "                      OR EXISTS ("
+    "                          SELECT 1 "
+    "                          FROM pg_catalog.jsonb_array_elements_text("
+    "                              CASE WHEN pg_catalog.jsonb_typeof(q.staging_row->'payload'->'subjects'->'notice') = 'array' "
+    "                                   THEN q.staging_row->'payload'->'subjects'->'notice' "
+    "                                   ELSE '[]'::jsonb END"
+    "                          ) AS sn(val) "
+    "                          WHERE " + _sql_uuid32("sn.val")
+    + " = pg_catalog.replace(n.notice_id::text, '-', '')"
+    "                      ) "
+    "                      OR EXISTS ("
+    "                          SELECT 1 "
+    "                          FROM spine.restore_reach_tasks rrt "
+    "                          WHERE rrt.tenant_id = %(t)s "
+    "                            AND rrt.notice_id = n.notice_id "
+    "                            AND ("
+    "                                pg_catalog.replace(rrt.task_id::text, '-', '') = ANY (ARRAY["
+    + _sql_uuid32("q.staging_row->>'task_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->>'task_id'")
+    + "]) "
+    "                                OR EXISTS ("
+    "                                    SELECT 1 "
+    "                                    FROM pg_catalog.jsonb_array_elements_text("
+    "                                        CASE WHEN pg_catalog.jsonb_typeof(q.staging_row->'payload'->'subjects'->'task') = 'array' "
+    "                                             THEN q.staging_row->'payload'->'subjects'->'task' "
+    "                                             ELSE '[]'::jsonb END"
+    "                                    ) AS st(val) "
+    "                                    WHERE " + _sql_uuid32("st.val")
+    + " = pg_catalog.replace(rrt.task_id::text, '-', '')"
+    "                                )"
+    "                            )"
+    "                      )"
+    "                  )"
+    "            ) "
+    "            OR EXISTS ("
+    "                SELECT 1 "
+    "                FROM spine.escalation_tasks et "
+    "                WHERE et.tenant_id = %(t)s "
+    "                  AND et.card_id = c.card_id "
+    "                  AND ("
+    "                      pg_catalog.replace(et.task_id::text, '-', '') = ANY (ARRAY["
+    + _sql_uuid32("q.staging_row->>'task_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->>'task_id'")
+    + "]) "
+    "                      OR EXISTS ("
+    "                          SELECT 1 "
+    "                          FROM pg_catalog.jsonb_array_elements_text("
+    "                              CASE WHEN pg_catalog.jsonb_typeof(q.staging_row->'payload'->'subjects'->'task') = 'array' "
+    "                                   THEN q.staging_row->'payload'->'subjects'->'task' "
+    "                                   ELSE '[]'::jsonb END"
+    "                          ) AS setk(val) "
+    "                          WHERE " + _sql_uuid32("setk.val")
+    + " = pg_catalog.replace(et.task_id::text, '-', '')"
+    "                      )"
+    "                  )"
+    "            ) "
+    "            OR EXISTS ("
+    "                SELECT 1 "
+    "                FROM spine.pages p "
+    "                WHERE p.tenant_id = %(t)s "
+    "                  AND p.card_id = c.card_id "
+    "                  AND ("
+    "                      pg_catalog.replace(p.page_id::text, '-', '') = ANY (ARRAY["
+    + _sql_uuid32("q.staging_row->>'page_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->>'page_id'")
+    + "]) "
+    "                      OR EXISTS ("
+    "                          SELECT 1 "
+    "                          FROM pg_catalog.jsonb_array_elements_text("
+    "                              CASE WHEN pg_catalog.jsonb_typeof(q.staging_row->'payload'->'subjects'->'page') = 'array' "
+    "                                   THEN q.staging_row->'payload'->'subjects'->'page' "
+    "                                   ELSE '[]'::jsonb END"
+    "                          ) AS sp(val) "
+    "                          WHERE " + _sql_uuid32("sp.val")
+    + " = pg_catalog.replace(p.page_id::text, '-', '')"
+    "                      )"
+    "                  )"
+    "            ) "
+    "            OR EXISTS ("
+    "                SELECT 1 "
+    "                FROM spine.assignment_states asg "
+    "                WHERE asg.tenant_id = %(t)s "
+    "                  AND asg.card_id = c.card_id "
+    "                  AND ("
+    "                      pg_catalog.replace(asg.assignment_id::text, '-', '') = ANY (ARRAY["
+    + _sql_uuid32("q.staging_row->>'assignment_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->>'assignment_id'")
+    + "]) "
+    "                      OR EXISTS ("
+    "                          SELECT 1 "
+    "                          FROM pg_catalog.jsonb_array_elements_text("
+    "                              CASE WHEN pg_catalog.jsonb_typeof(q.staging_row->'payload'->'subjects'->'assignment') = 'array' "
+    "                                   THEN q.staging_row->'payload'->'subjects'->'assignment' "
+    "                                   ELSE '[]'::jsonb END"
+    "                          ) AS sasg(val) "
+    "                          WHERE " + _sql_uuid32("sasg.val")
+    + " = pg_catalog.replace(asg.assignment_id::text, '-', '')"
+    "                      )"
+    "                  )"
+    "            ) "
+    "            OR EXISTS ("
+    "                SELECT 1 "
+    "                FROM spine.emergency_handoffs eh "
+    "                WHERE eh.tenant_id = %(t)s "
+    "                  AND eh.card_id = c.card_id "
+    "                  AND ("
+    "                      pg_catalog.replace(eh.episode_id::text, '-', '') = ANY (ARRAY["
+    + _sql_uuid32("q.staging_row->>'episode_id'") + ", "
+    + _sql_uuid32("q.staging_row->'payload'->>'episode_id'")
+    + "]) "
+    "                      OR EXISTS ("
+    "                          SELECT 1 "
+    "                          FROM pg_catalog.jsonb_array_elements_text("
+    "                              CASE WHEN pg_catalog.jsonb_typeof(q.staging_row->'payload'->'subjects'->'episode') = 'array' "
+    "                                   THEN q.staging_row->'payload'->'subjects'->'episode' "
+    "                                   ELSE '[]'::jsonb END"
+    "                          ) AS seh(val) "
+    "                          WHERE " + _sql_uuid32("seh.val")
+    + " = pg_catalog.replace(eh.episode_id::text, '-', '')"
+    "                      )"
+    "                  )"
+    "            )"
+    "        )"
+    "  ) "
+    "ORDER BY q.created_at DESC, q.quarantine_id"
+)
 
 
 class QuarantinedRow(BaseModel):
@@ -223,15 +510,22 @@ class OpenQuarantine(BaseModel):
     quarantined: list[QuarantinedRow]
 
 
-def read_quarantine(conn, *, tenant_id: str) -> OpenQuarantine:
+def read_quarantine(conn, *, tenant_id: str,
+                    operator_ref: str | None = None) -> OpenQuarantine:
     """The OPEN quarantine rows for this campus, newest first.
 
     Read-only; opens no transaction. Returns every row with
-    `reconciled_at IS NULL` — a reconciled row has been dealt with by a
-    named human and drops out, which is what makes this the live work
-    rather than a history. Never raises `LookupError`: this is a
+    `reconciled_at IS NULL` that is not withheld from the reading seat by
+    W6-3 `implicated_refs` existence-scoping (#2108) — a reconciled row has
+    been dealt with by a named human and drops out, which is what makes this
+    the live work rather than a history. Never raises `LookupError`: this is a
     seat-scoped read like `read_escalations`, and its empty answer is a
     truthful calm, not a missing record.
+
+    When `operator_ref` is supplied it must be non-blank (a blank string
+    raises `ValueError` rather than silently bypassing W6-3). When omitted,
+    the session's `app.reader_seat` GUC is consulted so seat-scoped database
+    sessions remain shielded.
 
     **AND "EVERY ROW" MEANS EVERY ROW — THERE IS NO `LIMIT`, SAID HERE
     RATHER THAN LEFT TO BE DISCOVERED (the re-door's quarantine F-9,
@@ -249,6 +543,10 @@ def read_quarantine(conn, *, tenant_id: str) -> OpenQuarantine:
     which is the very defect the neighbour's comment names. **Docketed as
     design, for this read and its escalations sibling together.**
     """
+    if operator_ref is not None and not has_visible_character(operator_ref):
+        raise ValueError(
+            "operator_ref must name a seat when supplied — a blank "
+            "operator_ref cannot bypass W6-3 existence-scoping")
     with conn.cursor() as cur:
         # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW.
         # ~~"the table is FORCE-RLS; with `app.tenant_id` unset RLS returns
@@ -260,7 +558,23 @@ def read_quarantine(conn, *, tenant_id: str) -> OpenQuarantine:
         # the surface built because something WAS destroyed — is the same lie
         # by another route. Refuse loudly, naming the GUC.
         assert_session_tenant(cur, tenant_id)
-        cur.execute(_OPEN, {"t": tenant_id})
+        seat = operator_ref if operator_ref is not None else None
+        if seat is None:
+            cur.execute("SELECT pg_catalog.current_setting('app.reader_seat', true)")
+            guc_row = cur.fetchone()
+            guc_seat = guc_row[0] if guc_row else None
+            if isinstance(guc_seat, str) and has_visible_character(guc_seat):
+                seat = guc_seat
+        seat_refs = (
+            resolve_operator_refs(cur, tenant_id=tenant_id, operator_ref=seat)
+            if seat is not None else []
+        )
+        cur.execute(
+            _OPEN,
+            {"t": tenant_id,
+             "seat_refs": seat_refs,
+             "seat_uuid_hex": uuid_hex_refs(seat_refs)},
+        )
         rows = cur.fetchall()
     return OpenQuarantine(quarantined=[
         _row(quarantine_id, reason, created_at, staging_row)

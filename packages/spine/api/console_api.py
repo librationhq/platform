@@ -768,8 +768,9 @@ def console_quarantine(
     indistinguishable, deliberately), raised before this body runs, so this
     route's body never runs (the guard itself may read `spine.operators` to
     resolve the seat — F-07's narrowing, stated in full on
-    `console_escalations` above). `operator` is bound for the gate alone: this
-    route takes no acts.
+    `console_escalations` above). `operator.handle` is passed to
+    `read_quarantine` so W6-3 existence-scoping (#2108) withholds any
+    quarantine row linked to a card where this seat is in `implicated_refs`.
 
     Seat-scoped like `/send-posture` and `/escalations` — no id in the path,
     and **no flat 404**: an empty list is §7.1's calm best-state (the machine
@@ -777,7 +778,8 @@ def console_quarantine(
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
-        return read_quarantine(conn, tenant_id=tenant_id)
+        return read_quarantine(conn, tenant_id=tenant_id,
+                               operator_ref=operator.handle)
 
 
 def _a_reason_is_one_plain_line(v: str) -> str:
