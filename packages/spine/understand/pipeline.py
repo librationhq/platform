@@ -1491,14 +1491,18 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     A U6 draft is observed only if the answer supplied the field.
     """
     with _card_lease(conn, tenant_id, card_id):
+        pass_state = {"intake_distress": False}
         try:
             result = _run_pass(conn, tenant_id=tenant_id, card_id=card_id,
                                call=call, prompts=prompts,
                                input_refs=input_refs, model_for=model_for,
                                taxonomy_release=taxonomy_release, health=health,
-                               provider=provider, graph_release=graph_release)
+                               provider=provider, graph_release=graph_release,
+                               _pass_state=pass_state)
         except BaseException as exc:      # noqa: BLE001 — landed, then re-raised
-            _land_for_a_human(conn, tenant_id, card_id, type(exc).__name__)
+            _land_for_a_human(
+                conn, tenant_id, card_id, type(exc).__name__,
+                intake_distress=pass_state["intake_distress"])
             raise
     # Sealed, routed and released. The annotation changes no field, no JSON
     # and no comparison; it lets a copy of this result say what a compact
@@ -1516,7 +1520,8 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     return result
 
 
-def _land_for_a_human(conn, tenant_id, card_id, why: str) -> None:
+def _land_for_a_human(conn, tenant_id, card_id, why: str,
+                      *, intake_distress: bool = False) -> dict:
     """**A PASS THAT DIED MID-FLIGHT MUST NOT LEAVE THE CARD STRANDED.**
 
     F-11, and the third door's P2-1 with it — ONE guard, because both are
@@ -1571,10 +1576,23 @@ def _land_for_a_human(conn, tenant_id, card_id, why: str) -> None:
     can carry row content, and `PersonalDataInPrompt` is value-free by
     design precisely because the rest are not.
     """
+    distress = bool(intake_distress)
     with contextlib.suppress(Exception):
-        _seal_pipeline(conn, tenant_id, card_id,
-                       "understand.pipeline_degraded", [], [],
-                       gated=False, route="triage_review", build_failed=why)
+        # Fail-safe under §5.1a (#2471): when a pass dies mid-flight (e.g.
+        # U6 already sealed a drafted question before sibling U7/U8 raised),
+        # `_seal_pipeline` re-checks `_intake_distress_engaged` under
+        # `spine.cards FOR UPDATE` and seals `clarify_responder_only: true`
+        # whenever intake distress is engaged.
+        sealed_distress = _seal_pipeline(
+            conn, tenant_id, card_id,
+            "understand.pipeline_degraded", [], [],
+            gated=False, route="triage_review",
+            clarify_responder_only=distress,
+            build_failed=why,
+            has_drafted_question=True)
+        if sealed_distress is True:
+            distress = True
+    return {"intake_distress": distress}
 
 
 def _land_the_card(conn, tenant_id, card_id, deadline_s: float) -> None:
@@ -1622,7 +1640,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
               taxonomy_release: str,
               health: ProviderHealth | None = None,
               provider: str | None = None,
-              graph_release: str | None = _READ_THE_GRAPH_RELEASE) -> dict:
+              graph_release: str | None = _READ_THE_GRAPH_RELEASE,
+              _pass_state: dict | None = None) -> dict:
     """The pass itself. Separated from `run_pipeline` ONLY so the lease
     is the outermost thing a reader sees — wrapping the body in place
     would have buried a mutual-exclusion law inside a hundred-line
@@ -1689,6 +1708,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     intake_distress = (
         enter_understanding(conn, tenant_id=tenant_id, card_id=card_id) is True
     )
+    if _pass_state is not None:
+        _pass_state["intake_distress"] = intake_distress
     # BEFORE ANY MODEL CALL: a release nobody ratified must fail before
     # seven unerasable `ai_runs` rows exist, not after.
     #

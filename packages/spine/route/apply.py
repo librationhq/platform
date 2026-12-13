@@ -39,6 +39,31 @@ from packages.spine.tenancy import assert_session_tenant
 
 _HUMAN_ACTOR = "human"
 _ACTOR_TYPES = frozenset({_HUMAN_ACTOR, "ai_run", "system_job"})
+_LIVE_OVERLAYS = frozenset(o.value for o in OVERLAY_LIVE)
+
+
+def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
+                             *, lock: bool = False) -> bool:
+    """True iff the card carries a live §5.1a emergency overlay (`engaged` or
+    `contact_attempted`) OR any report attached to it tripped the deterministic
+    intake floor (`intake_priority = 'tripwire_lexicon'`). Kept local to
+    `route/apply.py` so routing never imports `understand` (§5.2) (#2471)."""
+    suffix = " FOR UPDATE" if lock else ""
+    cur.execute(
+        "SELECT overlay FROM spine.cards "
+        "WHERE tenant_id = %s AND card_id = %s" + suffix,
+        (tenant_id, card_id),
+    )
+    row = cur.fetchone()
+    if row is not None and row[0] in _LIVE_OVERLAYS:
+        return True
+    cur.execute(
+        "SELECT 1 FROM spine.reports "
+        "WHERE tenant_id = %s AND card_id = %s "
+        "AND intake_priority = 'tripwire_lexicon' LIMIT 1",
+        (tenant_id, card_id),
+    )
+    return cur.fetchone() is not None
 
 
 def _action(name, max_audiences=1, max_notices=1):
@@ -725,98 +750,113 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
     # atomicity. The first version handed `conn` straight through and
     # psycopg said so immediately — the kind of mistake a type checker
     # would have caught and a comment would not.
-    with conn.cursor() as cur:
-        outcome = resolve(cur, tenant_id=tenant_id, issue_class=issue_class,
-                          entities=entities, urgency=urgency,
-                          calendar_window=calendar_window, now=now)
-    if isinstance(outcome, Assignment) and _card_is_elevated(
-            conn, tenant_id, card_id):
-        # **W6-3's EXISTENCE-SCOPING, the routing half (0038).** The
-        # resolved chain — owner + backups, the seats that would have
-        # RECEIVED the card — is the PRESUMPTIVE implicated chain of an
-        # elevated report, derived from the actual walk and never
-        # hand-picked. Handing the card to that chain is the maximal
-        # existence leak, so the machine refuses: `routing_exception`,
-        # with the reason, the scope, and the scope's BASIS sealed —
-        # presumed is never shown as confirmed, and a named human takes
-        # it from there (§5.2's override path is untouched by design:
-        # the machine binds its own power, never the human's).
-        scope = sorted({outcome.owner_ref, *outcome.backups})
-        reason = (
-            "elevated card: the resolved chain is presumptively "
-            "implicated (W6-3), and no shield-cleared assignment "
-            "surface exists yet (0015) — a named human must place this "
-            "card")
-        payload = {
-            "reason": reason,
-            "issue_class": issue_class,
-            "issue_class_run": issue_class_run,
-            "implicated_scope": scope,
-            "implicated_scope_basis": "presumed_from_resolved_chain",
-            "reached": list(outcome.reached),
-            "unknown_entities": list(outcome.unknown_entities),
-            "graph_release": outcome.release_id,
-            **_actor("route.resolve"),
-        }
-        commit_action(conn, tenant_id, card_id, "routing_exception", payload,
-                expect_base="triaged", implicated_refs=scope)
-        # `partial_path=()` on purpose: returning the walk would hand
-        # the caller the chain hop by hop. The sealed record names the
-        # protected set exactly once, as `implicated_scope`, where the
-        # audit needs it — a return value is not the audit.
-        return RoutingException(
-            reason=reason, reached=outcome.reached, partial_path=(),
-            release_id=outcome.release_id,
-            unknown_entities=outcome.unknown_entities)
+    # Lock `spine.cards` FOR UPDATE and check §5.1a intake distress inside the
+    # same transaction that resolves and commits the route, closing inter-tx
+    # TOCTOU between callers (`walk._advance_to_triaged`, `worker._route_ratified`,
+    # or direct callers) and `route_card` (#2471).
+    with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            intake_distress = _intake_distress_engaged(
+                cur, tenant_id, card_id, lock=True)
+            effective_urgency = "critical" if intake_distress else urgency
+            outcome = resolve(cur, tenant_id=tenant_id, issue_class=issue_class,
+                              entities=entities, urgency=effective_urgency,
+                              calendar_window=calendar_window, now=now)
+        if isinstance(outcome, Assignment) and _card_is_elevated(
+                conn, tenant_id, card_id):
+            # **W6-3's EXISTENCE-SCOPING, the routing half (0038).** The
+            # resolved chain — owner + backups, the seats that would have
+            # RECEIVED the card — is the PRESUMPTIVE implicated chain of an
+            # elevated report, derived from the actual walk and never
+            # hand-picked. Handing the card to that chain is the maximal
+            # existence leak, so the machine refuses: `routing_exception`,
+            # with the reason, the scope, and the scope's BASIS sealed —
+            # presumed is never shown as confirmed, and a named human takes
+            # it from there (§5.2's override path is untouched by design:
+            # the machine binds its own power, never the human's).
+            scope = sorted({outcome.owner_ref, *outcome.backups})
+            reason = (
+                "elevated card: the resolved chain is presumptively "
+                "implicated (W6-3), and no shield-cleared assignment "
+                "surface exists yet (0015) — a named human must place this "
+                "card")
+            payload = {
+                "reason": reason,
+                "issue_class": issue_class,
+                "issue_class_run": issue_class_run,
+                "implicated_scope": scope,
+                "implicated_scope_basis": "presumed_from_resolved_chain",
+                "reached": list(outcome.reached),
+                "unknown_entities": list(outcome.unknown_entities),
+                "graph_release": outcome.release_id,
+                **_actor("route.resolve"),
+            }
+            if intake_distress:
+                payload["intake_distress"] = True
+            commit_action(conn, tenant_id, card_id, "routing_exception", payload,
+                    expect_base="triaged", implicated_refs=scope)
+            # `partial_path=()` on purpose: returning the walk would hand
+            # the caller the chain hop by hop. The sealed record names the
+            # protected set exactly once, as `implicated_scope`, where the
+            # audit needs it — a return value is not the audit.
+            return RoutingException(
+                reason=reason, reached=outcome.reached, partial_path=(),
+                release_id=outcome.release_id,
+                unknown_entities=outcome.unknown_entities)
 
-    if isinstance(outcome, Assignment):
-        payload = {
-            "owner_ref": outcome.owner_ref,
-            "issue_class": issue_class,
-            "issue_class_run": issue_class_run,
-            "backups": list(outcome.backups),
-            "accepted_sla_minutes": int(
-                outcome.accepted_sla.total_seconds() // 60),
-            "ack_deadline": outcome.ack_deadline.isoformat(),
-            "graph_release": outcome.release_id,
-            # **THE RULE PATH IS SEALED, NOT JUST RETURNED.** §5.2 asks
-            # for routing to be "explainable and replayable"; a reason
-            # that lives only in a return value explains nothing to
-            # anyone reading the record a year later.
-            "rule_path": [list(step) for step in outcome.rule_path],
-            # **THE SEALED SUCCESS RECORD USED TO CLAIM A COMPLETENESS
-            # IT DID NOT HAVE.** The refusal branch below has always
-            # sealed both buckets; this one sealed neither, so a card
-            # that named two assets — one owned, one the release has
-            # never heard of — sealed as a clean routing with no trace
-            # that half the report was invisible. In a table that
-            # forbids repair.
-            #
-            # That is *presumed versus confirmed* at the routing layer:
-            # the record reads as "this was routed" when what happened
-            # was "the part of this we could see was routed". An
-            # operator reading it a year later cannot tell the
-            # difference, and the person who reported the second asset
-            # is the one who pays.
-            "reached": list(outcome.reached),
-            "unknown_entities": list(outcome.unknown_entities),
-            **_actor("route.resolve"),
-        }
-        commit_action(conn, tenant_id, card_id, "routing_success", payload,
-                expect_base="triaged")
-    else:
-        payload = {
-            "reason": outcome.reason,
-            "issue_class": issue_class,
-            "issue_class_run": issue_class_run,
-            "reached": list(outcome.reached),
-            "partial_path": [list(step) for step in outcome.partial_path],
-            "unknown_entities": list(outcome.unknown_entities),
-            "graph_release": outcome.release_id,
-            **_actor("route.resolve"),
-        }
-        commit_action(conn, tenant_id, card_id, "routing_exception", payload,
-                expect_base="triaged")
+        if isinstance(outcome, Assignment):
+            payload = {
+                "owner_ref": outcome.owner_ref,
+                "issue_class": issue_class,
+                "issue_class_run": issue_class_run,
+                "backups": list(outcome.backups),
+                "accepted_sla_minutes": int(
+                    outcome.accepted_sla.total_seconds() // 60),
+                "ack_deadline": outcome.ack_deadline.isoformat(),
+                "graph_release": outcome.release_id,
+                # **THE RULE PATH IS SEALED, NOT JUST RETURNED.** §5.2 asks
+                # for routing to be "explainable and replayable"; a reason
+                # that lives only in a return value explains nothing to
+                # anyone reading the record a year later.
+                "rule_path": [list(step) for step in outcome.rule_path],
+                # **THE SEALED SUCCESS RECORD USED TO CLAIM A COMPLETENESS
+                # IT DID NOT HAVE.** The refusal branch below has always
+                # sealed both buckets; this one sealed neither, so a card
+                # that named two assets — one owned, one the release has
+                # never heard of — sealed as a clean routing with no trace
+                # that half the report was invisible. In a table that
+                # forbids repair.
+                #
+                # That is *presumed versus confirmed* at the routing layer:
+                # the record reads as "this was routed" when what happened
+                # was "the part of this we could see was routed". An
+                # operator reading it a year later cannot tell the
+                # difference, and the person who reported the second asset
+                # is the one who pays.
+                "reached": list(outcome.reached),
+                "unknown_entities": list(outcome.unknown_entities),
+                **_actor("route.resolve"),
+            }
+            if intake_distress:
+                payload["intake_distress"] = True
+            commit_action(conn, tenant_id, card_id, "routing_success", payload,
+                    expect_base="triaged")
+        else:
+            payload = {
+                "reason": outcome.reason,
+                "issue_class": issue_class,
+                "issue_class_run": issue_class_run,
+                "reached": list(outcome.reached),
+                "partial_path": [list(step) for step in outcome.partial_path],
+                "unknown_entities": list(outcome.unknown_entities),
+                "graph_release": outcome.release_id,
+                **_actor("route.resolve"),
+            }
+            if intake_distress:
+                payload["intake_distress"] = True
+            commit_action(conn, tenant_id, card_id, "routing_exception", payload,
+                    expect_base="triaged")
     return outcome
 
 

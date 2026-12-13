@@ -38,19 +38,26 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+from unittest.mock import patch
+
 import psycopg  # noqa: E402
 from psycopg.conninfo import make_conninfo  # noqa: E402
 
 from packages.spine import walk  # noqa: E402
+from packages.spine import worker  # noqa: E402
 from packages.spine.intake.intake import intake_report  # noqa: E402
+from packages.spine.route.apply import route_card  # noqa: E402
+from packages.spine.route.resolve import Assignment  # noqa: E402
+from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.triage.ratify import ratify  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand import pipeline as P  # noqa: E402
 
 T1 = db_util.TENANT
 FIXED_NOW = datetime(2026, 9, 15, 15, 0, tzinfo=timezone.utc)
 REPORTER = "member-2471-pg@example.edu"
-SMS_PHONE = "555-0199"
+SMS_PHONE = "+12015550142"
 
 
 def _injected_routine_call(*, drafted_question: str | None = "Can you walk over and check the breaker?"):
@@ -281,6 +288,167 @@ class IntakeDistressFloorLivePg(unittest.TestCase):
         self.assertIs(walked["safety_adjacent"], False)
         self.assertNotIn("intake_distress", walked)
         self.assertNotIn("clarify_responder_only", payload)
+
+    def test_land_for_a_human_seals_clarify_responder_only_after_u6_then_u7_crash(self):
+        held = intake_report(
+            self.conn,
+            tenant_id=T1,
+            source_channel="member_web",
+            verification_tier="authenticated_member",
+            content_text="Smoke pouring into Aspen Hall north stairwell.",
+            reporter_ref=REPORTER,
+            provenance={"source": "member_web", "chain": "direct", "time": FIXED_NOW.isoformat()},
+            intake_priority="tripwire_lexicon",
+        )
+        card_id, report_id = held["card_id"], held["report_id"]
+        real_record_step = P.record_step
+
+        def fail_on_u7(conn, *, step, **kwargs):
+            if step == "u7":
+                raise RuntimeError("fictional pg u7 failure")
+            return real_record_step(conn, step=step, **kwargs)
+
+        with patch.object(P, "record_step", side_effect=fail_on_u7):
+            with self.assertRaisesRegex(RuntimeError, "fictional pg u7 failure"):
+                P.run_pipeline(
+                    self.conn,
+                    tenant_id=T1,
+                    card_id=card_id,
+                    call=_injected_routine_call(),
+                    prompts={step: "Fictional report text." for step in C.CLAIM_TYPES},
+                    input_refs=[f"report:{report_id}"],
+                    model_for=lambda step: ("fictional-model", "v1"),
+                    taxonomy_release="issue-taxonomy/v0",
+                    health=P.ProviderHealth(),
+                )
+        payload = self._pipeline_payload(card_id)
+        self.assertEqual(payload["build_failed"], "RuntimeError")
+        self.assertTrue(payload["needs_operator"])
+        self.assertIs(payload.get("clarify_responder_only"), True)
+
+    def test_direct_route_card_and_worker_route_ratified_floor_stale_routine_claims(self):
+        # 1. Direct route_card() on a triaged tripwire card with routine urgency
+        held = intake_report(
+            self.conn,
+            tenant_id=T1,
+            source_channel="member_web",
+            verification_tier="authenticated_member",
+            content_text="Fire at Aspen Hall west entrance.",
+            reporter_ref=REPORTER,
+            provenance={"source": "member_web", "chain": "direct", "time": FIXED_NOW.isoformat()},
+            intake_priority="tripwire_lexicon",
+        )
+        c1 = held["card_id"]
+        self._q(
+            "UPDATE spine.cards SET base = 'triaged' WHERE tenant_id = %s AND card_id = %s",
+            T1,
+            c1,
+        )
+        out = route_card(
+            self.conn,
+            tenant_id=T1,
+            card_id=c1,
+            issue_class="access.entrance",
+            entities=["bldg-aspen"],
+            urgency="routine",
+            calendar_window="business_hours",
+            now=FIXED_NOW,
+        )
+        self.assertIsInstance(out, Assignment)
+        [(routed_payload,)] = self._q(
+            "SELECT payload FROM spine.event_staging "
+            "WHERE tenant_id = %s AND card_id = %s AND literal = 'route.resolved'",
+            T1,
+            c1,
+        )
+        self.assertIs(routed_payload.get("intake_distress"), True)
+
+        # 2. worker._route_ratified() on a ratified tripwire card with stale routine claims
+        held2 = intake_report(
+            self.conn,
+            tenant_id=T1,
+            source_channel="member_web",
+            verification_tier="authenticated_member",
+            content_text="Thick smoke near Aspen Hall stairwell.",
+            reporter_ref=REPORTER,
+            provenance={"source": "member_web", "chain": "direct", "time": FIXED_NOW.isoformat()},
+            intake_priority="tripwire_lexicon",
+        )
+        c2 = held2["card_id"]
+        self._q(
+            "UPDATE spine.cards SET base = 'triage_review' WHERE tenant_id = %s AND card_id = %s",
+            T1,
+            c2,
+        )
+        ratify(
+            self.conn,
+            tenant_id=T1,
+            card_id=c2,
+            actor_ref="ops-lead@example.edu",
+            issue_class="access.entrance",
+            entity_ref="bldg-aspen",
+            urgency="routine",
+            safety_adjacent=False,
+            reason="Fictional stale routine ratification.",
+        )
+        fold_staging(self.conn, tenant_id=T1)
+        seen_draft = {}
+        real_draft = worker.assess_and_draft
+
+        def spy_draft(conn, **kw):
+            if kw["card_id"] == c2:
+                seen_draft.update(kw)
+            return real_draft(conn, **kw)
+
+        with patch.object(worker, "assess_and_draft", side_effect=spy_draft):
+            summary = worker._route_ratified(
+                self.conn,
+                tenant_id=T1,
+                window_at=lambda _now: "business_hours",
+                now=FIXED_NOW,
+            )
+        self.assertEqual(summary["failures"], [])
+        self.assertEqual(seen_draft.get("urgency"), "critical")
+        self.assertIs(seen_draft.get("safety_adjacent"), True)
+
+    def test_understand_and_route_triage_review_path_carries_intake_distress(self):
+        held = intake_report(
+            self.conn,
+            tenant_id=T1,
+            source_channel="member_web",
+            verification_tier="authenticated_member",
+            content_text="Smoke in Aspen Hall stairwell.",
+            reporter_ref=REPORTER,
+            provenance={"source": "member_web", "chain": "direct", "time": FIXED_NOW.isoformat()},
+            intake_priority="tripwire_lexicon",
+        )
+        card_id, report_id = held["card_id"], held["report_id"]
+
+        def non_campus_call(step, prompt, on_progress):
+            on_progress()
+            return {
+                "rationale": "Fictional non-campus gate.",
+                "confidence": 0.98,
+                "campus_relevant": False,
+                "emergency_like": False,
+                "person_implicating": False,
+            }
+
+        walked = walk.understand_and_route(
+            self.conn,
+            tenant_id=T1,
+            card_id=card_id,
+            call=non_campus_call,
+            prompts={step: "Fictional report text." for step in C.CLAIM_TYPES},
+            input_refs=[f"report:{report_id}"],
+            model_for=lambda step: ("fictional-model", "v1"),
+            taxonomy_release="issue-taxonomy/v0",
+            calendar_window="business_hours",
+            now=FIXED_NOW,
+            health=P.ProviderHealth(),
+        )
+        self.assertEqual(walked["route"], "triage_review")
+        self.assertIs(walked.get("intake_distress"), True)
 
 
 if __name__ == "__main__":

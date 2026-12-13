@@ -90,8 +90,11 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
         # CAS raised a FALSE "something else moved it" on every
         # healthy-slow pass, and the tranche reported the cure as the
         # disease.)
-        return {"route": "continue", "landed": True,
-                "outcome": None, "claims": claims}
+        walked = {"route": "continue", "landed": True,
+                  "outcome": None, "claims": claims}
+        if intake_distress:
+            walked["intake_distress"] = True
+        return walked
 
     if route != "continue":
         # **THE MACHINE STOPS.** The pipeline moved the card to
@@ -101,8 +104,11 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
         # on a triage surface that does not exist yet. Auto-routing a
         # card the model was not confident about would be the
         # "guessed entity" §5.1 forbids, one layer up. Nothing is routed.
-        return {"route": route, "landed": landed,
-                "outcome": None, "claims": claims}
+        walked = {"route": route, "landed": landed,
+                  "outcome": None, "claims": claims}
+        if intake_distress:
+            walked["intake_distress"] = True
+        return walked
 
     if _advance_to_triaged(conn, tenant_id=tenant_id, card_id=card_id) is True:
         intake_distress = True
