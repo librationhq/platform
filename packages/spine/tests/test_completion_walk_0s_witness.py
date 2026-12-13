@@ -1833,5 +1833,167 @@ class SideKickRound1RegressionsTest(unittest.TestCase):
         self.assertEqual(case.screen_calls(src), [("POST", "/api/reports")])
 
 
+class PrePushHardeningRegressionsTest(unittest.TestCase):
+    """Fail-first witness tests for local attacker abafceb6 pre-push findings F1..F4 + innerHTML."""
+
+    def assertFailsClosed(self, src, *, forbidden_credit=None, require_unverifiable=False):
+        got = case.screen_calls(src)
+        if forbidden_credit is not None:
+            self.assertNotIn(forbidden_credit, got, f"falsely credited {forbidden_credit}: {got}")
+        if require_unverifiable:
+            self.assertTrue(_has_unverifiable(got), f"expected UNVERIFIABLE, got {got}")
+        self.assertTrue(_fails_step_0s(got), f"escaped step 0s: {got}")
+        return got
+
+    def test_prepush_f1_multi_segment_const_obj_destructured_and_default_path_spans(self):
+        forbidden = ("POST", "/api/console/cards/{}/handoff-confirmed")
+        cases = [
+            (
+                "const_plus_multi_segment",
+                "export function S(cardId: string) {\n"
+                "  const bad = cardId + '/does-not-exist'\n"
+                "  fetch(`/api/console/cards/${bad}/handoff-confirmed`, { method: 'POST' })\n"
+                "}",
+            ),
+            (
+                "const_template_multi_segment",
+                "export function S(cardId: string) {\n"
+                "  const bad = `${cardId}/does-not-exist`\n"
+                "  fetch(`/api/console/cards/${bad}/handoff-confirmed`, { method: 'POST' })\n"
+                "}",
+            ),
+            (
+                "const_ternary_multi_segment",
+                "export function S(cardId: string, c: boolean) {\n"
+                "  const bad = c ? '1/does-not-exist' : cardId\n"
+                "  fetch(`/api/console/cards/${bad}/handoff-confirmed`, { method: 'POST' })\n"
+                "}",
+            ),
+            (
+                "obj_prop_compound_multi_segment",
+                "export function S(cardId: string) {\n"
+                "  const o = { id: cardId + '/does-not-exist' }\n"
+                "  fetch(`/api/console/cards/${o.id}/handoff-confirmed`, { method: 'POST' })\n"
+                "}",
+            ),
+            (
+                "trim_on_multi_segment_const",
+                "export function S(cardId: string) {\n"
+                "  const bad = cardId + '/does-not-exist'\n"
+                "  fetch(`/api/console/cards/${bad.trim()}/handoff-confirmed`, { method: 'POST' })\n"
+                "}",
+            ),
+            (
+                "destructured_obj_slash_literal",
+                "export function S() {\n"
+                "  const { id } = { id: '1/does-not-exist' }\n"
+                "  fetch(`/api/console/cards/${id}/handoff-confirmed`, { method: 'POST' })\n"
+                "}",
+            ),
+            (
+                "destructured_arr_slash_literal",
+                "export function S() {\n"
+                "  const [id] = ['1/does-not-exist']\n"
+                "  fetch(`/api/console/cards/${id}/handoff-confirmed`, { method: 'POST' })\n"
+                "}",
+            ),
+            (
+                "defaulted_param_slash_literal",
+                "export function S({ cardId = '1/does-not-exist' }: { cardId?: string }) {\n"
+                "  fetch(`/api/console/cards/${cardId}/handoff-confirmed`, { method: 'POST' })\n"
+                "}",
+            ),
+        ]
+        for name, src in cases:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src, forbidden_credit=forbidden)
+
+    def test_prepush_f2_forbidden_fetch_innerHTML_bracketLoaded_and_document(self):
+        cases = [
+            ("member_fetch_on_param", "export function S(w: any) { w.fetch('/api/does-not-exist') }"),
+            ("event_currentTarget_fetch", "export function S(e: any) { e.currentTarget.fetch('/api/does-not-exist') }"),
+            ("document_body_innerHTML", "export function S() { document.body.innerHTML = '<img src=x>' }"),
+            ("outerHTML_write", "export function S(el: any) { el.outerHTML = '<img src=x>' }"),
+            ("array_destructured_bracketLoaded_call", "export function S(d: any, k1: string, k2: string) { const [f] = [d[k1][k2]]; f('/api/does-not-exist') }"),
+            ("ternary_bracketLoaded_call", "export function S(d: any, c: boolean, k1: string, k2: string) { const f = c ? d[k1][k2] : d[k1][k2]; f('/api/does-not-exist') }"),
+            ("bracketLoaded_obj_member_fetch", "export function S(d: any, k: string) { const w = d[k]; w.fetch('/api/does-not-exist') }"),
+            ("null_coalesce_document", "export function S(k: string) { const d: any = null ?? document; return d[k] }"),
+            ("document_body_ownerDocument_bracket", "export function S(k: string) { return (document.body as any).ownerDocument[k] }"),
+            ("document_activeElement_ownerDocument_Object_values", "export function S() { return Object.values((document.activeElement as any)?.ownerDocument) }"),
+            ("doc_alias_Object_values", "export function S(target: any) { const doc = target?.ownerDocument ?? document; return Object.values(doc) }"),
+            ("doc_alias_bracket", "export function S(target: any, k: string) { const doc: any = target?.ownerDocument ?? document; return doc[k] }"),
+        ]
+        for name, src in cases:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src, require_unverifiable=True)
+
+    def test_prepush_f3_useConsoleRead_mutated_to_post_or_delete_fails_closed(self):
+        for method in ("POST", "DELETE"):
+            src = (
+                "import { useCallback } from 'react'\n"
+                "export function useConsoleRead() {\n"
+                f"  return useCallback((url: string) => fetch(url, {{ method: '{method}' }}), [])\n"
+                "}\n"
+            )
+            with self.subTest(method=method):
+                self.assertFailsClosed(src, require_unverifiable=True)
+
+    def test_prepush_f4_direction_a_unrendered_jsx_uncalled_fn_and_clean_empty_array(self):
+        dead_cases = [
+            (
+                "assigned_unread_let_jsx",
+                "function ReleaseAct({ url }: { url: string }) { fetch(url, { method: 'POST' }); return null }\n"
+                "export function S(cardId: string) { let el: any; el = <ReleaseAct url={`/api/console/cards/${cardId}/handoff-confirmed`} />; return null }",
+            ),
+            (
+                "unused_useMemo_jsx",
+                "import { useMemo } from 'react'\n"
+                "function ReleaseAct({ url }: { url: string }) { fetch(url, { method: 'POST' }); return null }\n"
+                "export function S(cardId: string) { const dead = useMemo(() => <ReleaseAct url={`/api/console/cards/${cardId}/handoff-confirmed`} />, [cardId]); return null }",
+            ),
+            (
+                "console_log_jsx",
+                "function ReleaseAct({ url }: { url: string }) { fetch(url, { method: 'POST' }); return null }\n"
+                "export function S(cardId: string) { console.log(<ReleaseAct url={`/api/console/cards/${cardId}/handoff-confirmed`} />); return null }",
+            ),
+            (
+                "discarded_helper_returned_jsx",
+                "function ReleaseAct({ url }: { url: string }) { fetch(url, { method: 'POST' }); return null }\n"
+                "function makeEl(cardId: string) { return <ReleaseAct url={`/api/console/cards/${cardId}/handoff-confirmed`} /> }\n"
+                "export function S(cardId: string) { const dead = makeEl(cardId); return null }",
+            ),
+            (
+                "uncalled_fn_toString",
+                "function dead() { fetch('/api/reports', { method: 'POST' }) }\n"
+                "export function S() { return dead.toString() }",
+            ),
+            (
+                "uncalled_fn_array_length",
+                "function dead() { fetch('/api/reports', { method: 'POST' }) }\n"
+                "export function S() { return [dead].length }",
+            ),
+            (
+                "clean_empty_const_array_for_of",
+                "export function S() { const empty: string[] = []; for (const _ of empty) { fetch('/api/reports', { method: 'POST' }) }; return null }",
+            ),
+        ]
+        for name, src in dead_cases:
+            with self.subTest(name=name):
+                self.assertEqual(case.screen_calls(src), [])
+
+        # Direction B preservation: fetch directly inside unused useMemo MUST STILL be caught!
+        live_useMemo = (
+            "import { useMemo } from 'react'\n"
+            "export function S() { const dead = useMemo(() => { fetch('/api/does-not-exist'); return null }, []); return null }"
+        )
+        self.assertEqual(case.screen_calls(live_useMemo), [("GET", "/api/does-not-exist")])
+
+        # Direction B preservation: mutated empty array MUST STILL walk loop body!
+        mutated_arr = (
+            "export function S() { const arr: string[] = []; arr.push('x'); for (const _ of arr) { fetch('/api/does-not-exist') }; return null }"
+        )
+        self.assertEqual(case.screen_calls(mutated_arr), [("GET", "/api/does-not-exist")])
+
+
 if __name__ == "__main__":
     unittest.main()
