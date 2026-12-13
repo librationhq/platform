@@ -463,7 +463,7 @@ class Suite(Tmp):
 
     def test_every_module_is_in_exactly_one_process_of_exactly_one_job(self):
         modules, weights = suite.discover(ROOT), suite.read_weights()
-        for n, workers in ((8, 2), (8, 1), (3, 4)):
+        for n, workers in ((8, 4), (8, 2), (8, 1), (3, 4)):
             jobs = [suite.job_groups(modules, weights, k, n, workers, tree=ROOT) for k in range(1, n + 1)]
             selections = [m for job in jobs for group in job for m in group]
             if suite.LADDER in selections:
@@ -499,6 +499,91 @@ class Suite(Tmp):
             put(tree, "evals/run_evals.py", oracle.format(cmd=cmd, mod=mod))
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(suite.cmd_fixed(tree), want, (cmd, mod))
+
+    def test_needs_web_deps_walks_transitive_imports_and_fails_closed(self):
+        tree = self.make(
+            web_marks="import shutil\ndef check():\n    return shutil.which('node')\n",
+            helper_ts="TS = 'web/node_modules/typescript'\n",
+            plain_helper="X = 1\n",
+            bad_helper="def broken(:\n",
+            test_direct_nm="P = 'web/node_modules/vitest'\n",
+            test_direct_ts="S = 'require(\"typescript\")'\n",
+            test_direct_node="import subprocess\ndef f(): subprocess.run(['node', '-e', '1'])\n",
+            test_direct_axe="PKG = 'axe-core'\n",
+            test_direct_pkg="F = 'web/package.json'\n",
+            test_via_web_marks="from packages.spine.tests import web_marks\n",
+            test_via_helper="from packages.spine.tests import helper_ts\n",
+            test_clean=(
+                "'''docstring mentions vitest and node_modules only'''\n"
+                "import os\nfrom packages.spine.tests import plain_helper\n"
+                "WORDS = 'taxes relaxed axes'\n"
+            ),
+            test_loop_a="from packages.spine.tests import test_loop_b\n",
+            test_loop_b="from packages.spine.tests import test_loop_a\n",
+            test_syntax_err="def broken(:\n",
+            test_via_bad_helper="from packages.spine.tests import bad_helper\n",
+        )
+        for mod in ("test_direct_nm", "test_direct_ts", "test_direct_node", "test_direct_axe",
+                    "test_direct_pkg", "test_via_web_marks", "test_via_helper"):
+            self.assertTrue(suite.needs_web_deps(tree, [mod]), mod)
+        for mod in ("test_clean", "test_loop_a", "test_loop_b"):
+            self.assertFalse(suite.needs_web_deps(tree, [mod]), mod)
+        # Fail closed on syntax errors (direct or transitive) and unreadable/missing files
+        for mod in ("test_syntax_err", "test_via_bad_helper", "test_missing_file"):
+            self.assertTrue(suite.needs_web_deps(tree, [mod]), mod)
+        # CLI & $GITHUB_OUTPUT on a 2-shard tree: shard 1 has web deps, shard 2 is pure Python
+        sub = os.path.join(self.dir, "shards")
+        put(sub, f"{suite.TESTS}/test_web.py", "P = 'web/node_modules/typescript'\n")
+        put(sub, f"{suite.TESTS}/test_py.py", "X = 42\n")
+        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w_web.tsv", "test_web\t10.0\ntest_py\t5.0\n")
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        gh_out = os.path.join(self.dir, "gh_output.txt")
+        with patch.dict(os.environ, {"GITHUB_OUTPUT": gh_out}):
+            with contextlib.redirect_stdout(io.StringIO()) as out1:
+                self.assertEqual(suite.main(["needs-web-deps", "--tree", sub, "--job", "1/2", "--workers", "1"]), 0)
+            with contextlib.redirect_stdout(io.StringIO()) as out2:
+                self.assertEqual(suite.main(["needs-web-deps", "--tree", sub, "--job", "2/2", "--workers", "1"]), 0)
+        self.assertEqual(out1.getvalue(), "true\n")
+        self.assertEqual(out2.getvalue(), "false\n")
+        with open(gh_out, encoding="utf-8") as fh:
+            self.assertEqual(fh.read().splitlines(), ["needed=true", "needed=false"])
+
+    def test_needs_web_deps_maps_split_ladder_and_remainder_via_selection_module(self):
+        fixture = (
+            f"import unittest\n"
+            f"class {suite.LADDER_CLASS}(unittest.TestCase):\n"
+            f"    def {suite.LADDER_METHOD}(self): pass\n"
+            f"    def test_other(self): pass\n"
+        )
+        tree = self.make(**{suite.HANDOFF: fixture}, test_a="X = 1\n", test_b="Y = 2\n", test_c="Z = 3\n")
+        real, suite.WEIGHTS = suite.WEIGHTS, put(
+            self.dir, "w_split.tsv", f"{suite.HANDOFF}\t360.0\ntest_a\t250.0\ntest_b\t210.0\ntest_c\t200.0\n",
+        )
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        digest = hashlib.sha256(fixture.encode()).hexdigest()
+        with patch.object(suite, "HANDOFF_SHA256", digest):
+            dealt = [m for k in (1, 2)
+                     for g in suite.job_groups(suite.discover(tree), suite.read_weights(), k, 2, 2, tree=tree)
+                     for m in g]
+            self.assertIn(suite.LADDER, dealt)
+            self.assertIn(suite.REMAINDER, dealt)
+            self.assertFalse(suite.needs_web_deps(tree, [suite.LADDER]))
+            self.assertFalse(suite.needs_web_deps(tree, [suite.REMAINDER]))
+            for job in ("1/2", "2/2"):
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(suite.main(["needs-web-deps", "--tree", tree, "--job", job, "--workers", "2"]), 0)
+                self.assertEqual(out.getvalue(), "false\n", job)
+        # When the qualified split module itself references web deps, both LADDER and REMAINDER jobs see true
+        web_fixture = fixture + "TS = 'web/node_modules/typescript'\n"
+        self.make(**{suite.HANDOFF: web_fixture})
+        web_digest = hashlib.sha256(web_fixture.encode()).hexdigest()
+        with patch.object(suite, "HANDOFF_SHA256", web_digest):
+            self.assertTrue(suite.needs_web_deps(tree, [suite.LADDER]))
+            self.assertTrue(suite.needs_web_deps(tree, [suite.REMAINDER]))
+            for job in ("1/2", "2/2"):
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(suite.main(["needs-web-deps", "--tree", tree, "--job", job, "--workers", "2"]), 0)
+                self.assertEqual(out.getvalue(), "true\n", job)
 
 
 class Scan(Tmp):
@@ -783,14 +868,15 @@ class Decide(Tmp):
         self.assertEqual(p("pull_request", "NO-QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
         self.assertEqual(p("merge_group", "QUEUE", self.F), dict(fast=True, suite=True, fixed=True, attack=False, approval=False))
         self.assertEqual(p("merge_group", "QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
-        for mode in ("QUEUE", "NO-QUEUE"):  # the push to main runs the suite in BOTH modes: a mode line set
-            # without a queue must not leave the suite unrun
-            self.assertEqual(p("push", mode, self.F), dict(fast=True, suite=True, fixed=True, attack=False, approval=False), mode)
-            self.assertEqual(p("push", mode, self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False), mode)
-        for flags in (self.F, self.NONE):  # so in neither mode is there a change that needs the suite and never gets it
-            for mode in decide.MODES:
-                ran = [e for e in ("pull_request", "merge_group", "push") if p(e, mode, flags)["suite"]]
-                self.assertEqual("push" in ran, flags["suite"], (mode, ran))
+        self.assertEqual(p("push", "QUEUE", self.F), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
+        self.assertEqual(p("push", "QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
+        self.assertEqual(p("push", "NO-QUEUE", self.F), dict(fast=True, suite=True, fixed=True, attack=False, approval=False))
+        self.assertEqual(p("push", "NO-QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
+        for flags in (self.F, self.NONE):  # QUEUE runs the suite on the merge group; NO-QUEUE runs it on PR and push
+            self.assertEqual([e for e in ("pull_request", "merge_group", "push") if p(e, "QUEUE", flags)["suite"]],
+                             ["merge_group"] if flags["suite"] else [])
+            self.assertEqual([e for e in ("pull_request", "merge_group", "push") if p(e, "NO-QUEUE", flags)["suite"]],
+                             ["pull_request", "merge_group", "push"] if flags["suite"] else [])
         self.assertRaises(ValueError, p, "push", "queue", self.F)
         self.assertRaises(ValueError, p, "pull_request", "", self.F)
         self.assertRaises(ValueError, p, "workflow_dispatch", "QUEUE", self.F)
@@ -3578,7 +3664,7 @@ class Workflows(Tmp):
     def test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none(self):
         expected = {
             "road.yml": 10 if road_has_merge_group() else 7,
-            "checks.yml": 14,
+            "checks.yml": 15,
         }
         for name, scripts in expected.items():
             text = workflow(name)
@@ -3775,13 +3861,47 @@ class Workflows(Tmp):
     def test_one_sparse_list_the_scripts_and_the_three_jobs_that_run_the_changes_code(self):
         listed = the_sparse_list()
         self.assertEqual(listed, ["/*"] + WALLS_OUT)
-        blocks = [block(step, "sparse-checkout") for step in steps(workflow("checks.yml"))]
+        all_steps = steps(workflow("checks.yml"))
+        checkouts = [step for step in all_steps if any("uses: actions/checkout@" in line for line in step)]
+        blocks = [block(step, "sparse-checkout") for step in all_steps]
         whole = [b for b in blocks if b and b[0] == "/*"]
         self.assertEqual(whole, [listed] * 3)
-        self.assertEqual(sum(1 for b in blocks if b), 5)  # includes the tier and fast jobs' narrow checkouts
-        for step in steps(workflow("checks.yml")):
-            if block(step, "sparse-checkout"):
-                self.assertIn("sparse-checkout-cone-mode: false", [line.strip() for line in step], step[0])
+        self.assertEqual(sum(1 for b in blocks if b), 7)  # every checkout in checks.yml uses non-cone sparse-checkout
+        self.assertEqual(len(checkouts), 7)
+        for step in checkouts:
+            # No single-line cone-mode `sparse-checkout: <dir>` anywhere in checks.yml
+            for line in step:
+                self.assertIsNone(re.match(r"^\s*sparse-checkout:\s*(?!\|)\S", line), (step[0], line))
+            patterns = block(step, "sparse-checkout")
+            self.assertTrue(patterns, step[0])
+            self.assertIn("sparse-checkout-cone-mode: false", [line.strip() for line in step], step[0])
+            for exclusion in WALLS_OUT:
+                self.assertIn(exclusion, patterns, (step[0], exclusion))
+        named = {step[0].split("name:", 1)[-1].strip(): step for step in checkouts}
+        self.assertEqual(block(named["Its history, names only"], "sparse-checkout"), ["/road/"] + WALLS_OUT)
+        checks_job_checkouts = [step for step in steps("\n".join(jobs_of(workflow("checks.yml"))["checks"]))
+                                if any("uses: actions/checkout@" in line for line in step)]
+        self.assertEqual(len(checks_job_checkouts), 1)
+        self.assertEqual(block(checks_job_checkouts[0], "sparse-checkout"), ["/road/"] + WALLS_OUT)
+
+    def test_suite_job_uses_four_workers_and_gates_npm_ci_without_cache(self):
+        text = workflow("checks.yml")
+        self.assertNotIn("actions/cache", text)
+        self.assertIn("no cache.", text)
+        self.assertIn("four processes each", text)
+        suite_lines = jobs_of(text)["suite"]
+        self.assertIn("        group: [1, 2, 3, 4, 5, 6, 7, 8]", suite_lines)
+        suite_steps = {step[0].split("name:", 1)[-1].strip(): step for step in steps("\n".join(suite_lines))}
+        gate = suite_steps["Does this job need the console syntax toolchain?"]
+        self.assertIn("        id: web_deps", gate)
+        self.assertIn("          GROUP: ${{ matrix.group }}/${{ strategy.job-total }}", gate)
+        self.assertEqual(run_of(gate), 'python3 road/suite.py needs-web-deps --tree . --job "$GROUP" --workers 4')
+        npm_step = suite_steps["Install the console syntax toolchain"]
+        self.assertIn("        if: steps.web_deps.outputs.needed == 'true'", npm_step)
+        self.assertEqual(run_of(npm_step), "npm ci")
+        run_step = suite_steps["One job of the suite"]
+        self.assertEqual(run_of(run_step), 'python3 road/suite.py run --tree . --job "$GROUP" --workers 4')
+        self.assertIn("Four processes in each job", "\n".join(suite_lines))
 
     def test_the_fast_job_checks_out_only_eligible_test_sources_at_its_exact_base(self):
         named = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("checks.yml"))}
@@ -3920,7 +4040,9 @@ class Workflows(Tmp):
         self.assertIn("        working-directory: tree", fast_install)  # the fast job's tree is in a folder of that name
         for name in ("road.yml", "checks.yml"):
             self.assertNotIn("==", "\n".join(l for l in workflow(name).split("\n")
-                                               if "github.event_name ==" not in l and "outputs.run_" not in l), name)
+                                               if "github.event_name ==" not in l
+                                               and "outputs.run_" not in l
+                                               and "steps.web_deps.outputs.needed ==" not in l), name)
             self.assertNotIn("pip install", workflow("road.yml"))
 
 

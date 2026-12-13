@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """road/suite.py: the Python suite as the road runs it: found by program, dealt by measured seconds, run in groups.
 
-    suite.py list    --tree T [--no-database] [--job K/N]   the module names, one per line
-    suite.py run     --tree T --job K/N [--workers W] [--receipt-dir DIR]   time every module, optionally record outer test failures
-    suite.py fixed   --tree T                               the oracle's own rows that need a database, once
-    suite.py image   --tree T                               the test database's image, as the test helper names it
-    suite.py weights [--tree T] FILE...                     rewrite road/suite_weights.tsv from runs' output
+    suite.py list           --tree T [--no-database] [--job K/N]   the module names, one per line
+    suite.py run            --tree T --job K/N [--workers W] [--receipt-dir DIR]   time every module, optionally record outer test failures
+    suite.py needs-web-deps --tree T --job K/N [--workers W]       whether job K of N needs web/node_modules (true/false)
+    suite.py fixed          --tree T                               the oracle's own rows that need a database, once
+    suite.py image          --tree T                               the test database's image, as the test helper names it
+    suite.py weights        [--tree T] FILE...                     rewrite road/suite_weights.tsv from runs' output
 
 The modules are `packages/spine/tests/test*.py` of the tree under check (the flat glob the oracle's own runner
 uses). A module has NO DATABASE when neither it nor any module of that folder it imports, at any remove, imports
@@ -51,6 +52,10 @@ FAST_ROWS = ("canon-pins",)    # the oracle's rows road/check-fast runs
 _NAMED = re.compile(r"\(" + re.escape(PKG) + r"\.(test\w*)[.)]")
 _STARTS = re.compile(r"\w+ \(")  # the line unittest -v begins for each test
 _RAN = re.compile(r"^Ran (\d+) tests? in ")
+_WEB_TOKENS = ("node_modules", "typescript", "vitest", "eslint", "playwright", "web_marks", "web/package.json")
+_WEB_WORDS = re.compile(r"\b(?:axe|npm|npx)\b")
+_NODE_CMD = re.compile(r"(?:^|[;&|]\s*|[/\\])node(?:\.exe)?(?:\s|$)")
+_SUBPROC_CALLS = frozenset({"Popen", "run", "check_output", "check_call", "call", "system", "popen"})
 
 # C-W2 waits on two successive one-minute entries. The unchanged case took 120.880 seconds
 # on 2026-11-22; use the two required minutes to estimate its part of the recorded module weight.
@@ -110,6 +115,116 @@ def no_database(tree, modules=None):
             direct[stem] = _imports(os.path.join(folder, stem + ".py"), stems)
         return any(reaches(d, seen) for d in direct[stem] - seen)
     return [m for m in (discover(tree) if modules is None else modules) if not reaches(m, set())]
+
+
+def _docstring_nodes(parsed):
+    """The ast.Constant nodes that serve solely as leading docstrings on a module, class or function."""
+    docs = set()
+    for node in ast.walk(parsed):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            if (node.body and isinstance(node.body[0], ast.Expr)
+                    and isinstance(node.body[0].value, ast.Constant)
+                    and isinstance(node.body[0].value.value, str)):
+                docs.add(node.body[0].value)
+    return docs
+
+
+def _callee_name(func):
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    return ""
+
+
+def _file_needs_web_deps(path):
+    """Whether a single test module or helper references web/node dependencies or invokes `node` via subprocess.
+    Fails closed (True) if the file cannot be read or parsed."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            parsed = ast.parse(fh.read(), filename=path)
+    except Exception:
+        return True
+    docs = _docstring_nodes(parsed)
+    has_subproc, has_node_argv = False, False
+    for node in ast.walk(parsed):
+        if isinstance(node, ast.Import):
+            if any("web_marks" in a.name for a in node.names):
+                return True
+        elif isinstance(node, ast.ImportFrom):
+            if (node.module and "web_marks" in node.module) or any("web_marks" in a.name for a in node.names):
+                return True
+        elif isinstance(node, ast.Name):
+            if node.id == "web_marks":
+                return True
+        elif isinstance(node, ast.Attribute):
+            if node.attr == "web_marks":
+                return True
+        elif isinstance(node, ast.Call):
+            callee = _callee_name(node.func)
+            if callee in _SUBPROC_CALLS:
+                has_subproc = True
+                for sub in ast.walk(node):
+                    if isinstance(sub, ast.Constant) and isinstance(sub.value, str) and _NODE_CMD.search(sub.value):
+                        return True
+            elif callee == "which":
+                for arg in node.args:
+                    if isinstance(arg, ast.Constant) and isinstance(arg.value, str) and _NODE_CMD.search(arg.value):
+                        return True
+        elif isinstance(node, ast.List):
+            if (node.elts and isinstance(node.elts[0], ast.Constant)
+                    and isinstance(node.elts[0].value, str) and _NODE_CMD.search(node.elts[0].value)):
+                has_node_argv = True
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if node in docs:
+                continue
+            text = node.value
+            if any(tok in text for tok in _WEB_TOKENS) or _WEB_WORDS.search(text):
+                return True
+    return has_subproc and has_node_argv
+
+
+def needs_web_deps(tree, modules):
+    """True when any module in `modules` or any transitive local import inside packages/spine/tests/ references
+    web/node dependencies or cannot be read or parsed (fail closed)."""
+    folder = os.path.join(tree, TESTS)
+    try:
+        stems = {n[:-3] for n in os.listdir(folder) if n.endswith(".py")}
+    except OSError:
+        return True
+    direct_need, direct_imports = {}, {}
+
+    def reaches(stem, seen):
+        if stem in seen:
+            return False
+        seen.add(stem)
+        path = os.path.join(folder, stem + ".py")
+        if stem not in direct_need:
+            direct_need[stem] = _file_needs_web_deps(path)
+        if direct_need[stem]:
+            return True
+        if stem not in direct_imports:
+            try:
+                direct_imports[stem] = _imports(path, stems)
+            except Exception:
+                direct_need[stem] = True
+                return True
+        return any(reaches(d, seen) for d in direct_imports[stem] - seen)
+
+    return any(reaches(_selection_module(m), set()) for m in modules)
+
+
+def cmd_needs_web_deps(tree, text, workers=1):
+    k, n = job(text)
+    modules = [_selection_module(m)
+               for g in job_groups(discover(tree), read_weights(), k, n, workers, tree=tree)
+               if g for m in g]
+    word = "true" if needs_web_deps(tree, modules) else "false"
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+            fh.write(f"needed={word}\n")
+    print(word)
+    return 0
 
 
 def read_weights():
@@ -422,7 +537,7 @@ def cmd_weights(tree, files):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("verb", choices=("list", "run", "fixed", "image", "weights"))
+    ap.add_argument("verb", choices=("list", "run", "needs-web-deps", "fixed", "image", "weights"))
     ap.add_argument("--tree"); ap.add_argument("--job"); ap.add_argument("--no-database", action="store_true")
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--receipt-dir", help="new directory for outer unittest failure receipts (run only)")
@@ -434,10 +549,12 @@ def main(argv=None):
         return cmd_weights(a.tree, a.files)
     if not a.tree:
         ap.error("--tree is needed")
-    if a.verb == "run":
+    if a.verb in ("run", "needs-web-deps"):
         if a.workers < 1:
             ap.error("--workers is 1 or more")
-        return cmd_run(a.tree, a.job or "1/1", a.workers, a.receipt_dir)
+        if a.verb == "run":
+            return cmd_run(a.tree, a.job or "1/1", a.workers, a.receipt_dir)
+        return cmd_needs_web_deps(a.tree, a.job or "1/1", a.workers)
     if a.verb == "image":
         print(image(a.tree))
         return 0

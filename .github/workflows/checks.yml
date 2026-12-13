@@ -10,17 +10,15 @@
 #
 # THE ONE LINE THAT CHOOSES is `ROAD_MODE` below.
 #   QUEUE      a merge queue exists: the full suite runs on the merge group (the exact candidate), not on the
-#              pull request; and again on the push to main.
+#              pull request and not again on the push to main (only `fast` runs on the push to main).
 #   NO-QUEUE   no merge queue: the full suite runs on the pull request, and again on the push to main.
-# A mode line set without a queue must not leave the suite unrun; dropping the run on main is a later change, made
-# when the queue has been seen to run it.
 #
 # THIS IS WHERE THE CHANGE'S CODE RUNS, in the context GitHub gives a pull request's own run: no secret (this file
 # names none), a read-only token that no step is handed (no checkout keeps its credentials), no cache.
 #
 #   tier    what the change needs, by road/tier.py of this very commit, and so which jobs this run needs
 #   fast    road/check-fast
-#   suite   the Python suite in eight jobs, two processes each, dealt by measured seconds (road/suite.py, road/suite_weights.tsv)
+#   suite   the Python suite in eight jobs, four processes each, dealt by measured seconds (road/suite.py, road/suite_weights.tsv)
 #   fixed   beside the eight, once: the oracle's rows that need a database, and the console's witnesses
 #   checks  passes when every job this run NEEDED passed; a job that was not needed counts as passed
 # Every decision is road/decide.py's, so the same decisions run without GitHub.
@@ -125,7 +123,15 @@ jobs:
           path: history
           fetch-depth: 0
           filter: blob:none
-          sparse-checkout: road
+          sparse-checkout: |
+            /road/
+            !/sheets/
+            !/exchange/founder-lane/
+            !/exchange/sealed-lane/
+            !*DOSSIER*
+            !/crucible/ANSWERS*
+            !.env*
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Resolve the base of the fast checks
         id: fast_base
@@ -205,19 +211,25 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
           node-version: "26"
+      - name: Does this job need the console syntax toolchain?
+        id: web_deps
+        env:
+          GROUP: ${{ matrix.group }}/${{ strategy.job-total }}
+        run: python3 road/suite.py needs-web-deps --tree . --job "$GROUP" --workers 4
       - name: Install the console syntax toolchain
+        if: steps.web_deps.outputs.needed == 'true'
         run: npm ci
         working-directory: web
       # One test only inspects the image and fails when no earlier module of its job has pulled it: pull it
       # once, before any test. Its name is read from the test helper, not kept here.
       - name: Pull the test database's image
         run: docker pull "$(python3 road/suite.py image --tree .)"
-      # The number of jobs is the matrix's own size, so the two cannot drift apart. Two processes in each job,
-      # one per CPU of the runner; the number is given, not read from the machine, so every job cuts the same deal.
+      # The number of jobs is the matrix's own size, so the two cannot drift apart. Four processes in each job
+      # overlap database wait with CPU work; the number is given, not read from the machine, so every job cuts the same deal.
       - name: One job of the suite
         env:
           GROUP: ${{ matrix.group }}/${{ strategy.job-total }}
-        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 2
+        run: python3 road/suite.py run --tree . --job "$GROUP" --workers 4
 
   fixed:
     name: fixed
@@ -269,7 +281,15 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
-          sparse-checkout: road
+          sparse-checkout: |
+            /road/
+            !/sheets/
+            !/exchange/founder-lane/
+            !/exchange/sealed-lane/
+            !*DOSSIER*
+            !/crucible/ANSWERS*
+            !.env*
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
