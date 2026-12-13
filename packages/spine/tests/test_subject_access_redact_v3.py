@@ -305,6 +305,39 @@ class D1PhonePrefixAndNestedParenTests(unittest.TestCase):
                 self.assertNotIn(intl_tail, redacted_text)
                 verify_bundle_clean(out, requester=req)
 
+    def test_r2_1_leading_unclosed_tel_stray_close_and_inner_sep_parens(self) -> None:
+        req = _base_requester()
+        cc = "44"
+        intl8 = _j("2079", "4601")
+        intl_dash = _j("7946", "-", "0188")
+        cases: list[tuple[str, str, str]] = [
+            ("tel_lead_unclosed_plus_own10", _j("Call tel:(+", cc, " ", OWN_10D, " now."), OWN_10D),
+            ("tel_lead_unclosed_nested_own10", _j("Call tel:(+", cc, " (", OWN_10D, " now."), OWN_10D),
+            ("tel_lead_unclosed_plus_8d", _j("Call tel:(+", cc, " ", intl8, " now."), intl8),
+            ("tel_lead_unclosed_plus_dash8d", _j("Call tel:(+", cc, " ", intl_dash, " now."), intl_dash),
+            ("tel_lead_unclosed_zero_8d", _j("Call tel:(0 ", intl8, " now."), intl8),
+            ("tel_stray_double_close_own10", _j("Call tel:+", cc, " (0)) (", OWN_10D, " now."), OWN_10D),
+            ("phone_inner_dash_own10", _j("Witness called +", cc, "(-", OWN_10D, " yesterday."), OWN_10D),
+            ("phone_inner_dot_own10", _j("Witness called +", cc, "(.", OWN_10D, " yesterday."), OWN_10D),
+            ("phone_stray_double_close_own10", _j("Witness called +", cc, " (0)) (", OWN_10D, " yesterday."), OWN_10D),
+        ]
+        for label, prose, forbidden in cases:
+            with self.subTest(case=label):
+                raw = _single_text_bundle(prose)
+                with self.assertRaises(RedactionVerificationError):
+                    verify_bundle_clean(raw, requester=req)
+                out = redact_subject_access_bundle(raw, requester=req)
+                redacted_text = out["reports"][0]["content_text"]
+                self.assertIn(REDACTION_MARKER, redacted_text)
+                self.assertNotIn(forbidden, redacted_text)
+                verify_bundle_clean(out, requester=req)
+
+        # Preserve requester's own balanced phone inside prose parens before trailing digits
+        benign_prose = _j("(see ", OWN_AREA, "-", OWN_LOCAL_3, "-", OWN_LOCAL_4, ") 2026")
+        out_benign = redact_subject_access_bundle(_single_text_bundle(benign_prose), requester=req)
+        self.assertEqual(out_benign["reports"][0]["content_text"], benign_prose)
+        verify_bundle_clean(out_benign, requester=req)
+
     def test_own_phones_and_benign_literals_preserved(self) -> None:
         req = _base_requester()
         own_variants = [
@@ -432,6 +465,42 @@ class D2SupersetParityTests(unittest.TestCase):
                 self.assertNotIn(tp_fict, out["reports"][0]["content_text"])
                 self.assertNotIn("bob.smith", out["reports"][0]["content_text"])
                 self.assertNotIn("@bob", out["reports"][0]["content_text"])
+
+    def test_r2_2_uuid_parity_and_post_phone_and_uppercase_obf_subdomain_emails(self) -> None:
+        req = _base_requester(include_7d=False)
+        req_7d = _base_requester(include_7d=True)
+        tp_e164 = _j("+1", "201", "555", "0199")
+        tp_fict = _j("555", "-", "0199")
+
+        # 1. En-dash + UUID glued to third-party E.164 must NOT shear the UUID
+        prose_uuid = f"\u2013 {CARD_1}{tp_e164}"
+        out_uuid = redact_subject_access_bundle(_single_text_bundle(prose_uuid), requester=req)
+        verify_bundle_clean(out_uuid, requester=req)
+        self.assertIn(CARD_1, out_uuid["reports"][0]["content_text"])
+        self.assertNotIn(tp_e164, out_uuid["reports"][0]["content_text"])
+
+        # 2. Obfuscated bare-word `at` subdomain email glued to third-party phone
+        prose_tp = f"bob at sub. example. edu{tp_fict}"
+        out_tp = redact_subject_access_bundle(_single_text_bundle(prose_tp), requester=req)
+        verify_bundle_clean(out_tp, requester=req)
+        self.assertNotIn("bob", out_tp["reports"][0]["content_text"])
+        self.assertNotIn(tp_fict, out_tp["reports"][0]["content_text"])
+
+        # 3. Obfuscated bare-word `at` subdomain email glued to requester's own 7d phone
+        prose_own = f"bob at sub. example. edu{OWN_7D}"
+        out_own = redact_subject_access_bundle(_single_text_bundle(prose_own), requester=req_7d)
+        verify_bundle_clean(out_own, requester=req_7d)
+        self.assertNotIn("bob", out_own["reports"][0]["content_text"])
+
+        # 4. Uppercase bare-word `at` obfuscated subdomain email
+        prose_upper = "Contact bob at SUB. EXAMPLE. EDU now."
+        raw_upper = _single_text_bundle(prose_upper)
+        with self.assertRaises(RedactionVerificationError):
+            verify_bundle_clean(raw_upper, requester=req)
+        out_upper = redact_subject_access_bundle(raw_upper, requester=req)
+        verify_bundle_clean(out_upper, requester=req)
+        self.assertNotIn("bob", out_upper["reports"][0]["content_text"])
+        self.assertIn(REDACTION_MARKER, out_upper["reports"][0]["content_text"])
 
 
 class D3PersonFieldKeysAllTypesTests(unittest.TestCase):
@@ -908,6 +977,9 @@ class LinearScalingPerformanceTests(unittest.TestCase):
             ("tel_unclosed_parens_flood", "tel:+44 " + "(" * 40 + " "),
             ("plus_space_padded_open", "+44(" + " " * 40 + "x "),
             ("plus_dash_open_repeat", "+44-( "),
+            ("tel_lead_unclosed_loop", "tel:(+44 "),
+            ("plus_inner_dash_loop", "+44(- "),
+            ("plus_double_close_loop", "+44 (0)) "),
         ]
         self.assertGreaterEqual(len(adversarial_units), 16)
 

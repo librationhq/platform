@@ -1169,6 +1169,23 @@ def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
             if grp is not None:
                 pos = grp[0]
                 has_body = True
+            else:
+                # Leading unclosed/mismatched paren/bracket (`tel:(+44 ...`, `tel:(0 ...`):
+                # advance linearly over `([ ._:/-` + optional `+` + digits + `)]`.
+                u = ws_pos
+                while u < n and folded[u] in "([ ._:/-":
+                    u += 1
+                if u < n and folded[u] == "+":
+                    u += 1
+                    while u < n and folded[u] in "([ ._:/-":
+                        u += 1
+                if u < n and "0" <= folded[u] <= "9":
+                    while u < n and "0" <= folded[u] <= "9":
+                        u += 1
+                    while u < n and folded[u] in ")]":
+                        u += 1
+                    pos = u
+                    has_body = True
         elif ws_pos < n and folded[ws_pos] == "+":
             p = ws_pos + 1
             while p < n and p - (ws_pos + 1) < 2 and folded[p] == " ":
@@ -1180,6 +1197,17 @@ def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
                 if grp is not None:
                     pos = grp[0]
                     has_body = True
+                else:
+                    u = p
+                    while u < n and folded[u] in "([ ._:/-":
+                        u += 1
+                    if u < n and "0" <= folded[u] <= "9":
+                        while u < n and "0" <= folded[u] <= "9":
+                            u += 1
+                        while u < n and folded[u] in ")]":
+                            u += 1
+                        pos = u
+                        has_body = True
         if not has_body and ws_pos < n and not text[ws_pos].isspace() and text[ws_pos] not in _URI_DELIM_CHARS:
             pos = ws_pos
             while pos < n and not text[pos].isspace() and text[pos] not in _URI_DELIM_CHARS:
@@ -1190,7 +1218,10 @@ def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
             while pos < n:
                 saved = pos
                 sep_end = pos
-                while sep_end < n and sep_end - pos < 4 and folded[sep_end] in _PHONE_SEP_CHARS:
+                while sep_end < n and folded[sep_end] in ")]":
+                    sep_end += 1
+                sep_after_close = sep_end
+                while sep_end < n and sep_end - sep_after_close < 4 and folded[sep_end] in _PHONE_SEP_CHARS:
                     sep_end += 1
                 if sep_end < n and folded[sep_end] in _GROUP_CLOSE_FOR:
                     grp = _scan_balanced_numeric_group(
@@ -1199,11 +1230,10 @@ def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
                     if grp is not None:
                         pos = grp[0]
                         continue
-                    # Unclosed/mismatched/space-padded paren/bracket carrying digits inside
-                    # tel: URI (e.g. `tel:+<cc> (((((((((<own-10d>`, `tel:+<cc>(   <own-10d>)`):
-                    # advance linearly with no arbitrary length cap (`last_end = pos` keeps O(N)).
+                    # Unclosed/mismatched/space-padded/inner-sep paren/bracket carrying digits
+                    # inside tel: URI: advance linearly with no arbitrary length cap.
                     u = sep_end
-                    while u < n and folded[u] in "([ ":
+                    while u < n and folded[u] in "([ ._:/-":
                         u += 1
                     if u < n and "0" <= folded[u] <= "9":
                         while u < n and "0" <= folded[u] <= "9":
@@ -1594,7 +1624,7 @@ def _scan_obf_email_anchors(
                     ):
                         break
                     if not domain_saw_explicit_obf_dot and next_lbl.lower() not in _WORD_AT_COMMON_TLDS:
-                        if next_lbl.islower() and word_at_plain_dot_pending < 3:
+                        if (next_lbl.islower() or next_lbl.isupper()) and word_at_plain_dot_pending < 3:
                             word_at_plain_dot_pending += 1
                             commit_this_label = False
                         else:
@@ -2125,12 +2155,12 @@ def _scan_phone_spans_with_core(
             if folded[u] == "+":
                 lead_plus = True
                 u += 1
-            while u < n and folded[u] in "([ ":
+            while u < n and folded[u] in "([ ._:/-":
                 u += 1
             if not lead_plus and u < n and folded[u] == "+":
                 lead_plus = True
                 u += 1
-                while u < n and folded[u] in "([ ":
+                while u < n and folded[u] in "([ ._:/-":
                     u += 1
             if (
                 u > i
@@ -2164,9 +2194,20 @@ def _scan_phone_spans_with_core(
         i = atom.end
 
         while i < n:
-            sep_m = _PHONE_SEP_RE.match(folded, i)
-            sep_end = sep_m.end() if sep_m is not None else i
-            sep_str = folded[i:sep_end]
+            close_end = i
+            if close_end < n and folded[close_end] in ")]":
+                # Allow stray closing `)]` (e.g. `+44 (0)) (2015550101`) when
+                # inside an explicit international run or short paren prefix,
+                # never crossing prose parens after a complete phone (`(see 201-555-0101) 2026`).
+                if _run_is_explicit_intl() or (
+                    cur_run[-1].kind in ("paren", "paren_plus")
+                    and sum(len(a.digits) for a in cur_run) < 7
+                ):
+                    while close_end < n and folded[close_end] in ")]":
+                        close_end += 1
+            sep_m = _PHONE_SEP_RE.match(folded, close_end)
+            sep_end = sep_m.end() if sep_m is not None else close_end
+            sep_str = folded[close_end:sep_end]
 
             if _in_safe(sep_end) is not None:
                 _flush_run()
@@ -2184,7 +2225,7 @@ def _scan_phone_spans_with_core(
                 i = sep_end
                 break
 
-            if not sep_str:
+            if not sep_str and close_end == i:
                 prev_is_paren = cur_run[-1].kind in ("paren", "paren_plus")
                 next_is_paren = sep_end < n and folded[sep_end] in ("(", "[")
                 if not (prev_is_paren or next_is_paren):
@@ -2193,10 +2234,10 @@ def _scan_phone_spans_with_core(
 
             next_atom = _try_lex_phone_atom(folded, sep_end, n, sep_before=sep_str)
             if next_atom is None and sep_end < n and folded[sep_end] in _GROUP_CLOSE_FOR:
-                # Linearly consume unclosed/mismatched/deeply-nested/space-padded `([`
-                # continuations into the active run with zero arbitrary length caps.
+                # Linearly consume unclosed/mismatched/deeply-nested/space-padded/
+                # inner-separator `([` continuations into the active run (strict O(N)).
                 u = sep_end
-                while u < n and folded[u] in "([ ":
+                while u < n and folded[u] in "([ ._:/-":
                     u += 1
                 if (
                     u < n
@@ -2268,9 +2309,20 @@ def _scan_phone_spans_with_core(
             for pm in pat.finditer(masked_src):
                 ms, me = pm.start(), pm.end()
                 if expand_folded_digits:
-                    while ms > 0 and "0" <= folded[ms - 1] <= "9":
+                    # Expand ONLY across non-ASCII folded digits in `masked_src`
+                    # (never crossing into ASCII digits or space-masked `safe_spans`
+                    # such as UUIDs / hex digests / ISO timestamps).
+                    while (
+                        ms > 0
+                        and not masked_src[ms - 1].isascii()
+                        and "0" <= folded[ms - 1] <= "9"
+                    ):
                         ms -= 1
-                    while me < n and "0" <= folded[me] <= "9":
+                    while (
+                        me < n
+                        and not masked_src[me].isascii()
+                        and "0" <= folded[me] <= "9"
+                    ):
                         me += 1
                 ms = _expand_unclosed_foreign_prefix(folded, ms)
                 # Fast-skip if already fully covered by an existing span in out_spans
@@ -3739,6 +3791,7 @@ def _redact_text(
         )
         decoded_checked_for = out
 
+    before_phone_out = out
     out = _apply_phone_redaction(
         out,
         requester=requester,
@@ -3789,6 +3842,73 @@ def _redact_text(
             requester=requester,
             counts=counts,
         )
+
+    # If phone / handle / known-ref redaction exposed a previously glued obfuscated
+    # email (e.g. `bob at sub. example. edu555-0199` -> `bob at sub. example. edu[REDACTED_THIRD_PARTY]`),
+    # re-run `_OBFUSCATED_EMAIL_RE` once; also check against requester-own phone boundaries
+    # symmetrically with `_mask_requester_contact_spans` (`bob at sub. example. edu5550101`).
+    if out != before_phone_out and _may_contain_obfuscated_email(out):
+        out = _apply_whole_token_redaction(
+            out,
+            _OBFUSCATED_EMAIL_RE,
+            requester=requester,
+            match_kind="email",
+            count_key="emails_redacted",
+            counts=counts,
+            canonicalizer=_canonicalize_obfuscated_email,
+        )
+    if requester._has_phones and _may_contain_obfuscated_email(out) and _DIGIT_RE.search(out):
+        parts_obf = out.split(REDACTION_MARKER) if REDACTION_MARKER in out else [out]
+        new_parts_obf: list[str] = []
+        obf_changed = False
+        for part in parts_obf:
+            folded_p = _fold_unicode_digits(part)
+            safe_p = _safe_token_spans(folded_p)
+            own_p_spans = tuple(
+                (ps, pe)
+                for ps, pe in _scan_phone_spans(folded_p, safe_p, raw_text=part)
+                if ps < pe and _phone_token_matches_requester(part[ps:pe], requester)
+            )
+            if not own_p_spans:
+                new_parts_obf.append(part)
+                continue
+            masked_p = _mask_spans_with_spaces(part, own_p_spans)
+            spans_o: list[tuple[int, int]] = []
+            last_end_o = 0
+            for m_s, m_e in _scan_obfuscated_email_spans(masked_p):
+                if m_e <= last_end_o:
+                    continue
+                s_o, e_o = _whole_token_span(masked_p, m_s, m_e, requester=requester)
+                last_end_o = max(last_end_o, e_o)
+                if s_o >= e_o:
+                    continue
+                if spans_o and s_o < spans_o[-1][1]:
+                    spans_o[-1] = (spans_o[-1][0], max(spans_o[-1][1], e_o))
+                else:
+                    spans_o.append((s_o, e_o))
+            if not spans_o:
+                new_parts_obf.append(part)
+                continue
+            chunks_o: list[str] = []
+            cursor_o = 0
+            for s_o, e_o in spans_o:
+                chunks_o.append(part[cursor_o:s_o])
+                raw_o = part[s_o:e_o]
+                c_o = _canonicalize_obfuscated_email(raw_o)
+                is_own_o = (c_o is not None and c_o in requester.canonical_refs) or requester.matches(
+                    raw_o, kind="handle"
+                )
+                if is_own_o:
+                    chunks_o.append(raw_o)
+                else:
+                    counts["emails_redacted"] += 1
+                    chunks_o.append(REDACTION_MARKER)
+                    obf_changed = True
+                cursor_o = e_o
+            chunks_o.append(part[cursor_o:])
+            new_parts_obf.append("".join(chunks_o))
+        if obf_changed:
+            out = REDACTION_MARKER.join(new_parts_obf)
 
     if out != decoded_checked_for and ("&" in out or "%" in out or not out.isascii()):
         out = _redact_decoded_layer(
