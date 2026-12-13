@@ -744,5 +744,375 @@ class SideKickR3BypassesRejectedTest(unittest.TestCase):
                 )
 
 
+class LocalAttackerF1ToF10Test(unittest.TestCase):
+    """Red-first regression witnesses for all 10 [P0] local attacker findings (F1..F10)."""
+
+    def assertUnverifiable(self, code, label, *, path="screen.tsx"):
+        with self.subTest(finding=label):
+            with self.assertRaises(case.UnverifiableScreenError) as ctx:
+                case.screen_calls(code, path=path)
+            self.assertIn("UNVERIFIABLE", str(ctx.exception))
+
+    def test_f1_settimeout_string_and_non_fn_rejected(self):
+        cases = {
+            "setTimeout string eval": """
+            export function S() {
+              setTimeout("fetch('/api/does-not-exist')", 0)
+              return <p>ok</p>
+            }
+            """,
+            "setTimeout variable expression": """
+            export function S({ code }: { code: string }) {
+              setTimeout(code as any, 0)
+              return <p>ok</p>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"F1: {label}")
+
+    def test_f2_dynamic_uppercase_jsx_tags_rejected(self):
+        cases = {
+            "as any intrinsic tag": """
+            export function S() {
+              const Img = ('img') as any
+              return <Img src="/api/does-not-exist" />
+            }
+            """,
+            "as const intrinsic tag": """
+            export function S() {
+              const Anchor = 'a' as const
+              return <Anchor href="/api/does-not-exist">x</Anchor>
+            }
+            """,
+            "let Form tag": """
+            export function S() {
+              let Form: any = 'form'
+              Form = 'form'
+              return <Form action="/api/does-not-exist" />
+            }
+            """,
+            "template literal tag": """
+            export function S() {
+              const Frame = `iframe` as any
+              return <Frame src="/api/does-not-exist" />
+            }
+            """,
+            "concatenated tag": """
+            export function S() {
+              const LinkTag = ('a' + '') as any
+              return <LinkTag href="/api/does-not-exist">x</LinkTag>
+            }
+            """,
+            "json default import used as JSX tag": """
+            import Bad from './data.json'
+            export function S() {
+              return <Bad />
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"F2: {label}")
+
+    def test_f3_document_alias_and_owner_document_escapes_rejected(self):
+        cases = {
+            "null ?? document alias": """
+            export function S() {
+              const d = (null as any) ?? document
+              return <p>{String(Boolean(d))}</p>
+            }
+            """,
+            "literal null ?? document": """
+            export function S() {
+              const d = null ?? document
+              return <p>{String(Boolean(d))}</p>
+            }
+            """,
+            "ownerDocument.defaultView": """
+            export function S({ el }: { el: any }) {
+              const w = el.ownerDocument.defaultView
+              return <p>{String(Boolean(w))}</p>
+            }
+            """,
+            "ownerDocument.location": """
+            export function S({ el }: { el: any }) {
+              const l = el.ownerDocument.location
+              return <p>{String(Boolean(l))}</p>
+            }
+            """,
+            "iframe contentWindow": """
+            export function S({ el }: { el: any }) {
+              const w = el.contentWindow
+              return <p>{String(Boolean(w))}</p>
+            }
+            """,
+            "doc alias calling createElement": """
+            export function S({ target }: { target: any }) {
+              const doc = target?.ownerDocument ?? document
+              const el = doc.createElement('script')
+              return <p>{String(Boolean(el))}</p>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"F3: {label}")
+
+    def test_f4_exported_url_helper_link_to_and_arbitrary_useConsoleRead_rejected(self):
+        cases = {
+            "exported urlHelper": """
+            export function postAny(url: string) {
+              return fetch(url, { method: 'POST' })
+            }
+            """,
+            "exported fetching component": """
+            export function Fetcher({ url }: { url: string }) {
+              const onClick = () => { fetch(url, { method: 'POST' }) }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "arbitrary useConsoleRead outside session.ts": """
+            export function useConsoleRead(url: string) {
+              return fetch(url)
+            }
+            """,
+            "Link to dynamic variable": """
+            import { Link } from '@tanstack/react-router'
+            export function S({ dest }: { dest: string }) {
+              return <Link to={dest}>go</Link>
+            }
+            """,
+            "Link to /api/ route": """
+            import { Link } from '@tanstack/react-router'
+            export function S() {
+              return <Link to="/api/does-not-exist">go</Link>
+            }
+            """,
+            "aliased imported function": """
+            import { helper } from './other'
+            export function S() {
+              const alias = helper
+              return <p>{String(alias())}</p>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"F4: {label}")
+
+    def test_f5_fixed_point_non_convergence_rejected(self):
+        # 13-deep helper chain exceeds max passes -> must fail closed, never truncate
+        lines = ["function h0(url: string) { return fetch(url, { method: 'POST' }) }"]
+        for i in range(1, 14):
+            lines.append(f"function h{i}(url: string) {{ return h{i-1}(url) }}")
+        lines.append(
+            "export function S() { const onClick = () => { h13('/api/does-not-exist') }; "
+            "return <button type=\"button\" onClick={onClick}>go</button> }"
+        )
+        self.assertUnverifiable("\n".join(lines), "F5: deep helper chain non-convergence")
+
+    def test_f6_spread_element_shifting_url_helper_args_rejected(self):
+        code = """
+        function post(url: string, _body: unknown) {
+          return fetch(url, { method: 'POST' })
+        }
+        export function S() {
+          const args = ['/api/does-not-exist', {}] as const
+          const onClick = () => { post(...args) }
+          return <button type="button" onClick={onClick}>go</button>
+        }
+        """
+        self.assertUnverifiable(code, "F6: spread arg to urlHelper")
+
+    def test_f7_cbprops_ambiguous_second_helper_rejected(self):
+        code = """
+        function getUrl(url: string) { return fetch(url) }
+        function postUrl(url: string) { return fetch(url, { method: 'POST' }) }
+        function Btn({ act }: { act: (u: string) => unknown }) {
+          const onClick = () => { act('/api/console/queue') }
+          return <button type="button" onClick={onClick}>go</button>
+        }
+        export function S() {
+          return <div><Btn act={getUrl} /><Btn act={postUrl} /></div>
+        }
+        """
+        self.assertUnverifiable(code, "F7: cbProps conflicting methods")
+
+    def test_f8_template_span_fail_closed_holes_rejected(self):
+        cases = {
+            "method call join in span origin": """
+            export function S() {
+              const id = ['1', 'evil'].join('/')
+              const onClick = () => { fetch(`/api/console/cards/${id}/holds`) }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "chained property a.b.c from literal object": """
+            export function S() {
+              const a = { b: { c: '1/evil' } }
+              const id = a.b.c
+              const onClick = () => { fetch(`/api/console/cards/${id}/holds`) }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "useRef holding literal in span": """
+            import { useRef } from 'react'
+            export function S() {
+              const r = useRef('1/evil')
+              const onClick = () => { fetch(`/api/console/cards/${r.current}/holds`) }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "mutated array push in span": """
+            function Inner({ id }: { id: string }) {
+              const onClick = () => { fetch(`/api/console/cards/${id}/holds`) }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            export function S() {
+              const ids: string[] = []
+              ids.push('1/evil')
+              return <>{ids.map((id) => <Inner key={id} id={id} />)}</>
+            }
+            """,
+            "expression-bodied arrow helper returning literal": """
+            const badId = () => '1/evil'
+            export function S() {
+              const id = badId()
+              const onClick = () => { fetch(`/api/console/cards/${id}/holds`) }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "String('..') traversal in span": """
+            export function S() {
+              const id = String('..')
+              const onClick = () => { fetch(`/api/console/cards/${id}/holds`) }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "unknown imported helper returning span": """
+            import { getId } from './other'
+            export function S() {
+              const id = getId()
+              const onClick = () => { fetch(`/api/console/cards/${id}/holds`) }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"F8: {label}")
+
+    def test_f9_discarded_wrapped_jsx_rejected(self):
+        cases = {
+            "void (cond && <a/>)": """
+            export function S({ ok }: { ok: boolean }) {
+              void (ok && <a href="/api/console/cards/1/export">x</a>)
+              return <p>ok</p>
+            }
+            """,
+            "const x = (cond ? <a/> : null)": """
+            export function S({ ok }: { ok: boolean }) {
+              const dead = (ok ? <a href="/api/console/cards/1/export">x</a> : null)
+              return <p>{String(Boolean(dead))}</p>
+            }
+            """,
+            "expression statement wrapped JSX": """
+            export function S({ ok }: { ok: boolean }) {
+              ok && (<a href="/api/console/cards/1/export">x</a>)
+              return <p>ok</p>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"F9: {label}")
+
+    def test_f10_dead_and_uninvoked_network_positions_rejected(self):
+        cases = {
+            "nested self-recursive dead fn": """
+            export function S() {
+              function loop() {
+                fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' })
+                return loop()
+              }
+              return <p>ok</p>
+            }
+            """,
+            "fn only referenced in useEffect dep array": """
+            import { useEffect } from 'react'
+            export function S() {
+              const dead = () => fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' })
+              useEffect(() => {}, [dead])
+              return <p>ok</p>
+            }
+            """,
+            "intrinsic non-event attr callback": """
+            export function S() {
+              return <div id={(() => fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' })) as any} />
+            }
+            """,
+            "local component reading callback prop only in Boolean()": """
+            function Fake({ onClick }: { onClick: () => void }) {
+              return <p>{String(Boolean(onClick))}</p>
+            }
+            export function S() {
+              const send = () => fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' })
+              return <Fake onClick={send} />
+            }
+            """,
+            "network callback passed to imported component": """
+            import { Other } from './Other'
+            export function S() {
+              const send = () => fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' })
+              return <Other onDone={send} />
+            }
+            """,
+            "ROUTER_CB_PROPS outside createRoute/createRouter": """
+            export function S() {
+              const fake = { component: () => { fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }); return <p /> } }
+              return <p>{String(Boolean(fake))}</p>
+            }
+            """,
+            "removeEventListener with network arrow": """
+            export function S() {
+              window.removeEventListener('click', () => { fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }) })
+              return <p>ok</p>
+            }
+            """,
+            "unreferenced useCallback network arrow": """
+            import { useCallback, useEffect } from 'react'
+            export function S() {
+              const dead = useCallback(() => fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }), [])
+              useEffect(() => {}, [dead])
+              return <p>ok</p>
+            }
+            """,
+            "empty array literal .map network arrow": """
+            export function S() {
+              [].map(() => fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }))
+              return <p>ok</p>
+            }
+            """,
+            "custom thenable object": """
+            export function S() {
+              const fake = { then: (fn: () => void) => fn }
+              fake.then(() => { fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }) })
+              return <p>ok</p>
+            }
+            """,
+            "optional call arg with fetch": """
+            export function S({ fn }: { fn?: (x: unknown) => void }) {
+              fn?.(fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }))
+              return <p>ok</p>
+            }
+            """,
+            "const DEAD = false; if (DEAD) fetch(...)": """
+            const DEAD = false
+            export function S() {
+              if (DEAD) fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' })
+              return <p>ok</p>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"F10: {label}")
+
+
 if __name__ == "__main__":
     unittest.main()
