@@ -412,10 +412,6 @@ _MAX_ACK_MINUTES = 1440
 #: `notify/owed.py::URGENCY_ORDER`, `0075` CHECK), least urgent first.
 _CANONICAL_URGENCIES = ("routine", "elevated", "urgent", "critical")
 
-#: Legacy 3-band urgency ladder (`0032` synthetic campus graph,
-#: `test_route_properties.py`), least urgent first.
-_LEGACY_URGENCIES = ("normal", "urgent", "emergency")
-
 
 def _positive_minutes(
         value, *, max_minutes: int = _MAX_POLICY_MINUTES) -> int | None:
@@ -426,6 +422,52 @@ def _positive_minutes(
     if type(value) is not int or value < 1 or value > max_minutes:
         return None
     return value
+
+
+def _bands_for_urgency(ack_map, sla_map, urgency) -> list[str] | None:
+    """Return the urgency bands `<= urgency` to evaluate for one policy, or
+    `None` when `urgency` is unrecognized (p16).
+
+    Bridges both the canonical U4 ladder (`routine <= elevated <= urgent <=
+    critical`) and the legacy 3-band ladder (`normal <= urgent <= emergency`):
+    - Bottom rung (`normal`): evaluates every present key in `("normal",
+      "routine")` (or `["normal"]` if neither is present), so a corrupt or
+      single-axis `"normal"` key never drops a tighter `"routine"` clock.
+    - Mid/top rungs (`elevated`, `urgent`, `critical`, `emergency`): include
+      `"normal"` iff `"normal"` is present on the policy.
+    - Top rung (`critical` <-> `emergency`): bridged symmetrically — include
+      `"emergency"` at `"critical"` when `"emergency"` is present, and include
+      `"critical"` at `"emergency"` when `"critical"` is present.
+    """
+    ack_d = ack_map if isinstance(ack_map, dict) else {}
+    sla_d = sla_map if isinstance(sla_map, dict) else {}
+    has_routine = ("routine" in ack_d) or ("routine" in sla_d)
+    has_normal = ("normal" in ack_d) or ("normal" in sla_d)
+    has_critical = ("critical" in ack_d) or ("critical" in sla_d)
+    has_emergency = ("emergency" in ack_d) or ("emergency" in sla_d)
+
+    if urgency in _CANONICAL_URGENCIES:
+        idx = _CANONICAL_URGENCIES.index(urgency)
+        bands = list(_CANONICAL_URGENCIES[:idx + 1])
+        if urgency != "routine" and has_normal:
+            bands.append("normal")
+        if urgency == "critical" and has_emergency:
+            bands.append("emergency")
+        return bands
+    if urgency == "normal":
+        bands = [b for b in ("normal", "routine")
+                 if (b == "normal" and has_normal)
+                 or (b == "routine" and has_routine)]
+        return bands or ["normal"]
+    if urgency == "emergency":
+        bands = list(_CANONICAL_URGENCIES[:3])
+        if has_normal:
+            bands.append("normal")
+        if has_critical:
+            bands.append("critical")
+        bands.append("emergency")
+        return bands
+    return None
 
 
 def _band_clocks(ack_map, sla_map, band) -> tuple[timedelta, timedelta]:
@@ -458,7 +500,8 @@ def _clocks_for_attrs(attrs, urgency) -> tuple[timedelta, timedelta]:
     - p15 (urgency monotonicity across both the canonical 4-band ladder
       `routine <= elevated <= urgent <= critical` and the legacy 3-band ladder
       `normal <= urgent <= emergency`, with omitted/invalid bands failing tight
-      to `(_UNGOVERNED_ACK, _UNGOVERNED_SLA)`);
+      to `(_UNGOVERNED_ACK, _UNGOVERNED_SLA)` and symmetric bridging at both
+      the bottom `normal <-> routine` and top `critical <-> emergency` rungs);
     - p16 (unrecognized urgencies clamp `(_UNGOVERNED_ACK, _UNGOVERNED_SLA)`
       against the tightest valid named clock in the policy, never loosening a
       tighter safety clock).
@@ -467,22 +510,8 @@ def _clocks_for_attrs(attrs, urgency) -> tuple[timedelta, timedelta]:
         return _UNGOVERNED_ACK, _UNGOVERNED_SLA
     ack_map = attrs.get("ack_minutes")
     sla_map = attrs.get("sla_minutes")
-    has_normal = (
-        (isinstance(ack_map, dict) and "normal" in ack_map)
-        or (isinstance(sla_map, dict) and "normal" in sla_map)
-    )
-    if urgency in _CANONICAL_URGENCIES:
-        idx = _CANONICAL_URGENCIES.index(urgency)
-        bands = list(_CANONICAL_URGENCIES[:idx + 1])
-        if urgency in ("urgent", "critical") and has_normal:
-            bands.append("normal")
-        pairs = [_band_clocks(ack_map, sla_map, b) for b in bands]
-        return min(a for a, _ in pairs), min(s for _, s in pairs)
-    if urgency == "normal":
-        return _band_clocks(
-            ack_map, sla_map, "normal" if has_normal else "routine")
-    if urgency == "emergency":
-        bands = (*_CANONICAL_URGENCIES[:3], "normal", "emergency")
+    bands = _bands_for_urgency(ack_map, sla_map, urgency)
+    if bands is not None:
         pairs = [_band_clocks(ack_map, sla_map, b) for b in bands]
         return min(a for a, _ in pairs), min(s for _, s in pairs)
     # Unrecognized urgency (p16): never looser than (_UNGOVERNED_ACK,

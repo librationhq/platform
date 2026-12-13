@@ -33,8 +33,10 @@ Fictional campus only (`example.edu`, `zz-2461-*`); every clock is passed in.
 """
 from __future__ import annotations
 
+from collections import OrderedDict
 import inspect
 import pathlib
+import random
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -267,7 +269,13 @@ class ClocksMonotonicityAndSlaParityContractTest(unittest.TestCase):
                     self.assertEqual(got.ack_deadline,
                                      NOW + timedelta(minutes=5))
                     self.assertEqual(got.accepted_sla, timedelta(minutes=30))
-                    self.assertEqual(ow, (5, "ungoverned", None))
+                    # At `critical`, `policy-access-critical`'s explicit
+                    # `emergency=5` ties 5m via top-rung bridging and credits
+                    # the policy; all other bands/policies are ungoverned.
+                    if pid == "policy-access-critical" and urg == "critical":
+                        self.assertEqual(ow, (5, "policy", pid))
+                    else:
+                        self.assertEqual(ow, (5, "ungoverned", None))
                     u4_acks.append(got.ack_deadline - NOW)
                     u4_slas.append(got.accepted_sla)
             self.assertEqual(u4_acks, sorted(u4_acks, reverse=True))
@@ -396,10 +404,13 @@ class ClocksMonotonicityAndSlaParityContractTest(unittest.TestCase):
         self.assertEqual(got_s.accepted_sla, timedelta(minutes=2))
         self.assertEqual(ow_s, (2, "policy", "policy-sla2"))
 
-        # NULL urgency in owed.ack_window still returns (5, 'ungoverned', None)
-        # per 0075 / attack_r2 B6 even on a tight policy.
-        self.assertEqual(self._ack_window(cur_tight, None),
-                         (5, "ungoverned", None))
+        # NULL urgency on a tight 2m/10m policy clamps via p16 to 2m in BOTH
+        # resolve() and owed.ack_window() (full parity).
+        got_none, ow_none = self._assert_parity_and_p14(
+            cur_tight, None, label="p16_tight_2m_none")
+        self.assertEqual(got_none.ack_deadline, NOW + timedelta(minutes=2))
+        self.assertEqual(got_none.accepted_sla, timedelta(minutes=10))
+        self.assertEqual(ow_none, (2, "policy", "policy-tight-2m"))
 
     def test_F1_legacy_normal_on_canonical_u4_policies_uses_routine_and_keeps_p15(
             self):
@@ -490,6 +501,247 @@ class ClocksMonotonicityAndSlaParityContractTest(unittest.TestCase):
         self.assertEqual(got_ok.ack_deadline, NOW + timedelta(minutes=1440))
         self.assertEqual(got_ok.accepted_sla, timedelta(minutes=525_600))
         self.assertEqual(ow_ok, (1440, "policy", "policy-exact-bounds"))
+
+    def test_R2_P1_1_top_rung_critical_emergency_bridged_and_none_parity(self):
+        """R2 P1-1: `critical` <-> `emergency` bridged symmetrically in BOTH
+        `resolve()` and `owed.ack_window()`, and `urgency=None` matches p16
+        clamping across both."""
+        # Legacy tight emergency (full and SLA-only) under canonical 'critical'.
+        for label, attrs, want_sla in (
+                ("legacy_emerg_2m_10m",
+                 {"ack_minutes": {"emergency": 2},
+                  "sla_minutes": {"emergency": 10}}, 10),
+                ("legacy_emerg_sla_only_2m",
+                 {"ack_minutes": {}, "sla_minutes": {"emergency": 2}}, 2)):
+            with self.subTest(case=label):
+                cur = self._graph([("policy-leg-top", attrs)])
+                got, ow = self._assert_parity_and_p14(
+                    cur, "critical", label=label)
+                self.assertEqual(got.ack_deadline, NOW + timedelta(minutes=2))
+                self.assertEqual(got.accepted_sla, timedelta(minutes=want_sla))
+                self.assertEqual(ow, (2, "policy", "policy-leg-top"))
+
+        # U4 tight critical (full and SLA-only) under legacy 'emergency'.
+        for label, attrs, want_sla in (
+                ("u4_crit_2m_10m",
+                 {"ack_minutes": {"critical": 2},
+                  "sla_minutes": {"critical": 10}}, 10),
+                ("u4_crit_sla_only_2m",
+                 {"ack_minutes": {}, "sla_minutes": {"critical": 2}}, 2)):
+            with self.subTest(case=label):
+                cur = self._graph([("policy-u4-top", attrs)])
+                got, ow = self._assert_parity_and_p14(
+                    cur, "emergency", label=label)
+                self.assertEqual(got.ack_deadline, NOW + timedelta(minutes=2))
+                self.assertEqual(got.accepted_sla, timedelta(minutes=want_sla))
+                self.assertEqual(ow, (2, "policy", "policy-u4-top"))
+
+        # urgency=None parity on tight SLA-only (2m), 0032 policy-access-critical
+        # (5m, ungoverned), and loose policy (5m, ungoverned).
+        cur_sla2 = self._graph([
+            ("policy-sla2",
+             {"ack_minutes": {}, "sla_minutes": {"critical": 2}}),
+        ])
+        got_n, ow_n = self._assert_parity_and_p14(
+            cur_sla2, None, label="none_sla2")
+        self.assertEqual(got_n.ack_deadline, NOW + timedelta(minutes=2))
+        self.assertEqual(got_n.accepted_sla, timedelta(minutes=2))
+        self.assertEqual(ow_n, (2, "policy", "policy-sla2"))
+
+        cur_0032 = self._graph([
+            ("policy-access-critical", POLICY_ACCESS_CRITICAL_0032),
+        ])
+        got_0, ow_0 = self._assert_parity_and_p14(
+            cur_0032, None, label="none_0032")
+        self.assertEqual(got_0.ack_deadline, NOW + timedelta(minutes=5))
+        self.assertEqual(got_0.accepted_sla, timedelta(minutes=30))
+        self.assertEqual(ow_0, (5, "ungoverned", None))
+
+    def test_R2_P1_2_corrupt_or_single_axis_normal_never_drops_tight_routine(
+            self):
+        """R2 P1-2: a corrupt (`None`, `0`, `'bad'`, `True`) or single-axis
+        `'normal'` key must never hide a tighter `'routine'` clock at
+        `urgency='normal'` in either `resolve()` or `owed.ack_window()`."""
+        shapes = [
+            ("corrupt_none",
+             {"ack_minutes": {"routine": 2, "normal": None},
+              "sla_minutes": {"routine": 10, "normal": 1440}}),
+            ("corrupt_zero",
+             {"ack_minutes": {"routine": 2, "normal": 0},
+              "sla_minutes": {"routine": 10, "normal": 1440}}),
+            ("corrupt_str",
+             {"ack_minutes": {"routine": 2, "normal": "bad"},
+              "sla_minutes": {"routine": 10, "normal": 1440}}),
+            ("corrupt_bool",
+             {"ack_minutes": {"routine": 2, "normal": True},
+              "sla_minutes": {"routine": 10, "normal": 1440}}),
+            ("single_axis_sla_normal",
+             {"ack_minutes": {"routine": 2},
+              "sla_minutes": {"routine": 10, "normal": 1440}}),
+            ("single_axis_ack_normal",
+             {"ack_minutes": {"routine": 2, "normal": 120},
+              "sla_minutes": {"routine": 10}}),
+        ]
+        for label, attrs in shapes:
+            with self.subTest(shape=label):
+                cur = self._graph([("policy-trap", attrs)])
+                got, ow = self._assert_parity_and_p14(
+                    cur, "normal", label=f"R2_P1_2_{label}")
+                self.assertEqual(got.ack_deadline, NOW + timedelta(minutes=2))
+                self.assertEqual(got.accepted_sla, timedelta(minutes=10))
+                self.assertEqual(ow, (2, "policy", "policy-trap"))
+
+    def test_R2_P2_3_mixed_normal_vs_elevated_and_emergency_without_normal(
+            self):
+        """R2 P2-3: (a) on mixed policy (`normal=10/60` + U4 `elevated=60/240`),
+        `elevated` clamps to `(10m, 60m)` (never looser than `normal`);
+        (b) on U4 + `emergency=10/60` with no `'normal'`, `emergency` returns
+        `(10m, 60m)` instead of collapsing to `(5m, 30m)`."""
+        # (a) Mixed normal < elevated
+        cur_mix = self._graph([
+            ("policy-mixed", {
+                "ack_minutes": {"normal": 10, "routine": 120, "elevated": 60,
+                                "urgent": 30, "critical": 15},
+                "sla_minutes": {"normal": 60, "routine": 480, "elevated": 240,
+                                "urgent": 240, "critical": 60},
+            }),
+        ])
+        got_n, ow_n = self._assert_parity_and_p14(
+            cur_mix, "normal", label="P2_3a_normal")
+        got_e, ow_e = self._assert_parity_and_p14(
+            cur_mix, "elevated", label="P2_3a_elevated")
+        self.assertEqual(got_n.ack_deadline, NOW + timedelta(minutes=10))
+        self.assertEqual(got_n.accepted_sla, timedelta(minutes=60))
+        self.assertEqual(got_e.ack_deadline, NOW + timedelta(minutes=10))
+        self.assertEqual(got_e.accepted_sla, timedelta(minutes=60))
+        self.assertEqual(ow_n, (10, "policy", "policy-mixed"))
+        self.assertEqual(ow_e, (10, "policy", "policy-mixed"))
+
+        # (b) U4 + emergency=10/60 without 'normal'
+        cur_u4e = self._graph([
+            ("policy-u4-emerg", {
+                "ack_minutes": {"routine": 120, "elevated": 60, "urgent": 30,
+                                "critical": 15, "emergency": 10},
+                "sla_minutes": {"routine": 480, "elevated": 480, "urgent": 240,
+                                "critical": 60, "emergency": 60},
+            }),
+        ])
+        for urg in ("critical", "emergency"):
+            with self.subTest(urgency=urg):
+                got, ow = self._assert_parity_and_p14(
+                    cur_u4e, urg, label=f"P2_3b_{urg}")
+                self.assertEqual(got.ack_deadline, NOW + timedelta(minutes=10))
+                self.assertEqual(got.accepted_sla, timedelta(minutes=60))
+                self.assertEqual(ow, (10, "policy", "policy-u4-emerg"))
+
+    def test_R2_P2_4_ordered_dict_empty_sla_and_no_unused_legacy_urgencies(
+            self):
+        """R2 P2-4: `OrderedDict()` empty `sla_minutes` stays non-fatal like
+        `{}`, and unused `_LEGACY_URGENCIES` is removed from `resolve.py`."""
+        cur = self._graph([
+            ("policy-od", {"ack_minutes": {"routine": 240},
+                           "sla_minutes": OrderedDict()}),
+        ])
+        self.assertEqual(self._ack_window(cur, "routine"),
+                         (240, "policy", "policy-od"))
+        self.assertFalse(hasattr(route_resolve, "_LEGACY_URGENCIES"))
+
+    def test_R2_differential_fuzzer_5000_cross_ladder_trials(self):
+        """5,000 randomized cross-ladder differential trials verifying p14,
+        U4 p15, legacy p15, normal >= elevated, critical <-> emergency tight
+        bridging, p16 (including urgency=None), OrderedDict empty SLA, and
+        resolve == owed parity."""
+        rng = random.Random(24792462)
+        vals = [1, 2, 3, 5, 10, 15, 20, 30, 60, 120, 240, 480, 1440, 1441,
+                2000, 2880, 525_600, 0, -5, True, False, "30", 0.5, None,
+                525_601, 10**20]
+        keys = ("routine", "elevated", "urgent", "critical", "normal",
+                "emergency", "extra")
+        all_urg = (*CANONICAL, "normal", "emergency", "unknown_band", None)
+
+        def rand_map():
+            r = rng.random()
+            if r < 0.06:
+                return "bad-str"
+            if r < 0.11:
+                return None
+            if r < 0.16:
+                return {}
+            if r < 0.20:
+                return OrderedDict()
+            return {k: rng.choice(vals) for k in keys if rng.random() < 0.5}
+
+        def rand_policy():
+            if rng.random() < 0.05:
+                return "non-dict"
+            d = {}
+            if rng.random() < 0.9:
+                d["ack_minutes"] = rand_map()
+            if rng.random() < 0.9:
+                d["sla_minutes"] = rand_map()
+            return d
+
+        for trial in range(5000):
+            n = rng.randint(0, 3)
+            pols = [(f"p-{i}", rand_policy()) for i in range(n)]
+            cur = self._graph(pols)
+            res = {}
+            ow = {}
+            for u in all_urg:
+                out = self._resolve(cur, u)
+                res[u] = (out.ack_deadline - NOW, out.accepted_sla)
+                w, src, pol = self._ack_window(cur, u)
+                ow[u] = (w, src, pol)
+                self.assertIs(type(w), int)
+                self.assertGreaterEqual(w, 1)
+                self.assertLessEqual(w, 1440)
+                self.assertIn(src, ("policy", "ungoverned"))
+                self.assertEqual(pol is not None, src == "policy")
+                self.assertGreater(res[u][0], timedelta(0))
+                self.assertLessEqual(res[u][0], res[u][1])
+                self.assertLessEqual(res[u][0], timedelta(minutes=1440))
+
+            # Canonical U4 monotonicity: routine >= elevated >= urgent >= critical
+            for a, b in zip(CANONICAL, CANONICAL[1:]):
+                self.assertGreaterEqual(res[a][0], res[b][0], (trial, a, b))
+                self.assertGreaterEqual(res[a][1], res[b][1], (trial, a, b))
+                self.assertGreaterEqual(ow[a][0], ow[b][0], (trial, a, b))
+            # Legacy + mixed monotonicity: normal >= elevated >= urgent >= emergency
+            for a, b in (("normal", "elevated"), ("elevated", "urgent"),
+                         ("urgent", "emergency")):
+                self.assertGreaterEqual(res[a][0], res[b][0], (trial, a, b))
+                self.assertGreaterEqual(res[a][1], res[b][1], (trial, a, b))
+                self.assertGreaterEqual(ow[a][0], ow[b][0], (trial, a, b))
+            # Top-rung symmetry: neither critical nor emergency is looser than
+            # the other's tight (<5m/30m) clock or p16.
+            self.assertEqual(res["unknown_band"], res[None], trial)
+            self.assertEqual(ow["unknown_band"], ow[None], trial)
+            for u in (*CANONICAL, "normal", "emergency"):
+                self.assertLessEqual(res["unknown_band"][0], res[u][0], trial)
+                self.assertLessEqual(res["unknown_band"][1], res[u][1], trial)
+                self.assertLessEqual(ow["unknown_band"][0], ow[u][0], trial)
+            # Tight top-rung check: if either critical or emergency is strictly
+            # tighter than 5m ack or 30m sla, the other cannot be looser.
+            for top_a, top_b in (("critical", "emergency"),
+                                 ("emergency", "critical")):
+                if res[top_a][0] < timedelta(minutes=5):
+                    self.assertLessEqual(res[top_b][0], res[top_a][0], trial)
+                    self.assertLessEqual(ow[top_b][0], ow[top_a][0], trial)
+                if res[top_a][1] < timedelta(minutes=30):
+                    self.assertLessEqual(res[top_b][1], res[top_a][1], trial)
+            # Full resolve == owed parity whenever no policy is ack-only with
+            # absent/empty sla_minutes.
+            all_have_nonempty_or_bad_sla = all(
+                isinstance(a, dict) and "sla_minutes" in a
+                and not (isinstance(a["sla_minutes"], dict)
+                         and len(a["sla_minutes"]) == 0)
+                for _, a in pols
+            )
+            if all_have_nonempty_or_bad_sla:
+                for u in all_urg:
+                    self.assertEqual(
+                        timedelta(minutes=ow[u][0]), res[u][0],
+                        (trial, u, ow[u], res[u], pols))
 
     def test_attack_r1_and_r2_source_mutation_anchors_preserved(self):
         """Guard against breaking reviewer attack modules' source mutations:
@@ -660,9 +912,13 @@ class ClocksMonotonicityAndSlaParityLivePG18Test(unittest.TestCase):
                         datetime.fromisoformat(pl["ack_deadline"]) - NOW,
                         timedelta(minutes=5))
                     self.assertEqual(pl["accepted_sla_minutes"], 30)
+                    expected_ow = (
+                        (5, "policy", "policy-access-critical")
+                        if seat == "seat-vertical-transport"
+                        and urg == "critical"
+                        else (5, "ungoverned", None))
                     self.assertEqual(
-                        self._ack_window_as_app(seat, urg),
-                        (5, "ungoverned", None))
+                        self._ack_window_as_app(seat, urg), expected_ow)
 
     def test_pg18_2461_and_2462_fixtures_under_spine_app(self):
         # #2461-1: policy-sla2

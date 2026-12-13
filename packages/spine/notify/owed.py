@@ -41,8 +41,8 @@ import logging
 
 from packages.spine.roles import CAMPUS_WIDE_SEATS, SHIELD_SEATS
 from packages.spine.route.resolve import (
-    _UNGOVERNED_ACK, _one_hop, _positive_minutes, _release_in_force,
-    routing_edge_types)
+    _UNGOVERNED_ACK, _bands_for_urgency, _one_hop, _positive_minutes,
+    _release_in_force, routing_edge_types)
 from packages.spine.tenancy import assert_session_tenant
 
 _LOG = logging.getLogger(__name__)
@@ -112,13 +112,13 @@ def _named(value) -> int | None:
     return None
 
 
-def _policy_window(attrs, *, urgency: str,
-                   classes: tuple[str, ...] | None) -> tuple[int, list[int]]:
+def _policy_window(attrs, *, urgency: str | None) -> tuple[int, list[int]]:
     """Compute `(window, named)` for one policy's `attrs` at `urgency`.
 
     Honours both `ack_minutes` and `sla_minutes` (keeping `ack <= sla`, p14),
-    monotonicity across `classes` (p15), and tight-policy clamping on
-    unrecognized urgencies (p16). Absent or empty `sla_minutes={}` stays
+    monotonicity across `_bands_for_urgency` (p15), and tight-policy clamping
+    on unrecognized / NULL urgencies (p16). Absent or empty `sla_minutes={}`
+    (including any empty `dict` subclass such as `OrderedDict()`) stays
     non-fatal for `ack_minutes`-only policies; a non-dict `sla_minutes` or a
     non-empty `sla_minutes` dict with missing/invalid values on an evaluated
     band fails tight to `_FALLBACK_MINUTES` without loosening a tighter valid
@@ -131,11 +131,14 @@ def _policy_window(attrs, *, urgency: str,
     ack_dict = ack_map if isinstance(ack_map, dict) else {}
     has_sla_key = "sla_minutes" in attrs
     raw_sla = attrs.get("sla_minutes")
-    sla_optional = (not has_sla_key) or (type(raw_sla) is dict and not raw_sla)
+    sla_optional = (
+        (not has_sla_key) or (isinstance(raw_sla, dict) and not raw_sla)
+    )
     sla_malformed = (not sla_optional) and not isinstance(raw_sla, dict)
     sla_dict = raw_sla if isinstance(raw_sla, dict) else {}
 
-    if classes is None:
+    bands = _bands_for_urgency(ack_dict, sla_dict, urgency)
+    if bands is None:
         tight: list[int] = []
         for v in ack_dict.values():
             m = _named(v)
@@ -148,15 +151,6 @@ def _policy_window(attrs, *, urgency: str,
         if tight:
             return min(tight), tight
         return _FALLBACK_MINUTES, []
-
-    has_normal = ("normal" in ack_dict) or ("normal" in sla_dict)
-    if urgency == "normal":
-        bands = ["normal" if has_normal else "routine"]
-    else:
-        bands = list(classes)
-        if (urgency in ("urgent", "critical")
-                and has_normal and "normal" not in bands):
-            bands.append("normal")
 
     named: list[int] = []
     candidates: list[int] = []
@@ -205,9 +199,11 @@ def ack_window(conn, cur, *, tenant_id: str, owner_ref: str | None,
     graph is read inside its own savepoint, so a failure reading it gives the
     fallback and leaves the caller's transaction usable."""
     fallback = (_FALLBACK_MINUTES, "ungoverned", None)
+    outside_canonical = False
     if urgency not in URGENCY_ORDER or owner_ref is None:
-        if owner_ref is None or urgency is None:
+        if owner_ref is None:
             return fallback
+        outside_canonical = True
     try:
         with conn.transaction():
             release_id, ontology = _release_in_force(cur, tenant_id)
@@ -228,21 +224,14 @@ def ack_window(conn, cur, *, tenant_id: str, owner_ref: str | None,
         _LOG.warning("last-inch window: the graph could not be read; the "
                      "fallback window applies")
         return fallback
-    if urgency in URGENCY_ORDER or urgency is None:
-        classes: tuple[str, ...] | None = URGENCY_ORDER[
-            :URGENCY_ORDER.index(urgency) + 1]
-    elif urgency == "normal":
-        classes = ("normal",)
-    elif urgency == "emergency":
-        classes = (*URGENCY_ORDER[:3], "normal", "emergency")
-    else:
-        classes = None
+    if not outside_canonical:
+        URGENCY_ORDER.index(urgency)
     attrs_by_id = {node_id: attrs for node_id, attrs in rows}
     best: tuple[int, str, str | None] | None = None
     best_key: tuple[int, int, str] | None = None
     for policy in sorted(policy_list):
         window, named = _policy_window(
-            attrs_by_id.get(policy), urgency=urgency, classes=classes)
+            attrs_by_id.get(policy), urgency=urgency)
         if window in named:
             cand = (window, "policy", policy)
             key = (window, 0, policy)
