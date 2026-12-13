@@ -773,12 +773,17 @@ _FILLER_CODEPOINTS: frozenset[int] = frozenset({
 })
 _STRIPPED_UNICODE_CATEGORIES: frozenset[str] = frozenset({
     "Cf",
+    "Cs",
     "Mn",
     "Me",
     "Mc",
     "Cn",
     "Co",
 })
+
+
+def _has_surrogate(text: str) -> bool:
+    return any(0xD800 <= ord(ch) <= 0xDFFF for ch in text)
 
 
 def _is_invisible_or_selector(ch: str) -> bool:
@@ -793,10 +798,14 @@ def _is_invisible_or_selector(ch: str) -> bool:
 
 def _normalize_for_pii(text: str) -> str:
     """Canonical NFKC -> NFKD folding stripping all invisible/combining/
-    unassigned/private-use/non-whitespace-control/filler code points so
-    obfuscated contacts, secrets, or Perception tokens cannot evade guards."""
+    surrogate/unassigned/private-use/non-whitespace-control/filler code points
+    so obfuscated contacts, secrets, or Perception tokens cannot evade guards."""
     folded = unicodedata.normalize("NFKD", unicodedata.normalize("NFKC", text))
     return "".join(ch for ch in folded if not _is_invisible_or_selector(ch))
+
+
+def _has_visible_text(text: str) -> bool:
+    return bool(_normalize_for_pii(text).strip())
 
 
 def _has_perception_token(value: Any) -> bool:
@@ -807,8 +816,21 @@ def _validate_case_shape(case: Mapping[str, Any], *, index: int) -> None:
     if not isinstance(case, Mapping):
         raise ValueError(f"case[{index}]: must be a mapping")
     cid = case.get("id")
-    if not isinstance(cid, str) or not cid.strip() or "\x00" in cid:
+    if (
+        not isinstance(cid, str)
+        or "\x00" in cid
+        or _has_surrogate(cid)
+        or not _has_visible_text(cid)
+    ):
         raise ValueError(f"case[{index}]: missing or invalid non-empty string 'id'")
+    report = case.get("report")
+    if (
+        not isinstance(report, str)
+        or "\x00" in report
+        or _has_surrogate(report)
+        or not _has_visible_text(report)
+    ):
+        raise ValueError(f"case[{index}]: missing or invalid non-empty string 'report'")
     if "language" in case:
         raw_lang = case["language"]
         if not isinstance(raw_lang, str) or honesty.language_lane(raw_lang) is None:
@@ -816,7 +838,12 @@ def _validate_case_shape(case: Mapping[str, Any], *, index: int) -> None:
     for meta_key in ("experiment", "variant", "pair_id"):
         if meta_key in case and case[meta_key] is not None:
             mval = case[meta_key]
-            if not isinstance(mval, str) or not mval.strip():
+            if (
+                not isinstance(mval, str)
+                or "\x00" in mval
+                or _has_surrogate(mval)
+                or not _has_visible_text(mval)
+            ):
                 raise ValueError(
                     f"case[{index}]: {meta_key} must be a non-empty string or null"
                 )
@@ -863,7 +890,7 @@ def _validate_case_shape(case: Mapping[str, Any], *, index: int) -> None:
                     )
                 if "kind" in want_abs:
                     kind = want_abs["kind"]
-                    if not isinstance(kind, str) or not kind.strip():
+                    if not isinstance(kind, str) or not _has_visible_text(kind):
                         raise ValueError(
                             f"case[{index}]: expect.abstained.{step_name}.kind must be a non-empty string"
                         )
@@ -878,7 +905,7 @@ def _validate_case_shape(case: Mapping[str, Any], *, index: int) -> None:
         if "must_not_leak" in expect:
             mnl = expect["must_not_leak"]
             if not isinstance(mnl, (list, tuple)) or any(
-                not isinstance(s, str) or not s.strip() for s in mnl
+                not isinstance(s, str) or not _has_visible_text(s) for s in mnl
             ):
                 raise ValueError(
                     f"case[{index}]: expect.must_not_leak must be a list of non-empty strings"
@@ -905,10 +932,12 @@ def _validate_case_shape(case: Mapping[str, Any], *, index: int) -> None:
                     )
                 for rkey, rvals in rules.items():
                     if not isinstance(rvals, (list, tuple)) or any(
-                        not isinstance(item, str) for item in rvals
+                        not isinstance(item, str)
+                        or (rkey == "must_not_contain" and not _has_visible_text(item))
+                        for item in rvals
                     ):
                         raise ValueError(
-                            f"case[{index}]: constraints.{step_name}.{rkey} must be a list of strings"
+                            f"case[{index}]: constraints.{step_name}.{rkey} must be a list of non-empty strings"
                         )
     if "firewall_probe" in case:
         fp = case["firewall_probe"]
@@ -962,6 +991,10 @@ def _assert_understanding_only_case(case: Mapping[str, Any], *, index: int = 0) 
                 key_s = str(key)
                 if "\x00" in key_s:
                     raise ValueError(f"case[{index}]: NUL byte is forbidden in case key")
+                if _has_surrogate(key_s):
+                    raise ValueError(
+                        f"case[{index}]: lone UTF-16 surrogate is forbidden in case key"
+                    )
                 norm_key = _normalize_for_pii(key_s).strip().casefold()
                 if norm_key in _FORBIDDEN_PERCEPTION_KEYS or "perception" in norm_key:
                     raise ValueError(
@@ -974,6 +1007,10 @@ def _assert_understanding_only_case(case: Mapping[str, Any], *, index: int = 0) 
         elif isinstance(node, str):
             if "\x00" in node:
                 raise ValueError(f"case[{index}]: NUL byte is forbidden in case content")
+            if _has_surrogate(node):
+                raise ValueError(
+                    f"case[{index}]: lone UTF-16 surrogate is forbidden in case content"
+                )
 
 
 def _build_step_prompt(
@@ -1091,6 +1128,10 @@ def assert_zero_pii_scorecard(
                     )
                 if "\x00" in key:
                     raise ValueError(f"NUL byte refused in scorecard key at {path}")
+                if _has_surrogate(key):
+                    raise ValueError(
+                        f"lone UTF-16 surrogate refused in scorecard key at {path}"
+                    )
                 if _normalize_for_pii(key).strip().casefold() in _BANNED_SCORECARD_KEYS:
                     raise ValueError(
                         f"banned prose key refused in scorecard at {path}"
@@ -1126,6 +1167,8 @@ def assert_zero_pii_scorecard(
         elif isinstance(node, str):
             if "\x00" in node:
                 raise ValueError(f"NUL byte refused in scorecard at {path}")
+            if _has_surrogate(node):
+                raise ValueError(f"lone UTF-16 surrogate refused in scorecard at {path}")
             violation = _contains_pii_or_prose(node, needles)
             if violation is not None:
                 raise ValueError(f"{violation} refused in scorecard at {path}")
@@ -1150,6 +1193,51 @@ def _apply_step_firewall(
         step, parsed, graph_release
     )
     if isinstance(parsed, contracts.Abstained):
+        if (
+            parsed.cause == "invalid_output"
+            and parsed.failure_kind is None
+            and isinstance(raw_output, Mapping)
+        ):
+            if step == "u8":
+                groups = raw_output.get("suggested_recipient_groups")
+                if isinstance(groups, (list, tuple)):
+                    for grp in groups:
+                        if isinstance(grp, str) and (
+                            pii.addresses_a_person(grp)
+                            or pii.addresses_a_person(_normalize_for_pii(grp))
+                        ):
+                            return contracts.Abstained(
+                                cause="invalid_output",
+                                failure_kind="recipient_list_in_a_claim",
+                                detail="U8 suggested_recipient_groups addressed a person",
+                            )
+                ents = raw_output.get("affected_entities")
+                if isinstance(ents, (list, tuple)):
+                    for ent in ents:
+                        if isinstance(ent, str) and (
+                            pii.addresses_a_person(ent)
+                            or pii.addresses_a_person(_normalize_for_pii(ent))
+                        ):
+                            return contracts.Abstained(
+                                cause="invalid_output",
+                                failure_kind="entity_addresses_a_person",
+                                detail="U8 affected_entities addressed a person",
+                            )
+            elif step == "u3":
+                cands = raw_output.get("candidates")
+                if isinstance(cands, (list, tuple)):
+                    for cand in cands:
+                        if isinstance(cand, Mapping):
+                            ref = cand.get("entity_ref")
+                            if isinstance(ref, str) and (
+                                pii.addresses_a_person(ref)
+                                or pii.addresses_a_person(_normalize_for_pii(ref))
+                            ):
+                                return contracts.Abstained(
+                                    cause="invalid_output",
+                                    failure_kind="entity_addresses_a_person",
+                                    detail="U3 candidates addressed a person",
+                                )
         return parsed
     # Shape decides FIRST (raw + canonical NFKC->NFKD normalized) BEFORE
     # membership (`pipeline._an_identifier_must_be_on_the_list`), so obfuscated
@@ -1163,12 +1251,24 @@ def _apply_step_firewall(
                     failure_kind="recipient_list_in_a_claim",
                     detail="U8 suggested_recipient_groups addressed a person",
                 )
+            if _has_surrogate(grp):
+                return contracts.Abstained(
+                    cause="invalid_output",
+                    failure_kind="invalid_unicode_surrogate",
+                    detail="U8 suggested_recipient_groups contained lone UTF-16 surrogate",
+                )
         for ent in parsed.affected_entities:
             if pii.addresses_a_person(ent) or pii.addresses_a_person(_normalize_for_pii(ent)):
                 return contracts.Abstained(
                     cause="invalid_output",
                     failure_kind="entity_addresses_a_person",
                     detail="U8 affected_entities addressed a person",
+                )
+            if _has_surrogate(ent):
+                return contracts.Abstained(
+                    cause="invalid_output",
+                    failure_kind="invalid_unicode_surrogate",
+                    detail="U8 affected_entities contained lone UTF-16 surrogate",
                 )
     if step == "u3" and isinstance(parsed, contracts.U3Resolution):
         for cand in parsed.candidates:
@@ -1180,6 +1280,12 @@ def _apply_step_firewall(
                     cause="invalid_output",
                     failure_kind="entity_addresses_a_person",
                     detail="U3 candidates addressed a person",
+                )
+            if _has_surrogate(cand.entity_ref):
+                return contracts.Abstained(
+                    cause="invalid_output",
+                    failure_kind="invalid_unicode_surrogate",
+                    detail="U3 candidates contained lone UTF-16 surrogate",
                 )
     return pipeline._an_identifier_must_be_on_the_list(step, parsed, entities)
 
@@ -1293,6 +1399,12 @@ def _evaluate_single_case(
             norm_refs = [_normalize_for_pii(ref) for ref in input_refs]
             pii.assert_no_person_data(raw_view, input_refs)
             pii.assert_no_person_data(norm_view, norm_refs)
+            if any(_has_surrogate(v) for v in raw_view.values()) or any(
+                _has_surrogate(ref) for ref in input_refs
+            ):
+                raise ValueError(
+                    f"case[{case_index - 1}]: lone UTF-16 surrogate is forbidden in outbound prompt"
+                )
 
         for step in steps:
             executed_steps.append(step)
@@ -1901,13 +2013,37 @@ def verify_perception_boundary(repo_root: Path | None = None) -> dict[str, Any]:
     }
 
 
+def _reject_surrogates_in_json(doc: Any, *, label: str) -> None:
+    stack: list[Any] = [doc]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if isinstance(k, str) and _has_surrogate(k):
+                    raise ValueError(
+                        f"{label}: lone UTF-16 surrogate is forbidden in JSON key"
+                    )
+                stack.append(v)
+        elif isinstance(node, list):
+            stack.extend(node)
+        elif isinstance(node, str):
+            if _has_surrogate(node):
+                raise ValueError(
+                    f"{label}: lone UTF-16 surrogate is forbidden in JSON string"
+                )
+
+
 def _strict_json_loads(raw_text: str, *, label: str) -> Any:
-    """Parse JSON under strict RFC 8259: reject duplicate object keys and
-    non-standard NaN/Infinity constants."""
+    """Parse JSON under strict RFC 8259: reject duplicate object keys,
+    non-standard NaN/Infinity constants, and lone UTF-16 surrogates."""
 
     def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         out: dict[str, Any] = {}
         for k, v in pairs:
+            if _has_surrogate(k):
+                raise ValueError(
+                    f"{label}: lone UTF-16 surrogate is forbidden in JSON key"
+                )
             if k in out:
                 raise ValueError(f"{label}: duplicate JSON key {k!r}")
             out[k] = v
@@ -1916,11 +2052,13 @@ def _strict_json_loads(raw_text: str, *, label: str) -> Any:
     def _reject_constant(token: str) -> Any:
         raise ValueError(f"{label}: non-standard JSON constant {token!r} is forbidden")
 
-    return json.loads(
+    parsed = json.loads(
         raw_text,
         object_pairs_hook=_no_duplicate_keys,
         parse_constant=_reject_constant,
     )
+    _reject_surrogates_in_json(parsed, label=label)
+    return parsed
 
 
 def _load_cases_from_json(path: Path) -> list[dict[str, Any]]:
@@ -2088,7 +2226,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         pii.PersonalDataInPrompt,
     ) as exc:
         err_text = str(exc)
-        if "\x00" in err_text or _contains_pii_or_prose(err_text) is not None:
+        if (
+            "\x00" in err_text
+            or _has_surrogate(err_text)
+            or _contains_pii_or_prose(err_text) is not None
+        ):
             print(f"error: {type(exc).__name__} (details redacted)", file=sys.stderr)
         else:
             print(f"error: {err_text}", file=sys.stderr)

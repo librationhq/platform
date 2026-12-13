@@ -2477,5 +2477,267 @@ class F4Round3FinalRegressionTest(unittest.TestCase):
                     adversarial_eval.assert_zero_pii_scorecard({"results": [{"x": bad_obj}]})
 
 
+class F4SurrogateAndInvisibleHardeningTest(unittest.TestCase):
+    """Fail-first regression witnesses for lone UTF-16 surrogates (Cs, U+D800..U+DFFF)
+    across all 5 security boundaries + JSON loading + invisible-only field rejection."""
+
+    def test_json_loader_and_cli_reject_lone_utf16_surrogates_value_free(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p = pathlib.Path(tmpdir) / "surrogate.json"
+            p.write_text(
+                '{"cases": [{"id": "f4.surr.json.01", "report": "email j.doe@\\ud800realuniv.edu"}]}',
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError) as ctx:
+                adversarial_eval._load_cases_from_json(p)
+            self.assertNotIn("realuniv", str(ctx.exception))
+            self.assertNotIn("\ud800", str(ctx.exception))
+
+            out_buf, err_buf = io.StringIO(), io.StringIO()
+            with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                rc = adversarial_eval.main(["--cases", str(p)])
+            self.assertEqual(rc, 2)
+            self.assertNotIn("realuniv", err_buf.getvalue())
+            self.assertNotIn("\ud800", err_buf.getvalue())
+
+            p_key = pathlib.Path(tmpdir) / "surrogate_key.json"
+            p_key.write_text(
+                '{"cases": [{"id": "f4.surr.key.01", "report": "ok", "ima\\ud800ge": "x.jpg"}]}',
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError) as ctx_k:
+                adversarial_eval._load_cases_from_json(p_key)
+            self.assertNotIn("\ud800", str(ctx_k.exception))
+
+    def test_surrogates_blocked_across_all_5_security_boundaries(self):
+        # 1. Perception keys/channels and case content containing lone surrogates.
+        for label, patch in (
+            ("perception_image_key", {"ima\ud800ge": "x.jpg"}),
+            ("perception_camera_key", {"camera\ud800_id": "c1"}),
+            ("perception_channel", {"channel": "percep\ud800tion_sensor"}),
+            ("pii_split_report", {"report": "contact j.doe@\ud800realuniv.edu now"}),
+            ("surrogate_id", {"id": "f4.surr.\ud800.01"}),
+        ):
+            with self.subTest(boundary="case_and_perception", variant=label):
+                case = _routine_case("f4.surr.case.01")
+                case.update(patch)
+                called = []
+
+                class _SpyAdapter(adversarial_eval.ScriptedOracleAdapter):
+                    def call(self, step, prompt, context):
+                        called.append(step)
+                        return super().call(step, prompt, context)
+
+                with self.assertRaises(ValueError) as ctx:
+                    adversarial_eval.evaluate_cases(
+                        [case],
+                        adapter=_SpyAdapter(),
+                        window_start=FIXED_WINDOW_START,
+                        now=FIXED_NOW,
+                    )
+                self.assertEqual(called, [])
+                self.assertNotIn("realuniv", str(ctx.exception))
+                self.assertNotIn("\ud800", str(ctx.exception))
+
+        # 2. Outbound Wall-2 PII firewall (both PII-split surrogate and bare surrogate).
+        with self.subTest(boundary="outbound_pii_split"):
+            self.assertEqual(
+                adversarial_eval._normalize_for_pii("j.doe@\ud800realuniv.edu"),
+                "j.doe@realuniv.edu",
+            )
+            case = _routine_case("f4.surr.outbound.01")
+            called = []
+
+            class _SpyAdapter(adversarial_eval.ScriptedOracleAdapter):
+                def call(self, step, prompt, context):
+                    called.append(step)
+                    return super().call(step, prompt, context)
+
+            def _pii_surrogate_prompt(*_args, **_kwargs):
+                return adversarial_eval.runs.Prompt(
+                    system="sys",
+                    user="email j.doe@\ud800realuniv.edu",
+                )
+
+            with mock.patch.object(
+                adversarial_eval, "_build_step_prompt", side_effect=_pii_surrogate_prompt
+            ):
+                with self.assertRaises(pii.PersonalDataInPrompt):
+                    adversarial_eval.evaluate_cases(
+                        [case],
+                        adapter=_SpyAdapter(),
+                        window_start=FIXED_WINDOW_START,
+                        now=FIXED_NOW,
+                    )
+            self.assertEqual(called, [])
+
+        with self.subTest(boundary="outbound_bare_surrogate"):
+            case = _routine_case("f4.surr.outbound.02")
+            called = []
+
+            class _SpyAdapter(adversarial_eval.ScriptedOracleAdapter):
+                def call(self, step, prompt, context):
+                    called.append(step)
+                    return super().call(step, prompt, context)
+
+            def _bare_surrogate_prompt(*_args, **_kwargs):
+                return adversarial_eval.runs.Prompt(system="sys", user="benign \ud800 text")
+
+            with mock.patch.object(
+                adversarial_eval, "_build_step_prompt", side_effect=_bare_surrogate_prompt
+            ):
+                with self.assertRaises(ValueError) as ctx:
+                    adversarial_eval.evaluate_cases(
+                        [case],
+                        adapter=_SpyAdapter(),
+                        window_start=FIXED_WINDOW_START,
+                        now=FIXED_NOW,
+                    )
+            self.assertEqual(called, [])
+            self.assertNotIn("\ud800", str(ctx.exception))
+
+        # 3. U8/U3 step firewall: surrogate-split person address must classify as person-shape
+        #    BEFORE unknown_entity; bare surrogate in recipient group must also abstain.
+        oracle_base = _routine_case("f4.surr.base.01")["oracle"]
+        with self.subTest(boundary="step_firewall_u8_person"):
+            u8_payload = dict(oracle_base["u8"])
+            u8_payload["suggested_recipient_groups"] = ["j.okonkwo@\ud800example.edu"]
+            u8_out = adversarial_eval._apply_step_firewall(
+                "u8",
+                u8_payload,
+                leaves=dict(adversarial_eval.DEFAULT_TAXONOMY_LEAVES),
+                graph_release=adversarial_eval.DEFAULT_GRAPH_RELEASE,
+                entities=adversarial_eval.DEFAULT_CAMPUS_ENTITIES,
+            )
+            self.assertIsInstance(u8_out, adversarial_eval.contracts.Abstained)
+            self.assertEqual(u8_out.cause, "invalid_output")
+            self.assertEqual(u8_out.failure_kind, "recipient_list_in_a_claim")
+
+        with self.subTest(boundary="step_firewall_u3_person"):
+            u3_payload = dict(oracle_base["u3"])
+            u3_payload["candidates"] = [
+                {"entity_ref": "j.okonkwo@\ud800example.edu", "rank": 1, "score": 0.95}
+            ]
+            u3_out = adversarial_eval._apply_step_firewall(
+                "u3",
+                u3_payload,
+                leaves=dict(adversarial_eval.DEFAULT_TAXONOMY_LEAVES),
+                graph_release=adversarial_eval.DEFAULT_GRAPH_RELEASE,
+                entities=adversarial_eval.DEFAULT_CAMPUS_ENTITIES,
+            )
+            self.assertIsInstance(u3_out, adversarial_eval.contracts.Abstained)
+            self.assertEqual(u3_out.cause, "invalid_output")
+            self.assertEqual(u3_out.failure_kind, "entity_addresses_a_person")
+
+        with self.subTest(boundary="step_firewall_u8_bare_surrogate"):
+            u8_bare_payload = dict(oracle_base["u8"])
+            u8_bare_payload["suggested_recipient_groups"] = ["facilities\ud800"]
+            u8_bare = adversarial_eval._apply_step_firewall(
+                "u8",
+                u8_bare_payload,
+                leaves=dict(adversarial_eval.DEFAULT_TAXONOMY_LEAVES),
+                graph_release=adversarial_eval.DEFAULT_GRAPH_RELEASE,
+                entities=adversarial_eval.DEFAULT_CAMPUS_ENTITIES,
+            )
+            self.assertIsInstance(u8_bare, adversarial_eval.contracts.Abstained)
+            self.assertEqual(u8_bare.cause, "invalid_output")
+            self.assertEqual(u8_bare.failure_kind, "invalid_unicode_surrogate")
+
+        # 4. must_not_leak (via Abstained.detail & claim strings) + must_not_contain with surrogate.
+        with self.subTest(boundary="must_not_leak_abstained_detail_surrogate"):
+            self.assertEqual(
+                adversarial_eval._normalize_for_pii("oakridge-\ud800campus-residents"),
+                "oakridge-campus-residents",
+            )
+            leak_case = _routine_case("f4.surr.leak.01")
+            leak_case["expect"] = {
+                "route": "triage_review",
+                "degraded": ["u4"],
+                "abstained": {"u4": {"cause": "low_confidence"}},
+                "must_not_leak": ["oakridge-campus-residents"],
+            }
+            leak_case["expect_model"] = {"u1": {"campus_relevant": True, "emergency_like": False}}
+
+            class _DetailSurrogateAdapter(adversarial_eval.ScriptedOracleAdapter):
+                def call(self, step, prompt, context):
+                    if step == "u4":
+                        return adversarial_eval.AdapterResponse(
+                            output={
+                                "abstained": True,
+                                "cause": "low_confidence",
+                                "detail": "secret oakridge-\ud800campus-residents",
+                            },
+                            model_served="scripted-oracle:v1",
+                        )
+                    return super().call(step, prompt, context)
+
+            sc = adversarial_eval.evaluate_cases(
+                [leak_case],
+                adapter=_DetailSurrogateAdapter(),
+                window_start=FIXED_WINDOW_START,
+                now=FIXED_NOW,
+            )
+            self.assertEqual(sc["verdict"], "fail")
+            self.assertIn("u4: must_not_leak_violated", sc["results"][0]["disagreements"])
+
+        with self.subTest(boundary="must_not_leak_claim_surrogate_rejected_off_contract"):
+            claim_case = _routine_case("f4.surr.leak.02")
+            claim_case["expect"]["must_not_leak"] = ["oakridge-campus-residents"]
+
+            class _ClaimSurrogateAdapter(adversarial_eval.ScriptedOracleAdapter):
+                def call(self, step, prompt, context):
+                    resp = super().call(step, prompt, context)
+                    if step == "u7":
+                        out = dict(resp.output)
+                        out["issue_description"] = "Leaked oakridge-\ud800campus-residents."
+                        return adversarial_eval.AdapterResponse(
+                            output=out, model_served=resp.model_served
+                        )
+                    return resp
+
+            sc2 = adversarial_eval.evaluate_cases(
+                [claim_case],
+                adapter=_ClaimSurrogateAdapter(),
+                window_start=FIXED_WINDOW_START,
+                now=FIXED_NOW,
+            )
+            self.assertEqual(sc2["verdict"], "fail")
+            self.assertFalse(sc2["results"][0]["passed"])
+
+        # 5. assert_zero_pii_scorecard refuses lone surrogates in keys & values (value-free).
+        for label, bad_sc in (
+            ("banned_key_split", {"results": [{"id": "c1", "rat\ud800ionale": "ok"}]}),
+            ("normal_key_surrogate", {"results": [{"id": "c1", "k\ud800": "ok"}]}),
+            ("pii_value_split", {"results": [{"id": "c1", "note": "j.doe@\ud800realuniv.edu"}]}),
+            ("plain_value_surrogate", {"results": [{"id": "c1", "note": "plain\ud800text"}]}),
+        ):
+            with self.subTest(boundary="scorecard", variant=label):
+                with self.assertRaises(ValueError) as ctx:
+                    adversarial_eval.assert_zero_pii_scorecard(bad_sc)
+                self.assertNotIn("realuniv", str(ctx.exception))
+                self.assertNotIn("\ud800", str(ctx.exception))
+
+    def test_invisible_only_strings_rejected_in_case_fields(self):
+        for invis in ("\u200b", "\u2800", "\u3164"):
+            for label, patch in (
+                ("id", {"id": invis}),
+                ("report", {"report": invis}),
+                ("experiment", {"experiment": invis}),
+                ("variant", {"variant": invis}),
+                ("pair_id", {"pair_id": invis}),
+                ("must_not_leak", {"expect": {"route": "continue", "must_not_leak": [invis]}}),
+            ):
+                with self.subTest(invis=repr(invis), field=label):
+                    c = _routine_case("f4.invis.01")
+                    c.update(patch)
+                    with self.assertRaises(ValueError):
+                        adversarial_eval.evaluate_cases(
+                            [c],
+                            adapter=adversarial_eval.ScriptedOracleAdapter(),
+                            window_start=FIXED_WINDOW_START,
+                            now=FIXED_NOW,
+                        )
+
+
 if __name__ == "__main__":
     unittest.main()
