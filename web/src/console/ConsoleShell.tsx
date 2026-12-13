@@ -15,8 +15,8 @@ import { RecordRequests } from './RecordRequests'
 import { Storm } from './Storm'
 import { hasVisibleCharacter } from './reason'
 import {
-  Drafts, SessionEnds, useAct, useConsoleRead, useDraft, useInFlight,
-  useSeatMemory,
+  authEpochOf, Drafts, SessionEnds, useAct, useActed, useConsoleRead,
+  useDraft, useInFlight, useRefusal, useSeatSession,
 } from './session'
 
 // THE OPERATOR CONSOLE'S SHELL — pilot arc A · phase 1B, the first React
@@ -118,9 +118,12 @@ function sameSeat(a: WhoAmI, b: WhoAmI): boolean {
 
 function useSeat(): {
   seat: SeatState; refresh: () => void
-  recheck: (asked: SeatState, refused: boolean) => void
+  recheck: (asked: SeatState, refused: boolean, onConfirmed?: () => void) => void
+  endFromError: () => void
 } {
   const [seat, setSeat] = useState<SeatState>({ at: 'loading' })
+  const liveSeatRef = useRef<SeatState>(seat)
+  liveSeatRef.current = seat
   const refresh = useCallback(() => {
     setSeat({ at: 'loading' })
     let live = true
@@ -161,7 +164,9 @@ function useSeat(): {
   //     there is, so the console stops naming her and offers the sign-in. A
   //     look with no refusal behind it (the tab coming back into view) that
   //     fails changes nothing.
-  const recheck = useCallback((asked: SeatState, refused: boolean) => {
+  const recheck = useCallback((
+    asked: SeatState, refused: boolean, onConfirmed?: () => void,
+  ) => {
     if (asked.at !== 'in') return
     const end = () => setSeat((now) => (now === asked
       ? { at: 'out', ended: true } : now))
@@ -170,12 +175,21 @@ function useSeat(): {
         if (r.status === 401) return end()
         if (!r.ok) throw new Error(r.statusText)
         const w = (await r.json()) as WhoAmI
-        setSeat((now) => (now === asked && !sameSeat(asked.who, w)
-          ? { at: 'in', who: w } : now))
+        if (sameSeat(asked.who, w)) {
+          if (refused && onConfirmed && liveSeatRef.current === asked) {
+            onConfirmed()
+          }
+          return
+        }
+        setSeat((now) => (now === asked ? { at: 'in', who: w } : now))
       })
       .catch(() => { if (refused) end() })
   }, [])
-  return { seat, refresh, recheck }
+  const endFromError = useCallback(() => {
+    setSeat((now) => (now.at === 'error' || now.at === 'out'
+      ? { at: 'out', ended: true } : now))
+  }, [])
+  return { seat, refresh, recheck, endFromError }
 }
 
 /** THE T1 CROSSING's front door — the exact path `session.py` names inside its
@@ -524,12 +538,22 @@ export const FREEZE_HOLD_MS = 3000
  *  that moves nothing, and a face that offered one would be inviting a
  *  refusal. */
 function FreezeSwitch(
-  { posture, seat, onMoved }:
+  { posture, seat, onMoved, onSettled }:
   { posture: SendPosture; seat: WhoAmI | null
-    onMoved: (next: SendPosture) => void },
+    onMoved: (next: SendPosture) => void; onSettled?: () => void },
 ) {
   const throwing = !posture.frozen_for_campus
   const [uncovered, setUncovered] = useState(false)
+  const [wasThrowing, setWasThrowing] = useState(throwing)
+  if (wasThrowing !== throwing) {
+    setWasThrowing(throwing)
+    setUncovered(false)
+  }
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   // keyed on the direction too: words typed to stop every send must never
   // stand under the lift (one switch, two acts; round three)
   const [reason, setReason] = useDraft(
@@ -558,7 +582,8 @@ function FreezeSwitch(
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(route)
   const [holding, setHolding] = useState(false)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [refused, setRefused] = useRefusal(
+    `${route}:${posture.campus_episode || 'none'}`)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const ready = hasVisibleCharacter(reason) && !sending
@@ -576,6 +601,7 @@ function FreezeSwitch(
 
   async function throwSwitch() {
     setRefused(null)
+    let res: Response | null = null
     try {
       const r = answer(await fetch(
         route,
@@ -588,6 +614,7 @@ function FreezeSwitch(
           body: JSON.stringify({ reason }),
         },
       ))
+      res = r
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null
@@ -599,11 +626,18 @@ function FreezeSwitch(
       // **THE ACT'S ANSWER IS THE RAIL'S OWN READ** (the route returns
       // `read_send_posture`), so the standing row above updates from the
       // server's reading and never from an assumption made here about what
-      // the act must have done.
-      onMoved((await r.json()) as SendPosture)
-      setUncovered(false)
+      // the act must have done. If this mount unmounted while the act was in
+      // flight across a route change, signal seat memory so the live rail
+      // re-reads `/send-posture`.
+      const next = (await r.json()) as SendPosture
+      if (mounted.current) {
+        onMoved(next)
+        setUncovered(false)
+      } else if (onSettled) {
+        onSettled()
+      }
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(res))
     }
   }
 
@@ -667,7 +701,7 @@ function FreezeSwitch(
             className="reasonin"
             value={reason}
             disabled={sending}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => { setRefused(null); setReason(e.target.value) }}
           />
           <div className="actrow">
             <button
@@ -738,6 +772,7 @@ function ThisSeat(
   const [posture, setPosture] = useState<SendPosture | null>(null)
   const [unread, setUnread] = useState(false)
   const read = useConsoleRead()
+  const [acted, markActed] = useActed('send-posture')
 
   useEffect(() => {
     // The card is PAINTED while the seat resolves (§7.2) and READ only once
@@ -763,12 +798,12 @@ function ThisSeat(
       // the guard for being redundant.
       .then((p) => {
         if (!live) return
-        if (p) setPosture(p as SendPosture)
+        if (p) { setPosture(p as SendPosture); setUnread(false) }
         else setUnread(true)
       })
       .catch(() => { if (live) setUnread(true) })
     return () => { live = false }
-  }, [reading, read])
+  }, [reading, read, acted])
 
   return (
     <aside className="rail">
@@ -911,6 +946,7 @@ function ThisSeat(
               posture={posture}
               seat={seat}
               onMoved={setPosture}
+              onSettled={markActed}
             />
           </>
         )}
@@ -945,10 +981,15 @@ function askedCard(): string | null {
 
 export function ConsoleShell() {
   const card = askedCard()
-  const { seat, refresh, recheck } = useSeat()
+  const { seat, refresh, recheck, endFromError } = useSeat()
+  const clearAuthRef = useRef<(expectedGen: number) => void>(() => {})
+  const sessionGenRef = useRef(0)
   // What a refused read or act asks: the seam, about the seat on screen when
   // it was made (a read keeps the function of the render it was made under).
-  const askSeam = useCallback(() => recheck(seat, true), [recheck, seat])
+  const askSeam = useCallback(() => {
+    const expectedGen = sessionGenRef.current
+    recheck(seat, true, () => clearAuthRef.current(expectedGen))
+  }, [recheck, seat])
   // WHO IS TYPING: the seat the room belongs to. The room is keyed by it, so
   // a different seat (another tab's sign-in, found by a re-check) is the
   // session change it is: every panel remounts under the new seat.
@@ -1000,7 +1041,15 @@ export function ConsoleShell() {
   // long as this shell stays mounted: leaving the console's route and coming
   // back mounts a new shell with none (`session.ts::useSeatMemory`, issue
   // 941, slice 0; slice 0b moves it to the page).
-  const drafts = useSeatMemory(typist)
+  const { drafts, sessionGen, resetForSignIn, clearAuthRefusals } = useSeatSession(
+    typist, seat.at, askSeam, endFromError,
+  )
+  sessionGenRef.current = sessionGen
+  clearAuthRef.current = clearAuthRefusals
+  const onSignedIn = useCallback(() => {
+    resetForSignIn()
+    refresh()
+  }, [resetForSignIn, refresh])
   // RULING 213 (2026-10-01, issue 534): "Every console route requires a witnessed
   // operator session." So the console SIGNS IN BEFORE IT READS: every read
   // below mounts only while a seat stands, and none is made while the seat
@@ -1204,7 +1253,7 @@ export function ConsoleShell() {
           {reading && <SessionRead session={seat}>
             <RecordRequests seat={who} />
           </SessionRead>}
-          {seat.at === 'out' && <SignIn onSignedIn={refresh} ended={seat.ended} />}
+          {seat.at === 'out' && <SignIn onSignedIn={onSignedIn} ended={seat.ended} />}
           {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names
               a human: the panel shows WHO will sign, and shows no signature
               affordance at all when nobody is signed in (DON'T 11). It is
