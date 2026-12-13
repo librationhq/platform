@@ -1116,13 +1116,15 @@ def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
         return []
     n = len(text)
     folded = _fold_unicode_digits(text)
+    safe_spans = _safe_token_spans(text)
+    scheme_src = _mask_spans_with_spaces(text, safe_spans) if safe_spans else text
     spans: list[tuple[int, int]] = []
     last_end = 0
     obf_spans: list[tuple[int, int]] | None = None
     obf_checked = False
     obf_idx = 0
 
-    for m in _DIALLING_SCHEME_RE.finditer(text):
+    for m in _DIALLING_SCHEME_RE.finditer(scheme_src):
         s = m.start()
         if s < last_end:
             continue
@@ -1197,14 +1199,16 @@ def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
                     if grp is not None:
                         pos = grp[0]
                         continue
-                    # Unclosed paren/bracket immediately carrying digits inside tel: URI
-                    # (e.g. `tel:+<cc>(<own-10d>`): consume opening bracket + numeric tail
-                    # so a prefix can never be stripped off a phone token.
+                    # Unclosed/mismatched/space-padded paren/bracket carrying digits inside
+                    # tel: URI (e.g. `tel:+<cc> (((((((((<own-10d>`, `tel:+<cc>(   <own-10d>)`):
+                    # advance linearly with no arbitrary length cap (`last_end = pos` keeps O(N)).
                     u = sep_end
-                    while u < n and u - sep_end < 8 and folded[u] in "([ ":
+                    while u < n and folded[u] in "([ ":
                         u += 1
                     if u < n and "0" <= folded[u] <= "9":
                         while u < n and "0" <= folded[u] <= "9":
+                            u += 1
+                        while u < n and folded[u] in ")]":
                             u += 1
                         pos = u
                         continue
@@ -1542,12 +1546,15 @@ def _scan_obf_email_anchors(
         at_raw = text[at_s:at_e]
         tight_plain_at = is_explicit_at and at_raw == "@" and left_ws == 0 and right_ws == 0
         domain_saw_obf_dot = False
+        domain_saw_explicit_obf_dot = False
         domain_all_lower = text[lbl_start:rp].islower()
+        word_at_plain_dot_pending = 0
         best_end: int | None = None
 
         while rp < right_ceil:
             d_pos = rp
             step_saw_obf_dot = False
+            step_saw_explicit_obf_dot = False
             step_plain_trail_ws = False
             while d_pos < right_ceil:
                 info = _consume_obf_dot_right_info(
@@ -1560,6 +1567,8 @@ def _scan_obf_email_anchors(
                     break
                 d_pos, is_obf_d, plain_trail_ws = info
                 step_saw_obf_dot = step_saw_obf_dot or is_obf_d
+                if is_obf_d and not plain_trail_ws:
+                    step_saw_explicit_obf_dot = True
                 step_plain_trail_ws = step_plain_trail_ws or plain_trail_ws
             if d_pos == rp:
                 break
@@ -1570,20 +1579,28 @@ def _scan_obf_email_anchors(
             if lbl_e == lbl_s:
                 break
             next_lbl = text[lbl_s:lbl_e]
+            commit_this_label = True
 
             if step_plain_trail_ws:
                 if not is_explicit_at:
-                    # Bare-word ` at `: require a prior obfuscated dot OR a common TLD
-                    # (and never cross into a Titlecase sentence starter like `Please`).
-                    if not domain_saw_obf_dot and next_lbl.lower() not in _WORD_AT_COMMON_TLDS:
-                        break
+                    # Bare-word ` at `: never cross into a Titlecase sentence starter (`Please`).
+                    # Allow advancing across up to 3 lowercase intermediate subdomain labels
+                    # (`bob at sub. example. edu`), committing `best_end` only once a common TLD
+                    # or an explicit obfuscated dot (`[dot]`, ` dot `, etc.) confirms the domain.
                     if (
-                        best_end is not None
-                        and len(next_lbl) >= 4
+                        len(next_lbl) >= 4
                         and next_lbl[0].isupper()
                         and next_lbl[1:].islower()
                     ):
                         break
+                    if not domain_saw_explicit_obf_dot and next_lbl.lower() not in _WORD_AT_COMMON_TLDS:
+                        if next_lbl.islower() and word_at_plain_dot_pending < 3:
+                            word_at_plain_dot_pending += 1
+                            commit_this_label = False
+                        else:
+                            break
+                    else:
+                        word_at_plain_dot_pending = 0
                 else:
                     # Explicit AT anchor: stop after an already-complete tight plain
                     # email (`alice@example.edu. Please`), or after a complete lowercase
@@ -1598,16 +1615,20 @@ def _scan_obf_email_anchors(
                             and next_lbl[1:].islower()
                         ):
                             break
+            else:
+                word_at_plain_dot_pending = 0
 
             if step_saw_obf_dot:
                 domain_saw_obf_dot = True
+            if step_saw_explicit_obf_dot:
+                domain_saw_explicit_obf_dot = True
             if not next_lbl.islower():
                 domain_all_lower = False
             rp = lbl_e
             alpha_end = lbl_s
             while alpha_end < lbl_e and text[alpha_end].isascii() and text[alpha_end].isalpha():
                 alpha_end += 1
-            if alpha_end - lbl_s >= 2:
+            if commit_this_label and alpha_end - lbl_s >= 2:
                 best_end = lbl_e
 
         if best_end is not None:
@@ -1954,19 +1975,35 @@ def _mask_spans_with_spaces(text: str, spans: tuple[tuple[int, int], ...]) -> st
     return "".join(chunks)
 
 
-def _attach_phone_suffix(folded: str, e: int, n: int) -> int:
+def _attach_phone_suffix(
+    folded: str,
+    e: int,
+    n: int,
+    safe_spans: tuple[tuple[int, int], ...] = (),
+) -> int:
     """Extend `e` across immediately attached non-whitespace non-wrapper phone
-    suffixes and `;ext=...` parameters."""
+    suffixes and `;ext=...` parameters, stopping cleanly before any `safe_spans`
+    interval (UUID / hex digest / ISO timestamp) so timestamps are never sheared."""
+    limit = n
+    if safe_spans:
+        idx = bisect_right(safe_spans, (e, -1))
+        if idx > 0 and safe_spans[idx - 1][0] <= e < safe_spans[idx - 1][1]:
+            limit = e
+        elif idx < len(safe_spans):
+            limit = safe_spans[idx][0]
+    start_e = e
     while (
-        e < n
+        e < limit
         and not folded[e].isspace()
         and folded[e] not in _RIGHT_WRAPPERS
         and folded[e] not in "([{<\"'"
     ):
         e += 1
-    while e < n and folded[e] == ";":
+    if limit < n and e == limit and e > start_e and folded[e - 1] in "/-_":
+        e -= 1
+    while e < limit and folded[e] == ";":
         ext_m = _PHONE_EXT_RE.match(folded, e)
-        if not ext_m:
+        if not ext_m or ext_m.end() > limit:
             break
         e = ext_m.end()
     return e
@@ -2082,6 +2119,40 @@ def _scan_phone_spans_with_core(
                 continue
 
         atom = _try_lex_phone_atom(folded, i, n, sep_before="")
+        if atom is None and folded[i] in "([+":
+            u = i
+            lead_plus = False
+            if folded[u] == "+":
+                lead_plus = True
+                u += 1
+            while u < n and folded[u] in "([ ":
+                u += 1
+            if not lead_plus and u < n and folded[u] == "+":
+                lead_plus = True
+                u += 1
+                while u < n and folded[u] in "([ ":
+                    u += 1
+            if (
+                u > i
+                and u < n
+                and "0" <= folded[u] <= "9"
+                and (lead_plus or folded[u] == "0")
+                and _in_safe(u) is None
+                and (lead_plus or _in_benign(u) is None)
+            ):
+                dm = _PLAIN_DIGITS_RE.match(folded, u)
+                if dm is not None:
+                    end_u = dm.end()
+                    while end_u < n and folded[end_u] in ")]":
+                        end_u += 1
+                    atom = _PhoneAtom(
+                        i,
+                        end_u,
+                        dm.group(0),
+                        "paren_plus" if lead_plus else "paren",
+                        lead_plus,
+                        "",
+                    )
         if atom is None:
             _flush_run()
             i += 1
@@ -2121,6 +2192,30 @@ def _scan_phone_spans_with_core(
                     break
 
             next_atom = _try_lex_phone_atom(folded, sep_end, n, sep_before=sep_str)
+            if next_atom is None and sep_end < n and folded[sep_end] in _GROUP_CLOSE_FOR:
+                # Linearly consume unclosed/mismatched/deeply-nested/space-padded `([`
+                # continuations into the active run with zero arbitrary length caps.
+                u = sep_end
+                while u < n and folded[u] in "([ ":
+                    u += 1
+                if (
+                    u < n
+                    and "0" <= folded[u] <= "9"
+                    and _in_safe(u) is None
+                    and (_run_is_explicit_intl() or _in_benign(u) is None)
+                ):
+                    dm = _PLAIN_DIGITS_RE.match(folded, u)
+                    if dm is not None:
+                        end_u = dm.end()
+                        while end_u < n and folded[end_u] in ")]":
+                            end_u += 1
+                        next_atom = _PhoneAtom(
+                            sep_end, end_u, dm.group(0), "paren", False, sep_str
+                        )
+                if next_atom is None:
+                    _flush_run()
+                    i = max(sep_end + 1, u)
+                    break
             if next_atom is None:
                 _flush_run()
                 i = sep_end + 1
@@ -2156,7 +2251,7 @@ def _scan_phone_spans_with_core(
             core_s = _expand_unclosed_foreign_prefix(folded, sub[0].start)
             core_e = sub[-1].end
             s = core_s
-            e = _attach_phone_suffix(folded, core_e, n)
+            e = _attach_phone_suffix(folded, core_e, n, safe_spans)
             if out_spans and s < out_spans[-1][1]:
                 prev = out_spans[-1]
                 out_spans[-1] = (prev[0], max(prev[1], e), prev[2], max(prev[3], core_e))
@@ -2183,7 +2278,7 @@ def _scan_phone_spans_with_core(
                     idx = bisect_right(out_spans, (ms, 1 << 62, 1 << 62, 1 << 62)) - 1
                     if idx >= 0 and out_spans[idx][0] <= ms and me <= out_spans[idx][1]:
                         continue
-                pe = _attach_phone_suffix(folded, me, n)
+                pe = _attach_phone_suffix(folded, me, n, safe_spans)
                 parity_hits.append((ms, pe, ms, me))
 
     masked_folded = _mask_spans_with_spaces(folded, safe_spans)
@@ -2961,10 +3056,11 @@ def _redact_known_refs_on_text(
         own_spans = _own_requester_spans(part, requester)
         scan_text = _fold_unicode_dashes(part)
         iso_spans = _iso_timestamp_spans(scan_text)
+        masked_scan = _mask_spans_with_spaces(scan_text, own_spans) if own_spans else scan_text
         hit_spans: list[tuple[int, int]] = []
         for ref in known_refs:
             pat = _known_ref_regex(ref)
-            for m in pat.finditer(scan_text):
+            for m in pat.finditer(masked_scan):
                 ms, me = m.start(), m.end()
                 if _is_contained_in_spans(own_spans, ms, me) or _is_contained_in_spans(iso_spans, ms, me):
                     continue
@@ -3077,6 +3173,9 @@ def _redact_decoded_layer(
 
         folded_dec = _fold_unicode_dashes(decoded)
         iso_dec_spans = _iso_timestamp_spans(folded_dec)
+        masked_folded_dec = (
+            _mask_spans_with_spaces(folded_dec, own_req_spans) if own_req_spans else folded_dec
+        )
         for m in _REPORTER_OF_UUID_RE.finditer(folded_dec):
             ds, de = m.start(), m.end()
             if de > len(span_map):
@@ -3088,7 +3187,7 @@ def _redact_decoded_layer(
                 orig_hits.append((os_i, oe_i, "known_third_party_refs_redacted"))
         for ref in known_refs:
             pat = _known_ref_regex(ref)
-            for m in pat.finditer(folded_dec):
+            for m in pat.finditer(masked_folded_dec):
                 ds, de = m.start(), m.end()
                 if (
                     de > len(span_map)
@@ -3645,6 +3744,7 @@ def _redact_text(
         requester=requester,
         counts=counts,
     )
+    after_phone_out = out
 
     if "@" in out:
         out = _apply_whole_token_redaction(
@@ -3678,6 +3778,16 @@ def _redact_text(
             count_key="stray_at_redacted",
             counts=counts,
             skip_own_obf_emails=True,
+        )
+
+    # If handle / known-ref / stray-@ redaction sheared a previously own-matched
+    # composite token (e.g. `@bob.(201) 555-0101` -> `[REDACTED_THIRD_PARTY] 555-0101`),
+    # re-run phone redaction once so orphaned fragments are redacted symmetrically.
+    if out != after_phone_out:
+        out = _apply_phone_redaction(
+            out,
+            requester=requester,
+            counts=counts,
         )
 
     if out != decoded_checked_for and ("&" in out or "%" in out or not out.isascii()):
@@ -3846,9 +3956,10 @@ def _redact_value(
                 raise RedactionVerificationError(
                     kinds=("unsupported_key_type",), path=f"{path}.<key[{idx}]>"
                 )
-            if k == "_bitemporal_third_party":
+            norm_k = _strip_invisible_spoof(k)
+            if k == "_bitemporal_third_party" or norm_k == "_bitemporal_third_party":
                 continue
-            if k in _STRIP_LIST_KEYS:
+            if k in _STRIP_LIST_KEYS or norm_k in _STRIP_LIST_KEYS:
                 if isinstance(v, (list, tuple)):
                     counts["third_party_recipients_stripped"] += sum(
                         1 for item in v if not requester.matches(item)
@@ -3857,8 +3968,14 @@ def _redact_value(
                     counts["third_party_fields_redacted"] += 1
                 continue
             is_fixed_key = (
-                (not in_free_payload and k in _FIXED_SCHEMA_KEYS)
-                or (key_name == "payload" and k in _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS)
+                (not in_free_payload and (k in _FIXED_SCHEMA_KEYS or norm_k in _FIXED_SCHEMA_KEYS))
+                or (
+                    key_name == "payload"
+                    and (
+                        k in _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS
+                        or norm_k in _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS
+                    )
+                )
             )
             safe_k = _redact_text(
                 k,
@@ -3866,17 +3983,32 @@ def _redact_value(
                 known_refs=() if is_fixed_key else known_refs,
                 counts=counts,
             )
-            seg = _safe_error_segment(k, idx)
+            if safe_k == "_bitemporal_third_party":
+                continue
+            if safe_k in _STRIP_LIST_KEYS:
+                if isinstance(v, (list, tuple)):
+                    counts["third_party_recipients_stripped"] += sum(
+                        1 for item in v if not requester.matches(item)
+                    )
+                else:
+                    counts["third_party_fields_redacted"] += 1
+                continue
+            seg = _safe_error_segment(safe_k, idx)
+            effective_key = safe_k if safe_k in _PERSON_FIELD_KEYS else k
             out_dict[safe_k] = _redact_value(
                 v,
                 requester=requester,
                 known_refs=known_refs,
                 counts=counts,
-                key_name=k,
+                key_name=effective_key,
                 depth=depth + 1,
                 path=f"{path}{seg}",
                 own_report_ids=own_report_ids,
-                in_free_payload=in_free_payload or (k in _FREE_PAYLOAD_CONTAINER_KEYS),
+                in_free_payload=(
+                    in_free_payload
+                    or (k in _FREE_PAYLOAD_CONTAINER_KEYS)
+                    or (safe_k in _FREE_PAYLOAD_CONTAINER_KEYS)
+                ),
                 parent_key=key_name,
                 event_literal=event_literal,
             )
@@ -3991,49 +4123,58 @@ def _is_verified_own_appeal(
     return True
 
 
+def _norm_card_id(cid: Any) -> str | None:
+    """Case-insensitive canonical string key for `card_id` comparisons (UUIDs)."""
+    if not isinstance(cid, str):
+        return None
+    stripped = cid.strip()
+    return stripped.lower() if stripped else None
+
+
 def _withheld_elevated_card_ids(raw_bundle: dict, requester: RequesterIdentity) -> set[str]:
     elevated_cards: set[str] = set()
     implicated_by_card: dict[str, set[str]] = {}
 
     def _add_implicated(cid: Any, refs: Any) -> None:
-        if not isinstance(cid, str) or not cid:
+        norm_cid = _norm_card_id(cid)
+        if norm_cid is None:
             return
         if isinstance(refs, (list, tuple, set)):
             clean_refs = [r.strip() for r in refs if isinstance(r, str) and has_visible_character(r)]
             if clean_refs:
-                elevated_cards.add(cid)
-                implicated_by_card.setdefault(cid, set()).update(clean_refs)
+                elevated_cards.add(norm_cid)
+                implicated_by_card.setdefault(norm_cid, set()).update(clean_refs)
 
     for card in raw_bundle.get("cards", ()):
         if not isinstance(card, dict):
             continue
-        cid = card.get("card_id")
-        if isinstance(cid, str) and cid:
+        norm_cid = _norm_card_id(card.get("card_id"))
+        if norm_cid is not None:
             if card.get("shield_level") == "elevated" or card.get("elevated") is True:
-                elevated_cards.add(cid)
-            _add_implicated(cid, card.get("implicated_refs"))
-            _add_implicated(cid, card.get("implicated_scope"))
+                elevated_cards.add(norm_cid)
+            _add_implicated(norm_cid, card.get("implicated_refs"))
+            _add_implicated(norm_cid, card.get("implicated_scope"))
 
     for report in raw_bundle.get("reports", ()):
         if not isinstance(report, dict):
             continue
-        cid = report.get("card_id")
-        if isinstance(cid, str) and cid:
+        norm_cid = _norm_card_id(report.get("card_id"))
+        if norm_cid is not None:
             if report.get("shield_level") == "elevated":
-                elevated_cards.add(cid)
-            _add_implicated(cid, report.get("implicated_refs"))
+                elevated_cards.add(norm_cid)
+            _add_implicated(norm_cid, report.get("implicated_refs"))
 
     for event in raw_bundle.get("timeline", ()):
         if not isinstance(event, dict):
             continue
-        cid = event.get("card_id")
+        norm_cid = _norm_card_id(event.get("card_id"))
         payload = event.get("payload")
-        if isinstance(cid, str) and cid and isinstance(payload, dict):
+        if norm_cid is not None and isinstance(payload, dict):
             for key in ("implicated_scope", "implicated_refs"):
                 refs = payload.get(key)
                 if isinstance(refs, (list, tuple)) and refs:
-                    elevated_cards.add(cid)
-                    _add_implicated(cid, refs)
+                    elevated_cards.add(norm_cid)
+                    _add_implicated(norm_cid, refs)
 
     return {
         cid
@@ -4055,8 +4196,8 @@ def _collect_own_report_ids(
             report, requester, require_explicit_tier=require_explicit_tier
         ):
             continue
-        cid = report.get("card_id")
-        if isinstance(cid, str) and cid in withheld_cards:
+        norm_cid = _norm_card_id(report.get("card_id"))
+        if norm_cid is not None and norm_cid in withheld_cards:
             continue
         rid = report.get("report_id")
         if isinstance(rid, str) and rid:
@@ -4108,7 +4249,13 @@ def _harvest_third_party_refs(
                 continue
             if isinstance(obj, dict):
                 for k, v in obj.items():
-                    if k in _STRIP_LIST_KEYS or k in _PERSON_FIELD_KEYS:
+                    norm_k = _strip_invisible_spoof(k) if isinstance(k, str) else ""
+                    if (
+                        k in _STRIP_LIST_KEYS
+                        or k in _PERSON_FIELD_KEYS
+                        or norm_k in _STRIP_LIST_KEYS
+                        or norm_k in _PERSON_FIELD_KEYS
+                    ):
                         if isinstance(v, (list, tuple)):
                             for item in v:
                                 _maybe_add(item)
@@ -4220,8 +4367,16 @@ def _mask_requester_contact_spans_with_phone_state(
 ) -> tuple[str, bool | None]:
     """Same as `_mask_requester_contact_spans`, also returning whether an
     unmasked third-party phone was already observed when no subsequent pass
-    altered `out` (`None` if callers must re-scan `residual`)."""
-    out = _strip_invisible_spoof(text)
+    altered `out` (`None` if callers must re-scan `residual`).
+
+    Splits on `REDACTION_MARKER` symmetrically with `_redact_text` so a
+    requester's own contact immediately adjacent to `[REDACTED_THIRD_PARTY]`
+    (e.g. `alice@example.edu[REDACTED_THIRD_PARTY]` or
+    `alice@campus!,[REDACTED_THIRD_PARTY]`) is masked cleanly while
+    marker-bridged third-party PII is still enforced separately by
+    `_find_marker_bridged_hits`.
+    """
+    cleaned = _strip_invisible_spoof(text)
 
     def _mask_pattern(
         src: str,
@@ -4266,69 +4421,88 @@ def _mask_requester_contact_spans_with_phone_state(
         chunks.append(src[cursor:])
         return "".join(chunks)
 
-    if ":" in out:
-        out = _mask_pattern(out, _DIALLING_URI_RE, match_kind=None, placeholder=" \ue001 ")
-    if "%40" in out or "%2540" in out or "&#" in out:
-        out = _mask_pattern(
-            out,
-            _PCT_EMAIL_RE,
-            match_kind="email",
-            placeholder=" \ue002 ",
-            canonicalizer=_canonicalize_pct_email,
+    def _mask_segment(seg: str) -> tuple[str, bool | None]:
+        if not seg:
+            return seg, False
+        out = seg
+        if ":" in out:
+            out = _mask_pattern(out, _DIALLING_URI_RE, match_kind=None, placeholder=" \ue001 ")
+        if "%40" in out or "%2540" in out or "&#" in out:
+            out = _mask_pattern(
+                out,
+                _PCT_EMAIL_RE,
+                match_kind="email",
+                placeholder=" \ue002 ",
+                canonicalizer=_canonicalize_pct_email,
+            )
+        if _may_contain_obfuscated_email(out):
+            out = _mask_pattern(
+                out,
+                _OBFUSCATED_EMAIL_RE,
+                match_kind="email",
+                placeholder=" \ue002 ",
+                canonicalizer=_canonicalize_obfuscated_email,
+            )
+        if "@" in out:
+            out = _mask_pattern(out, _EMAIL_RE, match_kind="email", placeholder=" \ue002 ")
+        folded_phone = _fold_unicode_digits(out)
+        safe_phone_spans = _safe_token_spans(folded_phone)
+        phone_spans = _scan_phone_spans(folded_phone, safe_phone_spans, raw_text=out)
+        has_third_party_phone = False
+        phone_masked = False
+        if phone_spans:
+            chunks = []
+            cursor = 0
+            for s, e in phone_spans:
+                chunks.append(out[cursor:s])
+                raw_tok = out[s:e]
+                if _phone_token_matches_requester(raw_tok, requester):
+                    chunks.append(" \ue003 ")
+                    phone_masked = True
+                else:
+                    has_third_party_phone = True
+                    chunks.append(raw_tok)
+                cursor = e
+            chunks.append(out[cursor:])
+            out = "".join(chunks)
+        out_after_phone = out
+        if "@" in out:
+            out = _mask_pattern(out, _HANDLE_RE, match_kind="handle", placeholder=" \ue004 ")
+            out = _mask_pattern(out, _STRAY_AT_TOKEN_RE, match_kind="handle", placeholder=" \ue004 ")
+        folded_out = _fold_unicode_dashes(out)
+        rep_spans = [
+            (m.start(), m.end())
+            for m in _REPORTER_OF_UUID_RE.finditer(folded_out)
+            if requester.matches(f"reporter-of:{m.group(1).lower()}")
+        ]
+        if rep_spans:
+            chunks = []
+            cursor = 0
+            for s, e in rep_spans:
+                chunks.append(out[cursor:s])
+                chunks.append(" \ue005 ")
+                cursor = e
+            chunks.append(out[cursor:])
+            out = "".join(chunks)
+        seg_state: bool | None = (
+            has_third_party_phone if (not phone_masked and out == out_after_phone) else None
         )
-    if _may_contain_obfuscated_email(out):
-        out = _mask_pattern(
-            out,
-            _OBFUSCATED_EMAIL_RE,
-            match_kind="email",
-            placeholder=" \ue002 ",
-            canonicalizer=_canonicalize_obfuscated_email,
-        )
-    if "@" in out:
-        out = _mask_pattern(out, _EMAIL_RE, match_kind="email", placeholder=" \ue002 ")
-    folded_phone = _fold_unicode_digits(out)
-    safe_phone_spans = _safe_token_spans(folded_phone)
-    phone_spans = _scan_phone_spans(folded_phone, safe_phone_spans, raw_text=out)
-    has_third_party_phone = False
-    phone_masked = False
-    if phone_spans:
-        chunks = []
-        cursor = 0
-        for s, e in phone_spans:
-            chunks.append(out[cursor:s])
-            raw_tok = out[s:e]
-            if _phone_token_matches_requester(raw_tok, requester):
-                chunks.append(" \ue003 ")
-                phone_masked = True
-            else:
-                has_third_party_phone = True
-                chunks.append(raw_tok)
-            cursor = e
-        chunks.append(out[cursor:])
-        out = "".join(chunks)
-    out_after_phone = out
-    if "@" in out:
-        out = _mask_pattern(out, _HANDLE_RE, match_kind="handle", placeholder=" \ue004 ")
-        out = _mask_pattern(out, _STRAY_AT_TOKEN_RE, match_kind="handle", placeholder=" \ue004 ")
-    folded_out = _fold_unicode_dashes(out)
-    rep_spans = [
-        (m.start(), m.end())
-        for m in _REPORTER_OF_UUID_RE.finditer(folded_out)
-        if requester.matches(f"reporter-of:{m.group(1).lower()}")
-    ]
-    if rep_spans:
-        chunks = []
-        cursor = 0
-        for s, e in rep_spans:
-            chunks.append(out[cursor:s])
-            chunks.append(" \ue005 ")
-            cursor = e
-        chunks.append(out[cursor:])
-        out = "".join(chunks)
-    phone_state: bool | None = (
-        has_third_party_phone if (not phone_masked and out == out_after_phone) else None
-    )
-    return out, phone_state
+        return out, seg_state
+
+    if REDACTION_MARKER not in cleaned:
+        return _mask_segment(cleaned)
+
+    parts = cleaned.split(REDACTION_MARKER)
+    masked_parts: list[str] = []
+    agg_state: bool | None = False
+    for part in parts:
+        m_part, p_state = _mask_segment(part)
+        masked_parts.append(m_part)
+        if p_state is True:
+            agg_state = True
+        elif p_state is None and agg_state is not True:
+            agg_state = None
+    return REDACTION_MARKER.join(masked_parts), agg_state
 
 
 def _detect_surviving_on_single_view(
@@ -4888,7 +5062,13 @@ def verify_bundle_clean(
                         kinds=("unsupported_key_type",), path=f"{path}.<key[{idx}]>"
                     )
                 seg = _safe_error_segment(k, idx)
-                if k in _STRIP_LIST_KEYS or k == "_bitemporal_third_party":
+                norm_k = _strip_invisible_spoof(k)
+                if (
+                    k in _STRIP_LIST_KEYS
+                    or k == "_bitemporal_third_party"
+                    or norm_k in _STRIP_LIST_KEYS
+                    or norm_k == "_bitemporal_third_party"
+                ):
                     raise RedactionVerificationError(
                         kinds=("forbidden_recipient_or_scope_key",),
                         path=f"{path}{seg}",
@@ -4911,12 +5091,13 @@ def verify_bundle_clean(
                         v == REDACTION_MARKER or effective_requester.matches(v)
                     ):
                         continue
-                if k in _PERSON_FIELD_KEYS:
+                if k in _PERSON_FIELD_KEYS or norm_k in _PERSON_FIELD_KEYS:
+                    eff_k = k if k in _PERSON_FIELD_KEYS else norm_k
                     if v is None:
                         continue
                     if isinstance(v, str):
                         if v != REDACTION_MARKER and not _is_own_person_field_value(
-                            k, v, effective_requester, own_report_ids
+                            eff_k, v, effective_requester, own_report_ids
                         ):
                             raise RedactionVerificationError(
                                 kinds=("third_party_person_field",),
@@ -4928,7 +5109,7 @@ def verify_bundle_clean(
                             if item is None or item == REDACTION_MARKER:
                                 continue
                             if not _is_own_person_field_value(
-                                k, item, effective_requester, own_report_ids
+                                eff_k, item, effective_requester, own_report_ids
                             ):
                                 raise RedactionVerificationError(
                                     kinds=("third_party_person_field",),
@@ -4999,7 +5180,7 @@ def redact_subject_access_bundle(
             if not isinstance(item, dict):
                 continue
             did = item.get("delivery_id")
-            if item.get("card_id") in withheld_cards:
+            if _norm_card_id(item.get("card_id")) in withheld_cards:
                 if isinstance(did, str) and did:
                     third_party_delivery_ids.add(did)
                 continue
@@ -5015,7 +5196,7 @@ def redact_subject_access_bundle(
 
     unverified_appeal_ids: set[str] = set()
     for event in raw_bundle.get("timeline", ()):
-        if not isinstance(event, dict) or event.get("card_id") in withheld_cards:
+        if not isinstance(event, dict) or _norm_card_id(event.get("card_id")) in withheld_cards:
             continue
         if event.get("literal") == "appeal.opened":
             if not _is_verified_own_appeal_opened_event(
@@ -5027,7 +5208,7 @@ def redact_subject_access_bundle(
 
     own_appeal_ids: set[str] = set()
     for app_row in raw_bundle.get("appeals", ()):
-        if not isinstance(app_row, dict) or app_row.get("card_id") in withheld_cards:
+        if not isinstance(app_row, dict) or _norm_card_id(app_row.get("card_id")) in withheld_cards:
             continue
         if _is_verified_own_appeal(
             app_row,
@@ -5039,7 +5220,7 @@ def redact_subject_access_bundle(
             if isinstance(aid, str) and aid:
                 own_appeal_ids.add(aid)
     for event in raw_bundle.get("timeline", ()):
-        if not isinstance(event, dict) or event.get("card_id") in withheld_cards:
+        if not isinstance(event, dict) or _norm_card_id(event.get("card_id")) in withheld_cards:
             continue
         if event.get("literal") == "appeal.opened" and _is_verified_own_appeal_opened_event(
             event, effective_requester, own_report_ids=own_report_ids
@@ -5055,12 +5236,14 @@ def redact_subject_access_bundle(
             continue
         tid = rr_task.get("task_id")
         if isinstance(tid, str) and tid:
-            if effective_requester.matches(rr_task.get("member_ref")):
+            if _norm_card_id(rr_task.get("card_id")) in withheld_cards:
+                third_party_entity_ids.add(tid)
+            elif effective_requester.matches(rr_task.get("member_ref")):
                 own_task_ids.add(tid)
             else:
                 third_party_entity_ids.add(tid)
     for event in raw_bundle.get("timeline", ()):
-        if not isinstance(event, dict) or event.get("card_id") in withheld_cards:
+        if not isinstance(event, dict) or _norm_card_id(event.get("card_id")) in withheld_cards:
             continue
         lit = event.get("literal")
         payload = event.get("payload")
@@ -5074,7 +5257,7 @@ def redact_subject_access_bundle(
 
     own_ask_ids: set[str] = set()
     for ask_row in raw_bundle.get("ride_back_asks", ()):
-        if not isinstance(ask_row, dict) or ask_row.get("card_id") in withheld_cards:
+        if not isinstance(ask_row, dict) or _norm_card_id(ask_row.get("card_id")) in withheld_cards:
             continue
         ask_id = ask_row.get("ask_id")
         if isinstance(ask_id, str) and ask_id:
@@ -5083,7 +5266,7 @@ def redact_subject_access_bundle(
             else:
                 third_party_entity_ids.add(ask_id)
     for event in raw_bundle.get("timeline", ()):
-        if not isinstance(event, dict) or event.get("card_id") in withheld_cards:
+        if not isinstance(event, dict) or _norm_card_id(event.get("card_id")) in withheld_cards:
             continue
         lit = event.get("literal")
         payload = event.get("payload")
@@ -5168,7 +5351,7 @@ def redact_subject_access_bundle(
         if not isinstance(report, dict):
             counts["third_party_reports_stripped"] += 1
             continue
-        if report.get("card_id") in withheld_cards:
+        if _norm_card_id(report.get("card_id")) in withheld_cards:
             continue
         if not _is_verified_own_report(report, effective_requester):
             counts["third_party_reports_stripped"] += 1
@@ -5190,7 +5373,7 @@ def redact_subject_access_bundle(
         if not isinstance(notice, dict):
             counts["third_party_recipients_stripped"] += 1
             continue
-        if notice.get("card_id") in withheld_cards:
+        if _norm_card_id(notice.get("card_id")) in withheld_cards:
             continue
         if notice.get("_bitemporal_third_party") is True or not effective_requester.matches(
             notice.get("recipient_ref")
@@ -5216,7 +5399,7 @@ def redact_subject_access_bundle(
             if not isinstance(delivery, dict):
                 counts["third_party_recipients_stripped"] += 1
                 continue
-            if delivery.get("card_id") in withheld_cards:
+            if _norm_card_id(delivery.get("card_id")) in withheld_cards:
                 continue
             if delivery.get("_bitemporal_third_party") is True or not effective_requester.matches(
                 delivery.get("recipient_ref")
@@ -5240,7 +5423,7 @@ def redact_subject_access_bundle(
         if not isinstance(appeal_row, dict):
             counts["third_party_appeals_stripped"] += 1
             continue
-        if appeal_row.get("card_id") in withheld_cards:
+        if _norm_card_id(appeal_row.get("card_id")) in withheld_cards:
             continue
         if not _is_verified_own_appeal(
             appeal_row,
@@ -5269,7 +5452,7 @@ def redact_subject_access_bundle(
     for idx, event in enumerate(raw_bundle.get("timeline", ())):
         if not isinstance(event, dict):
             continue
-        if event.get("card_id") in withheld_cards:
+        if _norm_card_id(event.get("card_id")) in withheld_cards:
             continue
         if _is_third_party_timeline_event(
             event,
@@ -5332,38 +5515,68 @@ def redact_subject_access_bundle(
                 if ask_val is not None and (not isinstance(ask_val, str) or ask_val not in own_ask_ids):
                     counts["third_party_fields_redacted"] += 1
                     ev_payload.pop("ask_id", None)
-        actor_ref = ev_copy.get("actor_ref")
-        if isinstance(actor_ref, str) and not effective_requester.matches(actor_ref):
-            ev_copy["actor_ref"] = _redact_text(
-                actor_ref, requester=effective_requester, known_refs=known_refs, counts=counts
-            )
         redacted_ev: dict[str, Any] = {}
         for k_idx, (k, v) in enumerate(ev_copy.items()):
-            if k == "actor_ref":
-                redacted_ev[k] = v
-            else:
-                seg = _safe_error_segment(k, k_idx)
-                is_fixed_ev_key = isinstance(k, str) and k in _FIXED_SCHEMA_KEYS
-                safe_ev_k = (
-                    _redact_text(
-                        k,
+            if not isinstance(k, str):
+                raise RedactionVerificationError(
+                    kinds=("unsupported_key_type",),
+                    path=f"$.timeline[{idx}].<key[{k_idx}]>",
+                )
+            norm_ev_k = _strip_invisible_spoof(k)
+            if k == "_bitemporal_third_party" or norm_ev_k == "_bitemporal_third_party":
+                continue
+            if k in _STRIP_LIST_KEYS or norm_ev_k in _STRIP_LIST_KEYS:
+                if isinstance(v, (list, tuple)):
+                    counts["third_party_recipients_stripped"] += sum(
+                        1 for item in v if not effective_requester.matches(item)
+                    )
+                else:
+                    counts["third_party_fields_redacted"] += 1
+                continue
+            is_fixed_ev_key = k in _FIXED_SCHEMA_KEYS or norm_ev_k in _FIXED_SCHEMA_KEYS
+            safe_ev_k = _redact_text(
+                k,
+                requester=effective_requester,
+                known_refs=() if is_fixed_ev_key else known_refs,
+                counts=counts,
+            )
+            if safe_ev_k == "_bitemporal_third_party":
+                continue
+            if safe_ev_k in _STRIP_LIST_KEYS:
+                if isinstance(v, (list, tuple)):
+                    counts["third_party_recipients_stripped"] += sum(
+                        1 for item in v if not effective_requester.matches(item)
+                    )
+                else:
+                    counts["third_party_fields_redacted"] += 1
+                continue
+            if safe_ev_k == "actor_ref" and isinstance(v, str):
+                redacted_ev[safe_ev_k] = (
+                    v
+                    if effective_requester.matches(v)
+                    else _redact_text(
+                        v,
                         requester=effective_requester,
-                        known_refs=() if is_fixed_ev_key else known_refs,
+                        known_refs=known_refs,
                         counts=counts,
                     )
-                    if isinstance(k, str)
-                    else k
                 )
+            else:
+                seg = _safe_error_segment(safe_ev_k, k_idx)
+                eff_ev_key = safe_ev_k if safe_ev_k in _PERSON_FIELD_KEYS else k
                 redacted_ev[safe_ev_k] = _redact_value(
                     v,
                     requester=effective_requester,
                     known_refs=known_refs,
                     counts=counts,
-                    key_name=k if isinstance(k, str) else None,
+                    key_name=eff_ev_key,
                     depth=2,
                     path=f"$.timeline[{idx}]{seg}",
                     own_report_ids=own_report_ids,
-                    in_free_payload=(isinstance(k, str) and k in _FREE_PAYLOAD_CONTAINER_KEYS),
+                    in_free_payload=(
+                        k in _FREE_PAYLOAD_CONTAINER_KEYS
+                        or safe_ev_k in _FREE_PAYLOAD_CONTAINER_KEYS
+                    ),
                     event_literal=ev_literal,
                 )
         safe_timeline.append(redacted_ev)

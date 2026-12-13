@@ -248,6 +248,63 @@ class D1PhonePrefixAndNestedParenTests(unittest.TestCase):
                 self.assertNotIn(needle, redacted_text)
                 verify_bundle_clean(out, requester=req)
 
+    def test_f1_unclosed_mismatched_separator_prefixed_and_overlimit_parens(self) -> None:
+        req = _base_requester(include_7d=False)
+        req_7d = _base_requester(include_7d=True)
+        cc = "44"
+        own_7d_dash = _j(OWN_LOCAL_3, "-", OWN_LOCAL_4)
+        p0_cases: list[tuple[str, str, RequesterIdentity]] = [
+            ("plus_cc_dash_unclosed_own10", _j("+", cc, "-(", OWN_10D), req),
+            ("plus_cc_dot_unclosed_own10", _j("+", cc, ".(", OWN_10D), req),
+            ("plus_cc_slash_unclosed_own10", _j("+", cc, "/(", OWN_10D), req),
+            ("plus_cc_colon_unclosed_own10", _j("+", cc, ":(", OWN_10D), req),
+            ("plus_cc_dash_deep7_own10", _j("+", cc, "-(((((((", OWN_10D, ")))))))"), req),
+            ("00_dash_0cc_dash_unclosed_own10", _j("00-0", cc, "-(", OWN_10D), req),
+            ("plus_cc_dash_unclosed_own7_dash", _j("+", cc, "-(", own_7d_dash), req_7d),
+            ("pct2b_cc_dash_unclosed_own10", _j("%2B", cc, "-(", OWN_10D), req),
+            ("html_lparen_cc_dash_own10", _j("+", cc, "-&#40;", OWN_10D), req),
+            ("00cc_space_unclosed_own10", _j("00", cc, " (", OWN_10D), req),
+            ("011cc_space_unclosed_own10", _j("011", cc, " (", OWN_10D), req),
+            ("cc_space_unclosed_own10", _j(cc, " (", OWN_10D), req),
+            ("00cc_space_mismatched_bracket_own10", _j("00", cc, " (", OWN_10D, "]"), req),
+            ("nested_cc_0_space_unclosed_own10", _j("(+", cc, " (0)) (", OWN_10D), req),
+            ("plus_cc_paren0_space_unclosed_own10", _j("+", cc, " (0) (", OWN_10D), req),
+            ("plus_bracket_cc_space_unclosed_own10", _j("+[", cc, "] (", OWN_10D), req),
+            ("plus_cc_17_unclosed_parens_own10", _j("+", cc, "(" * 17, OWN_10D), req),
+            ("plus_cc_paren_40_spaces_own10", _j("+", cc, "(", " " * 40, OWN_10D, ")"), req),
+            ("tel_plus_cc_9_unclosed_parens_own10", _j("tel:+", cc, " ", "(" * 9, OWN_10D), req),
+            ("tel_plus_cc_paren_40_spaces_own10", _j("tel:+", cc, "(", " " * 40, OWN_10D, ")"), req),
+        ]
+        for label, phone_vec, active_req in p0_cases:
+            with self.subTest(case=label):
+                raw = _single_text_bundle(f"Caller used {phone_vec} today.")
+                with self.assertRaises(RedactionVerificationError):
+                    verify_bundle_clean(raw, requester=active_req)
+                out = redact_subject_access_bundle(raw, requester=active_req)
+                redacted_text = out["reports"][0]["content_text"]
+                self.assertIn(REDACTION_MARKER, redacted_text)
+                self.assertNotIn(OWN_10D, redacted_text)
+                self.assertNotIn(own_7d_dash, redacted_text)
+                verify_bundle_clean(out, requester=active_req)
+
+        # Standalone 8-9d international / leading-0 phones with unclosed parens
+        intl_tail = _j("555", "01", "99", "9")
+        standalone_cases = [
+            ("plus_cc_unclosed_8d", _j("+", cc, "(", intl_tail)),
+            ("plus_cc_dash_unclosed_8d", _j("+", cc, "-(", intl_tail)),
+            ("unclosed_zero_8d", _j("(0", intl_tail)),
+        ]
+        for label, phone_vec in standalone_cases:
+            with self.subTest(case=label):
+                raw = _single_text_bundle(f"Third-party {phone_vec} logged.")
+                with self.assertRaises(RedactionVerificationError):
+                    verify_bundle_clean(raw, requester=req)
+                out = redact_subject_access_bundle(raw, requester=req)
+                redacted_text = out["reports"][0]["content_text"]
+                self.assertIn(REDACTION_MARKER, redacted_text)
+                self.assertNotIn(intl_tail, redacted_text)
+                verify_bundle_clean(out, requester=req)
+
     def test_own_phones_and_benign_literals_preserved(self) -> None:
         req = _base_requester()
         own_variants = [
@@ -323,6 +380,59 @@ class D2SupersetParityTests(unittest.TestCase):
         )
         verify_bundle_clean(fw_out, requester=req)
 
+    def test_f4_organic_prose_shapes_zero_redactor_verifier_drift(self) -> None:
+        req = _base_requester()
+        req_wrapper = RequesterIdentity.from_values(
+            handles=["alice@campus!"],
+            emails=["alice@example.edu"],
+            phones=[OWN_PHONE_E164],
+        )
+        tp_fict = _j("555", "-", "0199")
+        own_paren = _j("(", OWN_AREA, ") ", OWN_LOCAL_3, "-", OWN_LOCAL_4)
+        own_dash = _j(OWN_AREA, "-", OWN_LOCAL_3, "-", OWN_LOCAL_4)
+        cases: list[tuple[str, str, RequesterIdentity, tuple[str, ...]]] = [
+            ("iso_ts_glued_tel_uri", f"2026-12-13T10:00:00Ztel:{tp_fict}", req, ()),
+            (
+                "phone_slash_iso_ts_clock",
+                f"{tp_fict}/2026-12-13T10:00:00+01:00-14:30:00",
+                req,
+                (),
+            ),
+            ("handle_dot_own_paren_phone", f"@bob.{own_paren}", req, ()),
+            ("known_ref_glued_own_phone", f"bob.smith{own_dash}", req, ("bob.smith",)),
+            ("wrapper_handle_comma_tp_phone", f"alice@campus!,{tp_fict}", req_wrapper, ()),
+            ("own_email_glued_marker", f"alice@example.edu{REDACTION_MARKER}", req, ()),
+        ]
+        for label, prose, active_req, known in cases:
+            with self.subTest(case=label):
+                handle = next(
+                    r[len("handle:"):] for r in sorted(active_req.canonical_refs) if r.startswith("handle:")
+                )
+                raw = {
+                    "tenant_id": TENANT_A,
+                    "reports": [
+                        {
+                            "report_id": REPORT_OWN,
+                            "card_id": CARD_1,
+                            "reporter_ref": handle,
+                            "verification_tier": "authenticated_member",
+                            "content_text": prose,
+                        }
+                    ],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = redact_subject_access_bundle(
+                    raw, requester=active_req, known_third_party_refs=known
+                )
+                verify_bundle_clean(
+                    out, requester=active_req, known_third_party_refs=known
+                )
+                self.assertNotIn(tp_fict, out["reports"][0]["content_text"])
+                self.assertNotIn("bob.smith", out["reports"][0]["content_text"])
+                self.assertNotIn("@bob", out["reports"][0]["content_text"])
+
 
 class D3PersonFieldKeysAllTypesTests(unittest.TestCase):
     """D3: Complete _PERSON_FIELD_KEYS redaction across ALL Python types."""
@@ -387,6 +497,48 @@ class D3PersonFieldKeysAllTypesTests(unittest.TestCase):
             redact_subject_access_bundle(raw, requester=req)
         self.assertIn("nesting_depth_exceeded", ctx.exception.kinds)
 
+    def test_f3_normalized_dict_keys_and_timeline_top_level_and_non_string_actor_ref(self) -> None:
+        req = _base_requester()
+        # 1. ZWSP / fullwidth keys normalizing to _PERSON_FIELD_KEYS or _STRIP_LIST_KEYS
+        prov = {
+            "phone\u200b": 12345,
+            "\uff50\uff48\uff4f\uff4e\uff45": True,
+            "other_recipients\u200b": ["bob.smith"],
+        }
+        raw = _single_text_bundle("Clean note.", provenance=prov)
+        out = redact_subject_access_bundle(raw, requester=req)
+        verify_bundle_clean(out, requester=req)
+        out_prov = out["reports"][0]["provenance"]
+        self.assertEqual(out_prov["phone"], REDACTION_MARKER)
+        self.assertNotIn("other_recipients", out_prov)
+
+        # 2. Timeline top-level _STRIP_LIST_KEYS and non-string actor_ref
+        raw_tl = {
+            "tenant_id": TENANT_A,
+            "reports": [],
+            "notices": [],
+            "appeals": [],
+            "timeline": [
+                {
+                    "seq": 1,
+                    "event_id": EVENT_1,
+                    "card_id": CARD_1,
+                    "literal": "assign.assigned",
+                    "actor_ref": {"bob": "bob@example.org"},
+                    "other_recipients": ["bob.smith"],
+                    "phone\u200b": 999,
+                    "row_hash": "a" * 64,
+                    "payload": {"assignee": "ops-1"},
+                }
+            ],
+        }
+        out_tl = redact_subject_access_bundle(raw_tl, requester=req)
+        verify_bundle_clean(out_tl, requester=req)
+        ev0 = out_tl["timeline"][0]
+        self.assertNotIn("other_recipients", ev0)
+        self.assertEqual(ev0["phone"], REDACTION_MARKER)
+        self.assertEqual(ev0["actor_ref"]["bob"], REDACTION_MARKER)
+
 
 class D4ObfuscatedEmailAnchorTests(unittest.TestCase):
     """D4: Uniform obfuscated-email anchors with trailing space after plain dot."""
@@ -406,6 +558,8 @@ class D4ObfuscatedEmailAnchorTests(unittest.TestCase):
             ("angle_at", "Contact bob <at> example. org now."),
             ("cjk_bracket_at", "Contact bob \u3010at\u3011 example. org now."),
             ("word_at_common_tld", "Contact bob at example. org now."),
+            ("word_at_subdomain_common_tld", "Contact bob at sub. example. edu now."),
+            ("word_at_multi_subdomain_common_tld", "Contact bob at a. b. example. org now."),
             ("mailto_bracket_at_space_dot", "See mailto:bob [at] example. org now."),
             ("mailto_pct_at_space_dot", "See mailto:bob %40 example. org now."),
             ("html_entity_bracket_at_space_dot", "See bob &#91;at&#93; example&#46; org now."),
@@ -640,6 +794,64 @@ class BundleStructureTimelineAndW63Tests(unittest.TestCase):
         self.assertEqual(len(canonical_bundle_sha256(out)), 32)
         verify_bundle_clean(out, requester=req)
 
+    def test_f2_w63_elevated_card_withholding_case_insensitive_uuid(self) -> None:
+        req = _base_requester()
+        elev_upper = CARD_ELEV.upper()
+        elev_lower = CARD_ELEV.lower()
+        raw = {
+            "tenant_id": TENANT_A,
+            "cards": [
+                {
+                    "card_id": elev_upper,
+                    "shield_level": "elevated",
+                    "implicated_refs": ["alice.member"],
+                }
+            ],
+            "reports": [
+                {
+                    "report_id": REPORT_OWN,
+                    "card_id": elev_lower,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Must be withheld completely.",
+                }
+            ],
+            "notices": [
+                {
+                    "delivery_id": DELIV_OWN,
+                    "card_id": elev_lower,
+                    "recipient_ref": "alice.member",
+                    "channel": "email",
+                    "state": "dispatched",
+                }
+            ],
+            "appeals": [
+                {
+                    "appeal_id": APPEAL_OWN,
+                    "card_id": elev_lower,
+                    "opened_by": "alice.member",
+                    "state": "opened",
+                }
+            ],
+            "timeline": [
+                {
+                    "seq": 1,
+                    "event_id": EVENT_1,
+                    "card_id": elev_lower,
+                    "literal": "assign.assigned",
+                    "actor_ref": "system",
+                    "row_hash": "a" * 64,
+                    "payload": {},
+                }
+            ],
+        }
+        out = redact_subject_access_bundle(raw, requester=req)
+        self.assertEqual(out["reports"], [])
+        self.assertEqual(out["notices"], [])
+        self.assertEqual(out["appeals"], [])
+        self.assertEqual(out["timeline"], [])
+        verify_bundle_clean(out, requester=req)
+
     def test_error_message_never_echoes_pii_or_dynamic_dict_keys(self) -> None:
         req = _base_requester()
         secret_key = "secret_bob_email_key"
@@ -693,6 +905,9 @@ class LinearScalingPerformanceTests(unittest.TestCase):
             ("unicode_dash_digit_mix", "\u2013\uff11\u2014\uff12 "),
             ("nested_unbal_close", "(1 (1 (1 (1 (1 ) "),
             ("open_close_mix", "(([12] (34)) "),
+            ("tel_unclosed_parens_flood", "tel:+44 " + "(" * 40 + " "),
+            ("plus_space_padded_open", "+44(" + " " * 40 + "x "),
+            ("plus_dash_open_repeat", "+44-( "),
         ]
         self.assertGreaterEqual(len(adversarial_units), 16)
 
