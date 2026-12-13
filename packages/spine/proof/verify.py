@@ -740,9 +740,15 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
 
     # the TENANT checkpoint (version 2 only; the header says how): the
     # qualifying row with the highest seq_to first, its root recomputed
-    # from the bundle's own events, its token by the card's path
+    # from the bundle's own events, its token by the card's path.
+    # Full-chain, genesis-rooted bundles only (#2307): a scoped/gapped
+    # bundle relaxes genesis-rooting and prev_hash contiguity at CHAIN,
+    # so hashing its carried subset into `_tenant_root` would bless a
+    # synthetic checkpoint over an incomplete chain.
     first, tenant_to = events[0]["seq"], None
-    if v2 and type(first) is int:
+    if (v2 and scoped is None and not gapped
+            and events[0]["prev_hash"] in (None, b"")
+            and type(first) is int):
         roots = {}
         for name, cp, _ in sorted(
                 (o for o in rows if not o[2] and o[1]["seq_from"] == first),

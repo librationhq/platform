@@ -766,9 +766,15 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
 
     # the TENANT checkpoint (version 2 only; the header says how): the
     # qualifying row with the highest seq_to first, its root recomputed from
-    # this bundle's own events, its token by the TIMESTAMP layer's path
+    # this bundle's own events, its token by the TIMESTAMP layer's path.
+    # Full-chain, genesis-rooted bundles only (#2307): a scoped/gapped
+    # bundle relaxes genesis-rooting and prev_hash contiguity in layer 2,
+    # so hashing its carried subset into `tenant_root` would bless a
+    # synthetic checkpoint over an incomplete chain.
     first, tenant_to = events[0]["seq"], None
-    if v2 and type(first) is int:
+    if (v2 and scoped is None and not gapped
+            and events[0]["prev_hash"] in (None, b"")
+            and type(first) is int):
         roots = {}
         for name, cp, _ in sorted(
                 (o for o in checkpoints
