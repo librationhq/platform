@@ -257,6 +257,73 @@ class MountConsoleMatchPartialRegressionTest(unittest.TestCase):
     def test_openapi_schema_unchanged_by_mount_console(self):
         self.assertEqual(self._mounted_schema, self._unmounted_schema)
 
+    def test_trailing_slash_redirects_earlier_routes_instead_of_serving_spa_or_404(self):
+        """Trailing-slash URLs (including `%2F` and repeated `/`) for earlier
+        routes must 307-redirect with `_PAGE_HEADERS` (mirroring Starlette's
+        `redirect_slashes=True`) instead of returning 200 SPA HTML or 404."""
+        for path, expected_suffix in (
+            (f"/n/{FICTIONAL_UUID}/yes/", f"/n/{FICTIONAL_UUID}/yes"),
+            (f"/n/{FICTIONAL_UUID}/yes/?ref=a", f"/n/{FICTIONAL_UUID}/yes?ref=a"),
+            (f"/n/{FICTIONAL_UUID}/yes%2F", f"/n/{FICTIONAL_UUID}/yes"),
+            (f"/n/{FICTIONAL_UUID}/yes//", f"/n/{FICTIONAL_UUID}/yes"),
+        ):
+            with self.subTest(path=path):
+                r307 = self.client.get(path, headers=HTML, follow_redirects=False)
+                self.assertEqual(r307.status_code, 307, f"GET {path}: {r307.status_code}")
+                self.assertEqual(r307.headers["location"], f"{BASE_URL}{expected_suffix}")
+                self.assertNotIn("spa-2458-fixture", r307.text)
+                for header_name, expected_val in api._PAGE_HEADERS.items():
+                    self.assertEqual(r307.headers.get(header_name.lower()), expected_val)
+
+                followed = self.client.get(path, headers=HTML, follow_redirects=True)
+                self.assertEqual(followed.status_code, 405, f"GET {path} followed")
+                self.assertIn("POST", followed.headers.get("allow", ""))
+                self.assertNotIn("spa-2458-fixture", followed.text)
+                for header_name, expected_val in api._PAGE_HEADERS.items():
+                    self.assertEqual(followed.headers.get(header_name.lower()), expected_val)
+
+        # `GET /n/{token}/` must redirect to the notice route rather than SPA HTML.
+        for path in (f"/n/{FICTIONAL_UUID}/", f"/n/{FICTIONAL_UUID}%2F", f"/n/{FICTIONAL_UUID}//"):
+            with self.subTest(notice_path=path):
+                r307 = self.client.get(path, headers=HTML, follow_redirects=False)
+                self.assertEqual(r307.status_code, 307, f"GET {path}")
+                self.assertEqual(r307.headers["location"], f"{BASE_URL}/n/{FICTIONAL_UUID}")
+                self.assertNotIn("spa-2458-fixture", r307.text)
+                for header_name, expected_val in api._PAGE_HEADERS.items():
+                    self.assertEqual(r307.headers.get(header_name.lower()), expected_val)
+
+        # Machine POST-only routes with trailing slash must 307 -> 405 + Allow: POST.
+        for path, expected_suffix in (
+            ("/api/reports/", "/api/reports"),
+            ("/api/reports/?from=probe", "/api/reports?from=probe"),
+            ("/webhooks/sms/inbound/", "/webhooks/sms/inbound"),
+            (f"/api/console/notices/{FICTIONAL_UUID}/approve/", f"/api/console/notices/{FICTIONAL_UUID}/approve"),
+        ):
+            for accept_label, hdrs in (("json", JSON), ("html", HTML)):
+                with self.subTest(machine_path=path, accept=accept_label):
+                    r307 = self.client.get(path, headers=hdrs, follow_redirects=False)
+                    self.assertEqual(r307.status_code, 307, f"GET {path} ({accept_label})")
+                    self.assertEqual(r307.headers["location"], f"{BASE_URL}{expected_suffix}")
+                    for header_name, expected_val in api._PAGE_HEADERS.items():
+                        self.assertEqual(r307.headers.get(header_name.lower()), expected_val)
+
+                    followed = self.client.get(path, headers=hdrs, follow_redirects=True)
+                    self.assertEqual(followed.status_code, 405, f"GET {path} followed")
+                    self.assertIn("POST", followed.headers.get("allow", ""))
+                    self.assertEqual(followed.json(), {"detail": "Method Not Allowed"})
+
+        # Controls: bare `/n/`, `/`, and `/console/` still serve 200 SPA HTML;
+        # nonexistent `/api/nonexistent/` and `/assets/` stay flat JSON 404.
+        for spa_path in ("/n/", "/", "/console/"):
+            with self.subTest(spa_control=spa_path):
+                reply = self.client.get(spa_path, headers=HTML, follow_redirects=False)
+                self.assertEqual((reply.status_code, reply.text), (200, SHELL))
+
+        for miss_path in ("/api/nonexistent/", "/assets/"):
+            with self.subTest(miss_control=miss_path):
+                reply = self.client.get(miss_path, headers=HTML, follow_redirects=False)
+                self._assert_flat_json_404(reply, "GET", f"GET {miss_path}")
+
 
 class MountConsolePrefixedAndIsolatedPartialTest(unittest.TestCase):
     """Exercise prefixed `root_path`, sub-app mounts, multi-method partials,
@@ -297,6 +364,10 @@ class MountConsolePrefixedAndIsolatedPartialTest(unittest.TestCase):
         @target.put("/api/multi")
         def multi_put():
             return {"ok": "put"}
+
+        @target.get("/n/{token}")
+        def notice_read(token: str):
+            return {"notice_token": token}
 
         @target.post("/n/{token}/{word}")
         def answer(token: str, word: str):
@@ -407,6 +478,68 @@ class MountConsolePrefixedAndIsolatedPartialTest(unittest.TestCase):
             self.assertEqual(client.get("/api/action", headers=JSON).status_code, 404)
             cap = client.get(f"/n/{FICTIONAL_UUID}/yes", headers=HTML)
             self.assertEqual((cap.status_code, cap.text), (200, SHELL))
+            cap_slash = client.get(f"/n/{FICTIONAL_UUID}/yes/", headers=HTML, follow_redirects=False)
+            self.assertEqual((cap_slash.status_code, cap_slash.text), (200, SHELL))
+
+    def test_trailing_slash_redirects_preserve_root_path_and_subapp_prefix(self):
+        """Trailing-slash redirects preserve `root_path` and mounted sub-app
+        prefixes, query strings, and `_PAGE_HEADERS`, while leaving `/campus/`
+        and `/campus/n/` on the SPA shell."""
+        def _assert_prefixed_redirects(client: TestClient, label: str) -> None:
+            for path, expected_suffix in (
+                (f"/campus/n/{FICTIONAL_UUID}/yes/", f"/campus/n/{FICTIONAL_UUID}/yes"),
+                (f"/campus/n/{FICTIONAL_UUID}/yes%2F", f"/campus/n/{FICTIONAL_UUID}/yes"),
+            ):
+                r307 = client.get(path, headers=HTML, follow_redirects=False)
+                self.assertEqual(r307.status_code, 307, f"{label} GET {path}")
+                self.assertEqual(r307.headers["location"], f"{BASE_URL}{expected_suffix}")
+                for header_name, expected_val in api._PAGE_HEADERS.items():
+                    self.assertEqual(r307.headers.get(header_name.lower()), expected_val)
+                followed = client.get(path, headers=HTML, follow_redirects=True)
+                self.assertEqual(followed.status_code, 405, f"{label} GET {path} followed")
+                self.assertIn("POST", followed.headers.get("allow", ""))
+                for header_name, expected_val in api._PAGE_HEADERS.items():
+                    self.assertEqual(followed.headers.get(header_name.lower()), expected_val)
+
+            notice_307 = client.get(f"/campus/n/{FICTIONAL_UUID}/", headers=HTML, follow_redirects=False)
+            self.assertEqual(notice_307.status_code, 307, f"{label} GET /campus/n/token/")
+            self.assertEqual(notice_307.headers["location"], f"{BASE_URL}/campus/n/{FICTIONAL_UUID}")
+            notice_ok = client.get(f"/campus/n/{FICTIONAL_UUID}/", headers=HTML, follow_redirects=True)
+            self.assertEqual(notice_ok.status_code, 200, f"{label} notice followed")
+            self.assertEqual(notice_ok.json(), {"notice_token": FICTIONAL_UUID})
+
+            for path, expected_suffix in (
+                ("/campus/api/action/?k=v", "/campus/api/action?k=v"),
+                ("/campus/api/sub/do/", "/campus/api/sub/do"),
+            ):
+                r307 = client.get(path, headers=JSON, follow_redirects=False)
+                self.assertEqual(r307.status_code, 307, f"{label} GET {path}")
+                self.assertEqual(r307.headers["location"], f"{BASE_URL}{expected_suffix}")
+                followed = client.get(path, headers=JSON, follow_redirects=True)
+                self.assertEqual(followed.status_code, 405, f"{label} GET {path} followed")
+                self.assertIn("POST", followed.headers.get("allow", ""))
+
+            for spa_path in ("/campus/n/", "/campus/"):
+                spa = client.get(spa_path, headers=HTML, follow_redirects=False)
+                self.assertEqual((spa.status_code, spa.text), (200, SHELL), f"{label} {spa_path}")
+
+        for with_browser_handlers in (True, False):
+            with self.subTest(mode="root_path", with_browser_handlers=with_browser_handlers):
+                target = self._build_app(with_browser_handlers=with_browser_handlers)
+                api.mount_console(target, self.dist)
+                with TestClient(
+                    target, base_url=BASE_URL, root_path="/campus",
+                    raise_server_exceptions=False,
+                ) as client:
+                    _assert_prefixed_redirects(client, f"root_path({with_browser_handlers})")
+
+        with self.subTest(mode="subapp_mount"):
+            parent = FastAPI()
+            child = self._build_app(with_browser_handlers=True)
+            api.mount_console(child, self.dist)
+            parent.mount("/campus", child)
+            with TestClient(parent, base_url=BASE_URL, raise_server_exceptions=False) as client:
+                _assert_prefixed_redirects(client, "subapp_mount")
 
     def test_missing_dist_index_still_preserves_partial_405_and_assets_404(self):
         empty = pathlib.Path(self._tmpdir.name) / "empty"

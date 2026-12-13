@@ -33,14 +33,22 @@ import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+)
 from fastapi.routing import iter_route_contexts
 from fastapi.staticfiles import StaticFiles
 from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
                       field_validator, model_serializer, model_validator)
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import URL
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.routing import Match
+from starlette.routing import Match, get_route_path
 
 from packages.spine import access, appeal, ride_back
 from packages.spine import consent_commands
@@ -196,6 +204,47 @@ def _earlier_partial_allow(request: Request, current_endpoint: object) -> list[s
                         seen.add(method)
                         allowed.append(method)
     return allowed
+
+
+def _earlier_trailing_slash_redirect(
+    request: Request, current_endpoint: object,
+) -> RedirectResponse | None:
+    """Mirror Starlette's `redirect_slashes` for routes registered before
+    `console_spa` so trailing-slash URLs (e.g. `/n/{token}/`,
+    `/n/{token}/{word}/`, `/api/reports/`) 307-redirect with `_PAGE_HEADERS`
+    instead of being swallowed by the SPA catch-all (#2458)."""
+    router = getattr(request.app, "router", None)
+    if not getattr(router, "redirect_slashes", False):
+        return None
+    route_path = get_route_path(request.scope)
+    if route_path == "/" or not route_path.endswith("/"):
+        return None
+    stripped_path = request.scope["path"].rstrip("/")
+    if not stripped_path:
+        return None
+    probe_scope = {
+        "type": request.scope["type"],
+        "method": request.scope["method"],
+        "path": stripped_path,
+        "root_path": request.scope.get("root_path", ""),
+        "headers": request.scope.get("headers", []),
+    }
+    for route in getattr(router, "routes", ()):
+        if getattr(route, "endpoint", None) is current_endpoint:
+            break
+        for ctx in iter_route_contexts([route]):
+            if ctx.endpoint is current_endpoint:
+                return None
+            match, _child = ctx.matches(probe_scope)
+            if match != Match.NONE:
+                redirect_scope = dict(request.scope)
+                redirect_scope["path"] = stripped_path
+                return RedirectResponse(
+                    url=str(URL(scope=redirect_scope)),
+                    status_code=HTTPStatus.TEMPORARY_REDIRECT,
+                    headers=dict(_PAGE_HEADERS),
+                )
+    return None
 
 
 async def _is_missing_console_asset_405(request: Request, exc: StarletteHTTPException) -> bool:
@@ -2603,7 +2652,7 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
                  name="console-assets")
 
     @target.get("/{spa_path:path}", include_in_schema=False)
-    def console_spa(request: Request, spa_path: str) -> FileResponse:
+    def console_spa(request: Request, spa_path: str) -> Response:
         """The SPA shell for a client-routed path — `/console`,
         `/emergency-help`, and deep links like `/console/cards/{id}` that
         TanStack Router resolves in the browser. Typed into the address bar
@@ -2616,14 +2665,19 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
         """
         # Issue #2458: never shadow an earlier route whose path matched with
         # `Match.PARTIAL` (e.g. `POST /n/{token}/{word}`, `POST /api/*`,
-        # `POST /webhooks/*`). Checked before prefix/index 404s so those
-        # endpoints preserve `405` + `Allow` (+ `_PAGE_HEADERS` on `/n/*`).
+        # `POST /webhooks/*`), or bypass Starlette's `redirect_slashes` on
+        # trailing-slash URLs of earlier routes (e.g. `/n/{token}/`,
+        # `/n/{token}/{word}/`, `/api/reports/`). Checked before prefix/index
+        # 404s so those endpoints preserve `405`/`307` + `Allow` + `_PAGE_HEADERS`.
         allowed = _earlier_partial_allow(request, console_spa)
         if allowed:
             raise HTTPException(
                 status_code=HTTPStatus.METHOD_NOT_ALLOWED,
                 headers={"Allow": ", ".join(allowed)},
             )
+        redirect = _earlier_trailing_slash_redirect(request, console_spa)
+        if redirect is not None:
+            return redirect
         # `{spa_path:path}` arrives WITHOUT its leading slash, so the first
         # NON-EMPTY segment is the whole test — and it is `==`-then-prefix
         # rather than `startswith("api/")` so bare `/api` is refused too.
