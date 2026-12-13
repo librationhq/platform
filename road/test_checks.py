@@ -270,6 +270,26 @@ class Scan(Tmp):
         os.symlink("real.txt", os.path.join(self.dir, "link.txt"))
         self.assertEqual(scan.scan_change(self.dir, [("A", "link.txt")]), [])
 
+    def test_home_directory_paths_are_rejected_and_redacted(self):
+        u_dir = "Us" + "ers"
+        acct = "fictional-user-scan"
+        sample = "/".join(("", u_dir, acct, "secret.txt"))
+        put(self.dir, "leak.txt", f"one\npath = {sample}\n")
+        os.symlink(sample, os.path.join(self.dir, "bad.link"))
+        found = scan.scan_change(self.dir, [("A", "leak.txt"), ("A", "bad.link")], [f"msg {sample}"])
+        self.assertEqual(len(found), 3, found)
+        self.assertNotIn(acct, " ".join(found))
+        self.assertEqual(scan.shown(f"failed at {sample}"), "[redacted home-directory path]")
+        ci_work = "/".join(("", "home", "runner", "work", ""))
+        self.assertEqual(
+            scan.shown(f'File "{ci_work}repo/a.py", line 1', ""),
+            'File "[ci-workspace]/repo/a.py", line 1',
+        )
+        self.assertEqual(
+            scan.shown(f'File "{ci_work}../../{acct}/secret", line 1', ""),
+            "[redacted home-directory path]",
+        )
+
 
 class CodeOwners(Tmp):
     def test_each_glob_form_of_the_map_has_its_pattern(self):
