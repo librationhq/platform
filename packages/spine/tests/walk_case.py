@@ -332,7 +332,7 @@ const ALLOWED_SYNTAX_KINDS = new Set([
 
 // Strict positive ambient global allowlist (all other ambient globals fail closed).
 const ALLOWED_SAFE_AMBIENTS = new Set([
-  'AbortController', 'Array', 'Boolean', 'DOMException', 'DOMParser', 'Date', 'Element', 'Error',
+  'AbortController', 'Array', 'Boolean', 'DOMException', 'Date', 'Element', 'Error',
   'Event', 'FocusEvent', 'FormEvent', 'HTMLButtonElement', 'HTMLElement', 'HTMLInputElement',
   'Infinity', 'JSON', 'KeyboardEvent', 'Map', 'Math', 'MouseEvent', 'MutationObserver', 'NaN',
   'Node', 'Number', 'Promise', 'Request', 'Response', 'Set', 'String', 'URL', 'URLSearchParams',
@@ -349,15 +349,14 @@ const ALLOWED_OBJECT_PROPS = new Set(['hasOwn', 'keys', 'values', 'entries', 'fr
 const FORBIDDEN_PROPS = new Set([
   '__proto__', 'prototype', 'constructor', 'defaultView', 'opener', 'fetch',
   'innerHTML', 'outerHTML', 'insertAdjacentHTML', 'setHTMLUnsafe',
+  'appendChild', 'append', 'prepend', 'replaceWith', 'replaceChildren',
   'getRootNode', 'createElement', 'write', 'writeln', 'setTimeout', 'setInterval', 'view',
   'call', 'apply', 'bind',
   'globalThis', 'top', 'parent', 'frames', 'self', 'eval', 'Function',
   'XMLHttpRequest', 'WebSocket', 'EventSource', 'sendBeacon',
 ])
-const FORBIDDEN_JSX_TAGS = new Set(['img', 'iframe', 'script'])
-const HOF_CALLBACK_METHODS = new Set([
-  'then', 'catch', 'finally', 'map', 'forEach', 'filter', 'find', 'findIndex',
-  'some', 'every', 'flatMap', 'reduce', 'reduceRight', 'sort',
+const FORBIDDEN_JSX_TAGS = new Set([
+  'img', 'iframe', 'script', 'object', 'embed', 'link', 'base', 'audio', 'video', 'source',
 ])
 const FN_META_PROPS = new Set(['name', 'length', 'toString'])
 
@@ -411,6 +410,10 @@ function staticPrim(expr, isAmbient) {
   if (ts.isVoidExpression(n) && staticPrim(n.expression, isAmbient)) return { val: undefined }
   if (ts.isBigIntLiteral(n)) return { val: BigInt(n.text.slice(0, -1)) }
   if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) return { val: n.text }
+  if (ts.isBinaryExpression(n) && n.operatorToken.kind === SK.QuestionQuestionToken) {
+    const lp = staticPrim(n.left, isAmbient)
+    if (lp) return (lp.val === null || lp.val === undefined) ? staticPrim(n.right, isAmbient) : lp
+  }
   return null
 }
 
@@ -432,9 +435,20 @@ function staticBool(expr, isAmbient) {
       const l = staticBool(n.left, isAmbient)
       return l === true ? true : l === false ? staticBool(n.right, isAmbient) : null
     }
-    if (op === SK.EqualsEqualsEqualsToken || op === SK.ExclamationEqualsEqualsToken) {
-      const lp = staticPrim(n.left, isAmbient), rp = staticPrim(n.right, isAmbient)
-      if (lp && rp) return op === SK.EqualsEqualsEqualsToken ? lp.val === rp.val : lp.val !== rp.val
+    if (op === SK.QuestionQuestionToken) {
+      const lp = staticPrim(n.left, isAmbient)
+      if (lp) return (lp.val === null || lp.val === undefined) ? staticBool(n.right, isAmbient) : Boolean(lp.val)
+    }
+    const lp = staticPrim(n.left, isAmbient), rp = staticPrim(n.right, isAmbient)
+    if (lp && rp) {
+      if (op === SK.EqualsEqualsEqualsToken) return lp.val === rp.val
+      if (op === SK.ExclamationEqualsEqualsToken) return lp.val !== rp.val
+      if (op === SK.EqualsEqualsToken) return lp.val == rp.val
+      if (op === SK.ExclamationEqualsToken) return lp.val != rp.val
+      if (op === SK.LessThanToken) return lp.val < rp.val
+      if (op === SK.LessThanEqualsToken) return lp.val <= rp.val
+      if (op === SK.GreaterThanToken) return lp.val > rp.val
+      if (op === SK.GreaterThanEqualsToken) return lp.val >= rp.val
     }
   }
   return null
@@ -447,7 +461,16 @@ function isPureNonNullishLiteral(expr) {
     || ts.isNumericLiteral(n) || ts.isBigIntLiteral(n)
     || ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)
     || ts.isObjectLiteralExpression(n) || ts.isArrayLiteralExpression(n)
+    || ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n)
     || ts.isArrowFunction(n)
+}
+
+function isGuaranteedTruthyLiteral(expr) {
+  const n = unwrap(expr)
+  if (!n) return false
+  return ts.isObjectLiteralExpression(n) || ts.isArrayLiteralExpression(n)
+    || ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n)
+    || ts.isArrowFunction(n) || ts.isFunctionExpression(n)
 }
 
 function isTerminator(stmt, isAmbient) {
@@ -603,7 +626,9 @@ function analyzeScreen(text, isTsx) {
       if (FORBIDDEN_JSX_TAGS.has(n.tagName.text)) { addViolation('unsupported-dom-sink'); return }
       for (const a of n.attributes.properties) {
         if (!ts.isJsxAttribute(a)) continue
-        if (a.name.text === 'dangerouslySetInnerHTML') { addViolation('unsupported-dom-sink'); return }
+        if (a.name.text === 'dangerouslySetInnerHTML' || a.name.text.toLowerCase() === 'formaction') {
+          addViolation('unsupported-dom-sink'); return
+        }
         if (n.tagName.text === 'form' && a.name.text === 'action') { addViolation('unsupported-dom-sink'); return }
       }
     }
@@ -1020,6 +1045,9 @@ function analyzeScreen(text, isTsx) {
       const c = staticBool(n.expression, isAmbient)
       if (c === true) { walkNode(n.thenStatement, cb, skipSet); return }
       if (c === false) { if (n.elseStatement) walkNode(n.elseStatement, cb, skipSet); return }
+      if (isGuaranteedTruthyLiteral(n.expression)) {
+        walkNode(n.expression, cb, skipSet); walkNode(n.thenStatement, cb, skipSet); return
+      }
       walkNode(n.expression, cb, skipSet); walkNode(n.thenStatement, cb, skipSet)
       if (n.elseStatement) walkNode(n.elseStatement, cb, skipSet); return
     }
@@ -1045,12 +1073,17 @@ function analyzeScreen(text, isTsx) {
       const c = staticBool(n.condition, isAmbient)
       if (c === true) { walkNode(n.whenTrue, cb, skipSet); return }
       if (c === false) { walkNode(n.whenFalse, cb, skipSet); return }
+      if (isGuaranteedTruthyLiteral(n.condition)) {
+        walkNode(n.condition, cb, skipSet); walkNode(n.whenTrue, cb, skipSet); return
+      }
       walkNode(n.condition, cb, skipSet); walkNode(n.whenTrue, cb, skipSet); walkNode(n.whenFalse, cb, skipSet); return
     }
     if (ts.isBinaryExpression(n)) {
       const op = n.operatorToken.kind
       if (op === SK.AmpersandAmpersandToken && staticBool(n.left, isAmbient) === false) return
-      if (op === SK.BarBarToken && staticBool(n.left, isAmbient) === true) return
+      if (op === SK.BarBarToken && (staticBool(n.left, isAmbient) === true || isGuaranteedTruthyLiteral(n.left))) {
+        walkNode(n.left, cb, skipSet); return
+      }
       if (op === SK.QuestionQuestionToken) {
         if (isPureNonNullishLiteral(n.left)) { walkNode(n.left, cb, skipSet); return }
         const lp = staticPrim(n.left, isAmbient)
@@ -1194,14 +1227,32 @@ function analyzeScreen(text, isTsx) {
   }
   const isSafePrimObjLit = objLit => objLit.properties.every(p =>
     ts.isPropertyAssignment(p) && !!staticPrim(p.initializer, isAmbient))
+  const arrayHasCallable = arr => arr.elements.some(el => {
+    const u = unwrap(ts.isSpreadElement(el) ? el.expression : el)
+    if (!u) return false
+    if (ts.isArrowFunction(u) || isBracketCallableExpr(u)) return true
+    if (ts.isArrayLiteralExpression(u)) return arrayHasCallable(u)
+    if (ts.isIdentifier(u)) {
+      if (isAmbient(u)) return true
+      const us = symbolAt(u)
+      return !!(symInfo.get(us)?.kind === 'function' || deferredFn.has(us))
+    }
+    return false
+  })
   const isSafeDataBracket = e => {
     const base = unwrap(e.expression), idx = unwrap(e.argumentExpression)
     if (!base) return false
-    if (ts.isArrowFunction(base) || isDocExpr(base)) return false
+    if (ts.isArrowFunction(base) || isDocExpr(base) || isBracketCallableExpr(base)) return false
+    if (ts.isArrayLiteralExpression(base) && arrayHasCallable(base)) return false
     if (ts.isIdentifier(base)) {
       if (isAmbient(base)) return false
       const bs = symbolAt(base), bi = symInfo.get(bs)
+      if (bracketLoaded.has(bs) || bracketContainers.has(bs)) return false
       if (bi?.kind === 'function' || deferredFn.has(bs)) return false
+      if (bi && ts.isVariableDeclaration(bi.decl) && ts.isIdentifier(bi.decl.name) && bi.decl.initializer) {
+        const bInit = unwrap(bi.decl.initializer)
+        if (bInit && ts.isArrayLiteralExpression(bInit) && arrayHasCallable(bInit)) return false
+      }
       if (bi?.objLit && !bi.redeclared && !reassigned.has(bs) && !mutated.has(bs) && !exportedSyms.has(bs)
           && isSafePrimObjLit(bi.objLit)) return true
     }
@@ -1215,6 +1266,7 @@ function analyzeScreen(text, isTsx) {
     if (ts.isCallExpression(n)) {
       const c = unwrap(n.expression)
       if (ts.isIdentifier(c) && returnsBracketLoaded.has(symbolAt(c))) return true
+      if (ts.isArrowFunction(c) && returnsBracketLoaded.has(c)) return true
       return isBracketCallableExpr(c)
     }
     if (ts.isPropertyAccessExpression(n)) {
@@ -1246,8 +1298,9 @@ function analyzeScreen(text, isTsx) {
     if (!ts.isImportSpecifier(d) || d.isTypeOnly) return false
     const clause = d.parent?.parent, mod = clause?.parent?.moduleSpecifier?.text
     return !!(clause && !clause.isTypeOnly && (d.propertyName ?? d.name).text === name
-      && (mod === './session' || (typeof mod === 'string' && mod.endsWith('/session'))))
+      && typeof mod === 'string' && /^\.\.?\/(?:.*\/)?session$/.test(mod))
   }
+  const stateSetterOf = new Map(), setterStateOf = new Map()
   const isConsoleReadImport = s => isSessionImport(s, 'useConsoleRead')
   const isConsoleReadDef = s => !!(s && s.declarations?.length === 1
     && ts.isFunctionDeclaration(s.declarations[0]) && isExported(s.declarations[0]) && s.declarations[0].name?.text === 'useConsoleRead')
@@ -1277,6 +1330,20 @@ function analyzeScreen(text, isTsx) {
       collectWrites(n.initializer, checker, reassigned, mutated)
     } else if (ts.isVariableDeclaration(n) && n.initializer) {
       const init = unwrap(n.initializer)
+      if (ts.isArrayBindingPattern(n.name) && n.name.elements.length >= 2
+          && init && ts.isCallExpression(init) && !init.questionDotToken) {
+        const ic = unwrap(init.expression)
+        const isStateHook = isReactHook(ic, new Set(['useState']))
+          || !!(ic && ts.isIdentifier(ic) && !isAmbient(ic) && isSessionImport(symbolAt(ic), 'useDraft'))
+        if (isStateHook) {
+          const e0 = n.name.elements[0], e1 = n.name.elements[1]
+          if (ts.isBindingElement(e0) && ts.isIdentifier(e0.name)
+              && ts.isBindingElement(e1) && ts.isIdentifier(e1.name)) {
+            const stSym = symbolAt(e0.name), setSym = symbolAt(e1.name)
+            if (stSym && setSym) { stateSetterOf.set(stSym, setSym); setterStateOf.set(setSym, stSym) }
+          }
+        }
+      }
       if (init && ts.isObjectLiteralExpression(init) && isBracketCallableExpr(init)) {
         for (const bs of declBindingSyms(n.name)) bracketContainers.add(bs)
       } else if (exprHasBracketOrLoaded(n.initializer)) {
@@ -1750,7 +1817,7 @@ function analyzeScreen(text, isTsx) {
     return ch
   }
 
-  const pathSpanParams = new Map()
+  const pathSpanParams = new Map(), pathSpanStates = new Set(), pathSpanStateProps = new Map()
   const addPathSpanParam = (fnKey, spec) => {
     let arr = pathSpanParams.get(fnKey)
     if (!arr) { arr = []; pathSpanParams.set(fnKey, arr) }
@@ -1758,24 +1825,83 @@ function analyzeScreen(text, isTsx) {
     if (!arr.some(x => (x.kind === 'param' ? `p:${x.index}` : `k:${x.propName}`) === k)) { arr.push(spec); return true }
     return false
   }
-  const collectTemplateSpanParams = (expr, hostNode) => {
+  const resolveStateRoot = (expr, seen = new Set()) => {
     const n = unwrap(expr)
-    if (!n || !ts.isTemplateExpression(n)) return false
-    let ch = false
+    if (!n || !ts.isIdentifier(n) || isAmbient(n)) return null
+    const s = symbolAt(n)
+    if (!s || seen.has(s)) return null
+    if (stateSetterOf.has(s)) return s
+    const info = symInfo.get(s)
+    if (info && !info.redeclared && !reassigned.has(s) && ts.isVariableDeclaration(info.decl)
+        && ts.isIdentifier(info.decl.name) && info.decl.initializer) {
+      const next = new Set(seen); next.add(s)
+      let init = unwrap(info.decl.initializer)
+      if (ts.isCallExpression(init) && !init.questionDotToken) {
+        const c = unwrap(init.expression)
+        if (ts.isPropertyAccessExpression(c) && c.name.text === 'trim' && init.arguments.length === 0) init = unwrap(c.expression)
+      }
+      return resolveStateRoot(init, next)
+    }
+    return null
+  }
+  const collectTemplateSpanParams = (expr, hostNode, seen = new Set()) => {
+    const n = unwrap(expr)
+    if (!n) return false
+    if (ts.isIdentifier(n) && !isAmbient(n)) {
+      const s = symbolAt(n)
+      if (!s || seen.has(s)) return false
+      const info = symInfo.get(s)
+      if (info && !info.redeclared && !reassigned.has(s) && ts.isVariableDeclaration(info.decl)
+          && ts.isIdentifier(info.decl.name) && info.decl.initializer) {
+        const next = new Set(seen); next.add(s)
+        return collectTemplateSpanParams(info.decl.initializer, info.decl, next)
+      }
+      return false
+    }
+    if (ts.isConditionalExpression(n)) {
+      const a = collectTemplateSpanParams(n.whenTrue, hostNode, seen)
+      const b = collectTemplateSpanParams(n.whenFalse, hostNode, seen)
+      return a || b
+    }
+    if (ts.isBinaryExpression(n) && n.operatorToken.kind === SK.PlusToken) {
+      const a = collectTemplateSpanParams(n.left, hostNode, seen)
+      const b = collectTemplateSpanParams(n.right, hostNode, seen)
+      return a || b
+    }
+    if (!ts.isTemplateExpression(n)) return false
+    let ch = false, seenQuery = /[?#]/.test(n.head.text)
     for (let i = 0; i < n.templateSpans.length; i++) {
-      if (i === 0 && n.head.text === '') continue
-      const sp = n.templateSpans[i], sr = resolveStrings(sp.expression)
-      if (!sr.unverifiable && sr.values.length > 0) continue
-      if (!isSafePathParamSpan(sp.expression, sr)) continue
+      const sp = n.templateSpans[i]
+      if (i === 0 && n.head.text === '') { if (/[?#]/.test(sp.literal.text)) seenQuery = true; continue }
+      const sr = resolveStrings(sp.expression)
+      if (seenQuery || (!sr.unverifiable && sr.values.length > 0) || !isSafePathParamSpan(sp.expression, sr)) {
+        if (/[?#]/.test(sp.literal.text)) seenQuery = true
+        continue
+      }
       let target = unwrap(sp.expression)
       if (ts.isCallExpression(target)) {
         const c = unwrap(target.expression)
         target = ts.isPropertyAccessExpression(c) ? unwrap(c.expression) : unwrap(target.arguments[0])
       }
-      const rId = rootIdent(target)
-      if (!rId) continue
-      const m = matchEnclosingParam(rId, hostNode)
-      if (m && addPathSpanParam(m.fnSym ?? m.fn, m.kind === 'param' ? { kind: 'param', index: m.index } : { kind: 'prop', propName: m.propName })) ch = true
+      if (target) {
+        const directSt = resolveStateRoot(target)
+        if (directSt && !pathSpanStates.has(directSt)) { pathSpanStates.add(directSt); ch = true }
+        if (ts.isPropertyAccessExpression(target)) {
+          const propSt = resolveStateRoot(target.expression)
+          if (propSt) {
+            let ps = pathSpanStateProps.get(propSt)
+            if (!ps) { ps = new Set(); pathSpanStateProps.set(propSt, ps) }
+            if (!ps.has(target.name.text)) { ps.add(target.name.text); ch = true }
+          }
+        }
+        let m = matchEnclosingParam(target, hostNode)
+        if (!m) {
+          const rId = rootIdent(target)
+          if (rId) m = matchEnclosingParam(rId, hostNode)
+        }
+        if (m && addPathSpanParam(m.fnSym ?? m.fn, m.kind === 'param' ? { kind: 'param', index: m.index } : { kind: 'prop', propName: m.propName })) ch = true
+      }
+      if (/[?#]/.test(sp.literal.text)) seenQuery = true
     }
     return ch
   }
@@ -1840,13 +1966,19 @@ function analyzeScreen(text, isTsx) {
           for (const bs of declBindingSyms(n.name)) if (!docRefs.has(bs)) { docRefs.add(bs); changed = true }
         }
       }
-      if (ts.isReturnStatement(n) && n.expression && exprHasBracketOrLoaded(n.expression)) {
-        const enc = enclosingFnsOf(n)[0], es = enc ? symOfFn(enc) : null
-        if (es && !returnsBracketLoaded.has(es)) { returnsBracketLoaded.add(es); changed = true }
+      if (ts.isReturnStatement(n) && n.expression) {
+        const ur = unwrap(n.expression)
+        if (exprHasBracketOrLoaded(n.expression) || (ur && ts.isArrowFunction(ur) && returnsBracketLoaded.has(symOfFn(ur) ?? ur))) {
+          const enc = enclosingFnsOf(n)[0], ek = enc ? (symOfFn(enc) ?? enc) : null
+          if (ek && !returnsBracketLoaded.has(ek)) { returnsBracketLoaded.add(ek); changed = true }
+        }
       }
-      if (ts.isArrowFunction(n) && !ts.isBlock(n.body) && exprHasBracketOrLoaded(n.body)) {
-        const es = symOfFn(n)
-        if (es && !returnsBracketLoaded.has(es)) { returnsBracketLoaded.add(es); changed = true }
+      if (ts.isArrowFunction(n) && !ts.isBlock(n.body)) {
+        const ub = unwrap(n.body)
+        if (exprHasBracketOrLoaded(n.body) || (ub && ts.isArrowFunction(ub) && returnsBracketLoaded.has(symOfFn(ub) ?? ub))) {
+          const ek = symOfFn(n) ?? n
+          if (!returnsBracketLoaded.has(ek)) { returnsBracketLoaded.add(ek); changed = true }
+        }
       }
       if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
         const s = symbolAt(n.name), init = unwrap(n.initializer)
@@ -1899,11 +2031,20 @@ function analyzeScreen(text, isTsx) {
               const u = unwrap(n.arguments[0])
               const objLit = u && ts.isObjectLiteralExpression(u) ? u
                 : (u && ts.isIdentifier(u) && isCleanObj(symbolAt(u)) ? symInfo.get(symbolAt(u)).objLit : null)
-              if (objLit) { const r = readObjProp(objLit, sp.propName); if (!r.tainted) argExpr = r.expr }
+              if (objLit) {
+                const r = readObjProp(objLit, sp.propName); if (!r.tainted) argExpr = r.expr
+              } else {
+                const pm = matchEnclosingParam(n.arguments[0], n)
+                if (pm && pm.kind === 'param' && pm.index === 0
+                    && addPathSpanParam(pm.fnSym ?? pm.fn, { kind: 'prop', propName: sp.propName })) changed = true
+                continue
+              }
             }
-            const rId = argExpr ? rootIdent(argExpr) : null
-            const m = rId ? matchEnclosingParam(rId, n) : null
-            if (m && addPathSpanParam(m.fnSym ?? m.fn, m.kind === 'param' ? { kind: 'param', index: m.index } : { kind: 'prop', propName: m.propName })) changed = true
+            if (argExpr) {
+              let m = matchEnclosingParam(argExpr, n)
+              if (!m) { const rId = rootIdent(argExpr); if (rId) m = matchEnclosingParam(rId, n) }
+              if (m && addPathSpanParam(m.fnSym ?? m.fn, m.kind === 'param' ? { kind: 'param', index: m.index } : { kind: 'prop', propName: m.propName })) changed = true
+            }
           }
         }
         if (isGlobalFetch(c) || (cs && fetchAliases.has(cs))) {
@@ -1942,9 +2083,11 @@ function analyzeScreen(text, isTsx) {
           for (const sp of pathSpanParams.get(cs) ?? []) {
             if (sp.kind !== 'prop') continue
             const { expr, tainted } = readJsxProp(n.attributes, sp.propName)
-            const rId = !tainted && expr ? rootIdent(expr) : null
-            const m = rId ? matchEnclosingParam(rId, n) : null
-            if (m && addPathSpanParam(m.fnSym ?? m.fn, m.kind === 'param' ? { kind: 'param', index: m.index } : { kind: 'prop', propName: m.propName })) changed = true
+            if (!tainted && expr) {
+              let m = matchEnclosingParam(expr, n)
+              if (!m) { const rId = rootIdent(expr); if (rId) m = matchEnclosingParam(rId, n) }
+              if (m && addPathSpanParam(m.fnSym ?? m.fn, m.kind === 'param' ? { kind: 'param', index: m.index } : { kind: 'prop', propName: m.propName })) changed = true
+            }
           }
           const hasSpread = n.attributes.properties.some(a => ts.isJsxSpreadAttribute(a))
           if (hasSpread && targetFn && compHelperProps.has(targetFn)) {
@@ -1986,7 +2129,7 @@ function analyzeScreen(text, isTsx) {
     if (isInsideParamDefault(node)) { addViolation('fetch-in-param-default'); return }
     if (res.unverifiable) { addViolation(res.unverifiable); return }
     for (const raw of res.values) {
-      if (/^\s*(javascript|data):/i.test(raw)) { addViolation('javascript-url'); return }
+      if (/^[\s\x00-\x1f]*(javascript|data|vbscript):/i.test(raw)) { addViolation('javascript-url'); return }
       const clean = raw.split(/[?#]/)[0]
       if (slashOnly) { if (raw.startsWith('/')) for (const m of methods) calls.push([m, clean]); continue }
       for (const m of methods) calls.push([m, clean])
@@ -2000,6 +2143,51 @@ function analyzeScreen(text, isTsx) {
       return
     }
     if (!isSafePathParamSpan(arg, r)) addViolation('dynamic-path-param-arg')
+  }
+  function checkStateSetterArg(arg, propNames) {
+    const u = unwrap(arg)
+    if (!u) return
+    if (ts.isArrowFunction(u)) {
+      if (!ts.isBlock(u.body)) { checkStateSetterArg(u.body, propNames); return }
+      let sawRet = false
+      ;(function scanR(b) {
+        if (!b || isTypeOnly(b) || ts.isFunctionLike(b)) return
+        if (ts.isReturnStatement(b)) { sawRet = true; if (b.expression) checkStateSetterArg(b.expression, propNames); return }
+        ts.forEachChild(b, scanR)
+      })(u.body)
+      if (!sawRet) addViolation('dynamic-path-param-arg')
+      return
+    }
+    if (propNames) {
+      if (u.kind === SK.NullKeyword || (ts.isIdentifier(u) && u.text === 'undefined' && isAmbient(u))) return
+      const objLit = ts.isObjectLiteralExpression(u) ? u
+        : (ts.isIdentifier(u) && isCleanObj(symbolAt(u)) ? symInfo.get(symbolAt(u)).objLit : null)
+      if (!objLit) { addViolation('dynamic-path-param-arg'); return }
+      for (const pn of propNames) {
+        const { expr, tainted } = readObjProp(objLit, pn)
+        if (tainted) addViolation('tainted-helper-props')
+        else if (expr) checkPathSpanArg(expr)
+      }
+      return
+    }
+    checkPathSpanArg(u)
+  }
+  const isTrackedStateSetter = s => {
+    const st = s ? setterStateOf.get(s) : null
+    return !!(st && (pathSpanStates.has(st) || pathSpanStateProps.has(st)))
+  }
+  const isAllowedStateSetterUse = node => {
+    const c = unwrapUp(node), p = c.parent
+    if (!p) return false
+    if (ts.isCallExpression(p) && p.expression === c) return true
+    if (ts.isArrayLiteralExpression(p) && p.parent && ts.isCallExpression(p.parent) && p.parent.arguments[1] === p) {
+      if (isReactHook(p.parent.expression, REACT_DEPS_HOOKS)) return true
+    }
+    if (ts.isCallExpression(p) && p.arguments.includes(c)) {
+      const pc = unwrap(p.expression)
+      if (pc && ts.isIdentifier(pc) && !isAmbient(pc) && isSessionImport(symbolAt(pc), 'useAct')) return true
+    }
+    return false
   }
   function isAllowedCallableUse(node, isRawFetch, isHelperProp = false, canPassJsxProp = false, hasUrlParams = false) {
     const c = unwrapUp(node), p = c.parent
@@ -2147,15 +2335,29 @@ function analyzeScreen(text, isTsx) {
       if (keyVals.some(v => FORBIDDEN_PROPS.has(v))) addViolation('forbidden-bracket-key')
     }
     if (ts.isNewExpression(n)) {
-      if (isBracketCallableExpr(n.expression)) addViolation('dynamic-bracket-call')
+      if (isBracketCallableExpr(n.expression)
+          || n.arguments?.some(a => isBracketCallableExpr(ts.isSpreadElement(a) ? a.expression : a))) {
+        addViolation('dynamic-bracket-call')
+      }
+    }
+    if (ts.isJsxExpression(n) && n.expression && isBracketCallableExpr(n.expression)) {
+      addViolation('dynamic-bracket-call')
     }
     if (ts.isCallExpression(n)) {
       const c = unwrap(n.expression), cs = ts.isIdentifier(c) ? symbolAt(c) : null
       if (isBracketCallableExpr(c)) { addViolation('dynamic-bracket-call'); return }
-      // Forbid passing bracket-loaded callables to HOF callback methods (.then(F), .map(F), etc.)
-      if (ts.isPropertyAccessExpression(c) && HOF_CALLBACK_METHODS.has(c.name.text)
-          && n.arguments.some(a => isBracketCallableExpr(a))) {
+      // Forbid passing bracket-loaded callables as arguments to ANY call (HOFs, .replace, queueMicrotask, addEventListener, etc.).
+      if (n.arguments.some(a => isBracketCallableExpr(ts.isSpreadElement(a) ? a.expression : a))) {
         addViolation('dynamic-bracket-call'); return
+      }
+      // Validate state setters for useState/useDraft variables used in template path spans.
+      if (cs && isTrackedStateSetter(cs)) {
+        if (n.arguments.some(ts.isSpreadElement)) { addViolation('spread-call-args'); return }
+        const st = setterStateOf.get(cs)
+        if (n.arguments.length >= 1) {
+          if (pathSpanStates.has(st)) checkStateSetterArg(n.arguments[0], null)
+          if (pathSpanStateProps.has(st)) checkStateSetterArg(n.arguments[0], pathSpanStateProps.get(st))
+        }
       }
       // Check pathSpanParams on local helper / IIFE calls
       const psp = (cs ? pathSpanParams.get(cs) : null) ?? (ts.isArrowFunction(c) ? pathSpanParams.get(c) : null)
@@ -2171,6 +2373,12 @@ function analyzeScreen(text, isTsx) {
               const { expr, tainted } = readObjProp(objLit, sp.propName)
               if (tainted) addViolation('tainted-helper-props')
               else if (expr) checkPathSpanArg(expr)
+            } else {
+              const pm = matchEnclosingParam(n.arguments[0], n)
+              const propForwarded = !!(pm && pm.kind === 'param' && pm.index === 0
+                && !isExported(pm.fn) && !(pm.fnSym && exportedSyms.has(pm.fnSym))
+                && pathSpanParams.get(pm.fnSym ?? pm.fn)?.some(x => x.kind === 'prop' && x.propName === sp.propName))
+              if (!propForwarded) addViolation('dynamic-helper-props')
             }
           }
         }
@@ -2242,9 +2450,11 @@ function analyzeScreen(text, isTsx) {
               || (hi && (hi.urlParams.length > 0 || hi.propFetches.length > 0))))) {
         addViolation('escaped-callable')
       }
+      if (sv && isTrackedStateSetter(sv)) addViolation('escaped-state-setter')
     } else if (isValueRef(n)) {
       const s = symbolAt(n)
       if (isAmbient(n)) checkAmbientIdent(n)
+      if (s && isTrackedStateSetter(s) && (reassigned.has(s) || !isAllowedStateSetterUse(n))) addViolation('escaped-state-setter')
       if (isConsoleReadCallee(n)) {
         const up = unwrapUp(n)
         if (!(up.parent && ts.isCallExpression(up.parent) && up.parent.expression === up)) addViolation('escaped-callable')
