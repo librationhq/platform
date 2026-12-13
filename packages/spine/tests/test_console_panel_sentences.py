@@ -1545,6 +1545,21 @@ SHELL_DOCKET: set[str] = {
     "LIBRATION",
     "— non-production · every person and place is fictional · nothing "
     "here can reach a phone",
+    # issue #1180 (founder ruling 2026-12-01, "Refuse the lift, never the
+    # stop"): stale-lift refusals and post-stop confirm/replace review chrome,
+    # docketed honestly pending a founder wording sitting.
+    "{posture.situation_notice || 'The situation changed since your reason was "
+    "typed; sending is stopped. Confirm your reason or replace it.'}",
+    "{reviewing ? 'Confirming…' : 'Confirm reason'}",
+    "Replace reason",
+    "Replacement reason, in your words",
+    "{reviewing ? 'Replacing…' : 'Replace reason'}",
+    "Cancel",
+    "Sends are already open; nothing to lift.",
+    "This campus freeze is already lifted; nothing to lift.",
+    "Another freeze now stands; sending stays stopped. "
+    "${fresh.thrown_by}: ${fresh.reason}",
+    "Another freeze now stands; sending stays stopped.",
     # MACHINERY — expression opens the region splitter cannot strike.
     "{state === 'refused' && (",
     "{state === 'failed' && (",
@@ -1793,11 +1808,11 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         # point of a count control, and the A44 sheet's §5.2 says so in as
         # many words. It read 29 on the A43 bound (`Quarantine.tsx` whole +
         # `CaseRoom.tsx`'s `RefusePanel`) and 79 on the three-surface one —
-        # Quarantine 20 · CaseRoom 41 · Escalations 18. It reads **110** now
-        # that `ConsoleShell.tsx`'s 31 are scanned rather than exempt.
+        # Quarantine 20 · CaseRoom 41 · Escalations 18 · ConsoleShell 41
+        # (including #1180's 10 freeze-switch stale-lift & review strings).
         self.assertEqual(
-            110, found, f"the JSX-text scan found {found} human-readable "
-            "strings across the ruled surfaces — it reads 110, so the regex "
+            120, found, f"the JSX-text scan found {found} human-readable "
+            "strings across the ruled surfaces — it reads 120, so the regex "
             "has gone deaf or a panel has lost its words")
         # AND THE DOCKET IS A LIST OF THINGS THAT ARE REALLY THERE. An
         # entry that stops matching is a sentence that moved — the exemption

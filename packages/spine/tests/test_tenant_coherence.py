@@ -462,9 +462,15 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 536,
+            len(triggers), 540,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(520 → 536 on 2026-12-01, measured on the merge of main "
+            "(536 → 540 on 2026-12-06, measured for issue #1180's "
+            "0153_freeze_switch_stale_situation: one FK, "
+            "send_freeze_reason_reviews→tenants, ×4 = +4, each RI ENABLE "
+            "ALWAYS like all; episode_id is validated by ENABLE ALWAYS "
+            "BEFORE INSERT trigger so send_freeze_episodes carries no "
+            "inbound FK blocking 0083's no-truncate trigger. Before: "
+            "520 → 536 on 2026-12-01, measured on the merge of main "
             "2045cc62 for issues #1041/#560's "
             "a_follow_up_names_the_seat_that_holds_it: four FKs ×4 = +16 — "
             "last_inch_holders→tenants and its three composite edges (the "

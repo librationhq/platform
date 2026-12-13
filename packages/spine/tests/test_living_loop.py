@@ -983,7 +983,8 @@ class LivingLoop(unittest.TestCase):
         # ── ⑦ THE LIFT, and the very next beat carries what the freeze held.
         lifted = self.client.post(
             "/api/console/send-posture/freeze/lift",
-            json={"reason": "the main is capped and the crews are clear"})
+            json={"reason": "the main is capped and the crews are clear",
+                  "freeze_episode": thrown.json()["campus_episode"]})
         self.assertEqual(lifted.status_code, 200, lifted.text)
         thawed, mail = FakeWire(), FakeMail()
         b5 = self._beat(wire=thawed, mail=mail, now=later)

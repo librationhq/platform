@@ -183,13 +183,14 @@ class UnknownFirstLegAtTheEnd(unittest.TestCase):
         return drafted["notice_id"], phones
 
     @classmethod
-    def _post(cls, path, reason):
+    def _post(cls, path, reason, **extra):
         cls.client.cookies.clear()
         r = cls.client.post("/api/console/session/login",
                             json={"handle": SEAT, "password": PW})
         assert r.status_code == 200, r.text
-        r = cls.client.post(path, json={"reason": reason})
+        r = cls.client.post(path, json={"reason": reason, **extra})
         assert r.status_code == 200, (path, r.status_code, r.text)
+        return r.json()
 
     @classmethod
     def _beat(cls, phones=None, **kw):
@@ -251,12 +252,14 @@ class UnknownFirstLegAtTheEnd(unittest.TestCase):
         cls._post(f"/api/console/notices/{notice}/approve",
                   "the outage affects this hall")
         cls._beat(Phones(ambiguous={phone[p["ivy"]], phone[p["hal"]]}))
-        cls._post("/api/console/send-posture/freeze", "drill: hold every send")
+        frozen = cls._post("/api/console/send-posture/freeze",
+                           "drill: hold every send")
         cls.s2_held = cls._beat(send_clock=cls._db_now()
                                 + timedelta(minutes=16))
         cls._post(f"/api/console/notices/{notice}/resolve",
                   "the power is back on")
-        cls._post("/api/console/send-posture/freeze/lift", "drill over")
+        cls._post("/api/console/send-posture/freeze/lift", "drill over",
+                  freeze_episode=frozen["campus_episode"])
         cls._beat()
         cls.s2_last = cls._beat()
 
