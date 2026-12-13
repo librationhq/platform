@@ -48,6 +48,12 @@ _TIMEOUT = 30
 #: an OpenSSL subprocess.
 _MIN_DER_TOKEN_BYTES = 64
 
+#: Upper bound in bytes on a single DER-encoded RFC-3161 TimeStampResp
+#: accepted for storage in INSERT-only `spine.checkpoints`. Real OpenSSL TSRs
+#: with embedded certificate chains are ~2-8 KiB; 128 KiB leaves ample headroom
+#: while rejecting multi-MiB padding payloads (#2476).
+_MAX_DER_TOKEN_BYTES = 131072
+
 #: PEM block labels permitted inside a pinned X.509 CA bundle. Any other PEM
 #: label (e.g. PRIVATE KEY, PUBLIC KEY, CERTIFICATE REQUEST) is refused.
 _CERT_PEM_LABELS = (
@@ -55,6 +61,44 @@ _CERT_PEM_LABELS = (
     b"X509 CERTIFICATE",
     b"TRUSTED CERTIFICATE",
 )
+
+
+def _der_sequence_refusal(token_der: bytes) -> str | None:
+    """Strictly verify that `token_der` is a single minimal-length definite
+    ASN.1 DER `SEQUENCE` (`0x30`) within `[_MIN_DER_TOKEN_BYTES,
+    _MAX_DER_TOKEN_BYTES]` with zero trailing or missing bytes (#2476)."""
+    n = len(token_der)
+    if n < _MIN_DER_TOKEN_BYTES:
+        return "DER SEQUENCE too short"
+    if n > _MAX_DER_TOKEN_BYTES:
+        return f"DER SEQUENCE exceeds {_MAX_DER_TOKEN_BYTES} bytes"
+    if token_der[0] != 0x30:
+        return "not a DER SEQUENCE"
+    first_len = token_der[1]
+    if first_len == 0x80:
+        return "indefinite-length BER encoding forbidden in DER"
+    if first_len == 0xFF:
+        return "invalid ASN.1 length octet 0xff"
+    if first_len < 0x80:
+        header_len = 2
+        content_len = first_len
+    else:
+        num_len_bytes = first_len & 0x7F
+        header_len = 2 + num_len_bytes
+        if header_len > n:
+            return "truncated DER length header"
+        len_bytes = token_der[2:header_len]
+        if len_bytes[0] == 0x00:
+            return "non-minimal DER length encoding"
+        content_len = int.from_bytes(len_bytes, "big")
+        if content_len < 0x80:
+            return "non-minimal DER length encoding"
+    total = header_len + content_len
+    if total < n:
+        return "trailing bytes after DER SEQUENCE"
+    if total > n:
+        return "truncated DER SEQUENCE"
+    return None
 
 
 def _validate_ca_pem(ca_pem: object) -> bytes:
@@ -230,11 +274,18 @@ def token_refusal(token_der: bytes, digest: bytes,
 
 
 def verify_reply(query_der: bytes, reply_der: bytes, ca_path: str) -> bool:
-    """True iff `reply_der` answers THIS query and chains to the CA at
-    `ca_path`. `-queryfile` checks the imprint AND the nonce (`verify_token`'s
-    `-digest` checks no nonce), so a reply to another asking of the same
-    digest returns False. The worker runs it on every token BEFORE one can
-    be stored (door 4460 A1)."""
+    """True iff `reply_der` is a single bounded DER `SEQUENCE` answering THIS
+    query and chaining to the valid PEM CA at `ca_path`. `-queryfile` checks
+    the imprint AND the nonce (`verify_token`'s `-digest` checks no nonce),
+    so a reply to another asking of the same digest returns False. The worker
+    runs it on every token BEFORE one can be stored (door 4460 A1)."""
+    if (not isinstance(reply_der, (bytes, bytearray))
+            or _der_sequence_refusal(bytes(reply_der)) is not None):
+        return False
+    try:
+        _validate_ca_file(ca_path)
+    except ValueError:
+        return False
     with tempfile.TemporaryDirectory() as d:
         qpath = os.path.join(d, "req.tsq")
         rpath = os.path.join(d, "resp.tsr")
@@ -248,13 +299,18 @@ def verify_reply(query_der: bytes, reply_der: bytes, ca_path: str) -> bool:
     return r.returncode == 0 and b"Verification: OK" in (r.stdout + r.stderr)
 
 
-def local_tsa_signer(tsa_dir: str):
+def local_tsa_signer(tsa_dir: str, *, load_pin: bool = True):
     """A signer backed by a LOCAL test-TSA — `openssl ts -reply` with the
     CA/cert/key/config in `tsa_dir`. Returns `sign(query_der) ->
     token_der`. For tests and a local-TSA deployment; **PRODUCTION**
     passes a signer that POSTs the query to a trusted third-party TSA
     (RFC-3161 over HTTP) instead, so this repo never hard-codes which
-    authority is trusted."""
+    authority is trusted.
+
+    When `load_pin` is True (default), reads and strictly validates `ca.crt`
+    into `sign.pin` when present. `worker.assemble_signer` passes
+    `load_pin=False` because it reads the single configured pin (`SPINE_TSA_CA`
+    or `ca.crt`) once at boot and validates it via `verify_reply`."""
     # Absolute FIRST: `sign` runs openssl with `cwd=tsa_dir` and names
     # `tsa.cnf` through `tsa_dir`, so a relative spelling is resolved a
     # second time from inside itself and every sign fails (measured, N1).
@@ -277,13 +333,14 @@ def local_tsa_signer(tsa_dir: str):
                 return f.read()
 
     # Read and validate `ca.crt` once at construction (same `.pin` contract as
-    # `worker.assemble_signer`) so every local-TSA caller carries a valid
-    # pinned CA without re-reading disk per call (#2474).
-    ca_path = os.path.join(tsa_dir, "ca.crt")
-    if os.path.isfile(ca_path):
-        with open(ca_path, "rb") as f:
-            ca_bytes = f.read()
-        sign.pin = _validate_ca_pem(ca_bytes)
+    # `worker.assemble_signer`) so every direct local-TSA caller carries a
+    # valid pinned CA without re-reading disk per call (#2474).
+    if load_pin:
+        ca_path = os.path.join(tsa_dir, "ca.crt")
+        if os.path.isfile(ca_path):
+            with open(ca_path, "rb") as f:
+                ca_bytes = f.read()
+            sign.pin = _validate_ca_pem(ca_bytes)
     return sign
 
 
@@ -746,7 +803,14 @@ def checkpoint_tenant(
             raise ValueError(
                 "TSA signer returned non-bytes token; refusing to insert checkpoint"
             )
-        token_b64 = base64.b64encode(bytes(token_der)).decode("ascii")
+        token_bytes = bytes(token_der)
+        der_refusal = _der_sequence_refusal(token_bytes)
+        if der_refusal is not None:
+            raise ValueError(
+                f"TSA signer returned invalid checkpoint token ({der_refusal}); "
+                "refusing to insert checkpoint"
+            )
+        token_b64 = base64.b64encode(token_bytes).decode("ascii")
         decoded_der, refusal = _decode_token(token_b64)
         if refusal is not None:
             raise ValueError(

@@ -29,6 +29,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+from packages.spine import worker  # noqa: E402
 from packages.spine.store.anchor import (  # noqa: E402
     _has_verified_head_checkpoint,
     _pinned_ca_file,
@@ -39,6 +40,7 @@ from packages.spine.store.anchor import (  # noqa: E402
     make_query,
     tenant_root,
     token_refusal,
+    verify_reply,
     verify_token,
 )
 from packages.spine.store.fold import _canonical  # noqa: E402
@@ -484,6 +486,89 @@ class Anchor2474CaValidationTests(unittest.TestCase):
                         conn, tenant_id=T_ZERO, sign=self.sign, trusted_ca_pem=ca_arg
                     )
 
+    def test_verify_reply_and_worker_assemble_signer_reject_mixed_pem_spine_tsa_ca(self):
+        """F1 leg 1: `verify_reply()` and `worker.assemble_signer()` must reject
+        mixed-PEM `SPINE_TSA_CA` (`valid_ca + private_key` or `valid_ca +
+        corrupt_cert`) at boot rather than booting green and failing every
+        `checkpoint_tenant()` beat."""
+        digest = hashlib.sha256(b"fictional-f1-mixed-pem").digest()
+        query = make_query(digest)
+        reply = self.sign(query)
+        corrupt_cert = b"-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"
+        cases = [
+            ("valid_plus_private_key", self.ca_pem + b"\n" + self.key_pem),
+            ("valid_plus_corrupt_cert", self.ca_pem + b"\n" + corrupt_cert),
+            ("valid_plus_truncated_cert", self.ca_pem + b"\n" + self.other_ca_pem[:120]),
+        ]
+        with tempfile.TemporaryDirectory(prefix="libration-2474-f1-mixed-") as root:
+            for label, mixed_pem in cases:
+                with self.subTest(case=label):
+                    pin_path = os.path.join(root, f"{label}.crt")
+                    pathlib.Path(pin_path).write_bytes(mixed_pem)
+                    self.assertFalse(verify_reply(query, reply, pin_path), label)
+                    with self.assertRaises(SystemExit) as refused:
+                        worker.assemble_signer({
+                            "SPINE_LOCAL_TSA_DIR": self.pinned_dir,
+                            "SPINE_TSA_CA": pin_path,
+                        })
+                    self.assertIn(
+                        "the pinned authority refused the token",
+                        str(refused.exception),
+                        label,
+                    )
+
+    def test_worker_assemble_signer_corrupt_local_ca_crt_raises_system_exit(self):
+        """F1 leg 2: when `SPINE_TSA_CA` is unset and `tsa_dir/ca.crt` is
+        empty or corrupt, `worker.assemble_signer()` must exit via `SystemExit`
+        ('refuses to run on a broken authority'), never uncaught `ValueError`."""
+        cases = [
+            ("empty", b""),
+            ("newline", b"\n"),
+            ("private_key", self.key_pem),
+            ("non_pem", b"not a pem certificate\n"),
+        ]
+        with tempfile.TemporaryDirectory(prefix="libration-2474-f1-local-") as root:
+            for label, bad_bytes in cases:
+                with self.subTest(case=label):
+                    d = os.path.join(root, label)
+                    shutil.copytree(self.pinned_dir, d)
+                    pathlib.Path(d, "ca.crt").write_bytes(bad_bytes)
+                    with self.assertRaises(SystemExit) as refused:
+                        worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": d})
+                    self.assertIn(
+                        "refuses to run on a broken authority",
+                        str(refused.exception),
+                        label,
+                    )
+
+    def test_worker_assemble_signer_valid_spine_tsa_ca_overrides_corrupt_local_ca_crt(self):
+        """F1 leg 3: when a valid `SPINE_TSA_CA` is provided, `worker.assemble_signer()`
+        must succeed even if `tsa_dir/ca.crt` is corrupt or empty, and the
+        assembled signer must work end-to-end with `checkpoint_tenant()`."""
+        cases = [
+            ("empty_local_ca", b""),
+            ("garbage_local_ca", b"stale non-pem garbage\n"),
+            ("key_local_ca", self.key_pem),
+        ]
+        with tempfile.TemporaryDirectory(prefix="libration-2474-f1-override-") as root:
+            valid_pin = os.path.join(root, "valid-override.crt")
+            pathlib.Path(valid_pin).write_bytes(self.ca_pem)
+            for label, bad_local_ca in cases:
+                with self.subTest(case=label):
+                    d = os.path.join(root, label)
+                    shutil.copytree(self.pinned_dir, d)
+                    pathlib.Path(d, "ca.crt").write_bytes(bad_local_ca)
+                    sign, reason = worker.assemble_signer({
+                        "SPINE_LOCAL_TSA_DIR": d,
+                        "SPINE_TSA_CA": valid_pin,
+                    })
+                    self.assertIsNone(reason, label)
+                    self.assertEqual(sign.pin, self.ca_pem, label)
+                    conn = _StubConn(T_ZERO, _make_chain(T_ZERO))
+                    new_id = checkpoint_tenant(conn, tenant_id=T_ZERO, sign=sign)
+                    self.assertIsNotNone(new_id, label)
+                    self.assertIsNone(checkpoint_tenant(conn, tenant_id=T_ZERO, sign=sign))
+
 
 class Anchor2476PostSignVerificationTests(unittest.TestCase):
     """#2476: `checkpoint_tenant()` must verify the freshly signed token
@@ -714,6 +799,71 @@ class Anchor2476PostSignVerificationTests(unittest.TestCase):
             )
         )
         self.assertEqual(conn.tx_entered, 1)
+
+    def test_trailing_bytes_concatenated_tsr_oversized_and_ber_encodings_rejected(self):
+        """F2: outer ASN.1 DER `SEQUENCE` exact-length and size-cap check must
+        reject trailing bytes, concatenated TSRs, oversized payloads,
+        indefinite-length BER (`0x80`), non-minimal DER lengths, truncated DER,
+        and reserved `0xFF` length octets BEFORE `verify_reply` and BEFORE
+        opening `conn.transaction()`."""
+        def _tamper_cases(query_der: bytes) -> list[tuple[str, bytes]]:
+            valid_tsr = self.pinned_sign(query_der)
+            # Extract inner bytes of valid_tsr's outer DER SEQUENCE (0x30 0x82 hi lo ...)
+            assert valid_tsr[0] == 0x30 and valid_tsr[1] >= 0x81
+            hdr_len = 2 + (valid_tsr[1] & 0x7F)
+            inner = valid_tsr[hdr_len:]
+            return [
+                ("trailing_ascii_garbage", valid_tsr + b"TRAILING_GARBAGE"),
+                ("trailing_1024_nul_bytes", valid_tsr + b"\x00" * 1024),
+                ("concatenated_valid_tsr", valid_tsr + valid_tsr),
+                ("oversized_2mib_payload", valid_tsr + b"X" * (2 * 1024 * 1024)),
+                ("indefinite_length_ber", b"\x30\x80" + inner + b"\x00\x00"),
+                ("non_minimal_short_in_long_form", b"\x30\x81\x40" + b"\x00" * 64),
+                ("non_minimal_leading_zero_len", b"\x30\x82\x00\x80" + b"\x00" * 128),
+                ("truncated_der_sequence", valid_tsr[:-1]),
+                ("reserved_0xff_length_octet", b"\x30\xff" + b"\x00" * 64),
+            ]
+
+        probe_q = make_query(hashlib.sha256(b"f2-probe").digest())
+        for label, bad_reply in _tamper_cases(probe_q):
+            with self.subTest(via="verify_reply", case=label):
+                self.assertFalse(
+                    verify_reply(probe_q, bad_reply, self.ca_path), label
+                )
+
+        # Now drive through `checkpoint_tenant()` with a live signer that wraps
+        # the real `query_der` reply in each malformed outer shape!
+        transforms = [
+            ("trailing_ascii_garbage", lambda t: t + b"TRAILING_GARBAGE"),
+            ("trailing_1024_nul_bytes", lambda t: t + b"\x00" * 1024),
+            ("concatenated_valid_tsr", lambda t: t + t),
+            ("oversized_2mib_payload", lambda t: t + b"X" * (2 * 1024 * 1024)),
+            (
+                "indefinite_length_ber",
+                lambda t: b"\x30\x80" + t[2 + (t[1] & 0x7F):] + b"\x00\x00",
+            ),
+            ("non_minimal_short_in_long_form", lambda _t: b"\x30\x81\x40" + b"\x00" * 64),
+            ("non_minimal_leading_zero_len", lambda _t: b"\x30\x82\x00\x80" + b"\x00" * 128),
+            ("truncated_der_sequence", lambda t: t[:-1]),
+            ("reserved_0xff_length_octet", lambda _t: b"\x30\xff" + b"\x00" * 64),
+        ]
+        for label, transform in transforms:
+            with self.subTest(via="checkpoint_tenant", case=label):
+                conn, _root, _digest = self._fresh_conn()
+                before = len(conn.checkpoints)
+
+                def tampered_sign(query_der: bytes, fn=transform) -> bytes:
+                    return fn(self.pinned_sign(query_der))
+
+                with self.assertRaises(ValueError):
+                    checkpoint_tenant(
+                        conn,
+                        tenant_id=T_ZERO,
+                        sign=tampered_sign,
+                        trusted_ca_pem=self.ca_pem,
+                    )
+                self.assertEqual(len(conn.checkpoints), before, label)
+                self.assertEqual(conn.tx_entered, 0, label)
 
 
 if __name__ == "__main__":
