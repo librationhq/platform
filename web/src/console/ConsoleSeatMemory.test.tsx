@@ -881,3 +881,257 @@ describe('PR 2452 Round 3 — sessionGen (D1), RecordRequests (D2), pendingSessi
       'standalone ConsoleShell kept stale 401 refusal after re-signing in').toBeNull()
   }, 30000)
 })
+
+describe('PR 2452 Round 3 pass 2 — F1/F2/F3 concurrency and flag-lifecycle witnesses', () => {
+  it('RT-D3-1 (F1): concurrent Holds 401 (slow r.json) + RecordRequests 409 (sync status) '
+     + 'clears Holds 401 on whoami 200 OK without wiping RecordRequests 409', async () => {
+    const w = world(texted('engaged', 0))
+    w.recordRequests = {
+      reference_is: 'a reference for finding the request',
+      second_seat: true,
+      floods: [],
+      requests: [{
+        request_id: REQ,
+        reference: 'RR-0091',
+        state: 'waiting',
+        age_minutes: 5,
+        final_class: null,
+        passed_by: null,
+        words: 'what records do you hold?',
+      }],
+    }
+    const c = await openConsole()
+    const rrSection = () => c.querySelector('section[aria-label="Record requests"]') as HTMLElement
+    const answerSelect = () => rrSection().querySelector('select') as HTMLSelectElement
+    const answerBtn = () => c.querySelector(`#answer-${REQ}`) as HTMLButtonElement
+    await waitFor(() => expect(answerBtn()).toBeTruthy())
+
+    // Fire BOTH Holds attempt POST and RecordRequests answer POST concurrently.
+    fireEvent.change(attemptBox(c), { target: { value: 'rang desk in RT-D3-1' } })
+    fireEvent.pointerDown(attemptHold(c))
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+
+    fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
+    fireEvent.pointerDown(answerBtn())
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]),
+      { timeout: HOLD_MS * 3 })
+
+    // Hold /whoami re-check so we control exact ordering.
+    let resolveWhoami!: (r: Response) => void
+    w.onWhoami = () => new Promise<Response>((yes) => { resolveWhoami = yes })
+
+    // Holds 401 resolves with a DELAYED r.json(), so answer(r) fires before setRefused.
+    let resolveHoldsJson!: (v: unknown) => void
+    const slow401 = new Response(null, { status: 401 })
+    slow401.json = () => new Promise((yes) => { resolveHoldsJson = yes })
+    await act(async () => { w.held[0].resolve(slow401) })
+
+    // While Holds 401 is still awaiting r.json(), RecordRequests 409 settles synchronously!
+    await act(async () => { w.held[1].resolve(json({ detail: 'conflict' }, 409)) })
+    await waitFor(() => {
+      expect(rrSection().querySelector('[role="status"]')!.textContent)
+        .toContain('Refused: it already has that answer')
+    })
+
+    // Now Holds 401 r.json() finishes, then /whoami confirms 200 OK DEAN.
+    await act(async () => { resolveHoldsJson({ detail: SEAM }) })
+    await waitFor(() => {
+      expect(attemptBox(c).closest('.escact')!.querySelector('p.refused[role="status"]')?.textContent)
+        .toContain(SEAM)
+    })
+    await act(async () => { resolveWhoami(json(DEAN)) })
+
+    // Holds 401 MUST be cleared AND RecordRequests 409 MUST survive intact!
+    await waitFor(() => {
+      expect(attemptBox(c).closest('.escact')!.querySelector('p.refused[role="status"]'),
+        'Holds 401 stayed stuck after whoami 200 OK').toBeNull()
+    })
+    expect(rrSection().querySelector('[role="status"]')!.textContent,
+      'RecordRequests 409 was wiped by Holds 401 whoami confirmation')
+      .toContain('Refused: it already has that answer')
+  }, 30000)
+
+  it('RT-D3-2 (F1): Holds 401 whose r.json() resolves AFTER /whoami 200 OK is dropped '
+     + 'and never paints a stale 401 refusal on the live signed-in form', async () => {
+    const w = world(texted('engaged', 0))
+    const c = await openConsole()
+    fireEvent.change(attemptBox(c), { target: { value: 'rang desk in RT-D3-2' } })
+    fireEvent.pointerDown(attemptHold(c))
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+
+    let resolveWhoami!: (r: Response) => void
+    w.onWhoami = () => new Promise<Response>((yes) => { resolveWhoami = yes })
+
+    let resolveHoldsJson!: (v: unknown) => void
+    const slow401 = new Response(null, { status: 401 })
+    slow401.json = () => new Promise((yes) => { resolveHoldsJson = yes })
+    await act(async () => { w.held[0].resolve(slow401) })
+
+    // /whoami confirms 200 OK DEAN BEFORE Holds's r.json() finishes!
+    await act(async () => { resolveWhoami(json(DEAN)) })
+    await act(async () => { resolveHoldsJson({ detail: SEAM }) })
+    await act(async () => { await Promise.resolve() })
+
+    expect(attemptBox(c).closest('.escact')!.querySelector('p.refused[role="status"]'),
+      'slow 401 r.json() painted stale refusal after whoami 200 OK already confirmed session')
+      .toBeNull()
+  }, 30000)
+
+  it('RT-D3-5 (F1): stale Session 1 recheck(200) settling during Session 2 never wipes '
+     + 'Session 2\'s active K-pending 401 refusal', async () => {
+    const w = world(texted('engaged', 0))
+    const c = await openConsole()
+
+    // Session 1: fire Holds attempt and resolve 401 with a HELD /whoami recheck #1.
+    fireEvent.change(attemptBox(c), { target: { value: 'session 1 attempt' } })
+    fireEvent.pointerDown(attemptHold(c))
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+
+    let whoamiSeq = 0
+    let resolveSession1Recheck!: (r: Response) => void
+    let resolveSession2Recheck!: (r: Response) => void
+    w.onWhoami = () => {
+      whoamiSeq += 1
+      if (whoamiSeq === 1) {
+        return new Promise<Response>((yes) => { resolveSession1Recheck = yes })
+      }
+      if (whoamiSeq === 2) {
+        // Focus look ends Session 1 cleanly.
+        return Promise.resolve(json({ detail: SEAM }, 401))
+      }
+      if (whoamiSeq === 3) {
+        // Fresh Session 2 login refresh succeeds as DEAN.
+        return Promise.resolve(json(DEAN))
+      }
+      // Session 2's own K-pending recheck stays held.
+      return new Promise<Response>((yes) => { resolveSession2Recheck = yes })
+    }
+
+    await act(async () => { w.held[0].resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => expect(whoamiSeq).toBe(1))
+
+    // Session 1 ends via focus look; Dean signs back in as Session 2.
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await screen.findByRole('alert')
+    fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: DEAN.handle } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(masthead(c)).toBe(DEAN.seat))
+    await waitFor(() => expect(attemptBox(c)).toBeTruthy())
+
+    // Session 2 fires a new attempt -> gets 401 while Session 2's own recheck (#4) is held.
+    fireEvent.pointerDown(attemptHold(c))
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, ATTEMPT_URL]),
+      { timeout: HOLD_MS * 3 })
+    await act(async () => { w.held[1].resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => expect(whoamiSeq).toBe(4))
+    await waitFor(() => {
+      expect(attemptBox(c).closest('.escact')!.querySelector('p.refused[role="status"]')?.textContent)
+        .toContain(SEAM)
+    })
+
+    // Now Session 1's stale recheck (#1) finally returns 200 OK DEAN!
+    await act(async () => { resolveSession1Recheck(json(DEAN)) })
+    await act(async () => { await Promise.resolve() })
+
+    // Session 2's active K-pending 401 refusal MUST still stand!
+    expect(attemptBox(c).closest('.escact')!.querySelector('p.refused[role="status"]')?.textContent,
+      'stale Session 1 recheck(200) wiped Session 2\'s active 401 refusal').toContain(SEAM)
+
+    // Clean up held Session 2 recheck.
+    await act(async () => { resolveSession2Recheck(json({ detail: SEAM }, 401)) })
+  }, 30000)
+
+  it('RT-D3-3 (F2): 401 settling AFTER Mount 2 already entered seat.at === error '
+     + 'immediately routes Mount 2 to sign-in instead of stranding on seat error', async () => {
+    const w = world(texted('engaged', 0))
+    const c = await openConsole()
+    fireEvent.change(attemptBox(c), { target: { value: 'rang desk in RT-D3-3' } })
+    fireEvent.pointerDown(attemptHold(c))
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+
+    // Leave to /emergency-help, then return while /whoami fails 500 BEFORE POST settles.
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(c.querySelector('main[data-emergency-help]')).toBeTruthy())
+
+    w.onWhoami = () => Promise.resolve(new Response('seam down', { status: 500 }))
+    await act(async () => { router.history.back() })
+    await waitFor(() => expect(masthead(c)).toBe('the seat could not be read'))
+
+    // NOW Mount 1's in-flight POST settles 401 while Mount 2 is already in seat.at === 'error'.
+    await act(async () => { w.held[0].resolve(json({ detail: SEAM }, 401)) })
+
+    await screen.findByRole('alert')
+    expect(masthead(c),
+      'Mount 2 stayed stranded on seat error after in-flight POST returned 401')
+      .toBe('no operator signed in')
+    expect(screen.getByLabelText('Operator handle')).toBeTruthy()
+  }, 30000)
+
+  it('RT-D1-2a (F3): stale Session 1 Quarantine overflowed POST settling during Session 2 '
+     + 'does not paint a phantom .qqueued banner in Session 2', async () => {
+    const w = world(texted('engaged', 0))
+    w.quarantined = [quarantinedRow(QID)]
+    const c = await openConsole()
+    const putBox = () => c.querySelector(`#put-${QID}`) as HTMLInputElement | null
+    const putHold = () => c.querySelector(`#readmit-${QID}`) as HTMLButtonElement | null
+    await waitFor(() => expect(putBox()).toBeTruthy())
+
+    fireEvent.change(putBox()!, { target: { value: 'session 1 readmit' } })
+    fireEvent.pointerDown(putHold()!)
+    await waitFor(() => expect(w.posts).toEqual([READMIT_URL]), { timeout: HOLD_MS * 3 })
+
+    // Session 1 ends; Dean signs back in as Session 2 (quarantine already empty).
+    w.ended = true
+    w.quarantined = []
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await screen.findByRole('alert')
+    fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: DEAN.handle } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(masthead(c)).toBe(DEAN.seat))
+    await waitFor(() => expect(c.querySelector('section.quarantine .esccalm')).toBeTruthy())
+
+    // Stale Session 1 POST settles 200 OK disposition=overflowed.
+    await act(async () => {
+      w.held[0].resolve(json({ disposition: 'overflowed', overflow_id: 'o-stale' }))
+    })
+    await act(async () => { await Promise.resolve() })
+
+    expect(c.querySelector('section.quarantine .qqueued'),
+      'stale Session 1 overflowed POST painted phantom .qqueued banner in Session 2').toBeNull()
+  }, 30000)
+
+  it('RT-D1-2b (F3): Quarantine .qqueued flag set in Session 1 is cleared when Dean '
+     + 're-signs in to Session 2', async () => {
+    const w = world(texted('engaged', 0))
+    w.quarantined = [quarantinedRow(QID)]
+    const c = await openConsole()
+    const putBox = () => c.querySelector(`#put-${QID}`) as HTMLInputElement | null
+    const putHold = () => c.querySelector(`#readmit-${QID}`) as HTMLButtonElement | null
+    await waitFor(() => expect(putBox()).toBeTruthy())
+
+    fireEvent.change(putBox()!, { target: { value: 'session 1 readmit overflow' } })
+    fireEvent.pointerDown(putHold()!)
+    await waitFor(() => expect(w.posts).toEqual([READMIT_URL]), { timeout: HOLD_MS * 3 })
+
+    w.quarantined = []
+    await act(async () => {
+      w.held[0].resolve(json({ disposition: 'overflowed', overflow_id: 'o-1' }))
+    })
+    await waitFor(() => expect(c.querySelector('section.quarantine .qqueued')).toBeTruthy())
+
+    // Session 1 ends; Dean signs back in as Session 2 -> stale .qqueued flag must be cleared.
+    w.ended = true
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await screen.findByRole('alert')
+    fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: DEAN.handle } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(masthead(c)).toBe(DEAN.seat))
+    await waitFor(() => expect(c.querySelector('section.quarantine .esccalm')).toBeTruthy())
+
+    expect(c.querySelector('section.quarantine .qqueued'),
+      'Session 1 .qqueued banner leaked into fresh Session 2 after sign-in').toBeNull()
+  }, 30000)
+})

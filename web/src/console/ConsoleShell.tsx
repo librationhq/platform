@@ -15,7 +15,7 @@ import { RecordRequests } from './RecordRequests'
 import { Storm } from './Storm'
 import { hasVisibleCharacter } from './reason'
 import {
-  Drafts, SessionEnds, useAct, useActed, useConsoleRead,
+  authEpochOf, Drafts, SessionEnds, useAct, useActed, useConsoleRead,
   useDraft, useInFlight, useRefusal, useSeatSession,
 } from './session'
 
@@ -122,6 +122,8 @@ function useSeat(): {
   endFromError: () => void
 } {
   const [seat, setSeat] = useState<SeatState>({ at: 'loading' })
+  const liveSeatRef = useRef<SeatState>(seat)
+  liveSeatRef.current = seat
   const refresh = useCallback(() => {
     setSeat({ at: 'loading' })
     let live = true
@@ -174,7 +176,9 @@ function useSeat(): {
         if (!r.ok) throw new Error(r.statusText)
         const w = (await r.json()) as WhoAmI
         if (sameSeat(asked.who, w)) {
-          if (refused && onConfirmed) onConfirmed()
+          if (refused && onConfirmed && liveSeatRef.current === asked) {
+            onConfirmed()
+          }
           return
         }
         setSeat((now) => (now === asked ? { at: 'in', who: w } : now))
@@ -597,6 +601,7 @@ function FreezeSwitch(
 
   async function throwSwitch() {
     setRefused(null)
+    let res: Response | null = null
     try {
       const r = answer(await fetch(
         route,
@@ -609,6 +614,7 @@ function FreezeSwitch(
           body: JSON.stringify({ reason }),
         },
       ))
+      res = r
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null
@@ -631,7 +637,7 @@ function FreezeSwitch(
         onSettled()
       }
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(res))
     }
   }
 
@@ -976,13 +982,14 @@ function askedCard(): string | null {
 export function ConsoleShell() {
   const card = askedCard()
   const { seat, refresh, recheck, endFromError } = useSeat()
-  const clearAuthRef = useRef<() => void>(() => {})
+  const clearAuthRef = useRef<(expectedGen: number) => void>(() => {})
+  const sessionGenRef = useRef(0)
   // What a refused read or act asks: the seam, about the seat on screen when
   // it was made (a read keeps the function of the render it was made under).
-  const askSeam = useCallback(
-    () => recheck(seat, true, () => clearAuthRef.current()),
-    [recheck, seat],
-  )
+  const askSeam = useCallback(() => {
+    const expectedGen = sessionGenRef.current
+    recheck(seat, true, () => clearAuthRef.current(expectedGen))
+  }, [recheck, seat])
   // WHO IS TYPING: the seat the room belongs to. The room is keyed by it, so
   // a different seat (another tab's sign-in, found by a re-check) is the
   // session change it is: every panel remounts under the new seat.
@@ -1034,9 +1041,10 @@ export function ConsoleShell() {
   // long as this shell stays mounted: leaving the console's route and coming
   // back mounts a new shell with none (`session.ts::useSeatMemory`, issue
   // 941, slice 0; slice 0b moves it to the page).
-  const { drafts, resetForSignIn, clearAuthRefusals } = useSeatSession(
+  const { drafts, sessionGen, resetForSignIn, clearAuthRefusals } = useSeatSession(
     typist, seat.at, askSeam, endFromError,
   )
+  sessionGenRef.current = sessionGen
   clearAuthRef.current = clearAuthRefusals
   const onSignedIn = useCallback(() => {
     resetForSignIn()

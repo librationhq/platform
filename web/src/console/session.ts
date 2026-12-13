@@ -97,11 +97,13 @@ type SeatMemoryBacking = {
    *  refusals from an unmounted mount's in-flight act (cleared on next submit,
    *  edit, sign-in, or seat change). */
   refusals: Map<string, string>
-  /** Refusal keys written after a 401 answer (cleared when a fresh `/whoami`
-   *  confirms the live session, or on sign-in). */
-  authRefusals: Set<string>
-  /** Count of current-gen 401 answers awaiting their follow-up `setRefusal`. */
-  pendingAuthRefusals: number
+  /** Monotonic epoch incremented each time `/whoami` confirms the active
+   *  session after a 401; paired with `authRefusals` so slow `r.json()`
+   *  resolutions from earlier 401s are dropped cleanly without touching
+   *  concurrent non-401 refusals (RT-D3-1, RT-D3-2). */
+  authConfirmedEpoch: number
+  /** Per-`${seat}|${route}` epoch recorded when a 401 refusal was tagged. */
+  authRefusals: Map<string, number>
   /** Per-`${seat}|${key}` panel flags (e.g. quarantine `overflowed` disposition)
    *  that must survive a route unmount+remount for the same seat. */
   flags: Map<string, boolean>
@@ -113,10 +115,13 @@ type SeatMemoryBacking = {
   /** Latched when a current-gen act receives 401 while the shell is unmounted
    *  or still in `loading`; flushed once Mount #2 resolves or fails `/whoami`. */
   pendingSessionCheck: { seat: string; gen: number } | null
-  /** Currently mounted shell's seat identity and live `askSeam` callback, so a
-   *  401 on an unmounted mount's in-flight act invokes the live shell's check. */
+  /** Currently mounted shell's seat identity, lifecycle state, and live
+   *  callbacks, so a 401 on an unmounted mount's in-flight act invokes the
+   *  live shell's check or promotes an already-errored shell to sign-in. */
   liveSeat: string | null
+  liveState: SeatLifecycleState | null
   onSessionEnd: SessionCheck | null
+  onPendingError: (() => void) | null
   sessionOwned: boolean
 }
 
@@ -129,17 +134,40 @@ function makeBacking(): SeatMemoryBacking {
     heard: new Set(),
     settled: new Map(),
     refusals: new Map(),
-    authRefusals: new Set(),
-    pendingAuthRefusals: 0,
+    authConfirmedEpoch: 0,
+    authRefusals: new Map(),
     flags: new Map(),
     sessionGen: 1,
     lastSeat: null,
     lastState: null,
     pendingSessionCheck: null,
     liveSeat: null,
+    liveState: null,
     onSessionEnd: null,
+    onPendingError: null,
     sessionOwned: false,
   }
+}
+
+const responseAuthEpoch = new WeakMap<Response, number>()
+const errorAuthEpoch = new WeakMap<Error, number>()
+
+/** Tags a thrown Error with the `authConfirmedEpoch` captured when `useAct`
+ *  observed a 401 on `r`, so `setRefusal` can drop or clear only 401 refusals
+ *  without touching concurrent non-401 refusals (RT-D3-1, RT-D3-2). */
+export function tagAuthError(err: unknown, r: Response): void {
+  if (!(err instanceof Error)) return
+  const epoch = responseAuthEpoch.get(r)
+  if (epoch !== undefined) errorAuthEpoch.set(err, epoch)
+}
+
+/** Returns the `authConfirmedEpoch` captured when `useAct` saw a 401 on `x`
+ *  (a `Response` or an `Error` tagged via `tagAuthError`), or `undefined` for
+ *  any non-401 refusal. */
+export function authEpochOf(x: unknown): number | undefined {
+  if (x instanceof Response) return responseAuthEpoch.get(x)
+  if (x instanceof Error) return errorAuthEpoch.get(x)
+  return undefined
 }
 
 function createDraftStore(
@@ -177,17 +205,22 @@ function createDraftStore(
       tell()
     },
     refusal: (route) => refusals.get(`${seat}|${route}`) || null,
-    setRefusal: (route, message) => {
+    setRefusal: (route, message, authAtEpoch) => {
       // Stale act from an ended session must never poison the live session's
       // DOM with an outdated refusal (ADV-2).
       if (gen !== backing.sessionGen) return
       const at = `${seat}|${route}`
       if (message) {
-        refusals.set(at, message)
-        if (backing.pendingAuthRefusals > 0) {
-          backing.pendingAuthRefusals -= 1
-          backing.authRefusals.add(at)
+        if (authAtEpoch !== undefined) {
+          // A fresh `/whoami 200 OK` already confirmed the session after this
+          // 401 arrived (slow `r.json()`): drop it immediately (RT-D3-2).
+          if (authAtEpoch < backing.authConfirmedEpoch) return
+          refusals.set(at, message)
+          backing.authRefusals.set(at, authAtEpoch)
         } else {
+          // Non-401 refusal (e.g. 409/422/network): never marked as auth so
+          // `/whoami 200 OK` never wipes it (RT-D3-1).
+          refusals.set(at, message)
           backing.authRefusals.delete(at)
         }
       } else {
@@ -198,6 +231,9 @@ function createDraftStore(
     },
     flag: (key) => flags.get(`${seat}|${key}`) === true,
     setFlag: (key, value) => {
+      // Stale act from an ended session must never paint a phantom flag (e.g.
+      // Quarantine `.qqueued`) into a later session (RT-D1-2a).
+      if (gen !== backing.sessionGen) return
       const at = `${seat}|${key}`
       if (value) flags.set(at, true)
       else flags.delete(at)
@@ -207,16 +243,20 @@ function createDraftStore(
       if (!backing.sessionOwned) return false
       // Stale act from an ended session must never trigger a seam check on a
       // newer session (ADV-1).
-      if (gen !== backing.sessionGen) return true
-      backing.pendingAuthRefusals += 1
+      if (gen !== backing.sessionGen) return null
+      const epoch = backing.authConfirmedEpoch
       if (backing.liveSeat === seat && backing.onSessionEnd) {
         backing.onSessionEnd()
+      } else if (backing.liveState === 'error' && backing.onPendingError) {
+        // Mount #2 already entered `seat.at === 'error'` before this 401
+        // settled: promote immediately to sign-in (RT-D3-3).
+        backing.onPendingError()
       } else {
         // Shell is unmounted (/emergency-help) or still in loading: latch so
         // Mount #2 flushes it once /whoami settles (ADV-4A, ADV-4B).
         backing.pendingSessionCheck = { seat, gen }
       }
-      return true
+      return epoch
     },
     subscribe: (changed) => {
       heard.add(changed)
@@ -249,16 +289,18 @@ export type DraftStore = {
   markActed: (scope: string) => void
   /** Last refusal message for `route` under this seat, or `null`. */
   refusal: (route: string) => string | null
-  /** Records or clears the refusal message for `route` under this seat. */
-  setRefusal: (route: string, message: string | null) => void
+  /** Records or clears the refusal message for `route` under this seat.
+   *  `authAtEpoch` is provided only for 401 refusals (from `authEpochOf`). */
+  setRefusal: (route: string, message: string | null, authAtEpoch?: number) => void
   /** Reads a seat-scoped panel flag (defaults to `false`). */
   flag: (key: string) => boolean
   /** Sets or clears a seat-scoped panel flag. */
   setFlag: (key: string, value: boolean) => void
   /** Invokes the live mounted shell's session-end seam check when a shell owns
-   *  this backing. Returns `true` when owned by a shell so the caller does not
-   *  invoke a possibly-unmounted fallback closure. */
-  sessionEnded: () => boolean
+   *  this backing. Returns `false` when unowned (caller invokes fallback
+   *  `SessionEnds`), `null` when stale (`gen !== sessionGen`), or the current
+   *  `authConfirmedEpoch` when active so `useAct` can tag the 401 response. */
+  sessionEnded: () => number | null | false
   subscribe: (changed: () => void) => () => void
 }
 
@@ -281,7 +323,7 @@ export function useSeatMemory(seat: string | null): DraftStore | null {
     for (const key of [...backing.refusals.keys()]) {
       if (!key.startsWith(prefix)) backing.refusals.delete(key)
     }
-    for (const key of [...backing.authRefusals]) {
+    for (const key of [...backing.authRefusals.keys()]) {
       if (!key.startsWith(prefix)) backing.authRefusals.delete(key)
     }
     for (const key of [...backing.settled.keys()]) {
@@ -310,8 +352,9 @@ export function useSeatSession(
   onPendingError: () => void,
 ): {
   drafts: DraftStore | null
+  sessionGen: number
   resetForSignIn: () => void
-  clearAuthRefusals: () => void
+  clearAuthRefusals: (expectedGen: number) => void
 } {
   const shared = useContext(SeatMemoryContext)
   const own = useRef<SeatMemoryBacking | null>(null)
@@ -324,12 +367,10 @@ export function useSeatSession(
   if (state === 'out' && backing.lastState !== 'out') {
     backing.sessionGen += 1
     backing.lastState = 'out'
-    backing.pendingAuthRefusals = 0
   } else if (state === 'in' && seat !== null) {
     if (backing.lastSeat !== null && backing.lastSeat !== seat) {
       backing.sessionGen += 1
       backing.pendingSessionCheck = null
-      backing.pendingAuthRefusals = 0
     }
     backing.lastSeat = seat
     backing.lastState = 'in'
@@ -340,6 +381,8 @@ export function useSeatSession(
 
   useEffect(() => {
     backing.sessionOwned = true
+    backing.liveState = state
+    backing.onPendingError = onPendingError
     if (state === 'in' && seat !== null) {
       backing.liveSeat = seat
       backing.onSessionEnd = onSessionEnd
@@ -366,6 +409,10 @@ export function useSeatSession(
         backing.onSessionEnd = null
         backing.liveSeat = null
       }
+      if (backing.onPendingError === onPendingError) {
+        backing.onPendingError = null
+        backing.liveState = null
+      }
     }
   }, [backing, seat, state, onSessionEnd, onPendingError])
 
@@ -378,7 +425,7 @@ export function useSeatSession(
     for (const key of [...backing.refusals.keys()]) {
       if (!key.startsWith(prefix)) backing.refusals.delete(key)
     }
-    for (const key of [...backing.authRefusals]) {
+    for (const key of [...backing.authRefusals.keys()]) {
       if (!key.startsWith(prefix)) backing.authRefusals.delete(key)
     }
     for (const key of [...backing.settled.keys()]) {
@@ -397,28 +444,33 @@ export function useSeatSession(
   const resetForSignIn = useCallback(() => {
     backing.sessionGen += 1
     backing.pendingSessionCheck = null
-    backing.pendingAuthRefusals = 0
     backing.authRefusals.clear()
-    if (backing.refusals.size > 0) {
-      backing.refusals.clear()
+    const hadRefusals = backing.refusals.size > 0
+    const hadFlags = backing.flags.size > 0
+    backing.refusals.clear()
+    backing.flags.clear()
+    if (hadRefusals || hadFlags) {
       for (const changed of [...backing.heard]) changed()
     }
   }, [backing])
 
-  const clearAuthRefusals = useCallback(() => {
-    backing.pendingAuthRefusals = 0
+  const clearAuthRefusals = useCallback((expectedGen: number) => {
+    if (expectedGen !== backing.sessionGen) return
+    backing.authConfirmedEpoch += 1
     if (backing.authRefusals.size === 0) return
     let removed = false
-    for (const key of [...backing.authRefusals]) {
-      if (backing.refusals.delete(key)) removed = true
+    for (const [key, epoch] of [...backing.authRefusals.entries()]) {
+      if (epoch < backing.authConfirmedEpoch) {
+        backing.authRefusals.delete(key)
+        if (backing.refusals.delete(key)) removed = true
+      }
     }
-    backing.authRefusals.clear()
     if (removed) {
       for (const changed of [...backing.heard]) changed()
     }
   }, [backing])
 
-  return { drafts, resetForSignIn, clearAuthRefusals }
+  return { drafts, sessionGen: gen, resetForSignIn, clearAuthRefusals }
 }
 
 /** `[acted, markActed]` for a panel scope (`holds:<cardId>`, `send-posture`,
@@ -447,7 +499,7 @@ export function useActed(scope: string): [number, () => void] {
  *  renders fall back to component state. */
 export function useRefusal(
   route: string,
-): [string | null, (message: string | null) => void] {
+): [string | null, (message: string | null, authAtEpoch?: number) => void] {
   const store = useContext(Drafts)
   const [value, setValue] = useState<string | null>(
     () => (store ? store.refusal(route) : null),
@@ -458,8 +510,8 @@ export function useRefusal(
     follow()
     return store.subscribe(follow)
   }, [store, route])
-  const set = useCallback((message: string | null) => {
-    if (store) store.setRefusal(route, message)
+  const set = useCallback((message: string | null, authAtEpoch?: number) => {
+    if (store) store.setRefusal(route, message, authAtEpoch)
     else setValue(message)
   }, [store, route])
   return [value, set]
@@ -586,7 +638,15 @@ export function useAct(
   const check = useContext(SessionEnds)
   const store = useContext(Drafts)
   return useCallback((r: Response) => {
-    if (r.status === 401 && (!store || !store.sessionEnded())) check()
+    if (r.status === 401) {
+      if (!store) {
+        check()
+      } else {
+        const epoch = store.sessionEnded()
+        if (epoch === false) check()
+        else if (typeof epoch === 'number') responseAuthEpoch.set(r, epoch)
+      }
+    }
     if (r.ok) for (const set of words) set('')
     return r
   // the setters are this act's own, fixed in number at its call site

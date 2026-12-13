@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { hasVisibleCharacter } from './reason'
 import {
-  useAct, useActed, useConsoleRead, useDraft, useInFlight, useRefusal,
+  authEpochOf, useAct, useActed, useConsoleRead, useDraft, useInFlight,
+  useRefusal,
 } from './session'
 
 // Issue 528: a person asked what the campus holds or did about her, and the
@@ -394,7 +395,10 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
       setSaid('The act could not be sent.')
       return
     }
-    if (!r.ok) { setSaid(REFUSED[r.status] || `The act was refused (${r.status}).`); return }
+    if (!r.ok) {
+      setSaid(REFUSED[r.status] || `The act was refused (${r.status}).`, authEpochOf(r))
+      return
+    }
     if (url.endsWith('/end')) {
       const reply: unknown = await r.json().catch(() => null)
       const n = reply && typeof reply === 'object' && 'answered' in reply

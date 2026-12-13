@@ -4,7 +4,8 @@ import {
 
 import { hasVisibleCharacter } from './reason'
 import {
-  useAct, useActed, useConsoleRead, useDraft, useInFlight, useRefusal,
+  authEpochOf, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
+  useInFlight, useRefusal,
 } from './session'
 
 // THE HOLDS — what keeps THIS card open, and the four acts that let a named
@@ -348,10 +349,15 @@ async function post(url: string, body: unknown, fallback: string,
   }))
   if (!r.ok) {
     const parsed = await r.json().catch(() => null)
-    // A validation 422's detail is a LIST, not a sentence — only a string
-    // detail is the server's own words; anything else earns the fallback.
-    const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
-    throw new Error(detail || `${fallback} (${r.status})`)
+    try {
+      // A validation 422's detail is a LIST, not a sentence — only a string
+      // detail is the server's own words; anything else earns the fallback.
+      const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
+      throw new Error(detail || `${fallback} (${r.status})`)
+    } catch (err) {
+      tagAuthError(err, r)
+      throw err
+    }
   }
 }
 
@@ -392,7 +398,7 @@ function ReleaseAct(
       await post(url, { reason }, 'the act was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(err))
     }
   }
   return (

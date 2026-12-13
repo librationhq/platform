@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
 import {
-  useAct, useActed, useConsoleRead, useDraft, useInFlight, useRefusal,
+  authEpochOf, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
+  useInFlight, useRefusal,
 } from './session'
 
 // THE DISPATCHER LANE — the console surface where a named human sees and
@@ -313,11 +314,16 @@ async function post(url: string, body: unknown, fallback: string,
   }))
   if (!r.ok) {
     const parsed = await r.json().catch(() => null)
-    // A validation 422's detail is a LIST, not a sentence — only a
-    // string detail is the server's own words; anything else earns the
-    // honest fallback (door 1's note ii).
-    const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
-    throw new Error(detail || `${fallback} (${r.status})`)
+    try {
+      // A validation 422's detail is a LIST, not a sentence — only a
+      // string detail is the server's own words; anything else earns the
+      // honest fallback (door 1's note ii).
+      const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
+      throw new Error(detail || `${fallback} (${r.status})`)
+    } catch (err) {
+      tagAuthError(err, r)
+      throw err
+    }
   }
 }
 
@@ -359,7 +365,7 @@ function AckPageAct(
       await post(url, {}, 'the acknowledgment was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(err))
     }
   }
   if (!seat) return <Unsigned act="acknowledge this page" />
@@ -426,7 +432,7 @@ function ManualFallbackAct(
       await post(url, body, 'the manual-path record was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(err))
     }
   }
 
@@ -535,7 +541,7 @@ function OnBehalfAct(
       await post(url, { reason }, 'the close was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(err))
     }
   }
   return (
@@ -625,7 +631,7 @@ function ReassignAct(
                  'the reassignment was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(err))
     }
   }
   return (
@@ -721,7 +727,7 @@ function AckAssignmentAct(
       await post(url, {}, 'the acknowledgment was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(err))
     }
   }
   if (!seat) return <Unsigned act="acknowledge this assignment" />
@@ -798,7 +804,7 @@ function AssignAct(
       setMinutes('30')  // back to the ratified default, not to empty
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(err))
     }
   }
   return (

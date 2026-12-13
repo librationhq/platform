@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
 import {
-  useAct, useActed, useConsoleRead, useDraft, useInFlight, useRefusal,
-  useSeatFlag,
+  authEpochOf, useAct, useActed, useConsoleRead, useDraft, useInFlight,
+  useRefusal, useSeatFlag,
 } from './session'
 
 // WHAT THE MACHINE DESTROYED — the OPEN `spine.staging_quarantine` rows for
@@ -197,6 +197,7 @@ function ReadmitAct(
   async function readmit() {
     setRefused(null)
     onStart?.()
+    let res: Response | null = null
     try {
       const r = answer(await fetch(
         route,
@@ -209,6 +210,7 @@ function ReadmitAct(
           body: JSON.stringify({ reason }),
         },
       ))
+      res = r
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null
@@ -230,7 +232,7 @@ function ReadmitAct(
       onReadmitted(typeof body?.disposition === 'string'
         ? body.disposition : '')
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(res))
     }
   }
 

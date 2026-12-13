@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
 import {
-  useAct, useActed, useConsoleRead, useDraft, useInFlight, useRefusal,
+  authEpochOf, useAct, useActed, useConsoleRead, useDraft, useInFlight,
+  useRefusal,
 } from './session'
 
 // THE LAST INCH — the OPEN restore-reach tasks a named human must work
@@ -173,6 +174,7 @@ function ResolveAct(
 
   async function close() {
     setRefused(null)
+    let res: Response | null = null
     try {
       const r = answer(await fetch(
         route,
@@ -185,6 +187,7 @@ function ResolveAct(
           body: JSON.stringify({ reason }),
         },
       ))
+      res = r
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null
@@ -201,7 +204,7 @@ function ResolveAct(
       }
       onResolved()
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(res))
     }
   }
 

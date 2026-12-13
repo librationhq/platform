@@ -4,7 +4,8 @@ import { Entry } from './Entry'
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
 import {
-  useAct, useActed, useConsoleRead, useDraft, useInFlight, useRefusal,
+  authEpochOf, useAct, useActed, useConsoleRead, useDraft, useInFlight,
+  useRefusal,
 } from './session'
 
 // THE CASE-ROOM — SCREEN 3, the notice/case READ half (DESIGN.md §5.6).
@@ -453,6 +454,7 @@ function SignPanel(
 
   async function sign() {
     setRefused(null)
+    let res: Response | null = null
     try {
       const r = answer(await fetch(`/api/console/notices/${n.notice_id}/approve`, {
         method: 'POST',
@@ -462,6 +464,7 @@ function SignPanel(
         // the name comes from the session or the request is refused.
         body: JSON.stringify({ reason }),
       }))
+      res = r
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null
@@ -475,7 +478,7 @@ function SignPanel(
       }
       onSigned()
     } catch (e) {
-      setRefused((e as Error).message)
+      setRefused((e as Error).message, authEpochOf(res))
     }
   }
 
@@ -752,6 +755,7 @@ function RefusePanel(
 
   async function refuse() {
     setRefused(null)
+    let res: Response | null = null
     try {
       const r = answer(await fetch(`/api/console/notices/${n.notice_id}/reject`, {
         method: 'POST',
@@ -761,6 +765,7 @@ function RefusePanel(
         // the session or the request is refused.
         body: JSON.stringify({ reason }),
       }))
+      res = r
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null
@@ -775,7 +780,7 @@ function RefusePanel(
       }
       onRefused()
     } catch (e) {
-      setRefused((e as Error).message)
+      setRefused((e as Error).message, authEpochOf(res))
     }
   }
 
