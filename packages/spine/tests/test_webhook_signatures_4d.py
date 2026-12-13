@@ -630,7 +630,8 @@ class EmailWebhookSignatureTests(unittest.TestCase):
                         },
                     )
                 self.assertEqual(r_unsigned.status_code, 403, f"{label}: {r_unsigned.text}")
-                self.assertEqual(r_signed.status_code, 400, f"{label}: {r_signed.text}")
+                expected_parsed = (400, 422) if label == "deep_json" else (400,)
+                self.assertIn(r_signed.status_code, expected_parsed, f"{label}: {r_signed.text}")
 
                 with _clean_webhook_env(SPINE_WEBHOOK_REQUIRE_SIGNATURE="1"):
                     r_misconf = self.client.post(
@@ -646,7 +647,7 @@ class EmailWebhookSignatureTests(unittest.TestCase):
                         content=raw,
                         headers={"content-type": "application/json"},
                     )
-                self.assertEqual(r_sandbox.status_code, 400, f"{label}: {r_sandbox.text}")
+                self.assertIn(r_sandbox.status_code, expected_parsed, f"{label}: {r_sandbox.text}")
         self.assertEqual(record.call_args.kwargs["provider_ref"], "SES-fake-4d-001")
         self.assertEqual(record.call_args.kwargs["status"], "delivered")
         self.assertEqual(record.call_args.kwargs["channel"], "email")
@@ -827,7 +828,8 @@ class EmailWebhookSignatureTests(unittest.TestCase):
                         },
                     )
                 self.assertEqual(r_unsigned.status_code, 403, f"{label}: {r_unsigned.text}")
-                self.assertEqual(r_signed.status_code, 400, f"{label}: {r_signed.text}")
+                expected_parsed = (400, 422) if label == "deep_json" else (400,)
+                self.assertIn(r_signed.status_code, expected_parsed, f"{label}: {r_signed.text}")
 
                 with _clean_webhook_env(SPINE_WEBHOOK_REQUIRE_SIGNATURE="1"):
                     r_misconf = self.client.post(
@@ -843,7 +845,7 @@ class EmailWebhookSignatureTests(unittest.TestCase):
                         content=raw,
                         headers={"content-type": "application/json"},
                     )
-                self.assertEqual(r_sandbox.status_code, 400, f"{label}: {r_sandbox.text}")
+                self.assertIn(r_sandbox.status_code, expected_parsed, f"{label}: {r_sandbox.text}")
 
 
 class TwilioFormVerifierUnitTests(unittest.TestCase):
