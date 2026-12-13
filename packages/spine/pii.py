@@ -48,6 +48,7 @@ them would be the guard-that-guards-nothing this covenant keeps refusing.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 #: `@example.{edu,com,org,net}` for people — reserved by standard for
 #: fiction. A domain must BE one of these or a subdomain of it; a bare
@@ -134,6 +135,58 @@ DIALLING_URI = re.compile(rb"\b(?:tel|sms|mailto|callto):", re.I)
 #: this machine may hold is a shape check that can never fire.
 FICTIONAL_LOCAL_PHONE = re.compile(
     rb"(?<![0-9A-Fa-f])555[ .-]?01\d\d(?![0-9A-Fa-f])")
+
+
+#: **HARDENED PUBLIC-LABEL DIALLING-URI GUARD (#2472).** Widens `DIALLING_URI`
+#: for public HTML / member-facing labels: adds `facetime:`/`facetime-audio:`,
+#: allows whitespace before `:`, and uses `(?:^|[^A-Za-z])` instead of `\b` so
+#: underscore/digit prefixes (`desk_tel:0101`, `1tel:0101`) are caught while
+#: ordinary words (`Hotel: North Wing`) remain clean.
+_PUBLIC_CONTACT_URI = re.compile(
+    r"(?:^|[^A-Za-z])(?:tel|sms|mailto|callto|facetime(?:-audio)?)\s*:",
+    re.I,
+)
+
+
+def _normalize_contact_text(text: str) -> str:
+    """Fold Unicode NFKC glyphs, typographic dashes/spaces, and non-ASCII
+    decimal digits while stripping invisible format (`Cf`) and non-whitespace
+    control (`Cc`) characters so obfuscated contact shapes cannot bypass the
+    public-label person-data guard."""
+    out: list[str] = []
+    for ch in unicodedata.normalize("NFKC", text):
+        cat = unicodedata.category(ch)
+        if cat == "Cf":
+            continue
+        if cat == "Cc":
+            if ch.isspace():
+                out.append(" ")
+            continue
+        if cat == "Pd" or ch == "\u2212":
+            out.append("-")
+        elif cat == "Zs":
+            out.append(" ")
+        elif cat == "Nd" and not ch.isascii():
+            out.append(str(unicodedata.digit(ch)))
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def public_label_contact_kinds(text: str) -> list[str]:
+    """Distinct, sorted, value-free kinds if `text` carries real PII, a
+    contact shape, or a dialling URI — raw or after Unicode normalization —
+    else `[]`. Used by public `/r/{receipt}` and ride-back label gates."""
+    normalized = _normalize_contact_text(text)
+    kinds: set[str] = set(non_fictional_pii(text))
+    kinds.update(non_fictional_pii(normalized))
+    if (addresses_a_person(text)
+            or addresses_a_person(normalized)
+            or _PUBLIC_CONTACT_URI.search(text)
+            or _PUBLIC_CONTACT_URI.search(normalized)):
+        if not kinds:
+            kinds.add("contact")
+    return sorted(kinds)
 
 
 def addresses_a_person(text: str) -> bool:

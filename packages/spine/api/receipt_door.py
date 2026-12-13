@@ -126,12 +126,13 @@ import hmac
 import html
 import logging
 import os
+import re
 import uuid
 from typing import NamedTuple
 
 from packages.spine import appeal, ride_back
 from packages.spine.api import session
-from packages.spine.pii import addresses_a_person, non_fictional_pii
+from packages.spine.pii import public_label_contact_kinds
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.prompts import graph_release_in_force
@@ -388,9 +389,7 @@ def _role(conn, owner_ref: str | None) -> str | None:
                     "AND node_id = %s AND node_type = ANY(%s)",
                     (release, owner_ref, list(ROLE_TYPES)))
         row = cur.fetchone()
-    return (row[0] if row
-            and not (non_fictional_pii(row[0]) or addresses_a_person(row[0]))
-            else None)
+    return row[0] if row and not public_label_contact_kinds(row[0]) else None
 
 
 def status(conn, tenant_id: str, report_id: str) -> Status | None:
@@ -434,14 +433,29 @@ def _drafted(sentence: str) -> str:
     return f"<p>{html.escape(sentence)} <small>{NOT_SEATED}</small></p>"
 
 
+_SLOT = re.compile(r"\{([^{}]+)\}")
+
+
 def _filled(sentence: str, place: str | None, role: str | None) -> str | None:
-    """The seated sentence with its slots filled, or None if one cannot."""
-    for slot, value in (("{place}", place), ("{owner role}", role)):
-        if slot in sentence:
-            if value is None:
-                return None
-            sentence = sentence.replace(slot, value)
-    return sentence
+    """The seated sentence with its slots filled in one pass, or None if a
+    slot is missing, carries braces, or yields a contact/PII shape."""
+    slots = {"place": place, "owner role": role}
+    missing = False
+
+    def _sub(match: re.Match[str]) -> str:
+        nonlocal missing
+        value = slots.get(match.group(1))
+        if value is None or "{" in value or "}" in value:
+            missing = True
+            return ""
+        return value
+
+    rendered = _SLOT.sub(_sub, sentence)
+    if missing or "{" in rendered or "}" in rendered:
+        return None
+    if public_label_contact_kinds(rendered):
+        return None
+    return rendered
 
 
 def _page(*said: str) -> str:

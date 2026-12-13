@@ -72,6 +72,41 @@ FORBIDDEN_LABELS: tuple[tuple[str, str], ...] = (
     ("real_non_fictional_email", _asm("j.smith", "@", "realu", ".edu")),
     ("real_non_fictional_phone", _asm("415", "-", "867", "-", "5309")),
     ("real_non_fictional_e164", _asm("+1", "415", "867", "5309")),
+    # F1: Unicode NFKC fullwidth, invisible Cf, and PDF typographic separators
+    ("fw_at_real_email", _asm("j.smith", "\uff20", "realu", ".edu")),
+    ("fw_at_fictional_email", "ops\uff20example.org"),
+    ("fw_digits_real_phone", _asm("\uff14\uff11\uff15", "-", "\uff18\uff16\uff17", "-", "\uff15\uff13\uff10\uff19")),
+    ("fw_digits_fictional_phone", _asm("\uff15\uff15\uff15", "-", "\uff10\uff11\uff19\uff19")),
+    ("fw_tel_scheme", "\uff54\uff45\uff4c:0101"),
+    ("fw_colon_tel", "tel\uff1a0101"),
+    ("zwsp_inside_tel", "t\u200bel:0101"),
+    ("zwsp_before_colon", "tel\u200b:0101"),
+    ("shy_inside_tel", "t\u00adel:0101"),
+    ("space_before_colon", "tel :0101"),
+    ("zwsp_real_phone", _asm("415", "\u200b-", "867", "-", "5309")),
+    ("zwsp_fictional_phone", _asm("555", "\u200b-", "0199")),
+    ("endash_real_phone", _asm("415", "\u2013", "867", "\u2013", "5309")),
+    ("emdash_real_phone", _asm("415", "\u2014", "867", "\u2014", "5309")),
+    ("nbsp_real_phone", _asm("415", "\u00a0", "867", "\u00a0", "5309")),
+    # F2: facetime/facetime-audio and word-boundary-evading scheme prefixes
+    ("facetime_uri", "facetime:ops-desk"),
+    ("facetime_audio_uri", "facetime-audio:0101"),
+    ("underscore_prefixed_tel", "desk_tel:0101"),
+    ("underscore_prefixed_sms", "ops_sms:0101"),
+    ("digit_prefixed_tel", "1tel:0101"),
+)
+
+#: Ordinary institutional labels that must never be false-positive suppressed.
+CLEAN_INSTITUTIONAL_LABELS: tuple[str, ...] = (
+    "Hall 101",
+    "Room 204B",
+    "Building 555",
+    "Weekdays 08:00-17:00",
+    "Hotel: North Wing",
+    "Motel: East Wing",
+    "Hostel: South Annex",
+    "Access — critical path",
+    "Loop <Wing> & Annex",
 )
 
 
@@ -276,6 +311,64 @@ class ReceiptDoorPiiLabelsTest(unittest.TestCase):
             f"{CLEAN_ROLE}.</p>"
         )
         self.assertIn(expected, body)
+
+    def test_clean_institutional_positive_controls_never_false_positive(self):
+        for label in CLEAN_INSTITUTIONAL_LABELS:
+            with self.subTest(label=label):
+                store = _GraphStore(
+                    nodes={
+                        PLACE_NODE: ("building", label),
+                        ROLE_NODE: ("duty_seat", label),
+                    },
+                    base="active",
+                    resolve="owner_assigned",
+                )
+                self.assertEqual(door._role(store, ROLE_NODE), label)
+                self.assertEqual(ride_back._place_of(store, TENANT, CARD), label)
+                code, body = self._get_receipt_html(store)
+                self.assertEqual(code, 200)
+                self.assertNotIn(door.DRAFTS["routed"], body)
+
+    def test_filled_refuses_two_pass_slot_substitution_synthesis(self):
+        cases = (
+            (
+                "phone_synthesis",
+                _asm("Annex ", "415", "-", "867", "-{owner role}"),
+                "5309",
+                _asm("415", "-", "867", "-", "5309"),
+            ),
+            (
+                "tel_uri_synthesis",
+                "Annex tel{owner role}",
+                ":0101",
+                "tel:0101",
+            ),
+            (
+                "reverse_role_brace_injection",
+                "Aspen Hall",
+                "Desk {place}",
+                "{place}",
+            ),
+        )
+        for name, place, role, synthesized in cases:
+            with self.subTest(case=name):
+                self.assertIsNone(
+                    door._filled(door.SEATED["routed"], place, role),
+                    f"_filled() must refuse brace/synthesis payload ({name})",
+                )
+                store = _GraphStore(
+                    nodes={
+                        PLACE_NODE: ("building", place),
+                        ROLE_NODE: ("duty_seat", role),
+                    },
+                    base="active",
+                    resolve="owner_assigned",
+                )
+                code, body = self._get_receipt_html(store)
+                self.assertEqual(code, 200)
+                self.assertIn(door.DRAFTS["routed"], body)
+                self.assertNotIn(synthesized, body)
+                self.assertNotIn("Your report about", body)
 
     def test_all_0032_seeded_campus_graph_labels_pass_without_false_positives(self):
         nodes = _parse_0032_nodes()
