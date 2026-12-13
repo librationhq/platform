@@ -1,0 +1,18 @@
+# Phase 3 [P1] Automatic Harm-Risk Paging Triggers (3_Engineering.md section 8):
+# 0153 adds spine.harm_risk_episodes (tenant-scoped, ENABLE and FORCE RLS, two
+# ENABLE ALWAYS triggers keeping episode history and refusing reopens of
+# resolved rows; no GRANT is written, so spine_app reaches it via 0116 default
+# privileges) and restates spine.pages.subject_kind whole from 0147 with two
+# appended values: harm_risk_model (understanding circuit-breaker open and
+# sustained model-confidence collapse) and harm_risk_notify (active send freeze,
+# blast-radius cap / aggregate hold anomaly, and outbox / delivery dead-letter
+# surge). Re-witnessed by named="pages_subject_kind_check" in db/apply_harness.py
+# and packages/spine/tests/test_p3_harm_risk_paging_pg.py.
+weakenings = ["DROP CONSTRAINT"]
+always_triggers = 2
+enable_rls = 1
+
+[[widening]]
+vocabulary = "spine.pages.subject_kind"
+stated_at = "0147"
+added = ["harm_risk_model", "harm_risk_notify"]

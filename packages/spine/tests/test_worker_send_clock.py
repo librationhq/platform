@@ -31,6 +31,8 @@ class WorkerNoticeClock(unittest.TestCase):
             _appeal_clock=DEFAULT,
             # issue #528: the record request's clock organ, the same
             _record_request_clock=DEFAULT,
+            # issue #656: the page lane runs any-hour harm-risk checks, the same
+            _page_lane=DEFAULT,
             # issue #504 slice 1.1: the member's code lane, the same
             _member_code=DEFAULT,
             _arm_approved=DEFAULT, _pending_items=DEFAULT, run_send=DEFAULT,
