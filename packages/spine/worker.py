@@ -1163,8 +1163,10 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
         # longer raises out of this loop. Caught by TYPE: a database error
         # is no refusal.
         try:
-            verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id,
-                              stamp_thaw=False)
+            verify_hold_epoch(
+                conn, tenant_id=tenant_id, notice_id=notice_id,
+                stamp_thaw=False,
+                **({"fictional_only": True} if fictional_only else {}))
             check_sendable(conn, tenant_id=tenant_id, notice_id=notice_id)
         except EpochStale:
             out["refused"] += 1

@@ -1649,8 +1649,14 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
     def test_live_resume_send_serializes_against_cutover_under_spine_app(self):
         self.addCleanup(self._set_synthetic, True)
         self._set_synthetic(True)
-        _card, notice, _outbox, refs, phones = self._authorized_notice("res", people=1, phone_base=30)
+        _card, notice, outbox, refs, phones = self._authorized_notice("res", people=1, phone_base=30)
         with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.outbox SET state = 'executed', "
+                "payload_ref = payload_ref || jsonb_build_object('dispatched_at', %s::text) "
+                "WHERE tenant_id = %s AND outbox_id = %s",
+                (self.live_now.isoformat(), T, outbox),
+            )
             cur.execute(
                 "UPDATE spine.notices SET state = 'dispatching', "
                 "expiry = now() + interval '7 days' WHERE tenant_id = %s AND notice_id = %s",
@@ -1708,8 +1714,14 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
     def test_live_release_deferred_serializes_against_cutover_under_spine_app(self):
         self.addCleanup(self._set_synthetic, True)
         self._set_synthetic(True)
-        card, notice, _outbox, refs, phones = self._authorized_notice("rel", people=1, phone_base=40)
+        card, notice, outbox, refs, phones = self._authorized_notice("rel", people=1, phone_base=40)
         with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.outbox SET state = 'executed', "
+                "payload_ref = payload_ref || jsonb_build_object('dispatched_at', %s::text) "
+                "WHERE tenant_id = %s AND outbox_id = %s",
+                ((self.live_now - timedelta(hours=1)).isoformat(), T, outbox),
+            )
             cur.execute(
                 "UPDATE spine.notices SET state = 'dispatching', "
                 "expiry = now() + interval '7 days' WHERE tenant_id = %s AND notice_id = %s",
@@ -1774,8 +1786,14 @@ class NotifySendSyntheticToctouLivePG(unittest.TestCase):
     def test_live_lock_order_cards_notices_tenants_avoids_abba_deadlock(self):
         self.addCleanup(self._set_synthetic, True)
         self._set_synthetic(True)
-        card, notice, _outbox, refs, phones = self._authorized_notice("dead", people=1, phone_base=50)
+        card, notice, outbox, refs, phones = self._authorized_notice("dead", people=1, phone_base=50)
         with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.outbox SET state = 'executed', "
+                "payload_ref = payload_ref || jsonb_build_object('dispatched_at', %s::text) "
+                "WHERE tenant_id = %s AND outbox_id = %s",
+                (self.live_now.isoformat(), T, outbox),
+            )
             cur.execute(
                 "UPDATE spine.notices SET state = 'dispatching', "
                 "expiry = now() + interval '7 days' WHERE tenant_id = %s AND notice_id = %s",

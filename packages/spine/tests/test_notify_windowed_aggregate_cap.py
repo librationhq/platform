@@ -2676,6 +2676,374 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
                     fictional_only=True,
                 )
 
+    def test_f1_renew_notice_thaw_fictional_only_locks_tenant_for_share_and_rolls_back_all_three_paths(self):
+        # Local Attacker [P0] F1 (#2299 x #655): renew_notice_thaw(..., fictional_only=True)
+        # MUST acquire `spine.tenants FOR SHARE` inside its transaction on ALL 3
+        # renew_notice_thaw_cur paths (live renewal, lapsed-lease hold stamp,
+        # lapsed-lease re-stamp) so cutover rolls back every outbox write and
+        # raises NotFictional before `_drive_queued` opens a fictional wire.
+        from contextlib import contextmanager, nullcontext
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from psycopg.pq import TransactionStatus
+        from packages.spine.notify import aggregate_cap as agg_mod
+        from packages.spine.notify import send as send_mod
+
+        nid = "550e8400-e29b-41d4-a716-4466554400f1"
+        aid = "550e8400-e29b-41d4-a716-4466554400a1"
+        lease = "lease-f1-active"
+
+        over_cap = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("f1-b", 80),
+            prior_dispatches=[
+                PriorDispatch(
+                    tenant_id=T_CAMPUS_A,
+                    notice_id="n-f1-a",
+                    dispatched_at=NOW - timedelta(minutes=2),
+                    recipients=_people("f1-a", 80),
+                )
+            ],
+        )
+        under_cap = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("f1-ok", 10),
+            prior_dispatches=[],
+        )
+
+        class RenewTxDouble:
+            def __init__(self, *, synthetic: bool, live_renew_matches: bool):
+                self.synthetic = synthetic
+                self.live_renew_matches = live_renew_matches
+                self.autocommit = True
+                self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+                self.committed_writes: list[str] = []
+                self._pending_writes: list[str] = []
+                self.order: list[str] = []
+                self.rowcount = 0
+                self._last = ""
+
+            def cursor(self):
+                return nullcontext(self)
+
+            @contextmanager
+            def transaction(self):
+                self.info.transaction_status = TransactionStatus.INTRANS
+                self._pending_writes = []
+                self.order.append("begin")
+                try:
+                    yield
+                except BaseException:
+                    self._pending_writes.clear()
+                    self.order.append("rollback")
+                    raise
+                else:
+                    self.committed_writes.extend(self._pending_writes)
+                    self.order.append("commit")
+                finally:
+                    self.info.transaction_status = TransactionStatus.IDLE
+
+            def execute(self, sql, params=None):
+                in_tx = self.info.transaction_status == TransactionStatus.INTRANS
+                self._last = sql
+                self.rowcount = 0
+                if sql == "SHOW transaction_isolation":
+                    return
+                if sql == "SELECT spine.current_tenant()":
+                    return
+                if sql.startswith("SELECT pg_advisory_xact_lock("):
+                    assert in_tx
+                    self.order.append("advisory_lock")
+                    return
+                if sql.startswith("SELECT value, version FROM spine.send_policy"):
+                    return
+                if sql.startswith("SELECT synthetic FROM spine.tenants"):
+                    if "FOR SHARE" in sql:
+                        assert in_tx
+                        self.order.append("tenant_for_share")
+                    return
+                if sql.startswith("SELECT n.approval_id FROM spine.notices"):
+                    return
+                if sql.startswith("SELECT count(*) FILTER (WHERE d.state = 'queued')"):
+                    return
+                if sql.lstrip().upper().startswith("UPDATE SPINE.OUTBOX"):
+                    assert in_tx
+                    if "jsonb_build_object('thaw_at', %(thaw_at)s::text)" in sql and "thaw_lease_id" not in sql.split("WHERE")[0]:
+                        # Live lease renewal path
+                        if self.live_renew_matches:
+                            self.rowcount = 1
+                            self._pending_writes.append("renew_thaw_at")
+                            self.order.append("write_renew")
+                        else:
+                            self.rowcount = 0
+                    elif "aggregate_cap_hold" in sql:
+                        self.rowcount = 1
+                        self._pending_writes.append("stamp_hold")
+                        self.order.append("write_hold")
+                    elif "thaw_lease_id" in sql:
+                        self.rowcount = 1
+                        self._pending_writes.append("restamp_thaw")
+                        self.order.append("write_restamp")
+                    return
+                raise AssertionError(f"unexpected SQL: {sql}")
+
+            def fetchone(self):
+                if self._last == "SHOW transaction_isolation":
+                    return ("read committed",)
+                if self._last == "SELECT spine.current_tenant()":
+                    return (T_CAMPUS_A,)
+                if self._last.startswith("SELECT value, version FROM spine.send_policy"):
+                    return ({"cap": 150, "window_seconds": WINDOW_SECONDS}, 1)
+                if self._last.startswith("SELECT synthetic FROM spine.tenants"):
+                    return (self.synthetic,)
+                if self._last.startswith("SELECT n.approval_id FROM spine.notices"):
+                    return (aid,)
+                if self._last.startswith("SELECT count(*) FILTER (WHERE d.state = 'queued')"):
+                    return (1, NOW - timedelta(minutes=5))
+                return (None,)
+
+        # Path 1a: live lease renewal on synthetic=True commits & locks tenants FOR SHARE.
+        db_live_ok = RenewTxDouble(synthetic=True, live_renew_matches=True)
+        dispatch_mod.renew_notice_thaw(
+            db_live_ok, tenant_id=T_CAMPUS_A, notice_id=nid, lease_id=lease,
+            window_clock=NOW, fictional_only=True,
+        )
+        self.assertEqual(db_live_ok.committed_writes, ["renew_thaw_at"])
+        self.assertEqual(
+            db_live_ok.order,
+            ["begin", "advisory_lock", "write_renew", "tenant_for_share", "commit"],
+        )
+
+        # Path 1b: live lease renewal on cutover (synthetic=False) rolls back & raises NotFictional.
+        db_live_cut = RenewTxDouble(synthetic=False, live_renew_matches=True)
+        with self.assertRaises(dispatch_mod.NotFictional):
+            dispatch_mod.renew_notice_thaw(
+                db_live_cut, tenant_id=T_CAMPUS_A, notice_id=nid, lease_id=lease,
+                window_clock=NOW, fictional_only=True,
+            )
+        self.assertEqual(db_live_cut.committed_writes, [])
+        self.assertEqual(
+            db_live_cut.order,
+            ["begin", "advisory_lock", "write_renew", "tenant_for_share", "rollback"],
+        )
+
+        # Path 2: lapsed lease + Gate-6 cap breach on cutover rolls back sticky hold & raises NotFictional.
+        db_hold_cut = RenewTxDouble(synthetic=False, live_renew_matches=False)
+        with patch.object(agg_mod, "check_windowed_aggregate_cap", return_value=(over_cap, NOW)):
+            with self.assertRaises(dispatch_mod.NotFictional):
+                dispatch_mod.renew_notice_thaw(
+                    db_hold_cut, tenant_id=T_CAMPUS_A, notice_id=nid, lease_id=lease,
+                    window_clock=NOW, fictional_only=True,
+                )
+        self.assertEqual(db_hold_cut.committed_writes, [])
+        self.assertEqual(
+            db_hold_cut.order,
+            ["begin", "advisory_lock", "write_hold", "tenant_for_share", "rollback"],
+        )
+
+        # Path 3: lapsed lease + cap allowed re-stamp on cutover rolls back & raises NotFictional.
+        db_restamp_cut = RenewTxDouble(synthetic=False, live_renew_matches=False)
+        with patch.object(agg_mod, "check_windowed_aggregate_cap", return_value=(under_cap, NOW)):
+            with self.assertRaises(dispatch_mod.NotFictional):
+                dispatch_mod.renew_notice_thaw(
+                    db_restamp_cut, tenant_id=T_CAMPUS_A, notice_id=nid, lease_id=lease,
+                    window_clock=NOW, fictional_only=True,
+                )
+        self.assertEqual(db_restamp_cut.committed_writes, [])
+        self.assertEqual(
+            db_restamp_cut.order,
+            ["begin", "advisory_lock", "write_restamp", "tenant_for_share", "rollback"],
+        )
+
+        # Drive integration: `_drive_queued` forwards fictional_only=True to `renew_notice_thaw`
+        # and aborts BEFORE `adapter.open_send` opens a socket.
+        seen_renew_kwargs: list[dict] = []
+        opened_calls: list[tuple] = []
+
+        class FictionalWire:
+            wire = "fake"
+            fictional_only = True
+
+            def open_send(self, **kw):
+                opened_calls.append((kw["endpoint"], kw["client_ref"]))
+                raise AssertionError("open_send must not run after renew_notice_thaw NotFictional")
+
+        def fake_renew(*_a, **kw):
+            seen_renew_kwargs.append(dict(kw))
+            raise dispatch_mod.NotFictional("cutover inside renew_notice_thaw")
+
+        class MinimalDriveConn:
+            def cursor(self):
+                return nullcontext(self)
+
+            def execute(self, sql, params=None):
+                self._sql = sql
+
+            def fetchall(self):
+                if "SELECT delivery_id, recipient_ref" in self._sql:
+                    return [("d-f1", "m-f1", "+12015550191", "tok-f1", "sms", NOW)]
+                return []
+
+            def fetchone(self):
+                return (1,)
+
+        with (
+            patch.object(send_mod, "_enclosure"),
+            patch.object(send_mod, "_signed_head", return_value=("Body", "urgent", True, False, [])),
+            patch.object(send_mod, "_signed_audience", return_value=(["m-f1"], ["m-f1"], [])),
+            patch.object(send_mod, "_consent_why", return_value={("m-f1", "sms"): ("+12015550191", None)}),
+            patch.object(send_mod, "_turn_is_open"),
+            patch.object(send_mod, "renew_notice_thaw", side_effect=fake_renew),
+        ):
+            with self.assertRaises(dispatch_mod.NotFictional):
+                send_mod._drive_queued(
+                    MinimalDriveConn(),
+                    tenant_id=T_CAMPUS_A,
+                    card_id="550e8400-e29b-41d4-a716-4466554400c1",
+                    notice_id=nid,
+                    adapters={"sms": FictionalWire(), "email": None},
+                    send_clock=NOW,
+                    thaw_lease_id=lease,
+                )
+        self.assertEqual(len(seen_renew_kwargs), 1)
+        self.assertIs(seen_renew_kwargs[0].get("fictional_only"), True)
+        self.assertEqual(opened_calls, [])
+
+    def test_f2_worker_resume_stranded_fictional_only_aborts_with_not_fictional_and_commits_zero_hold(self):
+        # Local Attacker [P0] F2 (#2299 x #655): worker._resume_stranded MUST
+        # forward fictional_only=True to verify_hold_epoch so a concurrent
+        # synthetic -> live cutover during a Gate-6 cap breach rolls back any
+        # sticky aggregate_cap_hold write and raises NotFictional (never
+        # committing a hold onto a live campus or swallowing it as EpochStale).
+        from contextlib import contextmanager, nullcontext
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from psycopg.pq import TransactionStatus
+        from packages.spine import worker as worker_mod
+
+        nid = "550e8400-e29b-41d4-a716-4466554400f2"
+        aid = "550e8400-e29b-41d4-a716-4466554400a2"
+        sid = "550e8400-e29b-41d4-a716-4466554400b2"
+        over_cap = evaluate_windowed_aggregate_cap(
+            tenant_id=T_CAMPUS_A,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            now=NOW,
+            candidate_members=_people("f2-b", 80),
+            prior_dispatches=[
+                PriorDispatch(
+                    tenant_id=T_CAMPUS_A,
+                    notice_id="n-f2-a",
+                    dispatched_at=NOW - timedelta(minutes=2),
+                    recipients=_people("f2-a", 80),
+                )
+            ],
+        )
+
+        class StrandedCutoverConn:
+            def __init__(self):
+                self.autocommit = True
+                self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+                self.committed_writes: list[str] = []
+                self._pending_writes: list[str] = []
+                self.order: list[str] = []
+                self.rowcount = 0
+                self._last = ""
+
+            def cursor(self):
+                return nullcontext(self)
+
+            @contextmanager
+            def transaction(self):
+                self.info.transaction_status = TransactionStatus.INTRANS
+                self._pending_writes = []
+                self.order.append("begin")
+                try:
+                    yield
+                except BaseException:
+                    self._pending_writes.clear()
+                    self.order.append("rollback")
+                    raise
+                else:
+                    self.committed_writes.extend(self._pending_writes)
+                    self.order.append("commit")
+                finally:
+                    self.info.transaction_status = TransactionStatus.IDLE
+
+            def execute(self, sql, params=None):
+                in_tx = self.info.transaction_status == TransactionStatus.INTRANS
+                self._last = sql
+                self.rowcount = 0
+                if sql.startswith("SELECT pg_advisory_xact_lock("):
+                    assert in_tx
+                    self.order.append("advisory_lock")
+                elif sql.startswith("SELECT synthetic FROM spine.tenants"):
+                    if "FOR SHARE" in sql:
+                        assert in_tx
+                        self.order.append("tenant_for_share")
+                elif sql.lstrip().upper().startswith("UPDATE SPINE.OUTBOX"):
+                    assert in_tx
+                    self.rowcount = 1
+                    self._pending_writes.append("stamp_aggregate_cap_hold")
+                    self.order.append("write_hold")
+
+            def fetchall(self):
+                if self._last.startswith("SELECT n.notice_id FROM spine.notices n"):
+                    return [(nid,)]
+                return []
+
+            def fetchone(self):
+                if self._last == "SHOW transaction_isolation":
+                    return ("read committed",)
+                if self._last == "SELECT spine.current_tenant()":
+                    return (T_CAMPUS_A,)
+                if self._last.startswith("SELECT n.state, n.approval_id, a.artifact->>'snapshot_id'"):
+                    return ("dispatching", aid, sid, NOW + timedelta(days=1), False,
+                            "dean-rivera", {"snapshot_id": sid}, b"h",
+                            "tmpl/v1", "t1", {}, "instr")
+                if self._last.startswith("SELECT EXISTS(SELECT 1 FROM spine.approval_tokens"):
+                    return (False, False)
+                if "policy_key = 'blast_radius_cap'" in self._last:
+                    return ({"cap": 150, "window_seconds": WINDOW_SECONDS},)
+                if "SELECT recipient_count FROM spine.impact_snapshots" in self._last:
+                    return (80,)
+                if "policy_key = 'global_send_freeze'" in self._last:
+                    return ({"frozen": False},)
+                if "FROM spine.tenant_send_freeze" in self._last:
+                    return (False,)
+                if self._last.startswith("SELECT synthetic FROM spine.tenants"):
+                    return (False,)  # cutover committed synthetic=false!
+                return (None,)
+
+        class FictionalWire:
+            wire = "fake"
+            fictional_only = True
+
+        conn = StrandedCutoverConn()
+        with patch.object(
+            dispatch_mod, "check_windowed_aggregate_cap", return_value=(over_cap, NOW),
+        ):
+            with self.assertRaises(dispatch_mod.NotFictional):
+                worker_mod._resume_stranded(
+                    conn,
+                    tenant_id=T_CAMPUS_A,
+                    adapter=FictionalWire(),
+                    send_clock=NOW,
+                )
+        self.assertEqual(conn.committed_writes, [],
+                         "cutover refusal must roll back sticky aggregate_cap_hold")
+        self.assertEqual(
+            conn.order,
+            ["begin", "advisory_lock", "write_hold", "tenant_for_share", "rollback"],
+        )
+
+
 
 
 if __name__ == "__main__":

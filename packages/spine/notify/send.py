@@ -1614,9 +1614,11 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         wire_open, refused = None, None
         if unreachable is None:
             if thaw_lease_id is not None:
-                renew_notice_thaw(conn, tenant_id=tenant_id,
-                                  notice_id=str(notice_id),
-                                  lease_id=thaw_lease_id)
+                renew_notice_thaw(
+                    conn, tenant_id=tenant_id,
+                    notice_id=str(notice_id),
+                    lease_id=thaw_lease_id,
+                    **({"fictional_only": True} if fictional_only else {}))
             try:
                 wire_open = opened(seam, **kwargs)
             except SendRefused as exc:

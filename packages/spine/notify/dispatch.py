@@ -849,7 +849,8 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
 
 
 def renew_notice_thaw(conn, *, tenant_id: str, notice_id: str, lease_id: str,
-                      window_clock: datetime | None = None) -> None:
+                      window_clock: datetime | None = None,
+                      fictional_only: bool = False) -> None:
     """Renew an active thaw lease mid-drive, or re-verify the rolling
     aggregate cap fail-closed if the lease lapsed (#655)."""
     _assert_connection_contract(conn)
@@ -868,6 +869,13 @@ def renew_notice_thaw(conn, *, tenant_id: str, notice_id: str, lease_id: str,
             lease_id=lease_id,
             window_clock=window_clock,
         )
+        if fictional_only:
+            # #2299: lock `advisory_lock -> outbox -> tenants FOR SHARE`
+            # unconditionally inside the transaction so a concurrent
+            # synthetic -> live cutover rolls back any thaw_at renewal,
+            # lapsed-lease re-stamp, or sticky aggregate_cap_hold write and
+            # raises NotFictional before any fictional wire socket opens.
+            _require_fictional(cur, tenant_id=tenant_id, lock=True)
     if cap_refusal is not None:
         raise cap_refusal
 
