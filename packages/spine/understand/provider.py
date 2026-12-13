@@ -340,28 +340,29 @@ def chars_in_events(events) -> int:
     was green around a corpse. So: a string event is parsed as JSON
     here, an unparseable one counts zero, and the pipeline witness now
     drives REAL chunks through a truncation and demands tokens_out > 0."""
-    import json as _json
     total = 0
     for ev in events or ():
         if isinstance(ev, str):
             try:
-                ev = _json.loads(ev)
+                ev = json.loads(ev)
             except ValueError:
                 continue
         if not isinstance(ev, dict):
             continue
-        try:
-            choices = ev.get("choices")
-            if choices:
-                delta = (choices[0] or {}).get("delta") or {}
-                content = delta.get("content")
-                if isinstance(content, str):
-                    total += len(content)
-                continue
-            if ev.get("type") == "content_block_delta":
-                text = (ev.get("delta") or {}).get("text")
+        choices = ev.get("choices")
+        if isinstance(choices, list) and choices:
+            first = choices[0]
+            if isinstance(first, dict):
+                delta = first.get("delta")
+                if isinstance(delta, dict):
+                    content = delta.get("content")
+                    if isinstance(content, str):
+                        total += len(content)
+            continue
+        if ev.get("type") == "content_block_delta":
+            delta = ev.get("delta")
+            if isinstance(delta, dict):
+                text = delta.get("text")
                 if isinstance(text, str):
                     total += len(text)
-        except (AttributeError, IndexError, TypeError):
-            continue
     return total
