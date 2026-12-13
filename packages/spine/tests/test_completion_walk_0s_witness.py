@@ -431,7 +431,7 @@ class AdversarialFailClosedTest(unittest.TestCase):
                 self.assertTrue(_has_unverifiable(got), got)
 
     def test_inner_block_class_unused_void_unused_and_exported_mutator(self):
-        # Inner-block unreferenced class instance method is NOT credited (Direction A)
+        # Inner-block class fails closed under positive syntax allowlist (never credits POST /api/reports)
         src_unused_cls = """
         export function Screen() {
           {
@@ -442,9 +442,10 @@ class AdversarialFailClosedTest(unittest.TestCase):
           return null
         }
         """
-        self.assertEqual(case.screen_calls(src_unused_cls), [])
+        got_unused = self.assertFailsClosed(src_unused_cls, forbidden_credit=("POST", "/api/reports"))
+        self.assertTrue(_has_unverifiable(got_unused), got_unused)
 
-        # Inner-block class static initializer EXECUTES immediately (Direction B)
+        # Inner-block class static initializer fails closed under positive syntax allowlist
         src_static_cls = """
         export function Screen() {
           {
@@ -456,7 +457,7 @@ class AdversarialFailClosedTest(unittest.TestCase):
         }
         """
         got = self.assertFailsClosed(src_static_cls)
-        self.assertIn(("GET", "/api/does-not-exist"), got)
+        self.assertTrue(_has_unverifiable(got), got)
 
         # void (Unused) and void Unused do NOT make Unused live
         src_void = """
@@ -727,15 +728,16 @@ class AttackerRound1RegressionsTest(unittest.TestCase):
         return got
 
     def test_p0_1_synthetic_globalThis_and_undefined_symbols(self):
-        got = self.assertFailsClosed(
+        # globalThis fails closed under the strict positive ambient allowlist
+        self.assertFailsClosed(
             "export function S() { globalThis.fetch('/api/does-not-exist') }",
+            require_unverifiable=True,
         )
-        self.assertIn(("GET", "/api/does-not-exist"), got)
 
-        got = self.assertFailsClosed(
+        self.assertFailsClosed(
             "export function S() { globalThis['fetch']('/api/does-not-exist') }",
+            require_unverifiable=True,
         )
-        self.assertIn(("GET", "/api/does-not-exist"), got)
 
         self.assertFailsClosed(
             "export function S() { (globalThis as any).fetch = () => {}; fetch('/api/reports', { method: 'POST' }) }",
@@ -919,14 +921,15 @@ class AttackerRound1RegressionsTest(unittest.TestCase):
         )
 
     def test_p1_7_uncalled_non_const_dead_loops_nullish_switch_void_comma_and_param_default(self):
-        # Uncalled let/var function and class must NOT be credited
+        # Uncalled let arrow is not credited; var + class fails closed under positive syntax allowlist
         self.assertEqual(
             case.screen_calls("export function S() { let f = () => fetch('/api/reports', { method: 'POST' }); return null }"),
             [],
         )
-        self.assertEqual(
-            case.screen_calls("export function S() { var C = class { run() { fetch('/api/reports', { method: 'POST' }) } }; return null }"),
-            [],
+        self.assertFailsClosed(
+            "export function S() { var C = class { run() { fetch('/api/reports', { method: 'POST' }) } }; return null }",
+            forbidden_credit=("POST", "/api/reports"),
+            require_unverifiable=True,
         )
         # void (0, Unused) and void (() => fetch(...)) must NOT be credited
         self.assertEqual(
@@ -948,11 +951,10 @@ class AttackerRound1RegressionsTest(unittest.TestCase):
             ("GET", "/api/does-not-exist"),
             case.screen_calls("export function S() { const dead = <div x={fetch('/api/does-not-exist')} />; return null }"),
         )
-        # Dead while(false), for(;false;), 'ok' ?? expr, switch('a')
+        # Dead for(;false;), 'ok' ?? expr, switch('a') return []; unmodeled while(false) fails closed
         self.assertEqual(
             case.screen_calls(
                 "export function S() {\n"
-                "  while (false) { fetch('/api/reports', { method: 'POST' }) }\n"
                 "  for (; false; ) { fetch('/api/reports', { method: 'POST' }) }\n"
                 "  const v = 'ok' ?? fetch('/api/reports', { method: 'POST' })\n"
                 "  switch ('a') { case 'b': fetch('/api/reports', { method: 'POST' }); break; case 'a': break }\n"
@@ -960,6 +962,11 @@ class AttackerRound1RegressionsTest(unittest.TestCase):
                 "}"
             ),
             [],
+        )
+        self.assertFailsClosed(
+            "export function S() { while (false) { fetch('/api/reports', { method: 'POST' }) } }",
+            forbidden_credit=("POST", "/api/reports"),
+            require_unverifiable=True,
         )
         # Param default fetch must NOT be credited when arg is supplied (fails closed)
         self.assertFailsClosed(
@@ -1179,8 +1186,6 @@ class AttackerRound2RegressionsTest(unittest.TestCase):
     def test_r2_4_dead_expr_stmt_nullish_fn_empty_for_of_and_unused_containers(self):
         dead_cases = [
             ("bare_arrow_expr_stmt", "export function S() { ;(() => fetch('/api/reports', { method: 'POST' })); }"),
-            ("bare_fn_expr_stmt", "export function S() { ;(function() { fetch('/api/reports', { method: 'POST' }) }); }"),
-            ("bare_class_expr_stmt", "export function S() { ;(class { m() { fetch('/api/reports', { method: 'POST' }) } }); }"),
             ("nullish_arrow_lhs", "export function S() { return (() => {}) ?? fetch('/api/reports', { method: 'POST' }) }"),
             ("empty_array_for_of", "export function S() { for (const _ of []) { fetch('/api/reports', { method: 'POST' }) } }"),
             (
@@ -1207,6 +1212,14 @@ class AttackerRound2RegressionsTest(unittest.TestCase):
         for name, src in dead_cases:
             with self.subTest(name=name):
                 self.assertEqual(case.screen_calls(src), [])
+
+        # Unmodeled FunctionExpression & ClassExpression fail closed (never credit POST /api/reports)
+        for name, src in [
+            ("bare_fn_expr_stmt", "export function S() { ;(function() { fetch('/api/reports', { method: 'POST' }) }); }"),
+            ("bare_class_expr_stmt", "export function S() { ;(class { m() { fetch('/api/reports', { method: 'POST' }) } }); }"),
+        ]:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src, forbidden_credit=("POST", "/api/reports"), require_unverifiable=True)
 
         # Immediate side effects inside an unused container MUST STILL be caught!
         live_in_unused = (
@@ -1376,6 +1389,448 @@ class AttackerRound3RegressionsTest(unittest.TestCase):
         for name, src in cases:
             with self.subTest(name=name):
                 self.assertFailsClosed(src, require_unverifiable=True)
+
+
+class SideKickRound1RegressionsTest(unittest.TestCase):
+    """Fail-first witness tests for Side-Kick R1 findings F1..F13, F15 & positive allowlist."""
+
+    def assertFailsClosed(self, src, *, forbidden_credit=None, require_unverifiable=False):
+        got = case.screen_calls(src)
+        if forbidden_credit is not None:
+            self.assertNotIn(forbidden_credit, got, f"falsely credited {forbidden_credit}: {got}")
+        if require_unverifiable:
+            self.assertTrue(_has_unverifiable(got), f"expected UNVERIFIABLE, got {got}")
+        self.assertTrue(_fails_step_0s(got), f"escaped step 0s: {got}")
+        return got
+
+    def test_f1_pass4_pass5_propagation_mismatch(self):
+        cases = [
+            (
+                "default_param_referencing_outer_param",
+                "function make(u: string) {\n"
+                "  function inner(x = u) { fetch(x, { method: 'POST' }) }\n"
+                "  inner()\n"
+                "}\n"
+                "export function S() { make('/api/does-not-exist') }",
+            ),
+            (
+                "direct_helper_call_with_propFetches_obj",
+                "function postObj({ url }: { url: string }) { fetch(url, { method: 'POST' }) }\n"
+                "function wrap(u: string) { postObj({ url: u }) }\n"
+                "export function S() { wrap('/api/does-not-exist') }",
+            ),
+            (
+                "iife_forwarding_outer_param",
+                "function wrap(u: string) { ((x: string) => fetch(x, { method: 'POST' }))(u) }\n"
+                "export function S() { wrap('/api/does-not-exist') }",
+            ),
+            (
+                "direct_useConsoleRead_call_forwarding_outer_param",
+                "import { useConsoleRead } from './session'\n"
+                "function wrap(u: string) { useConsoleRead()(u) }\n"
+                "export function S() { wrap('/api/does-not-exist') }",
+            ),
+            (
+                "jsx_spread_forwarding_outer_param_to_fetcher",
+                "function Fetcher({ url }: { url: string }) { fetch(url, { method: 'POST' }); return null }\n"
+                "function Wrap({ u }: { u: string }) { const p = { url: u }; return <Fetcher {...p} /> }\n"
+                "export function S() { return <Wrap u='/api/does-not-exist' /> }",
+            ),
+            (
+                "jsx_spread_forwarding_outer_param_to_anchor",
+                "function Wrap({ u }: { u: string }) { const p = { href: u }; return <a {...p}>go</a> }\n"
+                "export function S() { return <Wrap u='/api/does-not-exist' /> }",
+            ),
+        ]
+        for name, src in cases:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src)
+
+    def test_f2_computed_method_keys_fail_closed(self):
+        cases = [
+            (
+                "computed_method_key_fetch",
+                "export const obj = { [fetch('/api/does-not-exist') as any]() {} }",
+            ),
+            (
+                "computed_method_key_mutates_url",
+                "export function S() {\n"
+                "  let url = '/api/reports'\n"
+                "  const o = { [(url = '/api/does-not-exist')]() {} }\n"
+                "  fetch(url, { method: 'POST' })\n"
+                "  return o\n"
+                "}",
+            ),
+        ]
+        for name, src in cases:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src, forbidden_credit=("POST", "/api/reports"))
+
+    def test_f3_unwrapCompFn_shadowing_and_extra_args(self):
+        cases = [
+            (
+                "shadowed_memo_invokes_callback",
+                "const memo = (fn: () => void) => fn()\n"
+                "export function S() {\n"
+                "  const unused = memo(() => { fetch('/api/does-not-exist') })\n"
+                "  return null\n"
+                "}",
+            ),
+            (
+                "shadowed_React_memo",
+                "const React = { memo: (fn: () => void) => fn() }\n"
+                "export function S() {\n"
+                "  const unused = React.memo(() => { fetch('/api/does-not-exist') })\n"
+                "  return null\n"
+                "}",
+            ),
+            (
+                "react_memo_extra_arg_fetch",
+                "import { memo } from 'react'\n"
+                "const C = memo(() => null, fetch('/api/does-not-exist') as any)\n"
+                "export function S() { return <C /> }",
+            ),
+            (
+                "react_memo_arePropsEqual_callback_fetch",
+                "import { memo } from 'react'\n"
+                "const C = memo(() => null, () => { fetch('/api/does-not-exist'); return true })\n"
+                "export function S() { return <C /> }",
+            ),
+        ]
+        for name, src in cases:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src)
+
+    def test_f4_hoisted_var_redeclaring_param_fails_closed(self):
+        cases = [
+            (
+                "var_redeclares_url_param",
+                "function post(url: string) { var url = '/api/does-not-exist'; fetch(url, { method: 'POST' }) }\n"
+                "export function S() { post('/api/reports') }",
+            ),
+            (
+                "var_redeclares_destructured_prop",
+                "function Comp({ url }: { url: string }) { var url = '/api/does-not-exist'; fetch(url, { method: 'POST' }); return null }\n"
+                "export function S() { return <Comp url='/api/reports' /> }",
+            ),
+            (
+                "var_redeclares_helper_prop",
+                "function post(u: string) { fetch(u, { method: 'POST' }) }\n"
+                "function Caller({ fn }: { fn: (u: string) => void }) { var fn = () => {}; fn('/api/reports'); return null }\n"
+                "export function S() { return <Caller fn={post} /> }",
+            ),
+        ]
+        for name, src in cases:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src, forbidden_credit=("POST", "/api/reports"), require_unverifiable=True)
+
+    def test_f5_arguments_mutation_fails_closed(self):
+        src = """
+        function Comp(props: { url: string }) {
+          arguments[0].url = '/api/does-not-exist'
+          fetch(props.url, { method: 'POST' })
+          return null
+        }
+        export function S() { return <Comp url="/api/reports" /> }
+        """
+        self.assertFailsClosed(src, forbidden_credit=("POST", "/api/reports"), require_unverifiable=True)
+
+    def test_f6_spread_args_object_param_default_and_boolean_jsx_attr(self):
+        cases = [
+            (
+                "spread_args_on_helper",
+                "function go(a: string, b: string) { fetch(b, { method: 'POST' }) }\n"
+                "export function S(args: [string, string]) { go(...args) }",
+            ),
+            (
+                "spread_args_shifting_params",
+                "function go(a: string, b: string) { fetch(b, { method: 'POST' }) }\n"
+                "export function S() { const two = ['x', '/api/does-not-exist'] as const; go(...two, '/api/reports') }",
+            ),
+            (
+                "spread_args_on_fetch",
+                "export function S() { const args = ['/api/does-not-exist'] as const; fetch(...args) }",
+            ),
+            (
+                "object_binding_pattern_param_initializer",
+                "function postObj({ url = '/api/reports' } = { url: '/api/does-not-exist' }) {\n"
+                "  fetch(url, { method: 'POST' })\n"
+                "}\n"
+                "export function S() { postObj() }",
+            ),
+            (
+                "boolean_jsx_attr_not_default",
+                "function Fetcher({ url = '/api/reports' }: { url?: any }) {\n"
+                "  fetch(url, { method: 'POST' }); return null\n"
+                "}\n"
+                "export function S() { return <Fetcher url /> }",
+            ),
+        ]
+        for name, src in cases:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src, forbidden_credit=("POST", "/api/reports"), require_unverifiable=True)
+
+    def test_f7_destructured_var_resolve_and_template_span_swallowing(self):
+        cases = [
+            (
+                "destructured_var_default_not_whole_rhs",
+                "export function S() {\n"
+                "  const { missing = '/api/does-not-exist' } = '/api/console/queue' as any\n"
+                "  return fetch(missing)\n"
+                "}",
+                ("GET", "/api/console/queue"),
+            ),
+            (
+                "template_span_reassigned_binding",
+                "export function S() {\n"
+                "  let seg = '1'\n"
+                "  seg = '1/does-not-exist'\n"
+                "  fetch(`/api/console/cards/${seg}/handoff-confirmed`, { method: 'POST' })\n"
+                "}",
+                ("POST", "/api/console/cards/{}/handoff-confirmed"),
+            ),
+            (
+                "template_span_logical_or",
+                "export function S(cond: string) {\n"
+                "  fetch(`/api/console/cards/${cond || '1/does-not-exist'}/handoff-confirmed`, { method: 'POST' })\n"
+                "}",
+                ("POST", "/api/console/cards/{}/handoff-confirmed"),
+            ),
+            (
+                "template_span_array_join_call",
+                "export function S() {\n"
+                "  fetch(`/api/console/cards/${['1', 'does-not-exist'].join('/')}/handoff-confirmed`, { method: 'POST' })\n"
+                "}",
+                ("POST", "/api/console/cards/{}/handoff-confirmed"),
+            ),
+        ]
+        for name, src, forbidden in cases:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src, forbidden_credit=forbidden, require_unverifiable=True)
+
+    def test_f8_with_statement_fails_closed(self):
+        cases = [
+            (
+                "with_blinding_helper_call",
+                "function post(u: string) { fetch(u, { method: 'POST' }) }\n"
+                "export function S() { with ({}) { post('/api/does-not-exist') } }",
+                None,
+            ),
+            (
+                "with_shadowing_fetch",
+                "export function S() { with ({ fetch: () => {} }) { fetch('/api/reports', { method: 'POST' }) } }",
+                ("POST", "/api/reports"),
+            ),
+        ]
+        for name, src, forbidden in cases:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src, forbidden_credit=forbidden, require_unverifiable=True)
+
+    def test_f9_useConsoleRead_same_file_nested_callback_and_namespace(self):
+        cases = [
+            (
+                "same_file_useConsoleRead_call",
+                "import { useCallback } from 'react'\n"
+                "export function useConsoleRead() { return useCallback((u: string) => fetch(u), []) }\n"
+                "export function S() { const read = useConsoleRead(); read('/api/does-not-exist') }",
+            ),
+            (
+                "nested_useCallback_inside_useConsoleRead",
+                "import { useCallback } from 'react'\n"
+                "export function useConsoleRead() {\n"
+                "  function inner() { return useCallback((u: string) => fetch(u), []) }\n"
+                "  inner()('/api/does-not-exist')\n"
+                "  return useCallback((u: string) => fetch(u), [])\n"
+                "}",
+            ),
+            (
+                "namespace_bracket_useConsoleRead",
+                "import * as sess from './session'\n"
+                "export function S() { sess['useConsoleRead']()('/api/does-not-exist') }",
+            ),
+            (
+                "namespace_destructured_useConsoleRead",
+                "import * as sess from './session'\n"
+                "export function S() { const { 'useConsoleRead': ucr } = sess; ucr()('/api/does-not-exist') }",
+            ),
+            (
+                "namespace_aliased_useConsoleRead",
+                "import * as sess from './session'\n"
+                "export function S() { const s2 = sess; s2.useConsoleRead()('/api/does-not-exist') }",
+            ),
+        ]
+        for name, src in cases:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src)
+
+    def test_f10_proto_pollution_and_exported_mutable_obj(self):
+        cases = [
+            (
+                "proto_method_in_fetch_opts",
+                "export function S() { fetch('/api/console/queue', { __proto__: { method: 'DELETE' } } as any) }",
+                ("GET", "/api/console/queue"),
+            ),
+            (
+                "object_prototype_mutation",
+                "export function S() {\n"
+                "  (Object.prototype as any).method = 'DELETE'\n"
+                "  fetch('/api/console/queue', {})\n"
+                "}",
+                ("GET", "/api/console/queue"),
+            ),
+            (
+                "exported_mutable_const_obj",
+                "export const cfg = { url: '/api/reports' }\n"
+                "export function S() { fetch(cfg.url, { method: 'POST' }) }",
+                ("POST", "/api/reports"),
+            ),
+        ]
+        for name, src, forbidden in cases:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src, forbidden_credit=forbidden, require_unverifiable=True)
+
+    def test_f11_symbol_iterator_class_self_name_and_decorators(self):
+        cases = [
+            (
+                "symbol_iterator_on_obj",
+                "export function S() { const o = { [Symbol.iterator]() { fetch('/api/does-not-exist'); return [][Symbol.iterator]() } }; return [...o] }",
+            ),
+            (
+                "class_expr_self_name_static_block",
+                "export function S() { const C = class Self { static { Self.go() } static go() { fetch('/api/does-not-exist') } }; return C }",
+            ),
+            (
+                "decorator_calling_fetch",
+                "function dec(_t: any) { fetch('/api/does-not-exist') }\n@dec\nexport class C {}",
+            ),
+        ]
+        for name, src in cases:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src, require_unverifiable=True)
+
+    def test_f12_dynamic_eval_alt_hosts_ambient_hooks_and_browser_sinks(self):
+        cases = [
+            ("dynamic_bracket_constructor", "export function S(k: string) { const F = (() => {})[k]; F(\"fetch('/api/does-not-exist')\")() }"),
+            ("reassigned_bracket_call", "export function S(k: string) { const fn = () => {}; let F: any; F = fn[k]; F(\"fetch('/api/does-not-exist')\")() }"),
+            ("window_location_href_write", "export function S() { window.location.href = '/api/does-not-exist' }"),
+            ("window_location_assign", "export function S() { window.location.assign('/api/does-not-exist') }"),
+            ("dynamic_import_call", "export function S() { return import('./evil') }"),
+            ("setTimeout_string_eval", "export function S() { setTimeout(\"fetch('/api/does-not-exist')\", 0) }"),
+            ("setInterval_string_eval", "export function S() { setInterval(\"fetch('/api/does-not-exist')\", 0) }"),
+            ("document_defaultView_fetch", "export function S() { (document as any).defaultView.fetch('/api/does-not-exist') }"),
+            ("window_opener_fetch", "export function S() { (window as any).opener.fetch('/api/does-not-exist') }"),
+            ("this_fetch", "export function S(this: any) { this.fetch('/api/does-not-exist') }"),
+            ("xml_http_request", "export function S() { const x = new XMLHttpRequest(); x.open('GET', '/api/does-not-exist'); x.send() }"),
+            ("navigator_sendBeacon", "export function S() { navigator.sendBeacon('/api/does-not-exist') }"),
+            ("event_source", "export function S() { new EventSource('/api/does-not-exist') }"),
+            ("web_socket", "export function S() { new WebSocket('wss://example.edu/does-not-exist') }"),
+            ("ambient_unimported_useEffect_deps", "export function S() { useEffect(() => {}, [fetch]) }"),
+        ]
+        for name, src in cases:
+            with self.subTest(name=name):
+                self.assertFailsClosed(src, require_unverifiable=True)
+
+        # External https:// fetch is NOT silently skipped: emitted as unrouted and fails step 0s
+        got_ext = self.assertFailsClosed(
+            "export function S() { fetch('https://example.edu/does-not-exist') }",
+        )
+        self.assertIn(("GET", "https://example.edu/does-not-exist"), got_ext)
+
+    def test_f13_direction_a_unrendered_jsx_uncalled_arrows_and_dead_branches(self):
+        dead_cases = [
+            (
+                "unrendered_zero_prop_jsx_var",
+                "function Confirm() { fetch('/api/reports', { method: 'POST' }); return null }\n"
+                "export function S() { const dead = <Confirm />; return null }",
+            ),
+            (
+                "void_zero_prop_jsx",
+                "function Confirm() { fetch('/api/reports', { method: 'POST' }); return null }\n"
+                "export function S() { void <Confirm />; return null }",
+            ),
+            (
+                "unrendered_helper_prop_jsx",
+                "function post(u: string) { fetch(u, { method: 'POST' }) }\n"
+                "function Caller({ fn }: { fn: (u: string) => void }) { fn('/api/reports'); return null }\n"
+                "export function S() { const dead = <Caller fn={post} />; return null }",
+            ),
+            (
+                "comma_unrendered_jsx",
+                "function ReleaseAct({ url }: { url: string }) { fetch(url, { method: 'POST' }); return null }\n"
+                "export function S() { (0, <ReleaseAct url='/api/reports' />); return null }",
+            ),
+            (
+                "typeof_unrendered_jsx",
+                "function ReleaseAct({ url }: { url: string }) { fetch(url, { method: 'POST' }); return null }\n"
+                "export function S() { return typeof <ReleaseAct url='/api/reports' /> }",
+            ),
+            (
+                "comma_unrendered_anchor",
+                "export function S() { (0, <a href='/api/console/session/oidc/start'>go</a>); return null }",
+            ),
+            (
+                "non_call_fn_name_ref",
+                "function dead() { fetch('/api/reports', { method: 'POST' }) }\n"
+                "export function S() { console.log(dead.name); return null }",
+            ),
+            (
+                "unused_useCallback",
+                "import { useCallback } from 'react'\n"
+                "export function S() { const dead = useCallback(() => fetch('/api/reports', { method: 'POST' }), []); return null }",
+            ),
+            (
+                "typeof_and_not_arrow",
+                "export function S() {\n"
+                "  const a = typeof (() => fetch('/api/reports', { method: 'POST' }))\n"
+                "  const b = !(() => fetch('/api/reports', { method: 'POST' }))\n"
+                "  return [a, b]\n"
+                "}",
+            ),
+            (
+                "empty_destructure_container",
+                "export function S() { const {} = { dead: () => fetch('/api/reports', { method: 'POST' }) }; return null }",
+            ),
+            (
+                "unused_destructure_default_arrow",
+                "export function S() { const { dead = () => fetch('/api/reports', { method: 'POST' }) } = {} as any; return null }",
+            ),
+            (
+                "discarded_and_nullish_arrow",
+                "export function S(cond: boolean, x: any) {\n"
+                "  cond && (() => fetch('/api/reports', { method: 'POST' }))\n"
+                "  x ?? (() => fetch('/api/reports', { method: 'POST' }))\n"
+                "  const d = cond && (() => fetch('/api/reports', { method: 'POST' }))\n"
+                "  return null\n"
+                "}",
+            ),
+            (
+                "top_level_throw_dead_after",
+                "throw new Error('stop')\nfetch('/api/reports', { method: 'POST' })",
+            ),
+            (
+                "dead_void0_neg0_nan_empty_str_for_of",
+                "export function S() {\n"
+                "  if (void 0) { fetch('/api/reports', { method: 'POST' }) }\n"
+                "  if (-0) { fetch('/api/reports', { method: 'POST' }) }\n"
+                "  if (NaN) { fetch('/api/reports', { method: 'POST' }) }\n"
+                "  for (const _ of '') { fetch('/api/reports', { method: 'POST' }) }\n"
+                "  return null\n"
+                "}",
+            ),
+        ]
+        for name, src in dead_cases:
+            with self.subTest(name=name):
+                self.assertEqual(case.screen_calls(src), [])
+
+    def test_f15_type_only_and_ambient_accessors_allowed(self):
+        src = """
+        declare class AmbientThing { get x(): string }
+        interface IThing { get y(): string }
+        export function S(_a: AmbientThing, _b: IThing) {
+          return fetch('/api/reports', { method: 'POST' })
+        }
+        """
+        self.assertEqual(case.screen_calls(src), [("POST", "/api/reports")])
 
 
 if __name__ == "__main__":
