@@ -430,10 +430,11 @@ def _bands_for_urgency(ack_map, sla_map, urgency) -> list[str] | None:
 
     Bridges both the canonical U4 ladder (`routine <= elevated <= urgent <=
     critical`) and the legacy 3-band ladder (`normal <= urgent <= emergency`):
-    - Bottom rung (`normal`): evaluates every present key in `("normal",
-      "routine")` (or `["normal"]` if neither is present), so a corrupt or
-      single-axis `"normal"` key never drops a tighter `"routine"` clock.
-    - Mid/top rungs (`elevated`, `urgent`, `critical`, `emergency`): include
+    - Bottom rung (`normal` <-> `routine`): bridged symmetrically — `normal`
+      evaluates every present key in `("normal", "routine")` (or `["normal"]`
+      if neither is present) so a corrupt or single-axis `"normal"` key never
+      drops a tighter `"routine"` clock, and all canonical U4 rungs
+      (`routine`, `elevated`, `urgent`, `critical`) plus `emergency` include
       `"normal"` iff `"normal"` is present on the policy.
     - Top rung (`critical` <-> `emergency`): bridged symmetrically — include
       `"emergency"` at `"critical"` when `"emergency"` is present, and include
@@ -449,7 +450,7 @@ def _bands_for_urgency(ack_map, sla_map, urgency) -> list[str] | None:
     if urgency in _CANONICAL_URGENCIES:
         idx = _CANONICAL_URGENCIES.index(urgency)
         bands = list(_CANONICAL_URGENCIES[:idx + 1])
-        if urgency != "routine" and has_normal:
+        if has_normal:
             bands.append("normal")
         if urgency == "critical" and has_emergency:
             bands.append("emergency")

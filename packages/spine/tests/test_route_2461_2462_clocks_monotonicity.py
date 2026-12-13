@@ -646,6 +646,49 @@ class ClocksMonotonicityAndSlaParityContractTest(unittest.TestCase):
                          (240, "policy", "policy-od"))
         self.assertFalse(hasattr(route_resolve, "_LEGACY_URGENCIES"))
 
+    def test_R3_P1_bottom_rung_normal_routine_symmetry_at_routine(self):
+        """R3 P1: bottom-rung `normal <-> routine` symmetry — canonical U4
+        `urgency='routine'` must clamp against tight `'normal'` clocks across
+        legacy 3-band, legacy SLA-only, and mixed policies in BOTH `resolve()`
+        and `owed.ack_window()` (keeping 0032 intact)."""
+        cases = [
+            ("legacy_normal_2m_10m",
+             {"ack_minutes": {"normal": 2}, "sla_minutes": {"normal": 10}},
+             10),
+            ("legacy_normal_sla_only_2m",
+             {"ack_minutes": {}, "sla_minutes": {"normal": 2}},
+             2),
+            ("mixed_normal_2m_routine_60m",
+             {"ack_minutes": {"normal": 2, "routine": 60},
+              "sla_minutes": {"normal": 10, "routine": 240}},
+             10),
+        ]
+        for label, attrs, want_sla in cases:
+            with self.subTest(case=label):
+                cur = self._graph([("policy-r3-bottom", attrs)])
+                got_r, ow_r = self._assert_parity_and_p14(
+                    cur, "routine", label=f"R3_{label}_routine")
+                got_n, ow_n = self._assert_parity_and_p14(
+                    cur, "normal", label=f"R3_{label}_normal")
+                self.assertEqual(got_r.ack_deadline, NOW + timedelta(minutes=2))
+                self.assertEqual(got_r.accepted_sla, timedelta(minutes=want_sla))
+                self.assertEqual(ow_r, (2, "policy", "policy-r3-bottom"))
+                self.assertEqual(got_r.ack_deadline, got_n.ack_deadline)
+                self.assertEqual(got_r.accepted_sla, got_n.accepted_sla)
+                self.assertEqual(ow_r, ow_n)
+
+        # 0032 policies remain intact at 'routine': (5m, 30m) / (5, 'ungoverned', None).
+        for pid, attrs in (
+                ("policy-access-critical", POLICY_ACCESS_CRITICAL_0032),
+                ("policy-standard", POLICY_STANDARD_0032)):
+            with self.subTest(shipped_0032=pid):
+                cur_0 = self._graph([(pid, attrs)])
+                got_0, ow_0 = self._assert_parity_and_p14(
+                    cur_0, "routine", label=f"R3_0032_{pid}")
+                self.assertEqual(got_0.ack_deadline, NOW + timedelta(minutes=5))
+                self.assertEqual(got_0.accepted_sla, timedelta(minutes=30))
+                self.assertEqual(ow_0, (5, "ungoverned", None))
+
     def test_R2_differential_fuzzer_5000_cross_ladder_trials(self):
         """5,000 randomized cross-ladder differential trials verifying p14,
         U4 p15, legacy p15, normal >= elevated, critical <-> emergency tight
@@ -720,6 +763,19 @@ class ClocksMonotonicityAndSlaParityContractTest(unittest.TestCase):
                 self.assertLessEqual(res["unknown_band"][0], res[u][0], trial)
                 self.assertLessEqual(res["unknown_band"][1], res[u][1], trial)
                 self.assertLessEqual(ow["unknown_band"][0], ow[u][0], trial)
+            # Bottom-rung symmetry (`routine <-> normal`): `routine` is never
+            # looser than `normal`, and when every policy with `normal` also
+            # names `routine` (or vice versa) both agree; tight (<5m/30m)
+            # clocks on either bottom rung clamp the peer symmetrically.
+            self.assertLessEqual(res["routine"][0], res["normal"][0], trial)
+            self.assertLessEqual(res["routine"][1], res["normal"][1], trial)
+            self.assertLessEqual(ow["routine"][0], ow["normal"][0], trial)
+            for bot_a, bot_b in (("routine", "normal"), ("normal", "routine")):
+                if res[bot_a][0] < timedelta(minutes=5):
+                    self.assertLessEqual(res[bot_b][0], res[bot_a][0], trial)
+                    self.assertLessEqual(ow[bot_b][0], ow[bot_a][0], trial)
+                if res[bot_a][1] < timedelta(minutes=30):
+                    self.assertLessEqual(res[bot_b][1], res[bot_a][1], trial)
             # Tight top-rung check: if either critical or emergency is strictly
             # tighter than 5m ack or 30m sla, the other cannot be looser.
             for top_a, top_b in (("critical", "emergency"),
