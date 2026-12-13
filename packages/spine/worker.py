@@ -270,6 +270,7 @@ from datetime import datetime, timezone
 from functools import partial
 
 import psycopg
+from psycopg.pq import TransactionStatus
 
 from packages.spine import ride_back
 from packages.spine.intake.damper import WORLD
@@ -1721,6 +1722,85 @@ def _current_machine_selection(conn, tenant_id: str, card_id: str) -> str | None
         return row[0] if row is not None else None
 
 
+class _RestHeld(Exception):
+    """A zero-audience card's rest hold found under the committing card lock."""
+
+    def __init__(self, waits: list[dict]):
+        super().__init__("rest hold")
+        self.waits = waits
+
+
+class _SourceUnproved(Exception):
+    """A card's current machine verification selection lacks a proved source in this export."""
+
+
+def _require_in_transaction(conn, what: str) -> None:
+    if conn.info.transaction_status != TransactionStatus.INTRANS:
+        raise RuntimeError(f"{what} requires the committing transaction")
+
+
+def _rest_belt(conn, tenant_id: str, card_id: str, _card) -> bool:
+    """Re-verify ruling 118's zero-audience rest hold under commit_action's card lock."""
+    _require_in_transaction(conn, "resolve_pending_proof belt")
+    with conn.cursor() as cur:
+        waits = rest_holds(cur, tenant_id=tenant_id, card_id=card_id)
+    if waits:
+        raise _RestHeld(waits)
+    return True
+
+
+def _source_belt(conn, tenant_id: str, card_id: str,
+                 proved_selections: set[tuple[str, str]], _card) -> bool:
+    """Re-verify the card's current machine verification selection under commit_action's lock."""
+    _require_in_transaction(conn, "seal_proof belt")
+    selection = _current_machine_selection(conn, tenant_id, card_id)
+    if selection is not None and (card_id, selection) not in proved_selections:
+        raise _SourceUnproved
+    return True
+
+
+def _reterminalize_belt(conn, tenant_id: str, card_id: str,
+                        locked_ids: list[str], _card) -> bool:
+    """Re-verify correction_holds under commit_action's card lock before reterminalize."""
+    _require_in_transaction(conn, "reterminalize belt")
+    corrections, holds = correction_holds(conn, tenant_id=tenant_id,
+                                          card_id=card_id)
+    if holds:
+        return False
+    locked_ids[:] = corrections
+    return True
+
+
+def _verdict_error_belt(conn, tenant_id: str, card_id: str, _card) -> bool:
+    """Re-verify BACK_TO_TRIAGE under commit_action's card lock before reopen_verdict_error."""
+    _require_in_transaction(conn, "reopen_verdict_error belt")
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT 1 FROM spine.cards c WHERE c.tenant_id = %s "
+            "AND c.card_id = %s AND c.base = 'reopened_for_correction' "
+            "AND " + BACK_TO_TRIAGE,
+            (tenant_id, card_id, DISPATCHED))
+        return cur.fetchone() is not None
+
+
+def _close_unverified_belt(conn, tenant_id: str, card_id: str, ask: str,
+                           proved_selections: set[tuple[str, str]],
+                           card) -> bool:
+    """Re-verify fictional enclosure, newest lapsed ask, and source proof under card lock."""
+    _require_in_transaction(conn, "close_unverified belt")
+    ride_back.terminal_close_belt(conn, tenant_id, card)
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        latest = ride_back.newest_ask(cur, tenant_id, card_id)
+    if latest is None or latest["ask_id"] != ask or latest["state"] != "lapsed":
+        return False
+    selection = _current_machine_selection(conn, tenant_id, card_id)
+    if selection is not None and (card_id, selection) not in proved_selections:
+        raise _SourceUnproved
+    return True
+
+
 def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     """§5.9's ending: `(active, verified_resolved, protect_complete)` →
     `resolved_pending_proof` → the export VERIFIED against the pinned
@@ -1855,25 +1935,21 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         if base == "active":
             # RULING 118: a card whose protection reached nobody rests only
             # when nothing it armed is still on the rail — otherwise it
-            # stays `active` and the hold says which (`rest_holds`, the read
-            # the card's holds show). ponytail: read before the engine's
-            # lock, sound because at this gate a hold can only clear —
-            # nothing arms a notice that is not `approved`, and nothing
-            # approves on a completed track; re-read it under the lock (a
-            # `belt=` over a cursor) if a writer ever arms another state.
-            with conn.cursor() as cur:
-                waits = rest_holds(cur, tenant_id=tenant_id, card_id=card_id)
-            if waits:
-                held.append({"card_id": card_id, "layer": "rest",
-                             "detail": "; ".join(
-                                 f"{w['reason']} {w['notice_id']}"
-                                 for w in waits)})
-                continue
+            # stays `active` and the hold says which (`rest_holds`, checked
+            # inside `commit_action`'s transaction under the card row lock).
             try:
                 commit_action(conn, tenant_id, card_id,
                               "resolve_pending_proof", None,
                               expect_base="active",
-                              expect_resolve="verified_resolved")
+                              expect_resolve="verified_resolved",
+                              belt=partial(_rest_belt, conn, tenant_id,
+                                           card_id))
+            except _RestHeld as exc:
+                held.append({"card_id": card_id, "layer": "rest",
+                             "detail": "; ".join(
+                                 f"{w['reason']} {w['notice_id']}"
+                                 for w in exc.waits)})
+                continue
             except _TERMINAL_LOCK_ERRORS as exc:
                 held.append({"card_id": card_id, "action": "resolve_pending_proof",
                              "layer": "contention", "detail": f"{type(exc).__name__}: {exc}"})
@@ -1910,25 +1986,37 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                 }
     except Exception as exc:  # noqa: BLE001 — no proof is a hold, named
         verdict = VerifyResult(False, "export", f"{type(exc).__name__}: {exc}")
+    reterminalize_moves = []
+    for card_id, ids in returning.items():
+        locked_ids = list(ids)
+        reterminalize_moves.append((
+            card_id, "reterminalize",
+            lambda card, locked=locked_ids: {
+                "from_correction": list(locked),
+                "prior_terminal": card.prior_terminal.value},
+            {"expect_base": "reopened_for_correction",
+             "belt": partial(_reterminalize_belt, conn, tenant_id, card_id,
+                             locked_ids)},
+        ))
     moves = ([(card_id, "seal_proof", lambda _card: {},
                {"expect_base": "resolved_pending_proof",
-                "expect_resolve": "verified_resolved"})
+                "expect_resolve": "verified_resolved",
+                "belt": partial(_source_belt, conn, tenant_id, card_id,
+                                proved_selections)})
               for card_id in pending]
-             + [(card_id, "reterminalize",
-                 lambda card, ids=ids: {
-                     "from_correction": ids,
-                     "prior_terminal": card.prior_terminal.value},
-                 {"expect_base": "reopened_for_correction"})
-                for card_id, ids in returning.items()]
+             + reterminalize_moves
              + [(card_id, "reopen_verdict_error",
                  lambda card: {"verdict_error": True,
                                "prior_terminal": card.prior_terminal.value},
-                 {"expect_base": "reopened_for_correction"})
+                 {"expect_base": "reopened_for_correction",
+                  "belt": partial(_verdict_error_belt, conn, tenant_id,
+                                  card_id)})
                 for card_id in reentering]
              + [(card_id, "close_unverified",
                  lambda _card, ask=ask: {"ask_id": ask},
                  {"expect_base": "active", "expect_resolve": "work_done",
-                  "belt": partial(ride_back.terminal_close_belt, conn, tenant_id)})
+                  "belt": partial(_close_unverified_belt, conn, tenant_id,
+                                  card_id, ask, proved_selections)})
                 for card_id, ask in closing.items()])
     done = {"seal_proof": 0, "reterminalize": 0, "reopen_verdict_error": 0,
             "close_unverified": 0}
@@ -1940,15 +2028,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                              [first, *(ln for ln in lines if card_id in ln)])})
             continue
         try:
-            if action in ("seal_proof", "close_unverified"):
-                selection = _current_machine_selection(conn, tenant_id, card_id)
-                if selection is not None and (card_id, selection) not in proved_selections:
-                    held.append({"card_id": card_id, "layer": "source",
-                                 "detail": "the verification selection has no source proof in this export"})
-                    continue
-            # the checkpoint is named only for a card the guard admits
-            # (a payload function runs after it): a held card holds at
-            # `guard`, never at `seal`.
+            # the checkpoint is named only for a card the guard and locked
+            # belt admit (a payload function runs after both): a held card
+            # holds at `guard`/`enclosure`/`source`, never at `seal`.
             commit_action(conn, tenant_id, card_id, action,
                           lambda card: {
                               **words(card),
@@ -1959,6 +2041,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                               **_actor("worker.terminal")},
                           **expect)
             done[action] += 1
+        except _SourceUnproved:
+            held.append({"card_id": card_id, "layer": "source",
+                         "detail": "the verification selection has no source proof in this export"})
         except ride_back.TerminalCloseRefused:
             held.append({"card_id": card_id, "layer": "enclosure",
                          "detail": "not_fictional"})

@@ -87,6 +87,13 @@ class FictionalStore:
         elif sql.startswith("SELECT c.card_id::text, n.ask_id::text"):
             if self.state == ACTIVE and self.ask_state == "lapsed":
                 self.rows = [(CARD, ASK)]
+        elif sql.startswith("SELECT a.ask_id, a.card_id, a.report_id"):
+            if self.info.transaction_status != TransactionStatus.INTRANS:
+                raise AssertionError("newest ask recheck is outside the write transaction")
+            self.rows = [(
+                ASK, CARD, CARD, CARD, "access.entrance",
+                self.ask_state, None, None, None, None, "fake", "token",
+            )]
         elif sql.startswith("SELECT CASE WHEN payload->>'leaf_source'"):
             if args != (TENANT, CARD):
                 raise AssertionError(f"selection used the wrong scope: {args}")

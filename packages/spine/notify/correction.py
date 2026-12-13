@@ -72,6 +72,13 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
         raise ValueError(
             "a correction states why the record is being corrected")
     with conn.transaction(), conn.cursor() as cur:
+        # Lock the parent card row first (the universal card-lock-first order)
+        # so a concurrent `reterminalize` cannot commit under a staged harm
+        # correction without seeing it in its locked `correction_holds` belt.
+        cur.execute(
+            "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+            "AND card_id = %s FOR NO KEY UPDATE",
+            (tenant_id, card_id))
         cur.execute(
             "SELECT 1 FROM spine.events WHERE event_id = %s "
             "AND tenant_id = %s AND card_id = %s",
