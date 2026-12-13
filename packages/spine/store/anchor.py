@@ -31,6 +31,7 @@ import contextlib
 import hashlib
 import logging
 import os
+import stat
 import subprocess
 import tempfile
 
@@ -54,57 +55,106 @@ _MIN_DER_TOKEN_BYTES = 64
 #: while rejecting multi-MiB padding payloads (#2476).
 _MAX_DER_TOKEN_BYTES = 131072
 
-#: PEM block labels permitted inside a pinned X.509 CA bundle. Any other PEM
-#: label (e.g. PRIVATE KEY, PUBLIC KEY, CERTIFICATE REQUEST) is refused.
-_CERT_PEM_LABELS = (
-    b"CERTIFICATE",
-    b"X509 CERTIFICATE",
-    b"TRUSTED CERTIFICATE",
-)
+#: Upper bound on nested constructed ASN.1 DER elements walked by
+#: `_der_sequence_refusal`. Real RFC-3161 TSRs reach ~12 levels; 32 leaves wide
+#: headroom while blocking pathological nesting bombs.
+_MAX_DER_DEPTH = 32
+
+#: Upper bound in bytes on a pinned PEM CA bundle read from disk or memory.
+_MAX_CA_PEM_BYTES = 1024 * 1024
+
+#: PEM block label permitted inside a pinned X.509 CA bundle. Strictly
+#: `CERTIFICATE` only (rejecting `TRUSTED CERTIFICATE` `X509_CERT_AUX`,
+#: `X509 CERTIFICATE`, `PRIVATE KEY`, etc.).
+_CERT_PEM_LABELS = (b"CERTIFICATE",)
+
+#: Allowed raw bytes in an ASCII PEM CA bundle (printable ASCII, HT, LF, CR).
+_ALLOWED_PEM_BYTES = frozenset(range(0x20, 0x7F)) | {0x09, 0x0A, 0x0D}
 
 
-def _der_sequence_refusal(token_der: bytes) -> str | None:
+def _der_sequence_refusal(
+    token_der: bytes,
+    *,
+    min_bytes: int = _MIN_DER_TOKEN_BYTES,
+    max_bytes: int = _MAX_DER_TOKEN_BYTES,
+) -> str | None:
     """Strictly verify that `token_der` is a single minimal-length definite
-    ASN.1 DER `SEQUENCE` (`0x30`) within `[_MIN_DER_TOKEN_BYTES,
-    _MAX_DER_TOKEN_BYTES]` with zero trailing or missing bytes (#2476)."""
+    ASN.1 DER `SEQUENCE` (`0x30`) within `[min_bytes, max_bytes]` with zero
+    trailing or missing bytes, recursively checking every nested constructed
+    ASN.1 element up to `_MAX_DER_DEPTH` (#2476)."""
     n = len(token_der)
-    if n < _MIN_DER_TOKEN_BYTES:
+    if n < min_bytes:
         return "DER SEQUENCE too short"
-    if n > _MAX_DER_TOKEN_BYTES:
-        return f"DER SEQUENCE exceeds {_MAX_DER_TOKEN_BYTES} bytes"
+    if n > max_bytes:
+        return f"DER SEQUENCE exceeds {max_bytes} bytes"
     if token_der[0] != 0x30:
         return "not a DER SEQUENCE"
-    first_len = token_der[1]
-    if first_len == 0x80:
-        return "indefinite-length BER encoding forbidden in DER"
-    if first_len == 0xFF:
-        return "invalid ASN.1 length octet 0xff"
-    if first_len < 0x80:
-        header_len = 2
-        content_len = first_len
-    else:
-        num_len_bytes = first_len & 0x7F
-        header_len = 2 + num_len_bytes
-        if header_len > n:
-            return "truncated DER length header"
-        len_bytes = token_der[2:header_len]
-        if len_bytes[0] == 0x00:
-            return "non-minimal DER length encoding"
-        content_len = int.from_bytes(len_bytes, "big")
-        if content_len < 0x80:
-            return "non-minimal DER length encoding"
-    total = header_len + content_len
-    if total < n:
-        return "trailing bytes after DER SEQUENCE"
-    if total > n:
-        return "truncated DER SEQUENCE"
+
+    # Explicit stack: (start, end, depth, require_single_element)
+    stack: list[tuple[int, int, int, bool]] = [(0, n, 0, True)]
+    while stack:
+        pos, end, depth, require_single = stack.pop()
+        if depth > _MAX_DER_DEPTH:
+            return f"DER nesting exceeds {_MAX_DER_DEPTH} levels"
+        count = 0
+        while pos < end:
+            tag0 = token_der[pos]
+            is_constructed = bool(tag0 & 0x20)
+            pos += 1
+            if (tag0 & 0x1F) == 0x1F:
+                if pos >= end or token_der[pos] == 0x80:
+                    return "invalid high-tag DER encoding"
+                tag_num = 0
+                while True:
+                    if pos >= end:
+                        return "truncated high-tag DER encoding"
+                    b = token_der[pos]
+                    pos += 1
+                    tag_num = (tag_num << 7) | (b & 0x7F)
+                    if not (b & 0x80):
+                        break
+                if tag_num < 31:
+                    return "non-minimal high-tag DER encoding"
+            if pos >= end:
+                return "truncated DER length"
+            first_len = token_der[pos]
+            pos += 1
+            if first_len == 0x80:
+                return "indefinite-length BER encoding forbidden in DER"
+            if first_len == 0xFF:
+                return "invalid ASN.1 length octet 0xff"
+            if first_len < 0x80:
+                content_len = first_len
+            else:
+                num_len_bytes = first_len & 0x7F
+                if pos + num_len_bytes > end:
+                    return "truncated DER length header"
+                len_bytes = token_der[pos : pos + num_len_bytes]
+                if len_bytes[0] == 0x00:
+                    return "non-minimal DER length encoding"
+                content_len = int.from_bytes(len_bytes, "big")
+                if content_len < 0x80:
+                    return "non-minimal DER length encoding"
+                pos += num_len_bytes
+            val_end = pos + content_len
+            if val_end > end:
+                return "truncated DER SEQUENCE"
+            if is_constructed:
+                stack.append((pos, val_end, depth + 1, False))
+            pos = val_end
+            count += 1
+            if require_single and pos < end:
+                return "trailing bytes after DER SEQUENCE"
+        if require_single and count != 1:
+            return "expected single DER SEQUENCE"
     return None
 
 
 def _validate_ca_pem(ca_pem: object) -> bytes:
     """Strictly validate that `ca_pem` is `bytes` or `bytearray` containing one
-    or more valid X.509 PEM certificates, with no corrupt, truncated, or
-    non-certificate PEM blocks (#2474). Fails closed with `ValueError`."""
+    or more valid X.509 PEM `CERTIFICATE` blocks, with no bare CR, control
+    bytes, non-certificate PEM labels, trailing DER bytes, or corrupt blocks,
+    and return OpenSSL-canonicalized LF-only PEM bytes (#2474)."""
     if not isinstance(ca_pem, (bytes, bytearray)):
         raise ValueError(
             "pinned CA must be bytes or bytearray containing PEM X.509 certificate(s)"
@@ -112,71 +162,121 @@ def _validate_ca_pem(ca_pem: object) -> bytes:
     pem_bytes = bytes(ca_pem)
     if not pem_bytes or not pem_bytes.strip():
         raise ValueError("pinned CA must not be empty")
-    if b"\x00" in pem_bytes:
-        raise ValueError("pinned CA must not contain NUL bytes")
+    if len(pem_bytes) > _MAX_CA_PEM_BYTES:
+        raise ValueError(f"pinned CA exceeds {_MAX_CA_PEM_BYTES} bytes")
+    if any(b not in _ALLOWED_PEM_BYTES for b in pem_bytes):
+        raise ValueError("pinned CA contains disallowed control or non-ASCII bytes")
+    normalized = pem_bytes.replace(b"\r\n", b"\n")
+    if b"\r" in normalized:
+        raise ValueError("pinned CA contains bare CR (\\r) line ending")
 
-    blocks: list[bytes] = []
-    in_block: bytes | None = None
-    buf: list[bytes] = []
-    for line in pem_bytes.splitlines(keepends=True):
-        stripped = line.strip()
-        if in_block is None:
-            if stripped.startswith(b"-----BEGIN ") and stripped.endswith(b"-----"):
-                label = stripped[len(b"-----BEGIN "):-len(b"-----")]
-                if label not in _CERT_PEM_LABELS:
-                    raise ValueError(
-                        "pinned CA contains non-certificate PEM block: "
-                        f"{label.decode('ascii', 'replace')!r}"
-                    )
-                in_block = label
-                buf = [line]
-            elif b"-----BEGIN" in stripped or b"-----END" in stripped:
-                raise ValueError("pinned CA contains malformed PEM boundary")
+    canonical_blocks: list[bytes] = []
+    in_block = False
+    body_lines: list[bytes] = []
+    for line in normalized.split(b"\n"):
+        if not in_block:
+            if line == b"-----BEGIN CERTIFICATE-----":
+                in_block = True
+                body_lines = []
+            elif b"-----BEGIN" in line or b"-----END" in line:
+                raise ValueError("pinned CA contains unsupported or malformed PEM boundary")
         else:
-            if stripped.startswith(b"-----END ") and stripped.endswith(b"-----"):
-                end_label = stripped[len(b"-----END "):-len(b"-----")]
-                if end_label != in_block:
-                    raise ValueError("pinned CA contains mismatched PEM block markers")
-                buf.append(line)
-                blocks.append(b"".join(buf))
-                in_block = None
-                buf = []
-            elif b"-----BEGIN" in stripped or b"-----END" in stripped:
+            if line == b"-----END CERTIFICATE-----":
+                if not body_lines:
+                    raise ValueError("pinned CA contains empty PEM certificate block")
+                b64_payload = b"".join(body_lines)
+                try:
+                    cert_der = base64.b64decode(b64_payload, validate=True)
+                except (TypeError, ValueError):
+                    raise ValueError(
+                        "pinned CA contains invalid base64 in PEM certificate block"
+                    ) from None
+                der_refusal = _der_sequence_refusal(
+                    cert_der, min_bytes=1, max_bytes=_MAX_CA_PEM_BYTES
+                )
+                if der_refusal is not None:
+                    raise ValueError(
+                        f"pinned CA contains invalid certificate DER ({der_refusal})"
+                    )
+                r = subprocess.run(
+                    ["openssl", "x509", "-inform", "DER", "-outform", "PEM"],
+                    input=cert_der,
+                    capture_output=True,
+                    timeout=_TIMEOUT,
+                )
+                if (r.returncode != 0
+                        or not r.stdout.startswith(b"-----BEGIN CERTIFICATE-----\n")
+                        or not r.stdout.endswith(b"-----END CERTIFICATE-----\n")):
+                    raise ValueError(
+                        "pinned CA contains an invalid X.509 PEM certificate"
+                    )
+                canonical_blocks.append(r.stdout)
+                in_block = False
+                body_lines = []
+            elif b"-----BEGIN" in line or b"-----END" in line:
                 raise ValueError("pinned CA contains truncated or nested PEM block")
             else:
-                buf.append(line)
+                body_lines.append(line)
 
-    if in_block is not None:
+    if in_block:
         raise ValueError("pinned CA contains unterminated PEM certificate block")
-    if not blocks:
+    if not canonical_blocks:
         raise ValueError("pinned CA contains no PEM X.509 certificates")
 
-    for block in blocks:
-        r = subprocess.run(
-            ["openssl", "x509", "-noout", "-inform", "PEM"],
-            input=block,
+    canonical_pem = b"".join(canonical_blocks)
+    # Confirm OpenSSL loads every canonicalized certificate as a multi-cert CAfile.
+    with tempfile.TemporaryDirectory() as d:
+        bpath = os.path.join(d, "bundle.crt")
+        with open(bpath, "wb") as f:
+            f.write(canonical_pem)
+        st = subprocess.run(
+            ["openssl", "storeutl", "-noout", "-certs", bpath],
             capture_output=True,
+            text=True,
             timeout=_TIMEOUT,
         )
-        if r.returncode != 0:
-            raise ValueError("pinned CA contains an invalid X.509 PEM certificate")
-    return pem_bytes
+    expected_total = f"Total found: {len(canonical_blocks)}"
+    if st.returncode != 0 or expected_total not in st.stdout.splitlines():
+        raise ValueError("pinned CA bundle could not be loaded cleanly by OpenSSL")
+    return canonical_pem
 
 
-def _validate_ca_file(ca_path: str | os.PathLike) -> None:
-    """Read and strictly validate a PEM CA file on disk before passing it to
-    `openssl ts -verify -CAfile` so `-CAfile` load errors raise `ValueError`
-    rather than collapsing into a forged-token refusal (#2474)."""
+def _validate_ca_file(ca_path: str | os.PathLike) -> bytes:
+    """Read and strictly validate a regular PEM CA file on disk before passing
+    it to OpenSSL, returning canonicalized PEM bytes. Uses non-blocking open +
+    `fstat` regular-file check and a 1 MiB cap so FIFOs, device nodes, and
+    oversized files fail closed immediately with `ValueError` (#2474)."""
     if not isinstance(ca_path, (str, os.PathLike)) or not os.fspath(ca_path):
         raise ValueError("ca_path must name a readable PEM X.509 CA file")
+    path = os.fspath(ca_path)
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
     try:
-        with open(ca_path, "rb") as f:
-            ca_bytes = f.read()
+        fd = os.open(path, flags)
     except OSError as exc:
         raise ValueError(
             f"cannot read pinned CA file: {type(exc).__name__}"
         ) from None
-    _validate_ca_pem(ca_bytes)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError("pinned CA path must be a regular file")
+        if st.st_size > _MAX_CA_PEM_BYTES:
+            raise ValueError(
+                f"pinned CA file exceeds {_MAX_CA_PEM_BYTES} bytes"
+            )
+        with os.fdopen(fd, "rb") as f:
+            fd = -1
+            ca_bytes = f.read(_MAX_CA_PEM_BYTES + 1)
+    except OSError as exc:
+        raise ValueError(
+            f"cannot read pinned CA file: {type(exc).__name__}"
+        ) from None
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    if len(ca_bytes) > _MAX_CA_PEM_BYTES:
+        raise ValueError(f"pinned CA file exceeds {_MAX_CA_PEM_BYTES} bytes")
+    return _validate_ca_pem(ca_bytes)
 
 
 def _imprint_algorithm_refusal_path(tpath: str) -> str | None:
@@ -257,15 +357,18 @@ def token_refusal(token_der: bytes, digest: bytes,
     Fails closed with `ValueError` if `ca_path` is missing, unreadable, or not
     a valid PEM X.509 CA bundle, so `-CAfile` load errors never collapse into
     a forged-token refusal (#2474)."""
-    _validate_ca_file(ca_path)
+    canonical_ca_pem = _validate_ca_file(ca_path)
     digest_hex = digest.hex()
     with tempfile.TemporaryDirectory() as d:
         tpath = os.path.join(d, "resp.tsr")
+        cpath = os.path.join(d, "pin.crt")
         with open(tpath, "wb") as f:
             f.write(token_der)
+        with open(cpath, "wb") as f:
+            f.write(canonical_ca_pem)
         r = subprocess.run(
             ["openssl", "ts", "-verify", "-digest", digest_hex, "-in", tpath,
-             "-CAfile", ca_path],
+             "-CAfile", cpath],
             capture_output=True, timeout=_TIMEOUT)
         if (r.returncode != 0
                 or b"Verification: OK" not in r.stdout + r.stderr):
@@ -283,18 +386,20 @@ def verify_reply(query_der: bytes, reply_der: bytes, ca_path: str) -> bool:
             or _der_sequence_refusal(bytes(reply_der)) is not None):
         return False
     try:
-        _validate_ca_file(ca_path)
+        canonical_ca_pem = _validate_ca_file(ca_path)
     except ValueError:
         return False
     with tempfile.TemporaryDirectory() as d:
         qpath = os.path.join(d, "req.tsq")
         rpath = os.path.join(d, "resp.tsr")
-        for path, der in ((qpath, query_der), (rpath, reply_der)):
+        cpath = os.path.join(d, "pin.crt")
+        for path, raw in ((qpath, query_der), (rpath, reply_der),
+                          (cpath, canonical_ca_pem)):
             with open(path, "wb") as f:
-                f.write(der)
+                f.write(raw)
         r = subprocess.run(
             ["openssl", "ts", "-verify", "-queryfile", qpath, "-in", rpath,
-             "-CAfile", ca_path],
+             "-CAfile", cpath],
             capture_output=True, timeout=_TIMEOUT)
     return r.returncode == 0 and b"Verification: OK" in (r.stdout + r.stderr)
 
@@ -337,10 +442,8 @@ def local_tsa_signer(tsa_dir: str, *, load_pin: bool = True):
     # valid pinned CA without re-reading disk per call (#2474).
     if load_pin:
         ca_path = os.path.join(tsa_dir, "ca.crt")
-        if os.path.isfile(ca_path):
-            with open(ca_path, "rb") as f:
-                ca_bytes = f.read()
-            sign.pin = _validate_ca_pem(ca_bytes)
+        if os.path.lexists(ca_path):
+            sign.pin = _validate_ca_file(ca_path)
     return sign
 
 

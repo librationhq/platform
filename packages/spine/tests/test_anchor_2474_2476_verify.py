@@ -407,13 +407,14 @@ class Anchor2474CaValidationTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         local_tsa_signer(d)
 
-            # Positive control: multi-cert CA bundle in `ca.crt` succeeds.
+            # Positive control: multi-cert CA bundle in `ca.crt` succeeds and
+            # canonicalizes to LF-only OpenSSL PEM with outside-block lines stripped.
             bundle_dir = os.path.join(root, "bundle_ok")
             shutil.copytree(self.pinned_dir, bundle_dir)
-            bundle = self.other_ca_pem + b"\n" + self.ca_pem
+            bundle = b"# rotation bundle\r\n" + self.other_ca_pem + b"\n" + self.ca_pem
             pathlib.Path(bundle_dir, "ca.crt").write_bytes(bundle)
             s = local_tsa_signer(bundle_dir)
-            self.assertEqual(s.pin, bundle)
+            self.assertEqual(s.pin, self.other_ca_pem + self.ca_pem)
 
     def test_token_refusal_and_verify_token_fail_closed_on_bad_or_unreadable_ca_path(self):
         digest = hashlib.sha256(b"fictional-2474-digest").digest()
@@ -568,6 +569,138 @@ class Anchor2474CaValidationTests(unittest.TestCase):
                     new_id = checkpoint_tenant(conn, tenant_id=T_ZERO, sign=sign)
                     self.assertIsNotNone(new_id, label)
                     self.assertIsNone(checkpoint_tenant(conn, tenant_id=T_ZERO, sign=sign))
+
+    def test_bare_cr_control_chars_and_leading_space_pem_differentials_fail_closed(self):
+        """Side-Kick R1 P1 #1: bare `\\r`, `\\x0b`, `\\x0c`, non-ASCII, and
+        leading-space PEM boundaries must never pass `_validate_ca_pem()` and
+        cause OpenSSL `BIO_gets` to drop a cert or fail-open launder a rewrite."""
+        events = _make_chain(T_ZERO)
+        old_root = tenant_root([e["row_hash"] for e in events])
+        genuine_tok = _sign_b64(self.sign, old_root, 1, 2)
+        rewritten = _rewrite_seq2(events, T_ZERO, "bare-cr-launder")
+
+        digest = hashlib.sha256(b"fictional-r1-bare-cr").digest()
+        query = make_query(digest)
+        reply = self.sign(query)
+
+        cases = [
+            ("bare_cr_prefix_comment", b"comment\r" + self.ca_pem),
+            (
+                "bare_cr_after_end_marker",
+                self.ca_pem.replace(
+                    b"-----END CERTIFICATE-----\n",
+                    b"-----END CERTIFICATE-----\rcomment\n",
+                ),
+            ),
+            (
+                "bare_cr_between_two_certs",
+                self.other_ca_pem.rstrip(b"\n") + b"\r" + self.ca_pem,
+            ),
+            (
+                "bare_cr_2cert_rotation_bundle",
+                self.other_ca_pem + b"\n# previous root\r" + self.ca_pem,
+            ),
+            ("vertical_tab", b"# note\x0b\n" + self.ca_pem),
+            ("form_feed", b"# note\x0c\n" + self.ca_pem),
+            ("non_ascii_comment", b"# caf\xc3\xa9\n" + self.ca_pem),
+            ("leading_space_begin", b" " + self.ca_pem),
+        ]
+        with tempfile.TemporaryDirectory(prefix="libration-2474-r1-cr-") as root:
+            for label, bad_pem in cases:
+                with self.subTest(case=label):
+                    conn = _StubConn(T_ZERO, rewritten)
+                    conn.add_checkpoint(T_ZERO, 1, 2, old_root, genuine_tok)
+                    with self.assertRaises(ValueError):
+                        checkpoint_tenant(
+                            conn, tenant_id=T_ZERO, sign=self.sign,
+                            trusted_ca_pem=bad_pem,
+                        )
+                    self.assertEqual(len(conn.checkpoints), 1, label)
+                    self.assertEqual(conn.tx_entered, 0, label)
+
+                    ca_file = os.path.join(root, f"{label}.crt")
+                    pathlib.Path(ca_file).write_bytes(bad_pem)
+                    self.assertFalse(verify_reply(query, reply, ca_file), label)
+                    with self.assertRaises(ValueError):
+                        token_refusal(reply, digest, ca_file)
+
+    def test_trusted_certificate_aux_and_trailing_cert_der_bytes_fail_closed(self):
+        """Side-Kick R1 P1 #2: `TRUSTED CERTIFICATE` (including `X509_CERT_AUX`
+        trailing bytes `ca_der + b'\\xff\\xff\\xff'`), `X509 CERTIFICATE`, and
+        `CERTIFICATE` with trailing DER bytes must all fail closed."""
+        events = _make_chain(T_ZERO)
+        old_root = tenant_root([e["row_hash"] for e in events])
+        genuine_tok = _sign_b64(self.sign, old_root, 1, 2)
+        rewritten = _rewrite_seq2(events, T_ZERO, "trusted-cert-launder")
+
+        digest = hashlib.sha256(b"fictional-r1-trusted-cert").digest()
+        query = make_query(digest)
+        reply = self.sign(query)
+
+        ca_der = base64.b64decode(b"".join(self.ca_pem.splitlines()[1:-1]), validate=True)
+
+        def _wrap(label: bytes, der: bytes) -> bytes:
+            b64 = base64.b64encode(der)
+            lines = [b64[i:i + 64] for i in range(0, len(b64), 64)]
+            return (
+                b"-----BEGIN " + label + b"-----\n"
+                + b"\n".join(lines)
+                + b"\n-----END " + label + b"-----\n"
+            )
+
+        cases = [
+            ("trusted_cert_with_aux_garbage", _wrap(b"TRUSTED CERTIFICATE", ca_der + b"\xff\xff\xff")),
+            ("trusted_cert_plain", _wrap(b"TRUSTED CERTIFICATE", ca_der)),
+            ("x509_cert_legacy_label", _wrap(b"X509 CERTIFICATE", ca_der)),
+            ("cert_with_trailing_der_bytes", _wrap(b"CERTIFICATE", ca_der + b"\xff\xff\xff")),
+        ]
+        with tempfile.TemporaryDirectory(prefix="libration-2474-r1-trusted-") as root:
+            for label, bad_pem in cases:
+                with self.subTest(case=label):
+                    conn = _StubConn(T_ZERO, rewritten)
+                    conn.add_checkpoint(T_ZERO, 1, 2, old_root, genuine_tok)
+                    with self.assertRaises(ValueError):
+                        checkpoint_tenant(
+                            conn, tenant_id=T_ZERO, sign=self.sign,
+                            trusted_ca_pem=bad_pem,
+                        )
+                    self.assertEqual(len(conn.checkpoints), 1, label)
+                    self.assertEqual(conn.tx_entered, 0, label)
+
+                    ca_file = os.path.join(root, f"{label}.crt")
+                    pathlib.Path(ca_file).write_bytes(bad_pem)
+                    self.assertFalse(verify_reply(query, reply, ca_file), label)
+                    with self.assertRaises(ValueError):
+                        token_refusal(reply, digest, ca_file)
+
+    def test_validate_ca_file_rejects_fifo_nonblocking_and_oversized_files(self):
+        """Side-Kick R1 P2 #3: `_validate_ca_file()` must reject FIFOs without
+        blocking and reject CA files/bytes exceeding 1 MiB."""
+        digest = hashlib.sha256(b"fictional-r1-fifo").digest()
+        query = make_query(digest)
+        reply = self.sign(query)
+
+        with tempfile.TemporaryDirectory(prefix="libration-2474-r1-fifo-") as root:
+            fifo_path = os.path.join(root, "ca.fifo")
+            os.mkfifo(fifo_path)
+            with self.assertRaises(ValueError):
+                token_refusal(reply, digest, fifo_path)
+            self.assertFalse(verify_reply(query, reply, fifo_path))
+
+            oversized_pem = self.ca_pem + b"\n# " + (b"A" * (1024 * 1024)) + b"\n"
+            big_path = os.path.join(root, "oversized.crt")
+            pathlib.Path(big_path).write_bytes(oversized_pem)
+            with self.assertRaises(ValueError):
+                token_refusal(reply, digest, big_path)
+            self.assertFalse(verify_reply(query, reply, big_path))
+
+            conn = _StubConn(T_ZERO, _make_chain(T_ZERO))
+            with self.assertRaises(ValueError):
+                checkpoint_tenant(
+                    conn, tenant_id=T_ZERO, sign=self.sign,
+                    trusted_ca_pem=oversized_pem,
+                )
+            self.assertEqual(conn.tx_entered, 0)
 
 
 class Anchor2476PostSignVerificationTests(unittest.TestCase):
@@ -860,6 +993,64 @@ class Anchor2476PostSignVerificationTests(unittest.TestCase):
                         conn,
                         tenant_id=T_ZERO,
                         sign=tampered_sign,
+                        trusted_ca_pem=self.ca_pem,
+                    )
+                self.assertEqual(len(conn.checkpoints), before, label)
+                self.assertEqual(conn.tx_entered, 0, label)
+
+    def test_inner_ber_indefinite_length_non_minimal_and_deep_der_rejected(self):
+        """Side-Kick R1 P2 #4: recursive strict DER validation must reject
+        inner BER indefinite-length (`0x80`), inner non-minimal DER lengths
+        (`0x81 <0x80` or leading-zero `0x82 0x00 ...`), and excessive nesting
+        even inside a valid outer DER `SEQUENCE` that OpenSSL accepts."""
+        def _rewrap_status(tsr: bytes, new_status: bytes) -> bytes:
+            hdr = 2 + (tsr[1] & 0x7F)
+            body = tsr[hdr:]
+            assert body[:5] == b"\x30\x03\x02\x01\x00"
+            return _der_tlv(0x30, new_status + body[5:])
+
+        deep_der = b"\x04\x40" + (b"D" * 64)
+        for _ in range(36):
+            deep_der = _der_tlv(0x30, deep_der)
+
+        transforms = [
+            (
+                "inner_ber_indefinite_status",
+                lambda t: _rewrap_status(t, b"\x30\x80\x02\x01\x00\x00\x00"),
+            ),
+            (
+                "inner_non_minimal_short_in_long",
+                lambda t: _rewrap_status(t, b"\x30\x81\x03\x02\x01\x00"),
+            ),
+            (
+                "inner_non_minimal_leading_zero",
+                lambda t: _rewrap_status(t, b"\x30\x82\x00\x03\x02\x01\x00"),
+            ),
+            ("excessive_der_nesting_depth", lambda _t: deep_der),
+        ]
+
+        probe_q = make_query(hashlib.sha256(b"r1-inner-ber-probe").digest())
+        probe_tsr = self.pinned_sign(probe_q)
+        for label, transform in transforms:
+            with self.subTest(via="verify_reply", case=label):
+                self.assertFalse(
+                    verify_reply(probe_q, transform(probe_tsr), self.ca_path),
+                    label,
+                )
+
+        for label, transform in transforms:
+            with self.subTest(via="checkpoint_tenant", case=label):
+                conn, _root, _digest = self._fresh_conn()
+                before = len(conn.checkpoints)
+
+                def ber_sign(query_der: bytes, fn=transform) -> bytes:
+                    return fn(self.pinned_sign(query_der))
+
+                with self.assertRaises(ValueError):
+                    checkpoint_tenant(
+                        conn,
+                        tenant_id=T_ZERO,
+                        sign=ber_sign,
                         trusted_ca_pem=self.ca_pem,
                     )
                 self.assertEqual(len(conn.checkpoints), before, label)
