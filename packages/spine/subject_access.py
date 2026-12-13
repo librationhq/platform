@@ -780,13 +780,13 @@ _UNICODE_DOT_CLASS = r"[\u00b7\u2022\u2024\u2027\u2219\u22c5\u3002\u30fb\uff0e\u
 _UNICODE_OBF_DOT_SET = frozenset(
     "\u00b7\u2022\u2024\u2027\u2219\u22c5\u3002\u30fb\uff0e\uff61"
 )
-_OBF_AT_ANCHOR_RE = re.compile(
+_OBF_AT_EXPLICIT_ANCHOR_RE = re.compile(
     r"\[\s{0,3}at\s{0,3}\]|\(\s{0,3}at\s{0,3}\)|\{\s{0,3}at\s{0,3}\}"
     r"|<\s{0,3}at\s{0,3}>|\u3010\s{0,3}at\s{0,3}\u3011"
-    r"|@|%40|%2540|&#0{0,8}64;?|&#[Xx]0{0,8}40;?"
-    r"|(?<=\s)at(?=\s)",
+    r"|@|%40|%2540|&#0{0,8}64;?|&#[Xx]0{0,8}40;?",
     re.IGNORECASE,
 )
+_OBF_AT_WORD_ANCHOR_RE = re.compile(r"(?<=\s)at(?=\s)", re.IGNORECASE)
 _OBF_DOT_HTML_RIGHT_RE = re.compile(r"&#0{0,8}46;?|&#[Xx]0{0,8}2[Ee];?")
 _OBF_DOT_HTML_LEFT_RE = re.compile(r"(?:&#0{0,8}46;?|&#[Xx]0{0,8}2[Ee];?)\Z")
 _OBF_DOT_BRACKET_RIGHT_RE = re.compile(
@@ -854,15 +854,28 @@ _ASCII_WS_TO_SPACE_TRANS = str.maketrans("\t\n\r\x0b\x0c\x1c\x1d\x1e\x1f", " " *
 _ASCII_CTRL_SPOOF_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _ASCII_FORBIDDEN_IDENTITY_RE = re.compile(r"[\x00-\x1f\x7f]")
 _DIGIT_RE = re.compile(r"\d")
-_PHONE_ATOM_START_RE = re.compile(r"\d|\+ {0,2}[\d(]|\( {0,2}\+? {0,2}\d|%2[bB]\d")
+_PHONE_ATOM_START_RE = re.compile(
+    r"\d|\+ {0,2}[\d(]|\( {0,2}(?:\( {0,2})?\+? {0,2}\d|\[ {0,2}\+? {0,2}\d|%2[bB]\d"
+)
 _PHONE_SEP_RE = re.compile(r"[ ._:/-]{0,4}")
 _PHONE_LEX_RE = re.compile(
     r"(?P<pct>%2[bB](?P<pct_d>\d+))"
-    r"|(?P<pplus>\+ {0,2}\( {0,2}(?P<pplus_d>\d{1,5}) {0,2}\))"
+    r"|(?P<pplus>\+ {0,2}\( {0,2}(?P<pplus_d>\d{1,6}(?:[ .:/-]{1,3}\d{1,6}){0,4}) {0,2}\))"
     r"|(?P<plus>\+ {0,2}(?P<plus_d>\d+))"
-    r"|(?P<paren_plus>\( {0,2}\+ {0,2}(?P<paren_plus_d>\d{1,5}) {0,2}\))"
-    r"|(?P<paren>\( {0,2}(?P<paren_d>\d(?: {0,3}\d){0,5}) {0,2}\))"
+    r"|(?P<nested_pplus>\( {0,2}\( {0,2}\+ {0,2}(?P<nested_pplus_d>\d{1,6}(?:[ .:/-]{1,3}\d{1,6}){0,3}) {0,2}\) {0,2}\))"
+    r"|(?P<paren_plus>\( {0,2}\+ {0,2}(?P<paren_plus_d>\d{1,6}(?:[ .:/-]{1,3}\d{1,6}){0,4}) {0,2}\))"
+    r"|(?P<paren>\( {0,2}(?P<paren_d>\d{1,6}(?:[ .:/-]{1,3}\d{1,6}){0,5}) {0,2}\))"
+    r"|(?P<bracket>\[ {0,2}(?P<bracket_d>\+ {0,2}\d{1,5}(?:[ .:/-]{1,3}\d{1,5}){0,3}|\d{1,6}(?:[ .:/-]{1,3}\d{1,6}){0,3}) {0,2}\])"
     r"|(?P<plain>\d+)"
+)
+_URI_PAREN_PLUS_RE = re.compile(
+    r"\(\s{0,2}\(\s{0,2}\+\s{0,2}\d{1,6}(?:[ \t.:/-]{1,3}\d{1,6}){0,3}\s{0,2}\)\s{0,2}\)"
+    r"|\(\s{0,2}\+?\s{0,2}\d{1,6}(?:[ \t.:/-]{1,3}\d{1,6}){0,5}\s{0,2}\)"
+    r"|\[\s{0,2}\+?\s{0,2}\d{1,6}(?:[ \t.:/-]{1,3}\d{1,6}){0,3}\s{0,2}\]"
+)
+_URI_PAREN_NOPLUS_RE = re.compile(
+    r"\(\s{0,2}\d{1,6}(?:[ \t.:/-]{1,3}\d{1,6}){0,5}\s{0,2}\)"
+    r"|\[\s{0,2}\d{1,6}(?:[ \t.:/-]{1,3}\d{1,6}){0,3}\s{0,2}\]"
 )
 # All 29 Unicode single-digit punctuated codepoints whose NFKC/NFKD expansion
 # injects punctuation (U+2474..U+247C `(1)..(9)`, U+2488..U+2490 `1...9.`,
@@ -906,12 +919,21 @@ class _LinearSpanMatch:
 
 def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
     """Strict O(N) linear scanner for `mailto:`, `tel:`, `sms:`, and `callto:` URIs
-    with zero nested quantifiers or regex backtracking."""
+    with zero nested quantifiers or regex backtracking.
+
+    Extends `mailto:` across obfuscated email tails (`mailto:bob [at] example [dot] org`)
+    and `tel:`/`sms:`/`callto:` across multi-group parenthesized and bracketed
+    phone segments (`tel:(+44 20) 7946 0188`, `tel:+44 [0] (201) 555-0100`)."""
     if ":" not in text:
         return []
     n = len(text)
     spans: list[tuple[int, int]] = []
     last_end = 0
+    # Pre-scan obfuscated emails at most once in O(N) only if a `mailto:` scheme is present
+    obf_spans: list[tuple[int, int]] | None = None
+    obf_checked = False
+    obf_idx = 0
+
     for m in _DIALLING_SCHEME_RE.finditer(text):
         s = m.start()
         if s < last_end:
@@ -926,6 +948,19 @@ def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
                 pos = ws_pos
                 while pos < n and not text[pos].isspace() and text[pos] not in _URI_DELIM_CHARS:
                     pos += 1
+                # Extend across an obfuscated email starting at or inside the mailto body
+                if pos < n:
+                    if not obf_checked:
+                        obf_checked = True
+                        if _may_contain_obfuscated_email(text):
+                            obf_spans = _scan_obfuscated_email_spans(text)
+                    if obf_spans:
+                        while obf_idx < len(obf_spans) and obf_spans[obf_idx][1] <= ws_pos:
+                            obf_idx += 1
+                        if obf_idx < len(obf_spans):
+                            os_i, oe_i = obf_spans[obf_idx]
+                            if ws_pos <= os_i <= pos and oe_i > pos:
+                                pos = oe_i
             spans.append((s, pos))
             last_end = pos
             continue
@@ -935,37 +970,10 @@ def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
         while ws_pos < n and ws_pos - pos < 3 and text[ws_pos].isspace():
             ws_pos += 1
 
-        def _try_paren_digits(at: int, *, allow_plus: bool) -> int | None:
-            if at >= n or text[at] != "(":
-                return None
-            p = at + 1
-            ws_cnt = 0
-            while p < n and ws_cnt < 2 and text[p].isspace():
-                p += 1
-                ws_cnt += 1
-            if allow_plus and p < n and text[p] == "+":
-                p += 1
-                ws_cnt = 0
-                while p < n and ws_cnt < 2 and text[p].isspace():
-                    p += 1
-                    ws_cnt += 1
-            d_start = p
-            while p < n and text[p].isdigit() and p - d_start < 6:
-                p += 1
-            if p == d_start:
-                return None
-            ws_cnt = 0
-            while p < n and ws_cnt < 2 and text[p].isspace():
-                p += 1
-                ws_cnt += 1
-            if p < n and text[p] == ")":
-                return p + 1
-            return None
-
         has_body = False
-        paren_end = _try_paren_digits(ws_pos, allow_plus=True)
-        if paren_end is not None:
-            pos = paren_end
+        paren_m = _URI_PAREN_PLUS_RE.match(text, ws_pos) if ws_pos < n and text[ws_pos] in "([" else None
+        if paren_m is not None:
+            pos = paren_m.end()
             has_body = True
         elif ws_pos < n and not text[ws_pos].isspace() and text[ws_pos] not in _URI_DELIM_CHARS:
             pos = ws_pos
@@ -979,10 +987,11 @@ def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
                 sep_end = pos
                 while sep_end < n and sep_end - pos < 4 and text[sep_end] in _PHONE_SEP_CHARS:
                     sep_end += 1
-                p_end = _try_paren_digits(sep_end, allow_plus=False)
-                if p_end is not None:
-                    pos = p_end
-                    continue
+                if sep_end < n and text[sep_end] in "([":
+                    p_m = _URI_PAREN_NOPLUS_RE.match(text, sep_end)
+                    if p_m is not None:
+                        pos = p_m.end()
+                        continue
                 if sep_end < n and text[sep_end].isdigit():
                     pos = sep_end
                     while pos < n and text[pos].isdigit():
@@ -1082,25 +1091,37 @@ def _consume_obf_dot_left(
             return new_p
         return None
 
-    # 5. Percent-encoded dot (%2e / %252e) — only when not followed by whitespace
-    if trail_ws == 0:
-        if p - 5 >= floor and text[p - 5:p].lower() == "%252e":
-            new_p = p - 5
-            while new_p - 5 >= floor and text[new_p - 5:new_p].lower() == "%252e":
-                new_p -= 5
-            return new_p
-        if p - 3 >= floor and text[p - 3:p].lower() == "%2e":
-            new_p = p - 3
-            while new_p - 3 >= floor and text[new_p - 3:new_p].lower() == "%2e":
-                new_p -= 3
-            return new_p
+    # 5. Percent-encoded dot (%2e / %252e) — allow 0..4 surrounding whitespace
+    if p - 5 >= floor and text[p - 5:p].lower() == "%252e":
+        new_p = p - 5
+        while new_p - 5 >= floor and text[new_p - 5:new_p].lower() == "%252e":
+            new_p -= 5
+        lead_ws = 0
+        while new_p > floor and lead_ws < 4 and text[new_p - 1].isspace():
+            new_p -= 1
+            lead_ws += 1
+        return new_p
+    if p - 3 >= floor and text[p - 3:p].lower() == "%2e":
+        new_p = p - 3
+        while new_p - 3 >= floor and text[new_p - 3:new_p].lower() == "%2e":
+            new_p -= 3
+        lead_ws = 0
+        while new_p > floor and lead_ws < 4 and text[new_p - 1].isspace():
+            new_p -= 1
+            lead_ws += 1
+        return new_p
 
-    # 6. HTML numeric dot entity (&#46; / &#x2e;)
-    if trail_ws == 0 and ch in ";6eE":
+    # 6. HTML numeric dot entity (&#46; / &#x2e;) — allow 0..4 surrounding whitespace
+    if ch in ";6eE":
         win_s = max(floor, p - 16)
         hm = _OBF_DOT_HTML_LEFT_RE.search(text[win_s:p])
         if hm:
-            return win_s + hm.start()
+            new_p = win_s + hm.start()
+            lead_ws = 0
+            while new_p > floor and lead_ws < 4 and text[new_p - 1].isspace():
+                new_p -= 1
+                lead_ws += 1
+            return new_p
 
     return None
 
@@ -1165,8 +1186,8 @@ def _consume_obf_dot_right(
                 trail_ws += 1
         return new_p
 
-    # 5. Percent-encoded dot (%2e / %252e)
-    if lead_ws == 0 and ch == "%":
+    # 5. Percent-encoded dot (%2e / %252e) — allow 0..4 surrounding whitespace
+    if ch == "%":
         new_p = p
         while new_p < ceil:
             if new_p + 5 <= ceil and text[new_p:new_p + 5].lower() == "%252e":
@@ -1176,13 +1197,22 @@ def _consume_obf_dot_right(
             else:
                 break
         if new_p > p:
+            trail_ws = 0
+            while new_p < ceil and trail_ws < 4 and text[new_p].isspace():
+                new_p += 1
+                trail_ws += 1
             return new_p
 
-    # 6. HTML numeric dot entity (&#46; / &#x2e;)
-    if lead_ws == 0 and ch == "&":
+    # 6. HTML numeric dot entity (&#46; / &#x2e;) — allow 0..4 surrounding whitespace
+    if ch == "&":
         hm = _OBF_DOT_HTML_RIGHT_RE.match(text, p, min(ceil, p + 16))
         if hm:
-            return hm.end()
+            new_p = hm.end()
+            trail_ws = 0
+            while new_p < ceil and trail_ws < 4 and text[new_p].isspace():
+                new_p += 1
+                trail_ws += 1
+            return new_p
 
     return None
 
@@ -1215,30 +1245,35 @@ def _consume_obf_local_atom_left(text: str, pos: int, floor: int) -> int:
     return p
 
 
-def _scan_obfuscated_email_spans(text: str) -> list[tuple[int, int]]:
-    """2-stage O(N) anchor-driven linear scanner for obfuscated emails.
-
-    Stage 1 collects AT-anchors in one linear pass (`_OBF_AT_ANCHOR_RE`).
-    Stage 2 scans left/right from each anchor within pairwise-disjoint bounds
-    (`left_floor`, `right_ceil`) with ZERO backtracking and ZERO segment/label caps.
-    Handles leading dots (`...bob [at] ...`), trailing dots before AT
-    (`bob . [at] ...`, `bob [dot] [at] ...`), and arbitrary-length local/domain chains.
-    """
-    if not text:
-        return []
-    anchors = [(m.start(), m.end()) for m in _OBF_AT_ANCHOR_RE.finditer(text)]
+def _scan_obf_email_anchors(
+    text: str,
+    anchors: list[tuple[int, int]],
+    *,
+    blocked_spans: list[tuple[int, int]] = (),
+) -> list[tuple[int, int]]:
+    """Run the pairwise-disjoint O(N) anchor scan over `anchors` (skipping any
+    anchor overlapping `blocked_spans` and clamping at `blocked_spans` boundaries)."""
     if not anchors:
         return []
     n = len(text)
     spans: list[tuple[int, int]] = []
     last_end = 0
+    blk_idx = 0
+    n_blk = len(blocked_spans)
 
     for idx, (at_s, at_e) in enumerate(anchors):
         if at_s < last_end:
             continue
+        while blk_idx < n_blk and blocked_spans[blk_idx][1] <= at_s:
+            blk_idx += 1
+        if blk_idx < n_blk and blocked_spans[blk_idx][0] < at_e:
+            continue
         prev_at_e = anchors[idx - 1][1] if idx > 0 else 0
-        left_floor = max(last_end, prev_at_e)
-        right_ceil = anchors[idx + 1][0] if idx + 1 < len(anchors) else n
+        blk_left = blocked_spans[blk_idx - 1][1] if blk_idx > 0 else 0
+        left_floor = max(last_end, prev_at_e, blk_left)
+        next_at_s = anchors[idx + 1][0] if idx + 1 < len(anchors) else n
+        blk_right = blocked_spans[blk_idx][0] if blk_idx < n_blk else n
+        right_ceil = min(next_at_s, blk_right)
 
         # ── Left scan: local-part ────────────────────────────────────────
         lp = at_s
@@ -1260,13 +1295,18 @@ def _scan_obfuscated_email_spans(text: str) -> list[tuple[int, int]]:
         if atom_s == lp:
             continue
         local_start = atom_s
-        # Unlimited dot-separated local-part segments (strict O(L) leftward walk)
+        # Unlimited dot-separated local-part segments (consuming repeated obf dots!)
         while local_start > left_floor:
-            d_prev = _consume_obf_dot_left(text, local_start, left_floor)
-            if d_prev is None or d_prev >= local_start:
+            d_pos = local_start
+            while d_pos > left_floor:
+                d_prev = _consume_obf_dot_left(text, d_pos, left_floor)
+                if d_prev is None or d_prev >= d_pos:
+                    break
+                d_pos = d_prev
+            if d_pos == local_start:
                 break
-            next_atom_s = _consume_obf_local_atom_left(text, d_prev, left_floor)
-            if next_atom_s == d_prev:
+            next_atom_s = _consume_obf_local_atom_left(text, d_pos, left_floor)
+            if next_atom_s == d_pos:
                 # Leading dots before local-part (e.g. `...bob [at] ...`): stop cleanly at `bob`
                 break
             local_start = next_atom_s
@@ -1293,37 +1333,98 @@ def _scan_obfuscated_email_spans(text: str) -> list[tuple[int, int]]:
             continue
 
         best_end: int | None = None
-        # Unlimited domain labels (strict O(L) rightward walk)
+        # Unlimited domain labels (consuming repeated obf dots!)
         while rp < right_ceil:
-            d_next = _consume_obf_dot_right(
-                text,
-                rp,
-                right_ceil,
-                allow_trailing_space_after_plain_dot=False,
-            )
-            if d_next is None or d_next <= rp:
+            d_pos = rp
+            while d_pos < right_ceil:
+                d_next = _consume_obf_dot_right(
+                    text,
+                    d_pos,
+                    right_ceil,
+                    allow_trailing_space_after_plain_dot=False,
+                )
+                if d_next is None or d_next <= d_pos:
+                    break
+                d_pos = d_next
+            if d_pos == rp:
                 break
-            lbl_s = d_next
+            lbl_s = d_pos
             lbl_e = lbl_s
             while lbl_e < right_ceil and text[lbl_e] in _OBF_DOMAIN_CHARS:
                 lbl_e += 1
             if lbl_e == lbl_s:
                 break
-            label = text[lbl_s:lbl_e]
             rp = lbl_e
-            if (
-                len(label) >= 2
-                and label.isascii()
-                and label.isalpha()
-                and (rp == n or not (text[rp].isalnum() or text[rp] == "_"))
-            ):
-                best_end = rp
+            # Match `_EMAIL_RE` TLD semantics: 2+ leading ASCII letters `[A-Za-z]{2,}`,
+            # never rejecting adjacent non-Latin scripts (`orgです`, `orgконец`) or
+            # suffixes (`org_notes`, `org123`, `org-1`).
+            alpha_end = lbl_s
+            while alpha_end < lbl_e and text[alpha_end].isascii() and text[alpha_end].isalpha():
+                alpha_end += 1
+            if alpha_end - lbl_s >= 2:
+                best_end = lbl_e
 
         if best_end is not None:
             spans.append((local_start, best_end))
             last_end = best_end
 
     return spans
+
+
+def _scan_obfuscated_email_spans(text: str) -> list[tuple[int, int]]:
+    """2-stage O(N) anchor-driven linear scanner for obfuscated emails.
+
+    Pass 1 scans ONLY explicit AT-anchors (`[at]`, `(at)`, `{at}`, `<at>`, `【at】`,
+    `@`, `%40`, `%2540`, `&#64;`, `&#x40;`), collapsing consecutive explicit AT
+    runs (e.g. `bob [at] [at] example [dot] org`) so bare-word `at` (e.g. Austrian
+    `.at` TLD or `at` subdomain/local segment) can NEVER clamp explicit anchors.
+    Pass 2 scans bare-word `(?<=\\s)at(?=\\s)` anchors strictly outside Pass-1 spans
+    (skipping `at` tokens immediately preceded by an obfuscated dot separator so
+    `bob at example dot at ` matches cleanly). Total runtime is strict O(N).
+    """
+    if not text:
+        return []
+
+    # Pass 1: Explicit AT-anchors (collapse consecutive whitespace-separated explicit ATs)
+    explicit_anchors: list[tuple[int, int]] = []
+    for m in _OBF_AT_EXPLICIT_ANCHOR_RE.finditer(text):
+        ms, me = m.start(), m.end()
+        if explicit_anchors:
+            prev_s, prev_e = explicit_anchors[-1]
+            gap = text[prev_e:ms]
+            if len(gap) <= 4 and (not gap or gap.isspace()):
+                explicit_anchors[-1] = (prev_s, me)
+                continue
+        explicit_anchors.append((ms, me))
+
+    pass1_spans = _scan_obf_email_anchors(text, explicit_anchors)
+
+    # Pass 2: Bare-word `at` anchors strictly outside Pass-1 spans
+    word_anchors: list[tuple[int, int]] = []
+    if "at" in text.lower():
+        for m in _OBF_AT_WORD_ANCHOR_RE.finditer(text):
+            ms, me = m.start(), m.end()
+            # A bare-word `at` immediately preceded by an obfuscated dot separator
+            # (e.g. `bob at example dot at `) is a domain/TLD label, not an AT-anchor.
+            if _consume_obf_dot_left(text, ms, max(0, ms - 24)) is not None:
+                continue
+            word_anchors.append((ms, me))
+
+    if not word_anchors:
+        return pass1_spans
+    pass2_spans = _scan_obf_email_anchors(text, word_anchors, blocked_spans=pass1_spans)
+    if not pass2_spans:
+        return pass1_spans
+    if not pass1_spans:
+        return pass2_spans
+    merged = sorted(pass1_spans + pass2_spans)
+    out: list[tuple[int, int]] = [merged[0]]
+    for s, e in merged[1:]:
+        if s <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], e))
+        else:
+            out.append((s, e))
+    return out
 
 
 class _LinearObfuscatedEmailScanner:
@@ -1376,18 +1477,33 @@ def _try_lex_phone_atom(
         return _PhoneAtom(pos, end, m.group(0), "plain", False, sep_before)
     if kind == "paren":
         raw_d = m.group("paren_d")
-        digits = raw_d.replace(" ", "") if " " in raw_d else raw_d
+        if ("." in raw_d or "-" in raw_d or ":" in raw_d) and _NON_PHONE_BENIGN_RE.fullmatch(raw_d):
+            return None
+        digits = raw_d if raw_d.isdigit() else "".join(c for c in raw_d if c.isdigit())
         return _PhoneAtom(pos, end, digits, "paren", False, sep_before)
     if kind == "plus":
         return _PhoneAtom(pos, end, m.group("plus_d"), "plus_plain", True, sep_before)
     if kind == "paren_plus":
-        return _PhoneAtom(pos, end, m.group("paren_plus_d"), "paren_plus", True, sep_before)
+        raw_d = m.group("paren_plus_d")
+        digits = raw_d if raw_d.isdigit() else "".join(c for c in raw_d if c.isdigit())
+        return _PhoneAtom(pos, end, digits, "paren_plus", True, sep_before)
+    if kind == "nested_pplus":
+        raw_d = m.group("nested_pplus_d")
+        digits = raw_d if raw_d.isdigit() else "".join(c for c in raw_d if c.isdigit())
+        return _PhoneAtom(pos, end, digits, "paren_plus", True, sep_before)
     if kind == "pplus":
-        return _PhoneAtom(pos, end, m.group("pplus_d"), "paren_plus", True, sep_before)
+        raw_d = m.group("pplus_d")
+        digits = raw_d if raw_d.isdigit() else "".join(c for c in raw_d if c.isdigit())
+        return _PhoneAtom(pos, end, digits, "paren_plus", True, sep_before)
+    if kind == "bracket":
+        raw_d = m.group("bracket_d")
+        has_p = raw_d.startswith("+")
+        digits = raw_d if raw_d.isdigit() else "".join(c for c in raw_d if c.isdigit())
+        return _PhoneAtom(pos, end, digits, "paren_plus" if has_p else "paren", has_p, sep_before)
     return _PhoneAtom(pos, end, m.group("pct_d"), "pct_plus", True, sep_before)
 
 
-def _is_valid_phone_atoms(atoms: list[_PhoneAtom]) -> bool:
+def _is_valid_phone_atoms(atoms: list[_PhoneAtom], folded: str = "") -> bool:
     """Stage-2 canonical predicate deciding whether a lexed atom run is a phone."""
     if not atoms:
         return False
@@ -1434,8 +1550,14 @@ def _is_valid_phone_atoms(atoms: list[_PhoneAtom]) -> bool:
         return True
 
     # Rule 5: Parenthesized area/group phone shapes (multi-paren, trunk-0, intl CC+paren,
-    #         Brazil `(<2d>) <5d>-<4d>`, UK/DE/CH `(0xx) ...`, NANP `(201) ...`)
+    #         Brazil `(<2d>) <5d>-<4d>`, UK/DE/CH `(0xx) ...`, NANP `(201) ...`,
+    #         multi-group `(020 7946) 0188`, `(01.42.68) 53.00`, `(201-794) 0188`)
     if has_paren:
+        if n_atoms == 1 and folded and atoms[0].kind == "paren":
+            # Guard benign parenthesized IPv4/date literals like `(192.168.10.20)`
+            inner = folded[atoms[0].start + 1:atoms[0].end - 1].strip()
+            if _NON_PHONE_BENIGN_RE.fullmatch(inner):
+                return False
         if n_digits >= 10:
             return True
         if n_digits >= 8 and digits[0] == "0" and digits[1] != "0":
@@ -1531,7 +1653,12 @@ def _split_glued_phone_run(run: list[_PhoneAtom]) -> list[list[_PhoneAtom]]:
             rem_digits -= len(atom.digits)
     if cur:
         parts.append(cur)
-    return parts
+    # Fail-closed invariant: only commit a split when EVERY resulting sub-run is
+    # itself a valid phone (never drop an invalid prefix like `44207946(0)` and
+    # expose a requester's local digits in `44207946(0)(201)555-0100`!).
+    if len(parts) > 1 and all(_is_valid_phone_atoms(part) for part in parts):
+        return parts
+    return [run]
 
 
 def _scan_phone_spans_with_core(
@@ -1627,20 +1754,31 @@ def _scan_phone_spans_with_core(
             sep_end = sep_m.end() if sep_m is not None else i
             sep_str = folded[i:sep_end]
 
-            # Check safe/benign spans at sep_end before attempting next atom
+            # Check safe/benign spans at sep_end before attempting next atom.
+            # Inside an active phone run, only yield to a benign date/time/IPv4
+            # span when `cur_run` is a standalone single-digit list marker like
+            # `(1) ` or `(2) ` — never abort `(201) 2026-01-15`, `01-2026-01-15`,
+            # `(201) 12:34-5678`, `201 12:34 5678`, `0207 12:34:56`, or `(201) 10.20.30.40`.
             if _in_safe(sep_end) is not None:
                 _flush_run()
                 i = sep_end
                 break
-            if not _run_is_explicit_intl() and _in_benign(sep_end) is not None:
+            is_list_marker_prefix = (
+                len(cur_run) == 1
+                and cur_run[0].kind == "paren"
+                and len(cur_run[0].digits) == 1
+                and bool(sep_str)
+                and sep_str.isspace()
+            )
+            if is_list_marker_prefix and _in_benign(sep_end) is not None:
                 _flush_run()
                 i = sep_end
                 break
 
-            # Zero-length separator only connects when at least one side is parenthesized
+            # Zero-length separator only connects when at least one side is parenthesized/bracketed
             if not sep_str:
                 prev_is_paren = cur_run[-1].kind in ("paren", "paren_plus")
-                next_is_paren = sep_end < n and folded[sep_end] == "("
+                next_is_paren = sep_end < n and folded[sep_end] in ("(", "[")
                 if not (prev_is_paren or next_is_paren):
                     _flush_run()
                     break
@@ -1673,7 +1811,7 @@ def _scan_phone_spans_with_core(
             run = run[1:]
 
         for sub in _split_glued_phone_run(run):
-            if not _is_valid_phone_atoms(sub):
+            if not _is_valid_phone_atoms(sub, folded):
                 continue
             core_s = sub[0].start
             core_e = sub[-1].end
@@ -1906,27 +2044,33 @@ def _decode_with_span_map(
                 if ms > cursor:
                     new_chars.extend(cur_text[cursor:ms])
                     new_spans.extend(span_map[cursor:ms])
-                pos = ms
-                while pos < me:
-                    b = int(cur_text[pos + 1:pos + 3], 16)
-                    if b < 0x80:
-                        new_chars.append(chr(b))
+                raw_bytes = bytes.fromhex(cur_text[ms:me].replace("%", ""))
+                if raw_bytes.isascii():
+                    new_chars.extend(raw_bytes.decode("ascii"))
+                    for pos in range(ms, me, 3):
                         new_spans.append((span_map[pos][0], span_map[pos + 2][1]))
-                        pos += 3
-                    else:
-                        run_start = pos
-                        buf = bytearray()
-                        while pos < me:
-                            nb = int(cur_text[pos + 1:pos + 3], 16)
-                            if nb < 0x80:
-                                break
-                            buf.append(nb)
-                            pos += 3
-                        decoded_u = buf.decode("utf-8", errors="replace")
-                        orig_span = (span_map[run_start][0], span_map[pos - 1][1])
-                        for dc in decoded_u:
-                            new_chars.append(dc)
-                            new_spans.append(orig_span)
+                else:
+                    n_b = len(raw_bytes)
+                    bi = 0
+                    while bi < n_b:
+                        b = raw_bytes[bi]
+                        pos = ms + bi * 3
+                        if b < 0x80:
+                            new_chars.append(chr(b))
+                            new_spans.append((span_map[pos][0], span_map[pos + 2][1]))
+                            bi += 1
+                        else:
+                            run_bi = bi
+                            while bi < n_b and raw_bytes[bi] >= 0x80:
+                                bi += 1
+                            decoded_u = raw_bytes[run_bi:bi].decode("utf-8", errors="replace")
+                            orig_span = (
+                                span_map[ms + run_bi * 3][0],
+                                span_map[ms + bi * 3 - 1][1],
+                            )
+                            for dc in decoded_u:
+                                new_chars.append(dc)
+                                new_spans.append(orig_span)
                 cursor = me
                 changed = True
             if changed:
@@ -3273,10 +3417,12 @@ def _redact_text(
         return out
 
     # 0. Marker-bridged PII (including HTML/percent/double-encoded markers) redacted whole before segment splits.
+    bridged_checked_for: str | None = None
     if REDACTION_MARKER in out or "&" in out or "%" in out or not out.isascii():
         out = _redact_marker_bridged_layer(
             out, requester=requester, known_refs=known_refs, counts=counts
         )
+        bridged_checked_for = out
 
     # 1. Dialling URIs (mailto:, tel:, sms:, callto: — linear O(N) scanner)
     if ":" in out:
@@ -3329,6 +3475,7 @@ def _redact_text(
     #     percent-escapes, or non-ASCII characters are present, so HTML/percent-
     #     encoded prefixes (`&#00000043;44 20 7946 0188`, `0&#x2489;0 7946 0188`)
     #     are redacted whole rather than having only their plain tail sheared off.
+    decoded_checked_for: str | None = None
     if "&" in out or "%" in out or not out.isascii():
         out = _redact_decoded_layer(
             out,
@@ -3336,6 +3483,7 @@ def _redact_text(
             known_refs=known_refs,
             counts=counts,
         )
+        decoded_checked_for = out
 
     # 4. Phone numbers (single-pass 2-stage O(N) canonical linear scanner)
     out = _apply_phone_redaction(
@@ -3384,15 +3532,18 @@ def _redact_text(
 
     # 8. Span-mapped decoded layer (HTML5 named/semicolon-less entities, multi-percent
     #    encodings, NFKD combining-mark smuggling) catching any remaining obfuscated PII.
-    out = _redact_decoded_layer(
-        out,
-        requester=requester,
-        known_refs=known_refs,
-        counts=counts,
-    )
+    if out != decoded_checked_for and ("&" in out or "%" in out or not out.isascii()):
+        out = _redact_decoded_layer(
+            out,
+            requester=requester,
+            known_refs=known_refs,
+            counts=counts,
+        )
 
     # 9. Re-run marker-bridged layer after steps 1-8 so redactor & verifier always agree.
-    if REDACTION_MARKER in out or "&" in out or "%" in out or not out.isascii():
+    if out != bridged_checked_for and (
+        REDACTION_MARKER in out or "&" in out or "%" in out or not out.isascii()
+    ):
         out = _redact_marker_bridged_layer(
             out, requester=requester, known_refs=known_refs, counts=counts
         )

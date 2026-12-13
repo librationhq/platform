@@ -5397,6 +5397,203 @@ class V2Round3FinalCureTests(unittest.TestCase):
                 f"Legacy backtracking/dead symbol {removed_name!r} should be removed",
             )
 
+    def test_r3_attacker_f1_multi_group_parens_nested_brackets_uris_and_split_guard(self):
+        requester = sa.RequesterIdentity.from_values(
+            handles=(ALICE_HANDLE,),
+            emails=(ALICE_EMAIL,),
+            phones=("+12015550100",),
+        )
+        m = sa.REDACTION_MARKER
+        loc_own = "555" + "-0100"
+        cases = (
+            ("paren_plus_space", "(+" + "44 20) " + "7946 " + "0188"),
+            ("paren_plus_dash", "(+" + "44-20) " + "7946-" + "0188"),
+            ("paren_plus1_space", "(+" + "1 201) " + "794-" + "0188"),
+            ("paren_uk_space", "(020 " + "7946) " + "0188"),
+            ("paren_de_dash", "(030-" + "2312) " + "5000"),
+            ("paren_fr_dot", "(01." + "42.68) " + "53.00"),
+            ("paren_nanp_dash", "(201-" + "794) " + "0188"),
+            ("paren_plus_trunk0_own", "(+" + "44 0) (201) " + loc_own),
+            ("tel_paren_plus_uk", "tel:(+" + "44 20) " + "7946 " + "0188"),
+            ("sms_paren_plus1", "sms:(+" + "1-201) " + "794-" + "0188"),
+            ("callto_paren_plus_uk", "callto:(+" + "44 20) " + "7946 " + "0188"),
+            ("tel_paren_uk", "tel:(020 " + "7946) " + "0188"),
+            ("tel_paren_plus_trunk0_own", "tel:(+" + "44 0) (201) " + loc_own),
+            ("nested_paren_plus_own", "((+" + "44)) (201) " + loc_own),
+            ("bracket_trunk0_own", "+" + "44 [0] (201) " + loc_own),
+            ("glued_unsplit_fail_closed", "4420" + "7946(0)(201)" + loc_own),
+        )
+        for label, probe in cases:
+            with self.subTest(f1_case=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Call {probe} now",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                self.assertEqual(
+                    out["reports"][0]["content_text"],
+                    f"Call {m} now",
+                    f"Leaked or sheared {label}: {out['reports'][0]['content_text']!r}",
+                )
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = f"Call {probe} now"
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
+    def test_r3_attacker_f2_bare_word_at_never_clamps_explicit_at_anchors(self):
+        requester = _alice_identity()
+        m = sa.REDACTION_MARKER
+        cases = (
+            ("austrian_tld_at_space", "bob [at] example [dot] at "),
+            ("austrian_edu_at_space", "alice [at] example [dot] edu [dot] at "),
+            ("at_subdomain", "bob [at] at [dot] example [dot] org"),
+            ("at_in_local", "bob [dot] at [at] example [dot] org"),
+            ("at_mid_domain", "bob [at] sub [dot] at [dot] example [dot] org"),
+            ("consecutive_explicit_at", "bob [at] [at] example [dot] org"),
+            ("bare_word_at_and_at_tld", "bob at example dot at "),
+        )
+        for label, probe in cases:
+            with self.subTest(f2_case=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Write {probe}today.",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                txt = out["reports"][0]["content_text"]
+                self.assertIn(m, txt)
+                self.assertNotIn("example", txt.lower(), f"Leaked domain on {label}: {txt!r}")
+                self.assertNotIn("bob", txt.lower(), f"Leaked local on {label}: {txt!r}")
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = f"Write {probe}today."
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
+    def test_r3_attacker_f3_repeated_obf_dots_glued_tlds_and_mailto_obf_email(self):
+        requester = _alice_identity()
+        m = sa.REDACTION_MARKER
+        cases = (
+            ("rep_bracket_dot_space", "bob [at] example [dot] [dot] org"),
+            ("rep_bracket_dot_tight", "bob [at] example [dot][dot] org"),
+            ("rep_paren_dot_tight", "bob [at] example (dot)(dot) org"),
+            ("rep_middots", "bob [at] example \u00b7\u00b7 org"),
+            ("rep_bracket_middot", "bob [at] example [dot] \u00b7 org"),
+            ("rep_html_dot_space", "bob [at] example &#46; &#46; org"),
+            ("rep_pct_dot_space", "bob [at] example %2e %2e org"),
+            ("rep_local_bracket_dot_space", "bob [dot] [dot] jones [at] example [dot] org"),
+            ("rep_local_bracket_dot_tight", "bob [dot][dot] jones [at] example [dot] org"),
+            ("rep_local_middots", "bob \u00b7\u00b7 jones [at] example [dot] org"),
+            ("cjk_glued_both_sides", "\u9023\u7d61\u5148bob [at] example [dot] org\u3067\u3059"),
+            ("cyrillic_glued_both_sides", "\u043a\u043e\u043d\u0442\u0430\u043a\u0442bob [at] example [dot] org\u043a\u043e\u043d\u0435\u0446"),
+            ("suffix_underscore", "bob [at] example [dot] org_notes"),
+            ("suffix_digits", "bob [at] example [dot] org123"),
+            ("suffix_hyphen_digit", "bob [at] example [dot] org-1"),
+            ("mailto_obf_tight", "mailto:bob [at] example [dot] org"),
+            ("mailto_obf_spaced", "mailto: bob [at] example [dot] org"),
+            ("mailto_obf_local_dot", "mailto:bob [dot] jones [at] example [dot] org"),
+        )
+        for label, probe in cases:
+            with self.subTest(f3_case=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"See {probe} end.",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                txt = out["reports"][0]["content_text"]
+                self.assertIn(m, txt)
+                self.assertNotIn("bob", txt.lower(), f"Leaked local on {label}: {txt!r}")
+                self.assertNotIn("example", txt.lower(), f"Leaked domain on {label}: {txt!r}")
+                self.assertNotIn("org", txt.lower(), f"Leaked TLD on {label}: {txt!r}")
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = f"See {probe} end."
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
+    def test_r3_attacker_f4_benign_spans_never_abort_active_phone_runs(self):
+        requester = _alice_identity()
+        m = sa.REDACTION_MARKER
+        cases = (
+            ("area_paren_date_digits", "(201) " + "2026-" + "01-15"),
+            ("natl_01_date_digits", "01-" + "2026-" + "01-15"),
+            ("uk_paren_date_digits", "(020) " + "1999-" + "01-15"),
+            ("area_paren_time_dash", "(201) " + "12:34-" + "5678"),
+            ("plain_area_time_space", "201 " + "12:34 " + "5678"),
+            ("uk_0207_time", "0207 " + "12:34:" + "56"),
+            ("area_paren_ipv4_digits", "(201) " + "10.20." + "30.40"),
+        )
+        for label, probe in cases:
+            with self.subTest(f4_case=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Call {probe} now",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                self.assertEqual(
+                    out["reports"][0]["content_text"],
+                    f"Call {m} now",
+                    f"Active phone aborted on {label}: {out['reports'][0]['content_text']!r}",
+                )
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = f"Call {probe} now"
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
+        # Standalone date, time, IPv4, paren IPv4, and numbered list items MUST stay untouched
+        benign = (
+            "On 2026-01-15 at 12:34:56 host 10.20.30.40 (192.168.10.20) "
+            "(1) 2026-10-16 (2) 12:34 ok."
+        )
+        raw_ok = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": ALICE_EMAIL,
+                "verification_tier": "authenticated_member",
+                "content_text": benign,
+            }],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_ok = sa.redact_subject_access_bundle(raw_ok, requester=requester)
+        self.assertEqual(out_ok["reports"][0]["content_text"], benign)
+
 
 if __name__ == "__main__":
     unittest.main()
