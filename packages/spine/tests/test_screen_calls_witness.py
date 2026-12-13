@@ -1281,5 +1281,273 @@ class LocalAttackerR2F1ToF3Test(unittest.TestCase):
             self.assertUnverifiable(code, f"R2-F3: {label}")
 
 
+class SideKickR1P1WitnessTest(unittest.TestCase):
+    """Red-first witnesses for Buildout Side-Kick PR #2466 Round 1 (3 [P1]s, 27+ witnesses)."""
+
+    def assertUnverifiableMany(self, files, label):
+        with self.subTest(finding=label):
+            with self.assertRaises(case.UnverifiableScreenError) as ctx:
+                case.screen_calls_many(files)
+            self.assertIn("UNVERIFIABLE", str(ctx.exception))
+
+    def assertUnverifiable(self, code, label):
+        self.assertUnverifiableMany({"web/src/Screen.tsx": code}, label)
+
+    def test_r1_p1_1_imported_helpers_components_and_navigate_fail_closed(self):
+        # 1-5: imported helper calls with object, array, const-template, /n/, conditional URLs
+        helper_cases = {
+            "send({ url: '/api/secret-delete' })": (
+                "import { send } from './helper'\n"
+                "export function S() {\n"
+                "  return <button type='button' onClick={() => send({ url: '/api/secret-delete' })}>go</button>\n"
+                "}\n"
+            ),
+            "send(['/api/secret-delete'])": (
+                "import { send } from './helper'\n"
+                "export function S() {\n"
+                "  return <button type='button' onClick={() => send(['/api/secret-delete'])}>go</button>\n"
+                "}\n"
+            ),
+            "const seg = 'secret'; send(`/api/${seg}/delete`)": (
+                "import { send } from './helper'\n"
+                "export function S() {\n"
+                "  const seg = 'secret'\n"
+                "  return <button type='button' onClick={() => send(`/api/${seg}/delete`)}>go</button>\n"
+                "}\n"
+            ),
+            "send('/n/tok/yes')": (
+                "import { send } from './helper'\n"
+                "export function S() {\n"
+                "  return <button type='button' onClick={() => send('/n/tok/yes')}>go</button>\n"
+                "}\n"
+            ),
+            "send(other ? '/api/secret' : other)": (
+                "import { send } from './helper'\n"
+                "export function S({ other }: { other: string }) {\n"
+                "  return <button type='button' onClick={() => send(other ? '/api/secret' : other)}>go</button>\n"
+                "}\n"
+            ),
+        }
+        helper_mod = "export function send(_x: unknown) { return null }\n"
+        for label, code in helper_cases.items():
+            self.assertUnverifiableMany(
+                {"web/src/helper.ts": helper_mod, "web/src/Screen.tsx": code},
+                f"R1-P1-1: {label}",
+            )
+
+        # 6-7: imported component props with const-template or object URL
+        box_mod = "export function Box(_p: Record<string, unknown>) { return <p>ok</p> }\n"
+        comp_cases = {
+            "<Box endpoint={`/api/${seg}/delete`} />": (
+                "import { Box } from './Box'\n"
+                "export function S() {\n"
+                "  const seg = 'secret'\n"
+                "  return <Box endpoint={`/api/${seg}/delete`} />\n"
+                "}\n"
+            ),
+            "<Box cfg={{ url: '/api/secret' }} />": (
+                "import { Box } from './Box'\n"
+                "export function S() {\n"
+                "  return <Box cfg={{ url: '/api/secret' }} />\n"
+                "}\n"
+            ),
+            "<Box route='/n/tok/yes' />": (
+                "import { Box } from './Box'\n"
+                "export function S() {\n"
+                "  return <Box route='/n/tok/yes' />\n"
+                "}\n"
+            ),
+        }
+        for label, code in comp_cases.items():
+            self.assertUnverifiableMany(
+                {"web/src/Box.tsx": box_mod, "web/src/Screen.tsx": code},
+                f"R1-P1-1: {label}",
+            )
+
+        # 8: router.navigate({ to: '/api/secret' }) and dynamic navigate
+        nav_cases = {
+            "router.navigate({ to: '/api/secret' })": """
+            export function S({ router }: { router: { navigate: (o: { to: string }) => void } }) {
+              return <button type="button" onClick={() => router.navigate({ to: '/api/secret' })}>go</button>
+            }
+            """,
+            "router.navigate({ to: dest })": """
+            export function S({ router, dest }: { router: { navigate: (o: { to: string }) => void }; dest: string }) {
+              return <button type="button" onClick={() => router.navigate({ to: dest })}>go</button>
+            }
+            """,
+        }
+        for label, code in nav_cases.items():
+            self.assertUnverifiable(code, f"R1-P1-1: {label}")
+
+    def test_r1_p1_2_template_forgery_and_protocol_relative_href_rejected(self):
+        session_mod = (
+            "export function useDraft(_k: string, _init?: string): [string, (v: string) => void] { return ['', () => {}] }\n"
+            "export function useAct(..._s: unknown[]) { return () => {} }\n"
+        )
+        session_cases = {
+            "useDraft('k', 'admin/nuke')": (
+                "import { useDraft } from './session'\n"
+                "export function S() {\n"
+                "  const [seg] = useDraft('k', 'admin/nuke')\n"
+                "  return <button type='button' onClick={() => { fetch(`/api/${seg}`) }}>go</button>\n"
+                "}\n"
+            ),
+            "useAct(setSeg, 'admin/nuke')": (
+                "import { useState } from 'react'\n"
+                "import { useAct } from './session'\n"
+                "export function S() {\n"
+                "  const [seg, setSeg] = useState('')\n"
+                "  const act = useAct(setSeg, 'admin/nuke')\n"
+                "  return <button type='button' onClick={() => { act(); fetch(`/api/${seg}`) }}>go</button>\n"
+                "}\n"
+            ),
+        }
+        for label, code in session_cases.items():
+            self.assertUnverifiableMany(
+                {"web/src/session.ts": session_mod, "web/src/Screen.tsx": code},
+                f"R1-P1-2: {label}",
+            )
+
+        single_cases = {
+            "const v = 2 in template path": """
+            export function S() {
+              const v = 2
+              return <button type="button" onClick={() => { fetch(`/api/v${v}/secret`) }}>go</button>
+            }
+            """,
+            "const flag = true in template path": """
+            export function S() {
+              const flag = true
+              return <button type="button" onClick={() => { fetch(`/api/${flag}`) }}>go</button>
+            }
+            """,
+            "const n = null in template path": """
+            export function S() {
+              const n = null
+              return <button type="button" onClick={() => { fetch(`/api/${n}`) }}>go</button>
+            }
+            """,
+            "arbitrary fake.json() in template span": """
+            export function S({ fake }: { fake: { json: () => { path: string } } }) {
+              const p = fake.json()
+              return <button type="button" onClick={() => { fetch(`/api/${p.path}`) }}>go</button>
+            }
+            """,
+            "protocol-relative <a href='//evil.example/api/leak'>": """
+            export function S() {
+              return <a href="//evil.example/api/leak">x</a>
+            }
+            """,
+            "protocol-relative fetch('//evil.example/api/leak')": """
+            export function S() {
+              return <button type="button" onClick={() => { fetch('//evil.example/api/leak') }}>go</button>
+            }
+            """,
+        }
+        for label, code in single_cases.items():
+            self.assertUnverifiable(code, f"R1-P1-2: {label}")
+
+    def test_r1_p1_3_dead_branches_and_non_invoked_hof_slots_rejected(self):
+        cases = {
+            "if (1 === 2) fetch": """
+            export function S() {
+              if (1 === 2) fetch('/api/phantom')
+              return <p>ok</p>
+            }
+            """,
+            "(1 === 2) && fetch": """
+            export function S() {
+              const onClick = () => { (1 === 2) && fetch('/api/phantom') }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "('a' === 'b') ? fetch : null": """
+            export function S() {
+              const onClick = () => { ('a' === 'b') ? fetch('/api/phantom') : null }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "let never = false; if (never) fetch": """
+            export function S() {
+              let never = false
+              if (never) fetch('/api/phantom')
+              return <p>ok</p>
+            }
+            """,
+            "<div>{(1 === 2) && deadJsx}</div>": """
+            export function S() {
+              const deadJsx = <a href="/api/phantom">x</a>
+              return <div>{(1 === 2) && deadJsx}</div>
+            }
+            """,
+            "switch ('a') { case 'b': fetch }": """
+            export function S() {
+              const onClick = () => {
+                switch ('a') {
+                  case 'b':
+                    fetch('/api/phantom')
+                    return
+                }
+              }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "try { const x = 1 } catch { fetch }": """
+            export function S() {
+              const onClick = () => {
+                try {
+                  const x = 1
+                  void x
+                } catch {
+                  fetch('/api/phantom')
+                }
+              }
+              return <button type="button" onClick={onClick}>go</button>
+            }
+            """,
+            "xs.map(fn, () => fetch) thisArg slot": """
+            export function S({ xs }: { xs: number[] }) {
+              xs.map((x) => x, () => fetch('/api/phantom'))
+              return <p>ok</p>
+            }
+            """,
+            "[1].filter(fn, dead) thisArg slot": """
+            export function S() {
+              const dead = () => { fetch('/api/phantom') }
+              ;[1].filter((x) => x > 0, dead)
+              return <p>ok</p>
+            }
+            """,
+            "setTimeout(fn, 0, () => fetch) trailing arg": """
+            export function S() {
+              setTimeout(() => {}, 0, () => fetch('/api/phantom'))
+              return <p>ok</p>
+            }
+            """,
+            "let xs: number[] = []; xs.map(() => fetch)": """
+            export function S() {
+              let xs: number[] = []
+              xs.map(() => fetch('/api/phantom'))
+              return <p>ok</p>
+            }
+            """,
+            "Promise.reject(...).then(() => fetch)": """
+            export function S() {
+              Promise.reject(new Error('nope')).then(() => fetch('/api/phantom'))
+              return <p>ok</p>
+            }
+            """,
+            "fake.map(() => fetch) arbitrary receiver": """
+            export function S({ fake }: { fake: { map: (fn: () => unknown) => void } }) {
+              fake.map(() => fetch('/api/phantom'))
+              return <p>ok</p>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"R1-P1-3: {label}")
+
+
 if __name__ == "__main__":
     unittest.main()
