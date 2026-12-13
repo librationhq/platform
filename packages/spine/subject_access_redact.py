@@ -638,6 +638,14 @@ _UNICODE_DOT_CODEPOINTS = frozenset({
     0x30FB,  # Katakana middle dot
 })
 
+#: Unicode slash/solidus separator codepoints folded 1-to-1 to ASCII '/' during phone scan.
+_UNICODE_SLASH_CODEPOINTS = frozenset({
+    0x2044,  # Fraction slash
+    0x2215,  # Division slash
+    0x29F8,  # Big solidus
+    0xFF0F,  # Fullwidth solidus
+})
+
 #: Maximum length of a canonical identity string.
 _MAX_IDENTITY_LENGTH = 254
 
@@ -712,17 +720,63 @@ _SEMICOLONLESS_DOT_ENTITY_RE = re.compile(r"&#0*46;?|&#[Xx]0*2[Ee];?")
 _PAREN_CC_PREFIX_RE = re.compile(r"\A\(\s*\+\s*([1-9]\d{0,2})\s*\)(.*)\Z")
 
 #: Common TLDs admitted after `. ` for bare-word ` at ` anchors without
-#: false-positiving on ordinary English sentence boundaries (`at hall. Please`).
+#: false-positiving on ordinary English sentence boundaries (`at hall. Please`, `at noon. it was`).
 _WORD_AT_COMMON_TLDS = frozenset({
+    # Core gTLDs & sponsored TLDs
     "com", "org", "edu", "net", "gov", "mil", "int",
-    "io", "co", "uk", "de", "fr", "ca", "au", "us",
-    "nz", "ie", "eu", "jp", "nl", "se", "ch", "es", "kr", "ac",
-    "info", "biz", "app", "dev", "ai", "me", "xyz",
+    "info", "biz", "pro", "app", "dev", "ai", "me", "xyz", "cat", "tel",
+    "io", "co", "tv", "cc", "gg", "sh", "ly", "fm", "ws", "nu", "pw",
+    # Major ISO 3166-1 alpha-2 ccTLDs (excluding English 2-letter prose starters
+    # like `it`, `is`, `if`, `he`, `we`, `do`, `go`, `be`, `so`, `to`, `no`, `at`, `as`, `am`, `by`, `my`, `of`, `on`, `or`, `up`)
+    "ac", "ad", "ae", "af", "ag", "al", "ao", "aq", "ar", "au", "aw", "ax", "az",
+    "ba", "bb", "bd", "bf", "bg", "bh", "bi", "bj", "bm", "bn", "bo", "br", "bs", "bt", "bw", "bz",
+    "ca", "cd", "cf", "cg", "ch", "ci", "ck", "cl", "cm", "cn", "cr", "cu", "cv", "cw", "cx", "cy", "cz",
+    "de", "dj", "dk", "dm", "dz",
+    "ec", "ee", "eg", "er", "es", "et", "eu",
+    "fi", "fj", "fk", "fo", "fr",
+    "ga", "gb", "gd", "ge", "gf", "gh", "gi", "gl", "gm", "gn", "gp", "gq", "gr", "gs", "gt", "gu", "gw", "gy",
+    "hk", "hm", "hn", "hr", "ht", "hu",
+    "id", "ie", "il", "im", "in", "iq", "ir",
+    "je", "jm", "jo", "jp",
+    "ke", "kg", "kh", "ki", "km", "kn", "kp", "kr", "kw", "ky", "kz",
+    "la", "lb", "lc", "li", "lk", "lr", "ls", "lt", "lu", "lv",
+    "ma", "mc", "md", "mg", "mh", "mk", "ml", "mm", "mn", "mo", "mp", "mq", "mr", "ms", "mt", "mu", "mv", "mw", "mx", "mz",
+    "na", "nc", "ne", "nf", "ng", "ni", "nl", "np", "nr", "nz",
+    "om",
+    "pa", "pe", "pf", "pg", "ph", "pk", "pl", "pm", "pn", "pr", "ps", "pt", "py",
+    "qa",
+    "re", "ro", "rs", "ru", "rw",
+    "sa", "sb", "sc", "sd", "se", "sg", "si", "sk", "sl", "sm", "sn", "sr", "ss", "st", "su", "sv", "sx", "sy", "sz",
+    "tc", "td", "tf", "tg", "th", "tj", "tk", "tl", "tm", "tn", "tr", "tt", "tw", "tz",
+    "ua", "ug", "uk", "us", "uy", "uz",
+    "va", "vc", "ve", "vg", "vi", "vn", "vu",
+    "wf",
+    "ye", "yt",
+    "za", "zm", "zw",
 })
 
-#: Closed set of common 4+ letter English prose sentence starters that should not
-#: be treated as an uncommon TLD after `. ` on bare-word ` at ` anchors.
+#: Unambiguous Titlecase TLDs admitted directly on bare-word ` at ` (never English
+#: sentence starters like `Please`, `In`, `Us`, `Me`, `At`, `It`).
+_TITLECASE_KNOWN_TLDS = frozenset({
+    "com", "org", "edu", "net", "gov", "mil", "int",
+    "info", "biz", "pro", "app", "dev", "xyz",
+    "io", "co", "uk", "de", "fr", "ca", "au", "nz", "ie", "eu", "jp", "nl", "se", "ch", "es", "kr", "ac",
+    "tv", "cc", "gg", "sh", "ly", "ai", "cn", "br", "ru", "sg", "hk", "tw", "mx", "pl", "za",
+})
+
+#: Closed set of common English prose sentence starters (2+, 3+, 4+ letters)
+#: that should not be committed as a TLD after `. ` on bare-word ` at ` anchors.
 _PROSE_SENTENCE_STARTERS = frozenset({
+    # 2-letter
+    "am", "an", "as", "at", "be", "by", "do", "go", "he", "hi", "if", "is", "it",
+    "my", "no", "of", "oh", "ok", "on", "or", "so", "to", "up", "we",
+    # 3-letter
+    "the", "and", "but", "for", "not", "she", "his", "her", "its", "our", "you",
+    "all", "any", "can", "did", "had", "has", "may", "now", "one", "out", "see",
+    "two", "was", "who", "why", "how", "yes", "yet", "too", "off", "old", "new",
+    "use", "got", "let", "put", "run", "say", "set", "try", "way", "are", "few",
+    "own", "per", "via",
+    # 4+ letter
     "that", "this", "they", "them", "then", "there", "their", "these", "those",
     "when", "what", "where", "which", "while", "with", "from", "into", "onto",
     "over", "under", "after", "before", "about", "above", "below", "also",
@@ -734,9 +788,21 @@ _PROSE_SENTENCE_STARTERS = frozenset({
     "because", "although", "since", "until",
 })
 
-#: 1-to-1 index-preserving confusable skeleton table folding Cyrillic & Greek
-#: Latin-lookalike letters to ASCII for obfuscated-email domain/local detection.
+#: 1-to-1 index-preserving confusable skeleton table folding Cyrillic, Greek,
+#: Armenian, Latin-Extended, and IPA Latin-lookalike letters to ASCII.
 _CONFUSABLE_LATIN_TRANS = str.maketrans({
+    # Latin Extended / IPA lookalikes
+    0x0131: "i", 0x0138: "k", 0x014B: "n", 0x017F: "s",
+    0x0251: "a", 0x0254: "c", 0x025B: "e", 0x0261: "g", 0x0268: "i",
+    0x026A: "i", 0x026F: "m", 0x0274: "n", 0x0280: "r", 0x028F: "y",
+    0x029C: "h", 0x029F: "l",
+    0x1D04: "c", 0x1D05: "d", 0x1D07: "e", 0x1D0A: "j", 0x1D0B: "k",
+    0x1D0D: "m", 0x1D0F: "o", 0x1D18: "p", 0x1D1B: "t", 0x1D1C: "u",
+    0x1D20: "v", 0x1D21: "w", 0x1D22: "z",
+    # Armenian lookalikes
+    0x0561: "a", 0x0563: "q", 0x0564: "d", 0x0565: "e", 0x0569: "p",
+    0x056C: "l", 0x0570: "h", 0x0575: "j", 0x0578: "n", 0x057C: "r",
+    0x057D: "u", 0x0581: "g", 0x0585: "o", 0x0555: "O",
     # Cyrillic lowercase
     0x0430: "a", 0x0432: "b", 0x0435: "e", 0x043A: "k", 0x043C: "m",
     0x043D: "h", 0x043E: "o", 0x0440: "p", 0x0441: "c", 0x0442: "t",
@@ -751,8 +817,9 @@ _CONFUSABLE_LATIN_TRANS = str.maketrans({
     0x0391: "A", 0x0392: "B", 0x0395: "E", 0x0396: "Z", 0x0397: "H",
     0x0399: "I", 0x039A: "K", 0x039C: "M", 0x039D: "N", 0x039F: "O",
     0x03A1: "P", 0x03A4: "T", 0x03A5: "Y", 0x03A7: "X",
-    0x03B1: "a", 0x03B9: "i", 0x03BA: "k", 0x03BD: "v", 0x03BF: "o",
-    0x03C1: "p", 0x03C5: "u", 0x03C7: "x",
+    0x03B1: "a", 0x03B2: "b", 0x03B5: "e", 0x03B7: "n", 0x03B9: "i",
+    0x03BA: "k", 0x03BD: "v", 0x03BF: "o", 0x03C1: "p", 0x03C4: "t",
+    0x03C5: "u", 0x03C7: "x", 0x03C9: "w",
 })
 
 _UUID_RE = re.compile(
@@ -768,13 +835,16 @@ _SAFE_TOKEN_RE = re.compile(
     r"|(?<!\d)\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:?\d{2})?(?!\d)"
 )
 _NON_PHONE_BENIGN_RE = re.compile(
-    r"(?<![+\d])(?:19|20|21)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?!\d)(?!(?:[ .:/-]\d{2,})(?!:))"
-    r"|(?<![:+\d])(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?![:\d])(?!(?:[ .:/-]\d{2,})(?!:))"
-    r"|(?<![+.\d])(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}(?![.\d])"
+    r"\A(?:"
+    r"(?:19|20|21)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])"
+    r"|(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?"
+    r"|(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}"
+    r")\Z"
 )
 _REPORTER_OF_UUID_RE = re.compile(
     r"(?i)reporter(?:\s{0,3}[-_]\s{0,3}|\s{0,3})of\s{0,3}:\s{0,3}"
-    r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![A-Za-z0-9_])"
+    r"(?:urn\s{0,2}:\s{0,2}uuid\s{0,2}:\s{0,2})?"
+    r"(\{?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}?|\{?[0-9a-f]{32}\}?)"
 )
 
 _HANDLE_RE = re.compile(r"(?<![A-Za-z0-9._%+-])@[A-Za-z0-9_][A-Za-z0-9._-]{1,63}")
@@ -997,6 +1067,9 @@ def _fold_unicode_digits(text: str) -> str:
                 continue
             if cp in _UNICODE_DOT_CODEPOINTS:
                 trans[cp] = "."
+                continue
+            if cp in _UNICODE_SLASH_CODEPOINTS:
+                trans[cp] = "/"
                 continue
             d = unicodedata.digit(ch, None)
             if d is not None:
@@ -1506,7 +1579,7 @@ def _consume_obf_local_atom_left(text: str, pos: int, floor: int) -> int:
             win_s = max(floor, p - 16)
             if _OBF_DOT_HTML_LEFT_RE.search(text[win_s:p]):
                 break
-        if ch in _OBF_LOCAL_CHARS:
+        if ch in _OBF_LOCAL_CHARS or (not ch.isascii() and ch.isalpha()):
             p -= 1
             continue
         if ch == "%":
@@ -1605,7 +1678,9 @@ def _scan_obf_email_anchors(
             rp = info[0]
 
         lbl_start = rp
-        while rp < right_ceil and text[rp] in _OBF_DOMAIN_CHARS:
+        while rp < right_ceil and (
+            text[rp] in _OBF_DOMAIN_CHARS or (not text[rp].isascii() and text[rp].isalpha())
+        ):
             rp += 1
         if rp == lbl_start:
             continue
@@ -1641,7 +1716,10 @@ def _scan_obf_email_anchors(
                 break
             lbl_s = d_pos
             lbl_e = lbl_s
-            while lbl_e < right_ceil and text[lbl_e] in _OBF_DOMAIN_CHARS:
+            while lbl_e < right_ceil and (
+                text[lbl_e] in _OBF_DOMAIN_CHARS
+                or (not text[lbl_e].isascii() and text[lbl_e].isalpha())
+            ):
                 lbl_e += 1
             if lbl_e == lbl_s:
                 break
@@ -1650,37 +1728,57 @@ def _scan_obf_email_anchors(
 
             if step_plain_trail_ws:
                 if not is_explicit_at:
-                    # Bare-word ` at `: never cross into a Titlecase sentence starter (`Please`, `It`).
-                    # Allow advancing across up to 12 lowercase/uppercase intermediate subdomain
-                    # labels (`bob at a. b. c. d. example. org`, `bob at dept. campus. ac. uk`),
-                    # committing `best_end` on a common TLD, an explicit obfuscated dot, or a
-                    # 4+ letter alpha gTLD (`bob at example. church`) outside English prose starters.
-                    if (
+                    lbl_low = next_lbl.lower()
+                    is_titlecase = (
                         len(next_lbl) >= 2
                         and next_lbl[0].isupper()
                         and next_lbl[1:].islower()
-                    ):
-                        break
-                    lbl_low = next_lbl.lower()
-                    is_uncommon_gtld = (
-                        len(next_lbl) >= 4
-                        and next_lbl.isascii()
-                        and next_lbl.isalpha()
-                        and (next_lbl.islower() or next_lbl.isupper())
-                        and lbl_low not in _PROSE_SENTENCE_STARTERS
                     )
-                    if (
-                        not domain_saw_explicit_obf_dot
-                        and lbl_low not in _WORD_AT_COMMON_TLDS
-                        and not is_uncommon_gtld
-                    ):
-                        if (next_lbl.islower() or next_lbl.isupper()) and word_at_plain_dot_pending < 12:
+                    if is_titlecase:
+                        if lbl_low in _TITLECASE_KNOWN_TLDS:
+                            word_at_plain_dot_pending = 0
+                        elif lbl_low in _PROSE_SENTENCE_STARTERS:
+                            break
+                        elif word_at_plain_dot_pending < 12:
+                            # Speculative Titlecase intermediate subdomain (e.g. `Sub. Example. Org`);
+                            # commits ONLY if a genuine TLD follows.
                             word_at_plain_dot_pending += 1
                             commit_this_label = False
                         else:
                             break
                     else:
-                        word_at_plain_dot_pending = 0
+                        is_non_prose_tld = (
+                            len(next_lbl) >= 3
+                            and next_lbl.isalpha()
+                            and (next_lbl.islower() or next_lbl.isupper())
+                            and lbl_low not in _PROSE_SENTENCE_STARTERS
+                        )
+                        is_multi_label_2char_tld = (
+                            len(next_lbl) == 2
+                            and next_lbl.isalpha()
+                            and (next_lbl.islower() or next_lbl.isupper())
+                            and word_at_plain_dot_pending >= 1
+                            and lbl_low not in _PROSE_SENTENCE_STARTERS
+                        )
+                        if (
+                            not domain_saw_explicit_obf_dot
+                            and lbl_low not in _WORD_AT_COMMON_TLDS
+                            and not is_non_prose_tld
+                            and not is_multi_label_2char_tld
+                        ):
+                            is_valid_sub = (
+                                next_lbl.islower()
+                                or next_lbl.isupper()
+                                or next_lbl.isdigit()
+                                or not any(c.isupper() for c in next_lbl)
+                            )
+                            if is_valid_sub and word_at_plain_dot_pending < 12:
+                                word_at_plain_dot_pending += 1
+                                commit_this_label = False
+                            else:
+                                break
+                        else:
+                            word_at_plain_dot_pending = 0
                 else:
                     # Explicit AT anchor: stop after an already-complete tight plain
                     # email (`alice@example.edu. Please`), or after a complete lowercase
@@ -1706,7 +1804,7 @@ def _scan_obf_email_anchors(
                 domain_all_lower = False
             rp = lbl_e
             alpha_end = lbl_s
-            while alpha_end < lbl_e and text[alpha_end].isascii() and text[alpha_end].isalpha():
+            while alpha_end < lbl_e and text[alpha_end].isalpha():
                 alpha_end += 1
             if commit_this_label and alpha_end - lbl_s >= 2:
                 best_end = lbl_e
@@ -1838,7 +1936,7 @@ def _try_lex_phone_atom(
 
     if ch in _GROUP_CLOSE_FOR:
         grp = _scan_balanced_numeric_group(
-            folded, pos, n, allow_plus_at_start=True, reject_benign_literal=True
+            folded, pos, n, allow_plus_at_start=True, reject_benign_literal=False
         )
         if grp is None:
             return None
@@ -2136,6 +2234,67 @@ def _expand_unclosed_foreign_prefix(folded: str, s: int) -> int:
     return s
 
 
+def _is_benign_atom_slice(atoms: list[_PhoneAtom], folded: str) -> bool:
+    """True iff `atoms` as a complete slice is a standalone benign date, clock time,
+    IPv4 address, or IPv4:port (never a prefix of a larger 10+ digit phone)."""
+    if not atoms or atoms[0].has_plus_prefix:
+        return False
+    s = folded[atoms[0].start:atoms[-1].end]
+    if _NON_PHONE_BENIGN_RE.fullmatch(s):
+        return True
+    if len(atoms) == 1 and atoms[0].kind == "paren":
+        inner = s[1:-1].strip()
+        if _NON_PHONE_BENIGN_RE.fullmatch(inner):
+            return True
+    if (
+        len(atoms) == 5
+        and atoms[4].sep_before == ":"
+        and atoms[4].kind == "plain"
+        and 1 <= len(atoms[4].digits) <= 5
+        and int(atoms[4].digits) <= 65535
+        and _NON_PHONE_BENIGN_RE.fullmatch(folded[atoms[0].start:atoms[3].end])
+    ):
+        return True
+    return False
+
+
+def _trim_or_reject_benign_run(run: list[_PhoneAtom], folded: str) -> list[list[_PhoneAtom]]:
+    """Apply benign date/time/IPv4 exemptions ONLY to complete lexed runs (never
+    skipping a benign prefix of a 10+ digit phone like `20:15:55 (0199)` or
+    `192.0.2.201/794/0188`)."""
+    if not run or run[0].has_plus_prefix:
+        return [run] if run else []
+    if _is_benign_atom_slice(run, folded):
+        return []
+    # List marker prefix `(1) <benign>`
+    if (
+        len(run) >= 2
+        and run[0].kind == "paren"
+        and len(run[0].digits) == 1
+        and run[1].sep_before != ""
+        and run[1].sep_before.isspace()
+        and _trim_or_reject_benign_run(run[1:], folded) == []
+    ):
+        return []
+    # Find longest benign leading prefix (date=3 atoms, time=2..3, IPv4=4, IPv4:port=5, paren=1)
+    max_k = min(len(run) - 1, 5)
+    best_k = 0
+    for k in range(max_k, 0, -1):
+        if _is_benign_atom_slice(run[:k], folded):
+            best_k = k
+            break
+    if best_k > 0:
+        sep = run[best_k].sep_before
+        rest = run[best_k:]
+        # Benign + benign sequence (e.g. `2026-12-13 10:00`, `08:00 - 09:30`, `2026-12-01 - 2026-12-13`)
+        if (sep.isspace() or sep.strip() in ("", "-", "/")) and _trim_or_reject_benign_run(rest, folded) == []:
+            return []
+        # Benign + whitespace + standalone valid phone (e.g. `2026-12-13 201-555-0101`)
+        if sep != "" and sep.isspace() and _is_valid_phone_atoms(rest, folded):
+            return [rest]
+    return [run]
+
+
 def _scan_phone_spans_with_core(
     folded: str,
     safe_spans: tuple[tuple[int, int], ...],
@@ -2147,11 +2306,8 @@ def _scan_phone_spans_with_core(
     n = len(folded)
     if n < 7 or not _DIGIT_RE.search(folded):
         return []
-    benign_spans = tuple((m.start(), m.end()) for m in _NON_PHONE_BENIGN_RE.finditer(folded))
     n_safe = len(safe_spans)
-    n_benign = len(benign_spans)
     safe_idx = 0
-    benign_idx = 0
 
     raw_runs: list[list[_PhoneAtom]] = []
     cur_run: list[_PhoneAtom] = []
@@ -2169,12 +2325,12 @@ def _scan_phone_spans_with_core(
             return safe_spans[safe_idx][1]
         return None
 
-    def _in_benign(pos: int) -> int | None:
-        nonlocal benign_idx
-        while benign_idx < n_benign and benign_spans[benign_idx][1] <= pos:
-            benign_idx += 1
-        if benign_idx < n_benign and benign_spans[benign_idx][0] <= pos < benign_spans[benign_idx][1]:
-            return benign_spans[benign_idx][1]
+    def _overlaps_safe(s: int, e: int) -> int | None:
+        nonlocal safe_idx
+        while safe_idx < n_safe and safe_spans[safe_idx][1] <= s:
+            safe_idx += 1
+        if safe_idx < n_safe and safe_spans[safe_idx][0] < e:
+            return safe_spans[safe_idx][1]
         return None
 
     def _run_is_explicit_intl() -> bool:
@@ -2196,14 +2352,14 @@ def _scan_phone_spans_with_core(
             _flush_run()
             i = safe_end
             continue
-        if not _run_is_explicit_intl():
-            benign_end = _in_benign(i)
-            if benign_end is not None:
-                _flush_run()
-                i = benign_end
-                continue
 
         atom = _try_lex_phone_atom(folded, i, n, sep_before="")
+        if atom is not None:
+            ov_end = _overlaps_safe(atom.start, atom.end)
+            if ov_end is not None:
+                _flush_run()
+                i = ov_end
+                continue
         if atom is None and folded[i] in "([+":
             u = i
             lead_plus = False
@@ -2223,21 +2379,21 @@ def _scan_phone_spans_with_core(
                 and "0" <= folded[u] <= "9"
                 and (lead_plus or folded[u] == "0")
                 and _in_safe(u) is None
-                and (lead_plus or _in_benign(u) is None)
             ):
                 dm = _PLAIN_DIGITS_RE.match(folded, u)
                 if dm is not None:
                     end_u = dm.end()
                     while end_u < n and folded[end_u] in ")]":
                         end_u += 1
-                    atom = _PhoneAtom(
-                        i,
-                        end_u,
-                        dm.group(0),
-                        "paren_plus" if lead_plus else "paren",
-                        lead_plus,
-                        "",
-                    )
+                    if _overlaps_safe(i, end_u) is None:
+                        atom = _PhoneAtom(
+                            i,
+                            end_u,
+                            dm.group(0),
+                            "paren_plus" if lead_plus else "paren",
+                            lead_plus,
+                            "",
+                        )
         if atom is None:
             _flush_run()
             i += 1
@@ -2268,17 +2424,6 @@ def _scan_phone_spans_with_core(
                 _flush_run()
                 i = sep_end
                 break
-            is_list_marker_prefix = (
-                len(cur_run) == 1
-                and cur_run[0].kind == "paren"
-                and len(cur_run[0].digits) == 1
-                and bool(sep_str)
-                and sep_str.isspace()
-            )
-            if is_list_marker_prefix and _in_benign(sep_end) is not None:
-                _flush_run()
-                i = sep_end
-                break
 
             if not sep_str and close_end == i:
                 prev_is_paren = cur_run[-1].kind in ("paren", "paren_plus")
@@ -2288,6 +2433,12 @@ def _scan_phone_spans_with_core(
                     break
 
             next_atom = _try_lex_phone_atom(folded, sep_end, n, sep_before=sep_str)
+            if next_atom is not None:
+                ov_next = _overlaps_safe(next_atom.start, next_atom.end)
+                if ov_next is not None:
+                    _flush_run()
+                    i = ov_next
+                    break
             if next_atom is None and sep_end < n and folded[sep_end] in _GROUP_CLOSE_FOR:
                 # Linearly consume unclosed/mismatched/deeply-nested/space-padded/
                 # inner-separator `([` continuations into the active run (strict O(N)).
@@ -2298,16 +2449,16 @@ def _scan_phone_spans_with_core(
                     u < n
                     and "0" <= folded[u] <= "9"
                     and _in_safe(u) is None
-                    and (_run_is_explicit_intl() or _in_benign(u) is None)
                 ):
                     dm = _PLAIN_DIGITS_RE.match(folded, u)
                     if dm is not None:
                         end_u = dm.end()
                         while end_u < n and folded[end_u] in ")]":
                             end_u += 1
-                        next_atom = _PhoneAtom(
-                            sep_end, end_u, dm.group(0), "paren", False, sep_str
-                        )
+                        if _overlaps_safe(sep_end, end_u) is None:
+                            next_atom = _PhoneAtom(
+                                sep_end, end_u, dm.group(0), "paren", False, sep_str
+                            )
                 if next_atom is None:
                     _flush_run()
                     i = max(sep_end + 1, u)
@@ -2327,32 +2478,39 @@ def _scan_phone_spans_with_core(
     _flush_run()
 
     out_spans: list[tuple[int, int, int, int]] = []
-    for run in raw_runs:
-        if len(run) == 1 and run[0].kind == "plain" and len(run[0].digits) < 7:
-            continue
-        if (
-            len(run) >= 2
-            and run[0].kind == "plain"
-            and run[0].digits == "1"
-            and run[0].start > 0
-            and folded[run[0].start - 1].isalpha()
-            and run[1].kind == "paren"
-            and run[1].sep_before == ""
-        ):
-            run = run[1:]
-
-        for sub in _split_glued_phone_run(run, folded):
-            if not _is_valid_phone_atoms(sub, folded):
+    for raw_run in raw_runs:
+        for run in _trim_or_reject_benign_run(raw_run, folded):
+            if len(run) == 1 and run[0].kind == "plain" and len(run[0].digits) < 7:
                 continue
-            core_s = _expand_unclosed_foreign_prefix(folded, sub[0].start)
-            core_e = sub[-1].end
-            s = core_s
-            e = _attach_phone_suffix(folded, core_e, n, safe_spans)
-            if out_spans and s < out_spans[-1][1]:
-                prev = out_spans[-1]
-                out_spans[-1] = (prev[0], max(prev[1], e), prev[2], max(prev[3], core_e))
-            else:
-                out_spans.append((s, e, core_s, core_e))
+            if (
+                len(run) >= 2
+                and run[0].kind == "plain"
+                and run[0].digits == "1"
+                and run[0].start > 0
+                and folded[run[0].start - 1].isalpha()
+                and run[1].kind == "paren"
+                and run[1].sep_before == ""
+            ):
+                run = run[1:]
+
+            for sub in _split_glued_phone_run(run, folded):
+                if not _is_valid_phone_atoms(sub, folded):
+                    continue
+                core_s = _expand_unclosed_foreign_prefix(folded, sub[0].start)
+                core_e = sub[-1].end
+                # Strict O(N) suffix cursor: skip re-scanning suffixes already covered
+                # by an earlier extended span (prevents Theta(N^2) on glued phones).
+                if out_spans and core_e <= out_spans[-1][1]:
+                    prev = out_spans[-1]
+                    out_spans[-1] = (prev[0], prev[1], prev[2], max(prev[3], core_e))
+                    continue
+                s = core_s
+                e = _attach_phone_suffix(folded, core_e, n, safe_spans)
+                if out_spans and s < out_spans[-1][1]:
+                    prev = out_spans[-1]
+                    out_spans[-1] = (prev[0], max(prev[1], e), prev[2], max(prev[3], core_e))
+                else:
+                    out_spans.append((s, e, core_s, core_e))
 
     # ── Mathematical Superset Parity Sweep over `pii.PHONE` & `pii.FICTIONAL_LOCAL_PHONE` ──
     # Guarantees by construction that NO span `pii.addresses_a_person` would flag
@@ -2361,8 +2519,11 @@ def _scan_phone_spans_with_core(
 
     def _collect_parity(masked_src: str, *, expand_folded_digits: bool) -> None:
         for pat in (_PII_PHONE_STR_RE, _PII_FICTIONAL_LOCAL_STR_RE):
+            last_parity_end = 0
             for pm in pat.finditer(masked_src):
                 ms, me = pm.start(), pm.end()
+                if me <= last_parity_end:
+                    continue
                 if expand_folded_digits:
                     # Expand ONLY across non-ASCII folded digits in `masked_src`
                     # (never crossing into ASCII digits or space-masked `safe_spans`
@@ -2384,8 +2545,10 @@ def _scan_phone_spans_with_core(
                 if out_spans:
                     idx = bisect_right(out_spans, (ms, 1 << 62, 1 << 62, 1 << 62)) - 1
                     if idx >= 0 and out_spans[idx][0] <= ms and me <= out_spans[idx][1]:
+                        last_parity_end = max(last_parity_end, out_spans[idx][1])
                         continue
                 pe = _attach_phone_suffix(folded, me, n, safe_spans)
+                last_parity_end = max(last_parity_end, pe)
                 parity_hits.append((ms, pe, ms, me))
 
     masked_folded = _mask_spans_with_spaces(folded, safe_spans)
@@ -2718,6 +2881,44 @@ def _is_anonymous_canonical_ref(ref: str) -> bool:
     return ref.startswith("handle:") and ref[len("handle:"):].lstrip("@").casefold() == "anonymous"
 
 
+def _canonicalize_reporter_of_handle(candidate: Any) -> str | None:
+    """Return canonical lowercase `reporter-of:<uuid>` iff `candidate` is a clean
+    (spoof-free) `reporter-of:<uuid>` handle in any RFC 4122 UUID format."""
+    if not isinstance(candidate, str) or _has_forbidden_identity_char(candidate):
+        return None
+    s = candidate.strip(" ")
+    if not s.lower().startswith("reporter-of:"):
+        return None
+    tail = s[len("reporter-of:"):].strip(" ")
+    if not tail:
+        return None
+    try:
+        return f"reporter-of:{str(uuid.UUID(tail)).lower()}"
+    except ValueError:
+        return None
+
+
+_WITHHOLD_REPORTER_OF_RE = re.compile(
+    r"\Areporter(?:\s*[-_]\s*|\s*)of\s*:\s*(.+)\Z", re.IGNORECASE
+)
+_WITHHOLD_PHONE_ALLOWED_CHARS = frozenset("0123456789+()[] ._:/-")
+
+
+def _normalize_withhold_handle(raw: str) -> str | None:
+    """Normalize a handle / UUID / `reporter-of:<uuid>` string for W6-3 withholding."""
+    s = raw.strip().lstrip("@").strip()
+    if not s:
+        return None
+    m = _WITHHOLD_REPORTER_OF_RE.match(s)
+    if m is not None:
+        norm_tail = _norm_id(m.group(1))
+        return f"reporter-of:{norm_tail}" if norm_tail else None
+    try:
+        return str(uuid.UUID(s)).lower()
+    except ValueError:
+        return s.casefold()
+
+
 @dataclass(frozen=True)
 class RequesterIdentity:
     """Verified canonical identities belonging to the single requesting person."""
@@ -2758,15 +2959,18 @@ class RequesterIdentity:
         object.__setattr__(self, "_wrapper_handle_set", frozenset(wrapper_set))
         object.__setattr__(self, "_encoded_handles", frozenset(encoded_set))
         object.__setattr__(self, "_has_phones", any(r.startswith("phone:") for r in self.canonical_refs))
-        object.__setattr__(
-            self,
-            "_withhold_handles_cf",
-            frozenset(
-                r[len("handle:"):].lstrip("@").casefold()
-                for r in self.canonical_refs
-                if r.startswith("handle:") and r[len("handle:"):].lstrip("@")
-            ),
-        )
+        withhold_handles: set[str] = set()
+        for r in self.canonical_refs:
+            if not r.startswith("handle:"):
+                continue
+            raw_h = r[len("handle:"):]
+            bare_cf = raw_h.lstrip("@").casefold()
+            if bare_cf:
+                withhold_handles.add(bare_cf)
+            norm_h = _normalize_withhold_handle(raw_h)
+            if norm_h:
+                withhold_handles.add(norm_h)
+        object.__setattr__(self, "_withhold_handles_cf", frozenset(withhold_handles))
 
     @classmethod
     def from_values(
@@ -2835,6 +3039,10 @@ class RequesterIdentity:
                 h = _try_canonical_identity(candidate, kind="handle")
                 if h is not None and h in self.canonical_refs:
                     return True
+        if isinstance(candidate, str) and kind in (None, "handle"):
+            norm_rep = _canonicalize_reporter_of_handle(candidate)
+            if norm_rep is not None and f"handle:{norm_rep}" in self.canonical_refs:
+                return True
         return False
 
     def matches_for_withholding(self, candidate: Any) -> bool:
@@ -2842,26 +3050,67 @@ class RequesterIdentity:
 
         Unlike `matches()` (which is strictly exact on handle case and rejects
         invisible spoof chars before GRANTING access), withholding strips Unicode
-        invisibles/soft-hyphens/combining marks, folds Unicode digits/dashes,
-        and matches handles case-insensitively with or without leading `@`.
+        invisibles/soft-hyphens/combining marks, decodes percent/HTML/obfuscated
+        emails, folds confusables/digits/dashes, collapses bracketed/nested-paren
+        phones, and canonicalizes UUID & `reporter-of:<uuid>` formats.
         """
         if self.matches(candidate):
             return True
+        if isinstance(candidate, uuid.UUID):
+            return str(candidate).lower() in self._withhold_handles_cf
         if not isinstance(candidate, str) or not candidate:
             return False
         cleaned = _strip_invisible_spoof(candidate).strip()
         if not cleaned:
             return False
-        if self.matches(cleaned):
-            return True
-        # Handle case-fold and optional leading `@` equivalence
-        bare_cf = cleaned.lstrip("@").casefold()
-        if bare_cf and bare_cf in self._withhold_handles_cf:
-            return True
-        # Phone equivalence after digit/dash folding
-        folded_phone = _fold_unicode_digits(cleaned)
-        if self.matches(folded_phone, kind="phone"):
-            return True
+        decoded = _safe_html_unescape(
+            urllib.parse.unquote(
+                urllib.parse.unquote(_predecode_semicolonless_email_entities(cleaned))
+            )
+        ).strip()
+        decoded_clean = _strip_invisible_spoof(decoded).strip() if decoded else ""
+
+        views: list[str] = [cleaned]
+        if decoded_clean and decoded_clean != cleaned:
+            views.append(decoded_clean)
+        for v in list(views):
+            if not v.isascii():
+                folded_c = v.translate(_CONFUSABLE_LATIN_TRANS)
+                if folded_c != v and folded_c not in views:
+                    views.append(folded_c)
+
+        for v in views:
+            if self.matches(v):
+                return True
+            bare_cf = v.lstrip("@").casefold()
+            if bare_cf and bare_cf in self._withhold_handles_cf:
+                return True
+            nh = _normalize_withhold_handle(v)
+            if nh and nh in self._withhold_handles_cf:
+                return True
+            # Email equivalence (percent-encoded, HTML entity, obfuscated, confusable, mailto:)
+            ev = v[7:].strip() if v.lower().startswith("mailto:") else v
+            ce = _canonicalize_obfuscated_email(ev)
+            if ce is not None and ce in self.canonical_refs:
+                return True
+            # Phone equivalence (folded digits/dashes, tel:/sms:/callto:, brackets/nested parens)
+            pv = _fold_unicode_digits(v)
+            pv_low = pv.lower()
+            for scheme in ("tel:", "sms:", "callto:"):
+                if pv_low.startswith(scheme):
+                    pv = pv[len(scheme):].strip()
+                    break
+            if ";" in pv:
+                pv = pv.split(";", 1)[0].strip()
+            if self.matches(pv, kind="phone"):
+                return True
+            if pv and all(ch in _WITHHOLD_PHONE_ALLOWED_CHARS for ch in pv):
+                digits_only = "".join(ch for ch in pv if "0" <= ch <= "9")
+                if digits_only:
+                    first_d = next((idx for idx, ch in enumerate(pv) if "0" <= ch <= "9"), 0)
+                    collapsed = ("+" + digits_only) if ("+" in pv[:first_d]) else digits_only
+                    if self.matches(collapsed, kind="phone"):
+                        return True
         return False
 
     def primary_ref(self) -> str:
@@ -2952,6 +3201,16 @@ def _extract_known_ref_patterns(
             bare = cleaned[1:]
             if not requester.matches(bare):
                 tokens.add(bare)
+        # Expand parseable UUIDs (hyphenated, 32-hex, braced, urn:uuid:) so
+        # hyphenless <-> hyphenated forms redact symmetrically in prose & fields.
+        try:
+            u = uuid.UUID(cleaned)
+        except ValueError:
+            u = None
+        if u is not None:
+            for u_form in (str(u).lower(), u.hex.lower()):
+                if not requester.matches(u_form):
+                    tokens.add(u_form)
     return tuple(sorted(tokens, key=lambda s: (-len(s), s.casefold())))
 
 
@@ -3142,6 +3401,10 @@ def _own_requester_spans(text: str, requester: RequesterIdentity) -> tuple[tuple
         for m in h_pat.finditer(folded_text):
             if requester.matches(text[m.start():m.end()], kind="handle"):
                 spans.append((m.start(), m.end()))
+    for m in _REPORTER_OF_UUID_RE.finditer(folded_text):
+        norm_u = _norm_id(m.group(1))
+        if norm_u is not None and requester.matches(f"reporter-of:{norm_u}"):
+            spans.append((m.start(), m.end()))
 
     if not spans:
         return ()
@@ -3167,7 +3430,8 @@ def _redact_reporter_of_refs_on_text(
         scan_text = _fold_unicode_dashes(part)
         hit_spans: list[tuple[int, int]] = []
         for m in _REPORTER_OF_UUID_RE.finditer(scan_text):
-            if requester.matches(f"reporter-of:{m.group(1).lower()}"):
+            norm_u = _norm_id(m.group(1))
+            if norm_u is not None and requester.matches(f"reporter-of:{norm_u}"):
                 continue
             hit_spans.append((m.start(), m.end()))
         if not hit_spans:
@@ -3324,7 +3588,8 @@ def _redact_decoded_layer(
             ds, de = m.start(), m.end()
             if de > len(span_map):
                 continue
-            if requester.matches(f"reporter-of:{m.group(1).lower()}"):
+            norm_u = _norm_id(m.group(1))
+            if norm_u is not None and requester.matches(f"reporter-of:{norm_u}"):
                 continue
             os_i, oe_i = span_map[ds][0], span_map[de - 1][1]
             if os_i < oe_i:
@@ -3719,8 +3984,9 @@ def _find_marker_bridged_hits_on_source(
             if de > len(v_spans):
                 continue
             src_s, src_e = v_spans[ds][0], v_spans[de - 1][1]
-            if _straddles_marker(src_s, src_e, marker_spans) and not requester.matches(
-                f"reporter-of:{m.group(1).lower()}"
+            norm_u = _norm_id(m.group(1))
+            if _straddles_marker(src_s, src_e, marker_spans) and not (
+                norm_u is not None and requester.matches(f"reporter-of:{norm_u}")
             ):
                 mapped = _to_orig(src_s, src_e)
                 if mapped is not None:
@@ -3786,25 +4052,31 @@ def _redact_marker_bridged_layer(
     known_refs: tuple[str, ...],
     counts: dict[str, int],
 ) -> str:
-    hits = _find_marker_bridged_hits(text, requester=requester, known_refs=known_refs)
-    if not hits:
-        return text
-    hits.sort(key=lambda item: (item[0], -(item[1] - item[0])))
-    merged: list[tuple[int, int, str]] = []
-    for s, e, ck in hits:
-        if merged and s < merged[-1][1]:
-            merged[-1] = (merged[-1][0], max(merged[-1][1], e), merged[-1][2])
-        else:
-            merged.append((s, e, ck))
-    chunks: list[str] = []
-    cursor = 0
-    for s, e, ck in merged:
-        chunks.append(text[cursor:s])
-        counts[ck] += 1
-        chunks.append(REDACTION_MARKER)
-        cursor = e
-    chunks.append(text[cursor:])
-    return "".join(chunks)
+    cur = text
+    for _ in range(8):
+        hits = _find_marker_bridged_hits(cur, requester=requester, known_refs=known_refs)
+        if not hits:
+            break
+        hits.sort(key=lambda item: (item[0], -(item[1] - item[0])))
+        merged: list[tuple[int, int, str]] = []
+        for s, e, ck in hits:
+            if merged and s < merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], e), merged[-1][2])
+            else:
+                merged.append((s, e, ck))
+        chunks: list[str] = []
+        cursor = 0
+        for s, e, ck in merged:
+            chunks.append(cur[cursor:s])
+            counts[ck] += 1
+            chunks.append(REDACTION_MARKER)
+            cursor = e
+        chunks.append(cur[cursor:])
+        nxt = "".join(chunks)
+        if nxt == cur:
+            break
+        cur = nxt
+    return cur
 
 
 def _redact_text(
@@ -4028,12 +4300,12 @@ def _safe_error_segment(key: Any, idx: int) -> str:
 
 def _norm_id(val: Any) -> str | None:
     """Canonicalize a UUID (`uuid.UUID`, hyphenated, hyphenless, `{braced}`,
-    `urn:uuid:`) to lowercase hyphenated form, or strip+lowercase non-UUID strings."""
+    `urn:uuid:`) to lowercase hyphenated form, or spoof-strip+lowercase non-UUID strings."""
     if isinstance(val, uuid.UUID):
         return str(val).lower()
     if not isinstance(val, str):
         return None
-    stripped = val.strip()
+    stripped = _strip_invisible_spoof(val).strip()
     if not stripped:
         return None
     try:
@@ -4125,7 +4397,7 @@ def _redact_value(
             raise RedactionVerificationError(kinds=("non_finite_float",), path=path)
         if isinstance(value, str):
             if _is_own_person_field_value(key_low, value, requester, own_report_ids):
-                return value
+                return _strip_invisible_spoof(value)
             counts["third_party_fields_redacted"] += 1
             return REDACTION_MARKER
         if isinstance(value, (bool, int, float)):
@@ -4144,7 +4416,7 @@ def _redact_value(
                 if item is None:
                     out_list.append(None)
                 elif _is_own_person_field_value(key_low, item, requester, own_report_ids):
-                    out_list.append(item)
+                    out_list.append(_strip_invisible_spoof(item) if isinstance(item, str) else item)
                 elif isinstance(item, (str, bool, int, float)):
                     counts["third_party_fields_redacted"] += 1
                     out_list.append(REDACTION_MARKER)
@@ -4327,7 +4599,7 @@ def _is_verified_own_appeal_opened_event(
     if tier is not None and tier not in VERIFIED_REPORT_TIERS:
         return False
     anchored_own = (
-        actor_ref.startswith("reporter-of:")
+        actor_ref.lower().startswith("reporter-of:")
         and _norm_id(actor_ref[len("reporter-of:"):]) in own_report_ids
         and not is_uncovered
     )
@@ -4370,7 +4642,7 @@ def _is_verified_own_appeal(
         return False
     if require_explicit_verification:
         anchored_own = (
-            opened_by.startswith("reporter-of:")
+            opened_by.lower().startswith("reporter-of:")
             and _norm_id(opened_by[len("reporter-of:"):]) in own_report_ids
             and not is_uncovered
         )
@@ -4489,6 +4761,7 @@ def _harvest_third_party_refs(
     raw_bundle: dict,
     requester: RequesterIdentity,
     *,
+    withheld_cards: set[str] | frozenset[str] = frozenset(),
     own_report_ids: set[str] | frozenset[str] = frozenset(),
     own_appeal_ids: set[str] | frozenset[str] = frozenset(),
     own_delivery_ids: set[str] | frozenset[str] = frozenset(),
@@ -4496,8 +4769,13 @@ def _harvest_third_party_refs(
     own_ask_ids: set[str] | frozenset[str] = frozenset(),
     third_party_page_ids: set[str] | frozenset[str] = frozenset(),
 ) -> set[str]:
-    """Iteratively collect third-party identifiers present in `raw_bundle`."""
+    """Iteratively collect third-party identifiers present in `raw_bundle`,
+    strictly skipping all rows belonging to W6-3 `withheld_cards` so elevated
+    cards can never create an existence or accuser-identity oracle."""
     discovered: set[str] = set()
+
+    def _is_withheld_row(row: dict) -> bool:
+        return bool(withheld_cards) and _norm_card_id(row.get("card_id")) in withheld_cards
 
     def _maybe_add(val: Any) -> None:
         if isinstance(val, uuid.UUID):
@@ -4533,7 +4811,7 @@ def _harvest_third_party_refs(
                         stack.append((item, depth + 1))
 
     for report in raw_bundle.get("reports", ()):
-        if isinstance(report, dict):
+        if isinstance(report, dict) and not _is_withheld_row(report):
             if not _is_verified_own_report(report, requester):
                 _maybe_add(report.get("reporter_ref"))
                 rid = report.get("report_id")
@@ -4543,7 +4821,7 @@ def _harvest_third_party_refs(
                     _maybe_add(f"reporter-of:{norm_rid}")
     for section in ("notices", "deliveries"):
         for item in raw_bundle.get(section, ()):
-            if isinstance(item, dict):
+            if isinstance(item, dict) and not _is_withheld_row(item):
                 _maybe_add(item.get("recipient_ref"))
                 _maybe_add(item.get("endpoint"))
                 if item.get("_bitemporal_third_party") is True or not requester.matches(
@@ -4555,14 +4833,14 @@ def _harvest_third_party_refs(
                         _maybe_add(did)
                 _harvest_mapping(item)
     for app_row in raw_bundle.get("appeals", ()):
-        if isinstance(app_row, dict):
+        if isinstance(app_row, dict) and not _is_withheld_row(app_row):
             _maybe_add(app_row.get("opened_by"))
             aid = app_row.get("appeal_id")
             norm_aid = _norm_id(aid)
             if norm_aid is not None and norm_aid not in own_appeal_ids:
                 _maybe_add(aid)
     for rr_task in raw_bundle.get("restore_reach_tasks", ()):
-        if isinstance(rr_task, dict):
+        if isinstance(rr_task, dict) and not _is_withheld_row(rr_task):
             tid = rr_task.get("task_id")
             norm_tid = _norm_id(tid)
             mref = rr_task.get("member_ref")
@@ -4571,7 +4849,7 @@ def _harvest_third_party_refs(
                 if norm_tid is not None and norm_tid not in own_task_ids:
                     _maybe_add(tid)
     for ask_row in raw_bundle.get("ride_back_asks", ()):
-        if isinstance(ask_row, dict):
+        if isinstance(ask_row, dict) and not _is_withheld_row(ask_row):
             ask_id = ask_row.get("ask_id")
             norm_ask = _norm_id(ask_id)
             norm_rep = _norm_id(ask_row.get("report_id"))
@@ -4581,7 +4859,7 @@ def _harvest_third_party_refs(
     for pid in third_party_page_ids:
         _maybe_add(pid)
     for event in raw_bundle.get("timeline", ()):
-        if not isinstance(event, dict):
+        if not isinstance(event, dict) or _is_withheld_row(event):
             continue
         literal = event.get("literal")
         payload = event.get("payload")
@@ -4747,7 +5025,8 @@ def _mask_requester_contact_spans_with_phone_state(
         rep_spans = [
             (m.start(), m.end())
             for m in _REPORTER_OF_UUID_RE.finditer(folded_out)
-            if requester.matches(f"reporter-of:{m.group(1).lower()}")
+            if (norm_u := _norm_id(m.group(1))) is not None
+            and requester.matches(f"reporter-of:{norm_u}")
         ]
         if rep_spans:
             chunks = []
@@ -4861,7 +5140,8 @@ def _detect_surviving_on_single_view(
 
     residual_no_markers = _fold_unicode_dashes(residual.replace(REDACTION_MARKER, " \ue000 "))
     for m in _REPORTER_OF_UUID_RE.finditer(residual_no_markers):
-        if not requester.matches(f"reporter-of:{m.group(1).lower()}"):
+        norm_u = _norm_id(m.group(1))
+        if norm_u is None or not requester.matches(f"reporter-of:{norm_u}"):
             kinds.add("third_party_reporter_ref")
             break
 
@@ -5263,37 +5543,39 @@ def verify_bundle_clean(
         else:
             ev_payload = event.get("payload")
             if isinstance(ev_payload, dict):
-                if "reached_at_end" in ev_payload:
-                    reached = ev_payload["reached_at_end"]
-                    if not isinstance(reached, list) or any(
-                        not isinstance(did, str)
-                        or (nd := _norm_id(did)) is None
-                        or nd not in own_delivery_ids
-                        for did in reached
-                    ):
-                        raise RedactionVerificationError(
-                            kinds=("third_party_delivery_id",),
-                            path=f"$.timeline[{idx}].payload",
-                        )
-                if (
-                    isinstance(literal, str)
-                    and literal.startswith("verification.")
-                    and "ask_id" in ev_payload
-                ):
-                    aid_val = ev_payload["ask_id"]
+                for pk, pv in ev_payload.items():
+                    if not isinstance(pk, str):
+                        continue
+                    pk_low = _norm_key_name(pk)
+                    if pk_low == "reached_at_end":
+                        if not isinstance(pv, list) or any(
+                            not isinstance(did, str)
+                            or (nd := _norm_id(did)) is None
+                            or nd not in own_delivery_ids
+                            for did in pv
+                        ):
+                            raise RedactionVerificationError(
+                                kinds=("third_party_delivery_id",),
+                                path=f"$.timeline[{idx}].payload",
+                            )
                     if (
-                        aid_val is not None
-                        and aid_val != REDACTION_MARKER
-                        and (
-                            not isinstance(aid_val, str)
-                            or (na := _norm_id(aid_val)) is None
-                            or na not in effective_own_ask_ids
-                        )
+                        isinstance(literal, str)
+                        and literal.startswith("verification.")
+                        and pk_low == "ask_id"
                     ):
-                        raise RedactionVerificationError(
-                            kinds=("third_party_ask_id",),
-                            path=f"$.timeline[{idx}].payload",
-                        )
+                        if (
+                            pv is not None
+                            and pv != REDACTION_MARKER
+                            and (
+                                not isinstance(pv, str)
+                                or (na := _norm_id(pv)) is None
+                                or na not in effective_own_ask_ids
+                            )
+                        ):
+                            raise RedactionVerificationError(
+                                kinds=("third_party_ask_id",),
+                                path=f"$.timeline[{idx}].payload",
+                            )
 
     summary = bundle.get("redaction_summary")
     if summary is not None:
@@ -5440,7 +5722,11 @@ def verify_bundle_clean(
                     v,
                     f"{path}{seg}",
                     depth + 1,
-                    in_free_payload=in_free_payload or (k in _FREE_PAYLOAD_CONTAINER_KEYS),
+                    in_free_payload=(
+                        in_free_payload
+                        or (k in _FREE_PAYLOAD_CONTAINER_KEYS)
+                        or (norm_k_low in _FREE_PAYLOAD_CONTAINER_KEYS)
+                    ),
                     parent_key=k,
                     event_literal=cur_event_literal,
                 )
@@ -5462,7 +5748,15 @@ def redact_subject_access_bundle(
         raise ValueError("raw_bundle must be a dict")
     tenant_id = canonical_tenant_id(raw_bundle["tenant_id"])
 
-    withheld_cards = _withheld_elevated_card_ids(raw_bundle, requester)
+    # Pre-bind requester's own `reporter-of:<own_report_id>` handles BEFORE
+    # computing W6-3 withheld cards so elevated cards implicating `reporter-of:<own>`
+    # are withheld cleanly, then recompute post-withholding `own_report_ids` and
+    # `effective_requester` strictly excluding withheld-card reports.
+    pre_withholding_requester = _bind_own_reporter_handles(
+        raw_bundle.get("reports", ()),
+        requester,
+    )
+    withheld_cards = _withheld_elevated_card_ids(raw_bundle, pre_withholding_requester)
     own_report_ids = _collect_own_report_ids(
         raw_bundle.get("reports", ()),
         requester,
@@ -5480,11 +5774,9 @@ def redact_subject_access_bundle(
         for item in raw_bundle.get(section, ()):
             if not isinstance(item, dict):
                 continue
-            did = _norm_id(item.get("delivery_id"))
             if _norm_card_id(item.get("card_id")) in withheld_cards:
-                if did is not None:
-                    third_party_delivery_ids.add(did)
                 continue
+            did = _norm_id(item.get("delivery_id"))
             if item.get("_bitemporal_third_party") is not True and effective_requester.matches(
                 item.get("recipient_ref")
             ):
@@ -5539,11 +5831,11 @@ def redact_subject_access_bundle(
     for rr_task in raw_bundle.get("restore_reach_tasks", ()):
         if not isinstance(rr_task, dict):
             continue
+        if _norm_card_id(rr_task.get("card_id")) in withheld_cards:
+            continue
         tid = _norm_id(rr_task.get("task_id"))
         if tid is not None:
-            if _norm_card_id(rr_task.get("card_id")) in withheld_cards:
-                third_party_entity_ids.add(tid)
-            elif effective_requester.matches(rr_task.get("member_ref")):
+            if effective_requester.matches(rr_task.get("member_ref")):
                 own_task_ids.add(tid)
             else:
                 third_party_entity_ids.add(tid)
@@ -5587,11 +5879,10 @@ def redact_subject_access_bundle(
     for page_row in raw_bundle.get("pages", ()):
         if not isinstance(page_row, dict):
             continue
+        if _norm_card_id(page_row.get("card_id")) in withheld_cards:
+            continue
         pid = _norm_id(page_row.get("page_id"))
         if pid is None:
-            continue
-        if _norm_card_id(page_row.get("card_id")) in withheld_cards:
-            third_party_page_ids.add(pid)
             continue
         if _is_admitted_page_subject(
             page_row,
@@ -5628,6 +5919,7 @@ def redact_subject_access_bundle(
     discovered = _harvest_third_party_refs(
         raw_bundle,
         effective_requester,
+        withheld_cards=withheld_cards,
         own_report_ids=own_report_ids,
         own_appeal_ids=own_appeal_ids,
         own_delivery_ids=own_delivery_ids,
@@ -5851,45 +6143,54 @@ def redact_subject_access_bundle(
             continue
 
         ev_copy = dict(event)
-        ev_copy.pop("_bitemporal_third_party", None)
+        for ev_drop_k in list(ev_copy.keys()):
+            if isinstance(ev_drop_k, str) and _norm_key_name(ev_drop_k) in (
+                "_bitemporal_third_party",
+                "third_party_event_redacted",
+            ):
+                ev_copy.pop(ev_drop_k, None)
         ev_literal = ev_copy.get("literal") if isinstance(ev_copy.get("literal"), str) else None
         ev_payload_raw = ev_copy.get("payload")
         if isinstance(ev_payload_raw, dict):
             ev_payload = dict(ev_payload_raw)
             ev_copy["payload"] = ev_payload
-            if "reached_at_end" in ev_payload:
-                raw_reached = ev_payload["reached_at_end"]
-                if isinstance(raw_reached, list):
-                    own_reached = [
-                        d
-                        for d in raw_reached
-                        if isinstance(d, str)
-                        and (nd := _norm_id(d)) is not None
-                        and nd in own_delivery_ids
-                    ]
-                    stripped_cnt = len(raw_reached) - len(own_reached)
-                    if stripped_cnt > 0:
-                        counts["third_party_recipients_stripped"] += stripped_cnt
-                    if own_reached:
-                        ev_payload["reached_at_end"] = own_reached
+            for pk in list(ev_payload.keys()):
+                if not isinstance(pk, str):
+                    continue
+                pk_low = _norm_key_name(pk)
+                if pk_low == "reached_at_end":
+                    raw_reached = ev_payload[pk]
+                    if isinstance(raw_reached, list):
+                        own_reached = [
+                            d
+                            for d in raw_reached
+                            if isinstance(d, str)
+                            and (nd := _norm_id(d)) is not None
+                            and nd in own_delivery_ids
+                        ]
+                        stripped_cnt = len(raw_reached) - len(own_reached)
+                        if stripped_cnt > 0:
+                            counts["third_party_recipients_stripped"] += stripped_cnt
+                        if own_reached:
+                            ev_payload[pk] = own_reached
+                        else:
+                            ev_payload.pop(pk, None)
                     else:
-                        ev_payload.pop("reached_at_end", None)
-                else:
-                    counts["third_party_fields_redacted"] += 1
-                    ev_payload.pop("reached_at_end", None)
-            if (
-                ev_literal is not None
-                and ev_literal.startswith("verification.")
-                and "ask_id" in ev_payload
-            ):
-                ask_val = ev_payload["ask_id"]
-                if ask_val is not None and (
-                    not isinstance(ask_val, str)
-                    or (na := _norm_id(ask_val)) is None
-                    or na not in own_ask_ids
+                        counts["third_party_fields_redacted"] += 1
+                        ev_payload.pop(pk, None)
+                elif (
+                    ev_literal is not None
+                    and ev_literal.startswith("verification.")
+                    and pk_low == "ask_id"
                 ):
-                    counts["third_party_fields_redacted"] += 1
-                    ev_payload.pop("ask_id", None)
+                    ask_val = ev_payload[pk]
+                    if ask_val is not None and (
+                        not isinstance(ask_val, str)
+                        or (na := _norm_id(ask_val)) is None
+                        or na not in own_ask_ids
+                    ):
+                        counts["third_party_fields_redacted"] += 1
+                        ev_payload.pop(pk, None)
         redacted_ev: dict[str, Any] = {}
         for k_idx, (k, v) in enumerate(ev_copy.items()):
             if not isinstance(k, str):
@@ -6003,7 +6304,23 @@ def redact_subject_access_bundle(
 
 
 def canonical_bundle_bytes(bundle: dict) -> bytes:
-    """Deterministic UTF-8 canonical JSON encoding of a redacted subject-access bundle."""
+    """Deterministic UTF-8 canonical JSON encoding of a redacted subject-access bundle.
+
+    Strictly rejects non-string dict keys and non-finite floats (NaN/Inf).
+    """
+    stack: list[Any] = [bundle]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if not isinstance(k, str):
+                    raise TypeError("canonical_bundle_bytes requires string dict keys")
+                if isinstance(v, (dict, list, tuple)):
+                    stack.append(v)
+        elif isinstance(node, (list, tuple)):
+            for item in node:
+                if isinstance(item, (dict, list, tuple)):
+                    stack.append(item)
     return json.dumps(
         bundle,
         sort_keys=True,

@@ -1265,6 +1265,10 @@ class LinearScalingPerformanceTests(unittest.TestCase):
             ("tel_lead_unclosed_loop", "tel:(+44 "),
             ("plus_inner_dash_loop", "+44(- "),
             ("plus_double_close_loop", "+44 (0)) "),
+            ("glued_fict_phone", _j("x", "555", "-", "0199")),
+            ("glued_e164_phone", _j("x", "+1", "201", "555", "0199")),
+            ("glued_bare10_phone", _j("x", "201", "555", "0199")),
+            ("glued_plus_uuid_flood", f"+{CARD_1}"),
         ]
         self.assertGreaterEqual(len(adversarial_units), 16)
 
@@ -1301,6 +1305,513 @@ class LinearScalingPerformanceTests(unittest.TestCase):
         self.assertLess(t40_b, 1.500)
         if t40_b >= 0.008:
             self.assertLess(t40_b / max(t10_b, 1e-6), 6.5)
+
+
+class SideKickRound2RegressionTests(unittest.TestCase):
+    """Red-first regression suite for all 7 Side-Kick Round 2 findings on PR #2489."""
+
+    def test_r3_item1_w63_no_existence_or_accuser_identity_oracle(self) -> None:
+        req = _base_requester()
+        base_raw = {
+            "tenant_id": TENANT_A,
+            "cards": [{"card_id": CARD_1, "shield_level": "standard"}],
+            "reports": [
+                {
+                    "report_id": REPORT_OWN,
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "I spoke with bob.accuser in the hall.",
+                }
+            ],
+            "notices": [],
+            "deliveries": [],
+            "appeals": [],
+            "restore_reach_tasks": [],
+            "ride_back_asks": [],
+            "pages": [],
+            "timeline": [],
+        }
+        elev_raw = {
+            "tenant_id": TENANT_A,
+            "cards": [
+                {"card_id": CARD_1, "shield_level": "standard"},
+                {
+                    "card_id": CARD_ELEV,
+                    "shield_level": "elevated",
+                    "implicated_refs": ["alice.member"],
+                },
+            ],
+            "reports": [
+                *base_raw["reports"],
+                {
+                    "report_id": REPORT_TP,
+                    "card_id": CARD_ELEV,
+                    "reporter_ref": "bob.accuser",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Elevated report by bob.accuser.",
+                },
+            ],
+            "notices": [
+                {
+                    "delivery_id": DELIV_TP,
+                    "card_id": CARD_ELEV,
+                    "recipient_ref": "bob.accuser",
+                    "endpoint": "bob.accuser@example.org",
+                }
+            ],
+            "deliveries": [
+                {
+                    "delivery_id": "88888888-8888-4888-8888-888888888888",
+                    "card_id": CARD_ELEV,
+                    "recipient_ref": "bob.accuser",
+                }
+            ],
+            "appeals": [
+                {
+                    "appeal_id": APPEAL_TP,
+                    "card_id": CARD_ELEV,
+                    "opened_by": "bob.accuser",
+                }
+            ],
+            "restore_reach_tasks": [
+                {
+                    "task_id": "task-elev-1",
+                    "card_id": CARD_ELEV,
+                    "member_ref": "bob.accuser",
+                }
+            ],
+            "ride_back_asks": [
+                {
+                    "ask_id": "ask-elev-1",
+                    "card_id": CARD_ELEV,
+                    "report_id": REPORT_TP,
+                }
+            ],
+            "pages": [
+                {
+                    "page_id": "page-elev-1",
+                    "card_id": CARD_ELEV,
+                    "subject_kind": "restore_reach_high_need",
+                    "subject_id": "task-elev-1",
+                }
+            ],
+            "timeline": [
+                {
+                    "seq": 1,
+                    "event_id": EVENT_1,
+                    "card_id": CARD_ELEV,
+                    "literal": "report.received",
+                    "actor_ref": "bob.accuser",
+                    "row_hash": "a" * 64,
+                    "payload": {"reporter_ref": "bob.accuser"},
+                }
+            ],
+        }
+        out_base = redact_subject_access_bundle(base_raw, requester=req)
+        out_elev = redact_subject_access_bundle(elev_raw, requester=req)
+        # Bit-for-bit indistinguishable: zero existence oracle and zero accuser-identity oracle
+        self.assertEqual(out_elev, out_base)
+        self.assertEqual(
+            out_elev["reports"][0]["content_text"],
+            "I spoke with bob.accuser in the hall.",
+        )
+        self.assertEqual(out_elev["redaction_summary"]["known_third_party_refs_redacted"], 0)
+        verify_bundle_clean(out_elev, requester=req)
+
+    def test_r3_item2_w63_prebound_reporter_of_and_9_noncanonical_implicated_forms(self) -> None:
+        own_uuid = "99999999-9999-4999-8999-999999999999"
+        req = RequesterIdentity.from_values(
+            handles=["alice_req", own_uuid],
+            emails=["alice@example.edu"],
+            phones=[OWN_PHONE_E164],
+        )
+        rep_own_hex = REPORT_OWN.replace("-", "")
+        own_uuid_hex = own_uuid.replace("-", "")
+        implicated_variants = [
+            ("prebound_reporter_of_own", [f"reporter-of:{REPORT_OWN}"]),
+            ("prebound_reporter_of_own_hex", [f"reporter-of:{rep_own_hex}"]),
+            ("uuid_hyphenless", [own_uuid_hex]),
+            ("uuid_braced", ["{" + own_uuid + "}"]),
+            ("uuid_urn", [f"urn:uuid:{own_uuid}"]),
+            ("bracket_phone", [_j("+[1] ", OWN_AREA, "-", OWN_LOCAL_3, "-", OWN_LOCAL_4)]),
+            ("nested_paren_phone", [_j("((+1) (", OWN_AREA, ")) ", OWN_LOCAL_3, "-", OWN_LOCAL_4)]),
+            ("pct_email", ["alice%40example.edu"]),
+            ("html_email", ["alice&#64;example.edu"]),
+            ("obf_email", ["alice [at] example [dot] edu"]),
+            ("cyrillic_email", ["alice@ex\u0430mple.edu"]),
+        ]
+        for label, imp in implicated_variants:
+            with self.subTest(variant=label):
+                raw = {
+                    "tenant_id": TENANT_A,
+                    "cards": [
+                        {"card_id": CARD_1, "shield_level": "standard"},
+                        {
+                            "card_id": CARD_ELEV,
+                            "shield_level": "elevated",
+                            "implicated_refs": imp,
+                        },
+                    ],
+                    "reports": [
+                        {
+                            "report_id": REPORT_OWN,
+                            "card_id": CARD_1,
+                            "reporter_ref": "alice_req",
+                            "verification_tier": "authenticated_member",
+                            "content_text": "Normal own report.",
+                        },
+                        {
+                            "report_id": "22222222-2222-4222-8222-222222222228",
+                            "card_id": CARD_ELEV,
+                            "reporter_ref": "alice_req",
+                            "verification_tier": "authenticated_member",
+                            "content_text": "Elevated report MUST be withheld.",
+                        },
+                    ],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = redact_subject_access_bundle(raw, requester=req)
+                verify_bundle_clean(out, requester=req)
+                self.assertEqual(
+                    [r["card_id"] for r in out["reports"]],
+                    [CARD_1],
+                    f"{label} bypassed W6-3 elevated-card withholding",
+                )
+
+    def test_r3_item4_redactor_verifier_drift_and_case_variant_timeline_enum_leaks(self) -> None:
+        req = _base_requester()
+        # 1-4: Prose DoS / drift witnesses
+        prose_cases = [
+            ("plus_uuid", f"+{CARD_1}", (), False),
+            ("plus_space_uuid", f"+ {CARD_1}", (), False),
+            ("glued_known_ref_reporter_of_own", f"MID_TPreporter-of:{REPORT_OWN}", ("MID_TP",), True),
+            (
+                "two_layer_marker_bridge",
+                _j("bob(", "201", "-", "554", "-", "MID_TP", "-", "0199) [at] example.org"),
+                ("MID_TP",),
+                True,
+            ),
+        ]
+        for label, prose, known, expect_redacted in prose_cases:
+            with self.subTest(prose_case=label):
+                raw = _single_text_bundle(prose)
+                out = redact_subject_access_bundle(
+                    raw, requester=req, known_third_party_refs=known
+                )
+                verify_bundle_clean(out, requester=req, known_third_party_refs=known)
+                res = out["reports"][0]["content_text"]
+                if expect_redacted:
+                    self.assertIn(REDACTION_MARKER, res)
+                    self.assertNotIn("MID_TP", res)
+                else:
+                    self.assertIn(CARD_1, res)
+
+        # 5-7: Safe card-level event carrying third_party_event_redacted=True,
+        # ZWSP-spoofed reached_at_end / ask_id, and uppercase REACHED_AT_END / ASK_ID
+        raw_tl = {
+            "tenant_id": TENANT_A,
+            "reports": [],
+            "notices": [
+                {
+                    "delivery_id": DELIV_OWN,
+                    "card_id": CARD_1,
+                    "recipient_ref": "alice.member",
+                    "endpoint": "alice@example.edu",
+                }
+            ],
+            "appeals": [],
+            "timeline": [
+                {
+                    "seq": 1,
+                    "event_id": EVENT_1,
+                    "card_id": CARD_1,
+                    "literal": "assign.assigned",
+                    "actor_ref": "seat:ops-1",
+                    "row_hash": "a" * 64,
+                    "recorded_at": "2026-12-13T10:00:00Z",
+                    "third_party_event_redacted": True,
+                    "payload": {
+                        "assignee": "ops-1",
+                        "reached_at_end\u200b": [DELIV_OWN, DELIV_TP],
+                        "REACHED_AT_END": [DELIV_TP],
+                    },
+                },
+                {
+                    "seq": 2,
+                    "event_id": EVENT_2,
+                    "card_id": CARD_1,
+                    "literal": "verification.class_selected",
+                    "actor_ref": "seat:ops-1",
+                    "row_hash": "b" * 64,
+                    "payload": {
+                        "ask_id\u200b": "ask-tp-99",
+                        "ASK_ID": "ask-tp-99",
+                    },
+                },
+            ],
+        }
+        out_tl = redact_subject_access_bundle(raw_tl, requester=req)
+        verify_bundle_clean(out_tl, requester=req)
+        ev0_p = out_tl["timeline"][0]["payload"]
+        self.assertEqual(ev0_p.get("reached_at_end"), [DELIV_OWN])
+        self.assertNotIn("REACHED_AT_END", ev0_p)
+        self.assertNotIn("third_party_event_redacted", out_tl["timeline"][0])
+        ev1_p = out_tl["timeline"][1]["payload"]
+        self.assertNotIn("ask_id", ev1_p)
+        self.assertNotIn("ASK_ID", ev1_p)
+
+        # Verifier must directly reject uppercase REACHED_AT_END / ASK_ID
+        raw_upper_reached = {
+            "tenant_id": TENANT_A,
+            "reports": [],
+            "notices": [],
+            "appeals": [],
+            "timeline": [
+                {
+                    "seq": 1,
+                    "event_id": EVENT_1,
+                    "card_id": CARD_1,
+                    "literal": "assign.assigned",
+                    "actor_ref": "seat:ops-1",
+                    "row_hash": "a" * 64,
+                    "payload": {"REACHED_AT_END": [DELIV_TP]},
+                }
+            ],
+        }
+        with self.assertRaises(RedactionVerificationError) as ctx_r:
+            verify_bundle_clean(raw_upper_reached, requester=req)
+        self.assertIn("third_party_delivery_id", ctx_r.exception.kinds)
+
+        raw_upper_ask = {
+            "tenant_id": TENANT_A,
+            "reports": [],
+            "notices": [],
+            "appeals": [],
+            "timeline": [
+                {
+                    "seq": 1,
+                    "event_id": EVENT_1,
+                    "card_id": CARD_1,
+                    "literal": "verification.class_selected",
+                    "actor_ref": "seat:ops-1",
+                    "row_hash": "a" * 64,
+                    "payload": {"ASK_ID": "ask-tp-99"},
+                }
+            ],
+        }
+        with self.assertRaises(RedactionVerificationError) as ctx_a:
+            verify_bundle_clean(raw_upper_ask, requester=req)
+        self.assertIn("third_party_ask_id", ctx_a.exception.kinds)
+
+        # 8: Non-UUID report_id with ZWSP vs provenance.report_ref
+        raw_zwsp_rep = {
+            "tenant_id": TENANT_A,
+            "reports": [
+                {
+                    "report_id": "rep\u200b-1",
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Clean.",
+                    "provenance": {"report_ref": "rep\u200b-1"},
+                }
+            ],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_zwsp = redact_subject_access_bundle(raw_zwsp_rep, requester=req)
+        verify_bundle_clean(out_zwsp, requester=req)
+        self.assertEqual(out_zwsp["reports"][0]["provenance"]["report_ref"], "rep-1")
+
+        # 9: Uppercase PROVENANCE must enforce in_free_payload=True in verifier too
+        raw_upper_prov = {
+            "tenant_id": TENANT_A,
+            "reports": [
+                {
+                    "report_id": REPORT_OWN,
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Clean.",
+                    "PROVENANCE": {"state": "active"},
+                }
+            ],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        with self.assertRaises(RedactionVerificationError):
+            verify_bundle_clean(raw_upper_prov, requester=req, known_third_party_refs=("active",))
+        out_up = redact_subject_access_bundle(
+            raw_upper_prov, requester=req, known_third_party_refs=("active",)
+        )
+        verify_bundle_clean(out_up, requester=req, known_third_party_refs=("active",))
+        self.assertEqual(out_up["reports"][0]["PROVENANCE"]["state"], REDACTION_MARKER)
+
+    def test_r3_item5_phone_benign_prefix_unicode_slash_homoglyph_and_bare_at(self) -> None:
+        req = _base_requester()
+        # 15 phone bypasses (constructed via _j so static fictional-register stays clean)
+        phone_cases = [
+            ("time_space_paren", _j("Call ", "20:15:55", " (0199) now.")),
+            ("time_underscore", _j("Call ", "20:15:55", "_0199 now.")),
+            ("time_double_dash", _j("Call ", "20:15:55", "--0199 now.")),
+            ("time_spaced_dash", _j("Call ", "20:15:55", " - 0199 now.")),
+            ("time_dash_zero_dash", _j("Call ", "20:15:55", "-0-199 now.")),
+            ("time_dash_colon", _j("Call ", "20:15:55", "-01:99 now.")),
+            ("date_underscore", _j("Call ", "2026-12-13", "_0199 now.")),
+            ("date_space_paren", _j("Call ", "2026-12-13", " (0199) now.")),
+            ("date_double_dash", _j("Call ", "2026-12-13", "--0199 now.")),
+            ("date_dash_zero_dash", _j("Call ", "2026-12-13", "-0-199 now.")),
+            ("hhmm_paren_group", _j("Call ", "12:34", " (56", "7) 890 now.")),
+            ("ipv4_slash_phone", _j("Call ", "192.0.2.201", "/79", "4/0188 now.")),
+            ("ipv4_underscore_phone", _j("Call ", "192.0.2.201", "_79", "4_0188 now.")),
+            ("ipv4_paren_phone", _j("Call ", "192.0.2.201", "(79", "40188) now.")),
+            ("unicode_frac_slash", _j("Call 201", "\u2044", "555", "\u2044", "0199 now.")),
+        ]
+        for label, prose in phone_cases:
+            with self.subTest(phone_bypass=label):
+                raw = _single_text_bundle(prose)
+                with self.assertRaises(RedactionVerificationError, msg=f"verifier missed {label}"):
+                    verify_bundle_clean(raw, requester=req)
+                out = redact_subject_access_bundle(raw, requester=req)
+                redacted = out["reports"][0]["content_text"]
+                self.assertIn(REDACTION_MARKER, redacted, f"redactor missed {label}")
+                verify_bundle_clean(out, requester=req)
+
+        # Clean benign temporal/IPv4/own-phone prose MUST remain preserved
+        own_dash = _j(OWN_AREA, "-", OWN_LOCAL_3, "-", OWN_LOCAL_4)
+        for benign in (
+            "Logged 2026-12-13 at 20:15:55 from 192.0.2.10:8080.",
+            "Window 2026-12-13 10:00 and 08:00 - 09:30.",
+            f"On 2026-12-13 {own_dash} called.",
+        ):
+            with self.subTest(benign_temporal=benign):
+                out = redact_subject_access_bundle(_single_text_bundle(benign), requester=req)
+                self.assertEqual(out["reports"][0]["content_text"], benign)
+                self.assertEqual(out["redaction_summary"]["total_redactions"], 0)
+
+        # 10 obfuscated-email bypasses (non-NFKD homoglyphs + bare-word `at` TLDs/Titlecase/digits)
+        email_cases = [
+            ("dotless_i_bracket_at", "Reach bob [at] ex\u0131mple [dot] org now."),
+            ("dotless_i_spaced_at", "Reach bob @ ex\u0131mple.org now."),
+            ("armenian_oh_bracket_at", "Reach bob [at] ex\u0585mple [dot] org now."),
+            ("ipa_g_bracket_at", "Reach bob [at] ex\u0261mple [dot] org now."),
+            ("greek_eps_bracket_at", "Reach bob [at] \u03b5xample [dot] org now."),
+            ("word_at_in_tld", "Reach bob at example. in now."),
+            ("word_at_pro_tld", "Reach bob at example. pro now."),
+            ("word_at_titlecase_tld", "Reach bob at example. Org now."),
+            ("word_at_titlecase_sub", "Reach bob at Sub. Example. Org now."),
+            ("word_at_digit_sub", "Reach bob at sub. 123. example. org now."),
+        ]
+        for label, prose in email_cases:
+            with self.subTest(email_bypass=label):
+                raw = _single_text_bundle(prose)
+                with self.assertRaises(RedactionVerificationError, msg=f"verifier missed {label}"):
+                    verify_bundle_clean(raw, requester=req)
+                out = redact_subject_access_bundle(raw, requester=req)
+                redacted = out["reports"][0]["content_text"]
+                self.assertIn(REDACTION_MARKER, redacted, f"redactor missed {label}")
+                self.assertNotIn("bob", redacted)
+                verify_bundle_clean(out, requester=req)
+
+        # Benign prose MUST stay untouched
+        for benign_prose in (
+            "Arrived at hall. Please check.",
+            "Met at noon. it was loud.",
+            "Met at noon. then we left.",
+        ):
+            with self.subTest(benign_prose=benign_prose):
+                out = redact_subject_access_bundle(_single_text_bundle(benign_prose), requester=req)
+                self.assertEqual(out["reports"][0]["content_text"], benign_prose)
+                self.assertEqual(out["redaction_summary"]["total_redactions"], 0)
+
+    def test_r3_item6_reporter_of_case_and_uuid_format_parity(self) -> None:
+        req = _base_requester()
+        own_hex_upper = REPORT_OWN.replace("-", "").upper()
+        tp_hex = REPORT_TP.replace("-", "")
+
+        # 1. Own appeal & appeal.opened with uppercase/32-hex reporter-of:<OWN> MUST be kept
+        raw_own = {
+            "tenant_id": TENANT_A,
+            "reports": [
+                {
+                    "report_id": REPORT_OWN,
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Own report.",
+                }
+            ],
+            "notices": [],
+            "appeals": [
+                {
+                    "appeal_id": APPEAL_OWN,
+                    "card_id": CARD_1,
+                    "opened_by": f"reporter-of:{own_hex_upper}",
+                    "state": "opened",
+                }
+            ],
+            "timeline": [
+                {
+                    "seq": 1,
+                    "event_id": EVENT_1,
+                    "card_id": CARD_1,
+                    "literal": "appeal.opened",
+                    "actor_ref": f"reporter-of:{own_hex_upper}",
+                    "row_hash": "a" * 64,
+                    "payload": {"appeal_id": APPEAL_OWN},
+                }
+            ],
+        }
+        out_own = redact_subject_access_bundle(raw_own, requester=req)
+        verify_bundle_clean(out_own, requester=req)
+        self.assertEqual(len(out_own["appeals"]), 1)
+        self.assertNotIn("third_party_event_redacted", out_own["timeline"][0])
+
+        # 2. Third-party reporter-of:<32-hex>, reporter-of:{UUID}, reporter-of:<UUID>_x MUST be redacted
+        for label, prose in (
+            ("tp_32hex", f"Ref reporter-of:{tp_hex} cited."),
+            ("tp_braced", f"Ref reporter-of:{{{REPORT_TP}}} cited."),
+            ("tp_suffix", f"Ref reporter-of:{REPORT_TP}_x cited."),
+        ):
+            with self.subTest(tp_reporter_of=label):
+                raw = _single_text_bundle(prose)
+                with self.assertRaises(RedactionVerificationError, msg=f"verifier missed {label}"):
+                    verify_bundle_clean(raw, requester=req)
+                out = redact_subject_access_bundle(raw, requester=req)
+                verify_bundle_clean(out, requester=req)
+                self.assertIn(REDACTION_MARKER, out["reports"][0]["content_text"])
+                self.assertNotIn(tp_hex[:8], out["reports"][0]["content_text"])
+
+        # 3. Caller-supplied known_third_party_refs UUID format equivalence (32-hex <-> hyphenated)
+        raw_hyph = _single_text_bundle(f"See ref {REPORT_TP} in notes.")
+        out_hyph = redact_subject_access_bundle(
+            raw_hyph, requester=req, known_third_party_refs=(tp_hex,)
+        )
+        verify_bundle_clean(out_hyph, requester=req, known_third_party_refs=(tp_hex,))
+        self.assertNotIn(REPORT_TP, out_hyph["reports"][0]["content_text"])
+
+        raw_hex = _single_text_bundle(f"See ref {tp_hex} in notes.")
+        out_hex = redact_subject_access_bundle(
+            raw_hex, requester=req, known_third_party_refs=(REPORT_TP,)
+        )
+        verify_bundle_clean(out_hex, requester=req, known_third_party_refs=(REPORT_TP,))
+        self.assertNotIn(tp_hex, out_hex["reports"][0]["content_text"])
+
+    def test_r3_item7_canonical_bundle_bytes_rejects_non_string_dict_keys(self) -> None:
+        for bad in (
+            {1: "a"},
+            {True: "a"},
+            {None: "a"},
+            {"nested": [{1: "b"}]},
+        ):
+            with self.subTest(bad=bad):
+                with self.assertRaises((TypeError, ValueError)):
+                    canonical_bundle_bytes(bad)
 
 
 class DifferentialFuzzParityTests(unittest.TestCase):
