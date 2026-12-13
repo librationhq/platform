@@ -191,8 +191,37 @@ class DeliveryReceiptMatrix(unittest.TestCase):
                         "(tenant_id,release_id,ontology_release,compiled_from) "
                         "VALUES (%s,%s,%s,%s)", (T1, RELEASE, cls.ontology,
                         '{"source":"synthetic fixture","ingestion_run":"receipt"}'))
+        cls._extra_tenants = {}
 
-    def _notice(self, organic=False, members=None):
+    def _fresh_tenant(self, tag):
+        """Return a dedicated synthetic campus for organic sends and each
+        100-person sequence block so independent blocks do not collide under
+        Gate 6's rolling-window aggregate cap (#655) on this shared class DB."""
+        tid = type(self)._extra_tenants.get(tag)
+        if tid is None:
+            tid = str(uuid.uuid5(
+                uuid.NAMESPACE_DNS, f"receipt-matrix-{tag}.example.edu"))
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.tenants (tenant_id, slug, "
+                    "display_name, synthetic, timezone) VALUES "
+                    "(%s, %s, %s, true, 'America/New_York') "
+                    "ON CONFLICT (tenant_id) DO NOTHING",
+                    (tid, f"receipt-{tag}", f"Receipt Campus {tag}"))
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (tid,))
+                cur.execute(
+                    "INSERT INTO spine.graph_releases "
+                    "(tenant_id,release_id,ontology_release,compiled_from) "
+                    "VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                    (tid, RELEASE, self.ontology,
+                     '{"source":"synthetic fixture","ingestion_run":"receipt"}'))
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+            type(self)._extra_tenants[tag] = tid
+        return tid
+
+    def _notice(self, organic=False, members=None, tenant=T1):
         """`members`: (ref, sms, email) triples of one space (G-A3's crowd);
         None is the single member this fixture always had."""
         key = uuid.uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
@@ -200,41 +229,42 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         space = f"space-{key}"
         members = members or [(ref, "+12015550123", key+"@example.edu")]
         with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
             cur.execute("INSERT INTO spine.graph_nodes (tenant_id,release_id,"
                         "ontology_release,node_id,node_type,label,epistemic_class,"
                         "provenance) VALUES (%s,%s,%s,%s,'space','Receipt Hall',"
                         "'asserted_fact','{\"source_document\":\"fictional.pdf\"}')",
-                        (T1, RELEASE, self.ontology, space))
+                        (tenant, RELEASE, self.ontology, space))
             cur.execute("INSERT INTO spine.cards (tenant_id,base) "
-                        "VALUES (%s,'triaged') RETURNING card_id", (T1,))
+                        "VALUES (%s,'triaged') RETURNING card_id", (tenant,))
             card = str(cur.fetchone()[0])
             for member, sms, email in members:
                 cur.execute("INSERT INTO spine.memberships (tenant_id,member_ref,"
                             "entity_ref,relation,valid_from,source,as_of,mirrored_at) "
                             "VALUES (%s,%s,%s,'residence',%s,'sis.housing',%s,%s)",
-                            (T1, member, space, NOW-timedelta(days=30),
+                            (tenant, member, space, NOW-timedelta(days=30),
                              NOW-timedelta(hours=1), NOW))
                 if organic:
                     for channel, endpoint in (("sms", sms), ("email", email)):
                         cur.execute("INSERT INTO spine.member_contacts (tenant_id,"
                                     "member_ref,channel,endpoint,source,as_of,mirrored_at) "
                                     "VALUES (%s,%s,%s,%s,'sis.contacts',%s,%s)",
-                                    (T1, member, channel, endpoint, NOW-timedelta(hours=1), NOW))
-        draft = assess_and_draft(self.conn, tenant_id=T1, card_id=card,
+                                    (tenant, member, channel, endpoint, NOW-timedelta(hours=1), NOW))
+        draft = assess_and_draft(self.conn, tenant_id=tenant, card_id=card,
                                  entities=[space], owner_ref="fictional-ops", now=NOW)
         notice = draft["notice_id"]
         if organic:
             with self.conn.cursor() as cur:
                 cur.execute("UPDATE spine.notices SET urgency='urgent' "
                             "WHERE notice_id=%s", (notice,))
-        record_approval(self.conn, tenant_id=T1, notice_id=notice,
+        record_approval(self.conn, tenant_id=tenant, notice_id=notice,
                         approver_ref="fictional-reviewer", reason="Receipt Hall outage")
         with self.conn.cursor() as cur:
             if organic:
                 cur.execute("INSERT INTO spine.outbox (tenant_id,side_effect_type,"
                             "payload_ref) VALUES (%s,'notice.dispatch',%s) "
                             "RETURNING outbox_id",
-                            (T1, json.dumps({"notice_id": notice})))
+                            (tenant, json.dumps({"notice_id": notice})))
                 outbox = str(cur.fetchone()[0])
             else:
                 cur.execute("UPDATE spine.notices SET state='notice_active', "
@@ -269,55 +299,65 @@ class DeliveryReceiptMatrix(unittest.TestCase):
                         "WHERE card_id=%s", (card,))
             return sorted((r[0] for r in cur.fetchall()), key=lambda v: json.dumps(v, sort_keys=True))
 
-    def _suppressions(self, channel, endpoint):
+    def _suppressions(self, channel, endpoint, tenant=T1):
         with self.conn.cursor() as cur:
             cur.execute("SELECT to_jsonb(s) FROM spine.channel_suppressions s "
                         "WHERE tenant_id=%s AND channel=%s AND endpoint=%s",
-                        (T1, channel, endpoint))
+                        (tenant, channel, endpoint))
             return sorted((r[0] for r in cur.fetchall()), key=lambda v: json.dumps(v, sort_keys=True))
 
     def _observe(self, case, **values):
         print("RECEIPT_OBSERVATION "+json.dumps({"case": case, **values}, sort_keys=True), flush=True)
 
     def _organic(self, outcome="accept"):
-        card, notice, ref, outbox = self._notice(organic=True)
-        sms, email = FakeWire(outcome), FakeWire(outcome)
-        result = send.run_send(self.conn, tenant_id=T1, outbox_id=outbox,
-                               claimant="receipt-fixture", adapter=sms, email_adapter=email)
-        self.assertEqual(len(sms.calls), 1)
-        self.assertEqual(len(email.calls), 1)
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT channel,delivery_id FROM spine.delivery_projections "
-                        "WHERE notice_id=%s", (notice,))
-            rows = {channel: str(delivery) for channel, delivery in cur.fetchall()}
-        self.assertEqual(set(rows), {"sms", "email"})
-        return card, notice, rows, result
+        tenant = self._fresh_tenant("organic")
+        try:
+            card, notice, ref, outbox = self._notice(organic=True, tenant=tenant)
+            sms, email = FakeWire(outcome), FakeWire(outcome)
+            result = send.run_send(self.conn, tenant_id=tenant, outbox_id=outbox,
+                                   claimant="receipt-fixture", adapter=sms,
+                                   email_adapter=email)
+            self.assertEqual(len(sms.calls), 1)
+            self.assertEqual(len(email.calls), 1)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT channel,delivery_id FROM spine.delivery_projections "
+                            "WHERE notice_id=%s", (notice,))
+                rows = {channel: str(delivery) for channel, delivery in cur.fetchall()}
+            self.assertEqual(set(rows), {"sms", "email"})
+            return card, notice, rows, result
+        finally:
+            self.conn.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
 
     def _completed_replay(self, word, final):
         card, _, rows, _ = self._organic()
         delivery = rows["sms"]
         initial = self._row(delivery)
+        tenant = initial["tenant_id"]
         self.assertEqual(initial["state"], "dispatched")
         receipt = initial["receipt_ref"]
         before = self._events(card)
-        send.record_dlr(self.conn, tenant_id=T1, provider_ref=receipt, status=word, channel="sms")
-        first = self._row(delivery)
-        first_events = self._events(card)
-        self.assertEqual(first["state"], final)
-        self.assertEqual(len(first_events)-len(before), 1)
-        suppression = self._suppressions("sms", initial["endpoint"])
-        error = None
         try:
-            send.record_dlr(self.conn, tenant_id=T1, provider_ref=receipt, status=word, channel="sms")
-        except ValueError as exc:
-            error = str(exc)
-        self._observe("organic-replay-"+word, first=first, after=self._row(delivery),
-                      first_event_delta=len(first_events)-len(before), replay_error=error,
-                      replay_event_delta=len(self._events(card))-len(first_events))
-        self.assertIsNone(error, "the already recorded same SMS fact was refused")
-        self.assertEqual(self._row(delivery), first)
-        self.assertEqual(self._events(card), first_events)
-        self.assertEqual(self._suppressions("sms", initial["endpoint"]), suppression)
+            self.conn.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
+            send.record_dlr(self.conn, tenant_id=tenant, provider_ref=receipt, status=word, channel="sms")
+            first = self._row(delivery)
+            first_events = self._events(card)
+            self.assertEqual(first["state"], final)
+            self.assertEqual(len(first_events)-len(before), 1)
+            suppression = self._suppressions("sms", initial["endpoint"], tenant=tenant)
+            error = None
+            try:
+                send.record_dlr(self.conn, tenant_id=tenant, provider_ref=receipt, status=word, channel="sms")
+            except ValueError as exc:
+                error = str(exc)
+            self._observe("organic-replay-"+word, first=first, after=self._row(delivery),
+                          first_event_delta=len(first_events)-len(before), replay_error=error,
+                          replay_event_delta=len(self._events(card))-len(first_events))
+            self.assertIsNone(error, "the already recorded same SMS fact was refused")
+            self.assertEqual(self._row(delivery), first)
+            self.assertEqual(self._events(card), first_events)
+            self.assertEqual(self._suppressions("sms", initial["endpoint"], tenant=tenant), suppression)
+        finally:
+            self.conn.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
 
     def test_completed_sms_delivered_replay_is_identity(self):
         self._completed_replay("delivered", "gateway_accepted")
@@ -635,7 +675,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
                 if re.fullmatch(".+?".join(map(re.escape, g.split("%"))), said, re.S)]
         return hits[0] if len(hits) == 1 else "unnamed: " + said
 
-    def _state(self, card, delivery):
+    def _state(self, card, delivery, tenant=T1):
         """The row, and the Counter of (from, to) its staged
         `delivery.state_changed` rows carry, read in one statement."""
         with self.conn.cursor() as cur:
@@ -645,7 +685,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
                         "AND e.literal = 'delivery.state_changed' "
                         "AND e.payload->>'delivery_id' = d.delivery_id::text) "
                         "FROM spine.delivery_projections d "
-                        "WHERE d.tenant_id = %s AND d.delivery_id = %s", (card, T1, delivery))
+                        "WHERE d.tenant_id = %s AND d.delivery_id = %s", (card, tenant, delivery))
             row, moves = cur.fetchone()
         return row, Counter(map(tuple, moves or []))
 
@@ -773,7 +813,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         self.assertEqual(set(types) - mutable, HISTORY,
                          "0089's first guard keeps other columns than the model's HISTORY")
 
-    def _walk(self, card, delivery, channel, index, plan, cells, tally):
+    def _walk(self, card, delivery, channel, index, plan, cells, tally, tenant=T1):
         """One seeded sequence: the send's outcome, then each receipt word
         through `record_dlr`. After every step the row and its staged moves
         are held to the model, so a failure names the first failing
@@ -797,7 +837,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
             self.assertEqual(staged, Counter(moves), "one staged event per state "
                              "change, none on a refusal or replay: " + where())
 
-        row, staged = self._state(card, delivery)
+        row, staged = self._state(card, delivery, tenant=tenant)
         self.assertEqual((row["state"], row["receipt_ref"] is not None,
                           row["accepted_at"] is not None),
                          (landed, outcome == "accept", outcome == "accept"), where())
@@ -809,14 +849,14 @@ class DeliveryReceiptMatrix(unittest.TestCase):
             want = expected(channel, state, word)
             before = row
             try:
-                send.record_dlr(self.conn, tenant_id=T1, provider_ref=row["receipt_ref"],
+                send.record_dlr(self.conn, tenant_id=tenant, provider_ref=row["receipt_ref"],
                                 status=word, channel=channel)
                 got = None
             except ValueError:
                 got = "refused"
             except Exception as exc:  # anything but the writer's refusal is a failure
                 got = f"{type(exc).__name__}: {exc}"
-            row, staged = self._state(card, delivery)
+            row, staged = self._state(card, delivery, tenant=tenant)
             self.assertEqual((got, row["state"]),
                              (None if want.admitted else "refused", want.state), where())
             if got is None and want.state != state:
@@ -847,29 +887,42 @@ class DeliveryReceiptMatrix(unittest.TestCase):
         plans = {channel: _sequences(channel) for channel in CHANNELS}
         cells = {channel: set() for channel in CHANNELS}
         tally = Counter()
-        for start in range(0, SEQUENCES, CROWD):
-            members = [(f"crowd-{start + j}", "+1201" + f"55501{j:02d}",
-                        f"crowd-{start + j}@example.edu") for j in range(CROWD)]
-            card, notice, _, outbox = self._notice(organic=True, members=members)
-            sms, email = (SeededWire({m[k]: plans[channel][start + j][0]
-                                      for j, m in enumerate(members)})
-                          for k, channel in ((1, "sms"), (2, "email")))
-            block = f"seed {SEED}, block {start}"
-            try:
-                send.run_send(self.conn, tenant_id=T1, outbox_id=outbox,
-                              claimant="g-a3-sequences", adapter=sms, email_adapter=email)
-            except Exception as exc:  # a send-path failure names its block too
-                self.fail(f"{block}: run_send raised {type(exc).__name__}: {exc}")
-            self.assertEqual((len(sms.calls), len(email.calls)), (CROWD, CROWD), block)
-            with self.conn.cursor() as cur:
-                cur.execute("SELECT recipient_ref, channel, delivery_id::text "
-                            "FROM spine.delivery_projections "
-                            "WHERE tenant_id = %s AND notice_id = %s", (T1, notice))
-                minted = {(ref, channel): d for ref, channel, d in cur.fetchall()}
-            for j, (ref, _, _) in enumerate(members):
-                for channel in CHANNELS:
-                    self._walk(card, minted[(ref, channel)], channel, start + j,
-                               plans[channel][start + j], cells[channel], tally)
+        # Gate 6 (#655) enforces the rolling-window aggregate cap across
+        # single-signature notices of one campus. Each 100-person block of the
+        # 1,000-sequence receipt matrix runs on its own synthetic campus so
+        # each block stays under E9.2's 150 cap while keeping all 1,000
+        # distinct recipients and every sequence assertion intact.
+        try:
+            for start in range(0, SEQUENCES, CROWD):
+                block_tenant = self._fresh_tenant(f"seq-{start}")
+                members = [(f"crowd-{start + j}", "+1201" + f"55501{j:02d}",
+                            f"crowd-{start + j}@example.edu") for j in range(CROWD)]
+                card, notice, _, outbox = self._notice(
+                    organic=True, members=members, tenant=block_tenant)
+                sms, email = (SeededWire({m[k]: plans[channel][start + j][0]
+                                          for j, m in enumerate(members)})
+                              for k, channel in ((1, "sms"), (2, "email")))
+                block = f"seed {SEED}, block {start}"
+                try:
+                    send.run_send(self.conn, tenant_id=block_tenant, outbox_id=outbox,
+                                  claimant="g-a3-sequences", adapter=sms,
+                                  email_adapter=email)
+                except Exception as exc:  # a send-path failure names its block too
+                    self.fail(f"{block}: run_send raised {type(exc).__name__}: {exc}")
+                self.assertEqual((len(sms.calls), len(email.calls)), (CROWD, CROWD), block)
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT recipient_ref, channel, delivery_id::text "
+                                "FROM spine.delivery_projections "
+                                "WHERE tenant_id = %s AND notice_id = %s",
+                                (block_tenant, notice))
+                    minted = {(ref, channel): d for ref, channel, d in cur.fetchall()}
+                for j, (ref, _, _) in enumerate(members):
+                    for channel in CHANNELS:
+                        self._walk(card, minted[(ref, channel)], channel, start + j,
+                                   plans[channel][start + j], cells[channel], tally,
+                                   tenant=block_tenant)
+        finally:
+            self.conn.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
         for channel in CHANNELS:
             self._observe("seeded-sequences", channel=channel, seed=SEED,
                           sequences=SEQUENCES, cells=len(cells[channel]),
