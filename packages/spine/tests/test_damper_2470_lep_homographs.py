@@ -230,6 +230,7 @@ class Damper2470LepHomographsTest(unittest.TestCase):
         self.assertEqual(non_two_short, [])
         for lang_set in damper._LANG_HOMOGRAPHS:
             self.assertTrue(lang_set <= damper._EN_WEAK, f"{lang_set - damper._EN_WEAK} not in _EN_WEAK")
+        self.assertTrue(damper._HU_HOMOGRAPHS <= damper._EN_WEAK)
         for english_word in ("dont", "pour", "para", "cant", "wont", "im", "mit"):
             self.assertNotIn(english_word, damper._NON_EN_STRONG)
         for homograph in ("a", "an", "am", "at", "be", "by", "he", "i", "in", "is", "my", "of", "on", "to", "we"):
@@ -411,10 +412,12 @@ class Damper2470LepHomographsTest(unittest.TestCase):
             # NO/DA 6-word unaccented with `at` (+ `i`)
             "Vi ser at lyset mangler i gang",
             "Melder at doren sitter fast i bygg",
-            # HU 6-word unaccented with `be` (+ `a` / `is`)
+            # HU 6-word unaccented with `be` (+ `a` / `is` / `a`+`is`)
             "Lampa be ragadt folyoson masodik emelet",
             "Viz folyik be a szoba falon",
             "Ajto be van zarva ma is",
+            "Az ajto be is szorult a masodik emeleten",
+            "A masodik emeleten be is zartak az ajtot",
             # DE with `mit` still stays LEP
             "Wasser tropft mit starkem Druck in Flur 2",
             "Mit Wasser in Flur 2 am Lift",

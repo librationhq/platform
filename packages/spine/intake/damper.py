@@ -267,9 +267,11 @@ _LANG_HOMOGRAPHS = (
     frozenset({"a", "am", "an", "are", "in"}),                             # RO
     frozenset({"at"}),                                                     # TL
     frozenset({"at", "by", "i"}),                                          # NO/DA
-    frozenset({"a", "be"}),                                                # HU (a+be)
-    frozenset({"be", "is"}),                                               # HU (be+is)
 )
+# Hungarian homographs `{a, be, is}`: vetoed whenever `"be"` is present
+# (covering `{a, be}`, `{be, is}`, and `{a, be, is}`) without vetoing
+# ordinary English `{a, is}`.
+_HU_HOMOGRAPHS = frozenset({"a", "be", "is"})
 
 # 3. `_NON_EN_STRONG`: strictly 3+ char unambiguous closed-class non-English
 #    function words (Spanish, French, Italian, Portuguese, German, Polish,
@@ -657,6 +659,7 @@ def _looks_lep_or_low_confidence(text: str) -> bool:
         cross_lang_weak = (
             len(weak_matched) >= 2
             and not any(weak_matched <= lang for lang in _LANG_HOMOGRAPHS)
+            and not (weak_matched <= _HU_HOMOGRAPHS and "be" in weak_matched)
         )
         if (non_en_short == 0 and (en_strong >= 1 or cross_lang_weak)) or (
             non_en_short == 1 and en_strong >= 1 and cross_lang_weak
