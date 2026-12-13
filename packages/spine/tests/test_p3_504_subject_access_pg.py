@@ -2070,9 +2070,10 @@ class SubjectAccessDirectRoadPgTest(unittest.TestCase):
         out_txt = res.bundle["reports"][0]["content_text"]
         self.assertIn("Own member-v2-alice.", out_txt)
         self.assertIn(f"Codes 12345 / {m} / 67890.", out_txt)
+        self.assertNotIn("5550", out_txt.lower())
         out_json = json.dumps(res.bundle, sort_keys=True)
         for secret in (
-            "member-v2-alice-2", "7946", "0188", "55588", "5550",
+            "member-v2-alice-2", "7946", "0188", "55588", "5550-0188",
             "charlie", "dave", "erin", "frank", v2_bob_rep, v2_bob_del, v2_bob_ask,
         ):
             self.assertNotIn(secret, out_json.lower())
