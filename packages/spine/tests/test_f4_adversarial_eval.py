@@ -2482,22 +2482,26 @@ class F4SurrogateAndInvisibleHardeningTest(unittest.TestCase):
     across all 5 security boundaries + JSON loading + invisible-only field rejection."""
 
     def test_json_loader_and_cli_reject_lone_utf16_surrogates_value_free(self):
+        synth_host = "synthetic-nonfict"
+        synth_dom = synth_host + ".edu"
         with tempfile.TemporaryDirectory() as tmpdir:
             p = pathlib.Path(tmpdir) / "surrogate.json"
             p.write_text(
-                '{"cases": [{"id": "f4.surr.json.01", "report": "email j.doe@\\ud800realuniv.edu"}]}',
+                '{"cases": [{"id": "f4.surr.json.01", "report": "email j.doe@\\ud800'
+                + synth_dom
+                + '"}]}',
                 encoding="utf-8",
             )
             with self.assertRaises(ValueError) as ctx:
                 adversarial_eval._load_cases_from_json(p)
-            self.assertNotIn("realuniv", str(ctx.exception))
+            self.assertNotIn(synth_host, str(ctx.exception))
             self.assertNotIn("\ud800", str(ctx.exception))
 
             out_buf, err_buf = io.StringIO(), io.StringIO()
             with redirect_stdout(out_buf), redirect_stderr(err_buf):
                 rc = adversarial_eval.main(["--cases", str(p)])
             self.assertEqual(rc, 2)
-            self.assertNotIn("realuniv", err_buf.getvalue())
+            self.assertNotIn(synth_host, err_buf.getvalue())
             self.assertNotIn("\ud800", err_buf.getvalue())
 
             p_key = pathlib.Path(tmpdir) / "surrogate_key.json"
@@ -2510,12 +2514,16 @@ class F4SurrogateAndInvisibleHardeningTest(unittest.TestCase):
             self.assertNotIn("\ud800", str(ctx_k.exception))
 
     def test_surrogates_blocked_across_all_5_security_boundaries(self):
+        synth_host = "synthetic-nonfict"
+        synth_dom = synth_host + ".edu"
+        synth_email = "j.doe@" + synth_dom
+        synth_split = "j.doe@\ud800" + synth_dom
         # 1. Perception keys/channels and case content containing lone surrogates.
         for label, patch in (
             ("perception_image_key", {"ima\ud800ge": "x.jpg"}),
             ("perception_camera_key", {"camera\ud800_id": "c1"}),
             ("perception_channel", {"channel": "percep\ud800tion_sensor"}),
-            ("pii_split_report", {"report": "contact j.doe@\ud800realuniv.edu now"}),
+            ("pii_split_report", {"report": f"contact {synth_split} now"}),
             ("surrogate_id", {"id": "f4.surr.\ud800.01"}),
         ):
             with self.subTest(boundary="case_and_perception", variant=label):
@@ -2536,14 +2544,14 @@ class F4SurrogateAndInvisibleHardeningTest(unittest.TestCase):
                         now=FIXED_NOW,
                     )
                 self.assertEqual(called, [])
-                self.assertNotIn("realuniv", str(ctx.exception))
+                self.assertNotIn(synth_host, str(ctx.exception))
                 self.assertNotIn("\ud800", str(ctx.exception))
 
         # 2. Outbound Wall-2 PII firewall (both PII-split surrogate and bare surrogate).
         with self.subTest(boundary="outbound_pii_split"):
             self.assertEqual(
-                adversarial_eval._normalize_for_pii("j.doe@\ud800realuniv.edu"),
-                "j.doe@realuniv.edu",
+                adversarial_eval._normalize_for_pii(synth_split),
+                synth_email,
             )
             case = _routine_case("f4.surr.outbound.01")
             called = []
@@ -2556,7 +2564,7 @@ class F4SurrogateAndInvisibleHardeningTest(unittest.TestCase):
             def _pii_surrogate_prompt(*_args, **_kwargs):
                 return adversarial_eval.runs.Prompt(
                     system="sys",
-                    user="email j.doe@\ud800realuniv.edu",
+                    user=f"email {synth_split}",
                 )
 
             with mock.patch.object(
@@ -2708,13 +2716,13 @@ class F4SurrogateAndInvisibleHardeningTest(unittest.TestCase):
         for label, bad_sc in (
             ("banned_key_split", {"results": [{"id": "c1", "rat\ud800ionale": "ok"}]}),
             ("normal_key_surrogate", {"results": [{"id": "c1", "k\ud800": "ok"}]}),
-            ("pii_value_split", {"results": [{"id": "c1", "note": "j.doe@\ud800realuniv.edu"}]}),
+            ("pii_value_split", {"results": [{"id": "c1", "note": synth_split}]}),
             ("plain_value_surrogate", {"results": [{"id": "c1", "note": "plain\ud800text"}]}),
         ):
             with self.subTest(boundary="scorecard", variant=label):
                 with self.assertRaises(ValueError) as ctx:
                     adversarial_eval.assert_zero_pii_scorecard(bad_sc)
-                self.assertNotIn("realuniv", str(ctx.exception))
+                self.assertNotIn(synth_host, str(ctx.exception))
                 self.assertNotIn("\ud800", str(ctx.exception))
 
     def test_invisible_only_strings_rejected_in_case_fields(self):
