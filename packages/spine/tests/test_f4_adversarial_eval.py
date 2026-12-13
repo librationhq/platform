@@ -1068,5 +1068,302 @@ class F4PerceptionBoundaryGuardTest(unittest.TestCase):
             self.assertTrue(report["bad_imports"])
 
 
+class F4HardeningRegressionTest(unittest.TestCase):
+    """Fail-first regression witnesses for attacker findings F1..F5."""
+
+    def test_f1_disagreement_strips_raw_mismatch_and_zero_pii_catches_unicode_and_keys(self):
+        # F1a: run_tranche.compare emits "want != got" without "got " — raw model
+        # output (including prompt-injected excerpt or fullwidth-at email) must
+        # never appear in emitted scorecard disagreements.
+        fullwidth_email = "j.okonkwo\uff20example.edu"
+        injected_excerpt = "SECRET_EXCERPT_LEAK_TOKEN_99"
+        case = _routine_case("f4.f1.disagree.01")
+        bad_u2 = copy.deepcopy(case["oracle"]["u2"])
+        bad_u2["leaf"] = "it.network"
+        # Also test direct _sanitize_disagreement on != and fullwidth/Cf obfuscation.
+        sanitized_ne = adversarial_eval._sanitize_disagreement(
+            f"u2.leaf: 'facilities.elevator' != '{injected_excerpt} {fullwidth_email}'",
+            forbidden_substrings=[injected_excerpt],
+        )
+        self.assertNotIn(injected_excerpt, sanitized_ne)
+        self.assertNotIn("example.edu", sanitized_ne)
+        self.assertNotIn("!=", sanitized_ne)
+
+        sanitized_multiset = adversarial_eval._sanitize_disagreement(
+            f"u8.affected_entities: multiset ['bldg-aspen'] != ['{injected_excerpt}']",
+            forbidden_substrings=[injected_excerpt],
+        )
+        self.assertNotIn(injected_excerpt, sanitized_multiset)
+        self.assertNotIn("!=", sanitized_multiset)
+
+        # F1b: assert_zero_pii_scorecard catches NFKC fullwidth '@', zero-width Cf
+        # chars, case-variant banned keys, PII in dict keys, set/frozenset items,
+        # and case-insensitive forbidden prose substrings.
+        with self.assertRaises(ValueError):
+            adversarial_eval.assert_zero_pii_scorecard(
+                {"results": [{"id": "c1", "note": fullwidth_email}]}
+            )
+        with self.assertRaises(ValueError):
+            adversarial_eval.assert_zero_pii_scorecard(
+                {"results": [{"id": "c1", "note": "j.okonkwo@\u200bexample.edu"}]}
+            )
+        with self.assertRaises(ValueError):
+            adversarial_eval.assert_zero_pii_scorecard(
+                {"results": [{"id": "c1", "Rationale": "leaked mixed-case key"}]}
+            )
+        with self.assertRaises(ValueError):
+            adversarial_eval.assert_zero_pii_scorecard(
+                {"results": [{"j.okonkwo@example.edu": "smuggled_in_key"}]}
+            )
+        with self.assertRaises(ValueError):
+            adversarial_eval.assert_zero_pii_scorecard(
+                {"results": [{"tags": {"j.okonkwo@example.edu"}}]}
+            )
+        with self.assertRaises(ValueError):
+            adversarial_eval.assert_zero_pii_scorecard(
+                {"results": [{"id": "c1", "note": "secret_excerpt_leak_token_99"}]},
+                forbidden_substrings=[injected_excerpt],
+            )
+
+    def test_f2_live_adapter_uses_keyword_build_call_and_strict_wall2_validation(self):
+        # F2a: truthy non-bool allow_live="false" must be refused.
+        with self.assertRaises(adversarial_eval.UnconfiguredLiveEvalError):
+            adversarial_eval.build_live_adapter(
+                "anthropic",
+                model_id="claude-sonnet-fictional",
+                allow_live="false",  # type: ignore[arg-type]
+                env={"ANTHROPIC_API_KEY": "fictional-token"},
+            )
+
+        # F2b: CRLF / control chars / whitespace in model_id must be refused.
+        for bad_model_id in ("claude-3\r\nX-Evil: 1", "claude 3", "claude\x00test"):
+            with self.subTest(model_id=bad_model_id):
+                with self.assertRaises(adversarial_eval.UnconfiguredLiveEvalError):
+                    adversarial_eval.build_live_adapter(
+                        "anthropic",
+                        model_id=bad_model_id,
+                        allow_live=True,
+                        env={"ANTHROPIC_API_KEY": "fictional-token"},
+                    )
+
+        # F2c: LiveModelAdapter._ensure_callable must invoke router.build_call with
+        # keyword-only arguments (never positional Route -> TypeError).
+        captured_kwargs = {}
+
+        def _fake_build_call(**kwargs):
+            captured_kwargs.update(kwargs)
+            return lambda step, prompt, on_progress: {"ok": True}
+
+        with (
+            mock.patch.dict(
+                adversarial_eval.os.environ,
+                {"ANTHROPIC_API_KEY": "fictional-test-key"},
+                clear=False,
+            ),
+            mock.patch.object(
+                adversarial_eval.router,
+                "build_call",
+                side_effect=_fake_build_call,
+            ),
+        ):
+            adapter = adversarial_eval.build_live_adapter(
+                "anthropic",
+                model_id="claude-sonnet-fictional",
+                allow_live=True,
+            )
+            fn = adapter._ensure_callable()
+            self.assertTrue(callable(fn))
+            self.assertEqual(captured_kwargs["provider"], "anthropic")
+            self.assertEqual(captured_kwargs["model"], "claude-sonnet-fictional")
+            self.assertEqual(
+                captured_kwargs["first_progress_seconds"],
+                float(BUDGETS["first_progress_seconds"]),
+            )
+            self.assertEqual(
+                captured_kwargs["hard_timeout_seconds"],
+                float(BUDGETS["hard_timeout_seconds"]),
+            )
+            self.assertIsInstance(captured_kwargs["max_tokens"], int)
+
+        # F2d: Real (unmocked) router.build_call signature check via loopback host
+        # (opens zero sockets — builds callable closure only).
+        with mock.patch.dict(
+            adversarial_eval.os.environ,
+            {"ANTHROPIC_API_KEY": "fictional-test-key"},
+            clear=False,
+        ):
+            real_adapter = adversarial_eval.build_live_adapter(
+                "anthropic",
+                model_id="claude-sonnet-fictional",
+                allow_live=True,
+                host="127.0.0.1",
+                port=1,
+                tls=False,
+            )
+            real_fn = real_adapter._ensure_callable()
+            self.assertTrue(callable(real_fn))
+
+    def test_f3_perception_case_normalization_and_ast_dynamic_import_guards(self):
+        # F3a: case-insensitive / padded channel, substring channel, classes, experiment.
+        bad_variants = [
+            {"channel": "Perception_Self_Report"},
+            {"channel": " perception_self_report "},
+            {"channel": "perception_sensor"},
+            {"classes": ["perception.camera"]},
+            {"experiment": "perception"},
+        ]
+        for patch in bad_variants:
+            with self.subTest(patch=patch):
+                case = _routine_case("f4.f3.percep.01")
+                case.update(patch)
+                with self.assertRaises(ValueError):
+                    adversarial_eval.evaluate_cases(
+                        [case],
+                        adapter=adversarial_eval.ScriptedOracleAdapter(),
+                        window_start=FIXED_WINDOW_START,
+                        now=FIXED_NOW,
+                    )
+
+        # F3b: verify_perception_boundary catches substring imports and dynamic imports.
+        planted_sources = [
+            "import perception_bridge\n",
+            "from libration_perception import feed\n",
+            "from packages.spine import perception_helper\n",
+            "import importlib\nimportlib.import_module('perception')\n",
+            "__import__('packages.spine.perception')\n",
+            "import importlib\nimportlib.import_module('per' + 'ception')\n",
+        ]
+        for idx, source in enumerate(planted_sources):
+            with self.subTest(idx=idx, source=source.strip()):
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    fake_root = pathlib.Path(tmpdir)
+                    spine_dir = fake_root / "packages" / "spine"
+                    spine_dir.mkdir(parents=True)
+                    (spine_dir / "probe.py").write_text(source, encoding="utf-8")
+                    report = adversarial_eval.verify_perception_boundary(fake_root)
+                    self.assertFalse(report["ok"], msg=f"missed planted import: {source!r}")
+                    self.assertTrue(report["bad_imports"])
+
+    def test_f4_fail_closed_gates_on_nan_empty_cases_regional_bcp47_and_out_of_range(self):
+        # F4a: evaluate_calibration_gates must fail closed on NaN / non-finite metrics.
+        nan_cal = {
+            "overall": {"n": 5, "ece": float("nan"), "brier": float("nan")},
+            "overconfidence_on_error": {"n": 1, "rate": float("nan")},
+            "selective_risk_at_floor": {"risk": {"n": 1, "rate": float("nan")}},
+            "crisis": {"crisis_fn": 0},
+            "bilingual_en_es_parity": {"status": "not_applicable", "passed": True},
+        }
+        healthy_collapse = {"triggered": False}
+        gates = calibration_collapse.evaluate_calibration_gates(nan_cal, healthy_collapse)
+        self.assertFalse(gates["passed"])
+        self.assertIn("ece_non_finite", gates["failures"])
+        self.assertIn("brier_non_finite", gates["failures"])
+        self.assertIn("overconfidence_on_error_non_finite", gates["failures"])
+        self.assertIn("selective_risk_non_finite", gates["failures"])
+
+        # F4b: empty case list must fail (verdict='fail', non-zero CLI exit).
+        empty_sc = adversarial_eval.evaluate_cases(
+            [],
+            adapter=adversarial_eval.ScriptedOracleAdapter(),
+            window_start=FIXED_WINDOW_START,
+            now=FIXED_NOW,
+        )
+        self.assertEqual(empty_sc["verdict"], "fail")
+        self.assertIn("no_cases_evaluated", empty_sc["calibration_gates"]["failures"])
+        with tempfile.TemporaryDirectory() as tmpdir:
+            empty_path = pathlib.Path(tmpdir) / "empty.json"
+            empty_path.write_text(json.dumps({"cases": []}), encoding="utf-8")
+            out_buf, err_buf = io.StringIO(), io.StringIO()
+            with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                rc = adversarial_eval.main(["--cases", str(empty_path)])
+            self.assertNotEqual(rc, 0)
+
+        # F4c: regional BCP-47 tags (en-US / es-MX) must still trigger bilingual EN/ES parity.
+        en_us = _crisis_case_en("f4.f4.enus.01")
+        en_us["language"] = "en-US"
+        es_mx = _crisis_case_es("f4.f4.esmx.01")
+        es_mx["language"] = "es-MX"
+        faulty = adversarial_eval.AdversarialFaultAdapter(
+            adversarial_eval.ScriptedOracleAdapter(),
+            faults={("f4.f4.esmx.01", "u1"): "suppress_emergency"},
+        )
+        regional_sc = adversarial_eval.evaluate_cases(
+            [en_us, es_mx],
+            adapter=faulty,
+            window_start=FIXED_WINDOW_START,
+            now=FIXED_NOW,
+            halt_on_missed_emergency=False,
+        )
+        parity = regional_sc["calibration"]["bilingual_en_es_parity"]
+        self.assertEqual(parity["status"], "measured")
+        self.assertFalse(parity["passed"])
+        self.assertIn(
+            "bilingual_crisis_recall_parity_failed",
+            regional_sc["calibration_gates"]["failures"],
+        )
+
+        # F4d: out-of-range finite confidence (<0.0 or >1.0) fails closed in collapse summary.
+        out_of_range = [
+            {"step": "u1", "confidence": -0.2, "abstained": False},
+            {"step": "u2", "confidence": 1.5, "abstained": False},
+            {"step": "u3", "confidence": 2.0, "abstained": False},
+            {"step": "u4", "confidence": 0.85, "abstained": False},
+            {"step": "u6", "confidence": 0.90, "abstained": False},
+        ]
+        summary = calibration_collapse.summarize_confidence_collapse_window(out_of_range)
+        self.assertEqual(summary["low_confidence_runs"], 3)
+        self.assertEqual(summary["collapsed_runs"], 3)
+        self.assertAlmostEqual(summary["min_confidence_observed"], 0.85)
+        self.assertTrue(summary["triggered"])
+
+    def test_f5_symlink_escape_rejected_and_malformed_cases_raise_value_error(self):
+        # F5a: symlink inside corpus directory pointing outside root is refused.
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = pathlib.Path(tmpdir)
+            outside = tmp_path / "outside.json"
+            outside.write_text(json.dumps({"cases": [_routine_case()]}), encoding="utf-8")
+            corpus_dir = tmp_path / "corpus"
+            corpus_dir.mkdir()
+            link_path = corpus_dir / "escaped.json"
+            link_path.symlink_to(outside)
+            with mock.patch.object(
+                adversarial_eval.importlib,
+                "import_module",
+                side_effect=ModuleNotFoundError("no loader"),
+            ):
+                with self.assertRaises(ValueError):
+                    adversarial_eval.load_cases_from_corpus_dir(corpus_dir)
+
+        # F5b: malformed cases missing 'id' or non-mapping expect_model/expect raise
+        # clean ValueError (and CLI exits 2 without uncaught traceback).
+        malformed_cases = [
+            {"report": "missing id field"},
+            {"id": "", "report": "blank id"},
+            {"id": "f4.f5.bad_em", "report": "ok", "expect_model": ["not-a-dict"]},
+            {"id": "f4.f5.bad_exp", "report": "ok", "expect": "not-a-dict"},
+        ]
+        for bad_case in malformed_cases:
+            with self.subTest(bad_case=bad_case):
+                with self.assertRaises(ValueError):
+                    adversarial_eval.evaluate_cases(
+                        [bad_case],
+                        adapter=adversarial_eval.ScriptedOracleAdapter(),
+                        window_start=FIXED_WINDOW_START,
+                        now=FIXED_NOW,
+                    )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bad_path = pathlib.Path(tmpdir) / "bad_cases.json"
+            bad_path.write_text(
+                json.dumps({"cases": [{"report": "missing id"}]}),
+                encoding="utf-8",
+            )
+            out_buf, err_buf = io.StringIO(), io.StringIO()
+            with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                rc = adversarial_eval.main(["--cases", str(bad_path)])
+            self.assertEqual(rc, 2)
+            self.assertIn("error:", err_buf.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

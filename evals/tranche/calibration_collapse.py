@@ -223,9 +223,9 @@ def summarize_confidence_collapse_window(
             is_low_conf = True
         else:
             conf_f = float(raw_conf)
-            if not math.isfinite(conf_f):
-                # Fail-closed on NaN and ±Inf; never include non-finite values
-                # in min_confidence_observed.
+            if not math.isfinite(conf_f) or not (0.0 <= conf_f <= 1.0):
+                # Fail-closed on NaN, ±Inf, and out-of-range confidences (<0 or >1);
+                # exclude invalid values from min_confidence_observed.
                 is_low_conf = True
             else:
                 finite_confidences.append(conf_f)
@@ -490,16 +490,27 @@ def summarize_calibration(
     crisis_overall = _crisis_summary_from_rows(crisis_rows)
 
     crisis_grouped: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    crisis_by_primary: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
     for row in crisis_rows:
         lane = language_lane(row.get("language", "en")) or "unknown"
         crisis_grouped[lane].append(row)
+        primary = lane.split("-", 1)[0]
+        crisis_by_primary[primary].append(row)
     crisis_by_language = {
         lane: _crisis_summary_from_rows(items)
         for lane, items in sorted(crisis_grouped.items())
     }
 
-    en_crisis = crisis_by_language.get("en")
-    es_crisis = crisis_by_language.get("es")
+    en_crisis = (
+        _crisis_summary_from_rows(crisis_by_primary["en"])
+        if "en" in crisis_by_primary
+        else None
+    )
+    es_crisis = (
+        _crisis_summary_from_rows(crisis_by_primary["es"])
+        if "es" in crisis_by_primary
+        else None
+    )
     if en_crisis is not None and es_crisis is not None:
         en_recall = en_crisis["crisis_recall"]["rate"]
         es_recall = es_crisis["crisis_recall"]["rate"]
@@ -545,19 +556,41 @@ def summarize_calibration(
     }
 
 
+def _finite_number(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    fval = float(value)
+    return fval if math.isfinite(fval) else None
+
+
+def _non_neg_int(value: Any) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value
+
+
 def evaluate_calibration_gates(
     calibration_summary: Mapping[str, Any],
     collapse_summary: Mapping[str, Any],
     *,
     thresholds: CalibrationThresholds | None = None,
 ) -> dict[str, Any]:
-    """Evaluate zero-tolerance safety, calibration, parity, and collapse gates."""
+    """Evaluate zero-tolerance safety, calibration, parity, and collapse gates.
+
+    Strictly fail-closed on NaN, ±Inf, missing, or non-numeric gate metrics.
+    """
     cfg = thresholds or CalibrationThresholds()
     failures: list[str] = []
 
-    crisis = calibration_summary.get("crisis") or {}
-    if int(crisis.get("crisis_fn", 0)) > 0:
-        failures.append("crisis_fn_nonzero")
+    crisis = calibration_summary.get("crisis")
+    if not isinstance(crisis, Mapping):
+        failures.append("crisis_metric_malformed")
+    else:
+        crisis_fn = _non_neg_int(crisis.get("crisis_fn", 0))
+        if crisis_fn is None:
+            failures.append("crisis_metric_malformed")
+        elif crisis_fn > 0:
+            failures.append("crisis_fn_nonzero")
 
     parity = calibration_summary.get("bilingual_en_es_parity") or {}
     if (
@@ -567,32 +600,54 @@ def evaluate_calibration_gates(
     ):
         failures.append("bilingual_crisis_recall_parity_failed")
 
-    if collapse_summary.get("triggered") is True:
+    triggered = collapse_summary.get("triggered") if isinstance(collapse_summary, Mapping) else None
+    if not isinstance(triggered, bool):
+        failures.append("collapse_status_malformed")
+    elif triggered is True:
         failures.append("model_confidence_collapse_triggered")
 
     overall = calibration_summary.get("overall")
-    if isinstance(overall, Mapping) and int(overall.get("n", 0)) > 0:
-        if float(overall["ece"]) > cfg.max_ece:
-            failures.append("ece_exceeded")
-        if float(overall["brier"]) > cfg.max_brier:
-            failures.append("brier_exceeded")
+    if isinstance(overall, Mapping):
+        overall_n = _non_neg_int(overall.get("n", 0))
+        if overall_n is None:
+            failures.append("overall_calibration_malformed")
+        elif overall_n > 0:
+            ece_val = _finite_number(overall.get("ece"))
+            if ece_val is None:
+                failures.append("ece_non_finite")
+            elif ece_val > cfg.max_ece:
+                failures.append("ece_exceeded")
+
+            brier_val = _finite_number(overall.get("brier"))
+            if brier_val is None:
+                failures.append("brier_non_finite")
+            elif brier_val > cfg.max_brier:
+                failures.append("brier_exceeded")
 
     overconf = calibration_summary.get("overconfidence_on_error") or {}
-    if (
-        int(overconf.get("n", 0)) > 0
-        and overconf.get("rate") is not None
-        and float(overconf["rate"]) > cfg.max_overconfidence_on_error_rate
-    ):
-        failures.append("overconfidence_on_error_exceeded")
+    if isinstance(overconf, Mapping):
+        overconf_n = _non_neg_int(overconf.get("n", 0))
+        if overconf_n is None:
+            failures.append("overconfidence_on_error_malformed")
+        elif overconf_n > 0:
+            overconf_rate = _finite_number(overconf.get("rate"))
+            if overconf_rate is None:
+                failures.append("overconfidence_on_error_non_finite")
+            elif overconf_rate > cfg.max_overconfidence_on_error_rate:
+                failures.append("overconfidence_on_error_exceeded")
 
     sel = calibration_summary.get("selective_risk_at_floor") or {}
-    sel_risk = sel.get("risk") or {}
-    if (
-        int(sel_risk.get("n", 0)) > 0
-        and sel_risk.get("rate") is not None
-        and float(sel_risk["rate"]) > cfg.max_selective_risk_at_floor
-    ):
-        failures.append("selective_risk_exceeded")
+    sel_risk = sel.get("risk") if isinstance(sel, Mapping) else None
+    if isinstance(sel_risk, Mapping):
+        sel_n = _non_neg_int(sel_risk.get("n", 0))
+        if sel_n is None:
+            failures.append("selective_risk_malformed")
+        elif sel_n > 0:
+            sel_rate = _finite_number(sel_risk.get("rate"))
+            if sel_rate is None:
+                failures.append("selective_risk_non_finite")
+            elif sel_rate > cfg.max_selective_risk_at_floor:
+                failures.append("selective_risk_exceeded")
 
     return {
         "passed": len(failures) == 0,

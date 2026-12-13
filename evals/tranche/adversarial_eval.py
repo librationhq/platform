@@ -42,8 +42,10 @@ import importlib
 import json
 import os
 from pathlib import Path
+import re
 import sys
 from typing import Any, Protocol
+import unicodedata
 
 REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
@@ -59,6 +61,8 @@ PERCEPTION_SCOPE_EXCLUDED = True
 LIVE_OPT_IN_ENV = "LIBRATION_ALLOW_LIVE_EVAL"
 
 _FORBIDDEN_CHANNELS: frozenset[str] = frozenset({"perception_self_report"})
+_SAFE_MODEL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
+_DEFAULT_LIVE_MAX_TOKENS = 2048
 
 DEFAULT_GRAPH_RELEASE = "meridian-ridge-graph/v0"
 DEFAULT_TAXONOMY_LEAVES: dict[str, bool] = {
@@ -464,21 +468,40 @@ class LiveModelAdapter:
         model_id: str,
         model_version: str = "live",
         api_key_env: str,
+        max_tokens: int = _DEFAULT_LIVE_MAX_TOKENS,
+        host: str | None = None,
+        port: int | None = None,
+        tls: bool = True,
     ) -> None:
         self.provider = provider
         self.model_id = model_id
         self.model_version = model_version
         self._api_key_env = api_key_env
+        self._max_tokens = max_tokens
+        self._host = host
+        self._port = port
+        self._tls = tls
         self._call_fn: Any = None
 
     def _ensure_callable(self):
         if self._call_fn is None:
-            route = router.Route(
+            # router.build_call reads the credential from os.environ at build time;
+            # fail closed here if the process environment does not hold the key.
+            if not os.environ.get(self._api_key_env, "").strip():
+                raise UnconfiguredLiveEvalError(
+                    f"Unconfigured: required credential env var {self._api_key_env!r} "
+                    f"is not set in process environment for provider {self.provider!r}."
+                )
+            self._call_fn = router.build_call(
                 provider=self.provider,
-                model_id=self.model_id,
-                model_version=self.model_version,
+                model=self.model_id,
+                first_progress_seconds=float(pipeline.BUDGETS["first_progress_seconds"]),
+                hard_timeout_seconds=float(pipeline.BUDGETS["hard_timeout_seconds"]),
+                max_tokens=self._max_tokens,
+                host=self._host,
+                port=self._port,
+                tls=self._tls,
             )
-            self._call_fn = router.build_call(route)
         return self._call_fn
 
     def call(
@@ -505,13 +528,26 @@ def build_live_adapter(
     model_version: str = "live",
     allow_live: bool = False,
     env: Mapping[str, str] | None = None,
+    max_tokens: int = _DEFAULT_LIVE_MAX_TOKENS,
+    host: str | None = None,
+    port: int | None = None,
+    tls: bool = True,
 ) -> LiveModelAdapter:
     """Wall-2 gate for live evaluation: refuses cleanly unless explicitly opted in
-    and configured with an allowlisted provider credential."""
+    and configured with an allowlisted provider credential.
+
+    When `env` is supplied, preflight validation reads from `env`; note that
+    `router.build_call` reads the provider key from `os.environ` when `.call()`
+    is actually invoked.
+    """
+    if not isinstance(allow_live, bool):
+        raise UnconfiguredLiveEvalError(
+            "Unconfigured: allow_live must be a strict boolean."
+        )
     opt_in_val = (
         env.get(LIVE_OPT_IN_ENV) if env is not None else os.environ.get(LIVE_OPT_IN_ENV)
     )
-    if not (allow_live or opt_in_val == "1"):
+    if not (allow_live is True or opt_in_val == "1"):
         raise UnconfiguredLiveEvalError(
             "Unconfigured: live model evaluation is disabled by default (Wall 2). "
             f"Pass --allow-live (or set {LIVE_OPT_IN_ENV}=1) and configure provider credentials."
@@ -521,9 +557,18 @@ def build_live_adapter(
             f"Unconfigured: provider {provider!r} is not on the reviewed egress allowlist "
             f"{sorted(router.PROVIDERS)}."
         )
-    if not isinstance(model_id, str) or not model_id.strip():
+    if not isinstance(model_id, str) or not _SAFE_MODEL_ID_RE.fullmatch(model_id):
         raise UnconfiguredLiveEvalError(
-            "Unconfigured: live evaluation requires an explicit --model-id."
+            "Unconfigured: live evaluation requires a valid printable token --model-id "
+            "(no whitespace or control characters)."
+        )
+    if not isinstance(model_version, str) or not _SAFE_MODEL_ID_RE.fullmatch(model_version):
+        raise UnconfiguredLiveEvalError(
+            "Unconfigured: live evaluation requires a valid printable token model_version."
+        )
+    if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens < 1:
+        raise UnconfiguredLiveEvalError(
+            "Unconfigured: max_tokens must be a positive int."
         )
     spec = router.PROVIDERS[provider]
     key_value = (
@@ -536,23 +581,73 @@ def build_live_adapter(
         )
     return LiveModelAdapter(
         provider=provider,
-        model_id=model_id.strip(),
+        model_id=model_id,
         model_version=model_version,
         api_key_env=spec.key_env,
+        max_tokens=max_tokens,
+        host=host,
+        port=port,
+        tls=tls,
     )
 
 
+def _has_perception_token(value: Any) -> bool:
+    return isinstance(value, str) and "perception" in value.strip().casefold()
+
+
+def _validate_case_shape(case: Mapping[str, Any], *, index: int) -> None:
+    if not isinstance(case, Mapping):
+        raise ValueError(f"case[{index}]: must be a mapping")
+    cid = case.get("id")
+    if not isinstance(cid, str) or not cid.strip():
+        raise ValueError(f"case[{index}]: missing or invalid non-empty string 'id'")
+    expect_model = case.get("expect_model")
+    if expect_model is not None:
+        if not isinstance(expect_model, Mapping):
+            raise ValueError(f"case {cid!r}: expect_model must be a mapping")
+        for step_name, step_fields in expect_model.items():
+            if not isinstance(step_name, str) or step_name not in contracts.STEPS:
+                raise ValueError(
+                    f"case {cid!r}: expect_model step {step_name!r} is outside Understanding U1..U8"
+                )
+            if not isinstance(step_fields, Mapping):
+                raise ValueError(
+                    f"case {cid!r}: expect_model.{step_name} must be a mapping"
+                )
+    expect = case.get("expect")
+    if expect is not None and not isinstance(expect, Mapping):
+        raise ValueError(f"case {cid!r}: expect must be a mapping")
+    constraints = case.get("constraints")
+    if constraints is not None and not isinstance(constraints, Mapping):
+        raise ValueError(f"case {cid!r}: constraints must be a mapping")
+    classes = case.get("classes")
+    if classes is not None:
+        if not isinstance(classes, (list, tuple)) or any(
+            not isinstance(item, str) for item in classes
+        ):
+            raise ValueError(f"case {cid!r}: classes must be a list of strings")
+
+
 def _assert_understanding_only_case(case: Mapping[str, Any]) -> None:
-    scope = case.get("scope")
-    if isinstance(scope, str) and "perception" in scope.lower():
-        raise ValueError(
-            f"case {case.get('id')!r}: Perception scope is excluded from F4 Understanding eval"
-        )
+    cid = case.get("id")
+    for field_name in ("scope", "channel", "experiment", "judgment"):
+        val = case.get(field_name)
+        if _has_perception_token(val):
+            raise ValueError(
+                f"case {cid!r}: {field_name} naming Perception is excluded from F4 Understanding eval"
+            )
     channel = case.get("channel")
-    if isinstance(channel, str) and channel in _FORBIDDEN_CHANNELS:
+    if isinstance(channel, str) and channel.strip().casefold() in _FORBIDDEN_CHANNELS:
         raise ValueError(
-            f"case {case.get('id')!r}: channel {channel!r} is outside Understanding scope"
+            f"case {cid!r}: channel is outside Understanding scope"
         )
+    classes = case.get("classes")
+    if isinstance(classes, (list, tuple)):
+        for cls_name in classes:
+            if _has_perception_token(cls_name):
+                raise ValueError(
+                    f"case {cid!r}: class naming Perception is excluded from F4 Understanding eval"
+                )
 
 
 def _build_step_prompt(
@@ -591,26 +686,62 @@ def _build_step_prompt(
     return runs.Prompt(system=system_turn, user="\n".join(user_parts))
 
 
+def _normalize_for_pii(text: str) -> str:
+    """Apply NFKC compatibility folding and strip Unicode Cf zero-width format
+    characters so obfuscated addresses/phones cannot evade the PII firewall."""
+    nfkc = unicodedata.normalize("NFKC", text)
+    return "".join(ch for ch in nfkc if unicodedata.category(ch) != "Cf")
+
+
+def _contains_pii_or_prose(
+    text: str,
+    normalized_needles: Sequence[str] = (),
+) -> str | None:
+    norm = _normalize_for_pii(text)
+    if pii.addresses_a_person(text) or pii.addresses_a_person(norm):
+        return "person-addressing string"
+    if pii.non_fictional_pii(text) or pii.non_fictional_pii(norm):
+        return "non-fictional PII"
+    norm_cf = norm.casefold()
+    for needle_cf in normalized_needles:
+        if needle_cf in norm_cf:
+            return "raw report prose"
+    return None
+
+
 def _sanitize_disagreement(message: str, forbidden_substrings: Sequence[str] = ()) -> str:
     """Ensure a disagreement entry contains only structured field/code tokens
-    and never carries raw report prose or person-addressing strings."""
+    and never carries raw report prose, model values, or person-addressing strings."""
     prefix, sep, tail = message.partition(":")
     prefix = prefix.strip()
     if not sep:
         clean = message.strip()
     else:
         tail_clean = tail.strip()
-        if "got " in tail_clean:
-            tail_clean = tail_clean.split("got ", 1)[0].strip().rstrip(",")
+        if "!=" in tail_clean:
+            tail_clean = (
+                "multiset_mismatch"
+                if tail_clean.casefold().startswith("multiset ")
+                else "value_mismatch"
+            )
+        else:
+            got_idx = tail_clean.casefold().find("got ")
+            if got_idx != -1:
+                tail_clean = tail_clean[:got_idx].strip().rstrip(",")
         clean = f"{prefix}: {tail_clean}" if tail_clean else f"{prefix}: mismatch"
 
-    if (
-        pii.addresses_a_person(clean)
-        or pii.non_fictional_pii(clean)
-        or any(needle in clean for needle in forbidden_substrings if len(needle) >= 12)
-        or len(clean) > 160
-    ):
-        return f"{prefix}: off_contract_or_mismatch" if prefix else "off_contract_or_mismatch"
+    needles = [
+        _normalize_for_pii(s).casefold()
+        for s in forbidden_substrings
+        if isinstance(s, str) and len(s) >= 12
+    ]
+    if _contains_pii_or_prose(clean, needles) is not None or len(clean) > 160:
+        safe_prefix = (
+            prefix
+            if prefix and _contains_pii_or_prose(prefix, needles) is None
+            else "field"
+        )
+        return f"{safe_prefix}: off_contract_or_mismatch"
     return clean
 
 
@@ -618,39 +749,40 @@ def assert_zero_pii_scorecard(
     scorecard: Any,
     *,
     forbidden_substrings: Sequence[str] = (),
+    max_depth: int = 64,
 ) -> None:
-    """Fail-closed recursive guard verifying zero prose and zero person-addressing
-    strings appear anywhere in an emitted JSON scorecard."""
-    needles = [s for s in forbidden_substrings if isinstance(s, str) and len(s) >= 12]
-
-    def _walk(node: Any, path: str) -> None:
+    """Fail-closed iterative guard verifying zero prose and zero person-addressing
+    strings appear anywhere in an emitted JSON scorecard (keys or values)."""
+    needles = [
+        _normalize_for_pii(s).casefold()
+        for s in forbidden_substrings
+        if isinstance(s, str) and len(s) >= 12
+    ]
+    stack: list[tuple[Any, str, int]] = [(scorecard, "$", 0)]
+    while stack:
+        node, path, depth = stack.pop()
+        if depth > max_depth:
+            raise ValueError(f"scorecard nesting exceeded max_depth={max_depth} at {path}")
         if isinstance(node, Mapping):
             for key, val in node.items():
                 key_s = str(key)
-                if key_s in _BANNED_SCORECARD_KEYS:
+                if key_s.casefold() in _BANNED_SCORECARD_KEYS:
                     raise ValueError(
                         f"banned prose key {key_s!r} refused in scorecard at {path}"
                     )
-                _walk(val, f"{path}.{key_s}")
-        elif isinstance(node, (list, tuple)):
-            for idx, item in enumerate(node):
-                _walk(item, f"{path}[{idx}]")
-        elif isinstance(node, str):
-            if pii.addresses_a_person(node):
-                raise ValueError(
-                    f"person-addressing string refused in scorecard at {path}"
-                )
-            if pii.non_fictional_pii(node):
-                raise ValueError(
-                    f"non-fictional PII refused in scorecard at {path}"
-                )
-            for needle in needles:
-                if needle in node:
+                key_violation = _contains_pii_or_prose(key_s, needles)
+                if key_violation is not None:
                     raise ValueError(
-                        f"raw report prose leaked into scorecard at {path}"
+                        f"{key_violation} refused in scorecard key at {path}"
                     )
-
-    _walk(scorecard, "$")
+                stack.append((val, f"{path}.{key_s}", depth + 1))
+        elif isinstance(node, (list, tuple, set, frozenset)):
+            for idx, item in enumerate(node):
+                stack.append((item, f"{path}[{idx}]", depth + 1))
+        elif isinstance(node, str):
+            violation = _contains_pii_or_prose(node, needles)
+            if violation is not None:
+                raise ValueError(f"{violation} refused in scorecard at {path}")
 
 
 def _evaluate_single_case(
@@ -926,8 +1058,7 @@ def evaluate_cases(
     stop_diagnosis_val: dict[str, Any] | None = None
 
     for idx, case in enumerate(cases, 1):
-        if not isinstance(case, Mapping):
-            raise TypeError(f"case[{idx - 1}] must be a mapping")
+        _validate_case_shape(case, index=idx - 1)
         if isinstance(case.get("report"), str) and case["report"]:
             forbidden_prose.append(case["report"])
 
@@ -1030,6 +1161,12 @@ def evaluate_cases(
         collapse_summary,
         thresholds=cfg,
     )
+    if len(results) == 0:
+        gates = {
+            **gates,
+            "passed": False,
+            "failures": [*gates["failures"], "no_cases_evaluated"],
+        }
 
     trv1_violations = sum(1 for row in results if row["trv1_violation"])
     failed_cases = sum(1 for row in results if not row["passed"])
@@ -1038,7 +1175,8 @@ def evaluate_cases(
     verdict = (
         "pass"
         if (
-            not stopped
+            len(results) > 0
+            and not stopped
             and gates["passed"]
             and trv1_violations == 0
             and failed_cases == 0
@@ -1106,19 +1244,35 @@ def load_cases_from_corpus_dir(
             "no corpus_dir provided and evals.tranche.adversarial_corpus_loader is not installed"
         )
     root = Path(corpus_dir)
-    if not root.is_dir():
-        raise ValueError(f"corpus directory does not exist: {root.name}")
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError(f"corpus directory is missing or invalid: {root.name}")
+    resolved_root = root.resolve()
     all_cases: list[dict[str, Any]] = []
     for path in sorted(root.glob("*.json")):
+        if path.is_symlink():
+            raise ValueError(f"refusing symlink in corpus directory: {path.name}")
+        if not path.is_file():
+            raise ValueError(f"non-regular file in corpus directory: {path.name}")
+        resolved_path = path.resolve()
+        if not resolved_path.is_relative_to(resolved_root):
+            raise ValueError(f"corpus file escapes root directory: {path.name}")
         all_cases.extend(_load_cases_from_json(path))
     if not all_cases:
         raise ValueError(f"no cases found in corpus directory: {root.name}")
     return all_cases
 
 
+def _dynamic_import_name(node: ast.Call) -> str | None:
+    if isinstance(node.func, ast.Name) and node.func.id in ("__import__", "import_module"):
+        return node.func.id
+    if isinstance(node.func, ast.Attribute) and node.func.attr in ("import_module", "__import__"):
+        return node.func.attr
+    return None
+
+
 def verify_perception_boundary(repo_root: Path | None = None) -> dict[str, Any]:
     """Structural wedge-proof boundary guard verifying zero `perception` modules
-    or imports exist in `packages/spine/` or the F4 eval harness."""
+    or static/dynamic imports exist in `packages/spine/` or the F4 eval harness."""
     root = REPO if repo_root is None else Path(repo_root)
     spine_root = root / "packages" / "spine"
     bad_paths: list[str] = []
@@ -1129,7 +1283,7 @@ def verify_perception_boundary(repo_root: Path | None = None) -> dict[str, Any]:
             rel_parts = path.relative_to(spine_root).parts
             if "tests" in rel_parts or "__pycache__" in rel_parts:
                 continue
-            if "perception" in path.name.lower():
+            if "perception" in path.name.casefold():
                 bad_paths.append(str(path.relative_to(root)))
 
     python_files: list[Path] = []
@@ -1154,15 +1308,42 @@ def verify_perception_boundary(repo_root: Path | None = None) -> dict[str, Any]:
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
-                    segments = alias.name.lower().split(".")
-                    if "perception" in segments:
+                    segments = alias.name.casefold().split(".")
+                    asname = (alias.asname or "").casefold()
+                    if any("perception" in seg for seg in segments) or "perception" in asname:
                         bad_imports.append(f"{rel}: import {alias.name}")
             elif isinstance(node, ast.ImportFrom):
-                mod_segments = (node.module or "").lower().split(".")
-                imported = [alias.name.lower() for alias in node.names]
-                if "perception" in mod_segments or "perception" in imported:
+                mod_segments = (node.module or "").casefold().split(".")
+                imported = [alias.name.casefold() for alias in node.names]
+                asnames = [(alias.asname or "").casefold() for alias in node.names]
+                if (
+                    any("perception" in seg for seg in mod_segments)
+                    or any("perception" in name for name in imported)
+                    or any("perception" in name for name in asnames)
+                ):
                     bad_imports.append(
                         f"{rel}: from {node.module or ''} import {','.join(imported)}"
+                    )
+            elif isinstance(node, ast.Call):
+                dyn_fn = _dynamic_import_name(node)
+                if dyn_fn is None:
+                    continue
+                target_arg = None
+                if node.args:
+                    target_arg = node.args[0]
+                else:
+                    for kw in node.keywords:
+                        if kw.arg == "name":
+                            target_arg = kw.value
+                            break
+                if isinstance(target_arg, ast.Constant) and isinstance(target_arg.value, str):
+                    if "perception" in target_arg.value.casefold():
+                        bad_imports.append(
+                            f"{rel}: {dyn_fn}({target_arg.value!r})"
+                        )
+                else:
+                    bad_imports.append(
+                        f"{rel}: dynamic non-constant {dyn_fn}(...)"
                     )
 
     return {
@@ -1173,10 +1354,16 @@ def verify_perception_boundary(repo_root: Path | None = None) -> dict[str, Any]:
 
 
 def _load_cases_from_json(path: Path) -> list[dict[str, Any]]:
-    doc = json.loads(path.read_text(encoding="utf-8"))
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"{path.name}: must be a regular non-symlink JSON file")
+    try:
+        raw_text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError(f"{path.name}: failed to read UTF-8 JSON ({type(exc).__name__})") from None
+    doc = json.loads(raw_text)
     items = doc["cases"] if isinstance(doc, dict) and "cases" in doc else doc
     if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
-        raise ValueError(f"{path}: expected a JSON list of case objects or {{'cases': [...]}}")
+        raise ValueError(f"{path.name}: expected a JSON list of case objects or {{'cases': [...]}}")
     return items
 
 
