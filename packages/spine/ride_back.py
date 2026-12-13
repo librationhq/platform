@@ -70,7 +70,7 @@ from packages.spine.notify.provider import SendNotAttempted, opened
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.notify.templates import PersonDataInNotice, _place
 from packages.spine.notify.token import commit_fields
-from packages.spine.pii import non_fictional_pii
+from packages.spine.pii import addresses_a_person, non_fictional_pii
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import OVERLAY_LIVE
@@ -332,9 +332,9 @@ def _place_of(conn, tenant_id: str, card_id: str) -> str:
     place = _place(conn, tenant_id=tenant_id,
                    entities=list(walk.reached) if walk else [])
     dirty = non_fictional_pii(place)
-    if dirty:
+    if dirty or addresses_a_person(place):
         raise PersonDataInNotice(where="the {place} of a ride-back ask",
-                                 kinds=dirty)
+                                 kinds=dirty or ["contact"])
     return place
 
 

@@ -131,7 +131,7 @@ from typing import NamedTuple
 
 from packages.spine import appeal, ride_back
 from packages.spine.api import session
-from packages.spine.pii import non_fictional_pii
+from packages.spine.pii import addresses_a_person, non_fictional_pii
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.prompts import graph_release_in_force
@@ -388,7 +388,9 @@ def _role(conn, owner_ref: str | None) -> str | None:
                     "AND node_id = %s AND node_type = ANY(%s)",
                     (release, owner_ref, list(ROLE_TYPES)))
         row = cur.fetchone()
-    return row[0] if row and not non_fictional_pii(row[0]) else None
+    return (row[0] if row
+            and not (non_fictional_pii(row[0]) or addresses_a_person(row[0]))
+            else None)
 
 
 def status(conn, tenant_id: str, report_id: str) -> Status | None:
