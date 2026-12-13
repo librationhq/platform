@@ -43,7 +43,7 @@ type Flood = { flood_id: string; reference: string; opened_at: string;
 type Listing = { requests: Request[]; floods: Flood[]; reference_is: string;
   second_seat?: boolean }
 type Act = (url: string, body: unknown, done: string,
-  answer: (r: Response) => Response) => Promise<void>
+  answer: (r: Response) => Response) => Promise<boolean>
 type Seat = { handle: string; display_name?: string }
 
 /** THE HOLD'S DURATION (§7.5): the same number as `--dur-hold-sign` and as
@@ -99,12 +99,13 @@ const requestIds = (id: string) => ({ ref: `request-ref-${id}`, line: `request-l
 function HoldToSign(
   { ready, label, small, weight, records, named, onCommit }:
   { ready: boolean; label: string; small: string; weight: string
-    records?: string; named: Named; onCommit: () => Promise<unknown> | void },
+    records?: string; named: Named; onCommit: () => Promise<boolean | void> | void },
 ) {
   const weightId = useId()
   const [holding, setHolding] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [sending, setSending] = useState(false)
+  const confirmingRef = useRef(false)
   const inFlight = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const held = useRef(false)
@@ -118,18 +119,30 @@ function HoldToSign(
   }, [])
   useEffect(() => stop, [stop])
   useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
+  // Clear any deferred focus return when sending ends with the control still
+  // disarmed (e.g. an accepted act emptied <select>), when the chosen input
+  // changes, or when the operator has already moved focus elsewhere
+  // (WCAG 3.2.2 On Input / Issue 961 focus contract, R3-B1, R3-B2).
+  useEffect(() => {
+    if (!sending && !ready) returnFocus.current = false
+  }, [sending, ready])
+  useEffect(() => {
+    returnFocus.current = false
+  }, [records])
   useEffect(() => {
     if (!returnFocus.current || confirming || !ready) return
     returnFocus.current = false
+    const at = document.activeElement
+    if (at && at !== document.body && at !== control.current) return
     control.current?.focus()
   }, [ready, confirming])
   /** The one in-flight state: the act is sent once, by either route. */
-  async function send() {
-    if (inFlight.current) return
+  async function send(): Promise<boolean> {
+    if (inFlight.current) return false
     inFlight.current = true
     setSending(true)
     try {
-      await onCommit()
+      return (await onCommit()) === true
     } finally {
       inFlight.current = false
       setSending(false)
@@ -147,23 +160,39 @@ function HoldToSign(
   }
   function openStep() {
     if (!ready || confirming || inFlight.current) return
+    confirmingRef.current = true
     setConfirming(true)
   }
   /** `dismissed`: Cancel or Escape, which return focus to the hold
    *  control; focus that left the step stays where she put it. */
   function close(dismissed: boolean) {
+    confirmingRef.current = false
     setConfirming(false)
     if (dismissed) {
-      if (control.current && !control.current.disabled) control.current.focus()
-      else returnFocus.current = true
+      if (control.current && !control.current.disabled) {
+        returnFocus.current = false
+        control.current.focus()
+      } else {
+        returnFocus.current = true
+      }
+    } else {
+      returnFocus.current = false
     }
   }
   async function confirm() {
     if (!ready || inFlight.current) return
+    let accepted = false
     try {
-      await send()
+      accepted = await send()
     } finally {
-      close(true)
+      if (accepted) {
+        close(false)
+      } else {
+        const at = document.activeElement
+        const stillHere = confirmingRef.current
+          && (!at || at === document.body || stepRef.current?.contains(at) === true)
+        close(stillHere)
+      }
     }
   }
   const confirmId = `${named.act}-confirm`
@@ -271,9 +300,15 @@ function AnswerAct({ r, act, onEdit, seat }:
       records={CLASSES.find(([v]) => v === choice)?.[1]}
       small={`answered by ${by(seat)} · sealed`}
       named={{ act: `answer-${r.request_id}`, name: ids.ref, description: ids.line }}
-      onCommit={() => once(() => act(
-        url,
-        { answer_class: choice }, `Answer recorded for ${r.reference}.`, answer))} />
+      onCommit={async () => {
+        let ok = false
+        await once(async () => {
+          ok = await act(
+            url,
+            { answer_class: choice }, `Answer recorded for ${r.reference}.`, answer)
+        })
+        return ok
+      }} />
   </>
 }
 
@@ -301,9 +336,15 @@ function PassAct({ r, act, onEdit, seat }:
     <HoldToSign ready={ready} label="Hold to pass to the backup" weight={WEIGHT.pass}
       small={`passed by ${by(seat)} · reason required · sealed`}
       named={{ act: `pass-${r.request_id}`, name: ids.ref, description: ids.line }}
-      onCommit={() => once(() => act(
-        url,
-        { reason }, `Request ${r.reference} passed to the backup.`, answer))} /></div>
+      onCommit={async () => {
+        let ok = false
+        await once(async () => {
+          ok = await act(
+            url,
+            { reason }, `Request ${r.reference} passed to the backup.`, answer)
+        })
+        return ok
+      }} /></div>
 }
 
 function FloodActs({ f, act, seat }: { f: Flood; act: Act; seat: Seat }) {
@@ -315,16 +356,28 @@ function FloodActs({ f, act, seat }: { f: Flood; act: Act; seat: Seat }) {
     <HoldToSign ready={!sending} label="Hold to close the flood" weight={WEIGHT.close}
       small={`closed by ${by(seat)}`}
       named={{ act: `flood-close-${f.flood_id}`, name: `flood-line-${f.flood_id}` }}
-      onCommit={() => once(() => act(
-        url,
-        { answer_all_not_a_record_request: false }, `Flood ${f.reference} closed`, answer))} />{' '}
+      onCommit={async () => {
+        let ok = false
+        await once(async () => {
+          ok = await act(
+            url,
+            { answer_all_not_a_record_request: false }, `Flood ${f.reference} closed`, answer)
+        })
+        return ok
+      }} />{' '}
     <HoldToSign ready={!sending} weight={WEIGHT.bulk}
       label="Hold to close the flood and answer every marked request with no answer yet: not a record request"
       small={`answered by ${by(seat)} · sealed`}
       named={{ act: `flood-bulk-${f.flood_id}`, name: `flood-line-${f.flood_id}` }}
-      onCommit={() => once(() => act(
-        url,
-        { answer_all_not_a_record_request: true }, `Flood ${f.reference} closed`, answer))} />
+      onCommit={async () => {
+        let ok = false
+        await once(async () => {
+          ok = await act(
+            url,
+            { answer_all_not_a_record_request: true }, `Flood ${f.reference} closed`, answer)
+        })
+        return ok
+      }} />
   </div>
 }
 
@@ -393,11 +446,11 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }))
     } catch {
       setSaid('The act could not be sent.')
-      return
+      return false
     }
     if (!r.ok) {
       setSaid(REFUSED[r.status] || `The act was refused (${r.status}).`, authEpochOf(r))
-      return
+      return false
     }
     if (url.endsWith('/end')) {
       const reply: unknown = await r.json().catch(() => null)
@@ -409,6 +462,7 @@ export function RecordRequests({ seat }: { seat: Seat | null }) {
     }
     landAfterSuccess.current = true
     markActed()
+    return true
   }
 
   if (!seat || read === null || read === 'hidden') return null

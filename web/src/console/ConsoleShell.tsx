@@ -69,7 +69,7 @@ type WhoAmI = {
 // rather than looking like a first visit.
 type SeatState =
   | { at: 'loading' }
-  | { at: 'in'; who: WhoAmI }
+  | { at: 'in'; who: WhoAmI; refreshSeq?: number }
   | { at: 'out'; ended?: true }
   | { at: 'error' }
 
@@ -116,16 +116,32 @@ function sameSeat(a: WhoAmI, b: WhoAmI): boolean {
     && a.handle === b.handle
 }
 
-function useSeat(): {
+type RecheckHooks = {
+  onConfirmed: () => void
+  onEnded: () => void
+  onSwitched: (w: WhoAmI) => void
+}
+
+function useSeat(captureCheckSeqRef: { current: () => number }): {
   seat: SeatState; refresh: () => void
-  recheck: (asked: SeatState, refused: boolean, onConfirmed?: () => void) => void
+  recheck: (asked: SeatState, refused: boolean, hooks?: RecheckHooks) => void
   endFromError: () => void
+  endLive: () => void
+  switchSeat: (who: WhoAmI) => void
+  liveSeatRef: { current: SeatState }
+  mountedRef: { current: boolean }
 } {
   const [seat, setSeat] = useState<SeatState>({ at: 'loading' })
   const liveSeatRef = useRef<SeatState>(seat)
   liveSeatRef.current = seat
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
   const refresh = useCallback(() => {
     setSeat({ at: 'loading' })
+    const refreshSeq = captureCheckSeqRef.current()
     let live = true
     fetch('/api/console/session/whoami')
       .then((r) => {
@@ -138,7 +154,7 @@ function useSeat(): {
       })
       .then((w) => {
         if (!live) return
-        setSeat(w ? { at: 'in', who: w as WhoAmI } : { at: 'out' })
+        setSeat(w ? { at: 'in', who: w as WhoAmI, refreshSeq } : { at: 'out' })
       })
       .catch(() => {
         if (live) setSeat({ at: 'error' })
@@ -146,7 +162,7 @@ function useSeat(): {
     return () => {
       live = false
     }
-  }, [])
+  }, [captureCheckSeqRef])
   useEffect(() => refresh(), [refresh])
   // ASK THE SEAM ABOUT ONE SEAT (ruling 213: every console read and act
   // needs the seat). `asked` is the seat the question is about: the seat on
@@ -165,20 +181,27 @@ function useSeat(): {
   //     look with no refusal behind it (the tab coming back into view) that
   //     fails changes nothing.
   const recheck = useCallback((
-    asked: SeatState, refused: boolean, onConfirmed?: () => void,
+    asked: SeatState, refused: boolean, hooks?: RecheckHooks,
   ) => {
     if (asked.at !== 'in') return
-    const end = () => setSeat((now) => (now === asked
-      ? { at: 'out', ended: true } : now))
+    const end = () => {
+      if (hooks) {
+        hooks.onEnded()
+        return
+      }
+      setSeat((now) => (now === asked ? { at: 'out', ended: true } : now))
+    }
     fetch('/api/console/session/whoami')
       .then(async (r) => {
         if (r.status === 401) return end()
         if (!r.ok) throw new Error(r.statusText)
         const w = (await r.json()) as WhoAmI
         if (sameSeat(asked.who, w)) {
-          if (refused && onConfirmed && liveSeatRef.current === asked) {
-            onConfirmed()
-          }
+          if (refused && hooks) hooks.onConfirmed()
+          return
+        }
+        if (hooks) {
+          hooks.onSwitched(w)
           return
         }
         setSeat((now) => (now === asked ? { at: 'in', who: w } : now))
@@ -186,10 +209,20 @@ function useSeat(): {
       .catch(() => { if (refused) end() })
   }, [])
   const endFromError = useCallback(() => {
-    setSeat((now) => (now.at === 'error' || now.at === 'out'
+    setSeat((now) => (now.at === 'error' || (now.at === 'out' && !now.ended)
       ? { at: 'out', ended: true } : now))
   }, [])
-  return { seat, refresh, recheck, endFromError }
+  const endLive = useCallback(() => {
+    setSeat((now) => (now.at === 'in' || now.at === 'error' || (now.at === 'out' && !now.ended)
+      ? { at: 'out', ended: true } : now))
+  }, [])
+  const switchSeat = useCallback((who: WhoAmI) => {
+    setSeat((now) => (now.at === 'in' ? { at: 'in', who } : now))
+  }, [])
+  return {
+    seat, refresh, recheck, endFromError, endLive, switchSeat,
+    liveSeatRef, mountedRef,
+  }
 }
 
 /** THE T1 CROSSING's front door — the exact path `session.py` names inside its
@@ -981,21 +1014,48 @@ function askedCard(): string | null {
 
 export function ConsoleShell() {
   const card = askedCard()
-  const { seat, refresh, recheck, endFromError } = useSeat()
-  const clearAuthRef = useRef<(expectedGen: number) => void>(() => {})
+  const captureCheckSeqRef = useRef<() => number>(() => 0)
+  const {
+    seat, refresh, recheck, endFromError, endLive, switchSeat,
+    liveSeatRef, mountedRef,
+  } = useSeat(captureCheckSeqRef)
   const sessionGenRef = useRef(0)
-  // What a refused read or act asks: the seam, about the seat on screen when
-  // it was made (a read keeps the function of the render it was made under).
-  const askSeam = useCallback(() => {
-    const expectedGen = sessionGenRef.current
-    recheck(seat, true, () => clearAuthRef.current(expectedGen))
-  }, [recheck, seat])
+  const recheckLifecycleRef = useRef<{
+    beginRecheck: (seatKey: string, expectedGen: number) => number | null
+    finishRecheckConfirmed: (seatKey: string, expectedGen: number, seq: number) => void
+    finishRecheckEnded: (seatKey: string, expectedGen: number, seq: number) => void
+    finishRecheckSwitched: (seatKey: string, expectedGen: number, seq: number, nextWho: WhoAmI) => void
+  }>({
+    beginRecheck: () => null,
+    finishRecheckConfirmed: () => {},
+    finishRecheckEnded: () => {},
+    finishRecheckSwitched: () => {},
+  })
   // WHO IS TYPING: the seat the room belongs to. The room is keyed by it, so
   // a different seat (another tab's sign-in, found by a re-check) is the
   // session change it is: every panel remounts under the new seat.
   const typist = seat.at === 'in'
     ? JSON.stringify([seat.who.tenant_id, seat.who.operator_id, seat.who.handle])
     : null
+  const confirmedRefreshSeq = seat.at === 'in' && seat.refreshSeq !== undefined
+    ? seat.refreshSeq : -1
+  // What a refused read or act asks: the seam, about the seat on screen when
+  // it was made (a read keeps the function of the render it was made under).
+  // Routed through `backing`'s lifecycle hooks so an unmount mid-flight never
+  // drops `401`/`500`/`200` settlement (R3-1).
+  const askSeam = useCallback(() => {
+    if (seat.at !== 'in' || typist === null) return
+    if (mountedRef.current && liveSeatRef.current !== seat) return
+    const expectedGen = sessionGenRef.current
+    const hooks = recheckLifecycleRef.current
+    const seq = hooks.beginRecheck(typist, expectedGen)
+    if (seq === null) return
+    recheck(seat, true, {
+      onConfirmed: () => hooks.finishRecheckConfirmed(typist, expectedGen, seq),
+      onEnded: () => hooks.finishRecheckEnded(typist, expectedGen, seq),
+      onSwitched: (w) => hooks.finishRecheckSwitched(typist, expectedGen, seq, w),
+    })
+  }, [recheck, seat, typist, liveSeatRef, mountedRef])
   const roomKey = typist === null ? seat.at : typist
   // A SEAT CHANGE UNDER HER (another tab's seat, found by a look) remounts
   // the room, and the box she was typing in goes with it: focus would fall
@@ -1041,11 +1101,26 @@ export function ConsoleShell() {
   // long as this shell stays mounted: leaving the console's route and coming
   // back mounts a new shell with none (`session.ts::useSeatMemory`, issue
   // 941, slice 0; slice 0b moves it to the page).
-  const { drafts, sessionGen, resetForSignIn, clearAuthRefusals } = useSeatSession(
-    typist, seat.at, askSeam, endFromError,
+  const {
+    drafts,
+    sessionGen,
+    resetForSignIn,
+    captureCheckSeq,
+    beginRecheck,
+    finishRecheckConfirmed,
+    finishRecheckEnded,
+    finishRecheckSwitched,
+  } = useSeatSession<WhoAmI>(
+    typist, seat.at, askSeam, endFromError, endLive, switchSeat, confirmedRefreshSeq,
   )
   sessionGenRef.current = sessionGen
-  clearAuthRef.current = clearAuthRefusals
+  captureCheckSeqRef.current = captureCheckSeq
+  recheckLifecycleRef.current = {
+    beginRecheck,
+    finishRecheckConfirmed,
+    finishRecheckEnded,
+    finishRecheckSwitched,
+  }
   const onSignedIn = useCallback(() => {
     resetForSignIn()
     refresh()

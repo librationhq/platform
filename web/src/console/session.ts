@@ -112,16 +112,23 @@ type SeatMemoryBacking = {
   sessionGen: number
   lastSeat: string | null
   lastState: SeatLifecycleState | null
-  /** Latched when a current-gen act receives 401 while the shell is unmounted
-   *  or still in `loading`; flushed once Mount #2 resolves or fails `/whoami`. */
-  pendingSessionCheck: { seat: string; gen: number } | null
+  /** Monotonic sequence for 401-triggered session checks (R3-1). */
+  sessionCheckSeq: number
+  /** Latched whenever a 401 triggers a seam check until a live shell
+   *  confirms the session (`200 OK`) or transitions to `{ at: 'out', ended: true }`. */
+  pendingSessionCheck: { seat: string; gen: number; seq: number } | null
+  /** Currently in-flight 401-triggered `/whoami` recheck, so Mount #2 routes
+   *  or awaits an active Mount #1 recheck instead of dropping its outcome. */
+  recheckInFlight: { seat: string; gen: number; seq: number } | null
   /** Currently mounted shell's seat identity, lifecycle state, and live
-   *  callbacks, so a 401 on an unmounted mount's in-flight act invokes the
-   *  live shell's check or promotes an already-errored shell to sign-in. */
+   *  callbacks, so a 401 or recheck outcome from an unmounted mount invokes
+   *  the live shell's transitions cleanly. */
   liveSeat: string | null
   liveState: SeatLifecycleState | null
   onSessionEnd: SessionCheck | null
   onPendingError: (() => void) | null
+  onForceEnd: (() => void) | null
+  onSeatSwitch: ((who: unknown) => void) | null
   sessionOwned: boolean
 }
 
@@ -140,11 +147,15 @@ function makeBacking(): SeatMemoryBacking {
     sessionGen: 1,
     lastSeat: null,
     lastState: null,
+    sessionCheckSeq: 0,
     pendingSessionCheck: null,
+    recheckInFlight: null,
     liveSeat: null,
     liveState: null,
     onSessionEnd: null,
     onPendingError: null,
+    onForceEnd: null,
+    onSeatSwitch: null,
     sessionOwned: false,
   }
 }
@@ -246,15 +257,19 @@ function createDraftStore(
       if (gen !== backing.sessionGen) return null
       const epoch = backing.authConfirmedEpoch
       if (backing.liveSeat === seat && backing.onSessionEnd) {
+        // `onSessionEnd` (`askSeam`) latches `pendingSessionCheck` and
+        // `recheckInFlight` synchronously via `beginRecheck`.
         backing.onSessionEnd()
       } else if (backing.liveState === 'error' && backing.onPendingError) {
         // Mount #2 already entered `seat.at === 'error'` before this 401
         // settled: promote immediately to sign-in (RT-D3-3).
+        backing.pendingSessionCheck = null
         backing.onPendingError()
       } else {
         // Shell is unmounted (/emergency-help) or still in loading: latch so
         // Mount #2 flushes it once /whoami settles (ADV-4A, ADV-4B).
-        backing.pendingSessionCheck = { seat, gen }
+        const seq = ++backing.sessionCheckSeq
+        backing.pendingSessionCheck = { seat, gen, seq }
       }
       return epoch
     },
@@ -345,32 +360,61 @@ export function useSeatMemory(seat: string | null): DraftStore | null {
  *  `<ConsoleShell />` renders (using `own.current`), tracking monotonic
  *  `sessionGen`, flushing latched `pendingSessionCheck` checks on remount, and
  *  clearing refusals on sign-in or confirmed `/whoami` (ADV-1..ADV-5). */
-export function useSeatSession(
+export function useSeatSession<W = unknown>(
   seat: string | null,
   state: SeatLifecycleState,
   onSessionEnd: SessionCheck,
   onPendingError: () => void,
+  onForceEnd: () => void,
+  onSeatSwitch: (who: W) => void,
+  confirmedRefreshSeq: number,
 ): {
   drafts: DraftStore | null
   sessionGen: number
   resetForSignIn: () => void
   clearAuthRefusals: (expectedGen: number) => void
+  captureCheckSeq: () => number
+  beginRecheck: (seatKey: string, expectedGen: number) => number | null
+  finishRecheckConfirmed: (seatKey: string, expectedGen: number, seq: number) => void
+  finishRecheckEnded: (seatKey: string, expectedGen: number, seq: number) => void
+  finishRecheckSwitched: (seatKey: string, expectedGen: number, seq: number, nextWho: W) => void
 } {
   const shared = useContext(SeatMemoryContext)
   const own = useRef<SeatMemoryBacking | null>(null)
   if (own.current === null) own.current = makeBacking()
   const backing = shared ? shared : own.current
 
-  // Synchronously advance `sessionGen` on real session transitions (idempotent
-  // under React StrictMode double-renders), NEVER on route unmount/remount
-  // within the same session (`in -> unmounted -> loading -> in`).
+  // Synchronously advance `sessionGen` and clear session-scoped refusals/flags
+  // on real session transitions (idempotent under React StrictMode double-renders),
+  // NEVER on route unmount/remount within the same session
+  // (`in -> unmounted -> loading -> in`). `backing.words` (unsent drafts) and
+  // `backing.marks` (still-in-flight locks) are preserved per issue 941.
+  // `pendingSessionCheck` is consumed by the effect below on `state === 'out'`
+  // so a plain `{ at: 'out' }` from Mount #2's `/whoami 401` still promotes to
+  // `{ at: 'out', ended: true }` (R3-A3), then cleared immediately (and on
+  // `out -> in` re-entry, R3-3).
   if (state === 'out' && backing.lastState !== 'out') {
     backing.sessionGen += 1
     backing.lastState = 'out'
+    backing.recheckInFlight = null
+    backing.refusals.clear()
+    backing.authRefusals.clear()
+    backing.flags.clear()
   } else if (state === 'in' && seat !== null) {
+    if (backing.lastState === 'out') {
+      backing.pendingSessionCheck = null
+      backing.recheckInFlight = null
+      backing.refusals.clear()
+      backing.authRefusals.clear()
+      backing.flags.clear()
+    }
     if (backing.lastSeat !== null && backing.lastSeat !== seat) {
       backing.sessionGen += 1
       backing.pendingSessionCheck = null
+      backing.recheckInFlight = null
+      backing.refusals.clear()
+      backing.authRefusals.clear()
+      backing.flags.clear()
     }
     backing.lastSeat = seat
     backing.lastState = 'in'
@@ -379,18 +423,56 @@ export function useSeatSession(
   }
   const gen = backing.sessionGen
 
+  const clearAuthRefusals = useCallback((expectedGen: number) => {
+    if (expectedGen !== backing.sessionGen) return
+    backing.authConfirmedEpoch += 1
+    if (backing.authRefusals.size === 0) return
+    let removed = false
+    for (const [key, epoch] of [...backing.authRefusals.entries()]) {
+      if (epoch < backing.authConfirmedEpoch) {
+        backing.authRefusals.delete(key)
+        if (backing.refusals.delete(key)) removed = true
+      }
+    }
+    if (removed) {
+      for (const changed of [...backing.heard]) changed()
+    }
+  }, [backing])
+
   useEffect(() => {
     backing.sessionOwned = true
     backing.liveState = state
     backing.onPendingError = onPendingError
+    backing.onForceEnd = onForceEnd
+    backing.onSeatSwitch = onSeatSwitch as (who: unknown) => void
     if (state === 'in' && seat !== null) {
       backing.liveSeat = seat
       backing.onSessionEnd = onSessionEnd
       const pending = backing.pendingSessionCheck
       if (pending !== null) {
-        backing.pendingSessionCheck = null
         if (pending.seat === seat && pending.gen === backing.sessionGen) {
-          onSessionEnd()
+          const inFlight = backing.recheckInFlight
+          if (
+            inFlight !== null
+            && inFlight.seat === seat
+            && inFlight.gen === backing.sessionGen
+            && inFlight.seq >= pending.seq
+          ) {
+            // An active recheck from before route unmount is still in flight:
+            // await its settlement routed through `backing` (R3-A4).
+          } else if (confirmedRefreshSeq >= pending.seq) {
+            // Mount #2's fresh `/whoami` started strictly after the 401 (and
+            // any unmounted recheck failure) and confirmed `seat` (R3-A2).
+            backing.pendingSessionCheck = null
+            clearAuthRefusals(backing.sessionGen)
+          } else {
+            // The 401 arrived while Mount #2's `/whoami` was already in flight
+            // (ADV-4B): flush a fresh seam recheck now.
+            backing.pendingSessionCheck = null
+            onSessionEnd()
+          }
+        } else {
+          backing.pendingSessionCheck = null
         }
       }
     } else {
@@ -413,8 +495,17 @@ export function useSeatSession(
         backing.onPendingError = null
         backing.liveState = null
       }
+      if (backing.onForceEnd === onForceEnd) {
+        backing.onForceEnd = null
+      }
+      if (backing.onSeatSwitch === onSeatSwitch) {
+        backing.onSeatSwitch = null
+      }
     }
-  }, [backing, seat, state, onSessionEnd, onPendingError])
+  }, [
+    backing, seat, state, onSessionEnd, onPendingError,
+    onForceEnd, onSeatSwitch, confirmedRefreshSeq, clearAuthRefusals,
+  ])
 
   useEffect(() => {
     if (seat === null) return
@@ -444,6 +535,7 @@ export function useSeatSession(
   const resetForSignIn = useCallback(() => {
     backing.sessionGen += 1
     backing.pendingSessionCheck = null
+    backing.recheckInFlight = null
     backing.authRefusals.clear()
     const hadRefusals = backing.refusals.size > 0
     const hadFlags = backing.flags.size > 0
@@ -454,23 +546,80 @@ export function useSeatSession(
     }
   }, [backing])
 
-  const clearAuthRefusals = useCallback((expectedGen: number) => {
+  const captureCheckSeq = useCallback(() => backing.sessionCheckSeq, [backing])
+
+  const beginRecheck = useCallback((seatKey: string, expectedGen: number) => {
+    if (expectedGen !== backing.sessionGen) return null
+    const seq = ++backing.sessionCheckSeq
+    backing.pendingSessionCheck = { seat: seatKey, gen: expectedGen, seq }
+    backing.recheckInFlight = { seat: seatKey, gen: expectedGen, seq }
+    return seq
+  }, [backing])
+
+  const finishRecheckConfirmed = useCallback((
+    seatKey: string, expectedGen: number, seq: number,
+  ) => {
+    if (backing.recheckInFlight?.seq === seq) backing.recheckInFlight = null
     if (expectedGen !== backing.sessionGen) return
-    backing.authConfirmedEpoch += 1
-    if (backing.authRefusals.size === 0) return
-    let removed = false
-    for (const [key, epoch] of [...backing.authRefusals.entries()]) {
-      if (epoch < backing.authConfirmedEpoch) {
-        backing.authRefusals.delete(key)
-        if (backing.refusals.delete(key)) removed = true
-      }
+    clearAuthRefusals(expectedGen)
+    if (
+      backing.pendingSessionCheck !== null
+      && backing.pendingSessionCheck.seat === seatKey
+      && backing.pendingSessionCheck.gen === expectedGen
+      && backing.pendingSessionCheck.seq <= seq
+    ) {
+      backing.pendingSessionCheck = null
     }
-    if (removed) {
-      for (const changed of [...backing.heard]) changed()
+  }, [backing, clearAuthRefusals])
+
+  const finishRecheckEnded = useCallback((
+    seatKey: string, expectedGen: number, seq: number,
+  ) => {
+    if (backing.recheckInFlight?.seq === seq) backing.recheckInFlight = null
+    if (expectedGen !== backing.sessionGen) return
+    if (backing.liveState === 'in' && backing.liveSeat === seatKey && backing.onForceEnd) {
+      backing.pendingSessionCheck = null
+      backing.onForceEnd()
+    } else if (
+      (backing.liveState === 'error' || backing.liveState === 'out')
+      && backing.onPendingError
+    ) {
+      backing.pendingSessionCheck = null
+      backing.onPendingError()
+    } else {
+      // Unmounted (/emergency-help) or still in `loading`: keep latched with
+      // a fresh `seq` so any already-in-flight `refresh()` in `loading` must
+      // re-check while a later Mount #2 `refresh()` sees the outcome (R3-A1..A3).
+      const nextSeq = ++backing.sessionCheckSeq
+      backing.pendingSessionCheck = { seat: seatKey, gen: expectedGen, seq: nextSeq }
     }
   }, [backing])
 
-  return { drafts, sessionGen: gen, resetForSignIn, clearAuthRefusals }
+  const finishRecheckSwitched = useCallback((
+    seatKey: string, expectedGen: number, seq: number, nextWho: W,
+  ) => {
+    if (backing.recheckInFlight?.seq === seq) backing.recheckInFlight = null
+    if (expectedGen !== backing.sessionGen) return
+    if (backing.liveState === 'in' && backing.liveSeat === seatKey && backing.onSeatSwitch) {
+      backing.pendingSessionCheck = null
+      backing.onSeatSwitch(nextWho)
+    } else {
+      const nextSeq = ++backing.sessionCheckSeq
+      backing.pendingSessionCheck = { seat: seatKey, gen: expectedGen, seq: nextSeq }
+    }
+  }, [backing])
+
+  return {
+    drafts,
+    sessionGen: gen,
+    resetForSignIn,
+    clearAuthRefusals,
+    captureCheckSeq,
+    beginRecheck,
+    finishRecheckConfirmed,
+    finishRecheckEnded,
+    finishRecheckSwitched,
+  }
 }
 
 /** `[acted, markActed]` for a panel scope (`holds:<cardId>`, `send-posture`,
