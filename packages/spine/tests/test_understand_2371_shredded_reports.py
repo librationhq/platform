@@ -408,7 +408,13 @@ class _InMemoryCursor:
 
         # runs._slice_already_shredded query
         if "from spine.dek_registry" in low:
-            tenant_id, person_ref, card_id = params
+            if len(params) == 4:
+                tenant_id, person_ref, sentinel, card_id = params
+                matches_empty = "person_ref = ''" in low
+            else:
+                tenant_id, person_ref, card_id = params
+                sentinel = None
+                matches_empty = False
             classes = tuple(
                 c
                 for c in ("ai_prose", "report_content")
@@ -422,7 +428,14 @@ class _InMemoryCursor:
                 for d in self._conn.deks
                 if d["tenant_id"] == tenant_id
                 and d["card_id"] == card_id
-                and d["person_ref"] == person_ref
+                and (
+                    d["person_ref"] == person_ref
+                    or (
+                        matches_empty
+                        and sentinel == "anonymous"
+                        and d["person_ref"] == ""
+                    )
+                )
                 and d["data_class"] in classes
             ]
             # Under PG READ COMMITTED, only a FOR SHARE lock that visits the
@@ -1446,8 +1459,10 @@ class RunsPostErasureDekContract(unittest.TestCase):
                 ensure_ops.append((low, tuple(params)))
                 if "pg_advisory_xact_lock(" in low:
                     self._rows = [(None,)]
-                elif low.startswith("select dek_id, wrapped_dek from spine.dek_registry"):
-                    self._rows = [(ai_prose_dek, b"\x01" * 32)]
+                elif low.startswith(
+                    "select dek_id, wrapped_dek, shredded_at from spine.dek_registry"
+                ):
+                    self._rows = [(ai_prose_dek, b"\x01" * 32, None)]
                 else:
                     raise AssertionError(f"unexpected SQL in ensure_envelope trace: {low}")
 

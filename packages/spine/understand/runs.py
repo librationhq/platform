@@ -551,11 +551,13 @@ def _slice_already_shredded(conn, tenant_id: str, person_ref: str | None,
                     card_id=card_id)
         cur.execute(
             "SELECT shredded_at FROM spine.dek_registry "
-            "WHERE tenant_id = %s AND person_ref = %s "
+            "WHERE tenant_id = %s "
+            "AND (person_ref = %s "
+            "     OR (%s = 'anonymous' AND person_ref = '')) "
             "AND data_class IN ('ai_prose', 'report_content') "
             "AND card_id = %s "
             "ORDER BY data_class FOR SHARE",
-            (tenant_id, person, card_id))
+            (tenant_id, person, person, card_id))
         return any(row[0] is not None for row in cur.fetchall())
 
 

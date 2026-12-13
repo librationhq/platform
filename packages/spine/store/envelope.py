@@ -59,13 +59,22 @@ def ensure_envelope(conn, *, tenant_id: str, person_ref: str,
         _lock_slice(cur, tenant_id=tenant_id, person_ref=person_ref,
                     card_id=card_id)
         cur.execute(
-            "SELECT dek_id, wrapped_dek FROM spine.dek_registry "
-            "WHERE tenant_id = %s AND person_ref = %s AND data_class = %s "
-            "AND card_id IS NOT DISTINCT FROM %s AND shredded_at IS NULL",
-            (tenant_id, person_ref, data_class, card_id))
+            "SELECT dek_id, wrapped_dek, shredded_at FROM spine.dek_registry "
+            "WHERE tenant_id = %s "
+            "AND (person_ref = %s "
+            "     OR (%s = 'anonymous' AND person_ref = '')) "
+            "AND data_class = %s "
+            "AND card_id IS NOT DISTINCT FROM %s "
+            "ORDER BY (shredded_at IS NOT NULL) DESC, (person_ref = '') ASC",
+            (tenant_id, person_ref, person_ref, data_class, card_id))
         row = cur.fetchone()
         if row is not None:
-            return str(row[0]), bytes(row[1])
+            dek_id, wrapped_dek, shredded_at = row
+            if shredded_at is not None:
+                raise ValueError(
+                    f"envelope {dek_id!r} (class {data_class!r}) is already "
+                    "shredded — refusing to resurrect")
+            return str(dek_id), bytes(wrapped_dek)
         salt = secrets.token_bytes(32)
         cur.execute(
             "INSERT INTO spine.dek_registry (tenant_id, person_ref, "

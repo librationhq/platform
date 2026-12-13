@@ -49,14 +49,38 @@ Kill table — failure modes refused by this witness:
         (`test_named_and_whitespace_isolation_and_ghost_refusal`)
         and `EnvelopeEmptyRefLivePgWitness`
         (`test_anonymous_ghost_dek_still_refuses_and_rolls_back_when_no_null_empty_or_literal_row`).
+  5. Post-shred legacy `dek_registry.person_ref = ''` row missed by
+     `understand/runs._slice_already_shredded`: `record_step()` mints a brand-
+     new live `ai_prose` DEK and stores plaintext paraphrase after erasure.
+     -> Refused by `EnvelopeEmptyRefOfflineContract`
+        (`test_runs_slice_already_shredded_and_record_step_honor_legacy_empty_dek`)
+        and `EnvelopeEmptyRefLivePgWitness`
+        (`test_runs_record_step_withholds_after_legacy_empty_dek_shred`).
+  6. `ensure_envelope()` bypasses a shredded legacy `person_ref = ''` row
+     (resurrection) or misses a live legacy `person_ref = ''` row (minting a
+     duplicate live `'anonymous'` DEK, D-022.3 breach).
+     -> Refused by `EnvelopeEmptyRefOfflineContract`
+        (`test_ensure_envelope_refuses_legacy_shredded_resurrection_and_reuses_live_legacy_dek`)
+        and `EnvelopeEmptyRefLivePgWitness`
+        (`test_ensure_envelope_refuses_legacy_shredded_resurrection_and_reuses_live_legacy_dek_pg`).
+  7. `worker._pending_cards`, `understand/prompts._reports`, and
+     `escalation.sweep_stale` compare raw `d.person_ref` against normalized
+     `COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous')`, missing shredded
+     legacy `d.person_ref = ''` DEKs (dispatching erased cards to the LLM wire
+     and paging humans indefinitely).
+     -> Refused by `EnvelopeEmptyRefOfflineContract`
+        (`test_worker_prompts_and_escalation_honor_shredded_legacy_empty_dek`)
+        and `EnvelopeEmptyRefLivePgWitness`
+        (`test_worker_prompts_and_escalation_honor_shredded_legacy_empty_dek_pg`).
 
 Fictional data only (`@example.edu`). Explicit fixed clocks only.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import pathlib
+import re
 import sys
 import unittest
 import uuid
@@ -66,6 +90,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 from psycopg.conninfo import make_conninfo  # noqa: E402
 
+from packages.spine import escalation  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.store import envelope  # noqa: E402
 from packages.spine.store.envelope import (  # noqa: E402
@@ -75,6 +100,7 @@ from packages.spine.store.envelope import (  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand import prompts as P  # noqa: E402
+from packages.spine.understand import runs as R  # noqa: E402
 from packages.spine.understand.runs import record_step, report_ref  # noqa: E402
 
 T1 = db_util.TENANT
@@ -85,6 +111,29 @@ WHITESPACE_REF = "   "
 
 def _norm_sql(sql: str) -> str:
     return " ".join(sql.split())
+
+
+def _pg_regex_to_python(pattern: str) -> str:
+    out = re.sub(
+        r"\\U([0-9A-Fa-f]{8})",
+        lambda m: chr(int(m.group(1), 16)),
+        pattern,
+    )
+    return re.sub(
+        r"\\u([0-9A-Fa-f]{4})",
+        lambda m: chr(int(m.group(1), 16)),
+        out,
+    )
+
+
+def _sql_matches_legacy_empty_dek_person(low: str) -> bool:
+    """True iff the emitted SQL normalizes or explicitly includes d.person_ref = ''."""
+    return (
+        "d.person_ref = ''" in low
+        or "nullif(d.person_ref, '')" in low
+        or "person_ref = ''" in low
+        or "nullif(person_ref, '')" in low
+    )
 
 
 def _scrub_matches_row(
@@ -150,9 +199,15 @@ class _InMemoryEnvelopeConn:
 
     def __init__(self, *, session_tenant: str = T1):
         self.session_tenant = session_tenant
+        self.cards: list[dict] = []
         self.reports: list[dict] = []
+        self.ai_runs: list[dict] = []
         self.ai_prose: list[dict] = []
+        self.staged_events: list[dict] = []
         self.deks: list[dict] = []
+        self.appeals: list[dict] = []
+        self.escalation_tasks: list[dict] = []
+        self.now: datetime = FIXED_NOW
         self.executed: list[tuple[str, tuple]] = []
 
     def transaction(self):
@@ -191,7 +246,7 @@ class _InMemoryEnvelopeCursor:
             self._rows = [(None,)]
             return
 
-        # ensure_envelope lookup
+        # ensure_envelope lookup (pre-fix 2-col/4-param OR cured 3-col/5-param)
         if low.startswith("select dek_id, wrapped_dek from spine.dek_registry"):
             tenant_id, person_ref, data_class, card_id = params
             matched = [
@@ -206,9 +261,59 @@ class _InMemoryEnvelopeCursor:
             self._rows = matched[:1]
             return
 
+        if low.startswith(
+            "select dek_id, wrapped_dek, shredded_at from spine.dek_registry"
+        ):
+            if len(params) == 5:
+                tenant_id, person_ref, sentinel, data_class, card_id = params
+                matches_empty = _sql_matches_legacy_empty_dek_person(low)
+            elif len(params) == 4:
+                tenant_id, person_ref, data_class, card_id = params
+                sentinel = None
+                matches_empty = "coalesce(nullif(person_ref, ''), 'anonymous')" in low
+            else:
+                raise AssertionError(f"unexpected ensure_envelope params: {params!r}")
+            matched_rows = []
+            for d in self._conn.deks:
+                if (
+                    d["tenant_id"] != tenant_id
+                    or d["data_class"] != data_class
+                    or d["card_id"] != card_id
+                ):
+                    continue
+                hit = d["person_ref"] == person_ref or (
+                    matches_empty
+                    and (sentinel == "anonymous" or person_ref == "anonymous")
+                    and d["person_ref"] == ""
+                )
+                if hit:
+                    matched_rows.append(d)
+            if "(shredded_at is not null) desc" in low:
+                matched_rows.sort(
+                    key=lambda d: (
+                        0 if d["shredded_at"] is not None else 1,
+                        1 if d["person_ref"] == "" else 0,
+                    )
+                )
+            self._rows = [
+                (d["dek_id"], d["wrapped_dek"], d["shredded_at"])
+                for d in matched_rows[:1]
+            ]
+            return
+
         # ensure_envelope insert
         if low.startswith("insert into spine.dek_registry"):
             tenant_id, person_ref, data_class, card_id, salt, salt_com = params
+            for existing in self._conn.deks:
+                if (
+                    existing["tenant_id"] == tenant_id
+                    and existing["person_ref"] == person_ref
+                    and existing["data_class"] == data_class
+                    and existing["card_id"] == card_id
+                ):
+                    raise psycopg.errors.UniqueViolation(
+                        'duplicate key value violates unique constraint "dek_envelope_unique"'
+                    )
             dek_id = str(uuid.uuid4())
             self._conn.deks.append(
                 {
@@ -223,6 +328,239 @@ class _InMemoryEnvelopeCursor:
                 }
             )
             self._rows = [(dek_id,)]
+            return
+
+        # runs._slice_already_shredded query
+        if low.startswith("select shredded_at from spine.dek_registry"):
+            if len(params) == 3:
+                tenant_id, person_ref, card_id = params
+                sentinel = None
+                matches_empty = "coalesce(nullif(person_ref, ''), 'anonymous')" in low
+            elif len(params) == 4:
+                tenant_id, person_ref, sentinel, card_id = params
+                matches_empty = _sql_matches_legacy_empty_dek_person(low)
+            else:
+                raise AssertionError(
+                    f"unexpected _slice_already_shredded params: {params!r}"
+                )
+            classes = tuple(
+                c for c in ("ai_prose", "report_content") if f"'{c}'" in low
+            )
+            matched = []
+            for d in self._conn.deks:
+                if (
+                    d["tenant_id"] != tenant_id
+                    or d["card_id"] != card_id
+                    or d["data_class"] not in classes
+                ):
+                    continue
+                hit = d["person_ref"] == person_ref or (
+                    matches_empty
+                    and (sentinel == "anonymous" or person_ref == "anonymous")
+                    and d["person_ref"] == ""
+                )
+                if hit:
+                    matched.append((d["shredded_at"],))
+            self._rows = matched
+            return
+
+        # runs._prose_slice query
+        if "select distinct card_id, reporter_ref from spine.reports" in low:
+            tenant_id, ids = params
+            seen = set()
+            rows = []
+            for rep in self._conn.reports:
+                if rep["tenant_id"] == tenant_id and rep.get("report_id") in ids:
+                    key = (rep["card_id"], rep["reporter_ref"])
+                    if key not in seen:
+                        seen.add(key)
+                        rows.append(key)
+            self._rows = rows
+            return
+
+        # runs.record_step INSERTs
+        if low.startswith("insert into spine.ai_runs"):
+            run_id = str(uuid.uuid4())
+            self._conn.ai_runs.append(
+                {"run_id": run_id, "output": json.loads(params[7]), "params": params}
+            )
+            self._rows = [(run_id,)]
+            return
+
+        if low.startswith("insert into spine.ai_prose"):
+            self._conn.ai_prose.append(
+                {
+                    "run_id": params[0],
+                    "tenant_id": params[1],
+                    "card_id": params[2],
+                    "person_ref": params[3],
+                    "prose": json.loads(params[4]),
+                }
+            )
+            self._rows = []
+            return
+
+        if low.startswith("insert into spine.event_staging"):
+            self._conn.staged_events.append(
+                {
+                    "tenant_id": params[0],
+                    "card_id": params[1],
+                    "literal": params[2],
+                    "payload": json.loads(params[3]),
+                }
+            )
+            self._rows = []
+            return
+
+        # worker._pending_cards query
+        if "from spine.cards c" in low and "join spine.reports r" in low:
+            tenant_id, pattern_param, limit = params
+            matches_legacy_dek = _sql_matches_legacy_empty_dek_person(low)
+            grouped: dict[tuple[datetime, str], list[dict]] = {}
+            for card in self._conn.cards:
+                if card["tenant_id"] != tenant_id:
+                    continue
+                if card["base"] not in ("received", "understanding"):
+                    continue
+                for rep in self._conn.reports:
+                    if rep["tenant_id"] != card["tenant_id"]:
+                        continue
+                    if rep["card_id"] != card["card_id"]:
+                        continue
+                    if re.sub(_pg_regex_to_python(pattern_param), "", rep["content_text"] or "") == "":
+                        continue
+                    if self._has_shredded_report_dek(
+                        tenant_id=rep["tenant_id"],
+                        card_id=rep["card_id"],
+                        reporter_ref=rep["reporter_ref"],
+                        matches_legacy_empty_dek=matches_legacy_dek,
+                    ):
+                        continue
+                    grouped.setdefault(
+                        (card["created_at"], card["card_id"]), []
+                    ).append(rep)
+            out = []
+            for (_created, cid), reps in sorted(grouped.items()):
+                reps_sorted = sorted(
+                    reps, key=lambda r: (r["received_at"], r["report_id"])
+                )
+                out.append((cid, [r["report_id"] for r in reps_sorted]))
+            self._rows = out[:limit]
+            return
+
+        # prompts._reports query
+        if "from spine.reports" in low and "content_text" in low:
+            tenant_id, card_id, pattern_param = params
+            matches_legacy_dek = _sql_matches_legacy_empty_dek_person(low)
+            matched = []
+            for rep in self._conn.reports:
+                if rep["tenant_id"] != tenant_id or rep["card_id"] != card_id:
+                    continue
+                if re.sub(_pg_regex_to_python(pattern_param), "", rep["content_text"] or "") == "":
+                    continue
+                if self._has_shredded_report_dek(
+                    tenant_id=rep["tenant_id"],
+                    card_id=rep["card_id"],
+                    reporter_ref=rep["reporter_ref"],
+                    matches_legacy_empty_dek=matches_legacy_dek,
+                ):
+                    continue
+                matched.append(rep)
+            matched.sort(key=lambda r: (r["received_at"], r["report_id"]))
+            self._rows = [
+                (
+                    r["received_at"],
+                    r["source_channel"],
+                    r["verification_tier"],
+                    r["content_text"],
+                )
+                for r in matched
+            ]
+            return
+
+        # escalation.sweep_stale queries
+        if "from spine.send_policy" in low:
+            key = params[0]
+            if key == "approval_escalation":
+                self._rows = [({"urgent_minutes": 30, "routine_minutes": 240},)]
+            elif key == "waiting_card_escalation":
+                self._rows = [({"minutes": 240},)]
+            else:
+                self._rows = []
+            return
+
+        if (
+            "from spine.notices n" in low
+            or "from spine.assignment_states a" in low
+            or "from spine.emergency_handoffs h" in low
+        ):
+            self._rows = []
+            return
+
+        if "from spine.cards c" in low and "c.resolve = 'owner_assigned'" in low:
+            self._rows = []
+            return
+
+        if "from spine.cards c" in low and "c.base = any(%s)" in low:
+            tenant_id, bases, mins = params
+            matches_legacy_dek = _sql_matches_legacy_empty_dek_person(low)
+            cutoff = self._conn.now - timedelta(minutes=mins)
+            matched = []
+            for card in self._conn.cards:
+                if card["tenant_id"] != tenant_id or card["base"] not in bases:
+                    continue
+                if not (card["created_at"] < cutoff):
+                    continue
+                card_reps = [
+                    r
+                    for r in self._conn.reports
+                    if r["tenant_id"] == card["tenant_id"]
+                    and r["card_id"] == card["card_id"]
+                ]
+                if (
+                    card["base"] == "received"
+                    and card.get("overlay", "none") == "none"
+                    and card_reps
+                    and all(
+                        self._has_shredded_report_dek(
+                            tenant_id=r["tenant_id"],
+                            card_id=r["card_id"],
+                            reporter_ref=r["reporter_ref"],
+                            matches_legacy_empty_dek=matches_legacy_dek,
+                        )
+                        for r in card_reps
+                    )
+                ):
+                    continue
+                matched.append((card["card_id"], card["base"], card["created_at"]))
+            self._rows = matched
+            return
+
+        if "from spine.cards" in low and "for no key update" in low:
+            self._rows = [(1,)]
+            return
+
+        if low.startswith("insert into spine.escalation_tasks"):
+            tenant_id, card_id, kind = params
+            tid = str(uuid.uuid4())
+            self._conn.escalation_tasks.append(
+                {
+                    "task_id": tid,
+                    "tenant_id": tenant_id,
+                    "card_id": card_id,
+                    "kind": kind,
+                    "resolved_at": None,
+                }
+            )
+            self._rows = [(tid,)]
+            return
+
+        if low.startswith("update spine.cards set stale_pending = true"):
+            tenant_id, card_id = params
+            for card in self._conn.cards:
+                if card["tenant_id"] == tenant_id and card["card_id"] == card_id:
+                    card["stale_pending"] = True
+            self._rows = []
             return
 
         # shred_envelope coordinate lookup
@@ -318,6 +656,33 @@ class _InMemoryEnvelopeCursor:
             return
 
         raise AssertionError(f"unexpected SQL in zero-DB envelope fake: {low}")
+
+    def _has_shredded_report_dek(
+        self,
+        *,
+        tenant_id: str,
+        card_id: str,
+        reporter_ref: str | None,
+        matches_legacy_empty_dek: bool,
+    ) -> bool:
+        canonical = reporter_ref or "anonymous"
+        for d in self._conn.deks:
+            if (
+                d["tenant_id"] != tenant_id
+                or d["card_id"] != card_id
+                or d["data_class"] != "report_content"
+                or d["shredded_at"] is None
+            ):
+                continue
+            if d["person_ref"] == canonical:
+                return True
+            if (
+                matches_legacy_empty_dek
+                and canonical == "anonymous"
+                and d["person_ref"] == ""
+            ):
+                return True
+        return False
 
     def fetchone(self):
         return self._rows[0] if self._rows else None
@@ -663,6 +1028,339 @@ class EnvelopeEmptyRefOfflineContract(unittest.TestCase):
         )
         self.assertIn("reporter_ref = ''", report_where)
         self.assertIn("person_ref = ''", prose_where)
+
+    def test_runs_slice_already_shredded_and_record_step_honor_legacy_empty_dek(self):
+        """Finding 1 [P0]: after shredding a legacy dek_registry.person_ref = ''
+        row in place, runs._slice_already_shredded must return True for '',
+        None, and 'anonymous', and record_step must withhold instead of minting
+        a live ai_prose DEK and writing plaintext prose."""
+        conn = _InMemoryEnvelopeConn()
+        card_id = str(uuid.uuid4())
+        rep_empty = str(uuid.uuid4())
+        rep_named = str(uuid.uuid4())
+        legacy_dek = str(uuid.uuid4())
+
+        conn.reports.extend(
+            [
+                {
+                    "report_id": rep_empty,
+                    "tenant_id": T1,
+                    "card_id": card_id,
+                    "reporter_ref": "",
+                    "content_text": "Erased empty-ref report.",
+                },
+                {
+                    "report_id": rep_named,
+                    "tenant_id": T1,
+                    "card_id": card_id,
+                    "reporter_ref": PERSON_NAMED,
+                    "content_text": "Live named report on same card.",
+                },
+            ]
+        )
+        conn.deks.append(
+            {
+                "dek_id": legacy_dek,
+                "tenant_id": T1,
+                "person_ref": "",
+                "data_class": "report_content",
+                "card_id": card_id,
+                "wrapped_dek": b"\x11" * 32,
+                "salt_commitment": b"\x22" * 32,
+                "shredded_at": None,
+            }
+        )
+
+        # Shred the legacy person_ref='' DEK in place.
+        shred_envelope(conn, tenant_id=T1, dek_id=legacy_dek)
+
+        for ref in ("", None, "anonymous"):
+            self.assertTrue(
+                R._slice_already_shredded(conn, T1, ref, card_id),
+                f"_slice_already_shredded missed shredded legacy '' DEK for {ref!r}",
+            )
+        self.assertFalse(
+            R._slice_already_shredded(conn, T1, PERSON_NAMED, card_id),
+            "shredded legacy '' DEK must not mark named person shredded",
+        )
+        self.assertFalse(
+            R._slice_already_shredded(conn, T1, WHITESPACE_REF, card_id),
+            "shredded legacy '' DEK must not mark whitespace ref shredded",
+        )
+
+        claim = C.U1Relevance(
+            rationale="Paraphrase of erased empty-ref words.",
+            confidence=0.9,
+            campus_relevant=True,
+            emergency_like=False,
+            person_implicating=False,
+        )
+        R.record_step(
+            conn,
+            tenant_id=T1,
+            card_id=card_id,
+            step="u1",
+            model_id="m-fictional",
+            model_version="v1",
+            prompt="prompt-empty-erased",
+            input_refs=[f"report:{rep_empty}"],
+            source_refs=[f"report:{rep_empty}"],
+            response=claim,
+        )
+        self.assertEqual(
+            conn.ai_prose,
+            [],
+            "record_step wrote plaintext spine.ai_prose after legacy '' DEK shred",
+        )
+        self.assertEqual(
+            [d for d in conn.deks if d["data_class"] == "ai_prose"],
+            [],
+            "record_step minted a fresh live ai_prose DEK after legacy '' DEK shred",
+        )
+        self.assertNotIn("_prose_commitment", conn.ai_runs[-1]["output"])
+        self.assertIn("rationale", conn.ai_runs[-1]["output"]["_prose_withheld"])
+
+        # Control: PERSON_NAMED on the same card still stores prose cleanly.
+        R.record_step(
+            conn,
+            tenant_id=T1,
+            card_id=card_id,
+            step="u1",
+            model_id="m-fictional",
+            model_version="v1",
+            prompt="prompt-named-live",
+            input_refs=[f"report:{rep_named}"],
+            source_refs=[f"report:{rep_named}"],
+            response=claim,
+        )
+        self.assertEqual(len(conn.ai_prose), 1)
+        self.assertEqual(conn.ai_prose[0]["person_ref"], PERSON_NAMED)
+
+    def test_ensure_envelope_refuses_legacy_shredded_resurrection_and_reuses_live_legacy_dek(
+        self,
+    ):
+        """Finding 2 [P0]: ensure_envelope must (2A) refuse to resurrect over a
+        shredded legacy person_ref='' row and (2B) reuse an existing live legacy
+        person_ref='' row instead of minting a duplicate live 'anonymous' DEK."""
+        # (2A) Resurrection refusal over shredded legacy '' row
+        conn_shred = _InMemoryEnvelopeConn()
+        c_shred = str(uuid.uuid4())
+        shredded_legacy_dek = str(uuid.uuid4())
+        conn_shred.deks.append(
+            {
+                "dek_id": shredded_legacy_dek,
+                "tenant_id": T1,
+                "person_ref": "",
+                "data_class": "report_content",
+                "card_id": c_shred,
+                "wrapped_dek": b"",
+                "salt_commitment": b"\x33" * 32,
+                "shredded_at": FIXED_NOW,
+            }
+        )
+        for caller_ref in ("", "anonymous"):
+            with self.subTest(resurrect_caller=caller_ref):
+                with self.assertRaises(ValueError) as caught:
+                    ensure_envelope(
+                        conn_shred,
+                        tenant_id=T1,
+                        person_ref=caller_ref,
+                        data_class="report_content",
+                        card_id=c_shred,
+                    )
+                self.assertIn("already shredded", str(caught.exception))
+        self.assertEqual(
+            len(conn_shred.deks),
+            1,
+            "ensure_envelope resurrected a fresh live DEK over a shredded legacy '' row",
+        )
+
+        # (2B) Reuse existing LIVE legacy '' row (D-022.3: never mint a duplicate)
+        conn_live = _InMemoryEnvelopeConn()
+        c_live = str(uuid.uuid4())
+        live_legacy_dek = str(uuid.uuid4())
+        live_legacy_salt = b"\x55" * 32
+        conn_live.deks.append(
+            {
+                "dek_id": live_legacy_dek,
+                "tenant_id": T1,
+                "person_ref": "",
+                "data_class": "report_content",
+                "card_id": c_live,
+                "wrapped_dek": live_legacy_salt,
+                "salt_commitment": b"\x66" * 32,
+                "shredded_at": None,
+            }
+        )
+        for caller_ref in ("", "anonymous"):
+            with self.subTest(reuse_caller=caller_ref):
+                got_dek, got_salt = ensure_envelope(
+                    conn_live,
+                    tenant_id=T1,
+                    person_ref=caller_ref,
+                    data_class="report_content",
+                    card_id=c_live,
+                )
+                self.assertEqual(
+                    got_dek,
+                    live_legacy_dek,
+                    "ensure_envelope minted a duplicate live DEK instead of reusing legacy '' DEK",
+                )
+                self.assertEqual(got_salt, live_legacy_salt)
+        self.assertEqual(len(conn_live.deks), 1)
+
+        # (2C) Shredded legacy '' beats a live 'anonymous' row if both exist
+        conn_both = _InMemoryEnvelopeConn()
+        c_both = str(uuid.uuid4())
+        conn_both.deks.extend(
+            [
+                {
+                    "dek_id": str(uuid.uuid4()),
+                    "tenant_id": T1,
+                    "person_ref": "anonymous",
+                    "data_class": "report_content",
+                    "card_id": c_both,
+                    "wrapped_dek": b"\x77" * 32,
+                    "salt_commitment": b"\x88" * 32,
+                    "shredded_at": None,
+                },
+                {
+                    "dek_id": str(uuid.uuid4()),
+                    "tenant_id": T1,
+                    "person_ref": "",
+                    "data_class": "report_content",
+                    "card_id": c_both,
+                    "wrapped_dek": b"",
+                    "salt_commitment": b"\x99" * 32,
+                    "shredded_at": FIXED_NOW,
+                },
+            ]
+        )
+        with self.assertRaises(ValueError):
+            ensure_envelope(
+                conn_both,
+                tenant_id=T1,
+                person_ref="anonymous",
+                data_class="report_content",
+                card_id=c_both,
+            )
+
+        # (2D) Isolation: shredded legacy '' does NOT block named or whitespace ref
+        named_dek, _ = ensure_envelope(
+            conn_shred,
+            tenant_id=T1,
+            person_ref=PERSON_NAMED,
+            data_class="report_content",
+            card_id=c_shred,
+        )
+        self.assertNotEqual(named_dek, shredded_legacy_dek)
+
+    def test_worker_prompts_and_escalation_honor_shredded_legacy_empty_dek(self):
+        """Finding 3 [P1]: worker._pending_cards, prompts._reports, and
+        escalation.sweep_stale must recognize shredded legacy d.person_ref = ''
+        DEKs across NULL, '', and literal 'anonymous' reports."""
+        conn = _InMemoryEnvelopeConn()
+        conn.now = FIXED_NOW
+        old_created = FIXED_NOW - timedelta(minutes=300)
+
+        card_empty = str(uuid.uuid4())
+        card_null = str(uuid.uuid4())
+        card_lit = str(uuid.uuid4())
+        card_live = str(uuid.uuid4())
+
+        for idx, cid in enumerate((card_empty, card_null, card_lit, card_live)):
+            conn.cards.append(
+                {
+                    "tenant_id": T1,
+                    "card_id": cid,
+                    "base": "received",
+                    "overlay": "none",
+                    "created_at": old_created + timedelta(minutes=idx),
+                    "stale_pending": False,
+                }
+            )
+
+        rep_empty = str(uuid.uuid4())
+        rep_null = str(uuid.uuid4())
+        rep_lit = str(uuid.uuid4())
+        rep_live = str(uuid.uuid4())
+
+        # Non-blank content_text proves the DEK filter itself (not blanking) catches them.
+        for cid, rid, ref, body in (
+            (card_empty, rep_empty, "", "Stale empty-ref words behind shredded legacy DEK."),
+            (card_null, rep_null, None, "Stale null-ref words behind shredded legacy DEK."),
+            (card_lit, rep_lit, "anonymous", "Stale literal words behind shredded legacy DEK."),
+            (card_live, rep_live, "", "Live unshredded empty-ref words."),
+        ):
+            conn.reports.append(
+                {
+                    "tenant_id": T1,
+                    "card_id": cid,
+                    "report_id": rid,
+                    "reporter_ref": ref,
+                    "content_text": body,
+                    "received_at": old_created,
+                    "source_channel": "member_web",
+                    "verification_tier": "unverified",
+                }
+            )
+
+        for cid in (card_empty, card_null, card_lit):
+            conn.deks.append(
+                {
+                    "dek_id": str(uuid.uuid4()),
+                    "tenant_id": T1,
+                    "card_id": cid,
+                    "person_ref": "",
+                    "data_class": "report_content",
+                    "wrapped_dek": b"",
+                    "salt_commitment": b"\x44" * 32,
+                    "shredded_at": FIXED_NOW,
+                }
+            )
+        conn.deks.append(
+            {
+                "dek_id": str(uuid.uuid4()),
+                "tenant_id": T1,
+                "card_id": card_live,
+                "person_ref": "",
+                "data_class": "report_content",
+                "wrapped_dek": b"\x55" * 32,
+                "salt_commitment": b"\x66" * 32,
+                "shredded_at": None,
+            }
+        )
+
+        # 1. worker._pending_cards excludes all three shredded legacy '' DEK cards.
+        pending = dict(worker._pending_cards(conn, tenant_id=T1, limit=50))
+        self.assertEqual(
+            pending,
+            {card_live: [f"report:{rep_live}"]},
+            "worker._pending_cards dispatched a card whose legacy '' DEK is shredded",
+        )
+
+        # 2. prompts._reports excludes all three shredded legacy '' DEK cards.
+        for cid in (card_empty, card_null, card_lit):
+            self.assertEqual(
+                P._reports(conn, cid),
+                [],
+                f"prompts._reports rendered words behind shredded legacy '' DEK ({cid})",
+            )
+        self.assertEqual(len(P._reports(conn, card_live)), 1)
+
+        # 3. escalation.sweep_stale excludes all three shredded legacy '' DEK cards,
+        # while escalating the control live card.
+        escalation.sweep_stale(conn, tenant_id=T1, now=FIXED_NOW)
+        escalated_cards = {
+            t["card_id"]
+            for t in conn.escalation_tasks
+            if t["kind"] == "card_waiting_received"
+        }
+        self.assertEqual(
+            escalated_cards,
+            {card_live},
+            "escalation.sweep_stale paged humans for a card with shredded legacy '' DEK",
+        )
 
 
 class EnvelopeEmptyRefLivePgWitness(unittest.TestCase):
@@ -1178,6 +1876,306 @@ class EnvelopeEmptyRefLivePgWitness(unittest.TestCase):
         )[0]
         self.assertEqual(bytes(dek_after[0]), ghost_salt)
         self.assertIsNone(dek_after[1])
+
+    def test_runs_record_step_withholds_after_legacy_empty_dek_shred(self):
+        """Finding 1 [P0] on live PG18 + spine_app: shredding a legacy
+        dek_registry.person_ref = '' row in place causes _slice_already_shredded
+        to return True and record_step to withhold instead of minting a live
+        ai_prose DEK + plaintext spine.ai_prose row."""
+        card_id = self._new_card()
+        rep_empty, _ = self._attach_report(
+            card_id=card_id,
+            reporter_ref="",
+            content_text="Legacy empty-DEK report erased before understanding.",
+            create_dek=False,
+        )
+        legacy_dek = str(
+            self._q(
+                "INSERT INTO spine.dek_registry (tenant_id, person_ref, "
+                "data_class, card_id, wrapped_dek, salt_commitment) "
+                "VALUES (%s, '', 'report_content', %s::uuid, %s, %s) "
+                "RETURNING dek_id",
+                T1,
+                card_id,
+                b"\x11" * 32,
+                b"\x22" * 32,
+            )[0][0]
+        )
+
+        # Shred the legacy person_ref='' row in place.
+        shred_envelope(self.conn, tenant_id=T1, dek_id=legacy_dek)
+
+        for ref in ("", None, "anonymous"):
+            self.assertTrue(
+                R._slice_already_shredded(self.conn, T1, ref, card_id),
+                f"live PG18 _slice_already_shredded missed shredded legacy '' DEK for {ref!r}",
+            )
+        self.assertFalse(
+            R._slice_already_shredded(self.conn, T1, PERSON_NAMED, card_id),
+        )
+
+        run_id = self._record_prose(
+            card_id=card_id,
+            report_id=rep_empty,
+            rationale="Paraphrase that must be withheld after legacy '' shred.",
+        )
+        self.assertEqual(
+            self._q(
+                "SELECT count(*) FROM spine.ai_prose "
+                "WHERE tenant_id = %s AND run_id = %s::uuid",
+                T1,
+                run_id,
+            ),
+            [(0,)],
+            "live PG18 record_step wrote spine.ai_prose after legacy '' DEK shred",
+        )
+        self.assertEqual(
+            self._q(
+                "SELECT count(*) FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND card_id = %s::uuid "
+                "AND data_class = 'ai_prose'",
+                T1,
+                card_id,
+            ),
+            [(0,)],
+            "live PG18 record_step minted a live ai_prose DEK after legacy '' DEK shred",
+        )
+        out = self._q(
+            "SELECT output FROM spine.ai_runs "
+            "WHERE tenant_id = %s AND run_id = %s::uuid",
+            T1,
+            run_id,
+        )[0][0]
+        self.assertNotIn("_prose_commitment", out)
+        self.assertIn("rationale", out.get("_prose_withheld", []))
+
+        # Control: named reporter on the same card is NOT withheld.
+        rep_named, _ = self._attach_report(
+            card_id=card_id,
+            reporter_ref=PERSON_NAMED,
+            content_text="Named report on the same card stays live.",
+        )
+        named_run = self._record_prose(
+            card_id=card_id,
+            report_id=rep_named,
+            rationale="Named reporter paraphrase stays stored.",
+        )
+        self.assertEqual(
+            self._q(
+                "SELECT count(*) FROM spine.ai_prose "
+                "WHERE tenant_id = %s AND run_id = %s::uuid",
+                T1,
+                named_run,
+            ),
+            [(1,)],
+        )
+
+    def test_ensure_envelope_refuses_legacy_shredded_resurrection_and_reuses_live_legacy_dek_pg(
+        self,
+    ):
+        """Finding 2 [P0] on live PG18 + spine_app: ensure_envelope refuses to
+        resurrect over a shredded legacy person_ref='' row and reuses an
+        existing live legacy person_ref='' row instead of minting a duplicate."""
+        # (2A) Resurrection refusal over shredded legacy '' row
+        card_shred = self._new_card()
+        self._attach_report(
+            card_id=card_shred,
+            reporter_ref="",
+            content_text="Content to be shredded under legacy '' DEK.",
+            create_dek=False,
+        )
+        shred_dek = str(
+            self._q(
+                "INSERT INTO spine.dek_registry (tenant_id, person_ref, "
+                "data_class, card_id, wrapped_dek, salt_commitment) "
+                "VALUES (%s, '', 'report_content', %s::uuid, %s, %s) "
+                "RETURNING dek_id",
+                T1,
+                card_shred,
+                b"\x12" * 32,
+                b"\x23" * 32,
+            )[0][0]
+        )
+        shred_envelope(self.conn, tenant_id=T1, dek_id=shred_dek)
+
+        for ref in ("", "anonymous"):
+            with self.subTest(resurrect_ref=ref):
+                with self.assertRaises(ValueError) as caught:
+                    ensure_envelope(
+                        self.conn,
+                        tenant_id=T1,
+                        person_ref=ref,
+                        data_class="report_content",
+                        card_id=card_shred,
+                    )
+                self.assertIn("already shredded", str(caught.exception))
+        self.assertEqual(
+            self._q(
+                "SELECT count(*) FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND card_id = %s::uuid "
+                "AND data_class = 'report_content'",
+                T1,
+                card_shred,
+            ),
+            [(1,)],
+            "live PG18 ensure_envelope resurrected a live DEK over shredded legacy '' row",
+        )
+
+        # (2B) Reuse existing live legacy '' row (D-022.3)
+        card_live = self._new_card()
+        legacy_salt = b"\x7a" * 32
+        live_legacy_dek = str(
+            self._q(
+                "INSERT INTO spine.dek_registry (tenant_id, person_ref, "
+                "data_class, card_id, wrapped_dek, salt_commitment) "
+                "VALUES (%s, '', 'report_content', %s::uuid, %s, %s) "
+                "RETURNING dek_id",
+                T1,
+                card_live,
+                legacy_salt,
+                b"\x8b" * 32,
+            )[0][0]
+        )
+        for ref in ("", "anonymous"):
+            with self.subTest(reuse_ref=ref):
+                got_dek, got_salt = ensure_envelope(
+                    self.conn,
+                    tenant_id=T1,
+                    person_ref=ref,
+                    data_class="report_content",
+                    card_id=card_live,
+                )
+                self.assertEqual(got_dek, live_legacy_dek)
+                self.assertEqual(got_salt, legacy_salt)
+        self.assertEqual(
+            self._q(
+                "SELECT count(*) FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND card_id = %s::uuid "
+                "AND data_class = 'report_content'",
+                T1,
+                card_live,
+            ),
+            [(1,)],
+            "live PG18 ensure_envelope created a duplicate live DEK alongside legacy '' row",
+        )
+
+        # (2C) Control: named ref on same card still mints its own live DEK
+        named_dek, _ = ensure_envelope(
+            self.conn,
+            tenant_id=T1,
+            person_ref=PERSON_NAMED,
+            data_class="report_content",
+            card_id=card_shred,
+        )
+        self.assertNotEqual(named_dek, shred_dek)
+
+    def test_worker_prompts_and_escalation_honor_shredded_legacy_empty_dek_pg(self):
+        """Finding 3 [P1] on live PG18 + spine_app: worker._pending_cards,
+        prompts._reports, and escalation.sweep_stale recognize shredded legacy
+        d.person_ref = '' DEKs for both blanked and non-blanked rows."""
+        # Card A: real shred_envelope on legacy '' DEK (blanked content_text)
+        card_a = self._new_card()
+        self._attach_report(
+            card_id=card_a,
+            reporter_ref="",
+            content_text="Legacy empty-ref report to shred.",
+            create_dek=False,
+        )
+        dek_a = str(
+            self._q(
+                "INSERT INTO spine.dek_registry (tenant_id, person_ref, "
+                "data_class, card_id, wrapped_dek, salt_commitment) "
+                "VALUES (%s, '', 'report_content', %s::uuid, %s, %s) "
+                "RETURNING dek_id",
+                T1,
+                card_a,
+                b"\x14" * 32,
+                b"\x24" * 32,
+            )[0][0]
+        )
+        shred_envelope(self.conn, tenant_id=T1, dek_id=dek_a)
+
+        # Card B: NULL reporter with non-blank text behind an already-shredded
+        # legacy person_ref='' DEK (proves DEK join itself filters it out).
+        card_b = self._new_card()
+        self._attach_report(
+            card_id=card_b,
+            reporter_ref=None,
+            content_text="Unblanked words behind shredded legacy '' DEK.",
+            create_dek=False,
+        )
+        self._q(
+            "INSERT INTO spine.dek_registry (tenant_id, person_ref, "
+            "data_class, card_id, wrapped_dek, salt_commitment, shredded_at) "
+            "VALUES (%s, '', 'report_content', %s::uuid, %s, %s, now())",
+            T1,
+            card_b,
+            b"",
+            b"\x34" * 32,
+        )
+
+        # Card C (control): aged unshredded card with live legacy '' DEK.
+        card_c = self._new_card()
+        rep_c, _ = self._attach_report(
+            card_id=card_c,
+            reporter_ref="",
+            content_text="Live unshredded report waiting past 240m.",
+            create_dek=False,
+        )
+        self._q(
+            "INSERT INTO spine.dek_registry (tenant_id, person_ref, "
+            "data_class, card_id, wrapped_dek, salt_commitment) "
+            "VALUES (%s, '', 'report_content', %s::uuid, %s, %s)",
+            T1,
+            card_c,
+            b"\x44" * 32,
+            b"\x54" * 32,
+        )
+
+        for cid in (card_a, card_b, card_c):
+            self._q(
+                "UPDATE spine.cards SET created_at = now() - interval '300 minutes' "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                T1,
+                cid,
+            )
+
+        # 1. worker._pending_cards excludes Card A and Card B, keeps Card C.
+        pending = dict(worker._pending_cards(self.conn, tenant_id=T1, limit=200))
+        self.assertNotIn(card_a, pending)
+        self.assertNotIn(
+            card_b,
+            pending,
+            "live PG18 worker._pending_cards selected card with shredded legacy '' DEK",
+        )
+        self.assertEqual(pending.get(card_c), [f"report:{rep_c}"])
+
+        # 2. prompts._reports returns [] for Card A and Card B, 1 block for Card C.
+        self.assertEqual(P._reports(self.conn, card_a), [])
+        self.assertEqual(
+            P._reports(self.conn, card_b),
+            [],
+            "live PG18 prompts._reports rendered report with shredded legacy '' DEK",
+        )
+        self.assertEqual(len(P._reports(self.conn, card_c)), 1)
+
+        # 3. escalation.sweep_stale skips Card A and Card B, escalates Card C.
+        escalation.sweep_stale(self.conn, tenant_id=T1, now=FIXED_NOW)
+        open_tasks = escalation.read_stale_tasks(self.conn, tenant_id=T1)
+        waiting_cards = {
+            t["card_id"] for t in open_tasks if t["kind"] == "card_waiting_received"
+        }
+        self.assertNotIn(
+            card_a,
+            waiting_cards,
+            "live PG18 sweep_stale paged humans for shredded legacy '' DEK card A",
+        )
+        self.assertNotIn(
+            card_b,
+            waiting_cards,
+            "live PG18 sweep_stale paged humans for shredded legacy '' DEK card B",
+        )
+        self.assertIn(card_c, waiting_cards)
 
 
 if __name__ == "__main__":
