@@ -4751,6 +4751,53 @@ class V2Round3FinalCureTests(unittest.TestCase):
         out_ok = sa.redact_subject_access_bundle(raw_ok, requester=requester)
         self.assertEqual(out_ok["reports"][0]["content_text"], benign)
 
+    def test_sidekick_r2_final_delta_p1_paren_digit_boundary_and_7digit_local(self):
+        requester = _alice_identity()
+        cases = (
+            (
+                "adjacent_paren_phones",
+                "Call (2)0(1)-(5)(5)(5)-0(1)" + "88 (2)0(1)-(5)(5)(5)-0(1)" + "99 now",
+                f"Call {sa.REDACTION_MARKER} now",
+            ),
+            (
+                "glued_nanp_and_paren_phone",
+                "Call 201-" + "555" + "-0100(2)0(1)-(5)(5)(5)-0(1)" + "88 now",
+                f"Call {sa.REDACTION_MARKER} now",
+            ),
+            (
+                "repeated_paren_digit_run",
+                "(1)(2)" * 15 + "!",
+                f"{sa.REDACTION_MARKER}!",
+            ),
+            (
+                "local_7digit_paren_fictional",
+                "Call (5)(5)(5)-0(1)" + "88 now",
+                f"Call {sa.REDACTION_MARKER} now",
+            ),
+        )
+        for label, content, expected in cases:
+            with self.subTest(case=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": content,
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                self.assertEqual(out["reports"][0]["content_text"], expected)
+
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = content
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
 
 if __name__ == "__main__":
     unittest.main()

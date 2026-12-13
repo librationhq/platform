@@ -884,6 +884,9 @@ _SEP_LOCAL_FICTIONAL_RE = re.compile(
 _PAREN_DIGIT_PHONE_RE = re.compile(
     r"(?<!\d)(?=(?:[0-9 ._:/()-]{0,18}\(\d\)){3})"
     r"(?:\+\s{0,2})?(?:\(\d\)|\d)(?:[ ._:/-]{0,3}(?:\(\d\)|\d)){9,14}(?!\d)"
+    r"|(?<!\d)(?=(?:[0-9 ._:/()-]{0,18}\(\d\)){3})"
+    r"(?:\(5\)|5)[ ._:/-]{0,3}(?:\(5\)|5)[ ._:/-]{0,3}(?:\(5\)|5)[ ._:/-]{0,3}"
+    r"(?:\(0\)|0)[ ._:/-]{0,3}(?:\(1\)|1)[ ._:/-]{0,3}(?:\(\d\)|\d)[ ._:/-]{0,3}(?:\(\d\)|\d)(?!\d)"
 )
 _SPACED_PHONE_RE = re.compile(
     r"(?<!\d)(?:(?:\+\s{0,2})?1[ ._:/-]{1,4})?"
@@ -1615,10 +1618,21 @@ def _whole_phone_span(
     carved out and exempted, nor trigger O(N^3) tail/prefix re-scanning."""
     s, e = start, end
     n = len(folded)
-    # First expand across contiguous non-whitespace phone-like/extension chars
+    # First expand across contiguous non-whitespace phone-like/extension chars,
+    # consuming balanced `(\d)` units atomically and never shearing an unmatched paren.
     while s > min_start and not folded[s - 1].isspace() and folded[s - 1] not in _LEFT_WRAPPERS:
+        if folded[s - 1] == ")":
+            if s - 3 >= min_start and folded[s - 3] == "(" and folded[s - 2].isdigit():
+                s -= 3
+                continue
+            break
         s -= 1
     while e < n and not folded[e].isspace() and folded[e] not in _RIGHT_WRAPPERS:
+        if folded[e] == "(":
+            if e + 2 < n and folded[e + 1].isdigit() and folded[e + 2] == ")":
+                e += 3
+                continue
+            break
         e += 1
     # Also consume trailing ";ext=..." parameters attached directly
     ext_m = _PHONE_EXT_RE.match(folded, e)
@@ -1645,8 +1659,18 @@ def _whole_phone_span(
     return s, e
 
 
+def _may_contain_obfuscated_email(text: str) -> bool:
+    """O(N) C-level substring pre-gate: every match of `_OBFUSCATED_EMAIL_RE`
+    must contain `_OBF_AT` (`@`, case-insensitive `at`, `%40`, `%2540`, or `&#`)."""
+    if "@" in text or "%40" in text or "%2540" in text or "&#" in text:
+        return True
+    return "at" in text.lower()
+
+
 def _own_obfuscated_email_spans(text: str, requester: RequesterIdentity) -> tuple[tuple[int, int], ...]:
     """Return spans in `text` that are exact obfuscated spellings of `requester`'s own email."""
+    if not _may_contain_obfuscated_email(text):
+        return ()
     out: list[tuple[int, int]] = []
     for m in _OBFUSCATED_EMAIL_RE.finditer(text):
         s, e = _whole_token_span(text, m.start(), m.end())
@@ -1689,6 +1713,9 @@ def _own_requester_spans(text: str, requester: RequesterIdentity) -> tuple[tuple
     shielded by a narrower requester handle prefix/suffix."""
     spans: list[tuple[int, int]] = []
 
+    folded_phone = _fold_unicode_digits(text)
+    phone_safe_spans = _safe_token_spans(folded_phone)
+
     def _collect(
         pattern: re.Pattern[str],
         *,
@@ -1696,11 +1723,11 @@ def _own_requester_spans(text: str, requester: RequesterIdentity) -> tuple[tuple
         canonicalizer=None,
         is_phone: bool = False,
     ) -> None:
-        scan_src = _fold_unicode_digits(text) if is_phone else text
-        safe_spans = _safe_token_spans(scan_src) if is_phone else ()
+        scan_src = folded_phone if is_phone else text
+        safe_spans = phone_safe_spans if is_phone else ()
         last_end = 0
         for m in pattern.finditer(scan_src):
-            if is_phone and m.start() < last_end:
+            if is_phone and m.end() <= last_end:
                 continue
             if is_phone and _is_inside_safe_token(safe_spans, m.start(), m.end()):
                 continue
@@ -1722,13 +1749,18 @@ def _own_requester_spans(text: str, requester: RequesterIdentity) -> tuple[tuple
             if is_own:
                 spans.append((s, e))
 
-    _collect(_DIALLING_URI_RE, match_kind=None)
-    _collect(_PCT_EMAIL_RE, match_kind="email", canonicalizer=_canonicalize_pct_email)
-    _collect(_OBFUSCATED_EMAIL_RE, match_kind="email", canonicalizer=_canonicalize_obfuscated_email)
-    _collect(_EMAIL_RE, match_kind="email")
+    if ":" in text:
+        _collect(_DIALLING_URI_RE, match_kind=None)
+    if "%40" in text or "%2540" in text or "&#" in text:
+        _collect(_PCT_EMAIL_RE, match_kind="email", canonicalizer=_canonicalize_pct_email)
+    if _may_contain_obfuscated_email(text):
+        _collect(_OBFUSCATED_EMAIL_RE, match_kind="email", canonicalizer=_canonicalize_obfuscated_email)
+    if "@" in text:
+        _collect(_EMAIL_RE, match_kind="email")
     for pat in _PHONE_PATTERNS:
         _collect(pat, match_kind="phone", is_phone=True)
-    _collect(_HANDLE_RE, match_kind="handle")
+    if "@" in text:
+        _collect(_HANDLE_RE, match_kind="handle")
 
     folded_text = _fold_unicode_dashes(text)
     bare_handles = sorted(
@@ -1864,6 +1896,8 @@ def _redact_decoded_layer(
 
         own_obf_spans = _own_obfuscated_email_spans(decoded, requester)
         own_req_spans = _own_requester_spans(decoded, requester)
+        folded_dec_phone = _fold_unicode_digits(decoded)
+        dec_safe_spans = _safe_token_spans(folded_dec_phone)
         orig_hits: list[tuple[int, int, str]] = []
 
         def _collect_decoded(
@@ -1875,11 +1909,11 @@ def _redact_decoded_layer(
             is_phone: bool = False,
             skip_own_obf: bool = False,
         ) -> None:
-            scan_src = _fold_unicode_digits(decoded) if is_phone else decoded
-            safe_spans = _safe_token_spans(scan_src) if is_phone else ()
+            scan_src = folded_dec_phone if is_phone else decoded
+            safe_spans = dec_safe_spans if is_phone else ()
             last_end = 0
             for m in pattern.finditer(scan_src):
-                if is_phone and m.start() < last_end:
+                if is_phone and m.end() <= last_end:
                     continue
                 if is_phone and _is_inside_safe_token(safe_spans, m.start(), m.end()):
                     continue
@@ -1905,17 +1939,21 @@ def _redact_decoded_layer(
                     if os_i < oe_i:
                         orig_hits.append((os_i, oe_i, count_key))
 
-        _collect_decoded(_DIALLING_URI_RE, match_kind=None, count_key="dialling_uris_redacted")
-        _collect_decoded(
-            _OBFUSCATED_EMAIL_RE,
-            match_kind="email",
-            count_key="emails_redacted",
-            canonicalizer=_canonicalize_obfuscated_email,
-        )
-        _collect_decoded(_EMAIL_RE, match_kind="email", count_key="emails_redacted")
+        if ":" in decoded:
+            _collect_decoded(_DIALLING_URI_RE, match_kind=None, count_key="dialling_uris_redacted")
+        if _may_contain_obfuscated_email(decoded):
+            _collect_decoded(
+                _OBFUSCATED_EMAIL_RE,
+                match_kind="email",
+                count_key="emails_redacted",
+                canonicalizer=_canonicalize_obfuscated_email,
+            )
+        if "@" in decoded:
+            _collect_decoded(_EMAIL_RE, match_kind="email", count_key="emails_redacted")
         for pat in _PHONE_PATTERNS:
             _collect_decoded(pat, match_kind="phone", count_key="phones_redacted", is_phone=True)
-        _collect_decoded(_HANDLE_RE, match_kind="handle", count_key="handles_redacted")
+        if "@" in decoded:
+            _collect_decoded(_HANDLE_RE, match_kind="handle", count_key="handles_redacted")
 
         folded_dec = _fold_unicode_dashes(decoded)
         iso_dec_spans = _iso_timestamp_spans(folded_dec)
@@ -1944,12 +1982,13 @@ def _redact_decoded_layer(
                 if os_i < oe_i:
                     orig_hits.append((os_i, oe_i, "known_third_party_refs_redacted"))
 
-        _collect_decoded(
-            _STRAY_AT_TOKEN_RE,
-            match_kind=None,
-            count_key="stray_at_redacted",
-            skip_own_obf=True,
-        )
+        if "@" in decoded:
+            _collect_decoded(
+                _STRAY_AT_TOKEN_RE,
+                match_kind=None,
+                count_key="stray_at_redacted",
+                skip_own_obf=True,
+            )
 
         if not orig_hits:
             new_parts.append(part)
@@ -1985,6 +2024,7 @@ def _apply_whole_token_redaction(
     canonicalizer=None,
     is_phone: bool = False,
     skip_own_obf_emails: bool = False,
+    pre_part_cache: list[tuple[str, tuple[tuple[int, int], ...]]] | None = None,
 ) -> str:
     """Apply `pattern` outside `REDACTION_MARKER` with whole-token boundary checks.
 
@@ -1993,14 +2033,17 @@ def _apply_whole_token_redaction(
     """
     parts = text.split(REDACTION_MARKER) if REDACTION_MARKER in text else [text]
     new_parts: list[str] = []
-    for part in parts:
-        scan_text = _fold_unicode_digits(part) if is_phone else part
-        safe_spans = _safe_token_spans(scan_text) if is_phone else ()
+    for idx, part in enumerate(parts):
+        if is_phone and pre_part_cache is not None and idx < len(pre_part_cache):
+            scan_text, safe_spans = pre_part_cache[idx]
+        else:
+            scan_text = _fold_unicode_digits(part) if is_phone else part
+            safe_spans = _safe_token_spans(scan_text) if is_phone else ()
         own_obf_spans = _own_obfuscated_email_spans(part, requester) if skip_own_obf_emails else ()
         spans: list[tuple[int, int]] = []
         last_end = 0
         for m in pattern.finditer(scan_text):
-            if is_phone and m.start() < last_end:
+            if is_phone and m.end() <= last_end:
                 continue
             if is_phone and _is_inside_safe_token(safe_spans, m.start(), m.end()):
                 continue
@@ -2169,6 +2212,8 @@ def _find_marker_bridged_hits_on_source(
             return
         own_obf_spans = _own_obfuscated_email_spans(view, requester)
         own_req_spans = _own_requester_spans(view, requester)
+        folded_v_phone = _fold_unicode_digits(view)
+        v_safe_spans = _safe_token_spans(folded_v_phone)
 
         def _scan_pat(
             pattern: re.Pattern[str],
@@ -2179,11 +2224,11 @@ def _find_marker_bridged_hits_on_source(
             is_phone: bool = False,
             skip_own_obf: bool = False,
         ) -> None:
-            scan_src = _fold_unicode_digits(view) if is_phone else view
-            safe_spans = _safe_token_spans(scan_src) if is_phone else ()
+            scan_src = folded_v_phone if is_phone else view
+            safe_spans = v_safe_spans if is_phone else ()
             last_end = 0
             for m in pattern.finditer(scan_src):
-                if is_phone and m.start() < last_end:
+                if is_phone and m.end() <= last_end:
                     continue
                 if is_phone and _is_inside_safe_token(safe_spans, m.start(), m.end()):
                     continue
@@ -2212,14 +2257,19 @@ def _find_marker_bridged_hits_on_source(
                     if mapped is not None:
                         hits.append((mapped[0], mapped[1], count_key))
 
-        _scan_pat(_DIALLING_URI_RE, match_kind=None, count_key="dialling_uris_redacted")
-        _scan_pat(_PCT_EMAIL_RE, match_kind="email", count_key="emails_redacted", canonicalizer=_canonicalize_pct_email)
-        _scan_pat(_OBFUSCATED_EMAIL_RE, match_kind="email", count_key="emails_redacted", canonicalizer=_canonicalize_obfuscated_email)
-        _scan_pat(_EMAIL_RE, match_kind="email", count_key="emails_redacted")
+        if ":" in view:
+            _scan_pat(_DIALLING_URI_RE, match_kind=None, count_key="dialling_uris_redacted")
+        if "%40" in view or "%2540" in view or "&#" in view:
+            _scan_pat(_PCT_EMAIL_RE, match_kind="email", count_key="emails_redacted", canonicalizer=_canonicalize_pct_email)
+        if _may_contain_obfuscated_email(view):
+            _scan_pat(_OBFUSCATED_EMAIL_RE, match_kind="email", count_key="emails_redacted", canonicalizer=_canonicalize_obfuscated_email)
+        if "@" in view:
+            _scan_pat(_EMAIL_RE, match_kind="email", count_key="emails_redacted")
         for pat in _PHONE_PATTERNS:
             _scan_pat(pat, match_kind="phone", count_key="phones_redacted", is_phone=True)
-        _scan_pat(_HANDLE_RE, match_kind="handle", count_key="handles_redacted")
-        _scan_pat(_STRAY_AT_TOKEN_RE, match_kind=None, count_key="stray_at_redacted", skip_own_obf=True)
+        if "@" in view:
+            _scan_pat(_HANDLE_RE, match_kind="handle", count_key="handles_redacted")
+            _scan_pat(_STRAY_AT_TOKEN_RE, match_kind=None, count_key="stray_at_redacted", skip_own_obf=True)
 
         folded_v = _fold_unicode_dashes(view)
         iso_v_spans = _iso_timestamp_spans(folded_v)
@@ -2344,50 +2394,64 @@ def _redact_text(
         )
 
     # 1. Dialling URIs (mailto:, tel:, sms:, callto: — including space after ':' and ';ext=')
-    out = _apply_whole_token_redaction(
-        out,
-        _DIALLING_URI_RE,
-        requester=requester,
-        match_kind=None,
-        count_key="dialling_uris_redacted",
-        counts=counts,
-    )
+    if ":" in out:
+        out = _apply_whole_token_redaction(
+            out,
+            _DIALLING_URI_RE,
+            requester=requester,
+            match_kind=None,
+            count_key="dialling_uris_redacted",
+            counts=counts,
+        )
 
     # 2a. Percent-encoded emails (`%40`, `%2E`)
-    out = _apply_whole_token_redaction(
-        out,
-        _PCT_EMAIL_RE,
-        requester=requester,
-        match_kind="email",
-        count_key="emails_redacted",
-        counts=counts,
-        canonicalizer=_canonicalize_pct_email,
-    )
+    if "%40" in out or "%2540" in out or "&#" in out:
+        out = _apply_whole_token_redaction(
+            out,
+            _PCT_EMAIL_RE,
+            requester=requester,
+            match_kind="email",
+            count_key="emails_redacted",
+            counts=counts,
+            canonicalizer=_canonicalize_pct_email,
+        )
 
     # 2b. Obfuscated emails (`[at]`, `(at)`, `{at}`, `<at>`, local-part `[dot]`, etc.)
     #     Run BEFORE `_EMAIL_RE` so `bob [dot] jones@example.edu` is redacted whole.
-    out = _apply_whole_token_redaction(
-        out,
-        _OBFUSCATED_EMAIL_RE,
-        requester=requester,
-        match_kind="email",
-        count_key="emails_redacted",
-        counts=counts,
-        canonicalizer=_canonicalize_obfuscated_email,
-    )
+    if _may_contain_obfuscated_email(out):
+        out = _apply_whole_token_redaction(
+            out,
+            _OBFUSCATED_EMAIL_RE,
+            requester=requester,
+            match_kind="email",
+            count_key="emails_redacted",
+            counts=counts,
+            canonicalizer=_canonicalize_obfuscated_email,
+        )
 
     # 3. Standard emails (with whole-token boundary expansion)
-    out = _apply_whole_token_redaction(
-        out,
-        _EMAIL_RE,
-        requester=requester,
-        match_kind="email",
-        count_key="emails_redacted",
-        counts=counts,
-    )
+    if "@" in out:
+        out = _apply_whole_token_redaction(
+            out,
+            _EMAIL_RE,
+            requester=requester,
+            match_kind="email",
+            count_key="emails_redacted",
+            counts=counts,
+        )
 
     # 4. Phone numbers (longest-first, Unicode-digit & dash-aware, UUID/token-bounded)
+    #    Hoist folded view + safe-token spans across unchanged iterations of _PHONE_PATTERNS.
+    phone_cache_for: str | None = None
+    phone_part_cache: list[tuple[str, tuple[tuple[int, int], ...]]] | None = None
     for pat in _PHONE_PATTERNS:
+        if out != phone_cache_for:
+            raw_parts = out.split(REDACTION_MARKER) if REDACTION_MARKER in out else [out]
+            phone_part_cache = []
+            for p in raw_parts:
+                fp = _fold_unicode_digits(p)
+                phone_part_cache.append((fp, _safe_token_spans(fp)))
+            phone_cache_for = out
         out = _apply_whole_token_redaction(
             out,
             pat,
@@ -2396,17 +2460,19 @@ def _redact_text(
             count_key="phones_redacted",
             counts=counts,
             is_phone=True,
+            pre_part_cache=phone_part_cache,
         )
 
     # 5. @handles (with whole-token boundary expansion)
-    out = _apply_whole_token_redaction(
-        out,
-        _HANDLE_RE,
-        requester=requester,
-        match_kind="handle",
-        count_key="handles_redacted",
-        counts=counts,
-    )
+    if "@" in out:
+        out = _apply_whole_token_redaction(
+            out,
+            _HANDLE_RE,
+            requester=requester,
+            match_kind="handle",
+            count_key="handles_redacted",
+            counts=counts,
+        )
 
     # 6a. Cross-card / unknown `reporter-of:<uuid>` handles (even when not harvested)
     out = _redact_reporter_of_refs_on_text(
@@ -2424,15 +2490,16 @@ def _redact_text(
     )
 
     # 7. Any stray '@' token that is NOT the requester's exact whole email/handle
-    out = _apply_whole_token_redaction(
-        out,
-        _STRAY_AT_TOKEN_RE,
-        requester=requester,
-        match_kind=None,
-        count_key="stray_at_redacted",
-        counts=counts,
-        skip_own_obf_emails=True,
-    )
+    if "@" in out:
+        out = _apply_whole_token_redaction(
+            out,
+            _STRAY_AT_TOKEN_RE,
+            requester=requester,
+            match_kind=None,
+            count_key="stray_at_redacted",
+            counts=counts,
+            skip_own_obf_emails=True,
+        )
 
     # 8. Span-mapped decoded layer (HTML5 named/semicolon-less entities, multi-percent
     #    encodings, NFKD combining-mark smuggling) catching any remaining obfuscated PII.
@@ -2947,13 +3014,19 @@ def _mask_requester_contact_spans(text: str, requester: RequesterIdentity) -> st
         placeholder: str,
         canonicalizer=None,
         is_phone: bool = False,
+        pre_folded: str | None = None,
+        pre_safe_spans: tuple[tuple[int, int], ...] | None = None,
     ) -> str:
-        scan_src = _fold_unicode_digits(src) if is_phone else src
-        safe_spans = _safe_token_spans(scan_src) if is_phone else ()
+        if is_phone and pre_folded is not None and pre_safe_spans is not None:
+            scan_src = pre_folded
+            safe_spans = pre_safe_spans
+        else:
+            scan_src = _fold_unicode_digits(src) if is_phone else src
+            safe_spans = _safe_token_spans(scan_src) if is_phone else ()
         spans: list[tuple[int, int]] = []
         last_end = 0
         for m in pattern.finditer(scan_src):
-            if is_phone and m.start() < last_end:
+            if is_phone and m.end() <= last_end:
                 continue
             if is_phone and _is_inside_safe_token(safe_spans, m.start(), m.end()):
                 continue
@@ -2990,26 +3063,46 @@ def _mask_requester_contact_spans(text: str, requester: RequesterIdentity) -> st
         chunks.append(src[cursor:])
         return "".join(chunks)
 
-    out = _mask_pattern(out, _DIALLING_URI_RE, match_kind=None, placeholder=" \ue001 ")
-    out = _mask_pattern(
-        out,
-        _PCT_EMAIL_RE,
-        match_kind="email",
-        placeholder=" \ue002 ",
-        canonicalizer=_canonicalize_pct_email,
-    )
-    out = _mask_pattern(
-        out,
-        _OBFUSCATED_EMAIL_RE,
-        match_kind="email",
-        placeholder=" \ue002 ",
-        canonicalizer=_canonicalize_obfuscated_email,
-    )
-    out = _mask_pattern(out, _EMAIL_RE, match_kind="email", placeholder=" \ue002 ")
+    if ":" in out:
+        out = _mask_pattern(out, _DIALLING_URI_RE, match_kind=None, placeholder=" \ue001 ")
+    if "%40" in out or "%2540" in out or "&#" in out:
+        out = _mask_pattern(
+            out,
+            _PCT_EMAIL_RE,
+            match_kind="email",
+            placeholder=" \ue002 ",
+            canonicalizer=_canonicalize_pct_email,
+        )
+    if _may_contain_obfuscated_email(out):
+        out = _mask_pattern(
+            out,
+            _OBFUSCATED_EMAIL_RE,
+            match_kind="email",
+            placeholder=" \ue002 ",
+            canonicalizer=_canonicalize_obfuscated_email,
+        )
+    if "@" in out:
+        out = _mask_pattern(out, _EMAIL_RE, match_kind="email", placeholder=" \ue002 ")
+    mask_phone_for: str | None = None
+    mask_phone_folded: str | None = None
+    mask_phone_safe: tuple[tuple[int, int], ...] | None = None
     for pat in _PHONE_PATTERNS:
-        out = _mask_pattern(out, pat, match_kind="phone", placeholder=" \ue003 ", is_phone=True)
-    out = _mask_pattern(out, _HANDLE_RE, match_kind="handle", placeholder=" \ue004 ")
-    out = _mask_pattern(out, _STRAY_AT_TOKEN_RE, match_kind="handle", placeholder=" \ue004 ")
+        if out != mask_phone_for:
+            mask_phone_folded = _fold_unicode_digits(out)
+            mask_phone_safe = _safe_token_spans(mask_phone_folded)
+            mask_phone_for = out
+        out = _mask_pattern(
+            out,
+            pat,
+            match_kind="phone",
+            placeholder=" \ue003 ",
+            is_phone=True,
+            pre_folded=mask_phone_folded,
+            pre_safe_spans=mask_phone_safe,
+        )
+    if "@" in out:
+        out = _mask_pattern(out, _HANDLE_RE, match_kind="handle", placeholder=" \ue004 ")
+        out = _mask_pattern(out, _STRAY_AT_TOKEN_RE, match_kind="handle", placeholder=" \ue004 ")
     folded_out = _fold_unicode_dashes(out)
     rep_spans = [
         (m.start(), m.end())
@@ -3057,17 +3150,19 @@ def _detect_surviving_on_single_view(
     if pii.addresses_a_person(safe_neutral_residual) or pii.addresses_a_person(safe_neutral_folded):
         kinds.add("person_addressing_pii")
 
-    for m in _DIALLING_URI_RE.finditer(residual):
-        s, e = _whole_token_span(residual, m.start(), m.end())
-        if not requester.matches(residual[s:e]):
-            kinds.add("dialling_uri")
-            break
-    for m in _PCT_EMAIL_RE.finditer(residual):
-        c = _canonicalize_pct_email(m.group(0))
-        if (c is None or c not in requester.canonical_refs) and not requester.matches(m.group(0), kind="handle"):
-            kinds.add("percent_encoded_email")
-            break
-    if _OBFUSCATED_EMAIL_RE.search(residual):
+    if ":" in residual:
+        for m in _DIALLING_URI_RE.finditer(residual):
+            s, e = _whole_token_span(residual, m.start(), m.end())
+            if not requester.matches(residual[s:e]):
+                kinds.add("dialling_uri")
+                break
+    if "%40" in residual or "%2540" in residual or "&#" in residual:
+        for m in _PCT_EMAIL_RE.finditer(residual):
+            c = _canonicalize_pct_email(m.group(0))
+            if (c is None or c not in requester.canonical_refs) and not requester.matches(m.group(0), kind="handle"):
+                kinds.add("percent_encoded_email")
+                break
+    if _may_contain_obfuscated_email(residual) and _OBFUSCATED_EMAIL_RE.search(residual):
         for m in _OBFUSCATED_EMAIL_RE.finditer(residual):
             c = _canonicalize_obfuscated_email(m.group(0))
             if (c is None or c not in requester.canonical_refs) and not requester.matches(m.group(0), kind="handle"):
@@ -3077,7 +3172,7 @@ def _detect_surviving_on_single_view(
     for pat in _PHONE_PATTERNS:
         last_end = 0
         for m in pat.finditer(folded_residual):
-            if m.start() < last_end:
+            if m.end() <= last_end:
                 continue
             if _is_inside_safe_token(safe_spans, m.start(), m.end()):
                 continue
@@ -3087,14 +3182,15 @@ def _detect_surviving_on_single_view(
             if not requester.matches(raw_span, kind="phone"):
                 kinds.add("phone")
                 break
-    if _HANDLE_RE.search(residual):
-        kinds.add("handle")
-    if _STRAY_AT_TOKEN_RE.search(residual):
-        for m in _STRAY_AT_TOKEN_RE.finditer(residual):
-            s, e = _whole_token_span(residual, m.start(), m.end())
-            if not requester.matches(residual[s:e]):
-                kinds.add("stray_at")
-                break
+    if "@" in residual:
+        if _HANDLE_RE.search(residual):
+            kinds.add("handle")
+        if _STRAY_AT_TOKEN_RE.search(residual):
+            for m in _STRAY_AT_TOKEN_RE.finditer(residual):
+                s, e = _whole_token_span(residual, m.start(), m.end())
+                if not requester.matches(residual[s:e]):
+                    kinds.add("stray_at")
+                    break
 
     residual_no_markers = _fold_unicode_dashes(residual.replace(REDACTION_MARKER, " \ue000 "))
     for m in _REPORTER_OF_UUID_RE.finditer(residual_no_markers):
