@@ -788,6 +788,21 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"draft or a re-touched pending_approval, and re-signing "
                 f"something already in flight would record a ceremony "
                 f"that did not happen")
+        if prior_approval_id is not None:
+            # Issue #2460 (D-086): a draft/pending_approval still carrying an
+            # uncleared prior approval_id reads that signed artifact on the
+            # console (`console/notice_read.py::_words`), never the mutable
+            # notice columns. Approving it here would silently seal fresh
+            # `render_body()` bytes different from what the operator saw, or
+            # deadlock against a pre-piece-2 seal lacking `rendered_body`.
+            # Lawful re-approval requires invalidation first (`approval_id`
+            # cleared to NULL, Q-19 / 0106).
+            raise ValueError(
+                f"notice {notice_id!r} still carries prior approval "
+                f"{prior_approval_id!r} while in {state!r}: §5.6 / D-086 "
+                f"requires a prior approval to be cleared before a fresh "
+                f"signature can seal new words — reject or withdraw it, or "
+                f"clear the prior approval first; no approval is recorded")
         if require_recipients and (recipient_count is None or recipient_count <= 0):
             # Issue #2369: `POST /api/console/notices/{id}/approve` binds the
             # console's §5.2 consequence-in-people ("N phones will ring") and
@@ -841,8 +856,11 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             # locked check; no approval has been inserted yet.
             raise ValueError(f"notice {notice_id!r} moved out of draft while this "
                              "approval was being recorded")
-        if locked.approval_id != prior_approval_id:
-            raise ValueError(f"notice {notice_id!r} changed approval under this ceremony")
+        if locked.approval_id is not None:
+            raise ValueError(
+                f"notice {notice_id!r} carries prior approval "
+                f"{locked.approval_id!r} under this ceremony: no approval is "
+                f"recorded")
         base, protect = locked.base, locked.protect
         if base in OFF_SPAN:
             # U11h (door 4471 O1): its own cause, so its own sentence — the
@@ -922,7 +940,8 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             # approve is the statespec's own lawful exit from
             # pending_approval, and without this the state was a tombstone.
             "WHERE tenant_id = %s AND notice_id = %s "
-            "AND state IN ('draft','pending_approval')",
+            "AND state IN ('draft','pending_approval') "
+            "AND approval_id IS NULL",
             (approval_id, tenant_id, notice_id))
         if cur.rowcount != 1:
             # **THE CAS IS DEFENSIVE AND ITS SABOTAGE SURVIVES —

@@ -411,9 +411,81 @@ class NoticeRead2369ApprovablePgTest(unittest.TestCase):
                 )
                 self.assertEqual(rej.status_code, 200, rej.text)
 
-    def test_legacy_approval_id_draft_without_rendered_body_matches_approve_parity(self):
+    def test_2460_prior_approval_draft_leg_a_stale_artifact_and_leg_b_missing_body_refuse_409(self):
+        """Issue #2460 — live PG18 (`spine_app` + FORCE RLS + HTTP wire) witness:
+        Leg (a): a draft/pending_approval carrying a prior approval_id with
+        stale artifact['rendered_body'] after instruction update keeps D-086
+        piece 3 on `words`, reports `approvable=False, unapprovable_reason='prior_approval'`,
+        is refused HTTP 409 by `POST /approve` (inserting zero approvals), and
+        still permits `POST /reject`.
+        Leg (b): a draft/pending_approval carrying a legacy pre-piece-2
+        approval_id lacking `rendered_body` preserves `NO_SIGNED_WORDS` on
+        `words` (test_console_notices.py FLOOR) AND refuses approval
+        consistently (`approvable=False, unapprovable_reason='prior_approval'`,
+        HTTP 409), eliminating the CaseRoom/API deadlock."""
         for st in ("draft", "pending_approval"):
-            with self.subTest(state=st, renderable=True):
+            with self.subTest(state=st, leg="a_stale_artifact_after_instruction"):
+                card_id, notice_id = self._draft_card(notice_state=st)
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+                    cur.execute(
+                        "INSERT INTO spine.approvals (tenant_id, card_id, "
+                        "approver_ref, reason, rendering_hash, artifact) VALUES "
+                        "(%s,%s,%s,%s,%s,%s) RETURNING approval_id",
+                        (T1, card_id, APPROVER, "prior seal with stale body",
+                         b"\x00" * 32,
+                         '{"recipient_count": 3, "rendered_body": "OLD STALE SIGNED TEXT."}'),
+                    )
+                    prior_id = cur.fetchone()[0]
+                    cur.execute(
+                        "UPDATE spine.notices SET approval_id = %s "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (prior_id, T1, notice_id),
+                    )
+                # 0106:181 allows instruction updates on draft/pending_approval:
+                new_line = "Use the Hargrove Hall entrance until cleared."
+                ins = self.client.post(
+                    f"/api/console/notices/{notice_id}/instruction",
+                    json={"line": new_line},
+                )
+                self.assertEqual(ins.status_code, 200, ins.text)
+
+                app_conn = self._app_conn(T1)
+                n = read_notices(app_conn, tenant_id=T1, card_id=card_id).notices[0]
+                self.assertEqual(n.words.source, "signed_artifact")
+                self.assertEqual(n.words.body, "OLD STALE SIGNED TEXT.")
+                self.assertEqual(n.words.instruction, new_line)
+                self.assertFalse(n.approvable)
+                self.assertEqual(n.unapprovable_reason, "prior_approval")
+
+                wire = self.client.get(f"/api/console/cards/{card_id}/notices")
+                self.assertEqual(wire.status_code, 200, wire.text)
+                wn = wire.json()["notices"][0]
+                self.assertIs(wn["approvable"], False)
+                self.assertEqual(wn["unapprovable_reason"], "prior_approval")
+
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+                    cur.execute("SELECT count(*) FROM spine.approvals WHERE tenant_id = %s AND card_id = %s", (T1, card_id))
+                    before_count = cur.fetchone()[0]
+
+                refused = self.client.post(
+                    f"/api/console/notices/{notice_id}/approve",
+                    json={"reason": "must refuse re-signing over stale prior approval"},
+                )
+                self.assertEqual(refused.status_code, 409, refused.text)
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+                    cur.execute("SELECT count(*) FROM spine.approvals WHERE tenant_id = %s AND card_id = %s", (T1, card_id))
+                    self.assertEqual(cur.fetchone()[0], before_count)
+
+                rej = self.client.post(
+                    f"/api/console/notices/{notice_id}/reject",
+                    json={"reason": "disposing draft carrying stale prior approval"},
+                )
+                self.assertEqual(rej.status_code, 200, rej.text)
+
+            with self.subTest(state=st, leg="b_legacy_missing_rendered_body"):
                 card_id, notice_id = self._draft_card(notice_state=st)
                 with self.conn.cursor() as cur:
                     cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
@@ -432,58 +504,25 @@ class NoticeRead2369ApprovablePgTest(unittest.TestCase):
                     )
                 app_conn = self._app_conn(T1)
                 n = read_notices(app_conn, tenant_id=T1, card_id=card_id).notices[0]
-                # D-086 piece 3 invariant stays intact on `words`.
+                # D-086 piece 3 / test_console_notices.py FLOOR invariant preserved:
                 self.assertEqual(n.words.source, "signed_artifact")
                 self.assertIsNone(n.words.body)
                 self.assertEqual(n.words.refusal, f"notice {notice_id!r}{NO_SIGNED_WORDS}")
-                # Parity: record_approval renders from notice_columns and succeeds 200.
-                self.assertTrue(n.approvable)
-                self.assertIsNone(n.unapprovable_reason)
+                # Parity: unapprovable + HTTP 409 (no CaseRoom/API deadlock).
+                self.assertFalse(n.approvable)
+                self.assertEqual(n.unapprovable_reason, "prior_approval")
 
                 wire = self.client.get(f"/api/console/cards/{card_id}/notices")
                 self.assertEqual(wire.status_code, 200, wire.text)
                 wn = wire.json()["notices"][0]
-                self.assertIs(wn["approvable"], True)
-                self.assertIsNone(wn["unapprovable_reason"])
+                self.assertIs(wn["approvable"], False)
+                self.assertEqual(wn["unapprovable_reason"], "prior_approval")
 
-                ok = self.client.post(
+                refused = self.client.post(
                     f"/api/console/notices/{notice_id}/approve",
-                    json={"reason": "re-signing legacy approval_id draft"},
+                    json={"reason": "must refuse legacy prior approval draft"},
                 )
-                self.assertEqual(ok.status_code, 200, ok.text)
-
-            with self.subTest(state=st, renderable=False):
-                # Converse: prior approval_id WITH rendered_body, yet notice columns unrenderable.
-                card_id, notice_id = self._draft_card(notice_state=st)
-                with self.conn.cursor() as cur:
-                    cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
-                    cur.execute(
-                        "INSERT INTO spine.approvals (tenant_id, card_id, "
-                        "approver_ref, reason, rendering_hash, artifact) VALUES "
-                        "(%s,%s,%s,%s,%s,%s) RETURNING approval_id",
-                        (T1, card_id, APPROVER, "prior seal with body",
-                         b"\x00" * 32,
-                         '{"recipient_count": 3, "rendered_body": "Prior signed body."}'),
-                    )
-                    prior_id = cur.fetchone()[0]
-                    cur.execute(
-                        "UPDATE spine.notices SET approval_id = %s, "
-                        "template_release = 'notice-templates/v0' "
-                        "WHERE tenant_id = %s AND notice_id = %s",
-                        (prior_id, T1, notice_id),
-                    )
-                app_conn = self._app_conn(T1)
-                n = read_notices(app_conn, tenant_id=T1, card_id=card_id).notices[0]
-                self.assertEqual(n.words.source, "signed_artifact")
-                self.assertEqual(n.words.body, "Prior signed body.")
-                self.assertFalse(n.approvable)
-                self.assertEqual(n.unapprovable_reason, "unwordable")
-
-                approved = self.client.post(
-                    f"/api/console/notices/{notice_id}/approve",
-                    json={"reason": "should refuse unrenderable columns despite prior artifact"},
-                )
-                self.assertEqual(approved.status_code, 409, approved.text)
+                self.assertEqual(refused.status_code, 409, refused.text)
 
     def test_rls_and_tenant_guard_under_spine_app(self):
         foreign_card, _ = self._draft_card(tenant=T2)

@@ -127,6 +127,7 @@ _APPROVABLE_STATES = frozenset({"draft", "pending_approval"})
 
 UnapprovableReason = Literal[
     "not_draft",
+    "prior_approval",
     "harm_correction",
     "card_off_span",
     "protect_complete",
@@ -147,6 +148,7 @@ def console_approvability(
     audience_status: str,
     recipient_count: int | None,
     words_body: str | None,
+    has_prior_approval: bool = False,
 ) -> tuple[bool, UnapprovableReason | None]:
     """Whether `POST /api/console/notices/{id}/approve` can lawfully approve
     this notice, mirroring `compose.record_approval(..., require_recipients=True)`'s
@@ -155,13 +157,17 @@ def console_approvability(
     Returns `(True, None)` iff the console approve route returns 200 for this
     notice's current notice/card/audience/snapshot/template state; otherwise
     `(False, reason)` with a closed reason code (matching HTTP 409). Ordering
-    follows `compose.py:830-885` so the read and the approval writer cannot
-    disagree on why a draft rests. `words_body` is the rendered body
-    `render_body()` produces for approval (never a prior `approval_id`'s
-    `signed_artifact`, which `record_approval()` does not read).
+    follows `compose.py:779-895` so the read and the approval writer cannot
+    disagree on why a draft rests. A `draft`/`pending_approval` carrying an
+    uncleared prior `approval_id` (`has_prior_approval=True`) is refused with
+    `"prior_approval"` so `_words()` keeps D-086 piece 3 (`signed_artifact` is
+    never re-rendered) while every approvable notice is guaranteed to display
+    and seal the exact `notice_columns` bytes from `render_body()` (#2460).
     """
     if state not in _APPROVABLE_STATES:
         return False, "not_draft"
+    if has_prior_approval:
+        return False, "prior_approval"
     if card_base in OFF_SPAN:
         return False, "card_off_span"
     reopened = card_base == Base.REOPENED_FOR_CORRECTION.value
@@ -480,28 +486,6 @@ def _words(conn, *, tenant_id: str, row: dict) -> NoticeWords:
                            refusal=str(e), instruction=row["instruction"])
 
 
-def _approval_words_body(
-    conn, *, tenant_id: str, notice_id: str, state: str, words: NoticeWords,
-) -> str | None:
-    """The words `compose.record_approval()` will render for this notice.
-
-    For an unsigned notice (`words.source == "notice_columns"`), `_words`
-    already ran `render_body`. When a `draft` or `pending_approval` still
-    carries a prior `approval_id` (for instance a legacy pre-piece-2 approval
-    without `rendered_body`, or a prior signed artifact whose notice columns
-    are no longer renderable), `record_approval()` ignores the prior artifact
-    and renders fresh from `spine.notices` via `render_body()`. Calling
-    `render_body` here preserves D-086 piece 3 on `CardNotice.words` while
-    keeping `approvable` in exact 200/409 parity with `POST .../approve`.
-    """
-    if words.source == "notice_columns" or state not in _APPROVABLE_STATES:
-        return words.body
-    try:
-        return render_body(conn, tenant_id=tenant_id, notice_id=notice_id)
-    except ValueError:
-        return None
-
-
 def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
     """One card's notices, each with its triad, its delivery ladder, and its
     confession linkage.
@@ -618,10 +602,8 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
             card_protect=r["card_protect"],
             audience_status=r["audience_status"],
             recipient_count=recipient_count,
-            words_body=_approval_words_body(
-                conn, tenant_id=tenant_id, notice_id=nid,
-                state=r["state"], words=words,
-            ),
+            words_body=words.body,
+            has_prior_approval=approval is not None,
         )
         notices.append(CardNotice(
             notice_id=nid, state=r["state"], owner_ref=r["owner_ref"],
