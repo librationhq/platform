@@ -4994,6 +4994,409 @@ class V2Round3FinalCureTests(unittest.TestCase):
                 with self.assertRaises(sa.RedactionVerificationError):
                     sa.verify_bundle_clean(tampered, requester=requester)
 
+    def test_sidekick_r2_final_p0_1_redos_and_quadratic_dos_linear_50kb(self):
+        requester = _alice_identity()
+
+        # 1. 50 KB adversarial ReDoS payloads (repeated '+' / '(' / digits / spaces / tel:)
+        #    MUST run strictly linear (< 50ms each, zero catastrophic backtracking).
+        redos_50kb_cases = (
+            ("paren_plus_62zeros_50kb", ("(+" + "1)" + "0" * 62 + " ") * 747),  # ~50.0 KB (exact _INTL_PAREN_CC_RE ReDoS)
+            ("paren_plus_50kb", ("(+" + "1)" + "0" * 18 + " ") * 2174),  # ~50.0 KB
+            ("paren_plus_mixed_50kb", ("(+" + "44) " + "(0) " + "12 34 56 78 90! ") * 1923),  # ~50.0 KB
+            ("plus_paren_digits_50kb", ("+" + " (1) " + "0" * 16 + " ") * 2174),  # ~50.0 KB
+            ("tel_digits_50kb", ("tel:" + "0" * 20 + " ") * 2000),  # ~50.0 KB
+            ("obf_dot_chain_50kb", ("a [dot] " * 6250) + "a!"),  # ~50.0 KB
+        )
+        for label, payload in redos_50kb_cases:
+            self.assertGreaterEqual(len(payload), 49000)
+            with self.subTest(redos_50kb=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": payload,
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                t0 = time.perf_counter()
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                self.assertLess(
+                    elapsed_ms,
+                    50.0,
+                    f"50KB ReDoS payload {label} exceeded 50ms linear budget: {elapsed_ms:.1f}ms",
+                )
+                self.assertEqual(len(out["reports"]), 1)
+
+        # 2. Non-phone _whole_token_span loops MUST be O(N), NOT O(N^2) (4x ratio on 2x input)
+        quad_cases = (
+            ("comma_emails", ("a@example.edu," * 400), ("a@example.edu," * 800)),
+            ("paren_at", ("(@)" * 800), ("(@)" * 1600)),
+            ("paren_tel", ("(tel:)" * 600), ("(tel:)" * 1200)),
+        )
+        for label, small_payload, large_payload in quad_cases:
+            with self.subTest(linear_scaling=label):
+                def _time_redact(body: str) -> float:
+                    raw = {
+                        "tenant_id": T1,
+                        "reports": [{
+                            "report_id": REP_ALICE,
+                            "card_id": CARD_1,
+                            "reporter_ref": ALICE_EMAIL,
+                            "verification_tier": "authenticated_member",
+                            "content_text": body,
+                        }],
+                        "notices": [],
+                        "appeals": [],
+                        "timeline": [],
+                    }
+                    t0 = time.perf_counter()
+                    sa.redact_subject_access_bundle(raw, requester=requester)
+                    return (time.perf_counter() - t0) * 1000.0
+
+                t_small = _time_redact(small_payload)
+                t_large = _time_redact(large_payload)
+                self.assertLess(
+                    t_large,
+                    50.0,
+                    f"Non-phone _whole_token_span payload {label} (2x) exceeded 50ms: {t_large:.1f}ms",
+                )
+                # Guard against O(N^2) blowup (4x on 2x input) when above timer noise floor
+                if t_small > 5.0:
+                    self.assertLess(
+                        t_large / t_small,
+                        2.8,
+                        f"Quadratic scaling detected on {label}: {t_small:.2f}ms -> {t_large:.2f}ms",
+                    )
+
+    def test_sidekick_r2_final_p0_2_third_party_intl_trunk_zero_and_cc_phones_sharing_own_local(self):
+        requester = sa.RequesterIdentity.from_values(
+            handles=(ALICE_HANDLE,),
+            emails=(ALICE_EMAIL,),
+            phones=("+12015550100",),
+        )
+        m = sa.REDACTION_MARKER
+        loc_own = "555" + "-0100"
+        loc_tp = "555" + "-0199"
+        third_party_cases = (
+            ("plus44_trunk0_area", "+" + "44(0)(201)" + loc_own),
+            ("0044_trunk0_area", "00" + "44(0)(201)" + loc_own),
+            ("01144_trunk0_area", "011" + "44(0)(201)" + loc_own),
+            ("trunk0_area", "0" + "(201)" + loc_own),
+            ("bare_cc44_area", "44" + "(201)" + loc_own),
+            ("paren_plus44_trunk0_area", "(+" + "44)(0)(201)" + loc_own),
+            ("spaced_plus44_trunk0_area", "+" + "44 (0) (201) " + loc_own),
+            ("spaced_0044_trunk0_area", "00 " + "44 (0) (201) " + loc_own),
+            ("spaced_01144_trunk0_area", "011 " + "44 (0) (201) " + loc_own),
+            ("spaced_trunk0_area", "0 " + "(201) " + loc_own),
+            ("spaced_cc44_area", "44 " + "(201) " + loc_own),
+            ("bare_cc44_trunk0_area", "44(0)" + "(201)" + loc_own),
+            ("plus44_trunk0_tp_no_prefix_leak", "+" + "44(0)(201)" + loc_tp),
+        )
+        for label, phone_str in third_party_cases:
+            with self.subTest(third_party=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Call {phone_str} now",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                self.assertEqual(
+                    out["reports"][0]["content_text"],
+                    f"Call {m} now",
+                    f"Leaked digits or prefix on {label}: {out['reports'][0]['content_text']!r}",
+                )
+
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = f"Call {phone_str} now"
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
+        # Requester's own NANP spellings MUST still be preserved cleanly
+        for label, own_str in (
+            ("own_plus1_area", "+" + "1(201)" + loc_own),
+            ("own_1_area", "1(201)" + loc_own),
+            ("own_area", "(201)" + loc_own),
+            ("own_paren_plus1_area", "(+" + "1)(201)" + loc_own),
+        ):
+            with self.subTest(own_preserved=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Call {own_str} now",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                self.assertEqual(out["reports"][0]["content_text"], f"Call {own_str} now")
+
+    def test_sidekick_r2_final_p1_3_obfuscated_email_leading_dots_trailing_dot_and_unbounded_labels(self):
+        requester = _alice_identity()
+        m = sa.REDACTION_MARKER
+        cases = (
+            ("ellipsis_prefix", "...bob [at] example [dot] org"),
+            ("single_dot_prefix", ".bob [at] example [dot] org"),
+            ("17_seg_local_dot", ".".join(f"s{i}" for i in range(17)) + " [at] example [dot] org"),
+            ("17_seg_local_obf", " [dot] ".join(f"s{i}" for i in range(17)) + " [at] example [dot] org"),
+            ("12_label_domain_dot", "bob [at] " + ".".join(f"d{i}" for i in range(12)) + ".org"),
+            ("12_label_domain_obf", "bob [at] " + " [dot] ".join(f"d{i}" for i in range(12)) + " [dot] org"),
+            ("trailing_spaced_dot_before_at", "bob . [at] example [dot] org"),
+            ("trailing_obf_dot_before_at", "bob [dot] [at] example [dot] org"),
+            ("trailing_double_dot_before_at", "bob.. [at] example [dot] org"),
+        )
+        for label, obf in cases:
+            with self.subTest(obf_email=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Write {obf} today.",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                txt = out["reports"][0]["content_text"]
+                self.assertIn(m, txt)
+                self.assertNotIn("bob", txt.lower())
+                self.assertNotIn("example", txt.lower())
+                self.assertNotIn("d11", txt.lower())
+                self.assertNotIn("s16", txt.lower())
+
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = f"Write {obf} today."
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
+        # Own obfuscated email & benign English prose with "at" must survive untouched
+        benign_own = "Meet at the library. Contact alice.504 [at] example [dot] edu."
+        raw_ok = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": ALICE_EMAIL,
+                "verification_tier": "authenticated_member",
+                "content_text": benign_own,
+            }],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_ok = sa.redact_subject_access_bundle(raw_ok, requester=requester)
+        self.assertEqual(out_ok["reports"][0]["content_text"], benign_own)
+
+    def test_sidekick_r2_final_p1_4_schema_valid_requester_handles_with_wrappers_or_encoded_at(self):
+        schema_valid_handles = (
+            "alice@campus!",
+            "[alice@campus]",
+            "(alice@campus)",
+            "{alice@campus}",
+            "<alice@campus>",
+            "alice@campus?",
+            "alice@campus.",
+            "alice@campus:",
+            "alice@campus,",
+            "@alice!",
+            "[@alice]",
+            "alice.504@example.edu!",
+            "alice%40campus",
+            "alice&#64;campus",
+            "alice&#x40;campus",
+            "alice&commat;campus",
+            "alice%40campus!",
+        )
+        for handle in schema_valid_handles:
+            with self.subTest(requester_handle=handle):
+                requester = sa.RequesterIdentity.from_values(
+                    handles=(handle,),
+                    emails=(ALICE_EMAIL,),
+                    phones=(ALICE_PHONE,),
+                )
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": handle,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Submitted by {handle}, noted cleanly.",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [{
+                        "seq": 1,
+                        "event_id": "00000000-0000-4000-8000-00000000e504",
+                        "card_id": CARD_1,
+                        "literal": "report.received",
+                        "actor_ref": handle,
+                        "row_hash": "a" * 64,
+                        "payload": {"tier": "authenticated_member"},
+                    }],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                self.assertEqual(out["timeline"][0]["actor_ref"], handle)
+                self.assertEqual(out["reports"][0]["reporter_ref"], handle)
+                self.assertEqual(
+                    out["reports"][0]["content_text"],
+                    f"Submitted by {handle}, noted cleanly.",
+                )
+                # Direct verify_bundle_clean must also pass cleanly
+                sa.verify_bundle_clean(out, requester=requester)
+
+        # Negative smuggling witness: third-party wrapper/encoded handles MUST still be redacted
+        req_bang = sa.RequesterIdentity.from_values(
+            handles=("alice@campus!", "alice%40campus"),
+            emails=(ALICE_EMAIL,),
+        )
+        for bad_handle in (
+            "bob@campus!",
+            "[bob@campus]",
+            "alice@campus!extra",
+            "alice%40campus.evil",
+            "bob%40campus",
+            "bob&#64;campus",
+        ):
+            with self.subTest(smuggled_third_party=bad_handle):
+                raw_bad = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Saw {bad_handle} nearby.",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out_bad = sa.redact_subject_access_bundle(raw_bad, requester=req_bang)
+                self.assertIn(sa.REDACTION_MARKER, out_bad["reports"][0]["content_text"])
+                self.assertNotIn(bad_handle, out_bad["reports"][0]["content_text"])
+                tampered = copy.deepcopy(out_bad)
+                tampered["reports"][0]["content_text"] = f"Saw {bad_handle} nearby."
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=req_bang)
+
+    def test_sidekick_r2_final_p1_5_everyday_intl_national_and_multi_paren_phone_shapes(self):
+        requester = _alice_identity()
+        m = sa.REDACTION_MARKER
+        cases = (
+            # Single-block 00<CC>-<8d>
+            ("00_cc_single_uk", "00" + "44-" + "2055" + "5019"),
+            ("00_cc_single_fr", "00" + "33-" + "6555" + "0199"),
+            ("00_cc_single_de", "00" + "49 " + "3055" + "5019"),
+            # No-sep 011<CC> grouped
+            ("011_nosep_uk_space", "011" + "44 20 " + "5550 " + "0199"),
+            ("011_nosep_uk_dash", "011" + "44-20-" + "5550-" + "0199"),
+            ("011_nosep_fr", "011" + "33 6 " + "55 50 " + "19 99"),
+            ("011_nosep_de_trunk", "011" + "49 (0) " + "30 " + "5550" + "199"),
+            # Multi-paren shapes
+            ("multi_paren_tight", "(201)" + "(555)" + "(0199)"),
+            ("multi_paren_spaced", "(201) " + "(555) " + "(0199)"),
+            ("mid_paren_dash", "201-" + "(555)-" + "0199"),
+            ("mid_paren_space", "201 " + "(555) " + "0199"),
+            ("two_paren_dash", "(201)-" + "(555)-" + "0199"),
+            # National 3+4+4
+            ("natl_3_4_4_zero_dash", "090-" + "5550-" + "0199"),
+            ("natl_3_4_4_zero_space", "090 " + "5550 " + "0199"),
+            ("natl_3_4_4_nonzero_space", "138 " + "5550 " + "0199"),
+            ("natl_3_4_4_nonzero_dash", "138-" + "5550-" + "0199"),
+            # (<2d>) <5d>-<4d> (e.g., Brazil mobile)
+            ("paren_2_5_4_dash", "(11) " + "95550-" + "0199"),
+            ("paren_2_5_4_space", "(21) " + "95550 " + "0199"),
+            # <2d> <4d> <4d>
+            ("natl_2_4_4_nonzero_space", "11 " + "5550 " + "0199"),
+            ("natl_2_4_4_nonzero_dash", "11-" + "5550-" + "0199"),
+            ("natl_2_4_4_zero_space", "02 " + "5550 " + "0199"),
+            ("natl_2_4_4_au_space", "61 " + "5550 " + "0199"),
+        )
+        for label, phone_str in cases:
+            with self.subTest(phone_shape=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Call {phone_str} now",
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(raw, requester=requester)
+                self.assertEqual(
+                    out["reports"][0]["content_text"],
+                    f"Call {m} now",
+                    f"Failed to redact whole phone {label}: {out['reports'][0]['content_text']!r}",
+                )
+
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = f"Call {phone_str} now"
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(tampered, requester=requester)
+
+        # Benign numbers MUST remain untouched
+        benign = (
+            "Date 01-02-2026 and (1) 2026-10-16 (2) 12:34 "
+            "order 12345678 ip 192.168.10.20 / 192.168.100.200 hotel: lobby"
+        )
+        raw_ok = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": ALICE_EMAIL,
+                "verification_tier": "authenticated_member",
+                "content_text": benign,
+            }],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_ok = sa.redact_subject_access_bundle(raw_ok, requester=requester)
+        self.assertEqual(out_ok["reports"][0]["content_text"], benign)
+
+    def test_sidekick_r2_final_p2_backtracking_phone_regex_pile_removed(self):
+        # Verify the overlapping backtracking regex pile & dead helpers are gone.
+        for removed_name in (
+            "_INTL_PAREN_CC_RE",
+            "_PHONE_PATTERNS",
+            "_OBF_AT_EXPLICIT",
+            "_OBF_AT_WORD",
+            "_sub_preserving_marker",
+        ):
+            self.assertFalse(
+                hasattr(sa, removed_name),
+                f"Legacy backtracking/dead symbol {removed_name!r} should be removed",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
