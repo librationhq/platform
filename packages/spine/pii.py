@@ -48,6 +48,7 @@ them would be the guard-that-guards-nothing this covenant keeps refusing.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 #: `@example.{edu,com,org,net}` for people — reserved by standard for
 #: fiction. A domain must BE one of these or a subdomain of it; a bare
@@ -134,6 +135,76 @@ DIALLING_URI = re.compile(rb"\b(?:tel|sms|mailto|callto):", re.I)
 #: this machine may hold is a shape check that can never fire.
 FICTIONAL_LOCAL_PHONE = re.compile(
     rb"(?<![0-9A-Fa-f])555[ .-]?01\d\d(?![0-9A-Fa-f])")
+
+
+#: **HARDENED PUBLIC-LABEL DIALLING-URI GUARD (#2472).** Widens `DIALLING_URI`
+#: for public HTML / member-facing labels: adds `facetime:`/`facetime-audio:`,
+#: allows whitespace before `:`, and uses `(?:^|[^A-Za-z])` instead of `\b` so
+#: underscore/digit prefixes (`desk_tel:0101`, `1tel:0101`) are caught while
+#: ordinary words (`Hotel: North Wing`) remain clean.
+_PUBLIC_CONTACT_URI = re.compile(
+    r"(?:^|[^A-Za-z])(?:tel|sms|mailto|callto|facetime(?:-audio)?)\s*:",
+    re.I,
+)
+
+
+def _is_default_ignorable(ch: str, cat: str) -> bool:
+    """True for every Unicode `Default_Ignorable_Code_Point` (UAX #44): all
+    `Cf` format characters plus non-`Cf` invisibles (CGJ, Hangul/Khmer fillers,
+    Mongolian/BMP/supplementary Variation Selectors, and reserved ignorable
+    ranges). Preserves legitimate visible combining accents (e.g. `José`)."""
+    if cat == "Cf":
+        return True
+    cp = ord(ch)
+    return (
+        cp in (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D,
+               0x180F, 0x2065, 0x3164, 0xFFA0)
+        or 0xFE00 <= cp <= 0xFE0F
+        or 0xFFF0 <= cp <= 0xFFF8
+        or 0xE0000 <= cp <= 0xE0FFF
+    )
+
+
+def _normalize_contact_text(text: str) -> str:
+    """Fold Unicode NFKC glyphs, typographic dashes/spaces (`Zs`/`Zl`/`Zp`),
+    and non-ASCII decimal digits while stripping all Unicode
+    `Default_Ignorable_Code_Point` and non-whitespace `Cc` characters so
+    obfuscated contact shapes cannot bypass the public-label person-data
+    guard."""
+    out: list[str] = []
+    for ch in unicodedata.normalize("NFKC", text):
+        cat = unicodedata.category(ch)
+        if _is_default_ignorable(ch, cat):
+            continue
+        if cat == "Cc":
+            if ch.isspace():
+                out.append(" ")
+            continue
+        if cat == "Pd" or ch == "\u2212":
+            out.append("-")
+        elif cat in ("Zs", "Zl", "Zp"):
+            out.append(" ")
+        elif cat == "Nd" and not ch.isascii():
+            out.append(str(unicodedata.digit(ch)))
+        else:
+            out.append(ch)
+    return re.sub(r" +", " ", "".join(out))
+
+
+def public_label_contact_kinds(text: str) -> list[str]:
+    """Distinct, sorted, value-free kinds if `text` carries real PII, a
+    contact shape, or a dialling URI — raw or after Unicode normalization —
+    else `[]`. Used by public `/r/{receipt}` and ride-back label gates."""
+    normalized = _normalize_contact_text(text)
+    kinds: set[str] = set(non_fictional_pii(text))
+    kinds.update(non_fictional_pii(normalized))
+    if (addresses_a_person(text)
+            or addresses_a_person(normalized)
+            or _PUBLIC_CONTACT_URI.search(text)
+            or _PUBLIC_CONTACT_URI.search(normalized)):
+        if not kinds:
+            kinds.add("contact")
+    return sorted(kinds)
 
 
 def addresses_a_person(text: str) -> bool:
