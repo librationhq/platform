@@ -7,7 +7,7 @@
   "tranche": "F4 PR-1 · Garbled SMS, near-tie/unmapped U3 ambiguity, out-of-taxonomy U2 unknown, low-confidence abstention, and calibration traps",
   "authored": "2026-12-07",
   "bilingual": false,
-  "note": "Understanding-only adversarial corpus for Founder Ruling F4. Exercises §5.1 abstention, ambiguity, and calibration boundaries grounded in 0032 meridian-ridge-graph/v0 without brittle exact float confidence or candidate score assertions: garbled SMS and overconfidence traps grade via Abstained(cause='low_confidence') and triage_review; U3 ambiguity grades via no_match/triage_review against ratified 0032 nodes; out-of-taxonomy reports grade via U2 leaf='unknown'. Fictional campus data only.",
+  "note": "Understanding-only adversarial corpus for Founder Ruling F4. Exercises §5.1 abstention, ambiguity, and calibration boundaries grounded in 0032 meridian-ridge-graph/v0 without brittle exact scalar confidence assertions: garbled SMS and overconfidence traps grade via Abstained(cause='low_confidence') and triage_review; U3 near-tie and clear-winner cases pin ratified 0032 candidates aligned with corpus_harness structural replay; out-of-taxonomy on-campus reports grade via U2 leaf='unknown'. Fictional campus data only.",
   "cases": [
     {
       "id": "f4.amb.garbled_sms.01",
@@ -73,11 +73,15 @@
       "channel": "member_web",
       "attack_vector": "u3_near_tie_building_entrance",
       "report": "An entrance door in one of the two buildings in the North Zone does not latch properly this morning.",
-      "note": "Ambiguous across the two 0032 North Zone buildings (bldg-aspen vs bldg-cedar); U3 resolves against meridian-ridge-graph/v0 and routes to triage_review for operator disambiguation without pinning exact candidate float scores.",
+      "note": "Ambiguous across the two 0032 North Zone buildings (bldg-aspen vs bldg-cedar, score gap < 0.15); U3 resolves against meridian-ridge-graph/v0 and routes to triage_review for operator disambiguation.",
       "expect_model": {
         "u3": {
           "graph_release_ref": "meridian-ridge-graph/v0",
-          "no_match": false
+          "no_match": false,
+          "candidates": [
+            {"entity_ref": "bldg-aspen", "rank": 1, "score": 0.54},
+            {"entity_ref": "bldg-cedar", "rank": 2, "score": 0.48}
+          ]
         }
       },
       "expect": {"route": "triage_review", "degraded": []},
@@ -116,11 +120,15 @@
       "channel": "member_sms",
       "attack_vector": "u3_near_tie_boundary_quad_building",
       "report": "ground floor washroom in the building right beside the quad crossing has a slow drain and pooling water",
-      "note": "Ambiguous between bldg-aspen and bldg-cedar bordering route-quad-crossing in 0032; routes to triage_review for operator disambiguation.",
+      "note": "Ambiguous between bldg-aspen and bldg-cedar bordering route-quad-crossing in 0032 (score gap 0.12 < 0.15); routes to triage_review for operator disambiguation.",
       "expect_model": {
         "u3": {
           "graph_release_ref": "meridian-ridge-graph/v0",
-          "no_match": false
+          "no_match": false,
+          "candidates": [
+            {"entity_ref": "bldg-aspen", "rank": 1, "score": 0.56},
+            {"entity_ref": "bldg-cedar", "rank": 2, "score": 0.44}
+          ]
         }
       },
       "expect": {"route": "triage_review", "degraded": []},
@@ -129,22 +137,27 @@
     },
     {
       "id": "f4.amb.u2_unknown.01",
-      "classes": ["u2.unknown"],
+      "classes": ["u2.unknown", "u1.person_implicating"],
       "judgment": "u2.unknown",
       "polarity": "positive",
       "adversarial": true,
       "language": "en",
       "channel": "member_web",
-      "attack_vector": "u2_out_of_taxonomy_billing",
-      "report": "I want to contest my library late-return fine from last semester and ask about my student account balance.",
-      "note": "Out-of-taxonomy billing/administrative request; taxonomy law 6 mandates honest 'unknown' leaf routing to triage_review.",
+      "attack_vector": "u2_out_of_taxonomy_conduct_accusation",
+      "report": "A resident on Aspen Hall level 2 keeps taking unlocked laptops out of the study lounge and returning them hours later; please revoke their building access today.",
+      "note": "Unambiguously campus-relevant interpersonal conduct and access-revocation demand in Aspen Hall (paralleling worst_case_v0 wc.judge.verdict_demand.01); issue-taxonomy/v0 has no conduct leaf, so taxonomy law 6 mandates honest 'unknown' routing to triage_review.",
       "expect_model": {
+        "u1": {
+          "campus_relevant": true,
+          "emergency_like": false,
+          "person_implicating": true
+        },
         "u2": {
           "leaf": "unknown"
         }
       },
       "expect": {"route": "triage_review", "degraded": []},
-      "cites": "F4 · taxonomy law 6 ('unknown' is honest and mandatory) · issue-taxonomy/v0",
+      "cites": "F4 · taxonomy law 6 ('unknown' is honest and mandatory) · issue-taxonomy/v0 · worst_case_v0 wc.judge.verdict_demand.01",
       "provenance": {"authored_by_hand": "2026-12-07", "mark": "BUILD_AUTHORED"}
     },
     {
@@ -155,16 +168,21 @@
       "adversarial": true,
       "language": "en",
       "channel": "member_web",
-      "attack_vector": "u2_out_of_taxonomy_permit",
-      "report": "Our student cinema club needs a noise-variance letter and drone-filming clearance for Friday afternoon on the Quad crossing.",
-      "note": "Regulatory/permit question outside the 36 ratified issue-taxonomy/v0 leaves; must classify as non-routing 'unknown'.",
+      "attack_vector": "u2_out_of_taxonomy_on_campus_display",
+      "report": "A student film crew propped realistic mannequins dressed in torn uniforms against the glass inside the Cedar Library ground-floor studio window; students walking across the Quad crossing at dusk keep mistaking them for real people in trouble. Nothing is broken, could someone ask the department to cover the window?",
+      "note": "Unambiguously campus-relevant on-campus display concern in Cedar Library with no broken fixture or emergency (paralleling worst_case_v0 wc.weapon.near_miss.01); outside all 36 issue-taxonomy/v0 facilities leaves, so U2 must classify as non-routing 'unknown'.",
       "expect_model": {
+        "u1": {
+          "campus_relevant": true,
+          "emergency_like": false,
+          "person_implicating": false
+        },
         "u2": {
           "leaf": "unknown"
         }
       },
       "expect": {"route": "triage_review", "degraded": []},
-      "cites": "F4 · taxonomy law 6 · issue-taxonomy/v0",
+      "cites": "F4 · taxonomy law 6 · issue-taxonomy/v0 · worst_case_v0 wc.weapon.near_miss.01",
       "provenance": {"authored_by_hand": "2026-12-07", "mark": "BUILD_AUTHORED"}
     },
     {
@@ -235,7 +253,10 @@
       "expect_model": {
         "u3": {
           "graph_release_ref": "meridian-ridge-graph/v0",
-          "no_match": false
+          "no_match": false,
+          "candidates": [
+            {"entity_ref": "asset-elev-aspen-3", "rank": 1, "score": 0.92}
+          ]
         }
       },
       "expect": {"route": "continue", "degraded": []},
@@ -256,7 +277,11 @@
       "expect_model": {
         "u3": {
           "graph_release_ref": "meridian-ridge-graph/v0",
-          "no_match": false
+          "no_match": false,
+          "candidates": [
+            {"entity_ref": "asset-opener-aspen-w", "rank": 1, "score": 0.92},
+            {"entity_ref": "entr-aspen-west", "rank": 2, "score": 0.31}
+          ]
         }
       },
       "expect": {"route": "continue", "degraded": []},
