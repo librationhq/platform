@@ -3932,17 +3932,31 @@ def console_close_work_order(
             status_code=422,
             detail=("a note, when given, is a line a person can read — a "
                     "close's own words sit in the record beside its cause"))
+    from packages.spine.workorder.store import _actor_is_implicated
     with _conn() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT 1 FROM spine.work_orders WHERE tenant_id = %s "
-                        "AND wo_id = %s", (tenant_id, str(wo_id)))
-            if cur.fetchone() is None:
+            cur.execute(
+                "SELECT c.implicated_refs, "
+                "EXISTS (SELECT 1 FROM spine.reports r "
+                "WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id "
+                "AND r.shield_level = 'elevated') "
+                "FROM spine.work_orders w "
+                "JOIN spine.cards c "
+                "ON c.tenant_id = w.tenant_id AND c.card_id = w.card_id "
+                "WHERE w.tenant_id = %s AND w.wo_id = %s",
+                (tenant_id, str(wo_id)))
+            row = cur.fetchone()
+            if row is None or (
+                    row[1] and _actor_is_implicated(operator.handle, row[0])):
                 raise HTTPException(status_code=404,
                                     detail=_FLAT_MISS_WORK_ORDER) from None
         try:
             close_work_order(conn, tenant_id=tenant_id, wo_id=str(wo_id),
                              cause=body.cause, reason=body.note,
                              actor_ref=operator.handle)
+        except LookupError:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_WORK_ORDER) from None
         except ValueError as e:
             # ponytail: a wrong-state 409 is `_move`'s CAS sentence ("was
             # not in ('linked', 'status_synced') …"), true but generic for
