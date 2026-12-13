@@ -760,7 +760,7 @@ _INTL_PAREN_CC_RE = re.compile(
     r"(?:[ ._:/-]*(?:\(\s*\d{1,5}\s*\)[ ._:/-]*|\d{1,10})){1,6}(?!\d)"
 )
 _INTL_TRUNK_OR_GROUPED_RE = re.compile(
-    r"\+(?=(?:[ ._:/()-]*\d){8})\s*[1-9]\d{0,2}"
+    r"\+(?=(?:[ ._:/()-]*\d){8})\s*[1-9]\d{0,4}"
     r"(?:[ ._:/-]*\(\s*\d{1,5}\s*\)[ ._:/-]*|[ ._:/-]+)"
     r"\d{1,10}(?:[ ._:/-]+\d{1,10}){0,5}(?!\d)"
 )
@@ -1939,21 +1939,32 @@ def _straddles_marker(
     return any(orig_start < ms and me < orig_end for ms, me in marker_spans)
 
 
-def _find_marker_bridged_hits(
-    text: str,
+def _find_marker_bridged_hits_on_source(
+    src_text: str,
+    orig_spans: list[tuple[int, int]] | None,
     *,
     requester: RequesterIdentity,
     known_refs: tuple[str, ...],
 ) -> list[tuple[int, int, str]]:
-    """Find any non-own PII / `reporter-of:<uuid>` / known-ref match in `text`
-    that straddles a bridge-attached `REDACTION_MARKER` run, across BOTH the plain
-    collapsed view AND the iteratively decoded (percent / HTML5 / NFKD) collapsed view."""
-    if REDACTION_MARKER not in text:
+    """Scan `src_text` (optionally mapped back to an outer string via `orig_spans`)
+    for any non-own PII / `reporter-of:<uuid>` / known-ref straddling a
+    bridge-attached `REDACTION_MARKER` run across both plain and decoded views."""
+    if REDACTION_MARKER not in src_text:
         return []
-    collapsed, span_map, marker_spans = _collapse_redaction_markers(text)
+    collapsed, span_map, marker_spans = _collapse_redaction_markers(src_text)
     if not collapsed or not marker_spans:
         return []
     hits: list[tuple[int, int, str]] = []
+
+    def _to_orig(src_s: int, src_e: int) -> tuple[int, int] | None:
+        if src_s >= src_e:
+            return None
+        if orig_spans is None:
+            return src_s, src_e
+        if src_e > len(orig_spans):
+            return None
+        os_i, oe_i = orig_spans[src_s][0], orig_spans[src_e - 1][1]
+        return (os_i, oe_i) if os_i < oe_i else None
 
     def _scan_view(view: str, v_spans: list[tuple[int, int]]) -> None:
         if not view:
@@ -1980,8 +1991,8 @@ def _find_marker_bridged_hits(
                 )
                 if ds >= de or de > len(v_spans):
                     continue
-                os_i, oe_i = v_spans[ds][0], v_spans[de - 1][1]
-                if not _straddles_marker(os_i, oe_i, marker_spans):
+                src_s, src_e = v_spans[ds][0], v_spans[de - 1][1]
+                if not _straddles_marker(src_s, src_e, marker_spans):
                     continue
                 tok = view[ds:de]
                 if canonicalizer is not None:
@@ -1992,7 +2003,9 @@ def _find_marker_bridged_hits(
                 else:
                     is_own = requester.matches(tok, kind=match_kind)
                 if not is_own:
-                    hits.append((os_i, oe_i, count_key))
+                    mapped = _to_orig(src_s, src_e)
+                    if mapped is not None:
+                        hits.append((mapped[0], mapped[1], count_key))
 
         _scan_pat(_DIALLING_URI_RE, match_kind=None, count_key="dialling_uris_redacted")
         _scan_pat(_PCT_EMAIL_RE, match_kind="email", count_key="emails_redacted", canonicalizer=_canonicalize_pct_email)
@@ -2007,18 +2020,22 @@ def _find_marker_bridged_hits(
             ds, de = m.start(), m.end()
             if de > len(v_spans):
                 continue
-            os_i, oe_i = v_spans[ds][0], v_spans[de - 1][1]
-            if _straddles_marker(os_i, oe_i, marker_spans) and not requester.matches(f"reporter-of:{m.group(1).lower()}"):
-                hits.append((os_i, oe_i, "known_third_party_refs_redacted"))
+            src_s, src_e = v_spans[ds][0], v_spans[de - 1][1]
+            if _straddles_marker(src_s, src_e, marker_spans) and not requester.matches(f"reporter-of:{m.group(1).lower()}"):
+                mapped = _to_orig(src_s, src_e)
+                if mapped is not None:
+                    hits.append((mapped[0], mapped[1], "known_third_party_refs_redacted"))
         for ref in known_refs:
             pat = _known_ref_regex(ref)
             for m in pat.finditer(folded_v):
                 ds, de = m.start(), m.end()
                 if de > len(v_spans) or _is_contained_in_spans(own_req_spans, ds, de):
                     continue
-                os_i, oe_i = v_spans[ds][0], v_spans[de - 1][1]
-                if _straddles_marker(os_i, oe_i, marker_spans) and not requester.matches(view[ds:de]):
-                    hits.append((os_i, oe_i, "known_third_party_refs_redacted"))
+                src_s, src_e = v_spans[ds][0], v_spans[de - 1][1]
+                if _straddles_marker(src_s, src_e, marker_spans) and not requester.matches(view[ds:de]):
+                    mapped = _to_orig(src_s, src_e)
+                    if mapped is not None:
+                        hits.append((mapped[0], mapped[1], "known_third_party_refs_redacted"))
 
     _scan_view(collapsed, span_map)
     dec_collapsed, dec_spans = _decode_with_span_map(collapsed)
@@ -2030,6 +2047,33 @@ def _find_marker_bridged_hits(
         ]
         if len(composed_spans) == len(dec_collapsed):
             _scan_view(dec_collapsed, composed_spans)
+    return hits
+
+
+def _find_marker_bridged_hits(
+    text: str,
+    *,
+    requester: RequesterIdentity,
+    known_refs: tuple[str, ...],
+) -> list[tuple[int, int, str]]:
+    """Find any non-own PII / `reporter-of:<uuid>` / known-ref match in `text`
+    that straddles a bridge-attached `REDACTION_MARKER` run — including markers
+    introduced by HTML/percent/double-encoded/fullwidth bracket decoding."""
+    hits: list[tuple[int, int, str]] = []
+    if REDACTION_MARKER in text:
+        hits.extend(
+            _find_marker_bridged_hits_on_source(
+                text, None, requester=requester, known_refs=known_refs
+            )
+        )
+    if "&" in text or "%" in text or not text.isascii():
+        dec_text, dec_spans = _decode_with_span_map(text)
+        if dec_text != text and REDACTION_MARKER in dec_text:
+            hits.extend(
+                _find_marker_bridged_hits_on_source(
+                    dec_text, dec_spans, requester=requester, known_refs=known_refs
+                )
+            )
     return hits
 
 
@@ -2081,9 +2125,8 @@ def _redact_text(
                     return REDACTION_MARKER
         return out
 
-    # 0. Marker-bridged PII (e.g. `bob[REDACTED_THIRD_PARTY]@example.edu` or
-    #    `+1-201-[REDACTED_THIRD_PARTY]555-0188`) redacted whole before segment splits.
-    if REDACTION_MARKER in out:
+    # 0. Marker-bridged PII (including HTML/percent/double-encoded markers) redacted whole before segment splits.
+    if REDACTION_MARKER in out or "&" in out or "%" in out or not out.isascii():
         out = _redact_marker_bridged_layer(
             out, requester=requester, known_refs=known_refs, counts=counts
         )
@@ -2189,7 +2232,7 @@ def _redact_text(
     )
 
     # 9. Re-run marker-bridged layer after steps 1-8 so redactor & verifier always agree.
-    if REDACTION_MARKER in out:
+    if REDACTION_MARKER in out or "&" in out or "%" in out or not out.isascii():
         out = _redact_marker_bridged_layer(
             out, requester=requester, known_refs=known_refs, counts=counts
         )
@@ -2731,25 +2774,25 @@ def _mask_requester_contact_spans(text: str, requester: RequesterIdentity) -> st
         chunks.append(src[cursor:])
         return "".join(chunks)
 
-    out = _mask_pattern(out, _DIALLING_URI_RE, match_kind=None, placeholder=" OWN_URI ")
+    out = _mask_pattern(out, _DIALLING_URI_RE, match_kind=None, placeholder=" \ue001 ")
     out = _mask_pattern(
         out,
         _PCT_EMAIL_RE,
         match_kind="email",
-        placeholder=" OWN_EMAIL ",
+        placeholder=" \ue002 ",
         canonicalizer=_canonicalize_pct_email,
     )
     out = _mask_pattern(
         out,
         _OBFUSCATED_EMAIL_RE,
         match_kind="email",
-        placeholder=" OWN_EMAIL ",
+        placeholder=" \ue002 ",
         canonicalizer=_canonicalize_obfuscated_email,
     )
-    out = _mask_pattern(out, _EMAIL_RE, match_kind="email", placeholder=" OWN_EMAIL ")
+    out = _mask_pattern(out, _EMAIL_RE, match_kind="email", placeholder=" \ue002 ")
     for pat in _PHONE_PATTERNS:
-        out = _mask_pattern(out, pat, match_kind="phone", placeholder=" OWN_PHONE ", is_phone=True)
-    out = _mask_pattern(out, _HANDLE_RE, match_kind="handle", placeholder=" OWN_HANDLE ")
+        out = _mask_pattern(out, pat, match_kind="phone", placeholder=" \ue003 ", is_phone=True)
+    out = _mask_pattern(out, _HANDLE_RE, match_kind="handle", placeholder=" \ue004 ")
     folded_out = _fold_unicode_dashes(out)
     rep_spans = [
         (m.start(), m.end())
@@ -2761,7 +2804,7 @@ def _mask_requester_contact_spans(text: str, requester: RequesterIdentity) -> st
         cursor = 0
         for s, e in rep_spans:
             chunks.append(out[cursor:s])
-            chunks.append(" OWN_REPORTER_REF ")
+            chunks.append(" \ue005 ")
             cursor = e
         chunks.append(out[cursor:])
         out = "".join(chunks)
@@ -2832,7 +2875,7 @@ def _detect_surviving_on_single_view(
                 kinds.add("stray_at")
                 break
 
-    residual_no_markers = _fold_unicode_dashes(residual.replace(REDACTION_MARKER, " SAFE_MARKER "))
+    residual_no_markers = _fold_unicode_dashes(residual.replace(REDACTION_MARKER, " \ue000 "))
     for m in _REPORTER_OF_UUID_RE.finditer(residual_no_markers):
         if not requester.matches(f"reporter-of:{m.group(1).lower()}"):
             kinds.add("third_party_reporter_ref")
@@ -2874,8 +2917,15 @@ def _detect_surviving_third_party_kinds(
         kinds |= _detect_surviving_on_single_view(
             decoded_view, requester=requester, known_refs=known_refs
         )
-    if REDACTION_MARKER in cleaned:
-        if _find_marker_bridged_hits(cleaned, requester=requester, known_refs=known_refs):
+    if REDACTION_MARKER in cleaned or REDACTION_MARKER in decoded_view:
+        if (
+            _find_marker_bridged_hits(cleaned, requester=requester, known_refs=known_refs)
+            or (
+                decoded_view != cleaned
+                and REDACTION_MARKER in decoded_view
+                and _find_marker_bridged_hits(decoded_view, requester=requester, known_refs=known_refs)
+            )
+        ):
             kinds.add("marker_bridged_pii")
     return sorted(kinds)
 

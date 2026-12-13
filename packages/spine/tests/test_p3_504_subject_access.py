@@ -3930,6 +3930,83 @@ class V2Round3FinalCureTests(unittest.TestCase):
             f"The reporter - {m} of:{other_rid}",
         )
 
+    def test_preopen_r3_encoded_marker_smuggling_and_safe_marker_sentinel_collision_no_dos(self):
+        requester = _alice_identity()
+        other_rid = "22222222-2222-2222-2222-222222222222"
+        html_m = "&#91;REDACTED_THIRD_PARTY&#93;"
+        named_m = "&lsqb;REDACTED_THIRD_PARTY&rsqb;"
+        pct_m = "%5BREDACTED_THIRD_PARTY%5D"
+        dbl_html_m = "&amp;#91;REDACTED_THIRD_PARTY&amp;#93;"
+        dbl_pct_m = "%255BREDACTED_THIRD_PARTY%255D"
+        fw_m = "\uff3bREDACTED_THIRD_PARTY\uff3d"
+
+        encoded_marker_probes = [
+            ("html_obf_email", f"Email charlie{html_m}[at]example.edu"),
+            ("named_obf_email", f"Email charlie{named_m}[at]example.edu"),
+            ("dbl_html_obf_email", f"Email charlie{dbl_html_m}[at]example.edu"),
+            ("fw_obf_email", f"Email charlie{fw_m}[at]example.edu"),
+            ("html_uk_phone", "Call +" + "44" + html_m + "20 " + "7946 " + "0188"),
+            ("pct_uk_phone", "Call +" + "44" + pct_m + "20 " + "7946 " + "0188"),
+            ("dbl_pct_uk_phone", "Call +" + "44" + dbl_pct_m + "20 " + "7946 " + "0188"),
+            ("html_known_ref", f"See bob{html_m}.smith"),
+            ("pct_known_ref", f"See bob{pct_m}.smith"),
+            ("html_reporter_of", f"Ref reporter-{html_m}of:{other_rid}"),
+            ("pct_reporter_of", f"Ref reporter-{pct_m}of:{other_rid}"),
+        ]
+        for label, probe in encoded_marker_probes:
+            with self.subTest(enc_marker=label):
+                raw = {
+                    "tenant_id": T1,
+                    "reports": [{
+                        "report_id": REP_ALICE,
+                        "card_id": CARD_1,
+                        "reporter_ref": ALICE_EMAIL,
+                        "verification_tier": "authenticated_member",
+                        "content_text": probe,
+                    }],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = sa.redact_subject_access_bundle(
+                    raw, requester=requester, known_third_party_refs=("bob.smith",)
+                )
+                txt = out["reports"][0]["content_text"]
+                self.assertIn(sa.REDACTION_MARKER, txt)
+                for secret in ("charlie", "bob", "7946", "0188", other_rid):
+                    self.assertNotIn(secret, txt.lower())
+
+                tampered = copy.deepcopy(out)
+                tampered["reports"][0]["content_text"] = probe
+                with self.assertRaises(sa.RedactionVerificationError):
+                    sa.verify_bundle_clean(
+                        tampered, requester=requester, known_third_party_refs=("bob.smith",)
+                    )
+
+        # P1: Third-party member_refs colliding with internal sentinel words ('safe_marker', 'own_email', etc.)
+        # MUST NOT DoS-crash clean handovers!
+        raw_sentinel = {
+            "tenant_id": T1,
+            "reports": [{
+                "report_id": REP_ALICE,
+                "card_id": CARD_1,
+                "reporter_ref": ALICE_EMAIL,
+                "verification_tier": "authenticated_member",
+                "content_text": f"Own {ALICE_EMAIL}, saw bob@example.edu near door.",
+            }],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_s = sa.redact_subject_access_bundle(
+            raw_sentinel,
+            requester=requester,
+            known_third_party_refs=("safe_marker", "own_email", "own_phone", "own_handle"),
+        )
+        self.assertIn(ALICE_EMAIL, out_s["reports"][0]["content_text"])
+        self.assertIn(sa.REDACTION_MARKER, out_s["reports"][0]["content_text"])
+        self.assertNotIn("bob@example.edu", out_s["reports"][0]["content_text"])
+
 
 if __name__ == "__main__":
     unittest.main()
