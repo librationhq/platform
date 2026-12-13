@@ -852,5 +852,176 @@ class TwilioFormVerifierUnitTests(unittest.TestCase):
         )
 
 
+class SideKickR1FindingsRegressionTests(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(api.app, raise_server_exceptions=False)
+
+    def test_r1_p1_1_no_module_singleton_http_exception_retains_traceback_or_secret(self):
+        from packages.spine.api import webhook_auth
+
+        bad_json = b'{"from_number":"+12015550140","body":"BROKEN-PII-PAYLOAD'
+        with _clean_webhook_env(SPINE_SMS_WEBHOOK_SECRET=SMS_SECRET):
+            r403 = self.client.post(
+                "/webhooks/sms/inbound",
+                content=bad_json,
+                headers={
+                    "content-type": "application/json",
+                    "X-Libration-Signature": "sha256=" + "0" * 64,
+                },
+            )
+        self.assertEqual(r403.status_code, 403, r403.text)
+
+        with _clean_webhook_env(SPINE_WEBHOOK_REQUIRE_SIGNATURE="1"):
+            r503 = self.client.post(
+                "/webhooks/sms/inbound",
+                content=bad_json,
+                headers={"content-type": "application/json"},
+            )
+        self.assertEqual(r503.status_code, 503, r503.text)
+
+        singleton_exceptions = [
+            name
+            for name, val in vars(webhook_auth).items()
+            if isinstance(val, BaseException)
+        ]
+        self.assertEqual(
+            singleton_exceptions,
+            [],
+            f"module-level exception singletons retain tracebacks/secrets: {singleton_exceptions}",
+        )
+
+    def test_r1_p1_2_sms_webhook_url_blank_invisible_or_malformed_fails_closed_503(self):
+        raw = json.dumps({"from_number": FICTIONAL_PHONE, "body": "INFO"}).encode("utf-8")
+        full_url, sig = _twilio_json_url_and_sig(
+            SMS_SECRET, "http://testserver/webhooks/sms/inbound", raw
+        )
+        path_with_query = full_url.removeprefix("http://testserver")
+
+        bad_urls = (
+            "",
+            "   ",
+            "\t\n",
+            "\u200b",
+            "/webhooks/sms/inbound",
+            "campus.example.edu/webhooks/sms/inbound",
+            "ftp://campus.example.edu/webhooks/sms/inbound",
+            "https:///webhooks/sms/inbound",
+            "https://:443/webhooks/sms/inbound",
+        )
+        for bad_url in bad_urls:
+            with self.subTest(sms_url=repr(bad_url)):
+                with _clean_webhook_env(
+                    SPINE_SMS_WEBHOOK_SECRET=SMS_SECRET,
+                    SPINE_SMS_WEBHOOK_URL=bad_url,
+                ):
+                    with mock.patch.object(api, "_conn") as opened:
+                        r = self.client.post(
+                            path_with_query,
+                            content=raw,
+                            headers={
+                                "content-type": "application/json",
+                                "X-Twilio-Signature": sig,
+                            },
+                        )
+                    self.assertEqual(r.status_code, 503, f"{bad_url!r}: {r.text}")
+                    self.assertFalse(opened.called)
+
+    def test_r1_p1_3_form_content_type_and_duplicate_content_type_refused_403(self):
+        from packages.spine.api import webhook_auth
+
+        url = "http://testserver/webhooks/sms/inbound"
+        json_body = b'{"from_number":"+12015550140","body":"STOP"}'
+        forged_body = b'{"from_number":"+12015550140","body":"ST=OP"}'
+        # Side-Kick R1 exact forged signature computed over forged_body with '=' stripped by parse_qsl
+        forged_form_sig = base64.b64encode(
+            hmac.new(
+                SMS_SECRET.encode("utf-8"),
+                (url + json_body.decode("utf-8")).encode("utf-8"),
+                hashlib.sha1,
+            ).digest()
+        ).decode("ascii")
+
+        valid_form_params = [("From", FICTIONAL_PHONE), ("Body", "STOP")]
+        valid_form_body = urlencode(valid_form_params).encode("utf-8")
+        valid_form_sig = _twilio_form_sig(SMS_SECRET, url, valid_form_params)
+
+        valid_json_url, valid_json_sig = _twilio_json_url_and_sig(
+            SMS_SECRET, url, json_body
+        )
+        valid_json_path = valid_json_url.removeprefix("http://testserver")
+
+        with _clean_webhook_env(SPINE_SMS_WEBHOOK_SECRET=SMS_SECRET):
+            # 1. Forged parse_qsl signature on JSON body sent as x-www-form-urlencoded -> 403 (never 400)
+            r_forged = self.client.post(
+                "/webhooks/sms/inbound",
+                content=json_body,
+                headers={
+                    "content-type": "application/x-www-form-urlencoded",
+                    "X-Twilio-Signature": forged_form_sig,
+                },
+            )
+            self.assertEqual(r_forged.status_code, 403, r_forged.text)
+
+            # 2. Form-encoded payload without bodySHA256 on JSON-only route -> 403 (never 400)
+            r_form_only = self.client.post(
+                "/webhooks/sms/inbound",
+                content=valid_form_body,
+                headers={
+                    "content-type": "application/x-www-form-urlencoded",
+                    "X-Twilio-Signature": valid_form_sig,
+                },
+            )
+            self.assertEqual(r_form_only.status_code, 403, r_form_only.text)
+
+            # 3. Duplicate Content-Type headers with valid JSON Twilio sig -> 403
+            r_dup_ct = self.client.post(
+                valid_json_path,
+                content=json_body,
+                headers=[
+                    ("content-type", "application/json"),
+                    ("content-type", "application/x-www-form-urlencoded"),
+                    ("X-Twilio-Signature", valid_json_sig),
+                ],
+            )
+            self.assertEqual(r_dup_ct.status_code, 403, r_dup_ct.text)
+
+            r_dup_json_ct = self.client.post(
+                valid_json_path,
+                content=json_body,
+                headers=[
+                    ("content-type", "application/json"),
+                    ("content-type", "application/json"),
+                    ("X-Twilio-Signature", valid_json_sig),
+                ],
+            )
+            self.assertEqual(r_dup_json_ct.status_code, 403, r_dup_json_ct.text)
+
+        # 4. Form helper itself uses strict_parsing and rejects non-form JSON bodies
+        self.assertFalse(
+            webhook_auth.verify_twilio_signature(
+                SMS_SECRET.encode("utf-8"),
+                url,
+                json_body,
+                forged_form_sig,
+                content_type="application/x-www-form-urlencoded",
+            )
+        )
+        self.assertFalse(
+            webhook_auth.verify_twilio_signature(
+                SMS_SECRET.encode("utf-8"),
+                url,
+                forged_body,
+                forged_form_sig,
+                content_type="application/x-www-form-urlencoded",
+                allow_form=False,
+            )
+        )
+
+    def test_r1_p2_4_email_events_docstring_is_truthful(self):
+        doc = api.email_events.__doc__ or ""
+        self.assertNotIn("UNAUTHENTICATED IN THE SANDBOX", doc)
+        self.assertIn("SPINE_EMAIL_WEBHOOK_SECRET", doc)
+
+
 if __name__ == "__main__":
     unittest.main()

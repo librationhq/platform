@@ -1595,9 +1595,13 @@ def email_events(
     CHANNEL off the row; this route only translates the provider's own
     event names into the record's ratified words.
 
-    **UNAUTHENTICATED IN THE SANDBOX** — see `EmailEventIn`; the SES/SNS
-    signature check is WIRE_GATE_CHECKLIST **2c**, beside **2b**'s Twilio
-    signature validation for the SMS door. Three consequences, all
+    **SIGNATURE-VERIFIED WHEN CONFIGURED** — see `EmailEventIn` and
+    `webhook_auth.verify_email_webhook`. Whenever `SPINE_EMAIL_WEBHOOK_SECRET`
+    or `SPINE_WEBHOOK_REQUIRE_SIGNATURE` is set, this route fails closed before
+    validation or any DB touch (`403` on missing/invalid `X-Libration-Signature`,
+    `503` on misconfiguration); unconfigured local sandbox runs stay open for
+    existing fixtures, while full SES/SNS envelope unpacking and certificate
+    verification remains WIRE_GATE_CHECKLIST **2c**. Three consequences, all
     deliberate:
 
       * **NO ENUMERATION ORACLE.** An event about a ref this record has
