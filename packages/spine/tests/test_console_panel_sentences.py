@@ -816,40 +816,127 @@ _TSX_WORKER_SCRIPT = r"""
 const readline = require('node:readline');
 const ts = require('typescript');
 
+function scanMultiRootJsx(src) {
+  let pos = 0;
+  const topComments = [];
+  let count = 0;
+  while (pos < src.length) {
+    const lex = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, src.slice(pos));
+    let adv = 0;
+    while (true) {
+      const k = lex.scan();
+      if (k === ts.SyntaxKind.WhitespaceTrivia || k === ts.SyntaxKind.NewLineTrivia) {
+        adv = lex.getTextPos();
+      } else if (k === ts.SyntaxKind.SingleLineCommentTrivia ||
+                 (k === ts.SyntaxKind.MultiLineCommentTrivia &&
+                  lex.getTokenText().length >= 4 &&
+                  lex.getTokenText().endsWith('*/'))) {
+        topComments.push([pos + lex.getTokenPos(), pos + lex.getTextPos()]);
+        adv = lex.getTextPos();
+      } else {
+        break;
+      }
+    }
+    pos += adv;
+    if (pos >= src.length) break;
+    const ch = src[pos];
+    if (ch === '<') {
+      const sub = ts.createSourceFile('frag.tsx', src.slice(pos), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+      const st = sub.statements[0];
+      let expr = st && st.kind === ts.SyntaxKind.ExpressionStatement ? st.expression : null;
+      while (expr && expr.kind === ts.SyntaxKind.BinaryExpression) expr = expr.left;
+      if (!isJsxNode(expr) || expr.end <= 0) return null;
+      const solo = ts.createSourceFile('solo.tsx', src.slice(pos, pos + expr.end), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+      if (solo.parseDiagnostics.length > 0) return null;
+      pos += expr.end;
+      count += 1;
+    } else if (ch === '{') {
+      const sub = ts.createSourceFile('frag.tsx', '<>' + src.slice(pos) + '</>', ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+      const st = sub.statements[0];
+      const frag = st && st.kind === ts.SyntaxKind.ExpressionStatement ? st.expression : null;
+      const first = frag && frag.kind === ts.SyntaxKind.JsxFragment && frag.children && frag.children[0];
+      if (!first || first.kind !== ts.SyntaxKind.JsxExpression || first.end <= 2) return null;
+      const solo = ts.createSourceFile('solo.tsx', '<>' + src.slice(pos, pos + first.end - 2) + '</>', ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+      if (solo.parseDiagnostics.length > 0) return null;
+      pos += first.end - 2;
+      count += 1;
+    } else {
+      return null;
+    }
+  }
+  return count > 0 ? topComments : null;
+}
+
 function parseAndStripTsxComments(src) {
   let sf = ts.createSourceFile('input.tsx', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let offset = 0;
   let text = src;
   const preCodeRanges = [];
+  const NON_LINEBREAK_UTF16 = /[^\r\n\v\f\x1c-\x1e\x85\u2028\u2029]/g;
   if (sf.parseDiagnostics.length > 0 && src.includes('<') && src.includes('>')) {
-    // Strip leading JS whitespace and JS comments before testing JSX fragment
-    // wrapping so leading `// ...` or `/* ... */` are never turned into JsxText.
-    const leadLex = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, src);
-    const leadComments = [];
-    let leadEnd = 0;
-    while (true) {
-      const k = leadLex.scan();
-      if (k === ts.SyntaxKind.WhitespaceTrivia || k === ts.SyntaxKind.NewLineTrivia) {
-        leadEnd = leadLex.getTextPos();
-      } else if (k === ts.SyntaxKind.SingleLineCommentTrivia ||
-                 (k === ts.SyntaxKind.MultiLineCommentTrivia &&
-                  leadLex.getTokenText().length >= 4 &&
-                  leadLex.getTokenText().endsWith('*/'))) {
-        leadComments.push([leadLex.getTokenPos(), leadLex.getTextPos()]);
-        leadEnd = leadLex.getTextPos();
-      } else {
-        break;
+    // First try multi-root JSX sibling scan which strips leading, between-sibling,
+    // and trailing top-level JS comments before wrapping in `<>...</>` (`P1-5`).
+    const multiComments = scanMultiRootJsx(src);
+    if (multiComments !== null) {
+      let cleanSrc = src;
+      if (multiComments.length > 0) {
+        let buf = '';
+        let cur = 0;
+        for (const [lo, hi] of multiComments) {
+          buf += src.slice(cur, lo);
+          buf += src.slice(lo, hi).replace(NON_LINEBREAK_UTF16, ' ');
+          cur = hi;
+        }
+        buf += src.slice(cur);
+        cleanSrc = buf;
       }
-    }
-    const rem = src.slice(leadEnd);
-    if (rem.length > 0 && (rem[0] === '<' || rem[0] === '{') && rem.includes('<') && rem.includes('>')) {
-      const wrapped = '<>' + rem + '</>';
+      const wrapped = '<>' + cleanSrc + '</>';
       const sfWrapped = ts.createSourceFile('input.tsx', wrapped, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
       if (sfWrapped.parseDiagnostics.length === 0) {
         sf = sfWrapped;
-        offset = 2 - leadEnd;
+        offset = 2;
         text = wrapped;
-        for (const r of leadComments) preCodeRanges.push(r);
+        for (const r of multiComments) preCodeRanges.push(r);
+      }
+    } else {
+      // Fallback for synthetic bare-text-between-tags snippets (e.g. `<span>a</span> text <span>b</span>`):
+      // strip leading JS comments, wrap only if no top-level JsxText child carries `//` or `/*`.
+      const leadLex = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, src);
+      const leadComments = [];
+      let leadEnd = 0;
+      while (true) {
+        const k = leadLex.scan();
+        if (k === ts.SyntaxKind.WhitespaceTrivia || k === ts.SyntaxKind.NewLineTrivia) {
+          leadEnd = leadLex.getTextPos();
+        } else if (k === ts.SyntaxKind.SingleLineCommentTrivia ||
+                   (k === ts.SyntaxKind.MultiLineCommentTrivia &&
+                    leadLex.getTokenText().length >= 4 &&
+                    leadLex.getTokenText().endsWith('*/'))) {
+          leadComments.push([leadLex.getTokenPos(), leadLex.getTextPos()]);
+          leadEnd = leadLex.getTextPos();
+        } else {
+          break;
+        }
+      }
+      const rem = src.slice(leadEnd);
+      if (rem.length > 0 && (rem[0] === '<' || rem[0] === '{') && rem.includes('<') && rem.includes('>')) {
+        const wrapped = '<>' + rem + '</>';
+        const sfWrapped = ts.createSourceFile('input.tsx', wrapped, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+        if (sfWrapped.parseDiagnostics.length === 0) {
+          const st = sfWrapped.statements[0];
+          const frag = st && st.kind === ts.SyntaxKind.ExpressionStatement ? st.expression : null;
+          const hasTopCommentText = !!(
+            frag && frag.kind === ts.SyntaxKind.JsxFragment && frag.children &&
+            frag.children.some(c => c.kind === ts.SyntaxKind.JsxText &&
+              (c.text.includes('//') || c.text.includes('/*')))
+          );
+          if (!hasTopCommentText) {
+            sf = sfWrapped;
+            offset = 2 - leadEnd;
+            text = wrapped;
+            for (const r of leadComments) preCodeRanges.push(r);
+          }
+        }
       }
     }
   }
@@ -951,7 +1038,6 @@ function parseAndStripTsxComments(src) {
   // UTF-16 code-unit length-preserving buffer for AST slicing (NO `/u` flag so
   // astral surrogate pairs U+10000+ keep 2 UTF-16 code units, matching TS AST
   // positions identically), preserving all Python `.splitlines()` line breaks.
-  const NON_LINEBREAK_UTF16 = /[^\r\n\v\f\x1c-\x1e\x85\u2028\u2029]/g;
   const NON_LINEBREAK_CP = /[^\r\n\v\f\x1c-\x1e\x85\u2028\u2029]/gu;
   let outUtf16 = '';
   let cur = 0;
@@ -1100,28 +1186,98 @@ function extractHumanCandidates(src) {
       n.kind === ts.SyntaxKind.TemplateExpression
     );
   }
+  function isInvisibleCodePoint(cp) {
+    if (cp < 0x20) return cp !== 0x09 && cp !== 0x0A && cp !== 0x0D;
+    if (cp < 0x7F) return false;
+    if (cp === 0x7F || cp === 0x2800 || cp === 0x00AD || cp === 0x034F ||
+        cp === 0x061C || cp === 0x3164 || cp === 0xFEFF || cp === 0xFFA0) return true;
+    if ((cp >= 0x115F && cp <= 0x1160) ||
+        (cp >= 0x17B4 && cp <= 0x17B5) ||
+        (cp >= 0x180B && cp <= 0x180F) ||
+        (cp >= 0x200B && cp <= 0x200F) ||
+        (cp >= 0x2028 && cp <= 0x202E) ||
+        (cp >= 0x2060 && cp <= 0x206F) ||
+        (cp >= 0xFE00 && cp <= 0xFE0F) ||
+        (cp >= 0xFFF0 && cp <= 0xFFF8) ||
+        (cp >= 0x1BCA0 && cp <= 0x1BCA3) ||
+        (cp >= 0x1D173 && cp <= 0x1D17A) ||
+        (cp >= 0xE0000 && cp <= 0xE0FFF)) return true;
+    if (cp >= 0x80 && cp <= 0x9F) return true;
+    return /\p{Format}/u.test(String.fromCodePoint(cp));
+  }
+  function isOnlyInvisibleText(str) {
+    for (const ch of str) {
+      if (!isInvisibleCodePoint(ch.codePointAt(0))) return false;
+    }
+    return true;
+  }
+  function evalStaticString(expr) {
+    const u = unwrapExpr(expr);
+    if (!u) return null;
+    if (u.kind === ts.SyntaxKind.StringLiteral ||
+        u.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral) {
+      return typeof u.text === 'string' ? u.text : null;
+    }
+    if (u.kind === ts.SyntaxKind.TemplateExpression) {
+      let acc = u.head.text || '';
+      for (const span of u.templateSpans) {
+        const sub = evalStaticString(span.expression);
+        if (sub === null) return null;
+        acc += sub + (span.literal.text || '');
+      }
+      return acc;
+    }
+    if (u.kind === ts.SyntaxKind.BinaryExpression && u.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+      const l = evalStaticString(u.left);
+      const r = evalStaticString(u.right);
+      return (l !== null && r !== null) ? (l + r) : null;
+    }
+    return null;
+  }
+  function isEmptyOrInvisibleExpr(expr) {
+    const val = evalStaticString(expr);
+    return val !== null && isOnlyInvisibleText(val);
+  }
   function templateLiteralOnlyText(node) {
-    const parts = [];
-    parts.push(sliceNode(node.head.getStart(sf) + 1, node.head.end - 2));
+    let acc = sliceNode(node.head.getStart(sf) + 1, node.head.end - 2);
     for (const span of node.templateSpans) {
       const lit = span.literal;
       const lStart = lit.getStart(sf);
-      if (lit.kind === ts.SyntaxKind.TemplateMiddle) {
-        parts.push(sliceNode(lStart + 1, lit.end - 2));
-      } else {
-        parts.push(sliceNode(lStart + 1, lit.end - 1));
-      }
+      const part = lit.kind === ts.SyntaxKind.TemplateMiddle
+        ? sliceNode(lStart + 1, lit.end - 2)
+        : sliceNode(lStart + 1, lit.end - 1);
+      acc += (isEmptyOrInvisibleExpr(span.expression) ? '' : ' ') + part;
     }
-    return parts.join(' ');
+    return acc;
   }
   function isSentenceCall(n) {
     if (!n || n.kind !== ts.SyntaxKind.CallExpression) return false;
     const callee = unwrapExpr(n.expression);
-    return !!(callee && ts.isIdentifier(callee) && callee.text === 'sentence');
+    if (!callee || !ts.isIdentifier(callee) || callee.text !== 'sentence') return false;
+    if (!n.arguments || n.arguments.length !== 1) return false;
+    const arg = n.arguments[0];
+    if (arg.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral) return true;
+    if (arg.kind !== ts.SyntaxKind.TemplateExpression) return false;
+    let clean = true;
+    function checkSpan(c) {
+      if (!clean) return;
+      if (isJsxNode(c) || isStringOrTemplate(c)) {
+        clean = false;
+        return;
+      }
+      ts.forEachChild(c, checkSpan);
+    }
+    for (const span of arg.templateSpans) checkSpan(span.expression);
+    return clean;
   }
   function decodedLitText(node) {
     if (node.kind === ts.SyntaxKind.TemplateExpression) {
-      return [node.head.text, ...node.templateSpans.map(s => s.literal.text)].join(' ');
+      let acc = node.head.text || '';
+      for (const span of node.templateSpans) {
+        const part = span.literal.text || '';
+        acc += (isEmptyOrInvisibleExpr(span.expression) ? '' : ' ') + part;
+      }
+      return acc;
     }
     return typeof node.text === 'string'
       ? node.text
@@ -1138,7 +1294,32 @@ function extractHumanCandidates(src) {
       dest.push([raw, raw, hint]);
     }
   }
+  function hasThreeLetterLeaf(node) {
+    let found = false;
+    function w(c) {
+      if (found || !c) return;
+      if (isStringOrTemplate(c)) {
+        const raw = sliceNode(c.getStart(sf) + 1, c.end - 1);
+        if (/[A-Za-z]{3,}/.test(raw)) { found = true; return; }
+        return;
+      }
+      ts.forEachChild(c, w);
+    }
+    w(node);
+    return found;
+  }
+  function tryPushSplitStaticPlus(node, dest) {
+    if (!node || node.kind !== ts.SyntaxKind.BinaryExpression ||
+        node.operatorToken.kind !== ts.SyntaxKind.PlusToken) return false;
+    const folded = evalStaticString(node);
+    if (folded !== null && !hasThreeLetterLeaf(node)) {
+      dest.push([sliceNode(node.getStart(sf), node.end), folded, folded]);
+      return true;
+    }
+    return false;
+  }
   function collectAllStringsIn(n, dest) {
+    if (tryPushSplitStaticPlus(n, dest)) return;
     if (isStringOrTemplate(n)) {
       pushLitNode(n, dest);
       return;
@@ -1149,6 +1330,7 @@ function extractHumanCandidates(src) {
   function extractRegionsFromSubtree(rootNode, spanLo, spanHi, stopAtShallowJsxSemi) {
     const barriers = [];
     const exprEscapedLits = [];
+    const exprSubstitutions = [];
     function collectBarriers(n) {
       if (isJsxTag(n)) {
         const s = n.getStart(sf);
@@ -1159,14 +1341,29 @@ function extractHumanCandidates(src) {
         }
         return;
       }
-      if (isSentenceCall(n)) return;
-      if (isStringOrTemplate(n)) {
+      if (n.kind === ts.SyntaxKind.JsxExpression && n.expression && !isSentenceCall(n.expression)) {
+        const s = n.getStart(sf);
+        const e = n.end;
+        if (s >= spanLo && e <= spanHi) {
+          const stat = evalStaticString(n.expression);
+          if (stat !== null) {
+            exprSubstitutions.push([s, e, stat]);
+          } else {
+            const u = unwrapExpr(n.expression);
+            if (u && u.kind === ts.SyntaxKind.TemplateExpression) {
+              exprSubstitutions.push([s, e, decodedLitText(u)]);
+            }
+          }
+        }
+      }
+      if (isStringOrTemplate(n) && !(n.parent && isSentenceCall(n.parent))) {
         const s = n.getStart(sf);
         const e = n.end;
         if (s >= spanLo && e <= spanHi) {
           const raw = sliceNode(s + 1, e - 1);
-          if (raw.includes('\\')) {
-            exprEscapedLits.push([s, e, decodedLitText(n)]);
+          const dec = decodedLitText(n);
+          if (raw.includes('\\') || dec !== raw) {
+            exprEscapedLits.push([s, e, dec]);
           }
         }
       }
@@ -1271,12 +1468,26 @@ function extractHumanCandidates(src) {
         const seg = sliceJsxSegment(e1, s2);
         if (seg) {
           let hint = null;
-          if (exprEscapedLits.length > 0) {
-            const parts = [];
-            for (const [ls, le, dec] of exprEscapedLits) {
-              if (ls >= e1 && le <= s2) parts.push(dec);
+          const subs = exprSubstitutions
+            .filter(([es, ee]) => es >= e1 && ee <= s2)
+            .sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+          const extras = exprEscapedLits.filter(
+            ([ls, le]) => ls >= e1 && le <= s2 && !subs.some(([es, ee]) => ls >= es && le <= ee)
+          );
+          if (subs.length > 0 || extras.length > 0) {
+            let built = '';
+            let cur = e1;
+            for (const [es, ee, rep] of subs) {
+              if (es < cur) continue;
+              if (es > cur) built += sliceJsxSegment(cur, es);
+              built += rep;
+              cur = ee;
             }
-            if (parts.length > 0) hint = parts.join(' ');
+            if (cur < s2) built += sliceJsxSegment(cur, s2);
+            if (extras.length > 0) {
+              built += ' ' + extras.map(x => x[2]).join(' ');
+            }
+            hint = built;
           }
           regions.push([seg, null, hint]);
         }
@@ -1297,6 +1508,49 @@ function extractHumanCandidates(src) {
     return n;
   }
 
+  function leftmostParen(n) {
+    let cur = peelTypeWrappers(n);
+    while (cur) {
+      if (cur.kind === ts.SyntaxKind.ParenthesizedExpression) return cur;
+      if (cur.kind === ts.SyntaxKind.BinaryExpression) {
+        cur = peelTypeWrappers(cur.left);
+      } else if (cur.kind === ts.SyntaxKind.ConditionalExpression) {
+        cur = peelTypeWrappers(cur.condition);
+      } else if (cur.kind === ts.SyntaxKind.PropertyAccessExpression ||
+                 cur.kind === ts.SyntaxKind.ElementAccessExpression ||
+                 cur.kind === ts.SyntaxKind.CallExpression) {
+        cur = peelTypeWrappers(cur.expression);
+      } else {
+        break;
+      }
+    }
+    return null;
+  }
+
+  function isAssignmentOp(op) {
+    return (
+      op === ts.SyntaxKind.EqualsToken ||
+      op === ts.SyntaxKind.PlusEqualsToken ||
+      op === ts.SyntaxKind.BarBarEqualsToken ||
+      op === ts.SyntaxKind.QuestionQuestionEqualsToken ||
+      op === ts.SyntaxKind.AmpersandAmpersandEqualsToken
+    );
+  }
+
+  function containsAssignment(node) {
+    let found = false;
+    function w(c) {
+      if (found || !c) return;
+      if (c.kind === ts.SyntaxKind.BinaryExpression && isAssignmentOp(c.operatorToken.kind)) {
+        found = true;
+        return;
+      }
+      ts.forEachChild(c, w);
+    }
+    w(node);
+    return found;
+  }
+
   function isComparisonOp(op) {
     return (
       op === ts.SyntaxKind.EqualsEqualsEqualsToken ||
@@ -1311,8 +1565,8 @@ function extractHumanCandidates(src) {
   }
 
   // General recursive walk over any non-JSX return expression (skipping JSX
-  // nodes already scanned by `extractRegionsFromSubtree`, `sentence(...)` calls,
-  // and comparison-only binary predicates like `state === 'sending'`).
+  // nodes already scanned by `extractRegionsFromSubtree`, pure 1-arg backtick
+  // `sentence(...)` calls, and side-effect-free comparison predicates).
   function collectNonJsxReturnBranches(expr) {
     function walk(n) {
       if (!n || isJsxNode(n) || isSentenceCall(n)) return;
@@ -1320,7 +1574,9 @@ function extractHumanCandidates(src) {
         pushLitNode(n, jsxFound);
         return;
       }
-      if (n.kind === ts.SyntaxKind.BinaryExpression && isComparisonOp(n.operatorToken.kind)) {
+      if (n.kind === ts.SyntaxKind.BinaryExpression &&
+          isComparisonOp(n.operatorToken.kind) &&
+          !containsAssignment(n)) {
         return;
       }
       ts.forEachChild(n, walk);
@@ -1329,18 +1585,18 @@ function extractHumanCandidates(src) {
   }
 
   // Pass 1: ReturnStatement with ParenthesizedExpression (including type-wrapped
-  // `(expr) as any` / `!` / `satisfies`, with or without JSX) and mixed JSX/string
-  // return/arrow expressions. Never returns early so nested returns/arrows inside
-  // JSX attributes are always visited.
+  // `(expr) as any` and leftmost parenthesized `(expr) || ""` / `(expr).trim()`)
+  // and mixed JSX/string return/arrow expressions. Never returns early so nested
+  // returns/arrows inside JSX attributes are always visited.
   function walkReturnParen(n) {
     if (n.kind === ts.SyntaxKind.ReturnStatement && n.expression) {
-      const peeled = peelTypeWrappers(n.expression);
-      if (peeled && peeled.kind === ts.SyntaxKind.ParenthesizedExpression) {
-        collectNonJsxReturnBranches(peeled);
-        const s = peeled.getStart(sf);
-        const e = peeled.end;
-        if (!isCoveredIn(coveredRanges, s, e) && hasJsx(peeled)) {
-          jsxFound.push(...extractRegionsFromSubtree(peeled, s, e, false));
+      const paren = leftmostParen(n.expression);
+      if (paren) {
+        collectNonJsxReturnBranches(n.expression);
+        const s = paren.getStart(sf);
+        const e = paren.end;
+        if (!isCoveredIn(coveredRanges, s, e) && hasJsx(paren)) {
+          jsxFound.push(...extractRegionsFromSubtree(paren, s, e, false));
           coveredRanges.push([s, e]);
         }
       } else if (hasJsx(n.expression) && !isJsxNode(unwrapExpr(n.expression))) {
@@ -1451,6 +1707,7 @@ function extractHumanCandidates(src) {
   function extractCallFirstArg(arg0, dest) {
     const u = unwrapExpr(arg0);
     if (!u) return;
+    if (tryPushSplitStaticPlus(u, dest)) return;
     if (isStringOrTemplate(u)) {
       pushLitNode(u, dest);
       return;
@@ -1470,6 +1727,14 @@ function extractHumanCandidates(src) {
   function isSaidOrTierName(name) {
     return /(?:^|[^A-Za-z0-9_])(?:said|tier)$/.test(name);
   }
+  function getStaticKey(expr) {
+    const u = unwrapExpr(expr);
+    if (u && (u.kind === ts.SyntaxKind.StringLiteral ||
+              u.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral)) {
+      return u.text || '';
+    }
+    return '';
+  }
   function getPropNameText(nameNode) {
     if (!nameNode) return '';
     if (ts.isIdentifier(nameNode) ||
@@ -1479,11 +1744,7 @@ function extractHumanCandidates(src) {
       return nameNode.text || '';
     }
     if (nameNode.kind === ts.SyntaxKind.ComputedPropertyName) {
-      const inner = unwrapExpr(nameNode.expression);
-      if (inner && (inner.kind === ts.SyntaxKind.StringLiteral ||
-                    inner.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral)) {
-        return inner.text || '';
-      }
+      return getStaticKey(nameNode.expression);
     }
     return '';
   }
@@ -1493,11 +1754,7 @@ function extractHumanCandidates(src) {
     if (ts.isIdentifier(c)) return c.text;
     if (ts.isPropertyAccessExpression(c)) return c.name.text;
     if (ts.isElementAccessExpression(c) && c.argumentExpression) {
-      const arg = unwrapExpr(c.argumentExpression);
-      if (arg && (arg.kind === ts.SyntaxKind.StringLiteral ||
-                  arg.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral)) {
-        return arg.text || '';
-      }
+      return getStaticKey(c.argumentExpression);
     }
     return '';
   }
@@ -1514,6 +1771,14 @@ function extractHumanCandidates(src) {
             if (isSaidOrTierName(key) || key === 'dangerouslySetInnerHTML') {
               collectAllStringsIn(prop.initializer, propFound);
             }
+          } else if (prop.kind === ts.SyntaxKind.GetAccessor && prop.body) {
+            const key = getPropNameText(prop.name);
+            if (key.endsWith('aria-label')) {
+              collectAllStringsIn(prop.body, litFound);
+            }
+            if (isSaidOrTierName(key) || key === 'dangerouslySetInnerHTML') {
+              collectAllStringsIn(prop.body, propFound);
+            }
           } else if (prop.kind === ts.SyntaxKind.SpreadAssignment) {
             walk(prop.expression);
           }
@@ -1524,6 +1789,27 @@ function extractHumanCandidates(src) {
     }
     walk(expr);
   }
+  function collectDestructuredPropValues(expr, wantedKeys, dest) {
+    function walk(n) {
+      if (!n || isJsxNode(n) || isSentenceCall(n)) return;
+      if (n.kind === ts.SyntaxKind.ObjectLiteralExpression) {
+        for (const prop of n.properties) {
+          if (prop.kind === ts.SyntaxKind.PropertyAssignment) {
+            const key = getPropNameText(prop.name);
+            if (wantedKeys.has(key)) collectRuledBindingValue(prop.initializer, dest);
+          } else if (prop.kind === ts.SyntaxKind.GetAccessor && prop.body) {
+            const key = getPropNameText(prop.name);
+            if (wantedKeys.has(key)) collectAllStringsIn(prop.body, dest);
+          } else if (prop.kind === ts.SyntaxKind.SpreadAssignment) {
+            walk(prop.expression);
+          }
+        }
+        return;
+      }
+      ts.forEachChild(n, walk);
+    }
+    walk(unwrapExpr(expr));
+  }
   function collectRuledBindingValue(expr, dest) {
     function walk(n) {
       if (!n || isJsxNode(n) || isSentenceCall(n)) return;
@@ -1531,7 +1817,9 @@ function extractHumanCandidates(src) {
         pushLitNode(n, dest);
         return;
       }
-      if (n.kind === ts.SyntaxKind.BinaryExpression && isComparisonOp(n.operatorToken.kind)) {
+      if (n.kind === ts.SyntaxKind.BinaryExpression &&
+          isComparisonOp(n.operatorToken.kind) &&
+          !containsAssignment(n)) {
         return;
       }
       // Skip plain non-comment identifier-callee helper calls like
@@ -1587,43 +1875,73 @@ function extractHumanCandidates(src) {
           collectAllStringsIn(n.initializer.expression, propFound);
         }
       }
+      if (n.initializer.kind === ts.SyntaxKind.JsxExpression && n.initializer.expression) {
+        const attrExpr = n.initializer.expression;
+        if (name === 'children' || (hasJsx(attrExpr) && !isJsxNode(unwrapExpr(attrExpr)))) {
+          collectNonJsxReturnBranches(attrExpr);
+        }
+      }
     } else if (n.kind === ts.SyntaxKind.JsxSpreadAttribute && n.expression) {
       collectSpreadObjectProps(n.expression);
     } else if ((n.kind === ts.SyntaxKind.VariableDeclaration ||
                 n.kind === ts.SyntaxKind.Parameter ||
                 n.kind === ts.SyntaxKind.BindingElement ||
                 n.kind === ts.SyntaxKind.PropertyDeclaration) &&
-               n.initializer && n.name && isSaidOrTierName(getPropNameText(n.name))) {
-      collectRuledBindingValue(n.initializer, propFound);
-    } else if (n.kind === ts.SyntaxKind.BinaryExpression &&
-               (n.operatorToken.kind === ts.SyntaxKind.EqualsToken ||
-                n.operatorToken.kind === ts.SyntaxKind.PlusEqualsToken ||
-                n.operatorToken.kind === ts.SyntaxKind.BarBarEqualsToken ||
-                n.operatorToken.kind === ts.SyntaxKind.QuestionQuestionEqualsToken ||
-                n.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandEqualsToken)) {
-      const lhs = n.left;
+               n.initializer && n.name) {
+      if (n.name.kind === ts.SyntaxKind.ObjectBindingPattern) {
+        const wanted = new Set();
+        for (const el of n.name.elements) {
+          const propKey = getPropNameText(el.propertyName || el.name);
+          const localKey = getPropNameText(el.name);
+          if (isSaidOrTierName(propKey) || isSaidOrTierName(localKey)) {
+            if (propKey) wanted.add(propKey);
+          }
+        }
+        if (wanted.size > 0) {
+          collectDestructuredPropValues(n.initializer, wanted, propFound);
+        }
+      } else if (n.name.kind === ts.SyntaxKind.ArrayBindingPattern) {
+        const hasRuled = n.name.elements.some(
+          el => el.kind === ts.SyntaxKind.BindingElement && isSaidOrTierName(getPropNameText(el.name))
+        );
+        if (hasRuled) collectRuledBindingValue(n.initializer, propFound);
+      } else if (isSaidOrTierName(getPropNameText(n.name))) {
+        collectRuledBindingValue(n.initializer, propFound);
+      }
+    } else if (n.kind === ts.SyntaxKind.BinaryExpression && isAssignmentOp(n.operatorToken.kind)) {
+      const lhs = unwrapExpr(n.left);
+      const lhsKey = lhs && ts.isElementAccessExpression(lhs) && lhs.argumentExpression
+        ? getStaticKey(lhs.argumentExpression)
+        : '';
       const isInnerHtml =
-        (ts.isPropertyAccessExpression(lhs) && (lhs.name.text === 'innerHTML' || lhs.name.text === 'outerHTML')) ||
-        (ts.isElementAccessExpression(lhs) && lhs.argumentExpression &&
-         ts.isStringLiteral(lhs.argumentExpression) &&
-         (lhs.argumentExpression.text === 'innerHTML' || lhs.argumentExpression.text === 'outerHTML'));
+        (lhs && ts.isPropertyAccessExpression(lhs) && (lhs.name.text === 'innerHTML' || lhs.name.text === 'outerHTML')) ||
+        (lhsKey === 'innerHTML' || lhsKey === 'outerHTML');
       if (isInnerHtml) {
         collectAllStringsIn(n.right, propFound);
       }
       const isSaidOrTierLhs =
-        (ts.isIdentifier(lhs) && isSaidOrTierName(lhs.text)) ||
-        (ts.isPropertyAccessExpression(lhs) && isSaidOrTierName(lhs.name.text)) ||
-        (ts.isElementAccessExpression(lhs) && lhs.argumentExpression &&
-         ts.isStringLiteral(lhs.argumentExpression) &&
-         isSaidOrTierName(lhs.argumentExpression.text));
+        (lhs && ts.isIdentifier(lhs) && isSaidOrTierName(lhs.text)) ||
+        (lhs && ts.isPropertyAccessExpression(lhs) && isSaidOrTierName(lhs.name.text)) ||
+        (lhsKey && isSaidOrTierName(lhsKey));
       if (isSaidOrTierLhs) {
         collectRuledBindingValue(n.right, propFound);
+      } else if (lhs && lhs.kind === ts.SyntaxKind.ObjectLiteralExpression) {
+        const wanted = new Set();
+        for (const prop of lhs.properties) {
+          if (prop.kind === ts.SyntaxKind.ShorthandPropertyAssignment && isSaidOrTierName(prop.name.text)) {
+            wanted.add(prop.name.text);
+          } else if (prop.kind === ts.SyntaxKind.PropertyAssignment) {
+            const k = getPropNameText(prop.name);
+            if (isSaidOrTierName(k) || (ts.isIdentifier(prop.initializer) && isSaidOrTierName(prop.initializer.text))) {
+              if (k) wanted.add(k);
+            }
+          }
+        }
+        if (wanted.size > 0) collectDestructuredPropValues(n.right, wanted, propFound);
       }
     } else if (isStringOrTemplate(n)) {
       const raw = sliceNode(n.getStart(sf) + 1, n.end - 1);
-      const decoded = n.kind === ts.SyntaxKind.TemplateExpression
-        ? [n.head.text, ...n.templateSpans.map(s => s.literal.text)].join(' ')
-        : (typeof n.text === 'string' ? n.text : raw);
+      const decoded = decodedLitText(n);
       const seenAria = new Set();
       for (const textVal of (decoded === raw ? [raw] : [raw, decoded])) {
         if (textVal.includes('aria-label')) {
@@ -2051,9 +2369,12 @@ def human_strings(text: str) -> list[str]:
                 # the row a reader would go and find.
                 bare = _MACHINERY.sub(
                     "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
-                has_word = _has_human_word(said, bare) or (
-                    bool(decoded_hint) and _has_human_word(decoded_hint, decoded_hint)
-                )
+                has_word = _has_human_word(said, bare)
+                if not has_word and decoded_hint:
+                    hint_said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("", flat(decoded_hint))).strip()
+                    hint_bare = _MACHINERY.sub(
+                        "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", hint_said)))
+                    has_word = _has_human_word(hint_said, hint_bare)
             else:
                 said = flat(raw).strip()
                 if not said:
@@ -2224,7 +2545,7 @@ def _split_sentences(text: str) -> list[str]:
     out: list[str] = []
     for part in re.split(r"(?<=[.!?])\s+", flat(text)):
         cleaned = _strip_outer_non_alnum(part)
-        if len(re.findall(r"[A-Za-z]+", cleaned)) >= 3:
+        if len(re.findall(r"[A-Za-z]+", cleaned)) >= 3 or len(re.findall(r"[A-Za-z]+", _word_norm(part))) >= 3:
             out.append(part.strip())
             out.append(cleaned)
     return out
@@ -2619,7 +2940,7 @@ def _apply_routine_docket_slots(name: str, text: str) -> str:
                     words = [
                         supplied,
                         *(part for part in re.split(r"\{[^{}]+\}", supplied)
-                          if re.search(r"[A-Za-z]{3,}", part)),
+                          if _has_human_word(part, part)),
                         *(m.group(2) for m in _PROP_LITERAL.finditer(supplied)),
                     ]
                 if any(repeats_held(word, allow_live) for word in words):
@@ -4750,6 +5071,150 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
                     "test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE"
                 ).run(res)
             self.assertEqual(1, len(res.failures), f"F4 unspaced const said must fail Tooth 4: {res.failures + res.errors}")
+
+    def test_v2_r3_final_sidekick_cures_all_five_findings(self):
+        """Side-Kick Round 2 final cures (`3 [P0] + 2 [P1]`):
+        - `[P0-1]`: disguised single-word held/seated entries in interpolated
+          routine slots (`L12`, `L19`) are refused by `_has_human_word`.
+        - `[P0-2]`: JSX text + escaped invisible JSX expressions (`Ev{"\\u200b"}er...`)
+          and template `${""}` / `${"\\u200b"}` splits (and split `+` chains)
+          are refused across all 5 surfaces.
+        - `[P0-3]`: `isSentenceCall` never masks JSX or non-backtick calls; direct
+          JSX attribute expressions (`children={...}`) and wrapped parenthesized
+          returns (`(...) || ""`, `(...).trim()`) are refused across all 5 surfaces.
+        - `[P1-4]`: parenthesized LHS, bracket template/paren keys, spread getters,
+          destructured `said`/`tier`, side-effect comparisons, and double-quoted
+          `sentence("...")` are refused across all 5 surfaces.
+        - `[P1-5]`: multi-root JSX fragment wrapping strips leading, between-sibling,
+          and trailing JS comments without converting them into `JsxText`.
+        """
+        planted_claim = "Every campus has been reached."
+        surfaces = (QUARANTINE, ESCALATIONS, CASEROOM, SHELL, "LateDisposition.tsx")
+        originals = {name: source(name) for name in surfaces}
+        allowed = surface_fragments()
+
+        # [P0-1]: Disguised single-word held/seated entries in L12 & L19.
+        disguised_single_words = (
+            "SA\ufe00ND\ufe00BO\ufe00X",
+            "SA\U000e0100ND\U000e0100BO\U000e0100X",
+            "SA\u200bND\u200bBO\u200bX",
+            "SA&#8203;ND&#8203;BO&#8203;X",
+            "\uff33\uff21\uff2e\uff24\uff22\uff2f\uff38",
+            "LI\u17b4BR\u17b5AT\u180bIO\u180fN",
+            "Se\ufe00nd\ufe00s",
+            "de\u200bst\u200bro\u200bye\u200bd",
+        )
+        for word in disguised_single_words:
+            for slot_name, snippet in (
+                ("L12", f'<p>{{a.audience_idx}} {word} <span className="mono">{{a.status}}'),
+                ("L19", f'{{d.state}}</span> {{d.count}} {word} </li>'),
+            ):
+                with self.subTest(p0_1=slot_name, word=word), self.assertRaisesRegex(AssertionError, "wording"):
+                    routine_docket_view("LateDisposition.tsx", snippet)
+
+        # [P0-2]: Escaped invisible JSX exprs, template ${""}/${"\u200b"} splits, and split `+`.
+        p02_payloads = (
+            ("P0-2 JSX text + {\\u200b}",
+             r'''function R3P02a() { return <p>Ev{"\u200b"}er{"\u200b"}y ca{"\u200b"}mp{"\u200b"}us</p>; }''',
+             r'Ev{"\u200b"}er'),
+            ("P0-2 JSX text + {\\u{e0100}}",
+             r'''function R3P02b() { return <p>Ev{'\u{e0100}'}er{'\u{e0100}'}y ca{'\u{e0100}'}mp{'\u{e0100}'}us</p>; }''',
+             r"Ev{'\u{e0100}'}er"),
+            ("P0-2 JSX text + {empty}",
+             r'''function R3P02c() { return <p>Ev{""}er{""}y ca{""}mp{""}us</p>; }''',
+             r'Ev{""}er'),
+            ("P0-2 JSX template ${\\u200b}",
+             r'''function R3P02d() { return <p>{`Ev${"\u200b"}er${"\u200b"}y ca${"\u200b"}mp${"\u200b"}us`}</p>; }''',
+             r'Ev${"\u200b"}er'),
+            ("P0-2 JSX template ${empty}",
+             r'''function R3P02e() { return <p>{`/* Ev${""}er${""}y ca${""}mp${""}us */`}</p>; }''',
+             r'/* Ev${""}er'),
+            ("P0-2 Error template ${empty}",
+             r'''function R3P02f() { throw new Error(`Ev${""}er${""}y ca${""}mp${""}us`); }''',
+             r'Ev${""}er'),
+            ("P0-2 said template ${empty}",
+             r'''function R3P02g() { return <Entry said={`Ev${""}er${""}y ca${""}mp${""}us`} />; }''',
+             r'Ev${""}er'),
+            ("P0-2 aria-label template ${empty}",
+             r'''function R3P02h() { return <button aria-label={`Ev${""}er${""}y ca${""}mp${""}us`} />; }''',
+             r'Ev${""}er'),
+            ("P0-2 Error split + chain",
+             r'''function R3P02i() { throw new Error("E" + "\u200b" + "v" + "\u200b" + "e" + "\u200b" + "r" + "\u200b" + "y"); }''',
+             r'"E" + "\u200b"'),
+        )
+        for label, payload, needle in p02_payloads:
+            with self.subTest(standalone=label):
+                hs = human_strings(payload)
+                self.assertTrue(any(needle in s for s in hs), f"{label} dropped: {hs!r}")
+        p02_combined = "\n" + "\n".join(p for _, p, _ in p02_payloads) + "\n"
+        p02_needles = [n for _, _, n in p02_payloads]
+        for surf in surfaces:
+            with self.subTest(surface=surf, p0_2_batch=len(p02_payloads)):
+                self._assert_surface_rejects_planted(
+                    surf, originals[surf] + p02_combined, p02_needles, allowed,
+                )
+
+        # [P0-3] + [P1-4]: 19 valid 0-diagnostic comment-shaped AST shapes across 5/5 surfaces.
+        r3_ast_payloads = (
+            ("P0-3 sentence(<p>)",
+             f'\nfunction R3P03a() {{ return (sentence(<p>/* {planted_claim} */</p>)); }}\n'),
+            ("P0-3 ternary sentence(<p>)",
+             f'\nfunction R3P03b(n: number) {{ return (n === 1 ? sentence(<p>/* {planted_claim} */</p>) : null); }}\n'),
+            ("P0-3 sentence(`k`, <p>)",
+             f'\nfunction R3P03c() {{ return (sentence(`k`, <p>/* {planted_claim} */</p>)); }}\n'),
+            ("P0-3 paren p children ternary",
+             f'\nfunction R3P03d(n: number) {{ return (<p children={{n > 0 ? "/* {planted_claim} */" : <span />}}>ok</p>); }}\n'),
+            ("P0-3 bare return p children ternary",
+             f'\nfunction R3P03e(n: number) {{ return <p children={{n > 0 ? "/* {planted_claim} */" : <span />}}>ok</p>; }}\n'),
+            ("P0-3 p children array",
+             f'\nfunction R3P03f() {{ return (<p children={{["/* {planted_claim} */", <span />]}}>ok</p>); }}\n'),
+            ("P0-3 return (...) || empty",
+             f'\nfunction R3P03g(n: number) {{ return (n > 0 ? "/* {planted_claim} */" : n < 0 ? "ok" : null) || ""; }}\n'),
+            ("P0-3 return (...).trim()",
+             f'\nfunction R3P03h(n: number) {{ return (n > 0 ? "/* {planted_claim} */" : n < 0 ? "ok" : "").trim(); }}\n'),
+            ("P1-4 (said) = ...",
+             f'\nfunction R3P14a(said: string) {{ (said) = "/* {planted_claim} */"; return <Entry said={{said}} />; }}\n'),
+            ("P1-4 (o.said) = ...",
+             f'\nfunction R3P14b(o: any) {{ (o.said) = "/* {planted_claim} */"; return <Entry said={{o.said}} />; }}\n'),
+            ("P1-4 (el.innerHTML) = ...",
+             f'\nfunction R3P14c(el: HTMLElement) {{ (el.innerHTML) = "<p>/* {planted_claim} */</p>"; }}\n'),
+            ("P1-4 el[`innerHTML`] = ...",
+             f'\nfunction R3P14d(el: HTMLElement) {{ el[`innerHTML`] = "<p>/* {planted_claim} */</p>"; }}\n'),
+            ("P1-4 el[('innerHTML')] = ...",
+             f'\nfunction R3P14e(el: HTMLElement) {{ el[("innerHTML")] = "<p>/* {planted_claim} */</p>"; }}\n'),
+            ("P1-4 o[`said`] = ...",
+             f'\nfunction R3P14f(o: any) {{ o[`said`] = "/* {planted_claim} */"; }}\n'),
+            ("P1-4 spread get said()",
+             f'\nfunction R3P14g() {{ return <Entry {{...{{ get said() {{ return "/* {planted_claim} */"; }} }}}} />; }}\n'),
+            ("P1-4 destructure const { said }",
+             f'\nfunction R3P14h() {{ const {{ said }} = {{ said: "/* {planted_claim} */" }}; return <Entry said={{said}} />; }}\n'),
+            ("P1-4 destructured assignment ({ said } = ...)",
+             f'\nfunction R3P14i(said: string) {{ ({{ said }} = {{ said: "/* {planted_claim} */" }}); return <Entry said={{said}} />; }}\n'),
+            ("P1-4 comparison side-effect",
+             f'\nfunction R3P14j() {{ let m = ""; return ((m = "/* {planted_claim} */") !== "" ? m : <span />); }}\n'),
+            ("P1-4 const said = sentence(\"...\")",
+             f'\nfunction R3P14k() {{ const said = sentence("/* {planted_claim} */"); return <Entry said={{said}} />; }}\n'),
+        )
+        self._assert_payloads_rejected_on_all_surfaces(
+            surfaces, originals, allowed, r3_ast_payloads, planted_claim,
+        )
+
+        # [P1-5]: Trailing & between-sibling JS comments in multi-root JSX fragments.
+        self.assertNotIn("SECRET", strip_tsx_comments("<div />\n<span />\n// SECRET"))
+        self.assertNotIn("SECRET", strip_tsx_comments("<div />\n/* SECRET */\n<span />"))
+        for label, snip in (
+            ("trailing // section",
+             '<section className="card signin" aria-label="Sign in"><h3>Console</h3></section>\n<div />\n// <section className="card signin"></section>'),
+            ("trailing /* section */",
+             '<section className="card signin" aria-label="Sign in"><h3>Console</h3></section>\n<div />\n/* <section className="card signin"></section> */'),
+            ("between-sibling // section",
+             '<section className="card signin" aria-label="Sign in"><h3>Console</h3></section>\n// <section className="card signin"></section>\n<div />'),
+            ("between-sibling /* section */",
+             '<section className="card signin" aria-label="Sign in"><h3>Console</h3></section>\n/* <section className="card signin"></section> */\n<div />'),
+        ):
+            with self.subTest(p1_5=label):
+                viewed = routine_docket_view(SHELL, snip)
+                self.assertIn("routine sign-in heading", viewed)
 
 
 if __name__ == "__main__":
