@@ -162,12 +162,24 @@ function verifyFile(path) {
   const isAssign = (op) => op === K.EqualsToken || op === K.PlusEqualsToken
   const constInitOf = (sym) => { const d = sym?.declarations?.[0]; return d && ts.isVariableDeclaration(d) && (d.parent.flags & ts.NodeFlags.Const) ? d.initializer : null }
   const unwrap = (e) => { while (e && (ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isNonNullExpression(e))) e = e.expression; return e }
+  const isNullishLit = (e) => { e = unwrap(e); return !!e && (e.kind === K.NullKeyword || (ts.isIdentifier(e) && e.text === 'undefined')) }
   const isConstLit = (e, seen = new Set()) => {
     e = unwrap(e); if (!e || seen.has(e)) return false; seen.add(e)
     if (e.kind === K.FalseKeyword || e.kind === K.TrueKeyword || e.kind === K.NullKeyword || ts.isNumericLiteral(e) || ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)) return true
     if (ts.isPrefixUnaryExpression(e) && (e.operator === K.ExclamationToken || e.operator === K.MinusToken)) return isConstLit(e.operand, seen)
+    if (ts.isTypeOfExpression(e)) return isConstLit(e.expression, seen)
+    if (ts.isBinaryExpression(e) && e.operatorToken.kind === K.InKeyword) return isConstLit(e.left, seen) && ts.isObjectLiteralExpression(unwrap(e.right))
     if (ts.isBinaryExpression(e) && !isAssign(e.operatorToken.kind) && e.operatorToken.kind !== K.InKeyword && e.operatorToken.kind !== K.InstanceOfKeyword) return isConstLit(e.left, seen) && isConstLit(e.right, seen)
-    if (ts.isIdentifier(e)) { if (e.text === 'undefined') return true; const init = constInitOf(symOf(e)); return !!init && isConstLit(init, seen) }
+    if (ts.isIdentifier(e)) {
+      if (e.text === 'undefined') return true
+      const s = symOf(e), init = constInitOf(s)
+      if (init && isConstLit(init, seen)) return true
+      const bd = s?.declarations?.[0]
+      if (bd && ts.isBindingElement(bd) && ts.isArrayBindingPattern(bd.parent) && bd.parent.elements[0] === bd && (!bd.parent.elements[1] || !ts.isBindingElement(bd.parent.elements[1])) && ts.isVariableDeclaration(bd.parent.parent) && bd.parent.parent.initializer && ts.isCallExpression(bd.parent.parent.initializer) && ts.isIdentifier(bd.parent.parent.initializer.expression) && isImportedAs(bd.parent.parent.initializer.expression, 'react', 'useState')) {
+        const a0 = bd.parent.parent.initializer.arguments[0]
+        return !a0 || isConstLit(a0, seen)
+      }
+    }
     return false
   }
   const isLetSym = (sym) => { const d = sym?.declarations?.[0]; return !!(d && ts.isVariableDeclaration(d) && (d.parent.flags & ts.NodeFlags.Let)) }
@@ -201,7 +213,7 @@ function verifyFile(path) {
     return !(ts.isBindingElement(p) && (p.name === id || p.propertyName === id))
   }
 
-  const localFns = new Map(), topDecls = new Map(), imported = new Map(), allRefs = new Map(), rootSyms = new Set(), mutatedSyms = new Set(), docAliasSyms = new Set(), jsxVarSyms = new Set(), inFlightOnceSyms = new Set()
+  const localFns = new Map(), topDecls = new Map(), imported = new Map(), allRefs = new Map(), rootSyms = new Set(), mutatedSyms = new Set(), docAliasSyms = new Set(), jsxVarSyms = new Set(), inFlightOnceSyms = new Set(), badCtxRefs = new Set()
   const fetchCalls = [], hrefAttrs = [], jsxUsages = [], callSites = []
   const isImportedAs = (id, mod, name) => { const imp = imported.get(symOf(id)); return !!imp && imp.mod === mod && imp.name === name }
   const isUseCallbackOfArrow = (e) => !!e && ts.isCallExpression(e) && ts.isIdentifier(e.expression) && isImportedAs(e.expression, 'react', 'useCallback') && !!e.arguments[0] && ts.isArrowFunction(e.arguments[0])
@@ -394,6 +406,7 @@ function verifyFile(path) {
       if (!s || !(s.declarations?.length)) checkGlobal(n)
       else {
         if (!allRefs.has(s)) allRefs.set(s, []); allRefs.get(s).push(n)
+        if (ctx.inLoop || ctx.inOptCall || ctx.inSwitch || ctx.inCatch || ctx.inLetBranch) badCtxRefs.add(n)
         if (!ctx.enclosingTop) rootSyms.add(s)
         const imp = imported.get(s), p = n.parent
         if (imp?.mod === 'react' && imp.isDefault && !(ts.isPropertyAccessExpression(p) && p.expression === n && p.name.text === 'StrictMode' && (ts.isJsxOpeningElement(p.parent) || ts.isJsxClosingElement(p.parent) || ts.isJsxSelfClosingElement(p.parent)))) fail(n, 'React default import may only be <React.StrictMode>')
@@ -561,7 +574,7 @@ function verifyFile(path) {
     const d = sym.declarations?.[0]; if (!d) return false
     if (ts.isVariableDeclaration(d)) {
       if (d.parent.flags & ts.NodeFlags.Let) return true
-      if (d.initializer && unwrap(d.initializer)?.kind === K.NullKeyword && !prop) return true
+      if (d.initializer && isNullishLit(d.initializer) && !prop) return true
       if (d.initializer && ts.isCallExpression(d.initializer) && ts.isIdentifier(d.initializer.expression) && isImportedAs(d.initializer.expression, 'react', 'useRef')) return true
       return d.initializer ? exprHasLit(d.initializer, prop, seen) : false
     }
@@ -574,7 +587,7 @@ function verifyFile(path) {
         if (isDraft && pat.parent.initializer.arguments.length !== 1) return true
         if (isState && pat.parent.initializer.arguments[0] && exprHasLit(pat.parent.initializer.arguments[0], prop, seen)) return true
         const se = pat.elements[1]
-        if (isState && (!se || !ts.isBindingElement(se)) && pat.parent.initializer.arguments[0] && unwrap(pat.parent.initializer.arguments[0])?.kind === K.NullKeyword && !prop) return true
+        if (isState && (!se || !ts.isBindingElement(se)) && (!pat.parent.initializer.arguments[0] || isNullishLit(pat.parent.initializer.arguments[0])) && !prop) return true
         if (se && ts.isBindingElement(se) && ts.isIdentifier(se.name)) {
           for (const ref of allRefs.get(checker.getSymbolAtLocation(se.name)) || []) {
             const rp = ref.parent
@@ -864,10 +877,9 @@ function verifyFile(path) {
       const p = ref.parent
       if (ts.isJsxClosingElement(p) && p.tagName === ref) continue
       if (isDepArr(p)) continue
+      if (badCtxRefs.has(ref)) fail(ref, `network fn '${info.name}' referenced in disallowed control-flow context`)
       if (!okInvokeRef(ref)) fail(ref, `network fn '${info.name}' in non-invoked position`)
       else if (!isInside(ref, info.node)) invoked = true
-      if (ts.isCallExpression(p) && p.expression === ref && callSites.find((x) => x.node === p)?.inBadCtx) fail(p, `network fn '${info.name}' called in disallowed control-flow context`)
-      if ((ts.isJsxOpeningElement(p) || ts.isJsxSelfClosingElement(p)) && p.tagName === ref && jsxUsages.find((x) => x.tagNode === p)?.inBadCtx) fail(p, `network component '${info.name}' rendered in disallowed control-flow context`)
     }
     if (!invoked) fail(info.node, `network fn '${info.name}' is never invoked`)
   }

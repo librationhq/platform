@@ -1548,6 +1548,109 @@ class SideKickR1P1WitnessTest(unittest.TestCase):
         for label, code in cases.items():
             self.assertUnverifiable(code, f"R1-P1-3: {label}")
 
+    def test_r2_d1_named_net_fn_bad_ctx_via_once_useEffect_onClick_rejected(self):
+        cases = {
+            "once(dead) inside for-of loop": """
+            import { useInFlight } from './session'
+            export function S({ xs }: { xs: string[] }) {
+              const [busy, once] = useInFlight('k')
+              void busy
+              const dead = () => { fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }) }
+              for (const _x of xs) once(dead)
+              return <p>ok</p>
+            }
+            """,
+            "once(dead) inside let-guarded if": """
+            import { useInFlight } from './session'
+            export function S() {
+              const [busy, once] = useInFlight('k')
+              void busy
+              const dead = () => { fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }) }
+              let flag = false
+              if (flag) once(dead)
+              return <p>ok</p>
+            }
+            """,
+            "once(dead) inside catch": """
+            import { useInFlight } from './session'
+            export function S() {
+              const [busy, once] = useInFlight('k')
+              void busy
+              const dead = () => { fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }) }
+              try { void 0 } catch { once(dead) }
+              return <p>ok</p>
+            }
+            """,
+            "once(dead) inside switch": """
+            import { useInFlight } from './session'
+            export function S({ x }: { x: number }) {
+              const [busy, once] = useInFlight('k')
+              void busy
+              const dead = () => { fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }) }
+              switch (x) { case 1: once(dead); return <p>ok</p> }
+              return <p>ok</p>
+            }
+            """,
+            "useEffect(dead, []) inside let-guarded if": """
+            import { useEffect } from 'react'
+            export function S() {
+              const dead = () => { fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }) }
+              let flag = false
+              if (flag) useEffect(dead, [])
+              return <p>ok</p>
+            }
+            """,
+            "<button onClick={dead}> inside let-guarded if": """
+            export function S() {
+              const dead = () => { fetch('/api/console/cards/1/handoff-confirmed', { method: 'POST' }) }
+              let flag = false
+              if (flag) return <button type="button" onClick={dead}>go</button>
+              return <p>ok</p>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"R2-D1: {label}")
+
+    def test_r2_d2_undefined_span_and_const_branch_gaps_rejected(self):
+        cases = {
+            "const id = undefined in path span": """
+            export function S() {
+              const id = undefined
+              return <button type="button" onClick={() => { fetch(`/api/console/cards/${id}/holds`) }}>go</button>
+            }
+            """,
+            "setterless const [id] = useState(undefined) in path span": """
+            import { useState } from 'react'
+            export function S() {
+              const [id] = useState(undefined)
+              return <button type="button" onClick={() => { fetch(`/api/console/cards/${id}/holds`) }}>go</button>
+            }
+            """,
+            "setterless const [flag] = useState(false); if (flag) fetch": """
+            import { useState } from 'react'
+            export function S() {
+              const [flag] = useState(false)
+              if (flag) fetch('/api/phantom')
+              return <p>ok</p>
+            }
+            """,
+            "if (typeof '' === 'number') fetch": """
+            export function S() {
+              if (typeof '' === 'number') fetch('/api/phantom')
+              return <p>ok</p>
+            }
+            """,
+            "if ('a' in {}) fetch": """
+            export function S() {
+              if ('a' in {}) fetch('/api/phantom')
+              return <p>ok</p>
+            }
+            """,
+        }
+        for label, code in cases.items():
+            self.assertUnverifiable(code, f"R2-D2: {label}")
+
 
 if __name__ == "__main__":
     unittest.main()
