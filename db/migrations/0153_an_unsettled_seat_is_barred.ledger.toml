@@ -1,0 +1,17 @@
+# Issue #813 (Founder Sitting 3, S3-B2-3: an unsettled seat is barred even
+# on a 1-seat campus): 0153 records (1) spine.events.staging_id (and its
+# partial lookup index) off canonical_bytes so contested readings follow the
+# sealed chain's order (`O2`); (2) spine.event_staging.staged_at via its
+# BEFORE INSERT ENABLE ALWAYS trigger `z_staged_event_records_clock` (firing
+# after `an_appeal_act_follows_its_appeal`) so an ahead-clock staged act
+# stays barred once the wall clock passes it (`K13`); and (3) monotonic
+# sequence + wall clock columns on spine.escalation_tasks and
+# spine.assignment_states via their two ENABLE ALWAYS triggers
+# (`escalation_task_records_resolution_order` and
+# `assignment_state_records_seat_order`) so row-only seat acts cannot be
+# freed by a clock running ahead (`L6`) or clock step-back. Add-only schema
+# expansion: three ENABLE ALWAYS triggers, zero RLS enables, zero weakenings
+# and zero widenings.
+weakenings = []
+always_triggers = 3
+enable_rls = 0
