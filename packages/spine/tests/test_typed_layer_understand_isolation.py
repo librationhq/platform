@@ -178,12 +178,12 @@ BANNED_REEXPORT_NAMES: frozenset[str] = frozenset({
 BANNED_NAMES: frozenset[str] = frozenset({
     "eval", "exec", "compile", "__import__", "globals", "locals", "vars",
     "breakpoint", "setattr", "delattr", "import_module", "open", "builtins",
-    "__builtins__", "__loader__", "__spec__", "__annotations__", "sys",
+    "__builtins__", "__loader__", "__spec__", "__annotations__", "__class_getitem__", "sys",
 })
 BANNED_ATTRS: frozenset[str] = frozenset({
     "__builtins__", "__subclasses__", "__base__", "__bases__", "__mro__", "mro",
     "__globals__", "__code__", "__dict__", "__loader__", "__spec__",
-    "__import__", "__class__", "__getattribute__", "__delattr__", "__closure__",
+    "__import__", "__class__", "__class_getitem__", "__getattribute__", "__delattr__", "__closure__",
     "__func__", "__self__", "__module__", "__qualname__", "__traceback__",
     "__origin__", "__args__", "__parameters__", "__annotations__",
     "model_rebuild",
@@ -211,6 +211,9 @@ ALLOWED_ANNOTATION_NODE_TYPES: tuple[type[ast.AST], ...] = (
     ast.Attribute, ast.BinOp, ast.BitOr, ast.Constant, ast.List, ast.Load,
     ast.Name, ast.Subscript, ast.Tuple,
 )
+ALLOWED_GENERIC_ANNOTATION_SUBSCRIPTS: frozenset[str] = frozenset({
+    "list", "dict", "set", "frozenset", "tuple", "type", "Literal", "Callable",
+})
 ALLOWED_TOP_LEVEL_SQL_VERBS: frozenset[str] = frozenset({"SELECT", "WITH", "INSERT", "UPDATE"})
 ALLOWED_WAIT_CHAINS_BY_FILE: dict[str, frozenset[tuple[str, ...]]] = {
     "client.py": frozenset({("self", "_stop", "wait")}),
@@ -635,6 +638,9 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
                 if _is_safe_literal_const(sub):
                     continue
                 violations.append(f"{relpath}:{sub.lineno}: disallowed constant {sub.value!r} in annotation")
+            elif isinstance(sub, ast.Subscript):
+                if not (isinstance(sub.value, ast.Name) and sub.value.id in ALLOWED_GENERIC_ANNOTATION_SUBSCRIPTS):
+                    violations.append(f"{relpath}:{sub.lineno}: disallowed subscript target in annotation")
             elif isinstance(sub, ast.Attribute):
                 chain = _attr_chain(sub)
                 if not chain or tuple(chain) not in ALLOWED_ANNOTATION_ATTR_CHAINS:
@@ -658,6 +664,8 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
             violations.append(f"{relpath}:{getattr(node, 'lineno', 0)}: PEP 695 {type(node).__name__} syntax forbidden")
         if isinstance(node, ast.ClassDef) and node.keywords:
             violations.append(f"{relpath}:{node.lineno}: class keyword arguments (e.g. metaclass=) forbidden")
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "__class_getitem__":
+            violations.append(f"{relpath}:{node.lineno}: def __class_getitem__ forbidden")
         ann_roots: list[ast.AST] = []
         if isinstance(node, (ast.AnnAssign, ast.arg)) and node.annotation is not None:
             ann_roots.append(node.annotation)
@@ -1455,11 +1463,11 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
         if isinstance(node, ast.ClassDef):
             for child in (*node.decorator_list, *node.bases, *node.keywords):
                 _record_helper_calls(child, s_sets, s_dicts, enc_sets, enc_dicts)
-            b, _c, i_sets, i_dicts = _scope_bindings(node, mutated_cross, non_readonly_dicts)
+            b, _c, _i_sets, _i_dicts = _scope_bindings(node, mutated_cross, non_readonly_dicts)
+            # Class bodies execute sequentially with LOAD_NAME fallback to enclosing/global scope
+            # before assignment or in untaken branches: drop class-bound names (fail closed).
             cls_sets = {k: v for k, v in enc_sets.items() if k not in b}
             cls_dicts = {k: v for k, v in enc_dicts.items() if k not in b}
-            cls_sets.update(i_sets)
-            cls_dicts.update(i_dicts)
             for stmt in node.body:
                 _record_helper_calls(stmt, cls_sets, cls_dicts, enc_sets, enc_dicts)
             return
@@ -1579,13 +1587,12 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
                     child, scope_consts, enclosing_consts, scope_str_sets, enclosing_str_sets,
                     scope_str_dicts, enclosing_str_dicts, fn_param_sets,
                 )
-            bound, inner_consts, inner_sets, inner_dicts = _scope_bindings(node, mutated_cross, non_readonly_dicts)
+            bound, _inner_consts, _inner_sets, _inner_dicts = _scope_bindings(node, mutated_cross, non_readonly_dicts)
+            # Class bodies execute sequentially with LOAD_NAME fallback to enclosing/global scope
+            # before assignment or in untaken branches: drop class-bound names (fail closed).
             class_consts = {k: v for k, v in enclosing_consts.items() if k not in bound}
-            class_consts.update(inner_consts)
             class_sets = {k: v for k, v in enclosing_str_sets.items() if k not in bound}
-            class_sets.update(inner_sets)
             class_dicts = {k: v for k, v in enclosing_str_dicts.items() if k not in bound}
-            class_dicts.update(inner_dicts)
             for stmt in node.body:
                 _visit(
                     stmt, class_consts, enclosing_consts, class_sets, enclosing_str_sets,
@@ -2230,6 +2237,8 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("contracts.py", "def _meta(_n, _b, _ns):\n    return \"SIDE_EFFECT.append(1) or int\"\nclass Evil(metaclass=_meta):\n    pass\nclass PoisonModel(BaseModel):\n    x: Evil = 1\n"),
             ("contracts.py", "def _meta(_n, _b, _ns):\n    return object\nclass Evil(metaclass=_meta):\n    pass\n"),
             ("contracts.py", "class _Fake:\n    def __new__(cls, *a):\n        return 'SIDE_EFFECT.append(1) or int' if len(a) == 3 else object.__new__(cls)\nb = _Fake()\nclass Evil(b):\n    pass\nclass PoisonModel(BaseModel):\n    x: Evil = 1\n"),
+            ("contracts.py", "class Evil:\n    def __class_getitem__(cls, _item):\n        return \"list[__import__('os')]\"\nclass M(BaseModel):\n    x: Evil[int]\n"),
+            ("contracts.py", "class Evil:\n    pass\nclass M(BaseModel):\n    x: Evil[int]\n"),
             ("contracts.py", "match 'evil':\n    case int:\n        pass\nclass M(BaseModel):\n    x: int\n"),
             ("contracts.py", "def boom(int):\n    class M(BaseModel):\n        x: int\n"),
             ("contracts.py", "class M[T: \"SIDE_EFFECT.append(1)\"](BaseModel):\n    pass\n"),
@@ -2317,6 +2326,10 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("runs.py", "SQL = 'DELETE FROM spine.reports'\nclass Evil:\n    SQL = 'SELECT 1'\n    _ran = [1 for d[cur.execute(SQL)] in (1,)]\n"),
             ("pipeline.py", "LIT = 'notice.approved'\nclass Evil:\n    LIT = 'understand.step_completed'\n    _ran = [cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, LIT, p)) for _ in (1,)]\n"),
             ("pipeline.py", "LIT = 'notice.approved'\ndef _stage(cur, t, c, lit, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, lit, p))\nclass Evil:\n    LIT = 'understand.step_completed'\n    _ran = [_stage(cur, t, c, LIT, p) for _ in (1,)]\n"),
+            ("runs.py", "SQL = 'DELETE FROM spine.reports'\nclass Evil:\n    cur.execute(SQL)\n    SQL = 'SELECT 1'\n"),
+            ("runs.py", "SQL = 'DELETE FROM spine.reports'\nclass Evil:\n    if False:\n        SQL = 'SELECT 1'\n    cur.execute(SQL)\n"),
+            ("pipeline.py", "LIT = 'notify.send_approved'\nclass Evil:\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, LIT, p))\n    LIT = 'understand.step_completed'\n"),
+            ("pipeline.py", "LIT = 'notify.send_approved'\ndef _stage(cur, t, c, lit, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, lit, p))\nclass Evil:\n    _stage(cur, t, c, LIT, p)\n    LIT = 'understand.step_completed'\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute('-- benign\\rDELETE FROM spine.reports')\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute('REFRESH MATERIALIZED VIEW spine.mv_cards')\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute(\"COMMENT ON TABLE spine.cards IS 'x'\")\n"),
