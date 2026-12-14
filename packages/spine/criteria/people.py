@@ -37,6 +37,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone as _tz
+import math
 
 _UTC = _tz.utc
 
@@ -728,7 +729,10 @@ def dedupe(audience: Audience) -> Audience:
     # function's whole purpose is to say how many PEOPLE one incident
     # affects. `dedupe_recipients` stays pure — rows in, people out —
     # so the law lives here, where the assessment is.
-    if not audience.card_id or not audience.tenant_id:
+    if (not isinstance(audience.card_id, str)
+            or not has_visible_character(audience.card_id)
+            or not isinstance(audience.tenant_id, str)
+            or not has_visible_character(audience.tenant_id)):
         raise ValueError(
             "this audience names no card and no tenant, so it is not an "
             "assessment of one incident: §5.5 binds a person-membership "
@@ -805,6 +809,41 @@ NO_DOUBT_EXPANSION_CEILING = not_consumed(
         "SET before send, and that machinery is unbuilt")
 
 
+def _has_meaningful_threshold_value(value, depth: int = 0) -> bool:
+    """Whether a §5.6 threshold value carries at least one informative leaf.
+
+    Containers like `[None]`, `[False]`, `[{}]`, or `{"_": None}` are
+    truthy in Python and contain only allowed leaf types, so a bare
+    truthiness check admits them as §5.6 threshold entries into an
+    INSERT-only snapshot. Reject any value that reduces solely to nulls,
+    false flags, empty/invisible strings, non-finite numbers, or empty
+    nested containers, while preserving finite numeric leaves (including
+    nested `0` / `0.0`), nested `True`, and visible strings.
+    """
+    if depth > 4:
+        raise ValueError(
+            "threshold nests deeper than a threshold needs to; "
+            "this row is INSERT-only")
+    if value is None:
+        return False
+    if type(value) is bool:
+        return value
+    if type(value) is int:
+        return True
+    if type(value) is float:
+        return math.isfinite(value)
+    if type(value) is str:
+        return has_visible_character(value)
+    if isinstance(value, (list, tuple)):
+        return any(
+            _has_meaningful_threshold_value(item, depth + 1) for item in value)
+    if isinstance(value, dict):
+        return any(
+            _has_meaningful_threshold_value(item, depth + 1)
+            for item in value.values())
+    return False
+
+
 def _assert_no_free_prose(where: str, value, depth: int = 0) -> None:
     """Every leaf is a number, a bool, null, or a NAME-SHAPED token.
 
@@ -830,9 +869,16 @@ def _assert_no_free_prose(where: str, value, depth: int = 0) -> None:
         raise ValueError(
             f"threshold {where!r} nests deeper than a threshold needs "
             f"to; this row is INSERT-only")
-    if value is None or isinstance(value, (bool, int, float)):
+    if value is None or type(value) is bool or type(value) is int:
         return
-    if isinstance(value, str):
+    if type(value) is float:
+        if not math.isfinite(value):
+            raise ValueError(
+                f"threshold {where!r} is non-finite ({value!r}); "
+                f"PostgreSQL jsonb and §5.6 thresholds accept only finite "
+                f"numbers")
+        return
+    if type(value) is str:
         if not is_name_shaped(value):
             raise ValueError(
                 f"threshold {where!r} holds free text ({value!r:.60}); "
@@ -845,7 +891,16 @@ def _assert_no_free_prose(where: str, value, depth: int = 0) -> None:
         return
     if isinstance(value, dict):
         for key, item in value.items():
-            _assert_no_free_prose(f"{where}.{key}", key, depth + 1)
+            if type(key) is not str:
+                raise ValueError(
+                    f"threshold key under {where!r} is a "
+                    f"{type(key).__name__} ({key!r}); JSON object keys in "
+                    f"this immutable row must be strings")
+            if not is_name_shaped(key):
+                raise ValueError(
+                    f"threshold key {where}.{key!r} holds free text; "
+                    f"a key sealed here can never shred (§5.6, D-023.1), "
+                    f"so it must be a name-shaped token")
             _assert_no_free_prose(f"{where}.{key}", item, depth + 1)
         return
     raise ValueError(
@@ -880,6 +935,13 @@ def _assert_lawful_threshold(name: str, value) -> None:
     # `ratified_value` is CLAIMING to be a declared absence, and a
     # half-declaration in an uncorrectable row is the ambiguity
     # `not_consumed()` exists to remove. Refused as what it is.
+    if isinstance(value, dict):
+        for key in value:
+            if type(key) is not str:
+                raise ValueError(
+                    f"threshold key under {name!r} is a "
+                    f"{type(key).__name__} ({key!r}); JSON object keys in "
+                    f"this immutable row must be strings")
     if (isinstance(value, dict)
             and {"consumed", "ratified_value", "why"} & set(value)
             and set(value) != {"consumed", "ratified_value", "why"}):
@@ -896,7 +958,7 @@ def _assert_lawful_threshold(name: str, value) -> None:
         # why="")` — an absence citing nothing, which is the exact
         # falsehood that made the first door refuse this piece.
         if (value["consumed"] is False
-                and all(isinstance(value[k], str)
+                and all(type(value[k]) is str
                         and has_visible_character(value[k])
                         and len(value[k]) <= 500
                         for k in ("ratified_value", "why"))):
@@ -1012,14 +1074,16 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
             "this audience has not been deduped, so `recipient_count` "
             "would count REASONS and not PEOPLE — §5.5's magnitude bands "
             "say '>25 MEMBERS', and this row is sealed immutable")
-    if not audience.tenant_id:
+    if (not isinstance(audience.tenant_id, str)
+            or not has_visible_character(audience.tenant_id)):
         raise ValueError("an assessment names its tenant")
-    if not is_name_shaped(criteria_version):
+    if type(criteria_version) is not str or not is_name_shaped(criteria_version):
         raise ValueError(
             f"criteria_version {criteria_version!r} is not a bounded "
             "printable-ASCII name. No registry ratifies these, so the "
             "shape is the only law there is")
-    if not audience.release_id:
+    if (not isinstance(audience.release_id, str)
+            or not has_visible_character(audience.release_id)):
         raise ValueError(
             "the graph release is missing, so the snapshot cannot say "
             "which graph produced this audience — §5.5 PINS the release "
@@ -1125,6 +1189,24 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     # below is of the LAW's names, not of the implementation's — a new
     # threshold consumed by a step arrives here without an edit, while a
     # threshold the LAW names and nobody supplies is refused.
+    if not isinstance(audience.thresholds, dict):
+        raise ValueError(
+            f"audience.thresholds must be a dict, got "
+            f"{type(audience.thresholds).__name__}")
+    for key in audience.thresholds:
+        if type(key) is not str:
+            raise ValueError(
+                f"threshold key {key!r} is a {type(key).__name__}; "
+                f"JSON object keys in this immutable row must be strings")
+    if not isinstance(registry_thresholds, dict):
+        raise ValueError(
+            f"registry_thresholds must be a dict, got "
+            f"{type(registry_thresholds).__name__}")
+    for key in registry_thresholds:
+        if type(key) is not str:
+            raise ValueError(
+                f"threshold key {key!r} is a {type(key).__name__}; "
+                f"JSON object keys in this immutable row must be strings")
     thresholds = dict(audience.thresholds)
     # **THE TYPED FIELD WINS, AND A CURE OF MINE HAD IT BACKWARDS.**
     # A door found the comment here promising "adds only what it alone
@@ -1176,8 +1258,8 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
                if thresholds.get(n) is None
                or (not thresholds[n]
                    and not (n == "depth_bound"
-                            and isinstance(thresholds[n], int)
-                            and not isinstance(thresholds[n], bool)))]
+                            and type(thresholds[n]) is int))
+               or not _has_meaningful_threshold_value(thresholds[n])]
     if missing:
         raise ValueError(
             f"§5.6 requires the full threshold set the computation "
@@ -1195,6 +1277,10 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     # outside the whitelist. A guard belongs on the content, and on all
     # of it — which is also what `0062` can then state as true.
     for name, value in sorted(thresholds.items()):
+        if type(name) is not str:
+            raise ValueError(
+                f"threshold key {name!r} is a {type(name).__name__}; "
+                f"JSON object keys in this immutable row must be strings")
         _assert_no_free_prose("<key>", name)
         _assert_lawful_threshold(name, value)
     # **THE 500-CHARACTER CAP WAS PER FIELD, AND READ AS A BOUND ON
@@ -1225,7 +1311,7 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     # with a sixth migration in a chain whose own defect rate is not
     # converging, **the code is made to match the claim.** The
     # serialized length is what actually lands in the column.
-    serialized = len(json.dumps(thresholds))
+    serialized = len(json.dumps(thresholds, allow_nan=False))
     if len(thresholds) > 32 or prose > 4000 or serialized > 16_000:
         raise ValueError(
             f"this assessment carries {len(thresholds)} thresholds, "
@@ -1266,7 +1352,8 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
                 "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
                 "RETURNING snapshot_id",
                 (audience.tenant_id, audience.card_id, criteria_version,
-                 audience.release_id, digest, json.dumps(thresholds),
+                 audience.release_id, digest,
+                 json.dumps(thresholds, allow_nan=False),
                  len(audience.people), json.dumps(traces),
                  bool(harm_correction),
                  None if seeds is None else list(seeds)))
