@@ -550,9 +550,10 @@ class RunEnvelopeTest(unittest.TestCase):
                 "'normal') RETURNING report_id",
                 (T, self.card, reporter, text))
             report_id = cur.fetchone()[0]
-        dek_id, _salt = ensure_envelope(
-            self.conn, tenant_id=T, person_ref=reporter,
-            data_class="report_content", card_id=str(self.card))
+        with self.conn.transaction():
+            dek_id, _salt = ensure_envelope(
+                self.conn, tenant_id=T, person_ref=reporter,
+                data_class="report_content", card_id=str(self.card))
         return report_ref(report_id), dek_id
 
     def _seal_paraphrase(self, refs):

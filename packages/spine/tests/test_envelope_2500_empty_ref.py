@@ -82,6 +82,7 @@ import json
 import pathlib
 import re
 import sys
+import types
 import unittest
 import uuid
 
@@ -199,6 +200,10 @@ class _InMemoryEnvelopeConn:
 
     def __init__(self, *, session_tenant: str = T1):
         self.session_tenant = session_tenant
+        self.closed = False
+        self.info = types.SimpleNamespace(
+            transaction_status=psycopg.pq.TransactionStatus.INTRANS
+        )
         self.cards: list[dict] = []
         self.reports: list[dict] = []
         self.ai_runs: list[dict] = []
@@ -240,6 +245,10 @@ class _InMemoryEnvelopeCursor:
             or "current_setting('app.tenant_id', true)" in low
         ):
             self._rows = [(self._conn.session_tenant,)]
+            return
+
+        if low == "show transaction_isolation":
+            self._rows = [("read committed",)]
             return
 
         if "pg_advisory_xact_lock(" in low:
@@ -1725,20 +1734,21 @@ class EnvelopeEmptyRefLivePgWitness(unittest.TestCase):
         with sibling 'anonymous' envelopes from either dek_id."""
         # (a) ensure_envelope(..., person_ref="") canonicalizes to 'anonymous'
         card_a = self._new_card()
-        dek_empty, salt_empty = ensure_envelope(
-            self.conn,
-            tenant_id=T1,
-            person_ref="",
-            data_class="report_content",
-            card_id=card_a,
-        )
-        dek_anon, salt_anon = ensure_envelope(
-            self.conn,
-            tenant_id=T1,
-            person_ref="anonymous",
-            data_class="report_content",
-            card_id=card_a,
-        )
+        with self.conn.transaction():
+            dek_empty, salt_empty = ensure_envelope(
+                self.conn,
+                tenant_id=T1,
+                person_ref="",
+                data_class="report_content",
+                card_id=card_a,
+            )
+            dek_anon, salt_anon = ensure_envelope(
+                self.conn,
+                tenant_id=T1,
+                person_ref="anonymous",
+                data_class="report_content",
+                card_id=card_a,
+            )
         self.assertEqual(dek_empty, dek_anon)
         self.assertEqual(salt_empty, salt_anon)
         self.assertEqual(
@@ -1838,13 +1848,14 @@ class EnvelopeEmptyRefLivePgWitness(unittest.TestCase):
             reporter_ref=WHITESPACE_REF,
             content_text="Whitespace report on ghost card.",
         )
-        ghost_dek, ghost_salt = ensure_envelope(
-            self.conn,
-            tenant_id=T1,
-            person_ref="anonymous",
-            data_class="report_content",
-            card_id=card_id,
-        )
+        with self.conn.transaction():
+            ghost_dek, ghost_salt = ensure_envelope(
+                self.conn,
+                tenant_id=T1,
+                person_ref="anonymous",
+                data_class="report_content",
+                card_id=card_id,
+            )
 
         with self.assertRaises(ValueError) as caught:
             shred_envelope(self.conn, tenant_id=T1, dek_id=ghost_dek)
@@ -2001,13 +2012,14 @@ class EnvelopeEmptyRefLivePgWitness(unittest.TestCase):
         for ref in ("", "anonymous"):
             with self.subTest(resurrect_ref=ref):
                 with self.assertRaises(ValueError) as caught:
-                    ensure_envelope(
-                        self.conn,
-                        tenant_id=T1,
-                        person_ref=ref,
-                        data_class="report_content",
-                        card_id=card_shred,
-                    )
+                    with self.conn.transaction():
+                        ensure_envelope(
+                            self.conn,
+                            tenant_id=T1,
+                            person_ref=ref,
+                            data_class="report_content",
+                            card_id=card_shred,
+                        )
                 self.assertIn("already shredded", str(caught.exception))
         self.assertEqual(
             self._q(
@@ -2038,13 +2050,14 @@ class EnvelopeEmptyRefLivePgWitness(unittest.TestCase):
         )
         for ref in ("", "anonymous"):
             with self.subTest(reuse_ref=ref):
-                got_dek, got_salt = ensure_envelope(
-                    self.conn,
-                    tenant_id=T1,
-                    person_ref=ref,
-                    data_class="report_content",
-                    card_id=card_live,
-                )
+                with self.conn.transaction():
+                    got_dek, got_salt = ensure_envelope(
+                        self.conn,
+                        tenant_id=T1,
+                        person_ref=ref,
+                        data_class="report_content",
+                        card_id=card_live,
+                    )
                 self.assertEqual(got_dek, live_legacy_dek)
                 self.assertEqual(got_salt, legacy_salt)
         self.assertEqual(
@@ -2060,13 +2073,14 @@ class EnvelopeEmptyRefLivePgWitness(unittest.TestCase):
         )
 
         # (2C) Control: named ref on same card still mints its own live DEK
-        named_dek, _ = ensure_envelope(
-            self.conn,
-            tenant_id=T1,
-            person_ref=PERSON_NAMED,
-            data_class="report_content",
-            card_id=card_shred,
-        )
+        with self.conn.transaction():
+            named_dek, _ = ensure_envelope(
+                self.conn,
+                tenant_id=T1,
+                person_ref=PERSON_NAMED,
+                data_class="report_content",
+                card_id=card_shred,
+            )
         self.assertNotEqual(named_dek, shred_dek)
 
     def test_worker_prompts_and_escalation_honor_shredded_legacy_empty_dek_pg(self):
