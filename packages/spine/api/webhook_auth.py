@@ -131,6 +131,10 @@ def sign_hmac_sha256(secret: bytes, raw_body: bytes) -> str:
 
 def verify_hmac_sha256(secret: bytes, raw_body: bytes, header_value: str) -> bool:
     """Constant-time verification of `X-Libration-Signature: sha256=<hex>`."""
+    if not isinstance(secret, (bytes, bytearray)) or not secret:
+        return False
+    if not isinstance(raw_body, (bytes, bytearray)):
+        return False
     if not isinstance(header_value, str) or not header_value.isascii():
         return False
     if _SHA256_HEADER_RE.match(header_value) is None:
@@ -140,9 +144,33 @@ def verify_hmac_sha256(secret: bytes, raw_body: bytes, header_value: str) -> boo
 
 
 def _media_type(content_type: str | None) -> str:
-    if not content_type:
+    if not isinstance(content_type, str) or not content_type:
         return ""
     return content_type.split(";", 1)[0].strip().lower()
+
+
+def _parse_strict_unique_qsl(text: str) -> list[tuple[str, str]] | None:
+    """Strictly parse `key=value` query/form parameters, rejecting malformed
+    fields, non-UTF-8 percent-escapes, empty keys, and duplicate keys."""
+    if not text:
+        return []
+    try:
+        pairs = parse_qsl(
+            text,
+            keep_blank_values=True,
+            strict_parsing=True,
+            encoding="utf-8",
+            errors="strict",
+            separator="&",
+        )
+    except (UnicodeDecodeError, ValueError):
+        return None
+    seen: set[str] = set()
+    for key, _val in pairs:
+        if not key or key in seen:
+            return None
+        seen.add(key)
+    return pairs
 
 
 def verify_twilio_signature(
@@ -156,39 +184,72 @@ def verify_twilio_signature(
 ) -> bool:
     """Constant-time verification of Twilio's `X-Twilio-Signature` (HMAC-SHA1).
 
+    * Validates `url` (UTF-8 encodable, no whitespace/control characters, valid
+      `http`/`https` host and port, no fragment, and strictly parsed unique
+      non-empty query parameter keys when a query string is present).
     * For `application/x-www-form-urlencoded` (when `allow_form=True`): parses
-      strictly (`strict_parsing=True`), appends sorted `key + value` form pairs
-      to `url`, and checks `base64(HMAC-SHA1(secret, payload))`.
+      strictly (`strict_parsing=True`, strict UTF-8 percent-decoding), refuses
+      empty or duplicate form parameter keys (closing HMAC-SHA1 key/value
+      splicing), appends sorted `key + value` form pairs to `url`, and checks
+      `base64(HMAC-SHA1(secret, payload))`.
     * For JSON / non-form bodies (or whenever `allow_form=False`): requires a
       unique `bodySHA256=<64-hex>` query parameter in `url` matching
       `sha256(raw_body)` in constant time, and checks
       `base64(HMAC-SHA1(secret, url))`. A JSON request without a valid
       `bodySHA256` is always refused so the body cannot be tampered with.
     """
+    if not isinstance(secret, (bytes, bytearray)) or not secret:
+        return False
+    if not isinstance(raw_body, (bytes, bytearray)):
+        return False
+    if not isinstance(url, str) or not url:
+        return False
     if not isinstance(signature, str) or not signature or not signature.isascii():
         return False
     if len(signature) > 128:
         return False
+    if any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in url):
+        return False
+
+    try:
+        url_bytes = url.encode("utf-8")
+        parts = urlsplit(url)
+        host = parts.hostname
+        _ = parts.port
+    except (ValueError, UnicodeEncodeError):
+        return False
+    if (
+        parts.scheme not in ("http", "https")
+        or not parts.netloc
+        or not host
+        or parts.fragment
+    ):
+        return False
+
+    query_pairs = _parse_strict_unique_qsl(parts.query)
+    if query_pairs is None:
+        return False
 
     if allow_form and _media_type(content_type) == "application/x-www-form-urlencoded":
         try:
-            body_text = raw_body.decode("utf-8")
-            pairs = (
-                parse_qsl(body_text, keep_blank_values=True, strict_parsing=True)
-                if body_text
-                else []
-            )
-        except (UnicodeDecodeError, ValueError):
+            body_text = bytes(raw_body).decode("utf-8")
+        except UnicodeDecodeError:
+            return False
+        pairs = _parse_strict_unique_qsl(body_text)
+        if pairs is None:
             return False
         payload = url + "".join(
             k + v for k, v in sorted(pairs, key=lambda kv: kv[0])
         )
+        try:
+            payload_bytes = payload.encode("utf-8")
+        except UnicodeEncodeError:
+            return False
         expected = base64.b64encode(
-            hmac.new(secret, payload.encode("utf-8"), hashlib.sha1).digest()
+            hmac.new(secret, payload_bytes, hashlib.sha1).digest()
         )
         return hmac.compare_digest(expected, signature.encode("ascii"))
 
-    query_pairs = parse_qsl(urlsplit(url).query, keep_blank_values=True)
     body_hashes = [v for k, v in query_pairs if k == "bodySHA256"]
     if len(body_hashes) != 1:
         return False
@@ -199,7 +260,7 @@ def verify_twilio_signature(
     body_ok = hmac.compare_digest(actual_hash, claimed_hash.encode("ascii"))
 
     expected = base64.b64encode(
-        hmac.new(secret, url.encode("utf-8"), hashlib.sha1).digest()
+        hmac.new(secret, url_bytes, hashlib.sha1).digest()
     )
     sig_ok = hmac.compare_digest(expected, signature.encode("ascii"))
     return bool(body_ok and sig_ok)
@@ -211,19 +272,29 @@ def _sms_signed_url(request: Request) -> str:
         if configured is None or not has_visible_character(configured):
             raise _misconfigured_signature()
         stripped = configured.strip()
-        if any(ch.isspace() or ord(ch) < 0x20 for ch in stripped):
+        if any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in stripped):
             raise _misconfigured_signature()
         try:
+            stripped.encode("utf-8")
             parts = urlsplit(stripped)
             host = parts.hostname
             _ = parts.port
-        except ValueError:
+        except (ValueError, UnicodeEncodeError):
             raise _misconfigured_signature() from None
         if parts.scheme not in ("http", "https") or not parts.netloc or not host:
             raise _misconfigured_signature()
-        query = request.url.query or parts.query
+        try:
+            incoming_query = request.url.query
+        except (ValueError, UnicodeDecodeError):
+            raise _invalid_signature() from None
+        query = incoming_query or parts.query
         return urlunsplit((parts.scheme, parts.netloc, parts.path, query, ""))
-    parts = urlsplit(str(request.url))
+    try:
+        parts = urlsplit(str(request.url))
+        _ = parts.hostname
+        _ = parts.port
+    except (ValueError, UnicodeDecodeError):
+        raise _invalid_signature() from None
     return urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, ""))
 
 
