@@ -1753,7 +1753,7 @@ def _seal(conn, *, tenant_id: str, sign,
     try:
         for card_id in _unanchored_cards(conn, tenant_id=tenant_id):
             checkpoint_card(conn, tenant_id=tenant_id, card_id=card_id,
-                            sign=sign)
+                            sign=sign, trusted_ca_pem=trusted_ca_pem)
             report["anchored"] += 1
         if checkpoint_tenant(conn, tenant_id=tenant_id, sign=sign,
                              trusted_ca_pem=trusted_ca_pem):

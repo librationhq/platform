@@ -41,7 +41,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from packages.spine import access, appeal, ride_back
 from packages.spine import consent_commands
-from packages.spine.api import body_limit, receipt_door, session, webhook_auth
+from packages.spine.api import (
+    body_limit, json_strict, receipt_door, session, webhook_auth)
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake.damper import submit_report
@@ -61,6 +62,48 @@ from packages.spine.understand.health_store import (
     DbProviderHealth, health_provider)
 
 app = FastAPI(title="Libration spine", version="0.1.0")
+
+
+_TENANCY_VIOLATION_PREFIXES = (
+    "this session's `app.tenant_id` is not a readable tenant id (",
+    "this session has no tenant context (`app.tenant_id` unset).",
+    "the session carries no tenant context (`app.tenant_id` unset)",
+)
+
+
+def _transient_db_cause(exc: BaseException) -> psycopg.Error | None:
+    """Return the underlying `psycopg.Error` when `assert_session_tenant()`
+    wrapped a transient DB outage/timeout (anything other than a malformed
+    `app.tenant_id` UUID `InvalidTextRepresentation`), else `None`."""
+    cause = exc.__cause__
+    if (
+        isinstance(cause, psycopg.Error)
+        and not isinstance(cause, psycopg.errors.InvalidTextRepresentation)
+    ):
+        return cause
+    return None
+
+
+def _is_tenancy_violation(exc: BaseException) -> bool:
+    """Return True when `exc` is a fail-closed tenancy violation raised by
+    `packages.spine.tenancy` (`assert_session_tenant` or `session_tenant`)
+    rather than a domain validation `ValueError` or wrapped transient DB
+    outage (issue #2622).
+
+    Matches exact prefixes from `tenancy.py` so attacker-controlled strings
+    quoted inside domain errors (such as an unknown `provider_ref`) can never
+    forge a tenancy violation."""
+    if not isinstance(exc, ValueError):
+        return False
+    if _transient_db_cause(exc) is not None:
+        return False
+    msg = str(exc)
+    if msg.startswith(_TENANCY_VIOLATION_PREFIXES):
+        return True
+    return (
+        msg.startswith("the session's tenant is ")
+        and "where row-level security binds" in msg
+    )
 
 
 class Refusal(BaseModel):
@@ -685,8 +728,11 @@ class SafetyPostureOut(BaseModel):
 
 @app.post("/api/reports/{report_id}/deflection-rendered",
           response_model=DeflectionSealOut)
-def deflection_rendered(report_id: uuid.UUID,
-                       body: DeflectionSealIn | None = None) -> DeflectionSealOut:
+def deflection_rendered(
+    report_id: uuid.UUID,
+    body: DeflectionSealIn | None = None,
+    _strict_json: None = Depends(json_strict.require_strict_json),
+) -> DeflectionSealOut:
     """Only the submitting page's purpose-specific capability may confirm.
 
     An ID or status receipt is not authority, including on retries. Possession
@@ -945,7 +991,12 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                         provenance=_server_provenance(), receipt=receipt)
                 except appeal.NotYours:
                     return refused
-                except ValueError:   # the damper's `_validate`
+                except ValueError as exc:   # the damper's `_validate`
+                    db_err = _transient_db_cause(exc)
+                    if db_err is not None:
+                        raise db_err from None
+                    if _is_tenancy_violation(exc):
+                        raise
                     body = None
             st = receipt_door.status(conn, tenant_id, report_id)
     except psycopg.Error as exc:
@@ -1111,7 +1162,10 @@ class _OrdinaryWebOutcome(NamedTuple):
 
 @app.post("/api/reports", response_model=ReportOut, responses={
     422: {"model": Refusal, "description": "Invalid report input."}})
-def create_report(body: ReportIn) -> ReportOut:
+def create_report(
+    body: ReportIn,
+    _strict_json: None = Depends(json_strict.require_strict_json),
+) -> ReportOut:
     if body.appeal is not None:
         return _appeal(body)
     tenant_id = os.environ["SPINE_TENANT_ID"]
@@ -1272,7 +1326,12 @@ def _appeal(body: ReportIn) -> ReportOut:
         except appeal.NotYours:
             return HTMLResponse(receipt_door.refused_page(), status_code=404,
                                 headers=dict(_PAGE_HEADERS))
-        except ValueError:
+        except ValueError as exc:
+            db_err = _transient_db_cause(exc)
+            if db_err is not None:
+                raise db_err from None
+            if _is_tenancy_violation(exc):
+                raise
             # the damper's `_validate` (door 5050's B1): the route's one
             # fixed refusal, nothing written and nothing echoed. (The REPORT
             # branch maps the same `ValueError` to a 500, nothing written —
@@ -1294,9 +1353,11 @@ def _appeal(body: ReportIn) -> ReportOut:
         receipt, fictional = None, True
         if out["disposition"] == "appealed" and out["report_id"] is None:
             with conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
                 cur.execute("SELECT synthetic FROM spine.tenants "
                             "WHERE tenant_id = %s", (tenant_id,))
-                fictional = cur.fetchone()[0]
+                row = cur.fetchone()
+                fictional = bool(row is not None and row[0] is True)
             if fictional and not out["collapsed"]:
                 receipt = receipt_door.token(
                     tenant_id, out["appeal_id"], receipt_door.APPEAL_DOMAIN)
@@ -1428,6 +1489,7 @@ def _sms_keyword(text: str) -> str:
 def sms_inbound(
     body: SmsInboundIn,
     _verified: None = Depends(webhook_auth.verify_sms_webhook),
+    _strict_json: None = Depends(json_strict.require_strict_json),
 ) -> SmsInboundOut:
     """D4 — the inbound half of the founder's channel pivot. A member
     texts the campus number; the message walks THE SAME damped intake
@@ -1608,6 +1670,7 @@ def sms_inbound(
 def email_events(
     body: EmailEventIn,
     _verified: None = Depends(webhook_auth.verify_email_webhook),
+    _strict_json: None = Depends(json_strict.require_strict_json),
 ) -> EmailEventOut:
     """THE ESP's HALF OF THE EMAIL LADDER — where an email row earns the
     rung its own recipient's mail server grants it.
@@ -1676,6 +1739,11 @@ def email_events(
                        provider_ref=body.provider_ref, status=status,
                        channel="email")
         except (ValueError, EpochStale) as exc:
+            db_err = _transient_db_cause(exc)
+            if db_err is not None:
+                raise db_err from None
+            if _is_tenancy_violation(exc):
+                raise
             # EpochStale rides here since the email-ladder door's F1:
             # two CONCURRENT retries both read the row, one loses the
             # CAS inside record_dlr, and a 500 for that would be an
@@ -1952,7 +2020,9 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
             # since Q-28 already forbids treating it as reach, nothing
             # depends on it today, and the day something does, it needs a
             # health signal before it needs a consumer.
-            except Exception:  # noqa: BLE001 — the page outranks the count
+            except Exception as exc:  # noqa: BLE001 — the page outranks the count
+                if _is_tenancy_violation(exc):
+                    raise
                 logging.getLogger(__name__).exception(
                     "notice page: the fetch record failed for delivery %s; "
                     "the page was served anyway", delivery_id)
@@ -2151,6 +2221,13 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
     # chain never learned, and made "was not added" false after the count
     # committed (the door's P2-5, the fourth way the sentence could lie).
     with conn.transaction(), conn.cursor() as cur:
+        try:
+            assert_session_tenant(cur, tenant_id)
+        except ValueError as exc:
+            db_err = _transient_db_cause(exc)
+            if db_err is not None:
+                raise db_err from None
+            raise
         cur.execute(
             "UPDATE spine.delivery_projections d SET "
             "first_fetched_at = COALESCE(d.first_fetched_at, now()), "

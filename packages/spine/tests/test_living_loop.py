@@ -1249,19 +1249,23 @@ class LivingLoop(unittest.TestCase):
             "drop R1 exists to prevent")
 
         # ── THE ANCHOR'S CADENCE — anchor what is not yet anchored, and
-        # nothing on the beat after. (The token is a FAKE signer's: what is
-        # witnessed here is the worker's rule, never the timestamp — a real
-        # RFC-3161 token is `test_proof_verify.py`'s subject.)
+        # nothing on the beat after. Uses the local test authority so
+        # `checkpoint_card`'s post-sign verification (#2595) commits real
+        # RFC-3161 tokens; what is witnessed here is the worker's cadence.
+        cadence_tsa, _cadence_ca, _cadence_ca_path = self._authority()
         signed_cards = []
-        b8 = self._beat(wire=FakeWire(),
-                        sign=lambda q: signed_cards.append(q) or b"fake-token",
-                        now=later)
+
+        def cadence_sign(query_der):
+            signed_cards.append(query_der)
+            return cadence_tsa(query_der)
+
+        cadence_sign.pin = cadence_tsa.pin
+        b8 = self._beat(wire=FakeWire(), sign=cadence_sign, now=later)
         self.assertEqual(b8["chain"]["anchoring"], "on")
         self.assertEqual(b8["chain"]["anchored"], 2,
                          "the beat did not anchor exactly the two cards "
                          "carrying unanchored folded events")
-        b9 = self._beat(wire=FakeWire(), sign=lambda q: b"fake-token",
-                        now=later)
+        b9 = self._beat(wire=FakeWire(), sign=cadence_tsa, now=later)
         self.assertEqual(b9["chain"]["anchored"], 0,
                          "the beat re-anchored a card with nothing new — a "
                          "cadence that re-signs an unchanged card burns a "

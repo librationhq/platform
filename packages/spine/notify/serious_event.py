@@ -2167,7 +2167,10 @@ def order_pending_outbox_items(
     transaction, using case-insensitive canonical UUID matching so uppercase
     UUID outbox payloads are never dropped.
     """
-    from packages.spine.notify.aggregate_cap import is_two_human_approval
+    from packages.spine.notify.aggregate_cap import (
+        _SNAPSHOT_UUID,
+        is_two_human_approval,
+    )
 
     tid = _validate_uuid(tenant_id, name="tenant_id")
     now_utc = require_aware_utc(now)
@@ -2180,7 +2183,9 @@ def order_pending_outbox_items(
             "SELECT o.outbox_id, o.created_at, n.notice_id, n.urgency, "
             "       n.safety_adjacent, n.harm_correction, "
             "       COALESCE(o.payload_ref->'aggregate_cap_hold'->>'held', 'false') = 'true' AS cap_held, "
-            "       a.approver_ref, a.artifact "
+            "       a.approver_ref, a.artifact, "
+            "       (COALESCE(n.harm_correction, false) "
+            "        AND COALESCE(s.harm_correction, false)) AS verified_harm_correction "
             "FROM spine.outbox o "
             "JOIN spine.notices n "
             "  ON n.tenant_id = o.tenant_id "
@@ -2191,6 +2196,10 @@ def order_pending_outbox_items(
             "     END "
             "LEFT JOIN spine.approvals a "
             "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+            "LEFT JOIN spine.impact_snapshots s "
+            "  ON s.tenant_id = n.tenant_id "
+            " AND s.card_id = n.card_id "
+            f" AND s.snapshot_id = {_SNAPSHOT_UUID} "
             "WHERE o.tenant_id = %s "
             "  AND o.state = 'pending' "
             "  AND o.side_effect_type = 'notice.dispatch' "
@@ -2201,7 +2210,11 @@ def order_pending_outbox_items(
         )
         rows = [
             row for row in cur.fetchall()
-            if not (bool(row[6]) and not is_two_human_approval(row[7], row[8]))
+            if not (
+                bool(row[6])
+                and not is_two_human_approval(row[7], row[8])
+                and not (len(row) >= 10 and row[9] is True)
+            )
         ]
         modes = _active_modes_on_cursor(cur, tenant_id=tid, now_utc=now_utc)
         active_zones = [m.scope_zone for m in modes if m.scope_zone is not None]
@@ -2221,25 +2234,15 @@ def order_pending_outbox_items(
 
     items = [
         NoticeScheduleItem(
-            notice_id=str(notice_id),
-            outbox_id=str(outbox_id),
-            created_at=created_at,
-            urgency=urgency,
-            safety_adjacent=bool(safety_adjacent),
-            harm_correction=bool(harm_correction),
-            notice_zone=zones.get(str(notice_id).lower()),
+            notice_id=str(row[2]),
+            outbox_id=str(row[0]),
+            created_at=row[1],
+            urgency=row[3],
+            safety_adjacent=bool(row[4]),
+            harm_correction=bool(row[5]),
+            notice_zone=zones.get(str(row[2]).lower()),
         )
-        for (
-            outbox_id,
-            created_at,
-            notice_id,
-            urgency,
-            safety_adjacent,
-            harm_correction,
-            _cap_held,
-            _approver_ref,
-            _artifact,
-        ) in rows
+        for row in rows
     ]
     return schedule_pending_notices(
         items,
