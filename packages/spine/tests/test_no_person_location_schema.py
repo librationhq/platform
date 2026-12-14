@@ -111,8 +111,8 @@ _TABLE_COLUMNS_FUNCS: frozenset[str] = frozenset({"json_table", "xmltable"})
 _NON_ALIAS_CLAUSE_KWS: frozenset[str] = frozenset({
     "and", "as", "check", "except", "from", "group",
     "having", "in", "intersect", "into", "join", "limit", "offset",
-    "on", "or", "order", "returning", "returns", "select",
-    "table", "union", "using", "where", "with", "within",
+    "on", "or", "order", "returning", "select",
+    "table", "union", "using", "where", "with",
 })
 ALLOWED_MIGRATION_EXECUTE_SITES: dict[str, int] = {
     "0034_the_type_gate_survives_replica_mode.sql": 1,
@@ -1400,11 +1400,27 @@ def _audit_statement(
                     is_clause_kw = (tok.kind == "IDENT" and fn in _NON_ALIAS_CLAUSE_KWS) or _is_insert_values_clause(stmt, idx)
                     items = _split_paren_items(stmt, idx + 1)[0]
                     first = items[0][0] if (items and items[0]) else None
+                    second = items[0][1] if (items and len(items[0]) >= 2) else None
                     if not is_clause_kw and tok.kind == "IDENT" and fn == "filter":
                         is_clause_kw = first is not None and _is_kw(first, "where")
                     elif not is_clause_kw and tok.kind == "IDENT" and fn == "over":
-                        is_clause_kw = first is None or (
-                            first.kind == "IDENT" and first.value in ("partition", "order", "range", "rows", "groups")
+                        is_clause_kw = (
+                            first is None
+                            or (
+                                first.kind == "IDENT"
+                                and first.value in ("partition", "order")
+                                and second is not None
+                                and _is_kw(second, "by")
+                            )
+                            or (
+                                first.kind == "IDENT"
+                                and first.value in ("range", "rows", "groups")
+                                and second is not None
+                                and (
+                                    (second.kind == "IDENT" and second.value in ("between", "unbounded", "current"))
+                                    or second.kind == "NUMBER"
+                                )
+                            )
                         )
                     if not is_clause_kw:
                         _audit_record_coldefs(state, items, f"record alias {fn}")
@@ -1990,6 +2006,10 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
         for alias_sql in [
             "SELECT * FROM jsonb_to_record('{}'::jsonb) filter(p point);",
             "SELECT * FROM jsonb_to_record('{}'::jsonb) over(p point);",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) over(rows point, groups inet);",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) over(partition point, range inet);",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) returns(p point);",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) within(p point);",
             "SELECT * FROM jsonb_to_record('{}'::jsonb) set(p point);",
             "SELECT * FROM jsonb_to_record('{}'::jsonb) values(p point);",
             "INSERT INTO spine.t SELECT * FROM jsonb_to_record('{}'::jsonb) values(p point);",
@@ -1998,6 +2018,8 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
         ]:
             with self.subTest(alias_sql=alias_sql):
                 self._assert_caught(alias_sql, "forbidden-type", "point")
+        self._assert_caught("SELECT * FROM jsonb_to_record('{}'::jsonb) over(rows point, groups inet);", "forbidden-type", "inet")
+        self._assert_caught("SELECT * FROM jsonb_to_record('{}'::jsonb) over(partition point, range inet);", "forbidden-type", "inet")
 
         # 4. [P1] Server filesystem & large-object I/O functions.
         for io_sql, fn_name in [
