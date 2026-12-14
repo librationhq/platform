@@ -3011,8 +3011,8 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
         )
         self._assert_ddl_caught(
             [
-                "CREATE FUNCTION spine.probe_jp_u8(j jsonb) RETURNS jsonb "
-                r"""LANGUAGE sql IMMUTABLE AS $$ SELECT jsonb_path_query_first(j, '$."\u{0000006c}atitude"') $$""",
+                "CREATE FUNCTION spine.probe_jp_u6(j jsonb) RETURNS jsonb "
+                r"""LANGUAGE sql IMMUTABLE AS $$ SELECT jsonb_path_query_first(j, '$."\u{00006c}atitude"') $$""",
             ],
             "forbidden function",
         )
@@ -3071,7 +3071,7 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
         self._assert_ddl_caught(
             [
                 "CREATE FUNCTION spine.probe_e_surr_cont(j jsonb) RETURNS text LANGUAGE sql IMMUTABLE "
-                "AS $fn$ SELECT j ->> E'\\uD835'\n'\\uDC25atitude' $fn$",
+                "AS $fn$ SELECT j ->> E'\\uD835\\uDC25'\n'atitude' $fn$",
             ],
             "forbidden function",
         )
