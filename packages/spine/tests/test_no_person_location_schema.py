@@ -2,31 +2,38 @@
 
 Closed-positive zero-DB static SQL guard over ``db/migrations/*.sql`` (``TEST 1``).
 Audits top-level SQL and recursively lexed string bodies (``DO``, ``CREATE FUNCTION``,
-``EXECUTE``, up to bounded depth ``_depth < 2``) under three invariants:
+``EXECUTE``, up to explicit fail-closed ``MAX_NESTED_BODY_DEPTH = 8``) under three
+invariants:
 
 1. Single-pass PostgreSQL ``scan.l`` tokenizer: ``--`` comments ending on ``\\n`` or
    ``\\r``, nested ``/* ... */`` comments, ``'...'`` / ``E'...'`` / ``U&'...'`` with
-   ``\\n``/``\\r`` continuations, ``"..."`` / ``U&"..."`` with ``UESCAPE``, and full
-   UTF-8 dollar-quoted strings ``$tag$...$tag$``.
+   ``\\n``/``\\r`` continuations, ``"..."`` / ``U&"..."`` with full ``SCONST``
+   ``UESCAPE`` parsing (fail-closed on malformed operands), and full UTF-8
+   dollar-quoted strings ``$tag$...$tag$``.
 2. Closed-positive indirection, extension, catalog, and replication DDL ban (operators,
    casts, rules, aggregates, unallowlisted event triggers, FDW/foreign tables, servers,
    user mappings, access methods, languages, transforms, conversions, text search,
    collations, publications, subscriptions, statistics, ``ALTER EXTENSION ... ADD``,
-   non-sql/plpgsql ``LANGUAGE``, ``pg_catalog``/``information_schema`` DDL, and
-   unallowlisted schemas, extensions, or dynamic ``EXECUTE``).
-3. Closed-positive spatial/network type ban, location-term scan (identifiers, decoded
-   quoted phrases, and decoded strings), and exact pin on ``json``/``jsonb`` columns.
+   ``COPY``, CTAS, materialized views, ``LIKE``/``INHERITS``, top-level ``SELECT INTO``,
+   base/shell ``CREATE TYPE``, non-sql/plpgsql ``LANGUAGE``, ``pg_catalog``/
+   ``information_schema`` DDL including ``ALTER ... SET SCHEMA``, and unallowlisted
+   schemas, extensions, or dynamic ``EXECUTE``).
+3. Closed-positive spatial/network type ban (including internal array ``_type`` names
+   and typed literals), Unicode ``Cf``/NFKC + digit-boundary location-term scan, and
+   exact pin on ``json``/``jsonb`` columns.
 """
 
 from __future__ import annotations
 
 import pathlib
 import re
-from typing import Iterator, NamedTuple
+from typing import NamedTuple
+import unicodedata
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 MIGRATIONS_DIR = ROOT / "db" / "migrations"
+MAX_NESTED_BODY_DEPTH = 8
 
 # Closed-positive allowlists pinned from db/migrations/0001..0155 (unchanged by 0156).
 ALLOWED_SCHEMAS: frozenset[str] = frozenset({"console", "graph", "intake_meta", "spine"})
@@ -106,7 +113,7 @@ FORBIDDEN_SINGLE_SEGMENTS: frozenset[str] = frozenset({
     "wkt", "workaddress", "zipcode",
 })
 FORBIDDEN_COMPOUND_RE = re.compile(
-    r"(?<![a-z0-9])(?:"
+    r"(?<![a-z])(?:"
     r"(?:client|source|src|remote|user|peer|caller|reporter|member|person|device|host|origin|sender|visitor)[\s_\-./]+ip"
     r"|ip[\s_\-./]+(?:addr|address|v4|v6)|x[\s_\-./]+forwarded[\s_\-./]+for"
     r"|(?:street|home|mailing|physical|residential|billing|shipping|work)[\s_\-./]+(?:addr|address)"
@@ -116,7 +123,7 @@ FORBIDDEN_COMPOUND_RE = re.compile(
     r"|geo[\s_\-./]+(?:hash|fence|point|coord|coords|json|loc|location|position|pos)"
     r"|gps[\s_\-./]+(?:coord|coords|fix|track|pos|position|loc|location|data|point)"
     r"|cell[\s_\-./]+(?:tower|id|site)|base[\s_\-./]+station|access[\s_\-./]+point|tower[\s_\-./]+id"
-    r")(?![a-z0-9])",
+    r")(?![a-z])",
     re.IGNORECASE,
 )
 
@@ -128,7 +135,7 @@ _UESCAPE_RE = re.compile(r"uescape(?![A-Za-z0-9_$\x80-\U0010ffff])", re.IGNORECA
 _NEWLINE_RE = re.compile(r"\r\n|\r|\n")
 _WS_OR_LINE_COMMENT_RE = re.compile(r"[ \t\f\v]+|--[^\n\r]*")
 _E_ESC_RE = re.compile(r"(x[0-9A-Fa-f]{1,2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|[0-7]{1,3}|.)", re.DOTALL)
-_CAMEL_BOUNDARY_RE = re.compile(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+_BOUNDARY_RE = re.compile(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z])(?=[0-9])|(?<=[0-9])(?=[A-Za-z])")
 _SEG_SPLIT_RE = re.compile(r"[^A-Za-z0-9]+")
 _TRAILING_DIGITS_RE = re.compile(r"[0-9]+$")
 _MULTI_OPS = ("::", "->>", "#>>", "->", "#>", ":=", "<>", "!=", "<=", ">=", "||", "@>", "<@", "?&", "?|", "#-", "=>")
@@ -143,7 +150,7 @@ class Token(NamedTuple):
 
 
 class SqlLexError(ValueError):
-    """Raised when top-level SQL contains an unterminated comment or literal."""
+    """Raised when SQL contains an unterminated comment/literal or invalid UESCAPE."""
 
 
 def _skip_ws_and_comments(sql: str, pos: int, strict: bool) -> tuple[int, bool, int]:
@@ -210,6 +217,49 @@ def _read_quoted_segment(sql: str, pos: int, quote: str, strict: bool, *, escape
     return "".join(out), pos, len(_NEWLINE_RE.findall(sql[start:pos]))
 
 
+def _read_dollar_string(sql: str, pos: int, strict: bool) -> tuple[str, int, int] | None:
+    m_tag = _DOLLAR_TAG_RE.match(sql, pos)
+    if not m_tag:
+        return None
+    tag, body_start = m_tag.group(0), m_tag.end()
+    close_pos = sql.find(tag, body_start)
+    if close_pos == -1:
+        if strict:
+            raise SqlLexError(f"unterminated dollar-quoted string {tag}")
+        body, end = sql[body_start:], len(sql)
+    else:
+        body, end = sql[body_start:close_pos], close_pos + len(tag)
+    return body, end, len(_NEWLINE_RE.findall(body))
+
+
+def _read_continued_string(sql: str, pos: int, *, escape: bool, strict: bool) -> tuple[str, int, int]:
+    """Read a single-quoted literal plus any newline-separated PG continuations."""
+    seg, pos, lines = _read_quoted_segment(sql, pos, "'", strict, escape=escape)
+    parts, n = [seg], len(sql)
+    while True:
+        look, saw_nl, dl_ws = _skip_ws_and_comments(sql, pos, strict=strict)
+        if not (saw_nl and look < n and sql[look] == "'"):
+            return "".join(parts), pos, lines
+        seg, pos, dl = _read_quoted_segment(sql, look + 1, "'", strict, escape=escape)
+        lines += dl_ws + dl
+        parts.append(seg)
+
+
+def _read_sconst(sql: str, pos: int, strict: bool) -> tuple[str, int, int] | None:
+    """Read any PG ``Sconst`` literal (``'...'``, ``E'...'``, ``$tag$...$tag$``)."""
+    n = len(sql)
+    if pos >= n:
+        return None
+    ch = sql[pos]
+    if ch == "'":
+        return _read_continued_string(sql, pos + 1, escape=False, strict=strict)
+    if ch in ("E", "e", "N", "n") and pos + 1 < n and sql[pos + 1] == "'":
+        return _read_continued_string(sql, pos + 2, escape=ch in ("E", "e"), strict=strict)
+    if ch == "$":
+        return _read_dollar_string(sql, pos, strict=strict)
+    return None
+
+
 def _decode_unicode_escapes(raw: str, esc: str) -> str:
     e = re.escape(esc)
     pat = re.compile(rf"{e}(?:({e})|\+([0-9A-Fa-f]{{6}})|([0-9A-Fa-f]{{4}}))")
@@ -227,24 +277,11 @@ def _consume_optional_uescape(sql: str, pos: int, strict: bool) -> tuple[str, in
     if not m:
         return "\\", pos, 0
     after_kw, _, dl2 = _skip_ws_and_comments(sql, m.end(), strict=strict)
-    if after_kw < len(sql) and sql[after_kw] == "'":
-        esc_str, end_pos, dl3 = _read_quoted_segment(sql, after_kw + 1, "'", strict)
-        if len(esc_str) == 1:
-            return esc_str, end_pos, dl1 + dl2 + dl3
-    return "\\", pos, 0
-
-
-def _read_continued_string(sql: str, pos: int, *, escape: bool, strict: bool) -> tuple[str, int, int]:
-    """Read a single-quoted literal plus any newline-separated PG continuations."""
-    seg, pos, lines = _read_quoted_segment(sql, pos, "'", strict, escape=escape)
-    parts, n = [seg], len(sql)
-    while True:
-        look, saw_nl, dl_ws = _skip_ws_and_comments(sql, pos, strict=strict)
-        if not (saw_nl and look < n and sql[look] == "'"):
-            return "".join(parts), pos, lines
-        seg, pos, dl = _read_quoted_segment(sql, look + 1, "'", strict, escape=escape)
-        lines += dl_ws + dl
-        parts.append(seg)
+    sconst = _read_sconst(sql, after_kw, strict=True)
+    if sconst is None or len(sconst[0]) != 1:
+        raise SqlLexError("invalid UESCAPE operand (expected 1-character string literal)")
+    esc_str, end_pos, dl3 = sconst
+    return esc_str, end_pos, dl1 + dl2 + dl3
 
 
 def tokenize_sql(sql: str, *, strict: bool = True) -> list[Token]:
@@ -259,17 +296,10 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[Token]:
         start_line, ch = line, sql[pos]
 
         if ch == "$":
-            m_tag = _DOLLAR_TAG_RE.match(sql, pos)
-            if m_tag:
-                tag, body_start = m_tag.group(0), m_tag.end()
-                close_pos = sql.find(tag, body_start)
-                if close_pos == -1:
-                    if strict:
-                        raise SqlLexError(f"unterminated dollar-quoted string {tag} at line {start_line}")
-                    body, pos = sql[body_start:], n
-                else:
-                    body, pos = sql[body_start:close_pos], close_pos + len(tag)
-                line += len(_NEWLINE_RE.findall(body))
+            dol = _read_dollar_string(sql, pos, strict=strict)
+            if dol is not None:
+                body, pos, dl = dol
+                line += dl
                 tokens.append(Token("STRING", body, start_line, "dollar"))
                 continue
             m_param = re.match(r"\$[0-9]+", sql[pos:])
@@ -282,7 +312,7 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[Token]:
             is_str = sql[pos + 2] == "'"
             raw, pos, dl = (
                 _read_continued_string(sql, pos + 3, escape=False, strict=strict)
-                if is_str else _read_quoted_segment(sql, pos + 3, '"', strict=strict)
+                if is_str else _read_quoted_segment(sql, pos + 3, '"', strict)
             )
             esc, pos, dl_u = _consume_optional_uescape(sql, pos, strict=strict)
             line += dl + dl_u
@@ -304,7 +334,7 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[Token]:
             continue
 
         if ch == '"':
-            seg, pos, dl = _read_quoted_segment(sql, pos + 1, '"', strict=strict)
+            seg, pos, dl = _read_quoted_segment(sql, pos + 1, '"', strict)
             line += dl
             tokens.append(Token("QIDENT", seg, start_line, "qident"))
             continue
@@ -351,30 +381,18 @@ def _is_code_body_string(stmt: list[Token], idx: int) -> bool:
     tok = stmt[idx]
     if tok.kind != "STRING" or not stmt:
         return False
-    if stmt[0].kind == "IDENT" and stmt[0].value == "do" and (tok.style == "dollar" or idx > 0):
+    if idx > 0 and stmt[idx - 1].kind == "IDENT" and stmt[idx - 1].value == "do":
+        return True
+    if (
+        idx >= 3
+        and stmt[idx - 3].kind == "IDENT" and stmt[idx - 3].value == "do"
+        and stmt[idx - 2].kind == "IDENT" and stmt[idx - 2].value == "language"
+    ):
         return True
     if idx > 0 and stmt[idx - 1].kind == "IDENT" and stmt[idx - 1].value == "as":
         head = {t.value for t in stmt[:idx] if t.kind == "IDENT"}
         return "create" in head and bool(head & {"function", "procedure"})
     return False
-
-
-def _iter_token_streams(sql: str, _depth: int = 0) -> Iterator[tuple[int, list[Token]]]:
-    """Yield ``(depth, tokens)`` for top-level SQL and recursively lexed string bodies."""
-    toks = tokenize_sql(sql, strict=(_depth == 0))
-    yield _depth, toks
-    if _depth >= 2:
-        return
-    for stmt in _split_statements(toks):
-        has_execute = any(t.kind == "IDENT" and t.value == "execute" for t in stmt)
-        for idx, tok in enumerate(stmt):
-            if tok.kind == "STRING" and (
-                _is_code_body_string(stmt, idx)
-                or tok.style == "dollar"
-                or has_execute
-                or any(ch in tok.value for ch in ("'", '"', "$", "\\"))
-            ):
-                yield from _iter_token_streams(tok.value, _depth=_depth + 1)
 
 
 def _ident_low(tok: Token) -> str:
@@ -419,10 +437,18 @@ def _split_paren_items(stmt: list[Token], open_idx: int) -> tuple[list[list[Toke
     return items, idx
 
 
+def _normalize_location_text(text: str) -> str:
+    no_cf = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+    nfkc = unicodedata.normalize("NFKC", no_cf)
+    return "".join(ch for ch in nfkc if unicodedata.category(ch) != "Cf")
+
+
 def _check_location_text(text: str) -> list[str]:
     hits: list[str] = []
-    expanded = _CAMEL_BOUNDARY_RE.sub(" ", text)
-    for candidate in (text, expanded):
+    norm = _normalize_location_text(text)
+    expanded = _BOUNDARY_RE.sub(" ", norm)
+    digits_spaced = re.sub(r"[0-9]+", " ", expanded)
+    for candidate in (norm, expanded, digits_spaced):
         for m in FORBIDDEN_COMPOUND_RE.finditer(candidate):
             tag = f"compound:{m.group(0)!r}"
             if tag not in hits:
@@ -453,10 +479,10 @@ class _AuditState:
         self.violations.append(f"{self.filename}:{line} [{kind}] {detail}")
 
 
-_TABLE_CONSTRAINT_STARTERS = frozenset({"check", "constraint", "exclude", "foreign", "like", "primary", "unique"})
 _DDL_CREATE_MODIFIERS = frozenset({
-    "default", "global", "local", "materialized", "or", "procedural",
-    "replace", "temp", "temporary", "trusted", "unique", "unlogged",
+    "constraint", "default", "global", "local", "materialized", "or",
+    "procedural", "recursive", "replace", "temp", "temporary", "trusted",
+    "unique", "unlogged",
 })
 _BANNED_SINGLE_CREATE_OBJECTS = frozenset({
     "aggregate", "cast", "collation", "conversion", "language", "operator",
@@ -472,14 +498,42 @@ def _skip_words(stmt: list[Token], idx: int, words: tuple[str, ...]) -> int:
     return end if (end <= len(stmt) and tuple(_ident_low(t) for t in stmt[idx:end]) == words) else idx
 
 
+def _is_table_constraint(tokens: list[Token], idx: int) -> bool:
+    """True only for unquoted SQL table-constraint keywords (never quoted identifiers)."""
+    if idx >= len(tokens) or tokens[idx].kind != "IDENT":
+        return False
+    kw = tokens[idx].value
+    if kw in ("check", "constraint", "foreign", "like", "primary", "unique"):
+        return True
+    if kw == "exclude":
+        nxt = tokens[idx + 1] if idx + 1 < len(tokens) else None
+        return nxt is not None and (
+            (nxt.kind == "IDENT" and nxt.value == "using") or (nxt.kind == "OP" and nxt.value == "(")
+        )
+    return False
+
+
+def _is_create_trigger_stmt(stmt: list[Token]) -> bool:
+    if not stmt or stmt[0].kind != "IDENT" or stmt[0].value != "create":
+        return False
+    i = 1
+    while i < len(stmt) and stmt[i].kind == "IDENT" and stmt[i].value in ("or", "replace", "constraint", "event"):
+        i += 1
+    return i < len(stmt) and stmt[i].kind == "IDENT" and stmt[i].value == "trigger"
+
+
+def _norm_base_type(qtype: str) -> str:
+    return qtype.split(".")[-1].removeprefix("_") if qtype else ""
+
+
 def _check_type_ref(state: _AuditState, line: int, qtype: str, context: str) -> None:
-    base = qtype.split(".")[-1] if qtype else ""
+    base = _norm_base_type(qtype)
     if base in FORBIDDEN_SPATIAL_TYPES:
         state.add(line, "forbidden-type", f"{base} in {context}")
 
 
 def _check_json_column(state: _AuditState, line: int, target: str, col: str, qtype: str) -> None:
-    base = qtype.split(".")[-1] if qtype else ""
+    base = _norm_base_type(qtype)
     if base in ("json", "jsonb"):
         entry = (state.filename, target, col)
         state.json_columns.add(entry)
@@ -494,8 +548,15 @@ def _check_target_schema(state: _AuditState, line: int, qname: str, context: str
 
 def _audit_column_items(state: _AuditState, target: str, items: list[list[Token]], kind: str) -> None:
     for item in items:
-        col = _ident_low(item[0]) if len(item) >= 2 else ""
-        if not col or (kind == "TABLE" and col in _TABLE_CONSTRAINT_STARTERS):
+        if not item:
+            continue
+        if kind == "TABLE" and item[0].kind == "IDENT" and item[0].value == "like":
+            state.add(item[0].line, "forbidden-ddl", f"CREATE TABLE {target} LIKE")
+            continue
+        if len(item) < 2 or (kind == "TABLE" and _is_table_constraint(item, 0)):
+            continue
+        col = _ident_low(item[0])
+        if not col:
             continue
         qtype = _read_qname(item, 1)[0]
         _check_type_ref(state, item[0].line, qtype, f"CREATE {kind} {target}.{col}")
@@ -503,14 +564,18 @@ def _audit_column_items(state: _AuditState, target: str, items: list[list[Token]
 
 
 def _audit_create_clause(state: _AuditState, stmt: list[Token], start: int) -> None:
-    line, i = stmt[start].line, start + 1
+    line, i, mods = stmt[start].line, start + 1, set()
     while i < len(stmt) and stmt[i].kind == "IDENT" and stmt[i].value in _DDL_CREATE_MODIFIERS:
+        mods.add(stmt[i].value)
         i += 1
     if i >= len(stmt) or stmt[i].kind != "IDENT":
         return
     obj = stmt[i].value
     nxt = stmt[i + 1].value if (i + 1 < len(stmt) and stmt[i + 1].kind == "IDENT") else ""
 
+    if obj == "view" and "materialized" in mods:
+        state.add(line, "forbidden-ddl", "CREATE MATERIALIZED VIEW")
+        return
     if obj in _BANNED_SINGLE_CREATE_OBJECTS:
         suffix = f" {nxt.upper()}" if (obj == "operator" and nxt in ("class", "family")) else ""
         state.add(line, "forbidden-ddl", f"CREATE {obj.upper()}{suffix}")
@@ -557,20 +622,39 @@ def _audit_create_clause(state: _AuditState, stmt: list[Token], start: int) -> N
     _check_target_schema(state, line, target, f"CREATE {obj.upper()}")
 
     if obj == "table":
-        while j < len(stmt) and not (stmt[j].kind == "OP" and stmt[j].value == "("):
-            if stmt[j].kind == "IDENT" and stmt[j].value == "as":
-                return
+        pdepth, audited_body = 0, False
+        k = j
+        while k < len(stmt):
+            t = stmt[k]
+            if t.kind == "OP" and t.value == "(":
+                if pdepth == 0 and not audited_body:
+                    items, after = _split_paren_items(stmt, k)
+                    _audit_column_items(state, target, items, "TABLE")
+                    audited_body = True
+                    k = after
+                    continue
+                pdepth += 1
+            elif t.kind == "OP" and t.value == ")":
+                pdepth = max(0, pdepth - 1)
+            elif pdepth == 0 and t.kind == "IDENT":
+                if t.value == "as":
+                    state.add(t.line, "forbidden-ddl", f"CREATE TABLE {target} AS")
+                elif t.value == "inherits":
+                    state.add(t.line, "forbidden-ddl", f"CREATE TABLE {target} INHERITS")
+            k += 1
+    elif obj == "type":
+        if j < len(stmt) and _ident_low(stmt[j]) == "as":
             j += 1
-        if j < len(stmt):
-            _audit_column_items(state, target, _split_paren_items(stmt, j)[0], "TABLE")
-    elif obj == "type" and j < len(stmt) and _ident_low(stmt[j]) == "as":
-        j += 1
-        if j < len(stmt) and stmt[j].kind == "OP" and stmt[j].value == "(":
-            _audit_column_items(state, target, _split_paren_items(stmt, j)[0], "TYPE")
-        elif j + 1 < len(stmt) and _ident_low(stmt[j]) == "range" and stmt[j + 1].value == "(":
-            for item in _split_paren_items(stmt, j + 1)[0]:
-                if len(item) >= 3 and _ident_low(item[0]) == "subtype" and item[1].value == "=":
-                    _check_type_ref(state, item[0].line, _read_qname(item, 2)[0], f"CREATE TYPE RANGE {target}")
+            if j < len(stmt) and stmt[j].kind == "OP" and stmt[j].value == "(":
+                _audit_column_items(state, target, _split_paren_items(stmt, j)[0], "TYPE")
+            elif j + 1 < len(stmt) and _ident_low(stmt[j]) == "range" and stmt[j + 1].value == "(":
+                for item in _split_paren_items(stmt, j + 1)[0]:
+                    if len(item) >= 3 and _ident_low(item[0]) == "subtype" and item[1].value == "=":
+                        qtype = _read_qname(item, 2)[0]
+                        _check_type_ref(state, item[0].line, qtype, f"CREATE TYPE RANGE {target}")
+                        _check_json_column(state, item[0].line, target, "<range>", qtype)
+        else:
+            state.add(line, "forbidden-ddl", f"CREATE TYPE {target} (base/shell type without AS)")
     elif obj == "domain":
         qtype = _read_qname(stmt, _skip_words(stmt, j, ("as",)))[0]
         _check_type_ref(state, line, qtype, f"CREATE DOMAIN {target}")
@@ -609,13 +693,28 @@ def _audit_function_param(state: _AuditState, fn_name: str, param: list[Token]) 
         _check_type_ref(state, head[0].line, q1, f"FUNCTION {fn_name} param")
 
 
+def _audit_alter_set_schema(state: _AuditState, stmt: list[Token], start: int, obj: str) -> None:
+    depth = 0
+    for idx in range(start, len(stmt) - 2):
+        t = stmt[idx]
+        if t.kind == "OP" and t.value in ("(", ")"):
+            depth = depth + 1 if t.value == "(" else max(0, depth - 1)
+        elif depth == 0 and t.kind == "IDENT" and t.value == "set" and _ident_low(stmt[idx + 1]) == "schema":
+            new_schema = _read_qname(stmt, idx + 2)[0]
+            if new_schema in SYSTEM_SCHEMAS:
+                state.add(t.line, "forbidden-system-schema", f"ALTER {obj.upper()} SET SCHEMA {new_schema}")
+            elif new_schema not in ALLOWED_SCHEMAS:
+                state.add(t.line, "unallowlisted-schema", f"ALTER {obj.upper()} SET SCHEMA {new_schema}")
+
+
 def _audit_alter_clause(state: _AuditState, stmt: list[Token], start: int) -> None:
     line = stmt[start].line
     if start + 1 >= len(stmt) or stmt[start + 1].kind != "IDENT":
         return
     obj, j = stmt[start + 1].value, start + 2
-    if obj == "column":
+    if obj in ("column", "attribute"):
         return
+    _audit_alter_set_schema(state, stmt, j, obj)
     if obj == "extension":
         ext_name, k = _read_qname(stmt, j)
         if ext_name not in ALLOWED_EXTENSIONS:
@@ -642,12 +741,17 @@ def _audit_alter_clause(state: _AuditState, stmt: list[Token], start: int) -> No
             if t.kind == "OP" and t.value in ("(", ")"):
                 depth = depth + 1 if t.value == "(" else max(0, depth - 1)
             elif depth == 0 and t.kind == "IDENT" and t.value == "add":
-                k = _skip_words(stmt, _skip_words(stmt, idx + 1, ("column",)), ("if", "not", "exists"))
-                col = _ident_low(stmt[k]) if k < len(stmt) else ""
-                if col and col not in _TABLE_CONSTRAINT_STARTERS:
-                    qtype = _read_qname(stmt, k + 1)[0]
-                    _check_type_ref(state, stmt[k].line, qtype, f"ALTER TABLE {target} ADD {col}")
-                    _check_json_column(state, stmt[k].line, target, col, qtype)
+                k = idx + 1
+                has_col_kw = k < len(stmt) and stmt[k].kind == "IDENT" and stmt[k].value == "column"
+                if has_col_kw:
+                    k += 1
+                k = _skip_words(stmt, k, ("if", "not", "exists"))
+                if k < len(stmt) and (has_col_kw or not _is_table_constraint(stmt, k)):
+                    col = _ident_low(stmt[k])
+                    if col:
+                        qtype = _read_qname(stmt, k + 1)[0]
+                        _check_type_ref(state, stmt[k].line, qtype, f"ALTER TABLE {target} ADD {col}")
+                        _check_json_column(state, stmt[k].line, target, col, qtype)
             elif depth == 0 and t.kind == "IDENT" and t.value == "alter":
                 k = _skip_words(stmt, idx + 1, ("column",))
                 if k < len(stmt) and stmt[k].kind in ("IDENT", "QIDENT"):
@@ -658,22 +762,38 @@ def _audit_alter_clause(state: _AuditState, stmt: list[Token], start: int) -> No
                         _check_type_ref(state, stmt[k].line, qtype, f"ALTER TABLE {target} ALTER {col} TYPE")
                         _check_json_column(state, stmt[k].line, target, col, qtype)
     elif obj == "type":
+        depth = 0
         for k in range(j, len(stmt) - 2):
-            if _ident_low(stmt[k]) == "add" and _ident_low(stmt[k + 1]) == "attribute":
+            if stmt[k].kind == "OP" and stmt[k].value in ("(", ")"):
+                depth = depth + 1 if stmt[k].value == "(" else max(0, depth - 1)
+                continue
+            if depth != 0:
+                continue
+            if stmt[k].kind == "IDENT" and stmt[k].value == "add" and _ident_low(stmt[k + 1]) == "attribute":
                 col, qtype = _ident_low(stmt[k + 2]), _read_qname(stmt, k + 3)[0]
                 _check_type_ref(state, stmt[k].line, qtype, f"ALTER TYPE {target} ADD ATTRIBUTE {col}")
                 _check_json_column(state, stmt[k].line, target, col, qtype)
+            elif stmt[k].kind == "IDENT" and stmt[k].value == "alter" and _ident_low(stmt[k + 1]) == "attribute":
+                col = _ident_low(stmt[k + 2])
+                t_idx = _skip_words(stmt, k + 3, ("set", "data"))
+                if t_idx < len(stmt) and _ident_low(stmt[t_idx]) == "type":
+                    qtype = _read_qname(stmt, t_idx + 1)[0]
+                    _check_type_ref(state, stmt[k].line, qtype, f"ALTER TYPE {target} ALTER ATTRIBUTE {col} TYPE")
+                    _check_json_column(state, stmt[k].line, target, col, qtype)
 
 
-def _audit_statement(state: _AuditState, stmt: list[Token]) -> None:
+def _audit_statement(state: _AuditState, stmt: list[Token], nest_depth: int, next_bodies: list[tuple[int, str]]) -> None:
     kw0 = stmt[0].value if (stmt and stmt[0].kind == "IDENT") else ""
     is_priv_stmt = kw0 in ("grant", "revoke") or (
         kw0 == "alter" and len(stmt) >= 3 and (_ident_low(stmt[1]), _ident_low(stmt[2])) == ("default", "privileges")
     )
-    depth = 0
+    is_trigger_stmt = _is_create_trigger_stmt(stmt)
+    has_execute = any(t.kind == "IDENT" and t.value == "execute" for t in stmt)
+    pdepth = 0
+
     for idx, tok in enumerate(stmt):
         if tok.kind == "OP" and tok.value in ("(", ")"):
-            depth = depth + 1 if tok.value == "(" else max(0, depth - 1)
+            pdepth = pdepth + 1 if tok.value == "(" else max(0, pdepth - 1)
             continue
 
         if tok.kind == "OP" and tok.value == "::" and idx + 1 < len(stmt):
@@ -684,10 +804,18 @@ def _audit_statement(state: _AuditState, stmt: list[Token]) -> None:
                 for k in range(len(inner[0]) - 1):
                     if inner[0][k].kind == "IDENT" and inner[0][k].value == "as":
                         _check_type_ref(state, inner[0][k].line, _read_qname(inner[0], k + 1)[0], "CAST(... AS ...)")
+        elif tok.kind == "STRING" and tok.style != "dollar" and idx > 0 and stmt[idx - 1].kind in ("IDENT", "QIDENT"):
+            qtype = (
+                f"{_ident_low(stmt[idx - 3])}.{_ident_low(stmt[idx - 1])}"
+                if idx >= 3 and stmt[idx - 2].kind == "OP" and stmt[idx - 2].value == "." and stmt[idx - 3].kind in ("IDENT", "QIDENT")
+                else _ident_low(stmt[idx - 1])
+            )
+            _check_type_ref(state, stmt[idx - 1].line, qtype, "typed literal")
 
         if tok.kind == "IDENT" and tok.value == "execute":
             nxt = stmt[idx + 1] if idx + 1 < len(stmt) else None
-            if not is_priv_stmt and not (nxt and nxt.kind == "IDENT" and nxt.value in ("function", "procedure", "on")):
+            is_trig_exec = is_trigger_stmt and nxt is not None and nxt.kind == "IDENT" and nxt.value in ("function", "procedure")
+            if not is_priv_stmt and not is_trig_exec:
                 state.execute_count += 1
 
         if tok.kind == "IDENT" and tok.value == "language":
@@ -698,33 +826,48 @@ def _audit_statement(state: _AuditState, stmt: list[Token]) -> None:
                 if lang not in ALLOWED_FUNCTION_LANGUAGES:
                     state.add(tok.line, "forbidden-language", f"LANGUAGE {lang}")
 
-        if depth == 0 and not is_priv_stmt and tok.kind == "IDENT":
+        if pdepth == 0 and not is_priv_stmt and tok.kind == "IDENT":
             if tok.value == "create":
                 _audit_create_clause(state, stmt, idx)
             elif tok.value == "alter":
                 _audit_alter_clause(state, stmt, idx)
+            elif tok.value == "copy" and (idx == 0 or (stmt[idx - 1].kind == "IDENT" and stmt[idx - 1].value in ("begin", "then", "else", "loop"))):
+                state.add(tok.line, "forbidden-ddl", "COPY")
+            elif nest_depth == 0 and kw0 in ("select", "with") and tok.value == "into":
+                state.add(tok.line, "forbidden-ddl", "SELECT INTO")
 
         if tok.kind in ("IDENT", "QIDENT"):
             hits = _check_location_text(tok.value)
             if hits:
                 state.add(tok.line, "forbidden-location-term", f"{tok.kind} {tok.value!r} ({', '.join(hits)})")
-        elif tok.kind == "STRING" and not _is_code_body_string(stmt, idx):
-            hits = _check_location_text(tok.value)
-            if hits:
-                state.add(tok.line, "forbidden-location-term", f"STRING({tok.style}) ({', '.join(hits)})")
+        elif tok.kind == "STRING":
+            is_code_body = _is_code_body_string(stmt, idx)
+            is_executable_str = is_code_body or tok.style == "dollar" or has_execute
+            wants_recurse = is_executable_str or any(ch in tok.value for ch in ("'", '"', "$", "\\"))
+            will_recurse = wants_recurse and nest_depth < MAX_NESTED_BODY_DEPTH
+            if will_recurse:
+                next_bodies.append((nest_depth + 1, tok.value))
+            elif is_executable_str:
+                state.add(tok.line, "nested-code-body-depth-exceeded", f"nesting depth {nest_depth} exceeds cap {MAX_NESTED_BODY_DEPTH}")
+            if not (is_code_body and will_recurse):
+                hits = _check_location_text(tok.value)
+                if hits:
+                    state.add(tok.line, "forbidden-location-term", f"STRING({tok.style}) ({', '.join(hits)})")
 
 
 def audit_migration_sql(sql: str, filename: str = "9999_synthetic.sql") -> tuple[list[str], _AuditState]:
     """Audit one migration SQL string under all closed-positive invariants."""
     state = _AuditState(filename)
-    try:
-        streams = list(_iter_token_streams(sql, _depth=0))
-    except SqlLexError as exc:
-        state.add(1, "sql-lex-error", str(exc))
-        return state.violations, state
-    for _depth, toks in streams:
+    worklist: list[tuple[int, str]] = [(0, sql)]
+    while worklist:
+        nest_depth, chunk = worklist.pop(0)
+        try:
+            toks = tokenize_sql(chunk, strict=(nest_depth == 0))
+        except SqlLexError as exc:
+            state.add(1, "sql-lex-error", str(exc))
+            return state.violations, state
         for stmt in _split_statements(toks):
-            _audit_statement(state, stmt)
+            _audit_statement(state, stmt, nest_depth, worklist)
     allowed_exec = ALLOWED_MIGRATION_EXECUTE_SITES.get(filename, 0)
     if state.execute_count > allowed_exec:
         state.add(1, "unallowlisted-execute", f"found {state.execute_count} dynamic EXECUTE site(s), allowed {allowed_exec}")
@@ -797,10 +940,28 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
             ("CREATE SUBSCRIPTION sub CONNECTION 'dbname=x' PUBLICATION pub;", "CREATE SUBSCRIPTION"),
             ("CREATE STATISTICS spine.st ON a, b FROM spine.cards;", "CREATE STATISTICS"),
             ("DO $$ BEGIN CREATE OPERATOR spine.@@ (LEFTARG = text, RIGHTARG = text, FUNCTION = texteq); END $$;", "CREATE OPERATOR"),
+            ("COPY (SELECT 1) TO PROGRAM 'true';", "COPY"),
         ]
         for sql, expected in mutants:
             with self.subTest(expected=expected):
                 self._assert_caught(sql, "forbidden-ddl", expected)
+
+    def test_catches_unaudited_table_and_type_creation_or_mutation_paths(self) -> None:
+        for sql, expected in [
+            ("CREATE TABLE spine.snap AS SELECT 1 AS id;", "CREATE TABLE spine.snap AS"),
+            ("CREATE MATERIALIZED VIEW spine.mv AS SELECT 1 AS id;", "CREATE MATERIALIZED VIEW"),
+            ("CREATE TABLE spine.clone (LIKE spine.events);", "CREATE TABLE spine.clone LIKE"),
+            ("CREATE TABLE spine.child () INHERITS (spine.events);", "CREATE TABLE spine.child INHERITS"),
+            ("SELECT 1 INTO spine.sneaky;", "SELECT INTO"),
+            ("CREATE TYPE spine.custom (INPUT = textin, OUTPUT = textout);", "CREATE TYPE spine.custom"),
+        ]:
+            with self.subTest(expected=expected):
+                self._assert_caught(sql, "forbidden-ddl", expected)
+        self._assert_caught("ALTER TYPE spine.rec ALTER ATTRIBUTE c SET DATA TYPE point;", "forbidden-type", "point")
+        self._assert_caught("ALTER TYPE spine.rec ALTER ATTRIBUTE c TYPE jsonb;", "unallowlisted-json-column", "spine.rec.c")
+        self._assert_caught("CREATE TYPE spine.jr AS RANGE (SUBTYPE = jsonb);", "unallowlisted-json-column", "spine.jr.<range>")
+        self._assert_caught("SELECT point '(1,2)';", "forbidden-type", "point")
+        self._assert_caught("SELECT inet '192.0.2.1';", "forbidden-type", "inet")
 
     def test_catches_alter_extension_add_and_unallowlisted_extension_or_schema(self) -> None:
         self._assert_caught("ALTER EXTENSION pgcrypto ADD OPERATOR spine.@@ (text, text);", "forbidden-extension", "ALTER EXTENSION pgcrypto ADD")
@@ -817,18 +978,26 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
             with self.subTest(lang=lang):
                 self._assert_caught(sql, "forbidden-language", lang)
 
-    def test_catches_system_catalog_ddl(self) -> None:
+    def test_catches_system_catalog_ddl_and_set_schema(self) -> None:
         for sql, target in [
             ("CREATE TABLE information_schema.x (id text);", "information_schema.x"),
             ("CREATE TABLE pg_catalog.x (id text);", "pg_catalog.x"),
             ('CREATE TABLE "information_schema".x (id text);', "information_schema.x"),
             ("ALTER TABLE pg_catalog.pg_class ADD COLUMN note text;", "pg_catalog.pg_class"),
             ("CREATE FUNCTION pg_catalog.helper() RETURNS void LANGUAGE sql AS $$ SELECT 1 $$;", "pg_catalog.helper"),
+            ("CREATE OR REPLACE VIEW information_schema.v AS SELECT 1;", "information_schema.v"),
+            ("CREATE OR REPLACE FUNCTION information_schema.f() RETURNS void LANGUAGE sql AS $$ SELECT 1 $$;", "information_schema.f"),
+            ("ALTER TABLE spine.x SET SCHEMA information_schema;", "SET SCHEMA information_schema"),
+            ("ALTER EXTENSION pgcrypto SET SCHEMA information_schema;", "SET SCHEMA information_schema"),
+            ("CREATE RECURSIVE VIEW information_schema.v (n) AS VALUES (1);", "information_schema.v"),
+            ("CREATE CONSTRAINT TRIGGER trg AFTER INSERT ON pg_catalog.pg_class FOR EACH ROW EXECUTE FUNCTION spine.f();", "pg_catalog.pg_class"),
+            ("ALTER TABLE information_schema.sql_features ADD COLUMN latitude double precision;", "information_schema.sql_features"),
         ]:
             with self.subTest(target=target):
                 self._assert_caught(sql, "forbidden-system-schema", target)
+        self._assert_caught("ALTER TABLE spine.x SET SCHEMA rogue_schema;", "unallowlisted-schema", "rogue_schema")
 
-    def test_catches_spatial_and_network_types_in_ddl(self) -> None:
+    def test_catches_spatial_network_and_internal_array_types_and_constraint_collisions(self) -> None:
         for sql, bad_type in [
             ("CREATE TABLE spine.t (p point);", "point"),
             ("CREATE TABLE spine.t (g public.geometry);", "geometry"),
@@ -838,20 +1007,52 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
             ("CREATE TYPE spine.rec AS (c circle);", "circle"),
             ("CREATE FUNCTION spine.f(p geography) RETURNS void LANGUAGE sql AS $$ SELECT 1 $$;", "geography"),
             ("CREATE FUNCTION spine.f() RETURNS cidr LANGUAGE sql AS $$ SELECT '10.0.0.0/8'::cidr $$;", "cidr"),
+            ("CREATE TABLE spine.t (a _point);", "point"),
+            ("CREATE TABLE spine.t (b _inet);", "inet"),
+            ("CREATE TABLE spine.t (a pg_catalog._point);", "point"),
+            ("SELECT '{(1,2)}'::_point;", "point"),
+            ("CREATE TABLE spine.t (exclude point);", "point"),
+            ('CREATE TABLE spine.t ("like" inet);', "inet"),
+            ("ALTER TABLE spine.cards ADD COLUMN exclude point;", "point"),
+            ('ALTER TABLE spine.cards ADD "like" inet;', "inet"),
         ]:
-            with self.subTest(bad_type=bad_type):
+            with self.subTest(sql=sql):
                 self._assert_caught(sql, "forbidden-type", bad_type)
+        for sql, col_ref in [
+            ("CREATE TABLE spine.t (a pg_catalog._jsonb);", "spine.t.a"),
+            ('CREATE TABLE spine.t ("check" jsonb);', "spine.t.check"),
+            ('ALTER TABLE spine.cards ADD COLUMN "check" jsonb;', "spine.cards.check"),
+        ]:
+            with self.subTest(col_ref=col_ref):
+                self._assert_caught(sql, "unallowlisted-json-column", col_ref)
 
-    def test_catches_compound_phrases_and_digit_suffixed_location_identifiers(self) -> None:
-        for phrase in ["client ip", "street address", "device mac", "person position", "wi fi", "geo hash", "gps_coords"]:
+    def test_catches_nested_depth_and_execute_identifier_bypasses(self) -> None:
+        depth3 = "DO $a$ BEGIN DO $b$ BEGIN DO $c$ BEGIN ALTER TABLE spine.cards ADD COLUMN latitude double precision; END $c$; END $b$; END $a$;"
+        self._assert_caught(depth3, "forbidden-location-term", "latitude")
+
+        # 9-level nested DO exceeds MAX_NESTED_BODY_DEPTH = 8 and must fail closed.
+        sql = "PERFORM 1;"
+        for lvl in range(8, -1, -1):
+            sql = f"DO $d{lvl}$ BEGIN {sql} END $d{lvl}$;"
+        self._assert_caught(sql, "nested-code-body-depth-exceeded")
+
+        # EXECUTE <var> where var is named `function` or `procedure` outside CREATE TRIGGER.
+        self._assert_caught("DO $$ DECLARE function text := 'SELECT 1'; BEGIN EXECUTE function; END $$;", "unallowlisted-execute")
+        self._assert_caught("DO $$ DECLARE procedure text := 'SELECT 1'; BEGIN EXECUTE procedure; END $$;", "unallowlisted-execute")
+
+    def test_catches_compound_phrases_digits_unicode_cf_nfkc_and_digit_boundaries(self) -> None:
+        for phrase in [
+            "client ip", "street address", "device mac", "person position", "wi fi", "geo hash", "gps_coords",
+            "client_ip1", "person_location1", "street_address1", "postal_code1", "device_mac1",
+            "l\u200batitude", "\uff4c\uff41\uff54\uff49\uff54\uff55\uff44\uff45",
+        ]:
             with self.subTest(phrase=phrase):
                 self._assert_caught(f'ALTER TABLE spine.cards ADD COLUMN "{phrase}" text;', "forbidden-location-term")
-        self._assert_caught('ALTER TABLE spine.cards ADD COLUMN U&"cl!0069ent ip" UESCAPE \'!\' text;', "forbidden-location-term", "client ip")
-        for ident in ["lat1", "lon1", "gps1", "latitude1", "geohash1"]:
+        for ident in ["lat1", "lon1", "gps1", "latitude1", "geohash1", "lat2lon", "gps2coord", "geo1loc"]:
             with self.subTest(ident=ident):
-                self._assert_caught(f"ALTER TABLE spine.cards ADD COLUMN {ident} double precision;", "forbidden-location-term", ident)
+                self._assert_caught(f"ALTER TABLE spine.cards ADD COLUMN {ident} double precision;", "forbidden-location-term")
 
-    def test_catches_pg_lexer_evasions(self) -> None:
+    def test_catches_pg_lexer_and_uescape_sconst_evasions(self) -> None:
         self._assert_caught("SELECT $é$--$é$; ALTER TABLE spine.cards ADD COLUMN latitude double precision;", "forbidden-location-term", "latitude")
         self._assert_caught("SELECT $a$/*$a$; ALTER TABLE spine.cards ADD COLUMN latitude double precision; /* */", "forbidden-location-term", "latitude")
         self._assert_caught("-- benign\rSELECT j ->> 'latitude' FROM spine.events;", "forbidden-location-term", "latitude")
@@ -860,9 +1061,12 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
             with self.subTest(lit=lit):
                 self._assert_caught(f"SELECT j ->> {lit} FROM spine.events;", "forbidden-location-term", "latitude")
 
-        direct_exec = "EXECUTE 'SELECT j ->> U&''l!0061titude'' UESCAPE ''!'' FROM spine.events';"
-        self._assert_caught(direct_exec, "unallowlisted-execute")
-        self._assert_caught(direct_exec, "forbidden-location-term", "latitude")
+        # Full SCONST UESCAPE forms ($$!$$, E'!', newline-continued ''\n'!') on strings and U&"pg_catalog".
+        for uesc in ["$$!$$", "E'!'", "''\n'!'"]:
+            with self.subTest(uesc=uesc):
+                self._assert_caught(f"SELECT U&'l!0061titude' UESCAPE {uesc};", "forbidden-location-term", "latitude")
+                self._assert_caught(f'CREATE TABLE U&"pg_c!0061talog" UESCAPE {uesc}.x (id text);', "forbidden-system-schema", "pg_catalog.x")
+        self._assert_caught("SELECT U&'abc' UESCAPE '!!';", "sql-lex-error", "UESCAPE")
 
         nested_exec = "DO $$ BEGIN EXECUTE 'SELECT j ->> U&''l!0061titude'' UESCAPE ''!'' FROM spine.events'; END $$;"
         self._assert_caught(nested_exec, "unallowlisted-execute")
