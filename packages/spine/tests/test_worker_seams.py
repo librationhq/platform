@@ -439,6 +439,8 @@ class ProcessEntryAnchors(unittest.TestCase):
                 shutil.copy(os.path.join(self.other_tsa, name), tsa)
             return token
 
+        first_then_swapped.pin = sign.pin
+
         out = worker.beat(conn, tenant_id=tenant, sign=first_then_swapped)
         self.assertEqual(out["errors"], {
             "chain": "ValueError: the pinned authority refused the token"})
