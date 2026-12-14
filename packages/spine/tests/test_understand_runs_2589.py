@@ -1,15 +1,23 @@
-"""Issue #2589 zero-DB contract witness — null prose fields never mint ai_prose DEKs.
+"""Issue #2589 zero-DB contract witness — null-only prose never mints ai_prose DEKs.
 
-When an output's `_PROSE_FIELDS` slot is `None` (for example every zero-model-call
-`Abstained(cause=..., detail=None)` such as `breaker_open`, `spend_ceiling`,
-`first_progress`, `hard_timeout`, `refusal`, `not_dispatched`, `card_deadline`),
-`_withhold_and_keep_prose()` must strip the key from `kept` WITHOUT adding it to
-`withheld` or `removed`.
+When EVERY `_PROSE_FIELDS` slot in an output is `None` (for example every
+zero-model-call `Abstained(cause=..., detail=None)` such as `breaker_open`,
+`spend_ceiling`, `first_progress`, `hard_timeout`, `refusal`, `not_dispatched`,
+`card_deadline`), `_withhold_and_keep_prose()` must strip the key from `kept`
+and return `withheld=[]`, `removed={}`.
+
+When an output ALREADY carries at least one non-`None` prose value (every
+`U1..U8` claim carrying `rationale`, `Abstained(detail="...")`, or mixed
+nested dicts/lists), `_withhold_and_keep_prose()` must preserve explicit `None`
+optional prose fields (such as `U7PacketDraft.source_and_timestamp=None` and
+`U6MissingInfo.drafted_question=None`) losslessly in `withheld` and `removed`
+so `evals.tranche.run_tranche.complete_claim` -> `score_walk` reconstructs the
+explicit `None` faithfully.
 
 Kill table — failure modes refused by this zero-DB witness:
-  1. `_withhold_and_keep_prose()` records `value is None` prose fields in `withheld`
-     and `removed` (`{"detail": None}`), causing `if prose:` in `record_step()` to
-     treat absent prose as real prose.
+  1. `_withhold_and_keep_prose()` returns non-empty `withheld`/`removed` when
+     all stripped prose slots are `None` (`{"detail": None}`), causing `if prose:`
+     in `record_step()` to treat absent prose as real prose.
      -> Refused by `WithholdAndKeepProseNullContract`.
   2. `record_step()` on `Abstained(..., detail=None)` queries `_prose_slice`, locks
      the slice via `_slice_already_shredded`, calls `ensure_envelope(...,
@@ -22,7 +30,14 @@ Kill table — failure modes refused by this zero-DB witness:
      committed, and stored in `spine.ai_prose`.
      -> Refused by `RecordStepNullProseNoDekContract` and
         `WithholdAndKeepProseNullContract`.
-  4. Legacy `_withhold_prose()` 2-tuple seam stops stripping `"detail"` or changes
+  4. Dropping explicit `None` optional prose fields (`source_and_timestamp=None`,
+     `drafted_question=None`, `category_hint=None`) from claims that already carry
+     non-`None` prose breaks lossless reconstruction in
+     `evals.tranche.run_tranche.complete_claim` -> `score_walk` ->
+     `newly_graded_evidence`.
+     -> Refused by `LosslessClaimOptionalNullProseContract` and
+        `WithholdAndKeepProseNullContract`.
+  5. Legacy `_withhold_prose()` 2-tuple seam stops stripping `"detail"` or changes
      its pre-existing two-tuple contract depended on by `prompts.py` and
      `test_observation_attribution_witness.py`.
      -> Refused by `LegacyWithholdProseSeamContract`.
@@ -40,6 +55,7 @@ import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+from evals.tranche import run_tranche as RT  # noqa: E402
 from packages.spine.store.envelope import content_commitment  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand import runs as R  # noqa: E402
@@ -204,7 +220,7 @@ class WithholdAndKeepProseNullContract(unittest.TestCase):
                 self.assertEqual(withheld, ["detail"])
                 self.assertEqual(prose, {"detail": detail})
 
-    def test_optional_null_prose_fields_on_claims_are_not_recorded_as_withheld(self):
+    def test_optional_null_prose_fields_on_claims_with_prose_are_preserved_losslessly(self):
         u1 = C.U1Relevance(
             rationale="elevator stopped on third floor",
             confidence=0.88,
@@ -216,8 +232,11 @@ class WithholdAndKeepProseNullContract(unittest.TestCase):
         kept, withheld, prose = R._withhold_and_keep_prose(u1.model_dump(mode="json"))
         self.assertNotIn("rationale", kept)
         self.assertNotIn("category_hint", kept)
-        self.assertEqual(withheld, ["rationale"])
-        self.assertEqual(prose, {"rationale": "elevator stopped on third floor"})
+        self.assertEqual(withheld, ["category_hint", "rationale"])
+        self.assertEqual(
+            prose,
+            {"category_hint": None, "rationale": "elevator stopped on third floor"},
+        )
 
         u6 = C.U6MissingInfo(
             rationale="exact floor is missing",
@@ -229,13 +248,17 @@ class WithholdAndKeepProseNullContract(unittest.TestCase):
             u6.model_dump(mode="json")
         )
         self.assertNotIn("drafted_question", kept6)
-        self.assertEqual(withheld6, ["missing", "rationale"])
+        self.assertEqual(withheld6, ["drafted_question", "missing", "rationale"])
         self.assertEqual(
             prose6,
-            {"missing": ["floor number"], "rationale": "exact floor is missing"},
+            {
+                "drafted_question": None,
+                "missing": ["floor number"],
+                "rationale": "exact floor is missing",
+            },
         )
 
-    def test_nested_dicts_and_lists_with_only_null_prose_stay_empty(self):
+    def test_nested_dicts_and_lists_collapse_only_when_all_prose_is_null(self):
         nested_null = {"outer": {"detail": None, "category_hint": None, "ok": True}}
         kept, withheld, prose = R._withhold_and_keep_prose(nested_null)
         self.assertEqual(kept, {"outer": {"ok": True}})
@@ -247,8 +270,10 @@ class WithholdAndKeepProseNullContract(unittest.TestCase):
         }
         kept_m, withheld_m, prose_m = R._withhold_and_keep_prose(nested_mixed)
         self.assertEqual(kept_m, {"outer": {"ok": True}})
-        self.assertEqual(withheld_m, ["outer.detail"])
-        self.assertEqual(prose_m, {"outer": {"detail": "paraphrase"}})
+        self.assertEqual(withheld_m, ["outer.category_hint", "outer.detail"])
+        self.assertEqual(
+            prose_m, {"outer": {"detail": "paraphrase", "category_hint": None}}
+        )
 
         list_all_null = {
             "candidates": [
@@ -275,7 +300,8 @@ class WithholdAndKeepProseNullContract(unittest.TestCase):
         )
         self.assertEqual(withheld_lm, ["candidates.evidence"])
         self.assertEqual(
-            prose_lm, {"candidates": [{}, {"evidence": "same north stairwell"}]}
+            prose_lm,
+            {"candidates": [{"evidence": None}, {"evidence": "same north stairwell"}]},
         )
 
 
@@ -446,6 +472,105 @@ class RecordStepNullProseNoDekContract(unittest.TestCase):
             "dek_ref": dek_id,
         }
         self.assertEqual(sealed["_prose_commitment"], expected_com)
+
+
+class LosslessClaimOptionalNullProseContract(unittest.TestCase):
+    """Claims carrying non-null prose preserve explicit `None` prose fields for tranche grading."""
+
+    def _seal_and_reconstruct(self, step: str, claim) -> dict:
+        conn = _FakeSpineConn(session_tenant=TENANT_A)
+        card_id = str(uuid.uuid4())
+        rep_id = str(uuid.uuid4())
+        conn.reports.append(
+            {
+                "tenant_id": TENANT_A,
+                "card_id": card_id,
+                "report_id": rep_id,
+                "reporter_ref": PERSON_A,
+            }
+        )
+        ref = R.report_ref(rep_id)
+        dek_id = str(uuid.uuid4())
+        salt = b"\x66" * 32
+        with mock.patch.object(R, "ensure_envelope", return_value=(dek_id, salt)):
+            R.record_step(
+                conn,
+                tenant_id=TENANT_A,
+                card_id=card_id,
+                step=step,
+                model_id="fictional-model",
+                model_version="v1",
+                prompt=f"fictional prompt {step}",
+                input_refs=[ref],
+                source_refs=[ref],
+                response=claim,
+            )
+        self.assertEqual(len(conn.ai_runs), 1)
+        self.assertEqual(len(conn.ai_prose), 1)
+        return RT.complete_claim(conn.ai_runs[0]["output"], conn.ai_prose[0]["prose"])
+
+    def test_u7_null_source_and_timestamp_round_trips_into_score_walk(self):
+        claim = C.U7PacketDraft(
+            rationale="west elevator stopped on second floor",
+            confidence=0.86,
+            issue_description="West elevator stopped on second floor.",
+            source_and_timestamp=None,
+        )
+        completed = self._seal_and_reconstruct("u7", claim)
+        self.assertIn("source_and_timestamp", completed)
+        self.assertIsNone(completed["source_and_timestamp"])
+
+        observed = {"u7": (completed, "fictional-model", 0.86)}
+        walk = {"route": "continue"}
+
+        absent_case = {
+            "id": "fictional-2589-u7-absent",
+            "expect_model": {
+                "u7": {"source_and_timestamp": {"absent": "no header timestamp"}}
+            },
+        }
+        absent_score, _ = RT.score_walk(absent_case, walk, observed)
+        self.assertEqual(absent_score["outcome"], "correct")
+        self.assertEqual(absent_score["u7_source_observation"], "correct")
+        self.assertTrue(absent_score["passed"])
+
+        expected_case = {
+            "id": "fictional-2589-u7-wrong-null",
+            "expect_model": {
+                "u7": {"source_and_timestamp": "member_web · 2026-11-21T09:30:00Z"}
+            },
+        }
+        wrong_score, _ = RT.score_walk(expected_case, walk, observed)
+        self.assertEqual(wrong_score["outcome"], "wrong")
+        self.assertEqual(wrong_score["u7_source_observation"], "wrong")
+        self.assertFalse(wrong_score["passed"])
+
+    def test_u6_null_drafted_question_round_trips_into_score_walk_and_newly_graded_evidence(self):
+        claim = C.U6MissingInfo(
+            rationale="emergency report: never draft clarify question",
+            confidence=0.91,
+            missing=[],
+            drafted_question=None,
+        )
+        completed = self._seal_and_reconstruct("u6", claim)
+        self.assertIn("drafted_question", completed)
+        self.assertIsNone(completed["drafted_question"])
+
+        case = {
+            "id": "fictional-2589-u6-absent",
+            "expect_model": {
+                "u6": {"drafted_question": {"absent": "emergency suppresses clarify"}}
+            },
+        }
+        observed = {"u6": (completed, "fictional-model", 0.91)}
+        walk = {"route": "continue"}
+
+        score, fields = RT.score_walk(case, walk, observed)
+        self.assertEqual(score["outcome"], "correct")
+        self.assertTrue(score["passed"])
+        evidence = RT.newly_graded_evidence(case, fields, score["passed"])
+        self.assertIsNotNone(evidence)
+        self.assertTrue(evidence["u6_draft_observed_null"])
 
 
 class LegacyWithholdProseSeamContract(unittest.TestCase):

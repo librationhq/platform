@@ -32,6 +32,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 from psycopg.conninfo import make_conninfo  # noqa: E402
 
+from evals.tranche import run_tranche as RT  # noqa: E402
 from packages.spine.intake.intake import intake_report  # noqa: E402
 from packages.spine.store.envelope import (  # noqa: E402
     content_commitment,
@@ -294,6 +295,78 @@ class NullProseAbstentionLivePg(unittest.TestCase):
                 dek_id,
             )[0][0]
         )
+
+    def test_claims_with_prose_preserve_explicit_null_optional_prose_fields_on_pg18(self):
+        card_id, rep_id, _report_dek = self._intake_card(
+            reporter_ref=PERSON_B,
+            text="South stairwell light is flickering near the roof exit.",
+        )
+        ref = report_ref(rep_id)
+        u6_id, _ = record_step(
+            self.conn,
+            tenant_id=T1,
+            card_id=card_id,
+            step="u6",
+            model_id="fictional-model",
+            model_version="v1",
+            prompt="fictional prompt u6",
+            input_refs=[ref],
+            source_refs=[ref],
+            response=C.U6MissingInfo(
+                rationale="emergency suppresses clarify question",
+                confidence=0.9,
+                missing=[],
+                drafted_question=None,
+            ),
+        )
+        u7_id, _ = record_step(
+            self.conn,
+            tenant_id=T1,
+            card_id=card_id,
+            step="u7",
+            model_id="fictional-model",
+            model_version="v1",
+            prompt="fictional prompt u7",
+            input_refs=[ref],
+            source_refs=[ref],
+            response=C.U7PacketDraft(
+                rationale="south stairwell light flickering",
+                confidence=0.88,
+                issue_description="South stairwell light flickering near roof exit.",
+                source_and_timestamp=None,
+            ),
+        )
+        rows = self._q(
+            "SELECT r.step, r.output, p.prose FROM spine.ai_runs r "
+            "JOIN spine.ai_prose p ON p.tenant_id = r.tenant_id AND p.run_id = r.run_id "
+            "WHERE r.tenant_id = %s AND r.run_id = ANY(%s::uuid[]) ORDER BY r.step",
+            T1,
+            [u6_id, u7_id],
+        )
+        self.assertEqual(len(rows), 2)
+        completed = {step: RT.complete_claim(out, prose) for step, out, prose in rows}
+        self.assertIn("drafted_question", completed["u6"])
+        self.assertIsNone(completed["u6"]["drafted_question"])
+        self.assertIn("source_and_timestamp", completed["u7"])
+        self.assertIsNone(completed["u7"]["source_and_timestamp"])
+
+        case = {
+            "id": "fictional-2589-pg-absent",
+            "expect_model": {
+                "u6": {"drafted_question": {"absent": "emergency suppresses clarify"}},
+                "u7": {"source_and_timestamp": {"absent": "no header timestamp"}},
+            },
+        }
+        observed = {
+            "u6": (completed["u6"], "fictional-model", 0.9),
+            "u7": (completed["u7"], "fictional-model", 0.88),
+        }
+        score, fields = RT.score_walk(case, {"route": "continue"}, observed)
+        self.assertEqual(score["outcome"], "correct")
+        self.assertEqual(score["u7_source_observation"], "correct")
+        evidence = RT.newly_graded_evidence(case, fields, score["passed"])
+        self.assertIsNotNone(evidence)
+        self.assertTrue(evidence["u6_draft_observed_null"])
 
 
 if __name__ == "__main__":
