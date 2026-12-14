@@ -120,6 +120,12 @@ MAX_FRAME_BYTES = 4 * 1024 * 1024
 MAX_STREAM_BYTES = 8 * 1024 * 1024
 
 
+#: Upper bound on per-call timeouts (1e9s ≈ 31.7 years): safely below both
+#: 32-bit `time_t` and Python's `_PyTime_t` `OverflowError` boundary
+#: (~9.22e9s) in `socket.settimeout(max(0.05, hard_timeout_seconds) + 5.0)`.
+_MAX_TIMEOUT_SECONDS = 1_000_000_000.0
+
+
 def _require_finite_number(name: str, value: float) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{name} must be a finite number, got {value!r}")
@@ -136,23 +142,32 @@ def _require_finite_number(name: str, value: float) -> float:
 
 def _require_positive_timeout(name: str, value: float) -> float:
     num = _require_finite_number(name, value)
-    if num <= 0:
+    if num <= 0 or num > _MAX_TIMEOUT_SECONDS:
         raise ValueError(
-            f"{name} must be a finite positive number, got {value!r}"
+            f"{name} must be a finite positive number <= "
+            f"{_MAX_TIMEOUT_SECONDS}, got {value!r}"
         )
     return num
+
+
+def _require_positive_int(name: str, value: int) -> int:
+    if type(value) is not int or value <= 0:
+        raise ValueError(f"{name} must be a positive int, got {value!r}")
+    return value
 
 
 def _socket_timeout(first_progress: float, hard_timeout: float) -> float:
     first = _require_finite_number("first_progress", first_progress)
     hard = _require_finite_number("hard_timeout", hard_timeout)
-    if first < 0:
+    if first < 0 or first > _MAX_TIMEOUT_SECONDS:
         raise ValueError(
-            f"first_progress must be a finite non-negative number, got {first_progress!r}"
+            f"first_progress must be a finite non-negative number <= "
+            f"{_MAX_TIMEOUT_SECONDS}, got {first_progress!r}"
         )
-    if hard < 0:
+    if hard < 0 or hard > _MAX_TIMEOUT_SECONDS:
         raise ValueError(
-            f"hard_timeout must be a finite non-negative number, got {hard_timeout!r}"
+            f"hard_timeout must be a finite non-negative number <= "
+            f"{_MAX_TIMEOUT_SECONDS}, got {hard_timeout!r}"
         )
     return max(0.05, min(first, hard))
 
@@ -285,7 +300,11 @@ class _Watchdog:
     def _watch(self) -> None:
         while not self._stop.is_set():
             deadline, cause = self._deadline()
-            remaining = deadline - self._clock()
+            try:
+                now = _require_finite_number("clock()", self._clock())
+                remaining = deadline - now
+            except ValueError:
+                remaining = float("nan")
             if not math.isfinite(remaining) or remaining <= 0:
                 self.cause = cause
                 # SHUTDOWN, not close: this is what makes the blocked
@@ -563,6 +582,7 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
     hard_timeout_seconds = _require_positive_timeout(
         "hard_timeout_seconds", hard_timeout_seconds
     )
+    payload = json.dumps(body, allow_nan=False)
     cls = http.client.HTTPSConnection if tls else http.client.HTTPConnection
     started = time.monotonic()
     conn = cls(host, port,
@@ -591,7 +611,7 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
         dog = _Watchdog(conn.sock, first_progress_seconds,
                         hard_timeout_seconds, started=started)
         dog.start()
-        conn.request("POST", path, body=json.dumps(body),
+        conn.request("POST", path, body=payload,
                      headers={**headers, "accept": "text/event-stream"})
         resp = conn.getresponse()
         if resp.status >= 400:

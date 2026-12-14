@@ -41,7 +41,10 @@ import os
 from collections import namedtuple
 from typing import Callable
 
-from packages.spine.understand.client import _require_positive_timeout
+from packages.spine.understand.client import (
+    _require_positive_int,
+    _require_positive_timeout,
+)
 from packages.spine.understand.provider import (make_anthropic_call,
                                                 make_openai_compat_call)
 
@@ -234,10 +237,7 @@ def build_call(*, provider: str, model: str, first_progress_seconds: float,
     hard_timeout_seconds = _require_positive_timeout(
         "hard_timeout_seconds", hard_timeout_seconds
     )
-    if type(max_tokens) is not int or max_tokens <= 0:
-        raise ValueError(
-            f"max_tokens must be a positive int, got {max_tokens!r}"
-        )
+    max_tokens = _require_positive_int("max_tokens", max_tokens)
     # .strip(): a trailing newline in an env var otherwise reaches the
     # stdlib header check, which raises with THE KEY VERBATIM in the
     # exception string — and the likelier failure is a silent 401.

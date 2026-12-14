@@ -40,6 +40,10 @@ from packages.spine.understand.client import (  # noqa: E402
     _socket_timeout,
     stream_call,
 )
+from packages.spine.understand.provider import (  # noqa: E402
+    make_anthropic_call,
+    make_openai_compat_call,
+)
 from packages.spine.understand.router import (  # noqa: E402
     PROVIDERS,
     UnpricedPair,
@@ -67,6 +71,9 @@ INVALID_POSITIVE_TIMEOUTS = (
     ("none", None),
     ("decimal", Decimal("5")),
     ("overflow_int", 10**400),
+    ("above_cap", 1_000_000_000.1),
+    ("pytime_overflow", 9_223_372_032.0),
+    ("max_float", 1e308),
 )
 
 INVALID_SOCKET_TIMEOUTS = tuple(
@@ -208,22 +215,40 @@ class WatchdogAndTimeoutValidationTest(unittest.TestCase):
                     )
 
     def test_watchdog_fails_closed_if_clock_becomes_non_finite_during_watch_or_progress(self):
-        sock = _FakeSocket()
-        now = [100.0]
-        dog = _Watchdog(
-            sock,
-            first_progress=4.0,
-            hard_timeout=30.0,
-            clock=lambda: now[0],
-            started=100.0,
-        )
-        now[0] = float("nan")
-        with self.assertRaises(ValueError):
-            dog.progressed()
-        # A non-finite clock reading during _watch must abort rather than crash wait().
-        dog._watch()
-        self.assertEqual(dog.cause, "first_progress")
-        self.assertEqual(sock.shutdowns, [socket.SHUT_RDWR])
+        for label, bad_now in (
+            ("nan", float("nan")),
+            ("pos_inf", float("inf")),
+            ("neg_inf", float("-inf")),
+            ("none", None),
+            ("str", "bad"),
+            ("bool_true", True),
+            ("bool_false", False),
+            ("overflow_int", 10**400),
+        ):
+            with self.subTest(bad_clock=label):
+                sock = _FakeSocket()
+                now = [100.0]
+                dog = _Watchdog(
+                    sock,
+                    first_progress=4.0,
+                    hard_timeout=30.0,
+                    clock=lambda n=now: n[0],
+                    started=100.0,
+                )
+                now[0] = bad_now
+                with self.assertRaises(ValueError):
+                    dog.progressed()
+                # A bad/non-finite clock reading during _watch must fail closed
+                # immediately without waiting or raising an unhandled exception.
+                def _forbid_wait(timeout):
+                    raise AssertionError(
+                        f"_watch must fail closed on bad clock, not wait {timeout!r}s"
+                    )
+
+                dog._stop.wait = _forbid_wait
+                dog._watch()
+                self.assertEqual(dog.cause, "first_progress")
+                self.assertEqual(sock.shutdowns, [socket.SHUT_RDWR])
 
     def test_watchdog_positive_controls_with_injected_clock(self):
         # (a) First-progress fires cleanly when clock reaches started + first_progress.
@@ -271,11 +296,13 @@ class WatchdogAndTimeoutValidationTest(unittest.TestCase):
             with self.subTest(param="hard_timeout", case=label):
                 with self.assertRaises(ValueError):
                     _socket_timeout(5.0, bad)
-        # Positive controls, including the existing (0.0, 0.0) clamp contract.
+        # Positive controls, including the existing (0.0, 0.0) clamp contract
+        # and the exact 1e9 upper bound.
         self.assertEqual(_socket_timeout(0.0, 0.0), 0.05)
         self.assertEqual(_socket_timeout(4.0, 30.0), 4.0)
         self.assertEqual(_socket_timeout(30.0, 4.0), 4.0)
         self.assertEqual(_socket_timeout(2, 10), 2.0)
+        self.assertEqual(_socket_timeout(1_000_000_000.0, 1_000_000_000.0), 1_000_000_000.0)
 
     def test_stream_call_rejects_invalid_timeouts_before_touching_any_socket(self):
         def tripwire(*args, **kwargs):
@@ -315,6 +342,145 @@ class WatchdogAndTimeoutValidationTest(unittest.TestCase):
                                 adapter=ANTHROPIC,
                                 tls=tls,
                             )
+
+    def test_stream_call_rejects_non_finite_floats_in_body_before_touching_wire(self):
+        def tripwire(*args, **kwargs):
+            raise AssertionError(
+                "stream_call must reject non-finite JSON body before touching the wire"
+            )
+
+        bad_bodies = (
+            ("top_nan", {"temperature": float("nan")}),
+            ("top_pos_inf", {"temperature": float("inf")}),
+            ("top_neg_inf", {"temperature": float("-inf")}),
+            ("nested_nan", {"messages": [{"role": "user", "score": float("nan")}]}),
+            ("nested_inf", {"meta": {"bounds": [1.0, float("inf")]}}),
+        )
+        with mock.patch.object(http.client, "HTTPConnection", side_effect=tripwire), \
+                mock.patch.object(http.client, "HTTPSConnection", side_effect=tripwire):
+            for tls in (False, True):
+                for label, bad_body in bad_bodies:
+                    with self.subTest(tls=tls, case=label):
+                        with self.assertRaises(ValueError):
+                            stream_call(
+                                host="127.0.0.1",
+                                port=1,
+                                path="/v1/messages",
+                                headers={},
+                                body=bad_body,
+                                on_progress=lambda: None,
+                                first_progress_seconds=4.0,
+                                hard_timeout_seconds=30.0,
+                                adapter=ANTHROPIC,
+                                tls=tls,
+                            )
+
+    def test_provider_factories_reject_invalid_timeouts_and_max_tokens_at_construction(self):
+        for label, bad in INVALID_POSITIVE_TIMEOUTS:
+            with self.subTest(factory="anthropic", param="first_progress_seconds", case=label):
+                with self.assertRaises(ValueError):
+                    make_anthropic_call(
+                        model="fictional-claude",
+                        api_key="sk-test-fake-key-000000",
+                        first_progress_seconds=bad,
+                        hard_timeout_seconds=30.0,
+                        max_tokens=256,
+                        host="127.0.0.1",
+                        port=1,
+                        tls=False,
+                    )
+            with self.subTest(factory="anthropic", param="hard_timeout_seconds", case=label):
+                with self.assertRaises(ValueError):
+                    make_anthropic_call(
+                        model="fictional-claude",
+                        api_key="sk-test-fake-key-000000",
+                        first_progress_seconds=4.0,
+                        hard_timeout_seconds=bad,
+                        max_tokens=256,
+                        host="127.0.0.1",
+                        port=1,
+                        tls=False,
+                    )
+            with self.subTest(factory="openai_compat", param="first_progress_seconds", case=label):
+                with self.assertRaises(ValueError):
+                    make_openai_compat_call(
+                        model="fictional-kimi",
+                        api_key="fw-test-fake-key-000000",
+                        first_progress_seconds=bad,
+                        hard_timeout_seconds=30.0,
+                        max_completion_tokens=256,
+                        host="127.0.0.1",
+                        port=1,
+                        tls=False,
+                    )
+            with self.subTest(factory="openai_compat", param="hard_timeout_seconds", case=label):
+                with self.assertRaises(ValueError):
+                    make_openai_compat_call(
+                        model="fictional-kimi",
+                        api_key="fw-test-fake-key-000000",
+                        first_progress_seconds=4.0,
+                        hard_timeout_seconds=bad,
+                        max_completion_tokens=256,
+                        host="127.0.0.1",
+                        port=1,
+                        tls=False,
+                    )
+
+        for label, bad_tokens in INVALID_MAX_TOKENS:
+            with self.subTest(factory="anthropic", param="max_tokens", case=label):
+                with self.assertRaises(ValueError):
+                    make_anthropic_call(
+                        model="fictional-claude",
+                        api_key="sk-test-fake-key-000000",
+                        first_progress_seconds=4.0,
+                        hard_timeout_seconds=30.0,
+                        max_tokens=bad_tokens,
+                        host="127.0.0.1",
+                        port=1,
+                        tls=False,
+                    )
+            with self.subTest(factory="openai_compat", param="max_completion_tokens", case=label):
+                with self.assertRaises(ValueError):
+                    make_openai_compat_call(
+                        model="fictional-kimi",
+                        api_key="fw-test-fake-key-000000",
+                        first_progress_seconds=4.0,
+                        hard_timeout_seconds=30.0,
+                        max_completion_tokens=bad_tokens,
+                        host="127.0.0.1",
+                        port=1,
+                        tls=False,
+                    )
+
+        # Positive controls: valid factories construct cleanly up to the 1e9 cap.
+        self.assertTrue(
+            callable(
+                make_anthropic_call(
+                    model="fictional-claude",
+                    api_key="sk-test-fake-key-000000",
+                    first_progress_seconds=4,
+                    hard_timeout_seconds=1_000_000_000.0,
+                    max_tokens=2048,
+                    host="127.0.0.1",
+                    port=1,
+                    tls=False,
+                )
+            )
+        )
+        self.assertTrue(
+            callable(
+                make_openai_compat_call(
+                    model="fictional-kimi",
+                    api_key="fw-test-fake-key-000000",
+                    first_progress_seconds=4,
+                    hard_timeout_seconds=1_000_000_000.0,
+                    max_completion_tokens=2048,
+                    host="127.0.0.1",
+                    port=1,
+                    tls=False,
+                )
+            )
+        )
 
     def test_build_call_rejects_invalid_timeouts_and_max_tokens_for_both_wires(self):
         env = {
