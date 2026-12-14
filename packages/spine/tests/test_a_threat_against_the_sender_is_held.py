@@ -1027,10 +1027,11 @@ _LIMITS_STATED = (
     ("Me agarró fuerte del cuello", True),
     ("Me enteré de golpe", True),
     ("Me desperté de golpe con la alarma", True),
-    # the entries' own preparation is unchanged: a format character inside
-    # an entry's word defeats the entry (the rule removes it, an entry not)
+    # WIRE_GATE_CHECKLIST 4e: lexicon matching now also strips Unicode Cf
+    # format / invisible characters so a zero-width character inside an
+    # entry's word cannot defeat the entry (previously False at v1.20).
     ("I keep getting death threats", True),
-    ("I keep getting dea\u200bth threats", False),
+    ("I keep getting dea\u200bth threats", True),
 )
 
 
@@ -1717,7 +1718,7 @@ class AThreatRule(unittest.TestCase):
                 got[key], want[key] = judged[:2], (True, True)
             else:
                 entry = tripwire._PATTERN.search(
-                    tripwire._fold(text)) is not None
+                    tripwire._fold_lexicon(text)) is not None
                 got[key] = (reasons, judged[:2])
                 want[key] = ((), (entry, entry))
         self.assertEqual({k: (rows[k][0], v) for k, v in got.items()

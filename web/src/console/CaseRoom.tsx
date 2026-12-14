@@ -3,7 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Entry } from './Entry'
 import { sentence } from './lexicon'
 import { hasVisibleCharacter } from './reason'
-import { useAct, useConsoleRead, useDraft, useInFlight } from './session'
+import {
+  authEpochOf, useAct, useActed, useConsoleRead, useDraft, useInFlight,
+  useRefusal,
+} from './session'
 
 // THE CASE-ROOM — SCREEN 3, the notice/case READ half (DESIGN.md §5.6).
 //
@@ -85,6 +88,15 @@ export type NoticeWords = {
   refusal: string | null
   instruction: string | null
 }
+export type AggregateCapHold = {
+  held: boolean
+  held_at: string | null
+  cap: number | null
+  combined_count: number | null
+  window_seconds: number | null
+  queued_count: number
+  reason: string
+}
 export type CardNotice = {
   notice_id: string
   state: string
@@ -101,6 +113,15 @@ export type CardNotice = {
   deliveries: DeliveryRung[]
   confession: Confession | null
   words: NoticeWords
+  /** Issue 2369: server-computed approvability matching
+   *  `POST /api/console/notices/{id}/approve`'s preconditions (`false` iff
+   *  the console approve route refuses 409). Optional for legacy fixtures. */
+  approvable?: boolean
+  unapprovable_reason?: string | null
+  /** Issue 2645: active Gate-6 rolling-window aggregate-cap hold read from
+   *  `spine.outbox` (covering both `approved` pre-dispatch holds and
+   *  quiet-hours `notice_active` thaw holds). Optional for legacy fixtures. */
+  aggregate_cap_hold?: AggregateCapHold | null
 }
 export type CardNotices = { card_id: string; notices: CardNotice[] }
 
@@ -137,8 +158,15 @@ function clock(iso: string | null): string {
  *  raw wire word: the register is earned by the state, and a sentence must
  *  never be able to move it. */
 function Kicker({ n }: { n: CardNotice }) {
+  const capHeld = Boolean(
+    n.aggregate_cap_hold
+    && n.aggregate_cap_hold.held === true
+    && typeof n.aggregate_cap_hold.reason === 'string'
+    && n.aggregate_cap_hold.reason.length > 0,
+  )
   const attn = n.harm_correction
     || n.urgency === 'urgent' || n.urgency === 'critical'
+    || capHeld
   const parts = [sentence(`notice_state:${n.state}`) ?? n.state]
   if (n.urgency) parts.push(sentence(`urgency:${n.urgency}`) ?? n.urgency)
   if (n.harm_correction) parts.push('harm correction')
@@ -244,6 +272,12 @@ function foldFates(fates: DeliveryRung[]): DeliveryRung[] {
 function Delivery({ n }: { n: CardNotice }) {
   const rungs = n.deliveries.filter((d) => d.honesty !== 'did_not_go')
   const fates = foldFates(n.deliveries.filter((d) => d.honesty === 'did_not_go'))
+  const capHold = n.aggregate_cap_hold
+    && n.aggregate_cap_hold.held === true
+    && typeof n.aggregate_cap_hold.reason === 'string'
+    && n.aggregate_cap_hold.reason.length > 0
+    ? n.aggregate_cap_hold
+    : null
   return (
     <div className="deliverypanel">
       {/* **THE DRAWN WORD IS BACK** (A44 row 12, `A44-RAT 2026-08-16`). This
@@ -260,6 +294,15 @@ function Delivery({ n }: { n: CardNotice }) {
           sends, a statement of what the wire did and did not prove.
           A44 delivery:kicker · L399 · A44-RAT 2026-08-16 */}
       <div className="kicker">Delivery honesty</div>
+      {capHold && (
+        // Issue 2645: active Gate-6 rolling-window aggregate-cap hold, carried
+        // in the server's own PII-free sentence (the `.terms b.warn` atom
+        // already used for `n.words.refusal` below). Never alarm; attention
+        // earned by state.
+        <p className="terms cap-hold" role="status">
+          <b className="warn">{capHold.reason}</b>
+        </p>
+      )}
       {n.deliveries.length === 0 && (
         // §7.1 — nothing dispatched is a calm sentence, not a zero-state card.
         // A44 delivery:none · A44-RAT 2026-08-16
@@ -402,6 +445,26 @@ export const HOLD_MS = 900
  *  ceremony that did not happen, and the server refuses it 409 regardless. */
 const APPROVABLE = ['draft', 'pending_approval']
 
+/** Whether `<SignPanel>` should mount for this notice (issue 2369).
+ *  `POST /api/console/notices/{id}/approve` unconditionally refuses 409 on
+ *  `harm_correction` notices and on resting drafts whose card/slot state
+ *  forbids approval (`OFF_SPAN`, `(active, protect_complete)`, reopened
+ *  ordinary drafts, discharged audience slots). Mounting `<SignPanel>` over
+ *  those states would arm "N phones will ring" over a guaranteed 409.
+ *  When `approvable === false` solely because there is no sealed assessment
+ *  or no lawful words, `<SignPanel>` still renders its ratified diagnostic
+ *  without arming Hold-to-Sign (`canArm` below). */
+function canOfferSign(n: CardNotice): boolean {
+  if (!APPROVABLE.includes(n.state)) return false
+  if (n.harm_correction) return false
+  if (n.recipient_count !== null && n.recipient_count <= 0) return false
+  if (n.approvable === false) {
+    return (n.unapprovable_reason === 'no_sealed_assessment' && n.recipient_count === null)
+      || (n.unapprovable_reason === 'unwordable' && n.words.body === null)
+  }
+  return true
+}
+
 /** **THE ACT PANEL — §5.6's `.fill` + hold, and §5.2's action-row LAW.**
  *
  *  The law it exists to keep: *"every send act states its human consequence in
@@ -433,7 +496,7 @@ function SignPanel(
   // this call as it is spelled there.
   const [sending, once] = useInFlight(`/api/console/notices/${n.notice_id}/approve`)
   const [holding, setHolding] = useState(false)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [refused, setRefused] = useRefusal(`/api/console/notices/${n.notice_id}/approve`)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const ready = hasVisibleCharacter(reason) && !sending
@@ -451,6 +514,7 @@ function SignPanel(
 
   async function sign() {
     setRefused(null)
+    let res: Response | null = null
     try {
       const r = answer(await fetch(`/api/console/notices/${n.notice_id}/approve`, {
         method: 'POST',
@@ -460,6 +524,7 @@ function SignPanel(
         // the name comes from the session or the request is refused.
         body: JSON.stringify({ reason }),
       }))
+      res = r
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null
@@ -473,7 +538,7 @@ function SignPanel(
       }
       onSigned()
     } catch (e) {
-      setRefused((e as Error).message)
+      setRefused((e as Error).message, authEpochOf(res))
     }
   }
 
@@ -486,7 +551,11 @@ function SignPanel(
   // A notice whose lineage carries no sealed assessment has no consequence to
   // state, so §5.2's law cannot be kept and no signature is offered. The
   // server refuses the same case (409, "no sealed assessment … to bind").
+  // Likewise never arm Hold-to-Sign over an unwordable, zero-recipient,
+  // harm-correction, or server-marked unapprovable notice (issue 2369).
   const people = n.recipient_count
+  const canArm = people !== null && people > 0 && n.words.body !== null
+    && !n.harm_correction && n.approvable !== false
 
   return (
     <div className="theact">
@@ -589,7 +658,7 @@ function SignPanel(
         cap · channel order withheld from this read — not yet on the wire
       </p>
 
-      {people !== null && (seat ? (
+      {canArm && (seat ? (
         <>
           {/* A43 ask:sign · A43-RAT 2026-08-15 */}
           <label className="reasonlabel" htmlFor={`why-${n.notice_id}`}>
@@ -600,7 +669,7 @@ function SignPanel(
             className="reasonin"
             value={reason}
             disabled={sending}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => { setRefused(null); setReason(e.target.value) }}
           />
           <div className="actrow">
             <button
@@ -732,7 +801,7 @@ function RefusePanel(
   // by the address the fetch below posts to, written in place as above
   const [sending, once] = useInFlight(`/api/console/notices/${n.notice_id}/reject`)
   const [holding, setHolding] = useState(false)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [refused, setRefused] = useRefusal(`/api/console/notices/${n.notice_id}/reject`)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const ready = hasVisibleCharacter(reason) && !sending
@@ -750,6 +819,7 @@ function RefusePanel(
 
   async function refuse() {
     setRefused(null)
+    let res: Response | null = null
     try {
       const r = answer(await fetch(`/api/console/notices/${n.notice_id}/reject`, {
         method: 'POST',
@@ -759,6 +829,7 @@ function RefusePanel(
         // the session or the request is refused.
         body: JSON.stringify({ reason }),
       }))
+      res = r
       if (!r.ok) {
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null
@@ -773,7 +844,7 @@ function RefusePanel(
       }
       onRefused()
     } catch (e) {
-      setRefused((e as Error).message)
+      setRefused((e as Error).message, authEpochOf(res))
     }
   }
 
@@ -810,7 +881,7 @@ function RefusePanel(
             className="reasonin"
             value={reason}
             disabled={sending}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => { setRefused(null); setReason(e.target.value) }}
           />
           <div className="actrow">
             <button
@@ -893,8 +964,7 @@ export function CaseRoom(
   // surface then shows (the named approver, the reason, the time) is the
   // RECORD's, read back from the wire. A component that painted "approved by
   // you" from its own memory would be showing a claim rather than the seal.
-  const [signed, setSigned] = useState(0)
-  const reload = useCallback(() => setSigned((n) => n + 1), [])
+  const [signed, reload] = useActed(`caseroom:${cardId}`)
 
   useEffect(() => {
     let live = true
@@ -965,9 +1035,9 @@ export function CaseRoom(
           {n.confession && <ConfessionLine c={n.confession} />}
           {/* THE ACT SITS BELOW THE EVIDENCE, and only on a notice that can
               lawfully be signed. An approved / withdrawn / dispatched / active
-              notice shows NO signature affordance — the record already has its
-              ceremony and a second one would be a false one. */}
-          {APPROVABLE.includes(n.state) && (
+              notice — or a resting draft `compose.record_approval()` refuses
+              409 (issue 2369) — shows NO signature affordance. */}
+          {canOfferSign(n) && (
             <SignPanel n={n} seat={seat} onSigned={reload} />
           )}
           {/* THE SECOND EXIT, BELOW THE FIRST (D-078). §5.6's gravity folds

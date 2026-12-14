@@ -25,8 +25,10 @@ decoration.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 import dataclasses
 import json
+import math
 
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.resolve import Assignment, RoutingException, resolve
@@ -34,7 +36,102 @@ from packages.spine.statespec.model import (
     Aud, Base, CardState, INTERNAL_ACTIONS, NOTICE_IN_FLIGHT, Notice,
     NoticeObj, OVERLAY_LIVE, Overlay, Protect, Resolve, REFINEMENT,
     TERMINALS, actions, live_notice, obligations_met)
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.store.fold import HUMAN_ACT_LITERALS
+from packages.spine.tenancy import (
+    _canonical as _canonical_tenant_id,
+    assert_session_tenant,
+)
+
+_HUMAN_ACTOR = "human"
+_ACTOR_TYPES = frozenset({_HUMAN_ACTOR, "ai_run", "system_job"})
+_EMERGENCY_OVERLAYS = frozenset(
+    o.value for o in Overlay if o is not Overlay.NONE
+)
+_CARD_LOCK_MODES = frozenset({"FOR UPDATE", "FOR NO KEY UPDATE", "FOR SHARE"})
+
+
+def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
+                             *, lock: bool = False,
+                             lock_mode: str = "FOR UPDATE",
+                             check_door: bool = True) -> bool:
+    """True iff the card carries any §5.1a emergency overlay (`overlay != 'none'`,
+    i.e. `engaged`, `contact_attempted`, or `handoff_confirmed` — a confirmed
+    emergency handoff is never a false alarm), OR any report attached to it
+    tripped the deterministic intake floor (`intake_priority =
+    'tripwire_lexicon'`), OR (when `check_door=True`) an anchored tripwire alarm
+    for one of its reports waits in `spine.intake_overflow` (`alarm_waits_for` /
+    `_an_alarm_waits`).
+
+    When `lock=False` and `check_door=True`, all three predicates execute in ONE
+    single SQL statement against one PostgreSQL `READ COMMITTED` MVCC snapshot,
+    preventing a three-statement tear across an atomic overflow drain (#2581).
+
+    When `lock=True`, locks `spine.cards` with `lock_mode` first; when
+    `check_door=True`, also checks the web door's non-blocking shared advisory
+    try-lock via `_an_alarm_waits`, failing tight to `True` if the door is busy.
+    Callers running slow read-only work before committing (`route_card`,
+    `compose_notice`) pass `check_door=False` before the read-only work and
+    probe `_an_alarm_waits` immediately before the committing write (#842,
+    #2581). Kept in `route/apply.py` so routing never imports `understand`
+    (§5.2) (#2471, #2581)."""
+    tenant_id = _canonical_tenant_id(tenant_id)
+    if not lock:
+        if check_door:
+            cur.execute(
+                "SELECT ("
+                "EXISTS (SELECT 1 FROM spine.cards "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND overlay = ANY(%s)) "
+                "OR EXISTS (SELECT 1 FROM spine.reports "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND intake_priority = 'tripwire_lexicon') "
+                "OR (" + _ALARM_WAITS_SQL + ")"
+                ")",
+                (
+                    tenant_id, card_id, sorted(_EMERGENCY_OVERLAYS),
+                    tenant_id, card_id,
+                    tenant_id, card_id,
+                ),
+            )
+        else:
+            cur.execute(
+                "SELECT ("
+                "EXISTS (SELECT 1 FROM spine.cards "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND overlay = ANY(%s)) "
+                "OR EXISTS (SELECT 1 FROM spine.reports "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND intake_priority = 'tripwire_lexicon')"
+                ")",
+                (
+                    tenant_id, card_id, sorted(_EMERGENCY_OVERLAYS),
+                    tenant_id, card_id,
+                ),
+            )
+        row = cur.fetchone()
+        return bool(row and row[0])
+    if lock_mode not in _CARD_LOCK_MODES:
+        raise ValueError(f"unsupported card lock_mode {lock_mode!r}")
+    cur.execute(
+        "SELECT overlay FROM spine.cards "
+        "WHERE tenant_id = %s AND card_id = %s " + lock_mode,
+        (tenant_id, card_id),
+    )
+    row = cur.fetchone()
+    if row is not None and row[0] in _EMERGENCY_OVERLAYS:
+        return True
+    cur.execute(
+        "SELECT 1 FROM spine.reports "
+        "WHERE tenant_id = %s AND card_id = %s "
+        "AND intake_priority = 'tripwire_lexicon' LIMIT 1",
+        (tenant_id, card_id),
+    )
+    if cur.fetchone() is not None:
+        return True
+    if not check_door:
+        return False
+    waits = _an_alarm_waits(cur, tenant_id, card_id)
+    return waits is None or bool(waits)
 
 
 def _action(name, max_audiences=1, max_notices=1):
@@ -169,9 +266,9 @@ DOOR_BUSY_REFUSAL = (
 _ALARM_WAITS_SQL = (
     "SELECT EXISTS (SELECT 1 FROM spine.intake_overflow o "
     "JOIN spine.reports r ON r.tenant_id = o.tenant_id "
-    "AND r.report_id::text = o.payload->'appeal'->>'report_id' "
+    "AND r.report_id = o.contested_report_id "
     "WHERE o.tenant_id = %s AND o.drained_at IS NULL "
-    "AND o.priority = 'tripwire_lexicon' AND o.payload ? 'appeal' "
+    "AND o.priority = 'tripwire_lexicon' AND o.contested_report_id IS NOT NULL "
     "AND r.card_id = %s)")
 
 
@@ -268,6 +365,7 @@ def _an_alarm_waits(cur, tenant_id, card_id) -> bool | None:
     """Under the card's lock, inside the act's transaction: whether an alarm
     for a report on this card waits in the web door's queue. None when the
     door's channel lock cannot be had at once (a door is writing now)."""
+    tenant_id = _canonical_tenant_id(tenant_id)
     cur.execute("SELECT pg_try_advisory_xact_lock_shared(hashtext(%s))",
                 (f"{tenant_id}:member_web",))
     if not cur.fetchone()[0]:
@@ -503,6 +601,9 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
                 if literal is not None and callable(payload):
                     payload = (early.take() if early is not None
                                else payload(before))
+                payload_json = (
+                    _prepare_staged_payload(literal, payload)
+                    if literal is not None else None)
                 _write(cur, tenant_id, card_id, action_name, before, after,
                        implicated_refs, added)
                 if literal is not None:
@@ -510,10 +611,171 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
                         "INSERT INTO spine.event_staging (tenant_id, "
                         "card_id, literal, payload, created_at) "
                         "VALUES (%s, %s, %s, %s, COALESCE(%s, now()))",
-                        (tenant_id, card_id, literal, json.dumps(payload), staged_at))
+                        (tenant_id, card_id, literal, payload_json, staged_at))
     if refused is not None:
         raise refused
     return after
+
+
+_MAX_PAYLOAD_DEPTH = 128
+
+
+def _check_json_string(value: str) -> str:
+    if type(value) is not str:
+        raise ValueError(
+            f"staged payload strings must be exact str, got "
+            f"{type(value).__name__}")
+    if "\x00" in value:
+        raise ValueError("staged payload must not contain NUL characters")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError(
+            "staged payload strings must be valid UTF-8") from exc
+    return value
+
+
+def _materialize_json_dict(payload) -> dict:
+    """Copy `payload` into a fresh tree of exact JSON built-ins (`dict`,
+    `list`, `str`, `int`, finite `float`, `bool`, `None`).
+
+    Rejects any subclass (`dict`, `list`, `tuple`, `str`, `int`, `float`),
+    non-string keys, NUL bytes, lone surrogates, NaN/Infinity, cycles, and
+    excessive nesting depth iteratively (typed `ValueError`, never
+    `RecursionError`), eliminating TOCTOU and C-buffer bypasses between
+    validation and `json.dumps`.
+    """
+    if type(payload) is not dict:
+        raise ValueError(
+            f"staged payload must be an exact dict, got "
+            f"{type(payload).__name__}")
+
+    root: dict = {}
+    active: set[int] = {id(payload)}
+    stack: list[tuple[int, object, dict | list, int]] = [
+        (id(payload), iter(payload.items()), root, 1),
+    ]
+
+    while stack:
+        src_id, it, target, depth = stack[-1]
+        try:
+            entry = next(it)
+        except StopIteration:
+            stack.pop()
+            active.remove(src_id)
+            continue
+
+        if type(target) is dict:
+            key, val = entry
+            if type(key) is not str:
+                raise ValueError(
+                    f"staged payload object keys must be exact str, got "
+                    f"{type(key).__name__}")
+            _check_json_string(key)
+        else:
+            key = None
+            val = entry
+
+        val_type = type(val)
+        if val is None or val_type is bool or val_type is int:
+            clean_val = val
+        elif val_type is float:
+            if not math.isfinite(val):
+                raise ValueError(
+                    "staged payload numbers must be finite (no NaN/Infinity)")
+            clean_val = val
+        elif val_type is str:
+            clean_val = _check_json_string(val)
+        elif val_type is dict:
+            child_id = id(val)
+            if child_id in active:
+                raise ValueError("staged payload must not contain cycles")
+            next_depth = depth + 1
+            if next_depth > _MAX_PAYLOAD_DEPTH:
+                raise ValueError(
+                    f"staged payload nesting depth exceeds "
+                    f"{_MAX_PAYLOAD_DEPTH}")
+            clean_val = {}
+            if type(target) is dict:
+                target[key] = clean_val
+            else:
+                target.append(clean_val)
+            active.add(child_id)
+            stack.append((child_id, iter(val.items()), clean_val, next_depth))
+            continue
+        elif val_type is list or val_type is tuple:
+            child_id = id(val)
+            if child_id in active:
+                raise ValueError("staged payload must not contain cycles")
+            next_depth = depth + 1
+            if next_depth > _MAX_PAYLOAD_DEPTH:
+                raise ValueError(
+                    f"staged payload nesting depth exceeds "
+                    f"{_MAX_PAYLOAD_DEPTH}")
+            clean_val = []
+            if type(target) is dict:
+                target[key] = clean_val
+            else:
+                target.append(clean_val)
+            active.add(child_id)
+            stack.append((child_id, iter(val), clean_val, next_depth))
+            continue
+        else:
+            raise ValueError(
+                f"staged payload contains unsupported value type "
+                f"{val_type.__name__}")
+
+        if type(target) is dict:
+            target[key] = clean_val
+        else:
+            target.append(clean_val)
+
+    return root
+
+
+def _prepare_staged_payload(literal: str, payload) -> str:
+    """Validate a staging payload against `store/fold.py` and `spine.events`
+    invariants BEFORE `_write()` mutates `spine.cards`, returning strict JSON.
+
+    Mirrors `store/fold.py::fold_staging` and 0002's `spine.events` constraints
+    (including Founder Rulings P-5 and 126/EM-1: `HUMAN_ACT_LITERALS` refuse an
+    omitted or nameless human actor while allowing an explicit valid
+    `system_job`/`ai_run` declaration), so nothing staged here can be
+    permanently quarantined by the fold or break canonical recomputation.
+    """
+    if type(literal) is not str:
+        raise ValueError(
+            f"staged literal must be an exact str, got "
+            f"{type(literal).__name__}")
+    if type(payload) is not dict:
+        raise ValueError(
+            f"staged payload for {literal!r} must be a dict, got "
+            f"{type(payload).__name__}")
+
+    clean = _materialize_json_dict(payload)
+
+    if "_actor" in clean:
+        declared = clean["_actor"]
+        if type(declared) is not dict or set(declared) != {"type", "ref"}:
+            raise ValueError(
+                f"_actor for {literal!r} must be a dict with exact keys "
+                "{'type', 'ref'}")
+        actor_type = declared["type"]
+        actor_ref = declared["ref"]
+        if type(actor_type) is not str or actor_type not in _ACTOR_TYPES:
+            raise ValueError(
+                f"_actor.type for {literal!r} must be one of "
+                f"{sorted(_ACTOR_TYPES)!r}, got {actor_type!r}")
+        if (type(actor_ref) is not str
+                or not has_visible_character(actor_ref)):
+            raise ValueError(
+                f"_actor.ref for {literal!r} must be a string with a visible "
+                "character")
+    elif literal in HUMAN_ACT_LITERALS:
+        raise ValueError(
+            f"human-act literal without its human: {literal}")
+
+    return json.dumps(clean, allow_nan=False)
 
 
 def _seal_word(action_name, literal, rides):
@@ -527,8 +789,14 @@ def _seal_word(action_name, literal, rides):
             "staged by the caller in the same transaction — so there "
             "is no refinement row to check a word against, and a "
             "caller does not get to mint one at the write")
+    if literal is not None and rides is not None:
+        raise ValueError(
+            f"{action_name!r} cannot take both literal={literal!r} and "
+            f"rides={rides!r}: a move either stages a literal here or "
+            "rides one the surrounding act already staged, never both")
     for word in (literal, rides):
-        if word is not None and word not in REFINEMENT[action_name]:
+        if word is not None and (
+                type(word) is not str or word not in REFINEMENT[action_name]):
             raise ValueError(
                 f"{action_name!r} seals one of {REFINEMENT[action_name]!r} "
                 f"and {word!r} is not one of them: the statespec's "
@@ -610,7 +878,8 @@ def _card_is_elevated(conn, tenant_id, card_id) -> bool:
 
 def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
                entities: list[str], urgency: str, calendar_window: str,
-               now, issue_class_run: str | None = None
+               now, issue_class_run: str | None = None,
+               on_distress: Callable[[], None] | None = None
                ) -> Assignment | RoutingException:
     """Resolve, then move the card and seal the reason — atomically.
 
@@ -636,109 +905,153 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
     model act; this is the `spine.ai_runs` row id whose U2 claim the leaf
     came from, so a reader can prove the sealed class against the
     immutable row that produced it. `None` is LAWFUL and means the leaf
-    came from somewhere other than a run of this pass — `worker.py::
-    _route_ratified` routes on a leaf a NAMED HUMAN ratified, whose proof
-    is the `claim.ratified` seal already on the card's chain. It is never
-    back-filled with a guess, the discipline `ai_runs.provider` already
-    has.
+    came from somewhere other than a run of this pass —
+    `worker.py::_route_ratified` routes on a leaf a NAMED HUMAN ratified,
+    whose proof is the `claim.ratified` seal already on the card's chain.
+    It is never back-filled with a guess, the discipline `ai_runs.provider`
+    already has.
+
+    **`on_distress`** (when provided) runs strictly after `route_card()`'s
+    `with conn.transaction():` block exits cleanly — never if the routing
+    transaction/savepoint raises and rolls back. Callers running inside an
+    outer transaction that rolls back after `route_card()` returns are
+    responsible for discarding their own local callback flag.
     """
     # `resolve` reads through the routing views and takes a CURSOR; this
     # takes a connection because it must own a transaction for §5.7's
     # atomicity. The first version handed `conn` straight through and
     # psycopg said so immediately — the kind of mistake a type checker
     # would have caught and a comment would not.
-    with conn.cursor() as cur:
-        outcome = resolve(cur, tenant_id=tenant_id, issue_class=issue_class,
-                          entities=entities, urgency=urgency,
-                          calendar_window=calendar_window, now=now)
-    if isinstance(outcome, Assignment) and _card_is_elevated(
-            conn, tenant_id, card_id):
-        # **W6-3's EXISTENCE-SCOPING, the routing half (0038).** The
-        # resolved chain — owner + backups, the seats that would have
-        # RECEIVED the card — is the PRESUMPTIVE implicated chain of an
-        # elevated report, derived from the actual walk and never
-        # hand-picked. Handing the card to that chain is the maximal
-        # existence leak, so the machine refuses: `routing_exception`,
-        # with the reason, the scope, and the scope's BASIS sealed —
-        # presumed is never shown as confirmed, and a named human takes
-        # it from there (§5.2's override path is untouched by design:
-        # the machine binds its own power, never the human's).
-        scope = sorted({outcome.owner_ref, *outcome.backups})
-        reason = (
-            "elevated card: the resolved chain is presumptively "
-            "implicated (W6-3), and no shield-cleared assignment "
-            "surface exists yet (0015) — a named human must place this "
-            "card")
-        payload = {
-            "reason": reason,
-            "issue_class": issue_class,
-            "issue_class_run": issue_class_run,
-            "implicated_scope": scope,
-            "implicated_scope_basis": "presumed_from_resolved_chain",
-            "reached": list(outcome.reached),
-            "unknown_entities": list(outcome.unknown_entities),
-            "graph_release": outcome.release_id,
-            **_actor("route.resolve"),
-        }
-        commit_action(conn, tenant_id, card_id, "routing_exception", payload,
-                expect_base="triaged", implicated_refs=scope)
-        # `partial_path=()` on purpose: returning the walk would hand
-        # the caller the chain hop by hop. The sealed record names the
-        # protected set exactly once, as `implicated_scope`, where the
-        # audit needs it — a return value is not the audit.
-        return RoutingException(
-            reason=reason, reached=outcome.reached, partial_path=(),
-            release_id=outcome.release_id,
-            unknown_entities=outcome.unknown_entities)
-
-    if isinstance(outcome, Assignment):
-        payload = {
-            "owner_ref": outcome.owner_ref,
-            "issue_class": issue_class,
-            "issue_class_run": issue_class_run,
-            "backups": list(outcome.backups),
-            "accepted_sla_minutes": int(
-                outcome.accepted_sla.total_seconds() // 60),
-            "ack_deadline": outcome.ack_deadline.isoformat(),
-            "graph_release": outcome.release_id,
-            # **THE RULE PATH IS SEALED, NOT JUST RETURNED.** §5.2 asks
-            # for routing to be "explainable and replayable"; a reason
-            # that lives only in a return value explains nothing to
-            # anyone reading the record a year later.
-            "rule_path": [list(step) for step in outcome.rule_path],
-            # **THE SEALED SUCCESS RECORD USED TO CLAIM A COMPLETENESS
-            # IT DID NOT HAVE.** The refusal branch below has always
-            # sealed both buckets; this one sealed neither, so a card
-            # that named two assets — one owned, one the release has
-            # never heard of — sealed as a clean routing with no trace
-            # that half the report was invisible. In a table that
-            # forbids repair.
-            #
-            # That is *presumed versus confirmed* at the routing layer:
-            # the record reads as "this was routed" when what happened
-            # was "the part of this we could see was routed". An
-            # operator reading it a year later cannot tell the
-            # difference, and the person who reported the second asset
-            # is the one who pays.
-            "reached": list(outcome.reached),
-            "unknown_entities": list(outcome.unknown_entities),
-            **_actor("route.resolve"),
-        }
-        commit_action(conn, tenant_id, card_id, "routing_success", payload,
-                expect_base="triaged")
-    else:
-        payload = {
-            "reason": outcome.reason,
-            "issue_class": issue_class,
-            "issue_class_run": issue_class_run,
-            "reached": list(outcome.reached),
-            "partial_path": [list(step) for step in outcome.partial_path],
-            "unknown_entities": list(outcome.unknown_entities),
-            "graph_release": outcome.release_id,
-            **_actor("route.resolve"),
-        }
-        commit_action(conn, tenant_id, card_id, "routing_exception", payload,
-                expect_base="triaged")
+    # Lock `spine.cards` FOR UPDATE and check §5.1a intake distress inside the
+    # same transaction that resolves and commits the route, closing inter-tx
+    # TOCTOU between callers (`walk._advance_to_triaged`, `worker._route_ratified`,
+    # or direct callers) and `route_card` (#2471).
+    with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            tenant_id = _canonical_tenant_id(tenant_id)
+            # Lock `spine.cards FOR UPDATE` and check non-door distress first,
+            # then run read-only `resolve()` (and `_card_is_elevated()`) BEFORE
+            # probing the shared `member_web` door lock (#842, #2581) so 911
+            # intake and the overflow drain never wait behind `resolve()`.
+            intake_distress = _intake_distress_engaged(
+                cur, tenant_id, card_id, lock=True, check_door=False)
+            effective_urgency = "critical" if intake_distress else urgency
+            outcome = resolve(cur, tenant_id=tenant_id, issue_class=issue_class,
+                              entities=entities, urgency=effective_urgency,
+                              calendar_window=calendar_window, now=now)
+        elevated = (
+            _card_is_elevated(conn, tenant_id, card_id)
+            if isinstance(outcome, Assignment) else None
+        )
+        if not intake_distress:
+            with conn.cursor() as cur:
+                waits = _an_alarm_waits(cur, tenant_id, card_id)
+                if waits is None or waits:
+                    intake_distress = True
+                    if effective_urgency != "critical":
+                        effective_urgency = "critical"
+                        outcome = resolve(
+                            cur, tenant_id=tenant_id, issue_class=issue_class,
+                            entities=entities, urgency=effective_urgency,
+                            calendar_window=calendar_window, now=now)
+                        if isinstance(outcome, Assignment) and elevated is None:
+                            elevated = _card_is_elevated(
+                                conn, tenant_id, card_id)
+        if isinstance(outcome, Assignment) and elevated:
+            # **W6-3's EXISTENCE-SCOPING, the routing half (0038).** The
+            # resolved chain — owner + backups, the seats that would have
+            # RECEIVED the card — is the PRESUMPTIVE implicated chain of an
+            # elevated report, derived from the actual walk and never
+            # hand-picked. Handing the card to that chain is the maximal
+            # existence leak, so the machine refuses: `routing_exception`,
+            # with the reason, the scope, and the scope's BASIS sealed —
+            # presumed is never shown as confirmed, and a named human takes
+            # it from there (§5.2's override path is untouched by design:
+            # the machine binds its own power, never the human's).
+            scope = sorted({outcome.owner_ref, *outcome.backups})
+            reason = (
+                "elevated card: the resolved chain is presumptively "
+                "implicated (W6-3), and no shield-cleared assignment "
+                "surface exists yet (0015) — a named human must place this "
+                "card")
+            payload = {
+                "reason": reason,
+                "issue_class": issue_class,
+                "issue_class_run": issue_class_run,
+                "implicated_scope": scope,
+                "implicated_scope_basis": "presumed_from_resolved_chain",
+                "reached": list(outcome.reached),
+                "unknown_entities": list(outcome.unknown_entities),
+                "graph_release": outcome.release_id,
+                **_actor("route.resolve"),
+            }
+            if intake_distress:
+                payload["intake_distress"] = True
+            commit_action(conn, tenant_id, card_id, "routing_exception", payload,
+                    expect_base="triaged", implicated_refs=scope)
+            # `partial_path=()` on purpose: returning the walk would hand
+            # the caller the chain hop by hop. The sealed record names the
+            # protected set exactly once, as `implicated_scope`, where the
+            # audit needs it — a return value is not the audit.
+            outcome = RoutingException(
+                reason=reason, reached=outcome.reached, partial_path=(),
+                release_id=outcome.release_id,
+                unknown_entities=outcome.unknown_entities)
+        elif isinstance(outcome, Assignment):
+            payload = {
+                "owner_ref": outcome.owner_ref,
+                "issue_class": issue_class,
+                "issue_class_run": issue_class_run,
+                "backups": list(outcome.backups),
+                "accepted_sla_minutes": int(
+                    outcome.accepted_sla.total_seconds() // 60),
+                "ack_deadline": outcome.ack_deadline.isoformat(),
+                "graph_release": outcome.release_id,
+                # **THE RULE PATH IS SEALED, NOT JUST RETURNED.** §5.2 asks
+                # for routing to be "explainable and replayable"; a reason
+                # that lives only in a return value explains nothing to
+                # anyone reading the record a year later.
+                "rule_path": [list(step) for step in outcome.rule_path],
+                # **THE SEALED SUCCESS RECORD USED TO CLAIM A COMPLETENESS
+                # IT DID NOT HAVE.** The refusal branch below has always
+                # sealed both buckets; this one sealed neither, so a card
+                # that named two assets — one owned, one the release has
+                # never heard of — sealed as a clean routing with no trace
+                # that half the report was invisible. In a table that
+                # forbids repair.
+                #
+                # That is *presumed versus confirmed* at the routing layer:
+                # the record reads as "this was routed" when what happened
+                # was "the part of this we could see was routed". An
+                # operator reading it a year later cannot tell the
+                # difference, and the person who reported the second asset
+                # is the one who pays.
+                "reached": list(outcome.reached),
+                "unknown_entities": list(outcome.unknown_entities),
+                **_actor("route.resolve"),
+            }
+            if intake_distress:
+                payload["intake_distress"] = True
+            commit_action(conn, tenant_id, card_id, "routing_success", payload,
+                    expect_base="triaged")
+        else:
+            payload = {
+                "reason": outcome.reason,
+                "issue_class": issue_class,
+                "issue_class_run": issue_class_run,
+                "reached": list(outcome.reached),
+                "partial_path": [list(step) for step in outcome.partial_path],
+                "unknown_entities": list(outcome.unknown_entities),
+                "graph_release": outcome.release_id,
+                **_actor("route.resolve"),
+            }
+            if intake_distress:
+                payload["intake_distress"] = True
+            commit_action(conn, tenant_id, card_id, "routing_exception", payload,
+                    expect_base="triaged")
+    if intake_distress and on_distress is not None:
+        on_distress()
     return outcome
 
 
@@ -789,7 +1102,7 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
         "owner_ref": owner_ref,
         "override_reason": reason,
         "overrides": "routing_exception",
-        "_actor": {"type": "human", "ref": actor_ref},
+        "_actor": {"type": _HUMAN_ACTOR, "ref": actor_ref},
     }
     commit_action(conn, tenant_id, card_id, "manual_route", payload,
             expect_base="routing_exception")

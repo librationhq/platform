@@ -41,7 +41,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from packages.spine import access, appeal, ride_back
 from packages.spine import consent_commands
-from packages.spine.api import receipt_door, session
+from packages.spine.api import body_limit, receipt_door, session, webhook_auth
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake.damper import submit_report
@@ -68,6 +68,25 @@ class Refusal(BaseModel):
     detail: str
 
 
+async def _webhook_auth_override(request: Request) -> JSONResponse | None:
+    """Enforce provider webhook signature verification before body-parse or
+    validation refusals on `/webhooks/sms/inbound` and `/webhooks/email/events`."""
+    endpoint = request.scope.get("endpoint")
+    if endpoint is not sms_inbound and endpoint is not email_events:
+        return None
+    try:
+        if endpoint is sms_inbound:
+            await webhook_auth.verify_sms_webhook(request)
+        else:
+            await webhook_auth.verify_email_webhook(request)
+    except HTTPException as auth_exc:
+        return JSONResponse(
+            status_code=auth_exc.status_code,
+            content={"detail": auth_exc.detail},
+        )
+    return None
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_refused(request: Request, exc: RequestValidationError):
     """Every validation refusal, on every route, gives back nothing the caller
@@ -88,6 +107,9 @@ async def validation_refused(request: Request, exc: RequestValidationError):
     validator's sentence or a fixed one (a pydantic message can quote the
     input; `uuid_parsing` names the character it failed on).
     """
+    auth_refusal = await _webhook_auth_override(request)
+    if auth_refusal is not None:
+        return auth_refusal
     endpoint = request.scope.get("endpoint")
     if endpoint is create_report:
         return JSONResponse(status_code=422, content={"detail": "Invalid report input."})
@@ -172,6 +194,21 @@ def _report_form_available(request: Request) -> bool:
 
 @app.exception_handler(StarletteHTTPException)
 async def browser_http_error(request: Request, exc: StarletteHTTPException):
+    if exc.status_code == HTTPStatus.BAD_REQUEST:
+        auth_refusal = await _webhook_auth_override(request)
+        if auth_refusal is not None:
+            return auth_refusal
+    # Issue #2262: `console_spa` is a GET-only `/{spa_path:path}` catch-all
+    # registered last so real routes match first and the route census keeps
+    # seeing one stock APIRoute. When no earlier route matched and a non-GET
+    # request falls through to `console_spa`, Starlette records Match.PARTIAL
+    # and raises 405 + `Allow: GET` before `console_spa` runs. Turn that
+    # catch-all-only partial match back into a plain 404 (no `Allow` header)
+    # so machine misses stay flat JSON 404 and browser misses stay 404.
+    if (exc.status_code == HTTPStatus.METHOD_NOT_ALLOWED
+            and exc.detail == HTTPStatus.METHOD_NOT_ALLOWED.phrase
+            and getattr(request.scope.get("endpoint"), "_console_index", None) is not None):
+        exc = StarletteHTTPException(status_code=404)
     headlines = {
         HTTPStatus.NOT_FOUND: "That page does not exist",
         HTTPStatus.METHOD_NOT_ALLOWED: "This page does not support that action",
@@ -235,6 +272,11 @@ app.include_router(oncall_pages_router)
 # catch-all), and the shield seats' read and acts on what was asked.
 from packages.spine.api.ask_door import router as ask_router  # noqa: E402
 app.include_router(ask_router)
+# Issue #2579: streaming request-body byte caps on every HTTP door BEFORE
+# body buffering (256 KiB general cap; 16 KiB on the 3 emergency-handoff
+# routes). Registered before `DoorPolicy` so `DoorPolicy` stays outermost and
+# stamps its six security headers onto `/ask` 413/400 responses too.
+app.add_middleware(body_limit.RequestBodyLimitMiddleware)
 # (round two, #948, item E1) the door's six headers on EVERY response under
 # `/ask`, those the framework answers too, and no trailing-slash redirect
 # (its `Location` would carry her link)
@@ -452,8 +494,9 @@ SMS_HELP_REPLY = (SMS_SAFETY_LINE + " Campus notices: reply STOP to opt "
                   "describe it in a message.")
 #: DRAFT, NOT SEATED: the founder's sentence to seat (rulings 211 and 201).
 #: It renders only on a fictional campus, followed by the DRAFT mark
-#: (`receipt_door.NOT_SEATED`); on any other campus STOP ALL is off and the
-#: text is filed as a report, as before (issue 532).
+#: (`receipt_door.NOT_SEATED`); on any other campus STOP ALL falls back to
+#: seated SMS STOP (`SMS_STOP_REPLY`), recording the SMS opt-out without
+#: touching email or filing a report (issue 532, #2322).
 SMS_STOP_ALL_DRAFT = ("If this number is registered for campus notices, "
                       "routine notices to you are now stopped by text and "
                       "by email. Emergency alerts may still be sent. Reply "
@@ -477,12 +520,13 @@ SMS_STOP_ALL_REPLY = (f"{SMS_SAFETY_LINE} {SMS_STOP_ALL_DRAFT} "
 class SmsInboundIn(BaseModel):
     """The inbound webhook's body — fake-Twilio shape (From/Body), typed.
 
-    **UNAUTHENTICATED IN THE SANDBOX, AND SAID PLAINLY:** the real
-    endpoint validates Twilio's request signature at the wire gate (the
-    founder's creds); until then anything that can reach this port can
-    claim any From number. That is why the STOP reply is an anti-oracle,
-    why a match never raises the TIER, and why nothing here sends — the
-    reply is RETURNED text the outbound seam carries later.
+    Signature verification (`webhook_auth.verify_sms_webhook`) enforces
+    `X-Twilio-Signature` and/or `X-Libration-Signature` whenever
+    `SPINE_SMS_WEBHOOK_SECRET` or `SPINE_WEBHOOK_REQUIRE_SIGNATURE` is set,
+    failing closed before validation or any DB touch. Unconfigured local
+    sandbox runs stay open so existing fixtures work without credentials.
+    The STOP reply remains an anti-oracle, a match never raises the TIER,
+    and nothing here sends — the reply is RETURNED text.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -519,17 +563,12 @@ ESP_EVENTS = {"delivery": "delivered", "bounce": "failed",
 class EmailEventIn(BaseModel):
     """An ESP delivery-event callback — SES-shaped, typed, minimal.
 
-    **UNAUTHENTICATED IN THE SANDBOX, AND SAID PLAINLY** (the sibling
-    SMS webhook's own honesty): anything that can reach this port can
-    claim any provider ref. SES signs its SNS envelopes and the real
-    endpoint verifies that signature — deferred to WIRE_GATE_CHECKLIST
-    **2c** (the SES domain + sending identity, whose "MY MOVE" line
-    already names this webhook), on the same footing as **2b**'s Twilio
-    signature validation for the inbound SMS door. That is why the
-    response below is an anti-oracle, why a repeat changes nothing, and
-    why the worst a spoofer can do is move a row it already knows the
-    ref of ALONG A LAWFUL EDGE — never invent one, never delete one,
-    never learn one it did not already have.
+    Signature verification (`webhook_auth.verify_email_webhook`) enforces
+    `X-Libration-Signature` (HMAC-SHA256 over raw body bytes) whenever
+    `SPINE_EMAIL_WEBHOOK_SECRET` or `SPINE_WEBHOOK_REQUIRE_SIGNATURE` is set,
+    failing closed before validation or any DB touch. Unconfigured local
+    sandbox runs stay open so existing fixtures work without credentials.
+    The response remains an anti-oracle and a repeat changes nothing.
 
     **THE FULL SNS ENVELOPE IS NOT PARSED HERE, AND THAT IS NOT
     PRETENDING.** SES posts a nested JSON document (a Message string
@@ -672,11 +711,22 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
     callback's render capability or the receipt page's admitted emergency
     contest. This private function is not a public route."""
     with _conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (tenant_id,))
         with conn.transaction():
             with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (tenant_id,))
+                try:
+                    assert_session_tenant(cur, tenant_id)
+                except ValueError as exc:
+                    if (
+                        isinstance(exc.__cause__, psycopg.Error)
+                        and not isinstance(
+                            exc.__cause__,
+                            psycopg.errors.InvalidTextRepresentation,
+                        )
+                    ):
+                        raise exc.__cause__ from None
+                    raise
                 cur.execute(
                     "SELECT r.card_id, c.overlay, r.source_channel "
                     "FROM spine.reports r "
@@ -1362,9 +1412,23 @@ NOTICE_DRAFTS = {
 }
 
 
+def _sms_keyword(text: str) -> str:
+    """Single-word ASCII SMS consent/help keyword, aligned with
+    `consent_commands.is_stop_all` (`consent_commands.SEP` whitespace and
+    ASCII-only letters so Unicode `.upper()` never folds U+017F/U+0131 into
+    STOP/START/YES/INFO; issue #2578)."""
+    stripped = text.strip(consent_commands.SEP)
+    if not stripped or not stripped.isascii() or not stripped.isalpha():
+        return ""
+    return stripped.upper()
+
+
 @app.post("/webhooks/sms/inbound", response_model=SmsInboundOut, responses={
     400: {"model": Refusal, "description": "Invalid inbound message."}})
-def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
+def sms_inbound(
+    body: SmsInboundIn,
+    _verified: None = Depends(webhook_auth.verify_sms_webhook),
+) -> SmsInboundOut:
     """D4 — the inbound half of the founder's channel pivot. A member
     texts the campus number; the message walks THE SAME damped intake
     path as the web form — same tripwire, same damper, same sealed
@@ -1418,13 +1482,20 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     adapter lands at the wire gate). That is a gap, named, not closed.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    keyword = body.body.strip().upper()
-    # STOP ALL (issue 532): never when the tripwire or a reserved word
-    # engages the text, and only where the campus is fictional.
+    keyword = _sms_keyword(body.body)
+    # STOP ALL (issue 532, #2322): never when the tripwire or a reserved word
+    # engages the text. On a fictional campus (`synthetic = true`), STOP ALL
+    # stops routine SMS and email with the unseated DRAFT reply; on a
+    # non-fictional campus (`synthetic = false`), Ruling 201 withholds the
+    # unseated DRAFT and cross-channel stop, so fall back to seated SMS STOP
+    # (`_sms_consent` + `SMS_STOP_REPLY`) rather than filing a report.
     if (consent_commands.is_stop_all(body.body)
-            and not engages(body.body, SMS_CHANNEL)
-            and _sms_stop_all(tenant_id, body.from_number)):
-        return SmsInboundOut(reply=SMS_STOP_ALL_REPLY, disposition="consent")
+            and not engages(body.body, SMS_CHANNEL)):
+        if _sms_stop_all(tenant_id, body.from_number):
+            return SmsInboundOut(reply=SMS_STOP_ALL_REPLY,
+                                 disposition="consent")
+        _sms_consent(tenant_id, body.from_number, opted_out=True)
+        return SmsInboundOut(reply=SMS_STOP_REPLY, disposition="consent")
     if keyword in ("STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END",
                    "QUIT"):
         _sms_consent(tenant_id, body.from_number, opted_out=True)
@@ -1534,7 +1605,10 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
 
 
 @app.post("/webhooks/email/events", response_model=EmailEventOut)
-def email_events(body: EmailEventIn) -> EmailEventOut:
+def email_events(
+    body: EmailEventIn,
+    _verified: None = Depends(webhook_auth.verify_email_webhook),
+) -> EmailEventOut:
     """THE ESP's HALF OF THE EMAIL LADDER — where an email row earns the
     rung its own recipient's mail server grants it.
 
@@ -1548,9 +1622,13 @@ def email_events(body: EmailEventIn) -> EmailEventOut:
     CHANNEL off the row; this route only translates the provider's own
     event names into the record's ratified words.
 
-    **UNAUTHENTICATED IN THE SANDBOX** — see `EmailEventIn`; the SES/SNS
-    signature check is WIRE_GATE_CHECKLIST **2c**, beside **2b**'s Twilio
-    signature validation for the SMS door. Three consequences, all
+    **SIGNATURE-VERIFIED WHEN CONFIGURED** — see `EmailEventIn` and
+    `webhook_auth.verify_email_webhook`. Whenever `SPINE_EMAIL_WEBHOOK_SECRET`
+    or `SPINE_WEBHOOK_REQUIRE_SIGNATURE` is set, this route fails closed before
+    validation or any DB touch (`403` on missing/invalid `X-Libration-Signature`,
+    `503` on misconfiguration); unconfigured local sandbox runs stay open for
+    existing fixtures, while full SES/SNS envelope unpacking and certificate
+    verification remains WIRE_GATE_CHECKLIST **2c**. Three consequences, all
     deliberate:
 
       * **NO ENUMERATION ORACLE.** An event about a ref this record has
@@ -1694,7 +1772,8 @@ def _sms_stop_all(tenant_id: str, endpoint: str) -> bool:
     """STOP ALL's one transaction (issue 532): the campus's `synthetic` flag
     is read, and on a fictional campus `consent_commands.stop_all` writes
     the act. False, with nothing written, anywhere else: its reply is an
-    unseated DRAFT, which cannot render there (ruling 201)."""
+    unseated DRAFT, which cannot render there (ruling 201), so `sms_inbound`
+    falls back to seated SMS STOP (`_sms_consent` + `SMS_STOP_REPLY`, #2322)."""
     with _conn() as conn:
         with conn.transaction(), conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
@@ -1938,11 +2017,32 @@ _WITHHELD_CLASS = {LegacySeal: "legacy", BrokenSeal: "seal",
 
 def _notice_words(conn, tenant_id: str, delivery_id, notice_state,
                   approved: bool) -> _Said:
-    """What the page may show of the notice's words. NEVER RAISES: the page
-    outranks the read (`notice_page`'s own rule for the fetch record), so a
-    failure withholds the words and says so, and the failure is logged by
-    class and notice id, with no value and no person."""
+    """What the page may show of the notice's words. Fails closed with
+    `ValueError` when the session's `app.tenant_id` does not match
+    `tenant_id` (`assert_session_tenant`). For all other read or seal
+    failures the page outranks the read (`notice_page`'s own rule for the
+    fetch record), so a failure withholds the words and says so, and the
+    failure is logged by class and notice id, with no value and no person."""
     log = logging.getLogger(__name__)
+    try:
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+    except ValueError as exc:
+        if (
+            isinstance(exc.__cause__, psycopg.Error)
+            and not isinstance(
+                exc.__cause__,
+                psycopg.errors.InvalidTextRepresentation,
+            )
+        ):
+            log.error("notice page: the words of notice %s were withheld "
+                      "(read)", f"(of delivery {delivery_id})")
+            return _Said(withheld="cannot", fictional=False)
+        raise
+    except psycopg.Error:
+        log.error("notice page: the words of notice %s were withheld "
+                  "(read)", f"(of delivery {delivery_id})")
+        return _Said(withheld="cannot", fictional=False)
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT synthetic FROM spine.tenants WHERE "
@@ -1964,8 +2064,13 @@ def _notice_words(conn, tenant_id: str, delivery_id, notice_state,
     try:
         with conn.cursor() as cur:
             cur.execute(_NOTICE_WORDS, (tenant_id, delivery_id))
-            (notice_id, correction, artifact, rendering_hash,
-             *own, corrections) = cur.fetchone()
+            row = cur.fetchone()
+        if row is None:
+            log.error("notice page: the words of notice %s were withheld "
+                      "(missing)", f"(of delivery {delivery_id})")
+            return _Said(withheld="cannot", fictional=fictional)
+        (notice_id, correction, artifact, rendering_hash,
+         *own, corrections) = row
         if corrections:
             return _Said(withheld="corrected", fictional=fictional,
                          correction=correction, corrections=corrections)
@@ -2541,6 +2646,10 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
         return FileResponse(index)
 
     console_spa._console_index = index
+    if target.exception_handlers.get(StarletteHTTPException) in (None, http_exception_handler):
+        target.exception_handlers[StarletteHTTPException] = browser_http_error
+        if target.middleware_stack is not None:
+            target.middleware_stack = None
 
 
 # **THE LAST STATEMENT IN THIS MODULE, BY LAW OF THE PARAGRAPH ABOVE.** Adding

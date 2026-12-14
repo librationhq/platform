@@ -26,6 +26,8 @@ WALLS = {
                   "docs/CODEOWNERS", "REVIEW.md", "**/.gitattributes", "**/.lfsconfig",
                   "road/scan.py", "road/trust.py",  # what the rule programs import: closed under import (below)
                   ".claude/**", "**/.claude/**", "**/.mcp.json", "**/.codex/**",  # a harness's settings (#959)
+                  "**/.agents/**", "**/GEMINI.md", "**/.gemini/**", "**/.cursorrules", "**/.vscode/mcp.json",
+                  "PLATFORM_UPDATE_FORMAT.md", "exchange/FLOOR-ENUMERATIONS.md",  # keeper-owned (#480/#672, #476/#676)
                   "road/runner/**",  # the protected runner's folder, named on its own line: his
                   "road/**",  # and everything else under road/: his, all of it (the second attack, A2.1 and C4)
                   ".github/workflows/**"],  # every workflow file (line B, B-1): until the organisation rule requires
@@ -37,15 +39,23 @@ WALLS = {
                  "session/harness", "session/harness/**",
                  "road/attack_identity.toml",  # the check paths that are not attacked: the founder alone
                  "road/approval_identity.toml", "APPROVAL.md"],
-    "WALL-WORDS": ["PROMPTS_RATIFICATION.md", "PRODUCT_RULINGS.md", "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md", "A44_PANEL_SENTENCES_2.md",
+    "WALL-WORDS": ["PROMPTS_RATIFICATION.md", "PRODUCT_RULINGS.md",
+                   "A35_RATIFICATION.md", "A43_PANEL_SENTENCES.md", "A44_PANEL_SENTENCES_2.md",
                    "A45_NOTICE_TEMPLATES.md", "design/console/DESIGN.md",
                    "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html",
                    "exchange/SEATED_SENTENCES_2026-09-24.md", "exchange/MERGED_FLOORS_PROPOSAL.md",
                    "exchange/ACTIVATION_SHEET.md", "WIRE_GATE_CHECKLIST.md", "exchange/MERGED_DRAFTS_PROPOSAL.md",
                    T + "test_prompts.py",
                    T + "test_notice_templates.py", T + "test_console_panel_sentences.py", T + "test_console_lexicon.py"],
-    "FLOOR-TEST": ["db/apply_harness.py"] + [T + n for n in ("test_appeal_permanence.py", "test_fictional_register.py",
-                                                             "test_policy_floors.py", "test_schema_immutability.py")],
+    "FLOOR-TEST": ["db/apply_harness.py", "web/src/review_response_words.json", "web/src/founder-browser-text-pins.test.tsx",
+                   "README.md",
+                   "exchange/DERIVED-FLOORS-PACKET-r2.md", "exchange/AC-14-DERIVED-SPECIFICATION-r3.md"] + [
+        T + n for n in ("test_appeal_permanence.py", "test_fictional_register.py",
+                        "test_policy_floors.py", "test_schema_immutability.py",
+                        "test_review_response_words.py",
+                        "member_word_expectations_python.json", "ratified_member_words_records.json",
+                        "test_founder_browser_design_text_pins.py", "test_member_words_python.py",
+                        "test_ratified_member_words_records.py")],
 }
 # THE FLOOR LIST, likewise: the tests that keep a product promise.
 FLOOR = ["web/src/ReportPage.test.tsx"] + [T + f"test_{n}.py" for n in (
@@ -131,7 +141,9 @@ web/vitest.config.ts web/VITEST.config.ts road/tier.py. road/tier.py\u200b road/
 road/tier.py \uff52\uff4f\uff41\uff44/tier.py road/\uff54\uff49\uff45\uff52.py \uff32\uff25\uff36\uff29\uff25\uff37.md
 .Claude/settings.json .CLAUDE/x x/.Claude/y .MCP.json x/.Codex/y .GitAttributes x/.LFSConfig
 road/runner/claude.md road/runner/agents.md road/runner/a/b/agents.override.md road/runner/.claude road/runner/x/.codex
-.github/actions/CLAUDE.md .github/actions/claude.md .github/actions/x/.claude .github/actions/x/.codex evals/CLAUDE.md""".split()
+.github/actions/CLAUDE.md .github/actions/claude.md .github/actions/x/.claude .github/actions/x/.codex evals/CLAUDE.md
+README.MD Readme.MD README.Md PLATFORM_UPDATE_FORMAT.MD platform_update_format.MD
+exchange/DERIVED-FLOORS-PACKET-r2.MD exchange/AC-14-DERIVED-SPECIFICATION-r3.MD exchange/FLOOR-ENUMERATIONS.MD""".split()
 HOSTILE = [h.encode().decode("unicode_escape") if "\\u" in h else h for h in HOSTILE]
 
 
@@ -175,9 +187,12 @@ HANDED_OVER = (".github/**", "evals/run_evals.py", "evals/check_pins.py", "evals
                T + "test_console_panel_sentences.py", T + "test_console_lexicon.py",
                "db/apply_harness.py", T + "test_appeal_permanence.py", T + "test_fictional_register.py",
                T + "test_policy_floors.py", T + "test_schema_immutability.py")
-NOT_HANDED_OVER = (".github/workflows/**", ".github/workflows", ".github/CODEOWNERS", "**/CLAUDE.md", "**/AGENTS.md",
-                   "**/CLAUDE.*.md", "**/AGENTS.*.md", "**/.claude/**", "**/.mcp.json", "**/.codex/**", "**/.gitattributes",
-                   "**/.lfsconfig", "**DOSSIER**", "**/.env*", "**/.env*/**", "**/.claude", "**/.codex")
+NOT_HANDED_OVER = (".github/workflows/**", ".github/workflows", ".github/CODEOWNERS",
+                   "**/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.*.md", "**/AGENTS.*.md",
+                   "**/.claude/**", "**/.mcp.json", "**/.codex/**",
+                   "**/.agents/**", "**/GEMINI.md", "**/.gemini/**", "**/.cursorrules", "**/.vscode/mcp.json",
+                   "**/.gitattributes", "**/.lfsconfig", "**DOSSIER**", "**/.env*", "**/.env*/**",
+                   "**/.claude", "**/.codex")
 # two files the founder keeps alone by design: they ask for him and nothing else
 FOUNDER_ALONE = ("road/approval_identity.toml", "APPROVAL.md")
 
@@ -252,7 +267,7 @@ class TheMap(unittest.TestCase):
                 self.assertTrue({"founder", "approval"} & set(tier.NEEDS[klass]), klass)
         self.assertEqual(set(WALLS), {k for k, v in tier.NEEDS.items() if "founder" in v or "approval" in v})
         self.assertEqual(sorted(r["glob"] for r in M["rules"] if r["class"] == "FLOOR"), sorted(FLOOR))
-        self.assertEqual((len(FLOOR), len(WALLS["FLOOR-TEST"])), (44, 5))
+        self.assertEqual((len(FLOOR), len(WALLS["FLOOR-TEST"])), (44, 16))
         self.assertFalse([r["glob"] for r in M["rules"] if r["retired"] and (r["class"] in WALLS or r["class"] == "FLOOR")])
 
     def test_the_files_that_say_who_must_approve_are_closed_under_import(self):
@@ -287,8 +302,10 @@ class TheMap(unittest.TestCase):
                 text = fh.read()
             self.assertEqual(re.findall(r"sys\.path\.\w+\([^)]*\)", text), ["sys.path.insert(0, HERE)"] if "sys.path" in text else [], name)
         with open(os.path.join(os.path.dirname(HERE), ".github", "workflows", "road.yml"), encoding="utf-8") as fh:
-            runs = re.findall(r"\bpython3?(?:\.\d+)? +(\S+)", fh.read())
-        self.assertEqual((len(runs), set(runs)), (4, {"road/decide.py"}))
+            road_text = fh.read()
+        runs = re.findall(r"\bpython3?(?:\.\d+)? +(\S+)", road_text)
+        has_mq = bool(re.search(r"(?m)^  merge_group:\s*$", road_text))
+        self.assertEqual((len(runs), set(runs)), (6 if has_mq else 4, {"road/decide.py"}))
 
     def test_no_path_is_lighter_than_on_main_but_by_the_handover(self):
         """The standing guard. Every tracked path, and families of names made from both maps' globs and the attacks'
@@ -339,9 +356,50 @@ class TheMap(unittest.TestCase):
         self.assertEqual(M["trust"], {"widening": False, "widen_after": 40, "narrow_for": 20,
                                       "since": "26aeddcf171f41c6f088bbb0d23c2dc4167eae81"})
         self.assertEqual(tier.LADDER_CLASSES, ("PRODUCT", "TEST"))  # FLOOR and the probes are never on the ladder
-        for r in M["rules"]:  # the reform retires the campaign's instruments, every one
-            if r["class"] == "INSTRUMENT":
-                self.assertTrue(r["retired"], r["glob"])
+        active = [r for r in M["rules"] if r["class"] == "INSTRUMENT" and not r["retired"]]
+        self.assertEqual([r["glob"] for r in active], ["ROUTINE_OPERATIONS.md", "ROUTINE_OPERATIONS.md/**"])
+        for rule in active:
+            self.assertTrue(rule["fold"], rule["glob"])
+            self.assertTrue(rule["re"].flags & re.IGNORECASE, rule["glob"])
+        for rule in M["rules"]:
+            if rule["class"] == "INSTRUMENT" and rule["retired"]:
+                self.assertFalse(rule["fold"], rule["glob"])
+
+    def test_routine_operations_always_uses_exact_head_review_and_suite(self):
+        routine = "ROUTINE_OPERATIONS.md"
+        self.assertEqual(tier.classify(routine, M)[0], "INSTRUMENT")
+        widened = {"PRODUCT": "AFTER", "TEST": "AFTER"}
+        for status in ("A", "M", "D"):
+            with self.subTest(status=status):
+                self.assertEqual(needs_of([(status, routine)], trust_states=widened), SA)
+        # Compare policy in memory. The actual checkout has only the canonical root file.
+        for spelling in (routine.lower(), routine.upper(), routine.title()):
+            self.assertEqual(tier.classify(spelling, M)[0], "INSTRUMENT")
+            self.assertEqual(needs_of([("A", spelling + "/notes.md")], trust_states=widened), SA)
+        fullwidth = "\uff32\uff2f\uff35\uff34\uff29\uff2e\uff25_\uff2f\uff30\uff25\uff32\uff21\uff34\uff29\uff2f\uff2e\uff33.md"
+        for twin in (
+            "ROUTINE\u200b_OPERATIONS.md",
+            "ROUTINE_OPERATIONS\u200b.md",
+            "ROUTINE\u00ad_OPERATIONS.md",
+            "ROUTINE_OPERATIONS\u00ad.md",
+            fullwidth,
+            "ROUTINE_OPERATIONS.md./notes.md",
+            "ROUTINE_OPERATIONS.md /notes.md",
+            "ROUTINE\u200b_OPERATIONS.md/notes.md",
+        ):
+            with self.subTest(twin=twin):
+                klass, _rule, needs = tier.measure(twin, M)
+                self.assertEqual(klass, "INSTRUMENT")
+                self.assertEqual(needs, SA)
+                self.assertEqual(needs_of([("A", twin)], trust_states=widened), SA)
+        self.assertEqual(tier.measure("ROUTINE_OPERATIONS\u00ad", M)[2], SA)
+        klass, _rule, needs = tier.measure(routine + "/AGENTS.md", M)
+        self.assertEqual(klass, "WALL-LAW")
+        self.assertEqual(needs, SAF)
+        self.assertEqual(needs_of([("A", routine + "/AGENTS.md")], trust_states=widened), SAF)
+        mixed = [("M", routine), ("M", "OPERATIONS.md")]
+        self.assertEqual(needs_of(mixed, trust_states=widened), SAF)
+        self.assertEqual(tier.classify("docs/ROUTINE_OPERATIONS.md", M)[0], "PROSE")
 
     def test_the_widening_of_trust_is_switched_off_as_the_road_lands(self):
         """Locked, like the wall list: the switch of the law's section 5 is OFF in the map as it lands, and a
@@ -417,6 +475,17 @@ class OnePath(unittest.TestCase):
         (".github/.codex/config.toml", SAF, "WALL-RULE"),
         ("road/x/.claude/settings.json", SAF, "WALL-RULE"),
         ("docs/mcp.json", SA, "UNKNOWN"),  # a file that only looks like it: not a wall; unknown, so the full weight
+        # #567 (#993) harness settings stay founder-owned
+        (".agents/skills/run.md", SAF, "WALL-RULE"),
+        ("packages/spine/.agents/config.toml", SAF, "WALL-RULE"),
+        ("GEMINI.md", SAF, "WALL-RULE"),
+        ("packages/spine/gemini.md", SAF, "WALL-RULE"),
+        (".gemini/settings.json", SAF, "WALL-RULE"),
+        ("web/.gemini/policies.json", SAF, "WALL-RULE"),
+        (".cursorrules", SAF, "WALL-RULE"),
+        ("packages/spine/.cursorrules", SAF, "WALL-RULE"),
+        (".vscode/mcp.json", SAF, "WALL-RULE"),
+        ("web/.vscode/mcp.json", SAF, "WALL-RULE"),
         ("evals/run_evals.py", SAP, "WALL-CHECKS"),
         ("3_Engineering.md", F, "WALL-LAW"),
         ("GOAL.md", F, "WALL-LAW"),
@@ -426,6 +495,29 @@ class OnePath(unittest.TestCase):
         ("PRODUCT_RULINGS.md", SP, "WALL-WORDS"),  # the founder's product rulings, word for word
         ("product_rulings.md", SP, "WALL-WORDS"),
         ("docs/PRODUCT_RULINGS.md", (), "PROSE"),
+        ("PLATFORM_UPDATE_FORMAT.md", SAF, "WALL-RULE"),
+        ("PLATFORM_UPDATE_FORMAT.MD", SAF, "WALL-RULE"),
+        ("platform_update_format.MD", SAF, "WALL-RULE"),
+        ("README.md", SAP, "FLOOR-TEST"),
+        ("readme.md", SAP, "FLOOR-TEST"),
+        ("README.MD", SAP, "FLOOR-TEST"),
+        ("Readme.MD", SAP, "FLOOR-TEST"),
+        ("README.Md", SAP, "FLOOR-TEST"),
+        ("docs/README.md", NONE, "PROSE"),
+        ("exchange/DERIVED-FLOORS-PACKET-r2.md", SAP, "FLOOR-TEST"),
+        ("exchange/DERIVED-FLOORS-PACKET-r2.MD", SAP, "FLOOR-TEST"),
+        ("exchange/AC-14-DERIVED-SPECIFICATION-r3.md", SAP, "FLOOR-TEST"),
+        ("exchange/AC-14-DERIVED-SPECIFICATION-r3.MD", SAP, "FLOOR-TEST"),
+        ("exchange/FLOOR-ENUMERATIONS.md", SAF, "WALL-RULE"),
+        ("exchange/FLOOR-ENUMERATIONS.MD", SAF, "WALL-RULE"),
+        ("web/src/review_response_words.json", SAP, "FLOOR-TEST"),
+        ("web/src/founder-browser-text-pins.test.tsx", SAP, "FLOOR-TEST"),
+        (T + "test_review_response_words.py", SAP, "FLOOR-TEST"),
+        (T + "member_word_expectations_python.json", SAP, "FLOOR-TEST"),
+        (T + "ratified_member_words_records.json", SAP, "FLOOR-TEST"),
+        (T + "test_founder_browser_design_text_pins.py", SAP, "FLOOR-TEST"),
+        (T + "test_member_words_python.py", SAP, "FLOOR-TEST"),
+        (T + "test_ratified_member_words_records.py", SAP, "FLOOR-TEST"),
         # a file that replaces or adds to the entry file is the entry file's wall: at the root, at depth, in any case
         ("AGENTS.override.md", F, "WALL-LAW"),   # one harness reads it INSTEAD of AGENTS.md
         ("CLAUDE.local.md", F, "WALL-LAW"),      # the other loads it after CLAUDE.md
@@ -593,6 +685,30 @@ class OnePath(unittest.TestCase):
         (".gitmodules", SA, "UNKNOWN"),                           # measured: no effect on what a clone writes
         (".mailmap", SA, "UNKNOWN"),                              # measured: no effect on what a clone writes
         ("docs/gitattributes.md", NONE, "PROSE"),                 # a document about it is a document
+        # #721: a path that runs THROUGH a wall file's name (a folder where the file was), or a file, link or
+        # submodule named like a folder that holds a wall (in its place), is that wall, in any letter case or
+        # Unicode form a file system may fold; it carries its own class's needs too
+        ("claude.md/notes.md", F, "WALL-LAW"),
+        ("CLAUDE.md/notes.md", F, "WALL-LAW"),
+        (T + "test_appeals.py.", SA, "FLOOR"),      # a floor's place: off trust's ladder, though PRODUCT asks as much
+        ("docs/Agents.md/x.ts", SAF, "WALL-LAW"),   # its own class (UNKNOWN) asks the suite and the attack
+        ("review.md/a.md", SAF, "WALL-RULE"),
+        ("product_rulings.md/a.md", SP, "WALL-WORDS"),
+        ("db/apply_harness.PY/x.md", SAP, "FLOOR-TEST"),
+        ("ROAD", SAF, "WALL-RULE"),
+        ("road", SAF, "WALL-RULE"),
+        (".GitHub", SAFP, "WALL-RULE"),              # holds both WALL-RULE (.github/workflows/**) and WALL-CHECKS (.github/**)
+        ("x/.Claude", SAF, "WALL-RULE"),
+        ("DB", SAP, "FLOOR-TEST"),
+        ("Session", SAF, "WALL-LAW"),                # its own class (UNKNOWN) asks the suite and the attack
+        ("Docs/notes.md", NONE, "PROSE"),            # its files join docs/ and stand in no wall: the SCAN refuses the twin
+        ("\u017fheets/a.md", F, "WALL-FOUNDER"),     # the long s: this machine reads it as sheets
+        ("GOAL.md.", SAF, "WALL-LAW"),               # a trailing dot: Windows reads it as GOAL.md
+        ("CLAU\u200cDE.md", F, "WALL-LAW"),          # a zero-width character: some file systems ignore it
+        ("\uff23LAUDE.md", F, "WALL-LAW"),           # a fullwidth letter: folded, to be stricter than any file system
+        ("se\u017fsion/harne\u00df", SAF, "WALL-LAW"),  # the long and the sharp s: this machine reads them as s and ss
+        ("CLAUDE\u0301.md", NONE, "PROSE"),          # an accent is a letter of its own: no file system reads it away
+        ("evidence/CLAUDE/x.md", NONE, "PROSE"),     # ...nor a name that only begins like the wall's
         # a control character in a name: never a light class, and still a wall under a wall
         ("evidence/a\nb.md", SA, "UNKNOWN"),
         ("evidence/a\tb.md", SA, "UNKNOWN"),
@@ -1413,6 +1529,48 @@ class TheRealTree(unittest.TestCase):
         self.assertGreater(len(classes.get("WALL-CHECKS", [])), 0)
         for p in classes.get("TEST", []):  # nothing but a test module (or a web test) is TEST
             self.assertTrue(os.path.basename(p).startswith("test_") and p.endswith(".py") or ".test." in p, p)
+
+    def test_no_tracked_path_is_weighed_through_a_twin_and_no_two_tracked_names_are_one(self):
+        """#721. The tier weighs a path through the wall its name shadows; no tracked path shadows one (each keeps
+        the class and the needs of the first rule that names it), and the tracked tree holds no two nodes that a
+        folding file system reads as one: the scan's rule binds main as it stands."""
+        top = os.path.dirname(HERE)
+        try:
+            out = subprocess.run(["git", "-C", top, "ls-files", "-z"], capture_output=True, check=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("not in a git checkout")
+        paths = [os.fsdecode(p) for p in out.split(b"\0") if p]
+        self.assertGreater(len(paths), 100)
+        for p in paths:
+            own = next((r for r in M["rules"] if r["re"].fullmatch(tier._norm(p))), None)
+            klass = own["class"] if own else "UNKNOWN"
+            self.assertEqual((tier.classify(p, M)[0], needs_of([("M", p)])),
+                             (klass, tuple(f for f in tier.FLAGS if f in tier.NEEDS[klass])), p)
+        self.assertEqual(tier.twins(paths), [])
+
+    def test_the_fold_reads_as_one_every_spelling_a_folding_file_system_reads_as_one(self):
+        """FAILURE-MODES F4: the pairs this machine's file system (APFS) was measured to read as one name, those
+        other file systems are documented to (a trailing dot or space: NTFS; an ignorable character: HFS+ and
+        Linux casefold), and compatibility forms no file system measured folds (stricter is safe). Apart: what no
+        file system reads as one."""
+        one = [("CLAUDE.md", "claude.md"), ("caf\u00e9.md", "cafe\u0301.md"), ("CAF\u00c9.md", "caf\u00e9.md"),
+               ("sheets", "\u017fheets"), ("k.md", "\u212a.md"), ("ss.md", "\u00df.md"), ("ss.md", "\u1e9e.md"),
+               ("fi.md", "\ufb01.md"), ("\u03c3.md", "\u03c2.md"), ("\u03c3.md", "\u03a3.md"), ("\u03bc.md", "\u00b5.md"),
+               ("\u00c5.md", "\u212b.md"), ("\u03a9.md", "\u2126.md"), ("\u0410.md", "\u0430.md"),
+               ("CLAUDE.md", "CLAUDE.md."), ("CLAUDE.md", "CLAUDE.md "), ("CLAUDE.md", "CLAUDE.md. ."),
+               ("CLAUDE.md", "CLAU\u200bDE.md"), ("CLAUDE.md", "CLAU\u200cDE.md"), ("CLAUDE.md", "CLAU\u200dDE.md"),
+               ("CLAUDE.md", "\ufeffCLAUDE.md"), ("CLAUDE.md", "CLAU\u00adDE.md"), ("CLAUDE.md", "CLAUDE\ufe0f.md"),
+               ("CLAUDE.md", "CLAUDE\u034f.md"), ("CLAUDE.md", "CLAUDE.md\u200f"), ("CLAUDE.md", "CLAU\u2060DE.md"),
+               ("CLAUDE.md", "CLAUDE\U000e0041.md"), ("A.md", "\uff21.md"), ("A.md", "\uff41.md"), ("2.md", "\u00b2.md"),
+               ("Road/CLAUDE.md", "road/claude.md"), ("a/b", "A./B ")]
+        apart = [("caf\u00e9.md", "cafe.md"), ("i.md", "\u0131.md"), ("I.md", "\u0130.md"), ("a.md", "\u0430.md"),
+                 ("CLAUDE.md", "CLAUDEmd"), ("CLAUDE.md", "CLAUDE\u0301.md"), ("a/b", "a/c"), ("a/b", "ab")]
+        for a, b in one:
+            self.assertEqual(tier.fold(a), tier.fold(b), ascii((a, b)))
+        for a, b in apart:
+            self.assertNotEqual(tier.fold(a), tier.fold(b), ascii((a, b)))
+        self.assertEqual(tier.twins(["CLAUDE.md", "claude.md/notes.md", "x/a.md", "X/b.md", "k/n.md", "k/N.md", "e/f", "e"]),
+                         [["CLAUDE.md", "claude.md"], ["X", "x"], ["e", "e/"], ["k/N.md", "k/n.md"]])
 
     def test_two_thousand_changed_paths_against_the_real_tests(self):
         """--tree on a large change (the reform's own landing removes about 1,900 documents): seconds, not minutes."""

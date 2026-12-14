@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
 import {
-  useAct, useConsoleRead, useDraft, useInFlight,
+  authEpochOf, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
+  useInFlight, useRefusal,
 } from './session'
 
 // THE DISPATCHER LANE — the console surface where a named human sees and
@@ -313,11 +314,16 @@ async function post(url: string, body: unknown, fallback: string,
   }))
   if (!r.ok) {
     const parsed = await r.json().catch(() => null)
-    // A validation 422's detail is a LIST, not a sentence — only a
-    // string detail is the server's own words; anything else earns the
-    // honest fallback (door 1's note ii).
-    const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
-    throw new Error(detail || `${fallback} (${r.status})`)
+    try {
+      // A validation 422's detail is a LIST, not a sentence — only a
+      // string detail is the server's own words; anything else earns the
+      // honest fallback (door 1's note ii).
+      const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
+      throw new Error(detail || `${fallback} (${r.status})`)
+    } catch (err) {
+      tagAuthError(err, r)
+      throw err
+    }
   }
 }
 
@@ -348,7 +354,7 @@ function AckPageAct(
   const url = `/api/console/pages/${p.page_id}/acknowledge`
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [refused, setRefused] = useRefusal(url)
   const commit = () => once(acknowledge)
   async function acknowledge() {
     setRefused(null)
@@ -359,7 +365,7 @@ function AckPageAct(
       await post(url, {}, 'the acknowledgment was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(err))
     }
   }
   if (!seat) return <Unsigned act="acknowledge this page" />
@@ -410,7 +416,7 @@ function ManualFallbackAct(
   const url = `/api/console/pages/${p.page_id}/manual-fallback`
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [refused, setRefused] = useRefusal(url)
   const ready = outcome !== '' && !sending &&
     (outcome !== 'reached' || /^[!-~]{1,64}$/.test(reachedRef))
   // issue 1090: each box and the hold are named by this page's row
@@ -426,7 +432,7 @@ function ManualFallbackAct(
       await post(url, body, 'the manual-path record was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(err))
     }
   }
 
@@ -456,6 +462,7 @@ function ManualFallbackAct(
             value={outcome}
             disabled={sending}
             onChange={(ev) => {
+              setRefused(null)
               setOutcome(ev.target.value as ManualOutcome)
               setReachedRef('')
             }}
@@ -481,7 +488,7 @@ function ManualFallbackAct(
                 autoComplete="off"
                 value={reachedRef}
                 disabled={sending}
-                onChange={(ev) => setReachedRef(ev.target.value)}
+                onChange={(ev) => { setRefused(null); setReachedRef(ev.target.value) }}
               />
             </>
           )}
@@ -520,7 +527,7 @@ function OnBehalfAct(
     `/api/console/assignments/${a.assignment_id}/acknowledge-on-behalf`
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [refused, setRefused] = useRefusal(url)
   const ready = hasVisibleCharacter(reason) && !sending
   // issue 1090: the box and the hold are named by this assignment's row
   const row = assignmentNamed(a.assignment_id, `behalf-hold-${a.assignment_id}`)
@@ -534,7 +541,7 @@ function OnBehalfAct(
       await post(url, { reason }, 'the close was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(err))
     }
   }
   return (
@@ -558,7 +565,7 @@ function OnBehalfAct(
         aria-describedby={row.description}
         value={reason}
         disabled={sending}
-        onChange={(ev) => setReason(ev.target.value)}
+        onChange={(ev) => { setRefused(null); setReason(ev.target.value) }}
       />
       <HoldToSign
         ready={ready}
@@ -605,7 +612,7 @@ function ReassignAct(
   const url = `/api/console/assignments/${a.assignment_id}/reassign`
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [refused, setRefused] = useRefusal(url)
   const mins = Number.parseInt(minutes, 10)
   const ready = hasVisibleCharacter(reason)
     && hasVisibleCharacter(assignee)
@@ -624,7 +631,7 @@ function ReassignAct(
                  'the reassignment was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(err))
     }
   }
   return (
@@ -641,7 +648,7 @@ function ReassignAct(
         aria-describedby={row.description}
         value={assignee}
         disabled={sending}
-        onChange={(ev) => setAssignee(ev.target.value)}
+        onChange={(ev) => { setRefused(null); setAssignee(ev.target.value) }}
       />
       <label className="reasonlabel" htmlFor={`remins-${a.assignment_id}`}
              id={`remins-label-${a.assignment_id}`}>
@@ -669,7 +676,7 @@ function ReassignAct(
         aria-describedby={row.description}
         value={reason}
         disabled={sending}
-        onChange={(ev) => setReason(ev.target.value)}
+        onChange={(ev) => { setRefused(null); setReason(ev.target.value) }}
       />
       <HoldToSign
         ready={ready}
@@ -712,7 +719,7 @@ function AckAssignmentAct(
   const url = `/api/console/assignments/${a.assignment_id}/acknowledge`
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [refused, setRefused] = useRefusal(url)
   const commit = () => once(acknowledge)
   async function acknowledge() {
     setRefused(null)
@@ -720,7 +727,7 @@ function AckAssignmentAct(
       await post(url, {}, 'the acknowledgment was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(err))
     }
   }
   if (!seat) return <Unsigned act="acknowledge this assignment" />
@@ -773,7 +780,7 @@ function AssignAct(
   const url = `/api/console/cards/${card.trim()}/assign`
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [refused, setRefused] = useRefusal(url)
   const mins = Number.parseInt(minutes, 10)
   // A pasted id must be a UUID before it touches a path: a stray `/`
   // walks off the route to framework text, and a non-uuid earns a 422
@@ -797,7 +804,7 @@ function AssignAct(
       setMinutes('30')  // back to the ratified default, not to empty
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(err))
     }
   }
   return (
@@ -815,7 +822,7 @@ function AssignAct(
             className="reasonin"
             value={card}
             disabled={sending}
-            onChange={(ev) => setCard(ev.target.value)}
+            onChange={(ev) => { setRefused(null); setCard(ev.target.value) }}
           />
           <label className="reasonlabel" htmlFor="assign-seat">
             The seat that takes it
@@ -825,7 +832,7 @@ function AssignAct(
             className="reasonin"
             value={assignee}
             disabled={sending}
-            onChange={(ev) => setAssignee(ev.target.value)}
+            onChange={(ev) => { setRefused(null); setAssignee(ev.target.value) }}
           />
           <label className="reasonlabel" htmlFor="assign-mins">
             Minutes allowed to acknowledge
@@ -999,8 +1006,7 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
   // A RE-READ AFTER EVERY ACT, not a local state patch (the siblings'
   // precedent): what the surface then shows is the RECORD's answer to what
   // still waits, read back from the wire.
-  const [acted, setActed] = useState(0)
-  const onActed = useCallback(() => setActed((n) => n + 1), [])
+  const [acted, onActed] = useActed('dispatch')
 
   useEffect(() => {
     let live = true

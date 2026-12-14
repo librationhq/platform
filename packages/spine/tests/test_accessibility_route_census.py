@@ -305,6 +305,7 @@ from starlette.routing import (
 
 from packages.spine.api import app as api
 from packages.spine.api.ask_door import DoorPolicy
+from packages.spine.api.body_limit import RequestBodyLimitMiddleware
 
 # Exact enrolled HTML-capable routes on `packages.spine.api.app.app`:
 # 10 server-rendered member routes plus `POST /api/reports` (which returns
@@ -332,7 +333,7 @@ ASSETS_MOUNT_PATH = "/assets"
 ASSETS_MOUNT_NAME = "console-assets"
 SPA_ROUTE_NAME = "console_spa"
 
-ALLOWED_MIDDLEWARE_CLASSES: tuple[type, ...] = (DoorPolicy,)
+ALLOWED_MIDDLEWARE_CLASSES: tuple[type, ...] = (DoorPolicy, RequestBodyLimitMiddleware)
 _ALLOWED_STOCK_CONVERTOR_TYPES: tuple[type, ...] = (
     StringConvertor,
     PathConvertor,

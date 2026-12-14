@@ -279,7 +279,8 @@ from datetime import datetime
 
 import psycopg
 
-from packages.spine.escalation import start_appeal_clock
+from packages.spine.escalation import (
+    _sealed_answer_row_sql, start_appeal_clock)
 from packages.spine.intake import damper
 from packages.spine.intake.damper import content_key
 from packages.spine.intake.intake import intake_report
@@ -1044,6 +1045,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         raise ValueError("an appeal carries the identity that asks it")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        tenant_id = damper._canonical_tenant_id(tenant_id)
         card_id = None
         if report_id is not None:
             card_id, tier = _proved(cur, tenant_id, report_id)
@@ -1212,6 +1214,22 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             "held_by": held_by, "collapsed": False, "emergency": emergency}
 
 
+def _validate_storable_text(value: str | None, *, field: str) -> None:
+    """Refuse non-string, NUL, or lone-surrogate values before queuing into
+    `spine.intake_overflow` so poisoned rows cannot enter the queue and
+    dead-letter on drain."""
+    if value is None:
+        return
+    if not isinstance(value, str):
+        raise ValueError(f"{field} must be a string or None")
+    if "\x00" in value:
+        raise ValueError(f"{field} contains an unsupported null character")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError(f"{field} is not encodable as UTF-8") from None
+
+
 def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                   provenance: dict, receipt: str | None = None,
                   where: str | None = None,
@@ -1221,9 +1239,12 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
     body is refused before anything is written). An UN-ANCHORED appeal,
     and an ANCHORED one whose words trip the wire, then count against
     `member_web`'s cap (`damper.window_counts` counts every appeal as
-    landed) under the same per-channel lock, and past the cap are QUEUED in
+    landed) under the same canonical per-channel lock as
+    `damper.submit_report()`, and past the cap are QUEUED in
     `spine.intake_overflow` as a report is — never dropped, opened when the
-    queue drains. ~~An ANCHORED appeal births no card and is bounded by the
+    queue drains — with an atomic Ruling 165 card-free `degrade.entered`
+    throttle log (`scope='intake.damper'`, `cause='channel_cap'`, issue
+    #2475). ~~An ANCHORED appeal births no card and is bounded by the
     receipts admitted reports were given.~~ — doors 5063 and 5064, B1: one
     receipt bounded nothing once its words tripped the wire. A calm
     anchored appeal is bounded by its receipt's identity collapse (one open
@@ -1235,14 +1256,23 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
     `receipt_door.read` (no database) — one this campus's key did not sign
     is `NotYours` before anything else is asked. Returns
     `{"disposition": "appealed", …open_appeal}` or `{"disposition":
-    "queued"}`."""
+    "queued", "overflow_id": ...}`."""
     channel = "member_web"
     damper._validate(source_channel=channel, verification_tier="unverified",
                      content_text=words, provenance=provenance)
+    _validate_storable_text(words, field="words")
+    _validate_storable_text(by, field="by")
+    _validate_storable_text(where, field="where")
+    _validate_storable_text(when, field="when")
+    if receipt is None and (not isinstance(by, str)
+                            or not has_visible_character(by)):
+        raise ValueError("an appeal carries the identity that asks it")
     report_id = None
     if receipt is not None:
         # late: `receipt_door` reads her contest through this module
         from packages.spine.api import receipt_door
+        if not isinstance(receipt, str):
+            raise NotYours("no receipt this campus's key signed")
         report_id = receipt_door.read(receipt, tenant_id)
         if report_id is None:
             raise NotYours("no receipt this campus's key signed")
@@ -1250,34 +1280,59 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             return {"disposition": "appealed", **open_appeal(
                 conn, tenant_id=tenant_id, by=by, words=words,
                 report_id=report_id, provenance=provenance)}
-        with conn.cursor() as cur:
-            assert_session_tenant(cur, tenant_id)
-            _proved(cur, tenant_id, report_id)
     with conn.transaction():
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            tenant_id = damper._canonical_tenant_id(tenant_id)
+            if report_id is not None:
+                _proved(cur, tenant_id, report_id)
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                         (f"{tenant_id}:{channel}",))
         landed, queued = damper.window_counts(conn, tenant_id=tenant_id,
                                               source_channel=channel)
         if landed + queued >= damper.ADMISSION["unverified_per_window"]:
+            priority = damper.priority_of(words, source_channel=channel)
             with conn.cursor() as cur:
                 cur.execute(
                     "INSERT INTO spine.intake_overflow (tenant_id, payload, "
-                    "priority) VALUES (%s, %s, %s)",
+                    "priority) VALUES (%s, %s, %s) "
+                    "RETURNING overflow_id, enqueued_at, not_before",
                     (tenant_id, json.dumps({
-                        "source_channel": channel, "reporter_ref": by,
+                        "source_channel": channel,
+                        "reporter_ref": (None if report_id is not None
+                                         else by.strip()),
                         "verification_tier": "unverified",
                         "content_text": words, "provenance": provenance,
                         "occurred_at": None,
-                        "appeal": {"where": where, "when": when,
-                                   "report_id": report_id}}),
-                     damper.priority_of(words)))
+                        "appeal": {
+                            "where": None if report_id is not None else where,
+                            "when": None if report_id is not None else when,
+                            "report_id": report_id}}),
+                     priority))
+                overflow_id, enqueued_at, not_before = cur.fetchone()
+                throttle_event = damper._build_throttle_payload(
+                    cause=damper.THROTTLE_CAUSE_CAP,
+                    channel=channel,
+                    priority_lane=priority,
+                    deferred=False,
+                    deferral_seconds=0,
+                    window_seconds=damper.ADMISSION["window_seconds"],
+                    overflow_id=overflow_id,
+                    throttled_at=enqueued_at,
+                    not_before=not_before,
+                )
+                cur.execute(
+                    "INSERT INTO spine.event_staging "
+                    "(tenant_id, card_id, literal, payload) "
+                    "VALUES (%s, NULL, %s, %s)",
+                    (tenant_id, damper.THROTTLE_EVENT_LITERAL,
+                     json.dumps(throttle_event)))
             # ponytail: the overflow row is NOT a receipt — a queued appeal
             # gets no appeal id, as a queued report gets no report id
             # (door 5063's A4): once drained, an un-anchored one's author
             # cannot read its contest by id. A queued-row receipt is the
             # upgrade, for reports and appeals alike.
-            return {"disposition": "queued"}
+            return {"disposition": "queued", "overflow_id": str(overflow_id)}
         return {"disposition": "appealed", **open_appeal(
             conn, tenant_id=tenant_id, by=by, words=words, where=where,
             when=when, report_id=report_id, provenance=provenance)}
@@ -1725,6 +1780,16 @@ def _handling_answerable(cur, tenant_id, card_id, anchored, outcome):
         raise ValueError(HANDLING_CORRECTED)
 
 
+def _canonical_appeal_id(appeal_id: str) -> str:
+    """Canonical lowercase hyphenated UUID text matching PostgreSQL
+    `uuid::text` (issue #696). Raises `LookupError` when `appeal_id` is not a
+    valid UUID (consistent with an unknown appeal id)."""
+    try:
+        return str(uuid.UUID(str(appeal_id)))
+    except (ValueError, AttributeError, TypeError):
+        raise LookupError("no appeal with that id in this campus") from None
+
+
 def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
                   outcome: str, reason: str, policy: str | None = None,
                   checked_cards: list[str] | None = None) -> dict:
@@ -1759,6 +1824,10 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         raise ValueError(
             "record-expired cites the retention policy the record lawfully "
             "expired under, and no other answer cites one")
+    if policy is not None and not has_visible_character(policy):
+        raise ValueError(
+            "record-expired cites a visible retention policy name")
+    appeal_id = _canonical_appeal_id(appeal_id)
     card_id, anchored = _settle(conn, tenant_id, appeal_id)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -1800,7 +1869,8 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         if policy is not None:
             cur.execute(
                 "SELECT 1 FROM spine.retention_clocks WHERE tenant_id = %s "
-                "AND policy_ref = %s LIMIT 1", (tenant_id, policy))
+                "AND policy_ref = %s AND spine.is_visible_text(policy_ref) "
+                "LIMIT 1", (tenant_id, policy))
             if cur.fetchone() is None:
                 raise ValueError("this campus runs no retention policy by "
                                  "that name, so no record expired under it")
@@ -1808,17 +1878,24 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         if checked_cards is not None:
             cards = [str(c) for c in checked_cards]
             _named_cards(cur, tenant_id, cards, since, by, appeal_id)
+        # Issue #696: stage the sealed human `appeal.answered` act BEFORE
+        # marking the `spine.appeals` row answered, in the same transaction
+        # under the appeal's FOR UPDATE row lock (`card_id` is immutable,
+        # 0112, and was locked by `_locked` above).
+        _stage_under_the_lock(
+            cur, tenant_id, card_id, "appeal.answered",
+            {"appeal_id": appeal_id, "outcome": outcome, "reason": reason,
+             **({"scope": "tenant"} if card_id is None else {}),
+             **({"policy": policy} if policy is not None else {}),
+             **({"checked_cards": cards} if cards is not None else {})},
+            {"type": "human", "ref": by})
         cur.execute(
             "UPDATE spine.appeals SET state = 'answered', answer_class = %s, "
             "answered_by = %s WHERE tenant_id = %s AND appeal_id = %s "
             "RETURNING card_id", (outcome, by, tenant_id, appeal_id))
-        card_id = cur.fetchone()[0]
-        _stage_under_the_lock(
-            cur, tenant_id, card_id, "appeal.answered",
-            {"appeal_id": appeal_id, "outcome": outcome, "reason": reason,
-             **({"policy": policy} if policy is not None else {}),
-             **({"checked_cards": cards} if cards is not None else {})},
-            {"type": "human", "ref": by})
+        row = cur.fetchone()
+        if row is None:
+            raise LookupError("no appeal with that id in this campus")
     return {"appeal_id": appeal_id, "outcome": outcome, "answered_by": by}
 
 
@@ -1844,6 +1921,7 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         raise ValueError("a take-over is a named human's act")
     if not has_visible_character(reason):
         raise ValueError("a take-over carries its reason")
+    appeal_id = _canonical_appeal_id(appeal_id)
     card_id, anchored = _settle(conn, tenant_id, appeal_id)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -1867,11 +1945,27 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         _stage_under_the_lock(
             cur, tenant_id, card_id, "appeal.routed",
             {"appeal_id": appeal_id, "to": by, "from": routed_to,
-             "reason": reason},
+             "reason": reason,
+             **({"scope": "tenant"} if card_id is None else {})},
             {"type": "human", "ref": by})
     # (round three's D3: ~~held_by~~ the seat the row was routed to, which
     # may since have left: the record names who held it)
     return {"appeal_id": appeal_id, "held_by": by, "taken_from": routed_to}
+
+
+#: WHO HOLDS AN APPEAL ON HER RECEIPT PAGE (issue #696): an inactive
+#: `routed_to` seat is preserved via `a.state = 'answered'` ONLY when a
+#: matching sealed human `appeal.answered` act (`s.payload IS NOT NULL`) by a
+#: campus operator backs the row; an unsealed bare row write requires an
+#: active seat (`h.active`), matching `escalation.read_stale_tasks`.
+_RECEIPT_HOLDER_SQL = (
+    "CASE WHEN (a.state = 'answered' AND s.payload IS NOT NULL "
+    "AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
+    "  WHERE _ans_op.tenant_id = a.tenant_id "
+    "  AND _ans_op.handle = a.answered_by)) "
+    "OR EXISTS (SELECT 1 FROM spine.operators h "
+    "  WHERE h.tenant_id = a.tenant_id "
+    "  AND h.handle = a.routed_to AND h.active) THEN a.routed_to END")
 
 
 def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
@@ -1885,11 +1979,17 @@ def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
     appeal anchored on her report"~~: her report's contests are read by
     `contests`, every one; this read is the un-anchored appeal's alone.)"""
     cur.execute(
-        "SELECT " + _HOLDER_SQL + ", a.answer_class, s.payload "
-        "FROM spine.appeals a LEFT JOIN spine.event_staging s "
-        "  ON s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
-        "  AND s.literal = 'appeal.answered' "
-        "  AND s.payload->>'appeal_id' = a.appeal_id::text "
+        "SELECT " + _RECEIPT_HOLDER_SQL + ", "
+        "CASE WHEN a.state = 'answered' AND s.payload IS NOT NULL "
+        "AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
+        "  WHERE _ans_op.tenant_id = a.tenant_id "
+        "  AND _ans_op.handle = a.answered_by) "
+        "THEN a.answer_class END, s.payload "
+        "FROM spine.appeals a LEFT JOIN LATERAL ("
+        "  SELECT s.payload FROM spine.event_staging s "
+        "  WHERE s.tenant_id = a.tenant_id AND "
+        + _sealed_answer_row_sql("a", "s") + " "
+        "  ORDER BY s.created_at, s.staging_seq LIMIT 1) s ON true "
         "WHERE a.tenant_id = %s AND a.appeal_id = %s "
         "AND a.concerns ? 'uncovered_claim'",
         (tenant_id, appeal_id))
@@ -1922,13 +2022,17 @@ def contests(cur, *, tenant_id: str, report_id: str) -> tuple[str, ...]:
     after it is numbered one higher than before. The seat's list keeps
     `created_at`."""
     cur.execute(
-        "SELECT " + _HOLDER_SQL + ", a.answer_class, s.payload, o.sent, "
+        "SELECT " + _RECEIPT_HOLDER_SQL + ", "
+        "CASE WHEN a.state = 'answered' AND s.payload IS NOT NULL "
+        "AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
+        "  WHERE _ans_op.tenant_id = a.tenant_id "
+        "  AND _ans_op.handle = a.answered_by) "
+        "THEN a.answer_class END, s.payload, o.sent, "
         "a.created_at "
         "FROM spine.appeals a LEFT JOIN LATERAL ("
         "  SELECT s.payload FROM spine.event_staging s "
-        "  WHERE s.tenant_id = a.tenant_id AND s.card_id = a.card_id "
-        "  AND s.literal = 'appeal.answered' "
-        "  AND s.payload->>'appeal_id' = a.appeal_id::text "
+        "  WHERE s.tenant_id = a.tenant_id AND "
+        + _sealed_answer_row_sql("a", "s") + " "
         "  ORDER BY s.created_at, s.staging_seq LIMIT 1) s ON true "
         "LEFT JOIN LATERAL ("
         "  SELECT o.payload->'provenance'->>'time' AS sent "
@@ -1960,9 +2064,13 @@ def _said(held_by, outcome, answer) -> str:
     record-expired one citing its policy, never a date of the record — and
     that outcome's own why-not sentence (ruling 263), never another's."""
     said = HELD if held_by else UNHELD
-    if outcome is None:
+    if outcome is None or not isinstance(answer, dict):
         return said
-    told = OUTCOME_WORDS[outcome].format(policy=answer.get("policy"))
+    policy = answer.get("policy")
+    if outcome == "record_expired" and (
+            not isinstance(policy, str) or not has_visible_character(policy)):
+        return said
+    told = OUTCOME_WORDS[outcome].format(policy=policy)
     return said + " " + ANSWERED.format(outcome=told) + " " + WHY_NOT[outcome]
 
 
