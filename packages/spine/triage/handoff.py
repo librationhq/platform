@@ -211,6 +211,8 @@ def _fictional(cur, tenant_id):
 
 def _start(cur, tenant_id, operator=None):
     assert_session_tenant(cur, tenant_id)
+    if cur.execute("SHOW transaction_isolation").fetchone()[0] != "read committed":
+        _fail("connection_contract", "This act requires READ COMMITTED.")
     cur.execute("SET LOCAL TIME ZONE 'UTC'")
     cur.execute("SET LOCAL lock_timeout = '250ms'")
     cur.execute("SET LOCAL statement_timeout = '2000ms'")
@@ -572,11 +574,20 @@ def _episode(cur, tenant_id, episode_id):
     if owner_id is None:
         owner_handle, owner_status = None, "unassigned"
     else:
-        cur.execute("SELECT handle,active FROM spine.operators WHERE tenant_id=%s AND operator_id=%s",
-                    (tenant_id, owner_id))
+        cur.execute(
+            "SELECT o.handle, o.active, "
+            "EXISTS (SELECT 1 FROM (" + SHIELD_SEATS + ") s WHERE s.handle = o.handle) "
+            "FROM spine.operators o WHERE o.tenant_id = %(t)s AND o.operator_id = %(oid)s",
+            {"t": tenant_id, "oid": owner_id},
+        )
         owner = cur.fetchone()
         owner_handle = owner[0] if owner else None
-        owner_status = "active" if owner and owner[1] else "disabled"
+        if owner and owner[1] and not owner[2]:
+            owner_status = "active"
+        elif owner and owner[2]:
+            owner_status = "unavailable"
+        else:
+            owner_status = "disabled"
     public = {key: row[key] for key in (
         "episode_id", "card_id", "origin_at", "origin_basis", "first_due_at", "predecessor",
         "phase", "manual_reason", "artifact_id", "artifact_sha256", "contact_index",
@@ -821,8 +832,12 @@ def claim_handoff(conn, *, tenant_id, operator, episode_id, body):
         if phase == "human_confirmed" and not recovery_pending:
             _fail("invalid_transition", "This handoff no longer has an open task to claim.")
         if owner is not None:
-            cur.execute("SELECT active FROM spine.operators WHERE tenant_id=%s AND operator_id=%s",
-                        (tenant_id, owner))
+            cur.execute(
+                "SELECT o.active FROM spine.operators o "
+                "WHERE o.tenant_id = %(t)s AND o.operator_id = %(oid)s "
+                "AND o.handle NOT IN (" + SHIELD_SEATS + ")",
+                {"t": tenant_id, "oid": owner},
+            )
             active = cur.fetchone()
             if active and active[0]:
                 _fail("already_owned", "This handoff already has an active owner.")

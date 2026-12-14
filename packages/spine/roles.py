@@ -112,7 +112,10 @@ def is_canonical_operator_handle(handle: str | None) -> bool:
 
 def is_shield_seat(cur, tenant_id: str, handle: str) -> bool:
     """True when `handle` holds `shield_officer` or `shield_backup` on
-    `tenant_id` (reads `SHIELD_SEATS` on the caller's cursor)."""
+    `tenant_id` (reads `SHIELD_SEATS` on the caller's cursor). Refuses
+    (`ValueError`) when the session cannot see `tenant_id`, preventing a
+    silent False read through FORCE RLS."""
+    assert_session_tenant(cur, tenant_id)
     cur.execute(
         "SELECT EXISTS (SELECT 1 FROM (" + SHIELD_SEATS
         + ") s WHERE s.handle = %(h)s)",
@@ -127,9 +130,13 @@ def require_active_non_shield_operator(cur, tenant_id: str, handle: str, *,
     """Enforce under the caller's open transaction that `handle` is:
     1. A canonical handle (no leading/trailing/embedded whitespace or
        invisible/control characters).
-    2. An existing, active row in `spine.operators` (locked `FOR SHARE` when
-       `lock_row=True` so concurrent deactivation serializes).
-    3. NOT a shield seat (`SHIELD_SEATS`, ruling 140), serialized against
+    2. Running under `READ COMMITTED` isolation when `lock_roles=True`, so an
+       outer `REPEATABLE READ` / `SERIALIZABLE` snapshot cannot hide a
+       concurrently committed shield-role grant behind a stale snapshot.
+    3. An existing, active row in `spine.operators` (locked `FOR SHARE` when
+       `lock_row=True` so concurrent deactivation serializes; unknown handles
+       fail before taking any table lock on `spine.operator_roles`).
+    4. NOT a shield seat (`SHIELD_SEATS`, ruling 140), serialized against
        concurrent shield-role grants via `LOCK TABLE spine.operator_roles
        IN SHARE MODE` when `lock_roles=True`.
 
@@ -143,6 +150,14 @@ def require_active_non_shield_operator(cur, tenant_id: str, handle: str, *,
             "with no leading, trailing, whitespace, invisible, or control "
             "characters")
     assert_session_tenant(cur, tenant_id)
+    if lock_roles:
+        cur.execute("SHOW transaction_isolation")
+        isolation = cur.fetchone()[0]
+        if isolation != "read committed":
+            raise ValueError(
+                "operator and shield-role enforcement requires READ COMMITTED "
+                f"isolation (got {isolation!r}) so concurrent role grants "
+                "cannot hide behind a stale snapshot")
     lock_sql = " FOR SHARE" if lock_row else ""
     cur.execute(
         "SELECT o.active FROM spine.operators o "
@@ -150,12 +165,12 @@ def require_active_non_shield_operator(cur, tenant_id: str, handle: str, *,
         {"t": tenant_id, "h": handle},
     )
     row = cur.fetchone()
-    if lock_roles:
-        cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
     if row is None:
         raise ValueError(
             f"operator handle {handle!r} is not a witnessed seat in this "
             "campus's directory (spine.operators)")
+    if lock_roles:
+        cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
     if is_shield_seat(cur, tenant_id, handle):
         raise ShieldSeatRefused()
     if not row[0]:

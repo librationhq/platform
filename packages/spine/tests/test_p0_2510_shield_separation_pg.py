@@ -57,7 +57,7 @@ import psycopg  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from psycopg.conninfo import make_conninfo  # noqa: E402
 
-from packages.spine import ride_back  # noqa: E402
+from packages.spine import ride_back, roles  # noqa: E402
 from packages.spine.api import app as app_mod  # noqa: E402
 from packages.spine.api.session import WitnessedOperator  # noqa: E402
 from packages.spine.route.apply import route_card  # noqa: E402
@@ -650,10 +650,13 @@ class ShieldSeparationPgTest(unittest.TestCase):
                         (t2, PW),
                     ).fetchone()[0]
                 )
-                self.su_conn.execute(
-                    "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash) "
-                    "VALUES (%s, 'fictional-owner', 'Fictional Owner', crypt(%s, gen_salt('bf')))",
-                    (t2, PW),
+                owner_oid = str(
+                    self.su_conn.execute(
+                        "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash) "
+                        "VALUES (%s, 'fictional-owner', 'Fictional Owner', crypt(%s, gen_salt('bf'))) "
+                        "RETURNING operator_id",
+                        (t2, PW),
+                    ).fetchone()[0]
                 )
                 t2_conn = _app_conn(t2)
                 try:
@@ -661,6 +664,13 @@ class ShieldSeparationPgTest(unittest.TestCase):
                         operator_id=rat_oid,
                         handle="fictional-ratifier",
                         display_name="Fictional Ratifier",
+                        tenant_id=t2,
+                        campus="fictional-shield",
+                    )
+                    t2_owner_op = WitnessedOperator(
+                        operator_id=owner_oid,
+                        handle="fictional-owner",
+                        display_name="Fictional Owner",
                         tenant_id=t2,
                         campus="fictional-shield",
                     )
@@ -680,12 +690,38 @@ class ShieldSeparationPgTest(unittest.TestCase):
                     )
                     self.assertEqual(status, 201)
                     fold_staging(self.su_conn, tenant_id=t2)
+                    # Create an episode on t2 and claim it as fictional-owner before promotion
+                    with t2_conn.transaction():
+                        t2_card_id = str(
+                            t2_conn.execute(
+                                "INSERT INTO spine.cards (tenant_id, base, overlay) "
+                                "VALUES (%s, 'received', 'engaged') RETURNING card_id",
+                                (t2,),
+                            ).fetchone()[0]
+                        )
+                        t2_episode_id = str(
+                            t2_conn.execute(
+                                "INSERT INTO spine.emergency_handoffs (tenant_id, card_id) "
+                                "VALUES (%s, %s) RETURNING episode_id",
+                                (t2, t2_card_id),
+                            ).fetchone()[0]
+                        )
+                    claimed_before = handoff.claim_handoff(
+                        t2_conn,
+                        tenant_id=t2,
+                        operator=t2_owner_op,
+                        episode_id=t2_episode_id,
+                        body={"request_id": str(uuid4()), "reason": "Initial pre-promotion claim."},
+                    )
+                    self.assertEqual(claimed_before["owner_status"], "active")
                     # Sanity: loads before promotion
                     loaded = handoff.load_authority(
                         t2_conn, tenant_id=t2, artifact_id=created["artifact_id"]
                     )
                     self.assertEqual(loaded.artifact_id, created["artifact_id"])
-                    # Promote owner to shield_backup -> load_authority must now refuse!
+                    # Promote owner to shield_backup -> load_authority must now refuse,
+                    # _episode must report owner_status='unavailable', and claim_handoff
+                    # must NOT refuse with Python's already_owned!
                     self.su_conn.execute(
                         "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
                         "VALUES (%s, 'fictional-owner', 'shield_backup', NULL, 'p0-2510-witness')",
@@ -696,6 +732,39 @@ class ShieldSeparationPgTest(unittest.TestCase):
                             t2_conn, tenant_id=t2, artifact_id=created["artifact_id"]
                         )
                     self.assertEqual(refused.exception.code, "owner_unavailable")
+                    card_read = handoff.read_card_handoff(
+                        t2_conn, tenant_id=t2, card_id=t2_card_id
+                    )
+                    self.assertEqual(card_read["episode"]["owner_handle"], "fictional-owner")
+                    self.assertEqual(card_read["episode"]["owner_status"], "unavailable")
+                    # Under PR 1/2 (zero migrations), Python's claim_handoff passes its
+                    # ownership check (does NOT raise HandoffRefused('already_owned'))
+                    # and reaches UPDATE spine.emergency_handoffs where landed 0127:857
+                    # still raises eh_owner while active=true (cured in PR 2/2).
+                    with self.assertRaises(psycopg.errors.CheckViolation) as db_guard:
+                        handoff.claim_handoff(
+                            t2_conn,
+                            tenant_id=t2,
+                            operator=t2_op,
+                            episode_id=t2_episode_id,
+                            body={"request_id": str(uuid4()), "reason": "Reclaim from promoted shield seat."},
+                        )
+                    self.assertEqual(db_guard.exception.diag.constraint_name, "eh_owner")
+                    # Once deactivated, reclaim commits cleanly
+                    self.su_conn.execute(
+                        "UPDATE spine.operators SET active = false "
+                        "WHERE tenant_id = %s AND operator_id = %s",
+                        (t2, owner_oid),
+                    )
+                    reclaimed = handoff.claim_handoff(
+                        t2_conn,
+                        tenant_id=t2,
+                        operator=t2_op,
+                        episode_id=t2_episode_id,
+                        body={"request_id": str(uuid4()), "reason": "Reclaim after deactivation."},
+                    )
+                    self.assertEqual(reclaimed["owner_handle"], "fictional-ratifier")
+                    self.assertEqual(reclaimed["owner_status"], "active")
                 finally:
                     t2_conn.close()
             finally:
@@ -711,6 +780,77 @@ class ShieldSeparationPgTest(unittest.TestCase):
             self.assertEqual(ok_rev.json()["revoked_by"], "dean-rivera")
         finally:
             conn.close()
+
+    def test_sidekick_r1_is_shield_seat_enforces_tenant_context_under_force_rls(self):
+        """Side-Kick R1 [P1]: under spine_app + FORCE RLS, is_shield_seat must
+        raise ValueError (never fail open to False) when app.tenant_id is unset
+        or set to another tenant."""
+        unset_conn = _app_conn(tenant_id=None)
+        other_conn = _app_conn(tenant_id=str(uuid4()))
+        valid_conn = _app_conn(tenant_id=T1)
+        try:
+            with unset_conn.cursor() as cur:
+                with self.assertRaises(ValueError):
+                    roles.is_shield_seat(cur, T1, "shield-officer")
+            with other_conn.cursor() as cur:
+                with self.assertRaises(ValueError):
+                    roles.is_shield_seat(cur, T1, "shield-officer")
+            with valid_conn.cursor() as cur:
+                self.assertTrue(roles.is_shield_seat(cur, T1, "shield-officer"))
+                self.assertTrue(roles.is_shield_seat(cur, T1, "shield-backup"))
+                self.assertFalse(roles.is_shield_seat(cur, T1, "dean-rivera"))
+        finally:
+            unset_conn.close()
+            other_conn.close()
+            valid_conn.close()
+
+    def test_sidekick_r1_repeatable_read_isolation_fails_closed(self):
+        """Side-Kick R1 [P1]: under spine_app + FORCE RLS, calling
+        attest_verification or ride_back.approve inside an outer REPEATABLE READ
+        transaction must fail closed with ValueError (zero writes)."""
+        setup_conn = _app_conn(T1)
+        rr_conn = _app_conn(T1)
+        try:
+            attest_card = self._seed_attestable_card(setup_conn)
+            rb_card = self._seed_ride_back_card(setup_conn)
+            with rr_conn.transaction():
+                rr_conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+                with self.assertRaises(ValueError) as a_err:
+                    attest_verification(
+                        rr_conn,
+                        tenant_id=T1,
+                        card_id=attest_card,
+                        actor_ref="dean-rivera",
+                        reason_code=VALID_CODE,
+                        evidence=EVIDENCE,
+                    )
+                self.assertIn("READ COMMITTED", str(a_err.exception))
+            with rr_conn.transaction():
+                rr_conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+                with self.assertRaises(ValueError) as rb_err:
+                    ride_back.approve(
+                        rr_conn,
+                        tenant_id=T1,
+                        card_id=rb_card,
+                        approver_ref="dean-rivera",
+                        reason="Confirm fix held for reporter.",
+                    )
+                self.assertIn("READ COMMITTED", str(rb_err.exception))
+            row = setup_conn.execute(
+                "SELECT base, resolve FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+                (T1, attest_card),
+            ).fetchone()
+            self.assertEqual(tuple(row), ("active", "work_done"))
+            self.assertEqual(
+                setup_conn.execute(
+                    "SELECT count(*) FROM spine.ride_back_asks WHERE tenant_id = %s AND card_id = %s",
+                    (T1, rb_card),
+                ).fetchone()[0],
+                0,
+            )
+        finally:
+            setup_conn.close()
+            rr_conn.close()
 
 
 if __name__ == "__main__":

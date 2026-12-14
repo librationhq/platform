@@ -185,13 +185,15 @@ def _default_directory():
     }
 
 
-def _match_operator_query(sql: str, params, directory: dict):
+def _match_operator_query(sql: str, params, directory: dict, *,
+                          session_tenant: str = TENANT_ID,
+                          isolation: str = "read committed"):
     """Handle standard directory & shield-role SELECTs against ``directory``."""
     compact = " ".join(sql.split())
     if compact == "SELECT spine.current_tenant()":
-        return (TENANT_ID,)
+        return (session_tenant,)
     if compact == "SHOW transaction_isolation":
-        return ("read committed",)
+        return (isolation,)
     if compact.startswith("SET LOCAL ") or compact.startswith("LOCK TABLE "):
         return None
     if compact.startswith("SELECT set_config("):
@@ -217,6 +219,10 @@ def _match_operator_query(sql: str, params, directory: dict):
             oid = str(params["oid"])
             for h, entry in directory.items():
                 if entry["operator_id"] == oid:
+                    if "SELECT o.active" in compact and "NOT IN" in compact:
+                        if not entry["shield"]:
+                            return (entry["active"],)
+                        return None
                     if "AND o.active" in compact and "NOT IN" in compact:
                         if entry["active"] and not entry["shield"]:
                             return (h,)
@@ -256,11 +262,15 @@ def _match_operator_query(sql: str, params, directory: dict):
 class VerificationShieldSeparationZeroDbTest(unittest.TestCase):
     """Defect 1: verification.attest_verification + console_attest_verification."""
 
-    def _make_attest_conn(self, directory=None):
+    def _make_attest_conn(self, directory=None, *, isolation: str = "read committed",
+                          session_tenant: str = TENANT_ID):
         directory = directory or _default_directory()
 
         def handler(sql, params, state):
-            matched = _match_operator_query(sql, params, directory)
+            matched = _match_operator_query(
+                sql, params, directory,
+                session_tenant=session_tenant, isolation=isolation,
+            )
             if matched != "__UNHANDLED__":
                 return matched
             compact = " ".join(sql.split())
@@ -372,6 +382,62 @@ class VerificationShieldSeparationZeroDbTest(unittest.TestCase):
                         )
                     self.assertEqual(conn.state["writes"], [])
                     m_commit.assert_not_called()
+                    if handle == "ghost-not-in-directory":
+                        locked_roles = [
+                            q for q, _, _ in conn.state["queries"]
+                            if "LOCK TABLE SPINE.OPERATOR_ROLES" in " ".join(q.split()).upper()
+                        ]
+                        self.assertEqual(
+                            locked_roles,
+                            [],
+                            "unknown handle must fail before locking spine.operator_roles",
+                        )
+
+    def test_non_read_committed_isolation_refused_by_attest_and_ride_back(self):
+        """Side-Kick R1 [P1]: REPEATABLE READ / SERIALIZABLE snapshots cannot
+        bypass LOCK TABLE spine.operator_roles IN SHARE MODE."""
+        for iso in ("repeatable read", "serializable"):
+            with self.subTest(isolation=iso):
+                conn = self._make_attest_conn(isolation=iso)
+                with mock.patch(
+                    "packages.spine.verification.leaf_class_and_source",
+                    return_value=("utility.fuel_gas", "ratified", "operator_attestation", {}),
+                ), mock.patch("packages.spine.verification.commit_action") as m_commit:
+                    with self.assertRaises(ValueError) as caught:
+                        attest_verification(
+                            conn,
+                            tenant_id=TENANT_ID,
+                            card_id=CARD_ID,
+                            actor_ref="dean-rivera",
+                            reason_code=VALID_CODE,
+                            evidence=EVIDENCE,
+                        )
+                    self.assertIn("READ COMMITTED", str(caught.exception))
+                    self.assertEqual(conn.state["writes"], [])
+                    m_commit.assert_not_called()
+                rb_conn = self._make_attest_conn(isolation=iso)
+                with self.assertRaises(ValueError) as rb_caught:
+                    ride_back.approve(
+                        rb_conn,
+                        tenant_id=TENANT_ID,
+                        card_id=CARD_ID,
+                        approver_ref="dean-rivera",
+                        reason="Confirm fix held for reporter.",
+                    )
+                self.assertIn("READ COMMITTED", str(rb_caught.exception))
+                self.assertEqual(rb_conn.state["writes"], [])
+
+    def test_is_shield_seat_enforces_assert_session_tenant(self):
+        """Side-Kick R1 [P1]: is_shield_seat must call assert_session_tenant and
+        never fail open to False when app.tenant_id is unset or mismatched."""
+        from packages.spine import roles
+
+        for bad_tenant in ("", "00000000-0000-4000-8000-000000000099"):
+            with self.subTest(session_tenant=repr(bad_tenant)):
+                conn = self._make_attest_conn(session_tenant=bad_tenant)
+                with conn.cursor() as cur:
+                    with self.assertRaises(ValueError):
+                        roles.is_shield_seat(cur, TENANT_ID, "shield-officer")
 
     def test_active_non_shield_operator_succeeds_in_attest_verification(self):
         """Control: active non-shield operator passes locked checks and commits."""
@@ -674,11 +740,15 @@ class HandoffShieldSeparationZeroDbTest(unittest.TestCase):
             "ratification_proof": {"artifact_id": ARTIFACT_ID, "_actor": {"type": "human", "ref": ratified_by}},
         }
 
-    def _make_handoff_conn(self, directory=None, *, artifact_row=None):
+    def _make_handoff_conn(self, directory=None, *, artifact_row=None,
+                           episode_owner_id=None, isolation: str = "read committed"):
         directory = directory or _default_directory()
+        episode_state = {"owner_operator_id": episode_owner_id}
 
         def handler(sql, params, state):
-            matched = _match_operator_query(sql, params, directory)
+            matched = _match_operator_query(
+                sql, params, directory, isolation=isolation,
+            )
             if matched != "__UNHANDLED__":
                 return matched
             compact = " ".join(sql.split())
@@ -707,12 +777,37 @@ class HandoffShieldSeparationZeroDbTest(unittest.TestCase):
             if compact.startswith("SELECT card_id FROM spine.cards"):
                 return (CARD_ID,)
             if compact.startswith("SELECT owner_operator_id,claim_requests,phase,recovery_pending"):
-                return (None, {}, "awaiting_human", False)
+                return (episode_state["owner_operator_id"], {}, "awaiting_human", False)
+            if compact.startswith("SELECT to_jsonb(h) FROM spine.emergency_handoffs h"):
+                return ({
+                    "episode_id": EPISODE_ID,
+                    "card_id": CARD_ID,
+                    "origin_at": FIXED_NOW.isoformat(),
+                    "origin_basis": "callback_stage",
+                    "first_due_at": FIXED_NOW.isoformat(),
+                    "predecessor": None,
+                    "phase": "awaiting_human",
+                    "manual_reason": None,
+                    "artifact_id": ARTIFACT_ID,
+                    "artifact_sha256": "0" * 64,
+                    "contact_index": 0,
+                    "next_due_at": None,
+                    "owner_operator_id": episode_state["owner_operator_id"],
+                    "page_id": None,
+                    "page_status": "not_due",
+                    "first_attempt_at": None,
+                    "first_deadline_missed_at": None,
+                    "last_observed_at": FIXED_NOW.isoformat(),
+                    "recovery_pending": False,
+                },)
+            if compact.startswith("SELECT to_jsonb(a),o.state FROM spine.emergency_handoff_attempts"):
+                return ("__rows__", [])
             if compact.startswith("INSERT INTO spine.emergency_handoff_artifacts"):
                 return (ARTIFACT_ID,)
             if compact.startswith("INSERT INTO spine.emergency_handoff_revocations"):
                 return (FIXED_NOW, "dean-rivera")
             if compact.startswith("UPDATE spine.emergency_handoffs"):
+                episode_state["owner_operator_id"] = params[0]
                 return None
             raise AssertionError(f"Unexpected SQL in handoff zero-DB test: {compact}")
 
@@ -862,6 +957,52 @@ class HandoffShieldSeparationZeroDbTest(unittest.TestCase):
                 self.assertEqual(caught.exception.code, "shield_seat")
                 self.assertEqual(caught.exception.status, 403)
                 self.assertEqual(conn.state["writes"], [])
+
+    def test_claim_handoff_allows_reclaiming_episode_owned_by_shield_seat(self):
+        """Side-Kick R1 [P1]: when an episode's owner holds a shield seat,
+        claim_handoff must NOT refuse with already_owned — an active non-shield
+        operator may reclaim it; an active non-shield owner still blocks claim."""
+        conn = self._make_handoff_conn(episode_owner_id=OP_SHIELD_ID)
+        claimed = handoff.claim_handoff(
+            conn,
+            tenant_id=TENANT_ID,
+            operator=_witnessed("dean-rivera", OP_DEAN_ID),
+            episode_id=EPISODE_ID,
+            body={"request_id": REQUEST_ID, "reason": "Reclaim episode from shield-promoted seat."},
+        )
+        self.assertEqual(claimed["owner_operator_id"], OP_DEAN_ID)
+        self.assertEqual(claimed["owner_handle"], "dean-rivera")
+        self.assertEqual(claimed["owner_status"], "active")
+
+        # Control: active non-shield owner still refuses with already_owned
+        conn_active = self._make_handoff_conn(episode_owner_id=OP_DEAN_ID)
+        with self.assertRaises(handoff.HandoffRefused) as caught:
+            handoff.claim_handoff(
+                conn_active,
+                tenant_id=TENANT_ID,
+                operator=_witnessed("dean-rivera", OP_DEAN_ID),
+                episode_id=EPISODE_ID,
+                body={"request_id": REQUEST_ID, "reason": "Should be refused as already owned."},
+            )
+        self.assertEqual(caught.exception.code, "already_owned")
+
+    def test_episode_reports_unavailable_owner_status_for_shield_seat(self):
+        """Side-Kick R1 [P2]: _episode() must report owner_status='unavailable'
+        (never 'active') for a shield-promoted owner, matching load_authority."""
+        cases = (
+            ("shield_officer", OP_SHIELD_ID, "shield-officer", "unavailable"),
+            ("shield_backup", OP_BACKUP_ID, "shield-backup", "unavailable"),
+            ("active_non_shield", OP_DEAN_ID, "dean-rivera", "active"),
+            ("disabled_non_shield", OP_INACTIVE_ID, "fictional-retired", "disabled"),
+            ("unassigned", None, None, "unassigned"),
+        )
+        for label, owner_id, want_handle, want_status in cases:
+            with self.subTest(case=label):
+                conn = self._make_handoff_conn(episode_owner_id=owner_id)
+                with conn.cursor() as cur:
+                    ep = handoff._episode(cur, TENANT_ID, EPISODE_ID)
+                self.assertEqual(ep["owner_handle"], want_handle)
+                self.assertEqual(ep["owner_status"], want_status)
 
     def test_http_three_console_handoff_acting_routes_refuse_shield_seats_403(self):
         """Defect 3 HTTP boundary: all 3 acting handoff routes refuse shield
