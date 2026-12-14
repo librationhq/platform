@@ -4686,6 +4686,42 @@ class SideKickPr2573Round2FinalRegressionTests(unittest.TestCase):
         )
         self.assertLess(t20, 250.0)
 
+    def test_r3_3_wide_shared_leaf_dag_rejected_fast_across_all_entry_points(self) -> None:
+        req = RequesterIdentity.from_values(handles=["alice.member"])
+        wide_leaf = ["ok"] * 10_000
+        wide_dag = [wide_leaf] * 10_000
+        raw_wide = {
+            "tenant_id": TENANT_A,
+            "reports": [
+                {
+                    "report_id": REPORT_OWN,
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Clean.",
+                    "provenance": {"wide": wide_dag},
+                }
+            ],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+
+        t0 = time.process_time()
+        with self.assertRaises(RedactionVerificationError):
+            redact_subject_access_bundle(raw_wide, requester=req)
+        self.assertLess(time.process_time() - t0, 1.0, "redact_subject_access_bundle hung on wide DAG")
+
+        t1 = time.process_time()
+        with self.assertRaises(RedactionVerificationError):
+            verify_bundle_clean(raw_wide, requester=req)
+        self.assertLess(time.process_time() - t1, 1.0, "verify_bundle_clean hung on wide DAG")
+
+        t2 = time.process_time()
+        with self.assertRaises(ValueError):
+            canonical_bundle_bytes(raw_wide)
+        self.assertLess(time.process_time() - t2, 1.0, "canonical_bundle_bytes hung on wide DAG")
+
 
 if __name__ == "__main__":
     unittest.main()

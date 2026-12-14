@@ -5852,6 +5852,11 @@ def _validate_json_container(value: Any, *, start_depth: int, path: str) -> None
             nid = id(node)
             if nid in ancestors:
                 raise RedactionVerificationError(kinds=("circular_reference",), path=cur_path)
+            visits += len(node)
+            if visits > _MAX_CONTAINER_VISITS:
+                raise RedactionVerificationError(
+                    kinds=("container_size_exceeded",), path=cur_path
+                )
             ancestors.add(nid)
             stack.append((node, cur_depth, cur_path, True))
             if isinstance(node, (list, tuple)):
@@ -5919,12 +5924,18 @@ def _redact_value(
     event_literal: str | None = None,
     raw_requester: RequesterIdentity | None = None,
     ancestors: set[int] | None = None,
+    visit_budget: list[int] | None = None,
 ) -> Any:
     if depth > MAX_NESTING_DEPTH:
         raise RedactionVerificationError(kinds=("nesting_depth_exceeded",), path=path)
     base_req = raw_requester if raw_requester is not None else requester
     if ancestors is None:
         ancestors = set()
+    if visit_budget is None:
+        visit_budget = [0]
+    visit_budget[0] += 1
+    if visit_budget[0] > _MAX_CONTAINER_VISITS:
+        raise RedactionVerificationError(kinds=("container_size_exceeded",), path=path)
 
     key_low = _norm_key_name(key_name) if isinstance(key_name, str) else None
 
@@ -5959,6 +5970,9 @@ def _redact_value(
             nid = id(value)
             if nid in ancestors:
                 raise RedactionVerificationError(kinds=("circular_reference",), path=path)
+            visit_budget[0] += len(value)
+            if visit_budget[0] > _MAX_CONTAINER_VISITS:
+                raise RedactionVerificationError(kinds=("container_size_exceeded",), path=path)
             ancestors.add(nid)
             try:
                 out_list: list[Any] = []
@@ -6025,6 +6039,9 @@ def _redact_value(
         nid = id(value)
         if nid in ancestors:
             raise RedactionVerificationError(kinds=("circular_reference",), path=path)
+        visit_budget[0] += len(value)
+        if visit_budget[0] > _MAX_CONTAINER_VISITS:
+            raise RedactionVerificationError(kinds=("container_size_exceeded",), path=path)
         ancestors.add(nid)
         try:
             return [
@@ -6041,6 +6058,7 @@ def _redact_value(
                     event_literal=event_literal,
                     raw_requester=base_req,
                     ancestors=ancestors,
+                    visit_budget=visit_budget,
                 )
                 for idx, item in enumerate(value)
             ]
@@ -6051,6 +6069,9 @@ def _redact_value(
         nid = id(value)
         if nid in ancestors:
             raise RedactionVerificationError(kinds=("circular_reference",), path=path)
+        visit_budget[0] += len(value)
+        if visit_budget[0] > _MAX_CONTAINER_VISITS:
+            raise RedactionVerificationError(kinds=("container_size_exceeded",), path=path)
         ancestors.add(nid)
         try:
             out_dict: dict[str, Any] = {}
@@ -6130,6 +6151,7 @@ def _redact_value(
                     event_literal=event_literal,
                     raw_requester=base_req,
                     ancestors=ancestors,
+                    visit_budget=visit_budget,
                 )
             return out_dict
         finally:
@@ -6305,6 +6327,11 @@ def _norm_card_ids(row: Any) -> list[str]:
             oid = id(obj)
             if oid in ancestors:
                 raise RedactionVerificationError(kinds=("circular_reference",), path="$.card_id")
+            visits += len(obj)
+            if visits > _MAX_CONTAINER_VISITS:
+                raise RedactionVerificationError(
+                    kinds=("container_size_exceeded",), path="$.card_id"
+                )
             ancestors.add(oid)
             stack.append((obj, depth, True))
             if isinstance(obj, dict):
@@ -6363,6 +6390,11 @@ def _withheld_elevated_card_ids(raw_bundle: dict, requester: RequesterIdentity) 
                 if iid in ancestors:
                     raise RedactionVerificationError(
                         kinds=("circular_reference",), path="$.implicated_refs"
+                    )
+                visits += len(item)
+                if visits > _MAX_CONTAINER_VISITS:
+                    raise RedactionVerificationError(
+                        kinds=("container_size_exceeded",), path="$.implicated_refs"
                     )
                 ancestors.add(iid)
                 stack.append((item, depth, True))
@@ -6541,6 +6573,11 @@ def _harvest_third_party_refs(
                 oid = id(obj)
                 if oid in ancestors:
                     raise RedactionVerificationError(kinds=("circular_reference",), path="$.harvest")
+                visits += len(obj)
+                if visits > _MAX_CONTAINER_VISITS:
+                    raise RedactionVerificationError(
+                        kinds=("container_size_exceeded",), path="$.harvest"
+                    )
                 ancestors.add(oid)
                 stack.append((obj, depth, True))
                 if isinstance(obj, dict):
@@ -7557,6 +7594,9 @@ def verify_bundle_clean(
             nid = id(node)
             if nid in walk_ancestors:
                 raise RedactionVerificationError(kinds=("circular_reference",), path=path)
+            walk_visits += len(node)
+            if walk_visits > _MAX_CONTAINER_VISITS:
+                raise RedactionVerificationError(kinds=("container_size_exceeded",), path=path)
             walk_ancestors.add(nid)
             try:
                 for idx, item in enumerate(node):
@@ -7575,6 +7615,9 @@ def verify_bundle_clean(
             nid = id(node)
             if nid in walk_ancestors:
                 raise RedactionVerificationError(kinds=("circular_reference",), path=path)
+            walk_visits += len(node)
+            if walk_visits > _MAX_CONTAINER_VISITS:
+                raise RedactionVerificationError(kinds=("container_size_exceeded",), path=path)
             walk_ancestors.add(nid)
             try:
                 parent_key_low = _norm_key_name(parent_key) if isinstance(parent_key, str) else None
@@ -8389,6 +8432,9 @@ def canonical_bundle_bytes(bundle: dict) -> bytes:
             nid = id(node)
             if nid in ancestors:
                 raise ValueError("canonical_bundle_bytes encountered a circular reference")
+            visits += len(node)
+            if visits > _MAX_CONTAINER_VISITS:
+                raise ValueError("canonical_bundle_bytes exceeded _MAX_CONTAINER_VISITS")
             ancestors.add(nid)
             stack.append((node, depth, True))
             if isinstance(node, dict):
