@@ -79,6 +79,9 @@ ALLOWED_FUNCTION_SPINE_ROWTYPES: frozenset[str] = frozenset({
 _MULTIWORD_TYPE_STARTERS: frozenset[str] = frozenset({
     "bit", "character", "double", "interval", "time", "timestamp",
 })
+_MULTIWORD_TYPE_FOLLOWERS: frozenset[str] = frozenset({
+    "day", "hour", "minute", "month", "precision", "second", "varying", "with", "without", "year",
+})
 _PARAM_MODES: frozenset[str] = frozenset({"in", "out", "inout", "variadic"})
 ALLOWED_MIGRATION_EXECUTE_SITES: dict[str, int] = {
     "0034_the_type_gate_survives_replica_mode.sql": 1,
@@ -184,7 +187,7 @@ _UESCAPE_RE = re.compile(r"uescape(?![A-Za-z0-9_$\x80-\U0010ffff])", re.IGNORECA
 _NEWLINE_RE = re.compile(r"\r\n|\r|\n")
 _WS_OR_LINE_COMMENT_RE = re.compile(r"[ \t\f\v]+|--[^\n\r]*")
 _E_ESC_RE = re.compile(r"(x[0-9A-Fa-f]{1,2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|[0-7]{1,3}|.)", re.DOTALL)
-_JSON_U_ESCAPE_RE = re.compile(r"\\u(?:\{([0-9A-Fa-f]{1,6})\}|([0-9A-Fa-f]{4}))")
+_JSON_U_ESCAPE_RE = re.compile(r"\\(?:u\{([0-9A-Fa-f]{1,6})\}|u([0-9A-Fa-f]{4})|x([0-9A-Fa-f]{2})|([^bfnrtvxu]))")
 _SURROGATE_PAIR_RE = re.compile(r"[\uD800-\uDBFF][\uDC00-\uDFFF]")
 _HOMOGLYPH_TRANS = str.maketrans({
     "\u0430": "a", "\u0435": "e", "\u043e": "o", "\u0440": "p", "\u0441": "c",
@@ -551,17 +554,16 @@ def _is_ignorable_char(ch: str) -> bool:
 
 
 def _decode_json_unicode_escapes(text: str) -> str:
+    def _sub(m: re.Match[str]) -> str:
+        hex_val = m.group(1) or m.group(2) or m.group(3)
+        if hex_val is not None:
+            cp = int(hex_val, 16)
+            return chr(cp) if cp <= 0x10FFFF else ""
+        return m.group(4)
+
     cur = text
     for _ in range(2):
-        nxt = _JSON_U_ESCAPE_RE.sub(
-            lambda m: (
-                chr(int(m.group(1) or m.group(2), 16))
-                if int(m.group(1) or m.group(2), 16) <= 0x10FFFF
-                else ""
-            ),
-            cur,
-        )
-        nxt = _combine_surrogate_pairs(nxt)
+        nxt = _combine_surrogate_pairs(_JSON_U_ESCAPE_RE.sub(_sub, cur))
         if nxt == cur:
             break
         cur = nxt
@@ -579,7 +581,7 @@ def _normalize_location_text(text: str) -> str:
 def _check_location_text(text: str) -> list[str]:
     hits: list[str] = []
     variants = [text]
-    if "\\u" in text:
+    if "\\" in text:
         decoded = _decode_json_unicode_escapes(text)
         if decoded != text:
             variants.append(decoded)
@@ -888,7 +890,14 @@ def _audit_function_param(state: _AuditState, fn_name: str, param: list[Token]) 
         if idx < len(head):
             _check_ddl_type(state, head[idx].line, _read_qname(head, idx)[0], f"FUNCTION {fn_name} param", allow_fn_types=True)
         return
-    if after1 < len(head) and head[after1].kind in ("IDENT", "QIDENT") and q1 not in _MULTIWORD_TYPE_STARTERS:
+    is_multiword_type = (
+        head[idx].kind == "IDENT"
+        and q1 in _MULTIWORD_TYPE_STARTERS
+        and after1 < len(head)
+        and head[after1].kind == "IDENT"
+        and head[after1].value in _MULTIWORD_TYPE_FOLLOWERS
+    )
+    if after1 < len(head) and head[after1].kind in ("IDENT", "QIDENT") and not is_multiword_type:
         _check_ddl_type(state, head[after1].line, _read_qname(head, after1)[0], f"FUNCTION {fn_name} param", allow_fn_types=True)
     else:
         _check_ddl_type(state, head[idx].line, q1, f"FUNCTION {fn_name} param", allow_fn_types=True)
@@ -1074,8 +1083,11 @@ def _audit_guc_set(
     if k >= len(stmt):
         return
     if _is_kw(stmt[k], "schema"):
-        return
-    guc, k = _read_qname(stmt, k)
+        if scope != "stmt":
+            return
+        guc, k = "search_path", k + 1
+    else:
+        guc, k = _read_qname(stmt, k)
     if not guc:
         state.add(stmt[start].line, "forbidden-guc", f"SET ({scope})")
         return
@@ -1561,7 +1573,13 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
             with self.subTest(guc_sql=sql):
                 self._assert_caught(sql, "forbidden-guc")
 
-        # [P0-2] PG18 native JSON / JSONPath \uXXXX (incl. UTF-16 surrogates) and \u{X} escapes.
+        # [P0-1] SET [SESSION|LOCAL] SCHEMA alias for SET search_path.
+        self._assert_caught("SET SCHEMA 'information_schema';", "forbidden-system-schema", "information_schema")
+        self._assert_caught("SET LOCAL SCHEMA 'pg_catalog';", "forbidden-system-schema", "pg_catalog")
+        self._assert_caught("SET SESSION SCHEMA 'rogue_schema';", "unallowlisted-schema", "rogue_schema")
+        self._assert_caught("DO $$ BEGIN SET LOCAL SCHEMA 'information_schema'; END $$;", "forbidden-system-schema", "information_schema")
+
+        # [P0-2] PG18 native JSON / JSONPath \uXXXX (incl. UTF-16 surrogates), \u{X}, \xNN, and \<char> escapes.
         surr_json = r"\uD835\uDC25\uD835\uDC1A\uD835\uDC2D\uD835\uDC22\uD835\uDC2D\uD835\uDC2E\uD835\uDC1D\uD835\uDC1E"
         for sql in [
             r"""SELECT JSON_VALUE(payload, '$."\u006catitude"') FROM spine.events;""",
@@ -1570,19 +1588,31 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
             r"""SELECT payload ->> ('"\u006catitude"'::jsonb #>> '{}') FROM spine.events;""",
             f"""SELECT jsonb_path_query_first(payload, '$."{surr_json}"') FROM spine.events;""",
             r"""SELECT jsonb_path_query_first(payload, $p$ $."\u{6c}atitude" $p$) FROM spine.events;""",
+            r"""SELECT jsonb_path_query_first(payload, '$."\x6catitude"') FROM spine.events;""",
+            r"""SELECT JSON_VALUE(payload, '$."\x6c\x61titude"') FROM spine.events;""",
+            r"""SELECT payload @? '$."\x6catitude"' FROM spine.events;""",
+            r"""SELECT jsonb_path_query_first(payload, '$."l\atitude"') FROM spine.events;""",
+            r"""SELECT jsonb_path_query_first(payload, $p$ $."\x6catitude" $p$) FROM spine.events;""",
         ]:
             with self.subTest(json_sql=sql):
                 self._assert_caught(sql, "forbidden-location-term", "latitude")
+        self._assert_caught(r"""SELECT jsonb_path_query_first(payload, '$."g\ps"') FROM spine.events;""", "forbidden-location-term", "gps")
 
         # [P1-3] ALTER ROUTINE ... SET search_path.
         self._assert_caught("ALTER ROUTINE spine.f() SET search_path = information_schema;", "forbidden-system-schema", "information_schema")
         self._assert_caught("ALTER ROUTINE spine.f() SET search_path = pg_catalog;", "forbidden-system-schema", "pg_catalog")
 
-        # [P1-4] Post-name parameter modes (IN/OUT/INOUT/VARIADIC after parameter name).
+        # [P1-4] Post-name parameter modes & params named after multi-word type starters.
         self._assert_caught("CREATE FUNCTION spine.f(p IN point, q OUT inet) RETURNS void LANGUAGE sql AS $$ SELECT 1 $$;", "forbidden-type", "point")
         self._assert_caught("CREATE FUNCTION spine.f(p IN point, q OUT inet) RETURNS void LANGUAGE sql AS $$ SELECT 1 $$;", "forbidden-type", "inet")
         self._assert_caught("CREATE PROCEDURE spine.p(x INOUT polygon, y VARIADIC cidr[]) LANGUAGE sql AS $$ SELECT 1 $$;", "forbidden-type", "polygon")
         self._assert_caught("CREATE PROCEDURE spine.p(x INOUT polygon, y VARIADIC cidr[]) LANGUAGE sql AS $$ SELECT 1 $$;", "forbidden-type", "cidr")
+        self._assert_caught("CREATE FUNCTION spine.evil(time point) RETURNS void LANGUAGE sql AS $$ SELECT 1 $$;", "forbidden-type", "point")
+        self._assert_caught('CREATE FUNCTION spine.evil("double" inet) RETURNS void LANGUAGE sql AS $$ SELECT 1 $$;', "forbidden-type", "inet")
+        self._assert_caught("CREATE FUNCTION spine.evil(interval polygon) RETURNS void LANGUAGE sql AS $$ SELECT 1 $$;", "forbidden-type", "polygon")
+        self._assert_caught('CREATE FUNCTION spine.evil(OUT time point, OUT "double" inet) LANGUAGE sql AS $$ SELECT 1 $$;', "forbidden-type", "point")
+        self._assert_caught('CREATE FUNCTION spine.evil(OUT time point, OUT "double" inet) LANGUAGE sql AS $$ SELECT 1 $$;', "forbidden-type", "inet")
+        self._assert_caught("CREATE FUNCTION spine.evil(character spine.intake_overflow) RETURNS void LANGUAGE sql AS $$ SELECT 1 $$;", "unallowlisted-type", "spine.intake_overflow")
 
         # [P1-5] Composite table/view/catalog row-types and pg_stat_activity / client_addr.
         for sql, bad_type in [
