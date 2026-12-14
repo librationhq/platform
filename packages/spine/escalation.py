@@ -695,13 +695,16 @@ _NAMED_IN_SENTENCE = 10
 #: Defense against the `0131` ceiling (`folded = true` set without folding):
 #: when `_ans.folded` is true, a matching sealed human `appeal.answered` row
 #: must exist in `spine.events`, so marking a staged row folded without
-#: sealing it onto the chain never closes her escalation.
+#: sealing it onto the chain never closes her escalation. Once genuinely folded
+#: and verified in `spine.events`, `_ans.folded` also exempts the row from the
+#: `<= clock_timestamp()` gate so a `0143`-clamped or pre-step-back folded
+#: answer is never hidden or falsely re-escalated (issue #2654).
 _SEALED_ANSWER_ROW_SQL = (
     "_ans.tenant_id = a.tenant_id "
     "AND _ans.card_id IS NOT DISTINCT FROM a.card_id "
     "AND _ans.literal = 'appeal.answered' "
     "AND isfinite(_ans.created_at) "
-    "AND _ans.created_at <= clock_timestamp() "
+    "AND (_ans.folded OR _ans.created_at <= clock_timestamp()) "
     "AND (_ans.card_id IS NOT NULL OR (_ans.payload ? 'scope')) "
     "AND jsonb_typeof(_ans.payload->'appeal_id') = 'string' "
     "AND _ans.payload->>'appeal_id' = a.appeal_id::text "
@@ -756,7 +759,7 @@ _SEALED_APPEAL_ANSWER_SQL = (
     "  AND _ans.card_id IS NOT DISTINCT FROM a.card_id "
     "  AND _ans.literal = 'appeal.answered' "
     "  AND isfinite(_ans.created_at) "
-    "  AND _ans.created_at <= clock_timestamp() "
+    "  AND (_ans.folded OR _ans.created_at <= clock_timestamp()) "
     "  AND (_ans.card_id IS NOT NULL OR (_ans.payload ? 'scope')) "
     "  AND jsonb_typeof(_ans.payload->'appeal_id') = 'string' "
     "  AND _ans.payload->>'appeal_id' = a.appeal_id::text "
