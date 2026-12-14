@@ -35,6 +35,7 @@ import sys
 import unittest
 import uuid
 from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -76,6 +77,28 @@ class _HostileWireStr(str):
 
     def __len__(self) -> int:
         raise AssertionError("untrusted __len__ must not be called")
+
+
+class _SpoofClassAsStr:
+    """Non-`str` object spoofing `__class__ = str` to defeat `isinstance`."""
+
+    @property
+    def __class__(self):
+        return str
+
+    def __repr__(self) -> str:
+        return "SPOOF_CLASS_SECRET_2716"
+
+
+class _ExplodingClassObj:
+    """Non-`str` object whose `__class__` property raises if accessed."""
+
+    @property
+    def __class__(self):
+        raise RuntimeError("EXPLODING_CLASS_SECRET_2716")
+
+    def __repr__(self) -> str:
+        return "EXPLODING_REPR_SECRET_2716"
 
 
 class _BadNameWire:
@@ -396,6 +419,13 @@ class PageDelivery2716Tests(unittest.TestCase):
             ("int_wire", 987654321, "int", ("987654321",)),
             ("hostile_str_subclass", _HostileWireStr("fake"), "_HostileWireStr",
              ("fake", "LEAKED_REPR_SENTINEL_2716", "LEAKED_STR_SENTINEL_2716")),
+            ("mock_spec_str", mock.Mock(spec=str), "Mock",
+             ("Mock(",)),
+            ("spoofed_dunder_class_str", _SpoofClassAsStr(),
+             "_SpoofClassAsStr", ("SPOOF_CLASS_SECRET_2716",)),
+            ("exploding_dunder_class", _ExplodingClassObj(),
+             "_ExplodingClassObj",
+             ("EXPLODING_CLASS_SECRET_2716", "EXPLODING_REPR_SECRET_2716")),
         )
 
         for label, bad_name, expected_type, forbidden_substrings in secret_cases:
@@ -426,7 +456,7 @@ class PageDelivery2716Tests(unittest.TestCase):
                         self.assertNotIn(
                             secret, repr(ctx.exception),
                             f"ValueError repr reflected untrusted value {secret!r}")
-                    if isinstance(bad_name, str):
+                    if issubclass(type(bad_name), str):
                         self.assertIn(str(str.__len__(bad_name)), msg)
 
     def test_wire_name_accepts_valid_ascii_names(self):

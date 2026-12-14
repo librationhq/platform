@@ -226,7 +226,7 @@ def _wire_name(wire) -> str:
     connection is opened. Never reflects the untrusted value in errors."""
     name = getattr(wire, "wire", None)
     if type(name) is not str or _WIRE_NAME_RE.fullmatch(name) is None:
-        if isinstance(name, str):
+        if issubclass(type(name), str):
             detail = f"{type(name).__name__} (length {str.__len__(name)})"
         else:
             detail = type(name).__name__
