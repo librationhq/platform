@@ -54,7 +54,9 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from psycopg import pq
+from packages.spine.route.apply import _intake_distress_engaged
 from packages.spine.statespec.model import Base, Overlay, TERMINALS
+from packages.spine.tenancy import _canonical as _canonical_tenant_id
 
 from packages.spine.understand.client import (
     ABORT_CAUSES, CallAborted, CallResult, ProviderStreamError,
@@ -1491,14 +1493,24 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     A U6 draft is observed only if the answer supplied the field.
     """
     with _card_lease(conn, tenant_id, card_id):
+        pass_state: dict[str, Any] = {
+            "intake_distress": False,
+            "landed": False,
+            "claims": {},
+        }
         try:
             result = _run_pass(conn, tenant_id=tenant_id, card_id=card_id,
                                call=call, prompts=prompts,
                                input_refs=input_refs, model_for=model_for,
                                taxonomy_release=taxonomy_release, health=health,
-                               provider=provider, graph_release=graph_release)
+                               provider=provider, graph_release=graph_release,
+                               _pass_state=pass_state)
         except BaseException as exc:      # noqa: BLE001 — landed, then re-raised
-            _land_for_a_human(conn, tenant_id, card_id, type(exc).__name__)
+            _land_for_a_human(
+                conn, tenant_id, card_id, type(exc).__name__,
+                intake_distress=pass_state["intake_distress"],
+                landed=bool(pass_state.get("landed")),
+                claims=pass_state["claims"])
             raise
     # Sealed, routed and released. The annotation changes no field, no JSON
     # and no comparison; it lets a copy of this result say what a compact
@@ -1516,7 +1528,10 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     return result
 
 
-def _land_for_a_human(conn, tenant_id, card_id, why: str) -> None:
+def _land_for_a_human(conn, tenant_id, card_id, why: str,
+                      *, intake_distress: bool = False,
+                      landed: bool = False,
+                      claims: dict[str, Any] | None = None) -> dict:
     """**A PASS THAT DIED MID-FLIGHT MUST NOT LEAVE THE CARD STRANDED.**
 
     F-11, and the third door's P2-1 with it — ONE guard, because both are
@@ -1571,10 +1586,32 @@ def _land_for_a_human(conn, tenant_id, card_id, why: str) -> None:
     can carry row content, and `PersonalDataInPrompt` is value-free by
     design precisely because the rest are not.
     """
+    distress = bool(intake_distress)
+    sealed_claims = claims or {}
+    has_drafted_question = bool(
+        getattr(sealed_claims.get("u6"), "drafted_question", None)
+    )
+    clarify_responder_only = (
+        _no_question_when_they_may_be_in_danger(sealed_claims)
+        or (distress and has_drafted_question)
+    )
     with contextlib.suppress(Exception):
-        _seal_pipeline(conn, tenant_id, card_id,
-                       "understand.pipeline_degraded", [], [],
-                       gated=False, route="triage_review", build_failed=why)
+        # Fail-safe under §5.1a (#2471) and A46-RAT: when a pass dies
+        # mid-flight after U6 already sealed a drafted question, honor both
+        # model-flagged danger (U1/U4) and deterministic intake distress
+        # (re-checked under `spine.cards FOR UPDATE` inside `_seal_pipeline`),
+        # while never sealing `clarify_responder_only` if U6 drafted nothing.
+        sealed_distress = _seal_pipeline(
+            conn, tenant_id, card_id,
+            "understand.pipeline_degraded", [], [],
+            gated=False, route="triage_review",
+            clarify_responder_only=clarify_responder_only,
+            build_failed=why,
+            landed=landed,
+            has_drafted_question=has_drafted_question)
+        if sealed_distress is True:
+            distress = True
+    return {"intake_distress": distress}
 
 
 def _land_the_card(conn, tenant_id, card_id, deadline_s: float) -> None:
@@ -1622,13 +1659,18 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
               taxonomy_release: str,
               health: ProviderHealth | None = None,
               provider: str | None = None,
-              graph_release: str | None = _READ_THE_GRAPH_RELEASE) -> dict:
+              graph_release: str | None = _READ_THE_GRAPH_RELEASE,
+              _pass_state: dict | None = None) -> dict:
     """The pass itself. Separated from `run_pipeline` ONLY so the lease
     is the outermost thing a reader sees — wrapping the body in place
     would have buried a mutual-exclusion law inside a hundred-line
     re-indent."""
     health = health or ProviderHealth()
-    claims: dict[str, Any] = {}
+    claims: dict[str, Any] = (
+        _pass_state["claims"]
+        if _pass_state is not None and "claims" in _pass_state
+        else {}
+    )
     #: The `spine.ai_runs` row id each step sealed, BY STEP — the same
     #: keys `claims` carries, so a reader who has `claims["u2"]` has
     #: `runs["u2"]` beside it. `_seal` always had this value and threw it
@@ -1684,7 +1726,13 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     # §5.9's u_pipeline_start, BEFORE any step runs — so a card whose
     # first call hangs is already off `received` and visibly in flight,
     # rather than looking untouched for the whole hard-timeout budget.
-    enter_understanding(conn, tenant_id=tenant_id, card_id=card_id)
+    # Also captures §5.1a's deterministic intake distress state (live overlay
+    # or `tripwire_lexicon` report) before any model call runs (#2471).
+    intake_distress = (
+        enter_understanding(conn, tenant_id=tenant_id, card_id=card_id) is True
+    )
+    if _pass_state is not None:
+        _pass_state["intake_distress"] = intake_distress
     # BEFORE ANY MODEL CALL: a release nobody ratified must fail before
     # seven unerasable `ai_runs` rows exist, not after.
     #
@@ -1746,11 +1794,15 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                 built, input_refs, model_for, None,
                 leaves, taxonomy_release, provider=provider)
             degraded.append(step)
-        _seal_pipeline(conn, tenant_id, card_id,
-                       "understand.pipeline_degraded", degraded,
-                       ["spend_ceiling"], gated=False, route="triage_review")
+        sealed_distress = _seal_pipeline(
+            conn, tenant_id, card_id,
+            "understand.pipeline_degraded", degraded,
+            ["spend_ceiling"], gated=False, route="triage_review")
+        if sealed_distress is True:
+            intake_distress = True
         return {"claims": claims, "runs": runs, "route": "triage_review",
-                "degraded": degraded, "causes": ["spend_ceiling"]}
+                "degraded": degraded, "causes": ["spend_ceiling"],
+                "intake_distress": intake_distress}
 
     # THE CARD'S OWN CLOCK (D-135; TWO-PHASE since D-137): one deadline
     # for the whole pass, armed at pass start. At its expiry the card
@@ -1919,6 +1971,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                     degraded.append(step)
                 if isinstance(claims[step], Abstained) and claims[step].cause == 'refusal':
                     landed = True
+                    if _pass_state is not None:
+                        _pass_state["landed"] = True
             except BaseException as exc:
                 # An early seal can fail while sibling calls are still live.
                 # Retain the failure, collect those calls, then raise it.
@@ -1934,6 +1988,8 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                     _land_the_card(conn, tenant_id, card_id,
                                    BUDGETS["card_landing_seconds"])
                     landed = True
+                    if _pass_state is not None:
+                        _pass_state["landed"] = True
                 except BaseException as exc:
                     seal_failures.append(exc)
             # The same unresolved calls retain their own budgets and
@@ -1971,16 +2027,31 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                else "understand.pipeline_completed")
     # THE ROUTE IS DECIDED BEFORE THE SEAL, because the seal and the card
     # move are now ONE transaction (§5.7) and the move needs to know.
+    # §5.1a distress floor (#2471): tracks continue when U2/U3 are confident
+    # (ARCHITECTURE.md:258, 1505), while a live emergency overlay or
+    # `tripwire_lexicon` report forces `clarify_responder_only: true` whenever
+    # U6 drafted a question and propagates `intake_distress` to `walk.py`.
+    has_drafted_question = bool(
+        getattr(claims.get("u6"), "drafted_question", None)
+    )
     route = ("triage_review"
              if _needs_an_operator(claims, leaves) or _gated(claims)
              else "continue")
-    _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
-                   gated=_gated(claims), route=route,
-                   clarify_responder_only=(
-                       _no_question_when_they_may_be_in_danger(claims)),
-                   served_mismatch=served_mismatch, landed=landed)
+    clarify_responder_only = (
+        _no_question_when_they_may_be_in_danger(claims)
+        or (intake_distress and has_drafted_question)
+    )
+    sealed_distress = _seal_pipeline(
+        conn, tenant_id, card_id, literal, degraded, causes,
+        gated=_gated(claims), route=route,
+        clarify_responder_only=clarify_responder_only,
+        served_mismatch=served_mismatch, landed=landed,
+        has_drafted_question=has_drafted_question)
+    if sealed_distress is True:
+        intake_distress = True
     return {"claims": claims, "runs": runs, "route": route,
-            "landed": landed, "degraded": degraded, "causes": causes}
+            "landed": landed, "degraded": degraded, "causes": causes,
+            "intake_distress": intake_distress}
 
 
 def _seal(conn, tenant_id, card_id, step, response, built, input_refs,
@@ -2073,10 +2144,14 @@ def _engage_native_refusal(conn, tenant_id, card_id) -> bool:
 #: means something else has taken the card and the pipeline must not
 #: quietly write over it.
 _MAY_START = ("received", "understanding", "triage_review")
+# `_intake_distress_engaged` is imported from `packages.spine.route.apply`
+# above so understand, route, worker, and notify share one canonical §5.1a
+# distress check including waiting `spine.intake_overflow` alarms (#2581).
 
 
-def enter_understanding(conn, *, tenant_id: str, card_id: str) -> None:
-    """Move the card off `received` when the pipeline begins.
+def enter_understanding(conn, *, tenant_id: str, card_id: str) -> bool:
+    """Move the card off `received` when the pipeline begins and return
+    whether §5.1a deterministic intake distress is engaged on the card.
 
     **NOTHING IN PRODUCTION HAS EVER SET `cards.base` UNTIL THIS.** G-4
     built the executable state machine, G-12 the intake, G-13 the damper
@@ -2110,7 +2185,7 @@ def enter_understanding(conn, *, tenant_id: str, card_id: str) -> None:
                     "WHERE tenant_id = %s AND card_id = %s "
                     "AND base = 'received'", (tenant_id, card_id))
         if cur.rowcount == 1:
-            return
+            return _intake_distress_engaged(cur, tenant_id, card_id)
         cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
                     "AND card_id = %s", (tenant_id, card_id))
         row = cur.fetchone()
@@ -2121,75 +2196,90 @@ def enter_understanding(conn, *, tenant_id: str, card_id: str) -> None:
                 f"the pipeline will not start on a card in {row[0]!r}: "
                 "§5.9 runs u_pipeline_start from `received`, and a card "
                 "further along belongs to whatever moved it")
+        return _intake_distress_engaged(cur, tenant_id, card_id)
 
 
 def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
                    gated, route, build_failed: str | None = None,
                    clarify_responder_only: bool = False,
-                   served_mismatch: list[str] | None = None, landed: bool = False):
-    # §5.1 created `{cause}` to carry THE CAUSE. The first version wrote
-    # the constant "abstention" — "the pipeline degraded because a step
-    # abstained" — a tautology in the one slot that matters: §5.1a(iv)
-    # changes the REPORTER-FACING intake surface when the breaker is
-    # open, and nothing reading that payload could tell a breaker from
-    # one model emitting bad JSON.
-    payload = {"steps_degraded": sorted(set(degraded)),
-               "gated_at_u1": gated,
-               # **THE MODEL ASKED FOR A HUMAN, AND NOTHING RECORDED IT.**
-               # A door measured three runs that sealed
-               # `pipeline_completed` with nothing degraded — U2 under
-               # the confidence floor, U3 declaring `no_match`, U1
-               # gating the card so seven steps never ran — and the
-               # console reported all three as `understood`. The model
-               # had explicitly declined to resolve; the record could
-               # not say so, because `route` was computed and thrown
-               # away. Sealing it is what lets the console tell
-               # "answered" from "declined to answer".
-               "needs_operator": route == "triage_review",
-               "_actor": {"type": "system_job", "ref": "understand.pipeline"}}
-    if causes:
-        payload["cause"] = causes
-    if clarify_responder_only:
-        # **THE MACHINE-FACT COUNCIL 6's RULING 1 LEAVES BEHIND** (cite
-        # `A46-RAT 2026-08-20`). This pass drafted a clarifying question
-        # AND carries a danger signal, so the question is the responder's
-        # — it travels with the card to the human who is coming and never
-        # goes back to the person who reported it. Written only when it
-        # is TRUE: a key present on every pass would say nothing, and a
-        # `false` on the ordinary majority would read as a determination
-        # nobody made. It is a FACT, not a permission: nothing consumes
-        # `drafted_question` today, and the day something does, this row
-        # is what the send layer must read before it addresses anyone.
-        payload["clarify_responder_only"] = True
-    if served_mismatch:
-        # **Q-40's MISMATCH, SURFACED IN THE PASS'S OWN SEAL** (D-094,
-        # migration 0108). One or more steps came back from a provider
-        # answering under a DIFFERENT model id than the route asked for.
-        # Written on `clarify_responder_only`'s precedent — only when TRUE,
-        # because a key on every pass would say nothing and a `false` on the
-        # ordinary majority would read as a determination nobody made.
-        # **IT IS A FACT, NOT A REFUSAL AND NOT A DEGRADATION.** It is
-        # deliberately NOT in `steps_degraded`: whether a served/requested
-        # mismatch must degrade a card is the founder's, and the refusal
-        # that exists today is the router's, at build time, on an unruled
-        # (provider, model) pair. The per-step row carries both ids
-        # (`ai_runs.model_served` beside `model_id`); this names the steps
-        # so the chain says it without a join.
-        payload["model_served_mismatch"] = sorted(set(served_mismatch))
-    if build_failed:
-        # `_land_for_a_human`'s only word: the pass could not be assembled.
-        # An exception TYPE, never its message, and never a `cause` — the
-        # ten causes all mean something ELSE went wrong (the tenth,
-        # `card_deadline`, was HIS mint — D-135, 2026-08-26 — exactly
-        # P-4's shape taken lawfully), and minting an eleventh is his.
-        payload["build_failed"] = build_failed
+                   served_mismatch: list[str] | None = None,
+                   landed: bool = False,
+                   has_drafted_question: bool = False) -> bool:
     # §5.7 ATOMICITY: the domain mutation and its proof-event staging row
     # commit in ONE transaction. A card that moved with no event is an
     # unexplained state change in an append-only system; an event for a
     # move that did not happen is a record of something that is not so.
     # Both are worse than neither.
+    seal_distress = False
+    tenant_id = _canonical_tenant_id(tenant_id)
     with conn.transaction():
         with conn.cursor() as cur:
+            # Re-verify §5.1a intake distress under the card lock so a
+            # mid-pass overlay engagement (repeat alarm, native refusal, or
+            # tripwire report) cannot slip between `enter_understanding` and
+            # the seal (#2471).
+            seal_distress = _intake_distress_engaged(
+                cur, tenant_id, card_id, lock=True)
+            if seal_distress and has_drafted_question:
+                clarify_responder_only = True
+            # §5.1 created `{cause}` to carry THE CAUSE. The first version wrote
+            # the constant "abstention" — "the pipeline degraded because a step
+            # abstained" — a tautology in the one slot that matters: §5.1a(iv)
+            # changes the REPORTER-FACING intake surface when the breaker is
+            # open, and nothing reading that payload could tell a breaker from
+            # one model emitting bad JSON.
+            payload = {
+                "steps_degraded": sorted(set(degraded)),
+                "gated_at_u1": gated,
+                # **THE MODEL ASKED FOR A HUMAN, AND NOTHING RECORDED IT.**
+                # A door measured three runs that sealed
+                # `pipeline_completed` with nothing degraded — U2 under
+                # the confidence floor, U3 declaring `no_match`, U1
+                # gating the card so seven steps never ran — and the
+                # console reported all three as `understood`. The model
+                # had explicitly declined to resolve; the record could
+                # not say so, because `route` was computed and thrown
+                # away. Sealing it is what lets the console tell
+                # "answered" from "declined to answer".
+                "needs_operator": route == "triage_review",
+                "_actor": {"type": "system_job", "ref": "understand.pipeline"},
+            }
+            if causes:
+                payload["cause"] = causes
+            if clarify_responder_only:
+                # **THE MACHINE-FACT COUNCIL 6's RULING 1 LEAVES BEHIND** (cite
+                # `A46-RAT 2026-08-20`). This pass drafted a clarifying question
+                # AND carries a danger signal, so the question is the responder's
+                # — it travels with the card to the human who is coming and never
+                # goes back to the person who reported it. Written only when it
+                # is TRUE: a key present on every pass would say nothing, and a
+                # `false` on the ordinary majority would read as a determination
+                # nobody made. It is a FACT, not a permission: nothing consumes
+                # `drafted_question` today, and the day something does, this row
+                # is what the send layer must read before it addresses anyone.
+                payload["clarify_responder_only"] = True
+            if served_mismatch:
+                # **Q-40's MISMATCH, SURFACED IN THE PASS'S OWN SEAL** (D-094,
+                # migration 0108). One or more steps came back from a provider
+                # answering under a DIFFERENT model id than the route asked for.
+                # Written on `clarify_responder_only`'s precedent — only when TRUE,
+                # because a key on every pass would say nothing and a `false` on the
+                # ordinary majority would read as a determination nobody made.
+                # **IT IS A FACT, NOT A REFUSAL AND NOT A DEGRADATION.** It is
+                # deliberately NOT in `steps_degraded`: whether a served/requested
+                # mismatch must degrade a card is the founder's, and the refusal
+                # that exists today is the router's, at build time, on an unruled
+                # (provider, model) pair. The per-step row carries both ids
+                # (`ai_runs.model_served` beside `model_id`); this names the steps
+                # so the chain says it without a join.
+                payload["model_served_mismatch"] = sorted(set(served_mismatch))
+            if build_failed:
+                # `_land_for_a_human`'s only word: the pass could not be assembled.
+                # An exception TYPE, never its message, and never a `cause` — the
+                # ten causes all mean something ELSE went wrong (the tenth,
+                # `card_deadline`, was HIS mint — D-135, 2026-08-26 — exactly
+                # P-4's shape taken lawfully), and minting an eleventh is his.
+                payload["build_failed"] = build_failed
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s, %s, %s, %s)",
@@ -2222,3 +2312,4 @@ def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
                             f"the degraded landing found the card in "
                             f"{now!r}, not `understanding` — the card did "
                             "NOT reach triage_review")
+    return seal_distress

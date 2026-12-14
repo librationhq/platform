@@ -114,6 +114,8 @@ const CONSOLE_READS: Record<string, unknown> = {
     requests: [], floods: [], second_seat: true,
     reference_is: 'a reference for finding the request, never proof of identity',
   },
+  // issue 652: open appeals on this campus (an empty list)
+  '/api/console/appeals': { appeals: [] },
 }
 
 function mockConsoleReads(over: Record<string, unknown> = {}) {

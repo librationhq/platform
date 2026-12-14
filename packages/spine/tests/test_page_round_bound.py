@@ -69,7 +69,17 @@ ONCALL_ENDPOINTS = (EP_ONCALL, EP_BACKUP, EP_T2)
 #: A quarter second, by hand (his words), and just under it.
 QUARTER, UNDER = 0.25, 0.249
 APP_LOGIN, APP_PASSWORD = "page_round_946_login", "page-round-946-fictional"
-FAST = {"connect_seconds": 0.25, "total_seconds": 0.25}
+#: THE REAL ADAPTER'S OWN DEADLINES, by what each test needs from the wire (issue 1563). The judgment is timed on
+#: the virtual clock, never on these: they only decide whether the provider's answer is read before the adapter
+#: gives up, so none of them may be one a loaded runner can reach.
+#: FLOOR: both at the adapter's floor, the round's bound. Built only where no socket is opened (the stubbed
+#: connection; the adapter's own wall), so the runner's speed never reaches it.
+FLOOR = {"connect_seconds": QUARTER, "total_seconds": QUARTER}
+#: ANSWERED: a try that must read the provider's answer (a loopback answer takes milliseconds): ten seconds.
+ANSWERED = {"connect_seconds": 5.0, "total_seconds": 10.0}
+#: STALLED: a try that must NOT read one. The fake stalls 5 s; the adapter gives up at 2 s, 3 s before the stall
+#: could end (and a stall that ends closes unanswered: still no answer).
+STALLED = {"connect_seconds": 2.0, "total_seconds": 2.0}
 NOT_REACHED = "not attempted: the provider could not be reached"
 EMPTY = {"sent": 0, "accepted": 0, "refused": 0, "unknown": 0, "escalated": 0, "manual": 0, "failed": {}}
 
@@ -517,6 +527,14 @@ class RoundBound(unittest.TestCase):
         # The quarter second is his, and it is the adapter's deadline floor: no legal deadline ends a try below it.
         self.assertEqual(page_delivery.WIRE_BOUND, QUARTER)
         self.assertEqual(twilio_shape.DEADLINE_FLOOR, QUARTER)
+        # An adapter can be built with its deadlines at the floor, and with none under it (nothing is sent).
+        TwilioShapedSms(port=9, account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER, **FLOOR)
+        with self.assertRaises(ValueError):
+            TwilioShapedSms(port=9, account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER,
+                            connect_seconds=UNDER, total_seconds=QUARTER)
+        with self.assertRaises(ValueError):
+            TwilioShapedSms(port=9, account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER,
+                            connect_seconds=UNDER, total_seconds=UNDER)
 
     def _story(self, label, kind, tripped):
         story = (STORY_TRIPPED if tripped else STORY_UNTRIPPED)[label]
@@ -640,6 +658,7 @@ class RoundBound(unittest.TestCase):
             self.assertEqual(self._tries(n), [], "an untried page has no row")
 
     #: BY HAND: label -> (fake's default fate, adapter keyword changes, trips at a quarter second, S's try 1 state).
+    #: Every row's adapter is built with `ANSWERED` deadlines, the stall's with `STALLED` (issue 1563).
     ADAPTER_ROWS = {
         "2xx with its id": ({"fate": "accept"}, {}, False, "accepted"),
         "2xx without an id": ({"fate": "wrong_shape"}, {}, True, "unknown"),
@@ -653,7 +672,7 @@ class RoundBound(unittest.TestCase):
         "401, the account (20003)": ({"fate": "accept"}, {"secret": "fictional-wrong-placeholder"}, True, "refused"),
         "400, the sender (21606)": ({"fate": "accept"}, {"sender": "+12025550101"}, True, "refused"),
         "5xx": ({"fate": "server_error"}, {}, True, "unknown"),
-        "no answer within the deadline": ({"fate": "stall", "seconds": 5}, {}, True, "unknown"),
+        "no answer within the deadline": ({"fate": "stall", "seconds": 5}, STALLED, True, "unknown"),
         "a malformed answer": ({"fate": "garbage"}, {}, True, "unknown"),
     }
 
@@ -665,7 +684,7 @@ class RoundBound(unittest.TestCase):
                     with FakeProvider(account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER,
                                       default=fate) as fake:
                         adapter = TwilioShapedSms(port=fake.port, **{
-                            "account": wc.ACCOUNT, "secret": wc.SECRET, "sender": wc.SENDER, **FAST, **kw})
+                            "account": wc.ACCOUNT, "secret": wc.SECRET, "sender": wc.SENDER, **ANSWERED, **kw})
                         self._adapter_case(adapter, seconds, trips and seconds >= QUARTER, state)
 
     def test_every_code_the_fake_declares_through_page_delivery(self):
@@ -675,7 +694,7 @@ class RoundBound(unittest.TestCase):
             for seconds in (UNDER, QUARTER):
                 with self.subTest(code=name, seconds=seconds):
                     self.setUp()
-                    adapter = _StubbedSms(port=9, account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER, **FAST)
+                    adapter = _StubbedSms(port=9, account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER, **FLOOR)
                     adapter.answer = (status, b'{"code": %d}' % getattr(fake_module, name))
                     state = "refused" if cls is SendRefused else "unknown"
                     self._adapter_case(adapter, seconds, seconds >= QUARTER and not declared, state)
@@ -694,7 +713,7 @@ class RoundBound(unittest.TestCase):
         clock = VirtualClock()
         with FakeProvider(account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER) as fake:
             adapter = TwilioShapedSms(port=fake.port, account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER,
-                                      **FAST)
+                                      **FLOOR)
             wire = Slowed(adapter, clock, QUARTER, endpoints=(not_dialable,))
             out = self.beat(self.app(), wire, clock)
             self.assertEqual(fake.rows(), [])
@@ -719,7 +738,7 @@ class RoundBound(unittest.TestCase):
         with FakeProvider(account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER,
                           default={"fate": "stall", "seconds": 5}) as silent:
             wire = Silent(TwilioShapedSms(port=silent.port, account=wc.ACCOUNT, secret=wc.SECRET,
-                                          sender=wc.SENDER, **FAST), clock)
+                                          sender=wc.SENDER, **STALLED), clock)
             began = clock.t
             out = self.beat(conn, wire, clock)
             page_rows = [r for r in silent.rows() if r["to_number"] == EP_ONCALL]
@@ -735,7 +754,7 @@ class RoundBound(unittest.TestCase):
         clock2 = VirtualClock()
         with FakeProvider(account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER) as healthy:
             out2 = self.beat(conn, TwilioShapedSms(port=healthy.port, account=wc.ACCOUNT, secret=wc.SECRET,
-                                                   sender=wc.SENDER, **FAST), clock2)
+                                                   sender=wc.SENDER, **ANSWERED), clock2)
             sids = self._accepted_at_the_fake(healthy, EP_ONCALL)
         self.assertNotIn("page_delivery", out2["errors"])
         self.assertEqual(self._tries(probe), [("primary", 1, "unknown"), ("primary", 2, "accepted")])
@@ -761,7 +780,7 @@ class RoundBound(unittest.TestCase):
             self.assertEqual(self._tries(page), [])
         with FakeProvider(account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER) as healthy:
             self.beat(conn, TwilioShapedSms(port=healthy.port, account=wc.ACCOUNT, secret=wc.SECRET,
-                                            sender=wc.SENDER, **FAST), VirtualClock())
+                                            sender=wc.SENDER, **ANSWERED), VirtualClock())
             sids = self._accepted_at_the_fake(healthy, EP_ONCALL)
             self.assertEqual(len([r for r in healthy.rows() if r["to_number"] == EP_ONCALL]), 3)
         self.assertEqual(len(sids), 3)
@@ -781,7 +800,7 @@ class RoundBound(unittest.TestCase):
         with FakeProvider(account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER,
                           fates={EP_BACKUP: {"fate": "refuse"}}) as fake:
             wire = Slowed(TwilioShapedSms(port=fake.port, account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER,
-                                          **FAST), clock, 2.0)
+                                          **ANSWERED), clock, 2.0)
             out = self.beat(self.app(), wire, clock)
             rows = [(r["to_number"], r["decision"]) for r in fake.rows()]
             sids = self._accepted_at_the_fake(fake, EP_ONCALL)
@@ -797,7 +816,7 @@ class RoundBound(unittest.TestCase):
         clock = VirtualClock()
         with FakeProvider(account=wc.ACCOUNT, secret=wc.SECRET, sender=wc.SENDER) as fake:
             wire = Slowed(TwilioShapedSms(port=fake.port, account=wc.ACCOUNT, secret="fictional-wrong-placeholder",
-                                          sender=wc.SENDER, **FAST), clock, 2.0)
+                                          sender=wc.SENDER, **ANSWERED), clock, 2.0)
             out = self.beat(self.app(), wire, clock)
             rows = [(r["to_number"], r["status"]) for r in fake.rows()]
         self.assertNotIn("page_delivery", out["errors"])

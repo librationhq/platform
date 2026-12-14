@@ -100,6 +100,25 @@ else
     test -x /usr/bin/dockerd-rootless.sh
     test -u /usr/bin/newuidmap
     test -u /usr/bin/newgidmap
+
+    # The rootless daemon invokes sysctl by name inside its network namespace.
+    daemon_path=$(sed -n 's/^Environment=PATH=//p' /etc/systemd/user/libration-docker.service)
+    /usr/bin/env -i PATH="$daemon_path" LC_ALL=C sysctl --version
+
+    # The guest prepares the checkout index before starting the workload container.
+    /usr/local/bin/python3.14 -I -S -B -c '
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+sys.path.insert(0, sys.argv[1])
+from archive_input import index
+
+with TemporaryDirectory() as scratch:
+    tree = Path(scratch)
+    (tree / "fixture.txt").write_bytes(b"fictional checkout\n")
+    index(tree, [("fixture.txt", 0o644)])
+' /opt/libration/road/runner/guest-workload
 fi
 
 # Persist build evidence and remove build-only resolver configuration from the image.

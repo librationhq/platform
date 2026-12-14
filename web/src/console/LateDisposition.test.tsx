@@ -1,4 +1,4 @@
-import { act, fireEvent, render, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LateDisposition } from './LateDisposition'
@@ -34,13 +34,14 @@ describe('late disposition facts', () => {
   it.each([401, 404, 503])('a %s refuses without empty facts', async (status) => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({}, status))
     const { container } = render(<LateDisposition session={SESSION} cardId={CARD} />)
-    await waitFor(() => expect(container.textContent).toContain('could not be read'))
+    await waitFor(() => expect(container.querySelector('[role=status] b')?.textContent).toMatch(/\S/))
+    expect(container.textContent).toContain(status === 401 ? 'Sign in to read this card.' : `Read unavailable (${status}).`)
     expect(container.textContent).not.toContain('No audience rows')
   })
   it('partial successful data remains unknown', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({ ...facts(), audiences: [{}] }))
     const { container } = render(<LateDisposition session={SESSION} cardId={CARD} />)
-    await waitFor(() => expect(container.textContent).toContain('could not be read'))
+    await waitFor(() => expect(container.textContent).toContain('The response was incomplete; obligations are unknown.'))
   })
   it('history and human claims do not turn into final-update receipts', async () => {
     const body = { ...facts(), audiences: [{ audience_idx: 2, status: 'served',
@@ -57,7 +58,7 @@ describe('late disposition facts', () => {
     const { container } = render(<LateDisposition session={SESSION} cardId={CARD} />)
     await waitFor(() => expect(container.textContent).toContain('Final update still needed'))
     expect(container.textContent).toContain('Foreign cancellation is unknown')
-    expect(container.textContent).toContain('Human resolution claim')
+    expect(container.textContent).toContain(body.last_inch[0].resolved_by)
     expect(container.textContent).toContain('not a delivery receipt')
   })
   it('switching cards removes stale facts even when the next read fails', async () => {
@@ -65,7 +66,7 @@ describe('late disposition facts', () => {
     const { container, rerender } = render(<LateDisposition session={SESSION} cardId={CARD} />)
     await waitFor(() => expect(container.textContent).toContain('Late completion is not available.'))
     rerender(<LateDisposition session={SESSION} cardId="another-card" />)
-    await waitFor(() => expect(container.textContent).toContain('could not be read'))
+    await waitFor(() => expect(container.textContent).toContain('Read unavailable (503).'))
     expect(container.textContent).not.toContain('No audience rows')
   })
   it('nonactive scope is stated without a close control', async () => {
@@ -82,7 +83,8 @@ describe('late disposition facts', () => {
     window.history.replaceState({}, '', `/console?card=${CARD}`)
     router.update({ history: createMemoryHistory({ initialEntries: [`/console?card=${CARD}`] }) })
     const { container } = render(<RouterProvider router={router} />)
-    await waitFor(() => expect(container.querySelector('[aria-label="Late disposition facts"]')).toBeTruthy())
+    await waitFor(() => expect(within(container).getByText('Late completion is not available.')
+      .closest('section')?.getAttribute('aria-label')).toMatch(/\S/))
     expect(fetcher.mock.calls.some(([url]) => String(url) === `/api/console/cards/${CARD}/late-disposition`)).toBe(true)
   })
 })
@@ -108,11 +110,12 @@ describe('late disposition across ordinary console sign-in', () => {
     window.history.replaceState({}, '', `/console?card=${CARD}`)
     router.update({ history: createMemoryHistory({ initialEntries: [`/console?card=${CARD}`] }) })
     const view = render(<RouterProvider router={router} />)
-    await waitFor(() => expect(view.getByRole('button', { name: 'Sign in' })).toBeTruthy())
+    const form = () => within(view.getByLabelText(/\S/, { selector: 'section.signin' }))
+    await waitFor(() => expect(form().getByRole('button', { name: /\S/ })).toBeTruthy())
     const readsBefore = fetcher.mock.calls.filter(([url]) => String(url).endsWith('/late-disposition')).length
-    fireEvent.change(view.getByLabelText('Operator handle'), { target: { value: 'dean-rivera' } })
-    fireEvent.change(view.getByLabelText('Password'), { target: { value: 'meridian-sandbox' } })
-    fireEvent.click(view.getByRole('button', { name: 'Sign in' }))
+    fireEvent.change(view.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' }), { target: { value: 'dean-rivera' } })
+    fireEvent.change(view.getByLabelText(/\S/, { selector: 'input[autocomplete=current-password]' }), { target: { value: 'meridian-sandbox' } })
+    fireEvent.click(form().getByRole('button', { name: /\S/ }))
     await waitFor(() => expect(view.getByText('Dean Rivera')).toBeTruthy())
     await waitFor(() => expect(view.getByText('Late completion is not available.')).toBeTruthy())
     expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith('/late-disposition')).length).toBeGreaterThan(readsBefore)

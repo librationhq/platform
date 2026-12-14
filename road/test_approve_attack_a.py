@@ -45,22 +45,47 @@ def git(repo, *args, **kw):
                           **kw).stdout
 
 
+def on_a_pull_request(step, head):
+    """A step's `env:` as GitHub gives it on a pull request (`pull_request_target`) whose head is `head`: each value
+    `${{ a.b.c || d.e }}` is the first operand that is not empty, an operand a dotted name; anything else fails."""
+    ctx = {"github": {"event_name": "pull_request_target",
+                      "event": {"pull_request": {"head": {"sha": head}, "user": {"login": "the-maker"}}}},
+           "steps": {}}
+    env = {}
+    for name, expr in re.findall(r"(?m)^ +([A-Z_]+): *\$\{\{ *(.*?) *\}\}$", step):
+        value = ""
+        for operand in (o.strip() for o in expr.split("||")):
+            if not re.fullmatch(r"(?:github|steps)(?:\.[\w-]+)+", operand):
+                raise AssertionError(f"an expression this test cannot read: {expr!r}")
+            found = ctx
+            for key in operand.split("."):
+                found = found.get(key, "") if isinstance(found, dict) else ""
+            if found:
+                value = found
+                break
+        env[name] = value
+    return env
+
+
 def road_jobs():
     """road.yml's jobs as they are: for each job that runs road/decide.py, the sparse list of its checkout, its cone
-    mode, the interpreter's flags, the verb and (on the same line) its arguments."""
+    mode, the interpreter's flags, the verb (the job's `plan` where it has one: what runs on a pull request; else its
+    first), its arguments and that step's text."""
     with open(os.path.join(ROOT, ".github", "workflows", "road.yml"), encoding="utf-8") as fh:
         text = fh.read()
     body = text.split("\njobs:\n", 1)[1]
     out = {}
     for name, job in re.findall(r"(?m)^  ([\w-]+):\n((?:(?:    .*)?\n)+)", body):
-        run = re.search(r"python3((?: +-\S+)*) +road/decide\.py (\w+)(.*)", job)
-        if not run:
+        found = [s for s in job.split("\n      - ") if re.search(r"python3(?: +-\S+)* +road/decide\.py \w+", s)]
+        if not found:
             continue
+        step = next((s for s in found if re.search(r"road/decide\.py plan\b", s)), found[0])
+        run = re.search(r"python3((?: +-\S+)*) +road/decide\.py (\w+)(.*)", step)
         checkout = job.split("uses: actions/checkout@", 1)[1].split("\n      - ", 1)[0]
         block = re.search(r"\n +sparse-checkout: *\|\n((?: {12,}.*\n?)+)", checkout)
         sparse = block.group(1).split() if block else re.search(r"\n +sparse-checkout: *(\S+)", checkout).group(1).split()
         cone = not re.search(r"\n +sparse-checkout-cone-mode: *false", checkout)
-        out[name] = (sparse, cone, run.group(1).split(), run.group(2), run.group(3).strip())
+        out[name] = (sparse, cone, run.group(1).split(), run.group(2), run.group(3).strip(), step)
     return out
 
 
@@ -116,11 +141,15 @@ class RulePrograms(unittest.TestCase):
                 env = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "PYTHON"))}
                 env["ATTACK_A_MARK"] = mark
                 ran, twin = [], None
-                for job, (sparse, cone, flags, verb, args) in jobs.items():
+                for job, (sparse, cone, flags, verb, args, step) in jobs.items():
                     git(repo, "sparse-checkout", "set", "--cone" if cone else "--no-cone", *sparse)  # as the job checks out
                     if os.path.exists(mark):
                         os.remove(mark)
-                    argv = args.replace('"$HEAD_SHA"', head).split() if job == "tier" else []  # its imports run first
+                    argv = []  # the other jobs: its imports run first
+                    if job == "tier":  # the plan as a pull request runs it, every variable of its step given
+                        given = on_a_pull_request(step, head)
+                        argv = [re.sub(r'^"\$([A-Z_]+)"$', lambda v: given[v.group(1)], tok) for tok in args.split()]
+                        self.assertNotIn("$", " ".join(argv), "a variable of the plan line this test does not give")
                     done = subprocess.run([sys.executable, *flags, "road/decide.py", verb, *argv], cwd=repo, env=env,
                                           capture_output=True, text=True)
                     if job == "tier":
@@ -129,6 +158,8 @@ class RulePrograms(unittest.TestCase):
                         ran.append(job)
                 if not rel:
                     control = twin
+                    # the precondition: with nothing planted, the plan reaches the founder's twin guard and fails the twin
+                    self.assertEqual(control, 1, "the control: the plan did not reach the twin guard")
                     continue
                 needs = tier.measure(path, tier.load_map())[2]
                 if ran and "founder" not in needs:

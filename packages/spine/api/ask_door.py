@@ -63,6 +63,7 @@ from packages.spine import access, record_requests, ride_back
 from packages.spine.api import receipt_door, session
 from packages.spine.intake.tripwire import tripwire_hit
 from packages.spine.reasons import has_visible_character
+from packages.spine.tenancy import assert_session_tenant
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -304,6 +305,22 @@ def _composed(guidance: tuple[str, ...], *parts: str,
                  status=status)
 
 
+def _unavailable_seated() -> HTMLResponse:
+    """Outage page when `synthetic=true` has not been proven (rulings 69 &
+    201): seated words only (`ride_back.SAFETY` and `receipt_door.UNAVAILABLE`),
+    no unseated DRAFT prose, no `DRAFT_MARK`, no demo safety number, and no
+    form controls."""
+    title = html.escape(receipt_door.UNAVAILABLE)
+    return HTMLResponse(
+        "<!doctype html><html lang=en><meta charset=utf-8>"
+        "<meta name=viewport content='width=device-width,initial-scale=1'>"
+        f"<title>{title}</title>"
+        "<body style='font:16px/1.5 system-ui;margin:2rem auto;"
+        "max-width:34rem;overflow-wrap:anywhere'>"
+        f"{_p(ride_back.SAFETY)}<h1>{title}</h1></body></html>",
+        status_code=503)
+
+
 def _unavailable(guidance: tuple[str, ...], words: str | None) -> HTMLResponse:
     parts = [_p(receipt_door.UNAVAILABLE), receipt_door._drafted(ROW_14)]
     if guidance and words:
@@ -318,14 +335,16 @@ def _tenant() -> str:
 @router.get("/ask", response_class=HTMLResponse, include_in_schema=False)
 def ask_form() -> HTMLResponse:
     tenant_id = _tenant()
+    is_synthetic = False
     try:
         with _conn(tenant_id) as conn:
-            if not record_requests.fictional(conn, tenant_id):
+            if record_requests.fictional(conn, tenant_id) is not True:
                 return not_here()
+            is_synthetic = True
     except psycopg.Error as exc:
         log.warning("ask door: the campus read failed (%s)",
                     type(exc).__name__)
-        return _unavailable((), None)
+        return _unavailable((), None) if is_synthetic else _unavailable_seated()
     return _page(ASK_DRAFTS["N-5"], _heading(), _d("N-6"), _form())
 
 
@@ -389,14 +408,18 @@ def _valid(words: str) -> bool:
 
 def _file(words: str, base: str) -> HTMLResponse:
     tenant_id = _tenant()
-    # THE GUIDANCE FIRST, before any read or write: a write that fails, or a
-    # database that cannot answer, never costs her the §5.8 deflection.
-    hit = tripwire_hit(words)
-    guidance = _guidance() if hit else ()
+    is_synthetic = False
+    hit = False
+    guidance: tuple[str, ...] = ()
     try:
         with _conn(tenant_id) as conn:
-            if not record_requests.fictional(conn, tenant_id):
+            if record_requests.fictional(conn, tenant_id) is not True:
                 return not_here()
+            is_synthetic = True
+            # THE GUIDANCE FIRST on a proven fictional campus, before any
+            # write: a write that fails never costs her the §5.8 deflection.
+            hit = tripwire_hit(words)
+            guidance = _guidance() if hit else ()
             if not _valid(words):
                 return _composed(guidance, _p(_why(words)), _d("N-6"),
                                  _form(_keepable(words)), status=422)
@@ -406,6 +429,8 @@ def _file(words: str, base: str) -> HTMLResponse:
         # by class only: never her words, never a token
         log.warning("ask door: the request could not be written (%s)",
                     type(exc).__name__)
+        if not is_synthetic:
+            return _unavailable_seated()
         return _unavailable(guidance, words if _valid(words) else None)
     link = f"/ask/{token}"
     parts = [_reference(record_requests.ref(request_id)),
@@ -420,13 +445,15 @@ def _file(words: str, base: str) -> HTMLResponse:
             include_in_schema=False)
 def ask_read(token: str) -> HTMLResponse:
     tenant_id = _tenant()
+    is_synthetic = False
     try:
         with _conn(tenant_id) as conn:
             # (issue 1077) the fictional question first, whatever the link's
             # shape: the refused page drafts, and on a campus that is not
             # fictional no draft renders (ruling 201)
-            if not record_requests.fictional(conn, tenant_id):
+            if record_requests.fictional(conn, tenant_id) is not True:
                 return not_here()
+            is_synthetic = True
             if record_requests.hash_of(token) is None:
                 return refused()
             st = record_requests.her_state(conn, tenant_id=tenant_id,
@@ -434,7 +461,7 @@ def ask_read(token: str) -> HTMLResponse:
     except psycopg.Error as exc:
         log.warning("ask door: the request read failed (%s)",
                     type(exc).__name__)
-        return _unavailable((), None)
+        return _unavailable((), None) if is_synthetic else _unavailable_seated()
     if st is None:
         return refused()
     if len(st) == 3:
@@ -466,8 +493,8 @@ def _report(words: str) -> HTMLResponse:
     """Her press: her words, filed through the report door's own path."""
     from packages.spine.api import app as door   # the report door's module
     tenant_id = _tenant()
-    hit = tripwire_hit(words)
-    guidance = _guidance() if hit else ()
+    is_synthetic = False
+    guidance: tuple[str, ...] = ()
     try:
         body = door.ReportIn(content_text=words)
     except ValueError:
@@ -478,8 +505,11 @@ def _report(words: str) -> HTMLResponse:
         body = None
     try:
         with _conn(tenant_id) as conn:
-            if not record_requests.fictional(conn, tenant_id):
+            if record_requests.fictional(conn, tenant_id) is not True:
                 return not_here()
+            is_synthetic = True
+            hit = tripwire_hit(words)
+            guidance = _guidance() if hit else ()
             if body is None:
                 # nothing filed, and no form here: a form on this page would
                 # post to the report door under the question's label (E4)
@@ -497,13 +527,28 @@ def _report(words: str) -> HTMLResponse:
             engaged = False
             if out["disposition"] != "overflowed":
                 with conn.cursor() as cur:
+                    try:
+                        assert_session_tenant(cur, tenant_id)
+                    except ValueError as exc:
+                        if (
+                            isinstance(exc.__cause__, psycopg.Error)
+                            and not isinstance(
+                                exc.__cause__,
+                                psycopg.errors.InvalidTextRepresentation,
+                            )
+                        ):
+                            raise exc.__cause__ from None
+                        raise
                     cur.execute(
                         "SELECT overlay FROM spine.cards WHERE tenant_id = %s "
                         "AND card_id = %s", (tenant_id, out["card_id"]))
-                    engaged = cur.fetchone()[0] == "engaged"
+                    row = cur.fetchone()
+                    engaged = row is not None and row[0] == "engaged"
     except psycopg.Error as exc:
         log.warning("ask door: the report could not be filed (%s)",
                     type(exc).__name__)
+        if not is_synthetic:
+            return _unavailable_seated()
         return _unavailable(guidance, None)
     if out["disposition"] == "overflowed":
         return _composed(guidance, receipt_door._drafted(REPORT_QUEUED))

@@ -276,6 +276,13 @@ def file_request(conn, *, tenant_id: str, words: str,
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(_LOCK, (tenant_id,))
+        # Read the filing instant AFTER acquiring the campus lock (matching
+        # `close_flood`'s D2 rule): a filing that waited on the lock while a
+        # flood closed must be stamped after `flood_closed_at`, not at its
+        # pre-wait transaction start `now()`, or it would fall behind the
+        # closed-flood cutoff and be missed by the next flood window.
+        cur.execute("SELECT clock_timestamp()")
+        (at,) = cur.fetchone()
         # the group: an open, ungrouped request with the same words filed
         # inside the window (the seats' list shows them together; nothing
         # else reads it)
@@ -283,9 +290,9 @@ def file_request(conn, *, tenant_id: str, words: str,
             "SELECT request_id FROM spine.record_requests "
             "WHERE tenant_id = %s AND words_key = %s AND folded_into IS NULL "
             "AND final_class IS NULL "
-            "AND created_at > now() - make_interval(mins => %s) "
+            "AND created_at > %s::timestamptz - make_interval(mins => %s) "
             "ORDER BY created_at, request_id LIMIT 1",
-            (tenant_id, key, FOLD_MINUTES))
+            (tenant_id, key, at, FOLD_MINUTES))
         parent = cur.fetchone()
         cur.execute(
             "SELECT request_id FROM spine.record_requests WHERE tenant_id = %s "
@@ -295,20 +302,29 @@ def file_request(conn, *, tenant_id: str, words: str,
         if episode is not None:
             flood_of = episode[0]
         else:
-            # every request filed in the hour counts, grouped or not:
-            # identical junk is a flood too
+            # every un-flooded request filed since the later of one hour ago
+            # and the campus's latest closed flood counts, grouped or not:
+            # identical junk is a flood too, while rows from before a closed
+            # flood never re-trigger a new episode on the next genuine ask
+            # (issue #2513)
             cur.execute(
                 "SELECT count(*) FROM spine.record_requests WHERE "
-                "tenant_id = %s AND created_at > now() - interval '1 hour'",
-                (tenant_id,))
+                "tenant_id = %(t)s AND flood_of IS NULL "
+                "AND created_at > GREATEST("
+                "%(at)s::timestamptz - interval '1 hour', "
+                "COALESCE((SELECT max(flood_closed_at) "
+                "FROM spine.record_requests WHERE tenant_id = %(t)s "
+                "AND flood_opens AND flood_closed_at IS NOT NULL), "
+                "'-infinity'::timestamptz))",
+                {"t": tenant_id, "at": at})
             opens = cur.fetchone()[0] + 1 > FLOOD_PER_HOUR
             flood_of = request_id if opens else None
         cur.execute(
             "INSERT INTO spine.record_requests (tenant_id, request_id, "
-            "token_hash, words, words_key, tripwire, folded_into, flood_of, "
-            "flood_opens, seal_salt) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (tenant_id, request_id, digest, words, key, tripwire,
+            "token_hash, words, words_key, tripwire, created_at, folded_into, "
+            "flood_of, flood_opens, seal_salt) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (tenant_id, request_id, digest, words, key, tripwire, at,
              parent[0] if parent else None, flood_of, opens, salt))
     return token, request_id
 

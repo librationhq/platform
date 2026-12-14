@@ -27,7 +27,10 @@ import json
 from typing import Callable
 
 from packages.spine.understand.client import (ANTHROPIC, OPENAI_COMPAT,
-                                               CallResult, stream_call)
+                                               CallResult,
+                                               _require_positive_int,
+                                               _require_positive_timeout,
+                                               stream_call)
 from packages.spine.understand.contracts import Abstained
 from packages.spine.understand.runs import Prompt
 
@@ -147,6 +150,13 @@ def make_anthropic_call(*, model: str, api_key: str,
             "make_anthropic_call needs an API key — a live model call the "
             "founder has not funded must not be constructible; set "
             "ANTHROPIC_API_KEY, or this stays a seam with no real caller")
+    first_progress_seconds = _require_positive_timeout(
+        "first_progress_seconds", first_progress_seconds
+    )
+    hard_timeout_seconds = _require_positive_timeout(
+        "hard_timeout_seconds", hard_timeout_seconds
+    )
+    max_tokens = _require_positive_int("max_tokens", max_tokens)
     headers = {
         "x-api-key": api_key,
         "anthropic-version": _VERSION,
@@ -271,6 +281,15 @@ def make_openai_compat_call(*, model: str, api_key: str,
             "make_openai_compat_call needs an API key — a live model call "
             "the founder has not funded must not be constructible; set the "
             "provider's key env, or this stays a seam with no real caller")
+    first_progress_seconds = _require_positive_timeout(
+        "first_progress_seconds", first_progress_seconds
+    )
+    hard_timeout_seconds = _require_positive_timeout(
+        "hard_timeout_seconds", hard_timeout_seconds
+    )
+    max_completion_tokens = _require_positive_int(
+        "max_completion_tokens", max_completion_tokens
+    )
     headers = {
         "authorization": f"Bearer {api_key}",
         "content-type": "application/json",

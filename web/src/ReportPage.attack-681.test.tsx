@@ -6,6 +6,7 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { at, deferred, response } from './FrontDoor.fixture'
+import reviewResponseWords from './review_response_words.json'
 
 const A = 'fictional-ramp-receipt'
 const B = 'fictional-sink-receipt'
@@ -79,9 +80,9 @@ it.each(['lost', 'refused with a 503'])('tells her that her appeal on A was not 
     if (how === 'lost') held[1].reply.reject(Error('fictional connection ended'))
     else held[1].reply.resolve(new Response('{}', { status: 503, headers: { 'Content-Type': 'application/json' } }))
   })
-  expect(document.getElementById('report-status')?.textContent).not.toContain('Not received.')
+  expect(document.getElementById('report-status')?.textContent).not.toContain(reviewResponseWords.unconfirmed)
   const toldWithA = [...document.body.querySelectorAll('*')].filter(el =>
-    (el.textContent ?? '').includes('Not received.')
+    (el.textContent ?? '').includes(reviewResponseWords.unconfirmed)
     && el.querySelector(`a[href="/r/${A}"]`) !== null
     && el.querySelector(`a[href="/r/${B}"]`) === null)
   expect(toldWithA.length, 'nothing on the page tells her that her appeal on A was not received').toBeGreaterThan(0)

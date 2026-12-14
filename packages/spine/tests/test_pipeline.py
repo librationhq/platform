@@ -2562,6 +2562,7 @@ class DegradedLandingTest(unittest.TestCase):
         finally:
             plain.close()
 
+    # acceptance-floor: AC-5 functional
     def test_AC5_a_raw_report_reaches_the_operator_under_5_SECONDS(self):
         """AC-5: "model-down degradation lands raw reports with the
         operator ≤ 5 s". Negative test, verbatim: "Breaker open, >5 s to

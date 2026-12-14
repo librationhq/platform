@@ -38,11 +38,12 @@ witness.
   next process, or stays beside it.
 - (vii) A FAILED REMOVAL IS SILENT, or the failure changes the exit status: a
   leak nobody hears of, or a verdict the hook decided.
+
+Split across `test_db_template.py` and `test_db_template_part2.py` (which holds
+`test_g` and `test_i_a` through `test_vii` verbatim) to keep CI modules balanced.
 """
 import hashlib
-import os
 import subprocess
-import sys
 import tempfile
 import time
 import unittest
@@ -138,6 +139,104 @@ class ColdServerReadiness(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'postgres never became ready'):
                 db_util._wait_for_postgres()
         probe.assert_called_once()
+
+
+class ClockStepSeam(unittest.TestCase):
+    """No-DB contract tests for `db_util.step_clock` and `db_util.reset_clock`."""
+
+    def test_step_clock_rejects_non_finite_seconds(self):
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(seconds=bad), self.assertRaises(ValueError):
+                db_util.step_clock(bad)
+
+    def test_step_clock_installs_once_rebinds_defaults_updates_offset_and_resets_cleanly(self):
+        executed = []
+        state = {"installed": False, "offset": 0.0, "base_path": '"$user", public',
+                 "defaults": [("spine", "event_staging", "created_at", "now"),
+                              ("spine", "emergency_handoffs", "last_observed_at", "clock_timestamp")]}
+
+        class FakeCursor:
+            def __init__(self, rows):
+                self._rows = rows
+
+            def fetchone(self):
+                return self._rows[0] if self._rows else None
+
+            def fetchall(self):
+                return list(self._rows)
+
+        class FakeConn:
+            def __init__(self, search_path='"$user", public'):
+                self.closed = False
+                self.search_path = search_path
+                self.info = mock.Mock(
+                    transaction_status=psycopg.pq.TransactionStatus.IDLE)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def execute(self, query, params=None):
+                text = query.as_string(None) if hasattr(query, "as_string") else str(query)
+                executed.append((text, params))
+                if "FROM pg_catalog.pg_namespace WHERE nspname" in text:
+                    return FakeCursor([(1,)] if state["installed"] else [])
+                if text == "SHOW search_path":
+                    return FakeCursor([(self.search_path,)])
+                if text.startswith("CREATE SCHEMA "):
+                    state["installed"] = True
+                    return FakeCursor([])
+                if "FROM pg_catalog.pg_attrdef" in text:
+                    return FakeCursor([
+                        (s, t, c, f"{fn}()") for s, t, c, fn in state["defaults"]
+                    ])
+                if "SELECT base_search_path FROM" in text:
+                    return FakeCursor([(state["base_path"],)])
+                if "SET offset_seconds = offset_seconds +" in text:
+                    state["offset"] += params[0]
+                    return FakeCursor([(state["offset"],)])
+                if "FROM test_clock.defaults" in text:
+                    return FakeCursor(state["defaults"])
+                if text.startswith("SET search_path TO "):
+                    self.search_path = text.removeprefix("SET search_path TO ")
+                    return FakeCursor([])
+                if text == "RESET search_path":
+                    self.search_path = state["base_path"]
+                    return FakeCursor([])
+                if text == "DROP SCHEMA test_clock":
+                    state["installed"] = False
+                    state["offset"] = 0.0
+                    return FakeCursor([])
+                return FakeCursor([])
+
+        existing = FakeConn()
+        with mock.patch.object(psycopg, "connect", side_effect=lambda *a, **k: FakeConn()):
+            first = db_util.step_clock(600, existing)
+            self.assertEqual(first, 600.0)
+            self.assertTrue(existing.search_path.startswith("test_clock, pg_catalog,"))
+            # Second step reuses installed schema, does not re-scan pg_attrdef
+            before_second = len(executed)
+            second = db_util.step_clock(-600, existing)
+            self.assertEqual(second, 0.0)
+            second_sql = [q for q, _ in executed[before_second:]]
+            self.assertFalse(any("pg_attrdef" in q for q in second_sql))
+            self.assertFalse(any(q.startswith("CREATE SCHEMA") for q in second_sql))
+            self.assertFalse(any(q.startswith("SET search_path") for q in second_sql))
+            # Reset restores defaults, resets DB + session search_path, drops RESTRICT
+            before_reset = len(executed)
+            db_util.reset_clock(existing)
+            reset_sql = [q for q, _ in executed[before_reset:]]
+            self.assertFalse(state["installed"])
+            self.assertEqual(existing.search_path, '"$user", public')
+            self.assertIn("ALTER DATABASE postgres RESET search_path", reset_sql)
+            self.assertIn("DROP SCHEMA test_clock", reset_sql)
+            self.assertFalse(any("CASCADE" in q for q in reset_sql))
+            self.assertTrue(any("SET DEFAULT pg_catalog.\"now\"()" in q or "SET DEFAULT pg_catalog.now()" in q
+                                for q in reset_sql), reset_sql)
+            # Idempotent second reset is a no-op
+            db_util.reset_clock(existing)
 
 
 class TemplateDatabase(unittest.TestCase):
@@ -427,26 +526,6 @@ class TemplateDatabase(unittest.TestCase):
         admin.execute("SELECT pg_reload_conf()")
         self.assertEqual(self._until(False, reloaded), reloaded)
 
-    def test_g_a_STOPPED_or_FOREIGN_container_is_NOT_reused(self):
-        db_util.start_db()
-        built = _container_id()
-        subprocess.run(["docker", "stop", db_util.CONTAINER],
-                       capture_output=True, timeout=120, check=True)
-        db_util.start_db()
-        rebuilt = _container_id()
-        self.assertNotEqual(rebuilt, built, "a stopped container was reused")
-        self.assertEqual(self._connect().execute("SELECT 1").fetchone()[0], 1)
-        db_util.remove_container()
-        self.assertEqual(_container_id(), "", "remove_container left it")
-        db_util.start_db()
-        foreign = _container_id()
-        db_util._started_id = "0" * 64
-        db_util.start_db()
-        self.assertNotEqual(_container_id(), foreign,
-                            "a container this process did not start was reused")
-        self.assertEqual(self._connect().execute(
-            "SHOW max_connections").fetchone()[0], "150")
-
     def test_h_STOP_ends_the_database_and_the_CONTAINER_stays(self):
         db_util.start_db()
         built = _container_id()
@@ -463,158 +542,61 @@ class TemplateDatabase(unittest.TestCase):
         self.assertIsNone(self._connect().execute(
             "SELECT to_regclass('public.witness_h')").fetchone()[0])
 
-    def _spawn(self, *argv, **kwargs):
-        child = subprocess.Popen(
-            [sys.executable, *argv], cwd=db_util.REPO, text=True,
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, **kwargs)
-        self.addCleanup(child.stdout.close)
-        self.addCleanup(child.stdin.close)
-        self.addCleanup(child.wait)
-        self.addCleanup(child.kill)
-        return child
-
-    def _start(self, body=""):
-        """A real child that starts a container and then runs `body`. Returns
-        it with what it reported, after proving that container exists."""
-        child = self._spawn("-c", _START + body)
-        return (child, *self._up(child))
-
-    def _up(self, child):
-        said = ""
-        while line := child.stdout.readline():
-            if line.startswith("UP "):
-                container, *volumes = line.split()[1:]
-                self.assertTrue(volumes, "this container has no volume to lose")
-                self.assertEqual(_running(), container)
-                self.addCleanup(subprocess.run, ["docker", "rm", "-f", "-v", container],
-                                capture_output=True, timeout=120)
-                # Release this report only after observing its live container.
-                child.stdin.write("\n")
-                child.stdin.flush()
-                return container, volumes
-            said += line
-        self.fail("the child never started a container:\n" + said)
-
-    def _end(self, child):
-        """Let the child end; its exit status and the rest of what it said."""
-        child.stdin.close()
-        said = child.stdout.read()
-        return child.wait(timeout=300), said
-
-    def _assert_gone(self, container, volumes):
-        self.assertFalse(_exists("inspect", container), "the container stands")
-        for volume in volumes:
-            self.assertFalse(_exists("volume", "inspect", volume),
-                             "the volume stands")
-
-    def test_i_a_NORMAL_END_leaves_no_container_and_no_volume(self):
-        child, container, volumes = self._start()
-        status, said = self._end(child)
-        self.assertEqual(status, 0, said)
-        self._assert_gone(container, volumes)
-
-    def test_i_b_UNITTEST_on_a_class_that_never_stops_leaves_nothing(self):
-        """The real shape: `python -m unittest` on a module outside the test
-        tree, whose class starts and does not stop."""
-        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        (scratch / "witness_i_scratch.py").write_text(
-            "import subprocess, sys, unittest\n"
-            "from packages.spine.tests import db_util\n"
-            "class StartsAndDoesNotStop(unittest.TestCase):\n"
-            "    @classmethod\n"
-            "    def setUpClass(cls):\n"
-            "        db_util.start_db()\n"
-            "        cls.reported()\n"
-            "    @staticmethod\n"
-            "    def reported():\n"
-            + "".join("        " + line + "\n"
-                      for line in _REPORT.strip().splitlines())
-            + "    def test_it_ran(self):\n"
-            "        pass\n", encoding="utf-8")
-        child = self._spawn("-m", "unittest", "witness_i_scratch",
-                            env=dict(os.environ, PYTHONPATH=str(scratch)))
-        container, volumes = self._up(child)
-        status, said = self._end(child)
-        self.assertEqual(status, 0, said)
-        self.assertIn("Ran 1 test", said)
-        self._assert_gone(container, volumes)
-
-    def test_ii_an_UNHANDLED_EXCEPTION_leaves_no_container_and_no_volume(self):
-        child, container, volumes = self._start('raise RuntimeError("witness ii")\n')
-        status, said = self._end(child)
-        self.assertEqual(status, 1, said)
-        self.assertIn("witness ii", said)
-        self._assert_gone(container, volumes)
-
-    def test_iii_a_child_that_NEVER_STARTED_leaves_the_parents_container(self):
-        with mock.patch.object(db_util, "MIGRATIONS", db_util.MIGRATIONS[:1]):
-            db_util.start_db()
-        standing = _running()
-        self.assertTrue(standing)
-        child = subprocess.run(
-            [sys.executable, "-c",
-             "from packages.spine.tests import db_util; print(db_util.CONTAINER)"],
-            cwd=db_util.REPO, capture_output=True, text=True, timeout=120)
-        self.assertEqual(child.returncode, 0, child.stderr)
-        self.assertEqual(child.stdout.strip(), db_util.CONTAINER)
-        self.assertEqual(_running(), standing, "a non-starter removed it")
-
-    def test_iv_a_FORKED_child_leaves_it_and_the_STARTER_removes_it(self):
-        child, container, volumes = self._start(
-            "pid = os.fork()\n"
-            "if pid == 0:\n"
-            "    sys.exit(0)\n"
-            "os.waitpid(pid, 0)\n"
-            + _REPORT)
-        again, _ = self._up(child)
-        self.assertEqual(again, container, "the forked child's end removed it")
-        status, said = self._end(child)
-        self.assertEqual(status, 0, said)
-        self._assert_gone(container, volumes)
-
-    def test_v_a_container_it_DID_NOT_START_under_the_name_stands(self):
-        child, container, volumes = self._start(
-            'subprocess.run(["docker", "rm", "-f", "-v", db_util._started_id],\n'
-            "               check=True, capture_output=True)\n"
-            'print("FREE", flush=True)\n'
-            "sys.stdin.readline()\n")
-        self.assertEqual(child.stdout.readline().strip(), "FREE")
-        self._assert_gone(container, volumes)
-        theirs = subprocess.run(
-            ["docker", "run", "-d", "--name", db_util.CONTAINER,
-             "-e", "POSTGRES_PASSWORD=test", db_util.IMAGE],
-            capture_output=True, text=True, timeout=300, check=True).stdout.strip()
-        self.addCleanup(subprocess.run, ["docker", "rm", "-f", "-v", theirs],
-                        capture_output=True, timeout=120)
-        status, said = self._end(child)
-        self.assertEqual(status, 0, said)
-        self.assertEqual(_running(), theirs, "the hook removed it by name")
-
-    def test_vi_a_SIGKILLED_processs_leftover_is_reclaimed_never_reused(self):
-        first, leftover, volumes = self._start("sys.stdin.readline()\n")
-        first.kill()
-        first.wait(timeout=60)
-        self.assertEqual(_running(), leftover, "SIGKILL left nothing to reclaim")
-        for volume in volumes:
-            self.assertTrue(_exists("volume", "inspect", volume))
-        second, container, its_volumes = self._start("sys.stdin.readline()\n")
-        self.assertNotEqual(container, leftover, "the leftover was reused")
-        self._assert_gone(leftover, volumes)
-        status, said = self._end(second)
-        self.assertEqual(status, 0, said)
-        self._assert_gone(container, its_volumes)
-
-    def test_vii_a_FAILED_REMOVAL_is_reported_and_the_status_stands(self):
-        for command in ('("false",)', '("/nonexistent/docker",)'):
-            with self.subTest(command=command):
-                child, container, _ = self._start(
-                    f"db_util._RM = {command}\nsys.exit(7)\n")
-                status, said = self._end(child)
-                self.assertEqual(status, 7, said)
-                self.assertIn(f"db_util: worker {db_util.WORKER}", said)
-                self.assertIn(container, said, "the report names no container")
-                self.assertEqual(_running(), container)
+    def test_j_step_clock_moves_all_sessions_and_defaults_and_reset_restores_dump(self):
+        db_util.start_db()
+        built = _container_id()
+        before = _dump()
+        existing = self._connect()
+        self.addCleanup(db_util.reset_clock, existing)
+        self.assertEqual(db_util.step_clock(600, existing), 600.0)
+        fresh = self._connect()
+        for label, conn in (("existing", existing), ("fresh", fresh)):
+            for fn in ("clock_timestamp", "now", "transaction_timestamp",
+                       "statement_timestamp"):
+                [(shift,)] = conn.execute(
+                    f"SELECT extract(epoch FROM {fn}() - pg_catalog.{fn}())"
+                ).fetchall()
+                self.assertAlmostEqual(
+                    float(shift), 600.0, delta=15,
+                    msg=f"{label} session {fn}() did not step ahead: {shift}")
+        # Step back and reset: schema, data, roles dump must match byte-for-byte.
+        self.assertEqual(db_util.step_clock(-600, existing), 0.0)
+        for label, conn in (("existing", existing), ("fresh", fresh)):
+            [(shift,)] = conn.execute(
+                "SELECT extract(epoch FROM clock_timestamp() - "
+                "pg_catalog.clock_timestamp())"
+            ).fetchall()
+            self.assertAlmostEqual(
+                float(shift), 0.0, delta=15,
+                msg=f"{label} session did not step back: {shift}")
+        db_util.reset_clock(existing)
+        self.assertIsNone(
+            existing.execute(
+                "SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = 'test_clock'"
+            ).fetchone())
+        self.assertEqual(_dump(), before)
+        # Re-step and verify column DEFAULT now() on spine.event_staging stamps ahead
+        # (run after the dump check because a rolled-back INSERT still advances staging_seq).
+        self.assertEqual(db_util.step_clock(600, existing), 600.0)
+        fresh2 = self._connect()
+        fresh2.execute("BEGIN")
+        try:
+            fresh2.execute("SELECT set_config('app.tenant_id', %s, true)",
+                           (db_util.TENANT,))
+            [(shift,)] = fresh2.execute(
+                "INSERT INTO spine.event_staging (tenant_id, literal, payload) "
+                "VALUES (%s, 'degrade.entered', '{}') "
+                "RETURNING extract(epoch FROM created_at - pg_catalog.now())",
+                (db_util.TENANT,)).fetchall()
+        finally:
+            fresh2.execute("ROLLBACK")
+        self.assertAlmostEqual(
+            float(shift), 600.0, delta=15,
+            msg=f"event_staging.created_at default did not step ahead: {shift}")
+        db_util.reset_clock(existing, fresh, fresh2)
+        db_util.start_db()
+        self.assertEqual(_container_id(), built,
+                         "step_clock/reset_clock dirtied cluster state and forced a rebuild")
 
 
 if __name__ == "__main__":

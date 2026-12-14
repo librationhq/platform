@@ -1,0 +1,9 @@
+# Issue #696 (logical slot 0170; physical number 0153 on this base): an appeal
+# may enter state='answered' only when a matching, foldable, due,
+# non-quarantined human `appeal.answered` event by a campus seat backs the row.
+# Adds one ENABLE ALWAYS AFTER INSERT OR UPDATE trigger on spine.appeals and
+# no new table or RLS toggle; removes, replaces, and grants nothing, so it
+# declares no weakening and no widening.
+weakenings = []
+always_triggers = 1
+enable_rls = 0

@@ -21,10 +21,10 @@
 // zero files; that guard now has something to hold. (The last two only
 // reached this directory when the door asked them to: they had been reading
 // the token sheet alone — the one file a builder never writes in.)
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import axe from 'axe-core'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { FREEZE_HOLD_MS, SessionRead } from './ConsoleShell'
 import type { ComponentProps } from 'react'
@@ -45,6 +45,10 @@ const OPERATOR = {
   display_name: 'Dean Rivera',
   tenant_id: '00000000-0000-4000-8000-000000000001',
   seat: 'Meridian Ridge University (synthetic) · Dean Rivera',
+}
+
+function signInPanel() {
+  return within(screen.getByLabelText(/\S/, { selector: 'section.signin' }))
 }
 
 function jsonResponse(body: unknown, status = 200) {
@@ -227,9 +231,31 @@ describe('§6 — the masthead keeps the SESSION operator on screen (A14 closed)
         container.querySelector('.console .mast .meta')!.textContent,
       ).toBe('no operator signed in'),
     )
-    expect(screen.getByRole('region', { name: 'Operator sign-in' })).toBeTruthy()
-    expect(screen.getByLabelText('Operator handle')).toBeTruthy()
-    expect(screen.getByLabelText('Password')).toBeTruthy()
+    expect(screen.getByLabelText(/\S/, { selector: 'section.signin' })).toBeTruthy()
+    expect(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' })).toBeTruthy()
+    expect(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=current-password]' })).toBeTruthy()
+  })
+
+  it('announces a refused sign-in and a failed request inside the named form', async () => {
+    const replies = [401, 503]
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) =>
+      Promise.resolve(jsonResponse({}, String(input).endsWith('/session/login') ? replies.shift() : 401)))
+    await at('/console')
+    const field = await screen.findByLabelText(/\S/, { selector: 'input[autocomplete=username]' })
+    fireEvent.change(field, { target: { value: 'fictional-operator' } })
+    fireEvent.change(signInPanel().getByLabelText(/\S/, { selector: 'input[autocomplete=current-password]' }),
+      { target: { value: 'fictional-example' } })
+    const submit = signInPanel().getByRole('button', { name: /\S/ })
+    fireEvent.click(submit)
+    const first = (await signInPanel().findByRole('status')).textContent?.trim()
+    expect(first).toMatch(/\S/)
+    fireEvent.click(submit)
+    await waitFor(() => {
+      const next = signInPanel().getByRole('status').textContent?.trim()
+      expect(next).toMatch(/\S/)
+      expect(next).not.toBe(first)
+    })
+    expect(replies).toEqual([])
   })
 
   it('shows the RETIRED password door and the crossing that replaced it',
@@ -275,12 +301,12 @@ describe('§6 — the masthead keeps the SESSION operator on screen (A14 closed)
     })
     const { container } = await at('/console')
     await waitFor(() =>
-      expect(screen.getByLabelText('Operator handle')).toBeTruthy())
-    fireEvent.change(screen.getByLabelText('Operator handle'),
+      expect(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' })).toBeTruthy())
+    fireEvent.change(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' }),
                      { target: { value: 'dean-rivera' } })
-    fireEvent.change(screen.getByLabelText('Password'),
+    fireEvent.change(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=current-password]' }),
                      { target: { value: 'meridian-sandbox' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    fireEvent.click(signInPanel().getByRole('button', { name: /\S/ }))
     // THE SERVER'S OWN SENTENCE, verbatim — it carries the ruling and the path.
     await waitFor(() =>
       expect(container.querySelector('.signin .refused')!.textContent)
@@ -291,7 +317,9 @@ describe('§6 — the masthead keeps the SESSION operator on screen (A14 closed)
     expect(link.getAttribute('href')).toBe('/api/console/session/oidc/start')
     // the retired door is GONE, not merely refused — no field invites a
     // password the server will never look at again.
-    expect(screen.queryByLabelText('Password')).toBeNull()
+    expect(container.querySelector(
+      '.signin input[autocomplete="current-password"], .signin input[type="password"]',
+    )).toBeNull()
   })
 
   it('admits it could not read the seat rather than showing a name', async () => {
@@ -307,7 +335,7 @@ describe('§6 — the masthead keeps the SESSION operator on screen (A14 closed)
         container.querySelector('.console .mast .meta')!.textContent,
       ).toBe('the seat could not be read'),
     )
-    expect(screen.queryByRole('region', { name: 'Operator sign-in' })).toBeNull()
+    expect(screen.queryByLabelText(/\S/, { selector: 'section.signin' })).toBeNull()
   })
 })
 
@@ -768,7 +796,7 @@ describe('§5.8 — the freeze switch, built from the drawing', () => {
     mockConsole({ posture: OPEN_POSTURE, session: null })
     const { container } = await at('/console')
     await waitFor(() =>
-      expect(screen.getByLabelText('Operator handle')).toBeTruthy())
+      expect(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' })).toBeTruthy())
     expect(container.querySelector('.freezebox')).toBeNull()
     expect(container.querySelector('.freezecover')).toBeNull()
     expect(container.querySelector('.signhold')).toBeNull()
@@ -1001,14 +1029,14 @@ describe('PR-34 existing gated reads follow ordinary sign-in', () => {
     })
     window.history.replaceState({}, '', `/console?card=${READ_CARD}`)
     const view = await at('/console')
-    await waitFor(() => expect(screen.getByLabelText('Operator handle')).toBeTruthy())
+    await waitFor(() => expect(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' })).toBeTruthy())
     expect(calls.filter(url => !url.endsWith('/session/whoami'))).toEqual([])
     expect(['.storm', '.caseroom', '.rail'].map(selector => view.container.querySelector(selector)))
       .toEqual([null, null, null])
     expect(screen.queryByText(refused)).toBeNull()
-    fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: OPERATOR.handle } })
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    fireEvent.change(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' }), { target: { value: OPERATOR.handle } })
+    fireEvent.change(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=current-password]' }), { target: { value: 'fictional-test-password' } })
+    fireEvent.click(signInPanel().getByRole('button', { name: /\S/ }))
     await waitFor(() => expect(screen.getByText(OPERATOR.seat)).toBeTruthy())
     await waitFor(() => expect(view.container.textContent).toContain(current))
     await waitFor(() => expect(calls.filter(url => /\/(queue|notices|send-posture)$/.test(url)).length).toBe(3))
@@ -1172,7 +1200,7 @@ describe('PR-34 gated read context lifetime', () => {
     expect(view.container.querySelector('.storm')).toBeNull()
     expect(view.container.querySelector('.caseroom')).toBeNull()
     await act(async () => seat.resolve(jsonResponse({}, 401)))
-    await waitFor(() => expect(screen.getByLabelText('Operator handle')).toBeTruthy())
+    await waitFor(() => expect(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' })).toBeTruthy())
     expect(calls).toEqual(['/api/console/session/whoami'])
     view.unmount()
     window.history.replaceState({}, '', '/')
@@ -1237,9 +1265,9 @@ async function expectSessionEnded(container: HTMLElement) {
   const alert = await screen.findByRole('alert')
   expect(alert.textContent!.trim()).toBe('no operator signed in')
   await waitFor(() => expect(document.activeElement).toBe(alert))
-  expect(screen.getByRole('region', { name: 'Operator sign-in' }).contains(alert))
+  expect(screen.getByLabelText(/\S/, { selector: 'section.signin' }).contains(alert))
     .toBe(true)
-  expect(screen.getByLabelText('Operator handle')).toBeTruthy()
+  expect(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' })).toBeTruthy()
   expect(container.querySelector('.console .mast .meta')!.textContent)
     .toBe('no operator signed in')
   for (const surface of ['.storm', '.caseroom', '.rail', '.holds'])
@@ -1255,7 +1283,7 @@ describe('ruling 213 — the console signs in before it reads', () => {
     const world = consoleWorld()
     world.end()
     const view = await at('/console')
-    await waitFor(() => expect(screen.getByLabelText('Operator handle')).toBeTruthy())
+    await waitFor(() => expect(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' })).toBeTruthy())
     await act(async () => {})
     expect(world.calls).toEqual(['/api/console/session/whoami'])
     for (const calm of CALMS) expect(view.container.textContent).not.toContain(calm)
@@ -1320,9 +1348,9 @@ describe('ruling 213 — the console signs in before it reads', () => {
     world.end()
     await act(async () => late.resolve(jsonResponse({ detail: SEAM }, 401)))
     await expectSessionEnded(view.container)
-    fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: OPERATOR.handle } })
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    fireEvent.change(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' }), { target: { value: OPERATOR.handle } })
+    fireEvent.change(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=current-password]' }), { target: { value: 'fictional-test-password' } })
+    fireEvent.click(signInPanel().getByRole('button', { name: /\S/ }))
     await waitFor(() => expect(screen.getByText(OPERATOR.seat)).toBeTruthy())
     await waitFor(() => expect(view.container.textContent)
       .toContain('No notice has been drafted on this card yet.'))
@@ -1347,7 +1375,7 @@ describe('ruling 213 — the console signs in before it reads', () => {
     await act(async () => {})
     expect(view.container.querySelector('.console .mast .meta')!.textContent).toBe(OPERATOR.seat)
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Operator sign-in' })).toBeNull()
+    expect(screen.queryByLabelText(/\S/, { selector: 'section.signin' })).toBeNull()
   })
 })
 
@@ -1428,10 +1456,13 @@ const LATCH_REFUSAL = 'this deployment requires campus single sign-on, but its i
 /** The retirement, as the server words it (`session.py::_PASSWORD_RETIRED`),
  *  held to the server the same way. */
 const RETIREMENT = 'the sandbox password retired when this campus crossed to its identity provider (T1, founder ruling C3-1c, 2026-08-13). Sign in at /api/console/session/oidc/start — the seat is the same; only the proof of who you are moved.'
-/** The console's own words, each as on main: the anti-oracle refusal, the
- *  generic failure, and the retirement's fallback. */
-const ANTI_ORACLE = 'The handle and password did not match an active seat.'
-const NOT_SENT = 'The sign-in could not be sent. Please try again.'
+/** The console's own routine status branches (issue 447 released S09/S10 wording):
+ *  symbolic expectations keep the tests proving which branch rendered without
+ *  pinning released routine copy. */
+const CONSOLE_REFUSAL = Symbol('console-refusal')
+const CONSOLE_ERROR = Symbol('console-error')
+type ExpectedText = string | typeof CONSOLE_REFUSAL | typeof CONSOLE_ERROR
+type ExpectedRefusal = readonly [string, ExpectedText, number]
 const RETIRED_FALLBACK = 'This campus signs in through its identity provider.'
 /** A fictional sentence carrying markup: it must reach her as text. */
 const MARKUP = 'the fictional drill closed this door <b>on purpose</b> <img src=x onerror=alert(1)>'
@@ -1444,7 +1475,7 @@ const LIST_DETAIL = [{ type: 'string_too_long', loc: ['body', 'handle'],
 /** The interactive things in the sign-in card, in order: what a mouse, Enter
  *  or Tab could still reach. A paragraph that takes focus only from script
  *  (`tabIndex={-1}`) is not one of them. */
-const FORM = ['form', 'input#op-handle', 'input#op-password', 'button:Sign in']
+const FORM = ['form', 'input#op-handle', 'input#op-password', 'button[type=submit]']
 const CROSSING = ['a:Sign in with your campus account->/api/console/session/oidc/start']
 function signInControls(): string[] {
   const card = document.querySelector('.signin')
@@ -1452,7 +1483,7 @@ function signInControls(): string[] {
   return [...card.querySelectorAll(
     'form, input, button, a, select, textarea, [tabindex]:not([tabindex="-1"])',
   )].map((el) => el.tagName === 'INPUT' ? `input#${el.id}`
-    : el.tagName === 'BUTTON' ? `button:${el.textContent}`
+    : el.tagName === 'BUTTON' ? `button[type=${el.getAttribute('type') ?? ''}]`
     : el.tagName === 'A' ? `a:${el.textContent}->${el.getAttribute('href')}`
     : el.tagName.toLowerCase())
 }
@@ -1462,6 +1493,76 @@ function signInControls(): string[] {
 function refusals(): [string | null, string | null, number][] {
   return [...document.querySelectorAll('.signin .refused')].map(
     (p) => [p.getAttribute('role'), p.textContent, p.children.length])
+}
+
+/** Captured live S09 (401 refusal) and S10 (rejected-fetch generic failure)
+ *  strings, read once from the rendered component so every issue 1111 test
+ *  asserts exact string equality without hardcoding released prose. */
+let consoleStatus: { refusal: string; error: string } | null = null
+const VISIBLE_LETTER = /(?!\p{Default_Ignorable_Code_Point})\p{L}/u
+
+async function ensureConsoleStatus(): Promise<{ refusal: string; error: string }> {
+  if (consoleStatus) return consoleStatus
+  const world = signInWorld([
+    () => Promise.resolve(jsonResponse({ detail: 'sign-in refused' }, 401)),
+    () => Promise.reject(new TypeError('Failed to fetch')),
+  ])
+  const view = await at('/console')
+  try {
+    await signIn()
+    await answered(world, 1)
+    const first = refusals()
+    expect(first).toHaveLength(1)
+    expect(first[0][0]).toBe('status')
+    expect(first[0][2]).toBe(0)
+    const refusal = first[0][1] ?? ''
+    await signIn()
+    await answered(world, 2)
+    const second = refusals()
+    expect(second).toHaveLength(1)
+    expect(second[0][0]).toBe('status')
+    expect(second[0][2]).toBe(0)
+    const error = second[0][1] ?? ''
+    for (const spoken of [refusal, error]) {
+      expect(spoken).toMatch(VISIBLE_LETTER)
+      expect(spoken).not.toMatch(/^\s*$/)
+      expect(spoken).not.toBe('sign-in refused')
+      expect(spoken).not.toContain('Failed to fetch')
+      expect(spoken).not.toContain('[object Object]')
+    }
+    expect(refusal).not.toBe(error)
+    consoleStatus = { refusal, error }
+    return consoleStatus
+  } finally {
+    view.unmount()
+    cleanup()
+    vi.restoreAllMocks()
+    window.history.replaceState({}, '', '/')
+  }
+}
+
+/** Assert rendered refusal rows against exact server sentences or captured
+ *  live S09/S10 strings without pinning released prose. */
+function expectRefusals(
+  actual: [string | null, string | null, number][],
+  expected: readonly ExpectedRefusal[],
+) {
+  expect(actual).toHaveLength(expected.length)
+  for (let i = 0; i < expected.length; i++) {
+    const [role, text, children] = actual[i]
+    const [wantRole, wantText, wantChildren] = expected[i]
+    expect(role).toBe(wantRole)
+    expect(children).toBe(wantChildren)
+    if (typeof wantText === 'string') {
+      expect(text).toBe(wantText)
+    } else {
+      if (!consoleStatus) {
+        throw new Error('ensureConsoleStatus() must run before asserting CONSOLE_REFUSAL / CONSOLE_ERROR')
+      }
+      const want = wantText === CONSOLE_REFUSAL ? consoleStatus.refusal : consoleStatus.error
+      expect(text).toBe(want)
+    }
+  }
 }
 
 /** Where her focus is, named. */
@@ -1506,23 +1607,30 @@ function signInWorld(answers: (() => Promise<Response>)[], { ends = false } = {}
   return world
 }
 
-/** She types a fictional seat, puts focus on Sign in and presses it. */
+/** She types a fictional seat, puts focus on the submit button and presses it. */
 async function signIn() {
-  await waitFor(() => expect(screen.getByLabelText('Operator handle')).toBeTruthy())
-  fireEvent.change(screen.getByLabelText('Operator handle'),
+  await waitFor(() =>
+    expect(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' })).toBeTruthy())
+  fireEvent.change(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=username]' }),
                    { target: { value: OPERATOR.handle } })
-  fireEvent.change(screen.getByLabelText('Password'),
+  fireEvent.change(screen.getByLabelText(/\S/, { selector: 'input[autocomplete=current-password]' }),
                    { target: { value: 'fictional-test-password' } })
-  const button = screen.getByRole('button', { name: 'Sign in' })
+  const button = signInPanel().getByRole('button', { name: /\S/ }) as HTMLButtonElement
+  const idleLabel = button.textContent
   button.focus()
   fireEvent.click(button)
-  expect(button.textContent).toBe('Signing in…')
+  expect(button.disabled).toBe(true)
+  expect(button.textContent?.trim()).toBeTruthy()
+  expect(button.textContent).not.toBe(idleLabel)
 }
 
 async function answered(world: { calls: string[] }, logins: number) {
   await waitFor(() => expect(world.calls.filter((u) => u.endsWith('/session/login')))
     .toHaveLength(logins))
-  await waitFor(() => expect(document.body.textContent).not.toContain('Signing in…'))
+  await waitFor(() => {
+    const button = document.querySelector<HTMLButtonElement>('.signin button[type="submit"]')
+    expect(button?.disabled ?? false).toBe(false)
+  })
   await act(async () => {})
   await act(async () => {})
 }
@@ -1532,7 +1640,7 @@ const whoamis = (world: { calls: string[] }) =>
 
 type Door = {
   answer: () => Promise<Response>
-  said: string[]
+  said: ExpectedText[]
   controls: string[]
   focus: string
   seated?: true
@@ -1544,7 +1652,7 @@ const LOGIN_DOOR: [string, Door][] = [
      said: [], controls: [], focus: 'nowhere', seated: true }],
   ['401: the console\'s own anti-oracle sentence, the form stays',
    { answer: () => Promise.resolve(jsonResponse({ detail: 'sign-in refused' }, 401)),
-     said: [ANTI_ORACLE], controls: FORM, focus: 'the button' }],
+     said: [CONSOLE_REFUSAL], controls: FORM, focus: 'the button' }],
   ['410 with the server\'s sentence: that sentence, the crossing, no form',
    { answer: () => Promise.resolve(jsonResponse({ detail: RETIREMENT }, 410)),
      said: [RETIREMENT], controls: CROSSING, focus: 'the campus link' }],
@@ -1561,41 +1669,55 @@ const LOGIN_DOOR: [string, Door][] = [
   ['503 with an HTML body: the generic failure, the form stays',
    { answer: () => Promise.resolve(new Response('<html><b>Service Unavailable</b></html>',
        { status: 503, headers: { 'Content-Type': 'text/html' } })),
-     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+     said: [CONSOLE_ERROR], controls: FORM, focus: 'the button' }],
   ['503 with a list detail: the generic failure, the form stays',
    { answer: () => Promise.resolve(jsonResponse({ detail: LIST_DETAIL }, 503)),
-     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+     said: [CONSOLE_ERROR], controls: FORM, focus: 'the button' }],
   ['503 with an empty detail: the generic failure, the form stays',
    { answer: () => Promise.resolve(jsonResponse({ detail: '' }, 503)),
-     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+     said: [CONSOLE_ERROR], controls: FORM, focus: 'the button' }],
   ['503 with a spaces-only detail: the generic failure, the form stays',
    { answer: () => Promise.resolve(jsonResponse({ detail: '   ' }, 503)),
-     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+     said: [CONSOLE_ERROR], controls: FORM, focus: 'the button' }],
   ['503 with an invisible-only detail: the generic failure, the form stays',
    { answer: () => Promise.resolve(jsonResponse({ detail: '​  ' }, 503)),
-     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+     said: [CONSOLE_ERROR], controls: FORM, focus: 'the button' }],
   ['503 with JSON null: the generic failure, the form stays',
    { answer: () => Promise.resolve(jsonResponse(null, 503)),
-     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+     said: [CONSOLE_ERROR], controls: FORM, focus: 'the button' }],
   ['503 with a bare JSON string: the generic failure, the form stays',
    { answer: () => Promise.resolve(jsonResponse(LATCH_REFUSAL, 503)),
-     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+     said: [CONSOLE_ERROR], controls: FORM, focus: 'the button' }],
   ['422 with a list detail: the generic failure, the form stays',
    { answer: () => Promise.resolve(jsonResponse({ detail: LIST_DETAIL }, 422)),
-     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+     said: [CONSOLE_ERROR], controls: FORM, focus: 'the button' }],
   ['429 with a string detail: that sentence, and the form stays',
    { answer: () => Promise.resolve(jsonResponse({ detail: SLOWED }, 429)),
      said: [SLOWED], controls: FORM, focus: 'the button' }],
   ['500 with a text body: the generic failure, the form stays',
    { answer: () => Promise.resolve(new Response('Internal Server Error', { status: 500 })),
-     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+     said: [CONSOLE_ERROR], controls: FORM, focus: 'the button' }],
   ['a fetch that rejects: the generic failure, the form stays',
    { answer: () => Promise.reject(new TypeError('Failed to fetch')),
-     said: [NOT_SENT], controls: FORM, focus: 'the button' }],
+     said: [CONSOLE_ERROR], controls: FORM, focus: 'the button' }],
 ]
 
 describe('issue 1111 — the sign-in says what the server said', () => {
+  beforeAll(ensureConsoleStatus)
   afterEach(() => window.history.replaceState({}, '', '/'))
+
+  it('expectRefusals distinguishes CONSOLE_REFUSAL from CONSOLE_ERROR and rejects invisible-only or raw details', () => {
+    const status = consoleStatus!
+    expect('\u3164').not.toMatch(VISIBLE_LETTER)
+    expect('\u115f').not.toMatch(VISIBLE_LETTER)
+    expect('\uffa0').not.toMatch(VISIBLE_LETTER)
+    expect('a').toMatch(VISIBLE_LETTER)
+    expect(() => expectRefusals([['status', '\u3164', 0]], [['status', CONSOLE_ERROR, 0]])).toThrow()
+    expect(() => expectRefusals([['status', '\u200b', 0]], [['status', CONSOLE_ERROR, 0]])).toThrow()
+    expect(() => expectRefusals([['status', 'Failed to fetch', 0]], [['status', CONSOLE_ERROR, 0]])).toThrow()
+    expect(() => expectRefusals([['status', status.refusal, 0]], [['status', CONSOLE_ERROR, 0]])).toThrow()
+    expect(() => expectRefusals([['status', status.error, 0]], [['status', CONSOLE_REFUSAL, 0]])).toThrow()
+  })
 
   it.each(LOGIN_DOOR)('%s', async (_row, door) => {
     const world = signInWorld([door.answer])
@@ -1606,14 +1728,13 @@ describe('issue 1111 — the sign-in says what the server said', () => {
       await waitFor(() => expect(view.container.querySelector('.console .mast .meta')!
         .textContent).toBe(OPERATOR.seat))
     }
+    expectRefusals(refusals(), door.said.map((s) => ['status', s, 0] as const))
     expect({
-      said: refusals(),
       controls: signInControls(),
       focus: focusIs(),
       whoami: whoamis(world),
       card: document.querySelector('.signin') !== null,
     }).toEqual({
-      said: door.said.map((s) => ['status', s, 0]),
       controls: door.controls,
       focus: door.focus,
       // the refresh that follows a sign-in is the ONLY second whoami: no
@@ -1627,23 +1748,50 @@ describe('issue 1111 — the sign-in says what the server said', () => {
     const held = [deferredRead(), deferredRead(), deferredRead(), deferredRead()]
     const world = signInWorld(held.map((d) => () => d.promise))
     const view = await at('/console')
-    const steps: [() => void, [string | null, string | null, number][]][] = [
+    const steps: [() => void, ExpectedRefusal[]][] = [
       [() => held[0].resolve(jsonResponse({ detail: SLOWED }, 429)), [['status', SLOWED, 0]]],
       [() => held[1].resolve(jsonResponse({ detail: 'sign-in refused' }, 401)),
-       [['status', ANTI_ORACLE, 0]]],
-      [() => held[2].reject(new TypeError('Failed to fetch')), [['status', NOT_SENT, 0]]],
+       [['status', CONSOLE_REFUSAL, 0]]],
+      [() => held[2].reject(new TypeError('Failed to fetch')), [['status', CONSOLE_ERROR, 0]]],
       [() => held[3].resolve(jsonResponse(OPERATOR)), []],
     ]
+    const seen: (string | null)[] = []
     for (const [i, [land, said]] of steps.entries()) {
       await signIn()
       expect(refusals()).toEqual([])
       await act(async () => land())
       await answered(world, i + 1)
-      expect(refusals()).toEqual(said)
+      const now = refusals()
+      expectRefusals(now, said)
+      seen.push(now[0]?.[1] ?? null)
     }
+    expect(seen[1]).not.toBe(seen[2])
     await waitFor(() => expect(view.container.querySelector('.console .mast .meta')!
       .textContent).toBe(OPERATOR.seat))
     expect(whoamis(world)).toBe(2)
+  })
+
+  it('non-sentence 503 answers use the exact same generic failure as a rejected fetch, distinct from 401',
+     async () => {
+    const world = signInWorld([
+      () => Promise.reject(new TypeError('Failed to fetch')),
+      () => Promise.resolve(jsonResponse({ detail: '' }, 503)),
+      () => Promise.resolve(jsonResponse({ detail: LIST_DETAIL }, 503)),
+      () => Promise.resolve(jsonResponse({ detail: 'sign-in refused' }, 401)),
+    ])
+    await at('/console')
+    const shown: string[] = []
+    for (let i = 1; i <= 4; i++) {
+      await signIn()
+      await answered(world, i)
+      const now = refusals()
+      expect(now).toHaveLength(1)
+      expect(now[0][0]).toBe('status')
+      shown.push(now[0][1] ?? '')
+    }
+    expect(shown[1]).toBe(shown[0])
+    expect(shown[2]).toBe(shown[0])
+    expect(shown[3]).not.toBe(shown[0])
   })
 
   it('she went to the safety line\'s telephone link while it was sent: her focus stays there',
@@ -1716,6 +1864,7 @@ const IGNORABLE_ONLY: [string, string][] = [
 ]
 
 describe('attack on issue 1111: an answer with no words never stands as a sentence', () => {
+  beforeAll(ensureConsoleStatus)
   afterEach(() => window.history.replaceState({}, '', '/'))
 
   // The change claims: an empty or invisible-only detail keeps main's generic
@@ -1729,8 +1878,9 @@ describe('attack on issue 1111: an answer with no words never stands as a senten
     await at('/console')
     await signIn()
     await answered(world, 1)
-    expect({ said: refusals(), controls: signInControls(), focus: focusIs() }).toEqual({
-      said: [['status', NOT_SENT, 0]], controls: FORM, focus: 'the button' })
+    expectRefusals(refusals(), [['status', CONSOLE_ERROR, 0]])
+    expect({ controls: signInControls(), focus: focusIs() }).toEqual({
+      controls: FORM, focus: 'the button' })
   })
 })
 
@@ -1852,6 +2002,7 @@ const NO_WORDS: [string, number[]][] = [
 ]
 
 describe('issue 1111, round two — a detail of nothing that shows is no sentence', () => {
+  beforeAll(ensureConsoleStatus)
   afterEach(() => window.history.replaceState({}, '', '/'))
 
   it('every kind of "no words" is read from the properties, and none is empty', () => {
@@ -1867,8 +2018,9 @@ describe('issue 1111, round two — a detail of nothing that shows is no sentenc
       await at('/console')
       await signIn()
       await answered(world, 1)
-      expect({ said: refusals(), controls: signInControls(), focus: focusIs() }).toEqual({
-        said: [['status', NOT_SENT, 0]], controls: FORM, focus: 'the button' })
+      expectRefusals(refusals(), [['status', CONSOLE_ERROR, 0]])
+      expect({ controls: signInControls(), focus: focusIs() }).toEqual({
+        controls: FORM, focus: 'the button' })
     })
 
   // The other side of the line: words among the invisibles are still said.
@@ -1917,6 +2069,7 @@ async function backToTheTab() {
 const LATCH_503 = () => Promise.resolve(jsonResponse({ detail: LATCH_REFUSAL }, 503))
 
 describe('issue 1111, round two — the closed door is asked again when she comes back', () => {
+  beforeAll(ensureConsoleStatus)
   afterEach(() => window.history.replaceState({}, '', '/'))
 
   it('the door still closed: coming back sends nothing, her press is told again and closed again',
@@ -2010,25 +2163,27 @@ describe('issue 1111, round two — the closed door is asked again when she come
 
   it.each([
     ['a 429 with a sentence', () => Promise.resolve(jsonResponse({ detail: SLOWED }, 429)),
-     [['status', SLOWED, 0]], FORM],
+     [['status', SLOWED, 0]] as ExpectedRefusal[], FORM],
     ['a 401', () => Promise.resolve(jsonResponse({ detail: 'sign-in refused' }, 401)),
-     [['status', ANTI_ORACLE, 0]], FORM],
+     [['status', CONSOLE_REFUSAL, 0]] as ExpectedRefusal[], FORM],
     ['a 500 with a text body', () => Promise.resolve(new Response('Internal Server Error', { status: 500 })),
-     [['status', NOT_SENT, 0]], FORM],
+     [['status', CONSOLE_ERROR, 0]] as ExpectedRefusal[], FORM],
     ['a 410 with the server\'s sentence', () => Promise.resolve(jsonResponse({ detail: RETIREMENT }, 410)),
-     [['status', RETIREMENT, 0]], CROSSING],
+     [['status', RETIREMENT, 0]] as ExpectedRefusal[], CROSSING],
   ] as const)('%s: coming back to the tab changes nothing and sends nothing',
               async (_row, answer, said, controls) => {
     const world = signInWorld([answer])
     await at('/console')
     await signIn()
     await answered(world, 1)
+    const beforeRefusals = refusals()
+    expectRefusals(beforeRefusals, said)
     const focus = focusIs()
     const before = world.calls.length
     await backToTheTab()
     expect({ said: refusals(), controls: signInControls(), focus: focusIs(),
              sent: world.calls.length - before })
-      .toEqual({ said, controls, focus, sent: 0 })
+      .toEqual({ said: beforeRefusals, controls, focus, sent: 0 })
   })
 
   /** The `focus` and `visibilitychange` listeners standing on the window and

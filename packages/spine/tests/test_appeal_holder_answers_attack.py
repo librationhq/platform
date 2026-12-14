@@ -270,19 +270,15 @@ class EveryRefusalAsTheAppRole(base._Campus):
 class HerNextContest(base._Campus):
     """Her contest after the holder's own act on her report."""
 
-    @unittest.expectedFailure
+    # (issue #809: ~~@unittest.expectedFailure~~ and the mark's two lines
+    # below removed: an anchored contest no longer folds into an open appeal
+    # after which a seat acted on her report's card, so her new contest opens
+    # its own appeal routed past the acting seat)
     def test_K5_her_contest_of_the_holder_s_own_close_is_answered_by_the_holder(self):  # noqa: E501
-        """OPEN (there before this change, which neither touches the
-        identity collapse nor makes this reachable: on its base any seat
-        answered). ops-lead is the on-call and holds her first contest. It
-        then closes her report as not the campus's. She contests again, in
-        other words, about that close: canon's identity collapse folds her
-        new contest into her open one (`open_appeal`'s identity leg; her new
-        words are not kept), and ops-lead, whose close came after the first
-        contest opened, is not contested on it and answers it. She is
-        answered by the seat whose act she contests.
-        EXPECTED_FAILURE: #809, her contest that arrives after the holder's own act on her report is held and answered by a seat other than that holder (or opens its own appeal routed past it)
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
+        """ops-lead is the on-call and holds her first contest. It then
+        closes her report as not the campus's. She contests again, in other
+        words, about that close: her new contest must not fold into the open
+        one and let ops-lead answer it.
         """
         self._on_call(OPS)
         mine = self._report("k5-collapse")
@@ -298,6 +294,82 @@ class HerNextContest(base._Campus):
             "(folded into her first: "
             f"{second['appeal_id'] == first['appeal_id']}): "
             f"{r.text}")
+
+    def test_K5b_same_words_other_seat_or_row_act_after_first_contest_opens_a_fresh_contest(self):  # noqa: E501
+        """Issue #809 regressions: (a) repeating the exact same calm words
+        after the holder's close opens a fresh contest routed past the
+        holder, while an immediate third calm repeat with no further act
+        folds into that second contest; (b) another seat closing her report
+        after her first contest makes `folds_her_next_contest` False and
+        keeps her new words routed past that closer; (c) a row-only seat act
+        (resolving a stale task) by the holder after her first contest also
+        opens a fresh contest routed past the holder."""
+        from packages.spine import appeal, escalation
+
+        with self.subTest(case="same_words_after_holder_close"):
+            self._on_call(OPS)
+            mine = self._report("k5b-same-words")
+            words = "Fictional: nobody handled my report properly."
+            first = self._contest(mine, words)
+            self.assertEqual(self._row(first["appeal_id"])[:2],
+                             ("routed", OPS))
+            self._not_campus(OPS, mine["card_id"])
+            second = self._contest(mine, words)
+            self.assertNotEqual(second["appeal_id"], first["appeal_id"])
+            self.assertEqual(self._row(second["appeal_id"])[:2],
+                             ("routed", OKAFOR))
+            self._refused(
+                self._answer(OPS, second["appeal_id"],
+                             "correctly_not_covered"),
+                403, "contested", OKAFOR, False)
+            third = self._contest(mine, "Fictional: still waiting on review.")
+            self.assertEqual(third["appeal_id"], second["appeal_id"])
+
+        with self.subTest(case="another_seat_close_and_folds_sync"):
+            self._on_call(OPS)
+            mine = self._report("k5b-other-seat")
+            first = self._contest(mine, "Fictional: no response yet.")
+            self.assertEqual(self._row(first["appeal_id"])[:2],
+                             ("routed", OPS))
+            self._not_campus(DEAN, mine["card_id"])
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
+                self.assertFalse(appeal.folds_her_next_contest(
+                    cur, tenant_id=T1, report_id=mine["report_id"]))
+            second = self._contest(
+                mine, "Fictional: closing my report as not campus is wrong.")
+            self.assertNotEqual(second["appeal_id"], first["appeal_id"])
+            self._refused(self._take(DEAN, second["appeal_id"]),
+                          403, "contested", OPS, False)
+            self._refused(self._answer(DEAN, second["appeal_id"]),
+                          403, "contested", OPS, False)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (T1,))
+                self.assertTrue(appeal.folds_her_next_contest(
+                    cur, tenant_id=T1, report_id=mine["report_id"]))
+
+        with self.subTest(case="row_only_act_by_holder"):
+            self._on_call(OPS)
+            mine = self._report("k5b-row-act")
+            first = self._contest(mine, "Fictional: nobody looked yet.")
+            self.assertEqual(self._row(first["appeal_id"])[:2],
+                             ("routed", OPS))
+            with self.conn.transaction(), self.conn.cursor() as cur:
+                task = escalation.open_task(
+                    cur, tenant_id=T1, card_id=mine["card_id"],
+                    kind="card_waiting_owner_assigned")
+            r = self._as(OPS, "POST", f"/api/console/stale/{task}/resolve",
+                         {"reason": "Fictional: owner took the fix."})
+            self.assertEqual(r.status_code, 200, r.text)
+            second = self._contest(
+                mine, "Fictional: resolving the clock did not fix it.")
+            self.assertNotEqual(second["appeal_id"], first["appeal_id"])
+            self.assertEqual(self._row(second["appeal_id"])[:2],
+                             ("routed", OKAFOR))
+            self._refused(self._answer(OPS, second["appeal_id"]),
+                          403, "contested", OKAFOR, False)
 
 
 class HerPageWhenTheHolderLeft(base._Campus):

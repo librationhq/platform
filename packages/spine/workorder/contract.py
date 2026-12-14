@@ -75,19 +75,22 @@ _NAME = re.compile(r"^[!-~]{1,64}\Z")
 #: was in Arabic-Indic digits, which `\d` admits. This is a SHAPE law;
 #: the RANGE law (a real-world clock) lives on `spine.reports` in
 #: migration `0045`, where the value is made.
-def _is_stamp(value: str) -> bool:
-    """A REAL UTC INSTANT, in the exact shape the composer emits.
+_STAMP = re.compile(
+    r"\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z", re.ASCII
+)
 
-    **THIS WAS A REGEX AND MY OWN NEW WITNESS CAUGHT IT** admitting
-    `2026-13-45T99:99:99Z` — a shape law wearing a time law's clothes,
-    which a fourth rider had flagged as an observation and the test then
-    proved live. A pattern can describe the characters of a timestamp
-    and cannot describe an instant, so this parses instead: exactly
-    twenty characters, `Z`-terminated, and a date the calendar admits.
-    Refusing a five-digit year, Arabic-Indic digits and a
-    space-separated rendering falls out of that rather than being
-    enumerated."""
-    if len(value) != 20 or not value.endswith("Z"):
+
+def _is_stamp(value: str) -> bool:
+    """A REAL UTC INSTANT, in the exact ASCII shape the composer emits.
+
+    Both belts are required: `_STAMP` enforces an exact 20-character ASCII
+    `YYYY-MM-DDTHH:MM:SSZ` shape (explicit `[0-9]`, uppercase `T`/`Z`,
+    `\\A`/`\\Z` anchors so trailing newlines never pass), because Python's
+    `datetime.strptime` compiles Unicode `\\d`, case-insensitive literals
+    (admitting lowercase `t`), and space-padded single-digit day/hour
+    (`" 4"`). `datetime.strptime` then validates that the date and clock
+    exist on the Gregorian calendar."""
+    if not isinstance(value, str) or _STAMP.match(value) is None:
         return False
     try:
         datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")

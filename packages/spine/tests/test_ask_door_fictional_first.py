@@ -33,8 +33,9 @@ What the framework answers before a handler runs (another method's 405, a
 deeper or doubled-slash path's 404, the door policy's own 500) is bounded,
 not rebuilt: it carries no draft text and no `NOT_SEATED`.
 
-The outage page itself drafts on any campus, since the campus read is what
-failed: issue 1121, one expected failure here, nothing more.
+The outage page before `fictional()` succeeds is seated-only on any campus
+(issues #1121 / #2621; rulings 69 & 201): `ride_back.SAFETY` and
+`receipt_door.UNAVAILABLE` only, with zero unseated DRAFT prose or demo number.
 
 Every campus, word and number here is fictional.
 """
@@ -171,13 +172,10 @@ REFUSED = "the refused page, N-12 (404)"
 EMPTY = "her empty question refused (422)"
 LONG = "her long question refused (422)"
 PRESS = "the report press refused (422)"
-DOWN = "the unavailable page (503)"
-DOWN_GC = "the unavailable page with the guidance and her control (503)"
-DOWN_G = "the unavailable page with the guidance (503)"
+DOWN = "the seated unavailable page (503)"
 MAIN = {FORM: "33ffa57025beac2e", REFUSED: "c9356f4ef74d98cc",
         EMPTY: "c20664874d1ce076", LONG: "72738d5d1e25e902",
-        PRESS: "567ef4c81b7b7cab", DOWN: "c33e34d87db346d4",
-        DOWN_GC: "a7340b3181529ca5", DOWN_G: "930d99460d29713d"}
+        PRESS: "567ef4c81b7b7cab", DOWN: "b86ece7fc9ec6c6d"}
 #: The one change (decision 2): the row answers what `GET /ask` answers in
 #: the same state; main answered the refused page there, unread.
 SAME_AS_GET_ASK = "= GET /ask"
@@ -280,17 +278,17 @@ OUTAGE = {
     "POST /ask | as registered | empty": DOWN,
     "POST /ask | as registered | malformed": DOWN,
     "POST /ask | as registered | oversized": DOWN,
-    "POST /ask | as registered | a tripwire hit": DOWN_GC,
+    "POST /ask | as registered | a tripwire hit": DOWN,
     "POST /ask | a trailing slash | no body": DOWN,
     "POST /ask | a trailing slash | empty": DOWN,
     "POST /ask | a trailing slash | malformed": DOWN,
     "POST /ask | a trailing slash | oversized": DOWN,
-    "POST /ask | a trailing slash | a tripwire hit": DOWN_GC,
+    "POST /ask | a trailing slash | a tripwire hit": DOWN,
     "POST /ask | trailing slashes | no body": DOWN,
     "POST /ask | trailing slashes | empty": DOWN,
     "POST /ask | trailing slashes | malformed": DOWN,
     "POST /ask | trailing slashes | oversized": DOWN,
-    "POST /ask | trailing slashes | a tripwire hit": DOWN_GC,
+    "POST /ask | trailing slashes | a tripwire hit": DOWN,
     "GET /ask/{token} | 43 ASCII, unknown | no body": DOWN,
     "GET /ask/{token} | 43 ASCII, unknown | empty": DOWN,
     "GET /ask/{token} | 43 ASCII, unknown | malformed": DOWN,
@@ -340,17 +338,17 @@ OUTAGE = {
     "POST /ask/report | as registered | empty": DOWN,
     "POST /ask/report | as registered | malformed": DOWN,
     "POST /ask/report | as registered | oversized": DOWN,
-    "POST /ask/report | as registered | a tripwire hit": DOWN_G,
+    "POST /ask/report | as registered | a tripwire hit": DOWN,
     "POST /ask/report | a trailing slash | no body": DOWN,
     "POST /ask/report | a trailing slash | empty": DOWN,
     "POST /ask/report | a trailing slash | malformed": DOWN,
     "POST /ask/report | a trailing slash | oversized": DOWN,
-    "POST /ask/report | a trailing slash | a tripwire hit": DOWN_G,
+    "POST /ask/report | a trailing slash | a tripwire hit": DOWN,
     "POST /ask/report | trailing slashes | no body": DOWN,
     "POST /ask/report | trailing slashes | empty": DOWN,
     "POST /ask/report | trailing slashes | malformed": DOWN,
     "POST /ask/report | trailing slashes | oversized": DOWN,
-    "POST /ask/report | trailing slashes | a tripwire hit": DOWN_G,
+    "POST /ask/report | trailing slashes | a tripwire hit": DOWN,
 }
 
 
@@ -503,14 +501,12 @@ class FictionalFirst(unittest.TestCase):
             [k for k, a in found.items() if a != reference], [],
             "a row answered by a second read of the flag")
 
-    # ── decision 2's exception, and nothing else, with the database down ─
+    # ── decision 2 with the database down (cured by #2621 / #1121) ───────
     def test_with_the_database_failing_every_row_is_mains_but_one_change(
             self):
-        """The campus cannot be read: every row answers what main answered,
-        except a token of the wrong shape, which now answers `GET /ask`'s
-        unavailable page where main answered the refused page unread. The
-        guidance a tripwire hit composes before any read stays (decision
-        3)."""
+        """The campus cannot be read: every row answers the seated-only 503
+        outage page (issues #1121 / #2621), carrying no unseated draft prose,
+        no demo safety number, and no unseated form control."""
         from packages.spine.api import ask_door
         with mock.patch.object(ask_door, "_conn",
                                side_effect=psycopg.OperationalError("down")):
@@ -555,13 +551,11 @@ class FictionalFirst(unittest.TestCase):
                    if (found := self._drafts_in(r.content))}
         self.assertEqual(drafted, {}, "draft text before a handler ran")
 
-    # ── decision 4: the outage page, named, not cured here ───────────────
-    @unittest.expectedFailure
+    # ── decision 4: the outage page is seated-only (cured by #2621 / #1121)
     def test_the_outage_page_on_a_campus_that_is_not_fictional_is_undrafted(
             self):
-        """EXPECTED_FAILURE: #1121, the ask door's unavailable page (`_unavailable`) drafts N-5 and row 14's placement beside NOT_SEATED on any campus, because the campus read is what failed; what it says then is the founder's words
-        EXPECTED_FAILURE_PATH: packages/spine/api/ask_door.py
-        """
+        """On a DB outage before `fictional()` succeeds, `GET /ask` answers
+        503 with seated-only words and zero draft register text (#1121 / #2621)."""
         from packages.spine.api import ask_door
         self._campus(False)
         with mock.patch.object(ask_door, "_conn",

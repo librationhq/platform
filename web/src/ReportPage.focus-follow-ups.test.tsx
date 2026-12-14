@@ -139,7 +139,7 @@ it.each(Object.keys(answers) as (keyof typeof answers)[])(
     }
     expect(document.activeElement).toBe(status())
     if (how === 'received') expect(status().textContent).toContain('Fictional: you said this was wrong.')
-    if (how === 'lost') expect(status().textContent).toContain('Not received.')
+    if (how === 'lost') expect(status().textContent).toContain('We could not confirm that we received your request for review.')
     if (how === 'queued') expect(screen.queryByLabelText(question)).toBeNull()
   })
 
