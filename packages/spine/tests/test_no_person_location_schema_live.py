@@ -2828,20 +2828,35 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
             ],
             "forbidden function",
         )
-        # Round 3 P1: anonymous record (ROW(...)) view columns fail closed
+        # Round 3 P1: PG18 natively rejects anonymous `record` view columns;
+        # live composite row-type views and `record` / `record[]` functions fail closed
+        self.conn.rollback()
+        try:
+            with self.assertRaises(psycopg.errors.InvalidTableDefinition):
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "CREATE VIEW spine.v_rec_native AS "
+                        "SELECT ROW(point(0,0), inet_client_addr(), payload) AS bag FROM spine.events"
+                    )
+        finally:
+            self.conn.rollback()
         self._assert_ddl_caught(
-            [
-                "CREATE VIEW spine.v_rec AS "
-                "SELECT ROW(point(0,0), inet_client_addr(), payload) AS bag FROM spine.events",
-            ],
-            "forbidden pseudo-type column (v): spine.v_rec.bag",
+            ["CREATE VIEW spine.v_rec AS SELECT e AS bag FROM spine.events e"],
+            "unallowlisted json/jsonb column (v): spine.v_rec.bag",
         )
         self._assert_ddl_caught(
             [
-                "CREATE VIEW spine.v_rec_bag AS "
-                "SELECT ROW(payload) AS bag FROM spine.events",
+                "CREATE FUNCTION spine.probe_ret_rec_arr() RETURNS record[] "
+                "LANGUAGE sql IMMUTABLE AS $$ SELECT ARRAY[ROW(1)] $$",
             ],
-            "forbidden pseudo-type column (v): spine.v_rec_bag.bag",
+            "forbidden record return type (f/sql): spine.probe_ret_rec_arr",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_arg_rec(r record) RETURNS text "
+                "LANGUAGE sql IMMUTABLE AS $$ SELECT ''::text $$",
+            ],
+            "forbidden record arg type (f/sql): spine.probe_arg_rec",
         )
         # Round 3 P1: built-in client IP capture & function arg/return type unwrapping
         self._assert_ddl_caught(
