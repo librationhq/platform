@@ -1,0 +1,775 @@
+"""Batch 40 regression unit tests for `packages/spine/retention.py` (zero-DB).
+
+Covers all five Batch 40 issues:
+  1. [P0] #2939 — Floor-2 W6-3 / AC-16 reporter-shield & implicated-subject
+                  enforcement across all 4 hold/clock mutators (`place_legal_hold`,
+                  `lift_legal_hold`, `pause_retention_clock`,
+                  `resume_retention_clock`), with canonical alias expansion over
+                  `spine.operators(operator_id, handle)` and zero existence/state
+                  oracles.
+  2. [P1] #2937 — `_pause_event_info()` authenticates BOTH `spine.events` and
+                  unfolded `spine.event_staging WHERE NOT folded` (failing closed
+                  on any non-worker row), and `resume_retention_clock()` never
+                  clobbers live worker-managed pauses.
+  3. [P1] #2938 — Per-report transaction isolation in `_backfill_missing_clocks()`
+                  with zero-PII `backfill_errors`, while `WORLD` still propagates
+                  and Phase 2 still runs.
+  4. [P1] #2940 — `lift_legal_hold()` acquires the canonical EXCL legal-hold
+                  advisory lock before `spine.legal_holds FOR UPDATE`, and every
+                  `INSERT INTO spine.event_staging` in `retention.py` stamps
+                  `created_at = clock_timestamp()`.
+  5. [P2] #2941 — Strict `_require_aware_utc(None)` refusal vs `_optional_now_utc`,
+                  unhashable `data_class`/`cause` raising `ValueError` (never
+                  `TypeError`), and malformed-scope `lift_legal_hold()` falling
+                  back to tenant scope for both W6-3 and `retention.hold_lifted`.
+
+Fictional data only (`@example.edu`).
+"""
+from __future__ import annotations
+
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+import json
+import pathlib
+import re
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import psycopg
+
+from packages.spine import retention
+
+T1 = "00000000-0000-4000-8000-000000000001"
+CARD_1 = "00000000-0000-4000-8000-0000000000c1"
+CARD_2 = "00000000-0000-4000-8000-0000000000c2"
+REP_1 = "00000000-0000-4000-8000-0000000000a1"
+REP_2 = "00000000-0000-4000-8000-0000000000a2"
+REP_3 = "00000000-0000-4000-8000-0000000000a3"
+DEK_1 = "00000000-0000-4000-8000-0000000000d1"
+CLK_1 = "00000000-0000-4000-8000-0000000000e1"
+HOLD_1 = "00000000-0000-4000-8000-0000000000f1"
+PAUSE_MANUAL = "00000000-0000-4000-8000-000000000b01"
+PAUSE_WORKER = "00000000-0000-4000-8000-000000000b02"
+OP_DEAN_ID = "00000000-0000-4000-8000-000000000901"
+OP_SHIELD_ID = "00000000-0000-4000-8000-000000000902"
+
+FIXED_T0 = datetime(2026, 11, 1, 12, 0, 0, tzinfo=timezone.utc)
+
+
+class _ScriptedCursor:
+    def __init__(self, handlers, connection=None):
+        self.handlers = handlers
+        self.connection = connection
+        self.executed: list[tuple[str, object]] = []
+        self._result: list[tuple] = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+    def execute(self, sql, params=None):
+        norm = " ".join(str(sql).split())
+        self.executed.append((norm, params))
+        for predicate, action in self.handlers:
+            if predicate(norm, params):
+                res = action(norm, params) if callable(action) else action
+                self._result = list(res) if res is not None else []
+                return
+        self._result = []
+
+    def fetchone(self):
+        return self._result[0] if self._result else None
+
+    def fetchall(self):
+        return list(self._result)
+
+
+class _ScriptedConn:
+    def __init__(
+        self,
+        handlers,
+        *,
+        autocommit: bool = True,
+        isolation_level=None,
+        transaction_status=psycopg.pq.TransactionStatus.IDLE,
+    ):
+        self.handlers = handlers
+        self.closed = False
+        self.autocommit = autocommit
+        self.isolation_level = isolation_level
+        self.info = SimpleNamespace(transaction_status=transaction_status)
+        self.executed: list[tuple[str, object]] = []
+        self.tx_committed = 0
+        self.tx_rolled_back = 0
+
+    def cursor(self):
+        cur = _ScriptedCursor(self.handlers, connection=self)
+        orig_exec = cur.execute
+
+        def tracked(sql, params=None):
+            orig_exec(sql, params)
+            self.executed.append(cur.executed[-1])
+
+        cur.execute = tracked
+        return cur
+
+    @contextmanager
+    def transaction(self):
+        try:
+            yield
+        except BaseException:
+            self.tx_rolled_back += 1
+            raise
+        self.tx_committed += 1
+
+
+def _base_handlers(*, tenant=T1, op_id=OP_DEAN_ID, op_handle="dean-mercer"):
+    return [
+        (lambda sql, _p: "SHOW transaction_isolation" in sql, [("read committed",)]),
+        (lambda sql, _p: "spine.current_tenant()" in sql, [(tenant,)]),
+        (
+            lambda sql, _p: "FROM spine.operators" in sql and "FOR SHARE" in sql,
+            [(True, op_id)],
+        ),
+        (
+            lambda sql, _p: "SELECT operator_id, handle FROM spine.operators" in sql,
+            [(op_id, op_handle), (OP_SHIELD_ID, "shield-officer")],
+        ),
+        (lambda sql, _p: "pg_try_advisory_xact_lock" in sql, [(True,)]),
+        (
+            lambda sql, _p: "FROM spine.cards" in sql and "FOR SHARE SKIP LOCKED" in sql,
+            [("received", "none")],
+        ),
+        (lambda sql, _p: "SELECT dek_id FROM spine.dek_registry" in sql, [(DEK_1,)]),
+    ]
+
+
+class Issue2939W63ReporterShieldTest(unittest.TestCase):
+    """[P0] #2939: Floor-2 W6-3 / AC-16 across all 4 hold & clock mutators."""
+
+    def _elevated_handler(self, card_id: str, implicated_refs: list[str]):
+        return (
+            lambda sql, p: "implicated_refs" in sql and "shield_level = 'elevated'" in sql,
+            lambda _sql, p: [(card_id, implicated_refs)] if card_id in (p[1] or ()) else [],
+        )
+
+    def test_place_legal_hold_card_and_report_scopes_refuse_implicated_with_flat_lookup_and_no_shred_oracle(self):
+        """Implicated approver gets flat LookupError (matching nonexistent card/report)
+        via handle, NFKC/ZWSP alias, OR operator_id UUID alias — even when shredded."""
+        due_t = FIXED_T0 + timedelta(days=1)
+        implicated_variants = [
+            ["dean-mercer"],
+            ["\u200bDEAN-MERCER "],
+            [OP_DEAN_ID],
+            [f"urn:uuid:{OP_DEAN_ID.upper()}"],
+            [f"{{{OP_DEAN_ID.replace('-', '')}}}"],
+        ]
+        for refs in implicated_variants:
+            # (a) card scope on ALREADY SHREDDED elevated card -> flat LookupError, NOT ValueError
+            conn_card = _ScriptedConn(
+                [
+                    self._elevated_handler(CARD_1, refs),
+                    (lambda sql, _p: "SELECT card_id FROM spine.cards" in sql, [(CARD_1,)]),
+                    (lambda sql, _p: "SELECT DISTINCT person_ref FROM (" in sql, [("reporter-a@example.edu",)]),
+                    (lambda sql, _p: "FROM spine.dek_registry" in sql and "FILTER" in sql, [(1, 0)]),
+                ]
+                + _base_handlers()
+            )
+            with patch("packages.spine.retention.holds_role", return_value=True):
+                with self.assertRaises(LookupError) as ctx:
+                    retention.place_legal_hold(
+                        conn_card,
+                        tenant_id=T1,
+                        scope={"kind": "card", "card_id": CARD_1},
+                        placed_by="dean-mercer",
+                        reason="Fictional W6-3 card hold attempt.",
+                        now=due_t,
+                    )
+            self.assertEqual(str(ctx.exception), f"no card {CARD_1!r} in tenant {T1}")
+            self.assertFalse(any("INSERT INTO spine.legal_holds" in s for s, _ in conn_card.executed))
+            self.assertFalse(any("INSERT INTO spine.event_staging" in s for s, _ in conn_card.executed))
+
+            # (b) report scope on ALREADY SHREDDED elevated card -> flat LookupError, NOT ValueError
+            conn_rep = _ScriptedConn(
+                [
+                    self._elevated_handler(CARD_1, refs),
+                    (lambda sql, _p: "SELECT card_id FROM spine.reports" in sql, [(CARD_1,)]),
+                    (
+                        lambda sql, _p: "COALESCE(NULLIF(reporter_ref, ''), 'anonymous')" in sql,
+                        [(CARD_1, "reporter-a@example.edu")],
+                    ),
+                    (lambda sql, _p: "FROM spine.dek_registry" in sql and "FILTER" in sql, [(1, 0)]),
+                ]
+                + _base_handlers()
+            )
+            with patch("packages.spine.retention.holds_role", return_value=True):
+                with self.assertRaises(LookupError) as ctx_r:
+                    retention.place_legal_hold(
+                        conn_rep,
+                        tenant_id=T1,
+                        scope={"kind": "report", "report_id": REP_1},
+                        placed_by="dean-mercer",
+                        reason="Fictional W6-3 report hold attempt.",
+                        now=due_t,
+                    )
+            self.assertEqual(str(ctx_r.exception), f"no report {REP_1!r} in tenant {T1}")
+            self.assertFalse(any("INSERT INTO spine.legal_holds" in s for s, _ in conn_rep.executed))
+            self.assertFalse(any("INSERT INTO spine.event_staging" in s for s, _ in conn_rep.executed))
+
+    def test_place_legal_hold_tenant_and_person_scopes_filter_affected_cards_while_staging_coverage(self):
+        """tenant/person holds still stage hold_placed on covered cards, but NEVER expose
+        elevated cards implicating caller in result['affected_cards']."""
+        due_t = FIXED_T0 + timedelta(days=1)
+        for scope in (
+            {"kind": "tenant"},
+            {"kind": "person", "person_ref": "reporter-a@example.edu"},
+        ):
+            staged_cards: list[str] = []
+            conn = _ScriptedConn(
+                [
+                    self._elevated_handler(CARD_1, [f"uuid:{OP_DEAN_ID}"]),
+                    (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,), (CARD_2,)]),
+                    (lambda sql, _p: "INSERT INTO spine.legal_holds" in sql, [(HOLD_1, due_t)]),
+                    (
+                        lambda sql, _p: "INSERT INTO spine.event_staging" in sql,
+                        lambda _s, p: staged_cards.append(p[1]) or [],
+                    ),
+                ]
+                + _base_handlers()
+            )
+            with patch("packages.spine.retention.holds_role", return_value=True):
+                res = retention.place_legal_hold(
+                    conn,
+                    tenant_id=T1,
+                    scope=scope,
+                    placed_by="dean-mercer",
+                    reason="Fictional broad hold.",
+                    now=due_t,
+                )
+            self.assertEqual(res["affected_cards"], [CARD_2])
+            self.assertNotIn(CARD_1, res["affected_cards"])
+            self.assertEqual(staged_cards, [CARD_1, CARD_2])
+
+    def test_lift_legal_hold_refuses_implicated_before_lifted_or_timestamp_oracles(self):
+        """lift_legal_hold checks W6-3 BEFORE already-lifted and before placed_at timestamp checks."""
+        for scope, lifted_at, lift_now in (
+            # Already lifted hold on elevated card -> LookupError (NOT "already lifted" ValueError!)
+            ({"kind": "card", "card_id": CARD_1}, FIXED_T0 + timedelta(hours=1), FIXED_T0 + timedelta(days=1)),
+            # Backdated lift on elevated card -> LookupError (NOT "precede placed_at" ValueError!)
+            ({"kind": "tenant"}, None, FIXED_T0 - timedelta(days=1)),
+            # Malformed scope falls back to tenant -> sees elevated card -> LookupError!
+            ({"kind": "corrupt_scope"}, None, FIXED_T0 + timedelta(days=1)),
+        ):
+            conn = _ScriptedConn(
+                [
+                    self._elevated_handler(CARD_1, [OP_DEAN_ID]),
+                    (
+                        lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                        [(scope, FIXED_T0, lifted_at)],
+                    ),
+                    (lambda sql, _p: "SELECT card_id FROM spine.cards" in sql, [(CARD_1,)]),
+                    (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,), (CARD_2,)]),
+                ]
+                + _base_handlers()
+            )
+            with patch("packages.spine.retention.holds_role", return_value=True):
+                with self.assertRaises(LookupError) as ctx:
+                    retention.lift_legal_hold(
+                        conn,
+                        tenant_id=T1,
+                        hold_id=HOLD_1,
+                        lifted_by="dean-mercer",
+                        reason="Fictional W6-3 lift attempt.",
+                        now=lift_now,
+                    )
+            self.assertEqual(str(ctx.exception), f"no legal hold {HOLD_1!r} in tenant {T1}")
+            self.assertFalse(any("UPDATE spine.legal_holds" in s for s, _ in conn.executed))
+            self.assertFalse(any("INSERT INTO spine.event_staging" in s for s, _ in conn.executed))
+
+    def test_pause_and_resume_retention_clock_refuse_implicated_before_shredded_or_pause_oracles(self):
+        """pause/resume check W6-3 after _lock_slice and BEFORE already-shredded or no-open-pause ValueErrors."""
+        due_t = FIXED_T0 + timedelta(days=1)
+
+        # (a) pause_retention_clock on already-shredded elevated card -> flat LookupError
+        conn_p = _ScriptedConn(
+            [
+                self._elevated_handler(CARD_1, ["dean-mercer"]),
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql,
+                    [(f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
+                ),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1, "reporter-a@example.edu")]),
+                (lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR SHARE" in sql, [(DEK_1, FIXED_T0)]),
+            ]
+            + _base_handlers()
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            with self.assertRaises(LookupError) as ctx_p:
+                retention.pause_retention_clock(
+                    conn_p,
+                    tenant_id=T1,
+                    clock_id=CLK_1,
+                    cause="hold",
+                    paused_by="dean-mercer",
+                    reason="Fictional W6-3 pause attempt.",
+                    now=due_t,
+                )
+        self.assertEqual(str(ctx_p.exception), f"no retention clock {CLK_1!r} in tenant {T1}")
+        self.assertFalse(any("INSERT INTO spine.retention_pauses" in s for s, _ in conn_p.executed))
+
+        # (b) resume_retention_clock on already-shredded elevated card -> flat LookupError
+        conn_r = _ScriptedConn(
+            [
+                self._elevated_handler(CARD_1, [f"urn:uuid:{OP_DEAN_ID}"]),
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql,
+                    [(f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "paused")],
+                ),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1, "reporter-a@example.edu")]),
+                (lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR SHARE" in sql, [(DEK_1, FIXED_T0)]),
+                (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
+            ]
+            + _base_handlers()
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            with self.assertRaises(LookupError) as ctx_r:
+                retention.resume_retention_clock(
+                    conn_r,
+                    tenant_id=T1,
+                    clock_id=CLK_1,
+                    resumed_by="dean-mercer",
+                    reason="Fictional W6-3 resume attempt.",
+                    now=due_t,
+                )
+        self.assertEqual(str(ctx_r.exception), f"no retention clock {CLK_1!r} in tenant {T1}")
+        self.assertFalse(any("UPDATE spine.retention_pauses" in s for s, _ in conn_r.executed))
+
+    def test_non_implicated_shield_officer_succeeds_on_elevated_card(self):
+        due_t = FIXED_T0 + timedelta(days=1)
+        conn = _ScriptedConn(
+            [
+                self._elevated_handler(CARD_1, ["dean-mercer", OP_DEAN_ID]),
+                (lambda sql, _p: "SELECT card_id FROM spine.cards" in sql, [(CARD_1,)]),
+                (lambda sql, _p: "SELECT DISTINCT person_ref FROM (" in sql, [("reporter-a@example.edu",)]),
+                (lambda sql, _p: "FROM spine.dek_registry" in sql and "FILTER" in sql, [(1, 1)]),
+                (lambda sql, _p: "INSERT INTO spine.legal_holds" in sql, [(HOLD_1, due_t)]),
+            ]
+            + _base_handlers(op_id=OP_SHIELD_ID, op_handle="shield-officer")
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            res = retention.place_legal_hold(
+                conn,
+                tenant_id=T1,
+                scope={"kind": "card", "card_id": CARD_1},
+                placed_by="shield-officer",
+                reason="Fictional authorized shield-officer hold.",
+                now=due_t,
+            )
+        self.assertEqual(res["affected_cards"], [CARD_1])
+
+
+class Issue2937PauseEventAuthAndWorkerProtectionTest(unittest.TestCase):
+    """[P1] #2937: `_pause_event_info` strictness & `resume_retention_clock` worker protection."""
+
+    def test_pause_event_info_queries_events_and_unfolded_staging_and_fails_closed(self):
+        # (a) Authentic worker row in unfolded staging -> (True, True), SQL filters NOT folded
+        conn_stg = _ScriptedConn([
+            (lambda sql, _p: "FROM spine.events" in sql, []),
+            (
+                lambda sql, _p: "FROM spine.event_staging" in sql,
+                [("system_job", retention.WORKER_ACTOR_REF, retention.WORKER_ACTOR_REF)],
+            ),
+        ])
+        with conn_stg.cursor() as cur:
+            self.assertEqual(
+                retention._pause_event_info(cur, T1, CARD_1, PAUSE_WORKER),
+                (True, True),
+            )
+        stg_sql = next(s for s, _ in conn_stg.executed if "FROM spine.event_staging" in s)
+        ev_sql = next(s for s, _ in conn_stg.executed if "FROM spine.events" in s)
+        self.assertIn("NOT folded", stg_sql)
+        self.assertIn("payload->'_actor'->>'type'", stg_sql)
+        self.assertIn("payload->'_actor'->>'ref'", stg_sql)
+        self.assertIn("actor_type", ev_sql)
+        self.assertIn("actor_ref", ev_sql)
+        self.assertNotIn("LIMIT 1", stg_sql)
+        self.assertNotIn("LIMIT 1", ev_sql)
+
+        # (b) Authentic sealed row in spine.events (folded staging ignored) -> (True, True)
+        conn_ev = _ScriptedConn([
+            (
+                lambda sql, _p: "FROM spine.events" in sql,
+                [("system_job", retention.WORKER_ACTOR_REF, retention.WORKER_ACTOR_REF)],
+            ),
+            (lambda sql, _p: "FROM spine.event_staging" in sql, []),
+        ])
+        with conn_ev.cursor() as cur:
+            self.assertEqual(
+                retention._pause_event_info(cur, T1, CARD_1, PAUSE_WORKER),
+                (True, True),
+            )
+
+        # (c) Spoofed managed_by with human actor -> (True, False) (fail closed!)
+        for events_rows, staging_rows in (
+            ([("human", "dean-mercer", retention.WORKER_ACTOR_REF)], []),
+            ([], [("human", "dean-mercer", retention.WORKER_ACTOR_REF)]),
+            ([("system_job", "other.worker", retention.WORKER_ACTOR_REF)], []),
+            # Mixed: one authentic worker row + one non-worker row -> MUST fail closed!
+            (
+                [("system_job", retention.WORKER_ACTOR_REF, retention.WORKER_ACTOR_REF)],
+                [("human", "dean-mercer", None)],
+            ),
+            (
+                [("human", "dean-mercer", None)],
+                [("system_job", retention.WORKER_ACTOR_REF, retention.WORKER_ACTOR_REF)],
+            ),
+        ):
+            conn_bad = _ScriptedConn([
+                (lambda sql, _p: "FROM spine.events" in sql, events_rows),
+                (lambda sql, _p: "FROM spine.event_staging" in sql, staging_rows),
+            ])
+            with conn_bad.cursor() as cur:
+                self.assertEqual(
+                    retention._pause_event_info(cur, T1, CARD_1, PAUSE_WORKER),
+                    (True, False),
+                    f"must fail closed for events={events_rows!r}, staging={staging_rows!r}",
+                )
+
+        # (d) No rows in either table -> (False, False)
+        conn_none = _ScriptedConn([])
+        with conn_none.cursor() as cur:
+            self.assertEqual(
+                retention._pause_event_info(cur, T1, CARD_1, PAUSE_WORKER),
+                (False, False),
+            )
+
+    def test_resume_retention_clock_skips_worker_pauses_on_none_and_refuses_explicit_worker_pause_id(self):
+        nominal = FIXED_T0 + timedelta(days=7)
+        resume_t = FIXED_T0 + timedelta(days=10)
+        resumed_updates: list[str] = []
+        staged_payloads: list[dict] = []
+
+        def pause_events_handler(sql, params):
+            if params and params[2] == PAUSE_WORKER:
+                return [("system_job", retention.WORKER_ACTOR_REF, retention.WORKER_ACTOR_REF)]
+            if params and params[2] == PAUSE_MANUAL:
+                return [("human", "shield-officer", None)]
+            return []
+
+        def make_conn(pauses):
+            return _ScriptedConn(
+                [
+                    (
+                        lambda sql, _p: "FROM spine.retention_clocks" in sql,
+                        [(f"report:{REP_1}", "report_content", "pol-7d", nominal, "paused")],
+                    ),
+                    (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1, "reporter-a@example.edu")]),
+                    (lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR SHARE" in sql, [(DEK_1, None)]),
+                    (lambda sql, _p: "FROM spine.retention_pauses" in sql and "FOR UPDATE" in sql, pauses),
+                    (lambda sql, _p: "FROM spine.events" in sql, pause_events_handler),
+                    (lambda sql, _p: "FROM spine.event_staging" in sql, []),
+                    (
+                        lambda sql, _p: "UPDATE spine.retention_pauses SET resumed_at" in sql,
+                        lambda _s, p: resumed_updates.append(p[2]) or [],
+                    ),
+                    (
+                        lambda sql, _p: "INSERT INTO spine.event_staging" in sql,
+                        lambda _s, p: staged_payloads.append(json.loads(p[2])) or [],
+                    ),
+                ]
+                + _base_handlers(op_id=OP_SHIELD_ID, op_handle="shield-officer")
+            )
+
+        # (a) pause_id=None with manual + worker pause -> resumes ONLY manual, keeps state='paused'
+        conn_mix = make_conn([
+            (PAUSE_MANUAL, "discovery", FIXED_T0 + timedelta(days=8), None),
+            (PAUSE_WORKER, "hold", FIXED_T0 + timedelta(days=7), None),
+        ])
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            out = retention.resume_retention_clock(
+                conn_mix,
+                tenant_id=T1,
+                clock_id=CLK_1,
+                resumed_by="shield-officer",
+                reason="Fictional manual pause release.",
+                pause_id=None,
+                now=resume_t,
+            )
+        self.assertEqual(out["resumed_pause_ids"], [PAUSE_MANUAL])
+        self.assertEqual(resumed_updates, [PAUSE_MANUAL])
+        self.assertEqual(out["state"], "paused")
+        # Only manual pause [T0+8d, T0+10d] = +2d (NOT worker pause +3d)
+        self.assertEqual(out["effective_expires_at"], nominal + timedelta(days=2))
+        self.assertEqual([p["pause_id"] for p in staged_payloads], [PAUSE_MANUAL])
+
+        # (b) Explicit pause_id naming worker pause -> ValueError, writes nothing
+        resumed_updates.clear()
+        conn_exp = make_conn([(PAUSE_WORKER, "hold", FIXED_T0 + timedelta(days=7), None)])
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            with self.assertRaisesRegex(ValueError, "worker"):
+                retention.resume_retention_clock(
+                    conn_exp,
+                    tenant_id=T1,
+                    clock_id=CLK_1,
+                    resumed_by="shield-officer",
+                    reason="Fictional attempt to resume worker pause.",
+                    pause_id=PAUSE_WORKER,
+                    now=resume_t,
+                )
+        self.assertEqual(resumed_updates, [])
+
+        # (c) pause_id=None when ONLY a worker pause exists -> ValueError, writes nothing
+        conn_only_w = make_conn([(PAUSE_WORKER, "hold", FIXED_T0 + timedelta(days=7), None)])
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            with self.assertRaises(ValueError):
+                retention.resume_retention_clock(
+                    conn_only_w,
+                    tenant_id=T1,
+                    clock_id=CLK_1,
+                    resumed_by="shield-officer",
+                    reason="Fictional resume with only worker pause open.",
+                    pause_id=None,
+                    now=resume_t,
+                )
+        self.assertEqual(resumed_updates, [])
+
+
+class Issue2938BackfillIsolationTest(unittest.TestCase):
+    """[P1] #2938: Per-report backfill isolation with zero-PII errors and Phase 2 continuity."""
+
+    def test_boundary_received_at_isolated_healthy_backfills_and_phase2_succeed(self):
+        ten_years = retention.MAX_RETENTION_SECONDS
+        boundary_ts = datetime(9995, 1, 1, tzinfo=timezone.utc)
+        inserted_subjects: list[str] = []
+        due_t = FIXED_T0 + timedelta(days=1)
+
+        conn = _ScriptedConn(
+            [
+                (
+                    lambda sql, _p: "FROM spine.retention_policies" in sql,
+                    [("pol-10y", ten_years)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports r WHERE r.tenant_id" in sql,
+                    [
+                        (REP_1, FIXED_T0, FIXED_T0.isoformat()),
+                        (REP_2, boundary_ts, None),  # 9995-01-01 + 10y -> ValueError!
+                        (REP_3, FIXED_T0 + timedelta(hours=1), None),
+                    ],
+                ),
+                (
+                    lambda sql, _p: "INSERT INTO spine.retention_clocks" in sql,
+                    lambda _s, p: inserted_subjects.append(p[1]) or [(CLK_1,)],
+                ),
+                # Phase 2 candidate slice ready to shred
+                (
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [(CARD_1, "reporter-a@example.edu")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(DEK_1, "report_content", None)],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql,
+                    [(REP_1, "healthy report words", "received", "none")],
+                ),
+                (lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql, [(CLK_1,)]),
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(CLK_1, f"report:{REP_1}", "report_content", "pol-10y", FIXED_T0, "running")],
+                ),
+                (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
+                (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
+                (lambda sql, _p: "FROM spine.appeals" in sql, []),
+                (lambda sql, _p: "FROM spine.intake_overflow" in sql, [(False,)]),
+            ]
+            + _base_handlers()
+        )
+        with patch("packages.spine.retention.shred_envelope") as mock_shred:
+            res = retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+
+        # Both healthy reports backfilled; poisoned REP_2 isolated with zero PII; Phase 2 shredded!
+        self.assertEqual(inserted_subjects, [f"report:{REP_1}", f"report:{REP_3}"])
+        self.assertEqual(res.get("attached"), 2)
+        self.assertEqual(res.get("failed_backfills"), 1)
+        self.assertEqual(
+            res.get("backfill_errors"),
+            [{"report_id": REP_2, "error_type": "ValueError"}],
+        )
+        self.assertEqual(res.get("shredded"), 1)
+        mock_shred.assert_called_once_with(conn, tenant_id=T1, dek_id=DEK_1)
+
+    def test_backfill_world_error_propagates(self):
+        conn = _ScriptedConn(
+            [
+                (lambda sql, _p: "FROM spine.retention_policies" in sql, [("pol-7d", 7 * 86400)]),
+                (
+                    lambda sql, _p: "FROM spine.reports r WHERE r.tenant_id" in sql,
+                    [(REP_1, FIXED_T0, None)],
+                ),
+                (
+                    lambda sql, _p: "INSERT INTO spine.retention_clocks" in sql,
+                    lambda _s, _p: (_ for _ in ()).throw(OSError("simulated DB drop")),
+                ),
+            ]
+            + _base_handlers()
+        )
+        with self.assertRaises(OSError):
+            retention._backfill_missing_clocks(conn, tenant_id=T1, errors=[])
+
+
+class Issue2940CausalityAndStagingTimestampsTest(unittest.TestCase):
+    """[P1] #2940: `lift_legal_hold` EXCL lock + `created_at = clock_timestamp()` everywhere."""
+
+    def test_lift_legal_hold_acquires_excl_advisory_lock_before_legal_holds_for_update(self):
+        due_t = FIXED_T0 + timedelta(days=1)
+        conn = _ScriptedConn(
+            [
+                (
+                    lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                    [({"kind": "tenant"}, FIXED_T0, None)],
+                ),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,)]),
+            ]
+            + _base_handlers(op_id=OP_SHIELD_ID, op_handle="shield-officer")
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            retention.lift_legal_hold(
+                conn,
+                tenant_id=T1.upper(),
+                hold_id=HOLD_1,
+                lifted_by="shield-officer",
+                reason="Fictional causality test lift.",
+                now=due_t,
+            )
+        sqls = [s for s, _ in conn.executed]
+        adv_idx = next(
+            (i for i, (s, p) in enumerate(conn.executed)
+             if "pg_advisory_xact_lock(" in s and p == (f"retention:legal_hold:{T1}",)),
+            -1,
+        )
+        hold_idx = next(
+            (i for i, s in enumerate(sqls) if "FROM spine.legal_holds" in s and "FOR UPDATE" in s),
+            -1,
+        )
+        self.assertGreaterEqual(adv_idx, 0, "lift_legal_hold must acquire canonical EXCL legal_hold advisory lock")
+        self.assertGreater(hold_idx, adv_idx)
+
+    def test_every_event_staging_insert_in_retention_passes_clock_timestamp(self):
+        src_path = pathlib.Path(retention.__file__).resolve()
+        src = src_path.read_text(encoding="utf-8")
+        # Extract each cur.execute(... "INSERT INTO spine.event_staging" ...) block
+        blocks = re.findall(
+            r'INSERT INTO spine\.event_staging.*?\)\s*,',
+            src,
+            flags=re.DOTALL,
+        )
+        self.assertGreaterEqual(len(blocks), 9, f"expected >=9 event_staging inserts, got {len(blocks)}")
+        for i, blk in enumerate(blocks):
+            self.assertIn("created_at", blk, f"staging insert #{i} missing created_at column: {blk}")
+            self.assertIn("clock_timestamp()", blk, f"staging insert #{i} missing clock_timestamp(): {blk}")
+
+
+class Issue2941InputValidationAndMalformedScopeLiftTest(unittest.TestCase):
+    """[P2] #2941: strict `_require_aware_utc`, unhashable inputs, malformed-scope lift."""
+
+    def test_require_aware_utc_rejects_none_and_optional_now_utc_defaults(self):
+        with self.assertRaises(ValueError):
+            retention._require_aware_utc(None, "started_at")
+        with self.assertRaises(ValueError):
+            retention.effective_expiry(None, [])  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            retention._merged_pause_span([(None, FIXED_T0)])  # type: ignore[list-item]
+
+        conn_unused = _ScriptedConn(_base_handlers())
+        with self.assertRaises(ValueError):
+            retention.attach_report_clock(
+                conn_unused,
+                tenant_id=T1,
+                report_id=REP_1,
+                started_at=None,  # type: ignore[arg-type]
+            )
+        self.assertEqual(conn_unused.executed, [])
+
+        # _optional_now_utc(None) returns aware UTC; rejects naive
+        defaulted = retention._optional_now_utc(None, "now")
+        self.assertIsInstance(defaulted, datetime)
+        self.assertEqual(defaulted.utcoffset(), timedelta(0))
+        with self.assertRaises(ValueError):
+            retention._optional_now_utc(datetime(2026, 11, 1, 12, 0), "now")
+
+    def test_unhashable_data_class_and_cause_raise_value_error_never_type_error(self):
+        conn_unused = _ScriptedConn(_base_handlers())
+        for bad in (["report_content"], {"a": 1}, None, 123):
+            with self.assertRaises(ValueError, msg=f"_validate_data_class({bad!r})"):
+                retention._validate_data_class(bad)
+            with self.assertRaises(ValueError, msg=f"establish_retention_policy(data_class={bad!r})"):
+                retention.establish_retention_policy(
+                    conn_unused,
+                    tenant_id=T1,
+                    policy_ref="pol-7d",
+                    retention_seconds=7 * 86400,
+                    established_by="dean-mercer",
+                    data_class=bad,  # type: ignore[arg-type]
+                    now=FIXED_T0,
+                )
+            with self.assertRaises(ValueError, msg=f"active_retention_policy(data_class={bad!r})"):
+                retention.active_retention_policy(
+                    conn_unused,
+                    tenant_id=T1,
+                    data_class=bad,  # type: ignore[arg-type]
+                )
+            with self.assertRaises(ValueError, msg=f"pause_retention_clock(cause={bad!r})"):
+                retention.pause_retention_clock(
+                    conn_unused,
+                    tenant_id=T1,
+                    clock_id=CLK_1,
+                    cause=bad,  # type: ignore[arg-type]
+                    paused_by="shield-officer",
+                    reason="Fictional bad cause.",
+                    now=FIXED_T0,
+                )
+        self.assertEqual(conn_unused.executed, [])
+
+    def test_lift_legal_hold_malformed_scope_falls_back_to_tenant_cards_and_stages_events(self):
+        due_t = FIXED_T0 + timedelta(days=1)
+        for bad_scope in (
+            {"kind": "unknown_kind"},
+            {"kind": "card", "card_id": "not-a-uuid"},
+            {"kind": "tenant", "extra": True},
+            "not-even-a-dict",
+        ):
+            staged_cards: list[str] = []
+            conn = _ScriptedConn(
+                [
+                    (
+                        lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                        [(bad_scope, FIXED_T0, None)],
+                    ),
+                    (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,), (CARD_2,)]),
+                    (
+                        lambda sql, _p: "INSERT INTO spine.event_staging" in sql,
+                        lambda _s, p: staged_cards.append(p[1]) or [],
+                    ),
+                ]
+                + _base_handlers(op_id=OP_SHIELD_ID, op_handle="shield-officer")
+            )
+            with patch("packages.spine.retention.holds_role", return_value=True):
+                res = retention.lift_legal_hold(
+                    conn,
+                    tenant_id=T1,
+                    hold_id=HOLD_1,
+                    lifted_by="shield-officer",
+                    reason="Fictional malformed-scope lift.",
+                    now=due_t,
+                )
+            self.assertEqual(res["affected_cards"], [CARD_1, CARD_2])
+            self.assertEqual(staged_cards, [CARD_1, CARD_2])
+
+
+if __name__ == "__main__":
+    unittest.main()
