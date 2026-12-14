@@ -117,12 +117,24 @@ class ApprovalToken:
                 "an ApprovalToken is issued by `load_token`, from a "
                 "persisted approval row — §5.6's first lock")
         _assert_digest(self.digest)
+        if isinstance(self.digest, bytearray):
+            object.__setattr__(self, "digest", bytes(self.digest))
         _assert_union(self.kind, self.policy)
         if self.policy is not None:
             # Deep-frozen at construction: nested mappings too, since a
             # door reached the LIMITS through `policy["tolerance_bands"]`
             # and not through `policy` itself.
             object.__setattr__(self, "policy", _deep_freeze(self.policy))
+
+    def __hash__(self) -> int:
+        return hash((
+            self.tenant_id,
+            self.approval_id,
+            self.token_id,
+            self.kind,
+            bytes(self.digest),
+            _freeze_for_hash(self.policy),
+        ))
 
 
 def _deep_freeze(value):
@@ -135,6 +147,29 @@ def _deep_freeze(value):
             {k: _deep_freeze(v) for k, v in value.items()})
     if isinstance(value, (list, tuple)):
         return tuple(_deep_freeze(v) for v in value)
+    if isinstance(value, (set, frozenset)):
+        return frozenset(_deep_freeze(v) for v in value)
+    if isinstance(value, bytearray):
+        return bytes(value)
+    return value
+
+
+def _freeze_for_hash(value):
+    """Turn a deep-frozen policy value into a deterministic hashable structure
+    consistent with `==` (order-independent for mappings and sets, preserving
+    Python's numeric equality)."""
+    if isinstance(value, Mapping):
+        return (
+            "mapping",
+            frozenset((_freeze_for_hash(k), _freeze_for_hash(v))
+                      for k, v in value.items()),
+        )
+    if isinstance(value, (list, tuple)):
+        return ("seq", tuple(_freeze_for_hash(v) for v in value))
+    if isinstance(value, (set, frozenset)):
+        return ("set", frozenset(_freeze_for_hash(v) for v in value))
+    if isinstance(value, bytearray):
+        return bytes(value)
     return value
 
 
@@ -348,8 +383,9 @@ def load_token(conn, *, tenant_id: str, token_id: str) -> ApprovalToken:
             # closed on the Python path and left open on the storage
             # path. The case token's digest is now read from the
             # IMMUTABLE row, and the copy is checked against it.
-            "SELECT t.approval_id, t.kind, t.digest, t.policy, "
-            "t.revoked_at, a.snapshot_digest FROM spine.approval_tokens t "
+            "SELECT t.tenant_id, t.approval_id, t.token_id, t.kind, "
+            "t.digest, t.policy, t.revoked_at, a.snapshot_digest "
+            "FROM spine.approval_tokens t "
             "JOIN spine.approvals a ON a.tenant_id = t.tenant_id AND "
             "a.approval_id = t.approval_id "
             "WHERE t.tenant_id = %s AND t.token_id = %s",
@@ -357,10 +393,11 @@ def load_token(conn, *, tenant_id: str, token_id: str) -> ApprovalToken:
         row = cur.fetchone()
     if row is None:
         raise ValueError(f"no approval token {token_id!r} in this tenant")
-    approval_id, kind, digest, policy, revoked_at, sealed = row
+    (returned_tenant_id, approval_id, returned_token_id, kind, digest,
+     policy, revoked_at, sealed) = row
     if kind == "case" and bytes(digest) != bytes(sealed or b""):
         raise ValueError(
-            f"approval token {token_id!r} carries a digest that is not "
+            f"approval token {str(returned_token_id)!r} carries a digest that is not "
             f"the one approval {approval_id} sealed: the token table is "
             f"a mutable copy of an immutable value, and this token no "
             f"longer attests the set the named human approved")
@@ -376,11 +413,11 @@ def load_token(conn, *, tenant_id: str, token_id: str) -> ApprovalToken:
         # This refusal only stops a revoked token from becoming a
         # capability in the first place.
         raise ValueError(
-            f"approval token {token_id!r} was revoked at {revoked_at}")
+            f"approval token {str(returned_token_id)!r} was revoked at {revoked_at}")
     return ApprovalToken(
-        _ISSUED, tenant_id=tenant_id, approval_id=str(approval_id),
-        token_id=str(token_id), kind=kind, digest=bytes(digest),
-        policy=policy)
+        _ISSUED, tenant_id=str(returned_tenant_id),
+        approval_id=str(approval_id), token_id=str(returned_token_id),
+        kind=kind, digest=bytes(digest), policy=policy)
 
 
 def snapshot_commitment(conn, *, tenant_id: str, snapshot_id: str) -> bytes:
