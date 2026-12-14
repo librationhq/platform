@@ -25,20 +25,22 @@ from collections.abc import (
 )
 from contextlib import asynccontextmanager
 import dataclasses
-from enum import Enum
 import re
 import types
 import typing
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, NamedTuple, NewType, TypedDict
 import unittest
 
-from fastapi import APIRouter, Cookie, Depends, FastAPI, Header, HTTPException, Request
-from fastapi.routing import APIRoute, _DefaultLifespan, _IncludedRouter
+from fastapi import APIRouter, Cookie, Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.routing import APIRoute, _DefaultLifespan, _EffectiveRouteContext, _IncludedRouter
 from fastapi.testclient import TestClient
-from pydantic import BaseModel, ConfigDict, ImportString, RootModel, SkipValidation, ValidateAs
+from pydantic import (
+    BaseModel, ConfigDict, ImportString, PlainValidator, RootModel,
+    SecretStr, SkipValidation, ValidateAs, WrapValidator, model_validator,
+)
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
-from starlette.routing import Host, Mount, WebSocketRoute
+from starlette.routing import BaseRoute, Host, Mount, Route, WebSocketRoute
 
 from packages.spine.api import app as spine_app_module
 
@@ -234,11 +236,16 @@ def _walk_routes(routes: Iterable[Any], prefix: str, out: list[tuple[str, Any]])
         if isinstance(r, _IncludedRouter):
             for ctx in r.effective_route_contexts():
                 target = ctx if isinstance(ctx.original_route, APIRoute) else (ctx.starlette_route or ctx.original_route)
-                _walk_routes(target.routes, prefix + target.path, out) if (isinstance(target, Mount) and getattr(target, "routes", None)) else out.append((prefix + getattr(target, "path", ""), target))
+                if isinstance(target, Mount) and getattr(target, "routes", None):
+                    _walk_routes(target.routes, prefix + target.path, out)
+                elif isinstance(target, Host) and getattr(target, "routes", None):
+                    _walk_routes(target.routes, prefix, out)
+                else:
+                    out.append((prefix + getattr(target, "path", ""), target))
         elif isinstance(r, Mount):
             _walk_routes(r.routes, prefix + r.path, out) if getattr(r, "routes", None) else out.append((prefix + r.path, r))
         elif isinstance(r, Host):
-            _walk_routes(r.routes, prefix, out)
+            _walk_routes(r.routes, prefix, out) if getattr(r, "routes", None) else out.append((prefix, r))
         else:
             out.append((prefix + getattr(r, "path", ""), r))
 
@@ -255,8 +262,24 @@ def _route_keys(full_path: str, route: Any) -> list[RouteKey]:
         return [("WEBSOCKET", full_path)]
     if isinstance(route, Mount):
         return [("MOUNT", full_path)]
+    if isinstance(route, Host):
+        return [("HOST", full_path)]
     methods = getattr(route, "methods", None)
-    return [("*", full_path)] if methods is None else [(m, full_path) for m in sorted(methods)]
+    return [("*", full_path)] if not methods else [(m, full_path) for m in sorted(methods)]
+
+
+def _middleware_stack_chain(stack: Any, target_router: Any) -> tuple[tuple[str, ...], bool]:
+    chain: list[str] = []
+    reaches_router = False
+    cur, seen = stack, set()
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        chain.append(_qualname(type(cur)))
+        if cur is target_router:
+            reaches_router = True
+            break
+        cur = getattr(cur, "app", None)
+    return tuple(chain), reaches_router
 
 
 def _is_default_lifespan(lifespan_obj: Any, seen: set[int] | None = None) -> bool:
@@ -275,6 +298,29 @@ def _is_default_lifespan(lifespan_obj: Any, seen: set[int] | None = None) -> boo
 
 
 # -- Invariant 1: Closed-Positive Live App Surface Audit ---------------------
+
+
+def _audit_sub_app_surface(sub: Any, label: str, violations: list[str]) -> None:
+    """Audit a mounted Starlette/FastAPI sub-app or Router for hidden hooks."""
+    if getattr(sub, "user_middleware", ()):
+        mw = tuple(_qualname(m.cls) for m in sub.user_middleware)
+        violations.append(f"{label} carries unallowlisted user_middleware: {mw!r}")
+    if getattr(sub, "dependency_overrides", None):
+        violations.append(f"{label} carries non-empty dependency_overrides")
+    if getattr(sub, "webhooks", None) is not None and getattr(sub.webhooks, "routes", ()):
+        violations.append(f"{label} carries app.webhooks.routes")
+    router = getattr(sub, "router", sub)
+    if hasattr(router, "default") and hasattr(router, "not_found") and router.default != router.not_found:
+        violations.append(f"{label} overrides router.default: {_qualname(router.default)}")
+    if getattr(router, "on_startup", ()) or getattr(router, "on_shutdown", ()):
+        violations.append(f"{label} carries startup/shutdown hooks")
+    if hasattr(router, "lifespan_context") and not _is_default_lifespan(router.lifespan_context):
+        violations.append(f"{label} carries custom lifespan: {_qualname(router.lifespan_context)}")
+    if getattr(sub, "middleware_stack", None) is not None and hasattr(sub, "build_middleware_stack"):
+        actual_chain = _middleware_stack_chain(sub.middleware_stack, sub.router)
+        built_chain = _middleware_stack_chain(sub.build_middleware_stack(), sub.router)
+        if actual_chain != built_chain or not actual_chain[1]:
+            violations.append(f"{label} middleware_stack diverges from built stack")
 
 
 def audit_app_surface(
@@ -304,6 +350,10 @@ def audit_app_surface(
 
     if app.webhooks.routes:
         violations.append(f"app.webhooks.routes must be empty; found {len(app.webhooks.routes)} webhook(s)")
+    if app.dependency_overrides:
+        violations.append(f"app.dependency_overrides must be empty: {sorted(_qualname(k) for k in app.dependency_overrides)!r}")
+    if app.router.default != app.router.not_found:
+        violations.append(f"app.router.default overridden: {_qualname(app.router.default)}")
     if getattr(app.router, "_low_priority_routes", ()):
         violations.append(f"unexpected low-priority routes: {app.router._low_priority_routes!r}")
     if getattr(app.router, "_frontend_routes", None):
@@ -312,6 +362,13 @@ def audit_app_surface(
     actual_mw = tuple(_qualname(m.cls) for m in app.user_middleware)
     if actual_mw != expected_middleware:
         violations.append(f"user_middleware mismatch: actual={actual_mw!r} expected={expected_middleware!r}")
+    if app.middleware_stack is not None:
+        actual_chain = _middleware_stack_chain(app.middleware_stack, app.router)
+        built_chain = _middleware_stack_chain(app.build_middleware_stack(), app.router)
+        if actual_chain != built_chain or not actual_chain[1]:
+            violations.append(
+                f"app.middleware_stack diverges from built stack: actual={actual_chain!r} expected={built_chain!r}"
+            )
 
     actual_exc = {_qualname(k): _qualname(v) for k, v in app.exception_handlers.items()}
     if actual_exc != expected_exception_handlers:
@@ -327,7 +384,7 @@ def audit_app_surface(
     if not _is_default_lifespan(app.router.lifespan_context):
         violations.append(f"unallowlisted custom lifespan hook: {_qualname(app.router.lifespan_context)}")
 
-    def _audit_included_routers(routes: Iterable[Any]) -> None:
+    def _audit_containers(routes: Iterable[Any]) -> None:
         for r in routes:
             if isinstance(r, _IncludedRouter):
                 orig = r.original_router
@@ -335,9 +392,19 @@ def audit_app_surface(
                     violations.append("included router carries startup/shutdown hooks")
                 if not _is_default_lifespan(orig.lifespan_context):
                     violations.append(f"included router carries custom lifespan: {_qualname(orig.lifespan_context)}")
-                _audit_included_routers(orig.routes)
+                if orig.default != orig.not_found:
+                    violations.append(f"included router overrides default: {_qualname(orig.default)}")
+                _audit_containers(orig.routes)
+            elif isinstance(r, (Mount, Host)):
+                loc = getattr(r, "path", getattr(r, "host", ""))
+                violations.append(f"unallowlisted {type(r).__name__} container at {loc!r}")
+                sub_app = getattr(r, "app", None)
+                if sub_app is not None:
+                    _audit_sub_app_surface(sub_app, f"{type(r).__name__}({loc!r})", violations)
+                if getattr(r, "routes", None):
+                    _audit_containers(r.routes)
 
-    _audit_included_routers(app.routes)
+    _audit_containers(app.routes)
     return violations
 
 
@@ -376,6 +443,9 @@ def audit_operator_auth(
     """Verify every operator route binds ``required_dep`` AND fails closed on
     a live unauthenticated ``TestClient`` HTTP request."""
     violations: list[str] = []
+    if app.dependency_overrides:
+        overridden = sorted(_qualname(k) for k in app.dependency_overrides)
+        violations.append(f"app.dependency_overrides must be empty: {overridden!r}")
     route_by_key: dict[RouteKey, Any] = {
         key: route
         for full_path, route in iter_effective_routes(app)
@@ -424,8 +494,18 @@ def audit_operator_auth(
 # -- Invariant 3: Closed-Positive Pydantic v2 & OpenAPI Schema Audit ---------
 
 
+_OPENAPI_CONSTRAINT_KEYS: frozenset[str] = frozenset(
+    {"type", "$ref", "anyOf", "oneOf", "allOf", "enum", "const"}
+)
+
+
 def _audit_annotation(
-    ann: Any, metadata: Sequence[Any], where: str, violations: list[str], seen_models: set[type[Any]]
+    ann: Any,
+    metadata: Sequence[Any],
+    where: str,
+    violations: list[str],
+    seen_models: set[type[Any]],
+    seen_aliases: set[int],
 ) -> None:
     """Recursively check Python annotations, Pydantic metadata, and nested models."""
     for item in metadata:
@@ -433,9 +513,20 @@ def _audit_annotation(
             violations.append(f"{where}: forbidden SkipValidation metadata")
         if isinstance(item, ValidateAs) or item is ValidateAs:
             violations.append(f"{where}: forbidden ValidateAs metadata")
+        if isinstance(item, PlainValidator) or item is PlainValidator:
+            violations.append(f"{where}: forbidden PlainValidator metadata")
+        if isinstance(item, WrapValidator) or item is WrapValidator:
+            violations.append(f"{where}: forbidden WrapValidator metadata")
 
     if isinstance(ann, typing.TypeAliasType):
-        _audit_annotation(ann.__value__, (), where, violations, seen_models)
+        if id(ann) in seen_aliases:
+            return
+        seen_aliases.add(id(ann))
+        _audit_annotation(ann.__value__, (), where, violations, seen_models, seen_aliases)
+        return
+    supertype = getattr(ann, "__supertype__", None)
+    if supertype is not None:
+        _audit_annotation(supertype, (), where, violations, seen_models, seen_aliases)
         return
     if ann in (Any, object):
         violations.append(f"{where}: forbidden untyped annotation {ann!r}")
@@ -443,7 +534,7 @@ def _audit_annotation(
     if ann is ImportString:
         violations.append(f"{where}: forbidden ImportString annotation")
         return
-    if ann in (SkipValidation, ValidateAs):
+    if ann in (SkipValidation, ValidateAs, PlainValidator, WrapValidator):
         violations.append(f"{where}: forbidden validation-bypass annotation {ann!r}")
         return
     if ann in _BARE_CONTAINERS or ann in _TYPING_BARE_CONTAINERS:
@@ -452,7 +543,7 @@ def _audit_annotation(
 
     origin, args = typing.get_origin(ann), typing.get_args(ann)
     if origin is Annotated:
-        _audit_annotation(args[0], args[1:], where, violations, seen_models)
+        _audit_annotation(args[0], args[1:], where, violations, seen_models, seen_aliases)
         return
     if origin is ImportString:
         violations.append(f"{where}: forbidden ImportString annotation {ann!r}")
@@ -462,7 +553,7 @@ def _audit_annotation(
     if origin in (typing.Union, types.UnionType):
         for arg in args:
             if arg is not type(None):
-                _audit_annotation(arg, (), where, violations, seen_models)
+                _audit_annotation(arg, (), where, violations, seen_models, seen_aliases)
         return
     if origin is not None:
         if origin in _BARE_CONTAINERS and not args:
@@ -470,7 +561,7 @@ def _audit_annotation(
             return
         for idx, arg in enumerate(args):
             if arg is not Ellipsis:
-                _audit_annotation(arg, (), f"{where}[{idx}]", violations, seen_models)
+                _audit_annotation(arg, (), f"{where}[{idx}]", violations, seen_models, seen_aliases)
         return
 
     if isinstance(ann, type) and issubclass(ann, BaseModel):
@@ -480,23 +571,39 @@ def _audit_annotation(
         if not issubclass(ann, RootModel) and ann.model_config.get("extra") != "forbid":
             violations.append(f"{where}: Pydantic model {ann.__name__} must set extra='forbid' (got {ann.model_config.get('extra')!r})")
         for fname, finfo in ann.model_fields.items():
-            _audit_annotation(finfo.annotation, finfo.metadata, f"{where}.{ann.__name__}.{fname}", violations, seen_models)
+            _audit_annotation(finfo.annotation, finfo.metadata, f"{where}.{ann.__name__}.{fname}", violations, seen_models, seen_aliases)
     elif dataclasses.is_dataclass(ann) and isinstance(ann, type) and ann not in seen_models:
         seen_models.add(ann)
         hints = typing.get_type_hints(ann, include_extras=True)
         for f in dataclasses.fields(ann):
-            _audit_annotation(hints.get(f.name, f.type), (), f"{where}.{ann.__name__}.{f.name}", violations, seen_models)
+            _audit_annotation(hints.get(f.name, f.type), (), f"{where}.{ann.__name__}.{f.name}", violations, seen_models, seen_aliases)
     elif typing.is_typeddict(ann) and ann not in seen_models:
         seen_models.add(ann)
         for fname, ftype in typing.get_type_hints(ann, include_extras=True).items():
-            _audit_annotation(ftype, (), f"{where}.{ann.__name__}.{fname}", violations, seen_models)
+            _audit_annotation(ftype, (), f"{where}.{ann.__name__}.{fname}", violations, seen_models, seen_aliases)
+    elif isinstance(ann, type) and issubclass(ann, tuple) and hasattr(ann, "_fields") and ann not in seen_models:
+        seen_models.add(ann)
+        hints = typing.get_type_hints(ann, include_extras=True)
+        for fname in ann._fields:
+            if fname not in hints:
+                violations.append(f"{where}.{ann.__name__}.{fname}: untyped NamedTuple field")
+            else:
+                _audit_annotation(hints[fname], (), f"{where}.{ann.__name__}.{fname}", violations, seen_models, seen_aliases)
 
 
 def _audit_core_schema(schema: Any, where: str, violations: list[str]) -> None:
-    """Walk Pydantic v2 core schema, flagging ``type='any'`` or ``import_string``."""
+    """Walk Pydantic v2 core schema, flagging ``any``, plain/wrap validators,
+    ``import_string``, and structured types without ``extra='forbid'``."""
     if isinstance(schema, dict):
-        if schema.get("type") == "any":
+        stype = schema.get("type")
+        if stype == "any":
             violations.append(f"{where}: Pydantic core schema allows untyped 'any'")
+        elif stype in {"function-plain", "function-wrap"}:
+            violations.append(f"{where}: forbidden Pydantic core validator {stype!r}")
+        elif stype in {"model", "typed-dict", "dataclass"} and schema.get("root_model") is not True:
+            extra = schema.get("extra_behavior") or (schema.get("config") or {}).get("extra_fields_behavior")
+            if extra != "forbid":
+                violations.append(f"{where}: Pydantic {stype} core schema must forbid extra fields (got {extra!r})")
         fn_block = schema.get("function")
         if isinstance(fn_block, dict):
             fn = fn_block.get("function")
@@ -510,68 +617,109 @@ def _audit_core_schema(schema: Any, where: str, violations: list[str]) -> None:
             _audit_core_schema(item, f"{where}[{idx}]", violations)
 
 
-def _contains_free_text_str(ann: Any) -> bool:
-    """True if ``ann`` accepts unconstrained ``str`` (excluding ``Literal``/``Enum``)."""
-    if ann is str:
-        return True
-    if isinstance(ann, type) and issubclass(ann, Enum):
-        return False
-    origin, args = typing.get_origin(ann), typing.get_args(ann)
-    if origin is Literal:
-        return False
-    if origin is Annotated:
-        return _contains_free_text_str(args[0])
-    if origin in (typing.Union, types.UnionType):
-        return any(_contains_free_text_str(a) for a in args if a is not type(None))
-    if origin is not None:
-        return any(_contains_free_text_str(a) for a in args if a is not Ellipsis)
+def _core_schema_contains_free_text(
+    schema: Any, defs: dict[str, Any] | None = None, seen_refs: set[str] | None = None
+) -> bool:
+    """True if a Pydantic v2 core schema accepts unconstrained ``str`` or ``bytes``."""
+    if isinstance(schema, dict):
+        stype = schema.get("type")
+        if stype in {"literal", "enum"}:
+            return False
+        if stype in {"str", "bytes"}:
+            return True
+        if stype == "definitions":
+            merged = dict(defs or {})
+            for d in schema.get("definitions") or ():
+                if isinstance(d, dict) and "ref" in d:
+                    merged[d["ref"]] = d
+            return _core_schema_contains_free_text(schema.get("schema"), merged, seen_refs)
+        if stype == "definition-ref":
+            ref = schema.get("schema_ref")
+            visited = set() if seen_refs is None else seen_refs
+            if isinstance(ref, str) and ref in (defs or {}) and ref not in visited:
+                return _core_schema_contains_free_text((defs or {})[ref], defs, visited | {ref})
+            return False
+        return any(
+            _core_schema_contains_free_text(v, defs, seen_refs)
+            for k, v in schema.items()
+            if k not in {"serialization", "metadata"}
+        )
+    if isinstance(schema, list):
+        return any(_core_schema_contains_free_text(item, defs, seen_refs) for item in schema)
     return False
 
 
 def _audit_openapi_schema_node(
-    node: Any, components: dict[str, Any], where: str, violations: list[str], seen_refs: set[str]
+    node: Any,
+    components: dict[str, Any],
+    where: str,
+    violations: list[str],
+    seen_refs: set[str],
+    local_defs: dict[str, Any] | None = None,
 ) -> None:
     """Recursively audit an OpenAPI request JSON-schema node."""
     if not isinstance(node, dict):
         return
-    if node == {}:
-        violations.append(f"{where}: empty {{}} OpenAPI schema permits arbitrary JSON")
+
+    merged_defs = dict(local_defs or {})
+    if isinstance(node.get("$defs"), dict):
+        for dname, dschema in node["$defs"].items():
+            merged_defs[dname] = dschema
+            _audit_openapi_schema_node(dschema, components, f"{where}.$defs.{dname}", violations, seen_refs, merged_defs)
+
+    if not (_OPENAPI_CONSTRAINT_KEYS & node.keys()):
+        violations.append(f"{where}: untyped OpenAPI schema without type/ref/combinator permits arbitrary JSON")
         return
 
     ref = node.get("$ref")
-    if isinstance(ref, str) and ref.startswith("#/components/schemas/"):
-        name = ref.split("/")[-1]
-        if name not in seen_refs:
-            seen_refs.add(name)
-            if name in components:
-                _audit_openapi_schema_node(
-                    components[name], components, f"components.schemas.{name}", violations, seen_refs
-                )
+    if isinstance(ref, str):
+        if ref.startswith("#/components/schemas/"):
+            name = ref.split("/")[-1]
+            if name not in seen_refs:
+                seen_refs.add(name)
+                if name in components:
+                    _audit_openapi_schema_node(components[name], components, f"components.schemas.{name}", violations, seen_refs, merged_defs)
+        elif ref.startswith("#/$defs/"):
+            name = ref.split("/")[-1]
+            def_key = f"$defs:{name}"
+            if def_key not in seen_refs:
+                seen_refs.add(def_key)
+                if name in merged_defs:
+                    _audit_openapi_schema_node(merged_defs[name], components, f"{where}.$defs.{name}", violations, seen_refs, merged_defs)
         return
 
     addl = node.get("additionalProperties")
     if addl is True:
         violations.append(f"{where}: OpenAPI additionalProperties=true is forbidden")
     elif isinstance(addl, dict):
-        _audit_openapi_schema_node(addl, components, f"{where}.additionalProperties", violations, seen_refs)
+        _audit_openapi_schema_node(addl, components, f"{where}.additionalProperties", violations, seen_refs, merged_defs)
 
     if node.get("type") == "object":
         if "properties" not in node and "additionalProperties" not in node:
             violations.append(f"{where}: untyped OpenAPI object schema without properties")
+        elif "properties" in node and node.get("additionalProperties") is not False:
+            violations.append(f"{where}: OpenAPI object schema with properties must set additionalProperties=false")
         for prop_name, prop_schema in (node.get("properties") or {}).items():
-            _audit_openapi_schema_node(
-                prop_schema, components, f"{where}.properties.{prop_name}", violations, seen_refs
-            )
+            _audit_openapi_schema_node(prop_schema, components, f"{where}.properties.{prop_name}", violations, seen_refs, merged_defs)
 
     if node.get("type") == "array":
-        if "items" not in node:
+        if "items" not in node and "prefixItems" not in node:
             violations.append(f"{where}: untyped OpenAPI array schema without items")
-        else:
-            _audit_openapi_schema_node(node["items"], components, f"{where}.items", violations, seen_refs)
+        if isinstance(node.get("items"), dict):
+            _audit_openapi_schema_node(node["items"], components, f"{where}.items", violations, seen_refs, merged_defs)
+        for idx, pitem in enumerate(node.get("prefixItems") or ()):
+            _audit_openapi_schema_node(pitem, components, f"{where}.prefixItems[{idx}]", violations, seen_refs, merged_defs)
 
     for combiner in ("anyOf", "oneOf", "allOf"):
         for idx, branch in enumerate(node.get(combiner) or ()):
-            _audit_openapi_schema_node(branch, components, f"{where}.{combiner}[{idx}]", violations, seen_refs)
+            _audit_openapi_schema_node(branch, components, f"{where}.{combiner}[{idx}]", violations, seen_refs, merged_defs)
+
+
+def _is_typed_api_route(route: Any) -> bool:
+    return (
+        isinstance(route, APIRoute)
+        or (isinstance(route, _EffectiveRouteContext) and isinstance(route.original_route, APIRoute))
+    ) and getattr(route, "dependant", None) is not None
 
 
 def audit_route_schemas(
@@ -581,17 +729,25 @@ def audit_route_schemas(
     audited_raw_request_routes: frozenset[RouteKey] = AUDITED_RAW_REQUEST_ROUTES,
     audited_raw_request_deps: frozenset[str] = AUDITED_RAW_REQUEST_DEPENDENCIES,
     allowlisted_member_str_params: frozenset[tuple[str, str, str, str]] = ALLOWLISTED_MEMBER_STR_PARAMS,
+    framework_docs_routes: frozenset[RouteKey] = FRAMEWORK_DOCS_ROUTES,
 ) -> list[str]:
     """Audit Pydantic v2 models, route/dependency parameters, raw ``Request``
     surfaces, member-surface free-text params, and OpenAPI request schemas."""
     violations: list[str] = []
     seen_models: set[type[Any]] = set()
+    seen_aliases: set[int] = set()
     observed_raw_routes: set[RouteKey] = set()
 
     for full_path, route in iter_effective_routes(app):
-        dep = getattr(route, "dependant", None)
-        if dep is None:
+        keys = _route_keys(full_path, route)
+        if not _is_typed_api_route(route):
+            for key in keys:
+                if key not in framework_docs_routes:
+                    violations.append(
+                        f"{key[0]} {key[1]}: non-APIRoute ({type(route).__name__}) bypasses typed schema layer"
+                    )
             continue
+        dep = route.dependant
 
         def _audit_dep(d: Any, route_key: RouteKey, is_root: bool, dep_label: str) -> None:
             raw_param = d.request_param_name or d.http_connection_param_name or d.websocket_param_name
@@ -614,24 +770,27 @@ def audit_route_schemas(
             ):
                 for p in params:
                     loc = f"{route_key[0]} {route_key[1]} ({dep_label} {kind}:{p.name})"
-                    _audit_annotation(p.field_info.annotation, p.field_info.metadata, loc, violations, seen_models)
+                    _audit_annotation(
+                        p.field_info.annotation, p.field_info.metadata, loc, violations, seen_models, seen_aliases
+                    )
                     ta = getattr(p, "_type_adapter", None)
                     if ta is not None:
                         _audit_core_schema(ta.core_schema, loc, violations)
                     if (
                         route_key in member_surface_routes
                         and kind in {"query", "header", "cookie"}
-                        and _contains_free_text_str(p.field_info.annotation)
+                        and ta is not None
+                        and _core_schema_contains_free_text(ta.core_schema)
                         and (route_key[0], route_key[1], kind, p.name) not in allowlisted_member_str_params
                     ):
                         violations.append(
-                            f"{loc}: member-surface route forbids free-text str {kind} parameter {p.name!r}"
+                            f"{loc}: member-surface route forbids free-text str/bytes {kind} parameter {p.name!r}"
                         )
 
             for sub in d.dependencies:
                 _audit_dep(sub, route_key, False, f"dep:{_qualname(sub.call)}")
 
-        for key in _route_keys(full_path, route):
+        for key in keys:
             _audit_dep(dep, key, True, "endpoint")
 
     for method, path in sorted(audited_raw_request_routes - observed_raw_routes):
@@ -748,6 +907,67 @@ class _LooseContainers(_StrictBase):
 
 class _ExtraAllowed(BaseModel):
     name: str
+
+class _PlainValModel(_StrictBase):
+    v: Annotated[int, PlainValidator(lambda x: int(x))]
+
+class _WrapValModel(_StrictBase):
+    v: Annotated[int, WrapValidator(lambda x, h: h(x))]
+
+class _ModelWrapVal(_StrictBase):
+    v: int
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _wrap(cls, data: Any, handler: Any) -> Any:
+        return handler(data)
+
+class _OpenTypedDict(TypedDict):
+    x: int
+
+@dataclasses.dataclass
+class _OpenDataclass:
+    x: int
+
+_AnyNewType = NewType("_AnyNewType", Any)
+
+class _NamedTupleWithAny(NamedTuple):
+    x: Any
+
+class _NewTypeAnyBody(_StrictBase):
+    v: _AnyNewType
+
+class _NamedTupleBody(_StrictBase):
+    nt: _NamedTupleWithAny
+
+_MemberNewStr = NewType("_MemberNewStr", str)
+type _MemberAliasStr = str
+type _RecursiveIntTree = list[_RecursiveIntTree] | int
+type _RecursiveAnyTree = list[_RecursiveAnyTree] | Any
+
+class _MemberQueryModel(_StrictBase):
+    note: str
+
+def _ep_member_newstr(raw: _MemberNewStr) -> dict[str, str]:
+    return {"raw": str(raw)}
+
+def _ep_member_alias(raw: _MemberAliasStr | None = None) -> dict[str, str]:
+    return {"raw": raw or ""}
+
+def _ep_member_qmodel(q: Annotated[_MemberQueryModel, Query()]) -> dict[str, str]:
+    return {"note": q.note}
+
+def _ep_member_bytes(raw: bytes) -> dict[str, int]:
+    return {"n": len(raw)}
+
+def _ep_member_secret(sec: SecretStr = Header()) -> dict[str, int]:
+    return {"n": len(sec.get_secret_value())}
+
+def _ep_rec_int(body: _RecursiveIntTree) -> dict[str, bool]:
+    return {"ok": True}
+
+def _ep_rec_any(body: _RecursiveAnyTree) -> dict[str, bool]:
+    return {"ok": True}
 
 def _ep_raw(request: Request) -> dict[str, str]:
     return {"p": request.url.path}
@@ -885,6 +1105,129 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
         self.assertIn("GET /member-h", joined)
         self.assertIn("GET /member-c", joined)
         self.assertNotIn("GET /member-closed", joined)
+
+    def test_catches_host_router_default_empty_methods_mount_subapp_and_middleware_stack(self) -> None:
+        async def _raw_asgi(scope: Any, receive: Any, send: Any) -> None:
+            return None
+
+        class _EmptyMethodsRoute(BaseRoute):
+            path = "/empty-methods"
+            methods: list[str] = []
+
+        class _SubMw(BaseHTTPMiddleware):
+            async def dispatch(self, request: Request, call_next: Any) -> Any:
+                return await call_next(request)
+
+        mini = _mini_app()
+        mini.add_api_route("/healthz", lambda: {"ok": "yes"}, methods=["GET"])
+        mini.router.default = _raw_asgi
+        mini.routes.append(Host("rogue.example.edu", app=_raw_asgi))
+        mini.routes.append(_EmptyMethodsRoute())
+
+        sub_app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+        sub_app.add_middleware(_SubMw)
+        sub_app.router.default = _raw_asgi
+        sub_app.add_api_route("/inside", lambda: {}, methods=["GET"])
+        mini.mount("/sub", sub_app)
+        mini.middleware_stack = _raw_asgi
+
+        joined = _audit_mini_surface(mini, frozenset({("GET", "/healthz")}))
+        self.assertIn("app.router.default overridden", joined)
+        self.assertIn("HOST ", joined)
+        self.assertIn("* /empty-methods", joined)
+        self.assertIn("unallowlisted Mount container", joined)
+        self.assertIn("unallowlisted user_middleware", joined)
+        self.assertIn("overrides router.default", joined)
+        self.assertIn("app.middleware_stack diverges", joined)
+
+    def test_catches_raw_starlette_route_on_allowlisted_path(self) -> None:
+        async def _raw_endpoint(_request: Request) -> JSONResponse:
+            return JSONResponse({"bypass": True})
+
+        mini = _mini_app()
+        mini.routes.append(Route("/api/reports", _raw_endpoint, methods=["POST"]))
+        joined = _audit_mini_schemas(mini)
+        self.assertIn("POST /api/reports: non-APIRoute (Route)", joined)
+
+    def test_catches_dependency_overrides_in_auth_and_surface_audits(self) -> None:
+        mini = _mini_app()
+        _add_model_route(mini, "/api/console/guarded", _StrictBody, deps=[Depends(_mini_require_auth)])
+        mini.dependency_overrides[_mini_require_auth] = lambda: "forged-operator"
+
+        surface_joined = _audit_mini_surface(mini, frozenset({("POST", "/api/console/guarded")}))
+        auth_joined = "\n".join(audit_operator_auth(
+            mini,
+            operator_routes=frozenset({("POST", "/api/console/guarded")}),
+            required_dep=_qualname(_mini_require_auth),
+            webhook_deps={},
+        ))
+        self.assertIn("app.dependency_overrides must be empty", surface_joined)
+        self.assertIn("app.dependency_overrides must be empty", auth_joined)
+
+    def test_catches_plain_wrap_validators_typeddict_dataclass_newtype_namedtuple_and_openapi(self) -> None:
+        mini = _mini_app()
+        _add_model_route(mini, "/plain", _PlainValModel)
+        _add_model_route(mini, "/wrap", _WrapValModel)
+        _add_model_route(mini, "/mwrap", _ModelWrapVal)
+        _add_model_route(mini, "/td", _OpenTypedDict)  # type: ignore[arg-type]
+        _add_model_route(mini, "/dc", _OpenDataclass)  # type: ignore[arg-type]
+        _add_model_route(mini, "/nt-any", _NewTypeAnyBody)
+        _add_model_route(mini, "/named-tuple", _NamedTupleBody)
+
+        joined = _audit_mini_schemas(mini)
+        self.assertIn("forbidden PlainValidator", joined)
+        self.assertIn("forbidden WrapValidator", joined)
+        self.assertIn("forbidden Pydantic core validator 'function-wrap'", joined)
+        self.assertIn("Pydantic typed-dict core schema must forbid extra fields", joined)
+        self.assertIn("Pydantic dataclass core schema must forbid extra fields", joined)
+        self.assertIn("/nt-any", joined)
+        self.assertIn("_NamedTupleWithAny.x", joined)
+
+        oa_violations: list[str] = []
+        _audit_openapi_schema_node(
+            {
+                "type": "object",
+                "properties": {
+                    "meta_only": {"title": "Payload"},
+                    "tuple_field": {"type": "array", "prefixItems": [{"$ref": "#/$defs/Loose"}]},
+                },
+                "$defs": {"Loose": {"title": "LooseDef"}},
+            },
+            {},
+            "root",
+            oa_violations,
+            set(),
+        )
+        oa_joined = "\n".join(oa_violations)
+        self.assertIn("must set additionalProperties=false", oa_joined)
+        self.assertIn("root.properties.meta_only: untyped OpenAPI schema", oa_joined)
+        self.assertIn("root.$defs.Loose: untyped OpenAPI schema", oa_joined)
+
+    def test_catches_member_surface_free_text_via_newtype_alias_query_model_bytes_secret(self) -> None:
+        mini = _mini_app()
+        mini.add_api_route("/m-newstr", _ep_member_newstr, methods=["GET"])
+        mini.add_api_route("/m-alias", _ep_member_alias, methods=["GET"])
+        mini.add_api_route("/m-qmodel", _ep_member_qmodel, methods=["GET"])
+        mini.add_api_route("/m-bytes", _ep_member_bytes, methods=["GET"])
+        mini.add_api_route("/m-secret", _ep_member_secret, methods=["GET"])
+        joined = _audit_mini_schemas(
+            mini,
+            member_routes=frozenset({
+                ("GET", "/m-newstr"), ("GET", "/m-alias"), ("GET", "/m-qmodel"),
+                ("GET", "/m-bytes"), ("GET", "/m-secret"),
+            }),
+        )
+        for path in ("/m-newstr", "/m-alias", "/m-qmodel", "/m-bytes", "/m-secret"):
+            self.assertIn(f"GET {path}", joined)
+
+    def test_recursive_type_alias_terminates_without_recursion_error(self) -> None:
+        mini_ok = _mini_app()
+        mini_ok.add_api_route("/rec-int", _ep_rec_int, methods=["POST"])
+        self.assertEqual(_audit_mini_schemas(mini_ok), "")
+
+        mini_bad = _mini_app()
+        mini_bad.add_api_route("/rec-any", _ep_rec_any, methods=["POST"])
+        self.assertIn("forbidden untyped annotation", _audit_mini_schemas(mini_bad))
 
 
 if __name__ == "__main__":
