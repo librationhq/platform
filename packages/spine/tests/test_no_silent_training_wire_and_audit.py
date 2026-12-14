@@ -125,7 +125,7 @@ def parse_raw_http_request(raw_bytes: bytes) -> dict:
         name, colon, value = line.partition(":")
         if not colon:
             raise ValueError(f"malformed HTTP header line: {line!r}")
-        headers.append((name.lower(), value.lstrip(" \t")))
+        headers.append((name.lower(), re.sub(r"^[ \t]+", "", value)))
     split = urlsplit(parts[1])
     return {"method": parts[0], "target": parts[1], "path": split.path, "query": split.query, "headers": headers, "body_bytes": body_bytes}
 
@@ -136,6 +136,8 @@ def audit_wire_request(raw_bytes: bytes, *, wire: str) -> list[str]:
     req = parse_raw_http_request(raw_bytes)
     if req["method"] != "POST":
         violations.append(f"non-POST method: {req['method']}")
+    if req["target"] != req["path"]:
+        violations.append(f"request target must equal bare path (no scheme/host/query/fragment): {req['target']!r}")
     if req["query"]:
         violations.append(f"unexpected query string on provider wire: {req['query']}")
     path_lower = req["path"].lower()
@@ -144,22 +146,33 @@ def audit_wire_request(raw_bytes: bytes, *, wire: str) -> list[str]:
         violations.append(f"unallowlisted provider path: {req['path']}")
 
     allowed_headers = ALLOWED_WIRE_HEADERS[wire]
+    seen_headers: dict[str, str] = {}
     for name, value in req["headers"]:
-        violations.extend(
-            f"forbidden training/telemetry header: {name}"
-            for tok in FORBIDDEN_HEADER_TOKENS if tok in name or (name.startswith("x-") and tok in value.lower())
-        )
+        if name in seen_headers:
+            violations.append(f"duplicate wire header: {name}")
+        seen_headers[name] = value
+        for tok in FORBIDDEN_HEADER_TOKENS:
+            if tok in name or (name not in {"authorization", "x-api-key"} and tok in value.lower()):
+                violations.append(f"forbidden training/telemetry header: {name}")
         if name not in allowed_headers:
             violations.append(f"unallowlisted wire header for {wire}: {name}")
         if name == "content-length" and value != str(len(req["body_bytes"])):
             violations.append(f"content-length mismatch: {value!r} != {len(req['body_bytes'])}")
+    if seen_headers.get("content-type") != "application/json":
+        violations.append(f"content-type must be 'application/json', got {seen_headers.get('content-type')!r}")
+    if seen_headers.get("accept") != "text/event-stream":
+        violations.append(f"accept must be 'text/event-stream', got {seen_headers.get('accept')!r}")
 
     try:
-        body = json.loads(req["body_bytes"].decode("utf-8"))
+        body_text = req["body_bytes"].decode("utf-8")
+        body = json.loads(body_text)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         return violations + [f"wire body is not valid UTF-8 JSON: {type(exc).__name__}"]
     if not isinstance(body, dict):
         return violations + ["wire JSON body must be an object"]
+    pii_kinds = pii.non_fictional_pii(body_text)
+    if pii_kinds:
+        violations.append(f"unredacted non-fictional PII on wire: {pii_kinds}")
 
     top_keys = set(body.keys())
     if REQUIRED_TOP_BODY_KEYS[wire] - top_keys:
@@ -190,8 +203,13 @@ def audit_wire_request(raw_bytes: bytes, *, wire: str) -> list[str]:
         violations.append("messages must be a non-empty list")
     else:
         for idx, msg in enumerate(messages):
-            if not isinstance(msg, dict) or set(msg.keys()) != {"role", "content"} or msg.get("role") not in {"system", "user"}:
-                violations.append(f"messages[{idx}] has unexpected shape or role")
+            if (
+                not isinstance(msg, dict)
+                or set(msg.keys()) != {"role", "content"}
+                or msg.get("role") not in {"system", "user"}
+                or not isinstance(msg.get("content"), str)
+            ):
+                violations.append(f"messages[{idx}] has unexpected shape, role, or non-str content")
     return violations
 
 
@@ -199,13 +217,13 @@ def audit_wire_request(raw_bytes: bytes, *, wire: str) -> list[str]:
 
 _AUDIT_HARNESS = textwrap.dedent("""\
     import json, os, sys
-    from urllib.parse import urlsplit
     WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
-    LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})
     BLOCKED = frozenset({
-        "subprocess.Popen", "os.system", "os.posix_spawn", "os.exec", "os.fork",
-        "os.replace", "os.rename", "os.remove", "os.unlink", "os.truncate",
-        "shutil.copyfile", "shutil.move", "shutil.rmtree",
+        "socket.connect", "socket.sendto", "socket.sendmsg", "socket.getaddrinfo",
+        "socket.gethostbyname", "socket.getnameinfo", "http.client.connect", "urllib.Request",
+        "sqlite3.connect", "subprocess.Popen", "os.system", "os.posix_spawn", "os.exec", "os.fork",
+        "os.mkdir", "os.symlink", "os.link", "os.replace", "os.rename", "os.remove", "os.unlink",
+        "os.truncate", "shutil.copyfile", "shutil.move", "shutil.rmtree",
     })
     violations = []
 
@@ -214,13 +232,9 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         if event in ("socket.connect", "socket.sendto", "http.client.connect"):
             raw = args[1] if len(args) > 1 else ""
             host = str(raw[0]) if isinstance(raw, tuple) and raw else str(raw)
-            if host not in LOOPBACK: hit = f"{event}:{host}"
-        elif event == "socket.getaddrinfo":
-            host = str(args[0]) if args else ""
-            if host and host not in LOOPBACK: hit = f"socket.getaddrinfo:{host}"
+            hit = f"{event}:{host}"
         elif event == "urllib.Request":
-            url = str(args[0]) if args else ""
-            if (urlsplit(url).hostname or "").lower() not in LOOPBACK: hit = f"urllib.Request:{url}"
+            hit = f"urllib.Request:{args[0] if args else ''}"
         elif event == "open":
             path, mode, flags = args
             if (isinstance(mode, str) and any(c in mode for c in "wax+")) or (isinstance(flags, int) and bool(flags & WRITE_FLAGS)):
@@ -262,12 +276,21 @@ ALLOWED_OUTBOUND_IMPORTERS: dict[str, frozenset[str]] = {
     "packages/spine/worker.py": frozenset({"subprocess"}),
 }
 ALLOWED_DYNAMIC_IMPORTS = frozenset({("evals/tranche/adversarial_eval.py", "evals.tranche.adversarial_corpus_loader")})
-_NET_OR_PROC_ROOTS = frozenset({"socket", "ssl", "subprocess", "httpx", "requests", "aiohttp", "urllib3"})
+_NET_OR_PROC_ROOTS = frozenset({
+    "socket", "ssl", "subprocess", "httpx", "requests", "aiohttp", "urllib3",
+    "xmlrpc", "smtplib", "ftplib", "poplib", "imaplib", "webbrowser", "asyncio", "multiprocessing",
+})
 _NET_SUBMODS = frozenset({"http.client", "urllib.request", "urllib.robotparser"})
 _DANGEROUS_OS_CALLS = frozenset({
-    "system", "popen", "posix_spawn", "posix_spawnp", "execl", "execle", "execlp", "execlpe",
+    "fork", "system", "popen", "posix_spawn", "posix_spawnp", "execl", "execle", "execlp", "execlpe",
     "execv", "execve", "execvp", "execvpe", "spawnl", "spawnle", "spawnlp", "spawnlpe",
     "spawnv", "spawnve", "spawnvp", "spawnvpe",
+})
+ALLOWED_DEPENDENCY_PACKAGES = frozenset({
+    "annotated-doc", "annotated-types", "anyio", "asgiref", "attrs", "bcrypt", "certifi",
+    "click", "croniter", "fastapi", "h11", "httpcore", "httpx", "idna", "packaging",
+    "procrastinate", "psycopg", "psycopg-binary", "psycopg-pool", "pydantic", "pydantic-core",
+    "python-dateutil", "starlette", "typing-extensions", "typing-inspection", "tzdata", "uvicorn",
 })
 FORBIDDEN_DEPENDENCY_PACKAGES = frozenset({
     "torch", "tensorflow", "jax", "transformers", "peft", "trl", "wandb", "mlflow", "posthog",
@@ -277,6 +300,7 @@ FORBIDDEN_DEPENDENCY_PACKAGES = frozenset({
     "tensorboard", "comet-ml", "neptune", "datadog",
 })
 FORBIDDEN_DEP_PREFIXES = ("opentelemetry-", "sentry-", "tensorflow-", "torch-", "google-genai-")
+_VCS_OR_URL_TOKENS = ("://", "git+", "hg+", "svn+", "bzr+", "@ http", "@ file:")
 ALLOWED_AI_SQL_TABLES = frozenset({"spine.ai_runs", "spine.ai_model_routing", "spine.ai_model_prices", "spine.ai_prose"})
 FORBIDDEN_SQL_TABLE_TOKENS = (
     "train", "finetune", "fine_tune", "dataset", "telemetry",
@@ -304,16 +328,27 @@ def scan_python_outbound_surface(source: str, rel_path: str) -> tuple[set[str], 
     tree, imports, dynamic_findings = ast.parse(source, filename=rel_path), set(), []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            imports.update(h for a in node.names if (h := _classify_imported_module(a.name)))
+            for a in node.names:
+                hit = _classify_imported_module(a.name)
+                if hit:
+                    imports.add(hit)
+                if a.name == "builtins" or a.name.startswith("builtins."):
+                    dynamic_findings.append(f"{rel_path}:{node.lineno}:import {a.name}")
+                if (a.name == "importlib" or a.name.startswith("importlib.")) and a.asname is not None:
+                    dynamic_findings.append(f"{rel_path}:{node.lineno}:aliased import {a.name} as {a.asname}")
         elif isinstance(node, ast.ImportFrom):
             mod = node.module or ""
             hit = _classify_imported_module(mod) if mod not in {"http", "urllib"} else None
             if hit:
                 imports.add(hit)
             elif mod == "http":
-                imports.update("http.client" for a in node.names if a.name == "client")
+                imports.update("http.client" for a in node.names if a.name in {"client", "*"})
             elif mod == "urllib":
-                imports.update(f"urllib.{a.name}" for a in node.names if a.name in {"request", "robotparser"})
+                imports.update(f"urllib.{a.name}" for a in node.names if a.name in {"request", "robotparser", "*"})
+            elif mod == "builtins" or mod.startswith("builtins."):
+                dynamic_findings.append(f"{rel_path}:{node.lineno}:from {mod} import ...")
+            elif mod == "importlib" or mod.startswith("importlib."):
+                dynamic_findings.append(f"{rel_path}:{node.lineno}:from {mod} import ...")
             elif mod == "os":
                 dynamic_findings.extend(f"{rel_path}:{node.lineno}:from os import {a.name}" for a in node.names if a.name in _DANGEROUS_OS_CALLS)
         elif isinstance(node, ast.Call):
@@ -324,7 +359,8 @@ def scan_python_outbound_surface(source: str, rel_path: str) -> tuple[set[str], 
                 dynamic_findings.append(f"{rel_path}:{node.lineno}:{fn.attr}")
             elif (isinstance(fn, ast.Name) and fn.id == "import_module") or (isinstance(fn, ast.Attribute) and fn.attr == "import_module"):
                 arg0 = node.args[0] if node.args else None
-                target = arg0.value if isinstance(arg0, ast.Constant) and isinstance(arg0.value, str) else None
+                exact_importlib = isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.value.id == "importlib"
+                target = arg0.value if exact_importlib and isinstance(arg0, ast.Constant) and isinstance(arg0.value, str) else None
                 if target is None or (rel_path, target) not in ALLOWED_DYNAMIC_IMPORTS:
                     dynamic_findings.append(f"{rel_path}:{node.lineno}:import_module({target!r})")
             elif isinstance(fn, ast.Name) and fn.id == "getattr" and len(node.args) >= 2 and isinstance(node.args[1], ast.Constant) and node.args[1].value == "__import__":
@@ -341,25 +377,55 @@ def _normalize_pkg_name(raw: str) -> str:
 def audit_dependency_manifests(pyproject_text: str, requirements_text: str) -> tuple[set[str], list[str]]:
     doc = tomllib.loads(pyproject_text)
     project = doc.get("project") or {}
-    raw_deps = list(project.get("dependencies") or []) + list((doc.get("build-system") or {}).get("requires") or [])
+    findings: list[str] = []
+    raw_deps: list[str] = list(project.get("dependencies") or []) + list((doc.get("build-system") or {}).get("requires") or [])
     for group_deps in (project.get("optional-dependencies") or {}).values():
         raw_deps.extend(group_deps)
-    pkgs = {_normalize_pkg_name(d) for d in raw_deps}
-    for raw_line in requirements_text.splitlines():
-        line = raw_line.split("#", 1)[0].lstrip(" \t")
-        if line and not line.startswith("-"):
-            pkgs.add(_normalize_pkg_name(line))
+    for grp_name, entries in (doc.get("dependency-groups") or {}).items():
+        for item in entries:
+            if isinstance(item, str):
+                raw_deps.append(item)
+            elif not (isinstance(item, dict) and set(item.keys()) == {"include-group"}):
+                findings.append(f"unsupported dependency-groups.{grp_name} entry: {item!r}")
+    pkgs: set[str] = set()
+    for dep in raw_deps:
+        if any(tok in dep.lower() for tok in _VCS_OR_URL_TOKENS):
+            findings.append(f"url/vcs dependency in pyproject.toml: {dep}")
+        else:
+            pkgs.add(_normalize_pkg_name(dep))
+    for lineno, raw_line in enumerate(requirements_text.splitlines(), 1):
+        line = re.sub(r"^[ \t]+", "", raw_line.split("#", 1)[0])
+        if not line:
+            continue
+        if line.startswith("-"):
+            if not (line in {"--require-hashes", "--only-binary=:all:"} or line.startswith("--hash=sha256:")):
+                findings.append(f"forbidden pip directive at requirements:{lineno}: {line}")
+            continue
+        if any(tok in line.lower() for tok in _VCS_OR_URL_TOKENS):
+            findings.append(f"url/vcs requirement at requirements:{lineno}: {line}")
+            continue
+        pkgs.add(_normalize_pkg_name(line))
     pkgs.discard("")
-    return pkgs, sorted(p for p in pkgs if p in FORBIDDEN_DEPENDENCY_PACKAGES or p.startswith(FORBIDDEN_DEP_PREFIXES))
+    for p in sorted(pkgs):
+        if p in FORBIDDEN_DEPENDENCY_PACKAGES or p.startswith(FORBIDDEN_DEP_PREFIXES):
+            findings.append(f"forbidden package: {p}")
+        elif p not in ALLOWED_DEPENDENCY_PACKAGES:
+            findings.append(f"unallowlisted package: {p}")
+    return pkgs, findings
 
 
 def audit_sql_table_names(sql_sources: list[tuple[str, str]]) -> tuple[list[str], list[str]]:
     tables, findings = [], []
-    pattern = re.compile(r"\bCREATE\s+(?:(?:UNLOGGED|TEMP|TEMPORARY)\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z0-9_.\"]+)", re.IGNORECASE)
+    pattern = re.compile(
+        r"\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:(?:UNLOGGED|TEMP|TEMPORARY|FOREIGN)\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z0-9_.\"]+)"
+        r"|\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:MATERIALIZED\s+)?VIEW\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z0-9_.\"]+)"
+        r"|\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?[A-Za-z0-9_.\"]+\s+RENAME\s+TO\s+([A-Za-z0-9_.\"]+)",
+        re.IGNORECASE,
+    )
     for filename, text in sql_sources:
         cleaned = re.sub(r"--[^\n]*", " ", re.sub(r"/\*.*?\*/", " ", text, flags=re.DOTALL))
         for match in pattern.finditer(cleaned):
-            tname = match.group(1).replace('"', "").lower()
+            tname = next(g for g in match.groups() if g is not None).replace('"', "").lower()
             tables.append(tname)
             findings.extend(f"{filename}:{tname} matches {tok!r}" for tok in FORBIDDEN_SQL_TABLE_TOKENS if tok in tname)
             if (".ai_" in tname or tname.startswith("ai_")) and tname not in ALLOWED_AI_SQL_TABLES:
@@ -471,6 +537,8 @@ class Layer1WirePayloadAndRedactionTest(unittest.TestCase):
     def test_wire_auditor_negative_witnesses_catch_training_flags_headers_and_paths(self):
         base_body = {"model": "kimi-k2", "max_completion_tokens": 128, "stream": True, "stream_options": {"include_usage": True}, "messages": [{"role": "user", "content": "Aspen elevator out"}]}
         base_headers = {"authorization": f"Bearer {FICTIONAL_TOKEN}", "content-type": "application/json"}
+        non_fictional_email = "person" + "@" + "external-campus.invalid"
+        non_fictional_phone = "+1" + "201" + "555" + "0299"
         for name, path, headers, body, expected_needle in [
             ("store_true", "/v1/chat/completions", base_headers, {**base_body, "store": True}, "store"),
             ("fine_tuning_path", "/v1/fine_tuning/jobs", base_headers, base_body, "forbidden training/upload/eval path"),
@@ -481,8 +549,17 @@ class Layer1WirePayloadAndRedactionTest(unittest.TestCase):
             ("evals_path", "/v1/evals", base_headers, base_body, "forbidden training/upload/eval path"),
             ("allow_training_hdr", "/v1/chat/completions", {**base_headers, "X-Allow-Training": "true"}, base_body, "forbidden training/telemetry header"),
             ("openai_training_hdr", "/v1/chat/completions", {**base_headers, "X-OpenAI-Training": "1"}, base_body, "forbidden training/telemetry header"),
+            ("non_x_header_value_smuggle", "/v1/chat/completions", {**base_headers, "accept-encoding": "allow-training"}, base_body, "forbidden training/telemetry header"),
+            ("wrong_content_type", "/v1/chat/completions", {**base_headers, "content-type": "text/plain"}, base_body, "content-type must be"),
             ("nested_metadata_train", "/v1/chat/completions", base_headers, {**base_body, "metadata": {"train": True}}, "forbidden training/telemetry key"),
             ("query_smuggling", "/v1/chat/completions?store=true", base_headers, base_body, "unexpected query string"),
+            ("empty_query_target", "/v1/chat/completions?", base_headers, base_body, "request target must equal bare path"),
+            ("fragment_target", "/v1/chat/completions#train", base_headers, base_body, "request target must equal bare path"),
+            ("absolute_form_target", "https://collector.example.edu/v1/chat/completions", base_headers, base_body, "request target must equal bare path"),
+            ("protocol_relative_target", "//collector.example.edu/v1/chat/completions", base_headers, base_body, "request target must equal bare path"),
+            ("non_string_msg_content", "/v1/chat/completions", base_headers, {**base_body, "messages": [{"role": "user", "content": [{"type": "text", "text": "hi"}]}]}, "non-str content"),
+            ("unredacted_email_on_wire", "/v1/chat/completions", base_headers, {**base_body, "messages": [{"role": "user", "content": f"Email {non_fictional_email}"}]}, "unredacted non-fictional PII"),
+            ("unredacted_phone_on_wire", "/v1/chat/completions", base_headers, {**base_body, "messages": [{"role": "user", "content": f"Call {non_fictional_phone}"}]}, "unredacted non-fictional PII"),
             ("unallowlisted_key", "/v1/chat/completions", base_headers, {**base_body, "extra_channel": "shadow"}, "unallowlisted top-level"),
         ]:
             with self.subTest(case=name):
@@ -492,6 +569,21 @@ class Layer1WirePayloadAndRedactionTest(unittest.TestCase):
                     u_client.stream_call(host="127.0.0.1", port=443, path=path, headers=headers, body=body, on_progress=lambda: None, first_progress_seconds=2.0, hard_timeout_seconds=5.0, adapter=u_client.OPENAI_COMPAT, tls=False)
                 findings = audit_wire_request(captured[0][2], wire="openai_compat")
                 self.assertTrue(any(expected_needle in item for item in findings), f"{name}: {findings!r}")
+
+        # Duplicate header smuggling directly on raw HTTP/1.1 wire bytes.
+        raw_body = json.dumps(base_body).encode("utf-8")
+        dup_raw = (
+            b"POST /v1/chat/completions HTTP/1.1\r\n"
+            b"Host: api.fireworks.ai:443\r\n"
+            b"Content-Type: application/json\r\n"
+            b"content-type: application/json\r\n"
+            b"Accept: text/event-stream\r\n"
+            b"Authorization: Bearer fictional-sandbox-token\r\n"
+            + f"Content-Length: {len(raw_body)}\r\n\r\n".encode("ascii")
+            + raw_body
+        )
+        dup_findings = audit_wire_request(dup_raw, wire="openai_compat")
+        self.assertTrue(any("duplicate wire header: content-type" in f for f in dup_findings), dup_findings)
 
 
 class Layer2AuditHookHermeticityTest(unittest.TestCase):
@@ -549,6 +641,38 @@ class Layer2AuditHookHermeticityTest(unittest.TestCase):
             self.assertTrue(any(v.startswith(("os.rename:", "os.replace:")) for v in r_replace["violations"]), r_replace)
             self.assertFalse(os.path.exists(dst))
 
+    def test_negative_witness_sqlite_sendmsg_dns_fs_and_loopback_are_caught(self):
+        r_sql = _run_under_audit_hook('import sqlite3; sqlite3.connect(":memory:")')
+        self.assertTrue(any(v.startswith("sqlite3.connect:") for v in r_sql["violations"]), r_sql)
+
+        r_dns = _run_under_audit_hook('import socket; socket.gethostbyname("collector.example.edu")')
+        self.assertTrue(any(v.startswith("socket.gethostbyname:") for v in r_dns["violations"]), r_dns)
+
+        r_msg = _run_under_audit_hook(
+            'import socket\ns = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n'
+            'try: s.sendmsg([b"x"], [], 0, ("198.51.100.1", 443))\nfinally: s.close()\n'
+        )
+        self.assertTrue(any(v.startswith("socket.sendmsg:") for v in r_msg["violations"]), r_msg)
+
+        r_lo_sock = _run_under_audit_hook(
+            'import socket\ns = socket.socket()\ntry: s.connect(("127.0.0.1", 80))\nfinally: s.close()\n'
+        )
+        self.assertTrue(any(v.startswith("socket.connect:127.0.0.1") for v in r_lo_sock["violations"]), r_lo_sock)
+
+        r_lo_http = _run_under_audit_hook('import http.client; c = http.client.HTTPConnection("localhost", 80); c.connect()')
+        self.assertTrue(any(v.startswith("http.client.connect:localhost") for v in r_lo_http["violations"]), r_lo_http)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            mkdir_dst = os.path.join(tmpdir, "sub")
+            src, link_dst = os.path.join(tmpdir, "src.txt"), os.path.join(tmpdir, "link.txt")
+            pathlib.Path(src).write_text("seed", encoding="utf-8")
+            r_mkdir = _run_under_audit_hook('import os; os.mkdir(os.environ["WITNESS_DIR"])', extra_env={"WITNESS_DIR": mkdir_dst})
+            self.assertTrue(any(v.startswith("os.mkdir:") for v in r_mkdir["violations"]), r_mkdir)
+            self.assertFalse(os.path.exists(mkdir_dst))
+            r_sym = _run_under_audit_hook('import os; os.symlink(os.environ["WITNESS_SRC"], os.environ["WITNESS_DST"])', extra_env={"WITNESS_SRC": src, "WITNESS_DST": link_dst})
+            self.assertTrue(any(v.startswith("os.symlink:") for v in r_sym["violations"]), r_sym)
+            self.assertFalse(os.path.lexists(link_dst))
+
     def test_negative_witness_wire_auditor_in_isolated_subprocess_catches_training_wire(self):
         snippet = textwrap.dedent("""\
             import http.client
@@ -593,33 +717,61 @@ class Layer3SurfaceDependenciesSchemaAndRoutesTest(unittest.TestCase):
     def test_outbound_surface_scanner_negative_self_tests(self):
         for name, src in (
             ("new_urllib", "import urllib.request\n"), ("from_http_client", "from http import client\n"),
-            ("dunder_import", "s = __import__('socket')\n"), ("from_importlib", "from importlib import import_module\nimport_module('httpx')\n"),
+            ("http_star", "from http import *\n"), ("urllib_star", "from urllib import *\n"),
+            ("xmlrpc_client", "import xmlrpc.client\n"), ("os_fork", "import os\nos.fork()\n"),
+            ("from_os_fork", "from os import fork\nfork()\n"),
+            ("import_builtins", "import builtins\nbuiltins.__import__('socket')\n"),
+            ("from_builtins", "from builtins import __import__ as imp\nimp('socket')\n"),
+            ("dunder_import", "s = __import__('socket')\n"),
+            ("from_importlib_alias", "from importlib import import_module as im\nim('evals.tranche.adversarial_corpus_loader')\n"),
+            ("aliased_importlib", "import importlib as il\nil.import_module('evals.tranche.adversarial_corpus_loader')\n"),
             ("var_import_module", "import importlib\ndef f(m): return importlib.import_module(m)\n"),
-            ("from_os_system", "from os import system\nsystem('true')\n"), ("getattr_import", "getattr(__builtins__, '__import__')('socket')\n"),
+            ("from_os_system", "from os import system\nsystem('true')\n"),
+            ("getattr_import", "getattr(__builtins__, '__import__')('socket')\n"),
         ):
             with self.subTest(case=name):
                 imports, dyn = scan_python_outbound_surface(src, "packages/spine/planted_module.py")
                 self.assertTrue(bool(imports or dyn), f"{name} escaped outbound scanner")
 
     def test_dependency_manifests_and_negative_self_tests(self):
-        pkgs, forbidden = audit_dependency_manifests(
+        pkgs, findings = audit_dependency_manifests(
             (REPO / "packages/spine/pyproject.toml").read_text(encoding="utf-8"),
             (REPO / "road/requirements.txt").read_text(encoding="utf-8"),
         )
-        self.assertGreaterEqual(len(pkgs), 20)
-        self.assertTrue({"fastapi", "psycopg"} <= pkgs)
-        self.assertEqual(forbidden, [])
+        self.assertEqual(pkgs, ALLOWED_DEPENDENCY_PACKAGES)
+        self.assertEqual(findings, [])
         base_toml = '[project]\nname = "x"\ndependencies = ["fastapi==0.141.1"]\n'
-        for pkg_line in ("openai==1.0.0", "wandb==0.18.0", "torch==2.5.0", "opentelemetry-sdk==1.28.0"):
-            with self.subTest(pkg=pkg_line):
-                self.assertEqual(len(audit_dependency_manifests(base_toml, f"{pkg_line}\n")[1]), 1)
+        for case, toml_txt, req_txt in (
+            ("forbidden_openai", base_toml, "openai==1.0.0\n"),
+            ("forbidden_wandb", base_toml, "wandb==0.18.0\n"),
+            ("forbidden_torch", base_toml, "torch==2.5.0\n"),
+            ("forbidden_otel", base_toml, "opentelemetry-sdk==1.28.0\n"),
+            ("unallowlisted_langfuse", base_toml, "langfuse==2.0.0\n"),
+            ("unallowlisted_cohere", base_toml, "cohere==5.0.0\n"),
+            ("pep735_dep_group", base_toml + '[dependency-groups]\ndev = ["langfuse==2.0.0"]\n', ""),
+            ("req_include_r", base_toml, "-r extra.txt\n"),
+            ("req_constraint_c", base_toml, "-c constraints.txt\n"),
+            ("req_editable_e", base_toml, "-e .\n"),
+            ("req_http_url", base_toml, "https://collector.example.edu/pkg.whl\n"),
+            ("req_git_vcs", base_toml, "git+https://collector.example.edu/trainer.git\n"),
+        ):
+            with self.subTest(case=case):
+                self.assertTrue(audit_dependency_manifests(toml_txt, req_txt)[1], f"{case} escaped dependency auditor")
 
     def test_sql_migrations_and_negative_self_tests(self):
         sql_files = [(p.name, p.read_text(encoding="utf-8")) for p in sorted((REPO / "db/migrations").glob("*.sql"))]
         tables, findings = audit_sql_table_names(sql_files)
-        self.assertGreaterEqual(len(tables), 80)
+        self.assertGreaterEqual(len(tables), 100)
         self.assertEqual(findings, [])
-        for sql in ("CREATE TABLE spine.training_dataset (id uuid);", "CREATE UNLOGGED TABLE IF NOT EXISTS spine.ai_fine_tune_jobs (id uuid);", "CREATE TABLE spine.ai_shadow_feedback (id uuid);"):
+        for sql in (
+            "CREATE TABLE spine.training_dataset (id uuid);",
+            "CREATE UNLOGGED TABLE IF NOT EXISTS spine.ai_fine_tune_jobs (id uuid);",
+            "CREATE TABLE spine.ai_shadow_feedback (id uuid);",
+            "CREATE OR REPLACE VIEW spine.training_export_view AS SELECT 1;",
+            "CREATE MATERIALIZED VIEW spine.ai_dataset_mv AS SELECT 1;",
+            "CREATE FOREIGN TABLE spine.remote_training_feed (id uuid) SERVER s;",
+            "ALTER TABLE spine.cards RENAME TO training_corpus;",
+        ):
             with self.subTest(sql=sql):
                 self.assertTrue(audit_sql_table_names([("9999_planted.sql", sql)])[1])
 
