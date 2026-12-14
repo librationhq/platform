@@ -1630,18 +1630,6 @@ def stamp_notice_thaw(
     thaw_cutoff_utc = thawed_utc - timedelta(seconds=thaw_lease_seconds)
     thaw_ts = _safe_jsonb_timestamptz("o.payload_ref->>'thaw_at'")
 
-    if vetted_ids_list is not None:
-        patch_expr = (
-            "jsonb_build_object('thaw_at', %(thaw_at)s::text, "
-            "                   'thaw_lease_id', %(lease_id)s::text, "
-            "                   'thaw_vetted_ids', %(vetted_ids)s::jsonb)"
-        )
-    else:
-        patch_expr = (
-            "jsonb_build_object('thaw_at', %(thaw_at)s::text, "
-            "                   'thaw_lease_id', %(lease_id)s::text)"
-        )
-
     update_params: dict[str, object] = {
         "t": tenant_id,
         "n": notice_id,
@@ -1651,28 +1639,54 @@ def stamp_notice_thaw(
     }
     if vetted_ids_list is not None:
         update_params["vetted_ids"] = json.dumps(vetted_ids_list)
-
-    cur.execute(
-        f"UPDATE spine.outbox o "
-        f"SET payload_ref = o.payload_ref || {patch_expr} "
-        f"WHERE o.tenant_id = %(t)s "
-        f"  AND o.side_effect_type = 'notice.dispatch' "
-        f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
-        f"  AND o.state IN ('executed', 'acknowledged') "
-        f"  AND NOT ("
-        f"      {thaw_ts} IS NOT NULL "
-        f"      AND {thaw_ts} > %(thaw_cutoff)s "
-        f"      AND COALESCE(o.payload_ref->>'thaw_lease_id', '') <> '' "
-        f"      AND o.payload_ref->>'thaw_lease_id' <> %(lease_id)s"
-        f"  ) "
-        f"  AND EXISTS ("
-        f"      SELECT 1 FROM spine.delivery_projections d "
-        f"      WHERE d.tenant_id = o.tenant_id "
-        f"        AND d.notice_id = %(n)s::uuid "
-        f"        AND d.state = 'queued'"
-        f"  )",
-        update_params,
-    )
+        cur.execute(
+            f"UPDATE spine.outbox o "
+            f"SET payload_ref = o.payload_ref || "
+            f"    jsonb_build_object('thaw_at', %(thaw_at)s::text, "
+            f"                       'thaw_lease_id', %(lease_id)s::text, "
+            f"                       'thaw_vetted_ids', %(vetted_ids)s::jsonb) "
+            f"WHERE o.tenant_id = %(t)s "
+            f"  AND o.side_effect_type = 'notice.dispatch' "
+            f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
+            f"  AND o.state IN ('executed', 'acknowledged') "
+            f"  AND NOT ("
+            f"      {thaw_ts} IS NOT NULL "
+            f"      AND {thaw_ts} > %(thaw_cutoff)s "
+            f"      AND COALESCE(o.payload_ref->>'thaw_lease_id', '') <> '' "
+            f"      AND o.payload_ref->>'thaw_lease_id' <> %(lease_id)s"
+            f"  ) "
+            f"  AND EXISTS ("
+            f"      SELECT 1 FROM spine.delivery_projections d "
+            f"      WHERE d.tenant_id = o.tenant_id "
+            f"        AND d.notice_id = %(n)s::uuid "
+            f"        AND d.state = 'queued'"
+            f"  )",
+            update_params,
+        )
+    else:
+        cur.execute(
+            f"UPDATE spine.outbox o "
+            f"SET payload_ref = o.payload_ref || "
+            f"    jsonb_build_object('thaw_at', %(thaw_at)s::text, "
+            f"                       'thaw_lease_id', %(lease_id)s::text) "
+            f"WHERE o.tenant_id = %(t)s "
+            f"  AND o.side_effect_type = 'notice.dispatch' "
+            f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
+            f"  AND o.state IN ('executed', 'acknowledged') "
+            f"  AND NOT ("
+            f"      {thaw_ts} IS NOT NULL "
+            f"      AND {thaw_ts} > %(thaw_cutoff)s "
+            f"      AND COALESCE(o.payload_ref->>'thaw_lease_id', '') <> '' "
+            f"      AND o.payload_ref->>'thaw_lease_id' <> %(lease_id)s"
+            f"  ) "
+            f"  AND EXISTS ("
+            f"      SELECT 1 FROM spine.delivery_projections d "
+            f"      WHERE d.tenant_id = o.tenant_id "
+            f"        AND d.notice_id = %(n)s::uuid "
+            f"        AND d.state = 'queued'"
+            f"  )",
+            update_params,
+        )
     if getattr(cur, "rowcount", 1) >= 1:
         return lease_token
 
