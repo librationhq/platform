@@ -767,6 +767,7 @@ def plan_channels_under_mode(
     ordinary_cap: int = DEFAULT_ORDINARY_CAP,
     recipient_opted_out: bool = False,
     opted_out_channels: Iterable[str] | None = None,
+    two_human_approval: bool = False,
 ) -> SeriousEventDispatchPlan:
     """Compute notify-channel posture and channel plans under serious-event mode.
 
@@ -811,6 +812,7 @@ def plan_channels_under_mode(
     is_safety = _require_bool(safety_adjacent, name="safety_adjacent")
     is_harm = _require_bool(harm_correction, name="harm_correction")
     claims = _require_bool(claim_serious_event, name="claim_serious_event")
+    is_two_human = _require_bool(two_human_approval, name="two_human_approval")
     zone = validate_scope_zone(notice_zone)
     checked_cap = _require_int_in_range(
         blast_radius_cap,
@@ -845,14 +847,18 @@ def plan_channels_under_mode(
     if recipient_count is not None:
         _require_int_in_range(recipient_count, name="recipient_count", minimum=0)
         if lane == LANE_ORDINARY:
-            effective_ordinary_cap = min(checked_cap, checked_ord_cap)
+            effective_ordinary_cap = (
+                checked_ord_cap
+                if is_two_human
+                else min(checked_cap, checked_ord_cap)
+            )
             if recipient_count > effective_ordinary_cap:
                 raise SeriousEventRefused(
                     f"ordinary notice recipient_count={recipient_count} exceeds "
                     f"bounded ordinary cap {effective_ordinary_cap} — serious-event "
                     "mode never loosens ordinary notice bounds"
                 )
-        elif recipient_count > checked_cap:
+        elif not is_two_human and recipient_count > checked_cap:
             raise SeriousEventRefused(
                 f"recipient_count={recipient_count} exceeds E9.2 blast_radius_cap "
                 f"{checked_cap}: serious-event mode never unilaterally "
@@ -2144,6 +2150,7 @@ def evaluate_notice_dispatch_posture(
         blast_radius_cap=epoch["blast_radius_cap"],
         ordinary_cap=checked_ord_cap,
         opted_out_channels=suppressed_channels,
+        two_human_approval=epoch["two_human_approval"],
     )
 
 
@@ -2181,6 +2188,7 @@ def order_pending_outbox_items(
             "WHERE o.tenant_id = %s "
             "  AND o.state = 'pending' "
             "  AND o.side_effect_type = 'notice.dispatch' "
+            "  AND COALESCE(o.payload_ref->'aggregate_cap_hold'->>'held', 'false') <> 'true' "
             "  AND n.state = 'approved' "
             "  AND (n.expiry IS NULL OR n.expiry > %s) "
             "ORDER BY o.created_at, o.outbox_id",

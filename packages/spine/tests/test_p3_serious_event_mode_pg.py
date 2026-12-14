@@ -49,7 +49,11 @@ import psycopg  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.console.posture import read_serious_event_posture  # noqa: E402
 from packages.spine.notify import dispatch, send, serious_event as se  # noqa: E402
-from packages.spine.notify.compose import record_approval  # noqa: E402
+from packages.spine.notify.compose import (  # noqa: E402
+    artifact_hash,
+    record_approval,
+    rendering_artifact,
+)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.freeze import set_freeze  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
@@ -125,6 +129,7 @@ class SeriousEventModePGTest(unittest.TestCase):
                 "ord1", "ord2", "ord3", "urg1", "big1", "f5", "q38", "r1",
                 "aspen-ord1", "aspen-ord2", "aspen-ord3", "aspen-urg",
                 "cedar-ord1", "cedar-urg", "hyp-space", "d4", "d5", "d6",
+                "g6-s1", "g6-s2", "g6-2h", "g6-o1", "g6-o2", "g6-o3",
             ):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
@@ -2394,6 +2399,236 @@ class SeriousEventModePGTest(unittest.TestCase):
                 actor_ref="ops-lead",
                 reason="Gate 5 epistemic quarantine witness complete",
                 now=hyp_clock + timedelta(minutes=1),
+            )
+
+    # ── 13. Gate 6 windowed aggregate cap x serious-event mode composition ──
+
+    def test_gate6_aggregate_cap_composition_under_spine_app(self):
+        """End-to-end PG18 witness under `spine_app` (FORCE RLS) proving all 4
+        Gate-6 windowed aggregate-cap x serious-event mode composition invariants:
+          1. Single-signature serious-event split (80 + 80 > 150) inside the
+             rolling window is refused by evaluate_serious_event_posture.
+          2. Lawful 2-human serious-event mass evacuation (200 > 150) is allowed
+             by evaluate_serious_event_posture under active serious-event mode.
+          3. Malformed blast_radius_cap.window_seconds (-1) fails closed.
+          4. Two sticky aggregate_cap_hold-held ordinary notices (O1, O2) do not
+             starve an unheld ordinary notice (O3) in prioritize_pending_dispatches.
+        """
+        g6_clock = self.now + timedelta(minutes=10)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "UPDATE spine.outbox SET state = 'dead_letter' "
+                "WHERE tenant_id = %s AND state = 'pending' "
+                "  AND side_effect_type = 'notice.dispatch'",
+                (T1,),
+            )
+
+        ep = se.activate_serious_event_mode(
+            self.app,
+            tenant_id=T1,
+            actor_ref="dean-rivera",
+            reason="Gate 6 windowed aggregate cap composition witness",
+            now=self.now,
+            ttl_minutes=60,
+        )
+        try:
+            # Probe 1: single-signature 80 + 80 > 150 inside rolling window -> refused
+            _, s1_oid = self._approved_outbox_notice(
+                sfx="g6-s1",
+                people=80,
+                urgency="urgent",
+                safety_adjacent=True,
+                now=g6_clock - timedelta(minutes=5),
+            )
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                cur.execute(
+                    "UPDATE spine.outbox SET state = 'executed', "
+                    "payload_ref = payload_ref || jsonb_build_object('dispatched_at', %s::text) "
+                    "WHERE tenant_id = %s AND outbox_id = %s",
+                    ((g6_clock - timedelta(minutes=4)).isoformat(), T1, s1_oid),
+                )
+            s2_nid, _ = self._approved_outbox_notice(
+                sfx="g6-s2",
+                people=80,
+                urgency="urgent",
+                safety_adjacent=True,
+                now=g6_clock - timedelta(minutes=2),
+            )
+            with self.assertRaisesRegex(
+                se.SeriousEventRefused, "rolling window|aggregate|cap|150"
+            ):
+                dispatch.evaluate_serious_event_posture(
+                    self.app, tenant_id=T1, notice_id=s2_nid, now=g6_clock
+                )
+
+            # Probe 2: lawful 2-human serious-event mass evacuation (200 > 150) -> allowed
+            space_2h = "space-p3-g6-2h"
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                cur.execute(
+                    "INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'triaged') "
+                    "RETURNING card_id",
+                    (T1,),
+                )
+                card_2h = str(cur.fetchone()[0])
+                for i in range(200):
+                    member = f"p3-g6-2h-{self._clock_day}-{i:03d}"
+                    cur.execute(
+                        "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                        "entity_ref, relation, valid_from, source, as_of, mirrored_at) "
+                        "VALUES (%s, %s, %s, 'residence', %s, 'sis.housing', %s, %s) "
+                        "ON CONFLICT DO NOTHING",
+                        (
+                            T1,
+                            member,
+                            space_2h,
+                            g6_clock - timedelta(days=30),
+                            g6_clock - timedelta(hours=1),
+                            g6_clock,
+                        ),
+                    )
+            drafted_2h = assess_and_draft(
+                self.conn,
+                tenant_id=T1,
+                card_id=card_2h,
+                entities=[space_2h],
+                owner_ref="ops-lead",
+                urgency="urgent",
+                safety_adjacent=True,
+                now=g6_clock - timedelta(minutes=2),
+            )
+            twoh_nid = drafted_2h["notice_id"]
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                cur.execute(
+                    "SELECT snapshot_id FROM spine.impact_snapshots "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1",
+                    (T1, card_2h),
+                )
+                snap_2h = str(cur.fetchone()[0])
+            art_2h = rendering_artifact(
+                self.conn,
+                tenant_id=T1,
+                snapshot_id=snap_2h,
+                notice_id=twoh_nid,
+            )
+            art_2h["second_approval"] = {"approver_ref": "dean-patel"}
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                cur.execute(
+                    "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
+                    "reason, rendering_hash, artifact) "
+                    "VALUES (%s, %s, %s, %s, %s, %s) RETURNING approval_id",
+                    (
+                        T1,
+                        card_2h,
+                        "dean-rivera",
+                        "Two-human mass evacuation witness",
+                        artifact_hash(art_2h),
+                        json.dumps(art_2h),
+                    ),
+                )
+                appr_2h = cur.fetchone()[0]
+                cur.execute(
+                    "UPDATE spine.notices SET state = 'approved', approval_id = %s "
+                    "WHERE tenant_id = %s AND notice_id = %s AND state = 'draft'",
+                    (appr_2h, T1, twoh_nid),
+                )
+
+            plan_2h = dispatch.evaluate_serious_event_posture(
+                self.app, tenant_id=T1, notice_id=twoh_nid, now=g6_clock
+            )
+            self.assertTrue(plan_2h.mode_applied)
+            self.assertEqual(plan_2h.serious_event_mode_id, ep.mode_id)
+
+            # Probe 3: malformed blast_radius_cap.window_seconds (-1) -> fails closed
+            try:
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.send_policy "
+                        "SET value = '{\"cap\": 150, \"window_seconds\": -1}'::jsonb "
+                        "WHERE policy_key = 'blast_radius_cap'"
+                    )
+                with self.assertRaises(se.SeriousEventRefused):
+                    dispatch.evaluate_serious_event_posture(
+                        self.app, tenant_id=T1, notice_id=twoh_nid, now=g6_clock
+                    )
+            finally:
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.send_policy SET value = '{\"cap\": 150}'::jsonb "
+                        "WHERE policy_key = 'blast_radius_cap'"
+                    )
+
+            # Probe 4: sticky aggregate_cap_hold ordinary notices (O1, O2) do not
+            # starve unheld ordinary notice (O3) under ORDINARY_MAX_PER_BEAT = 2
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                cur.execute(
+                    "UPDATE spine.outbox SET state = 'dead_letter' "
+                    "WHERE tenant_id = %s AND state = 'pending' "
+                    "  AND side_effect_type = 'notice.dispatch'",
+                    (T1,),
+                )
+            _, o1_oid = self._approved_outbox_notice(
+                sfx="g6-o1",
+                people=1,
+                urgency="routine",
+                safety_adjacent=False,
+                now=g6_clock - timedelta(minutes=3),
+            )
+            _, o2_oid = self._approved_outbox_notice(
+                sfx="g6-o2",
+                people=1,
+                urgency="routine",
+                safety_adjacent=False,
+                now=g6_clock - timedelta(minutes=2),
+            )
+            _, o3_oid = self._approved_outbox_notice(
+                sfx="g6-o3",
+                people=1,
+                urgency="routine",
+                safety_adjacent=False,
+                now=g6_clock - timedelta(minutes=1),
+            )
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                cur.execute(
+                    "UPDATE spine.outbox "
+                    "SET payload_ref = payload_ref || "
+                    "    '{\"aggregate_cap_hold\": {\"held\": true, \"cap\": 150}}'::jsonb "
+                    "WHERE tenant_id = %s AND outbox_id = ANY(%s::uuid[])",
+                    (T1, [o1_oid, o2_oid]),
+                )
+            batch = dispatch.prioritize_pending_dispatches(
+                self.app,
+                tenant_id=T1,
+                now=g6_clock,
+                ordinary_max_per_beat=2,
+            )
+            scheduled_oids = [it.outbox_id for it in batch.scheduled]
+            deferred_oids = [it.outbox_id for it in batch.deferred_ordinary]
+            self.assertEqual(scheduled_oids, [o3_oid])
+            self.assertEqual(deferred_oids, [])
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                cur.execute(
+                    "UPDATE spine.outbox SET state = 'dead_letter' "
+                    "WHERE tenant_id = %s AND state = 'pending' "
+                    "  AND side_effect_type = 'notice.dispatch'",
+                    (T1,),
+                )
+            se.stand_down_serious_event_mode(
+                self.app,
+                tenant_id=T1,
+                mode_id=ep.mode_id,
+                actor_ref="dean-rivera",
+                reason="Gate 6 windowed aggregate cap composition witness complete",
+                now=g6_clock + timedelta(minutes=1),
             )
 
 

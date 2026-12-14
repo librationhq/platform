@@ -1586,7 +1586,8 @@ def verify_epoch_on_cursor(
         "SELECT n.state, n.card_id, n.approval_id, n.urgency, "
         "       n.safety_adjacent, n.harm_correction, n.expiry, "
         "       (n.expiry IS NOT NULL AND n.expiry <= clock_timestamp()) AS db_expired, "
-        "       a.artifact->>'snapshot_id' AS signed_snapshot_id "
+        "       a.artifact->>'snapshot_id' AS signed_snapshot_id, "
+        "       a.approver_ref, a.artifact "
         "FROM spine.notices n "
         "LEFT JOIN spine.approvals a "
         "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
@@ -1606,7 +1607,10 @@ def verify_epoch_on_cursor(
         expiry,
         db_expired,
         raw_signed_snapshot_id,
+        approver_ref,
+        approval_artifact,
     ) = nrow
+    cand_two_human = is_two_human_approval(approver_ref, approval_artifact)
 
     if db_expired or (
         now_utc is not None
@@ -1727,9 +1731,10 @@ def verify_epoch_on_cursor(
             "kill switch whose shape cannot be trusted"
         )
     cap_obj, capver = policy["blast_radius_cap"]
-    cap_val = cap_obj.get("cap") if isinstance(cap_obj, dict) else None
-    if isinstance(cap_val, bool) or not isinstance(cap_val, int) or cap_val < 1:
-        raise EpochStale("the blast_radius_cap value is malformed or non-positive")
+    try:
+        cap_val, window_seconds = parse_cap_policy(cap_obj)
+    except ValueError as exc:
+        raise EpochStale(str(exc)) from None
 
     fcw_obj, _ = policy["fallback_cascade_window"]
     fcw_minutes = fcw_obj.get("minutes") if isinstance(fcw_obj, dict) else None
@@ -1765,7 +1770,7 @@ def verify_epoch_on_cursor(
                 "— failing closed rather than skipping drift and E9.2 cap checks"
             )
         effective_recipient_count = max(signed_recipient_count, newest_recipient_count)
-        if effective_recipient_count > cap_val:
+        if not cand_two_human and effective_recipient_count > cap_val:
             raise EpochStale(
                 f"newest audience snapshot ({effective_recipient_count} people) "
                 f"exceeds E9.2 blast_radius_cap ({cap_val}) without dual control"
@@ -1776,10 +1781,26 @@ def verify_epoch_on_cursor(
                 f"drifted from card newest snapshot {newest_snapshot_id!r} — "
                 "re-validation required before dispatch"
             )
-    elif signed_recipient_count > cap_val:
+    elif not cand_two_human and signed_recipient_count > cap_val:
         raise EpochStale(
             f"signed audience ({signed_recipient_count} people) exceeds E9.2 "
             f"blast_radius_cap ({cap_val}) without dual control"
+        )
+
+    agg_decision, _ = check_windowed_aggregate_cap(
+        cur,
+        tenant_id=tenant_id,
+        notice_id=notice_id,
+        cap=cap_val,
+        window_seconds=window_seconds,
+        window_clock=now_utc,
+        include_live_claims=True,
+        thaw_only=(state != "approved"),
+    )
+    if not agg_decision.allowed:
+        raise AggregateCapExceeded(
+            agg_decision.reason or "rolling-window aggregate cap exceeded",
+            decision=agg_decision,
         )
 
     return {
@@ -1800,6 +1821,8 @@ def verify_epoch_on_cursor(
         "global_frozen": bool(gfreeze["frozen"]),
         "tenant_frozen": tfrozen,
         "blast_radius_cap": cap_val,
+        "window_seconds": window_seconds,
+        "two_human_approval": cand_two_human,
         "fallback_cascade_window": fcw_minutes,
         "quiet_hours": qh_obj,
         "freeze_versions": {"global": gver, "tenant": tver, "cap": capver},

@@ -1306,11 +1306,14 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
         # ADMITS and returns the verified epoch (does NOT refuse!).
         cur_ok = mock.MagicMock()
         cur_ok.fetchone.side_effect = [
-            ("approved", cid, aid, "urgent", True, False, None, False, sid),
+            ("approved", cid, aid, "urgent", True, False, None, False, sid,
+             "dean-rivera", {"snapshot_id": sid}),
             (False, False),  # any_revoked=False, any_live=False -> lawful tokenless approval
             (5, "rel/v1", []),
             (sid, 5, "rel/v1"),
             (False, 0),
+            None,  # check_windowed_aggregate_cap: no prior aggregate_cap_hold
+            (aid, "dean-rivera", {"snapshot_id": sid}, 5, []),
         ]
         cur_ok.fetchall.side_effect = [
             [],  # live_tokens = []
@@ -1320,18 +1323,26 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
                 ("fallback_cascade_window", {"minutes": 15}, 1),
                 ("quiet_hours", QUIET_HOURS, 1),
             ],
+            [],  # _resolve_notice_recipients: delivery_projections
+            [],  # Source 1: executed outbox
+            [],  # Source 2: delivery_projections in window
+            [],  # Source 3: live claimed outbox
         ]
-        with mock.patch("packages.spine.notify.dispatch.assert_session_tenant"):
+        with mock.patch("packages.spine.notify.dispatch.assert_session_tenant"), \
+             mock.patch("packages.spine.notify.aggregate_cap.assert_session_tenant"):
             epoch = disp_mod.verify_epoch_on_cursor(
                 cur_ok, tenant_id=T_A, notice_id=nid, now_utc=QUIET_NOW
             )
         self.assertEqual(epoch["live_tokens"], [])
         self.assertEqual(epoch["blast_radius_cap"], 200)
+        self.assertFalse(epoch["two_human_approval"])
+        self.assertEqual(epoch["window_seconds"], 86400)
 
         # Case 2 (D2 + R2-1): revoked 'case' token (any_revoked=True, any_live=False) REFUSES
         cur_rev = mock.MagicMock()
         cur_rev.fetchone.side_effect = [
-            ("approved", cid, aid, "urgent", True, False, None, False, sid),
+            ("approved", cid, aid, "urgent", True, False, None, False, sid,
+             "dean-rivera", {"snapshot_id": sid}),
             (True, False),  # revoked 'case' token, no live 'case' token
         ]
         with mock.patch("packages.spine.notify.dispatch.assert_session_tenant"):
@@ -1343,7 +1354,8 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
         # Case 3 (R2-2): newest_snapshot_id is None for non-harm -> MUST fail closed!
         cur_none = mock.MagicMock()
         cur_none.fetchone.side_effect = [
-            ("approved", cid, aid, "urgent", True, False, None, False, sid),
+            ("approved", cid, aid, "urgent", True, False, None, False, sid,
+             "dean-rivera", {"snapshot_id": sid}),
             (False, False),
             (5, "rel/v1", []),
             None,
@@ -1654,6 +1666,528 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
             with self.subTest(function=fname):
                 self.assertIn("JOIN graph.edges e", sql_text)
                 self.assertNotIn("spine.graph_edges", sql_text)
+
+
+class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
+    """Composition witnesses for #2443 (Gate-6 windowed aggregate cap) x #2397
+    (0154 serious-event mode):
+      1. Single-signature serious-event split (80 + 80 > 150) inside the rolling
+         window is refused by evaluate_notice_dispatch_posture.
+      2. Lawful 2-human serious-event mass evacuation (200 > 150) is allowed by
+         verify_epoch_on_cursor, evaluate_notice_dispatch_posture, and
+         plan_channels_under_mode (while snapshot drift remains refused and
+         ordinary notices remain bounded by ordinary_cap).
+      3. Malformed blast_radius_cap.window_seconds (e.g. -1) fails closed with
+         EpochStale / SeriousEventRefused.
+      4. Sticky aggregate_cap_hold-held ordinary notices (O1, O2) do not consume
+         ORDINARY_MAX_PER_BEAT slots in order_pending_outbox_items and starve an
+         unheld ordinary notice (O3).
+    """
+
+    @staticmethod
+    def _import_dispatch():
+        try:
+            from packages.spine.notify import dispatch as disp_mod
+            return disp_mod, False
+        except ModuleNotFoundError:
+            return None, True
+
+    def _get_dispatch(self):
+        disp_mod, need_stub = self._import_dispatch()
+        if not need_stub:
+            return disp_mod
+        patcher = mock.patch.dict(sys.modules, {"psycopg": mock.MagicMock()})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        from packages.spine.notify import dispatch as disp_mod
+        self.addCleanup(sys.modules.pop, "packages.spine.notify.dispatch", None)
+        return disp_mod
+
+    def _make_posture_conn(
+        self,
+        *,
+        notice_id: str,
+        card_id: str,
+        approval_id: str,
+        signed_snapshot_id: str,
+        newest_snapshot_id: str,
+        approver_ref: str,
+        artifact: dict,
+        recipient_count: int,
+        member_prefix: str,
+        cap_policy: dict,
+        prior_executed_rows: list[tuple] | None = None,
+        state: str = "approved",
+        urgency: str = "urgent",
+        safety_adjacent: bool = True,
+        harm_correction: bool = False,
+        active_mode: se.SeriousEventEpisode | None = None,
+    ):
+        traces = [
+            {"reason_refs": [f"00000000-0000-4000-a000-{i:012d}"]}
+            for i in range(recipient_count)
+        ]
+        membership_map = {
+            f"00000000-0000-4000-a000-{i:012d}": f"{member_prefix}-{i:03d}"
+            for i in range(recipient_count)
+        }
+        for p_row in (prior_executed_rows or []):
+            for idx, tr in enumerate(p_row[5] or []):
+                for ref in (tr.get("reason_refs") or ()):
+                    if isinstance(ref, str):
+                        membership_map.setdefault(ref, f"prior-member-{idx:03d}")
+        prior_rows = list(prior_executed_rows or [])
+        executed_sql: list[str] = []
+
+        class _Cursor:
+            def __init__(self):
+                self._rows: list[tuple] = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+            def execute(self, sql, params=None):
+                s = " ".join(str(sql).split())
+                executed_sql.append(s)
+                if s.startswith("SET TRANSACTION ISOLATION LEVEL"):
+                    self._rows = []
+                elif s.startswith("SELECT n.state, n.card_id, n.approval_id,"):
+                    base = (
+                        state,
+                        card_id,
+                        approval_id,
+                        urgency,
+                        safety_adjacent,
+                        harm_correction,
+                        QUIET_NOW + timedelta(hours=6),
+                        False,
+                        signed_snapshot_id,
+                    )
+                    if "a.approver_ref" in s and "a.artifact" in s:
+                        self._rows = [base + (approver_ref, artifact)]
+                    else:
+                        self._rows = [base]
+                elif s.startswith("SELECT EXISTS( SELECT 1 FROM spine.approval_tokens"):
+                    self._rows = [(False, True)]
+                elif s.startswith("SELECT token_id FROM spine.approval_tokens"):
+                    self._rows = [("00000000-0000-4000-8000-000000000901",)]
+                elif s.startswith("SELECT recipient_count, graph_release_ref, inclusion_traces"):
+                    self._rows = [(recipient_count, "rel/v1", traces)]
+                elif s.startswith("SELECT snapshot_id, recipient_count, graph_release_ref"):
+                    self._rows = [(newest_snapshot_id, recipient_count, "rel/v1")]
+                elif s.startswith("SELECT policy_key, value, version FROM spine.send_policy"):
+                    self._rows = [
+                        ("global_send_freeze", {"frozen": False}, 1),
+                        ("blast_radius_cap", cap_policy, 1),
+                        ("fallback_cascade_window", {"minutes": 15}, 1),
+                        ("quiet_hours", QUIET_HOURS, 1),
+                    ]
+                elif s.startswith("SELECT frozen, version FROM spine.tenant_send_freeze"):
+                    self._rows = [(False, 0)]
+                elif s.startswith("SELECT o.payload_ref->'aggregate_cap_hold' FROM spine.outbox"):
+                    self._rows = []
+                elif s.startswith("SELECT n.approval_id, a.approver_ref, a.artifact,"):
+                    self._rows = [(approval_id, approver_ref, artifact, recipient_count, traces)]
+                elif s.startswith("SELECT DISTINCT recipient_ref,"):
+                    self._rows = []
+                elif s.startswith("SELECT DISTINCT d.recipient_ref,"):
+                    self._rows = []
+                elif s.startswith("SELECT DISTINCT member_ref FROM spine.memberships"):
+                    ids = params[1] if params and len(params) > 1 else []
+                    self._rows = [
+                        (membership_map[rid],)
+                        for rid in ids
+                        if rid in membership_map
+                    ]
+                elif s.startswith("SELECT n.notice_id::text,") and "o.state IN ('executed', 'acknowledged')" in s:
+                    self._rows = list(prior_rows)
+                elif s.startswith("SELECT d.notice_id::text,"):
+                    self._rows = []
+                elif s.startswith("SELECT n.notice_id::text,") and "o.state = 'claimed'" in s:
+                    self._rows = []
+                elif s.startswith("SELECT timezone FROM spine.tenants"):
+                    self._rows = [(CAMPUS_TZ,)]
+                elif "FROM spine.member_contacts" in s:
+                    self._rows = []
+                elif "FROM spine.channel_suppressions" in s:
+                    self._rows = []
+                elif "FROM spine.serious_event_modes" in s:
+                    if active_mode is None:
+                        self._rows = []
+                    else:
+                        self._rows = [(
+                            active_mode.tenant_id,
+                            active_mode.mode_id,
+                            active_mode.activated_by,
+                            active_mode.reason,
+                            active_mode.scope_zone,
+                            active_mode.activated_at,
+                            active_mode.ttl_minutes,
+                            active_mode.expires_at,
+                            active_mode.ended_at,
+                            active_mode.ended_reason,
+                            active_mode.ended_by,
+                            active_mode.end_reason_text,
+                            active_mode.supersedes_mode_id,
+                        )]
+                elif s.startswith("WITH RECURSIVE seed_snap AS"):
+                    self._rows = []
+                else:
+                    raise AssertionError(f"unexpected SQL in posture double: {s}")
+
+            def fetchone(self):
+                return self._rows[0] if self._rows else None
+
+            def fetchall(self):
+                return list(self._rows)
+
+        class _Tx:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        class _Conn:
+            def transaction(self):
+                return _Tx()
+
+            def cursor(self):
+                return _Cursor()
+
+        return _Conn(), executed_sql
+
+    def test_probe1_single_signature_serious_event_split_80_plus_80_refused_by_posture(self):
+        """Probe 1: single-signature serious-event split (80 + 80 > 150) inside
+        the rolling window MUST be refused by evaluate_notice_dispatch_posture.
+        """
+        self._get_dispatch()
+        nid = "00000000-0000-4000-8000-000000001001"
+        prior_nid = "00000000-0000-4000-8000-000000001000"
+        cid = "00000000-0000-4000-8000-000000001101"
+        aid = "00000000-0000-4000-8000-000000001201"
+        sid = "00000000-0000-4000-8000-000000001301"
+        mode = _active_mode(tenant_id=T_A, activated_at=QUIET_NOW - timedelta(minutes=10))
+        prior_traces = [
+            {"reason_refs": [f"00000000-0000-4000-b000-{i:012d}"]}
+            for i in range(80)
+        ]
+        prior_rows = [(
+            prior_nid,
+            QUIET_NOW - timedelta(minutes=5),
+            "dean-rivera",
+            {"snapshot_id": "00000000-0000-4000-8000-000000001300"},
+            80,
+            prior_traces,
+            True,
+            False,
+        )]
+        conn, _ = self._make_posture_conn(
+            notice_id=nid,
+            card_id=cid,
+            approval_id=aid,
+            signed_snapshot_id=sid,
+            newest_snapshot_id=sid,
+            approver_ref="dean-rivera",
+            artifact={"snapshot_id": sid},
+            recipient_count=80,
+            member_prefix="cand-evac",
+            cap_policy={"cap": 150, "window_seconds": 86400},
+            prior_executed_rows=prior_rows,
+            active_mode=mode,
+        )
+        with mock.patch("packages.spine.notify.dispatch.assert_session_tenant"), \
+             mock.patch("packages.spine.notify.aggregate_cap.assert_session_tenant"), \
+             mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+            with self.assertRaisesRegex(se.SeriousEventRefused, "rolling window|aggregate|cap|150"):
+                se.evaluate_notice_dispatch_posture(
+                    conn, tenant_id=T_A, notice_id=nid, now=QUIET_NOW
+                )
+
+    def test_probe2_two_human_serious_event_mass_evacuation_allowed_and_drift_still_refused(self):
+        """Probe 2: lawful 2-human serious-event mass evacuation (200 > 150) is
+        ALLOWED by plan_channels_under_mode, verify_epoch_on_cursor, and
+        evaluate_notice_dispatch_posture; snapshot drift remains refused;
+        ordinary notices stay strictly bounded by ordinary_cap.
+        """
+        disp_mod = self._get_dispatch()
+        mode = _active_mode(tenant_id=T_A, activated_at=QUIET_NOW - timedelta(minutes=10))
+
+        # 2a) plan_channels_under_mode unit contract
+        plan_2h = se.plan_channels_under_mode(
+            urgency="urgent",
+            safety_adjacent=True,
+            channels=("sms", "email"),
+            tenant_timezone=CAMPUS_TZ,
+            quiet_hours=QUIET_HOURS,
+            cascade_window_minutes=15,
+            now=QUIET_NOW,
+            mode=mode,
+            tenant_id=T_A,
+            recipient_count=200,
+            blast_radius_cap=150,
+            two_human_approval=True,
+        )
+        self.assertTrue(plan_2h.mode_applied)
+        self.assertEqual(plan_2h.lane, se.LANE_SERIOUS_EVENT)
+
+        # Single-human 200 > 150 still refused
+        with self.assertRaises(se.SeriousEventRefused):
+            se.plan_channels_under_mode(
+                urgency="urgent",
+                safety_adjacent=True,
+                channels=("sms", "email"),
+                tenant_timezone=CAMPUS_TZ,
+                quiet_hours=QUIET_HOURS,
+                cascade_window_minutes=15,
+                now=QUIET_NOW,
+                mode=mode,
+                tenant_id=T_A,
+                recipient_count=200,
+                blast_radius_cap=150,
+                two_human_approval=False,
+            )
+
+        # Ordinary notice remains bounded by ordinary_cap even with two_human_approval=True
+        with self.assertRaises(se.SeriousEventRefused):
+            se.plan_channels_under_mode(
+                urgency="routine",
+                safety_adjacent=False,
+                channels=("sms", "email"),
+                tenant_timezone=CAMPUS_TZ,
+                quiet_hours=QUIET_HOURS,
+                cascade_window_minutes=15,
+                now=QUIET_NOW,
+                mode=mode,
+                tenant_id=T_A,
+                recipient_count=se.DEFAULT_ORDINARY_CAP + 1,
+                blast_radius_cap=150,
+                two_human_approval=True,
+            )
+
+        # Non-bool two_human_approval fails closed
+        with self.assertRaises(se.SeriousEventError):
+            se.plan_channels_under_mode(
+                urgency="urgent",
+                safety_adjacent=True,
+                channels=("sms",),
+                tenant_timezone=CAMPUS_TZ,
+                quiet_hours=QUIET_HOURS,
+                cascade_window_minutes=15,
+                now=QUIET_NOW,
+                mode=mode,
+                tenant_id=T_A,
+                recipient_count=10,
+                blast_radius_cap=150,
+                two_human_approval="yes",  # type: ignore[arg-type]
+            )
+
+        # 2b) verify_epoch_on_cursor + evaluate_notice_dispatch_posture admit 2-human 200 > 150
+        nid = "00000000-0000-4000-8000-000000002001"
+        cid = "00000000-0000-4000-8000-000000002101"
+        aid = "00000000-0000-4000-8000-000000002201"
+        sid = "00000000-0000-4000-8000-000000002301"
+        two_human_artifact = {
+            "snapshot_id": sid,
+            "second_approval": {"approver_ref": "dean-patel"},
+        }
+        conn_ok, _ = self._make_posture_conn(
+            notice_id=nid,
+            card_id=cid,
+            approval_id=aid,
+            signed_snapshot_id=sid,
+            newest_snapshot_id=sid,
+            approver_ref="dean-rivera",
+            artifact=two_human_artifact,
+            recipient_count=200,
+            member_prefix="evac-2h",
+            cap_policy={"cap": 150},
+            active_mode=mode,
+        )
+        with mock.patch("packages.spine.notify.dispatch.assert_session_tenant"), \
+             mock.patch("packages.spine.notify.aggregate_cap.assert_session_tenant"), \
+             mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+            with conn_ok.cursor() as cur:
+                epoch = disp_mod.verify_epoch_on_cursor(
+                    cur, tenant_id=T_A, notice_id=nid, now_utc=QUIET_NOW
+                )
+            self.assertTrue(epoch["two_human_approval"])
+            self.assertEqual(epoch["window_seconds"], 86400)
+            self.assertEqual(epoch["effective_recipient_count"], 200)
+
+            plan_posture = se.evaluate_notice_dispatch_posture(
+                conn_ok, tenant_id=T_A, notice_id=nid, now=QUIET_NOW
+            )
+            self.assertTrue(plan_posture.mode_applied)
+            self.assertEqual(plan_posture.serious_event_mode_id, mode.mode_id)
+
+        # 2c) Drifted snapshot on an approved 2-human notice MUST STILL be refused
+        drifted_sid = "00000000-0000-4000-8000-000000002399"
+        conn_drift, _ = self._make_posture_conn(
+            notice_id=nid,
+            card_id=cid,
+            approval_id=aid,
+            signed_snapshot_id=sid,
+            newest_snapshot_id=drifted_sid,
+            approver_ref="dean-rivera",
+            artifact=two_human_artifact,
+            recipient_count=200,
+            member_prefix="evac-2h",
+            cap_policy={"cap": 150},
+            active_mode=mode,
+        )
+        with mock.patch("packages.spine.notify.dispatch.assert_session_tenant"), \
+             mock.patch("packages.spine.notify.aggregate_cap.assert_session_tenant"), \
+             mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+            with conn_drift.cursor() as cur:
+                with self.assertRaisesRegex(disp_mod.EpochStale, "drifted"):
+                    disp_mod.verify_epoch_on_cursor(
+                        cur, tenant_id=T_A, notice_id=nid, now_utc=QUIET_NOW
+                    )
+
+    def test_probe3_malformed_window_seconds_fails_closed(self):
+        """Probe 3: malformed blast_radius_cap.window_seconds (e.g. -1) MUST fail
+        closed with EpochStale in verify_epoch_on_cursor and SeriousEventRefused
+        in evaluate_notice_dispatch_posture.
+        """
+        disp_mod = self._get_dispatch()
+        nid = "00000000-0000-4000-8000-000000003001"
+        cid = "00000000-0000-4000-8000-000000003101"
+        aid = "00000000-0000-4000-8000-000000003201"
+        sid = "00000000-0000-4000-8000-000000003301"
+        mode = _active_mode(tenant_id=T_A, activated_at=QUIET_NOW - timedelta(minutes=10))
+        for bad_ws in (-1, 0, True, "60", 367 * 86400):
+            with self.subTest(window_seconds=bad_ws):
+                conn, _ = self._make_posture_conn(
+                    notice_id=nid,
+                    card_id=cid,
+                    approval_id=aid,
+                    signed_snapshot_id=sid,
+                    newest_snapshot_id=sid,
+                    approver_ref="dean-rivera",
+                    artifact={"snapshot_id": sid},
+                    recipient_count=5,
+                    member_prefix="ws-bad",
+                    cap_policy={"cap": 150, "window_seconds": bad_ws},
+                    active_mode=mode,
+                )
+                with mock.patch("packages.spine.notify.dispatch.assert_session_tenant"), \
+                     mock.patch("packages.spine.notify.aggregate_cap.assert_session_tenant"), \
+                     mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+                    with conn.cursor() as cur:
+                        with self.assertRaises(disp_mod.EpochStale):
+                            disp_mod.verify_epoch_on_cursor(
+                                cur, tenant_id=T_A, notice_id=nid, now_utc=QUIET_NOW
+                            )
+                    with self.assertRaises(se.SeriousEventRefused):
+                        se.evaluate_notice_dispatch_posture(
+                            conn, tenant_id=T_A, notice_id=nid, now=QUIET_NOW
+                        )
+
+    def test_probe4_sticky_aggregate_cap_hold_ordinary_notices_do_not_starve_unheld_ordinary(self):
+        """Probe 4: two sticky aggregate_cap_hold-held ordinary notices (O1, O2)
+        MUST NOT consume ORDINARY_MAX_PER_BEAT slots and starve an unheld
+        ordinary notice (O3) in order_pending_outbox_items during serious-event mode.
+        """
+        mode = _active_mode(tenant_id=T_A, activated_at=QUIET_NOW - timedelta(minutes=10))
+        o1_id = "00000000-0000-4000-8000-000000004101"
+        o2_id = "00000000-0000-4000-8000-000000004102"
+        o3_id = "00000000-0000-4000-8000-000000004103"
+        n1_id = "00000000-0000-4000-8000-000000004201"
+        n2_id = "00000000-0000-4000-8000-000000004202"
+        n3_id = "00000000-0000-4000-8000-000000004203"
+
+        pending_rows = [
+            # (outbox_id, created_at, notice_id, urgency, safety_adjacent, harm_correction, held)
+            (o1_id, QUIET_NOW - timedelta(minutes=3), n1_id, "routine", False, False, True),
+            (o2_id, QUIET_NOW - timedelta(minutes=2), n2_id, "routine", False, False, True),
+            (o3_id, QUIET_NOW - timedelta(minutes=1), n3_id, "routine", False, False, False),
+        ]
+        captured_outbox_sql: list[str] = []
+
+        class _Cursor:
+            def __init__(self):
+                self._rows: list[tuple] = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+            def execute(self, sql, params=None):
+                s = " ".join(str(sql).split())
+                if s.startswith("SET TRANSACTION ISOLATION LEVEL"):
+                    self._rows = []
+                elif s.startswith("SELECT o.outbox_id, o.created_at, n.notice_id"):
+                    captured_outbox_sql.append(s)
+                    filters_held = (
+                        "COALESCE(o.payload_ref->'aggregate_cap_hold'->>'held', 'false') <> 'true'"
+                        in s
+                    )
+                    self._rows = [
+                        r[:6]
+                        for r in pending_rows
+                        if not (filters_held and r[6])
+                    ]
+                elif "FROM spine.serious_event_modes" in s:
+                    self._rows = [(
+                        mode.tenant_id,
+                        mode.mode_id,
+                        mode.activated_by,
+                        mode.reason,
+                        mode.scope_zone,
+                        mode.activated_at,
+                        mode.ttl_minutes,
+                        mode.expires_at,
+                        mode.ended_at,
+                        mode.ended_reason,
+                        mode.ended_by,
+                        mode.end_reason_text,
+                        mode.supersedes_mode_id,
+                    )]
+                else:
+                    raise AssertionError(f"unexpected SQL in order double: {s}")
+
+            def fetchall(self):
+                return list(self._rows)
+
+        class _Tx:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        class _Conn:
+            def transaction(self):
+                return _Tx()
+
+            def cursor(self):
+                return _Cursor()
+
+        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+            batch = se.order_pending_outbox_items(
+                _Conn(),
+                tenant_id=T_A,
+                now=QUIET_NOW,
+                ordinary_max_per_beat=2,
+            )
+
+        self.assertEqual(len(captured_outbox_sql), 1)
+        self.assertIn(
+            "COALESCE(o.payload_ref->'aggregate_cap_hold'->>'held', 'false') <> 'true'",
+            captured_outbox_sql[0],
+        )
+        scheduled_outbox_ids = [it.outbox_id for it in batch.scheduled]
+        deferred_outbox_ids = [it.outbox_id for it in batch.deferred_ordinary]
+        self.assertEqual(scheduled_outbox_ids, [o3_id])
+        self.assertEqual(deferred_outbox_ids, [])
+        self.assertNotIn(o1_id, scheduled_outbox_ids)
+        self.assertNotIn(o2_id, scheduled_outbox_ids)
 
 
 if __name__ == "__main__":
