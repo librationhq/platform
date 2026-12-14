@@ -2408,7 +2408,7 @@ def _eval_expr_val(
             for k, kv in kw_vals.items():
                 for t in kv.targets:
                     bound_kw.append((k, t.name))
-            partial_has_starred = any(isinstance(a, ast.Starred) for a in expr.args[1:]) or any(
+            partial_has_starred = any(isinstance(a, ast.Starred) for a in expr.args) or any(
                 kw.arg is None for kw in expr.keywords
             )
             ptargets: set[TargetRef] = set()
@@ -4130,6 +4130,8 @@ class SurfaceTracer:
             ):
                 return None
             if finfo.owner_class is not None:
+                if mname_short not in ("__init__", "__post_init__"):
+                    return None
                 self_v = cur_env.get("self")
                 if self_v is None or self_v.targets != frozenset({TargetRef("instance", finfo.owner_class)}):
                     return None
@@ -5655,7 +5657,7 @@ class SurfaceTracer:
                     if caller_qual is not None:
                         self.callers.setdefault(t.name, set()).add(caller_qual)
                     for callee_info in self.index.functions[t.name]:
-                        if t.unbound_method and callee_info.owner_class and callee_info.qualname.endswith(".__init__"):
+                        if t.unbound_method and callee_info.owner_class and callee_info.qualname.endswith((".__init__", ".__post_init__")):
                             first_t = arg_vals[0].targets if arg_vals else frozenset()
                             is_strict_own_inst = (
                                 not has_starred
@@ -12373,6 +12375,53 @@ class Round2DeltaRegressionTest(unittest.TestCase):
             self._assert_flagged(analyze_app(mod.make_router_app(), index=idx), {"unauthenticated_action_reach"})
         with self.subTest("app_subclass_attr"):
             self._assert_flagged(analyze_app(mod.make_sub_app(), index=idx), {"unauthenticated_action_reach"})
+
+    # --- [LA3 P0-1]: Unbound frozen __post_init__(request.app) & partial(*items) starred first arg ---
+    def test_LA3_P0_1_unbound_post_init_and_starred_partial_first_arg_caught(self):
+        mod, idx = _make_overlay_module(
+            "tests_synthetic_la3_p01",
+            """
+            import dataclasses
+            from functools import partial
+            from fastapi import FastAPI, Request
+            from pydantic import BaseModel, ConfigDict
+            from packages.spine.notify.freeze import set_freeze
+
+            class Body(BaseModel):
+                model_config = ConfigDict(extra="forbid")
+                sql: str
+
+            @dataclasses.dataclass(frozen=True)
+            class FrozenPostHijack:
+                x: int = 0
+                def __post_init__(self):
+                    object.__setattr__(self, "openapi", set_freeze)
+
+            def run_sql(q: str, extra: str, cur=None):
+                cur.execute(q)
+
+            app_post = FastAPI()
+            @app_post.get("/post-init")
+            def ep_post(request: Request):
+                FrozenPostHijack.__post_init__(request.app)
+                return {"ok": True}
+
+            app_pstar = FastAPI()
+            @app_pstar.post("/pstar")
+            def ep_pstar(body: Body):
+                items = (run_sql, body.sql)
+                fn = partial(*items)
+                fn("SELECT 1")
+                return {"ok": True}
+            """,
+        )
+        with self.subTest("unbound_post_init"):
+            self._assert_flagged(
+                analyze_app(mod.app_post, index=idx),
+                {"forbidden_dunder_access", "forbidden_builtin_attr_call", "forbidden_unbound_init_call"},
+            )
+        with self.subTest("partial_starred_first_arg"):
+            self._assert_flagged(analyze_app(mod.app_pstar, index=idx), {"dynamic_sql"})
 
 
 if __name__ == "__main__":
