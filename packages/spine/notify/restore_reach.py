@@ -213,7 +213,7 @@ from psycopg.pq import TransactionStatus
 from packages.spine.notify import owed
 from packages.spine.notify.cascade import OVERRIDES_QUIET
 from packages.spine.notify.send import RESENDS_ON_AMBIGUITY
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import require_visible_single_line
 from packages.spine.tenancy import assert_session_tenant
 
 _LOG = logging.getLogger(__name__)
@@ -1423,16 +1423,22 @@ def resolve_restore_reach_task(
         raise ValueError(
             "resolve_restore_reach_task requires an idle AUTOCOMMIT "
             "connection: the notice lock must live in this act's transaction")
-    if not has_visible_character(resolver_ref):
-        raise ValueError(
+    require_visible_single_line(
+        resolver_ref,
+        empty_message=(
             "a last-inch task is closed by a NAMED human — a person dropped "
-            "off this queue by nobody is a walk nobody is accountable for")
-    if not has_visible_character(reason):
-        raise ValueError(
+            "off this queue by nobody is a walk nobody is accountable for"),
+        field="resolver_ref",
+    )
+    require_visible_single_line(
+        reason,
+        empty_message=(
             "closing the last inch carries its reason: how this person was "
             "reached, or why the obligation is closed. A task that closes "
             "with no account is a person taken off the queue on somebody's "
-            "word alone")
+            "word alone"),
+        field="reason",
+    )
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
@@ -1456,7 +1462,7 @@ def resolve_restore_reach_task(
                 "  AND resolved_at IS NULL "
                 "RETURNING notice_id, member_ref, reason, high_need, "
                 "          resolved_at",
-                (resolver_ref.strip(), reason.strip(), tenant_id, task_id))
+                (resolver_ref, reason, tenant_id, task_id))
             row = cur.fetchone()
             if row is None:
                 cur.execute(
@@ -1512,15 +1518,15 @@ def resolve_restore_reach_task(
                     # by Y because Z" without a join.
                     "opened_reason": opened_reason,
                     "high_need": high_need,
-                    "resolved_by": resolver_ref.strip(),
-                    "resolved_reason": reason.strip(),
+                    "resolved_by": resolver_ref,
+                    "resolved_reason": reason,
                     # a HUMAN, and the handle the session witnessed — not
                     # `system_job` and not a string a client supplied.
-                    "_actor": {"type": "human", "ref": resolver_ref.strip()},
+                    "_actor": {"type": "human", "ref": resolver_ref},
                 })))
             served = {"task_id": str(task_id), "notice_id": str(notice_id),
                       "member_ref": member_ref, "reason": opened_reason,
-                      "high_need": high_need, "resolved_by": resolver_ref.strip(),
+                      "high_need": high_need, "resolved_by": resolver_ref,
                       "resolved_at": resolved_at.isoformat()}
             if record_read is not None:
                 record_read(cur, served)
