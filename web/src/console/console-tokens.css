@@ -30,6 +30,8 @@
    ========================================================================= */
 
 .console {
+  color-scheme: dark;
+
   /* ── the field · L24 ────────────────────────────────────────────────── */
   --field: #0d0e10;
   --raised: #17181b;
@@ -40,6 +42,10 @@
   --hair: rgba(235, 237, 240, .09);
   --hair2: rgba(235, 237, 240, .055);
   --hair-strong: rgba(235, 237, 240, .18);
+  /* WCAG 2.2 AA SC 1.4.11 (>= 3.0:1 non-text contrast) for active form controls
+     and bordered .quiet buttons: 3.33:1 vs --raised-hi, 3.48:1 vs --raised,
+     3.78:1 vs --field, 3.90:1 vs --sunk. Neutral ink — zero chroma. */
+  --control-border: #6b6e75;
   --top-hi: rgba(255, 255, 255, .055);
   --sh1: 0 1px 0 var(--top-hi) inset, 0 18px 44px -28px rgba(0, 0, 0, .85);
   --sh2: 0 1px 0 var(--top-hi) inset, 0 26px 70px -34px rgba(0, 0, 0, .9);
@@ -170,6 +176,8 @@
    ========================================================================= */
 @media (prefers-color-scheme: light) {
   .console {
+    color-scheme: light;
+
     --field: #f1f2f4;
     --raised: #ffffff;
     --raised-hi: #ffffff;
@@ -178,6 +186,8 @@
     --hair: rgba(23, 25, 28, .1);
     --hair2: rgba(23, 25, 28, .06);
     --hair-strong: rgba(23, 25, 28, .2);
+    /* SC 1.4.11 light active control border: 3.47:1 vs --sunk, 3.84:1 vs --field, 4.30:1 vs --raised. */
+    --control-border: #767a83;
     --top-hi: rgba(255, 255, 255, .55);
     --sh1: 0 1px 2px rgba(20, 22, 25, .06), 0 2px 8px rgba(20, 22, 25, .05);
     --sh2: 0 4px 14px rgba(20, 22, 25, .09), 0 10px 34px rgba(20, 22, 25, .08);
@@ -382,16 +392,28 @@
   text-underline-offset: 4px;
 }
 /* WCAG 2.2 SC 2.5.8 (Ruling 347): bare native selects (e.g. RecordRequests)
-   meet the 24x24 CSS px target floor. */
+   meet the 24x24 CSS px target floor, carry the console's SC 1.4.11 active
+   control border, and style native dropdown options in proven --ink on --raised. */
 .console select {
   min-height: 24px;
   min-width: 24px;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 1px solid var(--control-border);
+  border-radius: var(--r-sm);
+  font-family: inherit;
+  font-size: var(--fs-note);
+  padding: 4px 8px;
+}
+.console select option {
+  background: var(--raised);
+  color: var(--ink);
 }
 
 /* a lateral move · L74–75 */
 .console .quiet {
   background: none;
-  border: 1px solid var(--hair-strong);
+  border: 1px solid var(--control-border);
   color: var(--ink-soft);
   border-radius: var(--r-md);
   font: 500 var(--fs-meta) / 1.2 var(--ui);
