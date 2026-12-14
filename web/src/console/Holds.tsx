@@ -368,8 +368,16 @@ async function post(url: string, body: unknown, fallback: string,
     const parsed = await r.json().catch(() => null)
     try {
       // A validation 422's detail is a LIST, not a sentence — only a string
-      // detail is the server's own words; anything else earns the fallback.
-      const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
+      // detail or structured `{ code, message }` is the server's own words;
+      // anything else earns the fallback.
+      const detail = typeof parsed?.detail === 'string'
+        ? parsed.detail
+        : parsed?.detail !== null
+          && typeof parsed?.detail === 'object'
+          && !Array.isArray(parsed.detail)
+          && typeof (parsed.detail as { message?: unknown }).message === 'string'
+          ? (parsed.detail as { message: string }).message
+          : null
       throw new Error(detail || `${fallback} (${r.status})`)
     } catch (err) {
       tagAuthError(err, r)

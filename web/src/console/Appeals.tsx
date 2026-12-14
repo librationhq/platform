@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
 import {
-  authEpochOf, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
+  authEpochOf, Drafts, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
   useInFlight, useRefusal,
 } from './session'
 
@@ -43,7 +43,7 @@ export type AppealThisSeat = {
 
 export type OpenAppeal = {
   appeal_id: string
-  card_id: string
+  card_id: string | null
   state: string
   held_by: string | null
   concerns: AppealConcerns
@@ -97,33 +97,79 @@ const cardHref = (cardId: string) => `/console?card=${encodeURIComponent(cardId)
 
 type ActKind = 'answer' | 'take-over'
 
-const STALE_MARK = '\u0000stale\u0000'
+const SAID_KEY = 'appeals:said'
 
-function encodeStaleSaid(appealId: string, kind: ActKind, message: string): string {
-  return `${STALE_MARK}${appealId}\u0000${kind}\u0000${message}`
+type AppealNotice =
+  | { kind: 'acted'; message: string }
+  | { kind: 'stale'; act: ActKind; message: string }
+
+type NoticeMap = Record<string, AppealNotice>
+
+function emptyNotices(): NoticeMap {
+  return Object.create(null) as NoticeMap
+}
+
+function cloneNotices(map: NoticeMap): NoticeMap {
+  const out = emptyNotices()
+  for (const [id, entry] of Object.entries(map)) {
+    out[id] = entry
+  }
+  return out
+}
+
+function parseNotices(raw: string | null): NoticeMap {
+  if (!raw) return emptyNotices()
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return emptyNotices()
+    const out = emptyNotices()
+    for (const [id, entry] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+      const e = entry as Record<string, unknown>
+      if (e.kind === 'acted' && typeof e.message === 'string') {
+        out[id] = { kind: 'acted', message: e.message }
+      } else if (
+        e.kind === 'stale'
+        && (e.act === 'answer' || e.act === 'take-over')
+        && typeof e.message === 'string'
+      ) {
+        out[id] = { kind: 'stale', act: e.act, message: e.message }
+      }
+    }
+    return out
+  } catch {
+    return emptyNotices()
+  }
+}
+
+function serializeNotices(map: NoticeMap): string | null {
+  return Object.keys(map).length === 0 ? null : JSON.stringify(map)
 }
 
 /** Suppresses a stale 403/409 top-status announcement while the exact same act
  *  form stays mounted and already renders that refusal in its own
  *  `<p className="refused" role="status">`, preventing duplicate live-region
- *  announcements; surfaces it once the row unmounts or switches ownership. */
-function visibleSaid(raw: string | null, appeals: OpenAppeal[] | null): string {
-  if (!raw) return ''
-  if (!raw.startsWith(STALE_MARK)) return raw
-  const rest = raw.slice(STALE_MARK.length)
-  const i1 = rest.indexOf('\u0000')
-  const i2 = i1 >= 0 ? rest.indexOf('\u0000', i1 + 1) : -1
-  if (i1 < 0 || i2 < 0) return ''
-  const appealId = rest.slice(0, i1)
-  const kind = rest.slice(i1 + 1, i2) as ActKind
-  const message = rest.slice(i2 + 1)
-  if (!appeals) return message
-  const row = appeals.find((a) => a.appeal_id === appealId)
-  if (!row) return message
-  const sameFormMounted = kind === 'answer'
-    ? Boolean(row.this_seat?.may_answer)
-    : (!row.this_seat?.may_answer && Boolean(row.this_seat?.may_take_over))
-  return sameFormMounted ? '' : message
+ *  announcements; surfaces it once the row unmounts or switches ownership.
+ *  Per-`appeal_id` entries ensure sequential refusals across sibling rows
+ *  never collide in a single slot (issue 2830). */
+function visibleNoticeMessages(notices: NoticeMap, appeals: OpenAppeal[]): string[] {
+  const out: string[] = []
+  for (const [appealId, notice] of Object.entries(notices)) {
+    if (notice.kind === 'acted') {
+      out.push(notice.message)
+      continue
+    }
+    const row = appeals.find((a) => a.appeal_id === appealId)
+    if (!row) {
+      out.push(notice.message)
+      continue
+    }
+    const sameFormMounted = notice.act === 'answer'
+      ? Boolean(row.this_seat?.may_answer)
+      : (!row.this_seat?.may_answer && Boolean(row.this_seat?.may_take_over))
+    if (!sameFormMounted) out.push(notice.message)
+  }
+  return out
 }
 
 type Named = { act: string; name: string; description: string }
@@ -188,15 +234,21 @@ function parseCheckedCards(raw: string): string[] {
     .filter((part) => part.length > 0)
 }
 
+function safeId(v: unknown): v is string {
+  if (typeof v !== 'string') return false
+  const trimmed = v.trim()
+  return trimmed.length > 0 && trimmed !== '.' && trimmed !== '..'
+}
+
 function isConcerns(v: unknown): v is AppealConcerns {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false
   const c = v as Record<string, unknown>
-  if (c.report_id !== undefined && typeof c.report_id !== 'string') return false
+  if (c.report_id !== undefined && !safeId(c.report_id)) return false
   if (c.description !== undefined && typeof c.description !== 'string') return false
   if (c.emergency !== undefined) {
     if (!c.emergency || typeof c.emergency !== 'object' || Array.isArray(c.emergency)) return false
     const e = c.emergency as Record<string, unknown>
-    if (typeof e.card_id !== 'string' || typeof e.report_id !== 'string') return false
+    if (!safeId(e.card_id) || !safeId(e.report_id)) return false
   }
   if (c.uncovered_claim !== undefined) {
     if (!c.uncovered_claim || typeof c.uncovered_claim !== 'object' || Array.isArray(c.uncovered_claim)) {
@@ -222,8 +274,8 @@ function isThisSeat(v: unknown): v is AppealThisSeat {
 function isAppeal(v: unknown): v is OpenAppeal {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false
   const a = v as Record<string, unknown>
-  return typeof a.appeal_id === 'string'
-    && typeof a.card_id === 'string'
+  return safeId(a.appeal_id)
+    && (a.card_id === null || safeId(a.card_id))
     && typeof a.state === 'string'
     && (typeof a.held_by === 'string' || a.held_by === null)
     && isConcerns(a.concerns)
@@ -449,14 +501,14 @@ function AnswerAct({
 }: {
   a: OpenAppeal
   seat: Seat
-  onActed: (said: string) => void
+  onActed: (appealId: string, said: string) => void
   onStale: (appealId: string, kind: ActKind, said: string, authAtEpoch?: number) => void
   onEdit: () => void
   onClearSibling: () => void
 }) {
-  const anchored = typeof a.concerns.report_id === 'string'
+  const anchored = safeId(a.concerns.report_id)
   const outcomes = anchored ? ALL_OUTCOMES : COVERAGE_OUTCOMES
-  const url = `/api/console/appeals/${a.appeal_id}/answer`
+  const url = `/api/console/appeals/${encodeURIComponent(a.appeal_id)}/answer`
   const [outcome, setOutcome] = useDraft(`appeal:answer:outcome:${a.appeal_id}`)
   const [policy, setPolicy] = useDraft(`appeal:answer:policy:${a.appeal_id}`)
   const [cards, setCards] = useDraft(`appeal:answer:cards:${a.appeal_id}`)
@@ -490,7 +542,7 @@ function AnswerAct({
         (s) => { status = s },
       )
       onClearSibling()
-      onActed(`Answer recorded for appeal ${a.appeal_id}.`)
+      onActed(a.appeal_id, `Answer recorded for appeal ${a.appeal_id}.`)
     } catch (err) {
       const msg = (err as Error).message
       const authEpoch = authEpochOf(err)
@@ -599,12 +651,12 @@ function TakeOverAct({
 }: {
   a: OpenAppeal
   seat: Seat
-  onActed: (said: string) => void
+  onActed: (appealId: string, said: string) => void
   onStale: (appealId: string, kind: ActKind, said: string, authAtEpoch?: number) => void
   onEdit: () => void
   onClearSibling: () => void
 }) {
-  const url = `/api/console/appeals/${a.appeal_id}/take-over`
+  const url = `/api/console/appeals/${encodeURIComponent(a.appeal_id)}/take-over`
   const [reason, setReason] = useDraft(`appeal:take-over:reason:${a.appeal_id}`)
   const answer = useAct(setReason)
   const [sending, once] = useInFlight(url)
@@ -625,7 +677,7 @@ function TakeOverAct({
         (s) => { status = s },
       )
       onClearSibling()
-      onActed(`Took over appeal ${a.appeal_id}.`)
+      onActed(a.appeal_id, `Took over appeal ${a.appeal_id}.`)
     } catch (err) {
       const msg = (err as Error).message
       const authEpoch = authEpochOf(err)
@@ -677,15 +729,15 @@ function AppealRow({
   a: OpenAppeal
   seat: Seat
   now: () => number
-  onActed: (said: string) => void
+  onActed: (appealId: string, said: string) => void
   onStale: (appealId: string, kind: ActKind, said: string, authAtEpoch?: number) => void
-  onEdit: () => void
+  onEdit: (appealId: string) => void
 }) {
   const ids = appealIds(a.appeal_id)
   const liveEmergencyHold = LIVE_OVERLAYS.has(a.overlay) || Boolean(a.concerns.emergency)
   const loud = LIVE_OVERLAYS.has(a.overlay) || Boolean(a.emergency)
   const hasEmergency = loud || Boolean(a.concerns.emergency)
-  const anchored = typeof a.concerns.report_id === 'string'
+  const anchored = safeId(a.concerns.report_id)
   const words = anchored
     ? a.concerns.description
     : a.concerns.uncovered_claim?.description
@@ -697,8 +749,8 @@ function AppealRow({
   const mayTakeOver = a.this_seat ? a.this_seat.may_take_over : false
   const seatMessage = a.this_seat && a.this_seat.message ? a.this_seat.message : null
 
-  const answerRefusalKey = `/api/console/appeals/${a.appeal_id}/answer`
-  const takeOverRefusalKey = `/api/console/appeals/${a.appeal_id}/take-over`
+  const answerRefusalKey = `/api/console/appeals/${encodeURIComponent(a.appeal_id)}/answer`
+  const takeOverRefusalKey = `/api/console/appeals/${encodeURIComponent(a.appeal_id)}/take-over`
   const [answerRefused, setAnswerRefused] = useRefusal(answerRefusalKey)
   const [takeOverRefused, setTakeOverRefused] = useRefusal(takeOverRefusalKey)
   useEffect(() => {
@@ -707,6 +759,7 @@ function AppealRow({
   }, [mayAnswer, mayTakeOver, answerRefused, takeOverRefused, setAnswerRefused, setTakeOverRefused])
   const clearAnswerRefusal = useCallback(() => setAnswerRefused(null), [setAnswerRefused])
   const clearTakeOverRefusal = useCallback(() => setTakeOverRefused(null), [setTakeOverRefused])
+  const editThisRow = useCallback(() => onEdit(a.appeal_id), [onEdit, a.appeal_id])
 
   const kicker = loud
     ? (a.held_by === seat.handle
@@ -725,7 +778,9 @@ function AppealRow({
       <div className="esckick">{kicker}</div>
       <div className="escwho" id={ids.who}>{a.appeal_id}</div>
       <div className="escmeta" id={ids.meta}>
-        card <span className="mono">{a.card_id}</span>
+        {a.card_id !== null
+          ? <>card <span className="mono">{a.card_id}</span></>
+          : 'no card'}
         {a.concerns.report_id && <> · report <span className="mono">{a.concerns.report_id}</span></>}
         {!anchored && <> · un-anchored question</>}
         {' · '}
@@ -744,14 +799,18 @@ function AppealRow({
               Live emergency hold: answering this appeal does not release the emergency hold, and releasing the hold does not answer her appeal.
             </p>
           )}
-          <div className="actrow">
-            <a className="ghost" href={cardHref(a.card_id)}>Open card {a.card_id}</a>
-            {a.concerns.emergency && a.concerns.emergency.card_id !== a.card_id && (
-              <a className="ghost" href={cardHref(a.concerns.emergency.card_id)}>
-                Open emergency card {a.concerns.emergency.card_id}
-              </a>
-            )}
-          </div>
+          {(a.card_id !== null || a.concerns.emergency) && (
+            <div className="actrow">
+              {a.card_id !== null && (
+                <a className="ghost" href={cardHref(a.card_id)}>Open card {a.card_id}</a>
+              )}
+              {a.concerns.emergency && a.concerns.emergency.card_id !== a.card_id && (
+                <a className="ghost" href={cardHref(a.concerns.emergency.card_id)}>
+                  Open emergency card {a.concerns.emergency.card_id}
+                </a>
+              )}
+            </div>
+          )}
         </>
       )}
       {(where || when) && (
@@ -771,7 +830,7 @@ function AppealRow({
           seat={seat}
           onActed={onActed}
           onStale={onStale}
-          onEdit={onEdit}
+          onEdit={editThisRow}
           onClearSibling={clearTakeOverRefusal}
         />
       )}
@@ -781,7 +840,7 @@ function AppealRow({
           seat={seat}
           onActed={onActed}
           onStale={onStale}
-          onEdit={onEdit}
+          onEdit={editThisRow}
           onClearSibling={clearAnswerRefusal}
         />
       )}
@@ -796,14 +855,68 @@ export function Appeals({
   seat: Seat | null
   now?: () => number
 }) {
-  const [listing, setListing] = useState<{ seat: string; data: Listing | 'failed' } | null>(null)
-  const [said, setSaid] = useRefusal('appeals:said')
+  const [listing, setListing] = useState<{ seat: string; acted: number; data: Listing | 'failed' } | null>(null)
+  const store = useContext(Drafts)
+  const [notices, setNotices] = useState<NoticeMap>(() =>
+    store ? parseNotices(store.refusal(SAID_KEY)) : emptyNotices(),
+  )
+  const presentedRef = useRef<Map<string, string>>(new Map())
   const [acted, markActed] = useActed('appeals')
   const status = useRef<HTMLParagraphElement | null>(null)
   const landAfterSuccess = useRef(false)
   const reqSeq = useRef(0)
   const unmounted = useRef(false)
   const read = useConsoleRead()
+
+  // Hydrate unseen notices that settled while unmounted (e.g. 409/403/200 from
+  // an in-flight act across route unmount -> remount) instead of wiping on
+  // mount, and on unmount clear ONLY notices that were actually presented on
+  // this mounted instance (safe under React StrictMode and still preventing
+  // Mount 1's displayed announcements from leaking onto a calm Mount 2,
+  // issue 2830a).
+  useEffect(() => {
+    if (!store) return
+    const follow = () => setNotices(parseNotices(store.refusal(SAID_KEY)))
+    follow()
+    const unsub = store.subscribe(follow)
+    return () => {
+      unsub()
+      const presented = presentedRef.current
+      if (presented.size === 0) return
+      const current = parseNotices(store.refusal(SAID_KEY))
+      let changed = false
+      const next = emptyNotices()
+      for (const [id, entry] of Object.entries(current)) {
+        if (presented.get(id) === JSON.stringify(entry)) {
+          changed = true
+        } else {
+          next[id] = entry
+        }
+      }
+      presented.clear()
+      if (changed) store.setRefusal(SAID_KEY, serializeNotices(next))
+    }
+  }, [store])
+
+  const updateNotices = useCallback((
+    mutator: (prev: NoticeMap) => NoticeMap,
+    authAtEpoch?: number,
+  ) => {
+    if (store) {
+      const prev = parseNotices(store.refusal(SAID_KEY))
+      const next = mutator(prev)
+      if (next === prev) return
+      store.setRefusal(SAID_KEY, serializeNotices(next), authAtEpoch)
+    } else {
+      setNotices((prev) => mutator(prev))
+    }
+  }, [store])
+
+  const clearAllNotices = useCallback(() => {
+    presentedRef.current.clear()
+    if (store) store.setRefusal(SAID_KEY, null)
+    else setNotices(emptyNotices())
+  }, [store])
 
   useEffect(() => {
     unmounted.current = false
@@ -813,17 +926,21 @@ export function Appeals({
     }
   }, [])
 
-  const load = useCallback((forSeat: string) => {
+  const load = useCallback((forSeat: string, forActed: number) => {
     const seq = ++reqSeq.current
     read('/api/console/appeals')
       .then(async (r) => {
         if (!r.ok) throw new Error(String(r.status))
         const body: unknown = await r.json()
         if (!valid(body)) throw new Error('incomplete')
-        if (!unmounted.current && seq === reqSeq.current) setListing({ seat: forSeat, data: body })
+        if (!unmounted.current && seq === reqSeq.current) {
+          setListing({ seat: forSeat, acted: forActed, data: body })
+        }
       })
       .catch(() => {
-        if (!unmounted.current && seq === reqSeq.current) setListing({ seat: forSeat, data: 'failed' })
+        if (!unmounted.current && seq === reqSeq.current) {
+          setListing({ seat: forSeat, acted: forActed, data: 'failed' })
+        }
       })
     return () => {
       if (reqSeq.current === seq) reqSeq.current += 1
@@ -837,15 +954,34 @@ export function Appeals({
       prevSeat.current = seatHandle
       reqSeq.current += 1
       setListing(null)
-      setSaid(null)
+      clearAllNotices()
     }
     if (!seatHandle) return
-    return load(seatHandle)
-  }, [seatHandle, acted, load, setSaid])
+    return load(seatHandle, acted)
+  }, [seatHandle, acted, load, clearAllNotices])
 
-  const shownSaid = visibleSaid(said, listing && listing.data !== 'failed' ? listing.data.appeals : null)
+  // Never overlay a stale refusal or old success notice onto a failed read (issue 2830b).
+  const shownSaid = listing && listing.data !== 'failed'
+    ? visibleNoticeMessages(notices, listing.data.appeals).join(' ')
+    : ''
   const shownSaidRef = useRef(shownSaid)
   shownSaidRef.current = shownSaid
+
+  // Record notices that have actually been rendered against the current
+  // settled listing on this mounted instance so unmount cleanup clears them
+  // without dropping unseen settlements (or retry notices whose listing fails).
+  useEffect(() => {
+    if (
+      !seatHandle
+      || listing === null
+      || listing.seat !== seatHandle
+      || listing.acted !== acted
+      || listing.data === 'failed'
+    ) return
+    for (const [id, entry] of Object.entries(notices)) {
+      presentedRef.current.set(id, JSON.stringify(entry))
+    }
+  }, [seatHandle, listing, acted, notices])
 
   useEffect(() => {
     if (!landAfterSuccess.current) return
@@ -855,21 +991,40 @@ export function Appeals({
     if (!at || at === document.body) status.current?.focus()
   }, [listing])
 
-  const clearSaid = useCallback(() => setSaid(null), [setSaid])
+  const clearNoticeFor = useCallback((appealId: string) => {
+    presentedRef.current.delete(appealId)
+    updateNotices((prev) => {
+      if (!Object.hasOwn(prev, appealId)) return prev
+      const next = cloneNotices(prev)
+      delete next[appealId]
+      return next
+    })
+  }, [updateNotices])
 
-  const handleActed = useCallback((message: string) => {
-    setSaid(message)
+  const handleActed = useCallback((appealId: string, message: string) => {
+    updateNotices((prev) => {
+      const next = cloneNotices(prev)
+      next[appealId] = { kind: 'acted', message }
+      return next
+    })
     landAfterSuccess.current = true
     markActed()
-  }, [setSaid, markActed])
+  }, [updateNotices, markActed])
 
   const handleStale = useCallback(
     (appealId: string, kind: ActKind, message: string, authAtEpoch?: number) => {
-      setSaid(encodeStaleSaid(appealId, kind, message), authAtEpoch)
+      updateNotices(
+        (prev) => {
+          const next = cloneNotices(prev)
+          next[appealId] = { kind: 'stale', act: kind, message }
+          return next
+        },
+        authAtEpoch,
+      )
       landAfterSuccess.current = true
       markActed()
     },
-    [setSaid, markActed],
+    [updateNotices, markActed],
   )
 
   if (!seat || !seatHandle || listing === null || listing.seat !== seatHandle) return null
@@ -900,7 +1055,7 @@ export function Appeals({
               now={now}
               onActed={handleActed}
               onStale={handleStale}
-              onEdit={clearSaid}
+              onEdit={clearNoticeFor}
             />
           ))}
         </div>
