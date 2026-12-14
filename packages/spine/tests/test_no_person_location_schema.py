@@ -1187,19 +1187,29 @@ def _extract_rhs_operand_with_end(
     return toks[start_idx:end], end
 
 
+def _truncate_sql_string(s: str, spec: tuple[str, int]) -> str:
+    """Apply a PostgreSQL character-count (`varchar(N)`/`char(N)`) or
+    UTF-8 byte-count (`name`, 63 bytes) cast truncation ([P0-1], [P1-1])."""
+    mode, lim = spec
+    if mode == "bytes":
+        return s.encode("utf-8")[:lim].decode("utf-8", errors="ignore")
+    return s[:lim]
+
+
 def _parse_string_cast_length(
     type_toks: list[tuple[str, str]],
-) -> tuple[bool, int | None]:
+) -> tuple[bool, tuple[str, int] | None]:
     """Inspect a SQL cast target (after `::` or `AS` in `CAST(...)`).
-    Returns `(ok, max_len)`:
-    - `(True, N)` when the target truncates a string to static length `N >= 0`
-      (e.g. `varchar(3)`, `character varying(3)`, `char(3)`, `bpchar(3)`, or
-      bare `char` / `character` / `nchar` which means length 1 in PostgreSQL).
+    Returns `(ok, trunc_spec)`:
+    - `(True, ('chars', N))` when the target truncates a string to static
+      character length `N >= 0` (`varchar(N)`, `character varying(N)`,
+      `char(N)`, `bpchar(N)`, or bare `char`/`character`/`nchar` -> 1).
+    - `(True, ('bytes', 63))` for PostgreSQL `name` (63-byte UTF-8 truncation).
     - `(True, None)` for non-truncating scalar cast targets (`text`, `varchar`,
       `bpchar`, `jsonb`, `jsonpath`, etc.).
     - `(False, None)` when a length modifier `(...)` is non-static / invalid or
       the target is an array type (`[]`), so callers REFUSE to unwrap and fail
-      closed ([P0-1])."""
+      closed ([P0-1], [P1-1])."""
     if not type_toks:
         return False, None
     if any(t == ("punct", "[") for t in type_toks):
@@ -1230,25 +1240,28 @@ def _parse_string_cast_length(
         n_len = _extract_static_int_expr(len_inner)
         if n_len is None or n_len < 0:
             return False, None
-        return True, n_len
+        return True, ("chars", n_len)
     if j < n:
         # Allow multi-word non-string types like `double precision` / `time with time zone`
         if any(t == ("punct", "(") for t in type_toks[j:]):
             return False, None
         return True, None
+    # PostgreSQL `name` truncates to 63 UTF-8 bytes (NAMEDATALEN - 1, [P1-1])
+    if tn == "name":
+        return True, ("bytes", 63)
     # PostgreSQL bare `char` / `character` / `nchar` (without VARYING or `(N)`) has length 1
     if tn in ("char", "character", "nchar") and not is_varying:
-        return True, 1
+        return True, ("chars", 1)
     return True, None
 
 
 def _unwrap_static_string_toks(expr_toks: list[tuple[str, str]]) -> str | None:
     """Unwrap outer `(...)`, `CAST(... AS <type>)`, and trailing `::type` casts
-    on `expr_toks` without folding, honouring length-truncating character casts
-    in inner-to-outer order and failing closed on non-static length modifiers
-    ([P0-1])."""
+    on `expr_toks` without folding, honouring length-truncating character/name
+    casts in inner-to-outer order and failing closed on non-static length
+    modifiers ([P0-1], [P1-1])."""
     toks = list(expr_toks)
-    trunc_limits: list[int] = []
+    trunc_limits: list[tuple[str, int]] = []
     while toks:
         if len(toks) >= 2 and toks[0] == ("punct", "(") and _skip_parens(toks, 0) == len(toks):
             toks = toks[1:-1]
@@ -1271,11 +1284,11 @@ def _unwrap_static_string_toks(expr_toks: list[tuple[str, str]]) -> str | None:
                     as_pos = j
                     break
             if as_pos > 0:
-                ok_c, max_len = _parse_string_cast_length(inner[as_pos + 1:])
+                ok_c, trunc_spec = _parse_string_cast_length(inner[as_pos + 1:])
                 if not ok_c:
                     return None
-                if max_len is not None:
-                    trunc_limits.append(max_len)
+                if trunc_spec is not None:
+                    trunc_limits.append(trunc_spec)
                 toks = inner[:as_pos]
                 continue
         # Strip trailing top-level `::type` cast only if the cast consumes to end of `toks`
@@ -1293,18 +1306,18 @@ def _unwrap_static_string_toks(expr_toks: list[tuple[str, str]]) -> str | None:
             elif d == 0 and b == 0 and t == ("op", "::"):
                 last_cast = j
         if last_cast > 0 and _consume_cast_type_tail(toks, last_cast) == len(toks):
-            ok_c, max_len = _parse_string_cast_length(toks[last_cast + 1:])
+            ok_c, trunc_spec = _parse_string_cast_length(toks[last_cast + 1:])
             if not ok_c:
                 return None
-            if max_len is not None:
-                trunc_limits.append(max_len)
+            if trunc_spec is not None:
+                trunc_limits.append(trunc_spec)
             toks = toks[:last_cast]
             continue
         break
     if len(toks) == 1 and toks[0][0] in ("string", "dollar_str"):
         sval = toks[0][1]
-        for lim in reversed(trunc_limits):
-            sval = sval[:lim]
+        for spec in reversed(trunc_limits):
+            sval = _truncate_sql_string(sval, spec)
         return sval
     return None
 
@@ -1769,10 +1782,10 @@ def _unwrap_named_arg(
 
 def _is_text_like_cast_target(
     toks: list[tuple[str, str]], start_idx: int
-) -> tuple[bool, int, int | None]:
+) -> tuple[bool, int, tuple[str, int] | None]:
     """If `toks[start_idx:]` starts with `:: [pg_catalog.]text|varchar|character varying|bpchar|char|name`,
-    return `(True, end_idx, max_len_or_None)`, else `(False, start_idx, None)`.
-    Refuses non-static length modifiers like `::varchar(n)` ([P0-1])."""
+    return `(True, end_idx, trunc_spec_or_None)`, else `(False, start_idx, None)`.
+    Refuses non-static length modifiers like `::varchar(n)` ([P0-1], [P1-1])."""
     n = len(toks)
     if start_idx + 1 >= n or toks[start_idx] != ("op", "::"):
         return False, start_idx, None
@@ -1836,14 +1849,14 @@ def _consume_static_text_chunk(
         tgt_name = (_tok_name(target_toks[-1]) or "").lower() if target_toks else ""
         if tgt_name in ("json", "jsonb", "hstore"):
             return None, start_idx
-        ok_c, max_len = _parse_string_cast_length(target_toks)
+        ok_c, trunc_spec = _parse_string_cast_length(target_toks)
         if not ok_c:
             return None, start_idx
         s0 = _eval_static_string_expr(inner[:as_pos])
         if s0 is None:
             return None, start_idx
-        if max_len is not None:
-            s0 = s0[:max_len]
+        if trunc_spec is not None:
+            s0 = _truncate_sql_string(s0, trunc_spec)
         k = end_p
     elif (
         cur[start_idx] == ("punct", "(")
@@ -1865,10 +1878,10 @@ def _consume_static_text_chunk(
     ):
         return None, start_idx
     while k < n:
-        ok_c, nxt_k, max_len = _is_text_like_cast_target(cur, k)
+        ok_c, nxt_k, trunc_spec = _is_text_like_cast_target(cur, k)
         if ok_c:
-            if max_len is not None:
-                s0 = s0[:max_len]
+            if trunc_spec is not None:
+                s0 = _truncate_sql_string(s0, trunc_spec)
             k = nxt_k
         elif cur[k] == ("op", "::"):
             # Unconsumed cast (e.g. non-static `::varchar(n)` or non-text type) -> refuse to fold
@@ -7610,6 +7623,12 @@ def _collect_operator_and_cast_routines(
     explicit_cast_targets: set[tuple[str, str]] = set()
     explicit_cast_target_names: set[str] = set()
 
+    def _canon_cast_type(sc: str, nm: str) -> str:
+        if sc in ("", "pg_catalog"):
+            low = " ".join(nm.lower().split())
+            return _PG_TYPE_ALIASES.get(low, low)
+        return nm
+
     i = 0
     while i < n:
         kind, val = toks[i]
@@ -7644,12 +7663,17 @@ def _collect_operator_and_cast_routines(
                 found.update(op_by_sym[op_sym])
             i = op_end
             continue
-        # 3. `:: [sc.]dst_type` or `CAST(... AS [sc.]dst_type)` for user-defined casts
+        # 3. `:: [sc.]dst_type` or `CAST(... AS [sc.]dst_type)` for user-defined casts,
+        #    normalizing multi-word SQL types & PG built-in aliases ([P0-1]).
         if snap.cast_funcs and toks[i] == ("op", "::") and i + 1 < n and toks[i + 1][0] in ("ident", "qident"):
-            tsc, tnm, nxt = _parse_qualified(toks, i + 1, default_schema=default_schema)
-            if tnm:
-                explicit_cast_targets.add((tsc, tnm))
-                explicit_cast_target_names.add(tnm)
+            end_t = _consume_cast_type_tail(toks, i)
+            if end_t > i + 1:
+                tsc_opt, tnm = _parse_type_ref(_render_tokens(toks[i + 1:end_t]))
+                if tnm:
+                    tsc = tsc_opt or default_schema
+                    ctnm = _canon_cast_type(tsc_opt or "", tnm)
+                    explicit_cast_targets.add((tsc, ctnm))
+                    explicit_cast_target_names.add(ctnm)
         elif snap.cast_funcs and _tok_upper(toks[i]) == "CAST" and i + 1 < n and toks[i + 1] == ("punct", "("):
             end_c = _skip_parens(toks, i + 1)
             c_inner = toks[i + 2:end_c - 1]
@@ -7661,24 +7685,33 @@ def _collect_operator_and_cast_routines(
                     cd = max(0, cd - 1)
                 elif cd == 0 and _tok_upper(ct) == "AS" and j_c + 1 < len(c_inner):
                     if c_inner[j_c + 1][0] in ("ident", "qident"):
-                        tsc, tnm, _nxt = _parse_qualified(c_inner, j_c + 1, default_schema=default_schema)
+                        tsc_opt, tnm = _parse_type_ref(_render_tokens(c_inner[j_c + 1:]))
                         if tnm:
-                            explicit_cast_targets.add((tsc, tnm))
-                            explicit_cast_target_names.add(tnm)
+                            tsc = tsc_opt or default_schema
+                            ctnm = _canon_cast_type(tsc_opt or "", tnm)
+                            explicit_cast_targets.add((tsc, ctnm))
+                            explicit_cast_target_names.add(ctnm)
                     break
         i += 1
 
     for src_key, dst_key, fn_key, is_implicit in snap.cast_funcs:
         src_sc, src_nm = src_key
         dst_sc, dst_nm = dst_key
+        c_src_nm = _canon_cast_type(src_sc, src_nm)
+        c_dst_nm = _canon_cast_type(dst_sc, dst_nm)
         src_is_user = bool(src_sc) or any(nm == src_nm for (_s, nm) in snap.custom_types) or any(
             nm == src_nm for (_s, nm) in snap.tables
         )
         dst_is_user = bool(dst_sc) or any(nm == dst_nm for (_s, nm) in snap.custom_types) or any(
             nm == dst_nm for (_s, nm) in snap.tables
         )
-        dst_matched = (dst_key in explicit_cast_targets) or (dst_nm in explicit_cast_target_names)
-        src_mentioned = src_nm in mentioned_idents
+        dst_matched = (
+            (dst_key in explicit_cast_targets)
+            or ((dst_sc, c_dst_nm) in explicit_cast_targets)
+            or (dst_nm in explicit_cast_target_names)
+            or (c_dst_nm in explicit_cast_target_names)
+        )
+        src_mentioned = (src_nm in mentioned_idents) or (c_src_nm in mentioned_idents)
         if dst_matched and (not src_is_user or src_mentioned or dst_is_user):
             found.add(fn_key)
         elif src_is_user and src_mentioned and (is_implicit or dst_matched):
@@ -8514,8 +8547,13 @@ _PG_TYPE_ALIASES: dict[str, str] = {
     "bool": "boolean",
     "varchar": "character varying",
     "char": "character",
+    "bpchar": "character",
+    "decimal": "numeric",
+    "varbit": "bit varying",
     "timestamptz": "timestamp with time zone",
+    "timestamp without time zone": "timestamp",
     "timetz": "time with time zone",
+    "time without time zone": "time",
 }
 
 
@@ -14790,6 +14828,47 @@ class NoPersonLocationSelfTest(unittest.TestCase):
                 "JSON_TABLE(r.provenance, '$' COLUMNS (c text PATH '$.' || r.content_text)) AS jt;",
                 "[B-jsonb-ddl]",
                 "dynamic",
+            ),
+            # ── Round 3 Local Attacker Delta-2 witnesses ([P0-1], [P1-1]) ──
+            (
+                "la_d2_p0_1_cast_alias_int4_to_integer",
+                "CREATE TYPE spine.op_wrap_i AS (v uuid);\n"
+                "CREATE FUNCTION spine.unwrap_spot_i(w spine.op_wrap_i) RETURNS int4 "
+                "LANGUAGE sql AS $$ SELECT length(node_id) FROM spine.graph_nodes LIMIT 1 $$;\n"
+                "CREATE CAST (spine.op_wrap_i AS int4) WITH FUNCTION spine.unwrap_spot_i(spine.op_wrap_i);\n"
+                "CREATE FUNCTION spine.bridge_explicit_int(x spine.op_wrap_i) RETURNS integer "
+                "LANGUAGE sql AS $$ SELECT (x::integer) + (SELECT length(operator_id::text) FROM spine.operators LIMIT 1) $$;",
+                "[C-person-place-func]",
+                "bridge_explicit_int",
+            ),
+            (
+                "la_d2_p0_1_cast_alias_bool_to_boolean",
+                "CREATE TYPE spine.op_wrap_b AS (v uuid);\n"
+                "CREATE FUNCTION spine.unwrap_spot_b(w spine.op_wrap_b) RETURNS bool "
+                "LANGUAGE sql AS $$ SELECT EXISTS (SELECT 1 FROM spine.graph_nodes) $$;\n"
+                "CREATE CAST (spine.op_wrap_b AS bool) WITH FUNCTION spine.unwrap_spot_b(spine.op_wrap_b);\n"
+                "CREATE FUNCTION spine.bridge_explicit_bool(x spine.op_wrap_b) RETURNS boolean "
+                "LANGUAGE sql AS $$ SELECT CAST(x AS boolean) AND EXISTS (SELECT 1 FROM spine.operators) $$;",
+                "[C-person-place-func]",
+                "bridge_explicit_bool",
+            ),
+            (
+                "la_d2_p0_1_cast_alias_float8_to_double_precision",
+                "CREATE TYPE spine.op_wrap_f AS (v uuid);\n"
+                "CREATE FUNCTION spine.unwrap_spot_f(w spine.op_wrap_f) RETURNS float8 "
+                "LANGUAGE sql AS $$ SELECT length(node_id)::float8 FROM spine.graph_nodes LIMIT 1 $$;\n"
+                "CREATE CAST (spine.op_wrap_f AS float8) WITH FUNCTION spine.unwrap_spot_f(spine.op_wrap_f);\n"
+                "CREATE FUNCTION spine.bridge_explicit_dp(x spine.op_wrap_f) RETURNS double precision "
+                "LANGUAGE sql AS $$ SELECT x::double precision + (SELECT length(operator_id::text) FROM spine.operators LIMIT 1) $$;",
+                "[C-person-place-func]",
+                "bridge_explicit_dp",
+            ),
+            (
+                "la_d2_p1_1_name_63_byte_truncation",
+                "ALTER TABLE spine.reports ADD CONSTRAINT chk_la_d2_name CHECK "
+                f"((provenance->>('{'a' * 59}_latte'::name)) IS NULL);",
+                "[B-jsonb-ddl]",
+                "lat",
             ),
         )
         for label, sql, expected_tag, expected_needle in cases:

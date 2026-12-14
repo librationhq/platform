@@ -4400,7 +4400,7 @@ class NoPersonLocationInLiveSchema(unittest.TestCase):
                 (
                     "CREATE FUNCTION spine.chk_tag_d(v text) RETURNS boolean LANGUAGE sql AS $$ "
                     "SELECT EXISTS (SELECT 1 FROM spine.graph_nodes WHERE node_id = v) $$",
-                    "CREATE DOMAIN spine.d_tag_chk AS text CHECK (spine.chk_tag_d(VALUE))",
+                    "CREATE DOMAIN spine.d_tag_chk AS text CHECK (VALUE IS NULL OR spine.chk_tag_d(VALUE))",
                     "ALTER TABLE spine.operators ADD COLUMN tag2 spine.d_tag_chk",
                 ),
                 "[C-person-place-ddl]",
@@ -4420,6 +4420,26 @@ class NoPersonLocationInLiveSchema(unittest.TestCase):
                 (
                     "ALTER TABLE spine.reports ADD CONSTRAINT chk_la_p12_jp CHECK "
                     "((jsonpath '$.latitude') IS NOT NULL)",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "la_d2_p0_1_cast_alias_int4_to_integer",
+                (
+                    "CREATE TYPE spine.op_wrap_i AS (v uuid)",
+                    "CREATE FUNCTION spine.unwrap_spot_i(w spine.op_wrap_i) RETURNS int4 "
+                    "LANGUAGE sql AS $$ SELECT length(node_id) FROM spine.graph_nodes LIMIT 1 $$",
+                    "CREATE CAST (spine.op_wrap_i AS int4) WITH FUNCTION spine.unwrap_spot_i(spine.op_wrap_i)",
+                    "CREATE FUNCTION spine.bridge_explicit_int(x spine.op_wrap_i) RETURNS integer "
+                    "LANGUAGE sql AS $$ SELECT (x::integer) + (SELECT length(operator_id::text) FROM spine.operators LIMIT 1) $$",
+                ),
+                "[C-person-place-func]",
+            ),
+            (
+                "la_d2_p1_1_name_63_byte_truncation",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT chk_la_d2_name CHECK "
+                    f"((provenance->>('{'a' * 59}_latte'::name)) IS NULL)",
                 ),
                 "[B-jsonb-ddl]",
             ),
