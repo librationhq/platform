@@ -184,14 +184,97 @@ class RedactedPacketView:
                         f"a work-order packet's received_at is not a "
                         f"timestamp: {value!r}")
                 continue
+            if name == "card_id":
+                if not isinstance(value, str):
+                    raise ValueError(
+                        f"a work-order packet's card_id must be a str, "
+                        f"got {type(value).__name__}")
+            elif name in ("priority", "graph_release"):
+                if value is not None and not isinstance(value, str):
+                    raise ValueError(
+                        f"a work-order packet's {name} must be a str or "
+                        f"None, got {type(value).__name__}")
+            elif name == "report_count":
+                if value is not None:
+                    if isinstance(value, bool) or not isinstance(value, int):
+                        raise ValueError(
+                            f"a work-order packet's report_count must be a "
+                            f"non-negative int or None, got "
+                            f"{type(value).__name__}")
+                    if value < 0:
+                        raise ValueError(
+                            f"a work-order packet's report_count must be "
+                            f"non-negative, got {value}")
+            elif name == "unresolved_count":
+                if isinstance(value, bool) or not isinstance(value, int):
+                    raise ValueError(
+                        f"a work-order packet's unresolved_count must be a "
+                        f"non-negative int, got {type(value).__name__}")
+                if value < 0:
+                    raise ValueError(
+                        f"a work-order packet's unresolved_count must be "
+                        f"non-negative, got {value}")
+            elif name == "elevated":
+                if not isinstance(value, bool):
+                    raise ValueError(
+                        f"a work-order packet's elevated must be a bool, "
+                        f"got {type(value).__name__}")
+            elif name == "absent_fields":
+                if not isinstance(value, tuple) or not all(
+                        isinstance(el, str) for el in value):
+                    raise ValueError(
+                        f"a work-order packet's absent_fields must be a "
+                        f"tuple of str, got {type(value).__name__}")
+            elif name == "locations":
+                if isinstance(value, tuple):
+                    if not all(isinstance(el, str) for el in value):
+                        raise ValueError(
+                            "a work-order packet's locations elements "
+                            "must all be str")
+                elif isinstance(value, list):
+                    # Freeze list inputs (accepted by FLOOR witness
+                    # `test_workorder.py`) before checking elements so
+                    # neither subclass overrides nor post-construction
+                    # caller mutation can smuggle prose past the shield.
+                    frozen = tuple(value)
+                    if not all(isinstance(el, str) for el in frozen):
+                        raise ValueError(
+                            "a work-order packet's locations elements "
+                            "must all be str")
+                    value = frozen
+                    object.__setattr__(self, "locations", value)
+                elif isinstance(value, dict):
+                    # FLOOR witness `test_workorder.py` constructs
+                    # `locations={"a": "asset-a"}` as a two-sided positive
+                    # control for `_every_string`'s Mapping walk; copy
+                    # before checking flat str->str entries to prevent
+                    # external caller aliasing mutation.
+                    copied = dict(value)
+                    if not all(isinstance(k, str) and isinstance(v, str)
+                               for k, v in copied.items()):
+                        raise ValueError(
+                            "a work-order packet's locations mapping "
+                            "entries must all be str")
+                    value = copied
+                    object.__setattr__(self, "locations", value)
+                else:
+                    raise ValueError(
+                        f"a work-order packet's locations must be a "
+                        f"tuple of str, got {type(value).__name__}")
             # **THE FIELDS WERE DERIVED AND THE CONTAINERS WERE
             # ENUMERATED**, which a rider walked straight through: this
             # read `str` or `tuple`, so a plain `list` of prose
             # constructed cleanly and reached `packet_sha256`. `tuple`
             # is as much an enumeration as the three field names it
             # replaced. Anything holding strings is walked now, at any
-            # depth.
-            for item in _every_string(value):
+            # depth (bounded against cycles and runaway nesting).
+            try:
+                strings = list(_every_string(value))
+            except ValueError as exc:
+                raise ValueError(
+                    f"a work-order packet's {name} is invalid: {exc}"
+                ) from exc
+            for item in strings:
                 if not is_name_shaped(item):
                     raise ValueError(
                         f"a work-order packet's {name} carries something "
@@ -306,8 +389,13 @@ class WorkOrderPort(Protocol):
     def poll(self, their_ref: str) -> PollResult: ...
 
 
+_MAX_WALK_DEPTH = 64
+_MAX_WALK_NODES = 100_000
+
+
 def _every_string(value):
-    """Every string reachable inside a packet field, at any depth.
+    """Every string reachable inside a packet field, bounded against cycles,
+    excessive nesting depth, and exponential DAG blowup.
 
     **THIS HAD A TYPE LIST AND A RIDER WALKED A `dict` THROUGH IT** —
     in the cure written for the same defect one type over. `tuple` had
@@ -320,19 +408,57 @@ def _every_string(value):
     else is not a string container. **Adding `dict` to the tuple would
     have been the fourth instance of this class in six rounds** — the
     reviewer who found it said so, and the shape of the cure is the
-    whole point."""
-    if isinstance(value, (str, bytes)):
-        if isinstance(value, str):
-            yield value
-        return
-    if isinstance(value, Mapping):
-        for key, item in value.items():
-            yield from _every_string(key)
-            yield from _every_string(item)
-        return
-    if isinstance(value, Iterable):
-        for item in value:
-            yield from _every_string(item)
+    whole point.
+
+    Active-ancestor tracking refuses cyclic containers with `ValueError`
+    while still admitting shared non-cyclic DAG references,
+    `_MAX_WALK_DEPTH` refuses excessive nesting before Python's
+    recursion limit can be hit, and `_MAX_WALK_NODES` bounds total
+    traversal work against exponential DAG bombs."""
+    nodes_visited = 0
+
+    def _walk(node, depth: int, active: set[int]):
+        nonlocal nodes_visited
+        nodes_visited += 1
+        if nodes_visited > _MAX_WALK_NODES:
+            raise ValueError(
+                f"container walk exceeds maximum of {_MAX_WALK_NODES} nodes")
+        if isinstance(node, (str, bytes, bytearray, memoryview)):
+            if isinstance(node, str):
+                yield node
+            return
+        if isinstance(node, Mapping):
+            if depth >= _MAX_WALK_DEPTH:
+                raise ValueError(
+                    f"container nesting exceeds maximum depth of "
+                    f"{_MAX_WALK_DEPTH}")
+            node_id = id(node)
+            if node_id in active:
+                raise ValueError("cyclic container is not allowed")
+            active.add(node_id)
+            try:
+                for key, item in node.items():
+                    yield from _walk(key, depth + 1, active)
+                    yield from _walk(item, depth + 1, active)
+            finally:
+                active.remove(node_id)
+            return
+        if isinstance(node, Iterable):
+            if depth >= _MAX_WALK_DEPTH:
+                raise ValueError(
+                    f"container nesting exceeds maximum depth of "
+                    f"{_MAX_WALK_DEPTH}")
+            node_id = id(node)
+            if node_id in active:
+                raise ValueError("cyclic container is not allowed")
+            active.add(node_id)
+            try:
+                for item in node:
+                    yield from _walk(item, depth + 1, active)
+            finally:
+                active.remove(node_id)
+
+    yield from _walk(value, 0, set())
 
 
 def is_name_shaped(token: str) -> bool:
