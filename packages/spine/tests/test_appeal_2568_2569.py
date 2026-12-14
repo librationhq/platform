@@ -446,6 +446,35 @@ class _RaceCursor:
             self._rows = rows[:1]
             return
 
+        # damper.window_counts() for un-anchored submit_appeal()
+        if ql.startswith("select count(*) from spine.reports where tenant_id = %s"):
+            tenant_id, channel, secs = params
+            cutoff = self.store.now - timedelta(seconds=secs)
+            n = sum(
+                1 for r in self.store.reports
+                if self._tid_eq(r["tenant_id"], tenant_id)
+                and r["source_channel"] == channel
+                and r["verification_tier"] == "unverified"
+                and r["received_at"] > cutoff
+            )
+            self._rows = [(n,)]
+            return
+
+        if ql.startswith("select count(*) from spine.appeals where tenant_id = %s"):
+            tenant_id, secs = params
+            cutoff = self.store.now - timedelta(seconds=secs)
+            n = sum(
+                1 for a in self.store.appeals
+                if self._tid_eq(a["tenant_id"], tenant_id)
+                and a["created_at"] > cutoff
+            )
+            self._rows = [(n,)]
+            return
+
+        if "from spine.intake_overflow" in ql and ql.startswith("select count(*)"):
+            self._rows = [(0,)]
+            return
+
         # _same_words() content leg
         if (ql.startswith("select a.appeal_id, a.card_id,")
                 and "a.concerns, c.overlay, a.opened_by from spine.appeals a join spine.cards c" in ql):
@@ -998,6 +1027,90 @@ class Appeal2568And2569Test(unittest.TestCase):
         self.assertEqual(r2["disposition"], "appealed")
         self.assertFalse(r2["collapsed"])
         self.assertNotEqual(r2["appeal_id"], r1["appeal_id"])
+
+    def test_K6_W_BA_8_calm_live_vs_closed_not_campus_bare_card_contract(self):
+        """Mirror `test_W_BA_8`'s updated live-vs-closed calm bare-card control
+        through `appeal.submit_appeal()`:
+          1. On a live (`received`) bare card, Person 2's identical calm words
+             still join Person 1's card.
+          2. Once a bare card closes `closed_not_campus` with its appeal
+             unanswered, Person 2's identical calm words birth a fresh
+             `received` bare card (issue #2569) with zero new staged events on
+             the terminal card, and Person 3 joins Person 2's live card."""
+        prov = {"source": "member_web", "chain": "direct"}
+
+        live_words = "I should have been told about the live fictional annex."
+        live_first = appeal.submit_appeal(
+            self.conn,
+            tenant_id=T1,
+            by="bae-calm-live-one@example.edu",
+            words=live_words,
+            where="Fictional Annex",
+            when="today",
+            provenance=prov,
+        )
+        live_second = appeal.submit_appeal(
+            self.conn,
+            tenant_id=T1,
+            by="bae-calm-live-two@example.edu",
+            words=live_words,
+            where="Fictional Annex",
+            when="today",
+            provenance=prov,
+        )
+        self.assertEqual(live_first["disposition"], "appealed")
+        self.assertEqual(live_second["disposition"], "appealed")
+        self.assertFalse(live_second["collapsed"])
+        self.assertEqual(live_second["card_id"], live_first["card_id"])
+        self.assertNotEqual(live_second["appeal_id"], live_first["appeal_id"])
+
+        closed_words = "I should have been told about the closed fictional annex."
+        first = appeal.submit_appeal(
+            self.conn,
+            tenant_id=T1,
+            by="bae-calm-one@example.edu",
+            words=closed_words,
+            where="Fictional Annex",
+            when="today",
+            provenance=prov,
+        )
+        self.store.set_card_base(first["card_id"], Base.CLOSED_NOT_CAMPUS.value)
+        staged_before = len(self.store.staged_on_card(first["card_id"]))
+
+        second = appeal.submit_appeal(
+            self.conn,
+            tenant_id=T1,
+            by="bae-calm-two@example.edu",
+            words=closed_words,
+            where="Fictional Annex",
+            when="today",
+            provenance=prov,
+        )
+        self.assertEqual(second["disposition"], "appealed")
+        self.assertFalse(second["collapsed"])
+        self.assertNotEqual(second["card_id"], first["card_id"])
+        self.assertEqual(
+            self.store.card_by_id(second["card_id"])["base"],
+            Base.RECEIVED.value,
+        )
+        self.assertEqual(
+            len(self.store.staged_on_card(first["card_id"])),
+            staged_before,
+        )
+
+        third = appeal.submit_appeal(
+            self.conn,
+            tenant_id=T1,
+            by="bae-calm-three@example.edu",
+            words=closed_words,
+            where="Fictional Annex",
+            when="today",
+            provenance=prov,
+        )
+        self.assertEqual(third["disposition"], "appealed")
+        self.assertFalse(third["collapsed"])
+        self.assertEqual(third["card_id"], second["card_id"])
+        self.assertNotEqual(third["appeal_id"], second["appeal_id"])
 
 
 if __name__ == "__main__":

@@ -905,7 +905,11 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
     un-anchored `hit` skips a card that holds no live overlay. A bare card can
     end now, and joining one would give a frightened person the 911 reply
     with no hold and no page; she falls through to her own engaged card, or
-    joins a later card whose hold is live. Calm words join as they did.)
+    joins a later card whose hold is live. ~~Calm words join as they did.~~
+    2026-12-14, issue #2569: calm un-anchored repeats still join a live
+    non-terminal bare card (`received`, etc.), but never attach to or collapse
+    into a bare card in a terminal base such as `closed_not_campus`; they birth
+    a fresh `received` bare card instead.)
     (2026-11-22, AP1, issue #481: ~~"names the earliest open appeal ON THE
     SAME ANCHOR with the same words"~~, for an anchored `hit`: it names the
     earliest such appeal on the receipt's own card (`anchor_card`), opened
