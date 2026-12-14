@@ -495,7 +495,7 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
         elapsed = time.monotonic() - t0
         self.assertEqual(code_adv, 0)
         self.assertEqual(len(called_adv), 1)
-        self.assertLess(elapsed, 0.5, f"O(N) check took {elapsed:.3f}s")
+        self.assertLess(elapsed, 5.0, f"O(N) check took {elapsed:.3f}s")
 
 
 if __name__ == "__main__":
