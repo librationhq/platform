@@ -1,13 +1,18 @@
 import { createHash } from 'node:crypto'
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { accessSync, constants as fsConstants, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { constants as osConstants, tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
+import { promisify } from 'node:util'
 
+const execute = promisify(execFile)
+const SCRIPT_TAG = '<script type="module" src="/src/main.tsx"></script>'
+const BROWSER_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src 'self' about:">`
+const OUTPUT_TAG = '<output id="browser-audit" hidden></output>'
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
 
 async function loadAxeRules(tags) {
@@ -925,6 +930,28 @@ async function auditServer(pages, memberReport, env = process.env) {
   return { pages: names, observations, failures, diagnostics }
 }
 
+async function compileBrowserDocument() {
+  const template = await readFile(new URL('../index.html', import.meta.url), 'utf8')
+  const { code, css } = await bundleFixture('./a11y.browser.fixture.ts')
+  if (!template.includes(SCRIPT_TAG) || !css) throw new Error('The served SPA shell or its styles are missing.')
+  const script = `<script>${code.replace(/<\/script/gi, '<\\/script')}</script>`
+  // All resources are in this one document. It needs no server or listener.
+  return template
+    .replace('<head>', () => `<head>${BROWSER_CSP}<style>${css}</style>`)
+    .replace(SCRIPT_TAG, () => OUTPUT_TAG + script)
+}
+
+export async function browserDocument() {
+  // A fresh process lets Vite select its regular application build defaults.
+  const { stdout } = await execute(process.execPath, [fileURLToPath(import.meta.url), '--browser-document'], {
+    cwd: fileURLToPath(new URL('../', import.meta.url)),
+    env: { PATH: process.env.PATH },
+    timeout: 25000,
+    maxBuffer: 8 * 1024 * 1024,
+  })
+  return stdout
+}
+
 function isMainModule() {
   if (!process.argv[1]) return false
   try {
@@ -950,6 +977,8 @@ if (isMainModule()) {
       }
       process.exitCode = 1
     }
+  } else if (process.argv[2] === '--browser-document') {
+    process.stdout.write(await compileBrowserDocument())
   } else {
     process.stderr.write('Usage: a11y.chromium.mjs --server [--member-report]\n')
     process.exitCode = 2
