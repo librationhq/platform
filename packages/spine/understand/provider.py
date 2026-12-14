@@ -90,8 +90,8 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
             continue
         kind = obj.get("type")
         if kind == "content_block_delta":
-            delta = obj.get("delta")
-            if isinstance(delta, dict) and delta.get("type") == "text_delta":
+            delta = obj.get("delta") or {}
+            if delta.get("type") == "text_delta":
                 piece = delta.get("text")
                 # ONLY a real string is the model's text. A hostile or
                 # buggy frame with a non-string `text` must not inject
@@ -100,25 +100,22 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
                 if isinstance(piece, str):
                     text.append(piece)
         elif kind == "message_start":
-            msg = obj.get("message")
-            if isinstance(msg, dict):
-                usage = msg.get("usage")
-                if isinstance(usage, dict):
-                    ti = usage.get("input_tokens")
-                    to = usage.get("output_tokens")
-                    if isinstance(ti, int) and not isinstance(ti, bool) and ti >= 0:
-                        tokens_in = ti
-                    if isinstance(to, int) and not isinstance(to, bool) and to >= 0:
-                        tokens_out = to
-                served = msg.get("model")
-                if isinstance(served, str) and served:
-                    model_served = served    # Q-40: the provider's own echo
+            msg = obj.get("message") or {}
+            usage = msg.get("usage") or {}
+            ti = usage.get("input_tokens")
+            to = usage.get("output_tokens")
+            if isinstance(ti, int) and not isinstance(ti, bool) and ti >= 0:
+                tokens_in = ti
+            if isinstance(to, int) and not isinstance(to, bool) and to >= 0:
+                tokens_out = to
+            served = msg.get("model")
+            if isinstance(served, str) and served:
+                model_served = served    # Q-40: the provider's own echo
         elif kind == "message_delta":
-            usage = obj.get("usage")
-            if isinstance(usage, dict):
-                to = usage.get("output_tokens")
-                if isinstance(to, int) and not isinstance(to, bool) and to >= 0:
-                    tokens_out = to
+            usage = obj.get("usage") or {}
+            to = usage.get("output_tokens")
+            if isinstance(to, int) and not isinstance(to, bool) and to >= 0:
+                tokens_out = to
     return "".join(text), tokens_in, tokens_out, model_served
 
 
