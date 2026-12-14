@@ -1597,6 +1597,7 @@ _SUPPORTED_URI_SCHEMES: frozenset[str] = frozenset({
 })
 _URI_STRUCT_DELIMS: frozenset[str] = frozenset({":", "/", "\\", "?", "#", "&", "=", ";", ","})
 _URL_ASCII_WS_TRANS = str.maketrans("", "", "\t\n\r")
+_DQUOTE_CONFUSABLE_TRANS = str.maketrans({ch: '"' for ch in "\u201c\u201d\u201e\u201f\u00ab\u00bb\u301d\u301e\u2033\uff02"})
 _MAX_TG_UID_DIGITS = 20
 
 
@@ -1626,11 +1627,17 @@ def _has_control_or_invisible(text: str) -> bool:
 
 
 def _split_unquoted(text: str, sep: str) -> list[str]:
-    """Split `text` on `sep` outside double-quoted spans (respecting `\\` escapes)."""
+    """Split `text` on `sep` outside double-quoted spans (respecting `\\` escapes).
+
+    If an opening double quote is never closed before EOF, falls back to splitting
+    the unclosed tail from that opening quote on `sep` so trailing recipients are
+    not swallowed.
+    """
     parts: list[str] = []
     start = 0
     in_quote = False
     escaped = False
+    quote_open_idx = -1
     for idx, ch in enumerate(text):
         if escaped:
             escaped = False
@@ -1640,13 +1647,20 @@ def _split_unquoted(text: str, sep: str) -> list[str]:
                 escaped = True
             elif ch == '"':
                 in_quote = False
+                quote_open_idx = -1
         else:
             if ch == '"':
                 in_quote = True
+                quote_open_idx = idx
             elif ch == sep:
                 parts.append(text[start:idx])
                 start = idx + 1
-    parts.append(text[start:])
+    if in_quote and quote_open_idx >= start:
+        unclosed_parts = text[quote_open_idx:].split(sep)
+        parts.append(text[start:quote_open_idx] + unclosed_parts[0])
+        parts.extend(unclosed_parts[1:])
+    else:
+        parts.append(text[start:])
     return parts
 
 
@@ -1991,11 +2005,15 @@ def _extract_uri_keys_once(
                 mailto_base_obf
                 or not stripped[:7].isascii()
                 or stripped[:7].lower() != "mailto:"
+                or raw_rest != stripped[7:]
+                or norm_rest != raw_rest
             )
         )
-        effective_obf = mailto_obf
         raw_path = norm_rest.split("?", 1)[0].split("#", 1)[0]
-        has_unquoted_semi_raw = len(_split_unquoted(raw_path, ";")) > 1
+        raw_path_q = raw_path.translate(_DQUOTE_CONFUSABLE_TRANS)
+        if raw_path_q != raw_path:
+            mailto_obf = True
+        has_unquoted_semi_raw = len(_split_unquoted(raw_path_q, ";")) > 1
         has_extra = (
             norm_rest.startswith("//")
             or ("?" in norm_rest)
@@ -2004,20 +2022,28 @@ def _extract_uri_keys_once(
         )
         _, dec_path = _unquote_normalized_bounded(raw_path, max_rounds=MAX_UNQUOTE_ROUNDS)
         path_raw = _normalize_uri_delimiters(dec_path).removeprefix("//")
+        if path_raw != raw_path:
+            mailto_obf = True
+        path_raw_q = path_raw.translate(_DQUOTE_CONFUSABLE_TRANS)
+        if path_raw_q != path_raw:
+            mailto_obf = True
+        effective_obf = mailto_obf
         has_angle = ("<" in norm_rest) or (">" in norm_rest) or ("<" in path_raw) or (">" in path_raw)
-        raw_parts = _split_unquoted(path_raw, ",")
+        raw_parts = _split_unquoted(path_raw_q, ",")
         has_empty_comma = (len(raw_parts) > 1) and any(not has_visible_character(p) for p in raw_parts)
         path_rcpts = [p.strip() for p in raw_parts if has_visible_character(p)]
         query_rcpts: list[str] = []
         if (parsed := _safe_urlsplit(f"mailto:{norm_rest}")) is not None and parsed.query:
             _, q_params = _parse_query_params(parsed.query, frozenset({"to", "cc", "bcc"}))
             for _, v, plus_v in q_params:
+                vq = v.translate(_DQUOTE_CONFUSABLE_TRANS)
                 query_rcpts.extend(
-                    p.strip() for p in _split_unquoted(v, ",") if has_visible_character(p)
+                    p.strip() for p in _split_unquoted(vq, ",") if has_visible_character(p)
                 )
                 if plus_v is not None:
+                    pvq = plus_v.translate(_DQUOTE_CONFUSABLE_TRANS)
                     query_rcpts.extend(
-                        p.strip() for p in _split_unquoted(plus_v, ",") if has_visible_character(p)
+                        p.strip() for p in _split_unquoted(pvq, ",") if has_visible_character(p)
                     )
         strict_ok = (
             (not mailto_obf)

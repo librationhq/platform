@@ -1652,6 +1652,51 @@ class SideKickRound1RegressionTests(unittest.TestCase):
                 self.assertEqual(ip_s, frozenset())
                 self.assertEqual(ip_l, frozenset())
 
+    def test_r2_local_attacker_mailto_strict_and_quote_splitting(self) -> None:
+        # [P1]-1: obfuscated mailto: forms MUST NOT enter strict_keys.
+        obf_mailto_cases = [
+            ("mailto:\u0301alice@example.org", "alice@example.org"),
+            ("mailto:\uff9ealice@example.org", "alice@example.org"),
+            ("mailto:ali\u00b4ce@example.org", "alice@example.org"),
+            ("mailto:alice@exam\u00b4ple.org", "alice@example.org"),
+            ('mailto:"alice,\u0301smith"@example.org', "alice,smith@example.org"),
+        ]
+        for raw_u, expected_email in obf_mailto_cases:
+            with self.subTest(raw_u=repr(raw_u)):
+                ms, ml = tk.extract_uri_keys(raw_u)
+                self.assertEqual(ms, frozenset())
+                self.assertIn(("email", expected_email), ml)
+                self.assertIn(("uri", f"mailto:{expected_email}"), ml)
+
+        # Clean IDN mailto: strict parity remains preserved.
+        idn_s, idn_l = tk.extract_uri_keys("mailto:alice@m\u00fcnchen.example.org")
+        self.assertEqual(
+            idn_s,
+            frozenset({
+                ("email", "alice@xn--mnchen-3ya.example.org"),
+                ("uri", "mailto:alice@xn--mnchen-3ya.example.org"),
+            }),
+        )
+        self.assertLessEqual(idn_s, idn_l)
+
+        # [P2]-1: curly/fullwidth quote confusables & unclosed quote fallback in mailto:.
+        for q_uri in (
+            "mailto:\u201calice,smith\u201d@example.org",
+            "mailto:\uff02alice,smith\uff02@example.org",
+            "mailto:\u201calice;smith\u201d@example.org",
+        ):
+            with self.subTest(q_uri=repr(q_uri)):
+                qs, ql = tk.extract_uri_keys(q_uri)
+                self.assertEqual(qs, frozenset())
+                expected_sep = "," if "," in q_uri else ";"
+                self.assertIn(("email", f"alice{expected_sep}smith@example.org"), ql)
+                self.assertNotIn(("email", "smith@example.org"), ql)
+
+        unclosed_s, unclosed_l = tk.extract_uri_keys('mailto:alice@example.org,"junk,bob@example.org')
+        self.assertEqual(unclosed_s, frozenset())
+        self.assertIn(("email", "alice@example.org"), unclosed_l)
+        self.assertIn(("email", "bob@example.org"), unclosed_l)
+
 
 if __name__ == "__main__":
     unittest.main()
