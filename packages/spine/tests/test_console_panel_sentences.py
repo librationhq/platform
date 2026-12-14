@@ -227,6 +227,12 @@ UNRULED_SURFACES: dict[str, str] = {
         "seats' record-request panel. No sentence sitting has happened since "
         "it existed; its labels are the hand's routine labels inside the "
         "approved behaviour, and no founder wording authority is claimed",
+    "Appeals.tsx":
+        "issue #652 (Founder Ruling F3 Phase 3B PR-1), prepared 2026-12-13: "
+        "the open appeals operator panel. No sentence sitting has happened "
+        "since it existed; it carries the single F5 DRAFT, not locked mark "
+        "and routine operator labels inside approved behaviour, and no "
+        "founder wording authority is claimed",
 }
 
 
