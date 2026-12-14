@@ -3,7 +3,7 @@
 Failure modes driven directly and through `notify/` public entry points:
   1. `require_canonical_uuid()` PII / raw-value reflection:
      - Passing an untrusted string carrying fictional PII
-       (`alex.rivera@example.edu`, `+1-555-0142`) or a large payload must raise
+       (`alex.rivera@example.edu`, `+12015550142`) or a large payload must raise
        `ValueError` naming only `field` and `type(value).__name__` — never
        echoing the raw value via `{value!r}`, both directly and through
        `compose.compose_notice`, `compose.record_approval`,
@@ -64,7 +64,7 @@ EVENT_ID = "dd44ee55-ff66-4007-8118-223344552740"
 
 FICTIONAL_EMAIL = "alex.rivera@example.edu"
 FICTIONAL_ALT_EMAIL = "morgan.lee@example.org"
-FICTIONAL_PHONE = "+1-555-0142"
+FICTIONAL_PHONE = "+12015550142"
 
 _CANONICAL_UUID_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -119,7 +119,8 @@ class Issue2740NoValueReflectionTest(unittest.TestCase):
                 self.assertIn("str", msg)
                 self.assertNotIn(bad, msg)
                 self.assertNotIn("alex.rivera", msg)
-                self.assertNotIn("555-0142", msg)
+                self.assertNotIn(FICTIONAL_PHONE, msg)
+                self.assertNotIn(FICTIONAL_PHONE[2:], msg)
                 self.assertNotIn("secret-token-marker", msg)
                 self.assertLess(len(msg), 200)
 
@@ -417,6 +418,21 @@ class Issue2740UuidAndNormalizeHardeningTest(unittest.TestCase):
                 msg = str(ctx.exception)
                 if bad:
                     self.assertNotIn(bad, msg)
+                self.assertNotIn(repr(bad), msg)
+
+    def test_normalize_db_uuid_rejects_cf_padded_and_whitespace_bearing_strings(self):
+        for bad in (
+            f"\ufeff{NOTICE_ID}",
+            f"{NOTICE_ID.upper()}\u200b",
+            f"\u200burn:uuid:{NOTICE_ID}",
+            "foo bar",
+            "foo\u00a0bar",
+        ):
+            with self.subTest(bad=repr(bad)):
+                with self.assertRaises(ValueError) as ctx:
+                    reasons.normalize_db_uuid(bad)
+                msg = str(ctx.exception)
+                self.assertNotIn(bad, msg)
                 self.assertNotIn(repr(bad), msg)
 
     def test_normalize_db_uuid_canonicalizes_valid_uuids_and_preserves_plain_sentinels(self):

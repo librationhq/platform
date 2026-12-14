@@ -260,10 +260,10 @@ def require_canonical_uuid(value: object, *, field: str = "id") -> str:
 
 def normalize_db_uuid(value: object) -> str:
     """Canonicalize a database-returned UUID value; preserves exact plain
-    single-line mock sentinel strings returned by offline cursor stubs while
-    refusing `None`, subclasses (`uuid.UUID`/`str` subclasses), non-UUID
-    objects, and blank/control/whitespace-padded/`urn:uuid:` strings with
-    `ValueError` (never reflecting raw input)."""
+    non-whitespace printable single-line mock sentinel strings returned by
+    offline cursor stubs while refusing `None`, subclasses (`uuid.UUID`/`str`
+    subclasses), non-UUID objects, and blank/control/format/whitespace/
+    `urn:uuid:` strings with `ValueError` (never reflecting raw input)."""
     if type(value) is uuid.UUID:
         canonical = _canonical_uuid_obj(value)
         if canonical is None:
@@ -279,13 +279,14 @@ def normalize_db_uuid(value: object) -> str:
                     "database UUID value must be a valid UUID, "
                     f"got {type(value).__name__}")
             return canonical
-        if (is_visible_single_line(value)
-                and value == value.strip()
+        if (bool(value)
+                and all(c.isprintable() and not c.isspace() for c in value)
+                and FORBIDDEN_SINGLE_LINE_CHARS_RE.search(value) is None
                 and not value.lower().startswith("urn:uuid:")):
             return value
         raise ValueError(
-            "database UUID value must be a valid UUID or visible single-line "
-            "mock sentinel, got str")
+            "database UUID value must be a valid UUID or printable "
+            "non-whitespace mock sentinel, got str")
     raise ValueError(
         "database UUID value must be uuid.UUID or str, "
         f"got {type(value).__name__}")
