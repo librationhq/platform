@@ -15,7 +15,7 @@
      or calling `complete_protect()`, while still allowing normal unserved
      audience discharge.
 
-Fictional data only (`example.edu`, `+120155501xx`). No database required.
+Fictional data only (`example.edu`, `555-01xx`). No database required.
 """
 from __future__ import annotations
 
@@ -33,7 +33,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine import protect, ride_back, worker  # noqa: E402
 from packages.spine.console.holds import CardHolds, read_holds  # noqa: E402
+from packages.spine.notify import confession as confession_mod  # noqa: E402
 from packages.spine.notify.correction import RETURN_HOLDS  # noqa: E402
+from packages.spine.triage import ratify as ratify_mod  # noqa: E402
 
 TENANT = "00000000-0000-4000-8000-000000002849"
 CARD = "11111111-1111-4111-8111-111111112849"
@@ -470,12 +472,14 @@ class _DischargeStore:
         approvals: dict[str, dict] | None = None,
         snapshots: dict[str, bool] | None = None,
         staged_events: list[dict] | None = None,
+        ended_replacements: dict[str, list[str]] | None = None,
     ):
         self.audience_status = audience_status
         self.notices = list(notices or [])
         self.approvals = dict(approvals or {})
         self.snapshots = dict(snapshots or {})
         self.staged_events = list(staged_events or [])
+        self.ended_replacements = dict(ended_replacements or {})
         self.mutated_audiences = False
         self.staged_discharges: list[dict] = []
         self.queries: list[str] = []
@@ -526,19 +530,30 @@ class _DischargeStore:
             self._rows = [(1,)]
         elif q.startswith("UPDATE spine.audiences AS a SET status = 'discharged'"):
             in_flight_states = params[5]
-            # Evaluate ONLY the predicates actually present in the SQL CAS!
-            sql_checks_harm = (
-                "harm_correction" in q
-                and "impact_snapshots" in q
-                and "approvals" in q
-            )
             blocked_in_flight = bool(self._slot_in_flight(in_flight_states))
-            blocked_harm = sql_checks_harm and self._slot_is_harm_correction()
-            if (
-                self.audience_status == "unserved"
-                and not blocked_in_flight
-                and not blocked_harm
-            ):
+            if "impact_snapshots" in q:
+                # Primary CAS: forbids any harm_correction slot
+                blocked_harm = self._slot_is_harm_correction()
+                ok = (
+                    self.audience_status == "unserved"
+                    and not blocked_in_flight
+                    and not blocked_harm
+                )
+            else:
+                # Superseded-orphan CAS: re-asserts withdrawn/rejected, non-NULL
+                # correction_event_id, and zero deliveries on every notice on slot
+                bad_notice = any(
+                    n["state"] not in ("withdrawn", "rejected")
+                    or n.get("correction_event_id") is None
+                    or bool(n.get("has_deliveries"))
+                    for n in self.notices
+                )
+                ok = (
+                    self.audience_status == "unserved"
+                    and not blocked_in_flight
+                    and not bad_notice
+                )
+            if ok:
                 self.audience_status = "discharged"
                 self.mutated_audiences = True
                 self.rowcount = 1
@@ -551,6 +566,21 @@ class _DischargeStore:
                 self._rows = [(self.audience_status, live, self._slot_is_harm_correction())]
             else:
                 self._rows = [(self.audience_status, live)]
+        elif q.startswith("SELECT n.notice_id::text, n.state, n.correction_event_id::text"):
+            self._rows = [
+                (
+                    n["notice_id"],
+                    n["state"],
+                    n.get("correction_event_id"),
+                    bool(n.get("has_deliveries")),
+                )
+                for n in self.notices
+            ]
+            self.rowcount = len(self._rows)
+        elif q.startswith("SELECT DISTINCT n2.notice_id::text"):
+            corr_id = params[3]
+            self._rows = [(nid,) for nid in self.ended_replacements.get(corr_id, [])]
+            self.rowcount = len(self._rows)
         elif q.startswith("INSERT INTO spine.event_staging"):
             self.staged_discharges.append(json.loads(params[2]))
             self.rowcount = 1
@@ -709,6 +739,299 @@ class ProtectDischargeHarmCorrectionGuardTest(unittest.TestCase):
                 self.assertEqual(len(store.staged_discharges), 1)
                 self.assertEqual(store.staged_discharges[0]["audience_ref"], "0")
                 cp.assert_called_once()
+
+    def test_already_served_confession_slot_reports_served_status_not_pending(self):
+        store = _DischargeStore(
+            audience_status="served",
+            notices=[{
+                "notice_id": NOTICE_CONF,
+                "state": "notice_resolved",
+                "harm_correction": True,
+                "approval_id": APPROVAL_CONF,
+                "correction_event_id": CORR_EVENT,
+            }],
+        )
+        with mock.patch.object(protect, "complete_protect") as cp:
+            with self.assertRaisesRegex(ValueError, "already 'served'"):
+                protect.discharge_audience(
+                    store,
+                    tenant_id=TENANT,
+                    card_id=CARD,
+                    audience_idx=1,
+                    actor_ref="dean-rivera",
+                    reason="duplicate discharge over served confession",
+                )
+        self.assertFalse(store.mutated_audiences)
+        self.assertEqual(store.staged_discharges, [])
+        cp.assert_not_called()
+
+    def test_superseded_zero_delivery_orphan_confession_slot_can_be_discharged_only_when_replacement_told_first(self):
+        replacement_notice = "88888888-8888-4888-8888-888888882849"
+        # Allowed: withdrawn, zero deliveries, non-NULL correction_event_id,
+        # ended replacement on another slot with told_first=True.
+        store_ok = _DischargeStore(
+            audience_status="unserved",
+            notices=[{
+                "notice_id": NOTICE_CONF,
+                "state": "withdrawn",
+                "harm_correction": True,
+                "approval_id": None,
+                "correction_event_id": CORR_EVENT,
+                "has_deliveries": False,
+            }],
+            ended_replacements={CORR_EVENT: [replacement_notice]},
+        )
+        with (
+            mock.patch.object(protect, "complete_protect") as cp,
+            mock.patch.object(
+                protect,
+                "confession_told_first",
+                return_value={"told_first": True, "holding": {}},
+            ),
+        ):
+            res = protect.discharge_audience(
+                store_ok,
+                tenant_id=TENANT,
+                card_id=CARD,
+                audience_idx=1,
+                actor_ref="dean-rivera",
+                reason="superseded orphan slot after replacement resolved",
+            )
+        self.assertEqual(res["status"], "discharged")
+        self.assertTrue(store_ok.mutated_audiences)
+        self.assertEqual(len(store_ok.staged_discharges), 1)
+        cp.assert_called_once()
+
+        # Refused: replacement still has unreached people (`told_first=False`)
+        store_unreached = _DischargeStore(
+            audience_status="unserved",
+            notices=[{
+                "notice_id": NOTICE_CONF,
+                "state": "withdrawn",
+                "harm_correction": True,
+                "approval_id": None,
+                "correction_event_id": CORR_EVENT,
+                "has_deliveries": False,
+            }],
+            ended_replacements={CORR_EVENT: [replacement_notice]},
+        )
+        with (
+            mock.patch.object(protect, "complete_protect") as cp,
+            mock.patch.object(
+                protect,
+                "confession_told_first",
+                return_value={"told_first": False, "holding": {"unreached": 1}},
+            ),
+        ):
+            with self.assertRaisesRegex(ValueError, "harm_correction"):
+                protect.discharge_audience(
+                    store_unreached,
+                    tenant_id=TENANT,
+                    card_id=CARD,
+                    audience_idx=1,
+                    actor_ref="dean-rivera",
+                    reason="replacement not reached yet",
+                )
+        self.assertFalse(store_unreached.mutated_audiences)
+        cp.assert_not_called()
+
+        # Refused: orphan slot carries delivery rows (`has_deliveries=True`)
+        store_deliveries = _DischargeStore(
+            audience_status="unserved",
+            notices=[{
+                "notice_id": NOTICE_CONF,
+                "state": "withdrawn",
+                "harm_correction": True,
+                "approval_id": None,
+                "correction_event_id": CORR_EVENT,
+                "has_deliveries": True,
+            }],
+            ended_replacements={CORR_EVENT: [replacement_notice]},
+        )
+        with (
+            mock.patch.object(protect, "complete_protect") as cp,
+            mock.patch.object(
+                protect,
+                "confession_told_first",
+                return_value={"told_first": True, "holding": {}},
+            ),
+        ):
+            with self.assertRaisesRegex(ValueError, "harm_correction"):
+                protect.discharge_audience(
+                    store_deliveries,
+                    tenant_id=TENANT,
+                    card_id=CARD,
+                    audience_idx=1,
+                    actor_ref="dean-rivera",
+                    reason="slot had delivery rows",
+                )
+        self.assertFalse(store_deliveries.mutated_audiences)
+        cp.assert_not_called()
+
+
+class ConfessionRecallRetrySlotReuseTest(unittest.TestCase):
+    def test_retry_reuses_existing_unserved_withdrawn_confession_slot_on_active_card(self):
+        from datetime import datetime, timedelta, timezone
+
+        class _ReuseCur:
+            def __init__(self, *, reusable_idx: int | None):
+                self._reusable_idx = reusable_idx
+                self._rows: list[tuple] = []
+                self.queries: list[str] = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, sql: str, _params=()):
+                q = " ".join(sql.split())
+                self.queries.append(q)
+                self._rows = []
+                if q == "SELECT spine.current_tenant()":
+                    self._rows = [(TENANT,)]
+                elif q.startswith("SELECT card_id, harm_correction FROM spine.impact_snapshots"):
+                    self._rows = [(CARD, True)]
+                elif q.startswith("SELECT base, protect FROM spine.cards"):
+                    self._rows = [("active", "guiding")]
+                elif q.startswith("SELECT a.audience_idx FROM spine.audiences a"):
+                    self._rows = (
+                        [(self._reusable_idx,)]
+                        if self._reusable_idx is not None
+                        else []
+                    )
+                elif q.startswith("SELECT COALESCE(MAX(audience_idx), -1)"):
+                    self._rows = [(2,)]
+                elif q.startswith("UPDATE spine.notices SET correction_event_id"):
+                    pass
+                else:
+                    raise AssertionError(f"unexpected SQL in _ReuseCur: {q}")
+
+            def fetchone(self):
+                return self._rows[0] if self._rows else None
+
+        class _ReuseConn:
+            def __init__(self, cur):
+                self._cur = cur
+
+            def cursor(self):
+                return self._cur
+
+            @contextmanager
+            def transaction(self):
+                yield
+
+        expiry = datetime(2026, 8, 16, 14, 0, tzinfo=timezone.utc)
+        authorizer = {"operator_id": "99999999-9999-4999-8999-999999992849", "handle": "ops-lead"}
+
+        # Case 1: reusable slot 1 found -> reuses slot 1 and skips `audience_added`
+        cur_reuse = _ReuseCur(reusable_idx=1)
+        conn_reuse = _ReuseConn(cur_reuse)
+        with (
+            mock.patch.object(confession_mod, "_refuse_under_freeze"),
+            mock.patch.object(confession_mod, "commit_action") as ca,
+            mock.patch.object(confession_mod, "compose_notice", return_value=NOTICE_CONF) as cn,
+            mock.patch.object(confession_mod, "record_approval"),
+            mock.patch.object(confession_mod, "_bound_snapshot_id", return_value=SNAP_CONF),
+        ):
+            nid = confession_mod.compose_and_approve_confession(
+                conn_reuse,
+                tenant_id=TENANT,
+                card_id=CARD,
+                confession_snapshot_id=SNAP_CONF,
+                approver_ref="dean-rivera",
+                reason="retry after recall",
+                authorizer=authorizer,
+                expiry=expiry,
+                correction_event_id=CORR_EVENT,
+            )
+        self.assertEqual(nid, NOTICE_CONF)
+        ca.assert_not_called()
+        self.assertEqual(cn.call_args.kwargs["audience_idx"], 1)
+
+        # Case 2: no reusable slot found -> calls `commit_action(..., 'audience_added')`
+        cur_fresh = _ReuseCur(reusable_idx=None)
+        conn_fresh = _ReuseConn(cur_fresh)
+        with (
+            mock.patch.object(confession_mod, "_refuse_under_freeze"),
+            mock.patch.object(confession_mod, "commit_action") as ca,
+            mock.patch.object(confession_mod, "compose_notice", return_value=NOTICE_CONF) as cn,
+            mock.patch.object(confession_mod, "record_approval"),
+            mock.patch.object(confession_mod, "_bound_snapshot_id", return_value=SNAP_CONF),
+        ):
+            confession_mod.compose_and_approve_confession(
+                conn_fresh,
+                tenant_id=TENANT,
+                card_id=CARD,
+                confession_snapshot_id=SNAP_CONF,
+                approver_ref="dean-rivera",
+                reason="fresh confession",
+                authorizer=authorizer,
+                expiry=expiry,
+                correction_event_id=CORR_EVENT,
+            )
+        ca.assert_called_once()
+        self.assertEqual(ca.call_args.args[3], "audience_added")
+        self.assertEqual(cn.call_args.kwargs["audience_idx"], 2)
+
+
+class TriageDisposeNotCampusHarmCorrectionBeltTest(unittest.TestCase):
+    def test_dispose_not_campus_refuses_triaged_or_triage_review_card_with_active_harm_correction_hold(self):
+        for base in ("triaged", "triage_review"):
+            with self.subTest(base=base):
+                store = _TerminalStore(
+                    state=(base, "none", "none", "none", None),
+                    sealed_unconfessed=[(CORR_EVENT, 2, None)],
+                )
+
+                orig_execute = store.execute
+
+                def _exec(sql, args=()):
+                    q = " ".join(sql.split())
+                    if q.startswith("SELECT base FROM spine.cards"):
+                        store._rows = [(store.state[0],)]
+                        return
+                    orig_execute(sql, args)
+
+                store.execute = _exec  # type: ignore[assignment]
+                with self.assertRaisesRegex(ValueError, "harm-correction"):
+                    ratify_mod.dispose_not_campus(
+                        store,
+                        tenant_id=TENANT,
+                        card_id=CARD,
+                        actor_ref="dean-rivera",
+                        reason="not campus property",
+                    )
+                self.assertEqual(store.state[0], base)
+                self.assertEqual(store.events, [])
+                self.assertIn("correction_holds_under_lock", store.order)
+                self.assertIn("rollback", store.order)
+
+    def test_dispose_not_campus_allows_clean_triaged_card_with_no_harm_correction_holds(self):
+        store = _TerminalStore(
+            state=("triaged", "none", "none", "none", None),
+        )
+        orig_execute = store.execute
+
+        def _exec(sql, args=()):
+            q = " ".join(sql.split())
+            if q.startswith("SELECT base FROM spine.cards"):
+                store._rows = [(store.state[0],)]
+                return
+            orig_execute(sql, args)
+
+        store.execute = _exec  # type: ignore[assignment]
+        ratify_mod.dispose_not_campus(
+            store,
+            tenant_id=TENANT,
+            card_id=CARD,
+            actor_ref="dean-rivera",
+            reason="confirmed city sidewalk",
+        )
+        self.assertEqual(store.state[0], "closed_not_campus")
+        self.assertEqual(len(store.events), 1)
+        self.assertEqual(store.events[0][0], "report.dispositioned")
 
 
 if __name__ == "__main__":

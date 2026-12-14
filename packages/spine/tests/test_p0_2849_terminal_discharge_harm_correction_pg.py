@@ -23,7 +23,7 @@ Covers:
      `cards.protect = 'guiding'`, and zero `protect.obligation_discharged` rows
      — while still allowing normal non-harm-correction unserved discharge.
 
-Fictional data only (`example.edu`, `+120155501xx`).
+Fictional data only (`example.edu`, `555-01xx`).
 """
 from __future__ import annotations
 
@@ -42,6 +42,9 @@ import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.console.holds import read_holds  # noqa: E402
+from packages.spine.notify.confession import (  # noqa: E402
+    compose_and_approve_confession,
+)
 from packages.spine.notify.correction import issue_correction  # noqa: E402
 from packages.spine.notify.lifecycle import (  # noqa: E402
     resolve_notice,
@@ -49,6 +52,7 @@ from packages.spine.notify.lifecycle import (  # noqa: E402
 )
 from packages.spine.protect import discharge_audience  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
+from packages.spine.triage.ratify import dispose_not_campus  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_proof_export import _generate_local_tsa  # noqa: E402
 
@@ -443,6 +447,238 @@ class P02849TerminalDischargePgTest(unittest.TestCase):
             self.assertEqual(cur.fetchall(), [("0",)])
         # Card protect MUST stay `guiding` (slots 1 and 2 remain unserved)
         self.assertEqual(self._base_protect(owner, tenant, card), ("active", "guiding"))
+
+    def test_recall_and_retry_on_active_card_reuses_slot_and_completes_protect(self):
+        tenant = "00000000-0000-4000-8000-00000000284d"
+        owner, app = self._campus(tenant, "p0-2849-recall-retry")
+        card, ev_id = self._card(owner, tenant, protect="protect_complete")
+        with owner.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
+                "VALUES (%s, %s, 0, 'served')",
+                (tenant, card),
+            )
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash) "
+                "VALUES (%s, 'ops-lead', 'Ops Lead', crypt('fictional-pw', gen_salt('bf'))) "
+                "RETURNING operator_id::text",
+                (tenant,),
+            )
+            op_id = cur.fetchone()[0]
+        issue_correction(
+            app,
+            tenant_id=tenant,
+            card_id=card,
+            corrects_event_id=ev_id,
+            reason="north stair guidance was wrong",
+            actor_ref="dean-rivera",
+            harmed_recipients=["student-r@example.edu"],
+        )
+        fold_staging(owner, tenant_id=tenant)
+        with owner.cursor() as cur:
+            cur.execute(
+                "SELECT event_id::text FROM spine.events "
+                "WHERE tenant_id = %s AND card_id = %s AND literal = 'correction.issued'",
+                (tenant, card),
+            )
+            corr_id = cur.fetchone()[0]
+
+        member, snap1 = self._harmed_snapshot(owner, tenant, card, harm_correction=True)
+        expiry = datetime.now(timezone.utc) + timedelta(days=2)
+        authorizer = {"operator_id": op_id, "handle": "ops-lead"}
+        n1 = compose_and_approve_confession(
+            app,
+            tenant_id=tenant,
+            card_id=card,
+            confession_snapshot_id=snap1,
+            approver_ref="dean-rivera",
+            reason="first confession attempt",
+            authorizer=authorizer,
+            expiry=expiry,
+            correction_event_id=corr_id,
+        )
+        # First confession seated slot 1 and reopened protect to guiding
+        self.assertEqual(self._base_protect(owner, tenant, card), ("active", "guiding"))
+        withdraw_from_approved_notice(
+            app,
+            tenant_id=tenant,
+            notice_id=n1,
+            actor_ref="dean-rivera",
+            reason="recalled for clearer wording",
+        )
+
+        # Retry for the SAME correction_event_id MUST reuse slot 1 (no orphaned slot 2!)
+        n2 = compose_and_approve_confession(
+            app,
+            tenant_id=tenant,
+            card_id=card,
+            confession_snapshot_id=snap1,
+            approver_ref="dean-rivera",
+            reason="retried confession after recall",
+            authorizer=authorizer,
+            expiry=expiry,
+            correction_event_id=corr_id,
+        )
+        with owner.cursor() as cur:
+            cur.execute(
+                "SELECT audience_idx FROM spine.audiences "
+                "WHERE tenant_id = %s AND card_id = %s ORDER BY audience_idx",
+                (tenant, card),
+            )
+            self.assertEqual([r[0] for r in cur.fetchall()], [0, 1])
+            cur.execute(
+                "SELECT audience_idx FROM spine.notices "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (tenant, n2),
+            )
+            self.assertEqual(cur.fetchone()[0], 1)
+            # Deliver and reach the harmed resident, then move n2 to notice_active
+            cur.execute(
+                "UPDATE spine.notices SET state = 'notice_active', expiry = %s "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (expiry, tenant, n2),
+            )
+            cur.execute(
+                "INSERT INTO spine.delivery_projections (tenant_id, notice_id, "
+                "recipient_ref, channel, state) VALUES (%s, %s, %s, 'sms', 'gateway_accepted')",
+                (tenant, n2, member),
+            )
+
+        resolve_notice(
+            app,
+            tenant_id=tenant,
+            notice_id=n2,
+            actor_ref="dean-rivera",
+            reason="all harmed residents reached",
+        )
+        # Slot 1 is served -> protect completes cleanly and card closes on beat!
+        self.assertEqual(self._base_protect(owner, tenant, card), ("active", "protect_complete"))
+        # Already-served confession slot reports 'served', not 'recalled, withdrawn, or pending'
+        with self.assertRaisesRegex(ValueError, "already 'served'"):
+            discharge_audience(
+                app,
+                tenant_id=tenant,
+                card_id=card,
+                audience_idx=1,
+                actor_ref="dean-rivera",
+                reason="attempt over served confession",
+            )
+        out = worker.beat(
+            owner, tenant_id=tenant, sign=self.sign, trusted_ca_pem=self.ca, now=NOW,
+        )
+        self.assertEqual(out["errors"], {}, out)
+        self.assertEqual(out["terminal"]["resolved"], 1)
+        self.assertEqual(self._base_protect(owner, tenant, card), ("resolved", "protect_complete"))
+
+    def test_superseded_orphan_slot_discharge_and_dispose_not_campus_belt(self):
+        tenant = "00000000-0000-4000-8000-00000000284e"
+        owner, app = self._campus(tenant, "p0-2849-orphan-and-triage")
+        card, ev_id = self._card(owner, tenant, protect="guiding")
+        issue_correction(
+            app,
+            tenant_id=tenant,
+            card_id=card,
+            corrects_event_id=ev_id,
+            reason="orphan retry scenario",
+            actor_ref="dean-rivera",
+            harmed_recipients=["student-o@example.edu"],
+        )
+        fold_staging(owner, tenant_id=tenant)
+        with owner.cursor() as cur:
+            cur.execute(
+                "SELECT event_id::text FROM spine.events "
+                "WHERE tenant_id = %s AND card_id = %s AND literal = 'correction.issued'",
+                (tenant, card),
+            )
+            corr_id = cur.fetchone()[0]
+        member, snap = self._harmed_snapshot(owner, tenant, card, harm_correction=True)
+        with owner.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
+                "VALUES (%s, %s, 1, 'unserved'), (%s, %s, 2, 'unserved')",
+                (tenant, card, tenant, card),
+            )
+            cur.execute(
+                "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
+                "reason, rendering_hash, artifact) VALUES (%s, %s, 'dean-rivera', "
+                "'replacement', '\\x00'::bytea, %s::jsonb) RETURNING approval_id",
+                (tenant, card, json.dumps({"snapshot_id": snap})),
+            )
+            appr = cur.fetchone()[0]
+            # Slot 1: withdrawn zero-delivery orphan for corr_id
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, state, "
+                "owner_ref, harm_correction, correction_event_id) "
+                "VALUES (%s, %s, 1, 'withdrawn', 'ops-lead', true, %s)",
+                (tenant, card, corr_id),
+            )
+            # Slot 2: replacement confession for corr_id, notice_active + reached
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, state, "
+                "owner_ref, approval_id, expiry, harm_correction, correction_event_id) "
+                "VALUES (%s, %s, 2, 'notice_active', 'ops-lead', %s, "
+                "now() + interval '2 days', true, %s) RETURNING notice_id::text",
+                (tenant, card, appr, corr_id),
+            )
+            n_rep = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.delivery_projections (tenant_id, notice_id, "
+                "recipient_ref, channel, state) VALUES (%s, %s, %s, 'sms', 'gateway_accepted')",
+                (tenant, n_rep, member),
+            )
+
+        # Before replacement resolves and folds, orphan slot 1 MUST be refused
+        with self.assertRaisesRegex(ValueError, "harm_correction"):
+            discharge_audience(
+                app,
+                tenant_id=tenant,
+                card_id=card,
+                audience_idx=1,
+                actor_ref="dean-rivera",
+                reason="too early: replacement not ended",
+            )
+
+        resolve_notice(
+            app,
+            tenant_id=tenant,
+            notice_id=n_rep,
+            actor_ref="dean-rivera",
+            reason="replacement reached harmed member",
+        )
+        fold_staging(owner, tenant_id=tenant)
+
+        # Now replacement has sealed honest end + told_first=True -> orphan slot 1 discharges cleanly!
+        res = discharge_audience(
+            app,
+            tenant_id=tenant,
+            card_id=card,
+            audience_idx=1,
+            actor_ref="dean-rivera",
+            reason="superseded zero-delivery orphan slot",
+        )
+        self.assertEqual(res["status"], "discharged")
+        self.assertEqual(self._base_protect(owner, tenant, card), ("active", "protect_complete"))
+
+        # P2: dispose_not_campus refuses triaged card with unconfessed harm correction
+        triaged_card, t_ev = self._card(owner, tenant, base="triaged", resolve="none", protect="none")
+        issue_correction(
+            app,
+            tenant_id=tenant,
+            card_id=triaged_card,
+            corrects_event_id=t_ev,
+            reason="harm named before triage exit",
+            actor_ref="dean-rivera",
+            harmed_recipients=["student-t@example.edu"],
+        )
+        with self.assertRaisesRegex(ValueError, "harm-correction"):
+            dispose_not_campus(
+                app,
+                tenant_id=tenant,
+                card_id=triaged_card,
+                actor_ref="dean-rivera",
+                reason="not campus",
+            )
+        self.assertEqual(self._base_protect(owner, tenant, triaged_card), ("triaged", "none"))
 
 
 if __name__ == "__main__":

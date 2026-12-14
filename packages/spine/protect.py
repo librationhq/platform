@@ -80,6 +80,7 @@ from __future__ import annotations
 import json
 
 from packages.spine.notify.aggregate_cap import _UUID_REGEX
+from packages.spine.notify.confession import confession_told_first
 from packages.spine.notify.lifecycle import complete_protect
 from packages.spine.reasons import has_visible_character
 from packages.spine.statespec.model import NOTICE_IN_FLIGHT
@@ -159,6 +160,74 @@ _HARM_CORRECTION_SLOT_EXISTS = (
     "                            AND ev.payload->>'notice_id' = n.notice_id::text "
     "                            AND s2.harm_correction)))"
 )
+
+
+def _is_superseded_orphan_confession_slot(
+    conn, cur, *, tenant_id: str, card_id: str, audience_idx: int,
+) -> bool:
+    """Return True ONLY when an `unserved` harm-correction slot is a provably
+    superseded zero-delivery orphan (#2849 R1):
+      * EVERY notice on `(tenant_id, card_id, audience_idx)` is in
+        `('withdrawn', 'rejected')` with ZERO rows in
+        `spine.delivery_projections`; AND
+      * EVERY notice on the slot carries a non-NULL `correction_event_id`; AND
+      * EVERY referenced `correction_event_id` already has a `harm_correction`
+        notice on ANOTHER slot (`audience_idx <> this slot`) with a sealed
+        honest end (`notice.resolved` / `notice.expired` in `spine.events`)
+        AND ZERO remaining HR-2 reach holds (`confession_told_first`).
+
+    Any unconfessed, un-superseded, unkeyed, or delivery-bearing slot returns
+    False (fail closed).
+    """
+    cur.execute(
+        "SELECT n.notice_id::text, n.state, n.correction_event_id::text, "
+        "       EXISTS (SELECT 1 FROM spine.delivery_projections d "
+        "               WHERE d.tenant_id = n.tenant_id "
+        "                 AND d.notice_id = n.notice_id) AS has_deliveries "
+        "FROM spine.notices n "
+        "WHERE n.tenant_id = %s AND n.card_id = %s AND n.audience_idx = %s "
+        "ORDER BY n.created_at, n.notice_id",
+        (tenant_id, card_id, audience_idx),
+    )
+    slot_notices = cur.fetchall()
+    if not slot_notices:
+        return False
+    corr_ids: list[str] = []
+    for _nid, state, corr_id, has_deliveries in slot_notices:
+        if state not in ("withdrawn", "rejected"):
+            return False
+        if has_deliveries:
+            return False
+        if corr_id is None:
+            return False
+        if corr_id not in corr_ids:
+            corr_ids.append(corr_id)
+    for corr_id in corr_ids:
+        cur.execute(
+            "SELECT DISTINCT n2.notice_id::text "
+            "FROM spine.notices n2 "
+            "JOIN spine.events x "
+            "  ON x.tenant_id = n2.tenant_id "
+            " AND x.card_id = n2.card_id "
+            " AND x.literal IN ('notice.resolved', 'notice.expired') "
+            " AND x.payload->>'notice_id' = n2.notice_id::text "
+            "WHERE n2.tenant_id = %s "
+            "  AND n2.card_id = %s "
+            "  AND n2.audience_idx <> %s "
+            "  AND n2.harm_correction "
+            "  AND n2.correction_event_id = %s "
+            "ORDER BY n2.notice_id::text",
+            (tenant_id, card_id, audience_idx, corr_id),
+        )
+        replacements = [r[0] for r in cur.fetchall()]
+        if not replacements:
+            return False
+        for rep_notice_id in replacements:
+            if not confession_told_first(
+                conn, tenant_id=tenant_id, notice_id=rep_notice_id
+            )["told_first"]:
+                return False
+    return True
 
 
 def discharge_audience(conn, *, tenant_id: str, card_id: str,
@@ -248,14 +317,53 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                         f"no audience {audience_idx} is readable for card "
                         f"{card_id!r} in this campus")
                 status, live, is_harm_correction = row
-                if is_harm_correction:
+                if status != "unserved":
                     raise ValueError(
-                        f"audience {audience_idx} is bound to a "
-                        "harm_correction confession obligation and cannot be "
-                        "discharged — a recalled, withdrawn, or pending "
-                        "confession still owes the harmed people their "
-                        "correction rather than a discharge seal")
-                if live:
+                        f"audience {audience_idx} is already {status!r} — a "
+                        "discharge ends an obligation that is still OWED, "
+                        "and an audience a notice already served is not "
+                        "re-spelled as one a human excused (§5.9's two "
+                        "endings are two different facts)")
+                if is_harm_correction:
+                    orphan_discharged = False
+                    if not live and _is_superseded_orphan_confession_slot(
+                        conn, cur, tenant_id=tenant_id, card_id=card_id,
+                        audience_idx=audience_idx,
+                    ):
+                        cur.execute(
+                            "UPDATE spine.audiences AS a "
+                            "SET status = 'discharged', "
+                            "discharge_reason = %s, discharged_by = %s "
+                            "WHERE a.tenant_id = %s AND a.card_id = %s "
+                            "AND a.audience_idx = %s "
+                            "AND a.status = 'unserved' "
+                            "AND NOT EXISTS (SELECT 1 FROM spine.notices n "
+                            "                WHERE n.tenant_id = a.tenant_id "
+                            "                  AND n.card_id = a.card_id "
+                            "                  AND n.audience_idx = a.audience_idx "
+                            "                  AND n.state = ANY(%s)) "
+                            "AND NOT EXISTS (SELECT 1 FROM spine.notices n "
+                            "                WHERE n.tenant_id = a.tenant_id "
+                            "                  AND n.card_id = a.card_id "
+                            "                  AND n.audience_idx = a.audience_idx "
+                            "                  AND (n.state NOT IN ('withdrawn', 'rejected') "
+                            "                       OR n.correction_event_id IS NULL "
+                            "                       OR EXISTS (SELECT 1 "
+                            "                                  FROM spine.delivery_projections d "
+                            "                                  WHERE d.tenant_id = n.tenant_id "
+                            "                                    AND d.notice_id = n.notice_id)))",
+                            (reason.strip(), actor_ref.strip(), tenant_id,
+                             card_id, audience_idx, _IN_FLIGHT),
+                        )
+                        orphan_discharged = cur.rowcount == 1
+                    if not orphan_discharged:
+                        raise ValueError(
+                            f"audience {audience_idx} is bound to a "
+                            "harm_correction confession obligation and cannot be "
+                            "discharged — a recalled, withdrawn, or pending "
+                            "confession still owes the harmed people their "
+                            "correction rather than a discharge seal")
+                elif live:
                     raise ValueError(
                         f"audience {audience_idx} has a notice in flight "
                         f"({', '.join(live)}) — a discharge is the record "
@@ -266,61 +374,12 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                         "act (§5.9's G-1 — a DISPATCHED audience receives a "
                         "corrected final update; only an UN-SERVED one is "
                         "discharged)")
-                if status != "unserved":
+                else:
                     raise ValueError(
-                        f"audience {audience_idx} is already {status!r} — a "
-                        "discharge ends an obligation that is still OWED, "
-                        "and an audience a notice already served is not "
-                        "re-spelled as one a human excused (§5.9's two "
-                        "endings are two different facts)")
-                # NEITHER PREDICATE HOLDS NOW, WHICH MEANS THE CARD MOVED
-                # UNDER THIS ACT: the only way here is a notice leaving
-                # flight between the write and this re-read WITHOUT serving
-                # its audience — `withdraw_from_approved_notice`'s
-                # approved → withdrawn edge, ~~the one in-flight exit that
-                # is not one of `_SERVES`~~ **ONE OF TWO SUCH EXITS
-                # (corrected 2026-08-30, the micro-door's N1; the old words
-                # stay struck because an inventory that missed a second
-                # site is the very defect the round containing it had just
-                # cured elsewhere).**
-                #
-                # **THE EDGE SET, MEASURED** — every production writer of
-                # `spine.notices.state` is `compose.py` (→ approved),
-                # `send.py` (→ dispatching, → notice_active),
-                # `lifecycle.py`'s ~~five~~ six `_ACTS` and
-                # `notify/reassess.py`'s CAS. The first two only ENTER
-                # flight or move within it; `withdraw` and `reject` leave
-                # draft/pending_approval, which is never in it. ~~**FOUR
-                # edges leave `NOTICE_IN_FLIGHT`, and TWO of them serve:**~~
-                # **FIVE edges leave `NOTICE_IN_FLIGHT`, and THREE of them
-                # serve (#483, design A, the founder's decision of
-                # 2026-11-24):**
-                # `resolve` → notice_resolved and `expire` → expired, both
-                # from `notice_active`, and `dispatch_expire` →
-                # dispatch_expired from `dispatching`, all three in
-                # `_SERVES`. The two that do
-                # not are this one and
-                # `notify/reassess.py::reassess_notice`'s
-                # approved → pending_approval — `approved` is in
-                # `NOTICE_IN_FLIGHT`, `pending_approval` is in neither it
-                # nor `_SERVES`. **That second edge has NO PRODUCTION
-                # CALLER today** — `lifecycle.py`'s `_ACTS` says the same
-                # of it in its own words, and every non-test reference in
-                # this tree is prose — so no route reaches it; it is live
-                # code all the same, and the day one is wired it arrives
-                # HERE with no new line needed. The refusal below is TRUE
-                # of both: it names a notice leaving flight, not a
-                # particular way of leaving. Say that rather than invent a
-                # state.
-                # **(U11j: under the card lock above, no edge named here can
-                # land between the CAS and this re-read — each commits only
-                # after `complete_protect` takes the lock this act holds. It
-                # stays the belt for a writer that leaves flight without it.)**
-                raise ValueError(
-                    f"audience {audience_idx} moved while this discharge "
-                    "was being written — its notice left flight in the same "
-                    "moment. Read what still holds this card open and act "
-                    "on what it says now")
+                        f"audience {audience_idx} moved while this discharge "
+                        "was being written — its notice left flight in the same "
+                        "moment. Read what still holds this card open and act "
+                        "on what it says now")
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES "
