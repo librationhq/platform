@@ -1,7 +1,7 @@
-"""Core text projection, closed marker policy, bounded percent-decoding, and
-identity key container (PR-504b-1a, part 1a of the #504b text redactor).
+"""Linear text projection, closed marker policy, bounded percent-decoding,
+identity key container, and asymmetric identity key extractors (PR-504b-1a + 1b).
 
-Pure Python standard library only; zero imports from `subject_access_core`,
+Zero imports from `subject_access_core`, zero third-party packages,
 zero database access, zero walled paths. Provides:
   1. Closed redaction marker validation (`validate_redaction_marker`).
   2. Single-pass linear O(N) visual-homoglyph text projection with monotonic
@@ -11,6 +11,12 @@ zero database access, zero walled paths. Provides:
      (`has_percent_encoding`, `unquote_bounded`).
   4. Frozen `IdentityKeySet` container enforcing `strict_keys <= loose_keys`
      with exact-type `(kind, value)` validation.
+  5. Asymmetric strict-vs-loose phone, email, URI, UUID, handle, and combined
+     identity key extractors (`parse_phone_keys`, `extract_email_keys`,
+     `extract_uri_keys`, `extract_uuid_keys`, `extract_handle_keys`,
+     `extract_identity_keys`) with unified per-round percent/confusable
+     normalization, confusable `#` preservation, confusable-free IDNA2008
+     domain algebra, and strict canonical URI/email grammar.
 """
 from __future__ import annotations
 
@@ -21,14 +27,22 @@ import re
 import unicodedata
 import urllib.parse
 
+from packages.spine.reasons import has_visible_character
+
 __all__ = [
     "DEFAULT_REDACTION_MARKER",
     "MAX_TEXT_BYTES",
     "MAX_UNQUOTE_ROUNDS",
     "IdentityKeySet",
     "ProjectedText",
+    "extract_email_keys",
+    "extract_handle_keys",
+    "extract_identity_keys",
+    "extract_uri_keys",
+    "extract_uuid_keys",
     "fold_text",
     "has_percent_encoding",
+    "parse_phone_keys",
     "project_text",
     "unquote_bounded",
     "validate_redaction_marker",
@@ -473,3 +487,1865 @@ class IdentityKeySet:
 
 
 _EMPTY_KEY_SET = IdentityKeySet(strict_keys=frozenset(), loose_keys=frozenset())
+
+
+# ---------------------------------------------------------------------------
+# PR-504b-1b: Unified per-round percent/confusable normalizer & extractors
+# ---------------------------------------------------------------------------
+
+_PERCENT_SIGN_CHARS: frozenset[str] = frozenset({"%", "\uff05", "\ufe6a", "\u066a", "\u2052"})
+_HASH_CONFUSABLE: frozenset[str] = frozenset({"\uff03", "\ufe5f", "\u266f"})
+_PCT_HASH_RE = re.compile(r"%23", re.IGNORECASE)
+
+_DOT_CONFUSABLE: dict[str, str] = _char_map((
+    ("\u3002\uff0e\uff61\u2024\ufe52\u00b7\u2219\u2022\u2027\u30fb\u22c5", "."),
+))
+
+# Structural URI delimiter confusables normalized before urlsplit (preserves %XX).
+_URI_DELIM_CONFUSABLE: dict[str, str] = _char_map((
+    ("\uff0f\u2044\u2215", "/"),
+    ("\uff3c\ufe68", "\\"),
+    ("\uff1f\ufe56", "?"),
+    ("\uff03\ufe5f\u266f", "#"),
+    ("\uff1a\ufe55\u2236\ua789", ":"),
+    ("\uff1b\ufe54", ";"),
+    ("\uff1d\ufe66", "="),
+    ("\uff06\ufe60", "&"),
+    ("\uff0c\ufe50", ","),
+    ("\u3002\uff0e\uff61\u2024\ufe52\u00b7\u2219\u2022\u2027\u30fb\u22c5", "."),
+))
+
+# Structural email punctuation confusables (strictly NO letter homoglyphs).
+_EMAIL_STRUCT_CONFUSABLE: dict[str, str] = _char_map((
+    ("\uff20\ufe6b", "@"),
+    ("\u3002\uff0e\uff61\u2024\ufe52\u00b7\u2219\u2022\u2027\u30fb\u22c5", "."),
+    ("\u3010\u3014\u3016\u27e6\uff3b\ufe5d", "["),
+    ("\u3011\u3015\u3017\u27e7\uff3d\ufe5e", "]"),
+    ("\u2768\u276a\uff08\ufe59", "("),
+    ("\u2769\u276b\uff09\ufe5a", ")"),
+    ("\uff5b\ufe5b", "{"),
+    ("\uff5d\ufe5c", "}"),
+    ("\u27e8\u3008\uff1c\ufe64", "<"),
+    ("\u27e9\u3009\uff1e\ufe65", ">"),
+    ("\u201c\u201d\u201e\u201f\u00ab\u00bb\u301d\u301e\u2033\uff02", '"'),
+    ("\u2018\u2019\u201a\u201b\u2032\u02bc\uff07", "'"),
+))
+
+_PHONE_CHARS_RE = re.compile(r"\A\+?[\d\s.\-/()]+\Z", re.ASCII)
+_PAREN_ZERO_RE = re.compile(r"\(\s*0\s*\)")
+_REPEAT_SEP_RE = re.compile(r"[.\-/]\s*[.\-/]|\+(?:\s|[.\-/(])")
+_PLUS_TRUNK_RE = re.compile(
+    r"\A\+\s*([1-9]\d{0,2})[\s.\-/]*\(\s*0\s*\)[\s.\-/]*([\d\s.\-/()]+)\Z",
+    re.ASCII,
+)
+_IDD_TRUNK_RE = re.compile(
+    r"\A00[\s.\-/]*([1-9]\d{0,2})[\s.\-/]*\(\s*0\s*\)[\s.\-/]*([\d\s.\-/()]+)\Z",
+    re.ASCII,
+)
+
+_QUOTED_EMAIL_RE = re.compile(r'\A"((?:[^"\\]|\\.)+)"@([^\s@]+)\Z')
+_UNESCAPE_RE = re.compile(r"\\(.)")
+_PLAIN_LOCAL_RE = re.compile(r"\A[a-z0-9.!#$%&'*+/=?^_`{|}~-]+\Z", re.ASCII)
+_DNS_LABEL_RE = re.compile(r"\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z", re.ASCII)
+_TLD_RE = re.compile(r"\A(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})\Z", re.ASCII)
+_BRACKET_AT_RE = re.compile(r"[\[\(\{<]\s*at\s*[\]\)\}>]", re.IGNORECASE)
+_BRACKET_DOT_RE = re.compile(r"[\[\(\{<]\s*dot\s*[\]\)\}>]", re.IGNORECASE)
+_DECORATIVE_TOKEN_RE = re.compile(r"[\[\(\{<]\s*([^\s\[\]\(\)\{\}<>]+)\s*[\]\)\}>]")
+_WORD_AT_RE = re.compile(r"(?<=\s)at(?=\s)", re.IGNORECASE)
+_WORD_DOT_RE = re.compile(r"(?<=\s)dot(?=\s)", re.IGNORECASE)
+_SPACE_AT_RE = re.compile(r"\s*@\s*")
+_SPACE_DOT_RE = re.compile(r"\s*\.\s*")
+_WRAPPER_SQUOTE_RE = re.compile(r"(?<![A-Za-z0-9])'|'(?![A-Za-z0-9])")
+
+_UUID_HYPHEN_RE = re.compile(
+    r"\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z",
+    re.ASCII,
+)
+_UUID_COMPACT_RE = re.compile(r"\A[0-9a-f]{32}\Z", re.ASCII)
+_HANDLE_BODY_RE = re.compile(r"\A[a-z0-9_][a-z0-9_.-]{0,63}\Z", re.ASCII)
+_SKYPE_LIVE_CID_STRICT_RE = re.compile(r"\Alive:\.cid\.[0-9a-f]{8,32}\Z", re.ASCII)
+_SKYPE_LIVE_CID_LOOSE_RE = re.compile(r"\Alive:\.cid\.[a-z0-9][a-z0-9._-]{0,63}\Z", re.ASCII)
+_SKYPE_ACTIONS: frozenset[str] = frozenset({
+    "add", "call", "chat", "sendfile", "topic", "userinfo", "voicemail",
+})
+_TG_RESERVED: frozenset[str] = frozenset({
+    "addemoji", "addlist", "addstickers", "addtheme", "bg", "boost",
+    "c", "contact", "iv", "joinchat", "login", "nft", "proxy",
+    "s", "setlanguage", "share", "socks",
+})
+
+
+@lru_cache(maxsize=4096)
+def _is_non_ascii_obfuscated(ch: str) -> bool:
+    """Return True if a non-ASCII char carries invisibles, combinings, or visual folding."""
+    cat = unicodedata.category(ch)
+    if _is_invisible_codepoint(ch, cat):
+        return True
+    if ch in _PRE_CONFUSABLE:
+        return True
+    if cat in _COMBINING_CATEGORIES or _is_spacing_diacritic(ch, cat):
+        return True
+    if cat in _SPACE_SEP_CATEGORIES:
+        return True
+    nfkd = unicodedata.normalize("NFKD", ch)
+    pre_mapped = "".join(_PRE_CONFUSABLE.get(c, c) for c in nfkd)
+    expanded = unicodedata.normalize("NFKD", pre_mapped.casefold()).casefold()
+    if nfkd != ch or pre_mapped != nfkd or len(expanded) != 1:
+        return True
+    for sub in expanded:
+        sub_ord = ord(sub)
+        if sub_ord < 0x80:
+            return True
+        sub_cat = unicodedata.category(sub)
+        if (
+            _is_invisible_codepoint(sub, sub_cat)
+            or sub_cat in _COMBINING_CATEGORIES
+            or sub in _POST_CONFUSABLE
+            or sub_cat in _SPACE_SEP_CATEGORIES
+            or sub_cat == "Nd"
+        ):
+            return True
+    return False
+
+
+def _has_obfuscation(text: str) -> bool:
+    """Return True if `text` has controls/newlines/tabs, invisibles, combinings, or confusables."""
+    if text.isascii():
+        return not text.isprintable()
+    for ch in text:
+        code = ord(ch)
+        if code < 0x80:
+            if not (0x20 <= code <= 0x7E):
+                return True
+        elif _is_non_ascii_obfuscated(ch):
+            return True
+    return False
+
+
+def _fold_str(text: str) -> str:
+    """Span-free equivalent of `fold_text` for internal extractor calls (linear O(N))."""
+    if text.isascii() and text.isprintable():
+        return text.lower()
+    out: list[str] = []
+    for ch in text:
+        code = ord(ch)
+        if code < 0x80:
+            if 0x41 <= code <= 0x5A:
+                out.append(chr(code + 32))
+            elif 0x20 <= code <= 0x7E or code in (9, 10, 13):
+                out.append(ch)
+            continue
+        folded_sub, is_comb = _project_non_ascii_char(ch)
+        if not is_comb and folded_sub:
+            out.append(folded_sub)
+    return "".join(out)
+
+
+@lru_cache(maxsize=2048)
+def _is_percent_sep(ch: str) -> bool:
+    """Return True if `ch` is an invisible, combining mark, `Sk` modifier,
+    halfwidth combining mark (`\\uff9e`/`\\uff9f`), or ASCII control/NUL.
+    """
+    code = ord(ch)
+    if code < 0x80:
+        return (code < 0x20 and code not in (9, 10, 13)) or code == 0x7F
+    cat = unicodedata.category(ch)
+    if _is_invisible_codepoint(ch, cat) or cat in _COMBINING_CATEGORIES or cat == "Sk":
+        return True
+    return _project_non_ascii_char(ch) == ("", True)
+
+
+@lru_cache(maxsize=2048)
+def _percent_hex_digit(ch: str) -> str | None:
+    """Map ASCII hex or any non-ASCII char whose `fold_text` projection is a single ASCII hex digit."""
+    code = ord(ch)
+    if 0x30 <= code <= 0x39 or 0x41 <= code <= 0x46 or 0x61 <= code <= 0x66:
+        return ch
+    if code < 0x80:
+        return None
+    folded_sub, is_comb = _project_non_ascii_char(ch)
+    if not is_comb and len(folded_sub) == 1:
+        c = folded_sub
+        if "0" <= c <= "9" or "a" <= c <= "f":
+            return c
+    return None
+
+
+def _normalize_percent_round(text: str) -> tuple[bool, str]:
+    """Single-pass linear O(N) per-round percent-escape & confusable normalizer.
+
+    Maps `%` confusables (`%`, `\\uff05`, `\\ufe6a`, `\\u066a`) -> `%` and
+    collapses `% <sep>* <hex1> <sep>* <hex2>` (where `<sep>` is any Unicode
+    invisible, combining mark `Mn`/`Mc`/`Me`, modifier symbol `Sk`, or ASCII
+    control/NUL, and `<hex>` is ASCII hex, fullwidth hex, or Unicode `Nd`
+    digit) into canonical ASCII `%HH`.
+    """
+    if not any(p in text for p in _PERCENT_SIGN_CHARS):
+        return (False, text)
+    changed = False
+    out: list[str] = []
+    n = len(text)
+    i = 0
+    while i < n:
+        ch = text[i]
+        if ch not in _PERCENT_SIGN_CHARS:
+            out.append(ch)
+            i += 1
+            continue
+        is_confusable_pct = ch != "%"
+        j = i + 1
+        saw_sep = False
+        while j < n and _is_percent_sep(text[j]):
+            saw_sep = True
+            j += 1
+        h1 = _percent_hex_digit(text[j]) if j < n else None
+        if h1 is not None:
+            non_ascii_hex = ord(text[j]) >= 0x80
+            k = j + 1
+            while k < n and _is_percent_sep(text[k]):
+                saw_sep = True
+                k += 1
+            h2 = _percent_hex_digit(text[k]) if k < n else None
+            if h2 is not None:
+                non_ascii_hex = non_ascii_hex or ord(text[k]) >= 0x80
+                out.append("%")
+                out.append(h1)
+                out.append(h2)
+                if is_confusable_pct or saw_sep or non_ascii_hex:
+                    changed = True
+                i = k + 1
+                continue
+        if is_confusable_pct:
+            out.append("%")
+            changed = True
+        else:
+            out.append(ch)
+        i += 1
+    return (changed, "".join(out))
+
+
+def _protect_hash_confusables(text: str) -> str:
+    if not any(h in text for h in _HASH_CONFUSABLE):
+        return text
+    return "".join("%23" if ch in _HASH_CONFUSABLE else ch for ch in text)
+
+
+def _unquote_normalized_bounded(
+    text: str,
+    *,
+    max_rounds: int = MAX_UNQUOTE_ROUNDS,
+    preserve_hash: bool = False,
+) -> tuple[bool, str]:
+    """Iteratively normalize & percent-decode up to `max_rounds` in linear O(N) time.
+
+    Calls `_normalize_percent_round` inside EVERY round so inter-round `%`-confusables,
+    invisibles, NULs, combining marks, and non-ASCII hex digits converge automatically.
+    When `preserve_hash=True`, protects `%23` and all `#`-confusables (`\\uff03`,
+    `\\ufe5f`, `\\u266f`) across every round so they never truncate URI queries/paths.
+    """
+    had_any = False
+    cur = text
+    if preserve_hash:
+        prot = _protect_hash_confusables(cur)
+        if prot != cur:
+            had_any = True
+            cur = prot
+    for _ in range(max_rounds):
+        norm_changed, norm = _normalize_percent_round(cur)
+        if norm_changed:
+            had_any = True
+        if "%" not in norm or _PERCENT_HEX_RE.search(norm) is None:
+            cur = norm
+            break
+        if preserve_hash:
+            nxt = "%23".join(
+                urllib.parse.unquote(part, encoding="utf-8", errors="replace")
+                for part in _PCT_HASH_RE.split(norm)
+            )
+            nxt = _protect_hash_confusables(nxt)
+        else:
+            nxt = urllib.parse.unquote(norm, encoding="utf-8", errors="replace")
+        if nxt != norm:
+            had_any = True
+        if len(nxt) > MAX_TEXT_BYTES:
+            break
+        if nxt == cur:
+            break
+        cur = nxt
+    return (had_any, cur)
+
+
+def _prep_folded(raw: object, label: str) -> tuple[bool, str]:
+    raw_s = _validate_exact_str(raw, label=label)
+    pct_obf, decoded = _unquote_normalized_bounded(raw_s, max_rounds=MAX_UNQUOTE_ROUNDS)
+    obf = pct_obf or _has_obfuscation(raw_s)
+    return obf, _fold_str(decoded).strip()
+
+
+# ---------------------------------------------------------------------------
+# Phone key algebra
+# ---------------------------------------------------------------------------
+
+def _has_clean_phone_syntax(folded: str) -> bool:
+    """Fail-closed syntax guard for `strict_keys`: balanced digit-only parens, clean edges, no `(0)`."""
+    if not folded:
+        return False
+    if not (folded[0] in "+(" or "0" <= folded[0] <= "9"):
+        return False
+    if not (folded[-1] == ")" or "0" <= folded[-1] <= "9"):
+        return False
+    if _PAREN_ZERO_RE.search(folded) is not None or _REPEAT_SEP_RE.search(folded) is not None:
+        return False
+    depth = 0
+    paren_digits = 0
+    paren_groups = 0
+    for ch in folded:
+        if ch == "(":
+            if depth != 0:
+                return False
+            paren_groups += 1
+            if paren_groups > 1:
+                return False
+            depth = 1
+            paren_digits = 0
+        elif ch == ")":
+            if depth != 1 or paren_digits == 0:
+                return False
+            depth = 0
+        elif depth == 1:
+            if "0" <= ch <= "9":
+                paren_digits += 1
+            else:
+                return False
+    return depth == 0
+
+
+def _strip_explicit_trunk(folded: str, pattern: re.Pattern[str]) -> str | None:
+    m = pattern.fullmatch(folded)
+    if m is None:
+        return None
+    rest = "".join(c for c in m.group(2) if "0" <= c <= "9")
+    if not rest or rest.startswith("0"):
+        return None
+    e164 = m.group(1) + rest
+    return e164 if 7 <= len(e164) <= 15 else None
+
+
+def _add_nanp_loose_equivalents(loose: set[tuple[str, str]]) -> None:
+    for kind, val in tuple(loose):
+        if kind == "phone_nat" and len(val) == 10 and "2" <= val[0] <= "9":
+            loose.update((("phone_nat", "1" + val), ("phone_e164", "1" + val)))
+        elif (
+            kind in ("phone_nat", "phone_e164")
+            and len(val) == 11
+            and val[0] == "1"
+            and "2" <= val[1] <= "9"
+        ):
+            loose.update((("phone_nat", val[1:]), ("phone_nat", val), ("phone_e164", val)))
+
+
+def parse_phone_keys(raw: object) -> _KeyPair:
+    """Parse asymmetric `(strict_keys, loose_keys)` for a phone string (<=18 raw digits)."""
+    obf, folded = _prep_folded(raw, "phone")
+    if not folded or len(folded) > 128 or _PHONE_CHARS_RE.fullmatch(folded) is None:
+        return _EMPTY_KEYS
+    digits = "".join(c for c in folded if "0" <= c <= "9")
+    if not (7 <= len(digits) <= 18):
+        return _EMPTY_KEYS
+
+    strict_ok = (not obf) and _has_clean_phone_syntax(folded)
+    strict: set[tuple[str, str]] = set()
+    loose: set[tuple[str, str]] = set()
+    if folded.startswith("+"):
+        if 7 <= len(digits) <= 15 and not digits.startswith("0"):
+            loose.add(("phone_e164", digits))
+            if strict_ok:
+                strict.add(("phone_e164", digits))
+        if (trunk := _strip_explicit_trunk(folded, _PLUS_TRUNK_RE)) is not None:
+            loose.add(("phone_e164", trunk))
+            strict.clear()
+    elif folded.startswith("00"):
+        idd = digits[2:]
+        if not idd or idd.startswith("0"):
+            return _EMPTY_KEYS
+        if 7 <= len(idd) <= 15:
+            loose.add(("phone_e164", idd))
+            if strict_ok:
+                strict.add(("phone_e164", idd))
+        if (trunk := _strip_explicit_trunk(folded, _IDD_TRUNK_RE)) is not None:
+            loose.add(("phone_e164", trunk))
+            strict.clear()
+    elif 7 <= len(digits) <= 15:
+        loose.add(("phone_nat", digits))
+        if strict_ok:
+            strict.add(("phone_nat", digits))
+
+    _add_nanp_loose_equivalents(loose)
+    loose |= strict
+    return (frozenset(strict), frozenset(loose))
+
+
+# ---------------------------------------------------------------------------
+# Confusable-free IDNA2008 domain algebra & email key extraction
+# ---------------------------------------------------------------------------
+
+def _decode_idna_label(label: str) -> str | None:
+    if not label.isascii() or len(label) <= 4 or not label.lower().startswith("xn--"):
+        return None
+    try:
+        return label[4:].encode("ascii").decode("punycode")
+    except UnicodeError:
+        return None
+
+
+def _is_valid_strict_ulabel(u: str) -> bool:
+    """Single symmetric RFC 5891 strict-label gate for lowered U-labels and decoded A-labels.
+
+    Enforces:
+      - non-empty, non-ASCII, length <= 63, no leading/trailing '-', no '.'
+      - no R-LDH hyphens in positions 3-4 (`u[2:4] == '--'`, RFC 5891 §4.2.3.1)
+      - already NFC and lowercase
+      - no leading combining mark (`cat(u[0]) in _COMBINING_CATEGORIES`, RFC 5891 §4.2.3.2)
+      - only ASCII lowercase LDH, Unicode letters (`Ll`/`Lo`/`Lm`), and non-leading
+        NFC-stable script combining marks (`Mn`/`Mc`) attached to a non-ASCII base
+        (rejects emoji/symbols `So`, `i\\u0307`, non-ASCII `Nd`, controls/invisibles)
+      - rejects mixed ASCII-Latin + non-Latin script spoofing and whole-label confusables
+    """
+    if not u or u.isascii() or len(u) > 63:
+        return False
+    if u.startswith("-") or u.endswith("-") or "." in u:
+        return False
+    if len(u) >= 4 and u[2:4] == "--":
+        return False
+    if unicodedata.normalize("NFC", u) != u or u.lower() != u:
+        return False
+    if unicodedata.category(u[0]) in _COMBINING_CATEGORIES:
+        return False
+
+    prev_is_ascii = False
+    has_ascii_letter = False
+    has_non_latin = False
+    non_ascii_letters: list[str] = []
+
+    for ch in u:
+        code = ord(ch)
+        if code < 0x80:
+            if 0x61 <= code <= 0x7A:
+                has_ascii_letter = True
+            elif not (0x30 <= code <= 0x39 or ch == "-"):
+                return False
+            prev_is_ascii = True
+            continue
+        if ch in ("\u00df", "\u1e9e"):
+            return False
+        cat = unicodedata.category(ch)
+        if (
+            _is_invisible_codepoint(ch, cat)
+            or _is_spacing_diacritic(ch, cat)
+            or cat in _SPACE_SEP_CATEGORIES
+        ):
+            return False
+        if unicodedata.normalize("NFKC", ch) != ch:
+            return False
+        if cat in ("Ll", "Lo", "Lm"):
+            non_ascii_letters.append(ch)
+            if "LATIN" not in unicodedata.name(ch, ""):
+                has_non_latin = True
+            prev_is_ascii = False
+        elif cat in ("Mn", "Mc"):
+            # Allow NFC-stable non-leading script combining marks (e.g. Indic/Devanagari/Thai)
+            # on a non-ASCII base; reject marks on ASCII bases (such as `i\u0307` from `İstanbul`).
+            if prev_is_ascii or ch == "\u0307":
+                return False
+        else:
+            return False
+
+    if not non_ascii_letters:
+        return False
+    if has_ascii_letter and has_non_latin:
+        return False
+    if all(c in _POST_CONFUSABLE for c in non_ascii_letters):
+        return False
+    return True
+
+
+def _is_valid_strict_alabel(lbl_lower: str) -> bool:
+    """RFC 5891 A-label validation using the symmetric `_is_valid_strict_ulabel` gate."""
+    if not lbl_lower.startswith("xn--") or len(lbl_lower) <= 4 or len(lbl_lower) > 63:
+        return False
+    if _DNS_LABEL_RE.fullmatch(lbl_lower) is None:
+        return False
+    u = _decode_idna_label(lbl_lower)
+    if u is None or not _is_valid_strict_ulabel(u):
+        return False
+    try:
+        reenc = "xn--" + u.encode("punycode").decode("ascii").lower()
+    except UnicodeError:
+        return False
+    return reenc == lbl_lower
+
+
+def _check_non_ascii_ulabel_strict_ok(lbl: str) -> bool:
+    """Validate raw non-ASCII U-label symmetrically through `_is_valid_strict_ulabel`."""
+    if unicodedata.normalize("NFC", lbl) != lbl:
+        return False
+    if "\u0130" in lbl:
+        return False
+    for ch in lbl:
+        code = ord(ch)
+        if code >= 0x80:
+            if unicodedata.normalize("NFKC", ch) != ch or unicodedata.category(ch) == "Nd":
+                return False
+    lower_u = unicodedata.normalize("NFC", lbl.lower())
+    return _is_valid_strict_ulabel(lower_u)
+
+
+def _encode_ulabel_punycode(u_lbl: str) -> str | None:
+    """Encode an already-NFC lowercase/casefolded U-label to an ASCII DNS label."""
+    if not u_lbl or len(u_lbl) > 63 or u_lbl.startswith("-") or u_lbl.endswith("-") or "." in u_lbl:
+        return None
+    if any(ord(c) < 0x20 or ord(c) == 0x7F or c.isspace() for c in u_lbl):
+        return None
+    if u_lbl.isascii():
+        lbl = u_lbl.lower()
+        return lbl if _DNS_LABEL_RE.fullmatch(lbl) is not None else None
+    try:
+        lbl = "xn--" + u_lbl.encode("punycode").decode("ascii").lower()
+    except UnicodeError:
+        return None
+    return lbl if _DNS_LABEL_RE.fullmatch(lbl) is not None else None
+
+
+def _encode_ulabel_idna_cf(u_lbl: str) -> str | None:
+    """Encode a casefolded U-label via IDNA/punycode (handles NFKC fullwidth & casefold forms)."""
+    if not u_lbl or len(u_lbl) > 63 or u_lbl.startswith("-") or u_lbl.endswith("-") or "." in u_lbl:
+        return None
+    cf = unicodedata.normalize("NFC", u_lbl.casefold())
+    if not cf or cf.startswith("-") or cf.endswith("-") or "." in cf:
+        return None
+    if cf.isascii():
+        return cf if _DNS_LABEL_RE.fullmatch(cf) is not None else None
+    try:
+        lbl = cf.encode("idna").decode("ascii").lower()
+    except UnicodeError:
+        lbl = _encode_ulabel_punycode(cf) or ""
+    return lbl if _DNS_LABEL_RE.fullmatch(lbl) is not None else None
+
+
+def _validate_dns_labels(labels: list[str]) -> str | None:
+    if len(labels) < 2 or not _TLD_RE.fullmatch(labels[-1]):
+        return None
+    for lbl in labels:
+        if _DNS_LABEL_RE.fullmatch(lbl) is None:
+            return None
+    joined = ".".join(labels)
+    return joined if len(joined) <= 253 else None
+
+
+def _strip_domain_invisibles_only(raw_dom: str) -> tuple[bool, str]:
+    """Strip invisibles/spacing-diacritics and normalize dot confusables; NEVER fold letters."""
+    obf = False
+    chars: list[str] = []
+    for ch in raw_dom:
+        code = ord(ch)
+        if code < 0x80:
+            if 0x20 <= code <= 0x7E:
+                chars.append(ch)
+            else:
+                obf = True
+            continue
+        cat = unicodedata.category(ch)
+        if _is_invisible_codepoint(ch, cat) or _is_spacing_diacritic(ch, cat):
+            obf = True
+            continue
+        dot = _DOT_CONFUSABLE.get(ch)
+        if dot is not None:
+            chars.append(dot)
+            obf = True
+            continue
+        chars.append(ch)
+    return (obf, "".join(chars))
+
+
+def _fold_idn_once(text: str) -> tuple[bool, str]:
+    """Visual-confusable folder used ONLY for loose homoglyph matching (never strict IDNA)."""
+    obf = False
+    pre_chars: list[str] = []
+    for ch in text:
+        code = ord(ch)
+        if code < 0x80:
+            if 0x20 <= code <= 0x7E:
+                pre_chars.append(ch)
+            elif code in (9, 10, 13):
+                pre_chars.append(" ")
+                obf = True
+            else:
+                obf = True
+            continue
+        cat = unicodedata.category(ch)
+        if _is_invisible_codepoint(ch, cat) or _is_spacing_diacritic(ch, cat):
+            obf = True
+            continue
+        if cat in ("Zl", "Zp"):
+            pre_chars.append(" ")
+            obf = True
+            continue
+        pre_chars.append(ch)
+
+    stripped = "".join(pre_chars)
+    nfc = unicodedata.normalize("NFC", stripped)
+    if nfc != stripped:
+        obf = True
+
+    out: list[str] = []
+    for ch in nfc:
+        code = ord(ch)
+        if code < 0x80:
+            out.append(chr(code + 32) if 0x41 <= code <= 0x5A else ch)
+            continue
+        cat = unicodedata.category(ch)
+        pre = _PRE_CONFUSABLE.get(ch)
+        if pre is not None:
+            out.append(pre)
+            obf = True
+            continue
+        if cat in _COMBINING_CATEGORIES:
+            out.append(ch)
+            obf = True
+            continue
+        if cat in _SPACE_SEP_CATEGORIES:
+            out.append(" ")
+            obf = True
+            continue
+        if cat == "Nd":
+            try:
+                out.append(str(unicodedata.digit(ch)))
+                obf = True
+                continue
+            except ValueError:
+                pass
+        post = _POST_CONFUSABLE.get(ch)
+        if post is not None:
+            out.append(post)
+            obf = True
+            continue
+        nfkc = unicodedata.normalize("NFKC", ch)
+        if nfkc != ch:
+            out.append(_project_non_ascii_char(ch)[0])
+            obf = True
+            continue
+        cf = ch.casefold()
+        post_cf = _POST_CONFUSABLE.get(cf)
+        if post_cf is not None:
+            out.append(post_cf)
+            obf = True
+        elif len(cf) != 1 or ord(cf) < 0x80:
+            out.append(_project_non_ascii_char(ch)[0])
+            obf = True
+        else:
+            out.append(cf)
+    composed = unicodedata.normalize("NFC", "".join(out))
+    cleaned = "".join(c for c in composed if unicodedata.category(c) not in _COMBINING_CATEGORIES)
+    return obf, cleaned
+
+
+def _fold_idn_text(text: str) -> tuple[bool, str]:
+    """Fixed-point idempotent visual-confusable folder (for loose homoglyph matching only)."""
+    obf_any = False
+    cur = text
+    for _ in range(4):
+        obf, nxt = _fold_idn_once(cur)
+        obf_any = obf_any or obf
+        if nxt == cur:
+            break
+        cur = nxt
+    return obf_any, cur
+
+
+def _domain_variants(raw_dom: str) -> tuple[str | None, set[str]]:
+    """Confusable-free IDNA2008 domain algebra returning `(strict_domain, loose_domains)`.
+
+    Computes three separate tracks from the confusable-free `raw_dom`:
+      1. Pure IDNA2008 `lower()` A-label track (primary canonical strict key when valid).
+      2. Pure IDNA `casefold()` A-label track (unifies final/medial sigma, sharp s,
+         uppercase/lowercase Greek & Cyrillic, and explicit `xn--` A-labels in loose).
+      3. Pure-ASCII visual-confusable homoglyph track (loose ONLY; catches Cyrillic/Greek
+         lookalikes of ASCII domains without polluting canonical IDN keys).
+    """
+    dom_obf, cleaned_raw = _strip_domain_invisibles_only(raw_dom)
+    cleaned_raw = cleaned_raw.strip()
+    if cleaned_raw.endswith("."):
+        dom_obf = True
+    cleaned_raw = cleaned_raw.rstrip(".")
+    if not cleaned_raw or len(cleaned_raw) > 253 or "." not in cleaned_raw:
+        return (None, set())
+    if any(ch.isspace() for ch in cleaned_raw):
+        return (None, set())
+
+    raw_labels = cleaned_raw.split(".")
+    if len(raw_labels) < 2:
+        return (None, set())
+    for lbl in raw_labels:
+        if not lbl or len(lbl) > 63 or lbl.startswith("-") or lbl.endswith("-"):
+            return (None, set())
+
+    strict_ok = not dom_obf
+    strict_labels: list[str] = []
+    strict_track_valid = True
+    cf_labels: list[str] = []
+    cf_track_valid = True
+    visual_labels: list[str] = []
+    visual_track_valid = True
+
+    for lbl in raw_labels:
+        if lbl.isascii():
+            lbl_l = lbl.lower()
+            if _DNS_LABEL_RE.fullmatch(lbl_l) is None:
+                return (None, set())
+            strict_labels.append(lbl_l)
+            if lbl_l.startswith("xn--"):
+                if not _is_valid_strict_alabel(lbl_l):
+                    strict_ok = False
+                u = _decode_idna_label(lbl_l)
+                if u is not None:
+                    cf_lbl = _encode_ulabel_idna_cf(u)
+                    if cf_lbl is not None:
+                        cf_labels.append(cf_lbl)
+                    else:
+                        cf_track_valid = False
+                    vis_lbl = _fold_idn_text(u)[1]
+                    if vis_lbl and vis_lbl.isascii() and _DNS_LABEL_RE.fullmatch(vis_lbl) is not None:
+                        visual_labels.append(vis_lbl)
+                    else:
+                        visual_track_valid = False
+                else:
+                    cf_labels.append(lbl_l)
+                    visual_track_valid = False
+            else:
+                cf_labels.append(lbl_l)
+                visual_labels.append(lbl_l)
+        else:
+            if not _check_non_ascii_ulabel_strict_ok(lbl):
+                strict_ok = False
+            nfc_lbl = unicodedata.normalize("NFC", lbl)
+            lower_u = unicodedata.normalize("NFC", nfc_lbl.lower())
+            if lower_u.isascii():
+                strict_ok = False
+            a_lower = _encode_ulabel_punycode(lower_u)
+            if a_lower is not None:
+                strict_labels.append(a_lower)
+            else:
+                strict_track_valid = False
+
+            a_cf = _encode_ulabel_idna_cf(nfc_lbl)
+            if a_cf is not None:
+                cf_labels.append(a_cf)
+            else:
+                cf_track_valid = False
+
+            vis_lbl = _fold_idn_text(lbl)[1]
+            if vis_lbl and vis_lbl.isascii() and _DNS_LABEL_RE.fullmatch(vis_lbl) is not None:
+                visual_labels.append(vis_lbl)
+            else:
+                visual_track_valid = False
+
+    loose_doms: set[str] = set()
+    strict_dom: str | None = None
+
+    if strict_track_valid and (d_primary := _validate_dns_labels(strict_labels)) is not None:
+        loose_doms.add(d_primary)
+        if strict_ok:
+            strict_dom = d_primary
+
+    if cf_track_valid and (d_cf := _validate_dns_labels(cf_labels)) is not None:
+        loose_doms.add(d_cf)
+
+    if visual_track_valid and (d_vis := _validate_dns_labels(visual_labels)) is not None:
+        loose_doms.add(d_vis)
+
+    return (strict_dom, loose_doms)
+
+
+def _strip_email_structure(text: str) -> tuple[bool, str]:
+    """Normalize email structural punctuation & invisibles WITHOUT folding letters."""
+    if text.isascii() and text.isprintable():
+        return (False, text)
+    obf = False
+    out: list[str] = []
+    for ch in text:
+        code = ord(ch)
+        if code < 0x80:
+            if 0x20 <= code <= 0x7E:
+                out.append(ch)
+            elif code in (9, 10, 13):
+                out.append(" ")
+                obf = True
+            else:
+                obf = True
+            continue
+        cat = unicodedata.category(ch)
+        if _is_invisible_codepoint(ch, cat) or _is_spacing_diacritic(ch, cat):
+            obf = True
+            continue
+        if cat in _SPACE_SEP_CATEGORIES:
+            out.append(" ")
+            obf = True
+            continue
+        mapped = _EMAIL_STRUCT_CONFUSABLE.get(ch)
+        if mapped is not None:
+            out.append(mapped)
+            obf = True
+            continue
+        out.append(ch)
+    return (obf, "".join(out))
+
+
+def _has_edge_whitespace(text: str) -> bool:
+    """Return True iff `text` starts or ends with whitespace (O(1))."""
+    return bool(text) and (text[0].isspace() or text[-1].isspace())
+
+
+def _validate_local_part(local: str, *, allow_quoted_spaces: bool = False) -> str | None:
+    if not local or len(local) > 64:
+        return None
+    if allow_quoted_spaces:
+        if not has_visible_character(local) or _has_edge_whitespace(local):
+            return None
+        return None if any(ord(c) < 0x20 or ord(c) == 0x7F for c in local) else local
+    if local.startswith(".") or local.endswith(".") or ".." in local:
+        return None
+    return local if _PLAIN_LOCAL_RE.fullmatch(local) is not None else None
+
+
+def _replace_projected_spans(
+    raw: str,
+    pattern_repls: tuple[tuple[re.Pattern[str], str], ...],
+) -> str:
+    """Match patterns on `project_text(raw).folded` and splice ONLY matched spans in `raw`.
+
+    Preserves non-matching Greek/Cyrillic IDN labels untouched while rewriting
+    fullwidth, homoglyph, and combining-mark obfuscated `[at]`/`[dot]`/`at`/`dot` separators.
+    """
+    proj = project_text(raw)
+    spans: list[tuple[int, int, str]] = []
+    for pat, repl in pattern_repls:
+        for m in pat.finditer(proj.folded):
+            rs, re_ = proj.raw_span(m.start(), m.end())
+            if rs < re_:
+                spans.append((rs, re_, repl))
+    if not spans:
+        return raw
+    spans.sort(key=lambda item: (item[0], -item[1]))
+    out: list[str] = []
+    pos = 0
+    for rs, re_, repl in spans:
+        if rs < pos:
+            continue
+        out.append(raw[pos:rs])
+        out.append(repl)
+        pos = re_
+    out.append(raw[pos:])
+    return "".join(out)
+
+
+def _extract_obfuscated_email_parts(source: str) -> tuple[str, str] | None:
+    cand = _replace_projected_spans(
+        source,
+        ((_BRACKET_AT_RE, " @ "), (_BRACKET_DOT_RE, " . ")),
+    ).strip()
+    if (
+        len(cand) >= 5
+        and cand.startswith("<")
+        and cand.endswith(">")
+        and "<" not in cand[1:-1]
+        and ">" not in cand[1:-1]
+    ):
+        cand = cand[1:-1].strip()
+    cand = _WRAPPER_SQUOTE_RE.sub(" ", cand.replace('"', " "))
+    cand = _DECORATIVE_TOKEN_RE.sub(r" \1 ", cand)
+    word_rules: list[tuple[re.Pattern[str], str]] = []
+    if "@" not in cand:
+        word_rules.append((_WORD_AT_RE, "@"))
+    word_rules.append((_WORD_DOT_RE, "."))
+    cand = _replace_projected_spans(cand, tuple(word_rules))
+    cand = _SPACE_DOT_RE.sub(".", _SPACE_AT_RE.sub("@", cand)).strip()
+    if "@" not in cand or any(ch.isspace() for ch in cand):
+        return None
+    parts = cand.split("@")
+    if len(parts) != 2:
+        return None
+    return (parts[0], parts[1])
+
+
+def extract_email_keys(raw: object) -> _KeyPair:
+    """Extract canonical `("email", "local@domain")` strict and loose keys."""
+    raw_s = _validate_exact_str(raw, label="email")
+    pct_obf, decoded = _unquote_normalized_bounded(raw_s, max_rounds=MAX_UNQUOTE_ROUNDS)
+    struct_obf, struct_s = _strip_email_structure(decoded)
+    struct_s = struct_s.strip()
+    if not struct_s or len(struct_s) > 512:
+        return _EMPTY_KEYS
+
+    base_obf = pct_obf or struct_obf
+
+    if (
+        len(struct_s) >= 5
+        and struct_s.startswith("<")
+        and struct_s.endswith(">")
+        and "@" in struct_s
+        and "<" not in struct_s[1:-1]
+        and ">" not in struct_s[1:-1]
+    ):
+        inner = struct_s[1:-1]
+        if _has_edge_whitespace(inner):
+            base_obf = True
+        struct_s = inner.strip()
+
+    # Fast path 1: quoted local `"local"@domain` (preserves raw domain without letter folding).
+    qm = _QUOTED_EMAIL_RE.fullmatch(struct_s)
+    if qm is not None:
+        has_escape = "\\" in qm.group(1)
+        raw_local, raw_dom = _UNESCAPE_RE.sub(r"\1", qm.group(1)), qm.group(2)
+        folded_local = _fold_str(raw_local)
+        trimmed_local = folded_local.strip()
+        local_obf = (
+            has_escape
+            or (not raw_local.isascii())
+            or _has_obfuscation(raw_local)
+            or (folded_local != trimmed_local)
+            or raw_dom.endswith(".")
+        )
+        strict_dom, loose_doms = _domain_variants(raw_dom)
+        local = (
+            _validate_local_part(trimmed_local)
+            or _validate_local_part(trimmed_local, allow_quoted_spaces=True)
+        )
+        if loose_doms and local is not None:
+            strict_set = (
+                frozenset({("email", f"{local}@{strict_dom}")})
+                if (strict_dom is not None and not (base_obf or local_obf))
+                else frozenset()
+            )
+            loose_set = frozenset({("email", f"{local}@{d}") for d in loose_doms}) | strict_set
+            return (strict_set, loose_set)
+        # Whitespace-only quoted local must fail closed and not fall through to spurious matches.
+        if not trimmed_local:
+            return _EMPTY_KEYS
+
+    # Fast path 2: standard unquoted `local@domain` (confusable-free domain algebra).
+    if "@" in struct_s and not any(ch.isspace() for ch in struct_s):
+        parts = struct_s.split("@")
+        if len(parts) == 2:
+            raw_local, raw_dom = parts[0], parts[1]
+            local_obf = (not raw_local.isascii()) or _has_obfuscation(raw_local) or raw_dom.endswith(".")
+            local = _validate_local_part(_fold_str(raw_local))
+            strict_dom, loose_doms = _domain_variants(raw_dom)
+            if local is not None and loose_doms:
+                strict_set = (
+                    frozenset({("email", f"{local}@{strict_dom}")})
+                    if (strict_dom is not None and not (base_obf or local_obf))
+                    else frozenset()
+                )
+                loose_set = frozenset({("email", f"{local}@{d}") for d in loose_doms}) | strict_set
+                return (strict_set, loose_set)
+
+    # Obfuscated loose-only fallback 1: confusable-free split (preserves Greek/Cyrillic IDNs!).
+    for source in (struct_s, _fold_str(struct_s)):
+        split_res = _extract_obfuscated_email_parts(source)
+        if split_res is None:
+            continue
+        raw_local, raw_dom = split_res
+        local = _validate_local_part(_fold_str(raw_local))
+        if local is None:
+            continue
+        _, loose_doms = _domain_variants(raw_dom)
+        if loose_doms:
+            return (frozenset(), frozenset({("email", f"{local}@{d}") for d in loose_doms}))
+
+    return _EMPTY_KEYS
+
+
+# ---------------------------------------------------------------------------
+# URI key extraction
+# ---------------------------------------------------------------------------
+
+def _safe_urlsplit(url: str) -> urllib.parse.SplitResult | None:
+    try:
+        return urllib.parse.urlsplit(url)
+    except ValueError:
+        return None
+
+
+def _has_authority_obfuscation(parsed: urllib.parse.SplitResult, *, scheme: str = "") -> bool:
+    """Return True if URI authority carries userinfo or non-canonical/invalid/empty port.
+
+    For strict `https` only omitted port or exact `:443` is canonical; for strict `http`
+    only omitted port or exact `:80` is canonical; for non-HTTP schemes any port is rejected.
+    """
+    if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
+        return True
+    try:
+        _ = parsed.port
+    except ValueError:
+        return True
+    hostport = parsed.netloc.rsplit("@", 1)[-1]
+    if ":" in hostport and not hostport.endswith("]"):
+        port_str = hostport.rsplit(":", 1)[-1]
+        if scheme == "https":
+            return port_str != "443"
+        if scheme == "http":
+            return port_str != "80"
+        return True
+    return False
+
+
+_COLON_CHARS: tuple[str, ...] = (":", "\uff1a", "\ufe55", "\u2236", "\ua789")
+_SUPPORTED_URI_SCHEMES: frozenset[str] = frozenset({
+    "mailto", "tel", "sms", "skype", "tg", "viber", "signal", "whatsapp", "http", "https",
+})
+
+
+def _split_uri_scheme(stripped: str) -> tuple[str, str] | None:
+    """Extract `(scheme, raw_rest)` in O(len(scheme)) without projecting the full URI body."""
+    colon_pos = -1
+    for ch in _COLON_CHARS:
+        idx = stripped.find(ch)
+        if idx != -1 and (colon_pos == -1 or idx < colon_pos):
+            colon_pos = idx
+    if colon_pos <= 0:
+        return None
+    # Include any trailing combining marks attached to the colon separator.
+    end_prefix = colon_pos + 1
+    n = len(stripped)
+    while end_prefix < n and ord(stripped[end_prefix]) >= 0x80:
+        cat = unicodedata.category(stripped[end_prefix])
+        if cat in _COMBINING_CATEGORIES or _is_spacing_diacritic(stripped[end_prefix], cat):
+            end_prefix += 1
+        else:
+            break
+    folded_prefix = _fold_str(stripped[:end_prefix])
+    if not folded_prefix.endswith(":"):
+        return None
+    scheme = folded_prefix[:-1]
+    if scheme not in _SUPPORTED_URI_SCHEMES:
+        return None
+    return (scheme, stripped[end_prefix:])
+
+
+def _normalize_uri_delimiters(text: str) -> str:
+    if text.isascii() and text.isprintable():
+        return text
+    out: list[str] = []
+    for ch in text:
+        code = ord(ch)
+        if code < 0x80:
+            if 0x20 <= code <= 0x7E or code in (9, 10, 13):
+                out.append(ch)
+            continue
+        cat = unicodedata.category(ch)
+        if _is_invisible_codepoint(ch, cat) or _is_spacing_diacritic(ch, cat):
+            continue
+        out.append(_URI_DELIM_CONFUSABLE.get(ch, ch))
+    return "".join(out)
+
+
+def _parse_query_params(
+    query: str,
+    wanted_keys: frozenset[str] | None = None,
+) -> tuple[int, list[tuple[str, str, str | None]]]:
+    """Split a URI query string preserving raw `+` in `dec_v` and also computing an
+    `application/x-www-form-urlencoded` `plus_v` (`+` -> space BEFORE percent-decoding,
+    so `%2B` remains `+` while raw `+` becomes space) whenever `+` appears in raw `v`.
+
+    Returns `(total_param_count, [(norm_k, dec_v, plus_v), ...])`.
+    """
+    total = 0
+    params: list[tuple[str, str, str | None]] = []
+    for pair in query.split("&"):
+        if not pair:
+            continue
+        total += 1
+        k, v = pair.split("=", 1) if "=" in pair else (pair, "")
+        if k.isascii() and k.isprintable() and "%" not in k:
+            norm_k = k.lower().strip()
+        else:
+            _, dec_k = _unquote_normalized_bounded(k, max_rounds=MAX_UNQUOTE_ROUNDS)
+            norm_k = _fold_str(dec_k).strip()
+        if wanted_keys is not None and norm_k not in wanted_keys:
+            continue
+        _, dec_v = _unquote_normalized_bounded(v, max_rounds=MAX_UNQUOTE_ROUNDS)
+        plus_v: str | None = None
+        if "+" in v:
+            _, cand_plus = _unquote_normalized_bounded(
+                v.replace("+", " "),
+                max_rounds=MAX_UNQUOTE_ROUNDS,
+            )
+            if cand_plus != dec_v:
+                plus_v = cand_plus
+        params.append((norm_k, dec_v, plus_v))
+    return (total, params)
+
+
+def _valid_handle_body(token: str) -> str | None:
+    body = token.strip().removeprefix("@").strip()
+    if (
+        not body
+        or ".." in body
+        or body.endswith(".")
+        or _HANDLE_BODY_RE.fullmatch(body) is None
+        or not any("a" <= c <= "z" or "0" <= c <= "9" for c in body)
+    ):
+        return None
+    return body
+
+
+def _add_phone_uri(
+    strict: set[tuple[str, str]],
+    loose: set[tuple[str, str]],
+    target: str,
+    e164_prefix: str,
+    *,
+    nat_prefix: str | None = None,
+    assume_e164: bool = False,
+    obf: bool = False,
+) -> bool:
+    """Parse phone target into `strict`/`loose`; return True iff any phone key was extracted."""
+    pct_obf, decoded = _unquote_normalized_bounded(target, max_rounds=MAX_UNQUOTE_ROUNDS)
+    p_s, p_l = parse_phone_keys(decoded)
+    merged_l = set(p_l)
+    stripped = _fold_str(decoded).strip()
+    has_explicit_plus = stripped.startswith("+")
+    if assume_e164 and stripped and not has_explicit_plus and not stripped.startswith("0"):
+        merged_l |= parse_phone_keys("+" + stripped)[1]
+    if not merged_l:
+        return False
+
+    loose |= merged_l
+    pfx = nat_prefix if nat_prefix is not None else e164_prefix
+    e164_vals = sorted(v for k, v in merged_l if k == "phone_e164")
+    nat_vals = sorted(v for k, v in merged_l if k == "phone_nat")
+    if e164_vals:
+        loose.update(("uri", f"{e164_prefix}{v}") for v in e164_vals)
+    if nat_vals:
+        loose.update(("uri", f"{pfx}{v}") for v in nat_vals)
+
+    # When assume_e164=True without explicit '+', never emit country-ambiguous strict keys.
+    allow_strict = (not obf) and (not pct_obf) and bool(p_s) and (
+        not assume_e164 or has_explicit_plus
+    )
+    if allow_strict:
+        strict |= p_s
+        if (s_e164 := sorted(v for k, v in p_s if k == "phone_e164")):
+            strict.add(("uri", f"{e164_prefix}{s_e164[0]}"))
+        elif (s_nat := sorted(v for k, v in p_s if k == "phone_nat")):
+            strict.add(("uri", f"{pfx}{s_nat[0]}"))
+    return True
+
+
+def _add_handle_uri(
+    strict: set[tuple[str, str]],
+    loose: set[tuple[str, str]],
+    raw_handle: str,
+    uri_prefix: str,
+    *,
+    obf: bool = False,
+    uri_override: str | None = None,
+    reserved: frozenset[str] = frozenset(),
+) -> bool:
+    folded = _fold_str(raw_handle)
+    trimmed = folded.strip()
+    has_ws_pad = (folded != trimmed) or _has_edge_whitespace(raw_handle)
+    has_leading_at = trimmed.startswith("@")
+    candidate = trimmed.lstrip("@").strip() if has_leading_at else trimmed
+    handle = _valid_handle_body(candidate)
+    if handle is None or handle in reserved:
+        return False
+    keys = {("uri", uri_override or f"{uri_prefix}{handle}"), ("handle", handle)}
+    loose |= keys
+    if not obf and not has_leading_at and not has_ws_pad:
+        strict |= keys
+    return True
+
+
+def _add_signal_fragment(
+    strict: set[tuple[str, str]],
+    loose: set[tuple[str, str]],
+    frag: str,
+    *,
+    obf: bool,
+) -> bool:
+    pct_obf, dec_frag = _unquote_normalized_bounded(frag, max_rounds=MAX_UNQUOTE_ROUNDS)
+    norm_frag = _normalize_uri_delimiters(dec_frag)
+    has_sec_hash = "#" in norm_frag
+    primary_frag = norm_frag.split("#", 1)[0]
+    frag_obf = obf or pct_obf or has_sec_hash or (norm_frag != frag)
+
+    folded_frag = _fold_str(primary_frag).strip()
+    if folded_frag.startswith("p/"):
+        raw_exact = primary_frag.startswith("p/") and not frag_obf
+        raw_body = primary_frag[2:] if primary_frag.startswith("p/") else folded_frag[2:]
+        has_extra = ("?" in raw_body) or ("/" in raw_body)
+        clean_body = raw_body.split("?", 1)[0].split("/", 1)[0]
+        return _add_phone_uri(
+            strict,
+            loose,
+            clean_body,
+            "https://signal.me/#p/+",
+            assume_e164=True,
+            obf=(frag_obf or not raw_exact or has_extra),
+        )
+    if folded_frag.startswith("u/"):
+        raw_exact = primary_frag.startswith("u/") and not frag_obf
+        raw_body = primary_frag[2:] if primary_frag.startswith("u/") else folded_frag[2:]
+        has_extra = ("?" in raw_body) or ("/" in raw_body)
+        clean_body = raw_body.split("?", 1)[0].split("/", 1)[0]
+        return _add_handle_uri(
+            strict,
+            loose,
+            clean_body,
+            "https://signal.me/#u/",
+            obf=(frag_obf or not raw_exact or has_extra),
+        )
+    return False
+
+
+def _strip_uri_target(raw_rest: str, *, strip_semi: bool = False) -> str:
+    target = raw_rest.split("?", 1)[0].split("#", 1)[0]
+    if strip_semi:
+        target = target.split(";", 1)[0]
+    return target.removeprefix("//")
+
+
+def _extract_tel_sms_recipients(
+    strict: set[tuple[str, str]],
+    loose: set[tuple[str, str]],
+    scheme: str,
+    norm_rest: str,
+    *,
+    obf: bool,
+) -> None:
+    has_extra = (
+        norm_rest.startswith("//")
+        or ("?" in norm_rest)
+        or ("#" in norm_rest)
+        or ("&" in norm_rest)
+    )
+    body = norm_rest.split("?", 1)[0].split("#", 1)[0].removeprefix("//")
+    if scheme == "sms":
+        body = body.split("&", 1)[0]
+        raw_parts = body.split(",")
+        has_empty = any(not has_visible_character(p) for p in raw_parts)
+        recipients = [p.strip() for p in raw_parts if has_visible_character(p)]
+    else:
+        has_empty = "," in body
+        recipients = [p.strip() for p in body.split(",") if has_visible_character(p)]
+
+    multi = len(recipients) > 1 or has_empty
+    for rcpt in recipients:
+        has_semi = ";" in rcpt
+        num_part, param_str = rcpt.split(";", 1) if has_semi else (rcpt, "")
+        rcpt_obf = obf or has_extra or multi or has_semi
+        _add_phone_uri(
+            strict,
+            loose,
+            num_part,
+            f"{scheme}:+",
+            nat_prefix=f"{scheme}:",
+            obf=rcpt_obf,
+        )
+        if param_str:
+            _, dec_num = _unquote_normalized_bounded(num_part, max_rounds=MAX_UNQUOTE_ROUNDS)
+            folded_num = _fold_str(dec_num).strip()
+            if folded_num and len(folded_num) <= 128 and not folded_num.startswith("+"):
+                seen_ctx: set[str] = set()
+                for item in param_str.split(";"):
+                    if "=" not in item:
+                        continue
+                    pk, pv = item.split("=", 1)
+                    if pk.isascii() and pk.isprintable() and "%" not in pk:
+                        norm_pk = pk.lower().strip()
+                    else:
+                        _, dec_pk = _unquote_normalized_bounded(pk, max_rounds=MAX_UNQUOTE_ROUNDS)
+                        norm_pk = _fold_str(dec_pk).strip()
+                    if norm_pk == "phone-context":
+                        _, dec_pv = _unquote_normalized_bounded(pv, max_rounds=MAX_UNQUOTE_ROUNDS)
+                        ctx = _fold_str(dec_pv).strip()
+                        if ctx.startswith("+") and len(ctx) <= 32 and ctx not in seen_ctx:
+                            seen_ctx.add(ctx)
+                            _add_phone_uri(
+                                strict,
+                                loose,
+                                f"{ctx} {folded_num}",
+                                f"{scheme}:+",
+                                nat_prefix=f"{scheme}:",
+                                obf=True,
+                            )
+
+
+def _decode_uri_host(raw_host: str) -> tuple[bool, str]:
+    """Decode percent-encoded and Punycode URI hosts; return `(host_obf, folded_host)`."""
+    pct_obf, unq_raw = _unquote_normalized_bounded(raw_host, max_rounds=MAX_UNQUOTE_ROUNDS)
+    unq_h = unq_raw.strip()
+    trailing_dot = unq_h.endswith(".")
+    cleaned = unq_h.rstrip(".")
+    idn_decoded = False
+    if "xn--" in cleaned.lower():
+        parts: list[str] = []
+        for lbl in cleaned.split("."):
+            u = _decode_idna_label(lbl)
+            if u is not None:
+                idn_decoded = True
+                parts.append(u)
+            else:
+                parts.append(lbl)
+        cleaned = ".".join(parts)
+    folded_raw = _fold_str(cleaned).strip().rstrip(".")
+    had_www = folded_raw.startswith("www.")
+    folded = folded_raw.removeprefix("www.")
+    return (pct_obf or trailing_dot or idn_decoded or had_www, folded)
+
+
+def _extract_uri_keys_once(stripped: str, *, obf: bool) -> _KeyPair:
+    split_res = _split_uri_scheme(stripped)
+    if split_res is None:
+        return _EMPTY_KEYS
+    scheme, raw_rest = split_res
+    norm_rest = _normalize_uri_delimiters(raw_rest)
+
+    strict: set[tuple[str, str]] = set()
+    loose: set[tuple[str, str]] = set()
+
+    if scheme == "mailto":
+        has_extra = (
+            norm_rest.startswith("//")
+            or ("?" in norm_rest)
+            or ("#" in norm_rest)
+            or (";" in norm_rest)
+        )
+        _, path_raw = _unquote_normalized_bounded(
+            norm_rest.split("?", 1)[0].split("#", 1)[0].removeprefix("//"),
+            max_rounds=MAX_UNQUOTE_ROUNDS,
+        )
+        has_angle = ("<" in norm_rest) or (">" in norm_rest) or ("<" in path_raw) or (">" in path_raw)
+        raw_parts = path_raw.split(",")
+        has_empty_comma = ("," in path_raw) and any(not has_visible_character(p) for p in raw_parts)
+        path_rcpts = [p.strip() for p in raw_parts if has_visible_character(p)]
+        query_rcpts: list[str] = []
+        if (parsed := _safe_urlsplit(f"mailto:{norm_rest}")) is not None and parsed.query:
+            _, q_params = _parse_query_params(parsed.query, frozenset({"to", "cc", "bcc"}))
+            for _, v, plus_v in q_params:
+                query_rcpts.extend(p.strip() for p in v.split(",") if has_visible_character(p))
+                if plus_v is not None:
+                    query_rcpts.extend(p.strip() for p in plus_v.split(",") if has_visible_character(p))
+        strict_ok = (
+            (not obf)
+            and (not has_extra)
+            and (not has_angle)
+            and (not has_empty_comma)
+            and (len(path_rcpts) == 1)
+            and (not query_rcpts)
+        )
+        for addr in path_rcpts:
+            sub_addrs = [s.strip() for s in addr.split(";") if has_visible_character(s)]
+            for sub in sub_addrs:
+                e_s, e_l = extract_email_keys(sub)
+                for _, email in e_l:
+                    loose.update((("email", email), ("uri", f"mailto:{email}")))
+                if strict_ok and ";" not in addr:
+                    for _, email in e_s:
+                        strict.update((("email", email), ("uri", f"mailto:{email}")))
+        for addr in query_rcpts:
+            for sub in (s.strip() for s in addr.split(";") if has_visible_character(s)):
+                _, e_l = extract_email_keys(sub)
+                for _, email in e_l:
+                    loose.update((("email", email), ("uri", f"mailto:{email}")))
+
+    elif scheme in ("tel", "sms"):
+        _extract_tel_sms_recipients(strict, loose, scheme, norm_rest, obf=obf)
+
+    elif scheme == "skype":
+        has_extra = (
+            norm_rest.startswith("//")
+            or ("?" in norm_rest)
+            or ("#" in norm_rest)
+            or (";" in norm_rest)
+        )
+        body = norm_rest.split("?", 1)[0].split("#", 1)[0].removeprefix("//")
+        parts = body.split(";")
+        sk_obf = obf or has_extra or len(parts) > 1
+        for idx, part in enumerate(parts):
+            pct_part, dec_part = _unquote_normalized_bounded(part, max_rounds=MAX_UNQUOTE_ROUNDS)
+            decoded = _fold_str(dec_part).strip()
+            part_obf = sk_obf or pct_part
+            if not decoded:
+                continue
+            if idx > 0 and ("=" in decoded or decoded in _SKYPE_ACTIONS):
+                continue
+            if decoded.startswith("+"):
+                _add_phone_uri(strict, loose, decoded, "skype:+", obf=part_obf)
+            elif decoded.startswith("live:"):
+                raw_after_live = decoded.removeprefix("live:")
+                live_ws = _has_edge_whitespace(raw_after_live)
+                trimmed_after_live = raw_after_live.strip()
+                cid_cand = f"live:{trimmed_after_live}"
+                if _SKYPE_LIVE_CID_LOOSE_RE.fullmatch(cid_cand) is not None:
+                    keys = {("uri", f"skype:{cid_cand}"), ("handle", cid_cand)}
+                    loose |= keys
+                    if (
+                        not part_obf
+                        and not live_ws
+                        and _SKYPE_LIVE_CID_STRICT_RE.fullmatch(cid_cand) is not None
+                    ):
+                        strict |= keys
+                else:
+                    _add_handle_uri(
+                        strict,
+                        loose,
+                        raw_after_live,
+                        "skype:live:",
+                        obf=(part_obf or live_ws),
+                    )
+            else:
+                _add_handle_uri(strict, loose, decoded, "skype:", obf=part_obf)
+
+    elif scheme == "tg":
+        if (parsed := _safe_urlsplit(f"tg:{norm_rest}")) is not None:
+            total_params, id_params = _parse_query_params(
+                parsed.query, frozenset({"domain", "phone", "id", "user_id"}),
+            )
+            action_ok = (
+                (parsed.netloc.lower() in ("resolve", "user", "openmessage") and parsed.path in ("", "/"))
+                or (not parsed.netloc and parsed.path.lower() in ("resolve", "user", "openmessage"))
+            )
+            tg_obf = (
+                obf
+                or _has_authority_obfuscation(parsed, scheme="tg")
+                or (not action_ok)
+                or ("#" in norm_rest)
+                or ("&" in parsed.query)
+                or total_params != 1
+                or len(id_params) != 1
+            )
+            for k, v, plus_v in id_params:
+                if k == "domain":
+                    _add_handle_uri(
+                        strict,
+                        loose,
+                        v,
+                        "https://t.me/",
+                        obf=tg_obf,
+                        reserved=_TG_RESERVED,
+                    )
+                    if plus_v is not None:
+                        _add_handle_uri(
+                            strict,
+                            loose,
+                            plus_v,
+                            "https://t.me/",
+                            obf=True,
+                            reserved=_TG_RESERVED,
+                        )
+                elif k == "phone":
+                    _add_phone_uri(
+                        strict,
+                        loose,
+                        v,
+                        "https://t.me/+",
+                        assume_e164=True,
+                        obf=tg_obf,
+                    )
+                    if plus_v is not None:
+                        _add_phone_uri(
+                            strict,
+                            loose,
+                            plus_v,
+                            "https://t.me/+",
+                            assume_e164=True,
+                            obf=True,
+                        )
+                elif k in ("id", "user_id"):
+                    uid = _fold_str(v).strip()
+                    if uid and all("0" <= c <= "9" for c in uid):
+                        loose.add(("uri", f"tg:id:{uid}"))
+                        if not tg_obf and not _has_edge_whitespace(v) and all("0" <= c <= "9" for c in v):
+                            strict.add(("uri", f"tg:id:{uid}"))
+                    if plus_v is not None:
+                        p_uid = _fold_str(plus_v).strip()
+                        if p_uid and all("0" <= c <= "9" for c in p_uid):
+                            loose.add(("uri", f"tg:id:{p_uid}"))
+
+    elif scheme == "viber":
+        if (parsed := _safe_urlsplit(f"viber:{norm_rest}")) is not None:
+            total_params, id_params = _parse_query_params(
+                parsed.query, frozenset({"number", "chaturi"}),
+            )
+            action_ok = (
+                parsed.netloc.lower() in ("chat", "add", "contact", "pa")
+                and parsed.path in ("", "/")
+            )
+            viber_obf = (
+                obf
+                or _has_authority_obfuscation(parsed, scheme="viber")
+                or (not action_ok)
+                or ("#" in norm_rest)
+                or ("&" in parsed.query)
+                or total_params != 1
+                or len(id_params) != 1
+            )
+            for k, v, plus_v in id_params:
+                if k == "number":
+                    _add_phone_uri(
+                        strict,
+                        loose,
+                        v,
+                        "viber:+",
+                        assume_e164=True,
+                        obf=viber_obf,
+                    )
+                    if plus_v is not None:
+                        _add_phone_uri(
+                            strict,
+                            loose,
+                            plus_v,
+                            "viber:+",
+                            assume_e164=True,
+                            obf=True,
+                        )
+                elif k == "chaturi":
+                    _add_handle_uri(strict, loose, v, "viber:", obf=viber_obf)
+                    if plus_v is not None:
+                        _add_handle_uri(strict, loose, plus_v, "viber:", obf=True)
+
+    elif scheme == "signal":
+        if (parsed := _safe_urlsplit(f"signal:{norm_rest}")) is not None:
+            base_sig_obf = (
+                obf
+                or _has_authority_obfuscation(parsed, scheme="signal")
+                or ("?" in norm_rest.split("#", 1)[0])
+            )
+            path_target = _strip_uri_target(norm_rest)
+            netloc_low = parsed.netloc.lower()
+            is_signal_me_host_any = netloc_low in ("signal.me", "www.signal.me") and parsed.path in ("", "/")
+            is_signal_me_host_strict = netloc_low == "signal.me" and parsed.path in ("", "/")
+            is_bare_signal_frag = (not norm_rest.startswith("//")) and (not parsed.netloc) and (not parsed.path)
+            has_path_target = bool(path_target) and not is_signal_me_host_any
+            has_frag = bool(parsed.fragment)
+            has_hash = "#" in norm_rest
+            multi = has_path_target and has_frag
+            frag_ok = False
+            if has_frag:
+                frag_strict_ok = (
+                    (not base_sig_obf)
+                    and (not multi)
+                    and (is_signal_me_host_strict or is_bare_signal_frag)
+                )
+                frag_ok = _add_signal_fragment(
+                    strict,
+                    loose,
+                    parsed.fragment,
+                    obf=(not frag_strict_ok),
+                )
+            # Also recover encoded `#u/...` or `#p/...` inside path even when a secondary `#extra` exists.
+            if parsed.path:
+                _, dec_path = _unquote_normalized_bounded(parsed.path, max_rounds=MAX_UNQUOTE_ROUNDS)
+                norm_dec_path = _normalize_uri_delimiters(dec_path)
+                if "#" in norm_dec_path:
+                    path_frag = norm_dec_path.split("#", 1)[1]
+                    if _add_signal_fragment(strict, loose, path_frag, obf=True):
+                        frag_ok = True
+                        strict.clear()
+            if has_path_target:
+                path_strict_ok = (
+                    (not base_sig_obf)
+                    and (not has_hash)
+                    and (not norm_rest.startswith("//"))
+                )
+                _add_phone_uri(
+                    strict,
+                    loose,
+                    path_target,
+                    "signal:+",
+                    assume_e164=True,
+                    obf=(not path_strict_ok),
+                )
+            if multi or (has_frag and not frag_ok):
+                strict.clear()
+
+    elif scheme == "whatsapp":
+        if (parsed := _safe_urlsplit(f"whatsapp:{norm_rest}")) is not None:
+            total_params, q_pairs = _parse_query_params(parsed.query, frozenset({"phone"}))
+            is_send_host = parsed.netloc.lower() == "send" and parsed.path in ("", "/")
+            path_target = _strip_uri_target(norm_rest)
+            has_path_phone = bool(path_target) and not is_send_host
+            base_wa_obf = (
+                obf
+                or _has_authority_obfuscation(parsed, scheme="whatsapp")
+                or ("#" in norm_rest)
+            )
+            multi = (len(q_pairs) > 1) or (has_path_phone and bool(q_pairs))
+            if q_pairs:
+                q_strict_ok = (
+                    (not base_wa_obf)
+                    and (not multi)
+                    and is_send_host
+                    and ("&" not in parsed.query)
+                    and total_params == 1
+                )
+                for _, target, plus_target in q_pairs:
+                    _add_phone_uri(
+                        strict,
+                        loose,
+                        target,
+                        "https://wa.me/",
+                        assume_e164=True,
+                        obf=(not q_strict_ok),
+                    )
+                    if plus_target is not None:
+                        _add_phone_uri(
+                            strict,
+                            loose,
+                            plus_target,
+                            "https://wa.me/",
+                            assume_e164=True,
+                            obf=True,
+                        )
+            if has_path_phone:
+                p_strict_ok = (
+                    (not base_wa_obf)
+                    and ("?" not in norm_rest)
+                    and (not norm_rest.startswith("//"))
+                )
+                _add_phone_uri(
+                    strict,
+                    loose,
+                    path_target,
+                    "https://wa.me/",
+                    assume_e164=True,
+                    obf=(not p_strict_ok),
+                )
+            if multi:
+                strict.clear()
+
+    elif scheme in ("http", "https"):
+        # WHATWG URL parser treats '\' as '/' before '?' or '#' in special schemes (http/https).
+        q_idx = norm_rest.find("?")
+        h_idx = norm_rest.find("#")
+        split_at = min((i for i in (q_idx, h_idx) if i != -1), default=len(norm_rest))
+        prefix_part = norm_rest[:split_at]
+        has_backslash = "\\" in prefix_part
+        if has_backslash:
+            norm_rest = prefix_part.replace("\\", "/") + norm_rest[split_at:]
+        if (parsed := _safe_urlsplit(f"{scheme}:{norm_rest}")) is not None:
+            host_dec_obf, host = _decode_uri_host((parsed.hostname or "").strip())
+            host_obf = (
+                obf
+                or has_backslash
+                or _has_authority_obfuscation(parsed, scheme=scheme)
+                or host_dec_obf
+            )
+            segs = [seg for seg in parsed.path.split("/") if seg]
+            if host in ("t.me", "telegram.me") and segs:
+                _, dec_seg0 = _unquote_normalized_bounded(segs[0], max_rounds=MAX_UNQUOTE_ROUNDS)
+                seg0 = _fold_str(dec_seg0).strip()
+                is_channel_s = seg0 == "s" and len(segs) >= 2
+                seg = segs[1] if is_channel_s else segs[0]
+                exact_path = (
+                    parsed.path == f"/s/{segs[1]}"
+                    if is_channel_s
+                    else parsed.path == f"/{segs[0]}"
+                )
+                tg_obf = (
+                    host_obf
+                    or (not exact_path)
+                    or ("?" in norm_rest)
+                    or ("#" in norm_rest)
+                )
+                _, dec_seg = _unquote_normalized_bounded(seg, max_rounds=MAX_UNQUOTE_ROUNDS)
+                decoded_seg = _fold_str(dec_seg).strip()
+                if decoded_seg.startswith("+"):
+                    _add_phone_uri(strict, loose, decoded_seg, "https://t.me/+", obf=tg_obf)
+                else:
+                    _add_handle_uri(
+                        strict,
+                        loose,
+                        decoded_seg,
+                        "https://t.me/",
+                        obf=tg_obf,
+                        reserved=_TG_RESERVED,
+                    )
+            elif host == "wa.me" and segs:
+                exact_path = parsed.path == f"/{segs[0]}"
+                wa_obf = (
+                    host_obf
+                    or (not exact_path)
+                    or ("?" in norm_rest)
+                    or ("#" in norm_rest)
+                )
+                _add_phone_uri(
+                    strict,
+                    loose,
+                    segs[0],
+                    "https://wa.me/",
+                    assume_e164=True,
+                    obf=wa_obf,
+                )
+            elif host == "api.whatsapp.com":
+                total_params, q_pairs = _parse_query_params(parsed.query, frozenset({"phone"}))
+                path_ok = parsed.path in ("/send", "/send/")
+                wa_obf = (
+                    host_obf
+                    or (not path_ok)
+                    or ("#" in norm_rest)
+                    or ("&" in parsed.query)
+                    or total_params != 1
+                    or len(q_pairs) != 1
+                )
+                for _, v, plus_v in q_pairs:
+                    _add_phone_uri(
+                        strict,
+                        loose,
+                        v,
+                        "https://wa.me/",
+                        assume_e164=True,
+                        obf=wa_obf,
+                    )
+                    if plus_v is not None:
+                        _add_phone_uri(
+                            strict,
+                            loose,
+                            plus_v,
+                            "https://wa.me/",
+                            assume_e164=True,
+                            obf=True,
+                        )
+            elif host == "signal.me":
+                sig_obf = (
+                    host_obf
+                    or (parsed.path not in ("", "/"))
+                    or ("?" in norm_rest.split("#", 1)[0])
+                )
+                if parsed.fragment:
+                    _add_signal_fragment(strict, loose, parsed.fragment, obf=sig_obf)
+                # Always check encoded `#u/...` / `#p/...` in path even when `#extra` fragment exists.
+                if parsed.path:
+                    _, dec_path = _unquote_normalized_bounded(parsed.path, max_rounds=MAX_UNQUOTE_ROUNDS)
+                    norm_dec_path = _normalize_uri_delimiters(dec_path)
+                    if "#" in norm_dec_path:
+                        path_frag = norm_dec_path.split("#", 1)[1]
+                        _add_signal_fragment(strict, loose, path_frag, obf=True)
+
+    if obf:
+        strict.clear()
+    loose |= strict
+    return (frozenset(strict), frozenset(loose))
+
+
+def extract_uri_keys(raw: object) -> _KeyPair:
+    """Extract canonical URI keys plus underlying email/phone/handle keys."""
+    raw_s = _validate_exact_str(raw, label="uri")
+    stripped = raw_s.strip()
+    if not stripped:
+        return _EMPTY_KEYS
+    pct_norm_obf, norm_s = _normalize_percent_round(stripped)
+    pct = has_percent_encoding(norm_s)
+    has_hash_confusable = any(ch in _HASH_CONFUSABLE for ch in stripped)
+    has_uri_confusable = any(ch in _URI_DELIM_CONFUSABLE for ch in stripped)
+    obf = (
+        pct
+        or pct_norm_obf
+        or has_uri_confusable
+        or _has_obfuscation(raw_s)
+        or any(c.isspace() for c in stripped)
+    )
+
+    strict, loose = _extract_uri_keys_once(norm_s, obf=obf)
+    if pct or pct_norm_obf or has_hash_confusable:
+        strict = frozenset()
+        _, unq_full = _unquote_normalized_bounded(
+            stripped,
+            max_rounds=MAX_UNQUOTE_ROUNDS,
+            preserve_hash=False,
+        )
+        unq_full = unq_full.strip()
+        if unq_full and unq_full != norm_s:
+            loose |= _extract_uri_keys_once(unq_full, obf=True)[1]
+        _, unq_nohash = _unquote_normalized_bounded(
+            stripped,
+            max_rounds=MAX_UNQUOTE_ROUNDS,
+            preserve_hash=True,
+        )
+        unq_nohash = unq_nohash.strip()
+        if unq_nohash and unq_nohash not in (norm_s, unq_full):
+            loose |= _extract_uri_keys_once(unq_nohash, obf=True)[1]
+    loose |= strict
+    return (strict, loose)
+
+
+# ---------------------------------------------------------------------------
+# UUID, handle, and combined identity key extractors
+# ---------------------------------------------------------------------------
+
+def extract_uuid_keys(raw: object) -> _KeyPair:
+    """Extract canonical lowercase hyphenated `("uuid", ...)` keys.
+
+    Enforces strict RFC-4122 structural shape: optional single `reporter-of:`
+    prefix, then exact 8-4-4-4-12, exact 32-hex, single balanced `{...}`, or
+    single leading `urn:uuid:`. Rejects nested `reporter-of:reporter-of:`,
+    mid-string `urn:`/`uuid:`, unbalanced braces, and 8-segment non-UUIDs.
+    """
+    obf, s = _prep_folded(raw, "uuid")
+    if not s or len(s) > 72:
+        return _EMPTY_KEYS
+    if s.startswith("reporter-of:"):
+        tail = s[12:]
+        if _has_edge_whitespace(tail):
+            obf = True
+        s = tail.strip()
+        if not s or s.startswith("reporter-of:"):
+            return _EMPTY_KEYS
+    if s.startswith("urn:uuid:"):
+        s = s[9:]
+    elif s.startswith("{") and s.endswith("}"):
+        s = s[1:-1]
+    if _UUID_HYPHEN_RE.fullmatch(s) is not None:
+        canon = s
+    elif _UUID_COMPACT_RE.fullmatch(s) is not None:
+        canon = f"{s[0:8]}-{s[8:12]}-{s[12:16]}-{s[16:20]}-{s[20:32]}"
+    else:
+        return _EMPTY_KEYS
+    keys = frozenset({("uuid", canon)})
+    return (frozenset() if obf else keys, keys)
+
+
+def extract_handle_keys(raw: object) -> _KeyPair:
+    """Extract canonical casefolded `("handle", ...)` keys from `@handle`."""
+    obf, s = _prep_folded(raw, "handle")
+    if not s.startswith("@") or len(s) > 65 or "@" in s[1:]:
+        return _EMPTY_KEYS
+    after_at = s[1:]
+    if _has_edge_whitespace(after_at):
+        obf = True
+    body = _valid_handle_body(after_at)
+    if body is None:
+        return _EMPTY_KEYS
+    keys = frozenset({("handle", body)})
+    return (frozenset() if obf else keys, keys)
+
+
+def extract_identity_keys(raw: object) -> _KeyPair:
+    """Extract combined `(strict_keys, loose_keys)` across all identity kinds."""
+    raw_s = _validate_exact_str(raw, label="identity")
+    strict: set[tuple[str, str]] = set()
+    loose: set[tuple[str, str]] = set()
+    for extractor in (
+        extract_uri_keys,
+        extract_email_keys,
+        extract_uuid_keys,
+        extract_handle_keys,
+        parse_phone_keys,
+    ):
+        e_s, e_l = extractor(raw_s)
+        strict |= e_s
+        loose |= e_l
+    loose |= strict
+    return (frozenset(strict), frozenset(loose))

@@ -56,8 +56,8 @@ class PublicSurfaceTests(unittest.TestCase):
             "unquote_bounded",
             "validate_redaction_marker",
         }
-        self.assertEqual(set(tk.__all__), expected_all)
-        self.assertEqual(len(tk.__all__), len(expected_all))
+        self.assertLessEqual(expected_all, set(tk.__all__))
+        self.assertEqual(len(tk.__all__), len(set(tk.__all__)))
         self.assertEqual(tk.DEFAULT_REDACTION_MARKER, "[REDACTED]")
         self.assertEqual(tk.MAX_TEXT_BYTES, 1_048_576)
         self.assertEqual(tk.MAX_UNQUOTE_ROUNDS, 4)
