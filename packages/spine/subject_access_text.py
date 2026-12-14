@@ -547,6 +547,8 @@ def _phone_canonical_keys(
         idd_rest = digits[2:]
         loose.append(f"+{idd_rest}")
         loose.append(idd_rest)
+        if len(idd_rest) == 11 and idd_rest.startswith("1"):
+            loose.append(idd_rest[1:])
         if ext:
             loose.append(f"+{idd_rest};ext={ext}")
         if len(groups) >= 2 and groups[0].startswith("00") and len(groups[0]) >= 3 and groups[1].startswith("0"):
@@ -811,7 +813,11 @@ def _extract_uri_extra_keys(uri: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(keys))
 
 
-def _scan_uris(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozenset()) -> list[_RawSpan]:
+def _scan_uris(
+    proj: _ProjectedText,
+    extra_boundaries: frozenset[int] = frozenset(),
+    norm_marker: str = "",
+) -> list[_RawSpan]:
     s = proj.confusable
     pv = proj.phone_view
     n = len(s)
@@ -948,6 +954,14 @@ def _scan_uris(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozense
                         url_end = _consume_url_token(s, target_start, n)
 
                 if url_end > target_start:
+                    target_slice = s[target_start:url_end]
+                    if norm_marker and (
+                        target_slice == norm_marker
+                        or target_slice.strip("()") == norm_marker
+                    ):
+                        pos = url_end
+                        matched_scheme = True
+                        break
                     raw_uri = s[pos:url_end]
                     has_params = ("?" in raw_uri) or ("#" in raw_uri) or (";" in raw_uri)
                     out.append(
@@ -979,21 +993,28 @@ def _scan_uris(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozense
 # Detector 2: Single-Pass O(N) Plain, Percent-Encoded & Glued Email Scanner
 # ---------------------------------------------------------------------------
 
-def _is_valid_dotted_domain(dom: str) -> bool:
-    if "." not in dom or len(dom) < 4:
+def _is_valid_domain_label(lbl: str) -> bool:
+    """True if lbl is a valid ASCII or Unicode/IDN domain label (including Mn/Mc marks)."""
+    if not lbl or lbl[0] == "-" or lbl[-1] == "-":
         return False
-    labels = dom.split(".")
-    if len(labels) < 2:
+    first = lbl[0]
+    if not (first in _ALNUM or (ord(first) >= 128 and first.isalpha())):
         return False
-    for lbl in labels:
-        if not lbl or lbl[0] == "-" or lbl[-1] == "-":
-            return False
-        if not any(c in _ALNUM or (ord(c) >= 128 and c.isalpha()) for c in lbl):
-            return False
-    tld = labels[-1]
+    last = lbl[-1]
+    if not (
+        last in _ALNUM
+        or (ord(last) >= 128 and (last.isalpha() or unicodedata.category(last) in ("Mn", "Mc")))
+    ):
+        return False
+    return any(c in _ALNUM or (ord(c) >= 128 and c.isalpha()) for c in lbl)
+
+
+def _is_valid_tld(tld: str) -> bool:
+    """True if tld is a valid 2..24 letter ASCII or Unicode/combining-mark TLD."""
+    if not tld:
+        return False
     if all(c in _ASCII_LETTERS for c in tld):
         return 2 <= len(tld) <= 24
-    # Support IDN / combining-mark TLDs (at least 2 base letters, no digits/punctuation)
     base_letters = 0
     for c in tld:
         if c in _ASCII_LETTERS or (ord(c) >= 128 and c.isalpha()):
@@ -1003,6 +1024,18 @@ def _is_valid_dotted_domain(dom: str) -> bool:
         else:
             return False
     return 2 <= base_letters <= 24
+
+
+def _is_valid_dotted_domain(dom: str) -> bool:
+    if "." not in dom or len(dom) < 4:
+        return False
+    labels = dom.split(".")
+    if len(labels) < 2:
+        return False
+    for lbl in labels:
+        if not _is_valid_domain_label(lbl):
+            return False
+    return _is_valid_tld(labels[-1])
 
 
 def _is_valid_pct_domain(dom: str) -> bool:
@@ -1021,7 +1054,7 @@ def _is_email_domain_char(ch: str) -> bool:
     return ch in _EMAIL_DOMAIN_CHARS or (ord(ch) >= 128 and (ch.isalpha() or unicodedata.category(ch) in ("Mn", "Mc")))
 
 
-def _scan_plain_emails(proj: _ProjectedText) -> list[_RawSpan]:
+def _scan_plain_emails(proj: _ProjectedText, norm_marker: str = "") -> list[_RawSpan]:
     s = proj.confusable
     n = len(s)
     out: list[_RawSpan] = []
@@ -1048,14 +1081,16 @@ def _scan_plain_emails(proj: _ProjectedText) -> list[_RawSpan]:
         l_start = pos
         if pos > floor and s[pos - 1] in ('"', "'"):
             # Quoted local part e.g. "bob"@example.org, 'bob'@example.org, "bob.smith"@example.org
+            # Reject quoted local containing norm_marker to prevent multi-pass resynthesis DoS.
             qch = s[pos - 1]
             q_idx = pos - 2
             limit = max(floor, pos - 66)
             while q_idx >= limit and s[q_idx] not in (qch, "\n"):
                 q_idx -= 1
             if q_idx >= limit and s[q_idx] == qch and q_idx + 1 < pos - 1:
-                l_start = q_idx
-                is_quoted_local = True
+                if not (norm_marker and norm_marker in s[q_idx + 1:pos - 1]):
+                    l_start = q_idx
+                    is_quoted_local = True
         if not is_quoted_local:
             while l_start > floor and _is_email_local_char(s[l_start - 1]):
                 if l_start - 3 >= floor and s[l_start - 3:l_start] == "%40":
@@ -1071,7 +1106,7 @@ def _scan_plain_emails(proj: _ProjectedText) -> list[_RawSpan]:
             pos = floor
             continue
 
-        # Scan right over domain chars (including Unicode letters & combining marks) + %2e
+        # Scan right over domain chars (including Unicode letters & combining marks) + %2e / %252e
         dom_start = pos + at_len
         dom_end = dom_start
         has_pct_dot = False
@@ -1079,9 +1114,15 @@ def _scan_plain_emails(proj: _ProjectedText) -> list[_RawSpan]:
             dch = s[dom_end]
             if _is_email_domain_char(dch):
                 dom_end += 1
-            elif dch == "%" and s.startswith("%2e", dom_end):
-                has_pct_dot = True
-                dom_end += 3
+            elif dch == "%":
+                if s.startswith("%2e", dom_end):
+                    has_pct_dot = True
+                    dom_end += 3
+                elif s.startswith("%252e", dom_end):
+                    has_pct_dot = True
+                    dom_end += 5
+                else:
+                    break
             else:
                 break
 
@@ -1137,10 +1178,12 @@ def _scan_plain_emails(proj: _ProjectedText) -> list[_RawSpan]:
                 trim_end -= 1
             elif trim_end - 3 >= dom_start and s[trim_end - 3:trim_end] == "%2e":
                 trim_end -= 3
+            elif trim_end - 5 >= dom_start and s[trim_end - 5:trim_end] == "%252e":
+                trim_end -= 5
             else:
                 break
         raw_dom = s[dom_start:trim_end]
-        dom = raw_dom.replace("%2e", ".") if has_pct_dot else raw_dom
+        dom = raw_dom.replace("%252e", ".").replace("%2e", ".") if has_pct_dot else raw_dom
         valid = _is_valid_pct_domain(dom) if is_pct else _is_valid_dotted_domain(dom)
 
         # Handle domain glued to a hyphenated suffix, phone digits, or trailing non-TLD label
@@ -1243,11 +1286,14 @@ def _tokenize_for_obfuscated_email(s: str) -> list[tuple[int, int, int]]:
         if ch == "%" and s.startswith("%2e", i):
             tokens.append((_TK_DOT, i, i + 3))
             i += 3
+        elif ch == "%" and s.startswith("%252e", i):
+            tokens.append((_TK_DOT, i, i + 5))
+            i += 5
         elif ch in _WORD_CHARS or (ord(ch) >= 128 and (ch.isalpha() or unicodedata.category(ch) in ("Mn", "Mc"))):
             j = i + 1
             while j < n:
                 cj = s[j]
-                if cj == "%" and s.startswith("%2e", j):
+                if cj == "%" and (s.startswith("%2e", j) or s.startswith("%252e", j)):
                     break
                 if cj in _WORD_CHARS or (ord(cj) >= 128 and (cj.isalpha() or unicodedata.category(cj) in ("Mn", "Mc"))):
                     j += 1
@@ -1350,7 +1396,7 @@ def _parse_obf_domain_label(
         lbl = s[a:b]
         if norm_marker and lbl == norm_marker:
             return None
-        if lbl and lbl[0] in _ALNUM and lbl[-1] in _ALNUM:
+        if _is_valid_domain_label(lbl):
             return lbl, idx + 1, b
         return None
     if tk == _TK_QUOTE:
@@ -1365,7 +1411,7 @@ def _parse_obf_domain_label(
             lbl = s[tokens[idx + 1][1]:tokens[idx + 1][2]]
             if norm_marker and (s[a:full_end] == norm_marker or lbl == norm_marker):
                 return None
-            if lbl and lbl[0] in _ALNUM and lbl[-1] in _ALNUM:
+            if _is_valid_domain_label(lbl):
                 return lbl, idx + 3, full_end
     if tk == _TK_OPEN:
         close_expected = _BRACKET_MATCH[s[a]]
@@ -1377,7 +1423,7 @@ def _parse_obf_domain_label(
                 full_end = tokens[nxt][2]
                 if norm_marker and (s[a:full_end] == norm_marker or lbl == norm_marker):
                     return None
-                if lbl and lbl[0] in _ALNUM and lbl[-1] in _ALNUM:
+                if _is_valid_domain_label(lbl):
                     return lbl, nxt + 1, full_end
     return None
 
@@ -1486,7 +1532,7 @@ def _parse_obf_domain(
             has_explicit_dot = True
         cur = nxt_tok
 
-        if 2 <= len(nxt_lbl) <= 24 and all(c in _ASCII_LETTERS for c in nxt_lbl):
+        if _is_valid_tld(nxt_lbl):
             best_valid = (list(labels), cur, nxt_end_char, has_explicit_dot)
         elif not wrapped and tokens[cur - 1][0] == _TK_WORD:
             # Handle trailing phone digits glued to TLD (e.g. bob[at]example.org2015550142)
@@ -1511,7 +1557,7 @@ def _parse_obf_domain(
         if len(labels) < 2:
             return None
         tld = labels[-1]
-        if not (2 <= len(tld) <= 24) or not all(c in _ASCII_LETTERS for c in tld):
+        if not _is_valid_tld(tld):
             return None
         return labels, cur, end_char, has_explicit_dot, True
 
@@ -1597,7 +1643,11 @@ def _parse_obf_local_left(
         if not matched_open:
             return None
         local_val = "".join(reversed(parts))
-        if norm_marker and (s[tokens[j][1]:close_end_char] == norm_marker or local_val == norm_marker):
+        if norm_marker and (
+            s[tokens[j][1]:close_end_char] == norm_marker
+            or local_val == norm_marker
+            or any(p == norm_marker for p in parts)
+        ):
             return None
         return local_val, j, True
 
@@ -1627,7 +1677,7 @@ def _parse_obf_local_left(
                 continue
         break
     local = "".join(reversed(parts))
-    if norm_marker and local == norm_marker:
+    if norm_marker and (local == norm_marker or any(p == norm_marker for p in parts)):
         return None
     if not any(c in _ALNUM or (ord(c) >= 128 and c.isalpha()) for c in local):
         return None
@@ -2402,14 +2452,14 @@ def _validate_str_collection(items: object, name: str) -> tuple[str, ...]:
 
 
 def _scan_raw_all(proj: _ProjectedText, norm_marker: str) -> list[_RawSpan]:
-    plain_emails = _scan_plain_emails(proj)
+    plain_emails = _scan_plain_emails(proj, norm_marker)
     obf_emails = _scan_obfuscated_emails(proj, norm_marker)
     email_ends = frozenset(sp.norm_end for sp in (*plain_emails, *obf_emails))
 
     phones = _scan_phones(proj, email_ends)
     mid_ends = email_ends | frozenset(sp.norm_end for sp in phones)
 
-    uris = _scan_uris(proj, mid_ends)
+    uris = _scan_uris(proj, mid_ends, norm_marker)
     handle_ends = mid_ends | frozenset(sp.norm_end for sp in uris)
     handles = _scan_handles(proj, plain_emails, handle_ends, norm_marker)
 
@@ -2551,6 +2601,7 @@ _FORBIDDEN_MARKER_WORDS: frozenset[str] = frozenset(
     }
 )
 _FORBIDDEN_MARKER_CHARS = frozenset("@:/.?#+;%")
+_MARKER_TOKEN_SPLIT = str.maketrans({ch: " " for ch in "()[]{}<>\"'_- \t\n"})
 
 
 def _validate_redaction_marker(marker: object) -> str:
@@ -2566,8 +2617,13 @@ def _validate_redaction_marker(marker: object) -> str:
     if stripped[0] in _ASCII_DIGITS or stripped[-1] in _ASCII_DIGITS:
         raise ValueError("redaction_marker must not start or end with a digit")
     unwrapped = stripped.strip("()[]{}<>\"'_- ")
-    if stripped in _FORBIDDEN_MARKER_WORDS or unwrapped in _FORBIDDEN_MARKER_WORDS:
-        raise ValueError("redaction_marker must not be an identifier or obfuscation keyword")
+    tokens = stripped.translate(_MARKER_TOKEN_SPLIT).split()
+    if (
+        stripped in _FORBIDDEN_MARKER_WORDS
+        or unwrapped in _FORBIDDEN_MARKER_WORDS
+        or any(tok in _FORBIDDEN_MARKER_WORDS for tok in tokens)
+    ):
+        raise ValueError("redaction_marker must not contain an identifier or obfuscation keyword")
     if _scan_raw_all(proj, ""):
         raise ValueError("redaction_marker must not itself match a redactable identifier")
     return m

@@ -658,6 +658,44 @@ class TestLinearTimeScaling(unittest.TestCase):
                     f"{name}: 4x input ratio={ratio:.2f}x (small={t_small:.4f}s, large={t_large:.4f}s) exceeded 6.0x",
                 )
 
+    def test_nested_quoted_and_skype_convergence_scales_linearly(self):
+        n_small = 400
+        n_large = n_small * 4
+        phone = _j("(", "201) ", "555-", "0142")
+        custom_workloads = {
+            "quoted_pct40_default_marker": (
+                ('"x' * n_small) + "a@example.org" + ('"%40example.org' * n_small),
+                ('"x' * n_large) + "a@example.org" + ('"%40example.org' * n_large),
+                DEFAULT_REDACTION_MARKER,
+            ),
+            "skype_wrapped_obf_custom_marker": (
+                ("skype:[x." * n_small) + phone + ("] [at] example.org" * n_small),
+                ("skype:[x." * n_large) + phone + ("] [at] example.org" * n_large),
+                "REDACTED",
+            ),
+        }
+        for name, (small, large, marker) in custom_workloads.items():
+            with self.subTest(workload=name):
+                redact_text(small[:256], redaction_marker=marker)
+                s_times, l_times = [], []
+                for _ in range(3):
+                    t0 = time.perf_counter()
+                    o1 = redact_text(small, redaction_marker=marker)
+                    self.assertEqual(find_residual_leaks(o1, redaction_marker=marker), ())
+                    s_times.append(time.perf_counter() - t0)
+                    t0 = time.perf_counter()
+                    o4 = redact_text(large, redaction_marker=marker)
+                    self.assertEqual(find_residual_leaks(o4, redaction_marker=marker), ())
+                    l_times.append(time.perf_counter() - t0)
+                t_small = statistics.median(s_times)
+                t_large = statistics.median(l_times)
+                ratio = t_large / max(t_small, 1e-6)
+                self.assertLess(
+                    ratio,
+                    6.0,
+                    f"{name}: 4x input ratio={ratio:.2f}x (small={t_small:.4f}s, large={t_large:.4f}s) exceeded 6.0x",
+                )
+
 
 class TestRound1AttackerRegressions(unittest.TestCase):
     """Red-first regressions for all 7 blocking findings from local attacker review."""
@@ -1065,6 +1103,62 @@ class TestSideKickRound1Regressions(unittest.TestCase):
                 out = redact_text(text)
                 self.assertIn(DEFAULT_REDACTION_MARKER, out)
                 self.assertNotIn(secret, out)
+                self.assertNotIn("example", out)
+                self.assertEqual(find_residual_leaks(out), ())
+
+
+class TestRound4LocalAttackerRegressions(unittest.TestCase):
+    """Red-first regressions for Round 4 local attacker findings (pre-push R2)."""
+
+    def test_finding1_p0_multiword_synthesis_markers_rejected(self):
+        for bad in ("REDACTED at", "[MASKED] at", "REDACTED dot", "MASKED_at", "REDACTED-dot"):
+            with self.subTest(marker=bad):
+                with self.assertRaises(ValueError):
+                    redact_text("hello", redaction_marker=bad)
+                with self.assertRaises(ValueError):
+                    scan_text_spans("hello", redaction_marker=bad)
+
+    def test_finding2_p0_idd_001_vs_10digit_nanp_implicated_precedence(self):
+        nanp = _j("201-", "555-", "0142")
+        idd_us = _j("001-", "201-", "555-", "0142")
+
+        # IDD 001 implicated overrides 10-digit NANP own
+        out1 = redact_text(
+            f"Call {nanp}",
+            own_identities=(nanp,),
+            implicated_identities=(idd_us,),
+        )
+        self.assertEqual(out1, f"Call {DEFAULT_REDACTION_MARKER}")
+        self.assertEqual(
+            find_residual_leaks(out1, own_identities=(nanp,), implicated_identities=(idd_us,)),
+            (),
+        )
+
+        # Reverse: 10-digit NANP implicated overrides IDD 001 own
+        out2 = redact_text(
+            f"Call {idd_us}",
+            own_identities=(idd_us,),
+            implicated_identities=(nanp,),
+        )
+        self.assertEqual(out2, f"Call {DEFAULT_REDACTION_MARKER}")
+        self.assertEqual(
+            find_residual_leaks(out2, own_identities=(idd_us,), implicated_identities=(nanp,)),
+            (),
+        )
+
+    def test_finding3_p1_non_ascii_combining_obf_domains_and_double_encoded_pct252e(self):
+        cases = [
+            ("Reach bob [at] caf\u00e9 [dot] org soon.", "bob"),
+            ("Reach bob [at] example [dot] o\u0301rg soon.", "bob"),
+            ("Reach bob@example%252eorg now.", "bob"),
+            ("Reach bob [at] example%252eorg now.", "bob"),
+        ]
+        for text, secret in cases:
+            with self.subTest(text=repr(text)):
+                out = redact_text(text)
+                self.assertIn(DEFAULT_REDACTION_MARKER, out)
+                self.assertNotIn(secret, out)
+                self.assertNotIn("caf\u00e9", out)
                 self.assertNotIn("example", out)
                 self.assertEqual(find_residual_leaks(out), ())
 
