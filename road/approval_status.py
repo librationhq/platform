@@ -36,12 +36,13 @@ add a line to the description; whoever merges reads the head's newest `approval`
 It PRINTS the exact call (`gh api ...`) and does nothing more unless `--apply` is given; then it makes that one call
 and prints APPLIED. Exit 0; 2 when the record, the commit or the repository name cannot be read as asked; with
 `--apply`, 1 when the call fails. Standard library only; runs on Python 3.12."""
-import argparse, os, re, shlex, subprocess, sys, unicodedata
+import argparse, bisect, os, re, shlex, subprocess, sys, unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import attack_status  # noqa: E402  (how an identity file is read: the attack's own rule, shared)
 from scan import shown  # noqa: E402  (how an author-chosen text is printed)
+from tier import _ASSIGNED_AFTER_15, _IGNORABLE  # noqa: E402  (portable Unicode 15.0 + default-ignorable)
 
 CONTEXT = "approval"
 ANSWERS = {"GRANTED": "success", "REFUSED": "failure"}
@@ -54,17 +55,86 @@ def identity(path=None):
     return attack_status.identity(path or os.path.join(HERE, "approval_identity.toml"))
 
 
-def name_of(words):
-    """The name a line gives, as it is compared: the words before a first parenthesis, in compatibility form, with
-    format characters and letter case read away and blanks folded to one."""
-    text = unicodedata.normalize("NFKC", words.split("(", 1)[0])
-    text = "".join(c for c in text if unicodedata.category(c) != "Cf")
-    return " ".join(unicodedata.normalize("NFKC", text.casefold()).split())
+_BLANK_FILLERS = frozenset({
+    "\u2800", "\u3164", "\u115f", "\u1160", "\uffa0",
+    "\U00013440", "\U00013441", "\U00013442", "\U00016fe4", "\U0001bc9d", "\U0001d159", "\ufffc",
+})
+_HEADER_FORBIDDEN_BREAKS = frozenset({
+    "\r", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x1f", "\x85", "\u2028", "\u2029",
+})
+_HEADER_RE = re.compile(
+    r"^(?:" + "|".join(re.escape(k.casefold()) for k in ("APPROVAL",) + LINES) + r")\s*:"
+)
+_COMPACT_HEADER_RE = re.compile(
+    r"^(?:" + "|".join(re.escape("".join(k.casefold().split())) for k in ("APPROVAL",) + LINES) + r"):"
+)
+_CM_ESCAPED_PUNCT = re.compile(r"\\(?=[!\"#$%&'()*+,\-./:;<=>?@\[\]^_`{|}~])")
+
+
+def _is_unassigned_portable(c):
+    if unicodedata.category(c) == "Cn":
+        return True
+    if c.isascii():
+        return False
+    cp = ord(c)
+    idx = bisect.bisect_right(_ASSIGNED_AFTER_15, (cp, 0x10FFFF)) - 1
+    return idx >= 0 and cp <= _ASSIGNED_AFTER_15[idx][1]
+
+
+def _strip_invisibles(text, *, strip_cc=False, fillers_as_space=True):
+    pre = []
+    for c in text:
+        if _is_unassigned_portable(c):
+            continue
+        if strip_cc and not fillers_as_space and c.isspace() and c not in (" ", "\n"):
+            continue
+        pre.append(c)
+    # Unicode §3.13 D146 compatibility decomposition before stripping invisibles.
+    text = unicodedata.normalize("NFKD", "".join(pre))
+    out = []
+    for c in text:
+        if c == "\n":
+            out.append(c)
+            continue
+        if c in _BLANK_FILLERS:
+            if fillers_as_space:
+                out.append(" ")
+            continue
+        cat = unicodedata.category(c)
+        if cat == "Cf" or _IGNORABLE.match(c) or _is_unassigned_portable(c):
+            continue
+        if strip_cc and cat in ("Cc", "Co", "Cs"):
+            if fillers_as_space and c.isspace():
+                out.append(" ")
+            continue
+        if c.isspace():
+            if strip_cc and not fillers_as_space and c != " ":
+                continue
+            out.append(" " if strip_cc else c)
+            continue
+        out.append(c)
+    return "".join(out)
+
+
+def _fold_d146(text):
+    """Unicode §3.13 D146 compatibility caseless fold (NFKD -> casefold -> NFKD -> NFKC)."""
+    return unicodedata.normalize("NFKC", unicodedata.normalize("NFKD", text.casefold()))
+
+
+def name_of(words, *, fillers_as_space=True, collapse_spaces=False):
+    """The name a line gives, as it is compared: compatibility-normalized with format/ignorable/control characters
+    stripped before splitting on a first parenthesis, with letter case read away and blanks folded to one."""
+    text = _strip_invisibles(words, strip_cc=True, fillers_as_space=fillers_as_space).split("(", 1)[0]
+    folded = _fold_d146(text)
+    return "".join(folded.split()) if collapse_spaces else " ".join(folded.split())
 
 
 def read_record(text, commit):
     """-> (answer, the approver's name as written); ValueError when the record is not exactly what the header says."""
-    lines = text.split("\n")
+    text_lf = text.replace("\r\n", "\n")
+    lines = text_lf.split("\n")
+    if any(c in _HEADER_FORBIDDEN_BREAKS for c in lines[0]):
+        raise ValueError("the first line must be `APPROVAL: GRANTED` or `APPROVAL: REFUSED`")
     first = lines[0].strip()
     if not first.startswith("APPROVAL: ") or first[10:] not in ANSWERS:
         raise ValueError("the first line must be `APPROVAL: GRANTED` or `APPROVAL: REFUSED`")
@@ -75,32 +145,74 @@ def read_record(text, commit):
         got[key] = line[len(key) + 1:].strip()
     if len(got) != len(LINES):
         raise ValueError(f"the record must begin with seven lines: APPROVAL, {', '.join(LINES)}")
-    later = [line.lstrip(" \t>") for line in lines[1 + len(LINES):]]
-    if [line for line in later if line.startswith(tuple(k + ":" for k in ("APPROVAL",) + LINES))]:
-        raise ValueError("a line the tool reads is given twice (an `APPROVAL:` line anywhere, indented or quoted)")
-    if got["Commit approved"] != commit:
+    raw_body_lines = lines[1 + len(LINES):]
+    candidates = list(raw_body_lines)
+    candidates.extend("\n".join(raw_body_lines).splitlines())
+    for line in lines[:1 + len(LINES)]:
+        candidates.extend(line.splitlines()[1:])
+    for fillers_as_space in (True, False):
+        for line in candidates:
+            cleaned = _fold_d146(
+                _strip_invisibles(line, strip_cc=True, fillers_as_space=fillers_as_space).lstrip(" \t>")
+            )
+            normalized = " ".join(cleaned.split())
+            compact = "".join(cleaned.split())
+            if _HEADER_RE.match(normalized) or _COMPACT_HEADER_RE.match(compact):
+                raise ValueError(
+                    "a line the tool reads is given twice (an `APPROVAL:` line anywhere, indented or quoted)"
+                )
+    if any(c in _HEADER_FORBIDDEN_BREAKS for c in lines[1]) or got["Commit approved"] != commit:
         raise ValueError("`Commit approved:` is not the commit named by --commit")
-    folded = "".join(c for c in unicodedata.normalize("NFKC", text) if unicodedata.category(c) != "Cf").casefold()
-    if folded.count("approval:") != 1 or not folded.split("\n", 1)[0].lstrip().startswith("approval:"):
-        raise ValueError("`APPROVAL:` occurs once in the record, on its first line, and nowhere else in any form")
-    approver, orchestrator, attacker, maker = (name_of(got[k]) for k in ("Approved by", "Orchestrated by", "Attacked by",
-                                                                          "Made by"))
-    if not approver or not orchestrator or not attacker or not maker:
+    for fillers_as_space in (True, False):
+        folded = _fold_d146(_strip_invisibles(text_lf, strip_cc=True, fillers_as_space=fillers_as_space))
+        if fillers_as_space:
+            views = (folded,)
+        else:
+            md_stripped = re.sub(r"[*_`~]+", "", _CM_ESCAPED_PUNCT.sub("", folded))
+            views = (folded, md_stripped)
+        for view in views:
+            if len(re.findall(r"approval\s*:", view)) != 1 or not re.match(r"approval:", view.split("\n", 1)[0].lstrip()):
+                raise ValueError("`APPROVAL:` occurs once in the record, on its first line, and nowhere else in any form")
+    role_forms = {
+        key: {
+            name_of(got[key], fillers_as_space=mode, collapse_spaces=compact)
+            for mode in (True, False)
+            for compact in (False, True)
+        }
+        for key in ("Approved by", "Orchestrated by", "Attacked by", "Made by")
+    }
+    if not all(any(c.isalnum() for c in form) for forms in role_forms.values() for form in forms):
         raise ValueError("`Approved by:`, `Made by:`, `Attacked by:` and `Orchestrated by:` each name someone")
-    if approver == maker:
+    approver_forms = role_forms["Approved by"]
+    if approver_forms & role_forms["Made by"]:
         raise ValueError("the approver is the session that made the change: nobody approves what they made")
-    if approver == orchestrator:
+    if approver_forms & role_forms["Orchestrated by"]:
         raise ValueError("the approver is the session that orchestrated the change: nobody approves what they orchestrated")
-    if approver == attacker:
+    if approver_forms & role_forms["Attacked by"]:
         raise ValueError("the approver is the reviewer who attacked the change: nobody approves what they attacked")
-    if not got["Integration"]:
-        raise ValueError("`Integration:` names the integration that was tested")
-    return first[10:], got["Approved by"].split("(", 1)[0].strip()
+    for fillers_as_space in (True, False):
+        integration_visible = _strip_invisibles(got["Integration"], strip_cc=True, fillers_as_space=fillers_as_space)
+        if not any(c.isalnum() for c in integration_visible):
+            raise ValueError("`Integration:` names the integration that was tested")
+    for idx, line in enumerate(lines[:1 + len(LINES)], 1):
+        if any(c in _HEADER_FORBIDDEN_BREAKS or c in _BLANK_FILLERS or _is_unassigned_portable(c) for c in line):
+            raise ValueError(f"header line {idx} contains an embedded line-break, control, blank-filler, or unassigned character")
+    display = unicodedata.normalize(
+        "NFKC", _strip_invisibles(got["Approved by"], strip_cc=False, fillers_as_space=True).split("(", 1)[0]
+    ).strip()
+    return first[10:], display
 
 
 def write_call(repo, commit, state, words):
     return ["gh", "api", "-X", "POST", f"repos/{repo}/statuses/{commit}", "-f", f"state={state}",
             "-f", f"context={CONTEXT}", "-f", f"description={words}"]
+
+
+def _valid_repo(repo):
+    if not re.fullmatch(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+", repo):
+        return False
+    owner, name = repo.split("/", 1)
+    return owner not in (".", "..") and name not in (".", "..")
 
 
 def main(argv=None, run=None, who=None):
@@ -109,9 +221,9 @@ def main(argv=None, run=None, who=None):
     ap.add_argument("--record", required=True); ap.add_argument("--apply", action="store_true")
     a = ap.parse_args(argv)
     try:
-        if not re.fullmatch(r"[0-9a-f]{40}", a.commit) or not re.fullmatch(r"[\w.-]+/[\w.-]+", a.repo):
+        if not re.fullmatch(r"[0-9a-f]{40}", a.commit) or not _valid_repo(a.repo):
             raise ValueError("--commit is 40 hex digits and --repo is OWNER/NAME")
-        with open(a.record, encoding="utf-8") as fh:
+        with open(a.record, encoding="utf-8", newline="") as fh:
             answer, approver = read_record(fh.read(), a.commit)
         who = identity() if who is None else who
     except (OSError, ValueError) as e:

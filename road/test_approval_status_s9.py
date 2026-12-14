@@ -1,0 +1,432 @@
+"""Positive, adversarial, and negative-control tests for section 9 road/approval_status.py hardening.
+
+Standard library only; runs on Python 3.12 and Python 3.14.
+"""
+import contextlib
+import io
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import approval_status  # noqa: E402
+
+SHA = "a" * 40
+MAIN_SHA = "b" * 40
+TREE_SHA = "c" * 40
+BLANK_FILLERS = ("\u115f", "\u1160", "\u3164", "\uffa0", "\u2800")
+
+
+def _sample_approval_record(**overrides):
+    fields = {
+        "header": "APPROVAL: GRANTED",
+        "commit": SHA,
+        "approved_by": "Approver Session (Model B)",
+        "made_by": "Maker Session",
+        "attacked_by": "Reviewer Session",
+        "orchestrated_by": "Orchestrator Session",
+        "integration": f"main {MAIN_SHA} with head {SHA}, tree {TREE_SHA}",
+    }
+    fields.update(overrides)
+    return (
+        f"{fields['header']}\n"
+        f"Commit approved: {fields['commit']}\n"
+        f"Approved by: {fields['approved_by']}\n"
+        f"Made by: {fields['made_by']}\n"
+        f"Attacked by: {fields['attacked_by']}\n"
+        f"Orchestrated by: {fields['orchestrated_by']}\n"
+        f"Integration: {fields['integration']}\n\n"
+        "1. Fictional approval note.\n"
+    )
+
+
+class ApprovalStatusHardeningTests(unittest.TestCase):
+    def test_fullwidth_parens_and_empty_integration_are_blocked(self):
+        self.assertEqual(approval_status.name_of("Orchestrator Session \uff08Model A\uff09"), "orchestrator session")
+        self.assertEqual(approval_status.name_of("\uff08only a parenthesis\uff09"), "")
+        self.assertEqual(approval_status.name_of("\u200b\u034f\uff08only a parenthesis\uff09"), "")
+        self.assertEqual(
+            approval_status.name_of("Orchestrator\u200b Session \uff08Model A\uff09"),
+            "orchestrator session",
+        )
+
+        for bad_approver in (
+            "Orchestrator Session \uff08Model A\uff09",
+            "Maker Session \uff08Model A\uff09",
+            "Reviewer Session \uff08Model A\uff09",
+            "\uff08only a parenthesis\uff09",
+            "\u200b\uff08only a parenthesis\uff09",
+        ):
+            with self.subTest(bad_approver=ascii(bad_approver)):
+                with self.assertRaises(ValueError):
+                    approval_status.read_record(_sample_approval_record(approved_by=bad_approver), SHA)
+
+        for bad_integration in ("\u200b", "   ", ".", "---", "\ufeff\u200b...", "\u3164", "\u2800", "\x00"):
+            with self.subTest(bad_integration=ascii(bad_integration)):
+                with self.assertRaises(ValueError):
+                    approval_status.read_record(_sample_approval_record(integration=bad_integration), SHA)
+
+        # Negative controls: valid records continue to pass cleanly.
+        self.assertEqual(
+            approval_status.read_record(_sample_approval_record(), SHA),
+            ("GRANTED", "Approver Session"),
+        )
+        self.assertEqual(
+            approval_status.read_record(
+                _sample_approval_record(approved_by="Approver Session \uff08Model B\uff09"),
+                SHA,
+            ),
+            ("GRANTED", "Approver Session"),
+        )
+
+    def test_cc_controls_braille_blank_and_non_alnum_roles_are_blocked(self):
+        self.assertEqual(approval_status.name_of("Maker\x00 Session"), "maker session")
+        self.assertEqual(approval_status.name_of("Maker\x07 Session"), "maker session")
+        self.assertEqual(approval_status.name_of("Maker\x7f Session"), "maker session")
+        self.assertEqual(approval_status.name_of("\u2800 (Model B)"), "")
+
+        bad_records = {
+            "nul self-approval vs maker": _sample_approval_record(approved_by="Maker\x00 Session"),
+            "bel self-approval vs maker": _sample_approval_record(approved_by="Maker\x07 Session"),
+            "del self-approval vs maker": _sample_approval_record(approved_by="Maker\x7f Session"),
+            "nul in body APPROVAL line": _sample_approval_record() + "APPROVAL\x00: REFUSED\n",
+            "bel in body APPROVAL line": _sample_approval_record() + "APPROVAL\x07: REFUSED\n",
+            "braille blank in body APPROVAL line": _sample_approval_record() + "APPROVAL\u2800: REFUSED\n",
+            "dot approver": _sample_approval_record(approved_by=". (Model B)"),
+            "braille blank approver": _sample_approval_record(approved_by="\u2800 (Model B)"),
+            "dot maker": _sample_approval_record(made_by="."),
+            "braille blank attacker": _sample_approval_record(attacked_by="\u2800"),
+            "punctuation orchestrator": _sample_approval_record(orchestrated_by="---"),
+        }
+        for label, record in bad_records.items():
+            with self.subTest(label=label):
+                with self.assertRaises(ValueError):
+                    approval_status.read_record(record, SHA)
+
+        # Preserve raw display bytes for scan.shown() on distinct approver names containing escape bytes.
+        answer, display = approval_status.read_record(
+            _sample_approval_record(approved_by="Approver\x1b[0m Session (Model B)"),
+            SHA,
+        )
+        self.assertEqual(answer, "GRANTED")
+        self.assertEqual(display, "Approver\x1b[0m Session")
+
+    def test_whitespace_controls_nonchars_and_header_injection_are_blocked(self):
+        ws_controls = ("\x0b", "\x0c", "\r", "\x1c", "\x1d", "\x1e", "\x1f", "\x85", "\u2800", "\u3164")
+        for ch in ws_controls:
+            with self.subTest(ws_control=ascii(ch)):
+                self.assertEqual(approval_status.name_of(f"Maker{ch}Session"), "maker session")
+                with self.assertRaisesRegex(ValueError, "made the change"):
+                    approval_status.read_record(_sample_approval_record(approved_by=f"Maker{ch}Session"), SHA)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            for ch in ("\x0b", "\x0c", "\r", "\x85", "\u2800"):
+                with self.subTest(cli_ws=ascii(ch)):
+                    rec = os.path.join(tmp, f"rec_{ord(ch):x}.md")
+                    with open(rec, "w", encoding="utf-8", newline="") as fh:
+                        fh.write(_sample_approval_record(approved_by=f"Maker{ch}Session"))
+                    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                        code = approval_status.main(["--repo", "o/r", "--commit", SHA, "--record", rec])
+                    self.assertEqual(code, 2)
+                    self.assertIn("made the change", err.getvalue())
+
+        self.assertEqual(approval_status.name_of("Maker\ufdd0 Session"), "maker session")
+        for label, record in {
+            "nonchar self-approval": _sample_approval_record(approved_by="Maker\ufdd0 Session"),
+            "nonchar in body APPROVAL": _sample_approval_record() + "APPROVAL\ufdd0: REFUSED\n",
+            "tab before colon APPROVAL": _sample_approval_record() + "APPROVAL\t: REFUSED\n",
+            "hair space before colon APPROVAL": _sample_approval_record() + "APPROVAL\u200a: REFUSED\n",
+            "braille blank before colon APPROVAL": _sample_approval_record() + "APPROVAL\u2800: REFUSED\n",
+            "newline before colon APPROVAL": _sample_approval_record() + "APPROVAL\n: REFUSED\n",
+            "cr injected duplicate Made by in body": _sample_approval_record() + "note\rMade by: Other\n",
+            "u2028 injected duplicate Made by in body": _sample_approval_record() + "note\u2028Made by: Other\n",
+            "u2029 injected duplicate Made by in body": _sample_approval_record() + "note\u2029Made by: Other\n",
+            "cr injected duplicate Made by in header": _sample_approval_record(
+                approved_by="Approver Session\rMade by: Other"
+            ),
+            "u2028 injected duplicate Made by in header": _sample_approval_record(
+                integration=f"main {MAIN_SHA}\u2028Made by: Other"
+            ),
+        }.items():
+            with self.subTest(label=label):
+                with self.assertRaises(ValueError):
+                    approval_status.read_record(record, SHA)
+
+        # Negative control: CRLF approval record continues to pass both read_record() and CLI main().
+        crlf_record = _sample_approval_record().replace("\n", "\r\n")
+        self.assertEqual(approval_status.read_record(crlf_record, SHA), ("GRANTED", "Approver Session"))
+        with tempfile.TemporaryDirectory() as tmp:
+            rec = os.path.join(tmp, "crlf.md")
+            with open(rec, "w", encoding="utf-8", newline="") as fh:
+                fh.write(crlf_record)
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                code = approval_status.main(["--repo", "o/r", "--commit", SHA, "--record", rec])
+            self.assertEqual(code, 0)
+
+    def test_all_blank_fillers_blocked_mid_word_between_words_and_in_body_headers(self):
+        for filler in BLANK_FILLERS:
+            with self.subTest(filler=ascii(filler)):
+                # Mid-word filler self-approval (Mak<filler>er Session == Maker Session)
+                with self.assertRaisesRegex(ValueError, "made the change"):
+                    approval_status.read_record(_sample_approval_record(approved_by=f"Mak{filler}er Session"), SHA)
+                # Between-words filler self-approval (Maker<filler>Session == Maker Session)
+                with self.assertRaisesRegex(ValueError, "made the change"):
+                    approval_status.read_record(_sample_approval_record(approved_by=f"Maker{filler}Session"), SHA)
+                # Collapsed-word filler self-approval (Session<filler>Alpha == SessionAlpha)
+                with self.assertRaisesRegex(ValueError, "made the change"):
+                    approval_status.read_record(
+                        _sample_approval_record(approved_by=f"Session{filler}Alpha", made_by="SessionAlpha"),
+                        SHA,
+                    )
+                # Cross-mode filler self-approval (Mak<filler>er Session vs Maker<filler>Session)
+                with self.assertRaisesRegex(ValueError, "made the change"):
+                    approval_status.read_record(
+                        _sample_approval_record(approved_by=f"Mak{filler}er Session", made_by=f"Maker{filler}Session"),
+                        SHA,
+                    )
+                # Mid-word filler vs orchestrator and attacker
+                with self.assertRaisesRegex(ValueError, "orchestrated the change"):
+                    approval_status.read_record(
+                        _sample_approval_record(approved_by=f"Orch{filler}estrator Session"),
+                        SHA,
+                    )
+                with self.assertRaisesRegex(ValueError, "attacked the change"):
+                    approval_status.read_record(
+                        _sample_approval_record(approved_by=f"Rev{filler}iewer Session"),
+                        SHA,
+                    )
+                # Body APPROVAL: and duplicate header spoofing with mid-word and pre-colon fillers
+                for body_line in (
+                    f"APPRO{filler}VAL: REFUSED\n",
+                    f"APPROVAL{filler}: REFUSED\n",
+                    f"Ma{filler}de by: Other\n",
+                    f"Made by{filler}: Other\n",
+                    f"Made{filler}by: Other\n",
+                ):
+                    with self.assertRaises(ValueError, msg=ascii(body_line)):
+                        approval_status.read_record(_sample_approval_record() + body_line, SHA)
+
+        # End-to-end CLI refusal with --apply: never invokes `gh` when filler spoofing is present.
+        with tempfile.TemporaryDirectory() as tmp:
+            rec = os.path.join(tmp, "filler_self_approve.md")
+            with open(rec, "w", encoding="utf-8", newline="") as fh:
+                fh.write(_sample_approval_record(approved_by="Mak\u115fer Session"))
+            called = []
+
+            def fake_run(call):
+                called.append(call)
+                return subprocess.CompletedProcess(call, 0)
+
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                code = approval_status.main(
+                    ["--repo", "o/r", "--commit", SHA, "--record", rec, "--apply"],
+                    run=fake_run,
+                    who=("", True),
+                )
+            self.assertEqual(code, 2)
+            self.assertEqual(called, [])
+            self.assertIn("made the change", err.getvalue())
+
+        # Negative control: distinct approver with normal spaces passes with --apply.
+        with tempfile.TemporaryDirectory() as tmp:
+            rec = os.path.join(tmp, "distinct.md")
+            with open(rec, "w", encoding="utf-8", newline="") as fh:
+                fh.write(_sample_approval_record())
+            called = []
+
+            def fake_run(call):
+                called.append(call)
+                return subprocess.CompletedProcess(call, 0)
+
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                code = approval_status.main(
+                    ["--repo", "o/r", "--commit", SHA, "--record", rec, "--apply"],
+                    run=fake_run,
+                    who=("", True),
+                )
+            self.assertEqual(code, 0)
+            self.assertEqual(len(called), 1)
+
+    def test_r2_c0_c1_controls_mixed_fillers_extended_blanks_d146_and_headers(self):
+        def assert_apply_refused(record_text, label):
+            with tempfile.TemporaryDirectory() as tmp:
+                rec = os.path.join(tmp, "rec.md")
+                with open(rec, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(record_text)
+                called = []
+
+                def fake_run(call):
+                    called.append(call)
+                    return subprocess.CompletedProcess(call, 0)
+
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    code = approval_status.main(
+                        ["--repo", "o/r", "--commit", SHA, "--record", rec, "--apply"],
+                        run=fake_run,
+                        who=("", True),
+                    )
+                self.assertEqual(code, 2, f"expected refusal for {label}")
+                self.assertEqual(called, [], f"must not invoke gh for {label}")
+
+        # [P0-1] All 8 C0/C1 whitespace controls mid-word in roles, APPROVAL:, and duplicate headers.
+        for ctrl in ("\x0b", "\x0c", "\r", "\x1c", "\x1d", "\x1e", "\x1f", "\x85"):
+            with self.subTest(p0_1_ctrl=ascii(ctrl)):
+                assert_apply_refused(
+                    _sample_approval_record(made_by="Buildout", approved_by=f"Build{ctrl}out"),
+                    f"single-word role {ascii(ctrl)}",
+                )
+                assert_apply_refused(
+                    _sample_approval_record(made_by="Maker Session", approved_by=f"Mak{ctrl}er Session"),
+                    f"multi-word role {ascii(ctrl)}",
+                )
+                assert_apply_refused(
+                    _sample_approval_record() + f"APPRO{ctrl}VAL: REFUSED\n",
+                    f"body APPROVAL {ascii(ctrl)}",
+                )
+                assert_apply_refused(
+                    _sample_approval_record() + f"Ma{ctrl}de by: Forged\n",
+                    f"body Made by {ascii(ctrl)}",
+                )
+
+        # [P0-2] Mixed blank fillers (mid-word + between-words) defeating global True/False toggles.
+        for label, record in {
+            "mixed braille vs maker": _sample_approval_record(approved_by="Mak\u2800er\u2800Session"),
+            "mixed hangul+braille vs maker": _sample_approval_record(approved_by="Mak\u115fer\u2800Session"),
+            "mixed filler vs orchestrator": _sample_approval_record(approved_by="Orch\u115festrator\u2800Session"),
+            "mixed filler vs attacker": _sample_approval_record(approved_by="Rev\u115fiewer\u2800Session"),
+            "mixed body Made by": _sample_approval_record() + "Ma\u115fde\u2800by: Forged\n",
+            "mixed body Approved by": _sample_approval_record() + "Ap\u115fproved\u2800by: Forged\n",
+            "mixed body Commit approved": _sample_approval_record() + f"Com\u115fmit\u2800approved: {SHA}\n",
+            "mixed body Attacked by": _sample_approval_record() + "At\u115ftacked\u2800by: Forged\n",
+            "mixed body Orchestrated by": _sample_approval_record() + "Orch\u115festrated\u2800by: Forged\n",
+        }.items():
+            with self.subTest(p0_2=label):
+                assert_apply_refused(record, label)
+
+        # [P1-1] Extended Unicode blank fillers & invisible selectors.
+        for ch in ("\U00013440", "\U00013441", "\U00013442", "\U00016fe4", "\U0001bc9d", "\U0001d159", "\ufffc"):
+            with self.subTest(p1_1_ch=ascii(ch)):
+                assert_apply_refused(_sample_approval_record(approved_by=f"{ch} (Model B)"), f"empty approver {ascii(ch)}")
+                assert_apply_refused(_sample_approval_record(integration=ch), f"empty integration {ascii(ch)}")
+                assert_apply_refused(_sample_approval_record(approved_by=f"Mak{ch}er Session"), f"self-approval {ascii(ch)}")
+                assert_apply_refused(_sample_approval_record() + f"APPRO{ch}VAL: REFUSED\n", f"body APPROVAL {ascii(ch)}")
+
+        # [P1-2] Unicode §3.13 D146 compatibility caseless matching (NFKD before casefold).
+        for made, approved in (
+            ("Session \u1fb7", "Session \u0391\u0342\u0345"),
+            ("Session \u1fb7", "Session \u1fbc\u0342"),
+            ("Session \u1fc7", "Session \u0397\u0342\u0345"),
+            ("Session \u1ff7", "Session \u03a9\u0342\u0345"),
+        ):
+            with self.subTest(p1_2=(ascii(made), ascii(approved))):
+                self.assertEqual(approval_status.name_of(made), approval_status.name_of(approved))
+                assert_apply_refused(_sample_approval_record(made_by=made, approved_by=approved), f"D146 {ascii(approved)}")
+
+        # [P2-1] Embedded line-breaks/controls in headers 0..6 and U+1C89 Python 3.12/3.14 parity.
+        for label, record in {
+            "cr in Commit approved": _sample_approval_record(commit=f"\r{SHA}"),
+            "us before APPROVAL header": _sample_approval_record(header="\x1fAPPROVAL: GRANTED"),
+            "cr in Approved by": _sample_approval_record(approved_by="Fake\rApprover Session"),
+            "u2028 in Integration": _sample_approval_record(integration=f"main {MAIN_SHA}\u2028second line"),
+            "u2029 in Integration": _sample_approval_record(integration=f"main {MAIN_SHA}\u2029second line"),
+            "u1c89 only approver (3.12/3.14 parity)": _sample_approval_record(approved_by="\u1c89 (Model B)"),
+            "u1c89 self-approval (3.12/3.14 parity)": _sample_approval_record(approved_by="Mak\u1c89er Session"),
+        }.items():
+            with self.subTest(p2_1=label):
+                assert_apply_refused(record, label)
+
+    def test_r3_py312_314_nfkd_parity_repo_traversal_and_markdown_narrow_space_approval(self):
+        def run_apply(record_text, *, repo="o/r"):
+            with tempfile.TemporaryDirectory() as tmp:
+                rec = os.path.join(tmp, "rec.md")
+                with open(rec, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(record_text)
+                called = []
+
+                def fake_run(call):
+                    called.append(call)
+                    return subprocess.CompletedProcess(call, 0)
+
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    code = approval_status.main(
+                        ["--repo", repo, "--commit", SHA, "--record", rec, "--apply"],
+                        run=fake_run,
+                        who=("", True),
+                    )
+                return code, called
+
+        # Finding 1: _ASSIGNED_AFTER_15 codepoints with NFKD decompositions (U+1CCD6..U+1CCF9, U+105C9, U+105E4)
+        # must be stripped BEFORE NFKD so Python 3.12 and Python 3.14 behave identically.
+        for ch in ("\U0001ccd6", "\U0001ccf9", "\U000105c9", "\U000105e4"):
+            with self.subTest(r3_f1_ch=ascii(ch)):
+                for label, rec in (
+                    ("self-approval", _sample_approval_record(approved_by=f"Mak{ch}er Session")),
+                    ("body APPROVAL", _sample_approval_record() + f"APPRO{ch}VAL: REFUSED\n"),
+                    ("sole approver", _sample_approval_record(approved_by=f"{ch} (Model B)")),
+                    ("sole integration", _sample_approval_record(integration=ch)),
+                ):
+                    code, called = run_apply(rec)
+                    self.assertEqual((code, called), (2, []), f"expected refusal for {label} {ascii(ch)}")
+
+        # Finding 2: --repo must reject path traversal and non-ASCII Unicode letters while accepting ASCII OWNER/NAME.
+        good = _sample_approval_record() + "Checked all gates and approval_status.py cleanly.\n"
+        for bad_repo in ("owner/..", "../repo", "owner/.", "./repo", "../..", "ä/repo", "owner/räpo", "/repo", "owner/", "a/b/c"):
+            with self.subTest(bad_repo=bad_repo):
+                code, called = run_apply(good, repo=bad_repo)
+                self.assertEqual((code, called), (2, []), f"expected refusal for --repo {bad_repo!r}")
+        for ok_repo in ("librationhq/platform", "o.1/r_2-3"):
+            with self.subTest(ok_repo=ok_repo):
+                code, called = run_apply(good, repo=ok_repo)
+                self.assertEqual(code, 0, f"expected acceptance for --repo {ok_repo!r}")
+                self.assertEqual(len(called), 1)
+
+        # Finding 3: Global APPROVAL: guard refuses narrow/non-ASCII whitespace and Markdown delimiter splits.
+        for label, body_line in {
+            "bold + hair space": "**APPRO\u200aVAL:** REFUSED\n",
+            "list + hair space": "- APPRO\u200aVAL: REFUSED\n",
+            "heading + thin space": "# APPRO\u2009VAL: REFUSED\n",
+            "code span + narrow nbsp": "`APPRO\u202fVAL:` REFUSED\n",
+            "prose + braille + nbsp": "Note: AP\u2800PRO\u00a0VAL: REFUSED\n",
+            "bold before colon": "**APPROVAL**: REFUSED\n",
+            "split bold inside word": "**APPRO**VAL: REFUSED\n",
+            "code span before colon": "`APPROVAL`: REFUSED\n",
+            "commonmark escaped colon": "APPROVAL\\: REFUSED\n",
+            "commonmark bold + escaped colon": "**APPROVAL**\\: REFUSED\n",
+            "commonmark split bold + escaped colon": "**APPRO**VAL\\: REFUSED\n",
+            "commonmark code span + escaped colon": "`APPROVAL`\\: REFUSED\n",
+            "commonmark bold + hair space + escaped colon": "**APPRO\u200aVAL**\\: REFUSED\n",
+        }.items():
+            with self.subTest(r3_f3=label):
+                code, called = run_apply(_sample_approval_record() + body_line)
+                self.assertEqual((code, called), (2, []), f"expected refusal for {label}")
+
+        # Display/role split-brain identity forgery & header unassigned-portable refusal.
+        for label, rec in {
+            "display forgery vs Buildout": _sample_approval_record(
+                made_by="Buildout",
+                approved_by="B\U0001ccea\U0001ccde\U0001cce1\U0001ccd9\U0001cce4\U0001ccea\U0001cce9 (Model B)",
+            ),
+            "display forgery vs Session A": _sample_approval_record(
+                made_by="Session A",
+                approved_by="Session \U0001ccd6 (Model B)",
+            ),
+            "display forgery vs Reviewer 2": _sample_approval_record(
+                attacked_by="Reviewer 2",
+                approved_by="Reviewer \U0001ccf2 (Model B)",
+            ),
+            "unassigned portable in header": _sample_approval_record(
+                approved_by="Valid\U0001ccd6Name (Model B)",
+            ),
+        }.items():
+            with self.subTest(display_forgery=label):
+                code, called = run_apply(rec)
+                self.assertEqual((code, called), (2, []), f"expected refusal for {label}")
+
+
+if __name__ == "__main__":
+    unittest.main()
