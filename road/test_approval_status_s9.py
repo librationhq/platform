@@ -685,18 +685,36 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
             with self.subTest(p0_3=label):
                 self.assertEqual(run_apply(_sample_approval_record() + body), (2, []), label)
 
-        # Strict O(N) performance on unclosed link titles and link destinations.
+        # Compound blinding + comment/PI/CDATA splitting vectors (must all be refused).
+        compound_blinding = {
+            "script attr comment + comment split": '<script title="<!--"> APPRO<!-- -->VAL: REFUSED <script title="-->">\n',
+            "style attr comment + comment split": '<style title="<!--"> APPRO<!-- -->VAL: REFUSED <style title="-->">\n',
+            "title attr comment + comment split": '<title data-x="<!--"> APPRO<!-- -->VAL: REFUSED <title data-y="-->">\n',
+            "pre block comment + comment split": "<pre>\n<!--\n</pre>\nAPPRO<!-- -->VAL: REFUSED\n",
+            "gfm table comment + comment split": "| <!-- |\n| --- |\n| APPRO<!-- -->VAL: REFUSED |\n",
+            "script attr pi + pi split": '<script title="<?"> APPRO<?x?>VAL: REFUSED\n',
+            "script attr cdata + cdata split": '<script title="<![CDATA["> APPRO<![CDATA[]]>VAL: REFUSED\n',
+            "autolink comment + comment split": "<https://example.com/<!--x> APPRO<!-- -->VAL: REFUSED <https://example.com/-->\n",
+            "script attr bold approval": '<script title="**APPRO**VAL: REFUSED">\n',
+            "angle dest comment + comment split": "[a](<https://example.com/<!--x>) APPRO<!-- -->VAL: REFUSED\n",
+        }
+        for label, body in compound_blinding.items():
+            with self.subTest(compound=label):
+                self.assertEqual(run_apply(_sample_approval_record() + body), (2, []), label)
+
+        # Strict O(N log N) performance on unclosed link titles, destinations, and nested comments.
         crafted_v3 = (
             _sample_approval_record()
             + ('[a](u "x ' * 5000) + "\n\n"
             + ("[a](u 'x " * 5000) + "\n\n"
-            + ("[a](<u " * 5000) + "\n"
+            + ("[a](<u " * 5000) + "\n\n"
+            + ("<!--" * 20000) + "-->\n"
         )
         t0 = time.monotonic()
         code_v3, called_v3 = run_apply(crafted_v3)
         elapsed_v3 = time.monotonic() - t0
         self.assertEqual((code_v3, len(called_v3)), (0, 1))
-        self.assertLess(elapsed_v3, 5.0, f"v3 crafted O(N) took {elapsed_v3:.3f}s")
+        self.assertLess(elapsed_v3, 5.0, f"v3 crafted O(N log N) took {elapsed_v3:.3f}s")
 
 
 if __name__ == "__main__":

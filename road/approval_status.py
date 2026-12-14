@@ -99,7 +99,7 @@ def _norm_link_label(label):
     return " ".join(label.strip().split()).casefold()
 
 
-def _match_html_tag(text, i, state):
+def _match_html_tag(text, i, state, *, allow_tagfilter=False):
     """Strict CommonMark 0.31.2 §6.6 HTML tag/PI/declaration/CDATA matcher (O(N) amortized)."""
     n = len(text)
     if i >= state["last_gt"] or i + 2 >= n:
@@ -149,7 +149,7 @@ def _match_html_tag(text, i, state):
     j = i + 2
     while j < n and text[j].isascii() and (text[j].isalnum() or text[j] == "-"):
         j += 1
-    if text[i + 1 : j].lower() in _GFM_TAGFILTER:
+    if not allow_tagfilter and text[i + 1 : j].lower() in _GFM_TAGFILTER:
         return -1
     visited_ws = []
     failed = state["failed_attr_starts"]
@@ -561,8 +561,16 @@ def _render_paragraph(para, ref_defs, def_brackets):
                 tokens.append(("TEXT", "<", i, i + 1))
                 i += 1
                 continue
-            end = _match_html_tag(para, i, state)
+            end = _match_html_tag(para, i, state, allow_tagfilter=True)
             if end != -1:
+                if i + 1 < n and para[i + 1].isascii() and para[i + 1].isalpha():
+                    nj = i + 2
+                    while nj < n and para[nj].isascii() and (para[nj].isalnum() or para[nj] == "-"):
+                        nj += 1
+                    if para[i + 1 : nj].lower() in _GFM_TAGFILTER:
+                        tokens.append(("TEXT", para[i:end], i, end))
+                        i = end
+                        continue
                 i = end
                 continue
             tokens.append(("TEXT", "<", i, i + 1))
@@ -654,11 +662,39 @@ def _render_paragraph(para, ref_defs, def_brackets):
 
 
 def _render_non_blinding(text_lf):
-    """Strictly non-blinding view: never deletes HTML comments, PIs, CDATA, declarations,
-    blocks, or any HTML tag/link tail whose interior contains `<`, `>`, `[`, `]`, or `approval`.
-    Strips only simple inline HTML open/close tags, entities, escapes, links, and emphasis."""
+    """Strictly non-blinding view: never deletes blocks, or any HTML tag/comment/PI/CDATA/link tail
+    whose interior contains `<`, `>`, `[`, `]`, or `approval` (O(N log N) worst-case)."""
     ref_defs, def_brackets, _def_spans = _collect_ref_defs_in_paragraph(text_lf)
     n = len(text_lf)
+    specials = [idx for idx, c in enumerate(text_lf) if c in "<>[]"]
+
+    def _find_all(needle):
+        out, pos = [], 0
+        while True:
+            hit = text_lf.find(needle, pos)
+            if hit == -1:
+                return out
+            out.append(hit)
+            pos = hit + 1
+
+    comment_ends = _find_all("-->")
+    pi_ends = _find_all("?>")
+    cdata_ends = _find_all("]]>")
+
+    def _safe_strip_interior(start, end):
+        sp = bisect.bisect_left(specials, start)
+        if sp < len(specials) and specials[sp] < end:
+            return False
+        inner = text_lf[start:end]
+        inner_cf = _fold_d146(
+            _strip_invisibles(
+                re.sub(r"[*_`~\\]+", "", _decode_html_entities(inner)),
+                strip_cc=True,
+                fillers_as_space=False,
+            )
+        )
+        return "approval" not in inner_cf
+
     state = {
         "last_gt": text_lf.rfind(">"),
         "last_rparen": text_lf.rfind(")"),
@@ -678,17 +714,42 @@ def _render_non_blinding(text_lf):
             tokens.append(("TEXT", text_lf[i + 1], i, i + 2))
             i += 2
             continue
-        if ch == "<" and i + 2 < n and text_lf[i + 1] not in ("!", "?"):
-            end = _match_html_tag(text_lf, i, state)
-            if end != -1:
-                inner = text_lf[i + 1 : end - 1]
-                if not any(c in inner for c in "<>[]"):
-                    inner_cf = _fold_d146(
-                        _strip_invisibles(_decode_html_entities(inner), strip_cc=True, fillers_as_space=False)
-                    )
-                    if "approval" not in inner_cf:
-                        i = end
-                        continue
+        if ch == "<":
+            if text_lf.startswith("<!--", i):
+                if text_lf.startswith("<!-->", i):
+                    i += 5
+                    continue
+                if text_lf.startswith("<!--->", i):
+                    i += 6
+                    continue
+                p = bisect.bisect_left(comment_ends, i + 4)
+                if p < len(comment_ends) and _safe_strip_interior(i + 4, comment_ends[p]):
+                    i = comment_ends[p] + 3
+                    continue
+                tokens.append(("TEXT", "<!--", i, i + 4))
+                i += 4
+                continue
+            if text_lf.startswith("<?", i):
+                p = bisect.bisect_left(pi_ends, i + 2)
+                if p < len(pi_ends) and _safe_strip_interior(i + 2, pi_ends[p]):
+                    i = pi_ends[p] + 2
+                    continue
+                tokens.append(("TEXT", "<?", i, i + 2))
+                i += 2
+                continue
+            if text_lf.startswith("<![CDATA[", i):
+                p = bisect.bisect_left(cdata_ends, i + 9)
+                if p < len(cdata_ends) and _safe_strip_interior(i + 9, cdata_ends[p]):
+                    i = cdata_ends[p] + 3
+                    continue
+                tokens.append(("TEXT", "<![CDATA[", i, i + 9))
+                i += 9
+                continue
+            if i + 2 < n and text_lf[i + 1] not in ("!", "?"):
+                end = _match_html_tag(text_lf, i, state)
+                if end != -1 and _safe_strip_interior(i + 1, end - 1):
+                    i = end
+                    continue
             tokens.append(("TEXT", "<", i, i + 1))
             i += 1
             continue
