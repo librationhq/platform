@@ -426,6 +426,7 @@ _BARE_MSG_HOSTS_BY_FIRST: dict[str, tuple[str, ...]] = {
         "whatsapp.com",
         "www.telegram.me",
         "www.t.me",
+        "www.wa.me",
         "wa.me",
     ),
 }
@@ -638,6 +639,7 @@ def _is_messaging_host(host: str) -> bool:
     return (
         host in ("wa.me", "t.me", "telegram.me", "whatsapp.com")
         or host.endswith(".whatsapp.com")
+        or host.endswith(".wa.me")
         or host.endswith(".t.me")
         or host.endswith(".telegram.me")
     )
@@ -981,13 +983,14 @@ def _scan_plain_emails(proj: _ProjectedText) -> list[_RawSpan]:
         is_quoted_local = False
         # Scan left bounded by floor (pairwise disjoint -> strict O(N))
         l_start = pos
-        if pos > floor and s[pos - 1] == '"':
-            # Quoted local part e.g. "bob"@example.org or "bob.smith"@example.org
+        if pos > floor and s[pos - 1] in ('"', "'"):
+            # Quoted local part e.g. "bob"@example.org, 'bob'@example.org, "bob.smith"@example.org
+            qch = s[pos - 1]
             q_idx = pos - 2
             limit = max(floor, pos - 66)
-            while q_idx >= limit and s[q_idx] not in ('"', "\n"):
+            while q_idx >= limit and s[q_idx] not in (qch, "\n"):
                 q_idx -= 1
-            if q_idx >= limit and s[q_idx] == '"' and q_idx + 1 < pos - 1:
+            if q_idx >= limit and s[q_idx] == qch and q_idx + 1 < pos - 1:
                 l_start = q_idx
                 is_quoted_local = True
         if not is_quoted_local:
@@ -1258,6 +1261,8 @@ def _parse_obf_domain_label(
     tk, a, b = tokens[idx]
     if tk == _TK_WORD:
         lbl = s[a:b]
+        if norm_marker and lbl == norm_marker:
+            return None
         if lbl and lbl[0] in _ALNUM and lbl[-1] in _ALNUM:
             return lbl, idx + 1, b
         return None
@@ -1270,9 +1275,9 @@ def _parse_obf_domain_label(
             and s[tokens[idx + 2][1]] == qch
         ):
             full_end = tokens[idx + 2][2]
-            if norm_marker and s[a:full_end] == norm_marker:
-                return None
             lbl = s[tokens[idx + 1][1]:tokens[idx + 1][2]]
+            if norm_marker and (s[a:full_end] == norm_marker or lbl == norm_marker):
+                return None
             if lbl and lbl[0] in _ALNUM and lbl[-1] in _ALNUM:
                 return lbl, idx + 3, full_end
     if tk == _TK_OPEN:
@@ -1283,7 +1288,7 @@ def _parse_obf_domain_label(
             nxt = _skip_ws(tokens, cur + 1, allow_nl=False)
             if nxt < tlen and tokens[nxt][0] == _TK_CLOSE and s[tokens[nxt][1]] == close_expected:
                 full_end = tokens[nxt][2]
-                if norm_marker and s[a:full_end] == norm_marker:
+                if norm_marker and (s[a:full_end] == norm_marker or lbl == norm_marker):
                     return None
                 if lbl and lbl[0] in _ALNUM and lbl[-1] in _ALNUM:
                     return lbl, nxt + 1, full_end
@@ -1344,7 +1349,7 @@ def _parse_obf_domain(
     # best_valid: (label_list, end_tok_idx, end_char_offset, has_explicit_dot)
     best_valid: tuple[list[str], int, int, bool] | None = None
 
-    while cur < tlen and len(labels) < 12:
+    while cur < tlen and len(labels) < 127:
         saved = cur
         ws_end = _skip_ws(tokens, cur, allow_nl=allow_nl)
         had_ws = ws_end > cur
@@ -1355,8 +1360,9 @@ def _parse_obf_domain(
 
         sep_ok = False
         sep_explicit = False
-        if tokens[cur][0] == _TK_DOT and not had_ws:
+        if tokens[cur][0] == _TK_DOT and (not had_ws or allow_nl):
             sep_ok = True
+            sep_explicit = had_ws
             cur += 1
         else:
             b_end = _match_bracketed_at_or_dot(s, tokens, cur, "dot", _TK_DOT)
@@ -1500,9 +1506,10 @@ def _parse_obf_local_left(
         )
         if not matched_open:
             return None
-        if norm_marker and s[tokens[j][1]:close_end_char] == norm_marker:
+        local_val = "".join(reversed(parts))
+        if norm_marker and (s[tokens[j][1]:close_end_char] == norm_marker or local_val == norm_marker):
             return None
-        return "".join(reversed(parts)), j, True
+        return local_val, j, True
 
     # Bare local: word ( (. | + | [dot] | [.]) word )*
     if tokens[cur][0] != _TK_WORD:
@@ -1530,6 +1537,8 @@ def _parse_obf_local_left(
                 continue
         break
     local = "".join(reversed(parts))
+    if norm_marker and local == norm_marker:
+        return None
     if not any(c in _ALNUM or (ord(c) >= 128 and c.isalpha()) for c in local):
         return None
     return local, start_tok, False
@@ -2071,15 +2080,30 @@ def _scan_reporter_refs(
     if not starts:
         return []
 
-    # Resolve right-to-left so arbitrarily deep nesting e.g.
-    # reporter-of:(reporter-of:(201) 555-0142) collapses in ONE O(N) pass!
+    # Resolve right-to-left with next_idx cap so glued/nested reporter-of: runs
+    # (e.g. "reporter-of:x"*K, "reporter-of:(x"*K, nested wrappers) stay strict O(N)!
     resolved_ends = dict(span_end_by_start)
+    ws_skip_cache: dict[int, int] = {}
     out: list[_RawSpan] = []
+    next_idx = n
+
+    def _skip_ws_cached(start_pos: int) -> int:
+        cached = ws_skip_cache.get(start_pos)
+        if cached is not None:
+            return cached
+        p = start_pos
+        while p < n and s[p] in (" ", "\n"):
+            p += 1
+        ws_skip_cache[start_pos] = p
+        return p
 
     for idx in reversed(starts):
+        limit = next_idx
+        next_idx = idx
+
         after = idx + nlen
         spaced = False
-        while after < n and s[after] in (" ", "\n"):
+        while after < limit and s[after] in (" ", "\n"):
             spaced = True
             after += 1
         if after >= n:
@@ -2104,7 +2128,6 @@ def _scan_reporter_refs(
         if after in resolved_ends:
             end = resolved_ends[after]
             resolved_ends[idx] = max(resolved_ends.get(idx, 0), end)
-            # Inner span already carries exact keys; avoid O(N^2) nested slice copies!
             out.append(
                 _RawSpan(
                     norm_start=idx,
@@ -2120,32 +2143,44 @@ def _scan_reporter_refs(
         if s[after] in _WRAPPER_CLOSE:
             close_ch = _WRAPPER_CLOSE[s[after]]
             inner_start = after + 1
+            while inner_start < limit and s[inner_start] in (" ", "\n"):
+                inner_start += 1
             end = -1
             subsumed_inner = False
-            if norm_marker and norm.startswith(norm_marker, inner_start):
+            if inner_start < n and norm_marker and norm.startswith(norm_marker, inner_start):
                 cand = inner_start + len(norm_marker)
-                end = cand + 1 if (cand < n and s[cand] == close_ch) else cand
+                tail = _skip_ws_cached(cand)
+                end = tail + 1 if (tail < n and s[tail] == close_ch) else cand
                 subsumed_inner = True
             elif inner_start in resolved_ends:
                 cand = resolved_ends[inner_start]
-                end = cand + 1 if (cand < n and s[cand] == close_ch) else cand
+                tail = _skip_ws_cached(cand)
+                end = tail + 1 if (tail < n and s[tail] == close_ch) else cand
                 subsumed_inner = True
             else:
-                # Single non-whitespace wrapped ID token (strict O(token_len), safe on repeated '(')
+                # Single non-whitespace wrapped ID token, capped at limit (strict O(N)!)
                 cur = inner_start
-                while cur < n and s[cur] not in (" ", "\n", close_ch):
+                while cur < limit and s[cur] not in (" ", "\n", close_ch):
                     cur += 1
-                if cur > inner_start:
-                    end = cur + 1 if (cur < n and s[cur] == close_ch) else cur
+                if cur == limit and limit in resolved_ends:
+                    cand = resolved_ends[limit]
+                    tail = _skip_ws_cached(cand)
+                    end = tail + 1 if (tail < n and s[tail] == close_ch) else cand
+                    subsumed_inner = True
+                elif cur > inner_start:
+                    tail = cur
+                    while tail < limit and s[tail] in (" ", "\n"):
+                        tail += 1
+                    end = tail + 1 if (tail < limit and s[tail] == close_ch) else cur
             if end > after:
                 resolved_ends[idx] = max(resolved_ends.get(idx, 0), end)
                 if subsumed_inner or (end - inner_start) > 128:
                     canon = "reporter-of:"
                     extra_k: tuple[str, ...] = ()
                 else:
-                    inner_id = norm[inner_start:end - (1 if s[end - 1] == close_ch else 0)]
-                    canon = f"reporter-of:{inner_id}"
-                    extra_k = (inner_id,) if inner_id else ()
+                    raw_inner = norm[inner_start:end - (1 if s[end - 1] == close_ch else 0)].strip()
+                    canon = f"reporter-of:{raw_inner}"
+                    extra_k = (raw_inner,) if raw_inner else ()
                 out.append(
                     _RawSpan(
                         norm_start=idx,
@@ -2158,33 +2193,49 @@ def _scan_reporter_refs(
                 )
                 continue
 
-        # 4. Standard unquoted ID token
+        # 4. Standard unquoted ID token, capped at limit (strict O(N)!)
         end = after
-        while end < n and s[end] not in _REPORTER_STOP_CHARS:
+        jumped = False
+        while end < limit and s[end] not in _REPORTER_STOP_CHARS:
             end += 1
-        while end > after and s[end - 1] in (".", ":"):
-            end -= 1
+        if end == limit and limit in resolved_ends:
+            end = resolved_ends[limit]
+            jumped = True
+        else:
+            while end > after and s[end - 1] in (".", ":"):
+                end -= 1
 
         if end > after:
-            rid_norm = norm[after:end]
-            is_clean = (
-                not spaced
-                and not proj.is_stealth(idx, end)
-                and rid_norm != norm_marker
-                and "@" not in rid_norm
-                and "%40" not in rid_norm
-            )
             resolved_ends[idx] = max(resolved_ends.get(idx, 0), end)
-            out.append(
-                _RawSpan(
-                    norm_start=idx,
-                    norm_end=end,
-                    kind="reporter_ref",
-                    canonical=f"reporter-of:{rid_norm}",
-                    allowable=is_clean,
-                    extra_keys=(rid_norm,),
+            if jumped or (end - after) > 128:
+                out.append(
+                    _RawSpan(
+                        norm_start=idx,
+                        norm_end=end,
+                        kind="reporter_ref",
+                        canonical="reporter-of:",
+                        allowable=False,
+                    )
                 )
-            )
+            else:
+                rid_norm = norm[after:end]
+                is_clean = (
+                    not spaced
+                    and not proj.is_stealth(idx, end)
+                    and rid_norm != norm_marker
+                    and "@" not in rid_norm
+                    and "%40" not in rid_norm
+                )
+                out.append(
+                    _RawSpan(
+                        norm_start=idx,
+                        norm_end=end,
+                        kind="reporter_ref",
+                        canonical=f"reporter-of:{rid_norm}",
+                        allowable=is_clean,
+                        extra_keys=(rid_norm,),
+                    )
+                )
 
     out.reverse()
     return out

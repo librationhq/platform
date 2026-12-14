@@ -634,6 +634,14 @@ class TestLinearTimeScaling(unittest.TestCase):
                 ("reporter-of:(" * n_small) + _j("(", "201) ", "555-", "0142") + (")" * n_small),
                 ("reporter-of:(" * n_large) + _j("(", "201) ", "555-", "0142") + (")" * n_large),
             ),
+            "glued_reporter_unquoted": (
+                "reporter-of:x" * n_small,
+                "reporter-of:x" * n_large,
+            ),
+            "glued_reporter_wrapped": (
+                "reporter-of:(x" * n_small,
+                "reporter-of:(x" * n_large,
+            ),
         }
         for name, (small, large) in workloads.items():
             with self.subTest(workload=name):
@@ -836,6 +844,54 @@ class TestRound1AttackerRegressions(unittest.TestCase):
                     find_residual_leaks(out, own_identities=own_ids, implicated_identities=imp_ids),
                     (),
                 )
+
+
+class TestRound2AttackerRegressions(unittest.TestCase):
+    """Red-first regressions for Round 2 local attacker findings."""
+
+    def test_finding2_whitespace_in_reporter_wrappers_spaced_dot_deep_labels_www_wa_me_single_quote(self):
+        other_uuid = "00000000-0000-4000-8000-000000000002"
+        bare11 = _j("1", "201", "555", "0142")
+        cases = [
+            # Whitespace inside paired reporter-of: wrappers
+            (f"See reporter-of:( {other_uuid}) here.", other_uuid),
+            (f'See reporter-of:" {other_uuid} " here.', other_uuid),
+            (f"See reporter-of:(\n{other_uuid}) here.", other_uuid),
+            # Spaced dot & >12-label domain in obfuscated emails
+            ("Reach bob @ example . org soon.", "example"),
+            ("Reach bob [at] a.b.c.d.e.f.g.h.i.j.k.l.example.org soon.", "example"),
+            # www.wa.me subdomain
+            ("Link https://www.wa.me/message/AbCdEf123456 now.", "AbCdEf123456"),
+            (f"Link https://www.wa.me/{bare11} now.", "555"),
+            (f"Link www.wa.me/{bare11} now.", "555"),
+            # Single-quoted email local part
+            ("Reach 'bob'@example.org soon.", "bob"),
+        ]
+        for text, secret in cases:
+            with self.subTest(text=repr(text)):
+                out = redact_text(text)
+                self.assertIn(DEFAULT_REDACTION_MARKER, out)
+                self.assertNotIn(secret, out)
+                self.assertEqual(find_residual_leaks(out), ())
+
+        # Empty whitespace-only wrapper must not swallow unrelated prose
+        empty_wrap = "Note reporter-of:(   ) calm prose continues."
+        out_empty = redact_text(empty_wrap)
+        self.assertIn("calm prose continues.", out_empty)
+        self.assertEqual(find_residual_leaks(out_empty), ())
+
+        # Sentence period after obfuscated email must still not swallow next sentence
+        sent = "Reach bob [at] example.org. Not today."
+        self.assertEqual(redact_text(sent), f"Reach {DEFAULT_REDACTION_MARKER}. Not today.")
+
+    def test_finding3_deep_nesting_with_alphanumeric_custom_marker_converges_cleanly(self):
+        phone = _j("(", "201) ", "555-", "0142")
+        deep = ("(" * 18) + phone + (") at (example.org)" * 18)
+        out = redact_text(deep, redaction_marker="REDACTED")
+        self.assertNotIn("555", out)
+        self.assertNotIn("0142", out)
+        self.assertEqual(find_residual_leaks(out, redaction_marker="REDACTED"), ())
+        self.assertEqual(redact_text(out, redaction_marker="REDACTED"), out)
 
 
 if __name__ == "__main__":
