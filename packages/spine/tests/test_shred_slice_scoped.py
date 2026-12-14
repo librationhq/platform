@@ -151,16 +151,18 @@ class ShredSliceScopedOfflineContract(unittest.TestCase):
         self.assertEqual(
             report_where,
             "tenant_id = %s AND card_id = %s "
-            "AND (reporter_ref = %s OR (%s = 'anonymous' AND reporter_ref IS NULL))",
+            "AND (reporter_ref = %s "
+            "OR (%s = 'anonymous' AND (reporter_ref IS NULL OR reporter_ref = '')))",
             "report_content scrub must scope by tenant_id + card_id and match "
-            "both literal 'anonymous' and NULL reporter_ref",
+            "literal 'anonymous', NULL, and empty-string '' reporter_ref",
         )
         self.assertEqual(
             prose_where,
             "tenant_id = %s AND card_id = %s "
-            "AND (person_ref = %s OR (%s = 'anonymous' AND person_ref IS NULL))",
+            "AND (person_ref = %s "
+            "OR (%s = 'anonymous' AND (person_ref IS NULL OR person_ref = '')))",
             "ai_prose scrub must scope by tenant_id + card_id and match "
-            "both literal 'anonymous' and NULL person_ref",
+            "literal 'anonymous', NULL, and empty-string '' person_ref",
         )
         self.assertEqual(
             report_where.replace("reporter_ref", "<person_col>"),
