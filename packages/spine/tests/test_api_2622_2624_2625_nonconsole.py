@@ -730,8 +730,10 @@ class DirectCursorTenancyGuard2624Tests(unittest.TestCase):
             self.assertIn("/r/", resp_none.text)
             seal_mock.assert_not_called()
 
-            # Transient psycopg.OperationalError during assert_session_tenant unwraps
-            # to psycopg.Error -> proven-fictional HTTP 503 with 911 deflection (not bare 500).
+            # Transient psycopg.OperationalError during post-commit assert_session_tenant
+            # unwraps to psycopg.Error and is isolated (#2789) -> preserves HTTP 200 with
+            # 911 deflection, committed /r/ receipt link, and deflection seal (never bare 500
+            # and never 503 discarding the committed receipt).
             op_stub = _StubConn(
                 session_tenant_id=TENANT_A,
                 honor_set_config=True,
@@ -746,10 +748,13 @@ class DirectCursorTenancyGuard2624Tests(unittest.TestCase):
                 mock.patch.object(ask_door, "_conn", _fake_op_conn),
                 mock.patch.object(record_requests, "fictional", return_value=True),
                 mock.patch.object(api, "submit_report", return_value=admitted),
+                mock.patch.object(api, "_seal_deflection") as seal_op,
             ):
                 resp_op = self.client.post("/ask/report", data={"words": emergency_words})
-            self.assertEqual(resp_op.status_code, 503, resp_op.text)
+            self.assertEqual(resp_op.status_code, 200, resp_op.text)
             self.assertIn(receipt_door.DEFLECTION_HEADING, resp_op.text)
+            self.assertIn("/r/", resp_op.text)
+            seal_op.assert_called_once_with(TENANT_A, admitted["report_id"])
 
             # Matching GUC and overlay='engaged': seals deflection and returns HTTP 200.
             ok_stub = _StubConn(

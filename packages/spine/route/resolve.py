@@ -233,27 +233,70 @@ def _max_ack_deadline(now: datetime) -> datetime:
         return datetime.max.replace(tzinfo=timezone.utc).astimezone(tz)
 
 
+def _min_ack_deadline(now: datetime) -> datetime:
+    """Minimum `datetime` in `now.tzinfo` that remains safely convertible to
+    UTC (`astimezone(timezone.utc)` never raises `OverflowError`)."""
+    tz = now.tzinfo
+    if tz is None or now.utcoffset() is None:
+        return datetime.min
+    local_min = datetime.min.replace(tzinfo=tz)
+    try:
+        local_min.astimezone(timezone.utc)
+        return local_min
+    except OverflowError:
+        return datetime.min.replace(tzinfo=timezone.utc).astimezone(tz)
+
+
 def _compute_ack_deadline(now: datetime, ack: timedelta) -> datetime:
-    """Add `ack` (falling back to `_UNGOVERNED_ACK` and then the maximal
-    UTC-convertible timestamp in `now.tzinfo`) so neither local addition nor
-    downstream `.astimezone(timezone.utc)` conversion can raise `OverflowError`.
-    """
+    """Add real elapsed time `ack` (falling back to `_UNGOVERNED_ACK` and then
+    the boundary UTC-convertible timestamp in `now.tzinfo`) so neither PEP-495
+    wall-clock DST skew on `ZoneInfo` nor local/UTC `OverflowError` can corrupt
+    the deadline (#2586, #2815)."""
+    tz = now.tzinfo
+    offset = now.utcoffset() if tz is not None else None
+    if tz is None or offset is None:
+        for delta in (ack, _UNGOVERNED_ACK):
+            try:
+                return now + delta
+            except OverflowError:
+                if delta < timedelta(0):
+                    return datetime.min
+                continue
+        return datetime.max
+
+    utc_min = datetime.min.replace(tzinfo=timezone.utc)
+    utc_max = datetime.max.replace(tzinfo=timezone.utc)
+    try:
+        now_utc = now.astimezone(timezone.utc)
+    except OverflowError:
+        if offset > timedelta(0):
+            return _min_ack_deadline(now)
+        return _max_ack_deadline(now)
+
     for delta in (ack, _UNGOVERNED_ACK):
         try:
-            candidate = now + delta
+            cand_utc = now_utc + delta
         except OverflowError:
+            if delta < timedelta(0):
+                return _min_ack_deadline(now)
             continue
-        tz = candidate.tzinfo
-        offset = candidate.utcoffset() if tz is not None else None
-        if offset is None:
-            return candidate
+        if cand_utc < utc_min:
+            return _min_ack_deadline(now)
+        if cand_utc > utc_max:
+            continue
+        try:
+            candidate = cand_utc.astimezone(tz)
+        except OverflowError:
+            if cand_utc < now_utc:
+                return _min_ack_deadline(now)
+            continue
         try:
             candidate.astimezone(timezone.utc)
             return candidate
         except OverflowError:
-            if offset < timedelta(0):
-                continue
-            return datetime.min.replace(tzinfo=timezone.utc).astimezone(tz)
+            if cand_utc < now_utc:
+                return _min_ack_deadline(now)
+            continue
     return _max_ack_deadline(now)
 
 

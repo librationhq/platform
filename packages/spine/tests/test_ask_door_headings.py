@@ -123,9 +123,9 @@ OUTCOMES = {
         "overflowed: the cap, with a trailing slash",
         "overflowed: a burst with the cap open",
         "admitted", "admitted: the seal fails",
+        "admitted: the overlay read fails",
         "unavailable: the campus read fails",
         "unavailable: the filing fails",
-        "unavailable: the overlay read fails",
         "not_here", "not_here: only spaces"),
 }
 #: (route, outcome): why only words that do not trip the wire.
@@ -670,14 +670,19 @@ class Table(ask._Door):
                     "SELECT card_id::text FROM spine.reports WHERE "
                     "position(%s in content_text) > 0", tag)
                 self.assertEqual(self._seals(card), 0, name)
+            tag, w = words()
+            with mock.patch.object(door, "submit_report",
+                                   side_effect=overlay_unread):
+                r, name = self._press_row("admitted: the overlay read fails",
+                                          hit, w)
+            self.assertWhole(r, name, 200, _whole(hit, *admitted))
+            self.assertIn("/r/", r.text, name)
+            self.assertEqual(len(self._her_records(tag)[1]), 1, name)
             for outcome, patch, files, seated_only in (
                     ("unavailable: the campus read fails",
                      self._down(record_requests, "fictional"), 0, True),
                     ("unavailable: the filing fails",
-                     self._down(door, "submit_report"), 0, False),
-                    ("unavailable: the overlay read fails",
-                     mock.patch.object(door, "submit_report",
-                                       side_effect=overlay_unread), 1, False)):
+                     self._down(door, "submit_report"), 0, False)):
                 tag, w = words()
                 with patch:
                     r, name = self._press_row(outcome, hit, w)
