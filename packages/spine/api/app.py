@@ -24,12 +24,12 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from http import HTTPStatus
 from pathlib import Path
-from typing import Literal, NamedTuple
+from typing import Annotated, Literal, NamedTuple
 from urllib.parse import parse_qs
 from urllib.request import parse_http_list
 
 import psycopg
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Path as PathParam, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
@@ -368,7 +368,11 @@ def _conn():
     try:
         yield conn
     finally:
-        conn.close()
+        try:
+            conn.close()
+        except psycopg.Error as exc:
+            logging.getLogger(__name__).warning(
+                "api: connection close failed (%s)", type(exc).__name__)
 
 
 def _safety_line_elevated() -> bool:
@@ -977,12 +981,14 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
         body = ReportIn(content_text=why, appeal=AppealIn(receipt=receipt))
     except (ValidationError, ValueError):
         body = None
+    out = None
+    st = None
+    status_read = False
     try:
         with _conn() as conn:
             with conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                             (tenant_id,))
-            out = None
             if body is not None:
                 try:
                     out = appeal.submit_appeal(
@@ -999,11 +1005,16 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                         raise
                     body = None
             st = receipt_door.status(conn, tenant_id, report_id)
+            status_read = True
     except psycopg.Error as exc:
+        if not status_read:
+            logging.getLogger(__name__).warning(
+                "receipt door: the contest failed (%s)", type(exc).__name__)
+            return HTMLResponse(receipt_door.unavailable_page(), status_code=503,
+                                headers=dict(_PAGE_HEADERS))
         logging.getLogger(__name__).warning(
-            "receipt door: the contest failed (%s)", type(exc).__name__)
-        return HTMLResponse(receipt_door.unavailable_page(), status_code=503,
-                            headers=dict(_PAGE_HEADERS))
+            "receipt door: connection cleanup failed after contest (%s)",
+            type(exc).__name__)
     if st is None:
         return refused
     if out is not None and tripwire_hit(body.content_text):
@@ -1856,8 +1867,18 @@ def _sms_stop_all(tenant_id: str, endpoint: str) -> bool:
     return True
 
 
+#: Strict canonical lowercase hyphenated UUID grammar enforced at the HTTP
+#: boundary for `/n/{token}` and `/n/{token}/{word}` (#2788) so FastAPI never
+#: coerces UPPERCASE, mixed-case, compact 32-hex, `{braced}`, or `urn:uuid:`
+#: spellings into a valid capability token before `ride_back._canonical_page_token`.
+_CANONICAL_UUID_PATTERN = (
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+)
+_CanonicalPageToken = Annotated[str, PathParam(pattern=_CANONICAL_UUID_PATTERN)]
+
+
 @app.get("/n/{token}", response_class=HTMLResponse)
-def notice_page(token: uuid.UUID) -> HTMLResponse:
+def notice_page(token: _CanonicalPageToken) -> HTMLResponse:
     """THE NOTICE PAGE — the honest end of an SMS, and the ONLY place a
     recipient meets what a named human approved.
 
@@ -1930,6 +1951,9 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
     a draft on a fictional campus and in nothing on any other
     (`NOTICE_DRAFTS`).
     """
+    canonical_token = ride_back._canonical_page_token(token)
+    if canonical_token is None:
+        raise HTTPException(404, "no such notice page")
     tenant_id = os.environ["SPINE_TENANT_ID"]
     # ONE connection for the read and the record. This is the only endpoint
     # in this file that is mass-concurrent by construction — every
@@ -1951,7 +1975,7 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
                 "  ON a.tenant_id = n.tenant_id "
                 "  AND a.approval_id = n.approval_id "
                 "WHERE d.tenant_id = %s AND d.page_token = %s",
-                (tenant_id, str(token)))
+                (tenant_id, canonical_token))
             row = cur.fetchone()
         if row is None:
             # THE RIDE-BACK ASK'S PAGE (2026-09-30; the founder's rulings
@@ -1970,7 +1994,7 @@ def notice_page(token: uuid.UUID) -> HTMLResponse:
             # differ by state: a surface for the founder's member design
             # round (ruling 147), not this unit.
             asked = ride_back.page(conn, tenant_id=tenant_id,
-                                   token=str(token))
+                                   token=canonical_token)
             if asked is not None:
                 return HTMLResponse(asked, headers=dict(_PAGE_HEADERS))
             # No oracle: an unknown token and a token for another tenant
@@ -2412,7 +2436,7 @@ _NOTICE_PAGE_HEADERS = {
 
 
 @app.post("/n/{token}/{word}", response_class=HTMLResponse)
-def ride_back_answer(token: uuid.UUID, word: str) -> HTMLResponse:
+def ride_back_answer(token: _CanonicalPageToken, word: str) -> HTMLResponse:
     """THE REPORTER'S ANSWER to the ride-back ask (2026-09-30; the
     founder's rulings 134–137; plan v3 §1.5d as the errata's revision 2
     replaces it): `yes`, `no` or `unsure`, by the page's three buttons.
@@ -2435,17 +2459,20 @@ def ride_back_answer(token: uuid.UUID, word: str) -> HTMLResponse:
     **EVERY REFUSAL IS THE UNKNOWN TOKEN'S RESPONSE, BYTE FOR BYTE** — a
     bad word, a spent, expired, forged or other campus's token, a card that
     moved: no refusal tells a holder of a link which of those it is. (A
-    token that is not UUID-shaped is FastAPI's validation 422, as on the
-    page's GET.)"""
+    token that is not a canonical lowercase hyphenated UUID is FastAPI's
+    validation 422, as on the page's GET.)"""
     if word not in ride_back.BUTTONS:
+        raise HTTPException(404, "no such notice page")
+    canonical_token = ride_back._canonical_page_token(token)
+    if canonical_token is None:
         raise HTTPException(404, "no such notice page")
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
-        if not ride_back.answer(conn, tenant_id=tenant_id, token=str(token),
-                                word=word):
+        if not ride_back.answer(conn, tenant_id=tenant_id,
+                                token=canonical_token, word=word):
             raise HTTPException(404, "no such notice page")
     return HTMLResponse(ride_back.thanks(), headers=dict(_PAGE_HEADERS))
 

@@ -170,7 +170,11 @@ def _conn(tenant_id: str):
                         (tenant_id,))
         yield conn
     finally:
-        conn.close()
+        try:
+            conn.close()
+        except psycopg.Error as exc:
+            log.warning("ask door: connection close failed (%s)",
+                        type(exc).__name__)
 
 
 def _p(sentence: str) -> str:
@@ -411,6 +415,7 @@ def _file(words: str, base: str) -> HTMLResponse:
     is_synthetic = False
     hit = False
     guidance: tuple[str, ...] = ()
+    filed: tuple[str, str] | None = None
     try:
         with _conn(tenant_id) as conn:
             if record_requests.fictional(conn, tenant_id) is not True:
@@ -423,15 +428,19 @@ def _file(words: str, base: str) -> HTMLResponse:
             if not _valid(words):
                 return _composed(guidance, _p(_why(words)), _d("N-6"),
                                  _form(_keepable(words)), status=422)
-            token, request_id = record_requests.file_request(
+            filed = record_requests.file_request(
                 conn, tenant_id=tenant_id, words=words, tripwire=hit)
     except psycopg.Error as exc:
-        # by class only: never her words, never a token
-        log.warning("ask door: the request could not be written (%s)",
+        if filed is None:
+            # by class only: never her words, never a token
+            log.warning("ask door: the request could not be written (%s)",
+                        type(exc).__name__)
+            if not is_synthetic:
+                return _unavailable_seated()
+            return _unavailable(guidance, words if _valid(words) else None)
+        log.warning("ask door: connection cleanup failed after commit (%s)",
                     type(exc).__name__)
-        if not is_synthetic:
-            return _unavailable_seated()
-        return _unavailable(guidance, words if _valid(words) else None)
+    token, request_id = filed
     link = f"/ask/{token}"
     parts = [_reference(record_requests.ref(request_id)),
              f"<p><a href=\"{html.escape(link)}\">"
@@ -494,7 +503,10 @@ def _report(words: str) -> HTMLResponse:
     from packages.spine.api import app as door   # the report door's module
     tenant_id = _tenant()
     is_synthetic = False
+    hit = False
     guidance: tuple[str, ...] = ()
+    out: dict | None = None
+    engaged = False
     try:
         body = door.ReportIn(content_text=words)
     except ValueError:
@@ -524,32 +536,47 @@ def _report(words: str) -> HTMLResponse:
                 verification_tier=door._witnessed_tier(),
                 content_text=body.content_text, occurred_at=None,
                 provenance=door._server_provenance())
-            engaged = False
             if out["disposition"] != "overflowed":
-                with conn.cursor() as cur:
-                    try:
-                        assert_session_tenant(cur, tenant_id)
-                    except ValueError as exc:
-                        if (
-                            isinstance(exc.__cause__, psycopg.Error)
-                            and not isinstance(
-                                exc.__cause__,
-                                psycopg.errors.InvalidTextRepresentation,
-                            )
-                        ):
-                            raise exc.__cause__ from None
-                        raise
-                    cur.execute(
-                        "SELECT overlay FROM spine.cards WHERE tenant_id = %s "
-                        "AND card_id = %s", (tenant_id, out["card_id"]))
-                    row = cur.fetchone()
-                    engaged = row is not None and row[0] == "engaged"
+                try:
+                    with conn.cursor() as cur:
+                        try:
+                            assert_session_tenant(cur, tenant_id)
+                        except ValueError as exc:
+                            if (
+                                isinstance(exc.__cause__, psycopg.Error)
+                                and not isinstance(
+                                    exc.__cause__,
+                                    psycopg.errors.InvalidTextRepresentation,
+                                )
+                            ):
+                                raise exc.__cause__ from None
+                            raise
+                        cur.execute(
+                            "SELECT overlay FROM spine.cards WHERE tenant_id = %s "
+                            "AND card_id = %s", (tenant_id, out["card_id"]))
+                        row = cur.fetchone()
+                        engaged = row is not None and row[0] == "engaged"
+                except psycopg.Error as exc:
+                    # The report already committed; a transient post-commit
+                    # read fault must never discard the one-time /r/{receipt}
+                    # link or skip §5.8 deflection sealing when the words
+                    # tripped the wire (`_seal_deflection` verifies live
+                    # overlay on its own connection and refuses cleanly with
+                    # 409 if not engaged).
+                    log.warning(
+                        "ask door: post-commit overlay read failed (%s) on card %s",
+                        type(exc).__name__, out["card_id"])
+                    engaged = hit
     except psycopg.Error as exc:
-        log.warning("ask door: the report could not be filed (%s)",
-                    type(exc).__name__)
-        if not is_synthetic:
-            return _unavailable_seated()
-        return _unavailable(guidance, None)
+        if out is None:
+            log.warning("ask door: the report could not be filed (%s)",
+                        type(exc).__name__)
+            if not is_synthetic:
+                return _unavailable_seated()
+            return _unavailable(guidance, None)
+        log.warning(
+            "ask door: connection cleanup failed after report commit (%s)",
+            type(exc).__name__)
     if out["disposition"] == "overflowed":
         return _composed(guidance, receipt_door._drafted(REPORT_QUEUED))
     if engaged:
