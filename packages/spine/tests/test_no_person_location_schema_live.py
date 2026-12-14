@@ -2828,35 +2828,43 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
             ],
             "forbidden function",
         )
-        # Round 3 P1: PG18 natively rejects anonymous `record` view columns;
-        # live composite row-type views and `record` / `record[]` functions fail closed
-        self.conn.rollback()
-        try:
-            with self.assertRaises(psycopg.errors.InvalidTableDefinition):
-                with self.conn.cursor() as cur:
-                    cur.execute(
-                        "CREATE VIEW spine.v_rec_native AS "
-                        "SELECT ROW(point(0,0), inet_client_addr(), payload) AS bag FROM spine.events"
-                    )
-        finally:
+        # Round 3 P1: PG18 natively rejects anonymous `record` view columns and
+        # SQL `record[]` return / `record` arg functions; live composite row-type
+        # views and `RETURNS [SETOF] record` functions fail closed
+        for bad_ddl, exc_cls in (
+            (
+                "CREATE VIEW spine.v_rec_native AS "
+                "SELECT ROW(point(0,0), inet_client_addr(), payload) AS bag FROM spine.events",
+                psycopg.errors.InvalidTableDefinition,
+            ),
+            (
+                "CREATE FUNCTION spine.probe_ret_rec_arr() RETURNS record[] "
+                "LANGUAGE sql IMMUTABLE AS $$ SELECT ARRAY[ROW(1)] $$",
+                (psycopg.errors.InvalidFunctionDefinition, psycopg.errors.FeatureNotSupported),
+            ),
+            (
+                "CREATE FUNCTION spine.probe_arg_rec(r record) RETURNS text "
+                "LANGUAGE sql IMMUTABLE AS $$ SELECT ''::text $$",
+                (psycopg.errors.InvalidFunctionDefinition, psycopg.errors.FeatureNotSupported),
+            ),
+        ):
             self.conn.rollback()
+            try:
+                with self.assertRaises(exc_cls):
+                    with self.conn.cursor() as cur:
+                        cur.execute(bad_ddl)
+            finally:
+                self.conn.rollback()
         self._assert_ddl_caught(
             ["CREATE VIEW spine.v_rec AS SELECT e AS bag FROM spine.events e"],
             "unallowlisted json/jsonb column (v): spine.v_rec.bag",
         )
         self._assert_ddl_caught(
             [
-                "CREATE FUNCTION spine.probe_ret_rec_arr() RETURNS record[] "
-                "LANGUAGE sql IMMUTABLE AS $$ SELECT ARRAY[ROW(1)] $$",
+                "CREATE FUNCTION spine.probe_ret_setof_rec() RETURNS SETOF record "
+                "LANGUAGE plpgsql STABLE AS $$ BEGIN RETURN; END $$",
             ],
-            "forbidden record return type (f/sql): spine.probe_ret_rec_arr",
-        )
-        self._assert_ddl_caught(
-            [
-                "CREATE FUNCTION spine.probe_arg_rec(r record) RETURNS text "
-                "LANGUAGE sql IMMUTABLE AS $$ SELECT ''::text $$",
-            ],
-            "forbidden record arg type (f/sql): spine.probe_arg_rec",
+            "forbidden record return type (f/plpgsql): spine.probe_ret_setof_rec",
         )
         # Round 3 P1: built-in client IP capture & function arg/return type unwrapping
         self._assert_ddl_caught(
