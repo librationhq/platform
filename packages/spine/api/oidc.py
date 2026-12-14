@@ -87,9 +87,10 @@ HTTP_TIMEOUT_SECONDS = 5.0
 #: at this module's much smaller scale).
 MAX_DOCUMENT_BYTES = 256 * 1024
 
-#: Clocks drift. Sixty seconds is the usual allowance and it applies ONLY to
-#: expiry — a token that expired within the last minute is honoured, a token
-#: that expired an hour ago is not.
+#: Clocks drift. Sixty seconds is the usual allowance, applied to `exp`
+#: (a token that expired within the last minute is honoured) and `iat`
+#: (a token issued up to one minute ahead of our clock is honoured; anything
+#: further in the future or negative is refused).
 CLOCK_SKEW_SECONDS = 60
 
 #: An issuer signing with less than this is a broken issuer, whatever its
@@ -190,6 +191,9 @@ def provider() -> Provider | None:
     return Provider(issuer=issuer, client_id=client_id, client_secret=secret)
 
 
+_FALSY_LATCH = frozenset({"0", "false", "no", "off"})
+
+
 def required() -> bool:
     """Has the founder DECLARED this deployment SSO-only? `SPINE_OIDC_REQUIRED`,
     default off — so the T0 sandbox is untouched.
@@ -201,9 +205,24 @@ def required() -> bool:
     lost) made the most permissive, decided by no human. When the founder SETS
     this flag — his act declaring the crossing binding — a missing or partial
     OIDC config FAILS CLOSED (nobody signs in; the sandbox password does NOT
-    return) instead of falling back."""
-    return os.environ.get("SPINE_OIDC_REQUIRED", "").strip().lower() in (
-        "1", "true", "yes", "on")
+    return) instead of falling back.
+
+    Fail-closed parsing (#2689, mirroring `webhook_auth.signatures_required`):
+    ONLY unset (`None`), exact empty `""`, or an explicit canonical ASCII falsy
+    literal (`"0"`, `"false"`, `"no"`, `"off"`, case-insensitive, optional ASCII
+    space padding, no control/invisible characters) returns `False`. Any other
+    present value — including truthy values, typos (`"enabled"`, `"required"`,
+    `"truee"`), whitespace-only (`"   "`), control characters (`"false\\r\\n"`),
+    or invisible characters (`"true\\u200b"`, `"0\\u200b"`) — returns `True` so
+    a misconfigured latch never silently falls back to sandbox passwords."""
+    raw = os.environ.get("SPINE_OIDC_REQUIRED")
+    if raw is None or raw == "":
+        return False
+    if (raw.isascii()
+            and is_visible_single_line(raw)
+            and raw.strip(" ").lower() in _FALSY_LATCH):
+        return False
+    return True
 
 
 # ── the transport (stdlib; no new dependency) ───────────────────────────────
@@ -416,6 +435,10 @@ def discover(issuer: str) -> dict:
     raises `IssuerMismatch` rather than the generic error.
     """
     _assert_no_url_controls(issuer, label="issuer")
+    parts = urllib.parse.urlsplit(issuer)
+    if parts.query or parts.fragment or "?" in issuer or "#" in issuer:
+        raise ValueError(
+            "the identity provider issuer must not contain a query or fragment")
     doc = _fetch(issuer.rstrip("/") + "/.well-known/openid-configuration")
     if doc.get("issuer") != issuer:
         raise IssuerMismatch(
@@ -543,6 +566,11 @@ def _select_key(keys: list[dict], kid) -> dict | None:
     return rsa[0] if len(rsa) == 1 else None
 
 
+def _is_finite_number(value: object) -> bool:
+    """True for exact finite JSON numbers (`int` or finite `float`), refusing `bool`."""
+    return type(value) is int or (type(value) is float and math.isfinite(value))
+
+
 def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
                       nonce: str, now: float | None = None) -> str | None:
     """The provider's claim → a subject we can look a seat up by, or None.
@@ -555,11 +583,13 @@ def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
         the same line, because a header is not evidence;
       * **the signature** — against the key the provider publishes;
       * **the issuer** — the exact string this deployment is configured for;
-      * **the audience** — this client must be in `aud`; and `azp`, when the
-        token carries one, must NAME this client (OIDC Core §3.1.3.7 cl.5,
-        whether the audience is one or many), and a multi-audience token must
-        carry such an `azp` (cl.4);
+      * **the audience** — every element of `aud` must be a non-empty UTF-8
+        string, this client must be in `aud`, `azp` when present must name this
+        client (OIDC Core §3.1.3.7 cl.5, whether the audience is one or many),
+        and a multi-audience token must carry such an `azp` (cl.4);
       * **the expiry** — with a minute of clock skew and no more;
+      * **the issued-at time (`iat`)** — required finite NumericDate in
+        `[0, now + CLOCK_SKEW_SECONDS]` (OIDC Core §2 / §3.1.3.7 cl.10);
       * **the nonce** — bound to THIS browser's sign-in attempt, which is what
         stops a token captured from another one being replayed here;
       * **the subject** — present and non-empty, because an empty subject
@@ -588,25 +618,48 @@ def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
         return None
     if claims.get("iss") != prov.issuer:
         return None
-    audience = claims.get("aud")
-    audience = [audience] if isinstance(audience, str) else audience
-    if not isinstance(audience, list) or prov.client_id not in audience:
+    raw_aud = claims.get("aud")
+    if type(raw_aud) is str:
+        audience = [raw_aud]
+    elif type(raw_aud) is list:
+        audience = raw_aud
+    else:
+        return None
+    if not audience:
+        return None
+    for member in audience:
+        if type(member) is not str or not member:
+            return None
+        try:
+            _assert_utf8_scalar_str(member, label="audience")
+        except ValueError:
+            return None
+    if prov.client_id not in audience:
         return None
     # OIDC Core §3.1.3.7: `azp` MUST be verified WHENEVER it is present (cl.5),
     # not only when the audience is plural — a single-aud token that names a
     # FOREIGN `azp` is addressed to another client and is refused. And a
     # multi-audience token MUST carry an `azp` that names us (cl.4).
     azp = claims.get("azp")
-    if azp is not None and azp != prov.client_id:
+    if azp is not None and (type(azp) is not str or azp != prov.client_id):
         return None
-    if len(audience) > 1 and azp != prov.client_id:
+    if len(audience) > 1 and (type(azp) is not str or azp != prov.client_id):
         return None
     expiry = claims.get("exp")
-    if (not isinstance(expiry, (int, float)) or isinstance(expiry, bool)
-            or (isinstance(expiry, float) and not math.isfinite(expiry))):
+    if not _is_finite_number(expiry):
         return None
     if expiry + CLOCK_SKEW_SECONDS < now:
         return None
+    # OIDC Core §2 / §3.1.3.7 cl. 10: `iat` is REQUIRED, must be a finite
+    # non-bool NumericDate, non-negative, and within `now + CLOCK_SKEW_SECONDS`.
+    issued_at = claims.get("iat")
+    if not _is_finite_number(issued_at):
+        return None
+    if issued_at < 0 or issued_at > now + CLOCK_SKEW_SECONDS:
+        return None
+    for opt_time_claim in ("nbf", "auth_time"):
+        if opt_time_claim in claims and not _is_finite_number(claims[opt_time_claim]):
+            return None
     got_nonce = claims.get("nonce")
     if not isinstance(got_nonce, str) or not ct_eq(got_nonce, nonce):
         return None
