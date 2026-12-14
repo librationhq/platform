@@ -445,13 +445,23 @@ class TheLane(_Door):
             self.ask(ep)
         self.beat(self.adapter(fake.port))
         self.assertEqual(len(self.texts(fake, ep)), 5, "STOP then START reset her number's cap")
-        shared = number()
-        self.member(shared)
-        self.member(shared)
-        for _ in range(8):
-            self.ask(shared)
+        # Ruling #504 (#2808): two current members sharing a number receive ZERO codes.
+        shared_current = number()
+        self.member(shared_current)
+        self.member(shared_current)
+        for _ in range(4):
+            self.ask(shared_current)
         self.beat(self.adapter(fake.port))
-        self.assertEqual(len(self.texts(fake, shared)), 3)
+        self.assertEqual(len(self.texts(fake, shared_current)), 0)
+        self.assertEqual(self.rows(shared_current), [("done", "not_on_file", True, False)] * 4)
+        # One departed (older) + one current (newer) holder share one cap, not one per holder.
+        shared_one_current = number()
+        self.member(shared_one_current, membership="lapsed", mirrored="1 day")
+        self.member(shared_one_current)
+        for _ in range(8):
+            self.ask(shared_one_current)
+        self.beat(self.adapter(fake.port))
+        self.assertEqual(len(self.texts(fake, shared_one_current)), 3)
 
     def test_F13_the_wires_three_fates(self):
         """F13 (T12). A 5xx after the bytes left is `ambiguous` and never re-sent; a 4xx is `refused`; a provider
@@ -561,6 +571,25 @@ class TheLane(_Door):
         self.assertEqual(self.rows(none), [("done", "not_sent_departed", True, False)])
         self.assertEqual((len(self.texts(fake, departed)), len(self.texts(fake, none))), (0, 0))
         self.assertEqual(len(self.texts(fake, both)), 1)
+
+    def test_R504_non_campus_source_and_newer_departed_holder_are_not_texted(self):
+        """Ruling #504 (#2808): a number whose live contact came from STOP->START (`member_sms_start`)
+        or a self-asserted source, or whose campus records last gave it to a departed member, is
+        refused (`not_on_file`) with zero SMS sent."""
+        restarted, self_asserted, stale_current = number(), number(), number()
+        self.member(restarted)
+        self.text_in(restarted, "STOP")
+        self.text_in(restarted, "START")
+        self.member(self_asserted, source="self_asserted")
+        self.member(stale_current, mirrored="2 days")
+        self.member(stale_current, membership="lapsed", mirrored="1 day")
+        for ep in (restarted, self_asserted, stale_current):
+            self.ask(ep)
+        fake = self.fake()
+        self.beat(self.adapter(fake.port))
+        for ep in (restarted, self_asserted, stale_current):
+            self.assertEqual(self.texts(fake, ep), [])
+            self.assertEqual(self.rows(ep), [("done", "not_on_file", True, False)])
 
     def test_F18_UNCONFIGURED_or_NOT_FICTIONAL_the_lane_touches_nothing(self):
         """F18 (the lane's half). With no session secret the lane says so and moves nothing; on a campus that is

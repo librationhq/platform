@@ -33,6 +33,7 @@ Fictional data only (`555 01xx` numbers constructed at run time; synthetic UUIDs
 from __future__ import annotations
 
 import copy
+from datetime import datetime, timezone
 import errno
 import hashlib
 import logging
@@ -194,7 +195,8 @@ class _FakeCursor:
             return
 
         if "FROM spine.member_contacts c" in sql and "opted_out" in sql:
-            self._result = [(False, True)]
+            ts = datetime(2026, 12, 14, 12, 0, 0, tzinfo=timezone.utc)
+            self._result = [("close-member-1", False, "sis.contacts", ts, ts, True)]
             return
 
         if "FROM spine.channel_suppressions" in sql:

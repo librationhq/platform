@@ -796,6 +796,136 @@ class CollectImplicatedRefsTest(unittest.TestCase):
         with self.assertRaises(SubjectAccessValidationError):
             collect_implicated_refs({"implicated_refs": dag}, max_visits=1000)
 
+    def test_implicated_scope_in_implicated_ref_keys_and_route_card_routing_exception(self):
+        """#2805: `route_card` seals W6-3 elevated chains under `implicated_scope`."""
+        self.assertIn("implicated_scope", core.IMPLICATED_REF_KEYS)
+
+        # Realistic `packages/spine/route/apply.py::route_card` `routing_exception` payload
+        routing_exception_event = {
+            "event_type": "routing_exception",
+            "payload": {
+                "reason": (
+                    "elevated card: the resolved chain is presumptively "
+                    "implicated (W6-3), and no shield-cleared assignment "
+                    "surface exists yet (0015) — a named human must place this "
+                    "card"
+                ),
+                "issue_class": "safety.access",
+                "issue_class_run": "run-2026-01",
+                "implicated_scope": [
+                    "Backup-Lead@Example.EDU",
+                    "Owner-Dean@Example.ORG",
+                    "reporter-of:RPT-2805-Elev",
+                ],
+                "implicated_scope_basis": "presumed_from_resolved_chain",
+                "reached": ["hall-north", "entr-west"],
+                "unknown_entities": [],
+                "graph_release": "rel-2026-12",
+                "_actor": {"type": "system_job", "ref": "route.resolve"},
+                "intake_distress": True,
+            },
+        }
+        got = collect_implicated_refs(routing_exception_event)
+        self.assertEqual(
+            got,
+            frozenset(
+                {
+                    "backup-lead@example.edu",
+                    "owner-dean@example.org",
+                    "reporter-of:rpt-2805-elev",
+                }
+            ),
+        )
+        # Sibling metadata keys (`implicated_scope_basis`, `reached`, `_actor`, etc.)
+        # must NEVER be swept into the implicated identity set.
+        self.assertNotIn("presumed_from_resolved_chain", got)
+        self.assertNotIn("route.resolve", got)
+        self.assertNotIn("hall-north", got)
+
+    def test_implicated_scope_handles_case_invisibles_nesting_and_empty_containers(self):
+        """#2805: `implicated_scope` matches case-folded / invisible-padded keys and nested shapes."""
+        bundle = {
+            "events": [
+                {
+                    "payload": {
+                        "IMPLICATED_SCOPE": "Single-Seat@Example.EDU",
+                        "implicated_scope_basis": "presumed_from_resolved_chain",
+                    }
+                },
+                {
+                    "provenance": {
+                        "implicated_scope\u200b": [
+                            "  Nested-One@Example.EDU  ",
+                            ["Nested-Two@Example.ORG"],
+                        ],
+                        "meta": {
+                            "\u1680Implicated_Scope\u1680": {
+                                "owner": "Dict-Owner@Example.EDU",
+                                "backups": ["Dict-Backup@Example.EDU"],
+                            }
+                        },
+                    }
+                },
+                {
+                    "payload": {
+                        "implicated_scope": [],
+                    }
+                },
+            ]
+        }
+        self.assertEqual(
+            collect_implicated_refs(bundle),
+            frozenset(
+                {
+                    "single-seat@example.edu",
+                    "nested-one@example.edu",
+                    "nested-two@example.org",
+                    "dict-owner@example.edu",
+                    "dict-backup@example.edu",
+                }
+            ),
+        )
+        self.assertEqual(
+            collect_implicated_refs({"implicated_scope": [], "meta": {"implicated_scope": {}}}),
+            frozenset(),
+        )
+
+    def test_implicated_scope_fails_closed_on_malformed_depth_and_budget(self):
+        """#2805: malformed values, depth overflow, and DAG blowups under `implicated_scope` fail closed."""
+        for bad in (
+            {"implicated_scope": None},
+            {"implicated_scope": 123},
+            {"implicated_scope": [None]},
+            {"implicated_scope": [True]},
+            {"implicated_scope": [""]},
+            {"implicated_scope": ["   "]},
+            {"implicated_scope": ["\u200b"]},
+            {"implicated_scope": [REDACTION_MARKER]},
+            {"implicated_scope": ["[redacted]"]},
+            {"implicated_scope": [f"reporter-of:{REDACTION_MARKER}"]},
+            {"implicated_scope": ["bad\ud800ref"]},
+            {"implicated_scope": [_EvilStr("owner@example.edu")]},
+        ):
+            with self.subTest(bad=repr(bad)):
+                with self.assertRaises(SubjectAccessValidationError):
+                    collect_implicated_refs(bad)
+
+        cur: object = {"implicated_scope": ["Owner@Example.EDU"]}
+        for i in range(MAX_DEPTH - 2):
+            cur = {"provenance" if i % 2 == 0 else "meta": cur}
+        self.assertEqual(
+            collect_implicated_refs(cur),
+            frozenset({"owner@example.edu"}),
+        )
+        with self.assertRaises(SubjectAccessValidationError):
+            collect_implicated_refs({"provenance": cur})
+
+        dag: list = ["owner@example.edu"]
+        for _ in range(20):
+            dag = [dag, dag]
+        with self.assertRaises(SubjectAccessValidationError):
+            collect_implicated_refs({"implicated_scope": dag}, max_visits=1000)
+
 
 if __name__ == "__main__":
     unittest.main()

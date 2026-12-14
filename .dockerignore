@@ -15,7 +15,7 @@
 # (`console`) runs `tsc -b` across `web/src`. `packages/spine/requirements-runtime.txt`
 # is likewise retained for runtime dependency installation.
 
-.git
+**/.[Gg][Ii][Tt]
 .github
 **/.claude
 **/.codex
@@ -44,18 +44,27 @@ web/tsconfig.tsbuildinfo
 **/*.[Jj][Kk][Ss]
 **/*.[Ss][Qq][Ll][Ii][Tt][Ee]*
 **/*.[Dd][Bb]
-**/.npmrc
-**/.pypirc
-**/id_rsa*
-**/id_ed25519*
+**/.[Nn][Pp][Mm][Rr][Cc]
+**/.[Pp][Yy][Pp][Ii][Rr][Cc]
+**/[Ii][Dd]_[Rr][Ss][Aa]*
+**/[Ii][Dd]_[Ee][Dd]25519*
+**/[Ii][Dd]_[Ee][Cc][Dd][Ss][Aa]*
+**/.[Nn][Ee][Tt][Rr][Cc]
+**/.[Aa][Ww][Ss]
+**/*.[Pp]8
+**/*.[Tt][Ff][Vv][Aa][Rr][Ss]*
+**/*.[Tt][Ff][Ss][Tt][Aa][Tt][Ee]*
 **/[Ss][Hh][Ee][Ee][Tt][Ss]
 **/[Ee][Xx][Cc][Hh][Aa][Nn][Gg][Ee]
+**/[Ff][Oo][Uu][Nn][Dd][Ee][Rr]-[Ll][Aa][Nn][Ee]
+**/[Ss][Ee][Aa][Ll][Ee][Dd]-[Ll][Aa][Nn][Ee]
 **/*[Dd][Oo][Ss][Ss][Ii][Ee][Rr]*
 **/[Cc][Rr][Uu][Cc][Ii][Bb][Ll][Ee]
+**/[Aa][Nn][Ss][Ww][Ee][Rr][Ss]*
 
 # Test suites — zero runtime imports; keeps production image free of test
 # fixtures, fakes, and golden artifacts at any package depth.
-packages/**/tests
+packages/**/[Tt][Ee][Ss][Tt][Ss]
 
 # Local caches, virtualenvs, compiled bytecode, and OS/loop artifacts.
 **/.venv*
