@@ -74,7 +74,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import is_visible_single_line
 
 #: Every network leg of the crossing gets the same ceiling. An identity
 #: provider that cannot answer in this long has failed the sign-in, and an
@@ -207,6 +207,47 @@ def required() -> bool:
 
 
 # ── the transport (stdlib; no new dependency) ───────────────────────────────
+def _assert_utf8_scalar_str(value: object, *, label: str = "value") -> str:
+    """Refuse non-strings and lone UTF-16 surrogates (U+D800..U+DFFF).
+
+    Python `str` can hold unpaired UTF-16 surrogate code points (for example
+    from JSON `\\uD800`..`\\uDFFF` escapes) that cannot be encoded as UTF-8 by
+    Starlette `RedirectResponse` or psycopg. Never echoes `value` in errors.
+    """
+    if not isinstance(value, str):
+        raise ValueError(f"{label} must be a string")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError(f"{label} contains an unpaired UTF-16 surrogate") from None
+    return value
+
+
+def _assert_no_url_controls(value: object, *, label: str = "URL") -> str:
+    """Refuse non-strings, lone UTF-16 surrogates, and control/separator chars in URLs."""
+    text = _assert_utf8_scalar_str(value, label=label)
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch in ("\u2028", "\u2029")
+           for ch in text):
+        raise ValueError(f"{label} contains control characters")
+    return text
+
+
+def _reject_surrogates(value: object) -> None:
+    """Iteratively refuse lone UTF-16 surrogates across all keys and strings in parsed JSON."""
+    stack: list[object] = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, str):
+            _assert_utf8_scalar_str(item, label="JSON string")
+        elif isinstance(item, dict):
+            for key, val in item.items():
+                if isinstance(key, str):
+                    _assert_utf8_scalar_str(key, label="JSON key")
+                stack.append(val)
+        elif isinstance(item, list):
+            stack.extend(item)
+
+
 def _assert_reachable(url: str) -> None:
     """HTTPS, always — in production, nothing else.
 
@@ -220,8 +261,10 @@ def _assert_reachable(url: str) -> None:
     LOOPBACK, which cannot be reached off-host, so even set in error its blast
     radius is one machine.
     """
+    _assert_no_url_controls(url, label="identity provider URL")
     parts = urllib.parse.urlsplit(url)
-    if parts.scheme == "https":
+    _ = parts.port
+    if parts.scheme == "https" and parts.hostname:
         return
     if (parts.scheme == "http"
             and parts.hostname in ("127.0.0.1", "::1", "localhost")
@@ -289,21 +332,25 @@ def _check_json_depth(text: str, max_depth: int = _MAX_JSON_DEPTH) -> None:
 
 def _loads_strict_json(raw: bytes | str) -> object:
     """Decode one RFC 8259 JSON value, refusing duplicate keys, non-finite numbers,
-    and excessive nesting depth.
+    excessive nesting depth, and lone UTF-16 surrogates.
 
     RFC 7515 §4 and RFC 7519 §4 forbid duplicate member names in JOSE headers
-    and JWT claim sets; RFC 8259 §4/§6 forbids `NaN`, `Infinity`, and
-    `-Infinity`. Python's bare `json.loads` silently accepts duplicate keys
-    (last-key-wins) and non-RFC-8259 constants, enabling parser split-brain and
-    non-finite numeric claims across JWTs and provider metadata; deeply nested
-    JSON inside `MAX_DOCUMENT_BYTES` is refused deterministically before
+    and JWT claim sets; RFC 8259 §4/§6/§8.2 forbids `NaN`, `Infinity`,
+    `-Infinity`, and unpaired UTF-16 surrogates (`\\uD800`–`\\uDFFF`). Python's
+    bare `json.loads` silently accepts duplicate keys (last-key-wins),
+    non-RFC-8259 constants, and lone surrogate escapes, enabling parser
+    split-brain, non-finite numeric claims, and downstream UTF-8 encoding
+    crashes (`UnicodeEncodeError`) in redirects and database parameters; deeply
+    nested JSON inside `MAX_DOCUMENT_BYTES` is refused deterministically before
     `json.loads` allocates, with `RecursionError` also caught as defense in depth.
     """
     if isinstance(raw, (bytes, bytearray)):
         raw = raw.decode("utf-8")
+    else:
+        _assert_utf8_scalar_str(raw, label="JSON input")
     _check_json_depth(raw)
     try:
-        return json.loads(
+        parsed = json.loads(
             raw,
             object_pairs_hook=_reject_duplicate_keys,
             parse_constant=_reject_non_finite_constant,
@@ -311,6 +358,8 @@ def _loads_strict_json(raw: bytes | str) -> object:
         )
     except RecursionError:
         raise ValueError("JSON nesting depth exceeded") from None
+    _reject_surrogates(parsed)
+    return parsed
 
 
 def _fetch(url: str, *, data: bytes | None = None,
@@ -366,26 +415,33 @@ def discover(issuer: str) -> dict:
     someone else — and that case is worth telling apart from an outage, so it
     raises `IssuerMismatch` rather than the generic error.
     """
+    _assert_no_url_controls(issuer, label="issuer")
     doc = _fetch(issuer.rstrip("/") + "/.well-known/openid-configuration")
     if doc.get("issuer") != issuer:
         raise IssuerMismatch(
             "the discovery document identifies a different issuer than the one "
             "this deployment is configured for")
     for required in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
-        if not isinstance(doc.get(required), str):
+        endpoint = doc.get(required)
+        if not isinstance(endpoint, str):
             raise ValueError(f"the discovery document has no {required}")
+        _assert_reachable(endpoint)
     return doc
 
 
 def authorization_url(doc: dict, prov: Provider, *, redirect_uri: str,
                       state: str, nonce: str) -> str:
     """Where the operator's browser goes to prove who they are."""
+    endpoint = doc.get("authorization_endpoint")
+    _assert_reachable(endpoint)
+    _assert_no_url_controls(redirect_uri, label="redirect_uri")
+    _assert_utf8_scalar_str(prov.client_id, label="client_id")
+    _assert_utf8_scalar_str(state, label="state")
+    _assert_utf8_scalar_str(nonce, label="nonce")
     query = urllib.parse.urlencode({
         "response_type": "code", "client_id": prov.client_id,
         "redirect_uri": redirect_uri, "scope": "openid",
         "state": state, "nonce": nonce})
-    endpoint = doc["authorization_endpoint"]
-    _assert_reachable(endpoint)
     return f"{endpoint}{'&' if '?' in endpoint else '?'}{query}"
 
 
@@ -400,6 +456,12 @@ def exchange_code(doc: dict, prov: Provider, *, code: str,
     publishes. So we read `token_endpoint_auth_methods_supported` and use what
     it advertises, and never both at once (RFC 6749 §2.3.1).
     """
+    endpoint = doc.get("token_endpoint")
+    _assert_reachable(endpoint)
+    _assert_utf8_scalar_str(prov.client_id, label="client_id")
+    _assert_utf8_scalar_str(prov.client_secret, label="client_secret")
+    _assert_utf8_scalar_str(code, label="code")
+    _assert_no_url_controls(redirect_uri, label="redirect_uri")
     form = {"grant_type": "authorization_code", "code": code,
             "redirect_uri": redirect_uri}
     headers = {"Content-Type": "application/x-www-form-urlencoded",
@@ -413,7 +475,7 @@ def exchange_code(doc: dict, prov: Provider, *, code: str,
     else:
         form["client_id"] = prov.client_id
         form["client_secret"] = prov.client_secret
-    answer = _fetch(doc["token_endpoint"],
+    answer = _fetch(endpoint,
                     data=urllib.parse.urlencode(form).encode(),
                     headers=headers)
     token = answer.get("id_token")
@@ -424,7 +486,7 @@ def exchange_code(doc: dict, prov: Provider, *, code: str,
 
 def fetch_jwks(doc: dict) -> list[dict]:
     """The provider's public signing keys."""
-    keys = _fetch(doc["jwks_uri"]).get("keys")
+    keys = _fetch(doc.get("jwks_uri")).get("keys")
     if not isinstance(keys, list):
         raise ValueError("the provider's JWKS has no key list")
     return [k for k in keys if isinstance(k, dict)]
@@ -504,6 +566,8 @@ def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
         would be looked up against a column that could hold one.
     """
     now = time.time() if now is None else now
+    if not isinstance(raw, str):
+        return None
     parts = raw.split(".")
     if len(parts) != 3:
         return None
@@ -547,6 +611,10 @@ def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
     if not isinstance(got_nonce, str) or not ct_eq(got_nonce, nonce):
         return None
     subject = claims.get("sub")
-    if not isinstance(subject, str) or not has_visible_character(subject):
+    if not isinstance(subject, str) or not is_visible_single_line(subject):
+        return None
+    try:
+        _assert_utf8_scalar_str(subject, label="subject")
+    except ValueError:
         return None
     return subject
