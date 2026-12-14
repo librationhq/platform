@@ -3046,7 +3046,8 @@ class Retention854LivePgWitness(unittest.TestCase):
                     self.admin,
                     "SELECT COUNT(*) FROM pg_stat_activity "
                     "WHERE usename = 'spine_app' AND wait_event_type = 'Lock' "
-                    "AND query LIKE '%FROM spine.operators%'",
+                    "AND query LIKE %s",
+                    "%FROM spine.operators%",
                 )[0][0]
                 if w >= 1:
                     blocked = True
