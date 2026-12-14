@@ -80,7 +80,7 @@ export const SELECTED_CONSOLE_READS: Record<string, unknown> = {
   [`/api/console/cards/${CARD}/ledger`]: {
     card_id: CARD, entries: [{
       event_id: NOTICE, seq: 1, literal: 'notice.drafted',
-      actor_type: 'system_job', actor_ref: 'notify.compose', recorded_at: AT,
+      actor_type: 'system_job', actor_ref: 'notify.compose', actor_kind: 'machine', recorded_at: AT,
     }],
     chain: {
       entries: 1, breaks: 0, first_break: null, at: AT, checked: ['canonical', 'chain'],

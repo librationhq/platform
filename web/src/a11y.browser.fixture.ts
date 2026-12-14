@@ -11,13 +11,62 @@ const admitted = {
   emergency_redirect: false,
 }
 
-async function scan(surface: string) {
+const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable=true]'
+
+function belongsToForm(control: HTMLElement, form: HTMLFormElement) {
+  return form.contains(control) || ('form' in control && (control as HTMLButtonElement).form === form)
+}
+
+async function scan(surface: string, { allowDisabledForm = false }: { allowDisabledForm?: boolean } = {}) {
   const main = document.querySelector('#root main')
   if (!main || getComputedStyle(main).visibility !== 'visible'
     || !Array.from(main.getClientRects()).some((rect) => rect.width > 0 && rect.height > 0)) {
     throw new Error(`${surface}: no visible main surface to audit.`)
   }
-  return auditDocument(surface, document, axe, true)
+  let result
+  try {
+    result = await auditDocument(surface, document, axe, !allowDisabledForm)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    throw new Error(`${surface}: ${message}`)
+  }
+  if (allowDisabledForm) {
+    if (result.focus.targets <= 0) {
+      throw new Error(`${surface}: no rendered focus targets on page.`)
+    }
+    const forms = Array.from(document.querySelectorAll<HTMLFormElement>('form'))
+    for (const form of forms) {
+      const formControls = Array.from(document.querySelectorAll<HTMLElement>(FOCUSABLE))
+        .filter((element) => belongsToForm(element, form))
+      const allDisabledAndRendered = formControls.length > 0 && formControls.every(
+        (element) => element.matches(':disabled')
+          && element.getClientRects().length > 0
+          && getComputedStyle(element).visibility === 'visible',
+      )
+      if (!allDisabledAndRendered) {
+        throw new Error(`${surface}: disabled form check failed.`)
+      }
+    }
+  }
+  let incompleteDetails: Array<{
+    id: string
+    nodes: Array<{ target: string[]; reasons: string[] }>
+  }> = []
+  if (result.incomplete.length > 0) {
+    const ruleIds = [...new Set(result.incomplete.map((item) => item.split(':', 1)[0]))]
+    const detailed = await axe.run(document, {
+      runOnly: { type: 'rule', values: ruleIds },
+      resultTypes: ['incomplete'],
+    })
+    incompleteDetails = detailed.incomplete.map((rule) => ({
+      id: rule.id,
+      nodes: rule.nodes.map((node) => ({
+        target: node.target.map(String),
+        reasons: [...node.any, ...node.all, ...node.none].map((check) => check.message),
+      })),
+    }))
+  }
+  return { ...result, incompleteDetails }
 }
 
 async function controlCases() {
@@ -135,7 +184,7 @@ async function audit() {
       return Response.json(SELECTED_CONSOLE_READS[url])
     }
     if (Object.hasOwn(CONSOLE_READS, url)) {
-      if (consoleState === 'degraded') return Response.json({}, { status: 503 })
+      if (consoleState === 'degraded' && url !== '/api/console/session/whoami') return Response.json({}, { status: 503 })
       if (consoleState === 'out' && url !== '/api/console/queue' && url !== '/api/console/send-posture') {
         return Response.json({}, { status: 401 })
       }
@@ -186,7 +235,7 @@ async function audit() {
   reportReplies.push('pending')
   await sendReport('#content')
   await until(() => statusContains('Not yet received'), 'report sending')
-  surfaces.push(await scan('report sending'))
+  surfaces.push(await scan('report sending', { allowDisabledForm: true }))
 
   await freshReport()
   reportReplies.push('failed')
@@ -223,7 +272,7 @@ async function audit() {
   }
   surfaces.push(await scan('contest sending'))
 
-  const appealReply = { disposition: 'appealed', words: 'A person will look at this fictional appeal.', emergency_redirect: false }
+  const appealReply = { disposition: 'appealed', report_id: REPORT_ID, words: 'A person will look at this fictional appeal.', emergency_redirect: false }
   for (const [name, reply] of [
     ['contest request failed', 'failed'], ['contest reply', appealReply],
   ] as const) {

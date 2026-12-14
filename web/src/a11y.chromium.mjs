@@ -953,20 +953,41 @@ export async function browserDocument() {
 }
 
 async function auditSpa(env = process.env) {
+  const commandDeadline = parsePositiveMs(env, commandDeadlineVariable, 60000)
+  if (commandDeadline.refused) {
+    throw new Error(`${commandDeadlineVariable} must be a whole number of milliseconds.`)
+  }
   const browser = await findChromium(env)
-  if ('error' in browser) {
-    if (browser.required) throw new Error(browser.error)
-    return { unavailable: browser.error }
-  }
-  const html = await compileBrowserDocument()
-  const runs = []
-  for (const [width, theme] of [[1280, 'light'], [640, 'light'], [320, 'light'], [1280, 'dark']]) {
-    const report = await runChromium(browser.command, html, width, theme === 'dark', { commandTimeoutMs: 60000 })
-    if (report && typeof report === 'object' && 'error' in report) {
-      throw new Error(`${width} CSS px (${theme}): ${report.error}`)
+  if (browser.error) {
+    if (browser.unavailable && !browser.required) {
+      return { unavailable: browser.error }
     }
-    runs.push({ width, theme, report })
+    throw new Error(browser.error)
   }
+  const runs = []
+  await withChromium(browser.command, async (directory, session) => {
+    const html = await compileBrowserDocument()
+    for (const [width, theme] of [[1280, 'light'], [640, 'light'], [320, 'light'], [1280, 'dark']]) {
+      const file = join(directory, `spa-${runs.length}.html`)
+      await loadAuditPage(session, file, html, width, theme === 'dark', commandDeadline.limitMs)
+      const output = await pollPage(
+        session,
+        'document.querySelector("#browser-audit")?.textContent',
+        { timeoutMs: commandDeadline.limitMs },
+      )
+      if (typeof output !== 'string') {
+        throw new BrowserDiagnostic('Chromium returned an unreadable audit result.')
+      }
+      const report = JSON.parse(decodeURIComponent(output))
+      if (!report || typeof report !== 'object' || Array.isArray(report)) {
+        throw new BrowserDiagnostic('Chromium returned an unreadable audit result.')
+      }
+      if ('error' in report) {
+        throw new Error(`${width} CSS px (${theme}): ${report.error}`)
+      }
+      runs.push({ width, theme, report })
+    }
+  }, { commandTimeoutMs: commandDeadline.limitMs })
   return { version: browser.version, runs }
 }
 
@@ -998,7 +1019,12 @@ if (isMainModule()) {
   } else if (process.argv[2] === '--browser-document') {
     process.stdout.write(await compileBrowserDocument())
   } else if (process.argv[2] === '--spa') {
-    process.stdout.write(JSON.stringify(await auditSpa()))
+    try {
+      process.stdout.write(JSON.stringify(await auditSpa()))
+    } catch (error) {
+      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
+      process.exitCode = 1
+    }
   } else {
     process.stderr.write('Usage: a11y.chromium.mjs --server [--member-report]\n')
     process.exitCode = 2
