@@ -18,6 +18,12 @@ from unittest import mock
 from packages.spine.operations import alert_port
 
 FICTIONAL_TENANT = '00000000-0000-4000-8000-000000002758'
+_REAL_SQLITE_OPEN = sqlite3.connect
+
+
+def _open_local_sqlite(*args, **kwargs):
+    """Open a local fixture SQLite file (distinct from PostgreSQL connections)."""
+    return _REAL_SQLITE_OPEN(*args, **kwargs)
 
 
 class _SubStr(str):
@@ -369,7 +375,6 @@ class BeatWatch2759Tests(unittest.TestCase):
 
     def test_initialize_mid_init_fault_does_not_brick_state_dir(self):
         config = self._make_config()
-        real_connect = sqlite3.connect
 
         class _FailingConn:
             def __init__(self, inner):
@@ -383,10 +388,10 @@ class BeatWatch2759Tests(unittest.TestCase):
             def close(self):
                 return self._inner.close()
 
-        def _faulty_connect(*args, **kwargs):
-            return _FailingConn(real_connect(*args, **kwargs))
+        def _faulty_open(*args, **kwargs):
+            return _FailingConn(_open_local_sqlite(*args, **kwargs))
 
-        with mock.patch.object(self.bw.sqlite3, 'connect', side_effect=_faulty_connect):
+        with mock.patch.object(self.bw.sqlite3, 'connect', side_effect=_faulty_open):
             with self.assertRaises(sqlite3.OperationalError):
                 self.bw.initialize(config)
 
@@ -615,7 +620,7 @@ class BeatWatch2759Tests(unittest.TestCase):
         scratch_dir = self.root / 'hot_journal_scratch'
         scratch_dir.mkdir()
         forged_db = scratch_dir / 'journal.sqlite'
-        conn = sqlite3.connect(forged_db, isolation_level=None)
+        conn = _open_local_sqlite(forged_db, isolation_level=None)
         try:
             conn.execute('PRAGMA journal_mode=DELETE')
             conn.execute('PRAGMA synchronous=FULL')
@@ -685,17 +690,16 @@ class BeatWatch2759Tests(unittest.TestCase):
         self.bw.initialize(legit_cfg)
         self.bw.initialize(evil_cfg)
 
-        real_connect = sqlite3.connect
         swapped = {'done': False}
 
-        def _swap_and_connect(*args, **kwargs):
+        def _swap_and_open(*args, **kwargs):
             if not swapped['done']:
                 swapped['done'] = True
                 os.rename(legit_dir, aside_dir)
                 os.symlink(evil_dir, legit_dir)
-            return real_connect(*args, **kwargs)
+            return _open_local_sqlite(*args, **kwargs)
 
-        with mock.patch.object(self.bw.sqlite3, 'connect', side_effect=_swap_and_connect):
+        with mock.patch.object(self.bw.sqlite3, 'connect', side_effect=_swap_and_open):
             with self.assertRaises(self.bw.Refusal) as ctx:
                 self.bw.Journal(legit_cfg, readonly=True)
         self.assertEqual(ctx.exception.code, 3)
@@ -707,7 +711,7 @@ class BeatWatch2759Tests(unittest.TestCase):
         cfg = self._make_config(bool_dir)
         self.bw.initialize(cfg)
 
-        conn = sqlite3.connect(bool_dir / 'journal.sqlite', isolation_level=None)
+        conn = _open_local_sqlite(bool_dir / 'journal.sqlite', isolation_level=None)
         try:
             row = conn.execute('SELECT data FROM identity').fetchone()
             ident = json.loads(row[0])
