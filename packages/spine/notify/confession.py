@@ -108,6 +108,96 @@ _AUDIENCE_THRESHOLD_KEYS = ("depth_bound", "doubt_expansion")
 _SEAL_TYPED_KEYS = ("freshness_threshold_seconds", "ontology_release",
                     "rules_applied")
 
+#: Hard hop bound when walking a legacy `seeds IS NULL` confession lineage
+#: back to the nearest ancestor approved snapshot carrying non-NULL `seeds`
+#: (#2646).
+MAX_CORRECTION_LINEAGE_HOPS = 32
+
+
+def _parse_canonical_uuid(value) -> str | None:
+    """Return canonical lowercase hyphenated UUID string if `value` is a
+    valid UUID (or `UUID` instance), else `None`."""
+    if isinstance(value, UUID):
+        return str(value)
+    if not isinstance(value, str):
+        return None
+    try:
+        return str(UUID(value.strip()))
+    except (ValueError, TypeError):
+        return None
+
+
+def _resolve_ancestor_seeds(
+    cur,
+    *,
+    tenant_id: str,
+    card_id: str,
+    start_notice_id: str,
+    start_correction_event_id,
+):
+    """Walk `correction_event_id -> spine.events (correction.issued) ->
+    payload->>'corrects_notice_id'` strictly within `(tenant_id, card_id)`
+    until reaching the nearest ancestor approved snapshot carrying non-NULL
+    `seeds` (#2646).
+
+    Bounded by `MAX_CORRECTION_LINEAGE_HOPS` and cycle-safe via a canonical
+    visited-notice set. Never confuses an explicit empty list `[]` with `None`
+    (`is not None` stops the walk so step ③b and `seal_assessment` judge it).
+    Returns `None` if no ancestor carries non-NULL `seeds`, a pointer leaves
+    `(tenant_id, card_id)` or is malformed, or the chain hits a cycle or hop
+    bound.
+    """
+    start_canon = _parse_canonical_uuid(start_notice_id)
+    visited = {
+        start_canon if start_canon is not None else _canonical_uuid(start_notice_id)
+    }
+    cur_corr_event_id = _parse_canonical_uuid(start_correction_event_id)
+    for _ in range(MAX_CORRECTION_LINEAGE_HOPS):
+        if cur_corr_event_id is None:
+            return None
+        cur.execute(
+            "SELECT payload->>'corrects_notice_id' "
+            "FROM spine.events "
+            "WHERE tenant_id = %s "
+            "  AND card_id = %s "
+            "  AND event_id = %s "
+            "  AND literal = 'correction.issued'",
+            (tenant_id, card_id, cur_corr_event_id),
+        )
+        ev_row = cur.fetchone()
+        if ev_row is None:
+            return None
+        parent_notice_id = _parse_canonical_uuid(ev_row[0])
+        if parent_notice_id is None or parent_notice_id in visited:
+            return None
+        visited.add(parent_notice_id)
+
+        cur.execute(
+            "SELECT s.seeds, n.correction_event_id "
+            "FROM spine.notices n "
+            "JOIN spine.approvals a "
+            "  ON a.tenant_id = n.tenant_id "
+            " AND a.approval_id = n.approval_id "
+            " AND a.card_id = n.card_id "
+            "JOIN spine.impact_snapshots s "
+            "  ON s.tenant_id = n.tenant_id "
+            " AND s.card_id = n.card_id "
+            " AND s.harm_correction = n.harm_correction "
+            " AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+            "WHERE n.tenant_id = %s "
+            "  AND n.notice_id = %s "
+            "  AND n.card_id = %s",
+            (tenant_id, parent_notice_id, card_id),
+        )
+        parent_row = cur.fetchone()
+        if parent_row is None:
+            return None
+        parent_seeds, next_corr_event_id = parent_row
+        if parent_seeds is not None:
+            return parent_seeds
+        cur_corr_event_id = _parse_canonical_uuid(next_corr_event_id)
+    return None
+
 #: `URGENCY_FLOOR` and `_refuse_under_freeze` are IMPORTED above, not
 #: defined here, since the C1b cure-3 door. Both were born in this file and
 #: both were therefore laws about ONE FUNCTION rather than about the
@@ -167,7 +257,7 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
         #    confession and the guidance it corrects on ONE card.
         cur.execute(
             "SELECT s.graph_release_ref, s.criteria_version, "
-            "       s.threshold_versions, s.seeds "
+            "       s.threshold_versions, s.seeds, n.correction_event_id "
             "FROM spine.notices n "
             "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
             "  AND a.approval_id = n.approval_id "
@@ -184,7 +274,16 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
                 "against the exact graph release whose guidance harmed, and "
                 "guidance no named human approved was never signed to "
                 "confess against")
-        release_id, criteria_version, sealed_thresholds, seeds = signed
+        (release_id, criteria_version, sealed_thresholds, seeds,
+         correction_event_id) = signed
+        if seeds is None and correction_event_id is not None:
+            seeds = _resolve_ancestor_seeds(
+                cur,
+                tenant_id=tenant_id,
+                card_id=card_id,
+                start_notice_id=corrected_notice_id,
+                start_correction_event_id=correction_event_id,
+            )
 
         # ② EACH NAMED-HARMED MEMBER → THEIR REAL MEMBERSHIP ROW(S). Queried
         #    by member (the human named PEOPLE), not by entity, and limited
@@ -246,8 +345,13 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
     #    keep what it adds, appended after their memberships, unaltered:
     #    nobody unnamed enters a confession. Seeds NULL (a confession being
     #    corrected, or a snapshot sealed before 0139): nothing is read, as
-    #    before. A release whose rule lacks `high_need_on_blocks` refuses
-    #    here, before anything is sealed.
+    #    before. *(Corrected 2026-12-14, #2646: confessions now carry forward
+    #    the originating seeds in step ⑤, and legacy `seeds IS NULL`
+    #    confessions walk their tenant+card-scoped `correction.issued` lineage
+    #    in step ① to recover the nearest ancestor's non-NULL seeds so
+    #    confession-of-confession neither deadlocks declaration-only members
+    #    nor silently strips `high_need`.)* A release whose rule lacks
+    #    `high_need_on_blocks` refuses here, before anything is sealed.
     if seeds is not None:
         ontology = str(sealed_thresholds.get("ontology_release", ""))
         with conn.cursor() as cur:
@@ -311,10 +415,14 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
     #    marker is what lets those reads keep asking for the newest of
     #    THEIR OWN kind; without it this line silently re-aims the next
     #    ordinary approval on this card at the harmed handful.
+    #    *(Corrected 2026-12-14, #2646: carry forward the resolved originating
+    #    `seeds` so a later confession correcting this confession preserves
+    #    both declaration-only resolution (#1107) and `high_need` (#560).)*
     return seal_assessment(conn, audience=audience,
                            criteria_version=criteria_version,
                            registry_thresholds=registry_thresholds,
-                           harm_correction=True)
+                           harm_correction=True,
+                           seeds=None if seeds is None else list(seeds))
 
 
 def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
