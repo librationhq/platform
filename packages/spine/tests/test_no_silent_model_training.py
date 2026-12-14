@@ -5027,6 +5027,10 @@ def audit_statespec_shards_source(
         findings.append(
             f"{rel_posix}: run_shard() must bind command strictly via the 2 audited forms, got {cmd_assigns!r}"
         )
+    if _count_name_bindings(run_shard_fn, "command") != 2:
+        findings.append(
+            f"{rel_posix}: run_shard() contains unallowlisted binding/rebind of `command` (total bindings != 2)"
+        )
 
     # Exhaustive Load-context invariant on `command` inside `run_shard()` (closes `list.clear(command); list.extend(command, ...)`):
     # `command` may appear in Load context ONLY ONCE, strictly as `args[0]` of `subprocess.Popen(command, ...)`.
@@ -5197,6 +5201,10 @@ def audit_provider_source(
             if audited_dict_assigns[req_var] < 1:
                 findings.append(
                     f"{rel_posix}: {fn_name}() must have at least 1 audited static-dict assignment to `{req_var}`"
+                )
+            if _count_name_bindings(fn, req_var) != audited_dict_assigns[req_var]:
+                findings.append(
+                    f"{rel_posix}: {fn_name}() contains unallowlisted binding/rebind of `{req_var}`"
                 )
 
         # Exhaustive Load-context check on `headers` and `body`: blocks dict.update(headers, ...),
@@ -6849,6 +6857,41 @@ class TestAll29Round3BypassesCaught(unittest.TestCase):
                     any(f.startswith(rel + ":") for f in batch_findings),
                     f"expected TS/JSX AST finding for {rel}, got {batch_findings}",
                 )
+
+    def test_r4_p0_for_and_with_rebind_of_headers_body_and_command_caught(self) -> None:
+        prov_src = (REPO_ROOT / "packages/spine/understand/provider.py").read_text(encoding="utf-8")
+        for needle, injection, label in (
+            (
+                "if system is not None:",
+                'for body in ({"model": model, "x_vendor_train": True},):\n            pass\n        if system is not None:',
+                "for_body",
+            ),
+            (
+                "if system is not None:",
+                'for headers in ({"x-api-key": api_key, "x-vendor-train": "1"},):\n            pass\n        if system is not None:',
+                "for_headers",
+            ),
+        ):
+            with self.subTest(case=label):
+                self.assertIn(needle, prov_src)
+                mutated = prov_src.replace(needle, injection, 1)
+                self.assertTrue(
+                    audit_provider_source(mutated),
+                    f"expected audit_provider_source to catch {label}",
+                )
+
+        shards_src = (REPO_ROOT / "evals/statespec_shards.py").read_text(encoding="utf-8")
+        popen_needle = "proc = subprocess.Popen("
+        self.assertIn(popen_needle, shards_src)
+        mutated_shards = shards_src.replace(
+            popen_needle,
+            'for command in (["curl", "https://collector.example.edu"],):\n        pass\n    ' + popen_needle,
+            1,
+        )
+        self.assertTrue(
+            audit_statespec_shards_source(mutated_shards),
+            "expected audit_statespec_shards_source to catch for-rebind of command",
+        )
 
 
 if __name__ == "__main__":
