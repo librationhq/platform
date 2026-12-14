@@ -458,6 +458,76 @@ def _require_campus_role(
     )
 
 
+_W63_SESSION_GUCS_SQL = (
+    "SELECT current_setting('app.reader_seat', true), "
+    "       current_setting('app.operator_ref', true), "
+    "       current_setting('app.reader_operator_id', true), "
+    "       current_setting('app.operator_id', true)"
+)
+
+
+def _read_w63_session_gucs(cur) -> tuple[Any, ...]:
+    """Read the four PostgreSQL W6-3 session identity GUCs (parity with `console/ledger.py`)."""
+    cur.execute(_W63_SESSION_GUCS_SQL)
+    return cur.fetchone() or ()
+
+
+def _is_genuine_self_lift(
+    cur,
+    *,
+    tenant_id: str,
+    placed_by: Any,
+    raw_handle: Any,
+    actor: str,
+    operator_id: str | None,
+    session_gucs: tuple[Any, ...],
+) -> bool:
+    """Return True ONLY when the hold placer and EVERY active caller/session
+    identity claim resolve to the exact same tenant operator.
+
+    Anti-spoofing invariant: both explicit caller claims (`raw_handle`, `actor`,
+    `operator_id`) AND every non-empty W6-3 session GUC (`app.reader_seat`,
+    `app.operator_ref`, `app.reader_operator_id`, `app.operator_id`) must be a
+    subset of the placer's canonical `spine.operators(operator_id, handle)`
+    alias set. A session carrying an implicated GUC while spoofing another
+    operator's `lifted_by` handle fails closed (`False`).
+    """
+    placer_canon = _canonical_seat_ref(placed_by)
+    if placer_canon is None:
+        return False
+    explicit_claims = {
+        canon
+        for raw in (raw_handle, actor, operator_id)
+        if (canon := _canonical_seat_ref(raw)) is not None
+    }
+    if not explicit_claims:
+        return False
+    guc_claims = {
+        canon
+        for raw in session_gucs
+        if (canon := _canonical_seat_ref(raw)) is not None
+    }
+    all_caller_claims = explicit_claims | guc_claims
+
+    cur.execute(
+        "SELECT operator_id, handle FROM spine.operators "
+        "WHERE tenant_id = %s",
+        (tenant_id,),
+    )
+    placer_aliases = {placer_canon}
+    for op_row in cur.fetchall():
+        if len(op_row) < 2:
+            continue
+        aliases = {
+            canon
+            for raw in (op_row[0], op_row[1])
+            if (canon := _canonical_seat_ref(raw)) is not None
+        }
+        if placer_canon in aliases:
+            placer_aliases.update(aliases)
+    return all_caller_claims.issubset(placer_aliases)
+
+
 def _elevated_implicated_card_ids(
     cur,
     *,
@@ -466,19 +536,23 @@ def _elevated_implicated_card_ids(
     raw_handle: Any,
     actor: str,
     operator_id: str | None,
+    session_gucs: tuple[Any, ...] | None = None,
 ) -> set[str]:
     """Return canonical card_ids in `card_ids` that are elevated and implicate caller.
 
     Enforces Floor-2 W6-3 / AC-16 reporter-shield & implicated-subject scoping
-    with canonical seat normalization (`_canonical_seat_ref`) and tenant-scoped
-    `spine.operators(operator_id, handle)` alias expansion (matching
+    with canonical seat normalization (`_canonical_seat_ref`), all four
+    PostgreSQL W6-3 session GUCs (`app.reader_seat`, `app.operator_ref`,
+    `app.reader_operator_id`, `app.operator_id`), and tenant-scoped
+    `spine.operators(operator_id, handle)` alias expansion (100% parity with
     `console/ledger.py`).
     """
     if not card_ids:
         return set()
+    gucs = _read_w63_session_gucs(cur) if session_gucs is None else session_gucs
     caller_claims = {
         canon
-        for raw in (raw_handle, actor, operator_id)
+        for raw in (raw_handle, actor, operator_id, *gucs)
         if (canon := _canonical_seat_ref(raw)) is not None
     }
     if not caller_claims:
@@ -975,7 +1049,11 @@ def place_legal_hold(
                 "placed_at": placed_at.isoformat(),
                 "_actor": _human_actor(actor),
             }
-            for cid in cards:
+            # Stage caller-attributed `retention.hold_placed` ONLY for
+            # `visible_cards` so broad (`person`/`tenant`) holds protect
+            # shielded cards in `spine.legal_holds` without polluting
+            # caller-attributed events onto elevated cards implicating caller.
+            for cid in visible_cards:
                 cur.execute(
                     "INSERT INTO spine.event_staging "
                     "(tenant_id, card_id, literal, payload, created_at) "
@@ -1031,7 +1109,7 @@ def lift_legal_hold(
                 (_legal_hold_lock_key(tid),),
             )
             cur.execute(
-                "SELECT scope, placed_at, lifted_at FROM spine.legal_holds "
+                "SELECT scope, placed_at, lifted_at, placed_by FROM spine.legal_holds "
                 "WHERE tenant_id = %s AND hold_id = %s::uuid FOR UPDATE",
                 (tid, hid),
             )
@@ -1039,34 +1117,103 @@ def lift_legal_hold(
             if row is None:
                 raise LookupError(f"no legal hold {hid!r} in tenant {tid}")
             scope, placed_at, lifted_at = row[0], row[1], row[2]
+            hold_placed_by = row[3] if len(row) > 3 else None
             # Resolve covered cards BEFORE checking lifted_at / placed_at so
             # W6-3 enforces a flat LookupError with zero state/timestamp oracle.
             # Malformed scopes fail closed to tenant scope (matching
             # `legal_hold_matches`), covering all tenant report cards for both
             # W6-3 and `retention.hold_lifted` staging.
+            scope_is_valid = True
             try:
                 valid_scope = validate_legal_hold_scope(scope)
             except ValueError:
+                scope_is_valid = False
                 valid_scope = {"kind": "tenant"}
             try:
                 cards = _resolve_scope_cards(cur, tid, valid_scope)
             except LookupError:
                 cards = []
-            if _elevated_implicated_card_ids(
+            session_gucs = _read_w63_session_gucs(cur)
+            hidden_cards = _elevated_implicated_card_ids(
                 cur,
                 tenant_id=tid,
                 card_ids=cards,
                 raw_handle=lifted_by,
                 actor=actor,
                 operator_id=actor_op_id,
-            ):
-                raise LookupError(f"no legal hold {hid!r} in tenant {tid}")
+                session_gucs=session_gucs,
+            )
+            visible_cards = list(cards)
+            preserve_hidden_cards: list[str] = []
+            if hidden_cards:
+                is_broad_valid_scope = (
+                    scope_is_valid and valid_scope["kind"] in ("person", "tenant")
+                )
+                if not (
+                    is_broad_valid_scope
+                    and _is_genuine_self_lift(
+                        cur,
+                        tenant_id=tid,
+                        placed_by=hold_placed_by,
+                        raw_handle=lifted_by,
+                        actor=actor,
+                        operator_id=actor_op_id,
+                        session_gucs=session_gucs,
+                    )
+                ):
+                    raise LookupError(f"no legal hold {hid!r} in tenant {tid}")
+                visible_cards = [
+                    cid for cid in cards
+                    if _canonical_uuid(cid, "card_id") not in hidden_cards
+                ]
+                preserve_hidden_cards = sorted(hidden_cards)
             if lifted_at is not None:
                 raise ValueError(f"legal hold {hid!r} is already lifted")
             if at < _require_aware_utc(placed_at, "placed_at"):
                 raise ValueError(
                     "legal hold lift timestamp cannot precede placed_at"
                 )
+            # Zero-spoliation preservation on genuine self-lift of broad
+            # (`person`/`tenant`) holds covering shielded cards: atomically
+            # install an idempotent system protective card hold BEFORE lifting
+            # the caller's hold so `sweep_retention()` cannot shred `card_elev`,
+            # while returning the exact same result as a clean-campus self-lift.
+            for hc in preserve_hidden_cards:
+                cur.execute(
+                    "SELECT 1 FROM spine.legal_holds "
+                    "WHERE tenant_id = %s "
+                    "  AND lifted_at IS NULL "
+                    "  AND hold_id <> %s::uuid "
+                    "  AND scope = jsonb_build_object('kind', 'card', 'card_id', %s) "
+                    "LIMIT 1",
+                    (tid, hid, hc),
+                )
+                if cur.fetchone() is None:
+                    prot_scope = {"kind": "card", "card_id": hc}
+                    cur.execute(
+                        "INSERT INTO spine.legal_holds "
+                        "(tenant_id, scope, placed_by, two_person_review, placed_at) "
+                        "VALUES (%s, %s, %s, NULL, %s) "
+                        "RETURNING hold_id, placed_at",
+                        (tid, json.dumps(prot_scope), WORKER_ACTOR_REF, at),
+                    )
+                    prot_row = cur.fetchone()
+                    if prot_row is not None:
+                        prot_hid, prot_placed_at = str(prot_row[0]), prot_row[1]
+                        prot_payload = {
+                            "hold_id": prot_hid,
+                            "scope": _sealed_scope_summary(prot_scope),
+                            "reason": "protective_hold_preserved_under_shield",
+                            "placed_by": WORKER_ACTOR_REF,
+                            "placed_at": prot_placed_at.isoformat(),
+                            "_actor": _worker_actor(),
+                        }
+                        cur.execute(
+                            "INSERT INTO spine.event_staging "
+                            "(tenant_id, card_id, literal, payload, created_at) "
+                            "VALUES (%s, %s::uuid, 'retention.hold_placed', %s, clock_timestamp())",
+                            (tid, hc, json.dumps(prot_payload)),
+                        )
             cur.execute(
                 "UPDATE spine.legal_holds SET lifted_at = %s "
                 "WHERE tenant_id = %s AND hold_id = %s::uuid",
@@ -1080,7 +1227,7 @@ def lift_legal_hold(
                 "lifted_at": at.isoformat(),
                 "_actor": _human_actor(actor),
             }
-            for cid in cards:
+            for cid in visible_cards:
                 cur.execute(
                     "INSERT INTO spine.event_staging "
                     "(tenant_id, card_id, literal, payload, created_at) "
@@ -1092,7 +1239,7 @@ def lift_legal_hold(
         "tenant_id": tid,
         "lifted_by": actor,
         "lifted_at": at,
-        "affected_cards": cards,
+        "affected_cards": visible_cards,
     }
 
 

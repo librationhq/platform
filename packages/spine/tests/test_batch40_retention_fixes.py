@@ -136,7 +136,7 @@ def _base_handlers(*, tenant=T1, op_id=OP_DEAN_ID, op_handle="dean-mercer"):
         ),
         (
             lambda sql, _p: "SELECT operator_id, handle FROM spine.operators" in sql,
-            [(op_id, op_handle), (OP_SHIELD_ID, "shield-officer")],
+            [(OP_DEAN_ID, "dean-mercer"), (OP_SHIELD_ID, "shield-officer")],
         ),
         (lambda sql, _p: "pg_try_advisory_xact_lock" in sql, [(True,)]),
         (
@@ -251,24 +251,28 @@ class Issue2939W63ReporterShieldTest(unittest.TestCase):
                 )
             self.assertEqual(res["affected_cards"], [CARD_2])
             self.assertNotIn(CARD_1, res["affected_cards"])
-            self.assertEqual(staged_cards, [CARD_1, CARD_2])
+            # [P0-1] Never pollute caller-attributed hold_placed onto elevated card_1
+            self.assertEqual(staged_cards, [CARD_2])
 
     def test_lift_legal_hold_refuses_implicated_before_lifted_or_timestamp_oracles(self):
-        """lift_legal_hold checks W6-3 BEFORE already-lifted and before placed_at timestamp checks."""
-        for scope, lifted_at, lift_now in (
-            # Already lifted hold on elevated card -> LookupError (NOT "already lifted" ValueError!)
-            ({"kind": "card", "card_id": CARD_1}, FIXED_T0 + timedelta(hours=1), FIXED_T0 + timedelta(days=1)),
-            # Backdated lift on elevated card -> LookupError (NOT "precede placed_at" ValueError!)
-            ({"kind": "tenant"}, None, FIXED_T0 - timedelta(days=1)),
-            # Malformed scope falls back to tenant -> sees elevated card -> LookupError!
-            ({"kind": "corrupt_scope"}, None, FIXED_T0 + timedelta(days=1)),
+        """lift_legal_hold checks W6-3 BEFORE already-lifted and before placed_at timestamp checks
+        for another placer's holds, card/report holds (even self-placed), and malformed holds."""
+        for scope, lifted_at, lift_now, placer in (
+            # Already lifted hold on elevated card (even self-placed card hold) -> LookupError
+            ({"kind": "card", "card_id": CARD_1}, FIXED_T0 + timedelta(hours=1), FIXED_T0 + timedelta(days=1), "dean-mercer"),
+            # Self-placed report hold -> LookupError (only broad person/tenant self-lifts preserve + lift)
+            ({"kind": "report", "report_id": REP_1}, None, FIXED_T0 + timedelta(days=1), "dean-mercer"),
+            # Backdated lift on shield-officer's tenant hold -> LookupError (NOT "precede placed_at" ValueError!)
+            ({"kind": "tenant"}, None, FIXED_T0 - timedelta(days=1), "shield-officer"),
+            # Malformed scope falls back to tenant -> sees elevated card -> LookupError (even if self-placed!)
+            ({"kind": "corrupt_scope"}, None, FIXED_T0 + timedelta(days=1), "dean-mercer"),
         ):
             conn = _ScriptedConn(
                 [
                     self._elevated_handler(CARD_1, [OP_DEAN_ID]),
                     (
                         lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
-                        [(scope, FIXED_T0, lifted_at)],
+                        [(scope, FIXED_T0, lifted_at, placer)],
                     ),
                     (lambda sql, _p: "SELECT card_id FROM spine.cards" in sql, [(CARD_1,)]),
                     (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,), (CARD_2,)]),
@@ -288,6 +292,266 @@ class Issue2939W63ReporterShieldTest(unittest.TestCase):
             self.assertEqual(str(ctx.exception), f"no legal hold {HOLD_1!r} in tenant {T1}")
             self.assertFalse(any("UPDATE spine.legal_holds" in s for s, _ in conn.executed))
             self.assertFalse(any("INSERT INTO spine.event_staging" in s for s, _ in conn.executed))
+
+    def test_p0_1_broad_self_lift_preserves_protective_card_hold_zero_oracle_and_anti_spoof(self):
+        """[P0-1] Genuine self-lift of broad (person/tenant) hold covering an elevated card:
+        (a) installs an idempotent protective worker.retention card hold before lifting,
+        (b) stages hold_lifted ONLY on visible_cards and returns affected_cards=visible_cards,
+        (c) second repeated self-lift raises indistinguishable ValueError('already lifted'),
+        (d) rejects spoofed self-lift when a W6-3 session GUC names another/implicated seat."""
+        due_t = FIXED_T0 + timedelta(days=1)
+        prot_hid = "00000000-0000-4000-8000-0000000000f9"
+
+        for scope in (
+            {"kind": "tenant"},
+            {"kind": "person", "person_ref": "shielded-reporter@example.edu"},
+        ):
+            inserted_holds: list[tuple] = []
+            staged_events: list[tuple[str, str, dict]] = []
+            conn = _ScriptedConn(
+                [
+                    self._elevated_handler(CARD_1, [OP_DEAN_ID]),
+                    (
+                        lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                        [(scope, FIXED_T0, None, "dean-mercer")],
+                    ),
+                    (
+                        lambda sql, _p: "FROM spine.legal_holds" in sql and "jsonb_build_object" in sql,
+                        [],  # no existing protective card hold yet
+                    ),
+                    (
+                        lambda sql, _p: "INSERT INTO spine.legal_holds" in sql,
+                        lambda _s, p: inserted_holds.append(p) or [(prot_hid, due_t)],
+                    ),
+                    (
+                        lambda sql, _p: "INSERT INTO spine.event_staging" in sql,
+                        lambda s, p: staged_events.append((s, p[1], json.loads(p[2]))) or [],
+                    ),
+                    (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,), (CARD_2,)]),
+                ]
+                + _base_handlers()
+            )
+            with patch("packages.spine.retention.holds_role", return_value=True):
+                res = retention.lift_legal_hold(
+                    conn,
+                    tenant_id=T1,
+                    hold_id=HOLD_1,
+                    lifted_by="dean-mercer",
+                    reason="Fictional genuine self-lift.",
+                    now=due_t,
+                )
+            self.assertEqual(res["affected_cards"], [CARD_2])
+            self.assertNotIn(CARD_1, res["affected_cards"])
+            # Protective card hold inserted with placed_by = WORKER_ACTOR_REF for CARD_1
+            self.assertEqual(len(inserted_holds), 1)
+            self.assertEqual(json.loads(inserted_holds[0][1]), {"kind": "card", "card_id": CARD_1})
+            self.assertEqual(inserted_holds[0][2], retention.WORKER_ACTOR_REF)
+            # Staged events: neutral system hold_placed on CARD_1, human hold_lifted ONLY on CARD_2
+            prot_ev = [e for e in staged_events if e[1] == CARD_1]
+            vis_ev = [e for e in staged_events if e[1] == CARD_2]
+            self.assertEqual(len(prot_ev), 1)
+            self.assertIn("retention.hold_placed", prot_ev[0][0])
+            self.assertEqual(prot_ev[0][2]["_actor"], {"type": "system_job", "ref": retention.WORKER_ACTOR_REF})
+            self.assertEqual(prot_ev[0][2]["placed_by"], retention.WORKER_ACTOR_REF)
+            self.assertNotIn("dean-mercer", json.dumps(prot_ev[0][2]))
+            self.assertEqual(len(vis_ev), 1)
+            self.assertIn("retention.hold_lifted", vis_ev[0][0])
+            self.assertEqual(vis_ev[0][2]["lifted_by"], "dean-mercer")
+
+        # (b) Second repeated self-lift -> indistinguishable ValueError("already lifted"), 0 inserts
+        conn_again = _ScriptedConn(
+            [
+                self._elevated_handler(CARD_1, [OP_DEAN_ID]),
+                (
+                    lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                    [({"kind": "person", "person_ref": "shielded-reporter@example.edu"}, FIXED_T0, due_t, "dean-mercer")],
+                ),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,)]),
+            ]
+            + _base_handlers()
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            with self.assertRaisesRegex(ValueError, "already lifted"):
+                retention.lift_legal_hold(
+                    conn_again,
+                    tenant_id=T1,
+                    hold_id=HOLD_1,
+                    lifted_by="dean-mercer",
+                    reason="Fictional second self-lift.",
+                    now=due_t + timedelta(hours=1),
+                )
+        self.assertFalse(any("INSERT INTO spine.legal_holds" in s for s, _ in conn_again.executed))
+
+        # (c) Idempotency: when active protective card hold ALREADY exists, no duplicate insert
+        inserted_dup: list[tuple] = []
+        conn_idem = _ScriptedConn(
+            [
+                self._elevated_handler(CARD_1, [OP_DEAN_ID]),
+                (
+                    lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                    [({"kind": "tenant"}, FIXED_T0, None, "dean-mercer")],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.legal_holds" in sql and "jsonb_build_object" in sql,
+                    [(1,)],  # protective hold already active!
+                ),
+                (
+                    lambda sql, _p: "INSERT INTO spine.legal_holds" in sql,
+                    lambda _s, p: inserted_dup.append(p) or [(prot_hid, due_t)],
+                ),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,), (CARD_2,)]),
+            ]
+            + _base_handlers()
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            res_idem = retention.lift_legal_hold(
+                conn_idem,
+                tenant_id=T1,
+                hold_id=HOLD_1,
+                lifted_by="dean-mercer",
+                reason="Fictional idempotent self-lift.",
+                now=due_t,
+            )
+        self.assertEqual(res_idem["affected_cards"], [CARD_2])
+        self.assertEqual(inserted_dup, [])
+
+        # (d) Anti-spoofing: session GUC = dean-mercer + lifted_by = shield-officer on shield-officer's hold -> LookupError!
+        conn_spoof = _ScriptedConn(
+            [
+                (
+                    lambda sql, _p: "current_setting('app.reader_seat'" in sql,
+                    [("dean-mercer", None, None, OP_DEAN_ID)],
+                ),
+                self._elevated_handler(CARD_1, ["dean-mercer"]),
+                (
+                    lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                    [({"kind": "tenant"}, FIXED_T0, None, "shield-officer")],
+                ),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,), (CARD_2,)]),
+            ]
+            + _base_handlers(op_id=OP_SHIELD_ID, op_handle="shield-officer")
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            with self.assertRaises(LookupError) as ctx_s:
+                retention.lift_legal_hold(
+                    conn_spoof,
+                    tenant_id=T1,
+                    hold_id=HOLD_1,
+                    lifted_by="shield-officer",
+                    reason="Fictional GUC spoof attempt.",
+                    now=due_t,
+                )
+        self.assertEqual(str(ctx_s.exception), f"no legal hold {HOLD_1!r} in tenant {T1}")
+        self.assertFalse(any("UPDATE spine.legal_holds" in s for s, _ in conn_spoof.executed))
+
+    def test_p1_1_all_four_w63_session_gucs_bind_across_all_four_mutators(self):
+        """[P1-1] Every one of the 4 PostgreSQL W6-3 session GUCs enforces W6-3 across
+        place_legal_hold, lift_legal_hold, pause_retention_clock, and resume_retention_clock
+        even when the caller passes non-implicated `shield-officer`."""
+        due_t = FIXED_T0 + timedelta(days=1)
+        guc_tuples = [
+            ("dean-mercer", None, None, None),
+            (None, "dean-mercer", None, None),
+            (None, None, OP_DEAN_ID, None),
+            (None, None, None, f"urn:uuid:{OP_DEAN_ID.upper()}"),
+        ]
+        for guc_row in guc_tuples:
+            guc_h = (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [guc_row])
+            base = _base_handlers(op_id=OP_SHIELD_ID, op_handle="shield-officer")
+
+            # place_legal_hold(card)
+            conn_ph = _ScriptedConn(
+                [
+                    guc_h,
+                    self._elevated_handler(CARD_1, ["dean-mercer"]),
+                    (lambda sql, _p: "SELECT card_id FROM spine.cards" in sql, [(CARD_1,)]),
+                    (lambda sql, _p: "SELECT DISTINCT person_ref FROM (" in sql, [("reporter-a@example.edu",)]),
+                ]
+                + base
+            )
+            with patch("packages.spine.retention.holds_role", return_value=True):
+                with self.assertRaises(LookupError):
+                    retention.place_legal_hold(
+                        conn_ph,
+                        tenant_id=T1,
+                        scope={"kind": "card", "card_id": CARD_1},
+                        placed_by="shield-officer",
+                        reason="Fictional GUC card hold probe.",
+                        now=due_t,
+                    )
+
+            # lift_legal_hold
+            conn_lh = _ScriptedConn(
+                [
+                    guc_h,
+                    self._elevated_handler(CARD_1, ["dean-mercer"]),
+                    (
+                        lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                        [({"kind": "tenant"}, FIXED_T0, None, "shield-officer")],
+                    ),
+                    (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,)]),
+                ]
+                + base
+            )
+            with patch("packages.spine.retention.holds_role", return_value=True):
+                with self.assertRaises(LookupError):
+                    retention.lift_legal_hold(
+                        conn_lh,
+                        tenant_id=T1,
+                        hold_id=HOLD_1,
+                        lifted_by="shield-officer",
+                        reason="Fictional GUC lift probe.",
+                        now=due_t,
+                    )
+
+            # pause_retention_clock
+            conn_pc = _ScriptedConn(
+                [
+                    guc_h,
+                    self._elevated_handler(CARD_1, ["dean-mercer"]),
+                    (
+                        lambda sql, _p: "FROM spine.retention_clocks" in sql,
+                        [(f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
+                    ),
+                    (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1, "reporter-a@example.edu")]),
+                ]
+                + base
+            )
+            with patch("packages.spine.retention.holds_role", return_value=True):
+                with self.assertRaises(LookupError):
+                    retention.pause_retention_clock(
+                        conn_pc,
+                        tenant_id=T1,
+                        clock_id=CLK_1,
+                        cause="hold",
+                        paused_by="shield-officer",
+                        reason="Fictional GUC pause probe.",
+                        now=due_t,
+                    )
+
+            # resume_retention_clock
+            conn_rc = _ScriptedConn(
+                [
+                    guc_h,
+                    self._elevated_handler(CARD_1, ["dean-mercer"]),
+                    (
+                        lambda sql, _p: "FROM spine.retention_clocks" in sql,
+                        [(f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "paused")],
+                    ),
+                    (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1, "reporter-a@example.edu")]),
+                ]
+                + base
+            )
+            with patch("packages.spine.retention.holds_role", return_value=True):
+                with self.assertRaises(LookupError):
+                    retention.resume_retention_clock(
+                        conn_rc,
+                        tenant_id=T1,
+                        clock_id=CLK_1,
+                        resumed_by="shield-officer",
+                        reason="Fictional GUC resume probe.",
+                        now=due_t,
+                    )
 
     def test_pause_and_resume_retention_clock_refuse_implicated_before_shredded_or_pause_oracles(self):
         """pause/resume check W6-3 after _lock_slice and BEFORE already-shredded or no-open-pause ValueErrors."""
