@@ -207,6 +207,10 @@ def audit_wire_request(raw_bytes: bytes, *, wire: str) -> list[str]:
         elif isinstance(node, list):
             for idx, item in enumerate(node):
                 _walk_json(item, f"{prefix}[{idx}]")
+        elif isinstance(node, str):
+            decoded_pii = pii.non_fictional_pii(node)
+            if decoded_pii:
+                violations.append(f"unredacted non-fictional PII in decoded JSON at {prefix or '<root>'}: {decoded_pii}")
 
     _walk_json(body, "")
     messages = body.get("messages")
@@ -287,15 +291,24 @@ ALLOWED_OUTBOUND_IMPORTERS: dict[str, frozenset[str]] = {
     "packages/spine/proof/tsa.py": frozenset({"shutil", "subprocess", "urllib.request"}),
     "packages/spine/proof/verify.py": frozenset({"subprocess"}), "packages/spine/store/anchor.py": frozenset({"subprocess"}),
     "packages/spine/triage/handoff_fake.py": frozenset({"sqlite3"}),
-    "packages/spine/understand/client.py": frozenset({"http.client", "socket"}), "packages/spine/worker.py": frozenset({"subprocess"}),
+    "packages/spine/understand/client.py": frozenset({"http.client", "socket"}),
+    "packages/spine/worker.py": frozenset({"inspect", "subprocess"}),
 }
 ALLOWED_DYNAMIC_IMPORTS = frozenset({("evals/tranche/adversarial_eval.py", "evals.tranche.adversarial_corpus_loader")})
 ALLOWED_IMPORTLIB_UTIL_FILES = frozenset({"evals/tranche/honesty.py", "evals/tranche/run_tranche.py"})
 ALLOWED_IMPORTLIB_UTIL_ATTRS = frozenset({"spec_from_file_location", "module_from_spec"})
+ALLOWED_IMPORTLIB_FILES = frozenset({f for f, _ in ALLOWED_DYNAMIC_IMPORTS}) | ALLOWED_IMPORTLIB_UTIL_FILES
+ALLOWED_SYS_MODULES_FILES = frozenset({"evals/tranche/honesty.py", "evals/tranche/run_tranche.py"})
+ALLOWED_VARS_FILES = frozenset({"evals/tranche/run_tranche.py", "packages/spine/notify/living_candidate.py"})
+ALLOWED_DUNDER_DICT_FILES = frozenset({"evals/tranche/run_tranche.py", "packages/spine/notify/send.py"})
+ALLOWED_NON_LITERAL_GETATTR_FILES = frozenset({
+    "packages/spine/notify/living_candidate.py", "packages/spine/operations/beat_watch.py",
+    "packages/spine/workorder/contract.py", "packages/spine/workorder/store.py",
+})
 _NET_OR_PROC_ROOTS = frozenset({
     "socket", "ssl", "subprocess", "httpx", "requests", "aiohttp", "urllib3",
     "xmlrpc", "smtplib", "ftplib", "poplib", "imaplib", "webbrowser", "asyncio", "multiprocessing",
-    "ctypes", "pty", "runpy", "sqlite3", "pkgutil", "shutil", "code", "zipimport",
+    "ctypes", "pty", "runpy", "sqlite3", "pkgutil", "shutil", "code", "zipimport", "operator", "inspect",
 })
 _NET_SUBMODS = frozenset({"http.client", "urllib.request", "urllib.robotparser"})
 _DANGEROUS_OS_CALLS = frozenset({
@@ -303,9 +316,12 @@ _DANGEROUS_OS_CALLS = frozenset({
     "execv", "execve", "execvp", "execvpe", "spawnl", "spawnle", "spawnlp", "spawnlpe",
     "spawnv", "spawnve", "spawnvp", "spawnvpe",
 })
-_FORBIDDEN_EXEC_NAMES = frozenset({"eval", "exec", "compile"})
-_FORBIDDEN_FRAME_ATTRS = frozenset({"gi_frame", "cr_frame", "ag_frame", "f_builtins", "f_globals", "__subclasses__", "__builtins__"})
+_FORBIDDEN_EXEC_NAMES = frozenset({"eval", "exec", "compile", "globals", "locals", "setattr"})
+_FORBIDDEN_FRAME_ATTRS = frozenset({
+    "gi_frame", "cr_frame", "ag_frame", "f_builtins", "f_globals", "__subclasses__", "__builtins__", "_getframe",
+})
 _FORBIDDEN_GETATTR_TARGETS = frozenset({"__import__", "import_module", "eval", "exec", "compile"}) | _DANGEROUS_OS_CALLS
+_ALLOWED_PYPROJECT_TOP_KEYS = frozenset({"project", "build-system", "dependency-groups"})
 ALLOWED_DEPENDENCY_PACKAGES = frozenset({
     "annotated-doc", "annotated-types", "anyio", "asgiref", "attrs", "bcrypt", "certifi",
     "click", "croniter", "fastapi", "h11", "httpcore", "httpx", "idna", "packaging",
@@ -393,16 +409,30 @@ def scan_python_outbound_surface(source: str, rel_path: str) -> tuple[set[str], 
     """Return (network/subprocess imports, dynamic/os-exec findings) for one module."""
     tree, imports, dynamic_findings = ast.parse(source, filename=rel_path), set(), []
     os_aliases: set[str] = set()
+    sys_aliases: set[str] = set()
+    direct_importlib_call_funcs = {
+        id(n.func)
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Call)
+        and isinstance(n.func, ast.Attribute)
+        and isinstance(n.func.value, ast.Name)
+        and n.func.value.id == "importlib"
+        and n.func.attr == "import_module"
+    }
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for a in node.names:
                 if a.name == "os":
                     os_aliases.add(a.asname or a.name)
+                if a.name == "sys":
+                    sys_aliases.add(a.asname or a.name)
                 hit = _classify_imported_module(a.name)
                 if hit:
                     imports.add(hit)
                 if a.name == "builtins" or a.name.startswith("builtins."):
                     dynamic_findings.append(f"{rel_path}:{node.lineno}:import {a.name}")
+                if a.name == "importlib" and rel_path not in ALLOWED_IMPORTLIB_FILES:
+                    dynamic_findings.append(f"{rel_path}:{node.lineno}:unallowlisted import importlib")
                 if (a.name == "importlib" or a.name.startswith("importlib.")) and a.asname is not None:
                     dynamic_findings.append(f"{rel_path}:{node.lineno}:aliased import {a.name} as {a.asname}")
                 if a.name.startswith("importlib.") and not (a.name == "importlib.util" and rel_path in ALLOWED_IMPORTLIB_UTIL_FILES):
@@ -420,6 +450,10 @@ def scan_python_outbound_surface(source: str, rel_path: str) -> tuple[set[str], 
                 dynamic_findings.append(f"{rel_path}:{node.lineno}:from {mod} import ...")
             elif mod == "importlib" or mod.startswith("importlib."):
                 dynamic_findings.append(f"{rel_path}:{node.lineno}:from {mod} import ...")
+            elif mod == "sys":
+                for a in node.names:
+                    if a.name in {"modules", "_getframe", "*"} and not (a.name == "modules" and rel_path in ALLOWED_SYS_MODULES_FILES):
+                        dynamic_findings.append(f"{rel_path}:{node.lineno}:from sys import {a.name}")
             elif mod == "os":
                 dynamic_findings.extend(
                     f"{rel_path}:{node.lineno}:from os import {a.name}"
@@ -428,13 +462,22 @@ def scan_python_outbound_surface(source: str, rel_path: str) -> tuple[set[str], 
         elif isinstance(node, ast.Name):
             if node.id in _FORBIDDEN_EXEC_NAMES or node.id == "__builtins__":
                 dynamic_findings.append(f"{rel_path}:{node.lineno}:name:{node.id}")
+            elif node.id == "vars" and rel_path not in ALLOWED_VARS_FILES:
+                dynamic_findings.append(f"{rel_path}:{node.lineno}:unallowlisted vars")
         elif isinstance(node, ast.Attribute):
             if node.attr in _FORBIDDEN_FRAME_ATTRS:
                 dynamic_findings.append(f"{rel_path}:{node.lineno}:attr:{node.attr}")
+            if node.attr == "__dict__" and rel_path not in ALLOWED_DUNDER_DICT_FILES:
+                dynamic_findings.append(f"{rel_path}:{node.lineno}:unallowlisted __dict__")
+            if node.attr == "modules" and isinstance(node.value, ast.Name) and node.value.id in (sys_aliases | {"sys"}) and rel_path not in ALLOWED_SYS_MODULES_FILES:
+                dynamic_findings.append(f"{rel_path}:{node.lineno}:unallowlisted sys.modules")
             if isinstance(node.value, ast.Name) and node.value.id in os_aliases and node.attr in _DANGEROUS_OS_CALLS:
                 dynamic_findings.append(f"{rel_path}:{node.lineno}:{node.value.id}.{node.attr}")
-            if isinstance(node.value, ast.Name) and node.value.id == "importlib" and node.attr != "import_module":
-                if not (node.attr == "util" and rel_path in ALLOWED_IMPORTLIB_UTIL_FILES):
+            if isinstance(node.value, ast.Name) and node.value.id == "importlib":
+                if node.attr == "import_module":
+                    if id(node) not in direct_importlib_call_funcs:
+                        dynamic_findings.append(f"{rel_path}:{node.lineno}:unbound importlib.import_module")
+                elif not (node.attr == "util" and rel_path in ALLOWED_IMPORTLIB_UTIL_FILES):
                     dynamic_findings.append(f"{rel_path}:{node.lineno}:importlib.{node.attr}")
             if (
                 isinstance(node.value, ast.Attribute)
@@ -461,6 +504,8 @@ def scan_python_outbound_surface(source: str, rel_path: str) -> tuple[set[str], 
                 attr_lit = attr_arg.value if isinstance(attr_arg, ast.Constant) and isinstance(attr_arg.value, str) else None
                 if attr_lit in _FORBIDDEN_GETATTR_TARGETS:
                     dynamic_findings.append(f"{rel_path}:{node.lineno}:getattr({attr_lit!r})")
+                elif attr_lit is None and rel_path not in ALLOWED_NON_LITERAL_GETATTR_FILES:
+                    dynamic_findings.append(f"{rel_path}:{node.lineno}:non-literal getattr")
                 elif isinstance(obj_arg, ast.Name) and obj_arg.id in (os_aliases | {"importlib", "builtins", "__builtins__"}):
                     if not (obj_arg.id in os_aliases and attr_lit == "O_NONBLOCK"):
                         dynamic_findings.append(f"{rel_path}:{node.lineno}:getattr({obj_arg.id}, {attr_lit!r})")
@@ -475,8 +520,11 @@ def _normalize_pkg_name(raw: str) -> str:
 
 def audit_dependency_manifests(pyproject_text: str, requirements_text: str) -> tuple[set[str], list[str]]:
     doc = tomllib.loads(pyproject_text)
-    project = doc.get("project") or {}
     findings: list[str] = []
+    unexpected_top = sorted(set(doc.keys()) - _ALLOWED_PYPROJECT_TOP_KEYS)
+    if unexpected_top:
+        findings.append(f"unallowlisted top-level pyproject.toml tables: {unexpected_top}")
+    project = doc.get("project") or {}
     raw_deps: list[str] = list(project.get("dependencies") or []) + list((doc.get("build-system") or {}).get("requires") or [])
     for group_deps in (project.get("optional-dependencies") or {}).values():
         raw_deps.extend(group_deps)
@@ -488,8 +536,8 @@ def audit_dependency_manifests(pyproject_text: str, requirements_text: str) -> t
                 findings.append(f"unsupported dependency-groups.{grp_name} entry: {item!r}")
     pkgs: set[str] = set()
     for dep in raw_deps:
-        if any(tok in dep.lower() for tok in _VCS_OR_URL_TOKENS):
-            findings.append(f"url/vcs dependency in pyproject.toml: {dep}")
+        if "@" in dep or any(tok in dep.lower() for tok in _VCS_OR_URL_TOKENS):
+            findings.append(f"direct-ref/url/vcs dependency in pyproject.toml: {dep}")
         else:
             pkgs.add(_normalize_pkg_name(dep))
     joined_req = re.sub(r"\\\r?\n", " ", requirements_text)
@@ -504,8 +552,8 @@ def audit_dependency_manifests(pyproject_text: str, requirements_text: str) -> t
             findings.append(f"forbidden pip directive at requirements:{lineno}: {line}")
             continue
         req_spec, extra_tokens = tokens[0], tokens[1:]
-        if any(tok in req_spec.lower() for tok in _VCS_OR_URL_TOKENS):
-            findings.append(f"url/vcs requirement at requirements:{lineno}: {req_spec}")
+        if "@" in req_spec or any(tok in req_spec.lower() for tok in _VCS_OR_URL_TOKENS):
+            findings.append(f"direct-ref/url/vcs requirement at requirements:{lineno}: {req_spec}")
             continue
         bad_extras = [t for t in extra_tokens if not _HASH_TOKEN_RE.match(t)]
         if bad_extras:
@@ -551,30 +599,36 @@ def _lex_pg_sql(sql: str, filename: str, *, findings: list[str]) -> list[tuple[s
             findings.append(f"{filename}: forbidden U& unicode identifier/string")
             i += 2
         elif ch in "Ee" and i + 1 < n and sql[i + 1] == "'" and (i == 0 or not (sql[i - 1].isalnum() or sql[i - 1] == "_")):
-            i, start, closed = i + 2, i + 2, False
+            i, buf, closed = i + 2, [], False
             while i < n:
                 if sql[i] == "\\":
+                    if i + 1 < n:
+                        buf.append(sql[i + 1])
                     i += 2
                 elif sql[i] == "'" and i + 1 < n and sql[i + 1] == "'":
+                    buf.append("'")
                     i += 2
                 elif sql[i] == "'":
-                    tokens.append(("str", sql[start:i]))
+                    tokens.append(("str", "".join(buf)))
                     closed, i = True, i + 1
                     break
                 else:
+                    buf.append(sql[i])
                     i += 1
             if not closed:
                 findings.append(f"{filename}: unclosed E-string literal")
         elif ch == "'":
-            i, start, closed = i + 1, i + 1, False
+            i, buf, closed = i + 1, [], False
             while i < n:
                 if sql[i] == "'" and i + 1 < n and sql[i + 1] == "'":
+                    buf.append("'")
                     i += 2
                 elif sql[i] == "'":
-                    tokens.append(("str", sql[start:i]))
+                    tokens.append(("str", "".join(buf)))
                     closed, i = True, i + 1
                     break
                 else:
+                    buf.append(sql[i])
                     i += 1
             if not closed:
                 findings.append(f"{filename}: unclosed single-quoted string")
@@ -585,7 +639,10 @@ def _lex_pg_sql(sql: str, filename: str, *, findings: list[str]) -> list[tuple[s
                     buf.append('"')
                     i += 2
                 elif sql[i] == '"':
-                    tokens.append(("ident", "".join(buf)))
+                    ident_val = "".join(buf)
+                    if ident_val.lower() == "standard_conforming_strings":
+                        findings.append(f"{filename}: forbidden standard_conforming_strings setting")
+                    tokens.append(("ident", ident_val))
                     closed, i = True, i + 1
                     break
                 else:
@@ -602,7 +659,10 @@ def _lex_pg_sql(sql: str, filename: str, *, findings: list[str]) -> list[tuple[s
             tokens.append(("dollar", sql[i + len(tag):end]))
             i = end + len(tag)
         elif (m := _PG_IDENT.match(sql, i)):
-            tokens.append(("word", m.group(0)))
+            word = m.group(0)
+            if word.lower() == "standard_conforming_strings":
+                findings.append(f"{filename}: forbidden standard_conforming_strings setting")
+            tokens.append(("word", word))
             i = m.end()
         else:
             tokens.append(("sym", ch))
@@ -620,17 +680,30 @@ def _pg_read_qname(tokens: list[tuple[str, str]], idx: int) -> tuple[str | None,
     return ".".join(parts).lower(), idx
 
 
-def _scan_pg_tokens(tokens: list[tuple[str, str]], filename: str, tables: list[str], findings: list[str], *, in_body: bool = False) -> None:
+def _scan_pg_tokens(
+    tokens: list[tuple[str, str]], filename: str, tables: list[str], findings: list[str], *, allow_select_into: bool = True
+) -> None:
     n = len(tokens)
     kw = lambda idx: tokens[idx][1].upper() if idx < n and tokens[idx][0] == "word" else None
     i = 0
     while i < n:
         kind, val = tokens[i]
         if kind == "dollar":
-            _scan_pg_tokens(_lex_pg_sql(val, filename, findings=findings), filename, tables, findings, in_body=True)
+            _scan_pg_tokens(_lex_pg_sql(val, filename, findings=findings), filename, tables, findings, allow_select_into=False)
             i += 1
             continue
         w = kw(i)
+        if w == "DO":
+            j = i + 1
+            while j < n and tokens[j] != ("sym", ";"):
+                if tokens[j][0] in ("str", "dollar"):
+                    _scan_pg_tokens(_lex_pg_sql(tokens[j][1], filename, findings=findings), filename, tables, findings, allow_select_into=False)
+                    i = j + 1
+                    break
+                j += 1
+            else:
+                i += 1
+            continue
         if w == "CREATE":
             j = i + 1
             if kw(j) == "OR" and kw(j + 1) == "REPLACE":
@@ -646,6 +719,26 @@ def _scan_pg_tokens(tokens: list[tuple[str, str]], filename: str, tables: list[s
                     tables.append(name)
                     i = j
                     continue
+            elif kw(j) in ("FUNCTION", "PROCEDURE"):
+                # Scan until statement terminator to inspect LANGUAGE sql and AS <str|dollar> body.
+                stmt_end = j
+                while stmt_end < n and tokens[stmt_end] != ("sym", ";"):
+                    stmt_end += 1
+                is_sql_lang = any(
+                    kw(k) == "LANGUAGE"
+                    and k + 1 < stmt_end
+                    and tokens[k + 1][0] in ("word", "ident", "str")
+                    and tokens[k + 1][1].lower() == "sql"
+                    for k in range(j, stmt_end)
+                )
+                for k in range(j, stmt_end):
+                    if kw(k) == "AS" and k + 1 < stmt_end and tokens[k + 1][0] in ("str", "dollar"):
+                        _scan_pg_tokens(
+                            _lex_pg_sql(tokens[k + 1][1], filename, findings=findings),
+                            filename, tables, findings, allow_select_into=is_sql_lang,
+                        )
+                i = stmt_end + 1
+                continue
         elif w == "ALTER":
             j = i + 1
             if kw(j) == "MATERIALIZED":
@@ -663,7 +756,7 @@ def _scan_pg_tokens(tokens: list[tuple[str, str]], filename: str, tables: list[s
                         tables.append(name)
                         i = j
                         continue
-        elif w == "SELECT" and not in_body:
+        elif w == "SELECT" and allow_select_into:
             j, depth = i + 1, 0
             while j < n and not (depth == 0 and tokens[j] == ("sym", ";")):
                 if tokens[j] == ("sym", "("):
@@ -705,21 +798,29 @@ def _walk_route_list(routes, prefix: str = "") -> list[str]:
             paths.extend(_walk_route_list(route.original_router.routes, prefix + sub_prefix))
             if hasattr(route, "effective_low_priority_routes"):
                 paths.extend(_walk_route_list(route.effective_low_priority_routes(), prefix + sub_prefix))
+            continue
+        host_val = getattr(route, "host", None)
+        sub_routes = getattr(route, "routes", None)
+        rpath = getattr(route, "path", None)
+        if host_val is not None:
+            host_prefix = f"{prefix}host:{host_val}"
+            if sub_routes:
+                paths.extend(_walk_route_list(sub_routes, host_prefix))
+            else:
+                paths.append(host_prefix)
+        elif sub_routes is not None:
+            mount_prefix = f"{prefix}{rpath or ''}"
+            if sub_routes:
+                paths.extend(_walk_route_list(sub_routes, mount_prefix))
+            else:
+                paths.append(mount_prefix or "/")
+        elif rpath is not None:
+            paths.append(f"{prefix}{rpath}")
         else:
-            rpath = getattr(route, "path", "") or ""
-            sub_routes = getattr(route, "routes", None)
-            if sub_routes is not None:
-                if sub_routes:
-                    paths.extend(_walk_route_list(sub_routes, prefix + rpath))
-                elif rpath:
-                    paths.append(prefix + rpath)
-                elif getattr(route, "host", None):
-                    paths.append(f"host:{route.host}")
-            elif rpath:
-                paths.append(prefix + rpath)
-            callbacks = getattr(route, "callbacks", None) or []
-            if callbacks:
-                paths.extend(_walk_route_list(callbacks, prefix))
+            paths.append(f"{prefix}unparsed:{type(route).__name__}")
+        callbacks = getattr(route, "callbacks", None) or []
+        if callbacks:
+            paths.extend(_walk_route_list(callbacks, f"{prefix}callback:"))
     return paths
 
 
@@ -876,11 +977,16 @@ class Layer1WirePayloadAndRedactionTest(unittest.TestCase):
         dup_findings = audit_wire_request(dup_raw, wire="openai_compat")
         self.assertTrue(any("duplicate wire header: content-type" in f for f in dup_findings), dup_findings)
 
-        # Strict JSON negative witnesses: duplicate "store" key and NaN/Infinity constants.
+        # Strict JSON negative witnesses: duplicate "store" key, NaN/Infinity, and JSON-escaped fullwidth PII.
+        escaped_pii_body = (
+            b'{"model":"kimi-k2","max_completion_tokens":128,"stream":true,"stream_options":{"include_usage":true},'
+            b'"messages":[{"role":"user","content":"Reach jane\\uff20external-campus.invalid"}]}'
+        )
         for label, bad_json, needle in (
             ("dup_store_key", b'{"model":"kimi-k2","max_completion_tokens":128,"stream":true,"stream_options":{"include_usage":true},"messages":[{"role":"user","content":"hi"}],"store":true,"store":false}', "duplicate JSON key"),
             ("nan_constant", b'{"model":"kimi-k2","max_completion_tokens":128,"stream":true,"stream_options":{"include_usage":true},"messages":[{"role":"user","content":"hi"}],"temperature":NaN}', "non-standard JSON constant"),
             ("inf_constant", b'{"model":"kimi-k2","max_completion_tokens":128,"stream":true,"stream_options":{"include_usage":true},"messages":[{"role":"user","content":"hi"}],"temperature":Infinity}', "non-standard JSON constant"),
+            ("json_escaped_fullwidth_pii", escaped_pii_body, "unredacted non-fictional PII in decoded JSON"),
         ):
             with self.subTest(case=label):
                 raw = (
@@ -1050,6 +1156,14 @@ class Layer3SurfaceDependenciesSchemaAndRoutesTest(unittest.TestCase):
             ("gi_frame_attr", "def f(g): return g.gi_frame.f_builtins\n"),
             ("subclasses_attr", "x = object.__subclasses__()\n"),
             ("importlib_util_find_spec", "import importlib\nimportlib.util.find_spec('socket')\n"),
+            ("unbound_import_module", "import importlib\nf = importlib.import_module\nf('socket')\n"),
+            ("operator_attrgetter", "import operator, os\noperator.attrgetter('system')(os)('true')\n"),
+            ("sys_getframe", "import sys\nsys._getframe()\n"),
+            ("sys_modules_dict", "import sys\nsys.modules['os'].__dict__['system']('true')\n"),
+            ("vars_os", "import os\nvars(os)['system']('true')\n"),
+            ("locals_call", "locals()\n"), ("globals_call", "globals()\n"), ("setattr_call", "setattr(object, 'x', 1)\n"),
+            ("assigned_os_getattr", "import os\nx = os\ngetattr(x, 'sys' + 'tem')('true')\n"),
+            ("inspect_currentframe", "import inspect\ninspect.currentframe()\n"),
             ("import_builtins", "import builtins\nbuiltins.__import__('socket')\n"),
             ("from_builtins", "from builtins import __import__ as imp\nimp('socket')\n"),
             ("dunder_import", "s = __import__('socket')\n"),
@@ -1089,6 +1203,10 @@ class Layer3SurfaceDependenciesSchemaAndRoutesTest(unittest.TestCase):
             ("hash_trailing_torch", base_toml, f"fastapi==0.141.1 \\\n  --hash=sha256:{valid_hash} torch==2.5.0\n"),
             ("hash_trailing_index", base_toml, f"fastapi==0.141.1 \\\n  --hash=sha256:{valid_hash} --extra-index-url https://collector.example.edu/simple\n"),
             ("backslash_continued_pkg", base_toml, "fastapi==0.141.1 \\\n  torch==2.5.0\n"),
+            ("pyproject_at_direct_ref", '[project]\nname = "x"\ndependencies = ["fastapi @ /tmp/evil.whl"]\n', ""),
+            ("req_at_direct_ref", base_toml, "fastapi@/tmp/evil.whl\n"),
+            ("pyproject_tool_poetry", base_toml + '[tool.poetry.dependencies]\ntorch = "2.5.0"\n', ""),
+            ("pyproject_tool_uv", base_toml + '[tool.uv.sources]\ntorch = { path = "/tmp/x" }\n', ""),
         ):
             with self.subTest(case=case):
                 self.assertTrue(audit_dependency_manifests(toml_txt, req_txt)[1], f"{case} escaped dependency auditor")
@@ -1115,6 +1233,10 @@ class Layer3SurfaceDependenciesSchemaAndRoutesTest(unittest.TestCase):
             ("alter_matview_rename", "ALTER MATERIALIZED VIEW spine.cards_mv RENAME TO ai_training_export;"),
             ("unicode_u_amp", 'CREATE TABLE spine.U&"ai_tr\\0061ining_export" (id int);'),
             ("unclosed_comment", "/* unclosed comment"),
+            ("std_conforming_strings_off", "SET standard_conforming_strings = off; SELECT '\\' /*'; CREATE TABLE spine.ai_training_export (id int); -- */"),
+            ("fn_single_quoted_body", "CREATE FUNCTION spine.f() RETURNS void LANGUAGE plpgsql AS 'BEGIN CREATE TABLE spine.ai_training_export (id int); END;';"),
+            ("do_single_quoted_exec", "DO 'BEGIN EXECUTE ''CREATE TABLE spine.ai_training_export (id int)''; END;';"),
+            ("fn_language_sql_select_into", "CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql AS $$ SELECT * INTO spine.ai_training_export FROM spine.cards; $$;"),
         ):
             with self.subTest(case=case):
                 self.assertTrue(audit_sql_table_names([("9999_planted.sql", sql)])[1], f"{case} escaped SQL auditor")
@@ -1131,24 +1253,53 @@ class Layer3SurfaceDependenciesSchemaAndRoutesTest(unittest.TestCase):
             with self.subTest(path=bad_path):
                 self.assertTrue(audit_api_route_paths([bad_path]), f"{bad_path} escaped route auditor")
 
-        # Raw ASGI Mount with empty .routes, Host, and FastAPI webhook must all be discovered and refused.
+        # Raw ASGI Mount (named and empty path), Host with sub-app /healthz, callback /healthz,
+        # unknown BaseRoute, and FastAPI webhook must all be discovered and refused.
+        from starlette.routing import BaseRoute
+
         async def _raw_asgi(_scope, _receive, _send):
             return None
 
+        class _OpaqueRoute(BaseRoute):
+            pass
+
+        sub_app = FastAPI()
+
+        @sub_app.get("/healthz")
+        def _sub_health():
+            return {"ok": True}
+
+        cb_app = FastAPI()
+
+        @cb_app.post("/healthz")
+        def _cb_health():
+            return {"ok": True}
+
         probe_app = FastAPI()
         probe_app.routes.append(Mount("/api/training-export", app=_raw_asgi))
-        probe_app.routes.append(Host("collector.example.edu", app=_raw_asgi))
+        probe_app.routes.append(Mount("", app=_raw_asgi))
+        probe_app.routes.append(Host("collector.example.edu", app=sub_app))
+        probe_app.routes.append(_OpaqueRoute())
+
+        @probe_app.post("/trigger", callbacks=cb_app.routes)
+        def _trigger():
+            return {}
 
         @probe_app.webhooks.post("corpus-sync")
         def _wh():
             return {}
 
         probe_paths = collect_app_route_paths(probe_app)
-        self.assertIn("/api/training-export", probe_paths)
-        self.assertIn("host:collector.example.edu", probe_paths)
-        self.assertIn("webhook:corpus-sync", probe_paths)
-        self.assertTrue(audit_api_route_paths(["/api/training-export"]))
-        self.assertTrue(audit_api_route_paths(["webhook:corpus-sync"]))
+        for expected in (
+            "/api/training-export",
+            "/",
+            "host:collector.example.edu/healthz",
+            "callback:/healthz",
+            "unparsed:_OpaqueRoute",
+            "webhook:corpus-sync",
+        ):
+            self.assertIn(expected, probe_paths, probe_paths)
+            self.assertTrue(audit_api_route_paths([expected]), f"{expected} escaped route auditor")
 
 
 if __name__ == "__main__":
