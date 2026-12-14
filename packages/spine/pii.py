@@ -157,24 +157,67 @@ FICTIONAL_LOCAL_PHONE = re.compile(
 
 
 _ASCII_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
-_UNICODE_DASHES = str.maketrans("\u2010\u2011\u2012\u2013\u2014\u2212", "------")
-_IGNORED_CATEGORIES = frozenset({"Cf", "Cs", "Co", "Cn", "Mn", "Mc", "Me"})
+_IGNORED_CATEGORIES = frozenset({
+    "Cf", "Cs", "Co", "Cn", "Mn", "Mc", "Me", "Zl", "Zp",
+})
+#: Non-`Cf` invisible fillers/blanks (aligned with `subject_access_core.py`),
+#: including CGJ, Hangul fillers, Khmer invisible vowels, Braille blank,
+#: Egyptian Hieroglyph / Khitan / Duployan / Musical blanks, and reserved
+#: default-ignorable singletons.
+_EXTRA_IGNORABLE_CPS = frozenset({
+    0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x2065, 0x2800,
+    0x3164, 0xFFA0, 0x13441, 0x13442, 0x16FE4, 0x1BC9D, 0x1D159, 0xE0000,
+})
 
-#: O(1) bounded context windows around an `ALLOWED_PHONE` hit so space-separated
-#: international/double-1/4-digit prefixes or trailing numeric extensions cannot
-#: truncate into a fictional exemption (#2737).
-_PREFIX_CTX_WINDOW = 32
-_SUFFIX_CTX_WINDOW = 16
+#: O(1) bounded context windows around an `ALLOWED_PHONE` hit so international,
+#: double-1, 4+-digit prefixes, or trailing numeric extensions (separated by
+#: space, TAB, slash, dot, dash, or parentheses) cannot truncate into a
+#: fictional exemption while keeping paired fictional numbers and ordinary
+#: campus prose clean (#2737).
+_PREFIX_CTX_WINDOW = 48
+_SUFFIX_CTX_WINDOW = 24
 _PHONE_PREFIX_EXT_RE = re.compile(
     rb"(?:"
-    rb"(?:\A|[^\d])(?:00|011)(?:[ .-]+(?:\(\d{1,3}\)|\d{1,4})){1,3}[ .-]+"
-    rb"|(?:\A|[^\d])1[ .-]+1[ .-]+"
-    rb"|\+\d{1,4}(?:[ .-]+(?:\(\d{1,3}\)|\d{1,4})){0,2}[ .-]+"
-    rb"|(?:\A|[^\d])\d{4,}[ -]+"
+    rb"(?:\A|[^\d])(?:00|011)(?:[ .\t/-]++(?:\(\d{1,3}\)|\d{1,4})){1,6}[ .\t/-]++"
+    rb"|(?:\A|[^\d])1[ .\t/-]++1[ .\t/-]++"
+    rb"|\+\d{1,4}(?:[ .\t/-]++(?:\(\d{1,3}\)|\d{1,4})){0,6}[ .\t/-]++"
+    rb"|(?:\A|[^\d])\d{4,}[\t/-]++"
     rb")\Z"
 )
-_PHONE_DOUBLE_ONE_PREFIX_RE = re.compile(rb"(?:\A|[^\d])1[ .-]+\Z")
-_PHONE_SUFFIX_EXT_RE = re.compile(rb"\A[ ]+\d+")
+_PHONE_DOUBLE_ONE_PREFIX_RE = re.compile(rb"(?:\A|[^\d])1[ .\t/-]++\Z")
+_PHONE_FOUR_DIGIT_SPACE_PREFIX_RE = re.compile(rb"(?:\A|(?<=[^\d]))\d{4,}[ ]+\Z")
+_PHONE_TIGHT_SUFFIX_EXT_RE = re.compile(rb"\A(?:[ ]*[\t/][ ]*\d++|[ ]*\(\d++\))")
+_PHONE_SPACE_SUFFIX_EXT_RE = re.compile(
+    rb"\A[ ]+(\d{1,4})(?![0-9A-Za-z])(?:[ ]+([A-Za-z]{1,16}))?"
+)
+#: Location, date, and identifier prose words that naturally precede a 4-digit
+#: room/year/ticket number before a fictional phone (e.g. `Room 4023 ...`,
+#: `In 2026 ...`), distinct from raw international/numeric prefixes.
+_PROSE_PREFIX_WORDS = frozenset({
+    b"room", b"rm", b"bldg", b"building", b"hall", b"suite", b"ste",
+    b"apt", b"floor", b"fl", b"unit", b"box", b"wing", b"office", b"desk",
+    b"lot", b"in", b"on", b"at", b"since", b"from", b"during", b"year",
+    b"yr", b"by", b"before", b"after", b"until", b"circa", b"case",
+    b"ticket", b"issue", b"report", b"card", b"ref", b"no", b"num",
+    b"number", b"id",
+})
+#: Quantity/time unit words that naturally follow a small count after a
+#: fictional phone in campus prose (e.g. `24 hours`, `2 times`), distinct
+#: from bare/unlabeled numeric extensions.
+_PROSE_SUFFIX_UNITS = frozenset({
+    b"am", b"pm",
+    b"sec", b"secs", b"second", b"seconds",
+    b"min", b"mins", b"minute", b"minutes",
+    b"hr", b"hrs", b"hour", b"hours",
+    b"day", b"days", b"night", b"nights",
+    b"wk", b"wks", b"week", b"weeks",
+    b"mo", b"mos", b"month", b"months",
+    b"yr", b"yrs", b"year", b"years",
+    b"time", b"times", b"try", b"tries",
+    b"people", b"persons", b"students", b"staff",
+    b"floor", b"floors", b"room", b"rooms",
+    b"feet", b"ft", b"meters", b"miles", b"percent",
+})
 
 
 def _is_ignorable_char(ch: str) -> bool:
@@ -182,11 +225,10 @@ def _is_ignorable_char(ch: str) -> bool:
     non-whitespace C0/DEL/C1 controls (`Cc` other than TAB/LF/CR), Unicode
     format characters (`Cf`), lone UTF-16 surrogates (`Cs`), private-use code
     points (`Co`), unassigned code points (`Cn`), combining marks (`Mn`/`Mc`/
-    `Me`), Braille blank (`U+2800`), all 66 Unicode noncharacters
-    (`U+FDD0..U+FDEF`, `nFFFE`, `nFFFF`), and non-`Cf`
-    `Default_Ignorable_Code_Point` characters (CGJ, Hangul fillers, Khmer
-    invisible vowels, Mongolian free variation selectors, variation selectors,
-    and reserved default-ignorable ranges).
+    `Me`), line/paragraph separators (`Zl`/`Zp`: `U+2028`, `U+2029`), blank
+    fillers (`U+2800`, `U+13441`, `U+13442`, `U+16FE4`, `U+1BC9D`, `U+1D159`),
+    all 66 Unicode noncharacters (`U+FDD0..U+FDEF`, `nFFFE`, `nFFFF`), and
+    non-`Cf` `Default_Ignorable_Code_Point` characters.
     """
     cp = ord(ch)
     if cp < 0x80:
@@ -198,8 +240,7 @@ def _is_ignorable_char(ch: str) -> bool:
     if 0xFDD0 <= cp <= 0xFDEF or (cp & 0xFFFF) in (0xFFFE, 0xFFFF):
         return True
     return (
-        cp in (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x2065, 0x2800,
-               0x3164, 0xFFA0, 0xE0000)
+        cp in _EXTRA_IGNORABLE_CPS
         or 0x180B <= cp <= 0x180F
         or 0xFE00 <= cp <= 0xFE0F
         or 0xFFF0 <= cp <= 0xFFF8
@@ -210,38 +251,88 @@ def _is_ignorable_char(ch: str) -> bool:
     )
 
 
+def _fold_confusable_char(ch: str) -> str:
+    """Fold non-ASCII punctuation/space confusables to ASCII after NFKC->NFKD:
+    all Unicode `Pd` dashes + `U+2212`/`U+2043` -> `-`, all Unicode `Zs`
+    spaces (including `U+1680` Ogham Space Mark) -> `' '`, RFC 3490/UTS #46
+    ideographic full stops (`U+3002`, `U+FF61`) -> `.`, and plus confusables
+    (`U+2795`, `U+FE62`, `U+FF0B`) -> `+`."""
+    cp = ord(ch)
+    if cp < 0x80:
+        return ch
+    cat = unicodedata.category(ch)
+    if cat == "Pd" or cp in (0x2212, 0x2043):
+        return "-"
+    if cat == "Zs":
+        return " "
+    if cp in (0x3002, 0xFF61):
+        return "."
+    if cp in (0x2795, 0xFE62, 0xFF0B):
+        return "+"
+    return ch
+
+
 def _normalize_for_scan(text: str) -> str:
     """Normalized scan view for `addresses_a_person` and `non_fictional_pii`
     (#2738): strips invisible/control/combining/surrogate/PUA/unassigned/
-    noncharacter code points before and after `NFKC -> NFKD` folding
-    (covering fullwidth/small `@` `U+FF20`/`U+FE6B`, NFKC-confusable ASCII
-    letters/digits/punctuation/spaces, and combining-mark obfuscation), then
-    folds non-ASCII hyphens/dashes/minus to `-`. Plain ASCII without
-    non-whitespace controls returns unchanged."""
+    line-sep/noncharacter/blank code points before and after `NFKC -> NFKD`
+    folding (covering fullwidth/small `@` `U+FF20`/`U+FE6B`, NFKC-confusable
+    ASCII letters/digits/punctuation/spaces, and combining-mark obfuscation),
+    then folds Unicode `Pd` dashes, `Zs` spaces, ideographic full stops, and
+    heavy plus signs to ASCII. Plain ASCII without non-whitespace controls
+    returns unchanged."""
     if text.isascii() and _ASCII_CTRL_RE.search(text) is None:
         return text
     stripped = "".join(ch for ch in text if not _is_ignorable_char(ch))
     folded = unicodedata.normalize(
         "NFKD", unicodedata.normalize("NFKC", stripped))
-    cleaned = "".join(ch for ch in folded if not _is_ignorable_char(ch))
-    return cleaned.translate(_UNICODE_DASHES)
+    return "".join(
+        _fold_confusable_char(ch) for ch in folded if not _is_ignorable_char(ch)
+    )
 
 
-def _phone_context_refuses_exemption(data: bytes, match: re.Match[bytes]) -> bool:
+def _phone_context_refuses_exemption(
+    data: bytes,
+    match: re.Match[bytes],
+    *,
+    prev_allowed_end: int = 0,
+    next_allowed_start: int | None = None,
+) -> bool:
     """O(1) boundary check on the bytes immediately surrounding an
-    `ALLOWED_PHONE` hit: refuses exemption when a space-separated
-    international/double-1/4-digit numeric prefix or trailing space+digits
-    extension shows the hit is a truncated substring of a longer number."""
-    before = data[max(0, match.start() - _PREFIX_CTX_WINDOW):match.start()]
-    after = data[match.end():match.end() + _SUFFIX_CTX_WINDOW]
-    if _PHONE_SUFFIX_EXT_RE.match(after) is not None:
+    `ALLOWED_PHONE` hit, clamped to neighboring `ALLOWED_PHONE` spans so
+    paired lawful fictional numbers never cross-trigger each other. Refuses
+    exemption when adjacent to international/double-1/raw 4+-digit prefixes
+    or tight/parenthesized/1-to-4-digit numeric extensions, while keeping
+    ordinary campus prose (units like `24 hours`/`2 times`, attached suffixes
+    like `9am`, 5-digit ZIP codes, and labeled room/year prefixes) clean."""
+    a_limit = len(data) if next_allowed_start is None else next_allowed_start
+    before = data[max(prev_allowed_end, match.start() - _PREFIX_CTX_WINDOW):match.start()]
+    after = data[match.end():min(a_limit, match.end() + _SUFFIX_CTX_WINDOW)]
+
+    if _PHONE_TIGHT_SUFFIX_EXT_RE.match(after) is not None:
         return True
+    sm = _PHONE_SPACE_SUFFIX_EXT_RE.match(after)
+    if sm is not None:
+        unit = sm.group(2)
+        if unit is None or unit.lower() not in _PROSE_SUFFIX_UNITS:
+            return True
+
     if _PHONE_PREFIX_EXT_RE.search(before) is not None:
         return True
     hit = match.group(0)
     if (hit.startswith((b"1 ", b"1-", b"1."))
             and _PHONE_DOUBLE_ONE_PREFIX_RE.search(before) is not None):
         return True
+    pm = _PHONE_FOUR_DIGIT_SPACE_PREFIX_RE.search(before)
+    if pm is not None:
+        lead = before[:pm.start()].rstrip(b" ")
+        if not lead:
+            return True
+        if lead.endswith(b"#"):
+            return False
+        word = lead.rsplit(None, 1)[-1].rstrip(b":,.").lower()
+        if word not in _PROSE_PREFIX_WORDS:
+            return True
     return False
 
 
@@ -292,9 +383,22 @@ def _scan_non_fictional_pii(text: str, kinds: set[str]) -> None:
         for hit in EMAIL.findall(data):
             if not registered_email(hit):
                 kinds.add("email")
-    for match in PHONE.finditer(data):
-        if (not ALLOWED_PHONE.search(match.group(0))
-                or _phone_context_refuses_exemption(data, match)):
+    matches = list(PHONE.finditer(data))
+    if not matches:
+        return
+    allowed = [bool(ALLOWED_PHONE.search(m.group(0))) for m in matches]
+    for idx, match in enumerate(matches):
+        if not allowed[idx]:
+            kinds.add("phone")
+            continue
+        prev_end = matches[idx - 1].end() if idx > 0 and allowed[idx - 1] else 0
+        next_start = (matches[idx + 1].start()
+                      if idx + 1 < len(matches) and allowed[idx + 1]
+                      else len(data))
+        if _phone_context_refuses_exemption(
+            data, match, prev_allowed_end=prev_end,
+            next_allowed_start=next_start,
+        ):
             kinds.add("phone")
 
 

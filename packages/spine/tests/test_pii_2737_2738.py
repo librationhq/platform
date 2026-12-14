@@ -278,6 +278,60 @@ class Pii2738InvisibleAndConfusableTest(unittest.TestCase):
             with self.subTest(uri=label):
                 self.assertTrue(pii.addresses_a_person(sample))
 
+    def test_subject_access_blanks_ideographic_stops_line_seps_pd_dashes_and_heavy_plus(self):
+        """Side-Kick R1 Finding 2 regression (#2738): invisible blanks from
+        subject_access_core (U+13441/13442/16FE4/1BC9D/1D159), RFC 3490
+        ideographic stops (U+3002/FF61), Zl/Zp (U+2028/2029), Unicode Pd
+        dashes + U+2043, and U+2795 Heavy Plus Sign must never bypass PII
+        detection."""
+        email_cases = (
+            ("egypt_full_blank", _asm("alice", "\U00013441", "@", "campus", ".test")),
+            ("egypt_half_blank", _asm("alice", "\U00013442", "@", "campus", ".test")),
+            ("khitan_blank", _asm("alice", "\U00016fe4", "@", "campus", ".test")),
+            ("duployan_blank", _asm("alice", "\U0001bc9d", "@", "campus", ".test")),
+            ("musical_blank", _asm("alice", "\U0001d159", "@", "campus", ".test")),
+            ("domain_ext_egypt_blank", _asm("alice@example.edu", "\U00013441", ".evil.test")),
+            ("ideographic_full_stop", _asm("alice@", "campus", "\u3002", "test")),
+            ("halfwidth_ideographic_stop", _asm("alice@", "campus", "\uff61", "test")),
+            ("line_sep_u2028", _asm("alice", "\u2028", "@", "campus", ".test")),
+            ("para_sep_u2029", _asm("alice", "\u2029", "@", "campus", ".test")),
+        )
+        for label, sample in email_cases:
+            with self.subTest(email=label):
+                self.assertEqual(pii.non_fictional_pii(sample), ["email"])
+                self.assertTrue(pii.addresses_a_person(sample))
+                with self.assertRaises(pii.PersonalDataInPrompt):
+                    pii.assert_no_person_data({"u2": f"reach {sample}"}, [])
+
+        phone_cases = (
+            ("egypt_full_blank_phone", _asm("201", "\U00013441", "867", "5309")),
+            ("egypt_half_blank_phone", _asm("201", "\U00013442", "867", "5309")),
+            ("musical_blank_phone", _asm("201", "\U0001d159", "867", "5309")),
+            ("line_sep_u2028_phone", _asm("201", "\u2028", "867", "\u2028", "5309")),
+            ("para_sep_u2029_phone", _asm("201", "\u2029", "867", "\u2029", "5309")),
+            ("horiz_bar_u2015", _asm("201", "\u2015", "867", "\u2015", "5309")),
+            ("armenian_hyphen_u058a", _asm("201", "\u058a", "867", "\u058a", "5309")),
+            ("hebrew_maqaf_u05be", _asm("201", "\u05be", "867", "\u05be", "5309")),
+            ("two_em_dash_u2e3a", _asm("201", "\u2e3a", "867", "\u2e3a", "5309")),
+            ("small_em_dash_ufe58", _asm("201", "\ufe58", "867", "\ufe58", "5309")),
+            ("hyphen_bullet_u2043", _asm("201", "\u2043", "867", "\u2043", "5309")),
+            ("heavy_plus_u2795", _asm("\u2795", "1", "415", "867", "5309")),
+        )
+        for label, sample in phone_cases:
+            with self.subTest(phone=label):
+                self.assertEqual(pii.non_fictional_pii(sample), ["phone"])
+                self.assertTrue(pii.addresses_a_person(sample))
+                with self.assertRaises(pii.PersonalDataInPrompt):
+                    pii.assert_no_person_data({}, [f"cb:{sample}"])
+
+        for label, sample in (
+            ("tel_egypt_blank", _asm("t", "\U00013441", "el:1234")),
+            ("tel_line_sep", _asm("t", "\u2028", "el:1234")),
+            ("local_horiz_bar", _asm("555", "\u2015", "0142")),
+        ):
+            with self.subTest(uri=label):
+                self.assertTrue(pii.addresses_a_person(sample))
+
 
 class Pii2737PhoneBoundaryAndAllowlistTest(unittest.TestCase):
     """#2737: strict `ALLOWED_PHONE` prefixes/parens and non-truncating `PHONE`."""
@@ -448,6 +502,57 @@ class Pii2737PhoneBoundaryAndAllowlistTest(unittest.TestCase):
         ):
             with self.subTest(clean=label):
                 self.assertEqual(pii.non_fictional_pii(clean), [])
+
+    def test_tab_slash_ogham_paren_extensions_and_deep_intl_prefixes_are_caught(self):
+        """Side-Kick R1 Finding 1 regression (#2737): TAB, slash, Ogham space,
+        parenthesized extensions, and 4+-group international prefixes must not
+        be truncated into ALLOWED_PHONE."""
+        cases = (
+            ("tab_plus44", _asm("+44\t", "201-", "555-", "0142")),
+            ("tab_plus11", _asm("+11\t", "201-", "555-", "0142")),
+            ("tab_double_one", _asm("1\t1\t", "201-", "555-", "0142")),
+            ("tab_011_44", _asm("011\t44\t", "201-", "555-", "0142")),
+            ("tab_9999_prefix", _asm("9999\t", "201-", "555-", "0142")),
+            ("tab_9999_suffix", _asm("201-", "555-", "0142", "\t9999")),
+            ("tab_plus1_9999_suffix", _asm("+1-201-", "555-", "0142", "\t9999")),
+            ("tab_e164_9999_suffix", _asm("+1201", "555", "0142", "\t9999")),
+            ("slash_plus44", _asm("+44/", "201-", "555-", "0142")),
+            ("slash_9999_suffix", _asm("201-", "555-", "0142", "/9999")),
+            ("slash_011_44", _asm("011/44/", "201-", "555-", "0142")),
+            ("paren_9999_suffix", _asm("201-", "555-", "0142", " (9999)")),
+            ("deep_00_44_1_2_3", _asm("00 44 1 2 3 ", "201-", "555-", "0142")),
+            ("deep_011_44_1_2_3", _asm("011 44 1 2 3 ", "201-", "555-", "0142")),
+            ("deep_plus44_1_2_3", _asm("+44 1 2 3 ", "201-", "555-", "0142")),
+            ("deep_plus44_20_1_2_3", _asm("+44 20 1 2 3 ", "201-", "555-", "0142")),
+            ("ogham_plus44", _asm("+44\u1680", "201-", "555-", "0142")),
+            ("ogham_9999_suffix", _asm("201-", "555-", "0142", "\u16809999")),
+        )
+        for label, sample in cases:
+            with self.subTest(label=label):
+                self.assertEqual(pii.non_fictional_pii(sample), ["phone"])
+                self.assertTrue(pii.addresses_a_person(sample))
+                with self.assertRaises(pii.PersonalDataInPrompt):
+                    pii.assert_no_person_data({"u2": f"reach {sample}"}, [])
+
+    def test_paired_fictional_numbers_and_ordinary_campus_prose_stay_clean(self):
+        """Side-Kick R1 Finding 3 regression: paired lawful fictional phone
+        numbers and ordinary campus prose around fictional numbers must never
+        false-positive."""
+        controls = (
+            ("paired_dashed", f"{_asm('201-', '555-', '0140')} {_asm('201-', '555-', '0141')}"),
+            ("paired_e164", f"{_asm('+1201', '555', '0140')} {_asm('+1201', '555', '0141')}"),
+            ("paired_parens", f"{_asm('(201) ', '555-', '0140')} {_asm('(201) ', '555-', '0141')}"),
+            ("prose_24_hours", f"Call {_asm('201-', '555-', '0142')} 24 hours a day."),
+            ("prose_2_times", f"Call {_asm('201-', '555-', '0142')} 2 times if urgent."),
+            ("prose_9am_5pm", f"Dial {_asm('201-', '555-', '0142')} 9am-5pm."),
+            ("prose_room_4023", f"Room 4023 {_asm('201-', '555-', '0142')} desk."),
+            ("prose_in_2026", f"In 2026 {_asm('201-', '555-', '0142')} was tested."),
+            ("prose_hall_zip", f"Hall {_asm('201-', '555-', '0142')} 02138"),
+        )
+        for label, text in controls:
+            with self.subTest(control=label):
+                self.assertEqual(pii.non_fictional_pii(text), [])
+                self.assertTrue(pii.addresses_a_person(text))
 
 
 if __name__ == "__main__":
