@@ -1823,4 +1823,70 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     expect(row.textContent).not.toContain('Open card null')
     expect(within(row).queryByRole('link', { name: /Open card/ })).toBeNull()
   })
+
+  it('rejects dot-segment appeal_id values (".", "..") in isAppeal()', async () => {
+    for (const badId of ['.', '..', ' . ', ' .. ']) {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({
+        appeals: [anchoredHeldByMe({ appeal_id: badId })],
+      }))
+      const view = render(<Appeals seat={SEAT} now={() => NOW.getTime()} />)
+      await waitFor(() =>
+        expect(within(view.container).queryByText('Open appeals could not be read from this seat.')).toBeTruthy())
+      view.unmount()
+    }
+  })
+
+  it('hydrates unseen 409 settlement that landed while Appeals was unmounted onto Mount 2, then clears on Mount 2 unmount', async () => {
+    const staleMsg = 'A colleague answered this appeal while you were away.'
+    let currentAppeals: OpenAppeal[] = [anchoredHeldByMe()]
+    let resolvePost!: (r: Response) => void
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        return new Promise<Response>((yes) => { resolvePost = yes })
+      }
+      if (url.endsWith('/api/console/appeals')) {
+        return Promise.resolve(json({ appeals: currentAppeals }))
+      }
+      return Promise.resolve(json({ detail: 'not found' }, 404))
+    })
+
+    function Harness({ show }: { show: boolean }) {
+      return (
+        <MemoryHost>
+          {show ? <Appeals seat={SEAT} now={() => NOW.getTime()} /> : <p>away</p>}
+        </MemoryHost>
+      )
+    }
+
+    const { rerender, container } = render(<Harness show />)
+    const row = await screen.findByRole('article')
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'In-flight before unmount.' } })
+    fireEvent.click(within(row).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect(resolvePost).toBeTypeOf('function'))
+
+    // Unmount Mount 1 while POST is still in flight
+    rerender(<Harness show={false} />)
+    expect(screen.getByText('away')).toBeTruthy()
+
+    // POST settles 409 while Appeals is unmounted; colleague answered so next GET returns []
+    currentAppeals = []
+    await act(async () => {
+      resolvePost(json({ detail: staleMsg }, 409))
+      await Promise.resolve()
+    })
+
+    // Remount Mount 2 -> MUST display the unseen 409 notice on the calm screen
+    rerender(<Harness show />)
+    await waitFor(() => expect(screen.queryByText('No open appeals.')).toBeTruthy())
+    expect(container.querySelector('section.holds > p[role="status"]')?.textContent).toBe(staleMsg)
+
+    // Unmount Mount 2 (now that Mount 2 has presented the notice) -> Mount 3 starts calm & empty
+    rerender(<Harness show={false} />)
+    rerender(<Harness show />)
+    await waitFor(() => expect(screen.queryByText('No open appeals.')).toBeTruthy())
+    expect(container.querySelector('section.holds > p[role="status"]')?.textContent).toBe('')
+  })
 })

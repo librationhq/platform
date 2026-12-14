@@ -230,4 +230,133 @@ describe('issue 2708 — focus/visibilitychange look() routes through RecheckHoo
     await waitFor(() => expect(masthead(view.container)).toBe('the seat could not be read'))
     expect(screen.queryByRole('alert')).toBeNull()
   })
+
+  it('unmounting before a scheduled live-shell end commits never wedges closingGen on Mount 2', async () => {
+    // Drive the exact race via useSeatSession + SeatMemoryScope: Mount 1's
+    // finishRecheckEnded sets closingGen and schedules onForceEnd, then Mount 1
+    // unmounts BEFORE React commits state='out'. Mount 2 returns with state='in'
+    // (200 OK DEAN) and MUST still be able to run beginRecheck cleanly!
+    const { SeatMemoryScope, useSeatSession } = await import('./session')
+    const seatKey = JSON.stringify([DEAN.tenant_id, DEAN.operator_id, DEAN.handle])
+    const onSessionEnd = vi.fn()
+    const onPendingError = vi.fn()
+    const onForceEnd = vi.fn()
+    const onSeatSwitch = vi.fn()
+    let api!: ReturnType<typeof useSeatSession<typeof DEAN>>
+
+    function Probe({ refreshSeq }: { refreshSeq: number }) {
+      api = useSeatSession<typeof DEAN>(
+        seatKey, 'in', onSessionEnd, onPendingError, onForceEnd, onSeatSwitch, refreshSeq,
+      )
+      return null
+    }
+
+    function Harness({ show, refreshSeq }: { show: boolean; refreshSeq: number }) {
+      return (
+        <SeatMemoryScope>
+          {show ? <Probe refreshSeq={refreshSeq} /> : null}
+        </SeatMemoryScope>
+      )
+    }
+
+    const view = render(<Harness show refreshSeq={0} />)
+    const seq1 = api.beginRecheck(seatKey, api.sessionGen, false)
+    expect(seq1).toBe(1)
+
+    // finishRecheckEnded runs on live Mount 1 -> calls onForceEnd (stubbed, simulating unmount before commit)
+    api.finishRecheckEnded(seatKey, api.sessionGen, seq1!, false, false)
+    expect(onForceEnd).toHaveBeenCalledTimes(1)
+
+    // Mount 1 unmounts before React commits state='out'
+    view.rerender(<Harness show={false} refreshSeq={0} />)
+
+    // Mount 2 mounts after a fresh /whoami 200 OK (DEAN) with refreshSeq captured after unmount
+    const capturedAfterUnmount = api.captureCheckSeq()
+    view.rerender(<Harness show refreshSeq={capturedAfterUnmount} />)
+
+    // Future beginRecheck on Mount 2 MUST NOT return null!
+    const seq2 = api.beginRecheck(seatKey, api.sessionGen, false)
+    expect(seq2, 'closingGen stayed wedged across unmount before commit, bricking Mount 2 beginRecheck')
+      .not.toBeNull()
+  })
+
+  it('unmounted older look1 (seq=1) settling 401 never drops newer look2 (seq=2) 200 OK confirmation', async () => {
+    let whoamiCalls = 0
+    const look1 = held()
+    const look2 = held()
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input)
+      if (url.endsWith('/session/whoami')) {
+        whoamiCalls += 1
+        if (whoamiCalls === 1) return Promise.resolve(json(DEAN))
+        if (whoamiCalls === 2) return look1.promise
+        if (whoamiCalls === 3) return look2.promise
+        return Promise.resolve(new Response('mount2 transient 500', { status: 500 }))
+      }
+      return Promise.resolve(seated(url))
+    })
+
+    const view = await openConsole()
+    // Fire two focus look() calls: look1 (seq=1) and look2 (seq=2)
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(whoamiCalls).toBe(2))
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(whoamiCalls).toBe(3))
+
+    // Unmount Mount 1 while BOTH look1 and look2 are in flight
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(view.container.querySelector('main[data-emergency-help]')).toBeTruthy())
+
+    // Older look1 (seq=1) settles 401 first while unmounted
+    await act(async () => { look1.resolve(json({ detail: SEAM }, 401)) })
+    await act(async () => { await Promise.resolve() })
+
+    // Newer look2 (seq=2) settles 200 OK DEAN -> MUST clear look1's pending latch!
+    await act(async () => { look2.resolve(json(DEAN)) })
+    await act(async () => { await Promise.resolve() })
+
+    // Mount 2 returns and hits a 500 -> MUST show truthful seat error, NOT a phantom SignIn alert!
+    await act(async () => { router.history.back() })
+    await waitFor(() => expect(masthead(view.container)).toBe('the seat could not be read'))
+    expect(screen.queryByRole('alert'),
+      'older unmounted look1 (seq=1) dropped newer look2 (seq=2) 200 OK confirmation')
+      .toBeNull()
+  })
+
+  it('Mount 2 refresh() started BEFORE unmounted look1 settled 401 still re-verifies instead of overriding look1', async () => {
+    let whoamiCalls = 0
+    const look1 = held()
+    const mount2Refresh = held()
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input)
+      if (url.endsWith('/session/whoami')) {
+        whoamiCalls += 1
+        if (whoamiCalls === 1) return Promise.resolve(json(DEAN))
+        if (whoamiCalls === 2) return look1.promise
+        if (whoamiCalls === 3) return mount2Refresh.promise
+        // The flushed recheck confirms the session really ended
+        return Promise.resolve(json({ detail: SEAM }, 401))
+      }
+      return Promise.resolve(seated(url))
+    })
+
+    const view = await openConsole()
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(whoamiCalls).toBe(2))
+
+    // Unmount Mount 1 while look1 is in flight, then mount Mount 2 (starts whoami #3 while look1 still pending)
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(view.container.querySelector('main[data-emergency-help]')).toBeTruthy())
+    await act(async () => { router.history.back() })
+    await waitFor(() => expect(whoamiCalls).toBe(3))
+
+    // look1 settles 401 while Mount 2 is still loading
+    await act(async () => { look1.resolve(json({ detail: SEAM }, 401)) })
+    await act(async () => { await Promise.resolve() })
+
+    // Mount 2's pre-existing refresh resolves stale 200 OK DEAN -> MUST flush fresh seam recheck (#4) -> 401 alert!
+    await act(async () => { mount2Refresh.resolve(json(DEAN)) })
+    await waitFor(() => expect(whoamiCalls).toBe(4))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeTruthy())
+  })
 })
