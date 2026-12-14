@@ -33,7 +33,7 @@ finding, and the design named it as this slice's most likely defect.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 #: The class gate's reading surface. Routing NEVER touches
 #: `spine.graph_*`; it holds no privilege on them (0031), so naming the
@@ -205,18 +205,56 @@ def resolve(cur, *, tenant_id: str, issue_class: str,
     backups = _chain(cur, release_id, owner, "backup_to", walkable, path)
     policies = _one_hop(cur, release_id, owner, "governed_by", walkable, path)
     ack, sla = _tightest_clocks(cur, release_id, policies, urgency)
-    try:
-        ack_deadline = now + ack
-    except OverflowError:
-        try:
-            ack_deadline = now + _UNGOVERNED_ACK
-        except OverflowError:
-            ack_deadline = datetime.max.replace(tzinfo=now.tzinfo)
+    ack_deadline = _compute_ack_deadline(now, ack)
     return Assignment(
         owner_ref=owner, backups=tuple(backups), accepted_sla=sla,
         ack_deadline=ack_deadline, release_id=release_id,
         rule_path=tuple(path), reached=tuple(reached),
         unknown_entities=tuple(unknown))
+
+
+def _max_ack_deadline(now: datetime) -> datetime:
+    """Maximum `datetime` in `now.tzinfo` that remains safely convertible to
+    UTC (`astimezone(timezone.utc)` never raises `OverflowError`).
+
+    For UTC and non-negative offsets (`offset >= 0`), `datetime.max` with
+    `now.tzinfo` converts to a UTC time `<= datetime.max` and stays safe.
+    For negative offsets (`offset < 0`), `datetime.max` in local time exceeds
+    UTC `datetime.max`, so we convert UTC `datetime.max` into `now.tzinfo`.
+    """
+    tz = now.tzinfo
+    if tz is None or now.utcoffset() is None:
+        return datetime.max
+    local_max = datetime.max.replace(tzinfo=tz)
+    try:
+        local_max.astimezone(timezone.utc)
+        return local_max
+    except OverflowError:
+        return datetime.max.replace(tzinfo=timezone.utc).astimezone(tz)
+
+
+def _compute_ack_deadline(now: datetime, ack: timedelta) -> datetime:
+    """Add `ack` (falling back to `_UNGOVERNED_ACK` and then the maximal
+    UTC-convertible timestamp in `now.tzinfo`) so neither local addition nor
+    downstream `.astimezone(timezone.utc)` conversion can raise `OverflowError`.
+    """
+    for delta in (ack, _UNGOVERNED_ACK):
+        try:
+            candidate = now + delta
+        except OverflowError:
+            continue
+        tz = candidate.tzinfo
+        offset = candidate.utcoffset() if tz is not None else None
+        if offset is None:
+            return candidate
+        try:
+            candidate.astimezone(timezone.utc)
+            return candidate
+        except OverflowError:
+            if offset < timedelta(0):
+                continue
+            return datetime.min.replace(tzinfo=timezone.utc).astimezone(tz)
+    return _max_ack_deadline(now)
 
 
 def _partition_known(cur, release_id, entities):

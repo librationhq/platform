@@ -28,6 +28,7 @@ from __future__ import annotations
 from collections.abc import Callable
 import dataclasses
 import json
+import math
 
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.resolve import Assignment, RoutingException, resolve
@@ -553,7 +554,14 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
     return after
 
 
-def _check_json_string(value: str) -> None:
+_MAX_PAYLOAD_DEPTH = 128
+
+
+def _check_json_string(value: str) -> str:
+    if type(value) is not str:
+        raise ValueError(
+            f"staged payload strings must be exact str, got "
+            f"{type(value).__name__}")
     if "\x00" in value:
         raise ValueError("staged payload must not contain NUL characters")
     try:
@@ -561,6 +569,105 @@ def _check_json_string(value: str) -> None:
     except UnicodeEncodeError as exc:
         raise ValueError(
             "staged payload strings must be valid UTF-8") from exc
+    return value
+
+
+def _materialize_json_dict(payload) -> dict:
+    """Copy `payload` into a fresh tree of exact JSON built-ins (`dict`,
+    `list`, `str`, `int`, finite `float`, `bool`, `None`).
+
+    Rejects any subclass (`dict`, `list`, `tuple`, `str`, `int`, `float`),
+    non-string keys, NUL bytes, lone surrogates, NaN/Infinity, cycles, and
+    excessive nesting depth iteratively (typed `ValueError`, never
+    `RecursionError`), eliminating TOCTOU and C-buffer bypasses between
+    validation and `json.dumps`.
+    """
+    if type(payload) is not dict:
+        raise ValueError(
+            f"staged payload must be an exact dict, got "
+            f"{type(payload).__name__}")
+
+    root: dict = {}
+    active: set[int] = {id(payload)}
+    stack: list[tuple[int, object, dict | list, int]] = [
+        (id(payload), iter(payload.items()), root, 1),
+    ]
+
+    while stack:
+        src_id, it, target, depth = stack[-1]
+        try:
+            entry = next(it)
+        except StopIteration:
+            stack.pop()
+            active.remove(src_id)
+            continue
+
+        if type(target) is dict:
+            key, val = entry
+            if type(key) is not str:
+                raise ValueError(
+                    f"staged payload object keys must be exact str, got "
+                    f"{type(key).__name__}")
+            _check_json_string(key)
+        else:
+            key = None
+            val = entry
+
+        val_type = type(val)
+        if val is None or val_type is bool or val_type is int:
+            clean_val = val
+        elif val_type is float:
+            if not math.isfinite(val):
+                raise ValueError(
+                    "staged payload numbers must be finite (no NaN/Infinity)")
+            clean_val = val
+        elif val_type is str:
+            clean_val = _check_json_string(val)
+        elif val_type is dict:
+            child_id = id(val)
+            if child_id in active:
+                raise ValueError("staged payload must not contain cycles")
+            next_depth = depth + 1
+            if next_depth > _MAX_PAYLOAD_DEPTH:
+                raise ValueError(
+                    f"staged payload nesting depth exceeds "
+                    f"{_MAX_PAYLOAD_DEPTH}")
+            clean_val = {}
+            if type(target) is dict:
+                target[key] = clean_val
+            else:
+                target.append(clean_val)
+            active.add(child_id)
+            stack.append((child_id, iter(val.items()), clean_val, next_depth))
+            continue
+        elif val_type is list or val_type is tuple:
+            child_id = id(val)
+            if child_id in active:
+                raise ValueError("staged payload must not contain cycles")
+            next_depth = depth + 1
+            if next_depth > _MAX_PAYLOAD_DEPTH:
+                raise ValueError(
+                    f"staged payload nesting depth exceeds "
+                    f"{_MAX_PAYLOAD_DEPTH}")
+            clean_val = []
+            if type(target) is dict:
+                target[key] = clean_val
+            else:
+                target.append(clean_val)
+            active.add(child_id)
+            stack.append((child_id, iter(val), clean_val, next_depth))
+            continue
+        else:
+            raise ValueError(
+                f"staged payload contains unsupported value type "
+                f"{val_type.__name__}")
+
+        if type(target) is dict:
+            target[key] = clean_val
+        else:
+            target.append(clean_val)
+
+    return root
 
 
 def _prepare_staged_payload(literal: str, payload) -> str:
@@ -573,23 +680,30 @@ def _prepare_staged_payload(literal: str, payload) -> str:
     `system_job`/`ai_run` declaration), so nothing staged here can be
     permanently quarantined by the fold or break canonical recomputation.
     """
-    if not isinstance(payload, dict):
+    if type(literal) is not str:
+        raise ValueError(
+            f"staged literal must be an exact str, got "
+            f"{type(literal).__name__}")
+    if type(payload) is not dict:
         raise ValueError(
             f"staged payload for {literal!r} must be a dict, got "
             f"{type(payload).__name__}")
-    if "_actor" in payload:
-        declared = payload["_actor"]
-        if not isinstance(declared, dict) or set(declared) != {"type", "ref"}:
+
+    clean = _materialize_json_dict(payload)
+
+    if "_actor" in clean:
+        declared = clean["_actor"]
+        if type(declared) is not dict or set(declared) != {"type", "ref"}:
             raise ValueError(
                 f"_actor for {literal!r} must be a dict with exact keys "
                 "{'type', 'ref'}")
         actor_type = declared["type"]
         actor_ref = declared["ref"]
-        if not isinstance(actor_type, str) or actor_type not in _ACTOR_TYPES:
+        if type(actor_type) is not str or actor_type not in _ACTOR_TYPES:
             raise ValueError(
                 f"_actor.type for {literal!r} must be one of "
                 f"{sorted(_ACTOR_TYPES)!r}, got {actor_type!r}")
-        if (not isinstance(actor_ref, str)
+        if (type(actor_ref) is not str
                 or not has_visible_character(actor_ref)):
             raise ValueError(
                 f"_actor.ref for {literal!r} must be a string with a visible "
@@ -598,25 +712,7 @@ def _prepare_staged_payload(literal: str, payload) -> str:
         raise ValueError(
             f"human-act literal without its human: {literal}")
 
-    # Strict JSON first (catches cycles, NaN/Infinity, non-JSON values),
-    # then iterative walk for non-str dict keys, NUL bytes, and lone surrogates.
-    payload_json = json.dumps(payload, allow_nan=False)
-    stack = [payload]
-    while stack:
-        item = stack.pop()
-        if isinstance(item, str):
-            _check_json_string(item)
-        elif isinstance(item, dict):
-            for k, v in item.items():
-                if not isinstance(k, str):
-                    raise ValueError(
-                        f"staged payload object keys must be strings, got "
-                        f"{type(k).__name__}")
-                _check_json_string(k)
-                stack.append(v)
-        elif isinstance(item, (list, tuple)):
-            stack.extend(item)
-    return payload_json
+    return json.dumps(clean, allow_nan=False)
 
 
 def _seal_word(action_name, literal, rides):
@@ -636,7 +732,8 @@ def _seal_word(action_name, literal, rides):
             f"rides={rides!r}: a move either stages a literal here or "
             "rides one the surrounding act already staged, never both")
     for word in (literal, rides):
-        if word is not None and word not in REFINEMENT[action_name]:
+        if word is not None and (
+                type(word) is not str or word not in REFINEMENT[action_name]):
             raise ValueError(
                 f"{action_name!r} seals one of {REFINEMENT[action_name]!r} "
                 f"and {word!r} is not one of them: the statespec's "
