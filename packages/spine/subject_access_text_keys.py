@@ -644,10 +644,32 @@ def _has_obfuscation(text: str) -> bool:
     return False
 
 
+_STRIP_ASCII_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]+")
+_WS_RE = re.compile(r"\s")
+_URI_DELIM_CONFUSABLE_RE = re.compile(
+    "[" + "".join(re.escape(ch) for ch in _URI_DELIM_CONFUSABLE) + "]"
+)
+
+
 def _fold_str(text: str) -> str:
     """Span-free equivalent of `fold_text` for internal extractor calls (linear O(N))."""
-    if text.isascii() and text.isprintable():
-        return text.lower()
+    if not text:
+        return ""
+    if text.isascii():
+        return text.lower() if text.isprintable() else _STRIP_ASCII_CTRL_RE.sub("", text).lower()
+    if len(text) >= 64:
+        trans: dict[int, str] = {}
+        for ch in set(text):
+            code = ord(ch)
+            if code < 0x80:
+                if 0x41 <= code <= 0x5A:
+                    trans[code] = chr(code + 32)
+                elif not (0x20 <= code <= 0x7E or code in (9, 10, 13)):
+                    trans[code] = ""
+            else:
+                folded_sub, is_comb = _project_non_ascii_char(ch)
+                trans[code] = "" if (is_comb or not folded_sub) else folded_sub
+        return text.translate(trans) if trans else text
     out: list[str] = []
     for ch in text:
         code = ord(ch)
@@ -1614,7 +1636,9 @@ def _is_combining_or_halfwidth_mark(ch: str) -> bool:
 
 def _has_control_or_invisible(text: str) -> bool:
     """Return True if `text` carries any C0/DEL control, invisible, or non-ASCII space separator."""
-    for ch in text:
+    if text.isascii():
+        return not text.isprintable()
+    for ch in set(text):
         code = ord(ch)
         if code < 0x80:
             if code < 0x20 or code == 0x7F:
@@ -1698,9 +1722,38 @@ def _split_uri_scheme(stripped: str) -> tuple[str, str] | None:
     return (scheme, stripped[end_prefix:])
 
 
+@lru_cache(maxsize=4096)
+def _norm_uri_non_ascii_char(ch: str) -> tuple[str, bool]:
+    cat = unicodedata.category(ch)
+    if _is_invisible_codepoint(ch, cat) or _is_spacing_diacritic(ch, cat):
+        return ("", False)
+    if _is_combining_or_halfwidth_mark(ch):
+        return (ch, True)
+    return (_URI_DELIM_CONFUSABLE.get(ch, ch), False)
+
+
 def _normalize_uri_delimiters(text: str) -> str:
-    if text.isascii() and text.isprintable():
-        return text
+    if not text:
+        return ""
+    if text.isascii():
+        return text if text.isprintable() else _STRIP_ASCII_CTRL_RE.sub("", text)
+    if len(text) >= 64:
+        has_comb = False
+        trans: dict[int, str] = {}
+        for ch in set(text):
+            code = ord(ch)
+            if code < 0x80:
+                if not (0x20 <= code <= 0x7E or code in (9, 10, 13)):
+                    trans[code] = ""
+            else:
+                mapped, is_comb = _norm_uri_non_ascii_char(ch)
+                if is_comb:
+                    has_comb = True
+                    break
+                if mapped != ch:
+                    trans[code] = mapped
+        if not has_comb:
+            return text.translate(trans) if trans else text
     out: list[str] = []
     for ch in text:
         code = ord(ch)
@@ -1708,15 +1761,15 @@ def _normalize_uri_delimiters(text: str) -> str:
             if 0x20 <= code <= 0x7E or code in (9, 10, 13):
                 out.append(ch)
             continue
-        cat = unicodedata.category(ch)
-        if _is_invisible_codepoint(ch, cat) or _is_spacing_diacritic(ch, cat):
-            continue
-        if _is_combining_or_halfwidth_mark(ch):
+        mapped, is_comb = _norm_uri_non_ascii_char(ch)
+        if is_comb:
             # Strip combining/halfwidth marks attached to scheme `:` or structural delimiters
             # while preserving NFD combining marks on letters (e.g. `mu\u0308nchen.example.org`).
             if not out or out[-1] in _URI_STRUCT_DELIMS:
                 continue
-        out.append(_URI_DELIM_CONFUSABLE.get(ch, ch))
+            out.append(mapped)
+        elif mapped:
+            out.append(mapped)
     return "".join(out)
 
 
@@ -1934,6 +1987,7 @@ def _extract_tel_sms_recipients(
             folded_num = _fold_str(dec_num).strip()
             if folded_num and len(folded_num) <= 128 and not folded_num.startswith("+"):
                 seen_ctx: set[str] = set()
+                seen_raw_pv: set[str] = set()
                 for item in param_str.split(";"):
                     if "=" not in item:
                         continue
@@ -1944,8 +1998,14 @@ def _extract_tel_sms_recipients(
                         _, dec_pk = _unquote_normalized_bounded(pk, max_rounds=MAX_UNQUOTE_ROUNDS)
                         norm_pk = _fold_str(dec_pk).strip()
                     if norm_pk == "phone-context":
-                        _, dec_pv = _unquote_normalized_bounded(pv, max_rounds=MAX_UNQUOTE_ROUNDS)
-                        ctx = _fold_str(dec_pv).strip()
+                        if pv in seen_raw_pv:
+                            continue
+                        seen_raw_pv.add(pv)
+                        if pv.isascii() and pv.isprintable() and "%" not in pv:
+                            ctx = pv.strip()
+                        else:
+                            _, dec_pv = _unquote_normalized_bounded(pv, max_rounds=MAX_UNQUOTE_ROUNDS)
+                            ctx = _fold_str(dec_pv).strip()
                         if ctx.startswith("+") and len(ctx) <= 32 and ctx not in seen_ctx:
                             seen_ctx.add(ctx)
                             _add_phone_uri(
@@ -2492,18 +2552,25 @@ def extract_uri_keys(raw: object) -> _KeyPair:
         return _EMPTY_KEYS
     pct_norm_obf, norm_s = _normalize_percent_round(stripped)
     pct = has_percent_encoding(norm_s)
-    has_hash_confusable = any(ch in _HASH_CONFUSABLE for ch in stripped)
-    has_uri_confusable = any(ch in _URI_DELIM_CONFUSABLE for ch in stripped)
+    non_ascii = not stripped.isascii()
+    has_hash_confusable = non_ascii and any(ch in stripped for ch in _HASH_CONFUSABLE)
+    has_uri_confusable = non_ascii and (_URI_DELIM_CONFUSABLE_RE.search(stripped) is not None)
+    has_ws = _WS_RE.search(stripped) is not None
+    is_mailto_cand = stripped[:7].isascii() and stripped[:7].lower() == "mailto:"
     base_uri_obf = (
         pct
         or pct_norm_obf
         or has_uri_confusable
-        or any(c.isspace() for c in stripped)
-        or _has_control_or_invisible(raw_s)
+        or has_ws
+        or (is_mailto_cand and _has_control_or_invisible(raw_s))
     )
     obf = base_uri_obf or _has_obfuscation(raw_s)
 
-    strict, loose_fs = _extract_uri_keys_once(norm_s, obf=obf, mailto_base_obf=base_uri_obf)
+    strict, loose_fs = _extract_uri_keys_once(
+        norm_s,
+        obf=obf,
+        mailto_base_obf=(base_uri_obf if is_mailto_cand else None),
+    )
     loose: set[tuple[str, str]] = set(loose_fs)
     seen: set[str] = {norm_s}
 
