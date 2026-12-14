@@ -39,7 +39,7 @@ and virtual clock, covering every Ruling #504 failure mode:
       - Blank / whitespace-padded `member_ref` -> `not_on_file`.
   * Departed-only / zero-holder controls -> `not_sent_departed` / `not_on_file`.
 
-Fictional data only (concrete dialable `+120155501xx` numbers; synthetic UUIDs).
+Fictional data only (dialable `201-555-01xx` E.164 range; synthetic UUIDs).
 """
 from __future__ import annotations
 
@@ -210,9 +210,27 @@ class _FakeCursor:
             return
         if "FROM spine.member_contacts c" in sql and "opted_out" in sql:
             db.holder_queries.append(sql)
-            # Project the exact columns requested by the SQL SELECT list so tests
-            # faithfully reflect both pre-fix (2 columns) and post-fix (6 columns).
-            if "c.source" in sql and "c.member_ref" in sql:
+            # Faithfully mirror PostgreSQL WHERE filtering and SELECT projection so tests
+            # discriminate both pre-fix (`AND c.superseded_at IS NULL`, 6 cols) and post-fix
+            # (all rows + `c.superseded_at IS NULL` projected as col 7).
+            select_part, rest = sql.split("FROM spine.member_contacts c", 1)
+            where_part = rest.split("WHERE", 1)[1] if "WHERE" in rest else ""
+            filter_live_only = "c.superseded_at IS NULL" in where_part
+            rows = [h for h in db.holders if (not filter_live_only or not h["superseded"])]
+            if "c.superseded_at IS NULL" in select_part:
+                self._result = [
+                    (
+                        h["member_ref"],
+                        h["opted_out"],
+                        h["source"],
+                        h["as_of"],
+                        h["mirrored_at"],
+                        h["current"],
+                        not h["superseded"],
+                    )
+                    for h in rows
+                ]
+            elif "c.source" in select_part and "c.member_ref" in select_part:
                 self._result = [
                     (
                         h["member_ref"],
@@ -222,10 +240,10 @@ class _FakeCursor:
                         h["mirrored_at"],
                         h["current"],
                     )
-                    for h in db.holders
+                    for h in rows
                 ]
             else:
-                self._result = [(h["opted_out"], h["current"]) for h in db.holders]
+                self._result = [(h["opted_out"], h["current"]) for h in rows]
             return
         if "FROM spine.channel_suppressions" in sql:
             self._result = [(db.suppressed,)]
@@ -276,6 +294,7 @@ def _holder(
     as_of: object = T1,
     mirrored_at: object = T1,
     current: bool = True,
+    superseded: bool = False,
 ) -> dict:
     return {
         "member_ref": member_ref,
@@ -284,6 +303,7 @@ def _holder(
         "as_of": as_of,
         "mirrored_at": mirrored_at,
         "current": current,
+        "superseded": superseded,
     }
 
 
@@ -549,6 +569,80 @@ class MemberSignInRuling504UnitTests(unittest.TestCase):
             with self.subTest(case=label):
                 report, sent, _row, _db = self._run(bad_holders)
                 self.assertEqual((report, sent), ({"not_on_file": 1}, []))
+
+    def test_superseded_campus_assignment_to_other_member_enforces_last_gave_law(self):
+        """#2808 P1: append-only `spine.member_contacts` history must prevent a stale live row
+        for Alice from receiving an OTP after campus records later gave the number to Bob (even
+        if Bob later switched numbers so his row is superseded), without letting older superseded
+        rows falsely trigger `suppressed` or `not_sent_departed`."""
+        # Newer superseded campus row for Bob (T1 > T0) -> REFUSED (`not_on_file`, 0 texts)
+        report, sent, row, _db = self._run(
+            [
+                _holder("member-alice", source="sis.contacts", as_of=T0, mirrored_at=T0, current=True, superseded=False),
+                _holder("member-bob", source="sis.contacts", as_of=T1, mirrored_at=T1, current=True, superseded=True),
+            ]
+        )
+        self.assertEqual(sent, [])
+        self.assertEqual(report, {"not_on_file": 1})
+        self.assertEqual(row["outcome"], "not_on_file")
+
+        # Tied superseded campus row for Bob (T1 == T1) -> fail closed (`not_on_file`, 0 texts)
+        report, sent, row, _db = self._run(
+            [
+                _holder("member-alice", source="sis.contacts", as_of=T1, mirrored_at=T1, current=True, superseded=False),
+                _holder("member-bob", source="sis.contacts", as_of=T1, mirrored_at=T1, current=False, superseded=True),
+            ]
+        )
+        self.assertEqual(sent, [])
+        self.assertEqual(report, {"not_on_file": 1})
+        self.assertEqual(row["outcome"], "not_on_file")
+
+        # Superseded campus row for Bob with NULL timestamp -> fail closed (`not_on_file`, 0 texts)
+        for label, bad_ts in (("null_as_of", {"as_of": None}), ("null_mirrored_at", {"mirrored_at": None})):
+            with self.subTest(case=label):
+                report, sent, row, _db = self._run(
+                    [
+                        _holder("member-alice", source="sis.contacts", as_of=T1, mirrored_at=T1, current=True, superseded=False),
+                        _holder("member-bob", source="sis.contacts", current=True, superseded=True, **bad_ts),
+                    ]
+                )
+                self.assertEqual(sent, [])
+                self.assertEqual(report, {"not_on_file": 1})
+                self.assertEqual(row["outcome"], "not_on_file")
+
+        # Older superseded campus row for Bob (T0 < T1) + newer live campus row for Alice (T1) -> SENT
+        report, sent, row, _db = self._run(
+            [
+                _holder("member-bob", source="sis.contacts", as_of=T0, mirrored_at=T0, current=True, superseded=True),
+                _holder("member-alice", source="sis.contacts", as_of=T1, mirrored_at=T1, current=True, superseded=False),
+            ]
+        )
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(report, {"sent": 1})
+        self.assertEqual(row["outcome"], "sent")
+
+        # Older superseded Bob (opted_out=True, departed) + older superseded Alice (member_sms_stop)
+        # MUST NOT block Alice's newer live T1 campus row.
+        report, sent, row, _db = self._run(
+            [
+                _holder("member-bob", opted_out=True, source="sis.contacts", as_of=T0, mirrored_at=T0, current=False, superseded=True),
+                _holder("member-alice", opted_out=True, source="member_sms_stop", as_of=T0, mirrored_at=T0, current=True, superseded=True),
+                _holder("member-alice", opted_out=False, source="sis.contacts", as_of=T1, mirrored_at=T1, current=True, superseded=False),
+            ]
+        )
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(report, {"sent": 1})
+        self.assertEqual(row["outcome"], "sent")
+
+        # All-superseded rows (zero live holders) -> `not_on_file` (preserves H9)
+        report, sent, row, _db = self._run(
+            [
+                _holder("member-alice", opted_out=True, source="sis.contacts", as_of=T0, mirrored_at=T0, current=False, superseded=True),
+            ]
+        )
+        self.assertEqual(sent, [])
+        self.assertEqual(report, {"not_on_file": 1})
+        self.assertEqual(row["outcome"], "not_on_file")
 
     def test_departed_only_and_zero_holders_controls(self):
         """Controls: zero holders -> `not_on_file`; departed-only -> `not_sent_departed`."""

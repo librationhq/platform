@@ -196,7 +196,7 @@ class _FakeCursor:
 
         if "FROM spine.member_contacts c" in sql and "opted_out" in sql:
             ts = datetime(2026, 12, 14, 12, 0, 0, tzinfo=timezone.utc)
-            self._result = [("close-member-1", False, "sis.contacts", ts, ts, True)]
+            self._result = [("close-member-1", False, "sis.contacts", ts, ts, True, True)]
             return
 
         if "FROM spine.channel_suppressions" in sql:

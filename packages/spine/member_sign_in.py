@@ -86,22 +86,28 @@ def _is_campus_contact_source(source: object) -> bool:
     )
 
 
-def _campus_records_last_gave_to(holders, sole_member: str) -> bool:
-    """Return True iff `sole_member`'s latest contact row comes from a campus record and is
-    strictly more recent (`(as_of, mirrored_at)`) than every other live holder on the number."""
-    sole_rows = [row for row in holders if row[0] == sole_member]
-    other_rows = [row for row in holders if row[0] != sole_member]
+def _campus_records_last_gave_to(live_holders, superseded_rows, sole_member: str) -> bool:
+    """Return True iff `sole_member`'s latest live contact row comes from a campus record
+    and is strictly more recent (`(as_of, mirrored_at)`) than:
+      * every other live holder on the number, AND
+      * every superseded campus-record assignment to another member on the number."""
+    sole_rows = [row for row in live_holders if row[0] == sole_member]
+    other_live_rows = [row for row in live_holders if row[0] != sole_member]
+    other_superseded_campus_rows = [
+        row for row in superseded_rows
+        if row[0] != sole_member and _is_campus_contact_source(row[2])
+    ]
     if not sole_rows:
         return False
-    for _member_ref, _opted_out, _source, as_of, mirrored_at, _current in holders:
-        if as_of is None or mirrored_at is None:
+    for row in (*live_holders, *other_superseded_campus_rows):
+        if row[3] is None or row[4] is None:
             return False
     try:
         latest_sole_key = max((row[3], row[4]) for row in sole_rows)
         latest_sole_rows = [row for row in sole_rows if (row[3], row[4]) == latest_sole_key]
         if not all(_is_campus_contact_source(row[2]) for row in latest_sole_rows):
             return False
-        for row in other_rows:
+        for row in (*other_live_rows, *other_superseded_campus_rows):
             if (row[3], row[4]) >= latest_sole_key:
                 return False
     except TypeError:
@@ -233,13 +239,16 @@ def _check(cur, tenant_id: str, row) -> tuple[str | None, str | None]:
         "SELECT c.member_ref, c.opted_out, c.source, c.as_of, c.mirrored_at, "
         "EXISTS (SELECT 1 FROM spine.memberships m WHERE m.tenant_id = %s "
         "AND m.member_ref = c.member_ref AND m.superseded_at IS NULL AND m.valid_from <= now() "
-        "AND (m.valid_to IS NULL OR m.valid_to > now())) FROM spine.member_contacts c "
-        "WHERE c.tenant_id = %s AND c.channel = 'sms' AND c.endpoint = %s AND c.superseded_at IS NULL",
+        "AND (m.valid_to IS NULL OR m.valid_to > now())), "
+        "c.superseded_at IS NULL FROM spine.member_contacts c "
+        "WHERE c.tenant_id = %s AND c.channel = 'sms' AND c.endpoint = %s",
         (tenant_id, tenant_id, endpoint))
-    holders = cur.fetchall()
-    if not holders:
+    all_rows = cur.fetchall()
+    live_holders = [row for row in all_rows if row[6]]
+    superseded_rows = [row for row in all_rows if not row[6]]
+    if not live_holders:
         return "not_on_file", None
-    current_rows = [row for row in holders if row[5]]
+    current_rows = [row for row in live_holders if row[5]]
     if not current_rows:
         return "not_sent_departed", None
     current_members = {row[0] for row in current_rows}
@@ -250,15 +259,15 @@ def _check(cur, tenant_id: str, row) -> tuple[str | None, str | None]:
         type(sole_member) is not str
         or not has_visible_character(sole_member)
         or sole_member != sole_member.strip()
-        or any(row[0] == sole_member and not row[5] for row in holders)
+        or any(row[0] == sole_member and not row[5] for row in live_holders)
     ):
         return "not_on_file", None
     cur.execute("SELECT EXISTS (SELECT 1 FROM spine.channel_suppressions x WHERE x.tenant_id = %s "
                 "AND x.channel = 'sms' AND x.endpoint = %s AND x.suppressed AND x.superseded_at IS NULL)",
                 (tenant_id, endpoint))
-    if cur.fetchone()[0] or any(row[1] for row in holders):
+    if cur.fetchone()[0] or any(row[1] for row in live_holders):
         return "suppressed", None
-    if not _campus_records_last_gave_to(holders, sole_member):
+    if not _campus_records_last_gave_to(live_holders, superseded_rows, sole_member):
         return "not_on_file", None
     cur.execute(
         "SELECT count(*) FILTER (WHERE s.sent_at > now() - make_interval(mins => %s)), "

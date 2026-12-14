@@ -591,6 +591,36 @@ class TheLane(_Door):
             self.assertEqual(self.texts(fake, ep), [])
             self.assertEqual(self.rows(ep), [("done", "not_on_file", True, False)])
 
+        # Superseded campus reassignment (#2808 P1): Alice holds a live row from 3 days ago,
+        # campus gave the recycled number to Bob 2 days ago, and Bob switched numbers 1 day ago
+        # (superseding Bob's row on this endpoint) -> Alice must NOT receive a code (`not_on_file`).
+        recycled_refused, recycled_allowed = number(), number()
+        self.member(recycled_refused, mirrored="3 days")
+        bob_ref = self.member(recycled_refused, mirrored="2 days")
+        self._q(
+            "UPDATE spine.member_contacts SET superseded_at = now() - interval '1 day' "
+            "WHERE tenant_id = %s AND member_ref = %s AND superseded_at IS NULL",
+            T1,
+            bob_ref,
+        )
+        # Positive control: Bob previously held the number (3 days ago, opted out & superseded),
+        # and campus later gave it to Alice (live, 0 days ago) -> Alice STILL receives her code.
+        prior_ref = self.member(recycled_allowed, membership="lapsed", mirrored="3 days", opted_out=True)
+        self._q(
+            "UPDATE spine.member_contacts SET superseded_at = now() - interval '2 days' "
+            "WHERE tenant_id = %s AND member_ref = %s AND superseded_at IS NULL",
+            T1,
+            prior_ref,
+        )
+        self.member(recycled_allowed)
+        self.ask(recycled_refused)
+        self.ask(recycled_allowed)
+        self.beat(self.adapter(fake.port))
+        self.assertEqual(self.texts(fake, recycled_refused), [])
+        self.assertEqual(self.rows(recycled_refused), [("done", "not_on_file", True, False)])
+        self.assertEqual(len(self.texts(fake, recycled_allowed)), 1)
+        self.assertEqual(self.rows(recycled_allowed), [("done", "sent", True, True)])
+
     def test_F18_UNCONFIGURED_or_NOT_FICTIONAL_the_lane_touches_nothing(self):
         """F18 (the lane's half). With no session secret the lane says so and moves nothing; on a campus that is
         not fictional it says so and moves nothing; with no SMS seam the organ says so."""
