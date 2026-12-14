@@ -172,12 +172,15 @@ ALLOWED_SEARCH_PATH_SCHEMAS: frozenset[str] = ALLOWED_SCHEMAS | frozenset({
     "pg_catalog", "pg_temp", "$user",
 })
 
-#: GUC keys that alter SQL string/escaping semantics and must never appear in
-#: `pg_proc.proconfig` or `pg_db_role_setting.setconfig`.
+#: GUC keys that alter SQL string/escaping or library-loading semantics and must
+#: never appear in `pg_proc.proconfig`, `pg_db_role_setting.setconfig`, or SQL bodies.
 FORBIDDEN_LEXER_GUCS: frozenset[str] = frozenset({
     "standard_conforming_strings",
     "backslash_quote",
     "escape_string_warning",
+    "local_preload_libraries",
+    "session_preload_libraries",
+    "dynamic_library_path",
 })
 
 #: Closed-positive ASCII identifier policy for all user-schema catalog objects.
@@ -308,14 +311,20 @@ FORBIDDEN_COMPOUND_RE = re.compile(
     r"st_geomfromgeojson|st_geogfromtext|st_dwithin|st_distance|st_within|"
     r"st_contains|st_intersects|ll_to_earth|earth_distance|earth_box|"
     r"inet_client_addr|inet_client_port|inet_server_addr|inet_server_port|"
-    r"client_addr)(?:_|$)"
+    r"client_addr|client_hostname|client_port|"
+    r"pg_stat_activity|pg_stat_get_activity|pg_stat_replication|"
+    r"pg_stat_get_wal_senders|pg_stat_get_backend_client_port|"
+    r"standard_conforming_strings|backslash_quote|escape_string_warning|"
+    r"local_preload_libraries|session_preload_libraries|dynamic_library_path)(?:_|$)"
     r")",
     re.IGNORECASE,
 )
 
 _DOLLAR_TAG_RE = re.compile(r"\$(?:[A-Za-z_\x80-\U0010ffff][A-Za-z0-9_\x80-\U0010ffff]*)?\$")
 _HEX12_RE = re.compile(r"[0-9A-Fa-f]{1,2}")
-_HEX16_RE = re.compile(r"[0-9A-Fa-f]{1,6}")
+_HEX2_RE = re.compile(r"[0-9A-Fa-f]{2}")
+_HEX_UNBOUNDED_RE = re.compile(r"[0-9A-Fa-f]+")
+_LEADING_ZEROS_RE = re.compile(r"^0+")
 _HEX4_RE = re.compile(r"[0-9A-Fa-f]{4}")
 _HEX6_RE = re.compile(r"[0-9A-Fa-f]{6}")
 _HEX8_RE = re.compile(r"[0-9A-Fa-f]{8}")
@@ -337,9 +346,11 @@ def _safe_chr(codepoint: int) -> str:
 def _decode_e_string_parts(parts: list[str]) -> str:
     """Decode PostgreSQL C-style `E'...'` escape sequences across newline-
     continued fragments, accumulating contiguous `\\xXX` and octal `\\OOO` byte
-    runs into UTF-8 to match PostgreSQL UTF-8 database encoding."""
+    runs into UTF-8 and combining UTF-16 `\\uD800..\\uDBFF` + `\\uDC00..\\uDFFF`
+    surrogate pairs even when split across newline continuations."""
     out: list[str] = []
     pending_bytes = bytearray()
+    pending_hi: int | None = None
     simple = {"b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t"}
 
     def _flush_bytes() -> None:
@@ -347,21 +358,28 @@ def _decode_e_string_parts(parts: list[str]) -> str:
             out.append(pending_bytes.decode("utf-8", errors="replace"))
             pending_bytes.clear()
 
+    def _clear_hi() -> None:
+        nonlocal pending_hi
+        pending_hi = None
+
     for raw in parts:
         i, n = 0, len(raw)
         while i < n:
             ch = raw[i]
             if ch == "'" and i + 1 < n and raw[i + 1] == "'":
+                _clear_hi()
                 _flush_bytes()
                 out.append("'")
                 i += 2
             elif ch == "\\" and i + 1 < n:
                 nxt = raw[i + 1]
                 if nxt in simple:
+                    _clear_hi()
                     _flush_bytes()
                     out.append(simple[nxt])
                     i += 2
                 elif nxt == "x":
+                    _clear_hi()
                     m = _HEX12_RE.match(raw, i + 2)
                     if m:
                         pending_bytes.append(int(m.group(0), 16) & 0xFF)
@@ -372,6 +390,75 @@ def _decode_e_string_parts(parts: list[str]) -> str:
                         i += 2
                 elif nxt == "u" and _HEX4_RE.fullmatch(raw[i + 2:i + 6]):
                     _flush_bytes()
+                    cp = int(raw[i + 2:i + 6], 16)
+                    if pending_hi is not None:
+                        if 0xDC00 <= cp <= 0xDFFF:
+                            out.append(chr(0x10000 + ((pending_hi - 0xD800) << 10) + (cp - 0xDC00)))
+                            pending_hi = None
+                            i += 6
+                            continue
+                        pending_hi = None
+                    if 0xD800 <= cp <= 0xDBFF:
+                        pending_hi = cp
+                    else:
+                        out.append(_safe_chr(cp))
+                    i += 6
+                elif nxt == "U" and _HEX8_RE.fullmatch(raw[i + 2:i + 10]):
+                    _clear_hi()
+                    _flush_bytes()
+                    out.append(_safe_chr(int(raw[i + 2:i + 10], 16)))
+                    i += 10
+                elif nxt in "01234567":
+                    _clear_hi()
+                    m = _OCT13_RE.match(raw, i + 1)
+                    assert m is not None
+                    pending_bytes.append(int(m.group(0), 8) & 0xFF)
+                    i = m.end()
+                else:
+                    _clear_hi()
+                    _flush_bytes()
+                    out.append(nxt)
+                    i += 2
+            else:
+                _clear_hi()
+                _flush_bytes()
+                out.append(ch)
+                i += 1
+    _clear_hi()
+    _flush_bytes()
+    return "".join(out)
+
+
+def _decode_e_string(raw: str) -> str:
+    """Decode PostgreSQL C-style `E'...'` escape sequences."""
+    return _decode_e_string_parts([raw])
+
+
+def _decode_json_unicode_escapes(raw: str) -> str:
+    """Decode JSON and PG18 JSONPath escapes inside a SQL string literal:
+    `\\uXXXX` (including UTF-16 surrogate pairs), `\\u{X...}` (with arbitrary
+    leading zeros), `\\xHH`, `\\b/\\f/\\n/\\r/\\t/\\v`, and PG18 `jsonpath_scan.l`
+    fallback `\\<c>` -> `<c>`."""
+    if "\\" not in raw:
+        return raw
+    out: list[str] = []
+    simple = {"b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v"}
+    i, n = 0, len(raw)
+    while i < n:
+        if raw[i] == "\\" and i + 1 < n:
+            nxt = raw[i + 1]
+            if nxt == "u":
+                if i + 2 < n and raw[i + 2] == "{":
+                    m = _HEX_UNBOUNDED_RE.match(raw, i + 3)
+                    if m and m.end() < n and raw[m.end()] == "}":
+                        sig = _LEADING_ZEROS_RE.sub("", m.group(0)) or "0"
+                        if len(sig) <= 6:
+                            cp = int(sig, 16)
+                            if cp <= 0x10FFFF:
+                                out.append(_safe_chr(cp))
+                        i = m.end() + 1
+                        continue
+                if i + 6 <= n and _HEX4_RE.fullmatch(raw[i + 2:i + 6]):
                     cp = int(raw[i + 2:i + 6], 16)
                     if (
                         0xD800 <= cp <= 0xDBFF
@@ -386,63 +473,18 @@ def _decode_e_string_parts(parts: list[str]) -> str:
                             continue
                     out.append(_safe_chr(cp))
                     i += 6
-                elif nxt == "U" and _HEX8_RE.fullmatch(raw[i + 2:i + 10]):
-                    _flush_bytes()
-                    out.append(_safe_chr(int(raw[i + 2:i + 10], 16)))
-                    i += 10
-                elif nxt in "01234567":
-                    m = _OCT13_RE.match(raw, i + 1)
-                    assert m is not None
-                    pending_bytes.append(int(m.group(0), 8) & 0xFF)
-                    i = m.end()
-                else:
-                    _flush_bytes()
-                    out.append(nxt)
-                    i += 2
-            else:
-                _flush_bytes()
-                out.append(ch)
-                i += 1
-    _flush_bytes()
-    return "".join(out)
-
-
-def _decode_e_string(raw: str) -> str:
-    """Decode PostgreSQL C-style `E'...'` escape sequences."""
-    return _decode_e_string_parts([raw])
-
-
-def _decode_json_unicode_escapes(raw: str) -> str:
-    """Decode JSON and PG18 JSONPath `\\uXXXX` (including UTF-16 surrogate
-    pairs) and `\\u{X..XXXXXX}` Unicode escapes inside a SQL string literal."""
-    if "\\u" not in raw:
-        return raw
-    out: list[str] = []
-    i, n = 0, len(raw)
-    while i < n:
-        if raw[i:i + 2] == "\\u":
-            if i + 2 < n and raw[i + 2] == "{":
-                m = _HEX16_RE.match(raw, i + 3)
-                if m and m.end() < n and raw[m.end()] == "}":
-                    out.append(_safe_chr(int(m.group(0), 16)))
-                    i = m.end() + 1
                     continue
-            if i + 6 <= n and _HEX4_RE.fullmatch(raw[i + 2:i + 6]):
-                cp = int(raw[i + 2:i + 6], 16)
-                if (
-                    0xD800 <= cp <= 0xDBFF
-                    and i + 12 <= n
-                    and raw[i + 6:i + 8] == "\\u"
-                    and _HEX4_RE.fullmatch(raw[i + 8:i + 12])
-                ):
-                    lo = int(raw[i + 8:i + 12], 16)
-                    if 0xDC00 <= lo <= 0xDFFF:
-                        out.append(chr(0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00)))
-                        i += 12
-                        continue
-                out.append(_safe_chr(cp))
-                i += 6
+            if nxt == "x" and i + 4 <= n and _HEX2_RE.fullmatch(raw[i + 2:i + 4]):
+                out.append(_safe_chr(int(raw[i + 2:i + 4], 16)))
+                i += 4
                 continue
+            if nxt in simple:
+                out.append(simple[nxt])
+                i += 2
+                continue
+            out.append(nxt)
+            i += 2
+            continue
         out.append(raw[i])
         i += 1
     return "".join(out)
@@ -1838,6 +1880,7 @@ class _FakeConn:
             SQL_FOREIGN_OBJECTS: [],
             SQL_LOGICAL_REPLICATION: [],
             SQL_TYPE_GRAPH: [
+                (23, "pg_catalog", "int4", "b", 0, 0, 0, 0),
                 (25, "pg_catalog", "text", "b", 0, 0, 0, 0),
                 (600, "pg_catalog", "point", "b", 0, 0, 0, 0),
                 (1017, "pg_catalog", "_point", "b", 600, 0, 0, 0),
@@ -2122,6 +2165,24 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", [], r"""SELECT JSON_VALUE(j, '$."\u006catitude"')""", 25, [3802], "jsonb")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "jsonb", [], r"""SELECT jsonb_path_query_first(j, '$."\u{6c}atitude"')""", 3802, [3802], "jsonb")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "text", [], r"""SELECT '"\u006catitude"'::jsonb #>> '{}'""", 25, [], "")], "forbidden function"),
+            # Round 3 final P0-1: JSONPath \xHH, \<char>, and >6-digit \u{0000006c}
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "jsonb", [], r"""SELECT jsonb_path_query_first(j, '$."\x6catitude"')""", 3802, [3802], "jsonb")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "jsonb", [], r"SELECT jsonb_path_query_first(j, '$.\x6catitude')", 3802, [3802], "jsonb")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "jsonb", [], r"""SELECT jsonb_path_query_first(j, '$."l\atitude"')""", 3802, [3802], "jsonb")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "jsonb", [], r"""SELECT jsonb_path_query_first(j, '$."\u{0000006c}atitude"')""", 3802, [3802], "jsonb")], "forbidden function"),
+            # Round 3 final P0-2: in-body SET LOCAL / set_config unsafe GUCs
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "text", [], "BEGIN SET LOCAL standard_conforming_strings = off; RETURN 'ok'; END;", 25, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "text", [], "SELECT set_config('standard_conforming_strings', 'off', true)", 25, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "text", [], "SELECT set_config('local_preload_libraries', 'x', true)", 25, [], "")], "forbidden function"),
+            # Round 3 final P1-1: pg_stat_* row serialization & client_hostname / client_port
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v", "v", "SELECT row_to_json(a)::text FROM pg_catalog.pg_stat_activity a")], "forbidden view definition"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "text", [], "SELECT to_jsonb(pg_stat_get_activity(pg_backend_pid()))::text", 25, [], "")], "forbidden function"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v", "v", "SELECT row_to_json(r)::text FROM pg_catalog.pg_stat_replication r")], "forbidden view definition"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "text", [], "SELECT to_jsonb(pg_stat_get_wal_senders())::text", 25, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "int", [], "SELECT pg_stat_get_backend_client_port(1)", 23, [], "")], "forbidden function"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v", "v", "SELECT client_hostname, client_port FROM spine.cards")], "forbidden view definition"),
+            # Round 3 final P2-1: UTF-16 surrogate pair split across E'...' newline continuation
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", [], "SELECT j ->> E'\\uD835'\n'\\uDC25atitude'", 25, [3802], "jsonb")], "forbidden function"),
             # Round 3 P1: full PG Sconst UESCAPE forms & fail-closed invalid UESCAPE
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", [], r"SELECT j ->> U&'l!0061titude' UESCAPE $$!$$", 25, [3802], "jsonb")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", [], r"SELECT j ->> U&'l!0061titude' UESCAPE E'!'", 25, [3802], "jsonb")], "forbidden function"),
@@ -2926,6 +2987,94 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                 ],
                 "forbidden function",
             )
+        # Round 3 final P0-1: JSONPath \xHH, \<char>, and >6-digit \u{0000006c}
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_jp_x(j jsonb) RETURNS jsonb "
+                r"""LANGUAGE sql IMMUTABLE AS $$ SELECT jsonb_path_query_first(j, '$."\x6catitude"') $$""",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_jp_x_unq(j jsonb) RETURNS jsonb "
+                r"LANGUAGE sql IMMUTABLE AS $$ SELECT jsonb_path_query_first(j, '$.\x6catitude') $$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_jp_esc(j jsonb) RETURNS jsonb "
+                r"""LANGUAGE sql IMMUTABLE AS $$ SELECT jsonb_path_query_first(j, '$."l\atitude"') $$""",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_jp_u8(j jsonb) RETURNS jsonb "
+                r"""LANGUAGE sql IMMUTABLE AS $$ SELECT jsonb_path_query_first(j, '$."\u{0000006c}atitude"') $$""",
+            ],
+            "forbidden function",
+        )
+        # Round 3 final P0-2: in-body SET LOCAL & set_config unsafe GUCs
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_body_scs() RETURNS text LANGUAGE plpgsql VOLATILE "
+                "AS $$ BEGIN SET LOCAL standard_conforming_strings = off; RETURN 'ok'; END $$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_body_setcfg() RETURNS text LANGUAGE sql VOLATILE "
+                "AS $$ SELECT pg_catalog.set_config('standard_conforming_strings', 'off', true) $$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_body_preload() RETURNS text LANGUAGE sql VOLATILE "
+                "AS $$ SELECT pg_catalog.set_config('local_preload_libraries', '', true) $$",
+            ],
+            "forbidden function",
+        )
+        # Round 3 final P1-1: pg_stat_* row serialization & client port/hostname
+        self._assert_ddl_caught(
+            [
+                "CREATE VIEW spine.probe_stat_row AS "
+                "SELECT row_to_json(a)::text AS row_txt FROM pg_catalog.pg_stat_activity a",
+            ],
+            "forbidden view definition: spine.probe_stat_row",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_stat_get_act() RETURNS text LANGUAGE sql STABLE "
+                "AS $$ SELECT to_jsonb(a)::text FROM pg_catalog.pg_stat_get_activity(pg_catalog.pg_backend_pid()) a LIMIT 1 $$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE VIEW spine.probe_stat_repl AS "
+                "SELECT row_to_json(r)::text AS row_txt FROM pg_catalog.pg_stat_replication r",
+            ],
+            "forbidden view definition: spine.probe_stat_repl",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE VIEW spine.probe_stat_port AS "
+                "SELECT pg_catalog.pg_stat_get_backend_client_port(1) AS p",
+            ],
+            "forbidden view definition: spine.probe_stat_port",
+        )
+        # Round 3 final P2-1: UTF-16 surrogate pair split across E'...' newline continuation
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_e_surr_cont(j jsonb) RETURNS text LANGUAGE sql IMMUTABLE "
+                "AS $fn$ SELECT j ->> E'\\uD835'\n'\\uDC25atitude' $fn$",
+            ],
+            "forbidden function",
+        )
 
 
 if __name__ == "__main__":
