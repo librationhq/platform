@@ -76,7 +76,10 @@ _HEADING_NUMBERED_RULING_RE = re.compile(
     re.IGNORECASE,
 )
 _UNCLOSED_BOLD_RULING_RE = re.compile(r"^\*\*ruling\b", re.IGNORECASE)
-_ANY_RULING_HEADER_LIKE_RE = re.compile(r"^ {0,3}(?:\*\*|__)ruling\b", re.IGNORECASE)
+_ANY_RULING_HEADER_LIKE_RE = re.compile(
+    r"^ {0,3}(?:\*\*|__)(?:(?:founder[ \t]+)?ruling\b|.+\s+·\s+\d{4}-\d{2}-\d{2}\s+UTC\s+·\s+issue\b)",
+    re.IGNORECASE,
+)
 _STRUCTURAL_LINE_RE = re.compile(
     r"^[ \t]*(?:\*\*ruling\b|__ruling\b|kept[ \t]+by\b|owed:|replaced:|changed[ \t]+by:)",
     re.IGNORECASE,
@@ -764,12 +767,23 @@ def verify_product_rulings_text(
         # start a ruling or satisfy a status/changed-by line, and flag any structural line.
         in_multiline_code = ln in multiline_span_lines
         if in_multiline_code:
-            if _STRUCTURAL_LINE_RE.match(raw_line) is not None or _BOLD_TITLED_RULING_RE.match(raw_stripped) is not None:
+            if (
+                _STRUCTURAL_LINE_RE.match(raw_line) is not None
+                or _ANY_RULING_HEADER_LIKE_RE.match(raw_line) is not None
+                or _BOLD_TITLED_RULING_RE.match(raw_stripped) is not None
+            ):
                 violations.append(Violation("code_span_covers_structural_line", ln, raw_stripped))
             line = masked_lines[i]
             stripped = line.strip(" \t")
             if stripped == "":
-                if current is not None and current.status is None:
+                if current is not None and current.status is not None:
+                    violations.append(
+                        Violation("trailing_post_status_line", ln, f"after status at L{current.status_line}")
+                    )
+                    if _CODE_EXT_HINT_RE.search(raw_line) is not None:
+                        _, c_viols = _extract_kept_by_citations(raw_line, ln, index)
+                        violations.extend(c_viols)
+                elif current is not None:
                     current.body_lines.append(raw_line)
                 i += 1
                 continue
@@ -1316,6 +1330,38 @@ class ProductRulingsMarkdownWitnessTest(unittest.TestCase):
             "<!-- END ruling 103 -->\n\nOWED: none\n"
         )
         self.assertIn("forbidden_raw_html", self._codes(double_dash_marker))
+
+    def test_rejects_post_status_multiline_code_span_and_malformed_titled_or_founder_headers(self) -> None:
+        # [P1-1] Post-status line fully covered by a multi-line inline code span.
+        post_status_span = (
+            "# S\n\n**ruling 104 (2026-09-30)**\n\nBody.\n\n"
+            "kept by: test_alpha.py\n\n"
+            "``open\n"
+            "test_COMPLETELY_MISSING.py\n"
+            "close``\n"
+        )
+        ps_codes = self._codes(post_status_span)
+        self.assertIn("trailing_post_status_line", ps_codes)
+        self.assertIn("missing_cited_file", ps_codes)
+
+        # [P1-2] Malformed titled-ruling and Founder-ruling headers after a section heading.
+        for bad_hdr in (
+            "**Machine-selected thing · 2026-11-25 UTC · issue #958** (trailing)",
+            "__Machine-selected thing · 2026-11-25 UTC · issue #958__",
+            "**Founder ruling 14 of 2026-09-02**",
+        ):
+            doc = self._base_doc() + f"\n# S2\n\n{bad_hdr}\n"
+            with self.subTest(bad_hdr=bad_hdr):
+                self.assertIn("malformed_ruling_header", self._codes(doc))
+
+        # Also verify multi-line code span covering a Founder-ruling header is flagged.
+        span_founder = (
+            "# S\n\n**ruling 105 (2026-09-30)**\n\n"
+            "Body ``open\n"
+            "**Founder ruling 14 of 2026-09-02**\n"
+            "close``\n\nOWED: none\n"
+        )
+        self.assertIn("code_span_covers_structural_line", self._codes(span_founder))
 
 
 if __name__ == "__main__":
