@@ -312,7 +312,7 @@ FORBIDDEN_COMPOUND_RE = re.compile(
     r"plus_code|bounding_box|cell_id|cell_tower|cell_towers|cell_site|cell_sector|"
     r"tower_id|mac_addr|mac_address|ip_addr|ip_address|lat_lon|lat_lng|lon_lat|lng_lat|"
     r"h_?3_index|h_?3_cell|h_?3_token|s_?2_cell|s_?2_index|s_?2_token|"
-    r"ipv_?[46]|what_?3_?words|"
+    r"ipv_?[46]|what_?3_?words|box_?[23]_?d|"
     r"street_address|home_address|postal_code|zip_code)(?:_|$)"
     r"|(?:^|_)(?:client|remote|source|src|user|person|member|reporter|sender|"
     r"caller|visitor|device|origin|peer|request)_ip(?:_|$)"
@@ -930,10 +930,20 @@ def _drop_ignorable_and_controls(text: str) -> str:
     return "".join(out)
 
 
+_ASCII_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_CAMEL1_RE = re.compile(r"([a-z0-9])([A-Z])")
+_CAMEL2_RE = re.compile(r"([A-Z]+)([A-Z][a-z])")
+_LD_RE = re.compile(r"([a-z])([0-9])")
+_DL_RE = re.compile(r"([0-9])([a-z])")
+_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
+
+
 def _normalize_identifier_text(text: str) -> str:
     """Decompose accents/fullwidth/math forms via NFKD, drop Unicode format,
     combining, control, separator, and default-ignorable characters both before
     and after normalization, and map Cyrillic/Greek confusables to ASCII."""
+    if text.isascii() and not _ASCII_CTRL_RE.search(text):
+        return text
     cleaned = _drop_ignorable_and_controls(text)
     decomposed = unicodedata.normalize("NFKD", cleaned)
     return _drop_ignorable_and_controls(decomposed)
@@ -944,15 +954,21 @@ def split_identifier_segments(name: str) -> list[str]:
     split camelCase, apply Unicode casefold (folding sharp-s ß/ẞ -> ss BEFORE
     ASCII segmentation), and split letter<->digit boundaries into segments."""
     norm = _normalize_identifier_text(name)
-    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", norm)
-    spaced = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", spaced)
+    spaced = _CAMEL1_RE.sub(r"\1_\2", norm)
+    spaced = _CAMEL2_RE.sub(r"\1_\2", spaced)
     folded = spaced.casefold()
-    folded = re.sub(r"([a-z])([0-9])", r"\1_\2", folded)
-    folded = re.sub(r"([0-9])([a-z])", r"\1_\2", folded)
-    return [tok for tok in re.split(r"[^a-z0-9]+", folded) if tok]
+    folded = _LD_RE.sub(r"\1_\2", folded)
+    folded = _DL_RE.sub(r"\1_\2", folded)
+    return [tok for tok in _NON_ALNUM_RE.split(folded) if tok]
 
 
-_SQL_AMBIGUOUS_SPATIAL_TYPES: frozenset[str] = frozenset({"point", "box", "line", "path"})
+_SQL_AMBIGUOUS_SPATIAL_TYPES: frozenset[str] = frozenset({
+    "point", "box", "line", "path",
+    "_point", "_box", "_line", "_path",
+})
+_SQL_DECL_CONTEXT_KW: frozenset[str] = frozenset({
+    "create", "alter", "declare", "returns", "table", "type", "domain", "function", "procedure",
+})
 _SQL_NON_DECL_PREV_KW: frozenset[str] = frozenset({
     "as", "from", "join", "on", "and", "or", "in", "select", "where", "set",
     "return", "returning", "into", "when", "then", "else", "case", "by",
@@ -969,11 +985,13 @@ _SQL_NON_DECL_PREV_KW: frozenset[str] = frozenset({
 def _find_sql_forbidden_type_refs(
     sql: str,
     forbidden_procs: frozenset[str] = frozenset(),
+    *,
+    in_string: bool = False,
 ) -> list[str]:
-    """Detect SQL type casts (`::point`), `CAST(... AS box [ARRAY])`,
+    """Detect SQL type casts (`::point`, `::_point`), `CAST(... AS box [ARRAY])`,
     constructors (`point(...)`), typed literals (`point '(0,0)'`,
-    `point[] '{(0,0)}'`), PL/pgSQL variable / table column declarations
-    (`p point;`, `p point ARRAY;`, `CREATE TEMP TABLE t (x point, y text)`),
+    `point[] '{"(0,0)"}'`, `_point '{"(0,0)"}'`), PL/pgSQL variable / table column
+    declarations (`p point;`, `p point ARRAY;`, `CREATE TEMP TABLE t (x point, y text)`),
     and calls to built-in `pg_catalog` spatial/network functions (`box_in(...)`,
     `box_contain_pt(...)`, `inet_in(...)`, `network_sub(...)`)."""
     items: list[tuple[str, str]] = []
@@ -1130,7 +1148,7 @@ def _find_sql_forbidden_type_refs(
         ):
             hits.add(f"sql-type:{low}")
             continue
-        # 3. Constructor call `point(...)` / `box(...)` or typed (array) literal `point '(0,0)'` / `point[] '{(0,0)}'`
+        # 3. Constructor call `point(...)` / `box(...)` or typed (array) literal `point '(0,0)'` / `point[] '{"(0,0)"}'`
         if (
             next_tok == ("punct", "(")
             or (next_tok is not None and next_tok[0] == "string")
@@ -1140,11 +1158,22 @@ def _find_sql_forbidden_type_refs(
             continue
         # 4. PL/pgSQL variable or table/function column declaration:
         #    `<var> [CONSTANT] [pg_catalog.]point [[]|ARRAY] (;|:=|=|,|)|EOF|DEFAULT|NOT|NULL|...)`
+        #    When scanning inside a SQL string literal (`in_string=True`), require a
+        #    DDL/PLpgSQL declaration keyword earlier in the string so plain English
+        #    error prose like `'at this point'` never false-positives.
         decl_prev = prev_tok
         if decl_prev is not None and decl_prev[0] == "ident" and _normalize_identifier_text(decl_prev[1]).casefold() == "constant":
             decl_prev = items[prev_idx - 1] if prev_idx - 1 >= 0 else None
+        has_decl_ctx = (
+            not in_string
+            or any(
+                k == "ident" and _normalize_identifier_text(v).casefold() in _SQL_DECL_CONTEXT_KW
+                for k, v in items[:max(prev_idx, 0)]
+            )
+        )
         if (
-            decl_prev is not None
+            has_decl_ctx
+            and decl_prev is not None
             and decl_prev[0] == "ident"
             and _normalize_identifier_text(decl_prev[1]).casefold() not in _SQL_NON_DECL_PREV_KW
             and (
@@ -1159,6 +1188,23 @@ def _find_sql_forbidden_type_refs(
             )
         ):
             hits.add(f"sql-type:{low}")
+    return sorted(hits)
+
+
+def _find_sql_json_type_refs(sql: str) -> list[str]:
+    """Detect `json`/`jsonb`/`_json`/`_jsonb` type casts or JSON constructors
+    inside polymorphic expression index definitions (`pg_index.indexprs`)."""
+    hits: set[str] = set()
+    for kind, val in tokenize_pg_sql(sql):
+        if kind not in ("ident", "quoted_ident") or not val:
+            continue
+        low = _normalize_identifier_text(val).casefold()
+        if low in ("json", "jsonb", "_json", "_jsonb"):
+            hits.add(low)
+            continue
+        segs = split_identifier_segments(low)
+        if any(s in _JSON_LEAF_TYPES for s in segs):
+            hits.add(low)
     return sorted(hits)
 
 
@@ -1187,7 +1233,7 @@ def _check_phrase(phrase: str, label: str, hits: set[str]) -> None:
     # and mixed-case compound phrases (`clIent ip`, `st_mAkePoint`) cannot
     # split forbidden words apart.
     folded_phrase = _normalize_identifier_text(phrase).casefold()
-    if _match_segments(split_identifier_segments(folded_phrase)):
+    if folded_phrase != phrase and _match_segments(split_identifier_segments(folded_phrase)):
         hits.add(label)
 
 
@@ -1214,7 +1260,11 @@ def find_forbidden_location_terms(
     seen: set[str] = {text}
     while worklist:
         current, depth = worklist.pop()
-        hits.update(_find_sql_forbidden_type_refs(current, forbidden_procs=forbidden_procs))
+        hits.update(
+            _find_sql_forbidden_type_refs(
+                current, forbidden_procs=forbidden_procs, in_string=(depth > 0)
+            )
+        )
         for kind, val in tokenize_pg_sql(current):
             if kind == "invalid_uescape":
                 hits.add(val)
@@ -1241,6 +1291,14 @@ def find_forbidden_location_terms(
                             elif cand not in seen:
                                 seen.add(cand)
                                 worklist.append((cand, depth + 1))
+                        elif cand not in seen:
+                            seen.add(cand)
+                            if any(c in cand for c in ("(", ":", " ", "\t", "\n", "\r")):
+                                hits.update(
+                                    _find_sql_forbidden_type_refs(
+                                        cand, forbidden_procs=forbidden_procs, in_string=True
+                                    )
+                                )
     return sorted(hits)
 
 
@@ -1743,7 +1801,8 @@ SQL_INDEX_COLUMNS = (
     "a.attnum, a.attname, a.atttypid, "
     "pg_catalog.format_type(a.atttypid, a.atttypmod), "
     "COALESCE(ta.attname, ''), "
-    "COALESCE(oc.opcintype, 0) "
+    "COALESCE(oc.opcintype, 0), "
+    "COALESCE(pg_catalog.pg_get_expr(i.indexprs, i.indrelid), '') "
     "FROM pg_catalog.pg_index i "
     "JOIN pg_catalog.pg_class idx ON idx.oid = i.indexrelid "
     "JOIN pg_catalog.pg_class tbl ON tbl.oid = i.indrelid "
@@ -1761,81 +1820,74 @@ SQL_INDEX_COLUMNS = (
 )
 
 SQL_FORBIDDEN_TYPE_DEPENDENTS = (
-    "WITH deps AS ("
+    "WITH ref_d AS MATERIALIZED ("
+    "SELECT classid, objid, refclassid, refobjid FROM pg_catalog.pg_depend "
+    "WHERE refclassid IN ('pg_catalog.pg_type'::regclass, 'pg_catalog.pg_proc'::regclass, 'pg_catalog.pg_operator'::regclass)"
+    "), deps AS ("
     "SELECT 'class' AS dep_kind, n.nspname AS dep_ns, c.relname AS dep_name, d.refclassid, d.refobjid "
-    "FROM pg_catalog.pg_depend d "
+    "FROM ref_d d "
     "JOIN pg_catalog.pg_class c ON d.classid = 'pg_catalog.pg_class'::regclass AND c.oid = d.objid "
     "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
     f"WHERE c.relkind <> 't' AND {_AUDITED_DDL_NS_PRED} "
-    "AND d.refclassid IN ('pg_catalog.pg_type'::regclass, 'pg_catalog.pg_proc'::regclass, 'pg_catalog.pg_operator'::regclass) "
     "UNION ALL "
     "SELECT 'view/rule', n.nspname, c.relname || '.' || rw.rulename, d.refclassid, d.refobjid "
-    "FROM pg_catalog.pg_depend d "
+    "FROM ref_d d "
     "JOIN pg_catalog.pg_rewrite rw ON d.classid = 'pg_catalog.pg_rewrite'::regclass AND rw.oid = d.objid "
     "JOIN pg_catalog.pg_class c ON c.oid = rw.ev_class "
     "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
     f"WHERE {_AUDITED_DDL_NS_PRED} "
-    "AND d.refclassid IN ('pg_catalog.pg_type'::regclass, 'pg_catalog.pg_proc'::regclass, 'pg_catalog.pg_operator'::regclass) "
     "UNION ALL "
     "SELECT 'constraint', n.nspname, con.conname, d.refclassid, d.refobjid "
-    "FROM pg_catalog.pg_depend d "
+    "FROM ref_d d "
     "JOIN pg_catalog.pg_constraint con ON d.classid = 'pg_catalog.pg_constraint'::regclass AND con.oid = d.objid "
     "JOIN pg_catalog.pg_namespace n ON n.oid = con.connamespace "
     f"WHERE {_AUDITED_DDL_NS_PRED} "
-    "AND d.refclassid IN ('pg_catalog.pg_type'::regclass, 'pg_catalog.pg_proc'::regclass, 'pg_catalog.pg_operator'::regclass) "
     "UNION ALL "
     "SELECT 'attrdef', n.nspname, c.relname || '.' || a.attname, d.refclassid, d.refobjid "
-    "FROM pg_catalog.pg_depend d "
+    "FROM ref_d d "
     "JOIN pg_catalog.pg_attrdef ad ON d.classid = 'pg_catalog.pg_attrdef'::regclass AND ad.oid = d.objid "
     "JOIN pg_catalog.pg_class c ON c.oid = ad.adrelid "
     "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
     "JOIN pg_catalog.pg_attribute a ON a.attrelid = ad.adrelid AND a.attnum = ad.adnum "
     f"WHERE NOT a.attisdropped AND {_AUDITED_DDL_NS_PRED} "
-    "AND d.refclassid IN ('pg_catalog.pg_type'::regclass, 'pg_catalog.pg_proc'::regclass, 'pg_catalog.pg_operator'::regclass) "
     "UNION ALL "
     "SELECT 'trigger', n.nspname, c.relname || '.' || tg.tgname, d.refclassid, d.refobjid "
-    "FROM pg_catalog.pg_depend d "
+    "FROM ref_d d "
     "JOIN pg_catalog.pg_trigger tg ON d.classid = 'pg_catalog.pg_trigger'::regclass AND tg.oid = d.objid "
     "JOIN pg_catalog.pg_class c ON c.oid = tg.tgrelid "
     "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
     f"WHERE NOT tg.tgisinternal AND {_AUDITED_DDL_NS_PRED} "
-    "AND d.refclassid IN ('pg_catalog.pg_type'::regclass, 'pg_catalog.pg_proc'::regclass, 'pg_catalog.pg_operator'::regclass) "
     "UNION ALL "
     "SELECT 'policy', n.nspname, c.relname || '.' || pol.polname, d.refclassid, d.refobjid "
-    "FROM pg_catalog.pg_depend d "
+    "FROM ref_d d "
     "JOIN pg_catalog.pg_policy pol ON d.classid = 'pg_catalog.pg_policy'::regclass AND pol.oid = d.objid "
     "JOIN pg_catalog.pg_class c ON c.oid = pol.polrelid "
     "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
     f"WHERE {_AUDITED_DDL_NS_PRED} "
-    "AND d.refclassid IN ('pg_catalog.pg_type'::regclass, 'pg_catalog.pg_proc'::regclass, 'pg_catalog.pg_operator'::regclass) "
     "UNION ALL "
     "SELECT 'proc', n.nspname, pr.proname, d.refclassid, d.refobjid "
-    "FROM pg_catalog.pg_depend d "
+    "FROM ref_d d "
     "JOIN pg_catalog.pg_proc pr ON d.classid = 'pg_catalog.pg_proc'::regclass AND pr.oid = d.objid "
     "JOIN pg_catalog.pg_namespace n ON n.oid = pr.pronamespace "
     f"WHERE {_AUDITED_DDL_NS_PRED} "
-    "AND d.refclassid IN ('pg_catalog.pg_type'::regclass, 'pg_catalog.pg_proc'::regclass, 'pg_catalog.pg_operator'::regclass) "
     "UNION ALL "
     "SELECT 'type', n.nspname, tp.typname, d.refclassid, d.refobjid "
-    "FROM pg_catalog.pg_depend d "
+    "FROM ref_d d "
     "JOIN pg_catalog.pg_type tp ON d.classid = 'pg_catalog.pg_type'::regclass AND tp.oid = d.objid "
     "JOIN pg_catalog.pg_namespace n ON n.oid = tp.typnamespace "
     f"WHERE {_AUDITED_DDL_NS_PRED} "
-    "AND d.refclassid IN ('pg_catalog.pg_type'::regclass, 'pg_catalog.pg_proc'::regclass, 'pg_catalog.pg_operator'::regclass) "
     "UNION ALL "
     "SELECT 'statistics', n.nspname, st.stxname, d.refclassid, d.refobjid "
-    "FROM pg_catalog.pg_depend d "
+    "FROM ref_d d "
     "JOIN pg_catalog.pg_statistic_ext st ON d.classid = 'pg_catalog.pg_statistic_ext'::regclass AND st.oid = d.objid "
     "JOIN pg_catalog.pg_namespace n ON n.oid = st.stxnamespace "
     f"WHERE {_AUDITED_DDL_NS_PRED} "
-    "AND d.refclassid IN ('pg_catalog.pg_type'::regclass, 'pg_catalog.pg_proc'::regclass, 'pg_catalog.pg_operator'::regclass) "
     "UNION ALL "
     "SELECT 'operator', n.nspname, op.oprname, d.refclassid, d.refobjid "
-    "FROM pg_catalog.pg_depend d "
+    "FROM ref_d d "
     "JOIN pg_catalog.pg_operator op ON d.classid = 'pg_catalog.pg_operator'::regclass AND op.oid = d.objid "
     "JOIN pg_catalog.pg_namespace n ON n.oid = op.oprnamespace "
-    f"WHERE {_AUDITED_DDL_NS_PRED} "
-    "AND d.refclassid IN ('pg_catalog.pg_type'::regclass, 'pg_catalog.pg_proc'::regclass, 'pg_catalog.pg_operator'::regclass)"
+    f"WHERE {_AUDITED_DDL_NS_PRED}"
     ") "
     "SELECT dep.dep_kind, dep.dep_ns, dep.dep_name, 'type' AS ref_kind, "
     "tn.nspname || '.' || rt.typname AS ref_name, "
@@ -2301,11 +2353,14 @@ def audit_live_catalog(conn) -> list[str]:
             violations.append(f"forbidden index: {ns}.{tblname}.{idxname} matched {bad}")
 
     for row in _fetch(conn, SQL_INDEX_COLUMNS):
-        if len(row) == 10:
+        if len(row) == 11:
+            tn, tblname, idxname, relkind, attnum, attname, atttypid, fmt_type, tbl_attname, opcintype, indexprs = row
+        elif len(row) == 10:
             tn, tblname, idxname, relkind, attnum, attname, atttypid, fmt_type, tbl_attname, opcintype = row
+            indexprs = ""
         else:
             tn, tblname, idxname, relkind, attnum, attname, atttypid, fmt_type, tbl_attname = row
-            opcintype = 0
+            opcintype, indexprs = 0, ""
         unwrapped_att = unwrap_underlying_types(atttypid, type_map, composite_attrs)
         unwrapped_opc = unwrap_underlying_types(opcintype, type_map, composite_attrs) if opcintype else set()
         unwrapped_all = unwrapped_att | unwrapped_opc
@@ -2334,6 +2389,27 @@ def audit_live_catalog(conn) -> list[str]:
                 violations.append(
                     f"unallowlisted json/jsonb index column ({relkind}): {tn}.{tblname}.{idxname}[{attnum}] ({fmt_type})"
                 )
+        elif not tbl_attname and indexprs:
+            opc_is_poly_or_unresolved = (
+                not opcintype
+                or any(tns == _UNRESOLVED_NS for tns, _tname in unwrapped_opc)
+                or any(tname in pseudo_type_names for _tns, tname in unwrapped_opc)
+            )
+            if opc_is_poly_or_unresolved:
+                bad_expr_json = _find_sql_json_type_refs(indexprs)
+                if bad_expr_json:
+                    violations.append(
+                        f"unallowlisted json/jsonb index column ({relkind}): "
+                        f"{tn}.{tblname}.{idxname}[{attnum}] ({fmt_type}, expr={bad_expr_json})"
+                    )
+                bad_expr_terms = find_forbidden_location_terms(
+                    indexprs, is_sql=True, forbidden_procs=builtin_forbidden_procs
+                )
+                if bad_expr_terms:
+                    violations.append(
+                        f"forbidden index column expr ({relkind}): "
+                        f"{tn}.{tblname}.{idxname}[{attnum}] matched {bad_expr_terms}"
+                    )
 
     for dep_kind, dep_ns, dep_name, ref_kind, ref_name, ref_type_oids in _fetch(conn, SQL_FORBIDDEN_TYPE_DEPENDENTS):
         matched_types: set[str] = set()
@@ -2531,6 +2607,7 @@ class _FakeConn:
                 ("point_in", 600, [2275]),
                 ("inet_in", 869, [2275]),
                 ("cidr_in", 650, [2275]),
+                ("host", 25, [869]),
                 ("network_sub", 16, [869, 869]),
                 # Overloaded benign + spatial procs must NOT false-positive
                 ("max", 869, [869]),
@@ -2764,20 +2841,21 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
         }))
         self.assertTrue(any("non-ascii/non-canonical user identifier (column/r)" in v for v in v_non_ascii), v_non_ascii)
 
-        # v4 Side-Kick R3 P0-1 & P0-2: physical index column types (`i`/`I`) + `oc.opcintype` (GIN/HASH jsonb),
-        # polymorphic opclasses (`anyarray`/`anyenum`) allowed, & pg_depend
+        # v4 Side-Kick R3 P0-1, P0-2 & R2 P1-1: physical index column types (`i`/`I`) + `oc.opcintype` (GIN/HASH jsonb),
+        # polymorphic `hash/array_ops` jsonb array expression index, & pg_depend
         v_idx_cols = audit_live_catalog(_FakeConn({
             SQL_INDEX_COLUMNS: [
-                ("spine", "cards", "idx_pt", "i", 1, "point", 600, "point", "", 600),
-                ("spine", "cards", "idx_inet", "i", 1, "expr", 869, "inet", "", 869),
-                ("spine", "cards", "idx_jsonb_expr", "i", 1, "expr", 3802, "jsonb", "", 3802),
-                ("spine", "cards", "idx_gin_jpath", "i", 1, "expr", 23, "integer", "", 3802),
-                ("spine", "cards", "idx_gin_jops", "i", 1, "expr", 25, "text", "", 3802),
-                ("spine", "cards", "idx_hash_jsonb", "i", 1, "expr", 23, "integer", "", 3802),
-                ("spine", "cards", "idx_jsonb_unlisted", "i", 1, "raw", 3802, "jsonb", "raw", 3802),
-                ("spine", "intake_overflow", "idx_jsonb_ok", "i", 1, "payload", 23, "integer", "payload", 3802),
-                ("spine", "cards", "idx_arr_ok", "i", 1, "tags", 25, "text", "tags", 2277),
-                ("spine", "cards", "idx_enum_ok", "i", 1, "state", 25, "text", "state", 3500),
+                ("spine", "cards", "idx_pt", "i", 1, "point", 600, "point", "", 600, ""),
+                ("spine", "cards", "idx_inet", "i", 1, "expr", 869, "inet", "", 869, ""),
+                ("spine", "cards", "idx_jsonb_expr", "i", 1, "expr", 3802, "jsonb", "", 3802, ""),
+                ("spine", "cards", "idx_gin_jpath", "i", 1, "expr", 23, "integer", "", 3802, ""),
+                ("spine", "cards", "idx_gin_jops", "i", 1, "expr", 25, "text", "", 3802, ""),
+                ("spine", "cards", "idx_hash_jsonb", "i", 1, "expr", 23, "integer", "", 3802, ""),
+                ("spine", "cards", "idx_hash_arr_jsonb", "i", 1, "expr", 23, "integer", "", 2277, "ARRAY['{}'::jsonb]"),
+                ("spine", "cards", "idx_jsonb_unlisted", "i", 1, "raw", 3802, "jsonb", "raw", 3802, ""),
+                ("spine", "intake_overflow", "idx_jsonb_ok", "i", 1, "payload", 23, "integer", "payload", 3802, ""),
+                ("spine", "cards", "idx_arr_ok", "i", 1, "tags", 25, "text", "tags", 2277, ""),
+                ("spine", "cards", "idx_enum_ok", "i", 1, "state", 25, "text", "state", 3500, ""),
             ],
         }))
         self.assertTrue(any("forbidden index column type (i): spine.cards.idx_pt[1]" in v for v in v_idx_cols), v_idx_cols)
@@ -2786,6 +2864,7 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
         self.assertTrue(any("unallowlisted json/jsonb index column (i): spine.cards.idx_gin_jpath[1]" in v for v in v_idx_cols), v_idx_cols)
         self.assertTrue(any("unallowlisted json/jsonb index column (i): spine.cards.idx_gin_jops[1]" in v for v in v_idx_cols), v_idx_cols)
         self.assertTrue(any("unallowlisted json/jsonb index column (i): spine.cards.idx_hash_jsonb[1]" in v for v in v_idx_cols), v_idx_cols)
+        self.assertTrue(any("unallowlisted json/jsonb index column (i): spine.cards.idx_hash_arr_jsonb[1]" in v for v in v_idx_cols), v_idx_cols)
         self.assertTrue(any("unallowlisted json/jsonb index column (i): spine.cards.idx_jsonb_unlisted[1]" in v for v in v_idx_cols), v_idx_cols)
         self.assertFalse(any("idx_jsonb_ok" in v for v in v_idx_cols), v_idx_cols)
         self.assertFalse(any("idx_arr_ok" in v for v in v_idx_cols), v_idx_cols)
@@ -2983,9 +3062,32 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "v text", "boolean", [], r'SELECT v::U&"p\006fint" IS NOT NULL', 16, [25], "text")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "boolean", [], r"""SELECT U&"p!006fint" UESCAPE '!' (0, 0) IS NOT NULL""", 16, [], "")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "v text", "boolean", [], "SELECT CAST(v AS point ARRAY) IS NOT NULL", 16, [25], "text")], "forbidden function"),
-            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "boolean", [], "SELECT point[] '{(0,0)}' IS NOT NULL", 16, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "boolean", [], """SELECT point[] '{"(0,0)"}' IS NOT NULL""", 16, [], "")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], "BEGIN CREATE TEMP TABLE probe_t (x point, y text); END;", 2278, [], "")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "boolean", [], "DECLARE p point ARRAY; BEGIN RETURN true; END;", 16, [], "")], "forbidden function"),
+            # v4 R2 P0-1: dynamic SQL strings WITHOUT embedded quotes/$/\ still scan type refs & builtin spatial/network procs
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'CREATE TEMP TABLE t (x point, y text)'; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'ALTER TABLE spine.cards ADD COLUMN x box'; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'SELECT card_id::point FROM spine.cards'; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'SELECT CAST(card_id AS point) FROM spine.cards'; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'SELECT pg_catalog.box_in(pg_catalog.textout(card_id)) FROM spine.cards'; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'SELECT pg_catalog.box_contain_pt(a, b) FROM t'; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE $q$ SELECT point(0, 0) $q$; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE $q$ SELECT host(a) FROM t $q$; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], "BEGIN DO $q$ BEGIN CREATE TEMP TABLE t (a point); END $q$; END;", 2278, [], "")], "forbidden function"),
+            # v4 R2 P0-2: PG internal array type names _point, _box, _line, _path
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "v text", "boolean", [], "SELECT v::_point IS NOT NULL", 16, [25], "text")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "v text", "boolean", [], "SELECT CAST(v AS _point) IS NOT NULL", 16, [25], "text")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "boolean", [], "DECLARE p _point; BEGIN RETURN true; END;", 16, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "boolean", [], """SELECT _point '{"(0,0)"}' IS NOT NULL""", 16, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "boolean", [], """SELECT pg_catalog._box '{"((0,0),(1,1))"}' IS NOT NULL""", 16, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "v text", "boolean", [], "SELECT v::_line IS NOT NULL", 16, [25], "text")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "v text", "boolean", [], "SELECT v::_path IS NOT NULL", 16, [25], "text")], "forbidden function"),
+            # v4 R2 P2-1: box2d / box3d matched via FORBIDDEN_COMPOUND_RE across digit-boundary splitting
+            (SQL_COLUMNS, [(1001, "spine", "cards", "r", "box2d", 25, "text")], "forbidden column name"),
+            (SQL_COLUMNS, [(1001, "spine", "cards", "r", "box3d", 25, "text")], "forbidden column name"),
+            (SQL_COLUMNS, [(1001, "spine", "cards", "r", "user_box2d", 25, "text")], "forbidden column name"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", [], "SELECT j ->> 'box3d'", 25, [3802], "jsonb")], "forbidden function"),
             # v4 Side-Kick R3 P2: allow_system_table_mods in SQL body
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "text", [], "SELECT pg_catalog.current_setting('allow_system_table_mods')", 25, [], "")], "forbidden function"),
             # Round 3 P1: full PG Sconst UESCAPE forms & fail-closed invalid UESCAPE
@@ -3086,11 +3188,19 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
         self.assertEqual(find_forbidden_location_terms(prosrc_with_comments, is_sql=True), [])
 
         # Overloaded built-in pg_catalog procs that have non-spatial overloads
-        # (`max(int4)`, `length(text)`) must NEVER false-positive.
+        # (`max(int4)`, `length(text)`) and plain English error strings mentioning
+        # `point`/`path` must NEVER false-positive.
         self.assertEqual(
             audit_live_catalog(_FakeConn({
                 SQL_VIEWS_AND_MATVIEWS: [
                     ("spine", "v_ok", "v", "SELECT max(1) AS m, length('abc') AS l"),
+                ],
+                SQL_FUNCTIONS: [
+                    (
+                        "spine", "f_ok", "f", "plpgsql", "", "text", [],
+                        "BEGIN IF false THEN RAISE EXCEPTION 'cannot proceed at this point'; END IF; RETURN 'the lawful path'; END;",
+                        25, [], "",
+                    ),
                 ],
             })),
             [],
@@ -3918,6 +4028,15 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
             ["CREATE INDEX probe_hash_jsonb ON spine.cards USING hash ((('{}'::jsonb)))"],
             "unallowlisted json/jsonb index column (i): spine.cards.probe_hash_jsonb[1]",
         )
+        # v4 R2 P1-1: polymorphic hash/array_ops jsonb array expression index
+        self._assert_ddl_caught(
+            ["CREATE INDEX probe_hash_arr_jsonb ON spine.cards USING hash ((ARRAY['{}'::jsonb]))"],
+            "unallowlisted json/jsonb index column (i): spine.cards.probe_hash_arr_jsonb[1]",
+        )
+        self._assert_ddl_caught(
+            ["CREATE INDEX probe_hash_arr_base_jsonb ON spine.cards USING hash ((ARRAY[('\"' || base || '\"')::jsonb]))"],
+            "unallowlisted json/jsonb index column (i): spine.cards.probe_hash_arr_base_jsonb[1]",
+        )
         # v4 P0-1: pinned pg_catalog spatial/network procs & expressions + unpinned pg_depend
         self._assert_ddl_caught(
             [
@@ -4037,7 +4156,7 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
         self._assert_ddl_caught(
             [
                 "CREATE FUNCTION spine.probe_cast_pt_arr() RETURNS boolean LANGUAGE sql IMMUTABLE "
-                "AS $$ SELECT CAST('{(0,0)}' AS point ARRAY) IS NOT NULL $$",
+                """AS $$ SELECT CAST('{"(0,0)"}' AS point ARRAY) IS NOT NULL $$""",
             ],
             "forbidden function",
         )
@@ -4054,6 +4173,52 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                 "AS $$ DECLARE p point ARRAY; BEGIN RETURN true; END $$",
             ],
             "forbidden function",
+        )
+        # v4 R2 P0-1: dynamic SQL strings without quotes/$/\ (CREATE TEMP TABLE, ::point, box_in, host, DO)
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_dyn_noq_tbl() RETURNS void LANGUAGE plpgsql VOLATILE "
+                "AS $$ BEGIN EXECUTE 'CREATE TEMP TABLE probe_dyn_t (x point, y text)'; END $$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_dyn_noq_proc() RETURNS void LANGUAGE plpgsql VOLATILE "
+                "AS $$ BEGIN EXECUTE 'SELECT pg_catalog.box_contain_pt(a, b) FROM t'; END $$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_dyn_noq_pt() RETURNS void LANGUAGE plpgsql VOLATILE "
+                "AS $fn$ BEGIN EXECUTE $q$ SELECT point(0, 0) $q$; END $fn$",
+            ],
+            "forbidden function",
+        )
+        # v4 R2 P0-2: PG internal array type names _point & _box
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_under_pt() RETURNS boolean LANGUAGE sql IMMUTABLE "
+                """AS $$ SELECT CAST('{"(0,0)"}' AS pg_catalog._point) IS NOT NULL $$""",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_under_box() RETURNS boolean LANGUAGE sql IMMUTABLE "
+                """AS $$ SELECT (pg_catalog._box '{"((0,0),(1,1))"}') IS NOT NULL $$""",
+            ],
+            "forbidden function",
+        )
+        # v4 R2 P2-1: box2d / box3d column names
+        self._assert_ddl_caught(
+            ["ALTER TABLE spine.cards ADD COLUMN box2d text"],
+            "forbidden column name (r): spine.cards.box2d",
+        )
+        self._assert_ddl_caught(
+            ["ALTER TABLE spine.cards ADD COLUMN box3d text"],
+            "forbidden column name (r): spine.cards.box3d",
         )
         # v4 P1-1: search_path pg_temp ordering & quoted inner spaces
         self._assert_ddl_caught(
