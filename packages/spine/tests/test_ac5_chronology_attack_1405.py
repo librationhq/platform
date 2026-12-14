@@ -121,19 +121,77 @@ class OneReadCannotBracketAGet(unittest.TestCase):
 
 
 class CampaignInputs(unittest.TestCase):
-    @unittest.expectedFailure
     def test_a_one_shot_iterator_of_runs_is_resolved_not_skipped(self):
-        """EXPECTED_FAILURE: #1442, a caller passes resolve_campaign a one-shot iterator of runs (the library wiring Split 3/4 names); today only main() calls it, with a non-empty tuple
-        EXPECTED_FAILURE_PATH: tools/ac5_chronology.py
-        EXPECTED_FAILURE_PATH: tools/ac5_qualification.py
-        EXPECTED_FAILURE_PATH: tools/ac5_collector.py
-        """
         run, planned = _run_of_two()
         broken = replace(run, observations=(replace(run.observations[0], fixture_key="fictional-unplanned"),
                                             run.observations[1]))
         self.assertTrue(chronology.resolve_campaign((broken,), planned)[1])
-        # The same invalid run, handed over once as an iterator: today ([], []), so nothing is resolved.
         self.assertTrue(chronology.resolve_campaign(iter((broken,)), planned)[1])
+
+    def test_valid_one_shot_generator_matches_tuple_resolution(self):
+        run, planned = _run_of_two("fictional-attack-1405-gen")
+        expected = chronology.resolve_campaign((run,), planned)
+        actual = chronology.resolve_campaign((r for r in (run,)), planned)
+        self.assertEqual(len(actual[0]), 1)
+        self.assertEqual(actual[1], [])
+        self.assertEqual(actual, expected)
+
+    def test_multi_run_one_shot_iterator_enforces_cross_run_uniqueness(self):
+        run_a, planned = _run_of_two("fictional-attack-1405-multi-a")
+        run_b, _ = _run_of_two("fictional-attack-1405-multi-b")
+        expected = chronology.resolve_campaign((run_a, run_b), planned)
+        actual = chronology.resolve_campaign((r for r in (run_a, run_b)), planned)
+        self.assertEqual(len(actual[0]), 2)
+        self.assertEqual(actual[1], [])
+        self.assertEqual(actual, expected)
+
+        # Cloned run with replayed receipts handed over via a one-shot iterator must fail closed.
+        cloned = replace(run_a, run_id="fictional-attack-1405-multi-clone")
+        clone_chrons, clone_failures = chronology.resolve_campaign(iter((run_a, cloned)), planned)
+        self.assertEqual(len(clone_chrons), 2)
+        self.assertTrue(any("replayed intake receipt across runs" in f for f in clone_failures), clone_failures)
+
+        # Cross-run future receipt on run_a's page must still be caught when runs arrive as an iterator.
+        future_obs0 = replace(
+            run_a.observations[0],
+            observed_queue=(*run_a.observations[0].observed_queue, run_b.observations[0].intake_id),
+        )
+        run_a_future = replace(run_a, observations=(future_obs0, run_a.observations[1]))
+        fut_chrons, fut_failures = chronology.resolve_campaign((r for r in (run_a_future, run_b)), planned)
+        self.assertEqual(len(fut_chrons), 2)
+        self.assertTrue(any("before its intake" in f for f in fut_failures), fut_failures)
+
+    def test_empty_and_invalid_runs_inputs_fail_closed(self):
+        run, planned = _run_of_two("fictional-attack-1405-invalid")
+        for label, empty_runs in (
+            ("empty_iter", iter(())),
+            ("empty_tuple", ()),
+            ("empty_list", []),
+        ):
+            with self.subTest(empty=label):
+                chrons, failures = chronology.resolve_campaign(empty_runs, planned)
+                self.assertEqual(chrons, [])
+                self.assertTrue(failures, f"{label} must fail closed")
+
+        for label, bad_runs in (
+            ("none", None),
+            ("int", 42),
+            ("single_run", run),
+            ("empty_str", ""),
+            ("str", "fictional-run"),
+            ("bytes", b"fictional-run"),
+            ("bytearray", bytearray(b"fictional-run")),
+            ("memoryview", memoryview(b"fictional-run")),
+            ("empty_dict", {}),
+            ("dict", {"run": run}),
+            ("empty_set", set()),
+            ("set", {"fictional-run"}),
+            ("frozenset", frozenset({"fictional-run"})),
+        ):
+            with self.subTest(bad=label):
+                chrons, failures = chronology.resolve_campaign(bad_runs, planned)
+                self.assertEqual(chrons, [])
+                self.assertTrue(failures, f"{label} must fail closed")
 
 
 if __name__ == "__main__":

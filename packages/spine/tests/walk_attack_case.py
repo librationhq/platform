@@ -173,7 +173,10 @@ class Breaks(ReadsTheResult):
     SOUND = {
         "1.3": "NOT BUILT #464", "R4": "NOT BUILT #486",
         "R5": "NOT BUILT #619", "R3": "NOT BUILT #493",
-        "1.5b": "NOT BUILT #636", "4c": "NOT BUILT #635",
+        "1.5b": "NOT BUILT #636",
+        # (#635: ~~"4c": "NOT BUILT #635"~~: a contested handling has its own
+        # answers (`handling_stands` / `handling_was_wrong`), so a sound walk
+        # walks 4c, which is no longer marked)
         # (#483, EX1's cure: ~~"5.2": "NOT BUILT #483"~~: an expired
         # dispatch leaves its follow-ups, so a sound walk walks 5.2, which
         # is no longer marked)
@@ -484,16 +487,39 @@ def _answer_written_then_refused(conn, *, tenant_id, appeal_id, by, outcome,
     """4b: a seat that does not hold her contest answers it; the answer is
     written, and the route answers a refusal.
 
-    (#640 with #651: ~~`_answer(conn, **kwargs)` then the refusal~~: since
-    #651 the store refuses a seat she contests before it writes anything, so
-    a break that asks the store writes nothing and breaks nothing. The break
-    writes the answer itself, as the store's own statement writes it, past
-    the store's check of who may answer, then answers the refusal.)"""
+    (#640 with #651 and #696: ~~`_answer(conn, **kwargs)` then the refusal~~:
+    since #651 the store refuses a seat she contests before it writes
+    anything, so a break that asks the store writes nothing and breaks
+    nothing. The break writes the answer itself — staging `appeal.answered`
+    first to satisfy 0153's schema trigger, as the store's own statements
+    write it — past the store's check of who may answer, then answers the
+    refusal.)"""
+    aid = str(uuid.UUID(str(appeal_id)))
+    reason = kwargs.get("reason") or "Fictional: sabotage answer."
+    policy = kwargs.get("policy")
     with conn.transaction(), conn.cursor() as cur:
+        cur.execute(
+            "SELECT card_id FROM spine.appeals "
+            "WHERE tenant_id = %s AND appeal_id = %s",
+            (tenant_id, aid))
+        row = cur.fetchone()
+        card_id = row[0] if row is not None else None
+        payload = {
+            "appeal_id": aid, "outcome": outcome, "reason": reason,
+            "_actor": {"type": "human", "ref": by},
+        }
+        if policy is not None:
+            payload["policy"] = policy
+        if card_id is None:
+            payload["scope"] = "tenant"
+        cur.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s, %s, 'appeal.answered', %s)",
+            (tenant_id, card_id, json.dumps(payload)))
         cur.execute(
             "UPDATE spine.appeals SET state = 'answered', answer_class = %s, "
             "answered_by = %s WHERE tenant_id = %s AND appeal_id = %s",
-            (outcome, by, tenant_id, appeal_id))
+            (outcome, by, tenant_id, aid))
     raise HTTPException(status_code=403, detail="this seat does not hold "
                         "this appeal")
 
@@ -1129,12 +1155,14 @@ def _refused_page_carrying_her_status():
 
 
 #: 4c (class D): her page shows another answer than the one the seat gave
-#: (the seat answers `covered`; her page says she should have been covered
-#: and a correction follows).
+#: (the seat answers `handling_stands`; her page says the way her report
+#: was handled was wrong). Both are #635 handling answers, so `about_a_notice`
+#: stays empty and step 4c's exact-answer check must catch the mismatch.
 _SHOWN_INSTEAD = [
-    (appeal, "OUTCOME_WORDS", "covered",
-     appeal.OUTCOME_WORDS["should_have_been"]),
-    (appeal, "WHY_NOT", "covered", appeal.WHY_NOT["should_have_been"])]
+    (appeal, "OUTCOME_WORDS", "handling_stands",
+     appeal.OUTCOME_WORDS["handling_was_wrong"]),
+    (appeal, "WHY_NOT", "handling_stands",
+     appeal.WHY_NOT["handling_was_wrong"])]
 
 _submit_r4 = api.submit_report
 _R4_DELIVERIES: dict = {}

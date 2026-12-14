@@ -47,9 +47,15 @@ test is measuring the role, not a policy that would bind anyone.
 from __future__ import annotations
 
 from datetime import datetime
+import uuid
 
 import psycopg
 from pydantic import BaseModel, ConfigDict
+
+#: PostgreSQL integer bounds enforced before any SQL executes (#2530).
+_INT4_MIN = -(2**31)
+_INT4_MAX = 2**31 - 1
+_INT8_MAX = 2**63 - 1
 
 #: The read transaction's role. NOLOGIN — it is assumed, never connected
 #: as, so there is no second credential to manage or leak.
@@ -73,11 +79,44 @@ def _refuse_a_busy_connection(conn, who: str) -> None:
     own. Failing loudly at the seam beats failing quietly at the next
     write.
     """
-    if conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+    info = getattr(conn, "info", None)
+    if getattr(info, "transaction_status", None) != psycopg.pq.TransactionStatus.IDLE:
         raise RuntimeError(
             f"{who} needs an IDLE connection: inside an open transaction "
             "its SET LOCAL ROLE and tenant context survive the call and "
             "silently replace the caller's own")
+
+
+def _validate_after_cursor(after) -> tuple[int, datetime, str]:
+    """Validate keyset cursor bounds and types before any SQL executes (#2530)."""
+    intake_rank = getattr(after, "intake_rank", None)
+    if (
+        type(intake_rank) is not int
+        or intake_rank < _INT4_MIN
+        or intake_rank > _INT4_MAX
+    ):
+        raise ValueError(
+            "read_queue after.intake_rank must be a signed 32-bit integer"
+        )
+    created_at = getattr(after, "card_created_at", None)
+    if (
+        not isinstance(created_at, datetime)
+        or created_at.tzinfo is None
+        or created_at.utcoffset() is None
+    ):
+        raise ValueError(
+            "read_queue after.card_created_at must be a timezone-aware datetime"
+        )
+    raw_card_id = getattr(after, "card_id", None)
+    if not isinstance(raw_card_id, str):
+        raise ValueError("read_queue after.card_id must be a valid UUID string")
+    try:
+        canonical_card_id = str(uuid.UUID(raw_card_id))
+    except (ValueError, AttributeError, TypeError):
+        raise ValueError(
+            "read_queue after.card_id must be a valid UUID string"
+        ) from None
+    return (intake_rank, created_at, canonical_card_id)
 
 #: The terminal filter MOVED INTO THE VIEW at 0024, and the move is
 #: worth 11x on an aged tenant (337 ms → 30 ms at 20 000 cards, 90%
@@ -313,21 +352,19 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
     # A door found `truncated=True` carrying no way to reach what it
     # named: the operator is told rows exist and handed nothing. `after`
     # is that way — pass back the LAST row of the page you have.
-    if limit < 1:
+    if type(limit) is not int or limit < 1 or limit > _INT8_MAX:
         # A door found `limit=0` returning `total=0, truncated=False`
         # with seven cards present: `total` is read off the first row,
         # and with no rows there is nothing to read it from. Unreachable
         # from the API today, and the first `?limit=` handler would have
         # inherited it. Refusing is smaller than making a rowless page
-        # report a true total.
-        raise ValueError("read_queue needs a limit of at least 1: a page "
-                         "with no rows cannot report how many it left "
-                         "behind")
-    if conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
-        raise RuntimeError(
-            "read_queue needs an IDLE connection: inside an open "
-            "transaction its SET LOCAL ROLE and tenant context survive "
-            "the call and silently replace the caller's own")
+        # report a true total. (#2530 also bounds limit to signed int8.)
+        raise ValueError(
+            "read_queue needs an integer limit between 1 and 2**63 - 1: "
+            "a page with no rows cannot report how many it left behind"
+        )
+    key = (None, None, None) if after is None else _validate_after_cursor(after)
+    _refuse_a_busy_connection(conn, "read_queue")
     with conn.transaction():
         with conn.cursor() as cur:
             # THE PAGE IS ONE SNAPSHOT, and it was not. This function
@@ -342,13 +379,13 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
             # inverse — `truncated=False, backlog=0` on a page that is
             # already short.
             #
-            # REPEATABLE READ makes the claim true rather than deleting
-            # it, which is the right direction here: a page whose halves
-            # describe different moments is a page an operator cannot
+            # REPEATABLE READ READ ONLY makes the claim true rather than
+            # deleting it, which is the right direction here: a page whose
+            # halves describe different moments is a page an operator cannot
             # reason about, and this is a read-only transaction, so the
             # stricter level costs nothing it can lose.
             cur.execute("SET LOCAL TRANSACTION ISOLATION LEVEL "
-                        "REPEATABLE READ")
+                        "REPEATABLE READ READ ONLY")
             try:
                 _assume_reader(cur)
             except psycopg.errors.InsufficientPrivilege as exc:
@@ -375,8 +412,6 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
                 ) from exc
             cur.execute("SELECT set_config('app.tenant_id', %s, true)",
                         (tenant_id,))
-            key = (None, None, None) if after is None else (
-                after.intake_rank, after.card_created_at, after.card_id)
             cur.execute(_SQL, (key[0], *key, limit))
             cols = [d.name for d in cur.description]
             rows = [dict(zip(cols, r)) for r in cur.fetchall()]
@@ -447,7 +482,7 @@ def read_evidence(conn, *, tenant_id: str, card_id: str) -> list[EvidenceRow]:
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute("SET LOCAL TRANSACTION ISOLATION LEVEL "
-                        "REPEATABLE READ")
+                        "REPEATABLE READ READ ONLY")
             try:
                 _assume_reader(cur)
             except psycopg.errors.InsufficientPrivilege as exc:

@@ -204,7 +204,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine.api import oidc
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import has_visible_character, is_visible_single_line
 from packages.spine.tenancy import assert_session_tenant
 
 router = APIRouter(prefix="/api/console", tags=["console-session"])
@@ -799,6 +799,12 @@ def _resolve_by_subject(subject: str) -> WitnessedOperator | None:
     does, by hand, to prove a seating. A person's seat arrives by a
     founder/institutional act or it does not exist.
     """
+    if not isinstance(subject, str) or not is_visible_single_line(subject):
+        return None
+    try:
+        storable_text(subject)
+    except ValueError:
+        return None
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -834,6 +840,16 @@ def oidc_start(request: Request) -> RedirectResponse:
         target = oidc.authorization_url(
             doc, prov, redirect_uri=_redirect_uri(request), state=state,
             nonce=nonce)
+        storable_text(target)
+        oidc._assert_reachable(target)
+        # 307, not 302: the method is preserved by definition and there is no
+        # chance of a body being dropped by a client that rewrites the verb.
+        response = RedirectResponse(target, status_code=307)
+        response.set_cookie(
+            OIDC_FLOW_COOKIE, _mint_flow(state, nonce),
+            max_age=OIDC_FLOW_TTL_SECONDS, httponly=True, samesite="lax",
+            secure=request.url.scheme == "https",
+            path="/api/console/session/oidc")
     except oidc.IssuerMismatch:
         # The provider ANSWERED and named a different issuer — a deployment
         # misconfiguration, not an outage, and told apart from one (R4).
@@ -846,14 +862,6 @@ def oidc_start(request: Request) -> RedirectResponse:
         # its own fact, said in its own words and logged in full.
         _LOG.exception("the identity provider's discovery could not be read")
         raise _IDP_UNREACHABLE
-    # 307, not 302: the method is preserved by definition and there is no
-    # chance of a body being dropped by a client that rewrites the verb.
-    response = RedirectResponse(target, status_code=307)
-    response.set_cookie(
-        OIDC_FLOW_COOKIE, _mint_flow(state, nonce),
-        max_age=OIDC_FLOW_TTL_SECONDS, httponly=True, samesite="lax",
-        secure=request.url.scheme == "https",
-        path="/api/console/session/oidc")
     return response
 
 
@@ -917,6 +925,13 @@ def oidc_callback(
                                      nonce=payload["no"])
     if subject is None:
         _LOG.warning("an OIDC id_token failed validation and was refused")
+        raise _OIDC_REFUSED
+    try:
+        if not isinstance(subject, str) or not is_visible_single_line(subject):
+            raise ValueError("invalid subject")
+        storable_text(subject)
+    except ValueError:
+        _LOG.warning("an OIDC id_token carried an unstorable subject and was refused")
         raise _OIDC_REFUSED
     operator = _resolve_by_subject(subject)
     if operator is None:

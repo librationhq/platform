@@ -109,6 +109,26 @@ BURST = {
     "window_seconds": 60,
 }
 
+#: Durable throttle log constants (founder ruling 165, 2026-09-30 — "every
+#: throttling is logged"; issue #2368). Rides the registered card-free system
+#: literal `degrade.entered` (0002; 0127 `card_scope`: `card_id IS NULL AND
+#: payload ? 'scope'`), so every `submit_report()` damper throttle enters the
+#: insert-only, hash-chained, FORCE-RLS proof log (`spine.event_staging` ->
+#: `spine.events`) atomically with `spine.intake_overflow`, carries zero
+#: reporter PII or content words, and survives `_FINISH_SQL` scrubbing (ruling
+#: 160) and maintenance purge (ruling 172).
+THROTTLE_EVENT_LITERAL = "degrade.entered"
+THROTTLE_EVENT_SCOPE = "intake.damper"
+THROTTLE_CAUSE_BURST = "burst_collapse"
+THROTTLE_CAUSE_CAP = "channel_cap"
+THROTTLE_CAUSES = frozenset({THROTTLE_CAUSE_BURST, THROTTLE_CAUSE_CAP})
+_MAX_THROTTLE_LOG_LIMIT = 10000
+_MAX_DEFERRAL_SECONDS = 86400 * 365
+_STRICT_ISO_TS = re.compile(
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}"
+    r"(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})\Z"
+)
+
 _PUNCT_EDGE = re.compile(r"^\W+|\W+$", re.UNICODE)
 _SPACE = re.compile(r"\s+")
 
@@ -190,13 +210,165 @@ ACTIVE = "drained_at IS NULL"
 #     floor is 6 words because below that a stopword ratio is noise,
 #     not signal. Closing that gap needs the content-key store (leg 1)
 #     or the model (§5.1), and it is docketed, not pretended away.
-_COMMON_EN = {
-    "the", "a", "an", "is", "in", "on", "and", "to", "of", "it",
-    "there", "not", "at", "my", "we", "for", "with", "this", "that",
-    "has", "was", "are", "be", "from", "by", "about", "out", "up",
-    "if", "can", "will", "please", "help", "i", "he", "she", "they",
+# Issue #2470: four disjoint closed-class word sets for model-free W5-P2
+# queue ordering (never language identification; §5.1 runs post-intake).
+#
+# 1. `_EN_STRONG`: unambiguous English function words, contractions
+#    (normalized via `_TYPOGRAPHIC`), and strictly English-only 2-letter
+#    function words (`it`, `if`, `up`).
+_EN_STRONG = frozenset({
+    "it", "if", "up",
+    "the", "and", "there", "for", "with", "this", "that",
+    "from", "about", "out", "can", "please", "help", "she", "they",
     "you", "were", "been", "near", "under", "over", "into",
-}
+    "have", "had", "does", "did", "but", "all", "any", "some",
+    "our", "your", "their", "his", "her", "its", "him", "them",
+    "who", "what", "when", "where", "which", "why", "how",
+    "because", "could", "would", "should", "just", "now", "here",
+    "very", "after", "before", "between", "through", "around",
+    "down", "off", "only", "other", "being", "cannot",
+    "something", "someone", "somebody", "somewhere", "everyone",
+    "everything", "nothing", "anyone", "anything", "anywhere", "nobody",
+    "behind", "outside", "inside", "along", "across", "above", "below",
+    "toward", "towards", "without", "within", "against", "during",
+    "until", "since", "while", "although", "though", "whether",
+    "again", "then", "than", "these", "those", "such", "much",
+    "more", "many", "few", "both", "each", "every", "another",
+    "either", "neither", "own", "too", "really", "always", "never",
+    "already", "almost", "enough", "ever", "often", "away", "back", "else",
+    "can't", "don't", "won't", "isn't", "aren't", "wasn't", "weren't",
+    "doesn't", "didn't", "haven't", "hasn't", "couldn't", "wouldn't",
+    "shouldn't", "i'm", "i'll", "i've", "i'd", "we're", "we've", "we'll",
+    "we'd", "they're", "they've", "they'll", "you're", "you've", "you'll",
+    "it's", "that's", "there's", "what's", "let's", "he's", "she's",
+    "who's", "where's",
+    "dont", "cant", "wont", "isnt", "arent", "wasnt", "werent", "doesnt",
+    "didnt", "havent", "hasnt", "couldnt", "wouldnt", "shouldnt",
+})
+
+# 2. `_EN_WEAK` + `_LANG_HOMOGRAPHS`: English function words that also occur
+#    as high-frequency words in other Latin-script languages. A matched subset
+#    contained in any single language's `_LANG_HOMOGRAPHS` entry is never
+#    credited as English on its own without `_EN_STRONG` corroboration.
+_EN_WEAK = frozenset({
+    "a", "an", "am", "at", "be", "by", "he", "i", "in", "is",
+    "my", "of", "on", "to", "we",
+    "not", "has", "was", "will", "are", "same", "most", "even",
+})
+
+_LANG_HOMOGRAPHS = (
+    frozenset({"a", "an", "on"}),                                          # FR
+    frozenset({"a", "i", "in"}),                                           # IT
+    frozenset({"a", "he", "has"}),                                         # ES
+    frozenset({"a"}),                                                      # PT
+    frozenset({"am", "an", "in", "was", "will", "not"}),                   # DE
+    frozenset({"a", "by", "i", "most", "my", "on", "same", "to", "was"}),  # PL
+    frozenset({"even", "in", "is", "of", "was", "we"}),                    # NL
+    frozenset({"a", "am", "an", "are", "in"}),                             # RO
+    frozenset({"at"}),                                                     # TL
+    frozenset({"at", "by", "i"}),                                          # NO/DA
+)
+# Hungarian homographs `{a, be, is}`: vetoed whenever `"be"` is present
+# (covering `{a, be}`, `{be, is}`, and `{a, be, is}`) without vetoing
+# ordinary English `{a, is}`.
+_HU_HOMOGRAPHS = frozenset({"a", "be", "is"})
+
+# 3. `_NON_EN_STRONG`: strictly 3+ char unambiguous closed-class non-English
+#    function words (Spanish, French, Italian, Portuguese, German, Polish,
+#    Dutch, Romanian), audited disjoint from `_EN_STRONG`, `_EN_WEAK`,
+#    `_NON_EN_SHORT`, and ordinary English words.
+_NON_EN_STRONG = frozenset({
+    # Spanish (unaccented)
+    "que", "por", "pero", "esta", "este", "esto", "estos", "estas",
+    "muy", "una", "unos", "unas", "donde", "cuando", "porque", "quien",
+    "quienes", "nadie", "algo", "todos", "toda", "todas",
+    "puedo", "puede", "pueden", "podemos", "tiene", "tienen", "tengo",
+    "estoy", "estan", "estamos", "viene", "vienen", "venir", "hacer",
+    "aqui", "alli", "ahora", "hoy", "ayer", "desde", "hasta", "entre",
+    "sobre", "tambien", "ayuda",
+    # French (unaccented)
+    "dans", "avec", "mais", "qui", "quoi", "sont", "nous", "vous",
+    "elles", "tous", "toute", "toutes", "rien", "personne",
+    "peux", "peut", "pouvons", "pouvez", "peuvent", "besoin", "faire",
+    "etre", "avoir", "chez", "depuis", "alors", "aussi", "ici", "tres",
+    "trop", "aucun", "aucune", "notre", "votre", "leur", "leurs",
+    "cette", "c'est", "n'est", "j'ai", "qu'il", "s'il",
+    # Italian (unaccented)
+    "che", "gli", "degli", "delle", "della", "dello", "nella", "nello",
+    "nelle", "negli", "sulla", "dalla", "alla", "allo", "alle", "agli",
+    "quando", "perche", "nessuno", "niente", "nulla", "tutto", "tutti",
+    "posso", "puo", "possiamo", "possono", "sono", "siamo", "siete",
+    "abbiamo", "hanno", "stato", "stata", "questo", "questa", "questi",
+    "queste", "quello", "quella", "anche", "ancora", "molto", "poco",
+    "oggi", "bene", "senza", "sopra", "sotto", "dopo", "mio", "miei",
+    "tuo", "tua", "nostro", "nostra", "vostro", "loro",
+    # Portuguese (unaccented)
+    "nao", "umas", "pelo", "pela", "pelos", "pelas", "onde", "ninguem",
+    "tudo", "tenho", "temos", "estou", "estao", "fazer", "agora", "hoje",
+    "ontem", "muito", "menos", "tambem", "meu", "minha", "meus", "minhas",
+    "seu", "sua", "seus", "suas", "nosso", "nossa", "isso", "isto",
+    "esse", "essa", "consigo", "consegue", "preciso", "precisa", "ajuda",
+    # German (unaccented)
+    "der", "das", "und", "ist", "sind", "nicht", "ein", "eine", "einem",
+    "einen", "einer", "eines", "dem", "auf", "bei", "vom", "zum",
+    "zur", "fuer", "unter", "nach", "seit", "ohne", "durch", "gegen",
+    "aber", "oder", "weil", "dass", "wenn", "wann", "wie", "wer", "ich",
+    "wir", "ihr", "sie", "uns", "euch", "mein", "meine", "dein", "sein",
+    "seine", "unser", "unsere", "kann", "kannst", "konnen", "muss",
+    "mussen", "darf", "soll", "wird", "werden", "habe", "haben", "hatte",
+    "gibt", "geben", "hier", "dort", "jetzt", "heute", "gestern", "immer",
+    "noch", "schon", "sehr", "mehr", "keine", "kein", "keinen", "alles",
+    "nichts", "niemand", "etwas", "bitte", "hilfe",
+    # Polish (unaccented)
+    "jest", "nie", "czy", "dla", "bez", "przed", "przez", "przy",
+    "oraz", "albo", "lub", "kto", "kogo", "czego", "gdzie", "kiedy",
+    "dlaczego", "ktory", "ktora", "ktore", "tego", "tym", "tych",
+    "taki", "taka", "takie", "moj", "moja", "moje", "moim", "nasz",
+    "nasza", "nasze", "wasz", "mnie", "jemu", "niego", "moge", "moze",
+    "mozemy", "moga", "masz", "mamy", "macie", "maja", "byl", "byla",
+    "bylo", "byli", "bedzie", "bede", "tutaj", "teraz", "dzis", "dzisiaj",
+    "wczoraj", "bardzo", "juz", "jeszcze", "tylko", "zawsze", "nigdy",
+    "nikt", "wszystko", "prosze", "pomoc", "tez", "byc",
+    # Dutch (unaccented)
+    "het", "een", "niet", "voor", "maar", "ook", "zijn", "heeft", "hebben",
+    "deze", "naar", "waar", "wanneer", "waarom", "geen", "iemand", "daar",
+    "vandaag", "gisteren", "altijd", "nooit", "mijn", "jouw", "onze",
+    "jullie", "kunnen", "moet", "moeten", "zou", "zouden", "wordt", "worden",
+    # Romanian (unaccented)
+    "lui", "pentru", "este", "sunt", "fost", "cand", "unde", "daca",
+    "nici", "nimeni", "nimic", "acum", "astazi", "ieri", "aici", "acolo",
+    "foarte", "mult", "fara", "peste", "dupa", "catre", "despre",
+    "acest", "aceasta", "aceste", "nostru", "noastra", "vostru",
+    "poate", "putem", "puteti", "avea", "trebuie", "ajutor",
+    # Tagalog (unaccented)
+    "ang", "mga", "hindi", "dito", "doon", "wala", "kasi",
+    # Norwegian / Danish (unaccented)
+    "ikke", "eller", "skal", "hvordan", "ingen",
+    # Hungarian (unaccented)
+    "nem", "hogy", "egy", "vagy", "mert", "csak", "nincs", "tudok",
+})
+
+# 4. `_NON_EN_SHORT`: strictly 2-char closed-class non-English function words.
+#    Never triggers LEP on a single hit alone (preserving English phrases like
+#    `en route`, `de facto`, `La Mesa`); vetoes single-language `_EN_WEAK`
+#    rescue and corroborates `_NON_EN_STRONG` or a second short particle when
+#    no `_EN_STRONG` word is present.
+_NON_EN_SHORT = frozenset({
+    "de", "la", "le", "du", "au", "un", "el", "en", "al", "il", "lo",
+    "di", "da", "si", "se", "su", "na", "za", "od", "po", "ze", "sa",
+    "ma", "zu", "er", "es", "op", "te", "cu", "pe", "nu", "ca", "im",
+})
+
+# Explicit Latin-letter range (0x0041..0x024F, excluding U+00D7/U+00F7 math
+# symbols) so word tokenization after `_script_evidence` drops punctuation,
+# brackets, underscores, emoji, and pure-digit padding without reading
+# CPython's `\w` Unicode table. Alphanumeric runs stay intact so hex tags or
+# room identifiers like `304B` never fragment into spurious letter tokens.
+_LEP_LETTER_CLASS = "A-Za-z\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f"
+_LEP_WORD_RE = re.compile(
+    rf"[{_LEP_LETTER_CLASS}0-9]+(?:'[{_LEP_LETTER_CLASS}0-9]+)*"
+)
+_LEP_HAS_LETTER_RE = re.compile(rf"[{_LEP_LETTER_CLASS}]")
 
 
 # Door F7: an iOS smart apostrophe, an em dash or an emoji is NOT
@@ -452,18 +624,48 @@ def _script_evidence(text: str) -> bool:
 def _looks_lep_or_low_confidence(text: str) -> bool:
     if _script_evidence(text):
         return True  # non-Latin-1 script or genuinely accented text
-    words = [w.strip(".,;:!?¿¡\"'").lower() for w in text.split()]
+    normalized = text.translate(_TYPOGRAPHIC).lower()
+    all_tokens = _LEP_WORD_RE.findall(normalized)
+    words = [w for w in all_tokens if _LEP_HAS_LETTER_RE.search(w)]
     if not words:
-        return True
-    # A short sentence carries too few function words to judge: "An
-    # ordinary report about a door" is plain English with one hit. Below
-    # the floor, only script evidence decides — guessing from ratio here
-    # would mis-order the queue on sentence length, which is not a
-    # language signal at all.
-    if len(words) < 6:
         return False
-    hits = sum(1 for w in words if w in _COMMON_EN)
-    return (hits / len(words)) < 0.15
+    unique_tokens = set(all_tokens)
+    unique_words = set(words)
+    en_strong = len(unique_words & _EN_STRONG)
+    weak_matched = unique_words & _EN_WEAK
+    non_en_strong = len(unique_words & _NON_EN_STRONG)
+    non_en_short = len(unique_words & _NON_EN_SHORT)
+    if non_en_strong >= 2 and non_en_strong > en_strong:
+        return True
+    if (
+        non_en_strong >= 1
+        and (non_en_strong + non_en_short) >= 2
+        and en_strong == 0
+    ):
+        return True
+    # Strict alphabetic + single-digit-cap floor: require at least 5 distinct
+    # alphabetic words and at most +1 credit for numeric room/floor tokens so
+    # multi-digit spam ("x 1 2 3 4 5", "Aspen Hall 1 2 3 4") stays `normal`
+    # while 5-word + 1-number campus LEP reports still reach the ratio check.
+    digit_bonus = min(1, len(unique_tokens) - len(unique_words))
+    if len(unique_words) < 5 or (len(unique_words) + digit_bonus) < 6:
+        return False
+    if non_en_strong >= 1 and non_en_strong >= en_strong:
+        return True
+    if (non_en_strong + non_en_short) >= 2 and en_strong == 0:
+        return True
+    en_hits = en_strong
+    if non_en_strong == 0 and weak_matched:
+        cross_lang_weak = (
+            len(weak_matched) >= 2
+            and not any(weak_matched <= lang for lang in _LANG_HOMOGRAPHS)
+            and not (weak_matched <= _HU_HOMOGRAPHS and "be" in weak_matched)
+        )
+        if (non_en_short == 0 and (en_strong >= 1 or cross_lang_weak)) or (
+            non_en_short == 1 and en_strong >= 1 and cross_lang_weak
+        ):
+            en_hits += len(weak_matched)
+    return (en_hits / len(unique_words)) < 0.15
 
 
 def priority_of(content_text: str, *,
@@ -867,6 +1069,178 @@ def headroom(conn, *, tenant_id: str, source_channel: str) -> int:
     return ADMISSION["unverified_per_window"] - landed
 
 
+def _canonical_tenant_id(tenant_id: str) -> str:
+    """Normalise UUID tenant ids to canonical lowercase so advisory lock keys
+    and SQL parameters treat uppercase and lowercase UUID spellings identically."""
+    try:
+        return str(uuid.UUID(str(tenant_id)))
+    except (ValueError, AttributeError, TypeError):
+        return str(tenant_id)
+
+
+def _iso_timestamp(value, *, field: str) -> str:
+    if isinstance(value, datetime):
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError(
+                f"throttle.{field} must be a timezone-aware timestamp"
+            )
+        return value.isoformat()
+    if isinstance(value, str):
+        if any(ord(c) < 32 or ord(c) == 127 for c in value):
+            raise ValueError(
+                f"throttle.{field} must not contain control characters"
+            )
+        if not _STRICT_ISO_TS.match(value):
+            raise ValueError(
+                f"throttle.{field} must be a strict timezone-aware ISO-8601 timestamp"
+            )
+        try:
+            parsed = datetime.fromisoformat(value)
+        except ValueError:
+            raise ValueError(
+                f"throttle.{field} must be a strict timezone-aware ISO-8601 timestamp"
+            ) from None
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError(
+                f"throttle.{field} must be a timezone-aware timestamp"
+            )
+        return parsed.isoformat()
+    raise ValueError(
+        f"throttle.{field} must be a timezone-aware datetime or strict ISO-8601 string"
+    )
+
+
+def _build_throttle_payload(*, cause: str, channel: str, priority_lane: str,
+                            deferred: bool, deferral_seconds: int,
+                            window_seconds: int, overflow_id,
+                            throttled_at=None, not_before=None) -> dict:
+    """Build the strictly non-PII throttle event payload (Ruling 165, #2368).
+
+    Carries only structural damper metadata (`scope`, `window`, `cause`,
+    `channel`, `priority_lane`, `deferred`, `deferral_seconds`, `overflow_id`,
+    `not_before`, `throttled_at`) and system actor — never `reporter_ref`,
+    `content_text`, or `content_key`.
+    """
+    if cause not in THROTTLE_CAUSES:
+        raise ValueError(f"unknown throttle cause {cause!r}")
+    if channel not in ALLOWED_CHANNELS:
+        raise ValueError(f"unknown source_channel {channel!r}")
+    if priority_lane not in PRIORITY_ORDER:
+        raise ValueError(f"unknown priority_lane {priority_lane!r}")
+    if not isinstance(deferred, bool):
+        raise ValueError("deferred must be a bool")
+    if (not isinstance(deferral_seconds, int)
+            or isinstance(deferral_seconds, bool)
+            or deferral_seconds < 0
+            or deferral_seconds > _MAX_DEFERRAL_SECONDS):
+        raise ValueError(
+            f"deferral_seconds must be an int in 0..{_MAX_DEFERRAL_SECONDS}"
+        )
+    if deferred and (deferral_seconds <= 0 or not_before is None):
+        raise ValueError(
+            "deferral_seconds must be strictly positive and not_before must be set when deferred is True"
+        )
+    if not deferred and (deferral_seconds != 0 or not_before is not None):
+        raise ValueError(
+            "deferral_seconds must be 0 and not_before must be None when deferred is False"
+        )
+    if (not isinstance(window_seconds, int)
+            or isinstance(window_seconds, bool)
+            or window_seconds <= 0
+            or window_seconds > _MAX_DEFERRAL_SECONDS):
+        raise ValueError(
+            f"window_seconds must be an int in 1..{_MAX_DEFERRAL_SECONDS}"
+        )
+    if overflow_id is None:
+        raise ValueError("overflow_id must be a valid UUID")
+    try:
+        canonical_oid = str(uuid.UUID(str(overflow_id)))
+    except (TypeError, ValueError, AttributeError):
+        raise ValueError("overflow_id must be a valid UUID") from None
+    return {
+        "scope": THROTTLE_EVENT_SCOPE,
+        "window": window_seconds,
+        "cause": cause,
+        "channel": channel,
+        "priority_lane": priority_lane,
+        "deferred": deferred,
+        "deferral_seconds": deferral_seconds,
+        "overflow_id": canonical_oid,
+        "not_before": (_iso_timestamp(not_before, field="not_before")
+                       if not_before is not None else None),
+        "throttled_at": (_iso_timestamp(throttled_at, field="throttled_at")
+                         if throttled_at is not None else None),
+        "_actor": {"type": "system_job", "ref": THROTTLE_EVENT_SCOPE},
+    }
+
+
+def read_throttle_log(conn, *, tenant_id: str, limit: int = 100) -> list[dict]:
+    """Read durable damper throttle log entries for `tenant_id` (Ruling 165, #2368).
+
+    Reads both sealed (`spine.events`) and awaiting-fold (`spine.event_staging`
+    where `NOT folded` and not quarantined) card-free `degrade.entered` records
+    whose `scope` is `intake.damper`, newest first with deterministic tie-breaks
+    and zero reporter PII. Fails closed if the session's `app.tenant_id` does
+    not match `tenant_id`.
+    """
+    if (not isinstance(limit, int) or isinstance(limit, bool)
+            or limit < 1 or limit > _MAX_THROTTLE_LOG_LIMIT):
+        raise ValueError(
+            f"limit must be an integer in 1..{_MAX_THROTTLE_LOG_LIMIT}"
+        )
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        tenant_id = _canonical_tenant_id(tenant_id)
+        cur.execute(
+            "SELECT e.event_id::text AS id, e.seq, NULL::bigint AS staging_seq, "
+            "true AS sealed, e.recorded_at, e.payload "
+            "FROM spine.events e "
+            "WHERE e.tenant_id = %s AND e.card_id IS NULL "
+            "AND e.literal = %s AND e.payload->>'scope' = %s "
+            "UNION ALL "
+            "SELECT s.staging_id::text AS id, NULL::bigint AS seq, "
+            "s.staging_seq, false AS sealed, s.created_at AS recorded_at, "
+            "s.payload "
+            "FROM spine.event_staging s "
+            "WHERE s.tenant_id = %s AND NOT s.folded AND s.card_id IS NULL "
+            "AND s.literal = %s AND s.payload->>'scope' = %s "
+            "AND NOT EXISTS ("
+            "SELECT 1 FROM spine.staging_quarantine q "
+            "WHERE q.tenant_id = s.tenant_id "
+            "AND q.staging_row->>'staging_id' = s.staging_id::text"
+            ") "
+            "ORDER BY recorded_at DESC, seq DESC NULLS FIRST, "
+            "staging_seq DESC NULLS LAST, id DESC "
+            "LIMIT %s",
+            (tenant_id, THROTTLE_EVENT_LITERAL, THROTTLE_EVENT_SCOPE,
+             tenant_id, THROTTLE_EVENT_LITERAL, THROTTLE_EVENT_SCOPE,
+             limit),
+        )
+        rows = cur.fetchall()
+    out = []
+    for record_id, seq, _staging_seq, sealed, recorded_at, payload in rows:
+        body = payload if isinstance(payload, dict) else json.loads(payload)
+        out.append({
+            "id": record_id,
+            "seq": seq,
+            "sealed": bool(sealed),
+            "recorded_at": (recorded_at.isoformat()
+                            if hasattr(recorded_at, "isoformat")
+                            else recorded_at),
+            "scope": body.get("scope"),
+            "window": body.get("window"),
+            "cause": body.get("cause"),
+            "channel": body.get("channel"),
+            "priority_lane": body.get("priority_lane"),
+            "deferred": body.get("deferred"),
+            "deferral_seconds": body.get("deferral_seconds"),
+            "overflow_id": body.get("overflow_id"),
+            "not_before": body.get("not_before"),
+            "throttled_at": body.get("throttled_at"),
+        })
+    return out
+
+
 def submit_report(conn, *, tenant_id: str, source_channel: str,
                   reporter_ref, verification_tier: str,
                   content_text: str, provenance: dict,
@@ -932,6 +1306,8 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
     cap = ADMISSION["unverified_per_window"]
     with conn.transaction():
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            tenant_id = _canonical_tenant_id(tenant_id)
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                         (f"{tenant_id}:{source_channel}",))
 
@@ -1031,9 +1407,9 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # — carried no tier at all and §5.1a(iv)'s floor had nothing to
         # sort by. Two call sites on two branches can also disagree.
         priority = priority_of(content_text, source_channel=source_channel)
+        is_burst = burst > BURST["identical_tolerance"]
         damped = (verification_tier == "unverified"
-                  and (landed + queued >= cap
-                       or burst > BURST["identical_tolerance"]))
+                  and (landed + queued >= cap or is_burst))
         if not damped:
             out = intake_report(
                 conn, tenant_id=tenant_id, source_channel=source_channel,
@@ -1044,13 +1420,16 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                 report_id=report_id)
             return {"disposition": "admitted", **out}
 
-        payload = {
-            "source_channel": source_channel, "reporter_ref": reporter_ref,
-            "verification_tier": verification_tier,
-            "content_text": content_text, "provenance": provenance,
-            "occurred_at": occurred_at.isoformat() if hasattr(
-                occurred_at, "isoformat") else occurred_at,
-        }
+        # Ruling 165 ("every throttling is logged"; issue #2368): classify the
+        # exact structural throttle cause (`burst_collapse` vs `channel_cap`)
+        # before enqueuing so burst-collapsed `lep_low_confidence` submissions
+        # (carved out of deferral so LEP never starves) stay distinct from
+        # cap-overflow rows, and stage a durable card-free `degrade.entered`
+        # throttle log event in the same transaction.
+        throttle_cause = (THROTTLE_CAUSE_BURST if is_burst
+                          else THROTTLE_CAUSE_CAP)
+        window_seconds = (BURST["window_seconds"] if is_burst
+                          else ADMISSION["window_seconds"])
         # A row the BURST collapsed is not claimable until that burst
         # expires (0012); a row the CAP queued is claimable at once.
         # Without this the throttle shed exactly one report ever,
@@ -1062,8 +1441,16 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # lost to five later `normal` rows. A tripwire row is already
         # carved out of the burst count entirely; this carves out the
         # other protected lane from the DEFERRAL.
-        deferred = (burst > BURST["identical_tolerance"]
-                    and priority == "normal")
+        deferred = is_burst and priority == "normal"
+        deferral_seconds = BURST["window_seconds"] if deferred else 0
+
+        payload = {
+            "source_channel": source_channel, "reporter_ref": reporter_ref,
+            "verification_tier": verification_tier,
+            "content_text": content_text, "provenance": provenance,
+            "occurred_at": occurred_at.isoformat() if hasattr(
+                occurred_at, "isoformat") else occurred_at,
+        }
         # #485: the id her report will be filed under, fixed now (see the
         # docstring). Only a fresh web filing reserves one and keys its row
         # by it; a re-admission carries the id it already holds.
@@ -1081,10 +1468,27 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                 "(overflow_id, tenant_id, payload, priority, not_before) "
                 "VALUES (COALESCE(%s::uuid, gen_random_uuid()), %s, %s, %s, "
                 "CASE WHEN %s THEN now() + make_interval(secs => %s) END) "
-                "RETURNING overflow_id",
+                "RETURNING overflow_id, enqueued_at, not_before",
                 (key, tenant_id, json.dumps(payload), priority, deferred,
                  BURST["window_seconds"]))
-            overflow_id = cur.fetchone()[0]
+            overflow_id, enqueued_at, not_before = cur.fetchone()
+            throttle_event = _build_throttle_payload(
+                cause=throttle_cause,
+                channel=source_channel,
+                priority_lane=priority,
+                deferred=deferred,
+                deferral_seconds=deferral_seconds,
+                window_seconds=window_seconds,
+                overflow_id=overflow_id,
+                throttled_at=enqueued_at,
+                not_before=not_before,
+            )
+            cur.execute(
+                "INSERT INTO spine.event_staging "
+                "(tenant_id, card_id, literal, payload) "
+                "VALUES (%s, NULL, %s, %s)",
+                (tenant_id, THROTTLE_EVENT_LITERAL,
+                 json.dumps(throttle_event)))
     # For a fresh web filing, `overflow_id` is the reserved report id.
     return {"disposition": "overflowed", "overflow_id": str(overflow_id)}
 

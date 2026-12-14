@@ -84,6 +84,10 @@ Knobs:
   SPINE_SHARD_INDEX run ONLY shard K (1-based) of the SPINE_SHARDS-wide
                     partition, in this process. The knob the CI matrix
                     drives; unset, every shard runs here as before.
+  SPINE_TEST_RECEIPT_DIR
+                    new directory for the optional outer unittest receipts.
+                    Each started shard uses its own index in the filename.
+                    Ordinary runner output and the oracle deadline still apply.
 """
 from __future__ import annotations
 
@@ -100,6 +104,7 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import ExitStack
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 #: `.resolve()` on BOTH sides or `REAL_SUITE` below is a spelling test, not
@@ -453,7 +458,7 @@ def take_the_lock() -> None:
     _LOCK_FH = fh
 
 
-def run_shard(worker: int, modules: list[str]):
+def run_shard(worker: int, modules: list[str], receipt_dir: pathlib.Path | object | None = None):
     """One worker: its own process, its own container, its own port — and
     its own SESSION, so `killpg` reaches everything it spawned (unittest,
     psql, the docker CLI) and not only its first child.
@@ -468,18 +473,54 @@ def run_shard(worker: int, modules: list[str]):
             "every test of the tree. The deal must give every shard a module.")
     env = dict(os.environ, SPINE_TEST_WORKER=str(worker))
     started = time.monotonic()
-    proc = subprocess.Popen(
-        [sys.executable, "-m", "unittest", *(f"{PKG}.{m}" for m in modules)],
-        cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        text=True, start_new_session=True)
-    _STARTED.add(worker)
-    _CHILD_PIDS.add(proc.pid)          # session leader ⇒ pgid == pid
-    try:
-        out, err = proc.communicate()
-    finally:
-        _CHILD_PIDS.discard(proc.pid)
-    done = subprocess.CompletedProcess(proc.args, proc.returncode, out, err)
-    return worker, modules, done, time.monotonic() - started
+    names = [f"{PKG}.{m}" for m in modules]
+    command = [sys.executable, "-m", "unittest", *names]
+    with ExitStack() as resources:
+        pinned = None
+        receipt_leaf = None
+        receipt_identity = None
+        if receipt_dir is not None:
+            from road import unittest_receipt
+
+            env.pop("SPINE_TEST_RECEIPT_DIR", None)
+            if isinstance(receipt_dir, unittest_receipt.PinnedDirectory):
+                pinned = receipt_dir
+            else:
+                pinned = resources.enter_context(unittest_receipt.pin_directory(receipt_dir))
+            receipt_leaf = f"worker-{worker}.jsonl"
+            receipt = pinned.path / receipt_leaf
+            receipt_identity = unittest_receipt.begin(
+                receipt_leaf, worker, names, dir_fd=pinned.dir_fd,
+            )
+            command = unittest_receipt.command(receipt, names)
+        proc = subprocess.Popen(
+            command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, start_new_session=True)
+        _STARTED.add(worker)
+        _CHILD_PIDS.add(proc.pid)          # session leader ⇒ pgid == pid
+        try:
+            out, err = proc.communicate()
+        finally:
+            _CHILD_PIDS.discard(proc.pid)
+        seconds = time.monotonic() - started
+        if pinned is None:
+            count = sum(int(m) for m in _RAN.findall(out + err))
+            returncode = proc.returncode
+        else:
+            verdict = unittest_receipt.verify_and_finish(
+                receipt_leaf, proc.returncode,
+                worker=worker,
+                modules=names,
+                dir_fd=pinned.dir_fd,
+                expected_identity=receipt_identity,
+                pinned_dir=pinned,
+            )
+            out = ""
+            err = "" if verdict.ok else "\n".join(verdict.tail)
+            returncode = verdict.code
+            count = verdict.tests
+        done = subprocess.CompletedProcess(proc.args, returncode, out, err)
+        return worker, modules, done, seconds, count
 
 
 def sweep() -> None:
@@ -542,7 +583,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog=None if __name__ == "__main__" else pathlib.Path(__file__).name,
         description="Run the state-spec suite in sharded processes.",
-        epilog="Environment: SPINE_SHARDS, SPINE_TESTS_ROOT, SPINE_SHARD_LOCK, SPINE_SHARD_INDEX.",
+        epilog="Environment: SPINE_SHARDS, SPINE_TESTS_ROOT, SPINE_SHARD_LOCK, SPINE_SHARD_INDEX, SPINE_TEST_RECEIPT_DIR.",
         add_help=False, allow_abbrev=False,
     )
     parser.add_argument("-h", "--help", action="store_true",
@@ -551,6 +592,7 @@ def main(argv=None) -> int:
         parser.print_help()
         return 0
 
+    started_at = int(time.time())
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, _die)
 
@@ -647,60 +689,69 @@ def main(argv=None) -> int:
     if REAL_SUITE:
         take_the_lock()
 
-    print(f"statespec-shards: {len(modules)} modules across {n} workers "
-          f"(containers spine-intake-test-pg-1..{n}, ports 5502..{5501 + n})")
-    each = weigh(modules, weights)
-    print(f"statespec-shards: dealt by measured seconds ({WEIGHTS.name}: "
-          f"{len(measured)} of {len(modules)} modules measured, the other "
-          f"{len(modules) - len(measured)} at their median) — the file's "
-          f"seconds per shard "
-          f"{'/'.join(f'{sum(each[m] for m in s):.0f}' for s in shards)}")
-    if only:
-        print(f"statespec-shards: RUNNING SHARD {chosen[0][0]} OF {n} ONLY "
-              f"({len(chosen[0][1])} modules) — this process's verdict covers "
-              "its own slice and NOTHING ELSE; the suite's verdict is the "
-              "aggregating job's")
-    wall = time.monotonic()
-    results = []
-    # **THE SWEEP MUST RUN ON THE WAY OUT, HOWEVER WE LEAVE.** `_die` covers
-    # SIGTERM/SIGINT, but a bare exception in the pool — a `future.result()`
-    # re-raising a worker's crash, a bug in the summary below — would skip
-    # the sweep and leak N containers, the exact resource it exists to
-    # reclaim. A `finally` is the one path that covers the normal return,
-    # the raise, and the signal's SystemExit alike (the last makes it an
-    # idempotent second `docker rm -f`, which is harmless).
-    try:
-        with ThreadPoolExecutor(max_workers=len(chosen)) as pool:
-            futures = [pool.submit(run_shard, worker, shard)
-                       for worker, shard in chosen]
-            for future in as_completed(futures):
-                worker, mods, proc, seconds = future.result()
-                ran = sum(int(m) for m in _RAN.findall(proc.stdout + proc.stderr))
-                ok = proc.returncode == 0
-                print(f"• shard {worker}/{n}: {len(mods):>2} modules  "
-                      f"{ran:>4} tests  {seconds:7.1f}s  "
-                      f"{'✓' if ok else f'✗ FAIL (exit {proc.returncode})'}")
-                if not ok:
-                    tail = (proc.stdout + proc.stderr).strip().splitlines()[-25:]
-                    print("    " + "\n    ".join(tail))
-                results.append((worker, ran, seconds, ok))
+    with ExitStack() as resources:
+        pinned_receipts = None
+        if directory := os.environ.get("SPINE_TEST_RECEIPT_DIR"):
+            receipt_path = pathlib.Path(os.path.abspath(directory))
+            sys.path.insert(0, str(REPO))
+            from road import unittest_receipt
 
-        results.sort()
-        total_tests = sum(r[1] for r in results)
-        times = [r[2] for r in results]
-        # A shard that ran NOTHING is a shard whose silence reads like a pass.
-        ok = all(r[3] for r in results) and total_tests > 0
-        scope = (f"SHARD {chosen[0][0]}/{n} ONLY · "
-                 f"{len(chosen[0][1])} of {len(modules)} modules"
-                 if only else f"{len(modules)} modules")
-        print(f"statespec-shards: {'GREEN ✅' if ok else 'RED ❌'} · "
-              f"{scope} · {total_tests} tests · "
-              f"{n} shards · wall {time.monotonic() - wall:.1f}s · "
-              f"per-shard {'/'.join(f'{t:.1f}' for t in times)}s "
-              f"(slowest {max(times):.1f}s, idlest {min(times):.1f}s)")
-        return 0 if ok else 1
-    finally:
-        sweep()
+            lanes = [(worker, [f"{PKG}.{m}" for m in shard]) for worker, shard in chosen]
+            pinned_receipts = resources.enter_context(unittest_receipt.prepare(receipt_path, lanes, started_at))
+
+        print(f"statespec-shards: {len(modules)} modules across {n} workers "
+              f"(containers spine-intake-test-pg-1..{n}, ports 5502..{5501 + n})")
+        each = weigh(modules, weights)
+        print(f"statespec-shards: dealt by measured seconds ({WEIGHTS.name}: "
+              f"{len(measured)} of {len(modules)} modules measured, the other "
+              f"{len(modules) - len(measured)} at their median) — the file's "
+              f"seconds per shard "
+              f"{'/'.join(f'{sum(each[m] for m in s):.0f}' for s in shards)}")
+        if only:
+            print(f"statespec-shards: RUNNING SHARD {chosen[0][0]} OF {n} ONLY "
+                  f"({len(chosen[0][1])} modules) — this process's verdict covers "
+                  "its own slice and NOTHING ELSE; the suite's verdict is the "
+                  "aggregating job's")
+        wall = time.monotonic()
+        results = []
+        # **THE SWEEP MUST RUN ON THE WAY OUT, HOWEVER WE LEAVE.** `_die` covers
+        # SIGTERM/SIGINT, but a bare exception in the pool — a `future.result()`
+        # re-raising a worker's crash, a bug in the summary below — would skip
+        # the sweep and leak N containers, the exact resource it exists to
+        # reclaim. A `finally` is the one path that covers the normal return,
+        # the raise, and the signal's SystemExit alike (the last makes it an
+        # idempotent second `docker rm -f`, which is harmless).
+        try:
+            with ThreadPoolExecutor(max_workers=len(chosen)) as pool:
+                futures = [pool.submit(run_shard, worker, shard, pinned_receipts)
+                           for worker, shard in chosen]
+                for future in as_completed(futures):
+                    worker, mods, proc, seconds, ran = future.result()
+                    ok = proc.returncode == 0
+                    print(f"• shard {worker}/{n}: {len(mods):>2} modules  "
+                          f"{ran:>4} tests  {seconds:7.1f}s  "
+                          f"{'✓' if ok else f'✗ FAIL (exit {proc.returncode})'}")
+                    if not ok:
+                        tail = (proc.stdout + proc.stderr).strip().splitlines()[-25:]
+                        print("    " + "\n    ".join(tail))
+                    results.append((worker, ran, seconds, ok))
+
+            results.sort()
+            total_tests = sum(r[1] for r in results)
+            times = [r[2] for r in results]
+            # A shard that ran NOTHING is a shard whose silence reads like a pass.
+            ok = all(r[3] for r in results) and total_tests > 0
+            scope = (f"SHARD {chosen[0][0]}/{n} ONLY · "
+                     f"{len(chosen[0][1])} of {len(modules)} modules"
+                     if only else f"{len(modules)} modules")
+            print(f"statespec-shards: {'GREEN ✅' if ok else 'RED ❌'} · "
+                  f"{scope} · {total_tests} tests · "
+                  f"{n} shards · wall {time.monotonic() - wall:.1f}s · "
+                  f"per-shard {'/'.join(f'{t:.1f}' for t in times)}s "
+                  f"(slowest {max(times):.1f}s, idlest {min(times):.1f}s)")
+            return 0 if ok else 1
+        finally:
+            sweep()
 
 
 if __name__ == "__main__":
