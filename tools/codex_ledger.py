@@ -97,7 +97,7 @@ Markdown each is escaped character by character, in the JSON it is data; none is
 road/tier.py and road/attack_status.py ARE run, from main's commit; nothing of a pull request is.)
 
 Standard library only; Python 3.12 or later."""
-import argparse, concurrent.futures, datetime, itertools, json, os, re, string, subprocess, sys, tempfile, types
+import argparse, ast, concurrent.futures, datetime, itertools, json, os, re, string, subprocess, sys, tempfile, types
 import unicodedata
 from collections import Counter, namedtuple
 
@@ -317,7 +317,15 @@ class Walls:
             self.reviewer = self.attack.identity(write("attack_identity.toml", check=False))
         self.ruled = ruled_names(git.show(main, "PRODUCT_RULINGS.md").decode("utf-8", "replace"))
         self._judged, self.read_by = {}, []  # read_by: (pin, folders and files it builds, modules, quoted names)
-        self.read_by = [(pin, *pin_reads(text)) for pin, text in self.word_pins(git, git.root(main))]
+        self.read_by = [
+            (pin,
+             tuple(q.casefold() for q in parts),
+             tuple(q.casefold() for q in strings),
+             frozenset(q.casefold() for q in modules),
+             frozenset(q.casefold() for q in names))
+            for pin, text in self.word_pins(git, git.root(main))
+            for parts, strings, modules, names in (pin_reads(text),)
+        ]
         self._judged = {}  # judged again now that the pins are known
         approval = re.search(rb'^CONTEXT = "([^"\n]+)"$', git.show(main, "road/approval_status.py", check=False), re.M)
         self.verdicts = {self.attack.CONTEXT, approval.group(1).decode() if approval else None}
@@ -368,11 +376,12 @@ class Walls:
 
     def pin_of(self, p):
         """(the first word pin that reads path `p`, in which of SPELLINGS), or None."""
-        name, whole = p.rsplit("/", 1)[-1], "/" + p + "/"
+        p_cf = p.casefold()
+        name_cf, whole_cf = p_cf.rsplit("/", 1)[-1], "/" + p_cf + "/"
         for pin, parts, strings, modules, names in self.read_by:
-            for spelling, hit in zip(SPELLINGS, (any("/" + q + "/" in whole for q in parts),
-                                                 any("/" + q + "/" in whole for q in strings),
-                                                 p in modules, name in names)):
+            for spelling, hit in zip(SPELLINGS, (any("/" + q + "/" in whole_cf for q in parts),
+                                                 any("/" + q + "/" in whole_cf for q in strings),
+                                                 p_cf in modules, name_cf in names)):
                 if hit:
                     return pin, spelling
         return None
@@ -397,10 +406,30 @@ def pin_reads(text):
     string, the module files it imports, file names in quotes). Read as text, never run."""
     places = {"/".join(re.findall(r"[\"']([^\"'\n/]+)[\"']", chain))
               for chain in re.findall(r"(?:/\s*(?:\"[^\"\n/]+\"|'[^'\n/]+')\s*)+", text)}
-    dotted = set(re.findall(r"^\s*import\s+([\w.]+)", text, re.M))
-    for base, names in re.findall(r"^\s*from\s+([\w.]+)\s+import\s+(\([^)]*\)|[^\n#]*)", text, re.M):
-        names = re.sub(r"\bas\s+\w+", "", names.strip("() \n"))
-        dotted |= {base} | {f"{base}.{n.split()[0]}" for n in names.split(",") if n.strip()}
+    dotted = set()
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        for line in re.findall(r"^\s*import\s+([^\n#]+)", text, re.M):
+            for part in line.split(","):
+                mod = re.sub(r"\bas\s+\w+", "", part).strip()
+                if re.fullmatch(r"[\w.]+", mod):
+                    dotted.add(mod)
+        for base, names in re.findall(r"^\s*from\s+([\w.]+)\s+import\s+(\([^)]*\)|[^\n#]*)", text, re.M):
+            cleaned = "\n".join(re.sub(r"#.*", "", row) for row in names.strip("()").splitlines())
+            cleaned = re.sub(r"\bas\s+\w+", "", cleaned)
+            dotted |= {base} | {f"{base}.{n.split()[0]}" for n in cleaned.split(",") if n.strip() and n.split()[0] != "*"}
+    else:
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name:
+                        dotted.add(alias.name)
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                dotted.add(node.module)
+                for alias in node.names:
+                    if alias.name and alias.name != "*":
+                        dotted.add(f"{node.module}.{alias.name}")
     # an import reads one module: its file, or its package's __init__.py; never the package's other files
     modules = {m.replace(".", "/") + end for m in dotted for end in (".py", "/__init__.py")}
     names = set(re.findall(r"[\"']([\w.-]+\.[A-Za-z]{1,5})[\"']", text))
@@ -687,7 +716,7 @@ class Ledger:
             retire = []
         fate = ("not checkable here" if proof["walled"] else "on main" if proof["proven"] else
                 "in flight" if found else "retire (proposed)" if retire else "needs a successor")
-        if fate == "retire (proposed)" and not all(self.walls.free(path) for path in proof["paths"]):
+        if fate == "retire (proposed)" and (not proof["paths"] or not all(self.walls.free(path) for path in proof["paths"])):
             docket["a proposed retirement: every one is his to see"] = 1
         if self.comments_missing and fate in ("retire (proposed)", "needs a successor"):
             said.append("a successor may be missing: not everything was read")

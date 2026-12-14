@@ -777,6 +777,61 @@ class Words(LedgerCase):
         for n in (161, 164, 165):
             self.assertIn("a proposed retirement: every one is his to see (1)", rows[n]["docket_reasons"])
 
+    def test_empty_diff_proposed_retirement_goes_to_the_docket(self):
+        """A proposed retirement with no changed paths still goes to the founder's docket."""
+        self.gh.add_pull(168, self.base, "codex/empty-diff")
+        rows = self.run_ledger(self.main)
+        self.assertEqual((rows[168]["fate"], rows[168]["changed_paths"], rows[168]["docket"]),
+                         ("retire (proposed)", 0, True))
+        self.assertIn("a proposed retirement: every one is his to see (1)", rows[168]["docket_reasons"])
+
+    def test_word_pin_reads_match_case_insensitively(self):
+        """All four word-pin spellings match changed paths case-insensitively."""
+        parts, one, imported, quoted = ("a path built from string parts", "a path written as one string",
+                                        "a module it imports", "a file name it quotes")
+        cases = {173: ("DOCS/WORDS/One.md", parts),
+                 174: ("NOTES/Seated.md", one),
+                 175: ("Packages/Spine/Understand/Prompts.py", imported),
+                 176: ("tools/LINES.JSON", quoted)}
+        rows = self.rows({n: path for n, (path, _how) in cases.items()})
+        for n, (path, how) in cases.items():
+            with self.subTest(path):
+                self.assertEqual(rows[n]["docket"], True)
+                self.assertEqual(rows[n]["docket_reasons"], [f"read by a word pin ({self.PIN}: {how}) (1)"])
+
+    def test_word_pin_comma_and_commented_parenthesized_imports(self):
+        """Comma-separated imports and comments inside parenthesized from-imports are read."""
+        pin = (b"import packages.spine.alpha, packages.spine.beta as B\n"
+               b"from packages.spine.gamma import (\n"
+               b"    # comment before first name\n"
+               b"    delta,  # inline comment\n"
+               b"    epsilon as E,\n"
+               b")\n")
+        base = self.land(self.root, {self.PIN: pin})
+        main = self.land(base, {"README.md": b"main moved on\n"})
+        cases = {181: "packages/spine/alpha.py", 182: "packages/spine/beta.py",
+                 183: "packages/spine/gamma/delta.py", 184: "packages/spine/gamma/epsilon.py"}
+        for n, path in cases.items():
+            self.gh.add_pull(n, self.land(base, {path: f"x = {n}\n".encode()}), f"codex/imp{n}")
+        rows = self.run_ledger(main)
+        for n, path in cases.items():
+            with self.subTest(path):
+                self.assertEqual(rows[n]["docket"], True)
+                self.assertEqual(rows[n]["docket_reasons"],
+                                 [f"read by a word pin ({self.PIN}: a module it imports) (1)"])
+        # Fallback regex path when a pin file has a syntax error
+        bad_py = ("def broken(:\n"
+                  "import packages.spine.alpha, packages.spine.beta as B  # trailing\n"
+                  "from packages.spine.gamma import (\n"
+                  "    # comment line\n"
+                  "    delta, # inline\n"
+                  "    epsilon as E,\n"
+                  ")\n")
+        _parts, _strings, mods, _names = L.pin_reads(bad_py)
+        for expected in ("packages/spine/alpha.py", "packages/spine/beta.py",
+                         "packages/spine/gamma/delta.py", "packages/spine/gamma/epsilon.py"):
+            self.assertIn(expected, mods)
+
 
 class Output(LedgerCase):
     def test_titles_and_bodies_are_escaped(self):
