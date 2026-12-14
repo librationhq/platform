@@ -486,6 +486,7 @@ class VerificationShieldSeparationZeroDbTest(unittest.TestCase):
                 try:
                     with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                             mock.patch.object(console_api, "_conn", fake_conn), \
+                            mock.patch.object(console_api, "_shield_conn", fake_conn), \
                             mock.patch.object(
                                 console_api, "attest_verification",
                                 side_effect=AssertionError("store must not be entered for shield seat"),
@@ -537,6 +538,7 @@ class VerificationShieldSeparationZeroDbTest(unittest.TestCase):
                 try:
                     with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                             mock.patch.object(console_api, "_conn", fake_conn), \
+                            mock.patch.object(console_api, "_shield_conn", fake_conn), \
                             mock.patch.object(target_mod, attr, side_effect=ShieldSeatRefused()):
                         client = TestClient(app_mod.app)
                         resp = client.post(path, json=payload)
@@ -677,6 +679,7 @@ class RideBackShieldSeparationZeroDbTest(unittest.TestCase):
                 try:
                     with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                             mock.patch.object(console_api, "_conn", fake_conn), \
+                            mock.patch.object(console_api, "_shield_conn", fake_conn), \
                             mock.patch.object(
                                 ride_back, "approve",
                                 side_effect=AssertionError("store must not be entered for shield seat"),
@@ -931,7 +934,8 @@ class HandoffShieldSeparationZeroDbTest(unittest.TestCase):
         )
         try:
             with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                    mock.patch.object(console_api, "_conn", fake_conn):
+                    mock.patch.object(console_api, "_conn", fake_conn), \
+                    mock.patch.object(console_api, "_shield_conn", fake_conn):
                 client = TestClient(app_mod.app)
                 resp = client.post(
                     f"/api/console/emergency-handoff/artifacts/{ARTIFACT_ID}/revoke",
@@ -1284,6 +1288,7 @@ class HandoffShieldSeparationZeroDbTest(unittest.TestCase):
                     try:
                         with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                                 mock.patch.object(console_api, "_conn", fake_conn), \
+                                mock.patch.object(console_api, "_shield_conn", fake_conn), \
                                 mock.patch.object(
                                     handoff, store_fn,
                                     side_effect=AssertionError("store must not be entered for shield seat"),

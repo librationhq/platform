@@ -583,6 +583,7 @@ class ConsoleLedgerW63ContractTest(unittest.TestCase):
         with (
             mock.patch.dict(os.environ, {"SPINE_TENANT_ID": T1}),
             mock.patch.object(console_api, "_conn", fake_conn),
+            mock.patch.object(console_api, "_shield_conn", fake_conn),
             mock.patch.object(console_api.access, "seal") as seal_mock,
         ):
             # Implicated by handle on elevated card vs absent card: byte-identical 404.

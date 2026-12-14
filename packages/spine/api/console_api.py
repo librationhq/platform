@@ -239,6 +239,7 @@ from packages.spine.appeal import (
     open_appeals, take_over_appeal)
 from packages.spine.api.body_limit import (HANDOFF_MAX_BODY_BYTES,
                                             read_bounded_body)
+from packages.spine.api import session as _session_mod
 from packages.spine.api.session import (WitnessedOperator, require_operator,
                                         storable_text)
 from packages.spine.assign.store import (
@@ -458,6 +459,14 @@ def _forbid_shield_seat(conn, tenant_id: str,
             )
 
 
+def _shield_conn():
+    """Auth-layer connection for pre-validation Ruling-140 shield-seat
+    checks (mirrors `session.require_operator` -> `session._conn()`,
+    keeping the route handler's own `_conn()` unopened on 422-refused
+    bodies)."""
+    return _session_mod._conn()
+
+
 def _require_non_shield_operator(
     operator: WitnessedOperator = Depends(require_operator),
 ) -> WitnessedOperator:
@@ -467,7 +476,7 @@ def _require_non_shield_operator(
     `{"code": "shield_seat"}` even on malformed UUIDs or empty/control-char
     payloads, while keeping `require_operator` in the dependant tree."""
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
+    with _shield_conn() as conn:
         _forbid_shield_seat(conn, tenant_id, operator)
     return operator
 

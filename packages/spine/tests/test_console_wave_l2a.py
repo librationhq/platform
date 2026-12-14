@@ -342,7 +342,8 @@ class WaveL2aPostureAndScope2694Tests(unittest.TestCase):
                 app_mod.app.dependency_overrides[require_operator] = lambda _op=op: _op
                 try:
                     with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                            mock.patch.object(console_api, "_conn", fake_conn):
+                            mock.patch.object(console_api, "_conn", fake_conn), \
+                            mock.patch.object(console_api, "_shield_conn", fake_conn):
                         client = TestClient(app_mod.app)
                         resp = client.get("/api/console/send-posture/serious-event")
                 finally:
@@ -363,7 +364,8 @@ class WaveL2aPostureAndScope2694Tests(unittest.TestCase):
         app_mod.app.dependency_overrides[require_operator] = lambda: op_ops
         try:
             with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                    mock.patch.object(console_api, "_conn", fake_conn_ops):
+                    mock.patch.object(console_api, "_conn", fake_conn_ops), \
+                    mock.patch.object(console_api, "_shield_conn", fake_conn_ops):
                 client = TestClient(app_mod.app)
                 resp = client.get("/api/console/send-posture/serious-event")
         finally:
@@ -388,7 +390,8 @@ class WaveL2aPostureAndScope2694Tests(unittest.TestCase):
         app_mod.app.dependency_overrides[require_operator] = lambda: op_nc
         try:
             with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                    mock.patch.object(console_api, "_conn", fake_conn_nc):
+                    mock.patch.object(console_api, "_conn", fake_conn_nc), \
+                    mock.patch.object(console_api, "_shield_conn", fake_conn_nc):
                 client = TestClient(app_mod.app)
                 resp = client.get("/api/console/send-posture/serious-event")
         finally:
@@ -429,6 +432,7 @@ class WaveL2aPostureAndScope2694Tests(unittest.TestCase):
         try:
             with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                     mock.patch.object(console_api, "_conn", fake_conn_act), \
+                    mock.patch.object(console_api, "_shield_conn", fake_conn_act), \
                     mock.patch.object(console_api, "activate_serious_event_mode", return_value=north_ep):
                 client = TestClient(app_mod.app)
                 r_act = client.post(
@@ -455,6 +459,7 @@ class WaveL2aPostureAndScope2694Tests(unittest.TestCase):
         try:
             with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                     mock.patch.object(console_api, "_conn", fake_conn_ren), \
+                    mock.patch.object(console_api, "_shield_conn", fake_conn_ren), \
                     mock.patch.object(console_api, "renew_serious_event_mode", return_value=renewed_north):
                 client = TestClient(app_mod.app)
                 r_ren = client.post(
@@ -481,6 +486,7 @@ class WaveL2aPostureAndScope2694Tests(unittest.TestCase):
         try:
             with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                     mock.patch.object(console_api, "_conn", fake_conn_sd), \
+                    mock.patch.object(console_api, "_shield_conn", fake_conn_sd), \
                     mock.patch.object(console_api, "stand_down_serious_event_mode", return_value=renewed_north):
                 client = TestClient(app_mod.app)
                 r_sd = client.post(
@@ -540,6 +546,7 @@ class WaveL2aOperationalGetShieldExclusion2697Tests(unittest.TestCase):
                     try:
                         with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                                 mock.patch.object(console_api, "_conn", fake_conn), \
+                                mock.patch.object(console_api, "_shield_conn", fake_conn), \
                                 mock.patch.object(console_api.access, "seal",
                                                   side_effect=AssertionError("must not seal refused shield read")), \
                                 mock.patch.object(governed_handoff, "read_artifact",
@@ -585,6 +592,7 @@ class WaveL2aOperationalGetShieldExclusion2697Tests(unittest.TestCase):
         try:
             with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                     mock.patch.object(console_api, "_conn", fake_conn), \
+                    mock.patch.object(console_api, "_shield_conn", fake_conn), \
                     mock.patch.object(console_api, "open_appeals", return_value=[]), \
                     mock.patch.object(console_api.access, "seal"):
                 client = TestClient(app_mod.app)
@@ -614,7 +622,8 @@ class WaveL2aOperationalGetShieldExclusion2697Tests(unittest.TestCase):
                 app_mod.app.dependency_overrides[require_operator] = lambda _op=op: _op
                 try:
                     with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                            mock.patch.object(console_api, "_conn", broken_conn):
+                            mock.patch.object(console_api, "_conn", broken_conn), \
+                            mock.patch.object(console_api, "_shield_conn", broken_conn):
                         client = TestClient(app_mod.app)
                         resp = client.get("/api/console/health")
                 finally:
@@ -634,6 +643,7 @@ class WaveL2aOperationalGetShieldExclusion2697Tests(unittest.TestCase):
                 try:
                     with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                             mock.patch.object(console_api, "_conn", ok_conn), \
+                            mock.patch.object(console_api, "_shield_conn", ok_conn), \
                             mock.patch.object(
                                 console_api, "_forbid_shield_seat",
                                 side_effect=psycopg.errors.QueryCanceled("simulated timeout"),
@@ -657,6 +667,7 @@ class WaveL2aOperationalGetShieldExclusion2697Tests(unittest.TestCase):
         try:
             with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                     mock.patch.object(console_api, "_conn", post_conn), \
+                    mock.patch.object(console_api, "_shield_conn", post_conn), \
                     mock.patch.object(
                         console_api, "health_provider",
                         side_effect=psycopg.OperationalError("simulated post-shield outage"),
@@ -692,7 +703,8 @@ class WaveL2aOperationalGetShieldExclusion2697Tests(unittest.TestCase):
                     app_mod.app.dependency_overrides[require_operator] = lambda _op=op: _op
                     try:
                         with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                                mock.patch.object(console_api, "_conn", fake_conn):
+                                mock.patch.object(console_api, "_conn", fake_conn), \
+                                mock.patch.object(console_api, "_shield_conn", fake_conn):
                             client = TestClient(app_mod.app)
                             resp = client.get(path)
                     finally:
@@ -713,7 +725,8 @@ class WaveL2aOperationalGetShieldExclusion2697Tests(unittest.TestCase):
                 app_mod.app.dependency_overrides[require_operator] = lambda: op_dean
                 try:
                     with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                            mock.patch.object(console_api, "_conn", fake_conn):
+                            mock.patch.object(console_api, "_conn", fake_conn), \
+                            mock.patch.object(console_api, "_shield_conn", fake_conn):
                         client = TestClient(app_mod.app)
                         resp = client.get(path)
                 finally:
@@ -760,7 +773,8 @@ class WaveL2aSeriousEventBoundaryAndCheckViolationTests(unittest.TestCase):
                         app_mod.app.dependency_overrides[require_operator] = lambda _op=op: _op
                         try:
                             with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                                    mock.patch.object(console_api, "_conn", fake_conn):
+                                    mock.patch.object(console_api, "_conn", fake_conn), \
+                                    mock.patch.object(console_api, "_shield_conn", fake_conn):
                                 client = TestClient(app_mod.app)
                                 resp = client.post(path, json=body)
                         finally:
@@ -784,7 +798,8 @@ class WaveL2aSeriousEventBoundaryAndCheckViolationTests(unittest.TestCase):
                 app_mod.app.dependency_overrides[require_operator] = lambda: op_ops
                 try:
                     with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                            mock.patch.object(console_api, "_conn", fake_conn):
+                            mock.patch.object(console_api, "_conn", fake_conn), \
+                            mock.patch.object(console_api, "_shield_conn", fake_conn):
                         client = TestClient(app_mod.app)
                         resp = client.post(
                             "/api/console/send-posture/serious-event/activate",
@@ -805,7 +820,8 @@ class WaveL2aSeriousEventBoundaryAndCheckViolationTests(unittest.TestCase):
         app_mod.app.dependency_overrides[require_operator] = lambda: op_ops
         try:
             with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                    mock.patch.object(console_api, "_conn", fake_conn_ok):
+                    mock.patch.object(console_api, "_conn", fake_conn_ok), \
+                    mock.patch.object(console_api, "_shield_conn", fake_conn_ok):
                 client = TestClient(app_mod.app)
                 resp = client.post(
                     "/api/console/send-posture/serious-event/activate",
@@ -833,7 +849,8 @@ class WaveL2aSeriousEventBoundaryAndCheckViolationTests(unittest.TestCase):
                 app_mod.app.dependency_overrides[require_operator] = lambda: op_dean
                 try:
                     with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                            mock.patch.object(console_api, "_conn", fake_conn):
+                            mock.patch.object(console_api, "_conn", fake_conn), \
+                            mock.patch.object(console_api, "_shield_conn", fake_conn):
                         client = TestClient(app_mod.app)
                         resp = client.post(
                             f"/api/console/send-posture/serious-event/{probe_uuid}/{suffix}",
@@ -854,7 +871,8 @@ class WaveL2aSeriousEventBoundaryAndCheckViolationTests(unittest.TestCase):
         app_mod.app.dependency_overrides[require_operator] = lambda: op_dean
         try:
             with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                    mock.patch.object(console_api, "_conn", fake_conn_z):
+                    mock.patch.object(console_api, "_conn", fake_conn_z), \
+                    mock.patch.object(console_api, "_shield_conn", fake_conn_z):
                 client = TestClient(app_mod.app)
                 r_zone = client.post(
                     "/api/console/send-posture/serious-event/activate",
@@ -876,6 +894,7 @@ class WaveL2aSeriousEventBoundaryAndCheckViolationTests(unittest.TestCase):
         try:
             with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                     mock.patch.object(console_api, "_conn", fake_conn_ref), \
+                    mock.patch.object(console_api, "_shield_conn", fake_conn_ref), \
                     mock.patch.object(
                         console_api, "activate_serious_event_mode",
                         side_effect=se.SeriousEventRefused(
@@ -936,6 +955,7 @@ class WaveL2aSeriousEventBoundaryAndCheckViolationTests(unittest.TestCase):
         try:
             with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                     mock.patch.object(console_api, "_conn", fake_conn_retry), \
+                    mock.patch.object(console_api, "_shield_conn", fake_conn_retry), \
                     mock.patch.object(console_api, "datetime", _SkewedClock), \
                     mock.patch.object(console_api, "renew_serious_event_mode", side_effect=renew_once_then_succeed):
                 client = TestClient(app_mod.app)
@@ -975,6 +995,7 @@ class WaveL2aSeriousEventBoundaryAndCheckViolationTests(unittest.TestCase):
                 try:
                     with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                             mock.patch.object(console_api, "_conn", fake_conn_cc), \
+                            mock.patch.object(console_api, "_shield_conn", fake_conn_cc), \
                             mock.patch.object(
                                 console_api,
                                 fn_name,
@@ -1070,6 +1091,7 @@ class WaveL2aSeriousEventBoundaryAndCheckViolationTests(unittest.TestCase):
                     try:
                         with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                                 mock.patch.object(console_api, "_conn", fake_conn), \
+                                mock.patch.object(console_api, "_shield_conn", fake_conn), \
                                 mock.patch.object(console_api, fn_name, side_effect=exc):
                             client = TestClient(app_mod.app, raise_server_exceptions=False)
                             resp = client.post(url, json=payload)
@@ -1144,6 +1166,7 @@ class WaveL2aSeriousEventBoundaryAndCheckViolationTests(unittest.TestCase):
                 try:
                     with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                             mock.patch.object(console_api, "_conn", fake_conn), \
+                            mock.patch.object(console_api, "_shield_conn", fake_conn), \
                             mock.patch.object(
                                 console_api,
                                 fn_name,
@@ -1182,6 +1205,7 @@ class WaveL2aAttestAndRideBackOrdering2719Tests(unittest.TestCase):
                     try:
                         with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                                 mock.patch.object(console_api, "_conn", fake_conn), \
+                                mock.patch.object(console_api, "_shield_conn", fake_conn), \
                                 mock.patch.object(
                                     console_api, "attest_verification",
                                     side_effect=AssertionError("attest_verification must not run"),
@@ -1208,6 +1232,7 @@ class WaveL2aAttestAndRideBackOrdering2719Tests(unittest.TestCase):
                     try:
                         with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                                 mock.patch.object(console_api, "_conn", fake_conn), \
+                                mock.patch.object(console_api, "_shield_conn", fake_conn), \
                                 mock.patch.object(
                                     console_api, "attest_verification",
                                     side_effect=AssertionError("attest_verification must not run"),
@@ -1238,6 +1263,7 @@ class WaveL2aAttestAndRideBackOrdering2719Tests(unittest.TestCase):
                     try:
                         with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
                                 mock.patch.object(console_api, "_conn", fake_conn), \
+                                mock.patch.object(console_api, "_shield_conn", fake_conn), \
                                 mock.patch.object(
                                     ride_back, "approve",
                                     side_effect=AssertionError("ride_back.approve must not run"),
@@ -1263,7 +1289,8 @@ class WaveL2aAttestAndRideBackOrdering2719Tests(unittest.TestCase):
         app_mod.app.dependency_overrides[require_operator] = lambda: op_dean
         try:
             with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                    mock.patch.object(console_api, "_conn", fake_conn):
+                    mock.patch.object(console_api, "_conn", fake_conn), \
+                    mock.patch.object(console_api, "_shield_conn", fake_conn):
                 client = TestClient(app_mod.app)
                 r1 = client.post(
                     f"/api/console/cards/{CARD_ID}/attest-verification",
@@ -1286,6 +1313,70 @@ class WaveL2aAttestAndRideBackOrdering2719Tests(unittest.TestCase):
         self.assertEqual(r1.status_code, 422, r1.text)
         self.assertEqual(r2.status_code, 422, r2.text)
         self.assertEqual(r3.status_code, 422, r3.text)
+
+    def test_attest_poisoned_reason_code_leaves_handler_conn_uncalled_and_refuses_shield_seat(self):
+        """Regression guard for `_shield_conn` split: poisoned `AttestIn.reason_code`
+        (NUL / lone surrogate) must return 422 for operational seats without
+        opening `console_api._conn()`, and must still return 403 `shield_seat`
+        for shield seats before body validation."""
+        for label, raw_body in (
+            ("nul", b'{"reason_code": "verified\\u0000bad", "evidence": "Fictional check"}'),
+            ("surrogate", b'{"reason_code": "verified\\ud800bad", "evidence": "Fictional check"}'),
+        ):
+            with self.subTest(role="operational", poisoned=label):
+                op_dean = _witnessed("dean-rivera", OP_DEAN_ID)
+                shield_conn = _FakeConn()
+                handler_conn = mock.MagicMock()
+
+                @contextmanager
+                def fake_shield_conn():
+                    yield shield_conn
+
+                app_mod.app.dependency_overrides[require_operator] = lambda: op_dean
+                try:
+                    with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
+                            mock.patch.object(console_api, "_conn", handler_conn), \
+                            mock.patch.object(console_api, "_shield_conn", fake_shield_conn):
+                        client = TestClient(app_mod.app)
+                        resp = client.post(
+                            f"/api/console/cards/{CARD_ID}/attest-verification",
+                            content=raw_body,
+                            headers={"content-type": "application/json"},
+                        )
+                finally:
+                    app_mod.app.dependency_overrides.pop(require_operator, None)
+                self.assertEqual(resp.status_code, 422, resp.text)
+                self.assertFalse(handler_conn.called)
+
+            for seat, op_id in (
+                ("shield-officer", OP_SHIELD_ID),
+                ("shield-backup", OP_BACKUP_ID),
+            ):
+                with self.subTest(role=seat, poisoned=label):
+                    op_shield = _witnessed(seat, op_id)
+                    shield_conn = _FakeConn()
+                    handler_conn = mock.MagicMock()
+
+                    @contextmanager
+                    def fake_shield_conn():
+                        yield shield_conn
+
+                    app_mod.app.dependency_overrides[require_operator] = lambda _op=op_shield: _op
+                    try:
+                        with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
+                                mock.patch.object(console_api, "_conn", handler_conn), \
+                                mock.patch.object(console_api, "_shield_conn", fake_shield_conn):
+                            client = TestClient(app_mod.app)
+                            resp = client.post(
+                                f"/api/console/cards/{CARD_ID}/attest-verification",
+                                content=raw_body,
+                                headers={"content-type": "application/json"},
+                            )
+                    finally:
+                        app_mod.app.dependency_overrides.pop(require_operator, None)
+                    self.assertEqual(resp.status_code, 403, resp.text)
+                    self.assertEqual(resp.json()["detail"]["code"], "shield_seat")
+                    self.assertFalse(handler_conn.called)
 
 
 if __name__ == "__main__":
