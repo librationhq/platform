@@ -214,7 +214,7 @@ FORBIDDEN_COMPOUND_RE = re.compile(
     re.IGNORECASE,
 )
 
-_DOLLAR_TAG_RE = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$")
+_DOLLAR_TAG_RE = re.compile(r"\$(?:[A-Za-z_\x80-\U0010ffff][A-Za-z0-9_\x80-\U0010ffff]*)?\$")
 _HEX12_RE = re.compile(r"[0-9A-Fa-f]{1,2}")
 _HEX4_RE = re.compile(r"[0-9A-Fa-f]{4}")
 _HEX6_RE = re.compile(r"[0-9A-Fa-f]{6}")
@@ -299,6 +299,17 @@ def _decode_u_escape(raw: str, esc: str = "\\") -> str:
     return "".join(out)
 
 
+def _find_line_end(sql: str, pos: int) -> int:
+    """Return earliest index of `\\n` or `\\r` at or after `pos`, or `-1`."""
+    nl = sql.find("\n", pos)
+    cr = sql.find("\r", pos)
+    if nl == -1:
+        return cr
+    if cr == -1:
+        return nl
+    return nl if nl < cr else cr
+
+
 def _skip_ws_and_comments(sql: str, pos: int) -> tuple[int, bool]:
     """Advance past whitespace, `--` comments, and nested `/* */` comments.
     Returns `(new_pos, saw_newline)`."""
@@ -307,11 +318,11 @@ def _skip_ws_and_comments(sql: str, pos: int) -> tuple[int, bool]:
     while i < n:
         ch = sql[i]
         if ch.isspace():
-            if ch == "\n":
+            if ch in ("\n", "\r"):
                 saw_nl = True
             i += 1
         elif sql[i:i + 2] == "--":
-            j = sql.find("\n", i + 2)
+            j = _find_line_end(sql, i + 2)
             if j == -1:
                 return n, saw_nl
             saw_nl = True
@@ -326,7 +337,7 @@ def _skip_ws_and_comments(sql: str, pos: int) -> tuple[int, bool]:
                     depth -= 1
                     j += 2
                 else:
-                    if sql[j] == "\n":
+                    if sql[j] in ("\n", "\r"):
                         saw_nl = True
                     j += 1
             i = j
@@ -368,12 +379,12 @@ def tokenize_pg_sql(sql: str) -> list[tuple[str, str]]:
     while i < n:
         ch = sql[i]
         if ch.isspace():
-            if ch == "\n":
+            if ch in ("\n", "\r"):
                 pending_nl = True
             i += 1
             continue
         if sql[i:i + 2] == "--":
-            j = sql.find("\n", i + 2)
+            j = _find_line_end(sql, i + 2)
             if j == -1:
                 break
             pending_nl = True
@@ -389,7 +400,7 @@ def tokenize_pg_sql(sql: str) -> list[tuple[str, str]]:
                     depth -= 1
                     j += 2
                 else:
-                    if sql[j] == "\n":
+                    if sql[j] in ("\n", "\r"):
                         pending_nl = True
                     j += 1
             i = j
@@ -539,7 +550,9 @@ def _check_phrase(phrase: str, label: str, hits: set[str]) -> None:
         hits.add(label)
 
 
-def find_forbidden_location_terms(text: str, *, is_sql: bool = False) -> list[str]:
+def find_forbidden_location_terms(
+    text: str, *, is_sql: bool = False, _depth: int = 0
+) -> list[str]:
     """Return sorted forbidden location/tracking terms found in an identifier
     or SQL expression/body."""
     if not text:
@@ -556,9 +569,12 @@ def find_forbidden_location_terms(text: str, *, is_sql: bool = False) -> list[st
         if kind != "ident":
             for match in _TOKEN_RE.finditer(val):
                 _check_phrase(match.group(0), match.group(0), hits)
-            if kind == "string" and "\\" in val:
-                for inner in (_decode_e_string(val), _decode_u_escape(val, "\\")):
-                    _check_phrase(inner, label, hits)
+            if kind == "string" and _depth < 2 and any(
+                c in val for c in ("'", '"', "$", "\\")
+            ):
+                hits.update(
+                    find_forbidden_location_terms(val, is_sql=True, _depth=_depth + 1)
+                )
     return sorted(hits)
 
 
@@ -619,18 +635,6 @@ _NON_SYSTEM_NS_PRED = (
 )
 
 
-def _not_allowlisted_ext(catalog_name: str, alias: str) -> str:
-    return (
-        "NOT EXISTS (SELECT 1 FROM pg_catalog.pg_depend d "
-        "JOIN pg_catalog.pg_extension e ON e.oid = d.refobjid "
-        f"WHERE d.classid = 'pg_catalog.{catalog_name}'::regclass "
-        f"AND d.objid = {alias}.oid "
-        "AND d.refclassid = 'pg_catalog.pg_extension'::regclass "
-        "AND d.deptype = 'e' "
-        "AND e.extname IN ('plpgsql', 'pgcrypto'))"
-    )
-
-
 SQL_NON_SYSTEM_SCHEMAS = (
     f"SELECT n.nspname FROM pg_catalog.pg_namespace n "
     f"WHERE {_NON_SYSTEM_NS_PRED} ORDER BY n.nspname"
@@ -639,74 +643,80 @@ SQL_NON_SYSTEM_SCHEMAS = (
 SQL_SYSTEM_SCHEMA_USER_OBJECTS = (
     "SELECT 'class' AS kind, n.nspname, c.relname FROM pg_catalog.pg_class c "
     "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
-    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND c.oid >= 16384 AND {_not_allowlisted_ext('pg_class', 'c')} "
+    "WHERE n.nspname IN ('pg_catalog', 'information_schema') AND c.oid >= 16384 "
     "UNION ALL "
     "SELECT 'type', n.nspname, t.typname FROM pg_catalog.pg_type t "
     "JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace "
-    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND t.oid >= 16384 AND {_not_allowlisted_ext('pg_type', 't')} "
+    "WHERE n.nspname IN ('pg_catalog', 'information_schema') AND t.oid >= 16384 "
     "UNION ALL "
     "SELECT 'proc', n.nspname, p.proname FROM pg_catalog.pg_proc p "
     "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
-    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND p.oid >= 16384 AND {_not_allowlisted_ext('pg_proc', 'p')} "
+    "WHERE n.nspname IN ('pg_catalog', 'information_schema') AND p.oid >= 16384 "
     "UNION ALL "
     "SELECT 'operator', n.nspname, o.oprname FROM pg_catalog.pg_operator o "
     "JOIN pg_catalog.pg_namespace n ON n.oid = o.oprnamespace "
-    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND o.oid >= 16384 AND {_not_allowlisted_ext('pg_operator', 'o')} "
+    "WHERE n.nspname IN ('pg_catalog', 'information_schema') AND o.oid >= 16384 "
     "UNION ALL "
     "SELECT 'rule', n.nspname, c.relname || '.' || r.rulename FROM pg_catalog.pg_rewrite r "
     "JOIN pg_catalog.pg_class c ON c.oid = r.ev_class "
     "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
-    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND r.oid >= 16384 AND {_not_allowlisted_ext('pg_rewrite', 'r')} "
+    "WHERE n.nspname IN ('pg_catalog', 'information_schema') AND r.oid >= 16384 "
     "UNION ALL "
     "SELECT 'opclass', n.nspname, oc.opcname FROM pg_catalog.pg_opclass oc "
     "JOIN pg_catalog.pg_namespace n ON n.oid = oc.opcnamespace "
-    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND oc.oid >= 16384 AND {_not_allowlisted_ext('pg_opclass', 'oc')} "
+    "WHERE n.nspname IN ('pg_catalog', 'information_schema') AND oc.oid >= 16384 "
     "UNION ALL "
     "SELECT 'opfamily', n.nspname, ofm.opfname FROM pg_catalog.pg_opfamily ofm "
     "JOIN pg_catalog.pg_namespace n ON n.oid = ofm.opfnamespace "
-    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND ofm.oid >= 16384 AND {_not_allowlisted_ext('pg_opfamily', 'ofm')} "
+    "WHERE n.nspname IN ('pg_catalog', 'information_schema') AND ofm.oid >= 16384 "
     "UNION ALL "
     "SELECT 'conversion', n.nspname, cv.conname FROM pg_catalog.pg_conversion cv "
     "JOIN pg_catalog.pg_namespace n ON n.oid = cv.connamespace "
-    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND cv.oid >= 16384 AND {_not_allowlisted_ext('pg_conversion', 'cv')} "
+    "WHERE n.nspname IN ('pg_catalog', 'information_schema') AND cv.oid >= 16384 "
     "UNION ALL "
     "SELECT 'collation', n.nspname, co.collname FROM pg_catalog.pg_collation co "
     "JOIN pg_catalog.pg_namespace n ON n.oid = co.collnamespace "
-    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND co.oid >= 16384 AND {_not_allowlisted_ext('pg_collation', 'co')} "
+    "WHERE n.nspname IN ('pg_catalog', 'information_schema') AND co.oid >= 16384 "
     "UNION ALL "
     "SELECT 'ts_parser', n.nspname, tp.prsname FROM pg_catalog.pg_ts_parser tp "
     "JOIN pg_catalog.pg_namespace n ON n.oid = tp.prsnamespace "
-    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND tp.oid >= 16384 AND {_not_allowlisted_ext('pg_ts_parser', 'tp')} "
+    "WHERE n.nspname IN ('pg_catalog', 'information_schema') AND tp.oid >= 16384 "
     "UNION ALL "
     "SELECT 'ts_dict', n.nspname, td.dictname FROM pg_catalog.pg_ts_dict td "
     "JOIN pg_catalog.pg_namespace n ON n.oid = td.dictnamespace "
-    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND td.oid >= 16384 AND {_not_allowlisted_ext('pg_ts_dict', 'td')} "
+    "WHERE n.nspname IN ('pg_catalog', 'information_schema') AND td.oid >= 16384 "
     "UNION ALL "
     "SELECT 'ts_template', n.nspname, tt.tmplname FROM pg_catalog.pg_ts_template tt "
     "JOIN pg_catalog.pg_namespace n ON n.oid = tt.tmplnamespace "
-    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND tt.oid >= 16384 AND {_not_allowlisted_ext('pg_ts_template', 'tt')} "
+    "WHERE n.nspname IN ('pg_catalog', 'information_schema') AND tt.oid >= 16384 "
     "UNION ALL "
     "SELECT 'ts_config', n.nspname, tc.cfgname FROM pg_catalog.pg_ts_config tc "
     "JOIN pg_catalog.pg_namespace n ON n.oid = tc.cfgnamespace "
-    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND tc.oid >= 16384 AND {_not_allowlisted_ext('pg_ts_config', 'tc')} "
+    "WHERE n.nspname IN ('pg_catalog', 'information_schema') AND tc.oid >= 16384 "
     "UNION ALL "
     "SELECT 'trigger', n.nspname, c.relname || '.' || tr.tgname FROM pg_catalog.pg_trigger tr "
     "JOIN pg_catalog.pg_class c ON c.oid = tr.tgrelid "
     "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
-    f"WHERE NOT tr.tgisinternal AND n.nspname IN ('pg_catalog', 'information_schema') AND tr.oid >= 16384 AND {_not_allowlisted_ext('pg_trigger', 'tr')} "
+    "WHERE NOT tr.tgisinternal AND n.nspname IN ('pg_catalog', 'information_schema') AND tr.oid >= 16384 "
     "UNION ALL "
     "SELECT 'policy', n.nspname, c.relname || '.' || pol.polname FROM pg_catalog.pg_policy pol "
     "JOIN pg_catalog.pg_class c ON c.oid = pol.polrelid "
     "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
-    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND pol.oid >= 16384 AND {_not_allowlisted_ext('pg_policy', 'pol')} "
+    "WHERE n.nspname IN ('pg_catalog', 'information_schema') AND pol.oid >= 16384 "
     "UNION ALL "
     "SELECT 'statistics', n.nspname, st.stxname FROM pg_catalog.pg_statistic_ext st "
     "JOIN pg_catalog.pg_namespace n ON n.oid = st.stxnamespace "
-    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND st.oid >= 16384 AND {_not_allowlisted_ext('pg_statistic_ext', 'st')} "
+    "WHERE n.nspname IN ('pg_catalog', 'information_schema') AND st.oid >= 16384 "
     "UNION ALL "
     "SELECT 'constraint', n.nspname, con.conname FROM pg_catalog.pg_constraint con "
     "JOIN pg_catalog.pg_namespace n ON n.oid = con.connamespace "
-    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND con.oid >= 16384 AND {_not_allowlisted_ext('pg_constraint', 'con')} "
+    "WHERE n.nspname IN ('pg_catalog', 'information_schema') AND con.oid >= 16384 "
+    "UNION ALL "
+    "SELECT 'attrdef', n.nspname, c.relname || '.' || a.attname FROM pg_catalog.pg_attrdef d "
+    "JOIN pg_catalog.pg_class c ON c.oid = d.adrelid "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+    "JOIN pg_catalog.pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum "
+    "WHERE n.nspname IN ('pg_catalog', 'information_schema') AND d.oid >= 16384 "
     "ORDER BY 1, 2, 3"
 )
 
@@ -715,7 +725,7 @@ SQL_CUSTOM_OPERATORS = (
     "pg_catalog.format_type(o.oprright, NULL), o.oprcode::text "
     "FROM pg_catalog.pg_operator o "
     "JOIN pg_catalog.pg_namespace n ON n.oid = o.oprnamespace "
-    f"WHERE (n.nspname <> 'pg_catalog' OR o.oid >= 16384) AND {_not_allowlisted_ext('pg_operator', 'o')} "
+    "WHERE (n.nspname <> 'pg_catalog' OR o.oid >= 16384) "
     "ORDER BY n.nspname, o.oprname, o.oid"
 )
 
@@ -727,7 +737,7 @@ SQL_CUSTOM_CASTS = (
     "LEFT JOIN pg_catalog.pg_proc p ON p.oid = c.castfunc "
     "LEFT JOIN pg_catalog.pg_namespace pn ON pn.oid = p.pronamespace "
     "WHERE (c.oid >= 16384 OR (p.oid IS NOT NULL AND pn.nspname <> 'pg_catalog')) "
-    f"AND {_not_allowlisted_ext('pg_cast', 'c')} ORDER BY c.oid"
+    "ORDER BY c.oid"
 )
 
 SQL_NON_RETURN_RULES = (
@@ -749,59 +759,67 @@ SQL_DISALLOWED_PROCS = (
     "JOIN pg_catalog.pg_language l ON l.oid = p.prolang "
     "WHERE (n.nspname NOT IN ('pg_catalog', 'information_schema') OR p.oid >= 16384) "
     "AND (p.prokind IN ('a', 'w') OR l.lanname NOT IN ('sql', 'plpgsql')) "
-    f"AND {_not_allowlisted_ext('pg_proc', 'p')} "
+    "AND NOT (n.nspname = 'public' AND p.prokind = 'f' AND l.lanname = 'c' "
+    "AND p.probin = '$libdir/pgcrypto' "
+    "AND EXISTS (SELECT 1 FROM pg_catalog.pg_depend d "
+    "JOIN pg_catalog.pg_extension e ON e.oid = d.refobjid "
+    "WHERE d.classid = 'pg_catalog.pg_proc'::regclass "
+    "AND d.objid = p.oid "
+    "AND d.refclassid = 'pg_catalog.pg_extension'::regclass "
+    "AND d.deptype = 'e' "
+    "AND e.extname = 'pgcrypto')) "
     "ORDER BY n.nspname, p.proname, p.oid"
 )
 
 SQL_CUSTOM_OPCLASSES_AND_FAMILIES = (
     "SELECT 'opclass' AS kind, n.nspname, oc.opcname FROM pg_catalog.pg_opclass oc "
     "JOIN pg_catalog.pg_namespace n ON n.oid = oc.opcnamespace "
-    f"WHERE (n.nspname <> 'pg_catalog' OR oc.oid >= 16384) AND {_not_allowlisted_ext('pg_opclass', 'oc')} "
+    "WHERE (n.nspname <> 'pg_catalog' OR oc.oid >= 16384) "
     "UNION ALL "
     "SELECT 'opfamily' AS kind, n.nspname, ofm.opfname FROM pg_catalog.pg_opfamily ofm "
     "JOIN pg_catalog.pg_namespace n ON n.oid = ofm.opfnamespace "
-    f"WHERE (n.nspname <> 'pg_catalog' OR ofm.oid >= 16384) AND {_not_allowlisted_ext('pg_opfamily', 'ofm')} "
+    "WHERE (n.nspname <> 'pg_catalog' OR ofm.oid >= 16384) "
     "ORDER BY 1, 2, 3"
 )
 
 SQL_EXTRA_INDIRECTION_PRIMITIVES = (
     "SELECT 'language' AS kind, '' AS ns, l.lanname AS name FROM pg_catalog.pg_language l "
-    f"WHERE l.oid >= 16384 AND {_not_allowlisted_ext('pg_language', 'l')} "
+    "WHERE l.oid >= 16384 "
     "UNION ALL "
     "SELECT 'transform', '', pg_catalog.format_type(tr.trftype, NULL) FROM pg_catalog.pg_transform tr "
-    f"WHERE tr.oid >= 16384 AND {_not_allowlisted_ext('pg_transform', 'tr')} "
+    "WHERE tr.oid >= 16384 "
     "UNION ALL "
     "SELECT 'conversion', n.nspname, cv.conname FROM pg_catalog.pg_conversion cv "
     "JOIN pg_catalog.pg_namespace n ON n.oid = cv.connamespace "
-    f"WHERE (n.nspname <> 'pg_catalog' OR cv.oid >= 16384) AND {_not_allowlisted_ext('pg_conversion', 'cv')} "
+    "WHERE (n.nspname <> 'pg_catalog' OR cv.oid >= 16384) "
     "UNION ALL "
     "SELECT 'ts_parser', n.nspname, tp.prsname FROM pg_catalog.pg_ts_parser tp "
     "JOIN pg_catalog.pg_namespace n ON n.oid = tp.prsnamespace "
-    f"WHERE (n.nspname <> 'pg_catalog' OR tp.oid >= 16384) AND {_not_allowlisted_ext('pg_ts_parser', 'tp')} "
+    "WHERE (n.nspname <> 'pg_catalog' OR tp.oid >= 16384) "
     "UNION ALL "
     "SELECT 'ts_dict', n.nspname, td.dictname FROM pg_catalog.pg_ts_dict td "
     "JOIN pg_catalog.pg_namespace n ON n.oid = td.dictnamespace "
-    f"WHERE (n.nspname <> 'pg_catalog' OR td.oid >= 16384) AND {_not_allowlisted_ext('pg_ts_dict', 'td')} "
+    "WHERE (n.nspname <> 'pg_catalog' OR td.oid >= 16384) "
     "UNION ALL "
     "SELECT 'ts_template', n.nspname, tt.tmplname FROM pg_catalog.pg_ts_template tt "
     "JOIN pg_catalog.pg_namespace n ON n.oid = tt.tmplnamespace "
-    f"WHERE (n.nspname <> 'pg_catalog' OR tt.oid >= 16384) AND {_not_allowlisted_ext('pg_ts_template', 'tt')} "
+    "WHERE (n.nspname <> 'pg_catalog' OR tt.oid >= 16384) "
     "UNION ALL "
     "SELECT 'ts_config', n.nspname, tc.cfgname FROM pg_catalog.pg_ts_config tc "
     "JOIN pg_catalog.pg_namespace n ON n.oid = tc.cfgnamespace "
-    f"WHERE (n.nspname <> 'pg_catalog' OR tc.oid >= 16384) AND {_not_allowlisted_ext('pg_ts_config', 'tc')} "
+    "WHERE (n.nspname <> 'pg_catalog' OR tc.oid >= 16384) "
     "UNION ALL "
     "SELECT 'access_method', '', am.amname FROM pg_catalog.pg_am am "
-    f"WHERE am.oid >= 16384 AND {_not_allowlisted_ext('pg_am', 'am')} "
+    "WHERE am.oid >= 16384 "
     "UNION ALL "
     "SELECT 'collation', n.nspname, co.collname FROM pg_catalog.pg_collation co "
     "JOIN pg_catalog.pg_namespace n ON n.oid = co.collnamespace "
-    f"WHERE (n.nspname <> 'pg_catalog' OR co.oid >= 16384) AND {_not_allowlisted_ext('pg_collation', 'co')} "
+    "WHERE (n.nspname <> 'pg_catalog' OR co.oid >= 16384) "
     "UNION ALL "
     "SELECT 'custom_type (' || t.typtype::text || ')', n.nspname, t.typname FROM pg_catalog.pg_type t "
     "JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace "
     "WHERE t.typtype IN ('b', 'p') AND (n.nspname <> 'pg_catalog' OR t.oid >= 16384) "
-    f"AND NOT (t.typarray = 0 AND t.typelem <> 0) AND {_not_allowlisted_ext('pg_type', 't')} "
+    "AND NOT (t.typarray = 0 AND t.typelem <> 0) "
     "ORDER BY 1, 2, 3"
 )
 
@@ -1275,6 +1293,7 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
     def test_invariant1_rejects_every_indirection_and_system_schema_primitive(self) -> None:
         cases = [
             (SQL_SYSTEM_SCHEMA_USER_OBJECTS, [("class", "information_schema", "stealth_loc")], "unallowlisted system-schema object (class): information_schema.stealth_loc"),
+            (SQL_SYSTEM_SCHEMA_USER_OBJECTS, [("attrdef", "information_schema", "sql_features.feature_id")], "unallowlisted system-schema object (attrdef): information_schema.sql_features.feature_id"),
             (SQL_CUSTOM_OPERATORS, [("spine", "~~>", "jsonb", "text", "pg_catalog.jsonb_object_field_text")], "unallowlisted operator"),
             (SQL_CUSTOM_CASTS, [("spine.probe_opaque", "text", "f", "spine.probe_opaque_to_text")], "unallowlisted cast"),
             (SQL_NON_RETURN_RULES, [("spine", "cards", "_RETURN", "CREATE RULE _RETURN AS ON INSERT TO spine.cards DO NOTHING")], "unallowlisted rewrite rule"),
@@ -1303,6 +1322,21 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
             with self.subTest(needle=needle):
                 violations = audit_live_catalog(_FakeConn({query: rows}))
                 self.assertTrue(any(needle in v for v in violations), f"expected {needle!r} in {violations!r}")
+
+        # P0 extension-laundering guard: only authentic $libdir/pgcrypto C procs in
+        # public are exempt in SQL_DISALLOWED_PROCS; no other Invariant 1 query may
+        # exempt objects via pg_extension membership.
+        for q in (
+            SQL_SYSTEM_SCHEMA_USER_OBJECTS,
+            SQL_CUSTOM_OPERATORS,
+            SQL_CUSTOM_CASTS,
+            SQL_CUSTOM_OPCLASSES_AND_FAMILIES,
+            SQL_EXTRA_INDIRECTION_PRIMITIVES,
+        ):
+            self.assertNotIn("pg_extension", q)
+        self.assertIn("pg_catalog.pg_attrdef", SQL_SYSTEM_SCHEMA_USER_OBJECTS)
+        self.assertIn("p.probin = '$libdir/pgcrypto'", SQL_DISALLOWED_PROCS)
+        self.assertIn("n.nspname = 'public' AND p.prokind = 'f' AND l.lanname = 'c'", SQL_DISALLOWED_PROCS)
 
     def test_type_graph_catches_row_types_nested_wrappers_and_fails_closed(self) -> None:
         base_types = list(_FakeConn()._responses[SQL_TYPE_GRAPH]) + [
@@ -1338,11 +1372,15 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
 
     def test_tokenizer_catches_c3_c4_h1_m1_and_all_h2_ddl_surfaces(self) -> None:
         cases = [
-            # C3: dollar-quoted comment smuggling & spaced keys
+            # C3: dollar-quoted comment smuggling (ASCII & non-ASCII tags), CR newlines, & spaced keys
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", "SELECT $a$--$a$ || (j->>'latitude')")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", "SELECT $a$/*$a$ || (j->>'longitude')")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", "SELECT $é$--$é$ || (j->>'latitude')")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", "SELECT $é$/*$é$ || (j->>'longitude')")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", "-- benign\rSELECT j ->> 'latitude'")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", "SELECT j ->> 'la'\r'titude'")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", "SELECT j->>$k$client ip$k$")], "forbidden function"),
-            # C4: E'...' hex/octal/quote/continuation, U&'...' / U&"..." Unicode escapes, & dynamic SQL
+            # C4: E'...' hex/octal/quote/continuation, U&'...' / U&"..." Unicode escapes, & nested dynamic SQL
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", r"SELECT j->>E'l\x61titude'")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", "SELECT j->>E'l'\n'\\x61titude'")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", r"SELECT j->>U&'l\0061titude'")], "forbidden function"),
@@ -1350,6 +1388,9 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", "SELECT j->>U&'l!0061'\n'titude' UESCAPE '!'")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", r"SELECT E'\'' || (j->>'latitude')")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "j jsonb", "text", "", r"BEGIN EXECUTE $q$ SELECT $1->>E'l\x61titude' $q$ USING j; END;")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "j jsonb", "text", "", "BEGIN EXECUTE $q$ SELECT $1 ->> U&'l!0061titude' UESCAPE '!' $q$ INTO r USING j; END;")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "j jsonb", "text", "", "BEGIN EXECUTE 'SELECT $1 ->> U&''l!0061titude'' UESCAPE ''!''' INTO r USING j; END;")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "j jsonb", "text", "", "BEGIN EXECUTE $q$ SELECT $1 ->> 'la'\n'titude' $q$ INTO r USING j; END;")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "text", "app.client ip=1", "SELECT 'ok'")], "forbidden function"),
             (SQL_VIEWS_AND_MATVIEWS, [("spine", "v", "v", r'SELECT U&"cl\0069ent ip" FROM spine.cards')], "forbidden view definition"),
             # H1: multi-word spaced/punctuated identifiers
@@ -1462,6 +1503,7 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
 
     def test_live_witness_rejects_custom_operator_and_indirection_primitives(self) -> None:
         # Exact #2214 R3 bypass: custom operator aliasing jsonb_object_field_text
+        # (including when attached to allowlisted extension via ALTER EXTENSION pgcrypto ADD)
         self._assert_ddl_caught(
             [
                 "CREATE OPERATOR spine.~~> ("
@@ -1470,11 +1512,29 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
             ],
             "unallowlisted operator: spine.~~>",
         )
+        self._assert_ddl_caught(
+            [
+                "CREATE OPERATOR spine.~~> ("
+                "LEFTARG = jsonb, RIGHTARG = text, "
+                "FUNCTION = pg_catalog.jsonb_object_field_text)",
+                "ALTER EXTENSION pgcrypto ADD OPERATOR spine.~~>(jsonb, text)",
+            ],
+            "unallowlisted operator: spine.~~>",
+        )
         # H3: LANGUAGE internal wrapper aliasing jsonb_object_field_text
+        # (including when attached to pgcrypto via ALTER EXTENSION pgcrypto ADD)
         self._assert_ddl_caught(
             [
                 "CREATE FUNCTION spine.probe_internal(jsonb, text) RETURNS text "
                 "LANGUAGE internal IMMUTABLE STRICT AS 'jsonb_object_field_text'",
+            ],
+            "unallowlisted proc (f/internal): spine.probe_internal",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_internal(jsonb, text) RETURNS text "
+                "LANGUAGE internal IMMUTABLE STRICT AS 'jsonb_object_field_text'",
+                "ALTER EXTENSION pgcrypto ADD FUNCTION spine.probe_internal(jsonb, text)",
             ],
             "unallowlisted proc (f/internal): spine.probe_internal",
         )
@@ -1545,10 +1605,17 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
         )
 
     def test_live_witness_rejects_system_schema_and_row_type_bypasses_c1_c2(self) -> None:
-        # C1: table & domain planted in information_schema
+        # C1: table & domain planted in information_schema (including ALTER EXTENSION pgcrypto ADD)
         self._assert_ddl_caught(
             ["CREATE TABLE information_schema.probe_loc (id int)"],
             "unallowlisted system-schema object (class): information_schema.probe_loc",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE TABLE information_schema.probe_ext_tbl (id text)",
+                "ALTER EXTENSION pgcrypto ADD TABLE information_schema.probe_ext_tbl",
+            ],
+            "unallowlisted system-schema object (class): information_schema.probe_ext_tbl",
         )
         self._assert_ddl_caught(
             [
