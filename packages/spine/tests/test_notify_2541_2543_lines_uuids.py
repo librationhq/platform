@@ -830,6 +830,9 @@ class Issue2543CanonicalUuidSealingTest(unittest.TestCase):
                 elif q.startswith("SELECT 1 FROM spine.notices"):
                     if _pg_parse_uuid(params[0]) == nid_u and _pg_parse_uuid(params[2]) == card_u:
                         self._rows = [(1,)]
+                elif q.startswith("SELECT 1 FROM spine.cards"):
+                    if _pg_parse_uuid(params[1]) == card_u:
+                        self._rows = [(1,)]
                 elif q.startswith("INSERT INTO spine.event_staging"):
                     s["staged"].append((params[1], json.loads(params[2])))
                 else:

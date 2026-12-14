@@ -341,6 +341,13 @@ class _FakeCursor:
             self.rowcount = 1
             return
 
+        if low == "select 1 from spine.cards where tenant_id = %s and card_id = %s for no key update":
+            tenant_id, card_id = _canon_uuid(params[0]), params[1]
+            card = self._conn.cards.get((tenant_id, card_id))
+            self._rows = [(1,)] if card is not None else []
+            self.rowcount = len(self._rows)
+            return
+
         raise AssertionError(f"unexpected SQL in fake cursor: {norm!r} params={params!r}")
 
     def fetchone(self):

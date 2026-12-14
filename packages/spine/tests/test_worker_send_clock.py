@@ -31,6 +31,8 @@ class WorkerNoticeClock(unittest.TestCase):
             _appeal_clock=DEFAULT,
             # issue #528: the record request's clock organ, the same
             _record_request_clock=DEFAULT,
+            # issue #854: the institutional retention organ, the same
+            _retention_clock=DEFAULT,
             # Phase 3 [P1]: serious-event TTL expiry organ, the same
             _expire_serious_event_modes=DEFAULT,
             # issue #504 slice 1.1: the member's code lane, the same

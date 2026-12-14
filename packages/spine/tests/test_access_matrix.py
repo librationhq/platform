@@ -251,9 +251,16 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 96,
+            len(self.surfaces), 97,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (95→96 for Phase 3 [P1] "
+            "view entered or left the system. (96→97 on 2026-12-14 for issue "
+            "#854's 0156_institutional_retention_schedule: "
+            "spine.retention_policies, per-campus institutional content "
+            "retention schedules, tenant-scoped, RLS-ENABLED and RLS-FORCED, "
+            "no grant to any matrix role: the migration writes no GRANT, and "
+            "spine_app's reach rides 0116's DEFAULT PRIVILEGES. Staff seats "
+            "and policy parameters only, no person-data. Before: 95→96 for "
+            "Phase 3 [P1] "
             "serious_event_mode (0154): spine.serious_event_modes, durable "
             "append-only per-tenant serious-event mode episodes, "
             "tenant-scoped, RLS-ENABLED and RLS-FORCED, no grant to any "

@@ -856,6 +856,10 @@ class Anchor2595WorkerRecoveryTests(unittest.TestCase):
             self.enterContext(
                 patch.object(worker, "_expire_serious_event_modes", return_value=[])
             )
+        if hasattr(worker, "_retention_clock"):
+            self.enterContext(
+                patch.object(worker, "_retention_clock", return_value={})
+            )
         self.enterContext(patch.object(page_delivery, "beat", return_value={}))
         self.enterContext(
             patch.object(worker.ride_back, "terminal_close_candidates", return_value={})
