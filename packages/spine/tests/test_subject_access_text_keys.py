@@ -398,6 +398,7 @@ class AsymmetricPhoneKeyAlgebraTests(unittest.TestCase):
             _asm("+1 (201) ", "555 ", "(0142)"),
             _asm("+1 (-", "201-) ", "555-", "0142"),
             _asm("+(1) ", "201-", "555-", "0142"),
+            _asm("+ 1 ", "201 ", "555-", "0142"),
             _asm("+1\n", "201\r\n", "555\t", "0142"),
             _asm("+1\u2028", "201-", "555-", "0142"),
         ):
@@ -1092,6 +1093,54 @@ class EmailUriUuidHandleKeyTests(unittest.TestCase):
         self.assertEqual(bad_cid_s, frozenset())
         self.assertTrue(bad_cid_l)
 
+        # Pre-Final-R3 P1 #1: multi-participant ';'-separated skype: and mailto: extract ALL targets into loose_keys.
+        sk_semi_s, sk_semi_l = tk.extract_uri_keys("skype:alice_ops;bob_ops?chat")
+        self.assertEqual(sk_semi_s, frozenset())
+        self.assertIn(("handle", "alice_ops"), sk_semi_l)
+        self.assertIn(("handle", "bob_ops"), sk_semi_l)
+
+        ml_semi_s, ml_semi_l = tk.extract_uri_keys("mailto:alice@example.org;bob@example.org")
+        self.assertEqual(ml_semi_s, frozenset())
+        self.assertIn(("email", "alice@example.org"), ml_semi_l)
+        self.assertIn(("email", "bob@example.org"), ml_semi_l)
+
+        # Pre-Final-R3 P1 #2: '@'-prefixed handle URIs must NOT emit strict_keys.
+        for at_uri in (
+            "skype:live:@alice_ops",
+            "https://t.me/@alice_ops",
+            "tg://resolve?domain=@alice_ops",
+            "https://signal.me/#u/@alice_ops",
+            "skype:@alice_ops",
+        ):
+            with self.subTest(at_uri=at_uri):
+                as_, al_ = tk.extract_uri_keys(at_uri)
+                self.assertEqual(as_, frozenset())
+                self.assertIn(("handle", "alice_ops"), al_)
+
+        # Pre-Final-R3 P2: empty ?/#/& and duplicate/trailing slashes barred from strict_keys.
+        empty_delim_uris = [
+            "https://t.me///alice_ops///",
+            _asm("https://wa.me///+1", "201", "555", "0142", "///"),
+            "https://t.me/alice_ops?",
+            "https://t.me/alice_ops#",
+            _asm("https://wa.me/+1", "201", "555", "0142", "?"),
+            _asm("https://wa.me/+1", "201", "555", "0142", "#"),
+            _asm("https://signal.me/?#p/+1", "201", "555", "0142"),
+            _asm("signal:+1", "201", "555", "0142", "?"),
+            _asm("signal:+1", "201", "555", "0142", "#"),
+            "tg://resolve?domain=alice_ops&",
+            "tg://resolve?domain=alice_ops&&&",
+            "tg://resolve?domain=alice_ops#",
+            _asm("viber://chat?number=+1", "201", "555", "0142", "&"),
+            _asm("whatsapp://send?phone=+1", "201", "555", "0142", "&"),
+            _asm("https://api.whatsapp.com/send?phone=+1", "201", "555", "0142", "&"),
+        ]
+        for ed_uri in empty_delim_uris:
+            with self.subTest(ed_uri=ed_uri):
+                eds, edl = tk.extract_uri_keys(ed_uri)
+                self.assertEqual(eds, frozenset())
+                self.assertTrue(edl, f"expected loose_keys for {ed_uri}")
+
     def test_uuid_and_handle_keys(self) -> None:
         canon = "12345678-1234-4123-8123-1234567890ab"
         expected = frozenset({("uuid", canon)})
@@ -1138,15 +1187,17 @@ class EmailUriUuidHandleKeyTests(unittest.TestCase):
                 self.assertEqual(hs, frozenset())
                 self.assertEqual(hl, frozenset({("handle", expected_h)}))
 
-        # P2-1 (R2): control chars / newlines / tabs / U+2028 in handles & reporter-of: barred from strict_keys.
-        for ws_handle in ("@\n\talice_ops", "@\u2028alice_ops"):
+        # P2-1 (R2) + Pre-Final-R3 P1 #2: control/newline/tab/U+2028/space padding in handles & reporter-of: barred from strict_keys.
+        for ws_handle in ("@\n\talice_ops", "@\u2028alice_ops", "@ alice_ops"):
             with self.subTest(ws_handle=ws_handle):
                 whs, whl = tk.extract_handle_keys(ws_handle)
                 self.assertEqual(whs, frozenset())
                 self.assertEqual(whl, frozenset({("handle", "alice_ops")}))
-        rep_ws_s, rep_ws_l = tk.extract_uuid_keys("reporter-of:\n\t" + canon)
-        self.assertEqual(rep_ws_s, frozenset())
-        self.assertEqual(rep_ws_l, expected)
+        for rep_ws in ("reporter-of:\n\t" + canon, "reporter-of:   " + canon):
+            with self.subTest(rep_ws=rep_ws):
+                rep_ws_s, rep_ws_l = tk.extract_uuid_keys(rep_ws)
+                self.assertEqual(rep_ws_s, frozenset())
+                self.assertEqual(rep_ws_l, expected)
 
         # Universal invariant: strict_keys <= loose_keys across all extractors & representative corpus.
         corpus = [

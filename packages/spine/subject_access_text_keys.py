@@ -115,7 +115,7 @@ _URI_DELIM_CONFUSABLE: dict[str, str] = _char_map((
 
 _PHONE_CHARS_RE = re.compile(r"\A\+?[\d\s.\-/()]+\Z", re.ASCII)
 _PAREN_ZERO_RE = re.compile(r"\(\s*0\s*\)")
-_REPEAT_SEP_RE = re.compile(r"[.\-/]\s*[.\-/]|\+\s*[.\-/(]")
+_REPEAT_SEP_RE = re.compile(r"[.\-/]\s*[.\-/]|\+(?:\s|[.\-/(])")
 _PLUS_TRUNK_RE = re.compile(
     r"\A\+\s*([1-9]\d{0,2})[\s.\-/]*\(\s*0\s*\)[\s.\-/]*([\d\s.\-/()]+)\Z", re.ASCII)
 _IDD_TRUNK_RE = re.compile(
@@ -142,6 +142,9 @@ _UUID_COMPACT_RE = re.compile(r"\A[0-9a-f]{32}\Z", re.ASCII)
 _HANDLE_BODY_RE = re.compile(r"\A[a-z0-9_][a-z0-9_.-]{0,63}\Z", re.ASCII)
 _SKYPE_LIVE_CID_STRICT_RE = re.compile(r"\Alive:\.cid\.[0-9a-f]{8,32}\Z", re.ASCII)
 _SKYPE_LIVE_CID_LOOSE_RE = re.compile(r"\Alive:\.cid\.[a-z0-9][a-z0-9._-]{0,63}\Z", re.ASCII)
+_SKYPE_ACTIONS: frozenset[str] = frozenset({
+    "add", "call", "chat", "sendfile", "topic", "userinfo", "voicemail",
+})
 _TG_RESERVED: frozenset[str] = frozenset({
     "addemoji", "addlist", "addstickers", "addtheme", "bg", "boost",
     "c", "contact", "iv", "joinchat", "login", "nft", "proxy",
@@ -841,14 +844,14 @@ def _add_handle_uri(strict: set[tuple[str, str]], loose: set[tuple[str, str]],
                     uri_override: str | None = None,
                     reserved: frozenset[str] = frozenset()) -> bool:
     folded = fold_text(raw_handle).strip()
-    multi_at = folded.startswith("@@")
-    candidate = folded.lstrip("@") if multi_at else folded
+    has_leading_at = folded.startswith("@")
+    candidate = folded.lstrip("@") if has_leading_at else folded
     handle = _valid_handle_body(candidate)
     if handle is None or handle in reserved:
         return False
     keys = {("uri", uri_override or f"{uri_prefix}{handle}"), ("handle", handle)}
     loose |= keys
-    if not obf and not multi_at:
+    if not obf and not has_leading_at:
         strict |= keys
     return True
 
@@ -973,17 +976,19 @@ def _extract_uri_keys_once(stripped: str, *, obf: bool) -> _KeyPair:
                     query_rcpts.extend(p.strip() for p in v.split(",") if p.strip())
         strict_ok = (not obf) and (not has_extra) and (not has_empty_comma) and (len(path_rcpts) == 1) and (not query_rcpts)
         for addr in path_rcpts:
-            addr_clean = addr.split(";", 1)[0].strip()
-            e_s, e_l = extract_email_keys(addr_clean)
-            for _, email in e_l:
-                loose.update((("email", email), ("uri", f"mailto:{email}")))
-            if strict_ok and ";" not in addr:
-                for _, email in e_s:
-                    strict.update((("email", email), ("uri", f"mailto:{email}")))
+            sub_addrs = [s.strip() for s in addr.split(";") if s.strip()]
+            for sub in sub_addrs:
+                e_s, e_l = extract_email_keys(sub)
+                for _, email in e_l:
+                    loose.update((("email", email), ("uri", f"mailto:{email}")))
+                if strict_ok and ";" not in addr:
+                    for _, email in e_s:
+                        strict.update((("email", email), ("uri", f"mailto:{email}")))
         for addr in query_rcpts:
-            _, e_l = extract_email_keys(addr.split(";", 1)[0].strip())
-            for _, email in e_l:
-                loose.update((("email", email), ("uri", f"mailto:{email}")))
+            for sub in (s.strip() for s in addr.split(";") if s.strip()):
+                _, e_l = extract_email_keys(sub)
+                for _, email in e_l:
+                    loose.update((("email", email), ("uri", f"mailto:{email}")))
 
     elif scheme in ("tel", "sms"):
         _extract_tel_sms_recipients(strict, loose, scheme, norm_rest, obf=obf)
@@ -995,20 +1000,29 @@ def _extract_uri_keys_once(stripped: str, *, obf: bool) -> _KeyPair:
             or ("#" in norm_rest)
             or (";" in norm_rest)
         )
-        target = _strip_uri_target(norm_rest, strip_semi=True)
-        decoded = fold_text(unquote_bounded(target)).strip()
-        sk_obf = obf or has_extra
-        if decoded.startswith("+"):
-            _add_phone_uri(strict, loose, decoded, "skype:+", obf=sk_obf)
-        elif _SKYPE_LIVE_CID_LOOSE_RE.fullmatch(decoded) is not None:
-            keys = {("uri", f"skype:{decoded}"), ("handle", decoded)}
-            loose |= keys
-            if not sk_obf and _SKYPE_LIVE_CID_STRICT_RE.fullmatch(decoded) is not None:
-                strict |= keys
-        else:
-            is_live = decoded.startswith("live:")
-            _add_handle_uri(strict, loose, decoded.removeprefix("live:"), "skype:",
-                            obf=sk_obf, uri_override=f"skype:{decoded}" if is_live else None)
+        body = norm_rest.split("?", 1)[0].split("#", 1)[0].removeprefix("//")
+        parts = body.split(";")
+        sk_obf = obf or has_extra or len(parts) > 1
+        for idx, part in enumerate(parts):
+            decoded = fold_text(unquote_bounded(part)).strip()
+            if not decoded:
+                continue
+            if idx > 0 and ("=" in decoded or decoded in _SKYPE_ACTIONS):
+                continue
+            if decoded.startswith("+"):
+                _add_phone_uri(strict, loose, decoded, "skype:+", obf=sk_obf)
+            elif _SKYPE_LIVE_CID_LOOSE_RE.fullmatch(decoded) is not None:
+                keys = {("uri", f"skype:{decoded}"), ("handle", decoded)}
+                loose |= keys
+                if not sk_obf and _SKYPE_LIVE_CID_STRICT_RE.fullmatch(decoded) is not None:
+                    strict |= keys
+            else:
+                is_live = decoded.startswith("live:")
+                raw_h = decoded.removeprefix("live:")
+                clean_h = raw_h.lstrip("@")
+                override = f"skype:live:{clean_h}" if is_live else None
+                _add_handle_uri(strict, loose, raw_h, "skype:",
+                                obf=sk_obf, uri_override=override)
 
     elif scheme == "tg":
         if (parsed := _safe_urlsplit(f"tg:{norm_rest}")) is not None:
@@ -1021,7 +1035,7 @@ def _extract_uri_keys_once(stripped: str, *, obf: bool) -> _KeyPair:
             )
             tg_obf = (
                 obf or _has_authority_obfuscation(parsed)
-                or (not action_ok) or bool(parsed.fragment)
+                or (not action_ok) or ("#" in norm_rest) or ("&" in parsed.query)
                 or len(all_params) != 1 or len(id_params) != 1
             )
             for k, v in id_params:
@@ -1047,7 +1061,7 @@ def _extract_uri_keys_once(stripped: str, *, obf: bool) -> _KeyPair:
             )
             viber_obf = (
                 obf or _has_authority_obfuscation(parsed)
-                or (not action_ok) or bool(parsed.fragment)
+                or (not action_ok) or ("#" in norm_rest) or ("&" in parsed.query)
                 or len(all_params) != 1 or len(id_params) != 1
             )
             for k, v in id_params:
@@ -1058,19 +1072,23 @@ def _extract_uri_keys_once(stripped: str, *, obf: bool) -> _KeyPair:
 
     elif scheme == "signal":
         if (parsed := _safe_urlsplit(f"signal:{norm_rest}")) is not None:
-            base_sig_obf = obf or _has_authority_obfuscation(parsed) or bool(parsed.query)
+            base_sig_obf = (
+                obf or _has_authority_obfuscation(parsed)
+                or ("?" in norm_rest.split("#", 1)[0])
+            )
             frag = unquote_bounded(parsed.fragment)
             path_target = _strip_uri_target(norm_rest)
             is_signal_me_host = parsed.netloc.lower() in ("signal.me", "www.signal.me") and parsed.path in ("", "/")
             has_path_target = bool(path_target) and not is_signal_me_host
             has_frag = bool(parsed.fragment)
+            has_hash = "#" in norm_rest
             multi = has_path_target and has_frag
             frag_ok = False
             if has_frag:
                 frag_strict_ok = (not base_sig_obf) and (not multi) and (is_signal_me_host or (not parsed.netloc and not parsed.path))
                 frag_ok = _add_signal_fragment(strict, loose, frag, obf=(not frag_strict_ok))
             if has_path_target:
-                path_strict_ok = (not base_sig_obf) and (not has_frag) and (not norm_rest.startswith("//"))
+                path_strict_ok = (not base_sig_obf) and (not has_hash) and (not norm_rest.startswith("//"))
                 _add_phone_uri(strict, loose, path_target, "signal:+",
                                assume_e164=True, obf=(not path_strict_ok))
             if multi or (has_frag and not frag_ok):
@@ -1083,15 +1101,21 @@ def _extract_uri_keys_once(stripped: str, *, obf: bool) -> _KeyPair:
             is_send_host = parsed.netloc.lower() == "send" and parsed.path in ("", "/")
             path_target = _strip_uri_target(norm_rest)
             has_path_phone = bool(path_target) and not is_send_host
-            base_wa_obf = obf or _has_authority_obfuscation(parsed) or bool(parsed.fragment)
+            base_wa_obf = obf or _has_authority_obfuscation(parsed) or ("#" in norm_rest)
             multi = (len(q_phones) > 1) or (has_path_phone and bool(q_phones))
             if q_phones:
-                q_strict_ok = (not base_wa_obf) and (not multi) and is_send_host and len(all_params) == 1
+                q_strict_ok = (
+                    (not base_wa_obf) and (not multi) and is_send_host
+                    and ("&" not in parsed.query) and len(all_params) == 1
+                )
                 for target in q_phones:
                     _add_phone_uri(strict, loose, target, "https://wa.me/",
                                    assume_e164=True, obf=(not q_strict_ok))
             if has_path_phone:
-                p_strict_ok = (not base_wa_obf) and (not parsed.query) and (not norm_rest.startswith("//"))
+                p_strict_ok = (
+                    (not base_wa_obf) and ("?" not in norm_rest)
+                    and (not norm_rest.startswith("//"))
+                )
                 _add_phone_uri(strict, loose, path_target, "https://wa.me/",
                                assume_e164=True, obf=(not p_strict_ok))
             if multi:
@@ -1106,8 +1130,14 @@ def _extract_uri_keys_once(stripped: str, *, obf: bool) -> _KeyPair:
                 seg0 = fold_text(unquote_bounded(segs[0])).strip()
                 is_channel_s = (seg0 == "s" and len(segs) >= 2)
                 seg = segs[1] if is_channel_s else segs[0]
-                exact_segs = (len(segs) == 2) if is_channel_s else (len(segs) == 1)
-                tg_obf = host_obf or (not exact_segs) or bool(parsed.query) or bool(parsed.fragment)
+                exact_path = (
+                    parsed.path == f"/s/{segs[1]}" if is_channel_s
+                    else parsed.path == f"/{segs[0]}"
+                )
+                tg_obf = (
+                    host_obf or (not exact_path)
+                    or ("?" in norm_rest) or ("#" in norm_rest)
+                )
                 decoded_seg = fold_text(unquote_bounded(seg)).strip()
                 if decoded_seg.startswith("+"):
                     _add_phone_uri(strict, loose, decoded_seg, "https://t.me/+", obf=tg_obf)
@@ -1115,7 +1145,11 @@ def _extract_uri_keys_once(stripped: str, *, obf: bool) -> _KeyPair:
                     _add_handle_uri(strict, loose, decoded_seg, "https://t.me/",
                                     obf=tg_obf, reserved=_TG_RESERVED)
             elif host == "wa.me" and segs:
-                wa_obf = host_obf or (len(segs) != 1) or bool(parsed.query) or bool(parsed.fragment)
+                exact_path = parsed.path == f"/{segs[0]}"
+                wa_obf = (
+                    host_obf or (not exact_path)
+                    or ("?" in norm_rest) or ("#" in norm_rest)
+                )
                 _add_phone_uri(strict, loose, segs[0], "https://wa.me/",
                                assume_e164=True, obf=wa_obf)
             elif host == "api.whatsapp.com":
@@ -1123,14 +1157,17 @@ def _extract_uri_keys_once(stripped: str, *, obf: bool) -> _KeyPair:
                 phones = [v for k, v in all_params if k == "phone"]
                 path_ok = parsed.path in ("/send", "/send/")
                 wa_obf = (
-                    host_obf or (not path_ok) or bool(parsed.fragment)
+                    host_obf or (not path_ok) or ("#" in norm_rest) or ("&" in parsed.query)
                     or len(all_params) != 1 or len(phones) != 1
                 )
                 for v in phones:
                     _add_phone_uri(strict, loose, v, "https://wa.me/",
                                    assume_e164=True, obf=wa_obf)
             elif host == "signal.me":
-                sig_obf = host_obf or (parsed.path not in ("", "/")) or bool(parsed.query)
+                sig_obf = (
+                    host_obf or (parsed.path not in ("", "/"))
+                    or ("?" in norm_rest.split("#", 1)[0])
+                )
                 frag = unquote_bounded(parsed.fragment)
                 if not frag and parsed.path and "#" in (dec_path := unquote_bounded(parsed.path)):
                     frag = dec_path.split("#", 1)[1]
@@ -1178,7 +1215,10 @@ def extract_uuid_keys(raw: object) -> _KeyPair:
     if not s or len(s) > 72:
         return _EMPTY_KEYS
     if s.startswith("reporter-of:"):
-        s = s[12:].strip()
+        tail = s[12:]
+        if tail != tail.strip():
+            obf = True
+        s = tail.strip()
         if not s or s.startswith("reporter-of:"):
             return _EMPTY_KEYS
     if s.startswith("urn:uuid:"):
@@ -1200,6 +1240,8 @@ def extract_handle_keys(raw: object) -> _KeyPair:
     obf, s = _prep_folded(raw, "handle")
     if not s.startswith("@") or len(s) > 65 or "@" in s[1:]:
         return _EMPTY_KEYS
+    if s[1:] != s[1:].strip():
+        obf = True
     body = _valid_handle_body(s[1:])
     if body is None:
         return _EMPTY_KEYS
