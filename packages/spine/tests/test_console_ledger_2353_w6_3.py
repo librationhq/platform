@@ -212,6 +212,10 @@ class _FakeCursor:
             else:
                 self._rows = []
             return
+        if "FROM spine.operator_roles" in norm:
+            self.description = [_FakeCol("exists")]
+            self._rows = [(False,)]
+            return
         if "FROM spine.operators" in norm:
             self.description = [_FakeCol("operator_id"), _FakeCol("handle")]
             tid = str(params["t"])
