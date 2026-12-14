@@ -74,6 +74,13 @@ SHIELD_SEATS = (
     "SELECT r.handle FROM spine.operator_roles r WHERE r.tenant_id = %(t)s "
     "AND r.role IN ('shield_officer', 'shield_backup')")
 
+#: Correlated form of `SHIELD_SEATS` over an outer `spine.operators o` row, for
+#: positional-`%s` SQL queries that cannot mix `%(t)s` named placeholders.
+SHIELD_SEATS_CORRELATED = (
+    "SELECT r.handle FROM spine.operator_roles r WHERE r.tenant_id = o.tenant_id "
+    "AND r.role IN ('shield_officer', 'shield_backup')"
+)
+
 #: Ruling 140 / AC-16: routine refusal message when a shield seat attempts an
 #: operational act outside the shield domain.
 SHIELD_SEAT_MESSAGE = (

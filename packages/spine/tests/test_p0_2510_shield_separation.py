@@ -56,6 +56,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from fastapi.testclient import TestClient
+import psycopg
 from psycopg.pq import TransactionStatus
 
 from packages.spine import ride_back
@@ -153,9 +154,10 @@ class _FakeTx:
 
 
 class _FakeConn:
-    def __init__(self, handler):
+    def __init__(self, handler, *, isolation_level=None):
         self.closed = False
         self.autocommit = True
+        self.isolation_level = isolation_level
         self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
         self.state = {
             "queries": [],
@@ -204,6 +206,14 @@ def _match_operator_query(sql: str, params, directory: dict, *,
         entry = directory.get(handle)
         return (bool(entry and entry["shield"]),)
     if "FROM spine.operators" in compact and "operator_roles" in compact:
+        # _has_shield_actor: SELECT 1 FROM spine.operators o WHERE o.tenant_id = %(t)s
+        # AND o.operator_id = ANY(%(oids)s::uuid[]) AND o.handle IN (...SHIELD_SEATS...)
+        if isinstance(params, dict) and "oids" in params:
+            want_oids = {str(x) for x in params["oids"]}
+            for _h, entry in directory.items():
+                if entry["operator_id"] in want_oids and entry["shield"]:
+                    return (1,)
+            return None
         # Combined active + shield lookup (either by handle or by operator_id)
         if isinstance(params, dict) and "h" in params:
             entry = directory.get(params["h"])
@@ -741,17 +751,21 @@ class HandoffShieldSeparationZeroDbTest(unittest.TestCase):
         }
 
     def _make_handoff_conn(self, directory=None, *, artifact_row=None,
-                           episode_owner_id=None, isolation: str = "read committed"):
+                           episode_owner_id=None, isolation: str = "read committed",
+                           isolation_level=None, intent_row=None, enter_actors=None,
+                           enter_row=None, runtime_reason=None):
         directory = directory or _default_directory()
         episode_state = {"owner_operator_id": episode_owner_id}
 
         def handler(sql, params, state):
+            compact = " ".join(sql.split())
+            if compact.startswith("WITH m AS (SELECT clock_timestamp() AS moment)"):
+                return (None, runtime_reason)
             matched = _match_operator_query(
                 sql, params, directory, isolation=isolation,
             )
             if matched != "__UNHANDLED__":
                 return matched
-            compact = " ".join(sql.split())
             if compact.startswith("SELECT synthetic FROM spine.tenants"):
                 return (True,)
             if compact.startswith("SELECT settings FROM spine.emergency_handoff_settings"):
@@ -774,8 +788,20 @@ class HandoffShieldSeparationZeroDbTest(unittest.TestCase):
                 return ("meridian-ridge-graph/v0",)
             if compact.startswith("SELECT card_id FROM spine.emergency_handoffs"):
                 return (CARD_ID,)
-            if compact.startswith("SELECT card_id FROM spine.cards"):
+            if compact.startswith("SELECT card_id FROM spine.cards") or compact.startswith("SELECT 1 FROM spine.cards"):
                 return (CARD_ID,)
+            if compact.startswith("SELECT 1 FROM spine.emergency_handoff_heads"):
+                return (1,)
+            if compact.startswith("SELECT 1 FROM spine.emergency_handoffs"):
+                return (1,)
+            if compact.startswith("SELECT 1 FROM spine.emergency_handoff_outbox"):
+                return ("__rows__", [])
+            if compact.startswith("SELECT h.phase,h.contact_index,h.artifact_id,spine.eh_invalid_reason(h)"):
+                return intent_row
+            if compact.startswith("SELECT h.owner_operator_id, x.ratifier_operator_id, x.owner_operator_id"):
+                return enter_actors
+            if compact.startswith("SELECT a.request_snapshot,a.request_sha256,a.request_canonical_hex,a.expected_store_uuid"):
+                return enter_row
             if compact.startswith("SELECT owner_operator_id,claim_requests,phase,recovery_pending"):
                 return (episode_state["owner_operator_id"], {}, "awaiting_human", False)
             if compact.startswith("SELECT to_jsonb(h) FROM spine.emergency_handoffs h"):
@@ -806,12 +832,18 @@ class HandoffShieldSeparationZeroDbTest(unittest.TestCase):
                 return (ARTIFACT_ID,)
             if compact.startswith("INSERT INTO spine.emergency_handoff_revocations"):
                 return (FIXED_NOW, "dean-rivera")
+            if compact.startswith("INSERT INTO spine.emergency_handoff_attempts"):
+                return ("99999999-9999-4999-8999-999999999991",)
+            if compact.startswith("UPDATE spine.emergency_handoff_outbox"):
+                return (1,)
+            if compact.startswith("INSERT INTO spine.emergency_handoff_permits"):
+                return ("99999999-9999-4999-8999-999999999992",)
             if compact.startswith("UPDATE spine.emergency_handoffs"):
                 episode_state["owner_operator_id"] = params[0]
                 return None
             raise AssertionError(f"Unexpected SQL in handoff zero-DB test: {compact}")
 
-        return _FakeConn(handler)
+        return _FakeConn(handler, isolation_level=isolation_level)
 
     def test_ratify_artifact_refuses_shield_seat_caller_403(self):
         """Defect 3: shield_officer / shield_backup cannot ratify standing authority."""
@@ -1003,6 +1035,165 @@ class HandoffShieldSeparationZeroDbTest(unittest.TestCase):
                     ep = handoff._episode(cur, TENANT_ID, EPISODE_ID)
                 self.assertEqual(ep["owner_handle"], want_handle)
                 self.assertEqual(ep["owner_status"], want_status)
+
+    def test_bindable_and_runtime_read_embed_correlated_shield_seats_fragment(self):
+        """Side-Kick R2 [P1]+[P2]: _BINDABLE (preserved inside _MOVABLE) and
+        _RUNTIME_READ must exclude shield seats via roles.SHIELD_SEATS_CORRELATED."""
+        from packages.spine import roles
+
+        self.assertTrue(hasattr(roles, "SHIELD_SEATS_CORRELATED"))
+        self.assertIn(roles.SHIELD_SEATS_CORRELATED, handoff._BINDABLE)
+        self.assertIn(handoff._BINDABLE, handoff._MOVABLE)
+        self.assertIn(roles.SHIELD_SEATS_CORRELATED, handoff._RUNTIME_READ)
+
+    def test_intent_refuses_shield_actor_or_episode_owner_without_burning_permits(self):
+        """Side-Kick R2 [P1] #1+#2: _intent() must refuse with owner_unavailable
+        BEFORE inserting attempts, claiming outbox, or burning permits when any of
+        (ratifier, artifact owner, episode owner) holds a shield seat; 3 cycles via
+        _isolated route to drift with 0 permits burned."""
+        fake = SimpleNamespace(store_uuid="99999999-9999-4999-8999-999999999999")
+        cases = (
+            ("promoted_episode_owner", OP_DEAN_ID, OP_DEAN_ID, OP_SHIELD_ID),
+            ("promoted_artifact_owner", OP_DEAN_ID, OP_SHIELD_ID, OP_DEAN_ID),
+            ("promoted_ratifier", OP_SHIELD_ID, OP_DEAN_ID, OP_DEAN_ID),
+        )
+        for label, rat_oid, art_oid, ep_oid in cases:
+            with self.subTest(case=label):
+                intent_row = (
+                    "queued", 0, ARTIFACT_ID, None, 1, None, None, None, None,
+                    rat_oid, art_oid, ep_oid,
+                )
+                conn = self._make_handoff_conn(intent_row=intent_row)
+                out = {"claimed": 0, "advanced": 0, "manual": {}, "held": {"drift": 0, "cap": 0},
+                       "contention": 0, "failures": []}
+                with self.assertRaises(handoff.HandoffRefused) as caught:
+                    handoff._intent(conn, TENANT_ID, EPISODE_ID, fake, "claimant-r2", out)
+                self.assertEqual(caught.exception.code, "owner_unavailable")
+                self.assertEqual(conn.state["writes"], [])
+                self.assertEqual(out["claimed"], 0)
+
+                # 3 consecutive isolated cycles -> drift=3, 0 permits burned, 0 claimed
+                def fake_drift(_c, _t, _ep, o):
+                    o["held"]["drift"] += 1
+
+                with mock.patch.object(handoff, "_drift", side_effect=fake_drift):
+                    for _ in range(3):
+                        handoff._isolated(
+                            conn, TENANT_ID, EPISODE_ID, out,
+                            lambda: handoff._intent(conn, TENANT_ID, EPISODE_ID, fake, "claimant-r2", out),
+                        )
+                self.assertEqual(out["held"]["drift"], 3)
+                self.assertEqual(out["claimed"], 0)
+                self.assertEqual(conn.state["writes"], [])
+
+    def test_enter_refuses_promoted_episode_owner_before_fake_lookup_or_accept(self):
+        """Side-Kick R2 [P1] #1: _enter() C.2 fence must refuse with owner_unavailable
+        when h.owner_operator_id holds a shield seat (even if artifact ratifier/owner
+        are non-shield), making 0 calls to fake.lookup or fake.accept."""
+        row = self._persisted_artifact_row(
+            ratifier_id=OP_DEAN_ID, ratified_by="dean-rivera",
+            owner_id=OP_DEAN_ID, owner_handle="dean-rivera",
+        )
+        fake_req = {
+            "artifact_id": ARTIFACT_ID,
+            "artifact_sha256": row["artifact_sha256"],
+            "contact_index": 0,
+            "contact_ref": "campus-safety-desk",
+            "endpoint": "555-0142",
+        }
+        raw = handoff.canonical(fake_req)
+        digest = hashlib.sha256(raw).hexdigest()
+        conn = self._make_handoff_conn(
+            artifact_row=row,
+            enter_actors=(OP_SHIELD_ID, OP_DEAN_ID, OP_DEAN_ID),
+            enter_row=(fake_req, digest, raw.hex(), "99999999-9999-4999-8999-999999999999"),
+        )
+
+        class _NeverCallFake:
+            def lookup(self, **_kw):
+                raise AssertionError("fake.lookup must not be called for shield-owned episode")
+
+            def accept(self, *_a, **_kw):
+                raise AssertionError("fake.accept must not be called for shield-owned episode")
+
+        out = {"entered": 0, "accepted": 0, "refused": 0, "unknown": 0,
+               "over_budget": 0, "failures": []}
+        with mock.patch.object(handoff, "_proof_status", return_value="sealed"):
+            with self.assertRaises(handoff.HandoffRefused) as caught:
+                handoff._enter(
+                    conn, TENANT_ID, EPISODE_ID, _NeverCallFake(), "claimant-r2",
+                    "99999999-9999-4999-8999-999999999991", 1,
+                    "99999999-9999-4999-8999-999999999992", ARTIFACT_ID, out,
+                )
+        self.assertEqual(caught.exception.code, "owner_unavailable")
+        self.assertEqual(out["entered"], 0)
+        self.assertEqual(conn.state["writes"], [])
+
+    def test_claim_handoff_refuses_autocommit_repeatable_read_and_tx_isolation(self):
+        """Side-Kick R2 [P1] #3: _connection() refuses autocommit=True with
+        IsolationLevel.REPEATABLE_READ/SERIALIZABLE even when idle SHOW returns
+        'read committed', and claim_handoff() also checks SHOW inside its tx."""
+        for level in (psycopg.IsolationLevel.REPEATABLE_READ, psycopg.IsolationLevel.SERIALIZABLE):
+            with self.subTest(isolation_level=level):
+                conn = self._make_handoff_conn(isolation="read committed", isolation_level=level)
+                with self.assertRaises(handoff.HandoffRefused) as caught:
+                    handoff.claim_handoff(
+                        conn,
+                        tenant_id=TENANT_ID,
+                        operator=_witnessed("dean-rivera", OP_DEAN_ID),
+                        episode_id=EPISODE_ID,
+                        body={"request_id": REQUEST_ID, "reason": "Must refuse non-RC isolation."},
+                    )
+                self.assertEqual(caught.exception.code, "connection_contract")
+                self.assertEqual(conn.state["writes"], [])
+
+        # Also verify in-transaction SHOW transaction_isolation check inside claim_handoff
+        call_count = {"show": 0}
+        directory = _default_directory()
+
+        def tx_iso_handler(sql, params, state):
+            compact = " ".join(sql.split())
+            if compact == "SHOW transaction_isolation":
+                call_count["show"] += 1
+                # First call is idle _connection(); second call is inside tx!
+                return ("read committed",) if call_count["show"] == 1 else ("repeatable read",)
+            return _match_operator_query(sql, params, directory)
+
+        tx_conn = _FakeConn(tx_iso_handler)
+        with self.assertRaises(handoff.HandoffRefused) as caught:
+            handoff.claim_handoff(
+                tx_conn,
+                tenant_id=TENANT_ID,
+                operator=_witnessed("dean-rivera", OP_DEAN_ID),
+                episode_id=EPISODE_ID,
+                body={"request_id": REQUEST_ID, "reason": "Must refuse non-RC inside tx."},
+            )
+        self.assertEqual(caught.exception.code, "connection_contract")
+        self.assertEqual(tx_conn.state["writes"], [])
+
+    def test_read_artifact_reports_owner_unavailable_for_shield_actor(self):
+        """Side-Kick R2 [P2] #4: read_artifact() reports effective_status='owner_unavailable'
+        and runtime_reason='owner_unavailable' when _RUNTIME_READ finds a shield actor,
+        and 'valid' / None when active non-shield."""
+        row = self._persisted_artifact_row(
+            ratifier_id=OP_DEAN_ID, ratified_by="dean-rivera",
+            owner_id=OP_SHIELD_ID, owner_handle="shield-officer",
+        )
+        conn_shield = self._make_handoff_conn(artifact_row=row, runtime_reason="owner_unavailable")
+        with mock.patch.object(handoff, "_proof_status", return_value="sealed"):
+            res_shield = handoff.read_artifact(conn_shield, tenant_id=TENANT_ID, artifact_id=ARTIFACT_ID)
+        self.assertEqual(res_shield["effective_status"], "owner_unavailable")
+        self.assertEqual(res_shield["runtime_reason"], "owner_unavailable")
+
+        row_ok = self._persisted_artifact_row(
+            ratifier_id=OP_DEAN_ID, ratified_by="dean-rivera",
+            owner_id=OP_DEAN_ID, owner_handle="dean-rivera",
+        )
+        conn_ok = self._make_handoff_conn(artifact_row=row_ok, runtime_reason=None)
+        with mock.patch.object(handoff, "_proof_status", return_value="sealed"):
+            res_ok = handoff.read_artifact(conn_ok, tenant_id=TENANT_ID, artifact_id=ARTIFACT_ID)
+        self.assertEqual(res_ok["effective_status"], "valid")
+        self.assertIsNone(res_ok["runtime_reason"])
 
     def test_http_three_console_handoff_acting_routes_refuse_shield_seats_403(self):
         """Defect 3 HTTP boundary: all 3 acting handoff routes refuse shield

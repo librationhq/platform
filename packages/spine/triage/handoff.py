@@ -30,7 +30,7 @@ from packages.spine.api.session import WitnessedOperator
 from packages.spine.paging import _ack_minutes, _page
 from packages.spine.reasons import has_visible_character
 from packages.spine.roles import (SHIELD_SEAT_MESSAGE, SHIELD_SEATS,
-                                  is_shield_seat)
+                                  SHIELD_SEATS_CORRELATED, is_shield_seat)
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.release import UNRENDERED_MINUTES
 
@@ -196,8 +196,25 @@ def _connection(conn):
     if (conn.closed or not conn.autocommit
             or conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE):
         _fail("connection_contract", "This act requires an idle autocommit connection.")
+    if getattr(conn, "isolation_level", None) not in (None, psycopg.IsolationLevel.READ_COMMITTED):
+        _fail("connection_contract", "This act requires READ COMMITTED.")
     if conn.execute("SHOW transaction_isolation").fetchone()[0] != "read committed":
         _fail("connection_contract", "This act requires READ COMMITTED.")
+
+
+def _has_shield_actor(cur, tenant_id, *operator_ids) -> bool:
+    """True when any non-null `operator_id` in `operator_ids` maps to a seat in
+    `roles.SHIELD_SEATS` on `tenant_id` (Ruling 140)."""
+    oids = [str(oid) for oid in operator_ids if oid is not None]
+    if not oids:
+        return False
+    cur.execute(
+        "SELECT 1 FROM spine.operators o "
+        "WHERE o.tenant_id = %(t)s AND o.operator_id = ANY(%(oids)s::uuid[]) "
+        "AND o.handle IN (" + SHIELD_SEATS + ")",
+        {"t": tenant_id, "oids": oids},
+    )
+    return cur.fetchone() is not None
 
 
 def _fictional(cur, tenant_id):
@@ -210,9 +227,9 @@ def _fictional(cur, tenant_id):
 
 
 def _start(cur, tenant_id, operator=None):
-    assert_session_tenant(cur, tenant_id)
     if cur.execute("SHOW transaction_isolation").fetchone()[0] != "read committed":
         _fail("connection_contract", "This act requires READ COMMITTED.")
+    assert_session_tenant(cur, tenant_id)
     cur.execute("SET LOCAL TIME ZONE 'UTC'")
     cur.execute("SET LOCAL lock_timeout = '250ms'")
     cur.execute("SET LOCAL statement_timeout = '2000ms'")
@@ -366,7 +383,10 @@ _RUNTIME_READ = (
     " CASE WHEN EXISTS(SELECT 1 FROM spine.emergency_handoff_revocations r"
     " WHERE r.tenant_id=a.tenant_id AND r.artifact_id=a.artifact_id) THEN 'artifact_revoked'"
     " WHEN a.expires_at<=m.moment THEN 'artifact_expired'"
-    " WHEN NOT spine.eh_authority_actors(a,a.owner_operator_id) THEN 'owner_unavailable'"
+    " WHEN NOT spine.eh_authority_actors(a,a.owner_operator_id)"
+    " OR EXISTS(SELECT 1 FROM spine.operators o WHERE o.tenant_id=a.tenant_id"
+    " AND o.operator_id IN (a.ratifier_operator_id,a.owner_operator_id)"
+    " AND o.handle IN (" + SHIELD_SEATS_CORRELATED + ")) THEN 'owner_unavailable'"
     " WHEN a.mode='human_relay' THEN 'shadow_relay'"
     " WHEN a.graph_release_ref IS DISTINCT FROM (SELECT r.release_id FROM spine.graph_releases g"
     " JOIN spine.releases r ON r.release_id=g.release_id WHERE g.tenant_id=a.tenant_id"
@@ -795,6 +815,8 @@ def claim_handoff(conn, *, tenant_id, operator, episode_id, body):
     body = reason_body(body)
     _connection(conn)
     with conn.transaction(), conn.cursor() as cur:
+        if cur.execute("SHOW transaction_isolation").fetchone()[0] != "read committed":
+            _fail("connection_contract", "This act requires READ COMMITTED.")
         assert_session_tenant(cur, tenant_id)
         cur.execute("SET LOCAL lock_timeout='250ms'")
         cur.execute("SET LOCAL statement_timeout='2000ms'")
@@ -874,6 +896,9 @@ _BINDABLE = (
     " AND NOT EXISTS(SELECT 1 FROM spine.emergency_handoff_revocations r"
     " WHERE r.tenant_id=x.tenant_id AND r.artifact_id=x.artifact_id)"
     " AND spine.eh_authority_actors(x,coalesce(h.owner_operator_id,x.owner_operator_id))"
+    " AND NOT EXISTS(SELECT 1 FROM spine.operators o WHERE o.tenant_id=h.tenant_id"
+    " AND o.operator_id IN (x.ratifier_operator_id,x.owner_operator_id,coalesce(h.owner_operator_id,x.owner_operator_id))"
+    " AND o.handle IN (" + SHIELD_SEATS_CORRELATED + "))"
     " AND (h.artifact_id IS NULL OR x.artifact_id=h.artifact_id)))")
 #: Decision A6's one manual arm: a live or seam-manual episode whose
 #: guard-computed reason is non-null and not a confirmation. Since U2
@@ -1370,7 +1395,8 @@ def _intent(conn, t, ep, fake, claimant, out):
             row = cur.execute(
                 "SELECT h.phase,h.contact_index,h.artifact_id,spine.eh_invalid_reason(h),"
                 "jsonb_array_length(x.artifact_snapshot->'contacts'),a.attempt_id,a.status,"
-                "a.expected_store_uuid,o.state FROM spine.emergency_handoffs h"
+                "a.expected_store_uuid,o.state,x.ratifier_operator_id,x.owner_operator_id,"
+                "h.owner_operator_id FROM spine.emergency_handoffs h"
                 " LEFT JOIN spine.emergency_handoff_artifacts x ON (x.tenant_id,x.artifact_id)=(h.tenant_id,h.artifact_id)"
                 " LEFT JOIN spine.emergency_handoff_attempts a"
                 " ON (a.tenant_id,a.episode_id,a.contact_index)=(h.tenant_id,h.episode_id,h.contact_index)"
@@ -1382,11 +1408,15 @@ def _intent(conn, t, ep, fake, claimant, out):
                 " AND y.episode_id=h.episode_id AND z.state IN ('claimed','reconcile'))", (t, ep)).fetchone()
             if row is None:
                 return None
-            phase, index, artifact, reason, contacts, attempt, status, store, state = row
+            (phase, index, artifact, reason, contacts, attempt, status, store, state,
+             ratifier_oid, art_owner_oid, ep_owner_oid) = row
             if reason is not None:
                 if reason != "human_confirmed":
                     _manual(cur, t, ep, reason, out)
                 return None
+            if _has_shield_actor(cur, t, ratifier_oid, art_owner_oid, ep_owner_oid):
+                _fail("owner_unavailable",
+                      "The handoff's named actor or episode owner holds a shield seat.")
             if phase == "awaiting_human":
                 if status != "observed":
                     return None
@@ -1443,6 +1473,17 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o
         with conn.transaction(), conn.cursor() as cur:
             _pre(cur, t)
             _rows(cur, t, ep)
+            actors = cur.execute(
+                "SELECT h.owner_operator_id, x.ratifier_operator_id, x.owner_operator_id "
+                "FROM spine.emergency_handoffs h "
+                "LEFT JOIN spine.emergency_handoff_artifacts x "
+                "ON (x.tenant_id, x.artifact_id) = (h.tenant_id, h.artifact_id) "
+                "WHERE h.tenant_id = %s AND h.episode_id = %s",
+                (t, ep),
+            ).fetchone()
+            if actors is not None and _has_shield_actor(cur, t, *actors):
+                _fail("owner_unavailable",
+                      "The handoff's named actor or episode owner holds a shield seat.")
             row = cur.execute(
                 "SELECT a.request_snapshot,a.request_sha256,a.request_canonical_hex,a.expected_store_uuid"
                 " FROM spine.emergency_handoff_attempts a"

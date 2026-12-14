@@ -45,6 +45,7 @@ import json
 import os
 import pathlib
 import sys
+import tempfile
 import threading
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -64,6 +65,10 @@ from packages.spine.route.apply import route_card  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.triage import handoff  # noqa: E402
+from packages.spine.triage.handoff_fake import (  # noqa: E402
+    GovernedHandoffFake,
+    initialize_fake_store,
+)
 from packages.spine.verification import attest_verification  # noqa: E402
 
 
@@ -714,14 +719,20 @@ class ShieldSeparationPgTest(unittest.TestCase):
                         body={"request_id": str(uuid4()), "reason": "Initial pre-promotion claim."},
                     )
                     self.assertEqual(claimed_before["owner_status"], "active")
-                    # Sanity: loads before promotion
+                    # Sanity: loads and reads valid before promotion
                     loaded = handoff.load_authority(
                         t2_conn, tenant_id=t2, artifact_id=created["artifact_id"]
                     )
                     self.assertEqual(loaded.artifact_id, created["artifact_id"])
+                    art_before = handoff.read_artifact(
+                        t2_conn, tenant_id=t2, artifact_id=created["artifact_id"]
+                    )
+                    self.assertEqual(art_before["effective_status"], "valid")
+                    self.assertIsNone(art_before["runtime_reason"])
                     # Promote owner to shield_backup -> load_authority must now refuse,
-                    # _episode must report owner_status='unavailable', and claim_handoff
-                    # must NOT refuse with Python's already_owned!
+                    # read_artifact must report owner_unavailable, _episode must report
+                    # owner_status='unavailable', and claim_handoff must NOT refuse with
+                    # Python's already_owned!
                     self.su_conn.execute(
                         "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
                         "VALUES (%s, 'fictional-owner', 'shield_backup', NULL, 'p0-2510-witness')",
@@ -732,6 +743,11 @@ class ShieldSeparationPgTest(unittest.TestCase):
                             t2_conn, tenant_id=t2, artifact_id=created["artifact_id"]
                         )
                     self.assertEqual(refused.exception.code, "owner_unavailable")
+                    art_after = handoff.read_artifact(
+                        t2_conn, tenant_id=t2, artifact_id=created["artifact_id"]
+                    )
+                    self.assertEqual(art_after["effective_status"], "owner_unavailable")
+                    self.assertEqual(art_after["runtime_reason"], "owner_unavailable")
                     card_read = handoff.read_card_handoff(
                         t2_conn, tenant_id=t2, card_id=t2_card_id
                     )
@@ -848,9 +864,257 @@ class ShieldSeparationPgTest(unittest.TestCase):
                 ).fetchone()[0],
                 0,
             )
+            # Side-Kick R2 [P1] #3: autocommit=True + IsolationLevel.REPEATABLE_READ
+            # on claim_handoff must fail closed with connection_contract.
+            rr_handoff = _app_conn(T1)
+            try:
+                rr_handoff.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+                dean_op = self._operator(setup_conn, "dean-rivera")
+                with self.assertRaises(handoff.HandoffRefused) as hf_err:
+                    handoff.claim_handoff(
+                        rr_handoff,
+                        tenant_id=T1,
+                        operator=dean_op,
+                        episode_id=str(uuid4()),
+                        body={"request_id": str(uuid4()), "reason": "Must refuse RR autocommit."},
+                    )
+                self.assertEqual(hf_err.exception.code, "connection_contract")
+            finally:
+                rr_handoff.close()
         finally:
             setup_conn.close()
             rr_conn.close()
+
+    def _make_fake_seam(self):
+        tmp = tempfile.TemporaryDirectory(prefix="fictional-handoff-")
+        self.addCleanup(tmp.cleanup)
+        folder = pathlib.Path(tmp.name).resolve()
+        held = tempfile.TemporaryDirectory(prefix="fictional-handoff-enrollment-")
+        self.addCleanup(held.cleanup)
+        enrollment = pathlib.Path(held.name).resolve() / "enrollment.json"
+        path, store = initialize_fake_store(folder, enrollment=enrollment)
+        return GovernedHandoffFake(path, store_uuid=store, enrollment=enrollment)
+
+    def _seed_isolated_handoff_tenant(self, *, suffix: str):
+        """Create an isolated fictional tenant with ratifier, artifact owner,
+        episode owner, folded standing artifact, and one queued episode."""
+        tid = str(uuid4())
+        self.su_conn.execute(
+            "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
+            "VALUES (%s, %s, %s, true)",
+            (tid, f"fictional-r2-{suffix}-{uuid4().hex[:6]}", f"Fictional R2 {suffix}"),
+        )
+        self.su_conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+        self.su_conn.execute(
+            "INSERT INTO spine.graph_releases (tenant_id, release_id, ontology_release, compiled_from) "
+            "SELECT %s, release_id, ontology_release, compiled_from "
+            "FROM spine.graph_releases WHERE tenant_id = %s",
+            (tid, T1),
+        )
+        oids = {}
+        for handle in ("fictional-ratifier", "fictional-art-owner", "fictional-ep-owner"):
+            oids[handle] = str(
+                self.su_conn.execute(
+                    "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash) "
+                    "VALUES (%s, %s, %s, crypt(%s, gen_salt('bf'))) RETURNING operator_id",
+                    (tid, handle, f"Fictional {handle}", PW),
+                ).fetchone()[0]
+            )
+        t_conn = _app_conn(tid)
+        rat_op = WitnessedOperator(
+            operator_id=oids["fictional-ratifier"],
+            handle="fictional-ratifier",
+            display_name="Fictional fictional-ratifier",
+            tenant_id=tid,
+            campus=f"fictional-r2-{suffix}",
+        )
+        status, created = handoff.ratify_artifact(
+            t_conn,
+            tenant_id=tid,
+            operator=rat_op,
+            body={
+                "request_id": str(uuid4()),
+                "replaces_artifact_id": None,
+                "reason": "Fictional R2 sweep and fence witness.",
+                "owner_handle": "fictional-art-owner",
+                "contacts": [{"contact_ref": "campus-desk", "endpoint": "555-0145"}],
+                "template_id": handoff.TEMPLATE_ID,
+                "mode": "fake_auto",
+            },
+        )
+        self.assertEqual(status, 201)
+        with t_conn.transaction():
+            card_id = str(
+                t_conn.execute(
+                    "INSERT INTO spine.cards (tenant_id, base, overlay) "
+                    "VALUES (%s, 'received', 'contact_attempted') RETURNING card_id",
+                    (tid,),
+                ).fetchone()[0]
+            )
+            report_id = str(
+                t_conn.execute(
+                    "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
+                    "reporter_ref, verification_tier, shield_level, content_text, "
+                    "provenance, intake_priority, received_at) "
+                    "VALUES (%s, %s, 'member_web', 'alex.taylor@example.edu', "
+                    "'unverified', 'default', 'fictional emergency handoff witness', "
+                    "'{}', 'normal', %s) RETURNING report_id",
+                    (tid, card_id, NOW),
+                ).fetchone()[0]
+            )
+            stage_payload = json.dumps({
+                "surface": "member_web",
+                "report_ref": report_id,
+                "_actor": {"type": "system_job", "ref": "member_web_surface"},
+            })
+            t_conn.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                "VALUES (%s, %s, 'redirect.deflection_sealed', %s)",
+                (tid, card_id, stage_payload),
+            )
+            t_conn.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                "VALUES (%s, %s, 'redirect.contact_attempted', %s)",
+                (tid, card_id, stage_payload),
+            )
+        fold_staging(self.su_conn, tenant_id=tid)
+        with t_conn.transaction():
+            ep_id = str(
+                t_conn.execute(
+                    "INSERT INTO spine.emergency_handoffs (tenant_id, card_id) "
+                    "VALUES (%s, %s) RETURNING episode_id",
+                    (tid, card_id),
+                ).fetchone()[0]
+            )
+        return tid, t_conn, oids, created["artifact_id"], card_id, ep_id
+
+    def test_sidekick_r2_promoted_episode_owner_and_zero_permit_burn_under_sweep(self):
+        """Side-Kick R2 [P1] #1+#2:
+        1. Three consecutive sweep() cycles on an episode whose artifact owner was
+           promoted to shield_backup burn 0 permits (claimed=0, accepted=0, drift>=1).
+        2. When h.owner_operator_id != a.owner_operator_id and h.owner_operator_id
+           is promoted to shield_officer (artifact actors remain non-shield),
+           sweep() returns accepted=0, claimed=0, held.drift=1 with 0 permits,
+           AND direct _enter() refuses with owner_unavailable before fake.lookup/accept."""
+        fake = self._make_fake_seam()
+        t3, t3_conn, _t3_oids, _t3_aid, _t3_card, _t3_ep = self._seed_isolated_handoff_tenant(
+            suffix="livelock"
+        )
+        t4, t4_conn, t4_oids, t4_aid, _t4_card, t4_ep = self._seed_isolated_handoff_tenant(
+            suffix="epowner"
+        )
+        try:
+            # 1. Permit-burning livelock regression on promoted artifact owner (t3)
+            self.su_conn.execute("SELECT set_config('app.tenant_id', %s, false)", (t3,))
+            self.su_conn.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
+                "VALUES (%s, 'fictional-art-owner', 'shield_backup', NULL, 'p0-2510-r2')",
+                (t3,),
+            )
+            for _ in range(3):
+                out = handoff.sweep(t3_conn, tenant_id=t3, fake=fake, claimant="claimant-r2")
+                self.assertEqual(out["claimed"], 0, out)
+                self.assertEqual(out["accepted"], 0, out)
+                self.assertEqual(out["entered"], 0, out)
+                self.assertGreaterEqual(out["held"]["drift"], 1, out)
+                self.assertEqual(out["failures"], [], out)
+            permits_t3 = t3_conn.execute(
+                "SELECT count(*) FROM spine.emergency_handoff_permits WHERE tenant_id = %s",
+                (t3,),
+            ).fetchone()[0]
+            self.assertEqual(permits_t3, 0)
+
+            # 2. Promoted episode owner h.owner_operator_id != a.owner_operator_id (t4)
+            self.su_conn.execute("SELECT set_config('app.tenant_id', %s, false)", (t4,))
+            # Re-assign episode owner to fictional-ep-owner, keeping artifact actors non-shield
+            self.su_conn.execute(
+                "UPDATE spine.operators SET active = false WHERE tenant_id = %s AND operator_id = %s",
+                (t4, t4_oids["fictional-art-owner"]),
+            )
+            ep_owner_op = WitnessedOperator(
+                operator_id=t4_oids["fictional-ep-owner"],
+                handle="fictional-ep-owner",
+                display_name="Fictional fictional-ep-owner",
+                tenant_id=t4,
+                campus="fictional-r2-epowner",
+            )
+            claimed = handoff.claim_handoff(
+                t4_conn,
+                tenant_id=t4,
+                operator=ep_owner_op,
+                episode_id=t4_ep,
+                body={"request_id": str(uuid4()), "reason": "Reassign episode before promotion."},
+            )
+            self.assertEqual(claimed["owner_handle"], "fictional-ep-owner")
+            self.su_conn.execute(
+                "UPDATE spine.operators SET active = true WHERE tenant_id = %s AND operator_id = %s",
+                (t4, t4_oids["fictional-art-owner"]),
+            )
+            # Promote ONLY the episode owner to shield_officer
+            self.su_conn.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
+                "VALUES (%s, 'fictional-ep-owner', 'shield_officer', NULL, 'p0-2510-r2')",
+                (t4,),
+            )
+            # Artifact actors are still active non-shield -> load_authority succeeds
+            self.assertEqual(
+                handoff.load_authority(t4_conn, tenant_id=t4, artifact_id=t4_aid).artifact_id,
+                t4_aid,
+            )
+            # sweep() must refuse in _intent() with 0 permits burned and drift=1
+            out4 = handoff.sweep(t4_conn, tenant_id=t4, fake=fake, claimant="claimant-r2")
+            self.assertEqual(out4["accepted"], 0, out4)
+            self.assertEqual(out4["claimed"], 0, out4)
+            self.assertEqual(out4["entered"], 0, out4)
+            self.assertEqual(out4["held"]["drift"], 1, out4)
+            self.assertEqual(
+                t4_conn.execute(
+                    "SELECT count(*) FROM spine.emergency_handoff_permits WHERE tenant_id = %s",
+                    (t4,),
+                ).fetchone()[0],
+                0,
+            )
+            # Direct _enter() with a pre-prepared attempt/claim/permit must also refuse
+            # inside C.2's fence before fake.lookup or fake.accept is called.
+            with t4_conn.transaction():
+                att_id = str(
+                    t4_conn.execute(
+                        "INSERT INTO spine.emergency_handoff_attempts "
+                        "(tenant_id, episode_id, contact_index, expected_store_uuid) "
+                        "VALUES (%s, %s, 0, %s) RETURNING attempt_id",
+                        (t4, t4_ep, fake.store_uuid),
+                    ).fetchone()[0]
+                )
+                gen = t4_conn.execute(
+                    "UPDATE spine.emergency_handoff_outbox SET state='claimed', claimant=%s "
+                    "WHERE tenant_id=%s AND attempt_id=%s RETURNING lease_generation",
+                    ("claimant-r2", t4, att_id),
+                ).fetchone()[0]
+                perm_id = str(
+                    t4_conn.execute(
+                        "INSERT INTO spine.emergency_handoff_permits (tenant_id, attempt_id) "
+                        "VALUES (%s, %s) RETURNING permit_id",
+                        (t4, att_id),
+                    ).fetchone()[0]
+                )
+
+            class _NeverCallFake:
+                def lookup(self, **_kw):
+                    raise AssertionError("fake.lookup must not run for shield-owned episode")
+
+                def accept(self, *_a, **_kw):
+                    raise AssertionError("fake.accept must not run for shield-owned episode")
+
+            with self.assertRaises(handoff.HandoffRefused) as enter_err:
+                handoff._enter(
+                    t4_conn, t4, t4_ep, _NeverCallFake(), "claimant-r2",
+                    att_id, gen, perm_id, t4_aid, out4,
+                )
+            self.assertEqual(enter_err.exception.code, "owner_unavailable")
+        finally:
+            t3_conn.close()
+            t4_conn.close()
+            self.su_conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
 
 
 if __name__ == "__main__":
