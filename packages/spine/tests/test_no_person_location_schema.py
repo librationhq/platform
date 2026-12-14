@@ -113,7 +113,7 @@ FORBIDDEN_SPATIAL_FUNCTIONS: frozenset[str] = frozenset({
     "inet_server_addr", "inet_server_port", "isclosed", "isopen",
     "ll_to_earth", "macaddr8_set7bit", "masklen", "netmask", "network",
     "npoints", "pclose", "popen", "radius", "sec_to_gc", "set_masklen", "slope",
-})
+}) | frozenset(f"{t}_{s}" for t in FORBIDDEN_SPATIAL_TYPES for s in ("in", "out", "recv", "send"))
 FORBIDDEN_SINGLE_SEGMENTS: frozenset[str] = frozenset({
     "altitude", "bluetooth", "breadcrumb", "breadcrumbs", "bssid", "cellid",
     "celltower", "coordinate", "coordinates", "coords", "ecef", "elevation",
@@ -824,6 +824,15 @@ def _audit_alter_clause(state: _AuditState, stmt: list[Token], start: int) -> No
             elif new_schema not in ALLOWED_SCHEMAS:
                 state.add(stmt[k].line, "unallowlisted-schema", f"ALTER SCHEMA {schema_name} RENAME TO {new_schema}")
         return
+    if obj in ("role", "user", "database", "system"):
+        depth = 0
+        for idx in range(j, len(stmt)):
+            t = stmt[idx]
+            if t.kind == "OP" and t.value in ("(", ")"):
+                depth = depth + 1 if t.value == "(" else max(0, depth - 1)
+            elif depth == 0 and _is_kw(t, "set"):
+                _audit_set_search_path(state, stmt, idx)
+        return
     if obj in ("materialized", "foreign") and j < len(stmt) and _ident_low(stmt[j]) in ("view", "table"):
         obj, j = _ident_low(stmt[j]), j + 1
     target, j = _read_qname(stmt, _skip_words(stmt, _skip_words(stmt, j, ("if", "exists")), ("only",)))
@@ -1100,15 +1109,22 @@ def audit_migration_sql(sql: str, filename: str = "9999_synthetic.sql") -> tuple
         in_declare = False
         for stmt in _split_statements(toks):
             if not is_sql_context and stmt:
-                k = _skip_leading_labels(stmt, 0)
-                if k < len(stmt) and _is_kw(stmt[k], "begin"):
-                    in_declare = False
-                    k = _skip_leading_labels(stmt, k + 1)
-                if k < len(stmt) and _is_kw(stmt[k], "declare"):
-                    in_declare = True
-                    _audit_declare_var(state, stmt, k + 1)
-                elif in_declare:
-                    _audit_declare_var(state, stmt, k)
+                pdepth, saw_block_kw = 0, False
+                for idx, tok in enumerate(stmt):
+                    if tok.kind == "OP" and tok.value in ("(", ")"):
+                        pdepth = pdepth + 1 if tok.value == "(" else max(0, pdepth - 1)
+                        continue
+                    if pdepth != 0:
+                        continue
+                    if _is_kw(tok, "begin") and _is_stmt_or_block_start(stmt, idx):
+                        in_declare = False
+                        saw_block_kw = True
+                    elif _is_kw(tok, "declare") and _is_stmt_or_block_start(stmt, idx):
+                        in_declare = True
+                        saw_block_kw = True
+                        _audit_declare_var(state, stmt, idx + 1)
+                if in_declare and not saw_block_kw:
+                    _audit_declare_var(state, stmt, _skip_leading_labels(stmt, 0))
             _audit_statement(state, stmt, nest_depth, is_sql_context, worklist)
     allowed_exec = ALLOWED_MIGRATION_EXECUTE_SITES.get(filename, 0)
     if state.execute_count > allowed_exec:
@@ -1225,6 +1241,17 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
         for typ in ("point", "inet", "cidr"):
             self._assert_caught(fn_decl, "forbidden-type", f"{typ} in DECLARE")
         self._assert_caught(fn_decl, "forbidden-spatial-function", "inet_client_addr(")
+        for nested_decl, bad_typ in [
+            ("DO $$ BEGIN IF true THEN DECLARE p point; ip inet; BEGIN RETURN; END; END IF; END $$;", "inet"),
+            ("DO $$ BEGIN LOOP DECLARE p pg_catalog.point; ip cidr; BEGIN EXIT; END; END LOOP; END $$;", "cidr"),
+            ("DO $$ BEGIN IF false THEN NULL; ELSE DECLARE p polygon; BEGIN NULL; END; END IF; END $$;", "polygon"),
+        ]:
+            with self.subTest(bad_typ=bad_typ):
+                self._assert_caught(nested_decl, "forbidden-type", f"{bad_typ} in DECLARE")
+        io_sql = "SELECT point_in('(1,2)'), inet_in('192.0.2.1'), cidr_in('10.0.0.0/8'), box_in('((0,0),(1,1))'), polygon_in('((0,0),(1,1),(2,0))');"
+        for io_fn in ("point_in(", "inet_in(", "cidr_in(", "box_in(", "polygon_in("):
+            with self.subTest(io_fn=io_fn):
+                self._assert_caught(io_sql, "forbidden-spatial-function", io_fn)
 
     def test_catches_alter_extension_add_and_unallowlisted_extension_or_schema(self) -> None:
         self._assert_caught("ALTER EXTENSION pgcrypto ADD OPERATOR spine.@@ (text, text);", "forbidden-extension", "ALTER EXTENSION pgcrypto ADD")
@@ -1257,6 +1284,10 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
             ("ALTER TABLE information_schema.sql_features ADD COLUMN latitude double precision;", "information_schema.sql_features"),
             ("SET search_path = information_schema; CREATE TABLE sneaky (id text);", "SET search_path = information_schema"),
             ("SET LOCAL search_path TO pg_catalog;", "SET search_path = pg_catalog"),
+            ("ALTER ROLE app_role SET search_path = pg_catalog;", "SET search_path = pg_catalog"),
+            ("ALTER USER app_user SET search_path = information_schema;", "SET search_path = information_schema"),
+            ("ALTER DATABASE spine_db SET search_path = pg_catalog;", "SET search_path = pg_catalog"),
+            ("ALTER SYSTEM SET search_path = information_schema;", "SET search_path = information_schema"),
             ("CREATE FUNCTION spine.fn2() RETURNS void LANGUAGE sql SET search_path = pg_catalog AS $$ SELECT 1 $$;", "pg_catalog"),
             ("ALTER FUNCTION spine.fn2() SET search_path = information_schema;", "information_schema"),
             ("SELECT set_config('search_path', 'pg_catalog', false);", "set_config('search_path'"),
