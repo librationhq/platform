@@ -60,7 +60,7 @@ import json
 import re
 import unicodedata
 import uuid
-from dataclasses import dataclass
+from dataclasses import InitVar, dataclass
 from datetime import datetime, time, timedelta, timezone
 from typing import Iterable, Sequence
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -230,6 +230,12 @@ _FLAT_MISS_SERIOUS_EVENT = (
 )
 
 
+#: Private sentinel authenticating internal hydration of already-persisted
+#: `0154`-valid `spine.serious_event_modes` rows without bypassing dataclass
+#: construction via `object.__new__` / `object.__setattr__`.
+_PERSISTED_HYDRATION_TOKEN = object()
+
+
 @dataclass(frozen=True)
 class SeriousEventEpisode:
     """Immutable snapshot of one durable serious-event mode episode."""
@@ -247,9 +253,10 @@ class SeriousEventEpisode:
     ended_by: str | None = None
     end_reason_text: str | None = None
     supersedes_mode_id: str | None = None
+    _persisted_token: InitVar[object] = None
 
-    def __post_init__(self) -> None:
-        self._validate(persisted=False)
+    def __post_init__(self, _persisted_token: object = None) -> None:
+        self._validate(persisted=_persisted_token is _PERSISTED_HYDRATION_TOKEN)
 
     @classmethod
     def _from_persisted(
@@ -273,22 +280,22 @@ class SeriousEventEpisode:
         row, validating every structural invariant while admitting legacy
         reserved `scope_zone` values and legacy blank-filler reasons so
         immutable persisted rows never brick reads, stand-down, or expiry."""
-        obj = object.__new__(cls)
-        object.__setattr__(obj, "tenant_id", tenant_id)
-        object.__setattr__(obj, "mode_id", mode_id)
-        object.__setattr__(obj, "activated_by", activated_by)
-        object.__setattr__(obj, "reason", reason)
-        object.__setattr__(obj, "scope_zone", scope_zone)
-        object.__setattr__(obj, "activated_at", activated_at)
-        object.__setattr__(obj, "ttl_minutes", ttl_minutes)
-        object.__setattr__(obj, "expires_at", expires_at)
-        object.__setattr__(obj, "ended_at", ended_at)
-        object.__setattr__(obj, "ended_reason", ended_reason)
-        object.__setattr__(obj, "ended_by", ended_by)
-        object.__setattr__(obj, "end_reason_text", end_reason_text)
-        object.__setattr__(obj, "supersedes_mode_id", supersedes_mode_id)
-        obj._validate(persisted=True)
-        return obj
+        return cls(
+            tenant_id=tenant_id,
+            mode_id=mode_id,
+            activated_by=activated_by,
+            reason=reason,
+            scope_zone=scope_zone,
+            activated_at=activated_at,
+            ttl_minutes=ttl_minutes,
+            expires_at=expires_at,
+            ended_at=ended_at,
+            ended_reason=ended_reason,
+            ended_by=ended_by,
+            end_reason_text=end_reason_text,
+            supersedes_mode_id=supersedes_mode_id,
+            _persisted_token=_PERSISTED_HYDRATION_TOKEN,
+        )
 
     def _validate(self, *, persisted: bool) -> None:
         _validate_uuid(self.tenant_id, name="tenant_id")
