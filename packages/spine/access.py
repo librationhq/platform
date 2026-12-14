@@ -199,6 +199,14 @@ _NONE = {
         f"SendPosture, as the read ({_C}:2412)",
     "POST /api/console/send-posture/freeze/lift":
         f"SendPosture, as the read ({_C}:2412)",
+    "GET /api/console/send-posture/serious-event":
+        f"SeriousEventPosture: campus/zone serious-event episodes; staff seats and operational reasons only ({_C})",
+    "POST /api/console/send-posture/serious-event/activate":
+        f"SeriousEventEpisode: staff seat, scope, TTL and operational reason only ({_C})",
+    "POST /api/console/send-posture/serious-event/{mode_id}/renew":
+        f"SeriousEventEpisode: staff seat, scope, TTL and operational reason only ({_C})",
+    "POST /api/console/send-posture/serious-event/{mode_id}/stand-down":
+        f"SeriousEventEpisode: staff seat, scope and operational reason only ({_C})",
     "POST /api/console/cards/{card_id}/corrections":
         f"a flag and the seat ({_C}:2639)",
     "POST /api/console/cards/{card_id}/confessions":

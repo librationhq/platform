@@ -181,6 +181,8 @@ import json
 from typing import Any, NamedTuple
 
 from packages.spine.reasons import has_visible_character
+from packages.spine.roles import (is_canonical_operator_handle,
+                                  require_active_non_shield_operator)
 from packages.spine.route.apply import _literal, commit_action
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.ratify import RATIFICATION_LITERALS
@@ -438,11 +440,15 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
     (`unknown`); a weakening with no override reason, or an override
     reason where the map's class is already the floor.
     """
-    if not has_visible_character(actor_ref):
+    if not isinstance(actor_ref, str) or not has_visible_character(actor_ref):
         raise ValueError(
             "an attestation is a HUMAN act and carries the human's name — "
             "verified work that nobody vouched for is paperwork, which "
             "§5.4 says never mints verified_resolved")
+    if not is_canonical_operator_handle(actor_ref):
+        raise ValueError(
+            "an attestation actor handle must not contain leading, trailing, "
+            "whitespace, invisible, or control characters")
     if not has_visible_character(evidence):
         raise ValueError(
             "an attestation carries its evidence — what was tested, how, "
@@ -453,6 +459,7 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            require_active_non_shield_operator(cur, tenant_id, actor_ref)
             # THE LOCK: once, strongest, first.
             cur.execute("SELECT base, resolve FROM spine.cards WHERE "
                         "tenant_id = %s AND card_id = %s FOR UPDATE",

@@ -24,8 +24,11 @@ import test_checks as T  # noqa: E402  (the harness)
 import test_what_lands as W  # noqa: E402  (rule 1's fixtures and words)
 
 ROAD_STEPS = "  road:\n"
-CHECKOUT = ("      - name: Main's programs\n        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0\n"
-            "        with:\n          sparse-checkout: road\n          persist-credentials: false\n")
+CHECKOUT_PR = ("      - name: Main's programs\n        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0\n"
+               "        with:\n          sparse-checkout: road\n          persist-credentials: false\n")
+CHECKOUT_MQ = ("      - name: Main's programs\n        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0\n"
+               "        with:\n          ref: ${{ github.event.merge_group.base_sha }}\n"
+               "          sparse-checkout: road\n          persist-credentials: false\n")
 
 
 def road_job_steps_at(text):
@@ -65,8 +68,9 @@ class TheHarnessRunsAStepWhereGitHubRunsIt(T.RoadRun):
         head = self.a_served_head()
         text = T.workflow("road.yml")
         at = road_job_steps_at(text)
-        self.assertEqual(text[at:at + len(CHECKOUT)], CHECKOUT)
-        r = T.through(text[:at] + text[at + len(CHECKOUT):], self, "pull_request_target", self.pr(head))
+        checkout = CHECKOUT_MQ if T.road_has_merge_group(text) else CHECKOUT_PR
+        self.assertEqual(text[at:at + len(checkout)], checkout)
+        r = T.through(text[:at] + text[at + len(checkout):], self, "pull_request_target", self.pr(head))
         self.assertEqual([r.jobs[j][0] for j in ("tier", "attack", "approval")], ["success"] * 3)   # the control
         self.assertEqual(r.jobs["road"][0], "failure",
                          "the road job has no checkout, yet the harness ran a program for it and `road` passed:\n" + r.jobs["road"][2])
@@ -77,10 +81,11 @@ class TheHarnessRunsAStepWhereGitHubRunsIt(T.RoadRun):
         W11/W12's step index; the harness's own run passes it.)"""
         head = self.a_served_head()
         text = T.workflow("road.yml")
-        old = "    steps:\n      # No ref: under this trigger that is main, at its tip."
+        old = ("    steps:\n      # A pull request: the ref is empty, which under this trigger is main at its tip."
+               if T.road_has_merge_group(text) else "    steps:\n      # No ref: under this trigger that is main, at its tip.")
         self.assertEqual(text.count(old), 1)
         new = ('    steps:\n      - name: Note where main is\n        run: git log -1 --format=%H > "$RUNNER_TEMP/at.txt"\n'
-               "      # No ref: under this trigger that is main, at its tip.")
+               + old[len("    steps:\n"):])
         r = T.through(text.replace(old, new), self, "pull_request_target", self.pr(head))
         self.assertEqual(r.jobs["tier"][0], "failure",
                          "a git step before the tier's checkout ran in the test's own repository and passed:\n" + r.jobs["tier"][3])
@@ -192,10 +197,10 @@ class LineCsCasesThroughTheDifferential(W.Lands):
         self.serve(head, login=login, statuses={head: listed})
         attack, approval = T.IDENTITIES[mode]
         runs = []
-        for program in (W.BEFORE, W.DECIDE):
+        for program, text in ((W.BEFORE, W.before_text()), (W.DECIDE, T.workflow("road.yml"))):
             with open(program, encoding="utf-8") as fh:
                 self.overlay = {"road/decide.py": fh.read(), "road/attack_identity.toml": attack, "road/approval_identity.toml": approval}
-            runs.append(self.road("pull_request_target", self.pr(head, login)))
+            runs.append(T.through(text, self, "pull_request_target", self.pr(head, login)))
         self.overlay = {}
         return runs
 

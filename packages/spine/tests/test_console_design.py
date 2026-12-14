@@ -79,6 +79,10 @@ ACT_PANELS = frozenset({
     # pass carries a reason (a closed choice), so it is an acting panel and
     # every act is the house's hold ceremony on `HOLD_MS`
     "RecordRequests.tsx",
+    # (2026-12-13, issue #652) the open appeals operator panel: answering an
+    # appeal and taking an appeal over both collect a typed reason via
+    # `useDraft` and commit through the house's hold ceremony on `HOLD_MS`
+    "Appeals.tsx",
 })
 
 #: THE HOUSE'S OWN MARKER for a panel that collects an operator's typed

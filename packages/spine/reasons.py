@@ -90,6 +90,57 @@ gap was open.
 """
 from __future__ import annotations
 
+import re
+import uuid
+
+
+#: Store half (0107 clause (1), Unicode 16.0): every character in Unicode
+#: `Other` (C*: Cc, Cf, Cs, Co) and `Separator` (Z*: Zs, Zl, Zp), matching
+#: `db/migrations/0107_a_stated_line_must_be_visible.sql` clause (1) byte for
+#: byte. Passed to PostgreSQL `regexp_replace(col, %s, '', 'g') <> ''` when a
+#: SQL filter must match `has_visible_character` without 0107/0109 clause (2)'s
+#: single-line restriction (report bodies may lawfully contain newlines).
+SQL_INVISIBLE_CHARS_REGEX = (
+    r"[\u0000-\u0020\u007F-\u00A0\u00AD\u0600-\u0605\u061C\u06DD\u070F"
+    r"\u0890-\u0891\u08E2\u1680\u180E\u2000-\u200F\u2028-\u202F"
+    r"\u205F-\u2064\u2066-\u206F\u3000\uE000-\uF8FF\uFEFF\uFFF9-\uFFFB"
+    r"\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3"
+    r"\U0001D173-\U0001D17A\U000E0001\U000E0020-\U000E007F"
+    r"\U000F0000-\U000FFFFD\U00100000-\U0010FFFD]"
+)
+
+#: Store half (0107 clause (2), as replaced by 0109): C0 + DEL + C1 +
+#: LINE/PARAGRAPH SEPARATOR + the nine bidi embedding/override/isolate controls
+#: (`U+202A-U+202E`, `U+2066-U+2069`). Shared between `console_api._CONTROL`,
+#: `require_visible_single_line`, and `spine.is_visible_text` clause (2).
+SINGLE_LINE_CONTROL_RE = re.compile(
+    r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
+)
+
+#: Store half (0109 clause (2)) plus lone UTF-16 surrogates (`\ud800-\udfff`,
+#: category `Cs`, unencodable in UTF-8/PostgreSQL): C0 controls (`\x00-\x1f`),
+#: DEL + C1 controls (`\x7f-\x9f`), LINE/PARAGRAPH SEPARATOR (`\u2028-\u2029`),
+#: and the nine Unicode bidi embedding/override/isolate controls
+#: (`\u202A-\u202E`, `\u2066-\u2069`). Matches
+#: `db/migrations/0109_a_stated_line_may_not_reverse_itself.sql` clause (2)
+#: byte for byte for every valid Unicode scalar, while also refusing lone
+#: surrogates before any database write. Bidi MARKS (`\u200E`, `\u200F`,
+#: `\u061C`) are intentionally excluded because they reorder no run.
+FORBIDDEN_SINGLE_LINE_CHARS_RE = re.compile(
+    r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069\ud800-\udfff]"
+)
+
+#: PostgreSQL-accepted UUID input forms: standard hyphenated, unhyphenated
+#: 32-hex, or `{braced}` hyphenated/32-hex. Rejects RFC-4122 `urn:uuid:`
+#: prefixes (which PostgreSQL `uuid_in` refuses), malformed strings, and
+#: trailing newlines (matched via `.fullmatch()`).
+_PG_UUID_RE = re.compile(
+    r"(?:\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}"
+    r"|\{[0-9a-fA-F]{32}\}"
+    r"|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+    r"|[0-9a-fA-F]{32})"
+)
+
 
 def has_visible_character(reason: str | None) -> bool:
     """True when `reason` contains at least one character a human can see.
@@ -100,3 +151,86 @@ def has_visible_character(reason: str | None) -> bool:
     shape of one. The value itself is never touched.
     """
     return any(c.isprintable() and not c.isspace() for c in reason or "")
+
+
+def is_visible_single_line(text: str | None) -> bool:
+    """True when `text` satisfies 0107 clause (1) AND 0109 clause (2):
+    exact `str` containing at least one visible character
+    (`has_visible_character`) and carrying no control character,
+    line/paragraph separator, Unicode bidi override/embedding/isolate
+    control, or lone UTF-16 surrogate. The value itself is never rewritten.
+    """
+    if type(text) is not str:
+        return False
+    return (has_visible_character(text)
+            and FORBIDDEN_SINGLE_LINE_CHARS_RE.search(text) is None)
+
+
+def require_visible_single_line(
+    text: str | None,
+    *,
+    empty_message: str | None = None,
+    field: str | None = None,
+    field_name: str | None = None,
+) -> str:
+    """Enforce 0107 clause (1) + 0109 clause (2) on a single-line operator
+    field before any database write:
+    1. Exact ``str`` (refuses ``None``, ``int``, ``list``, ``bytes``, ``str``
+       subclasses);
+    2. Contains at least one visible character (``has_visible_character``);
+    3. Contains no C0/C1/DEL controls (including NUL, ``\\t``, ``\\n``, ``\\r``,
+       ANSI ``\\x1b``), Unicode line/paragraph separators (``U+2028-U+2029``),
+       0109 bidi controls (``U+202A-U+202E``, ``U+2066-U+2069``), or lone
+       UTF-16 surrogates (``U+D800-U+DFFF``).
+
+    Raises `ValueError(empty_message)` when blank/invisible (preserving each
+    call site's covenant refusal sentence) and raises `ValueError` naming
+    `field`/`field_name` when forbidden characters are present. Returns `text`
+    unchanged — never silently mutates the caller's words.
+    """
+    label = (
+        field if field is not None
+        else (field_name if field_name is not None else "stated line")
+    )
+    if type(text) is not str:
+        raise ValueError(
+            empty_message
+            or f"{label} must be a non-empty plain-text string")
+    if not has_visible_character(text):
+        raise ValueError(
+            empty_message
+            or f"{label} must contain at least one visible character")
+    if FORBIDDEN_SINGLE_LINE_CHARS_RE.search(text) is not None:
+        raise ValueError(
+            f"{label} must be one line of plain text — control characters, "
+            "line/paragraph separators, bidi overrides, and lone surrogates "
+            "are refused (0107/0109)")
+    return text
+
+
+def require_canonical_uuid(value: object, *, field: str = "id") -> str:
+    """Validate a caller-supplied PostgreSQL UUID input (UUID object,
+    hyphenated, 32-hex, or braced) and return canonical lowercase hyphenated
+    RFC-4122 text.
+
+    Raises `ValueError` before any SQL when `value` is malformed, uses a
+    non-PostgreSQL `urn:uuid:` prefix, carries whitespace/newlines, or is not
+    a UUID/str.
+    """
+    if isinstance(value, uuid.UUID):
+        return str(value)
+    if not isinstance(value, str) or _PG_UUID_RE.fullmatch(value) is None:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced), "
+            f"got {value!r}")
+    return str(uuid.UUID(value))
+
+
+def normalize_db_uuid(value: object) -> str:
+    """Canonicalize a database-returned UUID value; preserves non-UUID unit
+    mock sentinel strings returned by offline cursor stubs."""
+    if isinstance(value, uuid.UUID):
+        return str(value)
+    if isinstance(value, str) and _PG_UUID_RE.fullmatch(value) is not None:
+        return str(uuid.UUID(value))
+    return str(value)

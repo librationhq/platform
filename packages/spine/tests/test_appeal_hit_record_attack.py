@@ -125,7 +125,7 @@ class AppealHitRecordAttack(unittest.TestCase):
     def _two_open_contests(self, *, same_words):
         report, tag = self._report()
         alarm = f"There is smoke in the fictional {tag} hall."
-        calm = (alarm.replace("smoke", "s​moke", 1) if same_words
+        calm = (alarm.replace("smoke", "s moke", 1) if same_words
                 else f"Nobody told me the fictional {tag} hall was shut.")
         self.assertTrue(tripwire_hit(alarm), "fixture: the alarm missed")
         self.assertFalse(tripwire_hit(calm), "fixture: the calm words hit")

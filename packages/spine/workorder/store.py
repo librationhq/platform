@@ -17,6 +17,7 @@ import psycopg
 
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import _actor, _card_is_elevated, commit_action
+from packages.spine.tenancy import assert_session_tenant
 from packages.spine.verification import walk_facts
 from packages.spine.workorder.contract import (
     CONTRACT_VERSION, Created, CreateRequest, PollResult, RedactedPacketView,
@@ -165,22 +166,49 @@ def _move(conn, *, tenant_id, wo_id, card_id, expect, to, literal, payload):
 
 
 def draft_work_order(conn, *, tenant_id: str, card_id: str,
-                     port) -> tuple[str, Created | Refused] | Refused:
+                     port, refuse_elevated: bool = False
+                     ) -> tuple[str, Created | Refused] | Refused:
     """Draft under the LEASE, then offer the packet to the port.
 
     Returns ``(wo_id, port_outcome)`` — or a bare ``Refused(in_flight)``
-    when the lease already has a live holder for this card.
+    when the lease already has a live holder for this card, or a bare
+    ``Refused(elevated_withheld)`` when ``refuse_elevated=True`` and any
+    report on the card has ``shield_level = 'elevated'`` under the card's
+    ``FOR SHARE`` lock (founder ruling 75).
 
     THE LEASE IS THE SCHEMA (0040): the partial unique index makes the
     INSERT simultaneously the pre-write search and the lease
     acquisition. 100 concurrent callers on one correlation key produce
     exactly one row and 99 of these refusals — AC-10's founder leg,
     proven in `test_workorder.py` at the full floor number.
+
+    THE SHIELD CHECK AND PACKET COMPOSITION SHARE THE INSERT TRANSACTION
+    UNDER ``spine.cards FOR SHARE`` (issue #2357): a concurrent promotion
+    to ``shield_level = 'elevated'`` serializes against the card lock
+    before any report read, packet composition, or lease INSERT runs, and
+    the lock is released at commit before ``port.create`` is called.
     """
-    packet = compose_packet(conn, tenant_id=tenant_id, card_id=card_id)
-    sha = packet_sha256(packet)
     try:
         with conn.transaction():
+            with conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
+                cur.execute(
+                    "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                    "AND card_id = %s FOR SHARE",
+                    (tenant_id, card_id))
+                cur.fetchone()
+                cur.execute(
+                    "SELECT bool_or(shield_level = 'elevated') "
+                    "FROM spine.reports "
+                    "WHERE tenant_id = %s AND card_id = %s",
+                    (tenant_id, card_id))
+                elevated_row = cur.fetchone()
+                if refuse_elevated and bool(elevated_row and elevated_row[0]):
+                    return Refused(cause="elevated_withheld")
+            packet = compose_packet(conn, tenant_id=tenant_id, card_id=card_id)
+            if refuse_elevated and packet.elevated:
+                return Refused(cause="elevated_withheld")
+            sha = packet_sha256(packet)
             with conn.cursor() as cur:
                 # The GENERATION is read inside the inserting
                 # transaction: the count of this card's CLOSED work

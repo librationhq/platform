@@ -139,6 +139,8 @@ class FictionalTerminalEligibility(unittest.TestCase):
             ("_appeal_clock", {}),
             # issue #528: the record request's clock organ, the same
             ("_record_request_clock", {}),
+            # Phase 3 [P1]: serious-event TTL expiry organ, the same
+            ("_expire_serious_event_modes", []),
             ("complete_recalls", 0), ("_corrected", {}), ("_verdict_errors", []),
             ("rest_holds", []), ("_stop_requested", False),
         ):

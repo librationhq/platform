@@ -4,7 +4,8 @@ import {
 
 import { hasVisibleCharacter } from './reason'
 import {
-  useAct, useConsoleRead, useDraft, useInFlight,
+  authEpochOf, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
+  useInFlight, useRefusal,
 } from './session'
 
 // THE HOLDS — what keeps THIS card open, and the four acts that let a named
@@ -155,6 +156,19 @@ export type RideBackHold = {
   unsent_until: string | null
   window_ends_at: string | null
 }
+/** Issue 2645: one in-flight notice on this card actively held by Gate 6's
+ *  rolling-window aggregate send cap (including quiet-hours thaw holds on
+ *  executed outbox rows). Ids, slot index, machine state, integer counts,
+ *  and timestamp only — never a recipient identity. */
+export type AggregateCapHoldRow = {
+  notice_id: string
+  audience_idx: number
+  state: string
+  held_at: string | null
+  cap: number | null
+  combined_count: number | null
+  window_seconds: number | null
+}
 export type CardHolds = {
   card_id: string
   overlay: string
@@ -195,6 +209,14 @@ export type CardHolds = {
   unrendered_web?: boolean
   // J6 round 2, always served: PS-108's minutes (`UNRENDERED_MINUTES`).
   unrendered_minutes?: number
+  // issue 941: monotonic count of `redirect.contact_attempted` events staged
+  // for this card (`holds.py`'s default is 0). Optional so fixtures predating
+  // it still type.
+  attempt_count?: number
+  // issue 2645: in-flight notices actively held by Gate 6's rolling-window
+  // aggregate send cap (`holds.py`'s default is `[]`). Optional so fixtures
+  // predating it still type.
+  aggregate_cap_holds?: AggregateCapHoldRow[]
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -344,10 +366,15 @@ async function post(url: string, body: unknown, fallback: string,
   }))
   if (!r.ok) {
     const parsed = await r.json().catch(() => null)
-    // A validation 422's detail is a LIST, not a sentence — only a string
-    // detail is the server's own words; anything else earns the fallback.
-    const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
-    throw new Error(detail || `${fallback} (${r.status})`)
+    try {
+      // A validation 422's detail is a LIST, not a sentence — only a string
+      // detail is the server's own words; anything else earns the fallback.
+      const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
+      throw new Error(detail || `${fallback} (${r.status})`)
+    } catch (err) {
+      tagAuthError(err, r)
+      throw err
+    }
   }
 }
 
@@ -368,16 +395,16 @@ function Unsigned({ act }: { act: string }) {
  *  refuse. The reason travels AS TYPED — this posts `reason`, never a
  *  cleaned copy of it. */
 function ReleaseAct(
-  { id, url, well, label, small, lead, meta, seat, row, onActed }:
-  { id: string; url: string; well: string; label: string; small: string
+  { id, draftKey = `release:${id}`, url, refusalKey = url, well, label, small, lead, meta, seat, row, onActed }:
+  { id: string; draftKey?: string; url: string; refusalKey?: string; well: string; label: string; small: string
     lead: React.ReactNode; meta: string; seat: Seat; row?: Row
     onActed: () => void },
 ) {
-  const [reason, setReason] = useDraft(`release:${id}`)
+  const [reason, setReason] = useDraft(draftKey)
   const answer = useAct(setReason)
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [refused, setRefused] = useRefusal(refusalKey)
   const ready = hasVisibleCharacter(reason) && !sending
   const commit = () => once(release)
   async function release() {
@@ -388,7 +415,7 @@ function ReleaseAct(
       await post(url, { reason }, 'the act was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(err))
     }
   }
   return (
@@ -406,7 +433,7 @@ function ReleaseAct(
         aria-describedby={row && row.description}
         value={reason}
         disabled={sending}
-        onChange={(ev) => setReason(ev.target.value)}
+        onChange={(ev) => { setRefused(null); setReason(ev.target.value) }}
       />
       <HoldToSign
         ready={ready}
@@ -487,10 +514,10 @@ const BARE_REACH = 'This person appealed on the web, and this case holds no '
 
 function OverlayRow(
   { cardId, overlay, smsOnly, attemptOpen, renderedLate, unrendered, minutes,
-    seat, onActed }:
+    attemptCount = 0, seat, onActed }:
   { cardId: string; overlay: string; smsOnly: boolean; attemptOpen: boolean
     renderedLate: boolean; unrendered: boolean; minutes: number | undefined
-    seat: Seat | null; onActed: () => void },
+    attemptCount?: number; seat: Seat | null; onActed: () => void },
 ) {
   const releasable = overlay === RELEASABLE_OVERLAY
   const attemptable = smsOnly || attemptOpen
@@ -629,6 +656,8 @@ function OverlayRow(
         ? (
           <ReleaseAct
             id={`attempt-${cardId}`}
+            draftKey={`release:attempt-${cardId}:${overlay}:${attemptCount}`}
+            refusalKey={`release:attempt-${cardId}:${overlay}:${attemptCount}`}
             url={`/api/console/cards/${cardId}/contact-attempted`}
             // ~~DRAFT — not seated (SR-5; ruling 126)~~ seated by his ruling
             // 267 (2026-10-13), the mark off at this landing: W-3 to W-7.
@@ -749,12 +778,18 @@ function AudienceRow(
   )
 }
 
+function formatCapWindow(windowSeconds: number): string {
+  if (!Number.isInteger(windowSeconds) || windowSeconds <= 0) return ''
+  if (windowSeconds % 3600 === 0) return `${windowSeconds / 3600}h`
+  return `${windowSeconds}s`
+}
+
 /** HOLD 3 · THE LIVE NOTICE (§5.9: an in-flight notice blocks the quiet
  *  exits). Only `notice_active` has a human ending here; the other two
  *  in-flight states are answered elsewhere and the row says which. */
 function NoticeRow(
-  { n, seat, onActed }:
-  { n: NoticeHold; seat: Seat | null; onActed: () => void },
+  { n, capHeld = false, seat, onActed }:
+  { n: NoticeHold; capHeld?: boolean; seat: Seat | null; onActed: () => void },
 ) {
   const resolvable = n.state === RESOLVABLE_NOTICE
   const ids = noticeIds(n.notice_id)
@@ -778,6 +813,7 @@ function NoticeRow(
           : 'this one is not ended here — an approved notice is recalled '
             + 'in the case-room, and one already dispatching is on the '
             + 'wire, where the honest answer is to wait'}
+        {capHeld ? ' · held by rolling-window send cap' : ''}
       </div>
       {resolvable && (seat
         ? (
@@ -796,6 +832,57 @@ function NoticeRow(
           />
         )
         : <Unsigned act="resolve this notice" />)}
+    </div>
+  )
+}
+
+/** Issue 2645: one in-flight notice actively held by Gate 6's rolling-window
+ *  aggregate send cap (covering both `approved` pre-dispatch holds and
+ *  quiet-hours `notice_active`/`dispatching` thaw holds). Amber attention
+ *  (`.esc.high`), never alarm; counts and ids only, zero person-data. */
+function AggregateCapHoldItem({ h }: { h: AggregateCapHoldRow }) {
+  const isNoticeActive = h.state === 'notice_active'
+  const isDispatching = h.state === 'dispatching'
+  const heldAge = h.held_at ? age(h.held_at) : ''
+  const hasCounts = Number.isInteger(h.combined_count)
+    && Number.isInteger(h.cap)
+    && (h.cap as number) >= 0
+    && (h.combined_count as number) > (h.cap as number)
+  const formattedWindow = Number.isInteger(h.window_seconds)
+    && (h.window_seconds as number) > 0
+    ? formatCapWindow(h.window_seconds as number)
+    : ''
+  const windowLabel = formattedWindow ? ` in ${formattedWindow}` : ''
+  return (
+    <div className="esc high">
+      <div className="esckick">
+        {isNoticeActive
+          ? 'rolling-window send cap · queued deliveries held'
+          : 'rolling-window send cap · dispatch held'}
+      </div>
+      <div className="escwho">{h.state}</div>
+      <div className="escmeta">
+        <span className="mono">{h.notice_id}</span>
+        {' · audience '}
+        <span className="mono">{h.audience_idx}</span>
+        {hasCounts
+          ? ` · ${h.combined_count} distinct people > cap ${h.cap}${windowLabel}`
+          : ''}
+        {heldAge ? (
+          <>
+            {' · held '}
+            <span className="mono">{heldAge}</span>
+          </>
+        ) : null}
+        {isNoticeActive
+          ? ' · remaining queued deliveries cannot thaw automatically; '
+            + 'a second distinct human approval or a fresh notice is required'
+          : isDispatching
+            ? ' · dispatch cannot complete automatically; a second distinct '
+              + 'human approval or a fresh notice is required'
+            : ' · signed, not dispatched; a second distinct human approval '
+              + 'or a fresh notice is required'}
+      </div>
     </div>
   )
 }
@@ -885,8 +972,7 @@ export function Holds(
   // A RE-READ AFTER EVERY ACT, not a local state patch (the siblings'
   // precedent): what the surface then shows is the RECORD's answer to what
   // still holds, read back from the wire.
-  const [acted, setActed] = useState(0)
-  const onActed = useCallback(() => setActed((n) => n + 1), [])
+  const [acted, onActed] = useActed(`holds:${cardId}`)
 
   useEffect(() => {
     let live = true
@@ -922,7 +1008,9 @@ export function Holds(
             && Array.isArray(h.open_tasks)
             && Array.isArray(h.correction_holds)
             && Array.isArray(h.rest_holds)
-            && (h.ride_back === undefined || Array.isArray(h.ride_back))) {
+            && (h.ride_back === undefined || Array.isArray(h.ride_back))
+            && (h.aggregate_cap_holds === undefined
+                || Array.isArray(h.aggregate_cap_holds))) {
           setData(h)
         } else {
           // ⚑
@@ -946,6 +1034,9 @@ export function Holds(
   // return is held, reads four clauses clear. This surface renders neither
   // list yet — their sentences are his to seat — so it stays SILENT there,
   // never calm.
+  const capHolds = data && Array.isArray(data.aggregate_cap_holds)
+    ? data.aggregate_cap_holds
+    : []
   const clear = data !== null && !overlayHolds
     && data.unserved.length === 0 && data.in_flight.length === 0
     && data.open_tasks.length === 0
@@ -958,6 +1049,9 @@ export function Holds(
     // her alarm in the door's queue, and its words are unseated — silent,
     // never calm.
     && data.alarm_waiting !== true
+    // AND NO ACTIVE AGGREGATE-CAP HOLD (issue 2645): never speak calm over a
+    // notice held by Gate 6's rolling-window send cap.
+    && capHolds.length === 0
 
   return (
     // ⚑ the section's name to a screen-reader user.
@@ -992,6 +1086,7 @@ export function Holds(
                       renderedLate={data.rendered_after_attempt === true}
                       unrendered={data.unrendered_web === true}
                       minutes={data.unrendered_minutes}
+                      attemptCount={data.attempt_count}
                       seat={seat} onActed={onActed} />
         </div>
       )}
@@ -1025,8 +1120,25 @@ export function Holds(
               + `${data.in_flight.length === 1 ? '' : 's'} in flight`}
           </div>
           {data.in_flight.map((n) => (
-            <NoticeRow key={n.notice_id} n={n} seat={seat}
-                       onActed={onActed} />
+            <NoticeRow
+              key={n.notice_id}
+              n={n}
+              capHeld={capHolds.some((h) => h.notice_id === n.notice_id)}
+              seat={seat}
+              onActed={onActed}
+            />
+          ))}
+        </div>
+      )}
+
+      {data && capHolds.length > 0 && (
+        <div className="card esccard cap-hold-card">
+          <div className="escwhat">
+            {`${capHolds.length} notice`
+              + `${capHolds.length === 1 ? '' : 's'} held by rolling-window send cap`}
+          </div>
+          {capHolds.map((h) => (
+            <AggregateCapHoldItem key={h.notice_id} h={h} />
           ))}
         </div>
       )}
