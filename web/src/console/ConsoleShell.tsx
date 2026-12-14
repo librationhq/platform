@@ -118,7 +118,7 @@ function sameSeat(a: WhoAmI, b: WhoAmI): boolean {
 
 type RecheckHooks = {
   onConfirmed: () => void
-  onEnded: () => void
+  onEnded: (transportError: boolean) => void
   onSwitched: (w: WhoAmI) => void
 }
 
@@ -178,16 +178,16 @@ function useSeat(captureCheckSeqRef: { current: () => number }): {
     asked: SeatState, refused: boolean, hooks?: RecheckHooks,
   ) => {
     if (asked.at !== 'in') return
-    const end = () => {
+    const end = (transportError: boolean) => {
       if (hooks) {
-        hooks.onEnded()
+        hooks.onEnded(transportError)
         return
       }
       setSeat((now) => (now === asked ? { at: 'out', ended: true } : now))
     }
     fetch('/api/console/session/whoami')
       .then(async (r) => {
-        if (r.status === 401) return end()
+        if (r.status === 401) return end(false)
         if (!r.ok) throw new Error(r.statusText)
         const w = (await r.json()) as WhoAmI
         if (sameSeat(asked.who, w)) {
@@ -200,7 +200,7 @@ function useSeat(captureCheckSeqRef: { current: () => number }): {
         }
         setSeat((now) => (now === asked ? { at: 'in', who: w } : now))
       })
-      .catch(() => { if (refused) end() })
+      .catch(() => { if (refused) end(true) })
   }, [])
   const endFromError = useCallback(() => {
     setSeat((now) => (now.at === 'error' || (now.at === 'out' && !now.ended)
@@ -1065,7 +1065,7 @@ export function ConsoleShell() {
     if (seq === null) return
     recheck(seat, true, {
       onConfirmed: () => finishRecheckConfirmed(typist, sessionGen, seq),
-      onEnded: () => finishRecheckEnded(typist, sessionGen, seq),
+      onEnded: (transportError) => finishRecheckEnded(typist, sessionGen, seq, transportError),
       onSwitched: (w) => finishRecheckSwitched(typist, sessionGen, seq, w),
     })
   }, [

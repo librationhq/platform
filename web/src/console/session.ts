@@ -398,7 +398,9 @@ export function useSeatSession<W = unknown>(
   captureCheckSeq: () => number
   beginRecheck: (seatKey: string, expectedGen: number) => number | null
   finishRecheckConfirmed: (seatKey: string, expectedGen: number, seq: number) => void
-  finishRecheckEnded: (seatKey: string, expectedGen: number, seq: number) => void
+  finishRecheckEnded: (
+    seatKey: string, expectedGen: number, seq: number, transportError?: boolean,
+  ) => void
   finishRecheckSwitched: (seatKey: string, expectedGen: number, seq: number, nextWho: W) => void
 } {
   const shared = useContext(SeatMemoryContext)
@@ -484,7 +486,15 @@ export function useSeatSession<W = unknown>(
             && inFlight.seq >= pending.seq
           ) {
             // An active recheck from before route unmount is still in flight:
-            // await its settlement routed through `backing` (R3-A4).
+            // await its settlement routed through `backing` (R3-A4). Advance
+            // `confirmedCheckSeq` past strictly older checks without
+            // superseding `inFlight.seq` itself (CROSS-MOUNT-1E-500/401).
+            if (confirmedRefreshSeq > 0) {
+              const superseded = Math.min(inFlight.seq, confirmedRefreshSeq) - 1
+              if (superseded > backing.confirmedCheckSeq) {
+                backing.confirmedCheckSeq = superseded
+              }
+            }
           } else if (confirmedRefreshSeq >= pending.seq) {
             // Mount #2's fresh `/whoami` started strictly after the 401 (and
             // any unmounted recheck failure) and confirmed `seat` (R3-A2).
@@ -606,33 +616,34 @@ export function useSeatSession<W = unknown>(
   }, [backing, clearAuthRefusals])
 
   const finishRecheckEnded = useCallback((
-    seatKey: string, expectedGen: number, seq: number,
+    seatKey: string, expectedGen: number, seq: number, transportError = true,
   ) => {
     if (backing.recheckInFlight?.seq === seq) backing.recheckInFlight = null
     if (!isRecheckLive(backing, seatKey, expectedGen, seq)) return
+    const newerInFlight = backing.recheckInFlight !== null
+      && backing.recheckInFlight.seat === seatKey
+      && backing.recheckInFlight.gen === expectedGen
+      && backing.recheckInFlight.seq > seq
     if (backing.liveState === 'in' && backing.liveSeat === seatKey && backing.onForceEnd) {
       // On a live shell with no newer confirmation (`seq > confirmedCheckSeq`),
-      // the first seam 401/500 ends the session immediately (Ruling 213,
-      // ConsoleSession.test.tsx / ConsoleSeat.attack.test.tsx).
+      // an authoritative 401 (`transportError === false`) ends the session
+      // immediately (Ruling 213, ConsoleSession.test.tsx / ConsoleSeat.attack.test.tsx),
+      // while a transient transport/500 error defers when a newer recheck is
+      // still in flight (LIVE-1E-500).
+      if (transportError && newerInFlight) return
       backing.pendingSessionCheck = null
       backing.recheckInFlight = null
       backing.onForceEnd()
     } else if (backing.liveState === 'error' && backing.onPendingError) {
+      if (transportError && newerInFlight) return
       backing.pendingSessionCheck = null
       backing.recheckInFlight = null
       backing.onPendingError()
     } else {
       // Unmounted (/emergency-help) or still in `loading`: if a newer recheck
-      // is already in flight (`recheckInFlight.seq > seq`), defer to it without
-      // bumping `pending.seq` past it (ATTACK_1E); otherwise latch a fresh `seq`.
-      if (
-        backing.recheckInFlight !== null
-        && backing.recheckInFlight.seat === seatKey
-        && backing.recheckInFlight.gen === expectedGen
-        && backing.recheckInFlight.seq > seq
-      ) {
-        return
-      }
+      // is already in flight (`newerInFlight`), defer to it without bumping
+      // `pending.seq` past it (ATTACK_1E); otherwise latch a fresh `seq`.
+      if (newerInFlight) return
       const nextSeq = ++backing.sessionCheckSeq
       backing.pendingSessionCheck = { seat: seatKey, gen: expectedGen, seq: nextSeq }
     }

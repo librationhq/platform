@@ -24,6 +24,7 @@ import { HOLD_MS } from './Holds'
 import type { CardHolds } from './Holds'
 import type { Quarantined } from './Quarantine'
 import { RecordRequests } from './RecordRequests'
+import { SeatMemoryScope, useSeatSession } from './session'
 import { router } from '../router'
 
 const DEAN = {
@@ -2246,4 +2247,243 @@ describe('PR 2499 Round 2 — ATTACK_1A..1E and ATTACK_2 witnesses', () => {
       'ATTACK_2: 409 refusal stole focus back to #answer-* after blurring enabled Cancel to background')
       .not.toBe(answerBtn())
   }, 30000)
+
+  it('CROSS-MOUNT-1E-500: Mount 2 mounting 200 OK at refreshSeq=2 while seq=1 and seq=2 are in flight '
+     + 'ignores stale seq=1 500 and awaits seq=2', async () => {
+    const w = world(texted('engaged', 0))
+    w.recordRequests = {
+      reference_is: 'a reference for finding the request',
+      second_seat: true,
+      floods: [],
+      requests: [{
+        request_id: REQ,
+        reference: 'RR-0508',
+        state: 'waiting',
+        age_minutes: 4,
+        final_class: null,
+        passed_by: null,
+        words: 'cross-mount 1e 500 witness',
+      }],
+    }
+    const c = await openConsole()
+    const rrSection = () => c.querySelector('section[aria-label="Record requests"]') as HTMLElement
+    const answerSelect = () => rrSection().querySelector('select') as HTMLSelectElement
+    const answerBtn = () => c.querySelector(`#answer-${REQ}`) as HTMLButtonElement
+    await waitFor(() => expect(answerBtn()).toBeTruthy())
+
+    fireEvent.change(attemptBox(c), { target: { value: 'cross-mount 1e 500 draft' } })
+    fireEvent.pointerDown(attemptHold(c))
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+
+    fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
+    fireEvent.pointerDown(answerBtn())
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]),
+      { timeout: HOLD_MS * 3 })
+
+    let whoamiSeq = 0
+    let resolveWhoami1!: (r: Response) => void
+    let resolveWhoami2!: (r: Response) => void
+    w.onWhoami = () => {
+      whoamiSeq += 1
+      if (whoamiSeq === 1) return new Promise<Response>((yes) => { resolveWhoami1 = yes })
+      if (whoamiSeq === 2) return new Promise<Response>((yes) => { resolveWhoami2 = yes })
+      return Promise.resolve(json(DEAN))
+    }
+
+    await act(async () => { w.held[0].resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => expect(whoamiSeq).toBe(1))
+    await act(async () => { w.held[1].resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => expect(whoamiSeq).toBe(2))
+
+    // Unmount Mount 1 and mount Mount 2 (refreshSeq=2, 200 OK DEAN) BEFORE either recheck settles.
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(c.querySelector('main[data-emergency-help]')).toBeTruthy())
+    await act(async () => { router.history.back() })
+    await waitFor(() => {
+      expect(masthead(c)).toBe(DEAN.seat)
+      expect(attemptBox(c)).toBeTruthy()
+    })
+
+    // Stale seq=1 settles 500 while Mount 2 is live and awaiting seq=2 -> MUST be ignored!
+    await act(async () => { resolveWhoami1(new Response('transient seam 500', { status: 500 })) })
+    await act(async () => { await Promise.resolve() })
+    expect(masthead(c),
+      'CROSS-MOUNT-1E-500: stale seq=1 500 kicked Mount 2 mounted at refreshSeq=2')
+      .toBe(DEAN.seat)
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    // Newer seq=2 settles 200 OK DEAN -> clears active 401 refusals cleanly.
+    await act(async () => { resolveWhoami2(json(DEAN)) })
+    await waitFor(() => {
+      expect(rrSection().querySelector('[role="status"]')!.textContent).toBe('')
+      expect(attemptBox(c).closest('.escact')!.querySelector('p.refused[role="status"]')).toBeNull()
+    })
+  }, 30000)
+
+  it('CROSS-MOUNT-1E-401: Mount 2 mounting 200 OK at refreshSeq=2 while seq=1 and seq=2 are in flight '
+     + 'ignores stale seq=1 401 and awaits seq=2', async () => {
+    const w = world(texted('engaged', 0))
+    w.recordRequests = {
+      reference_is: 'a reference for finding the request',
+      second_seat: true,
+      floods: [],
+      requests: [{
+        request_id: REQ,
+        reference: 'RR-0509',
+        state: 'waiting',
+        age_minutes: 4,
+        final_class: null,
+        passed_by: null,
+        words: 'cross-mount 1e 401 witness',
+      }],
+    }
+    const c = await openConsole()
+    const rrSection = () => c.querySelector('section[aria-label="Record requests"]') as HTMLElement
+    const answerSelect = () => rrSection().querySelector('select') as HTMLSelectElement
+    const answerBtn = () => c.querySelector(`#answer-${REQ}`) as HTMLButtonElement
+    await waitFor(() => expect(answerBtn()).toBeTruthy())
+
+    fireEvent.change(attemptBox(c), { target: { value: 'cross-mount 1e 401 draft' } })
+    fireEvent.pointerDown(attemptHold(c))
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+
+    fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
+    fireEvent.pointerDown(answerBtn())
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]),
+      { timeout: HOLD_MS * 3 })
+
+    let whoamiSeq = 0
+    let resolveWhoami1!: (r: Response) => void
+    let resolveWhoami2!: (r: Response) => void
+    w.onWhoami = () => {
+      whoamiSeq += 1
+      if (whoamiSeq === 1) return new Promise<Response>((yes) => { resolveWhoami1 = yes })
+      if (whoamiSeq === 2) return new Promise<Response>((yes) => { resolveWhoami2 = yes })
+      return Promise.resolve(json(DEAN))
+    }
+
+    await act(async () => { w.held[0].resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => expect(whoamiSeq).toBe(1))
+    await act(async () => { w.held[1].resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => expect(whoamiSeq).toBe(2))
+
+    // Unmount Mount 1 and mount Mount 2 (refreshSeq=2, 200 OK DEAN) BEFORE either recheck settles.
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(c.querySelector('main[data-emergency-help]')).toBeTruthy())
+    await act(async () => { router.history.back() })
+    await waitFor(() => {
+      expect(masthead(c)).toBe(DEAN.seat)
+      expect(attemptBox(c)).toBeTruthy()
+    })
+
+    // Stale seq=1 settles 401 while Mount 2 is live at refreshSeq=2 and awaiting seq=2 -> MUST be ignored!
+    await act(async () => { resolveWhoami1(json({ detail: SEAM }, 401)) })
+    await act(async () => { await Promise.resolve() })
+    expect(masthead(c),
+      'CROSS-MOUNT-1E-401: stale seq=1 401 kicked Mount 2 mounted at refreshSeq=2')
+      .toBe(DEAN.seat)
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    // Newer seq=2 settles 200 OK DEAN -> clears active 401 refusals cleanly.
+    await act(async () => { resolveWhoami2(json(DEAN)) })
+    await waitFor(() => {
+      expect(rrSection().querySelector('[role="status"]')!.textContent).toBe('')
+      expect(attemptBox(c).closest('.escact')!.querySelector('p.refused[role="status"]')).toBeNull()
+    })
+  }, 30000)
+
+  it('LIVE-1E-500: transient 500 on older seq=1 while newer seq=2 is still in flight on live Mount 1 '
+     + 'defers to seq=2 instead of kicking DEAN', async () => {
+    const w = world(texted('engaged', 0))
+    w.recordRequests = {
+      reference_is: 'a reference for finding the request',
+      second_seat: true,
+      floods: [],
+      requests: [{
+        request_id: REQ,
+        reference: 'RR-0510',
+        state: 'waiting',
+        age_minutes: 4,
+        final_class: null,
+        passed_by: null,
+        words: 'live 1e 500 witness',
+      }],
+    }
+    const c = await openConsole()
+    const rrSection = () => c.querySelector('section[aria-label="Record requests"]') as HTMLElement
+    const answerSelect = () => rrSection().querySelector('select') as HTMLSelectElement
+    const answerBtn = () => c.querySelector(`#answer-${REQ}`) as HTMLButtonElement
+    await waitFor(() => expect(answerBtn()).toBeTruthy())
+
+    fireEvent.change(attemptBox(c), { target: { value: 'live 1e 500 draft' } })
+    fireEvent.pointerDown(attemptHold(c))
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL]), { timeout: HOLD_MS * 3 })
+
+    fireEvent.change(answerSelect(), { target: { value: 'not_proved' } })
+    fireEvent.pointerDown(answerBtn())
+    await waitFor(() => expect(w.posts).toEqual([ATTEMPT_URL, REQ_ANSWER_URL]),
+      { timeout: HOLD_MS * 3 })
+
+    let whoamiSeq = 0
+    let resolveWhoami1!: (r: Response) => void
+    let resolveWhoami2!: (r: Response) => void
+    w.onWhoami = () => {
+      whoamiSeq += 1
+      if (whoamiSeq === 1) return new Promise<Response>((yes) => { resolveWhoami1 = yes })
+      return new Promise<Response>((yes) => { resolveWhoami2 = yes })
+    }
+
+    await act(async () => { w.held[0].resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => expect(whoamiSeq).toBe(1))
+    await act(async () => { w.held[1].resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => expect(whoamiSeq).toBe(2))
+
+    // Older seq=1 settles 500 while newer seq=2 is still pending -> MUST NOT kick DEAN!
+    await act(async () => { resolveWhoami1(new Response('transient 500', { status: 500 })) })
+    await act(async () => { await Promise.resolve() })
+    expect(masthead(c),
+      'LIVE-1E-500: transient 500 on seq=1 kicked DEAN while newer seq=2 was still in flight')
+      .toBe(DEAN.seat)
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    // Newer seq=2 confirms 200 OK DEAN -> clears active 401 refusals cleanly.
+    await act(async () => { resolveWhoami2(json(DEAN)) })
+    await waitFor(() => {
+      expect(rrSection().querySelector('[role="status"]')!.textContent).toBe('')
+      expect(attemptBox(c).closest('.escact')!.querySelector('p.refused[role="status"]')).toBeNull()
+    })
+  }, 30000)
+
+  it('DIRECT-1E-3ARG: direct 3-arg finishRecheckEnded(seat, gen, seq1) while seq2 is in flight '
+     + 'defers cleanly without calling onForceEnd or clobbering seq2', async () => {
+    const onForceEnd = vi.fn()
+    const onPendingError = vi.fn()
+    const onSeatSwitch = vi.fn()
+    const onSessionEnd = vi.fn()
+    const seatKey = JSON.stringify([DEAN.tenant_id, DEAN.operator_id, DEAN.handle])
+    let api!: ReturnType<typeof useSeatSession<typeof DEAN>>
+
+    function Probe() {
+      api = useSeatSession<typeof DEAN>(
+        seatKey, 'in', onSessionEnd, onPendingError, onForceEnd, onSeatSwitch, 0,
+      )
+      return null
+    }
+
+    render(<SeatMemoryScope><Probe /></SeatMemoryScope>)
+    const seq1 = api.beginRecheck(seatKey, api.sessionGen)
+    const seq2 = api.beginRecheck(seatKey, api.sessionGen)
+    expect(seq1).toBe(1)
+    expect(seq2).toBe(2)
+
+    // Direct 3-arg call for older seq=1 while seq=2 is in flight must defer.
+    api.finishRecheckEnded(seatKey, api.sessionGen, seq1!)
+    expect(onForceEnd,
+      'DIRECT-1E-3ARG: 3-arg finishRecheckEnded(seq1) fired onForceEnd while seq2 was in flight')
+      .not.toHaveBeenCalled()
+
+    // Newer seq=2 confirms cleanly.
+    api.finishRecheckConfirmed(seatKey, api.sessionGen, seq2!)
+    expect(onForceEnd).not.toHaveBeenCalled()
+  })
 })
