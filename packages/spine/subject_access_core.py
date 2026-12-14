@@ -42,6 +42,7 @@ __all__ = [
 
 REDACTION_MARKER = "[REDACTED]"
 _REDACTION_MARKER_CF = REDACTION_MARKER.casefold()
+_REPORTER_OF_PREFIX = "reporter-of:"
 
 MAX_DEPTH = 64
 MAX_VISITS = 50_000
@@ -388,16 +389,15 @@ def canonical_identity(
         raise SubjectAccessValidationError("identity must not be empty")
     if normalized == _REDACTION_MARKER_CF:
         raise SubjectAccessValidationError("identity must not be REDACTION_MARKER")
-    prefix = "reporter-of:"
-    if normalized.startswith(prefix):
-        suffix = normalized[len(prefix):].strip()
+    if normalized.startswith(_REPORTER_OF_PREFIX):
+        suffix = normalized[len(_REPORTER_OF_PREFIX):].strip()
         if not suffix or suffix == _REDACTION_MARKER_CF:
             raise SubjectAccessValidationError(
                 "reporter-of identity must carry a non-empty non-redacted id")
-        if suffix.startswith(prefix):
+        if suffix.startswith(_REPORTER_OF_PREFIX):
             raise SubjectAccessValidationError(
                 "reporter-of identity must not nest reporter-of: prefix")
-        return f"{prefix}{_maybe_canonical_uuid(suffix)}"
+        return f"{_REPORTER_OF_PREFIX}{_maybe_canonical_uuid(suffix)}"
     return _maybe_canonical_uuid(normalized)
 
 
@@ -417,6 +417,9 @@ def canonical_report_id(
         raise SubjectAccessValidationError("report_id must not be empty")
     if normalized == _REDACTION_MARKER_CF:
         raise SubjectAccessValidationError("report_id must not be REDACTION_MARKER")
+    if normalized.startswith(_REPORTER_OF_PREFIX):
+        raise SubjectAccessValidationError(
+            "report_id must not start with reserved reporter-of: prefix")
     return _maybe_canonical_uuid(normalized)
 
 

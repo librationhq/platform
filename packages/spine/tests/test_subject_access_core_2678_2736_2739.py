@@ -269,6 +269,48 @@ class StrictUuidAndNestedReporterOfTest(unittest.TestCase):
                 self.assertEqual(got, expected)
                 self.assertEqual(canonical_identity(got), expected)
 
+    def test_canonical_report_id_rejects_reserved_reporter_of_prefix(self):
+        reserved_cases = (
+            f"reporter-of:{REDACTION_MARKER}",
+            "reporter-of:[redacted]",
+            f"reporter-of:reporter-of:{REDACTION_MARKER}",
+            "reporter-of:",
+            "reporter-of:   ",
+            "reporter-of:alice@example.edu",
+            "reporter-of:RPT-2026-Alpha",
+            f"reporter-of:{self._CANONICAL_UUID}",
+            "REPORTER-OF:RPT-2026-Alpha",
+            "  reporter-of:RPT-2026-Alpha  ",
+            f"reporter-of:\u200b{REDACTION_MARKER}",
+            "re\u200bporter-of:RPT-2026-Alpha",
+            f"re\ufdd0porter-of:\ue000{REDACTION_MARKER}",
+            f"reporter-of:\uff52eporter-of:{REDACTION_MARKER}",
+            "\uff52eporter-of:RPT-2026-Alpha",
+        )
+        for bad in reserved_cases:
+            with self.subTest(bad=repr(bad)):
+                with self.assertRaises(SubjectAccessValidationError):
+                    canonical_report_id(bad)
+
+    def test_canonical_report_id_composes_with_reporter_of_identity_invariant(self):
+        valid_report_ids = (
+            "550E8400-E29B-41D4-A716-446655440000",
+            "550E8400E29B41D4A716446655440000",
+            "{550E8400-E29B-41D4-A716-446655440000}",
+            "urn:uuid:550E8400-E29B-41D4-A716-446655440000",
+            "  RPT-2026-Alpha  ",
+            "RPT-2026\u200b\ufdd0\ue000-Beta",
+            "dean-\u1fb7",
+            "dean-\u1fb7".title(),
+        )
+        for raw in valid_report_ids:
+            with self.subTest(raw=repr(raw)):
+                rid = canonical_report_id(raw)
+                self.assertEqual(
+                    canonical_identity(f"reporter-of:{rid}"),
+                    f"reporter-of:{rid}",
+                )
+
 
 class UnicodeD145D146CasefoldTest(unittest.TestCase):
     """Regression witnesses for #2678 (Greek U+1FB7/U+1FC7/U+1FF7 D145/D146 closure)."""
