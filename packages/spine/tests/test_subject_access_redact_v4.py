@@ -4603,6 +4603,89 @@ class SideKickPr2573Round2FinalRegressionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             canonical_bundle_bytes(bad_key)
 
+    def test_r3_1_exponential_shared_dag_rejected_fast_in_verifier_and_canonical_bytes(self) -> None:
+        req = RequesterIdentity.from_values(handles=["alice.member"])
+        dag: dict = {"leaf": "ok"}
+        for _ in range(30):
+            dag = {"a": dag, "b": dag}
+        clean = redact_subject_access_bundle(
+            {"tenant_id": TENANT_A, "reports": [], "notices": [], "appeals": [], "timeline": []},
+            requester=req,
+        )
+        dag_bundle = dict(clean)
+        dag_bundle["reports"] = [
+            {
+                "report_id": REPORT_OWN,
+                "card_id": CARD_1,
+                "reporter_ref": "alice.member",
+                "verification_tier": "authenticated_member",
+                "content_text": "Clean.",
+                "provenance": dag,
+            }
+        ]
+        t0 = time.process_time()
+        with self.assertRaises(RedactionVerificationError):
+            verify_bundle_clean(dag_bundle, requester=req)
+        self.assertLess(time.process_time() - t0, 2.0, "verify_bundle_clean hung on exp DAG")
+
+        t1 = time.process_time()
+        with self.assertRaises(ValueError):
+            canonical_bundle_bytes(dag_bundle)
+        self.assertLess(time.process_time() - t1, 2.0, "canonical_bundle_bytes hung on exp DAG")
+
+    def test_r3_2_backslash_escaped_email_withholding_and_linear_phone_ext_stripper(self) -> None:
+        req = RequesterIdentity.from_values(
+            handles=["alice_req"],
+            emails=["alice@example.org"],
+            phones=["+12015550101"],
+        )
+        for vec in (
+            r"alice\@example.org",
+            r"alice@example\.org",
+            r"alice\@example\.org",
+            r"Contact alice\@example\.org today",
+        ):
+            self.assertTrue(
+                req.matches_for_withholding(vec),
+                f"matches_for_withholding missed {vec!r}",
+            )
+            self.assertFalse(
+                req.matches(vec),
+                f"GRANT matches() unexpectedly accepted {vec!r}",
+            )
+
+        # Verify phone-ext stripping still catches all valid extensions and scales O(N)
+        own_dash = _j("+", "1", "-", "201", "-", "555", "-", "0101")
+        for ext_vec in (
+            f"{own_dash} ext. 42",
+            f"{own_dash} (ext: 12-34)",
+            f"{own_dash} x42",
+            f"{own_dash}p42",
+            f"{own_dash}w123",
+        ):
+            self.assertTrue(req.matches_for_withholding(ext_vec), f"missed ext {ext_vec!r}")
+
+        def _min_cpu_ms(fn) -> float:
+            fn()
+            samples: list[float] = []
+            for _ in range(5):
+                t0 = time.process_time()
+                fn()
+                samples.append((time.process_time() - t0) * 1000.0)
+            return min(samples)
+
+        s5 = "+1" + " " * 5_000 + "1"
+        s20 = "+1" + " " * 20_000 + "1"
+        t5 = _min_cpu_ms(lambda: req.matches_for_withholding(s5))
+        t20 = _min_cpu_ms(lambda: req.matches_for_withholding(s20))
+        ratio = t20 / max(t5, 2.0)
+        self.assertLess(
+            ratio,
+            6.5,
+            f"phone-ext withhold super-linear: 5KB={t5:.2f}ms, 20KB={t20:.2f}ms, ratio={ratio:.2f}x",
+        )
+        self.assertLess(t20, 250.0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3373,10 +3373,6 @@ _WITHHOLD_HANDLE_LEADING_LABEL_RE = re.compile(
 _WITHHOLD_QUOTED_EMAIL_LOCAL_RE = re.compile(
     r'\A"((?:\\.|[^"\\\r\n])+)"@([^\s@]+)\Z'
 )
-_WITHHOLD_PHONE_EXT_RE = re.compile(
-    r"(?i)(?:\s*\(\s*(?:ext(?:ension)?\.?|x)\s*[:=#.]?\s*[0-9]+(?:\s*[-,]\s*[0-9]+)*\s*\)"
-    r"|\s*(?:ext(?:ension)?\.?|x|[pw]+)\s*[:=#.]?\s*[0-9]+(?:\s*[-,]\s*[0-9]+)*)\Z"
-)
 _WITHHOLD_WRAPPER_PAIRS = tuple(_OBF_BRACKET_CLOSE_FOR.items())
 
 
@@ -3592,16 +3588,69 @@ def _strip_trailing_withhold_hash_star(s: str) -> str:
 
 
 def _strip_trailing_withhold_phone_ext(s: str) -> str:
-    """Bounded O(1)-window stripper for trailing `ext`/`x`/`p`/`w` phone
-    extension/pause suffixes (at most 64 trailing chars inspected)."""
-    if not s or not (s[-1] == ")" or ("0" <= s[-1] <= "9")):
+    """Single-pass O(len(s)) backward stripper for trailing `ext`/`extension`/`x`/
+    `p`/`w` phone extension/pause suffixes (both parenthesized `(ext. 42)` and bare
+    `ext. 42`, `x42`, `p42`, `w123`) with zero regex backtracking."""
+    n = len(s)
+    if n == 0 or not (s[-1] == ")" or ("0" <= s[-1] <= "9")):
         return s
-    tail_start = max(0, len(s) - 64)
-    tail = s[tail_start:]
-    new_tail = _WITHHOLD_PHONE_EXT_RE.sub("", tail)
-    if new_tail == tail:
+    p = n
+    in_parens = False
+    if s[p - 1] == ")":
+        in_parens = True
+        p -= 1
+        while p > 0 and s[p - 1].isspace():
+            p -= 1
+    if p == 0 or not ("0" <= s[p - 1] <= "9"):
         return s
-    return (s[:tail_start] + new_tail).strip()
+    # Scan trailing digit groups separated by optional whitespace and `-` or `,`
+    while p > 0 and "0" <= s[p - 1] <= "9":
+        p -= 1
+        while p > 0 and "0" <= s[p - 1] <= "9":
+            p -= 1
+        q = p
+        while q > 0 and s[q - 1].isspace():
+            q -= 1
+        if q > 0 and s[q - 1] in ("-", ","):
+            q -= 1
+            while q > 0 and s[q - 1].isspace():
+                q -= 1
+            if q > 0 and "0" <= s[q - 1] <= "9":
+                p = q
+                continue
+        break
+    while p > 0 and s[p - 1].isspace():
+        p -= 1
+    if p > 0 and s[p - 1] in (":", "=", "#", "."):
+        p -= 1
+        while p > 0 and s[p - 1].isspace():
+            p -= 1
+    # Match trailing keyword: `ext.` / `ext` / `extension.` / `extension` / `x` / `[pw]+` (bare only)
+    kw_end = p
+    if p > 0 and s[p - 1] == ".":
+        p -= 1
+    kw_alpha_end = p
+    while p > 0 and s[p - 1].isascii() and s[p - 1].isalpha():
+        p -= 1
+    kw = s[p:kw_alpha_end].lower()
+    if in_parens:
+        if kw not in ("ext", "extension", "x"):
+            return s
+        while p > 0 and s[p - 1].isspace():
+            p -= 1
+        if p == 0 or s[p - 1] != "(":
+            return s
+        p -= 1
+    else:
+        if kw in ("ext", "extension", "x"):
+            pass
+        elif kw_end == kw_alpha_end and kw and all(ch in ("p", "w") for ch in kw):
+            pass
+        else:
+            return s
+    while p > 0 and s[p - 1].isspace():
+        p -= 1
+    return s[:p]
 
 
 def _unescape_rfc5322_quoted_local(quoted_local: str) -> str:
@@ -3640,6 +3689,8 @@ def _withhold_email_candidates(raw: str) -> list[str]:
         if not v:
             return
         _emit(v)
+        if "\\@" in v or "\\." in v:
+            _emit(v.replace("\\@", "@").replace("\\.", "."))
         qm = _WITHHOLD_QUOTED_EMAIL_LOCAL_RE.match(v)
         if qm is not None:
             _emit(f"{_unescape_rfc5322_quoted_local(qm.group(1))}@{qm.group(2)}")
@@ -3695,6 +3746,10 @@ def _withhold_email_candidates(raw: str) -> list[str]:
             for m in _WITHHOLD_BRACKET_RE.finditer(part):
                 _push(m.group(1))
         scan_views = [part]
+        if "\\@" in part or "\\." in part:
+            unesc_part = part.replace("\\@", "@").replace("\\.", ".")
+            if unesc_part != part:
+                scan_views.append(unesc_part)
         if "(" in part or "[" in part:
             tight = _strip_nested_withhold_comments(part, replacement="").strip()
             if tight and tight != part:
@@ -5555,7 +5610,7 @@ def _redact_text_segment(
     return out
 
 
-_MAX_CONTAINER_VISITS = 200_000
+_MAX_CONTAINER_VISITS = 50_000
 _ALL_BUNDLE_SECTIONS = (
     "cards",
     "reports",
@@ -7444,6 +7499,7 @@ def verify_bundle_clean(
             )
 
     walk_ancestors: set[int] = set()
+    walk_visits = 0
 
     def _verify_own_person_str_clean(eff_k: str, val: str, field_path: str) -> None:
         if _has_lone_surrogate(val):
@@ -7476,6 +7532,10 @@ def verify_bundle_clean(
         parent_key: str | None = None,
         event_literal: str | None = None,
     ) -> None:
+        nonlocal walk_visits
+        walk_visits += 1
+        if walk_visits > _MAX_CONTAINER_VISITS:
+            raise RedactionVerificationError(kinds=("container_size_exceeded",), path=path)
         if depth > MAX_NESTING_DEPTH:
             raise RedactionVerificationError(kinds=("nesting_depth_exceeded",), path=path)
         if node is None or isinstance(node, (bool, int)):
@@ -7523,6 +7583,11 @@ def verify_bundle_clean(
                 if parent_key_low == "timeline" and isinstance(ev_lit_val, str):
                     cur_event_literal = ev_lit_val
                 for idx, (k, v) in enumerate(node.items()):
+                    walk_visits += 1
+                    if walk_visits > _MAX_CONTAINER_VISITS:
+                        raise RedactionVerificationError(
+                            kinds=("container_size_exceeded",), path=f"{path}.<key[{idx}]>"
+                        )
                     if not isinstance(k, str):
                         raise RedactionVerificationError(
                             kinds=("unsupported_key_type",), path=f"{path}.<key[{idx}]>"
@@ -8301,14 +8366,19 @@ def canonical_bundle_bytes(bundle: dict) -> bytes:
     non-string dict keys, lone surrogates (`Cs`), and non-finite floats (NaN/Inf).
     """
     ancestors: set[int] = set()
+    visits = 0
     # Explicit iterative DFS with (node, depth, exiting) frames to avoid recursion
-    # limits while accurately tracking active ancestor containers for cycle detection.
+    # limits while accurately tracking active ancestor containers for cycle detection
+    # and bounding total visited nodes to block exponential shared-DAG DoS.
     stack: list[tuple[Any, int, bool]] = [(bundle, 0, False)]
     while stack:
         node, depth, exiting = stack.pop()
         if exiting:
             ancestors.discard(id(node))
             continue
+        visits += 1
+        if visits > _MAX_CONTAINER_VISITS:
+            raise ValueError("canonical_bundle_bytes exceeded _MAX_CONTAINER_VISITS")
         if depth > MAX_NESTING_DEPTH:
             raise ValueError("canonical_bundle_bytes exceeded MAX_NESTING_DEPTH")
         if isinstance(node, str):
