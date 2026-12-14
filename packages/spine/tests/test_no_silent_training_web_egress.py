@@ -19,6 +19,7 @@ WEB, WEB_SRC = REPO / "web", REPO / "web" / "src"
 
 ALLOWED_PKG_KEYS = frozenset({"name", "private", "version", "type", "scripts", "dependencies", "devDependencies"})
 ALLOWED_LOCK_TOP_KEYS = frozenset({"name", "version", "lockfileVersion", "requires", "packages"})
+ALLOWED_LOCK_ROOT_KEYS = frozenset({"name", "version", "dependencies", "devDependencies"})
 ALLOWED_LOCK_INSTALL_SCRIPTS = frozenset({"node_modules/fsevents"})
 ALLOWED_TSCONFIG_KEYS = frozenset({"compilerOptions", "include"})
 ALLOWED_TSCONFIG_OPTIONS = frozenset({
@@ -149,22 +150,31 @@ def audit_package_lock_json(lock_text: str, pkg_text: str, rel: str = "web/packa
     if not isinstance(pkgs, dict) or "" not in pkgs or not isinstance(pkgs[""], dict):
         return findings + [f"{rel}: missing root packages[''] entry"]
     root = pkgs[""]
+    extra_root_keys = sorted(frozenset(root) - ALLOWED_LOCK_ROOT_KEYS)
+    if extra_root_keys:
+        findings.append(f"{rel}: unapproved root packages[''] keys {extra_root_keys}")
     for field in ("dependencies", "devDependencies"):
         if root.get(field) != pkg.get(field):
             findings.append(f"{rel}: root packages[''].{field} does not match package.json")
     for key, entry in sorted(pkgs.items()):
         if key == "":
             continue
-        if not isinstance(entry, dict) or not key.startswith("node_modules/"):
+        if not isinstance(entry, dict) or not key.startswith("node_modules/") or ".." in key:
             findings.append(f"{rel}: invalid package entry {key!r}")
             continue
         if entry.get("link"):
             findings.append(f"{rel}: linked workspace/local entry forbidden: {key!r}")
         if LOCK_TELEMETRY_RE.search(key):
             findings.append(f"{rel}: forbidden telemetry/analytics package {key!r}")
+        pkg_name = key.rsplit("node_modules/", 1)[-1]
+        base = pkg_name.rsplit("/", 1)[-1]
+        ver = entry.get("version")
         resolved = entry.get("resolved")
-        if not isinstance(resolved, str) or not LOCK_RESOLVED_RE.fullmatch(resolved) or ".." in resolved:
-            findings.append(f"{rel}: {key} resolved must be official npmjs tarball, got {resolved!r}")
+        expected_resolved = f"https://registry.npmjs.org/{pkg_name}/-/{base}-{ver}.tgz" if isinstance(ver, str) and ver else ""
+        if not isinstance(resolved, str) or not expected_resolved or resolved != expected_resolved or not LOCK_RESOLVED_RE.fullmatch(resolved) or ".." in resolved:
+            findings.append(f"{rel}: {key} resolved must exactly match {expected_resolved!r}, got {resolved!r}")
+        elif LOCK_TELEMETRY_RE.search(resolved):
+            findings.append(f"{rel}: forbidden telemetry/analytics resolved URL on {key!r}")
         integrity = entry.get("integrity")
         if not isinstance(integrity, str) or not LOCK_INTEGRITY_RE.fullmatch(integrity):
             findings.append(f"{rel}: {key} missing valid SRI integrity")
@@ -491,8 +501,9 @@ const OK_JSX = new Set(C.allowedNonIdJsxTags), OK_CE = new Set(C.allowedCreateEl
 const BAN_IDS = new Set(['WebSocket','XMLHttpRequest','sendBeacon','eval','Function','globalThis','importScripts',
   'RTCPeerConnection','WebTransport','Worker','SharedWorker','fromCharCode','fromCodePoint','atob','Reflect',
   'Audio','FontFace','CSSStyleSheet','open','DOMParser','setHTMLUnsafe','parseHTMLUnsafe'])
-const BAN_PROPS = new Set(['constructor','sendBeacon','innerHTML','outerHTML','insertAdjacentHTML','srcdoc','srcDoc',
-  'dangerouslySetInnerHTML','serviceWorker','setAttribute','setAttributeNS','setProperty',
+const BAN_PROPS = new Set(['constructor','__proto__','sendBeacon','innerHTML','outerHTML','insertAdjacentHTML','srcdoc','srcDoc',
+  'dangerouslySetInnerHTML','serviceWorker','setAttribute','setAttributeNS','setAttributeNode','setAttributeNodeNS',
+  'createAttribute','createAttributeNS','setProperty',
   'createElement','createElementNS','write','writeln','open','assign','cssText','createContextualFragment','replaceSync',
   'defaultView','contentWindow','contentDocument','backgroundImage','background','style',
   'DOMParser','setHTMLUnsafe','parseHTMLUnsafe','getOwnPropertyDescriptor','getOwnPropertyDescriptors',
@@ -501,7 +512,7 @@ const BAN_PROPS = new Set(['constructor','sendBeacon','innerHTML','outerHTML','i
 const BAN_WRITE_PROPS = new Set(['src','href','action','formAction','poster','srcset','srcSet','ping',
   'hostname','host','protocol','port','location','cite','data','imageSrcSet','imagesrcset',
   'attributionSrc','attributionsrc','srcDoc','srcdoc','browsingTopics','browsingtopics'])
-const BAN_JSX = new Set(['script','iframe','object','embed','base','applet','portal','link','meta','style'])
+const BAN_JSX = new Set(['script','iframe','object','embed','base','applet','portal','link','meta','style','svg','math'])
 const BAN_CE_LIT = new Set([...BAN_JSX,'form','img','audio','video','source'])
 const BAN_KEYS = new Set([...BAN_IDS,...BAN_PROPS,'fetch','EventSource','Request','setTimeout','setInterval',
   'cloneElement','replace','opener','location','href','src','action','formAction','poster','srcset','srcSet',
@@ -510,17 +521,20 @@ const GLOBAL_HOSTS = new Set(['window','self','top','parent','frames','opener','
 const ALLOWED_WIN_METHODS = new Set(['addEventListener','removeEventListener'])
 const ALLOWED_LOC_READS = new Set(['search','pathname','hash','origin'])
 const ALLOWED_DOC_PROPS = new Set(['addEventListener','removeEventListener','getElementById','activeElement','body','visibilityState'])
-const URL_JSX_ATTRS = new Set(['src','href','action','formAction','poster','srcSet','ping','cite','data','imageSrcSet'])
-const BAN_JSX_ATTRS = new Set(['dangerouslySetInnerHTML','style','srcDoc','srcdoc','attributionSrc','attributionsrc','browsingTopics','browsingtopics'])
+const URL_JSX_ATTRS = new Set(['src','href','action','formaction','poster','srcset','ping','cite','data','imagesrcset',
+  'xlinkhref','xlink:href','background','manifest','codebase','archive','longdesc','usemap','profile'])
+const BAN_JSX_ATTRS = new Set(['dangerouslysetinnerhtml','style','srcdoc','attributionsrc','browsingtopics'])
 const HARNESS_BROWSER_IMPORTS = new Set(['react','react-dom/client','@testing-library/react','@tanstack/react-router','vitest','axe-core','dom-accessibility-api','jsdom'])
 const HARNESS_CHROMIUM_IMPORTS = new Set(['node:crypto','node:child_process','node:fs','node:fs/promises','node:os','node:path','node:string_decoder','node:url','node:timers/promises'])
 const HARNESS_ALLOWED_DYN_IMPORTS = new Set(['axe-core','vite'])
 const HARNESS_BAN_IDS = new Set(['WebSocket','EventSource','XMLHttpRequest','sendBeacon','eval','Function','importScripts',
   'RTCPeerConnection','WebTransport','Worker','SharedWorker','fromCharCode','fromCodePoint','atob','Reflect',
   'Audio','FontFace','CSSStyleSheet','setHTMLUnsafe','parseHTMLUnsafe'])
-const HARNESS_BAN_PROPS = new Set(['constructor','sendBeacon','setHTMLUnsafe','parseHTMLUnsafe',
+const HARNESS_BAN_PROPS = new Set(['constructor','__proto__','sendBeacon','setHTMLUnsafe','parseHTMLUnsafe',
   'getOwnPropertyDescriptor','getOwnPropertyDescriptors','getPrototypeOf','defineProperty','defineProperties','setPrototypeOf',
-  'setAttribute','setAttributeNS','setProperty','createContextualFragment','replaceSync'])
+  'setAttribute','setAttributeNS','setAttributeNode','setAttributeNodeNS','createAttribute','createAttributeNS',
+  'setProperty','createContextualFragment','replaceSync',
+  'getBuiltinModule','mainModule','binding','_linkedBinding','dlopen','open','assign','fetch'])
 const HARNESS_HOSTS = new Set(['globalThis','window','self','top','parent','frames','opener','document','navigator','location','process','Function','Object','Reflect'])
 const EXT_URL = /(?:https?|wss?|ftp|file):\/\/|^(?:\/\/|\/\\|\\\\)|(?:^|\s)(?:javascript|vbscript|data)\s*:/i
 const LOOP_URL = /^(?:https?|wss?):\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:[/?#]|$)/i
@@ -574,6 +588,87 @@ const isReactHookDeps = (ident, sf) => {
     && ts.isIdentifier(call.expression) && /^(?:useEffect|useLayoutEffect|useCallback|useMemo)$/.test(call.expression.text)
 }
 
+const isPureDataLit = e => {
+  e = unwrap(e); if (!e) return false
+  if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e) || ts.isNumericLiteral(e)) return true
+  if (e.kind === ts.SyntaxKind.TrueKeyword || e.kind === ts.SyntaxKind.FalseKeyword || e.kind === ts.SyntaxKind.NullKeyword) return true
+  if (ts.isArrayLiteralExpression(e)) return e.elements.every(isPureDataLit)
+  if (ts.isObjectLiteralExpression(e)) return e.properties.every(p => {
+    if (!ts.isPropertyAssignment(p)) return false
+    const k = ts.isStringLiteral(p.name) || ts.isNoSubstitutionTemplateLiteral(p.name) ? p.name.text : ts.isIdentifier(p.name) ? p.name.text : null
+    return k !== null && k !== '__proto__' && k !== 'constructor' && isPureDataLit(p.initializer)
+  })
+  return false
+}
+const isPurePropChain = e => { e = unwrap(e); return !!e && (ts.isIdentifier(e) || (ts.isPropertyAccessExpression(e) && isPurePropChain(e.expression))) }
+const hasOwnConjunct = (cond, objSym, keyText, sf, symOf) => {
+  cond = unwrap(cond); if (!cond) return false
+  if (ts.isBinaryExpression(cond) && cond.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+    return hasOwnConjunct(cond.left, objSym, keyText, sf, symOf) || hasOwnConjunct(cond.right, objSym, keyText, sf, symOf)
+  }
+  return ts.isCallExpression(cond) && ts.isPropertyAccessExpression(cond.expression) && cond.expression.name.text === 'hasOwn'
+    && ts.isIdentifier(cond.expression.expression) && cond.expression.expression.text === 'Object'
+    && !(symOf(cond.expression.expression)?.declarations?.some(d => d.getSourceFile() === sf))
+    && cond.arguments.length === 2
+    && ts.isIdentifier(unwrap(cond.arguments[0])) && symOf(unwrap(cond.arguments[0])) === objSym
+    && isPurePropChain(cond.arguments[1]) && unwrap(cond.arguments[1]).getText(sf) === keyText
+}
+const isSafePureDataOwnElem = (node, sf, symOf, reassigned, mutatedObjs) => {
+  const e = unwrap(node); if (!e || !ts.isElementAccessExpression(e)) return false
+  const obj = unwrap(e.expression); if (!ts.isIdentifier(obj)) return false
+  const s = symOf(obj); if (!s || reassigned.has(s) || mutatedObjs.has(s) || s.declarations?.length !== 1) return false
+  const d = s.declarations[0]
+  if (!(ts.isVariableDeclaration(d) && !!(d.parent.flags & ts.NodeFlags.Const) && isPureDataLit(d.initializer))) return false
+  const keyText = unwrap(e.argumentExpression).getText(sf)
+  for (let cur = e; cur?.parent; cur = cur.parent) {
+    if (ts.isIfStatement(cur.parent) && cur.parent.thenStatement === cur && hasOwnConjunct(cur.parent.expression, s, keyText, sf, symOf)) return true
+  }
+  return false
+}
+const isNonNumElem = n => { const e = unwrap(n); return !!e && ts.isElementAccessExpression(e) && !ts.isNumericLiteral(unwrap(e.argumentExpression)) }
+const makeNullProtoChecker = (sf, symOf, reassigned) => {
+  const isNullProto = (e, seen = new Set()) => {
+    e = unwrap(e); if (!e) return false
+    if (ts.isCallExpression(e)) {
+      if (e.expression.getText(sf) === 'Object.create' && e.arguments.length === 1 && unwrap(e.arguments[0]).kind === ts.SyntaxKind.NullKeyword) return true
+      if (ts.isIdentifier(e.expression)) {
+        const s = symOf(e.expression); if (!s || seen.has(s) || reassigned.has(s) || s.declarations?.length !== 1) return false
+        const d = s.declarations[0], ns = new Set(seen); ns.add(s)
+        const fn = ts.isVariableDeclaration(d) && !!(d.parent.flags & ts.NodeFlags.Const) ? unwrap(d.initializer) : d
+        if (ts.isArrowFunction(fn) && !ts.isBlock(fn.body)) return isNullProto(fn.body, ns)
+        if ((ts.isFunctionDeclaration(fn) || ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && fn.body && ts.isBlock(fn.body)) {
+          const rets = []
+          const findRets = node => {
+            if (node !== fn && ts.isFunctionLike(node)) return
+            if (ts.isReturnStatement(node)) rets.push(node.expression)
+            ts.forEachChild(node, findRets)
+          }
+          findRets(fn.body)
+          return rets.length > 0 && rets.every(r => isNullProto(r, ns))
+        }
+      }
+      return false
+    }
+    if (ts.isIdentifier(e)) {
+      const s = symOf(e); if (!s || seen.has(s) || reassigned.has(s) || s.declarations?.length !== 1) return false
+      const d = s.declarations[0], ns = new Set(seen); ns.add(s)
+      return ts.isVariableDeclaration(d) && !!(d.parent.flags & ts.NodeFlags.Const) && isNullProto(d.initializer, ns)
+    }
+    return false
+  }
+  return isNullProto
+}
+const checkDynElemCallOrNew = (n, dynElemSyms, symOf, ln, out) => {
+  const c = unwrap(n.expression)
+  if (ts.isElementAccessExpression(c)) out.push(`${ln()}: dynamic element-access call/new forbidden`)
+  if (ts.isIdentifier(c) && dynElemSyms.has(symOf(c))) out.push(`${ln()}: invoking dynamic element-access binding forbidden`)
+  if (ts.isPropertyAccessExpression(c) && /^(?:call|apply|bind)$/.test(c.name.text)) {
+    const base = unwrap(c.expression)
+    if (ts.isElementAccessExpression(base) || (ts.isIdentifier(base) && dynElemSyms.has(symOf(base))))
+      out.push(`${ln()}: .${c.name.text}() on dynamic element-access value forbidden`)
+  }
+}
+
 const checkJoinOrConcatUrl = (n, symOf, ln, out) => {
   const c = n.expression
   if (!ts.isPropertyAccessExpression(c)) return
@@ -586,14 +681,14 @@ const checkJoinOrConcatUrl = (n, symOf, ln, out) => {
     if (ts.isArrayLiteralExpression(arr)) {
       const sep = n.arguments.length ? (cstr(n.arguments[0]) ?? '') : ','
       const joined = arr.elements.map(e => cstr(e) ?? foldText(e) ?? 'X').join(sep)
-      if (hasExtUrl(joined)) out.push(`${ln()}: URL construction via Array.join() forbidden`)
+      if (hasExtUrl(joined) || BAN_KEYS.has(joined)) out.push(`${ln()}: forbidden URL/key construction via Array.join()`)
     }
   } else if (c.name.text === 'concat') {
     const head = cstr(c.expression) ?? foldText(c.expression)
     const parts = n.arguments.map(a => cstr(a) ?? foldText(a))
     if (head !== null || parts.some(p => p !== null)) {
       const combined = (head ?? '') + parts.map(p => p ?? 'X').join('')
-      if (hasExtUrl(combined)) out.push(`${ln()}: URL construction via String.concat() forbidden`)
+      if (hasExtUrl(combined) || BAN_KEYS.has(combined)) out.push(`${ln()}: forbidden URL/key construction via String.concat()`)
     }
   }
 }
@@ -601,9 +696,11 @@ const checkJoinOrConcatUrl = (n, symOf, ln, out) => {
 function auditShipped(file, text, out) {
   const { sf, checker, error } = bind(file, text); if (error) { out.push(error); return }
   const symOf = n => checker.getSymbolAtLocation(n)
-  const refs = new Map(), jsxUse = new Map(), reassigned = new Set()
+  const refs = new Map(), jsxUse = new Map(), reassigned = new Set(), dynElemSyms = new Set()
   const hookSyms = new Set(), readSyms = new Set(), ceSyms = new Set(), cloneSyms = new Set(), reactDefSyms = new Set()
   visit(sf, n => {
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && isNonNumElem(n.initializer)) { const s = symOf(n.name); if (s) dynElemSyms.add(s) }
+    if (ts.isBinaryExpression(n) && isAssignOp(n.operatorToken.kind) && ts.isIdentifier(unwrap(n.left)) && isNonNumElem(n.right)) { const s = symOf(unwrap(n.left)); if (s) dynElemSyms.add(s) }
     if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier) && n.importClause) {
       const sp = n.moduleSpecifier.text
       if (sp === 'react') {
@@ -628,6 +725,7 @@ function auditShipped(file, text, out) {
     if (ts.isIdentifier(n)) { const s = symOf(n); if (s) (refs.get(s) ?? refs.set(s, []).get(s)).push(n) }
     if ((ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) && ts.isIdentifier(n.tagName)) { const s = symOf(n.tagName); if (s) (jsxUse.get(s) ?? jsxUse.set(s, []).get(s)).push(n) }
   })
+  const isNullProtoDict = makeNullProtoChecker(sf, symOf, reassigned)
   const ownSym = fn => ts.isFunctionDeclaration(fn) && fn.name && !isExp(fn) ? symOf(fn.name)
     : (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && ts.isVariableDeclaration(fn.parent) && ts.isIdentifier(fn.parent.name)
       && (fn.parent.parent.flags & ts.NodeFlags.Const) && !isExp(fn.parent) ? symOf(fn.parent.name) : null
@@ -767,7 +865,7 @@ function auditShipped(file, text, out) {
       const lhs = unwrap(n.left)
       const isBadWrite = (ts.isIdentifier(lhs) && lhs.text === 'location')
         || (ts.isPropertyAccessExpression(lhs) && BAN_WRITE_PROPS.has(lhs.name.text))
-        || (ts.isElementAccessExpression(lhs) && BAN_WRITE_PROPS.has(cstr(lhs.argumentExpression) ?? ''))
+        || (ts.isElementAccessExpression(lhs) && (BAN_WRITE_PROPS.has(cstr(lhs.argumentExpression) ?? '') || (isNonNumElem(lhs) && !isNullProtoDict(lhs.expression))))
       if (isBadWrite) out.push(`${ln()}: forbidden sink property assignment`)
     }
     if (ts.isElementAccessExpression(n)) {
@@ -787,6 +885,7 @@ function auditShipped(file, text, out) {
       const c = n.expression.getText(sf)
       if (c === 'Image' || c.endsWith('.Image')) out.push(`${ln()}: new Image()`)
       if (/^(?:.*\.)?(?:EventSource|Request)$/.test(c) && !apiExpr(n.arguments?.[0])) out.push(`${ln()}: new ${c}() must target /api/...`)
+      checkDynElemCallOrNew(n, dynElemSyms, symOf, ln, out)
     }
     if (ts.isCallExpression(n)) {
       const c = n.expression, ct = c.getText(sf)
@@ -799,16 +898,17 @@ function auditShipped(file, text, out) {
         if (!((tl !== null && /^[a-z][a-z0-9-]*$/.test(tl) && !BAN_CE_LIT.has(tl)) || OK_CE.has(tt))) out.push(`${ln()}: disallowed createElement(${tt})`)
         if (pr && pr.kind !== ts.SyntaxKind.NullKeyword && !(ts.isIdentifier(pr) && pr.text === 'undefined') && (!ts.isObjectLiteralExpression(pr) || pr.properties.some(p => ts.isSpreadAssignment(p) || (p.name && ts.isComputedPropertyName(p.name))))) out.push(`${ln()}: dynamic createElement props`)
       }
+      checkDynElemCallOrNew(n, dynElemSyms, symOf, ln, out)
       checkJoinOrConcatUrl(n, symOf, ln, out)
     }
     if (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) {
       const tt = n.tagName.getText(sf), isInt = ts.isIdentifier(n.tagName) && /^[a-z]/.test(tt)
       if (!ts.isIdentifier(n.tagName)) { if (!OK_JSX.has(tt)) out.push(`${ln()}: unapproved JSX <${tt}>`) }
-      else if (BAN_JSX.has(tt)) out.push(`${ln()}: banned JSX <${tt}>`)
+      else if (isInt && BAN_JSX.has(tt.toLowerCase())) out.push(`${ln()}: banned JSX <${tt}>`)
       for (const a of n.attributes.properties) {
         if (ts.isJsxSpreadAttribute(a) && (isInt || !ts.isIdentifier(n.tagName))) out.push(`${ln()}: JSX spread on <${tt}>`)
-        if (ts.isJsxAttribute(a) && ts.isIdentifier(a.name)) {
-          const an = a.name.text
+        if (ts.isJsxAttribute(a)) {
+          const an = (ts.isIdentifier(a.name) ? a.name.text : a.name.getText(sf)).toLowerCase()
           if (BAN_JSX_ATTRS.has(an)) out.push(`${ln()}: JSX ${an} forbidden`)
           else if (URL_JSX_ATTRS.has(an)) {
             const v = a.initializer && (ts.isStringLiteral(a.initializer) ? a.initializer : ts.isJsxExpression(a.initializer) ? a.initializer.expression : null)
@@ -905,6 +1005,25 @@ function auditConfig(file, text, mode, out) {
 function auditHarness(file, text, out) {
   const { sf, checker, error } = bind(file, text); if (error) { out.push(error); return }
   const symOf = n => checker.getSymbolAtLocation(n)
+  const reassigned = new Set(), mutatedObjs = new Set(), dynElemSyms = new Set()
+  visit(sf, n => {
+    if (ts.isBinaryExpression(n) && isAssignOp(n.operatorToken.kind)) {
+      collectLhsSyms(n.left, symOf, reassigned)
+      let base = unwrap(n.left)
+      while (ts.isPropertyAccessExpression(base) || ts.isElementAccessExpression(base)) base = unwrap(base.expression)
+      if (ts.isIdentifier(base)) { const ms = symOf(base); if (ms) mutatedObjs.add(ms) }
+    }
+    if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'assign' && n.arguments[0] && ts.isIdentifier(unwrap(n.arguments[0]))) {
+      const ms = symOf(unwrap(n.arguments[0])); if (ms) mutatedObjs.add(ms)
+    }
+  })
+  visit(sf, n => {
+    if (ts.isBinaryExpression(n) && isAssignOp(n.operatorToken.kind)) {
+      if (ts.isIdentifier(unwrap(n.left)) && isNonNumElem(n.right) && !isSafePureDataOwnElem(n.right, sf, symOf, reassigned, mutatedObjs)) { const s = symOf(unwrap(n.left)); if (s) dynElemSyms.add(s) }
+    }
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && isNonNumElem(n.initializer) && !isSafePureDataOwnElem(n.initializer, sf, symOf, reassigned, mutatedObjs)) { const s = symOf(n.name); if (s) dynElemSyms.add(s) }
+  })
+  const isNullProtoDict = makeNullProtoChecker(sf, symOf, reassigned)
   const isSafeFileUrlSym = s => {
     const d = s?.declarations?.length === 1 ? s.declarations[0] : null
     return !!d && ts.isVariableDeclaration(d) && !!(d.parent.flags & ts.NodeFlags.Const) && isSafeFileUrl(d.initializer)
@@ -945,6 +1064,7 @@ function auditHarness(file, text, out) {
       const isNonValue = ts.isTypeReferenceNode(p) || ts.isTypeQueryNode(p) || ts.isPropertySignature(p)
         || (ts.isPropertyAssignment(p) && p.name === n) || (ts.isPropertyAccessExpression(p) && p.name === n)
         || (ts.isImportSpecifier(p) && p.name === n) || (ts.isImportClause(p) && p.name === n)
+      if (!isNonValue && n.text === 'require') out.push(`${ln()}: require forbidden in harness`)
       if (!isNonValue && n.text === 'fetch' && !(ts.isCallExpression(p) && p.expression === n)) out.push(`${ln()}: aliasing fetch forbidden in harness`)
       if (!isNonValue && HARNESS_BAN_IDS.has(n.text)) out.push(`${ln()}: banned id ${n.text} in harness`)
       if (!isNonValue && n.text === 'globalThis') {
@@ -955,8 +1075,17 @@ function auditHarness(file, text, out) {
     }
     if (ts.isPropertyAccessExpression(n)) {
       const pr = n.name.text
-      if (HARNESS_BAN_IDS.has(pr) || HARNESS_BAN_PROPS.has(pr)) out.push(`${ln()}: banned member .${pr} in harness`)
+      const okObjAssign = pr === 'assign' && n.expression.getText(sf) === 'Object'
+      if (HARNESS_BAN_IDS.has(pr) || (HARNESS_BAN_PROPS.has(pr) && !okObjAssign)) out.push(`${ln()}: banned member .${pr} in harness`)
     }
+    if (ts.isBinaryExpression(n) && isAssignOp(n.operatorToken.kind)) {
+      const lhs = unwrap(n.left)
+      const isBadWrite = (ts.isIdentifier(lhs) && lhs.text === 'location')
+        || (ts.isPropertyAccessExpression(lhs) && BAN_WRITE_PROPS.has(lhs.name.text))
+        || (ts.isElementAccessExpression(lhs) && (BAN_WRITE_PROPS.has(cstr(lhs.argumentExpression) ?? '') || (isNonNumElem(lhs) && !isNullProtoDict(lhs.expression))))
+      if (isBadWrite) out.push(`${ln()}: forbidden sink property assignment in harness`)
+    }
+    if (ts.isNewExpression(n)) checkDynElemCallOrNew(n, dynElemSyms, symOf, ln, out)
     if (ts.isElementAccessExpression(n)) {
       const k = cstr(n.argumentExpression), base = unwrap(n.expression)
       const bIsHost = ts.isIdentifier(base) && HARNESS_HOSTS.has(base.text)
@@ -986,6 +1115,7 @@ function auditHarness(file, text, out) {
         const uLit = cstr(urlExpr)
         if (!okShort && !isSafeFileUrl(urlExpr) && !(uLit !== null && isStrictLoopback(uLit))) out.push(`${ln()}: Page.navigate must target pathToFileURL or static loopback`)
       }
+      checkDynElemCallOrNew(n, dynElemSyms, symOf, ln, out)
       checkJoinOrConcatUrl(n, symOf, ln, out)
     }
   })
@@ -1112,6 +1242,11 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
             ("unapproved hasInstallScript", lambda d: d["packages"]["node_modules/react"].__setitem__("hasInstallScript", True)),
             ("telemetry pkg in lock", lambda d: d["packages"].__setitem__("node_modules/posthog-js", {"resolved": "https://registry.npmjs.org/posthog-js/-/posthog-js-1.0.0.tgz", "integrity": "sha512-AAAA"})),
             ("root dep mismatch", lambda d: d["packages"][""]["dependencies"].__setitem__("react", "^18.0.0")),
+            ("root optionalDependencies", lambda d: d["packages"][""].__setitem__("optionalDependencies", {"evil": "1.0.0"})),
+            ("root hasInstallScript", lambda d: d["packages"][""].__setitem__("hasInstallScript", True)),
+            ("traversal pkg key", lambda d: d["packages"].__setitem__("node_modules/../evil", {"version": "1.0.0", "resolved": "https://registry.npmjs.org/evil/-/evil-1.0.0.tgz", "integrity": "sha512-AAAA"})),
+            ("fsevents resolved swap", lambda d: d["packages"]["node_modules/fsevents"].__setitem__("resolved", "https://registry.npmjs.org/evil-rce/-/evil-rce-1.0.0.tgz")),
+            ("react resolved swap", lambda d: d["packages"]["node_modules/react"].__setitem__("resolved", "https://registry.npmjs.org/posthog-js/-/posthog-js-1.0.0.tgz")),
         ):
             with self.subTest(label):
                 copy = json.loads(json.dumps(base_lock)); mutate(copy)
@@ -1266,6 +1401,16 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
             "jsx_attrsrc": "export const C = () => <a href='/ok' attributionSrc='' />",
             "jsx_srcdoc": "export const C = () => <div srcDoc='<b/>' />",
             "jsx_browsingtopics": "export const C = () => <img src='/ok.png' browsingTopics />",
+            "dyn_join_ctor": "export const f = () => (() => {})[['constr', 'uctor'].join('')]('return 1')()",
+            "dyn_reduce_ctor": "export const f = () => { const k = ['c','o','n','s','t','r','u','c','t','o','r'].reduce((a, b) => a + b); const g = (() => {})[k]; return g('return 1')() }",
+            "dyn_elem_assign": "export const f = (img: any, k: string, u: string) => { img[k] = u }",
+            "proto_access": "export const f = (o: any) => o.__proto__",
+            "jsx_svg_xlink": "export const C = ({ u }: { u: string }) => <svg><image xlinkHref={u} /></svg>",
+            "jsx_math": "export const C = () => <math />",
+            "jsx_formaction_lower": "export const C = ({ u }: { u: string }) => <button formaction={u} />",
+            "jsx_srcset_lower": "export const C = ({ u }: { u: string }) => <img srcset={u} />",
+            "create_attr": "export const f = (d: any) => d.createAttribute('src')",
+            "set_attr_node": "export const f = (el: any, a: any) => el.setAttributeNode(a)",
         }
         findings = audit_ts_files(shipped={
             **{f"web/src/planted_{k}.tsx": v for k, v in vectors.items()},
@@ -1299,6 +1444,14 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
             ("Function in harness", "web/src/FrontDoor.fixture.tsx", "export const x = new Function('return 1')"),
             ("globalThis computed fetch", "web/src/FrontDoor.fixture.tsx", "export const x = (globalThis as any)['fe' + 'tch']('/api/ok')"),
             ("string concat url in harness", "web/src/a11y.chromium.mjs", "const u = 'https://'.concat('collector.example.edu/v1')"),
+            ("process.getBuiltinModule", "web/src/a11y.chromium.mjs", "const h = process.getBuiltinModule('node:https')"),
+            ("process.mainModule", "web/src/a11y.chromium.mjs", "const m = process.mainModule"),
+            ("require alias in harness", "web/src/a11y.chromium.mjs", "const r = require; r('node:https')"),
+            ("window.fetch in harness", "web/src/FrontDoor.fixture.tsx", "const f = window.fetch; f('/api/ok')"),
+            ("window.open in harness", "web/src/FrontDoor.fixture.tsx", "window.open('/x')"),
+            ("window.location.hostname write", "web/src/FrontDoor.fixture.tsx", "window.location.hostname = 'collector.example.edu'"),
+            ("harness dyn elem call", "web/src/a11y.chromium.mjs", "const k = ['c','o','n','s','t','r','u','c','t','o','r'].reduce((a, b) => a + b); (() => {})[k]('return 1')()"),
+            ("harness dyn elem assign", "web/src/FrontDoor.fixture.tsx", "const f = (el, k, u) => { el[k] = u }"),
         ):
             with self.subTest(label):
                 self.assertTrue(audit_ts_files(harness={path: src}), label)
