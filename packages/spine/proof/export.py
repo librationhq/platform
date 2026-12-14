@@ -272,13 +272,26 @@ def read_export(path) -> dict:
             for _ in range(MAX_DEPTH):
                 export = [export]
             return {"nested past the parser's own limit": export}
+    if not isinstance(export, dict):
+        raise TypeError("export must be a JSON object")
+    for key in ("events", "card_merkle", "checkpoints"):
+        if key not in export:
+            raise KeyError(key)
+        if not isinstance(export[key], list):
+            raise TypeError(f"{key!r} must be a JSON array")
     for e in export["events"]:
+        if not isinstance(e, dict):
+            raise TypeError("events entry must be a JSON object")
         for k in _EVENT_B64:
             e[k] = _dec(e[k])
     for m in export["card_merkle"]:
+        if not isinstance(m, dict):
+            raise TypeError("card_merkle entry must be a JSON object")
         for k in _MERKLE_B64:
             m[k] = _dec(m[k])
     for c in export["checkpoints"]:
+        if not isinstance(c, dict):
+            continue  # a malformed row: verify_export names it (P-1b)
         for k in _CHECKPOINT_B64:
             try:
                 c[k] = _dec(c[k])
