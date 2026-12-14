@@ -145,6 +145,10 @@ import psycopg
 from packages.spine.notify.aggregate_cap import (
     AggregateCapExceeded,
     EpochStale,
+    ThawGrant,
+    _SNAPSHOT_UUID,
+    _canonical_uuid,
+    _validate_lease_id,
     canonical_notice_id,
     check_windowed_aggregate_cap,
     clear_notice_thaw as _clear_notice_thaw_cur,
@@ -568,11 +572,13 @@ def _is_notice_sendable_for_thaw(
     """
     if not isinstance(artifact, dict) or rendering_hash is None:
         return False
+    if not isinstance(rendering_hash, (bytes, bytearray, memoryview)):
+        return False
     if artifact.get("rendered_body") is None:
         return False
     try:
         computed, sealed = artifact_hash(artifact), bytes(rendering_hash)
-    except (KeyError, TypeError, AttributeError):
+    except (KeyError, TypeError, AttributeError, ValueError, UnicodeEncodeError):
         return False
     if computed != sealed:
         return False
@@ -581,26 +587,44 @@ def _is_notice_sendable_for_thaw(
             != list(own_content):
         return False
     snap_id = artifact.get("snapshot_id")
-    if not snap_id:
+    try:
+        canon_snap_id = _canonical_uuid(snap_id, label="snapshot_id")
+    except ValueError:
         return False
     cur.execute(
         "SELECT inclusion_traces FROM spine.impact_snapshots "
         "WHERE tenant_id = %s AND snapshot_id = %s",
-        (tenant_id, snap_id),
+        (tenant_id, canon_snap_id),
     )
     snap = cur.fetchone()
     if snap is None:
         return False
     traces = snap[0]
-    if traces and not {ref for t in traces for ref in t.get("reason_refs", ())}:
+    if type(traces) is not list:
         return False
+    if traces:
+        has_ref = False
+        for entry in traces:
+            if type(entry) is not dict:
+                return False
+            refs = entry.get("reason_refs", [])
+            if type(refs) not in (list, tuple):
+                return False
+            for ref in refs:
+                if type(ref) is not str:
+                    return False
+                if ref:
+                    has_ref = True
+        if not has_ref:
+            return False
     return True
 
 
 def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                       window_clock: datetime | None = None,
                       stamp_thaw: bool = True,
-                      fictional_only: bool = False) -> str | None:
+                      fictional_only: bool = False,
+                      return_vetted: bool = False) -> str | None | ThawGrant:
     """Q-33 — §5.7 ACROSS THE HOLD. Raises `EpochStale` if the
     authorization that dispatched this notice no longer stands.
 
@@ -673,6 +697,7 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
         raise EpochStale(str(exc)) from None
     cap_refusal: EpochStale | None = None
     thaw_lease_id: str | None = None
+    vetted_delivery_ids: frozenset[str] | None = None
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         # Serialize hold-release/thaw aggregate-cap verification per tenant
@@ -680,23 +705,32 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
         # up together) cannot burst past E9.2's rolling-window cap.
         lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
         cur.execute(
-            "SELECT n.state, n.approval_id, a.artifact->>'snapshot_id', "
-            "       n.expiry, "
-            "       (n.expiry IS NOT NULL AND n.expiry <= clock_timestamp()) AS expired, "
-            "       a.approver_ref, a.artifact, a.rendering_hash, "
-            "       n.template_release, n.template_id, n.template_slots, "
-            "       n.instruction "
-            "FROM spine.notices n "
-            "LEFT JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
-            "  AND a.approval_id = n.approval_id "
-            "WHERE n.tenant_id = %s AND n.notice_id = %s",
+            f"SELECT n.state, n.approval_id, a.artifact->>'snapshot_id', "
+            f"       n.expiry, "
+            f"       (n.expiry IS NOT NULL AND n.expiry <= clock_timestamp()) AS expired, "
+            f"       a.approver_ref, a.artifact, a.rendering_hash, "
+            f"       n.template_release, n.template_id, n.template_slots, "
+            f"       n.instruction, "
+            f"       (COALESCE(n.harm_correction, false) "
+            f"        AND EXISTS ("
+            f"            SELECT 1 FROM spine.impact_snapshots s "
+            f"            WHERE s.tenant_id = n.tenant_id "
+            f"              AND s.card_id = n.card_id "
+            f"              AND s.snapshot_id = {_SNAPSHOT_UUID} "
+            f"              AND s.harm_correction IS TRUE"
+            f"        )) AS is_harm_correction "
+            f"FROM spine.notices n "
+            f"LEFT JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+            f"  AND a.approval_id = n.approval_id "
+            f"WHERE n.tenant_id = %s AND n.notice_id = %s",
             (tenant_id, notice_id))
         row = cur.fetchone()
         if row is None:
             raise EpochStale(f"no notice {notice_id!r} in this tenant")
         (state, approval_id, snapshot_id, expiry, expired,
          approver_ref, artifact, rendering_hash,
-         template_release, template_id, template_slots, instruction) = row
+         template_release, template_id, template_slots, instruction) = row[:12]
+        cand_harm_correction = len(row) >= 13 and row[12] is True
         own_content = (template_release, template_id, template_slots,
                        instruction)
         cand_two_human = is_two_human_approval(approver_ref, artifact)
@@ -826,25 +860,37 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                 agg_decision.reason or "rolling-window aggregate cap exceeded",
                 decision=agg_decision,
             )
-        elif (stamp_thaw and not cand_two_human
-              and _is_notice_sendable_for_thaw(
-                  cur,
-                  tenant_id=tenant_id,
-                  artifact=artifact,
-                  rendering_hash=rendering_hash,
-                  own_content=own_content,
-              )):
-            thaw_lease_id = stamp_notice_thaw(
-                cur,
-                tenant_id=tenant_id,
-                notice_id=notice_id,
-                thawed_at=effective_now,
-                window_seconds=window_seconds,
+        else:
+            vetted_delivery_ids = (
+                None
+                if (cand_two_human or cand_harm_correction)
+                else agg_decision.vetted_delivery_ids
             )
-            if fictional_only:
-                _require_fictional(cur, tenant_id=tenant_id, lock=True)
+            if (stamp_thaw and not cand_two_human and not cand_harm_correction
+                    and _is_notice_sendable_for_thaw(
+                        cur,
+                        tenant_id=tenant_id,
+                        artifact=artifact,
+                        rendering_hash=rendering_hash,
+                        own_content=own_content,
+                    )):
+                thaw_lease_id = stamp_notice_thaw(
+                    cur,
+                    tenant_id=tenant_id,
+                    notice_id=notice_id,
+                    thawed_at=effective_now,
+                    window_seconds=window_seconds,
+                    vetted_delivery_ids=vetted_delivery_ids,
+                )
+                if fictional_only:
+                    _require_fictional(cur, tenant_id=tenant_id, lock=True)
     if cap_refusal is not None:
         raise cap_refusal
+    if return_vetted:
+        return ThawGrant(
+            lease_id=thaw_lease_id,
+            vetted_delivery_ids=vetted_delivery_ids,
+        )
     return thaw_lease_id
 
 
@@ -888,8 +934,9 @@ def clear_notice_thaw(conn, *, tenant_id: str, notice_id: str,
     `TransactionStatus.UNKNOWN` (the bounded `THAW_LEASE_SECONDS` lease
     expires automatically) so cleanup never masks an `OperationalError`.
     """
-    if not lease_id:
+    if lease_id is None:
         return
+    _validate_lease_id(lease_id, allow_none=False)
     if (getattr(conn, "closed", False)
             or getattr(getattr(conn, "info", None), "transaction_status", None)
             == psycopg.pq.TransactionStatus.UNKNOWN):
@@ -1005,34 +1052,80 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
             epoch = current_epoch(conn, tenant_id=tenant_id,
                                   notice_id=notice_id,
                                   window_clock=window_clock)
-    except AggregateCapExceeded as exc:
-        # Durably record the aggregate-cap hold on the pending outbox row so
-        # the held notice is NOT released merely by the rolling window moving
-        # on (#655). Scoped to `state = 'pending'` so a concurrent claimant's
-        # live lease is never stomped.
-        dec = exc.decision
-        if should_stamp_aggregate_cap_hold(dec):
-            with conn.transaction(), conn.cursor() as cur:
-                lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
-                cur.execute(
-                    "SELECT approval_id FROM spine.notices "
-                    "WHERE tenant_id = %s AND notice_id = %s",
-                    (tenant_id, notice_id),
+    except AggregateCapExceeded:
+        # #2618: NEVER stamp a sticky aggregate_cap_hold from the stale
+        # unlocked `current_epoch()` decision. Re-verify `notices.state =
+        # 'approved'`, re-read `read_cap_policy(cur)`, and re-run
+        # `check_windowed_aggregate_cap(cur, ...)` under
+        # `lock_tenant_aggregate_cap()`. If the cap rose or window slid so the
+        # re-check now passes, stamp nothing and proceed cleanly.
+        recheck_allowed = False
+        fresh_refusal: EpochStale | None = None
+        with conn.transaction(), conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+            cur.execute(
+                "SELECT state, approval_id FROM spine.notices "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (tenant_id, notice_id),
+            )
+            arow = cur.fetchone()
+            if arow is None or arow[0] != "approved" or arow[1] is None:
+                fresh_refusal = EpochStale(
+                    f"notice {notice_id!r} is no longer 'approved' — "
+                    "refusing to stamp aggregate_cap_hold from a stale read"
                 )
-                arow = cur.fetchone()
-                held_at = effective_window_clock(cur, window_clock)
-                stamp_aggregate_cap_hold(
-                    cur,
+            else:
+                try:
+                    cap, window_seconds, _ = read_cap_policy(cur)
+                except ValueError as pexc:
+                    fresh_refusal = EpochStale(str(pexc))
+                else:
+                    fresh_dec, effective_now = check_windowed_aggregate_cap(
+                        cur,
+                        tenant_id=tenant_id,
+                        notice_id=notice_id,
+                        cap=cap,
+                        window_seconds=window_seconds,
+                        window_clock=window_clock,
+                        include_live_claims=True,
+                    )
+                    if fresh_dec.allowed:
+                        recheck_allowed = True
+                    else:
+                        if should_stamp_aggregate_cap_hold(fresh_dec):
+                            stamp_aggregate_cap_hold(
+                                cur,
+                                tenant_id=tenant_id,
+                                outbox_id=outbox_id,
+                                decision=fresh_dec,
+                                held_at=effective_now,
+                                approval_id=str(arow[1]),
+                                expected_state="pending",
+                            )
+                            if fictional_only:
+                                _require_fictional(
+                                    cur, tenant_id=tenant_id, lock=True
+                                )
+                        fresh_refusal = AggregateCapExceeded(
+                            fresh_dec.reason
+                            or "rolling-window aggregate cap exceeded",
+                            decision=fresh_dec,
+                        )
+        if fresh_refusal is not None:
+            raise fresh_refusal
+        if recheck_allowed:
+            if window_clock is None:
+                epoch = current_epoch(
+                    conn, tenant_id=tenant_id, notice_id=notice_id
+                )
+            else:
+                epoch = current_epoch(
+                    conn,
                     tenant_id=tenant_id,
-                    outbox_id=outbox_id,
-                    decision=dec,
-                    held_at=held_at,
-                    approval_id=str(arow[0]) if arow and arow[0] else None,
-                    expected_state="pending",
+                    notice_id=notice_id,
+                    window_clock=window_clock,
                 )
-                if fictional_only:
-                    _require_fictional(cur, tenant_id=tenant_id, lock=True)
-        raise
 
     cap_refusal: EpochStale | None = None
     claimed = False
@@ -1147,29 +1240,85 @@ def prepare_proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             now_epoch = current_epoch(conn, tenant_id=tenant_id,
                                       notice_id=notice_id,
                                       window_clock=window_clock)
-    except AggregateCapExceeded as exc:
-        dec = exc.decision
+    except AggregateCapExceeded:
+        # #2618: re-verify notice state, policy cap, and aggregate cap under
+        # `lock_tenant_aggregate_cap()` before stamping any sticky hold.
+        recheck_allowed = False
+        fresh_refusal: EpochStale | None = None
         try:
-            if should_stamp_aggregate_cap_hold(dec):
-                with conn.transaction(), conn.cursor() as cur:
-                    lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
-                    held_at = effective_window_clock(cur, window_clock)
-                    stamp_aggregate_cap_hold(
-                        cur,
-                        tenant_id=tenant_id,
-                        outbox_id=outbox_id,
-                        decision=dec,
-                        held_at=held_at,
-                        approval_id=pinned_approval_id,
-                        claimant=claimant,
+            with conn.transaction(), conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
+                lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+                cur.execute(
+                    "SELECT state, approval_id FROM spine.notices "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (tenant_id, notice_id),
+                )
+                arow = cur.fetchone()
+                if arow is None or arow[0] != "approved" or arow[1] is None:
+                    fresh_refusal = EpochStale(
+                        f"notice {notice_id!r} is no longer 'approved' — "
+                        "refusing to stamp aggregate_cap_hold from a stale read"
                     )
-                    if fictional_only:
-                        _require_fictional(cur, tenant_id=tenant_id, lock=True)
+                else:
+                    try:
+                        cap, window_seconds, _ = read_cap_policy(cur)
+                    except ValueError as pexc:
+                        fresh_refusal = EpochStale(str(pexc))
+                    else:
+                        fresh_dec, effective_now = check_windowed_aggregate_cap(
+                            cur,
+                            tenant_id=tenant_id,
+                            notice_id=notice_id,
+                            cap=cap,
+                            window_seconds=window_seconds,
+                            window_clock=window_clock,
+                            include_live_claims=False,
+                        )
+                        if fresh_dec.allowed:
+                            recheck_allowed = True
+                        else:
+                            if should_stamp_aggregate_cap_hold(fresh_dec):
+                                stamp_aggregate_cap_hold(
+                                    cur,
+                                    tenant_id=tenant_id,
+                                    outbox_id=outbox_id,
+                                    decision=fresh_dec,
+                                    held_at=effective_now,
+                                    approval_id=pinned_approval_id or str(arow[1]),
+                                    claimant=claimant,
+                                )
+                                if fictional_only:
+                                    _require_fictional(
+                                        cur, tenant_id=tenant_id, lock=True
+                                    )
+                            fresh_refusal = AggregateCapExceeded(
+                                fresh_dec.reason
+                                or "rolling-window aggregate cap exceeded",
+                                decision=fresh_dec,
+                            )
         except NotFictional:
             _release(conn, tenant_id, outbox_id, claimant)
             raise
-        _release(conn, tenant_id, outbox_id, claimant)
-        raise
+        if fresh_refusal is not None:
+            _release(conn, tenant_id, outbox_id, claimant)
+            raise fresh_refusal
+        if recheck_allowed:
+            try:
+                if window_clock is None:
+                    now_epoch = current_epoch(
+                        conn, tenant_id=tenant_id, notice_id=notice_id
+                    )
+                else:
+                    now_epoch = current_epoch(
+                        conn,
+                        tenant_id=tenant_id,
+                        notice_id=notice_id,
+                        window_clock=window_clock,
+                    )
+            except EpochStale:
+                _release(conn, tenant_id, outbox_id, claimant)
+                raise
     except EpochStale:
         _release(conn, tenant_id, outbox_id, claimant)
         raise

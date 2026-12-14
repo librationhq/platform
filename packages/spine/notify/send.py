@@ -134,6 +134,7 @@ from datetime import datetime, timedelta, timezone
 
 from psycopg.errors import CheckViolation, RaiseException
 
+from packages.spine.notify.aggregate_cap import ThawGrant
 from packages.spine.notify.cascade import plan_channels
 # **THE SEAL'S OWN ARITHMETIC, reused, never re-spelled**: the send
 # recomputes `artifact_hash` over the stored artifact and holds it to
@@ -1229,13 +1230,18 @@ def verified_signed_words(notice_id, artifact, rendering_hash,
     bare KeyError, TypeError or AttributeError before)."""
     if signed_words(artifact) is None:
         raise LegacySeal(f"notice {notice_id!r}{NO_SIGNED_WORDS}")
+    if not isinstance(rendering_hash, (bytes, bytearray, memoryview)):
+        raise MalformedSeal(
+            f"notice {notice_id!r}'s stored rendering_hash is not bytes, "
+            "so the seal cannot be checked and nothing sends under it")
     try:
         # Pure computation over an immutable row: a missing field is a
         # KeyError, a field or seal that is not text or bytes a TypeError
-        # or AttributeError. No statement runs here, so no database error
-        # can be classed by this arm.
+        # or AttributeError, and lone surrogates or invalid encodings a
+        # ValueError / UnicodeEncodeError. No statement runs here, so no
+        # database error can be classed by this arm.
         computed, sealed = artifact_hash(artifact), bytes(rendering_hash)
-    except (KeyError, TypeError, AttributeError):
+    except (KeyError, TypeError, AttributeError, ValueError, UnicodeEncodeError):
         raise MalformedSeal(
             f"notice {notice_id!r}'s stored artifact cannot be hashed: it "
             "lacks a field its seal covers, or carries one that is not "
@@ -1310,10 +1316,26 @@ def _signed_head(conn, *, tenant_id, notice_id):
             "refusing to drive an audience nobody signed")
     traces = snap[0]
     # `_signed_audience`'s own test, asked here so the check and the drive
-    # cannot disagree about it.
-    if traces and not {ref for t in traces
-                       for ref in t.get("reason_refs", ())}:
+    # cannot disagree about it. Guard malformed JSONB shapes strictly (#2617)
+    # so `check_sendable` classifies them as `NoReasonRefs` (`Unsendable`)
+    # rather than crashing `release_deferred` and starving sibling notices.
+    if type(traces) is not list:
         raise NoReasonRefs(NO_REASON_REFS)
+    if traces:
+        has_ref = False
+        for entry in traces:
+            if type(entry) is not dict:
+                raise NoReasonRefs(NO_REASON_REFS)
+            refs = entry.get("reason_refs", [])
+            if type(refs) not in (list, tuple):
+                raise NoReasonRefs(NO_REASON_REFS)
+            for ref in refs:
+                if type(ref) is not str:
+                    raise NoReasonRefs(NO_REASON_REFS)
+                if ref:
+                    has_ref = True
+        if not has_ref:
+            raise NoReasonRefs(NO_REASON_REFS)
     return rendered, urgency, safety_adjacent, harm_correction, traces
 
 
@@ -1403,7 +1425,8 @@ def _release_thaw_lease(conn, *, tenant_id: str, notice_id: str,
 
 def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                   adapters, send_clock: datetime | None = None,
-                  budget=None, thaw_lease_id: str | None = None) -> dict:
+                  budget=None, thaw_lease_id: str | None = None,
+                  vetted_delivery_ids: frozenset[str] | None = None) -> dict:
     """The wire loop: every DUE queued row → one adapter call → one
     honest outcome, each move sealed. A mid-loop freeze raises typed out
     of `_move` and leaves the remainder honestly queued for
@@ -1501,15 +1524,36 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         # "Due" is measured on the caller's send clock.
         # #502: and the moment the row became due, which the not-attempted
         # bound (below) measures from: its hold's end, or its birth.
-        cur.execute("SELECT delivery_id, recipient_ref, endpoint, "
+        # #2619: On thaw/resume paths, `vetted_delivery_ids` pins the exact
+        # queued delivery rows vetted under `lock_tenant_aggregate_cap` so a
+        # concurrent `reconcile_ambiguous()` expanding `state = 'queued'`
+        # cannot ride into the wire loop past Gate 6's rolling-window cap.
+        if vetted_delivery_ids is not None:
+            if not vetted_delivery_ids:
+                queued = []
+            else:
+                cur.execute(
+                    "SELECT delivery_id, recipient_ref, endpoint, "
                     "page_token, channel, "
                     "COALESCE(deferred_until, created_at) FROM "
                     "spine.delivery_projections WHERE tenant_id = %s AND "
                     "notice_id = %s AND state = 'queued' AND "
-                    "(deferred_until IS NULL OR deferred_until <= %s) "
+                    "(deferred_until IS NULL OR deferred_until <= %s) AND "
+                    "delivery_id = ANY(%s::uuid[]) "
                     "ORDER BY recipient_ref, channel",
-                    (tenant_id, notice_id, send_clock))
-        queued = cur.fetchall()
+                    (tenant_id, notice_id, send_clock,
+                     sorted(vetted_delivery_ids)))
+                queued = cur.fetchall()
+        else:
+            cur.execute("SELECT delivery_id, recipient_ref, endpoint, "
+                        "page_token, channel, "
+                        "COALESCE(deferred_until, created_at) FROM "
+                        "spine.delivery_projections WHERE tenant_id = %s AND "
+                        "notice_id = %s AND state = 'queued' AND "
+                        "(deferred_until IS NULL OR deferred_until <= %s) "
+                        "ORDER BY recipient_ref, channel",
+                        (tenant_id, notice_id, send_clock))
+            queued = cur.fetchall()
         # arc 5b: the WITHDRAWN set, re-derived from the sealed traces the
         # signed artifact names (read at the head, `_signed_head`).
         _, _, withdrawn = _signed_audience(cur, tenant_id=tenant_id,
@@ -1793,17 +1837,27 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     has_drivable = _has_drivable_due_rows(
         conn, tenant_id=tenant_id, notice_id=notice_id,
         adapters=adapters, send_clock=send_clock, budget=budget)
-    raw_lease = verify_hold_epoch(
+    raw_grant = verify_hold_epoch(
         conn, tenant_id=tenant_id, notice_id=notice_id,
         stamp_thaw=has_drivable,
+        return_vetted=True,
         **({"fictional_only": True} if fictional_only else {}))
-    thaw_lease_id = raw_lease if isinstance(raw_lease, str) else None
+    if isinstance(raw_grant, ThawGrant):
+        thaw_lease_id = raw_grant.lease_id
+        vetted_delivery_ids = raw_grant.vetted_delivery_ids
+    elif isinstance(raw_grant, str):
+        thaw_lease_id = raw_grant
+        vetted_delivery_ids = None
+    else:
+        thaw_lease_id = None
+        vetted_delivery_ids = None
     try:
         counts = _drive_queued(conn, tenant_id=tenant_id, card_id=str(card_id),
                                notice_id=notice_id,
                                adapters=adapters,
                                send_clock=send_clock, budget=budget,
-                               thaw_lease_id=thaw_lease_id)
+                               thaw_lease_id=thaw_lease_id,
+                               vetted_delivery_ids=vetted_delivery_ids)
     finally:
         _release_thaw_lease(conn, tenant_id=tenant_id,
                             notice_id=notice_id, lease_id=thaw_lease_id)
@@ -1914,11 +1968,20 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             has_drivable = _has_drivable_due_rows(
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
                 adapters=adapters, send_clock=send_clock, budget=budget)
-            raw_lease = verify_hold_epoch(
+            raw_grant = verify_hold_epoch(
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
                 stamp_thaw=has_drivable,
+                return_vetted=True,
                 **({"fictional_only": True} if fictional_only else {}))
-            thaw_lease_id = raw_lease if isinstance(raw_lease, str) else None
+            if isinstance(raw_grant, ThawGrant):
+                thaw_lease_id = raw_grant.lease_id
+                vetted_delivery_ids = raw_grant.vetted_delivery_ids
+            elif isinstance(raw_grant, str):
+                thaw_lease_id = raw_grant
+                vetted_delivery_ids = None
+            else:
+                thaw_lease_id = None
+                vetted_delivery_ids = None
             # #873: the epoch FIRST, then the words. A notice whose words
             # waiting never cures is recorded once on its rows and passed:
             # one notice that cannot be sent never keeps another from being
@@ -1938,7 +2001,8 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                                    notice_id=str(notice_id),
                                    adapters=adapters,
                                    send_clock=send_clock, budget=budget,
-                                   thaw_lease_id=thaw_lease_id)
+                                   thaw_lease_id=thaw_lease_id,
+                                   vetted_delivery_ids=vetted_delivery_ids)
         except EpochStale as exc:
             # The refusal — whether at the head or raised by `_move`
             # mid-drive (a freeze thrown between the check and a row, or

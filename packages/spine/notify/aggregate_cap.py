@@ -42,7 +42,7 @@ import json
 import re
 import unicodedata
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from typing import Iterable
 
@@ -269,6 +269,22 @@ class AggregateCapDecision:
     combined_distinct: int
     in_flight_distinct: int
     reason: str | None = None
+    vetted_delivery_ids: frozenset[str] | None = None
+
+
+@dataclass(frozen=True)
+class ThawGrant:
+    """Result of `verify_hold_epoch(..., return_vetted=True)` (#2619).
+
+    Carries the exclusive thaw lease token (or None when no lease was stamped)
+    and the exact `vetted_delivery_ids` snapshot vetted under
+    `lock_tenant_aggregate_cap` so `_drive_queued()` cannot drive rows requeued
+    after the lock released. `vetted_delivery_ids` is None only for cap-exempt
+    notices (`two_human` or `harm_correction`).
+    """
+
+    lease_id: str | None
+    vetted_delivery_ids: frozenset[str] | None = None
 
 
 def should_stamp_aggregate_cap_hold(
@@ -342,6 +358,65 @@ def canonical_notice_id(notice_id) -> str:
     return _canonical_uuid(notice_id, label="notice_id")
 
 
+_FORBIDDEN_MEMBER_CONTAINERS = (str, bytes, bytearray, memoryview, dict)
+
+
+def _require_exact_bool(value, *, label: str) -> bool:
+    if type(value) is not bool:
+        raise ValueError(
+            f"{label} must be an exact bool (got {type(value).__name__}: {value!r})"
+        )
+    return value
+
+
+def _validate_window_seconds(window_seconds) -> int:
+    if (
+        type(window_seconds) is not int
+        or window_seconds <= 0
+        or window_seconds > MAX_AGGREGATE_CAP_WINDOW_SECONDS
+    ):
+        raise ValueError(f"invalid window_seconds {window_seconds!r}")
+    return window_seconds
+
+
+def _validate_lease_id(lease_id, *, allow_none: bool = False) -> str | None:
+    if lease_id is None and allow_none:
+        return None
+    if (
+        type(lease_id) is not str
+        or not lease_id
+        or not has_visible_character(lease_id)
+        or any(
+            not ch.isprintable()
+            or unicodedata.category(ch)[0] == "C"
+            or unicodedata.category(ch) in ("Zl", "Zp")
+            for ch in lease_id
+        )
+    ):
+        raise ValueError(f"invalid lease_id {lease_id!r}")
+    return lease_id
+
+
+def _collect_members(members, *, label: str) -> set[str]:
+    if isinstance(members, _FORBIDDEN_MEMBER_CONTAINERS):
+        raise ValueError(
+            f"{label} must be an iterable of recipient strings, not "
+            f"{type(members).__name__}"
+        )
+    try:
+        iterator = iter(members)
+    except TypeError as exc:
+        raise ValueError(
+            f"{label} must be an iterable of recipient strings "
+            f"(got {type(members).__name__})"
+        ) from exc
+    out: set[str] = set()
+    for m in iterator:
+        if isinstance(m, str) and m:
+            out.add(m)
+    return out
+
+
 def _safe_nonneg_int(value, default: int) -> int:
     if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
         return value
@@ -358,7 +433,21 @@ def _is_forbidden_approver_char(ch: str) -> bool:
     if cat[0] == "C" or cat in ("Zl", "Zp"):
         return True
     cp = ord(ch)
-    if cp in (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x2800, 0x3164, 0xFFA0):
+    if cp in (
+        0x034F,
+        0x115F,
+        0x1160,
+        0x17B4,
+        0x17B5,
+        0x2800,
+        0x3164,
+        0xFFA0,
+        0x13441,  # Egyptian Hieroglyph Full Blank
+        0x13442,  # Egyptian Hieroglyph Half Blank
+        0x16FE4,  # Khitan Small Script Filler
+        0x1BC9D,  # Duployan Thick Letter Selector
+        0x1D159,  # Musical Symbol Null Notehead
+    ):
         return True
     if 0x180B <= cp <= 0x180F:
         return True
@@ -370,15 +459,21 @@ def _is_forbidden_approver_char(ch: str) -> bool:
 
 
 def _normalize_approver_ref(ref) -> str | None:
-    """Return NFKC-normalized casefolded approver ref, or None if invisible
-    or carrying any forbidden control/format/separator/default-ignorable/blank
-    character. Uses `has_visible_character` (never `.strip()` truthiness)."""
-    if not isinstance(ref, str) or not has_visible_character(ref):
+    """Return Unicode §3.13 `toNFKC_Casefold`-closed approver ref (`NFKC ->
+    casefold -> NFKC`), or None if not an exact `str`, invisible, or carrying
+    any forbidden control/format/separator/default-ignorable/blank character.
+    Uses `has_visible_character` (never `.strip()` truthiness)."""
+    if type(ref) is not str or not has_visible_character(ref):
         return None
     if any(_is_forbidden_approver_char(ch) for ch in ref):
         return None
-    normalized = unicodedata.normalize("NFKC", ref).strip().casefold()
+    normalized = unicodedata.normalize(
+        "NFKC",
+        unicodedata.normalize("NFKC", ref).casefold(),
+    ).strip()
     if not has_visible_character(normalized):
+        return None
+    if any(_is_forbidden_approver_char(ch) for ch in normalized):
         return None
     return normalized
 
@@ -397,23 +492,20 @@ def parse_cap_policy(cap_value) -> tuple[int, int]:
             "read a cap whose shape cannot be trusted"
         )
     cap = cap_value.get("cap")
-    if not isinstance(cap, int) or isinstance(cap, bool) or cap < 0:
+    if type(cap) is not int or cap < 0:
         raise ValueError(
             "the blast_radius_cap value is malformed — refusing to "
             "read a cap whose shape cannot be trusted"
         )
     if "window_seconds" in cap_value:
         window_seconds = cap_value["window_seconds"]
-        if (
-            not isinstance(window_seconds, int)
-            or isinstance(window_seconds, bool)
-            or window_seconds <= 0
-            or window_seconds > MAX_AGGREGATE_CAP_WINDOW_SECONDS
-        ):
+        try:
+            window_seconds = _validate_window_seconds(window_seconds)
+        except ValueError as exc:
             raise ValueError(
                 "the blast_radius_cap window_seconds value is malformed — "
                 "refusing to read a rolling window whose shape cannot be trusted"
-            )
+            ) from exc
     else:
         window_seconds = DEFAULT_AGGREGATE_CAP_WINDOW_SECONDS
     return cap, window_seconds
@@ -428,8 +520,9 @@ def is_two_human_approval(approver_ref, artifact) -> bool:
     (`artifact.second_approval.approver_ref` or `artifact.second_approver_ref`).
     Any malformed `second_approval` payload, revoked/rejected second approval,
     disagreement between `second_approval` and `second_approver_ref`,
-    self-countersigning (exact, case-folded, NFKC-equivalent NFC/NFD, or
-    whitespace-padded), or forbidden Unicode character fails closed (False).
+    self-countersigning (exact, case-folded, NFKC-equivalent NFC/NFD,
+    toNFKC_Casefold closure, or whitespace-padded), or forbidden Unicode
+    character fails closed (False).
     """
     first = _normalize_approver_ref(approver_ref)
     if first is None or not isinstance(artifact, dict):
@@ -453,11 +546,14 @@ def is_two_human_approval(approver_ref, artifact) -> bool:
             return False
         if "status" in second_obj:
             status = second_obj["status"]
-            if not isinstance(status, str) or not has_visible_character(status):
+            if type(status) is not str or not has_visible_character(status):
                 return False
             if any(_is_forbidden_approver_char(ch) for ch in status):
                 return False
-            norm_status = unicodedata.normalize("NFKC", status).strip(" ").casefold()
+            norm_status = unicodedata.normalize(
+                "NFKC",
+                unicodedata.normalize("NFKC", status).casefold(),
+            ).strip(" ")
             if norm_status not in _VALID_SECOND_APPROVAL_STATUSES:
                 return False
         second_from_obj = _normalize_approver_ref(second_obj.get("approver_ref"))
@@ -490,6 +586,7 @@ def evaluate_windowed_aggregate_cap(
     in_flight_dispatches: Iterable[InFlightDispatch] = (),
     prior_hold: dict | None = None,
     candidate_two_human: bool = False,
+    harm_correction: bool = False,
     enforce_upper_bound: bool = True,
 ) -> AggregateCapDecision:
     """Pure, deterministic evaluation of Gate 6's rolling-window aggregate cap.
@@ -501,25 +598,41 @@ def evaluate_windowed_aggregate_cap(
     clock skew so concurrent workers can never race past `<= now`.
     """
     canon_tenant = canonical_tenant_id(tenant_id)
-    if not isinstance(cap, int) or isinstance(cap, bool) or cap < 0:
+    if type(cap) is not int or cap < 0:
         raise ValueError(f"invalid cap {cap!r}")
-    if (
-        not isinstance(window_seconds, int)
-        or isinstance(window_seconds, bool)
-        or window_seconds <= 0
-        or window_seconds > MAX_AGGREGATE_CAP_WINDOW_SECONDS
-    ):
-        raise ValueError(f"invalid window_seconds {window_seconds!r}")
+    window_seconds = _validate_window_seconds(window_seconds)
     now_utc = _require_aware_utc(now, label="now")
+    candidate_two_human = _require_exact_bool(
+        candidate_two_human, label="candidate_two_human"
+    )
+    harm_correction = _require_exact_bool(
+        harm_correction, label="harm_correction"
+    )
+    enforce_upper_bound = _require_exact_bool(
+        enforce_upper_bound, label="enforce_upper_bound"
+    )
     cutoff = now_utc - timedelta(seconds=window_seconds)
 
-    candidate_set = {m for m in candidate_members if isinstance(m, str) and m}
+    candidate_set = _collect_members(candidate_members, label="candidate_members")
     candidate_count = len(candidate_set)
 
-    # A candidate notice approved by two DISTINCT humans satisfies E9.2 and is
-    # neither blocked by prior single-signature traffic nor held by an earlier
-    # single-signature hold.
-    if candidate_two_human:
+    validated_priors: list[tuple[PriorDispatch, set[str]]] = []
+    for prior in prior_dispatches:
+        _require_exact_bool(prior.two_human, label="PriorDispatch.two_human")
+        p_recips = _collect_members(prior.recipients, label="PriorDispatch.recipients")
+        validated_priors.append((prior, p_recips))
+
+    validated_in_flight: list[tuple[InFlightDispatch, set[str]]] = []
+    for claim in in_flight_dispatches:
+        _require_exact_bool(claim.two_human, label="InFlightDispatch.two_human")
+        c_recips = _collect_members(claim.recipients, label="InFlightDispatch.recipients")
+        validated_in_flight.append((claim, c_recips))
+
+    # A candidate notice approved by two DISTINCT humans satisfies E9.2, and
+    # a Canon §5.6 `harm_correction=True` confession outranks comfort/cap holds
+    # always (#2645): neither is blocked by prior single-signature traffic or
+    # held by an earlier single-signature `aggregate_cap_hold`.
+    if candidate_two_human or harm_correction:
         return AggregateCapDecision(
             allowed=True,
             held_prior=False,
@@ -562,7 +675,7 @@ def evaluate_windowed_aggregate_cap(
         )
 
     prior_set: set[str] = set()
-    for prior in prior_dispatches:
+    for prior, p_recips in validated_priors:
         if canonical_tenant_id(prior.tenant_id) != canon_tenant:
             continue
         if prior.two_human:
@@ -572,9 +685,7 @@ def evaluate_windowed_aggregate_cap(
             continue
         if enforce_upper_bound and dispatched_utc > now_utc:
             continue
-        for m in prior.recipients:
-            if isinstance(m, str) and m:
-                prior_set.add(m)
+        prior_set.update(p_recips)
 
     combined_set = prior_set | candidate_set
     prior_count = len(prior_set)
@@ -617,14 +728,12 @@ def evaluate_windowed_aggregate_cap(
         )
 
     in_flight_set = set(combined_set)
-    for claim in in_flight_dispatches:
+    for claim, c_recips in validated_in_flight:
         if canonical_tenant_id(claim.tenant_id) != canon_tenant:
             continue
         if claim.two_human:
             continue
-        for m in claim.recipients:
-            if isinstance(m, str) and m:
-                in_flight_set.add(m)
+        in_flight_set.update(c_recips)
 
     in_flight_count = len(in_flight_set)
     if in_flight_count > cap:
@@ -897,13 +1006,7 @@ def check_windowed_aggregate_cap(
     tenant_id = canonical_tenant_id(tenant_id)
     notice_id = canonical_notice_id(notice_id)
     assert_session_tenant(cur, tenant_id)
-    if (
-        not isinstance(window_seconds, int)
-        or isinstance(window_seconds, bool)
-        or window_seconds <= 0
-        or window_seconds > MAX_AGGREGATE_CAP_WINDOW_SECONDS
-    ):
-        raise ValueError(f"invalid window_seconds {window_seconds!r}")
+    window_seconds = _validate_window_seconds(window_seconds)
     enforce_upper_bound = window_clock is not None
     now_utc = effective_window_clock(cur, window_clock)
     cutoff_utc = now_utc - timedelta(seconds=window_seconds)
@@ -947,12 +1050,15 @@ def check_windowed_aggregate_cap(
 
     cur.execute(
         f"SELECT n.approval_id, a.approver_ref, a.artifact, "
-        f"       s.recipient_count, s.inclusion_traces "
+        f"       s.recipient_count, s.inclusion_traces, "
+        f"       (COALESCE(n.harm_correction, false) "
+        f"        AND COALESCE(s.harm_correction, false)) "
         f"FROM spine.notices n "
         f"LEFT JOIN spine.approvals a "
         f"  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
         f"LEFT JOIN spine.impact_snapshots s "
         f"  ON s.tenant_id = n.tenant_id "
+        f" AND s.card_id = n.card_id "
         f" AND s.snapshot_id = {_SNAPSHOT_UUID} "
         f"WHERE n.tenant_id = %s AND n.notice_id = %s::uuid",
         (tenant_id, notice_id),
@@ -960,17 +1066,21 @@ def check_windowed_aggregate_cap(
     crow = cur.fetchone()
     if crow is None:
         raise EpochStale(f"no notice {notice_id!r} in this tenant")
-    _cand_approval_id, cand_approver_ref, cand_artifact, cand_count, cand_traces = crow
+    _cand_approval_id, cand_approver_ref, cand_artifact, cand_count, cand_traces = crow[:5]
+    cand_harm_correction = len(crow) >= 6 and crow[5] is True
 
     cand_two_human = is_two_human_approval(cand_approver_ref, cand_artifact)
 
+    vetted_queued_ids: frozenset[str] | None = None
     if thaw_only:
         cur.execute(
-            f"SELECT DISTINCT d.recipient_ref, "
+            f"SELECT d.recipient_ref, "
             f"       (d.state = 'queued' "
             f"        OR ((d.state = ANY(%(counted_states)s) OR d.attempt_count > 0) "
             f"            AND ({created_in} OR {accepted_in} OR {wire_updated_in}))) "
-            f"         AS active_for_thaw "
+            f"         AS active_for_thaw, "
+            f"       d.delivery_id::text, "
+            f"       (d.state = 'queued') AS is_queued "
             f"FROM spine.delivery_projections d "
             f"JOIN spine.notices n "
             f"  ON n.tenant_id = d.tenant_id AND n.notice_id = d.notice_id "
@@ -990,10 +1100,20 @@ def check_windowed_aggregate_cap(
         thaw_proj_rows = cur.fetchall()
         if thaw_proj_rows:
             candidate_members = tuple(sorted({
-                ref for ref, active in thaw_proj_rows
-                if active and isinstance(ref, str) and ref
+                row[0] for row in thaw_proj_rows
+                if row[1] and isinstance(row[0], str) and row[0]
             }))
+            if any(len(row) >= 4 for row in thaw_proj_rows):
+                vetted_queued_ids = frozenset(
+                    _canonical_uuid(row[2], label="delivery_id")
+                    for row in thaw_proj_rows
+                    if len(row) >= 4
+                    and row[3] is True
+                    and isinstance(row[2], str)
+                    and row[2]
+                )
         else:
+            vetted_queued_ids = frozenset()
             candidate_members = _resolve_notice_recipients(
                 cur,
                 tenant_id=tenant_id,
@@ -1010,7 +1130,7 @@ def check_windowed_aggregate_cap(
             traces=cand_traces,
         )
 
-    if cand_two_human:
+    if cand_two_human or cand_harm_correction:
         decision = evaluate_windowed_aggregate_cap(
             tenant_id=tenant_id,
             cap=cap,
@@ -1018,7 +1138,9 @@ def check_windowed_aggregate_cap(
             now=now_utc,
             candidate_members=candidate_members,
             prior_dispatches=(),
-            candidate_two_human=True,
+            prior_hold=prior_hold,
+            candidate_two_human=cand_two_human,
+            harm_correction=cand_harm_correction,
             enforce_upper_bound=enforce_upper_bound,
         )
         return decision, now_utc
@@ -1272,8 +1394,11 @@ def check_windowed_aggregate_cap(
         in_flight_dispatches=in_flight,
         prior_hold=prior_hold,
         candidate_two_human=False,
+        harm_correction=False,
         enforce_upper_bound=enforce_upper_bound,
     )
+    if thaw_only and decision.allowed and vetted_queued_ids is not None:
+        decision = replace(decision, vetted_delivery_ids=vetted_queued_ids)
     return decision, now_utc
 
 
@@ -1417,10 +1542,11 @@ def stamp_notice_thaw(
     thawed_at: datetime,
     lease_id: str | None = None,
     window_seconds: int = DEFAULT_AGGREGATE_CAP_WINDOW_SECONDS,
+    vetted_delivery_ids: Iterable[str] | None = None,
 ) -> str | None:
     """Record a fresh exclusive token-owned thaw reservation (`thaw_at` +
-    `thaw_lease_id`) on an executed/acknowledged notice's outbox row when it
-    holds queued deliveries about to be driven.
+    `thaw_lease_id` + `thaw_vetted_ids`) on an executed/acknowledged notice's
+    outbox row when it holds queued deliveries about to be driven.
 
     Called inside `verify_hold_epoch`'s (or `renew_notice_thaw_cur`'s)
     per-tenant advisory-lock transaction so concurrent thaw/send workers
@@ -1432,20 +1558,39 @@ def stamp_notice_thaw(
         lets a second worker's `clear_notice_thaw` wipe an active drive).
       * Always writes a fresh live `thaw_at` + `thaw_lease_id` once any prior
         lease has expired or been cleared (no lockout on retry beats).
+      * Records `thaw_vetted_ids` (the exact vetted queued delivery UUIDs —
+        zero PII) so `renew_notice_thaw_cur` detects any newly requeued rows
+        and re-verifies the rolling-window cap before extending (#2619).
       * If a queued notice was minted without an outbox row, anchors a durable
-        `executed` rail row carrying `dispatched_at`, `thaw_at`, and
-        `thaw_lease_id` inside the lock so concurrent thaws still serialize.
+        `executed` rail row carrying `dispatched_at`, `thaw_at`,
+        `thaw_lease_id`, and `thaw_vetted_ids` inside the lock so concurrent
+        thaws still serialize.
       * If an outbox row exists in a non-executed state (`pending`, `claimed`,
         `dead_letter`), fails closed with `EpochStale`.
     """
     tenant_id = canonical_tenant_id(tenant_id)
     notice_id = canonical_notice_id(notice_id)
-    assert_session_tenant(cur, tenant_id)
+    window_seconds = _validate_window_seconds(window_seconds)
+    validated_lease = _validate_lease_id(lease_id, allow_none=True)
     thawed_utc = _require_aware_utc(thawed_at, label="thawed_at")
+    vetted_ids_list: list[str] | None = None
+    if vetted_delivery_ids is not None:
+        raw_vetted = _collect_members(
+            vetted_delivery_ids, label="vetted_delivery_ids"
+        )
+        vetted_ids_list = sorted(
+            _canonical_uuid(did, label="delivery_id") for did in raw_vetted
+        )
+    assert_session_tenant(cur, tenant_id)
 
     cur.execute(
         "SELECT count(*) FILTER (WHERE d.state = 'queued'), "
-        "       min(d.created_at) "
+        "       min(d.created_at), "
+        "       COALESCE("
+        "           array_agg(d.delivery_id::text ORDER BY d.delivery_id) "
+        "           FILTER (WHERE d.state = 'queued'), "
+        "           ARRAY[]::text[]"
+        "       ) "
         "FROM spine.delivery_projections d "
         "WHERE d.tenant_id = %(t)s AND d.notice_id = %(n)s::uuid",
         {"t": tenant_id, "n": notice_id},
@@ -1453,17 +1598,44 @@ def stamp_notice_thaw(
     prow = cur.fetchone()
     if prow is None or not prow[0]:
         return None
-    _queued_cnt, min_crt = prow
-    lease_token = lease_id or str(uuid.uuid4())
+    _queued_cnt = prow[0]
+    min_crt = prow[1]
+    if vetted_ids_list is None and len(prow) >= 3 and isinstance(prow[2], (list, tuple)):
+        vetted_ids_list = sorted({
+            _canonical_uuid(did, label="delivery_id")
+            for did in prow[2]
+            if isinstance(did, str) and did
+        })
+    lease_token = validated_lease if validated_lease is not None else str(uuid.uuid4())
     thaw_lease_seconds = min(window_seconds, THAW_LEASE_SECONDS)
     thaw_cutoff_utc = thawed_utc - timedelta(seconds=thaw_lease_seconds)
     thaw_ts = _safe_jsonb_timestamptz("o.payload_ref->>'thaw_at'")
 
+    if vetted_ids_list is not None:
+        patch_expr = (
+            "jsonb_build_object('thaw_at', %(thaw_at)s::text, "
+            "                   'thaw_lease_id', %(lease_id)s::text, "
+            "                   'thaw_vetted_ids', %(vetted_ids)s::jsonb)"
+        )
+    else:
+        patch_expr = (
+            "jsonb_build_object('thaw_at', %(thaw_at)s::text, "
+            "                   'thaw_lease_id', %(lease_id)s::text)"
+        )
+
+    update_params: dict[str, object] = {
+        "t": tenant_id,
+        "n": notice_id,
+        "thaw_at": thawed_utc.isoformat(),
+        "thaw_cutoff": thaw_cutoff_utc,
+        "lease_id": lease_token,
+    }
+    if vetted_ids_list is not None:
+        update_params["vetted_ids"] = json.dumps(vetted_ids_list)
+
     cur.execute(
         f"UPDATE spine.outbox o "
-        f"SET payload_ref = o.payload_ref || "
-        f"    jsonb_build_object('thaw_at', %(thaw_at)s::text, "
-        f"                       'thaw_lease_id', %(lease_id)s::text) "
+        f"SET payload_ref = o.payload_ref || {patch_expr} "
         f"WHERE o.tenant_id = %(t)s "
         f"  AND o.side_effect_type = 'notice.dispatch' "
         f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
@@ -1480,13 +1652,7 @@ def stamp_notice_thaw(
         f"        AND d.notice_id = %(n)s::uuid "
         f"        AND d.state = 'queued'"
         f"  )",
-        {
-            "t": tenant_id,
-            "n": notice_id,
-            "thaw_at": thawed_utc.isoformat(),
-            "thaw_cutoff": thaw_cutoff_utc,
-            "lease_id": lease_token,
-        },
+        update_params,
     )
     if getattr(cur, "rowcount", 1) >= 1:
         return lease_token
@@ -1525,12 +1691,15 @@ def stamp_notice_thaw(
         if isinstance(min_crt, datetime)
         else thawed_utc.isoformat()
     )
-    anchor_payload = json.dumps({
+    anchor_obj: dict[str, object] = {
         "notice_id": notice_id,
         "dispatched_at": dispatched_iso,
         "thaw_at": thawed_utc.isoformat(),
         "thaw_lease_id": lease_token,
-    })
+    }
+    if vetted_ids_list is not None:
+        anchor_obj["thaw_vetted_ids"] = vetted_ids_list
+    anchor_payload = json.dumps(anchor_obj)
     cur.execute(
         "INSERT INTO spine.outbox "
         "(tenant_id, side_effect_type, payload_ref, state) "
@@ -1561,17 +1730,16 @@ def clear_notice_thaw(
     """
     tenant_id = canonical_tenant_id(tenant_id)
     notice_id = canonical_notice_id(notice_id)
+    validated_lease = _validate_lease_id(lease_id, allow_none=False)
     assert_session_tenant(cur, tenant_id)
-    if not isinstance(lease_id, str) or not lease_id:
-        return
     cur.execute(
         f"UPDATE spine.outbox o "
-        f"SET payload_ref = o.payload_ref - 'thaw_at' - 'thaw_lease_id' "
+        f"SET payload_ref = o.payload_ref - 'thaw_at' - 'thaw_lease_id' - 'thaw_vetted_ids' "
         f"WHERE o.tenant_id = %(t)s "
         f"  AND o.side_effect_type = 'notice.dispatch' "
         f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
         f"  AND o.payload_ref->>'thaw_lease_id' = %(lease_id)s",
-        {"t": tenant_id, "n": notice_id, "lease_id": lease_id},
+        {"t": tenant_id, "n": notice_id, "lease_id": validated_lease},
     )
 
 
@@ -1584,7 +1752,8 @@ def renew_notice_thaw_cur(
     window_clock: datetime | None = None,
 ) -> AggregateCapExceeded | None:
     """Extend an active thaw lease mid-drive under `lock_tenant_aggregate_cap`,
-    or re-verify the rolling aggregate cap fail-closed if the lease lapsed.
+    or re-verify the rolling aggregate cap fail-closed if the lease lapsed or
+    the notice's queued audience expanded with unvetted rows (#2619).
 
     Returns `None` if the drive may proceed to the next wire handoff, or an
     `AggregateCapExceeded` instance (after stamping any warranted sticky hold
@@ -1592,9 +1761,8 @@ def renew_notice_thaw_cur(
     """
     tenant_id = canonical_tenant_id(tenant_id)
     notice_id = canonical_notice_id(notice_id)
+    validated_lease = _validate_lease_id(lease_id, allow_none=False)
     assert_session_tenant(cur, tenant_id)
-    if not isinstance(lease_id, str) or not lease_id:
-        raise EpochStale(f"notice {notice_id!r}: missing thaw lease token")
 
     try:
         cap, window_seconds, _ = read_cap_policy(cur)
@@ -1617,11 +1785,19 @@ def renew_notice_thaw_cur(
         f"  AND o.payload_ref->>'thaw_lease_id' = %(lease_id)s "
         f"  AND COALESCE(o.payload_ref->'aggregate_cap_hold'->>'held', 'false') <> 'true' "
         f"  AND {thaw_ts} IS NOT NULL "
-        f"  AND {thaw_ts} > %(thaw_cutoff)s",
+        f"  AND {thaw_ts} > %(thaw_cutoff)s "
+        f"  AND jsonb_typeof(o.payload_ref->'thaw_vetted_ids') = 'array' "
+        f"  AND NOT EXISTS ("
+        f"      SELECT 1 FROM spine.delivery_projections d "
+        f"      WHERE d.tenant_id = o.tenant_id "
+        f"        AND d.notice_id = %(n)s::uuid "
+        f"        AND d.state = 'queued' "
+        f"        AND NOT (o.payload_ref->'thaw_vetted_ids' @> to_jsonb(d.delivery_id::text))"
+        f"  )",
         {
             "t": tenant_id,
             "n": notice_id,
-            "lease_id": lease_id,
+            "lease_id": validated_lease,
             "thaw_at": now_utc.isoformat(),
             "thaw_cutoff": thaw_cutoff_utc,
         },
@@ -1629,8 +1805,9 @@ def renew_notice_thaw_cur(
     if getattr(cur, "rowcount", 1) == 1:
         return None
 
-    # Lease lapsed (or was invalidated/held while paused): re-verify under lock
-    # BEFORE handing the next row to the wire!
+    # Lease lapsed, was invalidated/held, or queued audience expanded with
+    # unvetted rows (#2619): re-verify under lock BEFORE handing the next row
+    # to the wire!
     agg_decision, effective_now = check_windowed_aggregate_cap(
         cur,
         tenant_id=tenant_id,
@@ -1669,7 +1846,8 @@ def renew_notice_thaw_cur(
         tenant_id=tenant_id,
         notice_id=notice_id,
         thawed_at=effective_now,
-        lease_id=lease_id,
+        lease_id=validated_lease,
         window_seconds=window_seconds,
+        vetted_delivery_ids=agg_decision.vetted_delivery_ids,
     )
     return None
