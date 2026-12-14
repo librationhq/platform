@@ -91,8 +91,12 @@ from datetime import datetime
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
+from packages.spine.console.notice_read import (
+    OUTBOX_CAP_HOLD_LATERAL,
+    parse_aggregate_cap_hold,
+)
 from packages.spine.notify.correction import RETURN_HOLDS, correction_holds
 from packages.spine.notify.lifecycle import REST_HOLDS, rest_holds
 from packages.spine.ride_back import holds_rows
@@ -227,6 +231,30 @@ class RideBackHold(BaseModel):
     window_ends_at: datetime | None
 
 
+class AggregateCapHoldRow(BaseModel):
+    """One in-flight notice on this card actively held by Gate 6's
+    rolling-window aggregate send cap (#655, #2645).
+
+    Read from `spine.outbox` (`side_effect_type = 'notice.dispatch'`,
+    excluding `dead_letter`, matching both `pending`/`claimed` rows for
+    `approved` notices and `executed`/`acknowledged` rows for quiet-hours
+    `notice_active`/`dispatching` thaw holds), cleared when a lawful
+    two-human approval is recorded (`aggregate_cap.is_two_human_approval`).
+    Ids, slot index, machine state, integer counts, and timestamp only —
+    never a recipient identity.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    notice_id: str
+    audience_idx: int
+    state: str
+    held_at: datetime | None = None
+    cap: int | None = None
+    combined_count: int | None = None
+    window_seconds: int | None = None
+
+
 class CardHolds(BaseModel):
     """One card's four clauses, as facts — and, for a card reopened for
     correction, what holds its return (a fifth list, empty otherwise); and,
@@ -313,6 +341,25 @@ class CardHolds(BaseModel):
     #: rows only. A boolean, never the alarm or its words. Its sentence is
     #: not seated, so the panel says nothing over it, never the calm.
     alarm_waiting: bool = False
+    #: #2645: in-flight notices on this card carrying an active Gate-6
+    #: rolling-window aggregate-cap hold (`aggregate_cap_hold.held = true` on
+    #: `spine.outbox`, not cleared by a lawful two-human approval).
+    aggregate_cap_holds: list[AggregateCapHoldRow] = Field(default_factory=list)
+
+
+_CAP_HOLDS_SQL = f"""
+SELECT n.notice_id, n.audience_idx, n.state,
+       a.approver_ref, a.artifact,
+       ob.aggregate_cap_hold_raw, ob.outbox_state
+FROM spine.notices n
+LEFT JOIN spine.approvals a
+       ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id
+{OUTBOX_CAP_HOLD_LATERAL}
+WHERE n.tenant_id = %(t)s AND n.card_id = %(c)s
+  AND n.state = ANY(%(states)s)
+  AND ob.aggregate_cap_hold_raw IS NOT NULL
+ORDER BY n.created_at, n.notice_id
+"""
 
 
 def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
@@ -353,6 +400,31 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
             (tenant_id, wanted, _IN_FLIGHT))
         in_flight = [NoticeHold(notice_id=str(n), audience_idx=i, state=s)
                      for n, i, s in cur.fetchall()]
+        cap_holds: list[AggregateCapHoldRow] = []
+        if in_flight:
+            cur.execute(
+                _CAP_HOLDS_SQL,
+                {"t": tenant_id, "c": wanted, "states": _IN_FLIGHT},
+            )
+            for (nid, aud_idx, nstate, approver_ref, artifact,
+                 raw_hold, outbox_state) in cur.fetchall():
+                parsed = parse_aggregate_cap_hold(
+                    raw_hold,
+                    approver_ref=approver_ref,
+                    artifact=artifact,
+                    notice_state=nstate,
+                    outbox_state=outbox_state,
+                )
+                if parsed is not None:
+                    cap_holds.append(AggregateCapHoldRow(
+                        notice_id=str(nid),
+                        audience_idx=aud_idx,
+                        state=nstate,
+                        held_at=parsed.held_at,
+                        cap=parsed.cap,
+                        combined_count=parsed.combined_count,
+                        window_seconds=parsed.window_seconds,
+                    ))
         cur.execute(
             "SELECT task_id, kind, opened_at FROM spine.escalation_tasks "
             "WHERE tenant_id = %s AND card_id = %s AND resolved_at IS NULL "
@@ -398,4 +470,5 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
                      rendered_after_attempt=rendered_late,
                      unrendered_web=web is not None,
                      attempt_count=attempt_count,
-                     alarm_waiting=alarm_waiting)
+                     alarm_waiting=alarm_waiting,
+                     aggregate_cap_holds=cap_holds)
