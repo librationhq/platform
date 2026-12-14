@@ -14,8 +14,8 @@ scanner (PR-504b) and the W6-3 bundle redactor + verifier (PR-504c):
      confusables.
   4. Deterministic UTF-8 canonical JSON bytes and SHA-256 hashing.
   5. Iterative recursive implicated-ref collector across nested `provenance`
-     / `meta` / `implicated_refs` subtrees, failing closed on depth/visit/
-     cycle violations and non-string/malformed entries.
+     / `meta` / `implicated_refs` / `implicated_scope` subtrees, failing closed
+     on depth/visit/cycle violations and non-string/malformed entries.
 
 Zero regexes, zero text scanning, standard library only.
 """
@@ -53,7 +53,7 @@ APPEAL_VIA_SELF_ASSERTED = "self_asserted"
 APPEAL_VIA_RECEIPT = "receipt"
 CLAIM_KIND_UNCOVERED = "uncovered_claim"
 CLAIM_KIND_REPORT = "report"
-IMPLICATED_REF_KEYS = frozenset({"implicated_refs", "implicated_ref"})
+IMPLICATED_REF_KEYS = frozenset({"implicated_refs", "implicated_ref", "implicated_scope"})
 
 _DEFAULT_MAX_INT_ABS = 10**MAX_INT_DIGITS - 1
 _DEFAULT_MAX_INT_BITS = _DEFAULT_MAX_INT_ABS.bit_length()
