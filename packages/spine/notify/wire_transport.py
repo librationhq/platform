@@ -196,6 +196,8 @@ class _Reader:
 
     def need(self, end: int) -> None:
         """Read until the buffer holds `end` bytes."""
+        if end > REPLY_LIMIT:
+            raise Unknown(TOO_LARGE)
         while len(self.buf) < end:
             if not self.more():
                 raise Unknown(ENDED)
@@ -255,9 +257,14 @@ def _body(r: _Reader, status: int, fields: dict, pos: int) -> bytes:
             raise Unknown(MALFORMED)
         return _chunked(r, pos)
     if lengths is not None:
-        if len(set(lengths)) != 1 or not lengths[0].isdigit() or len(lengths[0]) > 9:
+        if len(set(lengths)) != 1 or not lengths[0].isdigit():
             raise Unknown(MALFORMED)
-        end = pos + int(lengths[0])
+        digits = lengths[0].lstrip(b"0")
+        if len(digits) > 9:
+            raise Unknown(TOO_LARGE)
+        end = pos + (int(digits) if digits else 0)
+        if end > REPLY_LIMIT:
+            raise Unknown(TOO_LARGE)
         r.need(end)
         return bytes(r.buf[pos:end])  # complete by its framing: final
     # Close-delimited: complete only at the far end's close.
@@ -275,13 +282,21 @@ def _chunked(r: _Reader, pos: int) -> bytes:
         if len(line) > CHUNK_LINE:
             raise Unknown(MALFORMED)
         size_field = line.partition(b";")[0].strip(b" \t")
-        if not size_field or len(size_field) > 8 or size_field.translate(None, _HEX):
+        if not size_field or size_field.translate(None, _HEX):
             raise Unknown(MALFORMED)
-        size = int(size_field, 16)
+        digits = size_field.lstrip(b"0")
+        if len(digits) > 8:
+            raise Unknown(TOO_LARGE)
+        size = int(digits, 16) if digits else 0
         pos = eol + 2
         if size == 0:
+            if pos + 2 > REPLY_LIMIT:
+                raise Unknown(TOO_LARGE)
             return _trailers(r, pos, body)
-        r.need(pos + size + 2)
+        end = pos + size + 2
+        if end + 5 > REPLY_LIMIT:
+            raise Unknown(TOO_LARGE)
+        r.need(end)
         if r.buf[pos + size:pos + size + 2] != b"\r\n":
             raise Unknown(MALFORMED)
         body += r.buf[pos:pos + size]

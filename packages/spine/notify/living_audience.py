@@ -68,6 +68,7 @@ from __future__ import annotations
 import hashlib
 import json
 from functools import partial
+from uuid import UUID
 
 from packages.spine.criteria.people import assert_active_card
 from packages.spine.escalation import open_task
@@ -186,22 +187,37 @@ def _observe(conn, *, tenant_id: str, notice_id: str, now) -> str:
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT n.card_id, n.approval_id, s.snapshot_id, s.seeds, "
-            "s.criteria_version FROM spine.notices n "
+            "SELECT n.card_id, n.approval_id, a.artifact "
+            "FROM spine.notices n "
             "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
             "AND a.approval_id = n.approval_id AND a.card_id = n.card_id "
-            "JOIN spine.impact_snapshots s ON s.tenant_id = n.tenant_id "
-            "AND s.card_id = n.card_id "
-            "AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
-            "AND NOT s.harm_correction "
             "WHERE n.tenant_id = %s AND n.notice_id = %s "
             "AND n.state = 'notice_active' AND NOT n.harm_correction",
             (tenant_id, notice_id))
         row = cur.fetchone()
         if row is None:
             raise _Unobservable("no_row")
-        card_id, approval_id, snapshot_id, seeds, criteria = row
+        card_id, approval_id, artifact = row
         card_id, approval_id = str(card_id), str(approval_id)
+        if type(artifact) is not dict:
+            raise _Unobservable("invalid_snapshot_id")
+        raw_snapshot_id = artifact.get("snapshot_id")
+        if type(raw_snapshot_id) is not str:
+            raise _Unobservable("invalid_snapshot_id")
+        try:
+            snapshot_id = str(UUID(raw_snapshot_id))
+        except ValueError:
+            raise _Unobservable("invalid_snapshot_id") from None
+        cur.execute(
+            "SELECT s.snapshot_id, s.seeds, s.criteria_version "
+            "FROM spine.impact_snapshots s "
+            "WHERE s.tenant_id = %s AND s.card_id = %s "
+            "AND s.snapshot_id = %s AND NOT s.harm_correction",
+            (tenant_id, card_id, snapshot_id))
+        snap_row = cur.fetchone()
+        if snap_row is None:
+            raise _Unobservable("no_row")
+        snapshot_id, seeds, criteria = snap_row
         if seeds is None:
             raise _Unobservable("seeds_unrecorded")
         if criteria != CRITERIA_VERSION:
