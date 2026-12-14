@@ -134,7 +134,7 @@ from datetime import datetime, timedelta, timezone
 
 from psycopg.errors import CheckViolation, RaiseException
 
-from packages.spine.notify.aggregate_cap import ThawGrant
+from packages.spine.notify.aggregate_cap import ThawGrant, _canonical_uuid
 from packages.spine.notify.cascade import plan_channels
 # **THE SEAL'S OWN ARITHMETIC, reused, never re-spelled**: the send
 # recomputes `artifact_hash` over the stored artifact and holds it to
@@ -1303,12 +1303,21 @@ def _signed_head(conn, *, tenant_id, notice_id):
     rendered = verified_signed_words(notice_id, artifact, rendering_hash,
                                      own_content)
     # `snapshot_id` is inside the hash just checked, so it is present and
-    # the approver's own. A notice with no signed snapshot is one the mint
-    # would have refused; refusing it here too is the same law.
+    # the approver's own. Validate canonical UUID shape before querying PG so
+    # a malformed `snapshot_id` raises typed `NoSignedSnapshot` (`Unsendable`)
+    # instead of `psycopg.errors.InvalidTextRepresentation` (#2617).
+    try:
+        canon_snap_id = _canonical_uuid(
+            artifact.get("snapshot_id"), label="snapshot_id"
+        )
+    except ValueError:
+        raise NoSignedSnapshot(
+            f"notice {notice_id!r} has a malformed signed snapshot_id — "
+            "refusing to drive an audience nobody signed") from None
     with conn.cursor() as cur:
         cur.execute("SELECT inclusion_traces FROM spine.impact_snapshots "
                     "WHERE tenant_id = %s AND snapshot_id = %s",
-                    (tenant_id, artifact["snapshot_id"]))
+                    (tenant_id, canon_snap_id))
         snap = cur.fetchone()
     if snap is None:
         raise NoSignedSnapshot(
@@ -1316,9 +1325,11 @@ def _signed_head(conn, *, tenant_id, notice_id):
             "refusing to drive an audience nobody signed")
     traces = snap[0]
     # `_signed_audience`'s own test, asked here so the check and the drive
-    # cannot disagree about it. Guard malformed JSONB shapes strictly (#2617)
-    # so `check_sendable` classifies them as `NoReasonRefs` (`Unsendable`)
-    # rather than crashing `release_deferred` and starving sibling notices.
+    # cannot disagree about it. Guard malformed JSONB shapes and validate
+    # every `reason_ref` as a canonical UUID (#2617) matching `_signed_audience`'s
+    # `ANY(%s::uuid[])` contract so `check_sendable` classifies them as
+    # `NoReasonRefs` (`Unsendable`) rather than crashing `release_deferred`
+    # and starving sibling notices.
     if type(traces) is not list:
         raise NoReasonRefs(NO_REASON_REFS)
     if traces:
@@ -1332,8 +1343,11 @@ def _signed_head(conn, *, tenant_id, notice_id):
             for ref in refs:
                 if type(ref) is not str:
                     raise NoReasonRefs(NO_REASON_REFS)
-                if ref:
-                    has_ref = True
+                try:
+                    _canonical_uuid(ref, label="reason_ref")
+                except ValueError:
+                    raise NoReasonRefs(NO_REASON_REFS) from None
+                has_ref = True
         if not has_ref:
             raise NoReasonRefs(NO_REASON_REFS)
     return rendered, urgency, safety_adjacent, harm_correction, traces
@@ -1679,6 +1693,14 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                   **({"subject": subject} if channel == "email" else {})}
         wire_open, refused = None, None
         if unreachable is None:
+            if vetted_delivery_ids is not None and thaw_lease_id is None:
+                # #2619 belt: a non-exempt thaw/resume pass MUST NEVER open a
+                # wire without an active exclusive thaw_lease_id stamped under
+                # lock_tenant_aggregate_cap.
+                raise EpochStale(
+                    f"notice {notice_id!r}: refusing wire handoff on "
+                    "non-exempt thaw without an active thaw_lease_id"
+                )
             if thaw_lease_id is not None:
                 renew_notice_thaw(
                     conn, tenant_id=tenant_id,
@@ -1834,12 +1856,22 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     # whose fence ran long ago — same hold, same gap, same law.** A
     # single-notice operator act refuses LOUDLY rather than in a return
     # value; the rows stay queued and recoverable.
-    has_drivable = _has_drivable_due_rows(
+    # #2619: `_has_drivable_due_rows` is advisory only; `verify_hold_epoch`
+    # evaluates `routable_channels` + `due_clock` atomically under
+    # `lock_tenant_aggregate_cap` so concurrent `reconcile_ambiguous()` cannot
+    # race a non-exempt thaw into driving rows with `thaw_lease_id=None`.
+    _has_drivable_due_rows(
         conn, tenant_id=tenant_id, notice_id=notice_id,
         adapters=adapters, send_clock=send_clock, budget=budget)
+    routable_channels = tuple(ch for ch, seam in adapters.items()
+                              if seam is not None)
+    budget_ok = budget is None or not budget.spent()
     raw_grant = verify_hold_epoch(
         conn, tenant_id=tenant_id, notice_id=notice_id,
-        stamp_thaw=has_drivable,
+        stamp_thaw=budget_ok,
+        routable_channels=routable_channels,
+        due_clock=send_clock,
+        budget_available=budget_ok,
         return_vetted=True,
         **({"fictional_only": True} if fictional_only else {}))
     if isinstance(raw_grant, ThawGrant):
@@ -1965,12 +1997,21 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         # epoch refusal is recoverable, never an ending.
         thaw_lease_id = None
         try:
-            has_drivable = _has_drivable_due_rows(
+            # #2619: `_has_drivable_due_rows` is advisory only; `verify_hold_epoch`
+            # checks `routable_channels` + `due_clock` atomically under
+            # `lock_tenant_aggregate_cap`.
+            _has_drivable_due_rows(
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
                 adapters=adapters, send_clock=send_clock, budget=budget)
+            routable_channels = tuple(ch for ch, seam in adapters.items()
+                                      if seam is not None)
+            budget_ok = budget is None or not budget.spent()
             raw_grant = verify_hold_epoch(
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
-                stamp_thaw=has_drivable,
+                stamp_thaw=budget_ok,
+                routable_channels=routable_channels,
+                due_clock=send_clock,
+                budget_available=budget_ok,
                 return_vetted=True,
                 **({"fictional_only": True} if fictional_only else {}))
             if isinstance(raw_grant, ThawGrant):

@@ -6,10 +6,12 @@ injected clocks (never wall clock) and fictional identifiers only.
 """
 from __future__ import annotations
 
+import collections
 import inspect
 import json
 import pathlib
 import sys
+import types
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -341,6 +343,214 @@ class TestSendableForThaw2617(unittest.TestCase):
                         HeadConn(bad_traces), tenant_id=T_CAMPUS_A, notice_id=NID_A
                     )
 
+    def test_2617_r2_f2_malformed_snapshot_id_and_non_uuid_reason_refs_fail_closed(self):
+        """Finding 2 (P1): malformed snapshot_id in current_epoch,
+        verify_hold_epoch, and _signed_head, plus empty/non-UUID reason_refs in
+        _is_notice_sendable_for_thaw and _signed_head MUST fail closed with
+        typed refusals (never passing raw strings to PG ::uuid / ANY(%s::uuid[]))."""
+        own = ("v1", "tmpl-1", {"hall": "Cedar"}, "Stay clear")
+        art, good_hash = _valid_artifact(own)
+
+        class SnapCur:
+            def __init__(self, traces_val):
+                self._traces = traces_val
+
+            def execute(self, sql, params=None):
+                pass
+
+            def fetchone(self):
+                return (self._traces,)
+
+        bad_ref_traces = [
+            [{"reason_refs": [""]}],
+            [{"reason_refs": ["not-a-uuid"]}],
+            [{"reason_refs": [SID_A, ""]}],
+            [{"reason_refs": [SID_A, "not-a-uuid"]}],
+        ]
+        for bad_traces in bad_ref_traces:
+            with self.subTest(fn="_is_notice_sendable_for_thaw", traces=bad_traces):
+                self.assertFalse(
+                    _is_notice_sendable_for_thaw(
+                        SnapCur(bad_traces),
+                        tenant_id=T_CAMPUS_A,
+                        artifact=art,
+                        rendering_hash=good_hash,
+                        own_content=own,
+                    )
+                )
+
+            with self.subTest(fn="_signed_head", traces=bad_traces):
+                class HeadConn:
+                    def __init__(self, traces_val):
+                        self._traces = traces_val
+                        self._calls = 0
+
+                    def cursor(self):
+                        parent = self
+
+                        class _Cur:
+                            def __enter__(self_c):
+                                return self_c
+
+                            def __exit__(self_c, *a):
+                                return False
+
+                            def execute(self_c, sql, params=None):
+                                parent._calls += 1
+
+                            def fetchone(self_c):
+                                if parent._calls == 1:
+                                    return (
+                                        art, good_hash, "routine", False, False,
+                                        own[0], own[1], own[2], own[3],
+                                    )
+                                return (parent._traces,)
+
+                        return _Cur()
+
+                with self.assertRaises(send_mod.NoReasonRefs):
+                    send_mod._signed_head(
+                        HeadConn(bad_traces), tenant_id=T_CAMPUS_A, notice_id=NID_A
+                    )
+
+        # Malformed snapshot_id in `_signed_head` raises NoSignedSnapshot before querying snapshots.
+        bad_snap_art = dict(art, snapshot_id="not-a-uuid")
+        bad_snap_hash = artifact_hash(bad_snap_art)
+
+        class BadSnapHeadConn:
+            def __init__(self):
+                self._calls = 0
+
+            def cursor(self):
+                parent = self
+
+                class _Cur:
+                    def __enter__(self_c):
+                        return self_c
+
+                    def __exit__(self_c, *a):
+                        return False
+
+                    def execute(self_c, sql, params=None):
+                        parent._calls += 1
+                        if "FROM spine.impact_snapshots" in sql:
+                            raise AssertionError("must not query impact_snapshots with malformed UUID")
+
+                    def fetchone(self_c):
+                        return (
+                            bad_snap_art, bad_snap_hash, "routine", False, False,
+                            own[0], own[1], own[2], own[3],
+                        )
+
+                return _Cur()
+
+        with self.assertRaises(send_mod.NoSignedSnapshot):
+            send_mod._signed_head(
+                BadSnapHeadConn(), tenant_id=T_CAMPUS_A, notice_id=NID_A
+            )
+
+        # Malformed snapshot_id in `current_epoch` raises EpochStale before querying snapshots.
+        class BadSnapCurrentEpochConn:
+            def cursor(self):
+                class _Cur:
+                    def __init__(self_c):
+                        self_c._sql = ""
+
+                    def __enter__(self_c):
+                        return self_c
+
+                    def __exit__(self_c, *a):
+                        return False
+
+                    def execute(self_c, sql, params=None):
+                        self_c._sql = sql
+                        if "SELECT recipient_count FROM spine.impact_snapshots" in sql:
+                            raise AssertionError("must not query impact_snapshots with malformed UUID")
+
+                    def fetchone(self_c):
+                        if "FROM spine.notices n" in self_c._sql:
+                            return ("approved", AID_A, "rel/v1", NOW + timedelta(days=1), False)
+                        if "FROM spine.approvals" in self_c._sql:
+                            return ("not-a-uuid", "dean-rivera", bad_snap_art)
+                        if "FROM spine.tenant_send_freeze" in self_c._sql:
+                            return (False, 0)
+                        return (T_CAMPUS_A,)
+
+                    def fetchall(self_c):
+                        if "FROM spine.approval_tokens" in self_c._sql:
+                            return []
+                        if "FROM spine.send_policy" in self_c._sql:
+                            return [
+                                ("global_send_freeze", {"frozen": False}, 1),
+                                ("blast_radius_cap", {"cap": 150}, 1),
+                            ]
+                        return []
+
+                return _Cur()
+
+        with (
+            mock.patch.object(dispatch_mod, "_assert_connection_contract"),
+            mock.patch.object(dispatch_mod, "assert_session_tenant"),
+        ):
+            with self.assertRaises(EpochStale):
+                dispatch_mod.current_epoch(
+                    BadSnapCurrentEpochConn(), tenant_id=T_CAMPUS_A, notice_id=NID_A
+                )
+
+        # Malformed snapshot_id in `verify_hold_epoch` raises EpochStale before querying snapshots.
+        class BadSnapHoldConn:
+            def transaction(self):
+                class _Tx:
+                    def __enter__(self_t):
+                        return self_t
+
+                    def __exit__(self_t, *a):
+                        return False
+
+                return _Tx()
+
+            def cursor(self):
+                class _Cur:
+                    def __init__(self_c):
+                        self_c._sql = ""
+
+                    def __enter__(self_c):
+                        return self_c
+
+                    def __exit__(self_c, *a):
+                        return False
+
+                    def execute(self_c, sql, params=None):
+                        self_c._sql = sql
+                        if "SELECT recipient_count FROM spine.impact_snapshots" in sql:
+                            raise AssertionError("must not query impact_snapshots with malformed UUID")
+
+                    def fetchone(self_c):
+                        if "FROM spine.notices n" in self_c._sql:
+                            return (
+                                "notice_active", AID_A, "not-a-uuid",
+                                NOW + timedelta(days=1), False,
+                                "dean-rivera", bad_snap_art, bad_snap_hash,
+                                own[0], own[1], own[2], own[3], False,
+                            )
+                        if "FROM spine.approval_tokens" in self_c._sql:
+                            return (False, False)
+                        if "blast_radius_cap" in self_c._sql:
+                            return ({"cap": 150, "window_seconds": WINDOW_SECONDS},)
+                        return (T_CAMPUS_A,)
+
+                return _Cur()
+
+        with (
+            mock.patch.object(dispatch_mod, "_assert_connection_contract"),
+            mock.patch.object(dispatch_mod, "assert_session_tenant"),
+            mock.patch.object(dispatch_mod, "lock_tenant_aggregate_cap"),
+        ):
+            with self.assertRaises(EpochStale):
+                dispatch_mod.verify_hold_epoch(
+                    BadSnapHoldConn(), tenant_id=T_CAMPUS_A, notice_id=NID_A
+                )
+
 
 class TestStaleLockRecheck2618(unittest.TestCase):
     """#2618: `claim_for_send()` and `prepare_proceed_to_wire()` must re-verify
@@ -668,6 +878,122 @@ class TestStaleLockRecheck2618(unittest.TestCase):
         self.assertNotIsInstance(caught.exception, AggregateCapExceeded)
         mock_stamp.assert_not_called()
         mock_release.assert_called_once_with(conn, T_CAMPUS_A, OID_A, "w-1")
+
+    def test_2618_r2_f3_claim_main_block_proceed_in_tx_and_prepare_check_state_and_approval_id(self):
+        """Finding 3 (P1): claim_for_send main locked block, proceed_to_wire_in_tx,
+        and prepare_proceed_to_wire MUST verify notices.state == 'approved' AND
+        approval_id == pinned_approval_id under lock before stamping any hold."""
+        aid_other = "550e8400-e29b-41d4-a716-446655440499"
+        over_dec = AggregateCapDecision(
+            allowed=False,
+            held_prior=False,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            prior_distinct=100,
+            candidate_distinct=80,
+            combined_distinct=180,
+            in_flight_distinct=180,
+            reason="over cap 150",
+        )
+        pinned_epoch = {
+            "approval": {"approval_id": AID_A, "live_tokens": [], "signed_snapshot_id": SID_A},
+            "freeze_state": {"stored": True, "global": {"frozen": False, "version": 1}, "tenant": {"frozen": False, "version": 0}},
+            "policy_cap": {"stored": True, "cap": 150, "version": 1, "window_seconds": WINDOW_SECONDS},
+            "graph_release": "rel/v1",
+        }
+
+        # (a) claim_for_send main locked block: notice withdrawn or approval superseded after current_epoch()
+        for bad_notice_row in (("withdrawn", AID_A), ("approved", aid_other)):
+            with self.subTest(path="claim_for_send_main", notice_row=bad_notice_row):
+                conn = self._make_fake_conn(
+                    outbox_row=({"notice_id": NID_A},),
+                    notice_row=bad_notice_row,
+                )
+                with (
+                    mock.patch.object(dispatch_mod, "_assert_connection_contract"),
+                    mock.patch.object(dispatch_mod, "assert_session_tenant"),
+                    mock.patch.object(dispatch_mod, "lock_tenant_aggregate_cap"),
+                    mock.patch.object(dispatch_mod, "current_epoch", return_value=pinned_epoch),
+                    mock.patch.object(dispatch_mod, "read_cap_policy", return_value=(150, WINDOW_SECONDS, 1)),
+                    mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", return_value=(over_dec, NOW)),
+                    mock.patch.object(dispatch_mod, "stamp_aggregate_cap_hold") as mock_stamp,
+                ):
+                    with self.assertRaises(EpochStale) as caught:
+                        dispatch_mod.claim_for_send(
+                            conn,
+                            tenant_id=T_CAMPUS_A,
+                            outbox_id=OID_A,
+                            claimant="w-1",
+                            lease_seconds=60,
+                            window_clock=NOW,
+                        )
+                self.assertNotIsInstance(caught.exception, AggregateCapExceeded)
+                mock_stamp.assert_not_called()
+
+        # (b) proceed_to_wire_in_tx: notice withdrawn or approval superseded under lock
+        for bad_notice_row in (("withdrawn", AID_A), ("approved", aid_other)):
+            with self.subTest(path="proceed_to_wire_in_tx", notice_row=bad_notice_row):
+                class _TxCur:
+                    def __init__(self, nrow):
+                        self._nrow = nrow
+                        self._sql = ""
+
+                    def execute(self, sql, params=None):
+                        self._sql = sql
+
+                    def fetchone(self):
+                        if "FROM spine.notices" in self._sql:
+                            return self._nrow
+                        return (T_CAMPUS_A,)
+
+                with (
+                    mock.patch.object(dispatch_mod, "assert_session_tenant"),
+                    mock.patch.object(dispatch_mod, "lock_tenant_aggregate_cap"),
+                    mock.patch.object(dispatch_mod, "read_cap_policy", return_value=(150, WINDOW_SECONDS, 1)),
+                    mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", return_value=(over_dec, NOW)),
+                    mock.patch.object(dispatch_mod, "stamp_aggregate_cap_hold") as mock_stamp,
+                ):
+                    with self.assertRaises(EpochStale) as caught:
+                        dispatch_mod.proceed_to_wire_in_tx(
+                            _TxCur(bad_notice_row),
+                            tenant_id=T_CAMPUS_A,
+                            outbox_id=OID_A,
+                            claimant="w-1",
+                            notice_id=NID_A,
+                            pinned_approval_id=AID_A,
+                            window_clock=NOW,
+                        )
+                self.assertNotIsInstance(caught.exception, AggregateCapExceeded)
+                mock_stamp.assert_not_called()
+
+        # (c) prepare_proceed_to_wire: superseded approval_id (still approved!) MUST NOT stamp hold!
+        conn_sup = self._make_fake_conn(
+            outbox_row=({"notice_id": NID_A}, pinned_epoch, "claimed", "w-1"),
+            notice_row=("approved", aid_other),
+        )
+        with (
+            mock.patch.object(dispatch_mod, "_assert_connection_contract"),
+            mock.patch.object(dispatch_mod, "assert_session_tenant"),
+            mock.patch.object(dispatch_mod, "lock_tenant_aggregate_cap"),
+            mock.patch.object(
+                dispatch_mod,
+                "current_epoch",
+                side_effect=AggregateCapExceeded("over cap", decision=over_dec),
+            ),
+            mock.patch.object(dispatch_mod, "stamp_aggregate_cap_hold") as mock_stamp,
+            mock.patch.object(dispatch_mod, "_release") as mock_release,
+        ):
+            with self.assertRaises(EpochStale) as caught:
+                dispatch_mod.prepare_proceed_to_wire(
+                    conn_sup,
+                    tenant_id=T_CAMPUS_A,
+                    outbox_id=OID_A,
+                    claimant="w-1",
+                    window_clock=NOW,
+                )
+        self.assertNotIsInstance(caught.exception, AggregateCapExceeded)
+        mock_stamp.assert_not_called()
+        mock_release.assert_called_once_with(conn_sup, T_CAMPUS_A, OID_A, "w-1")
 
 
 class TestThawAudienceExpansion2619(unittest.TestCase):
@@ -1013,6 +1339,182 @@ class TestThawAudienceExpansion2619(unittest.TestCase):
         self.assertIsNone(grant_harm.vetted_delivery_ids)
         m_stamp_harm.assert_not_called()
 
+    def test_2619_r2_f1_drivable_check_atomic_in_verify_hold_epoch_and_drive_refuses_none_lease(self):
+        """Finding 1 (P0): verify_hold_epoch evaluates drivable due rows
+        atomically under lock_tenant_aggregate_cap (when routable_channels is
+        passed), release_deferred/resume_send NEVER pass stale pre-lock
+        has_drivable as stamp_thaw, and _drive_queued refuses wire handoff if
+        thaw_lease_id is None on a non-exempt thaw."""
+        own = ("v1", "tmpl-1", {"hall": "Cedar"}, "Stay clear")
+        art, good_hash = _valid_artifact(own)
+
+        def make_locked_drivable_conn(has_due_row: bool):
+            class _Tx:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    return False
+
+            class _Cur:
+                def __init__(self):
+                    self._sql = ""
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    return False
+
+                def execute(self, sql, params=None):
+                    self._sql = sql
+
+                def fetchone(self):
+                    if "FROM spine.notices n" in self._sql:
+                        return (
+                            "notice_active", AID_A, SID_A,
+                            NOW + timedelta(days=1), False,
+                            "dean-rivera", art, good_hash,
+                            own[0], own[1], own[2], own[3], False,
+                        )
+                    if "FROM spine.approval_tokens" in self._sql:
+                        return (False, False)
+                    if "blast_radius_cap" in self._sql:
+                        return ({"cap": 150, "window_seconds": WINDOW_SECONDS},)
+                    if "FROM spine.impact_snapshots" in self._sql and "recipient_count" in self._sql:
+                        return (10,)
+                    if "global_send_freeze" in self._sql:
+                        return ({"frozen": False},)
+                    if "tenant_send_freeze" in self._sql:
+                        return (False,)
+                    if "SELECT EXISTS (SELECT 1 FROM spine.delivery_projections" in self._sql:
+                        return (has_due_row,)
+                    return (T_CAMPUS_A,)
+
+            class _Conn:
+                def transaction(self):
+                    return _Tx()
+
+                def cursor(self):
+                    return _Cur()
+
+            return _Conn()
+
+        vetted_dec = AggregateCapDecision(
+            allowed=True,
+            held_prior=False,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            prior_distinct=100,
+            candidate_distinct=1,
+            combined_distinct=101,
+            in_flight_distinct=101,
+            reason=None,
+            vetted_delivery_ids=frozenset({DELIV_1}),
+        )
+
+        # (a) When a routable row exists under lock, verify_hold_epoch stamps thaw_lease_id.
+        with (
+            mock.patch.object(dispatch_mod, "_assert_connection_contract"),
+            mock.patch.object(dispatch_mod, "assert_session_tenant"),
+            mock.patch.object(dispatch_mod, "lock_tenant_aggregate_cap"),
+            mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", return_value=(vetted_dec, NOW)),
+            mock.patch.object(dispatch_mod, "_is_notice_sendable_for_thaw", return_value=True),
+            mock.patch.object(dispatch_mod, "stamp_notice_thaw", return_value="lease-atomic-1") as m_stamp,
+        ):
+            grant_yes = dispatch_mod.verify_hold_epoch(
+                make_locked_drivable_conn(True),
+                tenant_id=T_CAMPUS_A,
+                notice_id=NID_A,
+                window_clock=NOW,
+                stamp_thaw=True,
+                routable_channels=("sms",),
+                due_clock=NOW,
+                return_vetted=True,
+            )
+        self.assertEqual(grant_yes.lease_id, "lease-atomic-1")
+        self.assertEqual(grant_yes.vetted_delivery_ids, frozenset({DELIV_1}))
+        m_stamp.assert_called_once()
+
+        # (b) When zero routable rows exist under lock, stamps ZERO thaw lease.
+        with (
+            mock.patch.object(dispatch_mod, "_assert_connection_contract"),
+            mock.patch.object(dispatch_mod, "assert_session_tenant"),
+            mock.patch.object(dispatch_mod, "lock_tenant_aggregate_cap"),
+            mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", return_value=(vetted_dec, NOW)),
+            mock.patch.object(dispatch_mod, "stamp_notice_thaw") as m_stamp_no,
+        ):
+            grant_no = dispatch_mod.verify_hold_epoch(
+                make_locked_drivable_conn(False),
+                tenant_id=T_CAMPUS_A,
+                notice_id=NID_A,
+                window_clock=NOW,
+                stamp_thaw=True,
+                routable_channels=("sms",),
+                due_clock=NOW,
+                return_vetted=True,
+            )
+        self.assertIsNone(grant_no.lease_id)
+        m_stamp_no.assert_not_called()
+
+        # (c) Belt: _drive_queued refuses wire handoff if thaw_lease_id is None on a non-exempt thaw!
+        class BeltConn:
+            def cursor(self):
+                class _Cur:
+                    def __enter__(self_c):
+                        return self_c
+
+                    def __exit__(self_c, *a):
+                        return False
+
+                    def execute(self_c, sql, params=None):
+                        pass
+
+                    def fetchall(self_c):
+                        return [(DELIV_1, "m-1", "+12015550101", "tok-1", "sms", NOW)]
+
+                return _Cur()
+
+        class NeverSendSms:
+            wire = "fake"
+
+            def send(self, **kw):
+                raise AssertionError("wire must not be called without thaw_lease_id")
+
+        with (
+            mock.patch.object(
+                send_mod,
+                "_signed_head",
+                return_value=("Cedar Hall advisory", "routine", False, False, []),
+            ),
+            mock.patch.object(send_mod, "_signed_audience", return_value=([], [], [])),
+            mock.patch.object(
+                send_mod,
+                "_consent_why",
+                return_value={("m-1", "sms"): ("+12015550101", None)},
+            ),
+            mock.patch.object(send_mod, "_turn_is_open"),
+        ):
+            with self.assertRaises(EpochStale):
+                send_mod._drive_queued(
+                    BeltConn(),
+                    tenant_id=T_CAMPUS_A,
+                    card_id=CID_A,
+                    notice_id=NID_A,
+                    adapters={"sms": NeverSendSms(), "email": None},
+                    send_clock=NOW,
+                    thaw_lease_id=None,
+                    vetted_delivery_ids=frozenset({DELIV_1}),
+                )
+
+        # (d) release_deferred and resume_send pass routable_channels & due_clock into verify_hold_epoch
+        # (NOT stale unlocked has_drivable as stamp_thaw!).
+        for fn in (send_mod.release_deferred, send_mod.resume_send):
+            src = inspect.getsource(fn)
+            self.assertIn("routable_channels=", src)
+            self.assertIn("due_clock=", src)
+            self.assertNotIn("stamp_thaw=has_drivable", src)
+
 
 class TestInputValidation2620(unittest.TestCase):
     """#2620: exact `type(x) is bool`, bare-str/bytes/dict rejection for member
@@ -1092,10 +1594,12 @@ class TestInputValidation2620(unittest.TestCase):
     def test_2620_rejects_bare_str_bytes_bytearray_memoryview_dict_and_subclasses_as_recipients(self):
         bad_containers = (
             "member-alice",
+            collections.UserString("member-alice"),
             b"member-alice",
             bytearray(b"member-alice"),
             memoryview(b"member-alice"),
             {"member-alice": 1},
+            types.MappingProxyType({"member-alice": 1}),
             _SpoofStr("member-alice"),
             _EvilDict({"member-alice": 1}),
         )
@@ -1231,6 +1735,75 @@ class TestInputValidation2620(unittest.TestCase):
         dispatch_mod.clear_notice_thaw(
             object(), tenant_id=T_CAMPUS_A, notice_id=NID_A, lease_id=None
         )
+
+    def test_2620_r2_f4_check_windowed_aggregate_cap_and_verify_hold_epoch_validate_bools_and_cap(self):
+        """Finding 4 (P2): check_windowed_aggregate_cap validates cap and exact
+        bools (include_live_claims, thaw_only) before any SQL; verify_hold_epoch
+        validates exact bools (stamp_thaw, fictional_only, return_vetted) before
+        any connection/SQL work."""
+        class NeverUseCur:
+            def execute(self, *a, **kw):
+                raise AssertionError("must validate inputs before touching cursor")
+
+        for bad_cap in (True, False, -1, 1.5, "150", _EvilInt(150)):
+            with self.subTest(fn="check_windowed_aggregate_cap", cap=bad_cap):
+                with self.assertRaises(ValueError):
+                    check_windowed_aggregate_cap(
+                        NeverUseCur(),
+                        tenant_id=T_CAMPUS_A,
+                        notice_id=NID_A,
+                        cap=bad_cap,
+                        window_seconds=WINDOW_SECONDS,
+                        window_clock=NOW,
+                    )
+
+        for bad_bool in ("false", "true", 1, 0, None):
+            with self.subTest(fn="check_windowed_aggregate_cap", include_live_claims=bad_bool):
+                with self.assertRaises(ValueError):
+                    check_windowed_aggregate_cap(
+                        NeverUseCur(),
+                        tenant_id=T_CAMPUS_A,
+                        notice_id=NID_A,
+                        cap=150,
+                        window_seconds=WINDOW_SECONDS,
+                        window_clock=NOW,
+                        include_live_claims=bad_bool,
+                    )
+            with self.subTest(fn="check_windowed_aggregate_cap", thaw_only=bad_bool):
+                with self.assertRaises(ValueError):
+                    check_windowed_aggregate_cap(
+                        NeverUseCur(),
+                        tenant_id=T_CAMPUS_A,
+                        notice_id=NID_A,
+                        cap=150,
+                        window_seconds=WINDOW_SECONDS,
+                        window_clock=NOW,
+                        thaw_only=bad_bool,
+                    )
+            with self.subTest(fn="verify_hold_epoch", stamp_thaw=bad_bool):
+                with self.assertRaises(ValueError):
+                    dispatch_mod.verify_hold_epoch(
+                        object(),
+                        tenant_id=T_CAMPUS_A,
+                        notice_id=NID_A,
+                        stamp_thaw=bad_bool,
+                    )
+            with self.subTest(fn="verify_hold_epoch", fictional_only=bad_bool):
+                with self.assertRaises(ValueError):
+                    dispatch_mod.verify_hold_epoch(
+                        object(),
+                        tenant_id=T_CAMPUS_A,
+                        notice_id=NID_A,
+                        fictional_only=bad_bool,
+                    )
+            with self.subTest(fn="verify_hold_epoch", return_vetted=bad_bool):
+                with self.assertRaises(ValueError):
+                    dispatch_mod.verify_hold_epoch(
+                        object(),
+                        tenant_id=T_CAMPUS_A,
+                        notice_id=NID_A,
+                        return_vetted=bad_bool,
+                    )
 
 
 class TestHarmCorrectionExemption2645(unittest.TestCase):

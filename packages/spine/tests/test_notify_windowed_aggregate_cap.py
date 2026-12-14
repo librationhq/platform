@@ -1389,9 +1389,10 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         good_hash = artifact_hash(valid_art)
 
         # Valid signed words + valid snapshot with reason_refs -> True
+        valid_ref_uuid = "550e8400-e29b-41d4-a716-4466554400aa"
         self.assertTrue(
             _is_notice_sendable_for_thaw(
-                SnapCursor(([{"reason_refs": ["ref-1"]}],)),
+                SnapCursor(([{"reason_refs": [valid_ref_uuid]}],)),
                 tenant_id=T_CAMPUS_A,
                 artifact=valid_art,
                 rendering_hash=good_hash,
@@ -1402,7 +1403,7 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         legacy_art = {k: v for k, v in valid_art.items() if k != "rendered_body"}
         self.assertFalse(
             _is_notice_sendable_for_thaw(
-                SnapCursor(([{"reason_refs": ["ref-1"]}],)),
+                SnapCursor(([{"reason_refs": [valid_ref_uuid]}],)),
                 tenant_id=T_CAMPUS_A,
                 artifact=legacy_art,
                 rendering_hash=good_hash,
@@ -1412,7 +1413,7 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         # Broken rendering hash -> False
         self.assertFalse(
             _is_notice_sendable_for_thaw(
-                SnapCursor(([{"reason_refs": ["ref-1"]}],)),
+                SnapCursor(([{"reason_refs": [valid_ref_uuid]}],)),
                 tenant_id=T_CAMPUS_A,
                 artifact=valid_art,
                 rendering_hash=b"\x00" * 32,
@@ -1422,7 +1423,7 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         # Foreign seal (mismatched own_content) -> False
         self.assertFalse(
             _is_notice_sendable_for_thaw(
-                SnapCursor(([{"reason_refs": ["ref-1"]}],)),
+                SnapCursor(([{"reason_refs": [valid_ref_uuid]}],)),
                 tenant_id=T_CAMPUS_A,
                 artifact=valid_art,
                 rendering_hash=good_hash,
@@ -2620,6 +2621,8 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
             def fetchone(self):
                 if "SELECT spine.current_tenant()" in self._last:
                     return (T_CAMPUS_A,)
+                if "SELECT state, approval_id FROM spine.notices" in self._last:
+                    return ("approved", aid)
                 if "FROM spine.send_policy" in self._last:
                     return ({"cap": 150, "window_seconds": WINDOW_SECONDS}, 1)
                 if "SELECT synthetic FROM spine.tenants" in self._last:

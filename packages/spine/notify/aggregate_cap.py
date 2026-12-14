@@ -42,6 +42,8 @@ import json
 import re
 import unicodedata
 import uuid
+from collections import UserString
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from typing import Iterable
@@ -358,7 +360,14 @@ def canonical_notice_id(notice_id) -> str:
     return _canonical_uuid(notice_id, label="notice_id")
 
 
-_FORBIDDEN_MEMBER_CONTAINERS = (str, bytes, bytearray, memoryview, dict)
+_FORBIDDEN_MEMBER_CONTAINERS = (
+    str,
+    UserString,
+    bytes,
+    bytearray,
+    memoryview,
+    Mapping,
+)
 
 
 def _require_exact_bool(value, *, label: str) -> bool:
@@ -1005,8 +1014,14 @@ def check_windowed_aggregate_cap(
     """
     tenant_id = canonical_tenant_id(tenant_id)
     notice_id = canonical_notice_id(notice_id)
-    assert_session_tenant(cur, tenant_id)
+    if type(cap) is not int or cap < 0:
+        raise ValueError(f"invalid cap {cap!r}")
     window_seconds = _validate_window_seconds(window_seconds)
+    include_live_claims = _require_exact_bool(
+        include_live_claims, label="include_live_claims"
+    )
+    thaw_only = _require_exact_bool(thaw_only, label="thaw_only")
+    assert_session_tenant(cur, tenant_id)
     enforce_upper_bound = window_clock is not None
     now_utc = effective_window_clock(cur, window_clock)
     cutoff_utc = now_utc - timedelta(seconds=window_seconds)

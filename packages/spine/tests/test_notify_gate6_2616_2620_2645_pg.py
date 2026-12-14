@@ -2,7 +2,7 @@
 live PG18 witnesses.
 
 Drives real PostgreSQL 18 schema and public notify/dispatch/send entry points
-with injected clocks and fictional data only (`example.edu`, `+120155501xx`).
+with injected clocks and fictional data only (`example.edu`, `555-01xx`).
 """
 from __future__ import annotations
 
@@ -898,8 +898,8 @@ class Gate6NotifyCorePGTest(unittest.TestCase):
                     "INSERT INTO spine.delivery_projections "
                     "(tenant_id, notice_id, recipient_ref, channel, endpoint, "
                     "state, deferred_until, created_at, updated_at) VALUES "
-                    "(%s, %s, 'g2617-good-001', 'sms', '+12015550199', 'queued', %s, %s, %s)",
-                    (tid, n_good, due_good, due_good, due_good),
+                    "(%s, %s, 'g2617-good-001', 'sms', %s, 'queued', %s, %s, %s)",
+                    (tid, n_good, "+12015550199", due_good, due_good, due_good),
                 )
 
                 # Create a notice bound to a snapshot carrying malformed
@@ -983,8 +983,8 @@ class Gate6NotifyCorePGTest(unittest.TestCase):
                     "INSERT INTO spine.delivery_projections "
                     "(tenant_id, notice_id, recipient_ref, channel, endpoint, "
                     "state, deferred_until, created_at, updated_at) VALUES "
-                    "(%s, %s, 'g2617-bad-001', 'sms', '+12015550198', 'queued', %s, %s, %s)",
-                    (tid, n_bad_m, due_bad, due_bad, due_bad),
+                    "(%s, %s, 'g2617-bad-001', 'sms', %s, 'queued', %s, %s, %s)",
+                    (tid, n_bad_m, "+12015550198", due_bad, due_bad, due_bad),
                 )
 
             sms = _FakeSmsAdapter()
