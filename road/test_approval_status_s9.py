@@ -716,6 +716,81 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
         self.assertEqual((code_v3, len(called_v3)), (0, 1))
         self.assertLess(elapsed_v3, 5.0, f"v3 crafted O(N log N) took {elapsed_v3:.3f}s")
 
+    def test_v3_r2_double_blinding_all_35_vectors_and_linear_scaling(self):
+        import time
+        import unicodedata
+
+        def run_apply(record_text):
+            with tempfile.TemporaryDirectory() as tmp:
+                rec = os.path.join(tmp, "rec.md")
+                with open(rec, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(record_text)
+                called = []
+
+                def fake_run(call):
+                    called.append(call)
+                    return subprocess.CompletedProcess(call, 0)
+
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    code = approval_status.main(
+                        ["--repo", "librationhq/platform", "--commit", SHA, "--record", rec, "--apply"],
+                        run=fake_run,
+                        who=("", True),
+                    )
+                return code, called
+
+        # [P0-1] All 35 combinations (5 block wrappers x 7 splitters), including pure-Markdown zero-HTML.
+        wrappers = {
+            "blockquote indented code": lambda p: f">     <!--\n> {p}\n> `-->`\n",
+            "unordered list indented code": lambda p: f"-     <!--\n  {p}\n  `-->`\n",
+            "ordered list indented code": lambda p: f"1.     <!--\n   {p}\n   `-->`\n",
+            "mid-paragraph fake ref def": lambda p: f"Review note:\n[x]: https://example.com '\n{p}\n'\n",
+            "blockquote type-2 html non-lazy": lambda p: f"> <!--\n{p}\n`-->`\n",
+        }
+        splitters = {
+            "pure md link url approval": "[APPRO](https://example.com/approval)VAL: REFUSED",
+            "pure md link title approval": '[APPRO](https://example.com/x "approval")VAL: REFUSED',
+            "html span lt attr": 'APPRO<span title="a<b"></span>VAL: REFUSED',
+            "html span approval attr": 'APPRO<span title="approval"></span>VAL: REFUSED',
+            "html comment lt": "APPRO<!-- < -->VAL: REFUSED",
+            "html comment approval": "APPRO<!-- approval -->VAL: REFUSED",
+            "html pi lt": "APPRO<? < ?>VAL: REFUSED",
+        }
+        for wname, wrap in wrappers.items():
+            for sname, payload in splitters.items():
+                with self.subTest(wrapper=wname, splitter=sname):
+                    self.assertEqual(run_apply(_sample_approval_record() + wrap(payload)), (2, []))
+
+        # [P0-2] Linear scaling witness: nested `](u \'` ending in `approval')` and nested brackets with ref_defs.
+        k = 8000
+        dos_body = ("[" * k) + "](u '" + ("](u \\'" * (k - 1)) + "approval')\n"
+        t0 = time.monotonic()
+        code_dos, called_dos = run_apply(_sample_approval_record() + dos_body)
+        elapsed_dos = time.monotonic() - t0
+        self.assertEqual((code_dos, len(called_dos)), (0, 1))
+        self.assertLess(elapsed_dos, 1.0, f"k=8000 linear scaling took {elapsed_dos:.3f}s")
+
+        nested_brackets = "[ref]: https://example.com\n\n" + ("[" * k) + ("]" * k) + "\n"
+        t0 = time.monotonic()
+        code_nb, called_nb = run_apply(_sample_approval_record() + nested_brackets)
+        elapsed_nb = time.monotonic() - t0
+        self.assertEqual((code_nb, len(called_nb)), (0, 1))
+        self.assertLess(elapsed_nb, 1.0, f"k=8000 nested brackets took {elapsed_nb:.3f}s")
+
+        # Bit-exact ASCII fast-path equivalence for all 128 ASCII code points.
+        for cp in range(128):
+            ch = chr(cp)
+            self.assertEqual(
+                approval_status._fold_d146(ch),
+                unicodedata.normalize("NFKC", unicodedata.normalize("NFKD", ch.casefold())),
+            )
+            for sc in (False, True):
+                for fas in (False, True):
+                    self.assertEqual(
+                        approval_status._strip_invisibles(ch, strip_cc=sc, fillers_as_space=fas),
+                        approval_status._strip_invisibles_unicode(ch, strip_cc=sc, fillers_as_space=fas),
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()
