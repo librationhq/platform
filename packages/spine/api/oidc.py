@@ -66,9 +66,11 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import ipaddress
 import json
 import math
 import os
+import socket
 import time
 import urllib.error
 import urllib.parse
@@ -151,6 +153,8 @@ def ct_eq(a: str, b: str) -> bool:
     it would put a 500 one codec change away. `surrogatepass` encodes EVERY
     str there is, so the promise is this function's own and holds whatever the
     transport ever decides to hand it."""
+    if not isinstance(a, str) or not isinstance(b, str):
+        return False
     return hmac.compare_digest(a.encode("utf-8", "surrogatepass"),
                                b.encode("utf-8", "surrogatepass"))
 
@@ -270,8 +274,155 @@ def _reject_surrogates(value: object) -> None:
             stack.extend(item)
 
 
+_BLOCKED_HOSTNAMES = frozenset({
+    "localhost",
+    "localhost.localdomain",
+    "ip6-localhost",
+    "ip6-loopback",
+})
+_CGNAT_NET = ipaddress.IPv4Network("100.64.0.0/10")
+_NAT64_WELL_KNOWN_NET = ipaddress.IPv6Network("64:ff9b::/96")
+_NAT64_LOCAL_NET = ipaddress.IPv6Network("64:ff9b:1::/48")
+
+
+def _is_public_unicast_ip(
+    addr: ipaddress.IPv4Address | ipaddress.IPv6Address,
+) -> bool:
+    """True only for globally routable public unicast IP literals (no SSRF targets)."""
+    if (
+        not addr.is_global
+        or addr.is_loopback
+        or addr.is_private
+        or addr.is_link_local
+        or addr.is_multicast
+        or addr.is_reserved
+        or addr.is_unspecified
+    ):
+        return False
+    if isinstance(addr, ipaddress.IPv4Address):
+        return addr not in _CGNAT_NET
+    if addr.ipv4_mapped is not None and not _is_public_unicast_ip(addr.ipv4_mapped):
+        return False
+    if addr.sixtofour is not None and not _is_public_unicast_ip(addr.sixtofour):
+        return False
+    if addr.teredo is not None:
+        server, client = addr.teredo
+        if not (_is_public_unicast_ip(server) and _is_public_unicast_ip(client)):
+            return False
+    if addr in _NAT64_WELL_KNOWN_NET or addr in _NAT64_LOCAL_NET:
+        embedded = ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF)
+        if not _is_public_unicast_ip(embedded):
+            return False
+    return True
+
+
+def _is_numeric_label(label: str) -> bool:
+    """True when a DNS label is purely decimal, hexadecimal (`0x...`), or octal (`0o...`)."""
+    if not label:
+        return False
+    if label.isdigit():
+        return True
+    if label.startswith(("0x", "0X")) and len(label) > 2:
+        return all(ch in "0123456789abcdefABCDEF" for ch in label[2:])
+    if label.startswith(("0o", "0O")) and len(label) > 2:
+        return all(ch in "01234567" for ch in label[2:])
+    return False
+
+
+def _assert_public_host(host: str) -> None:
+    """Refuse loopback, private, link-local, metadata, non-canonical numeric, and local hosts."""
+    if not host or "%" in host:
+        raise ValueError("identity provider host is invalid")
+    raw_lower = host.lower()
+    if raw_lower.isascii():
+        ascii_host = raw_lower
+    else:
+        try:
+            ascii_host = raw_lower.encode("idna").decode("ascii").lower()
+        except UnicodeError:
+            raise ValueError("identity provider host is invalid") from None
+
+    try:
+        addr = ipaddress.ip_address(ascii_host)
+    except ValueError:
+        addr = None
+    if addr is not None:
+        if not raw_lower.isascii():
+            raise ValueError(
+                "identity provider host must not be a non-canonical IP address"
+            )
+        if not _is_public_unicast_ip(addr):
+            raise ValueError("identity provider host must be a public address")
+        return
+
+    if ":" in ascii_host:
+        raise ValueError("identity provider host is invalid")
+
+    if ascii_host.startswith(".") or ascii_host.endswith(".") or ".." in ascii_host:
+        raise ValueError(
+            "identity provider host must not contain empty labels or a trailing dot"
+        )
+
+    if (
+        ascii_host in _BLOCKED_HOSTNAMES
+        or ascii_host.endswith(".localhost")
+        or ascii_host.endswith(".localhost.localdomain")
+    ):
+        raise ValueError("identity provider host must be a public host")
+
+    try:
+        socket.inet_aton(ascii_host)
+    except OSError:
+        pass
+    else:
+        raise ValueError(
+            "identity provider host must not be a non-canonical IP address"
+        )
+
+    labels = ascii_host.split(".")
+    if all(_is_numeric_label(label) for label in labels):
+        raise ValueError(
+            "identity provider host must not be a non-canonical numeric address"
+        )
+    for label in labels:
+        if (
+            not label
+            or len(label) > 63
+            or label.startswith("-")
+            or label.endswith("-")
+            or not all("a" <= ch <= "z" or "0" <= ch <= "9" or ch == "-" for ch in label)
+        ):
+            raise ValueError("identity provider host is invalid")
+
+
+def _assert_clean_issuer_path(path: str) -> None:
+    """Refuse `//`, `.`, `..`, and percent-encoded path traversal in OIDC issuer paths."""
+    if "//" in path:
+        raise ValueError("the identity provider issuer path must not contain '//'")
+    for seg in path.split("/"):
+        if seg in (".", ".."):
+            raise ValueError(
+                "the identity provider issuer path must not contain dot segments"
+            )
+        decoded_seg = urllib.parse.unquote(seg)
+        if decoded_seg in (".", "..") or "\\" in decoded_seg or "/" in decoded_seg:
+            raise ValueError(
+                "the identity provider issuer path contains forbidden path traversal"
+            )
+    decoded_path = urllib.parse.unquote(path)
+    if "//" in decoded_path or "\\" in decoded_path:
+        raise ValueError(
+            "the identity provider issuer path contains forbidden path traversal"
+        )
+    for seg in decoded_path.split("/"):
+        if seg in (".", ".."):
+            raise ValueError(
+                "the identity provider issuer path must not contain dot segments"
+            )
+
+
 def _assert_reachable(url: str) -> None:
-    """HTTPS, always — in production, nothing else.
+    """HTTPS to a public host, always — in production, nothing else.
 
     A campus IdP reached over plain HTTP hands the ID token — and the code
     exchange's client secret — to whoever is on the wire. **The plain-http
@@ -282,19 +433,56 @@ def _assert_reachable(url: str) -> None:
     unconditional exception left open; and the flag only ever widens to
     LOOPBACK, which cannot be reached off-host, so even set in error its blast
     radius is one machine.
+
+    Backslashes, userinfo (`user:pass@`), non-public/SSRF targets (cloud
+    metadata, loopback over HTTPS, RFC 1918, CGNAT, link-local, multicast,
+    IPv4-mapped/6to4/Teredo/NAT64 IPv6, non-canonical octal/hex/integer IPv4,
+    local/trailing-dot/empty-label hostnames), and invalid ports are refused
+    unconditionally without echoing raw URLs or credentials.
     """
     _assert_no_url_controls(url, label="identity provider URL")
-    parts = urllib.parse.urlsplit(url)
-    _ = parts.port
-    if parts.scheme == "https" and parts.hostname:
-        return
-    if (parts.scheme == "http"
-            and parts.hostname in ("127.0.0.1", "::1", "localhost")
-            and os.environ.get("SPINE_OIDC_ALLOW_HTTP_LOOPBACK")):
-        return
-    raise ValueError(
-        "an identity provider must be reached over https: "
-        f"{parts.scheme}://{parts.hostname}")
+    if "\\" in url:
+        raise ValueError("identity provider URL must not contain backslashes")
+    if not url or url[0].isspace() or url[-1].isspace():
+        raise ValueError(
+            "identity provider URL must not have leading or trailing whitespace"
+        )
+    try:
+        parts = urllib.parse.urlsplit(url)
+    except ValueError:
+        raise ValueError("identity provider URL is malformed") from None
+    if "@" in parts.netloc or parts.username is not None or parts.password is not None:
+        raise ValueError("identity provider URL must not contain userinfo")
+    if any(ch.isspace() for ch in parts.netloc):
+        raise ValueError("identity provider URL host contains whitespace")
+    try:
+        port = parts.port
+    except ValueError:
+        raise ValueError("identity provider URL has an invalid port") from None
+    if port is not None and port < 1:
+        raise ValueError("identity provider URL has an invalid port")
+    host = parts.hostname
+    if parts.scheme == "http":
+        if (
+            host in ("127.0.0.1", "::1", "localhost")
+            and os.environ.get("SPINE_OIDC_ALLOW_HTTP_LOOPBACK")
+        ):
+            expected_host = "[::1]" if host == "::1" else host
+            netloc_lower = parts.netloc.lower()
+            if netloc_lower == expected_host or (
+                port is not None and netloc_lower == f"{expected_host}:{port}"
+            ):
+                return
+        raise ValueError(
+            "an identity provider must be reached over https: "
+            f"{parts.scheme}://{host}"
+        )
+    if parts.scheme != "https" or not host:
+        raise ValueError(
+            "an identity provider must be reached over https: "
+            f"{parts.scheme}://{host}"
+        )
+    _assert_public_host(host)
 
 
 def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -437,12 +625,14 @@ def discover(issuer: str) -> dict:
     someone else — and that case is worth telling apart from an outage, so it
     raises `IssuerMismatch` rather than the generic error.
     """
-    _assert_no_url_controls(issuer, label="issuer")
+    _assert_reachable(issuer)
     parts = urllib.parse.urlsplit(issuer)
     if parts.query or parts.fragment or "?" in issuer or "#" in issuer:
         raise ValueError(
             "the identity provider issuer must not contain a query or fragment")
-    doc = _fetch(issuer.rstrip("/") + "/.well-known/openid-configuration")
+    _assert_clean_issuer_path(parts.path)
+    base = issuer[:-1] if issuer.endswith("/") else issuer
+    doc = _fetch(base + "/.well-known/openid-configuration")
     if doc.get("issuer") != issuer:
         raise IssuerMismatch(
             "the discovery document identifies a different issuer than the one "
@@ -460,6 +650,8 @@ def authorization_url(doc: dict, prov: Provider, *, redirect_uri: str,
     """Where the operator's browser goes to prove who they are."""
     endpoint = doc.get("authorization_endpoint")
     _assert_reachable(endpoint)
+    if "#" in endpoint:
+        raise ValueError("authorization_endpoint must not contain a fragment")
     _assert_no_url_controls(redirect_uri, label="redirect_uri")
     _assert_utf8_scalar_str(prov.client_id, label="client_id")
     _assert_utf8_scalar_str(state, label="state")
@@ -640,13 +832,14 @@ def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
     if prov.client_id not in audience:
         return None
     # OIDC Core §3.1.3.7: `azp` MUST be verified WHENEVER it is present (cl.5),
-    # not only when the audience is plural — a single-aud token that names a
-    # FOREIGN `azp` is addressed to another client and is refused. And a
+    # including explicit `"azp": null`, not only when the audience is plural —
+    # a single-aud token that names a FOREIGN or null `azp` is refused. And a
     # multi-audience token MUST carry an `azp` that names us (cl.4).
-    azp = claims.get("azp")
-    if azp is not None and (type(azp) is not str or azp != prov.client_id):
-        return None
-    if len(audience) > 1 and (type(azp) is not str or azp != prov.client_id):
+    if "azp" in claims:
+        azp = claims["azp"]
+        if type(azp) is not str or azp != prov.client_id:
+            return None
+    elif len(audience) > 1:
         return None
     expiry = claims.get("exp")
     if not _is_finite_number(expiry):
@@ -654,17 +847,36 @@ def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
     if expiry + CLOCK_SKEW_SECONDS < now:
         return None
     # OIDC Core §2 / §3.1.3.7 cl. 10: `iat` is REQUIRED, must be a finite
-    # non-bool NumericDate, non-negative, and within `now + CLOCK_SKEW_SECONDS`.
+    # non-bool NumericDate, non-negative, within `now + CLOCK_SKEW_SECONDS`,
+    # and strictly earlier than `exp` (`exp > iat`).
     issued_at = claims.get("iat")
     if not _is_finite_number(issued_at):
         return None
     if issued_at < 0 or issued_at > now + CLOCK_SKEW_SECONDS:
         return None
-    for opt_time_claim in ("nbf", "auth_time"):
-        if opt_time_claim in claims and not _is_finite_number(claims[opt_time_claim]):
+    if expiry <= issued_at:
+        return None
+    if "nbf" in claims:
+        not_before = claims["nbf"]
+        if (
+            not _is_finite_number(not_before)
+            or not_before < 0
+            or not_before > now + CLOCK_SKEW_SECONDS
+            or not_before >= expiry
+        ):
             return None
+    if "auth_time" in claims:
+        auth_time = claims["auth_time"]
+        if (
+            not _is_finite_number(auth_time)
+            or auth_time < 0
+            or auth_time > now + CLOCK_SKEW_SECONDS
+        ):
+            return None
+    if type(nonce) is not str or not nonce:
+        return None
     got_nonce = claims.get("nonce")
-    if not isinstance(got_nonce, str) or not ct_eq(got_nonce, nonce):
+    if type(got_nonce) is not str or not got_nonce or not ct_eq(got_nonce, nonce):
         return None
     subject = claims.get("sub")
     if not isinstance(subject, str) or not is_visible_single_line(subject):
