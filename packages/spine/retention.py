@@ -483,7 +483,20 @@ def _elevated_implicated_card_ids(
     }
     if not caller_claims:
         return set()
-    canon_cards = [_canonical_uuid(cid, "card_id") for cid in card_ids]
+    canon_cards = sorted({_canonical_uuid(cid, "card_id") for cid in card_ids})
+    # Lock target cards `ORDER BY card_id ASC FOR SHARE` BEFORE reading
+    # `implicated_refs` / `shield_level` under READ COMMITTED so a concurrent
+    # `route_card()` holding `spine.cards FOR NO KEY UPDATE` commits before
+    # W6-3 evaluates (no TOCTOU bypass), while preserving canonical lock order:
+    #   legal_hold EXCL -> legal_holds FOR UPDATE / slice EXCL
+    #   -> cards ORDER BY card_id ASC FOR SHARE
+    #   -> dek_registry -> retention_clocks -> retention_pauses
+    cur.execute(
+        "SELECT 1 FROM spine.cards "
+        "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[]) "
+        "ORDER BY card_id ASC FOR SHARE",
+        (tenant_id, canon_cards),
+    )
     cur.execute(
         "SELECT DISTINCT c.card_id, c.implicated_refs "
         "FROM spine.cards c "
@@ -1406,20 +1419,20 @@ def _pause_event_info(cur, tenant_id: str, card_id: str, pause_id: str) -> tuple
 
     Checks BOTH the sealed chain (`spine.events`) AND unfolded staging rows
     (`spine.event_staging WHERE NOT folded`, never folded/quarantined staging
-    rows). Fails closed (`managed_by_worker = False`) unless at least one
-    matching row exists AND EVERY matching row across both tables carries
-    authentic `system_job` / `WORKER_ACTOR_REF` actor and `managed_by`.
+    rows) in ONE single atomic `UNION ALL` SQL statement so a concurrent
+    `fold_tenant()` commit under READ COMMITTED can never split the MVCC
+    snapshot across two queries and hide a live worker pause. Fails closed
+    (`managed_by_worker = False`) unless at least one matching row exists AND
+    EVERY matching row across both tables carries authentic `system_job` /
+    `WORKER_ACTOR_REF` actor and `managed_by`.
     """
     cur.execute(
         "SELECT actor_type, actor_ref, payload->>'managed_by' "
         "FROM spine.events "
         "WHERE tenant_id = %s AND card_id = %s::uuid "
         "AND literal = 'retention.clock_paused' "
-        "AND payload->>'pause_id' = %s",
-        (tenant_id, card_id, pause_id),
-    )
-    sealed_rows = cur.fetchall()
-    cur.execute(
+        "AND payload->>'pause_id' = %s "
+        "UNION ALL "
         "SELECT payload->'_actor'->>'type', payload->'_actor'->>'ref', "
         "payload->>'managed_by' "
         "FROM spine.event_staging "
@@ -1427,10 +1440,9 @@ def _pause_event_info(cur, tenant_id: str, card_id: str, pause_id: str) -> tuple
         "AND literal = 'retention.clock_paused' "
         "AND NOT folded "
         "AND payload->>'pause_id' = %s",
-        (tenant_id, card_id, pause_id),
+        (tenant_id, card_id, pause_id, tenant_id, card_id, pause_id),
     )
-    staged_rows = cur.fetchall()
-    all_rows = list(sealed_rows) + list(staged_rows)
+    all_rows = cur.fetchall()
     if not all_rows:
         return False, False
     is_worker = all(

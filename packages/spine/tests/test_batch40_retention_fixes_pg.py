@@ -391,6 +391,109 @@ class Batch40RetentionLivePgWitness(unittest.TestCase):
             str(ctx_shred_pause.exception), f"no retention clock {clk_elev!r} in tenant {t}"
         )
 
+    def test_pg_2939_p1_2_concurrent_elevation_for_no_key_update_blocks_w63_mutator_until_commit(self):
+        """[P1-2] #2939: Live PG18 READ COMMITTED concurrency witness — a concurrent
+        `FOR NO KEY UPDATE` on `spine.cards` setting `implicated_refs` + `elevated`
+        blocks `pause_retention_clock()` on `cards FOR SHARE` until commit, then
+        raises flat `LookupError` with zero writes (no stale-snapshot W6-3 TOCTOU)."""
+        t = "00000000-0000-4000-8000-000000004006"
+        op_ids = self._seed_campus(t, "b40-w63-toctou-campus")
+        dean_oid = op_ids["dean-mercer"]
+        app = self._app_conn(t)
+        app_mut = self._app_conn(t)
+
+        retention.establish_retention_policy(
+            app,
+            tenant_id=t,
+            policy_ref="b40-toctou-7d",
+            retention_seconds=7 * 86400,
+            established_by="shield-officer",
+            now=T0,
+        )
+        rep = intake_report(
+            app,
+            tenant_id=t,
+            source_channel="member_web",
+            reporter_ref="reporter-toctou@example.edu",
+            verification_tier="authenticated_member",
+            content_text="Fictional report concurrently elevated during pause.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        card_id = rep["card_id"]
+        clk_id = str(
+            self._q(
+                app,
+                "SELECT clock_id FROM spine.retention_clocks WHERE tenant_id = %s AND subject_ref = %s",
+                t,
+                retention.report_subject_ref(rep["report_id"]),
+            )[0][0]
+        )
+
+        # Conn writer (simulating route_card) locks spine.cards FOR NO KEY UPDATE and elevates
+        writer = psycopg.connect(db_util.DSN, autocommit=False)
+        self.addCleanup(writer.close)
+        with writer.cursor() as wcur:
+            wcur.execute("SELECT set_config('app.tenant_id', %s, false)", (t,))
+            wcur.execute(
+                "SELECT 1 FROM spine.cards WHERE tenant_id = %s AND card_id = %s::uuid FOR NO KEY UPDATE",
+                (t, card_id),
+            )
+            wcur.execute(
+                "UPDATE spine.reports SET shield_level = 'elevated' "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                (t, rep["report_id"]),
+            )
+            wcur.execute(
+                "UPDATE spine.cards SET implicated_refs = %s "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                ([dean_oid], t, card_id),
+            )
+
+        done = threading.Event()
+        outcome: list[BaseException | dict] = []
+
+        def _try_pause():
+            try:
+                outcome.append(
+                    retention.pause_retention_clock(
+                        app_mut,
+                        tenant_id=t,
+                        clock_id=clk_id,
+                        cause="hold",
+                        paused_by="dean-mercer",
+                        reason="Fictional racing pause attempt.",
+                        now=T0 + timedelta(hours=1),
+                    )
+                )
+            except BaseException as exc:  # noqa: BLE001
+                outcome.append(exc)
+            finally:
+                done.set()
+
+        th = threading.Thread(target=_try_pause, daemon=True)
+        th.start()
+        self.assertFalse(
+            done.wait(timeout=0.25),
+            "pause_retention_clock must block on spine.cards FOR SHARE while route_card holds FOR NO KEY UPDATE",
+        )
+        writer.commit()
+        self.assertTrue(done.wait(timeout=5.0))
+        th.join(timeout=1.0)
+        self.assertEqual(len(outcome), 1)
+        self.assertIsInstance(outcome[0], LookupError)
+        self.assertEqual(str(outcome[0]), f"no retention clock {clk_id!r} in tenant {t}")
+        self.assertEqual(
+            self._q(
+                app,
+                "SELECT COUNT(*) FROM spine.retention_pauses WHERE tenant_id = %s AND clock_id = %s::uuid",
+                t,
+                clk_id,
+            )[0][0],
+            0,
+        )
+
     def test_pg_2937_pause_event_auth_quarantine_and_worker_pause_protection(self):
         """[P1] #2937: Live PG18 witness for sealed/unfolded auth, quarantine rejection,
         and worker-pause preservation in `resume_retention_clock()`."""

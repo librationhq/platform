@@ -371,80 +371,213 @@ class Issue2939W63ReporterShieldTest(unittest.TestCase):
         self.assertEqual(res["affected_cards"], [CARD_1])
 
 
+    def test_w63_locks_cards_ordered_for_share_before_reading_implicated_refs_across_mutators(self):
+        """[P1-2] #2939: _elevated_implicated_card_ids locks `spine.cards ... ORDER BY card_id ASC FOR SHARE`
+        BEFORE querying `implicated_refs` on place_legal_hold(tenant/person), lift_legal_hold,
+        pause_retention_clock, and resume_retention_clock, preserving canonical lock order."""
+        due_t = FIXED_T0 + timedelta(days=1)
+
+        def assert_cards_share_before_implicated(executed, label: str):
+            sqls = [s for s, _ in executed]
+            lock_idx = next(
+                (
+                    i for i, s in enumerate(sqls)
+                    if "FROM spine.cards" in s
+                    and "ORDER BY card_id ASC FOR SHARE" in s
+                ),
+                -1,
+            )
+            imp_idx = next(
+                (
+                    i for i, s in enumerate(sqls)
+                    if "implicated_refs" in s and "shield_level = 'elevated'" in s
+                ),
+                -1,
+            )
+            self.assertGreaterEqual(lock_idx, 0, f"{label}: missing ordered cards FOR SHARE lock")
+            self.assertGreater(imp_idx, lock_idx, f"{label}: cards FOR SHARE must precede implicated_refs read")
+            return lock_idx
+
+        # (a) place_legal_hold(tenant) with unsorted multi-card list -> locks sorted ASC FOR SHARE
+        conn_plh = _ScriptedConn(
+            [
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_2,), (CARD_1,)]),
+                (lambda sql, _p: "INSERT INTO spine.legal_holds" in sql, [(HOLD_1, due_t)]),
+            ]
+            + _base_handlers(op_id=OP_SHIELD_ID, op_handle="shield-officer")
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            retention.place_legal_hold(
+                conn_plh,
+                tenant_id=T1,
+                scope={"kind": "tenant"},
+                placed_by="shield-officer",
+                reason="Fictional tenant hold lock-order check.",
+                now=due_t,
+            )
+        plh_lock_idx = assert_cards_share_before_implicated(conn_plh.executed, "place_legal_hold(tenant)")
+        self.assertEqual(conn_plh.executed[plh_lock_idx][1], (T1, [CARD_1, CARD_2]))
+
+        # (b) lift_legal_hold -> legal_hold EXCL -> legal_holds FOR UPDATE -> cards ORDER BY card_id ASC FOR SHARE
+        conn_lift = _ScriptedConn(
+            [
+                (
+                    lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                    [({"kind": "tenant"}, FIXED_T0, None)],
+                ),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_2,), (CARD_1,)]),
+            ]
+            + _base_handlers(op_id=OP_SHIELD_ID, op_handle="shield-officer")
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            retention.lift_legal_hold(
+                conn_lift,
+                tenant_id=T1,
+                hold_id=HOLD_1,
+                lifted_by="shield-officer",
+                reason="Fictional lift lock-order check.",
+                now=due_t,
+            )
+        lift_lock_idx = assert_cards_share_before_implicated(conn_lift.executed, "lift_legal_hold")
+        lift_sqls = [s for s, _ in conn_lift.executed]
+        lh_for_upd = next(i for i, s in enumerate(lift_sqls) if "FROM spine.legal_holds" in s and "FOR UPDATE" in s)
+        self.assertLess(lh_for_upd, lift_lock_idx)
+
+        # (c) pause_retention_clock -> slice EXCL -> cards ORDER BY card_id ASC FOR SHARE -> dek_registry FOR SHARE -> clock FOR UPDATE
+        conn_p = _ScriptedConn(
+            [
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql,
+                    [(f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")],
+                ),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1, "reporter-a@example.edu")]),
+                (lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR SHARE" in sql, [(DEK_1, None)]),
+                (lambda sql, _p: "INSERT INTO spine.retention_pauses" in sql, [(PAUSE_MANUAL, due_t)]),
+            ]
+            + _base_handlers(op_id=OP_SHIELD_ID, op_handle="shield-officer")
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            retention.pause_retention_clock(
+                conn_p,
+                tenant_id=T1,
+                clock_id=CLK_1,
+                cause="hold",
+                paused_by="shield-officer",
+                reason="Fictional pause lock-order check.",
+                now=due_t,
+            )
+        p_lock_idx = assert_cards_share_before_implicated(conn_p.executed, "pause_retention_clock")
+        p_sqls = [s for s, _ in conn_p.executed]
+        p_sl_idx = next(i for i, s in enumerate(p_sqls) if "pg_advisory_xact_lock(" in s)
+        p_dek_idx = next(i for i, s in enumerate(p_sqls) if "FROM spine.dek_registry" in s and "FOR SHARE" in s)
+        self.assertLess(p_sl_idx, p_lock_idx)
+        self.assertLess(p_lock_idx, p_dek_idx)
+
+        # (d) resume_retention_clock -> slice EXCL -> cards ORDER BY card_id ASC FOR SHARE -> dek_registry FOR SHARE -> clock FOR UPDATE
+        conn_r = _ScriptedConn(
+            [
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql,
+                    [(f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "paused")],
+                ),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1, "reporter-a@example.edu")]),
+                (lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR SHARE" in sql, [(DEK_1, None)]),
+                (
+                    lambda sql, _p: "FROM spine.retention_pauses" in sql and "FOR UPDATE" in sql,
+                    [(PAUSE_MANUAL, "hold", FIXED_T0, None)],
+                ),
+            ]
+            + _base_handlers(op_id=OP_SHIELD_ID, op_handle="shield-officer")
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            retention.resume_retention_clock(
+                conn_r,
+                tenant_id=T1,
+                clock_id=CLK_1,
+                resumed_by="shield-officer",
+                reason="Fictional resume lock-order check.",
+                now=due_t,
+            )
+        r_lock_idx = assert_cards_share_before_implicated(conn_r.executed, "resume_retention_clock")
+        r_sqls = [s for s, _ in conn_r.executed]
+        r_sl_idx = next(i for i, s in enumerate(r_sqls) if "pg_advisory_xact_lock(" in s)
+        r_dek_idx = next(i for i, s in enumerate(r_sqls) if "FROM spine.dek_registry" in s and "FOR SHARE" in s)
+        self.assertLess(r_sl_idx, r_lock_idx)
+        self.assertLess(r_lock_idx, r_dek_idx)
+
+
 class Issue2937PauseEventAuthAndWorkerProtectionTest(unittest.TestCase):
-    """[P1] #2937: `_pause_event_info` strictness & `resume_retention_clock` worker protection."""
+    """[P1] #2937: `_pause_event_info` atomic UNION ALL & `resume_retention_clock` worker protection."""
 
-    def test_pause_event_info_queries_events_and_unfolded_staging_and_fails_closed(self):
-        # (a) Authentic worker row in unfolded staging -> (True, True), SQL filters NOT folded
-        conn_stg = _ScriptedConn([
-            (lambda sql, _p: "FROM spine.events" in sql, []),
-            (
-                lambda sql, _p: "FROM spine.event_staging" in sql,
-                [("system_job", retention.WORKER_ACTOR_REF, retention.WORKER_ACTOR_REF)],
-            ),
-        ])
-        with conn_stg.cursor() as cur:
+    def test_pause_event_info_queries_events_and_unfolded_staging_in_one_atomic_union_all(self):
+        def union_handler(rows):
+            return [
+                (
+                    lambda sql, _p: (
+                        "UNION ALL" in sql
+                        and "FROM spine.events" in sql
+                        and "FROM spine.event_staging" in sql
+                    ),
+                    rows,
+                )
+            ]
+
+        # (a) Authentic worker row -> (True, True), executed in EXACTLY ONE UNION ALL SQL statement!
+        conn_one = _ScriptedConn(
+            union_handler([("system_job", retention.WORKER_ACTOR_REF, retention.WORKER_ACTOR_REF)])
+        )
+        with conn_one.cursor() as cur:
             self.assertEqual(
                 retention._pause_event_info(cur, T1, CARD_1, PAUSE_WORKER),
                 (True, True),
             )
-        stg_sql = next(s for s, _ in conn_stg.executed if "FROM spine.event_staging" in s)
-        ev_sql = next(s for s, _ in conn_stg.executed if "FROM spine.events" in s)
-        self.assertIn("NOT folded", stg_sql)
-        self.assertIn("payload->'_actor'->>'type'", stg_sql)
-        self.assertIn("payload->'_actor'->>'ref'", stg_sql)
-        self.assertIn("actor_type", ev_sql)
-        self.assertIn("actor_ref", ev_sql)
-        self.assertNotIn("LIMIT 1", stg_sql)
-        self.assertNotIn("LIMIT 1", ev_sql)
+        self.assertEqual(
+            len(conn_one.executed),
+            1,
+            f"_pause_event_info must issue ONE atomic UNION ALL query, got {len(conn_one.executed)}",
+        )
+        union_sql, union_params = conn_one.executed[0]
+        self.assertIn("UNION ALL", union_sql)
+        self.assertIn("FROM spine.events", union_sql)
+        self.assertIn("FROM spine.event_staging", union_sql)
+        self.assertIn("NOT folded", union_sql)
+        self.assertIn("actor_type", union_sql)
+        self.assertIn("actor_ref", union_sql)
+        self.assertIn("payload->'_actor'->>'type'", union_sql)
+        self.assertIn("payload->'_actor'->>'ref'", union_sql)
+        self.assertNotIn("LIMIT 1", union_sql)
+        self.assertEqual(union_params, (T1, CARD_1, PAUSE_WORKER, T1, CARD_1, PAUSE_WORKER))
 
-        # (b) Authentic sealed row in spine.events (folded staging ignored) -> (True, True)
-        conn_ev = _ScriptedConn([
-            (
-                lambda sql, _p: "FROM spine.events" in sql,
-                [("system_job", retention.WORKER_ACTOR_REF, retention.WORKER_ACTOR_REF)],
-            ),
-            (lambda sql, _p: "FROM spine.event_staging" in sql, []),
-        ])
-        with conn_ev.cursor() as cur:
-            self.assertEqual(
-                retention._pause_event_info(cur, T1, CARD_1, PAUSE_WORKER),
-                (True, True),
-            )
-
-        # (c) Spoofed managed_by with human actor -> (True, False) (fail closed!)
-        for events_rows, staging_rows in (
-            ([("human", "dean-mercer", retention.WORKER_ACTOR_REF)], []),
-            ([], [("human", "dean-mercer", retention.WORKER_ACTOR_REF)]),
-            ([("system_job", "other.worker", retention.WORKER_ACTOR_REF)], []),
-            # Mixed: one authentic worker row + one non-worker row -> MUST fail closed!
-            (
-                [("system_job", retention.WORKER_ACTOR_REF, retention.WORKER_ACTOR_REF)],
-                [("human", "dean-mercer", None)],
-            ),
-            (
-                [("human", "dean-mercer", None)],
-                [("system_job", retention.WORKER_ACTOR_REF, retention.WORKER_ACTOR_REF)],
-            ),
+        # (b) Spoofed managed_by or mixed worker + non-worker rows -> (True, False) (fail closed!)
+        for combined_rows in (
+            [("human", "dean-mercer", retention.WORKER_ACTOR_REF)],
+            [("system_job", "other.worker", retention.WORKER_ACTOR_REF)],
+            [
+                ("system_job", retention.WORKER_ACTOR_REF, retention.WORKER_ACTOR_REF),
+                ("human", "dean-mercer", None),
+            ],
+            [
+                ("human", "dean-mercer", None),
+                ("system_job", retention.WORKER_ACTOR_REF, retention.WORKER_ACTOR_REF),
+            ],
         ):
-            conn_bad = _ScriptedConn([
-                (lambda sql, _p: "FROM spine.events" in sql, events_rows),
-                (lambda sql, _p: "FROM spine.event_staging" in sql, staging_rows),
-            ])
+            conn_bad = _ScriptedConn(union_handler(combined_rows))
             with conn_bad.cursor() as cur:
                 self.assertEqual(
                     retention._pause_event_info(cur, T1, CARD_1, PAUSE_WORKER),
                     (True, False),
-                    f"must fail closed for events={events_rows!r}, staging={staging_rows!r}",
+                    f"must fail closed for combined rows={combined_rows!r}",
                 )
+            self.assertEqual(len(conn_bad.executed), 1)
 
-        # (d) No rows in either table -> (False, False)
-        conn_none = _ScriptedConn([])
+        # (c) No rows in either table -> (False, False)
+        conn_none = _ScriptedConn(union_handler([]))
         with conn_none.cursor() as cur:
             self.assertEqual(
                 retention._pause_event_info(cur, T1, CARD_1, PAUSE_WORKER),
                 (False, False),
             )
+        self.assertEqual(len(conn_none.executed), 1)
 
     def test_resume_retention_clock_skips_worker_pauses_on_none_and_refuses_explicit_worker_pause_id(self):
         nominal = FIXED_T0 + timedelta(days=7)
