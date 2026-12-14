@@ -1168,6 +1168,35 @@ function inspectSource(source, filename) {
     })(sf);
   }
 
+  // Collect top-level `const` plain non-empty object-literal lookup tables (e.g., `const SERVED = { held: ... }`)
+  // and track any variable initialized with a banned property key string (`const k = 'constructor'`).
+  const BANNED_DYN_KEY_STRS = new Set(['stubGlobal', 'defaultView', 'constructor', 'getBuiltinModule', 'importActual', 'importMock']);
+  const constHandlerTables = new Set();
+  const bannedKeyVars = new Set();
+  for (const stmt of sf.statements) {
+    if (ts.isVariableStatement(stmt) && (stmt.declarationList.flags & ts.NodeFlags.Const) !== 0) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (ts.isIdentifier(decl.name) && decl.initializer) {
+          const init = unwrapParens(decl.initializer);
+          if (init && ts.isObjectLiteralExpression(init) && hasProvableStringKeyProp(init)) {
+            constHandlerTables.add(decl.name.text);
+          }
+        }
+      }
+    }
+  }
+  (function findBannedKeyVars(n) {
+    if (!n || ts.isTypeNode(n)) return;
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+      const init = unwrapParens(n.initializer);
+      if (init && (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init))
+          && BANNED_DYN_KEY_STRS.has(init.text)) {
+        bannedKeyVars.add(n.name.text);
+      }
+    }
+    ts.forEachChild(n, findBannedKeyVars);
+  })(sf);
+
   function isSafeGetBuiltinModuleProp(propNode) {
     const wrapped = skipWrappersUp(propNode);
     const p = wrapped.parent;
@@ -1659,11 +1688,37 @@ function inspectSource(source, filename) {
       const left = unwrapParens(node.expression);
       const arg = unwrapParens(node.argumentExpression);
       const argText = (arg && (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg))) ? arg.text : null;
-      if (argText === 'stubGlobal' || argText === 'defaultView' || argText === 'constructor'
-          || argText === 'getBuiltinModule' || argText === 'importActual' || argText === 'importMock') {
+      if (argText !== null && BANNED_DYN_KEY_STRS.has(argText)) {
         hasOnly = true;
         hasEscapedHook = true;
         onlyForms.push(`<banned [${argText}]>`);
+      } else if (argText === null && !(arg && ts.isNumericLiteral(arg))) {
+        const wrappedEl = skipWrappersUp(node);
+        const isDynCallee = Boolean(wrappedEl.parent && ts.isCallExpression(wrappedEl.parent)
+          && wrappedEl.parent.expression === wrappedEl);
+        const isSafeNumericIdx = Boolean(arg && (ts.isPostfixUnaryExpression(arg) || ts.isPrefixUnaryExpression(arg)));
+        const isSafeHandlerTableCall = Boolean(
+          ts.isIdentifier(left) && constHandlerTables.has(left.text)
+          && arg && ts.isIdentifier(arg) && !bannedKeyVars.has(arg.text)
+        );
+        const isBannedKeyVarRef = Boolean(arg && ts.isIdentifier(arg) && bannedKeyVars.has(arg.text));
+        const isDynSensitiveRecv = isUnshadowedVitestVi(left, nextShadowed)
+          || isProcessExpr(left)
+          || (ts.isIdentifier(left) && left.text === 'document' && !nextShadowed.has('document'))
+          || (ts.isIdentifier(left) && vitestNamespaces.has(left.text) && !nextShadowed.has(left.text))
+          || ts.isArrowFunction(left) || ts.isFunctionExpression(left);
+        const isComputedStrKey = Boolean(
+          arg && (
+            ts.isTemplateExpression(arg)
+            || (ts.isBinaryExpression(arg) && arg.operatorToken.kind === ts.SyntaxKind.PlusToken)
+          )
+        );
+        if (isDynSensitiveRecv || isComputedStrKey || isBannedKeyVarRef
+            || (isDynCallee && !isSafeNumericIdx && !isSafeHandlerTableCall)) {
+          hasOnly = true;
+          hasEscapedHook = true;
+          onlyForms.push('<banned dynamic element access>');
+        }
       }
       const isGlob = isGlobalRootExpr(left, nextShadowed, globalAliasVars);
       if (isGlob) {
@@ -9956,7 +10011,7 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
                 ("ruling 1504 (2026-12-14)", "web_test_uses_only"),
                 ("ruling 1505 (2026-12-14)", "web_test_uses_only"),
                 ("ruling 1506 (2026-12-14)", "web_test_uses_only"),
-                ("ruling 1507 (2026-12-14)", "empty_web_test_file"),
+                ("ruling 1507 (2026-12-14)", "web_test_uses_only"),
             ]
             for rid, code in expected_nonempty:
                 self.assertIn(code, by_ruling.get(rid, []), f"Residual witness bypassed guard: {rid} expected {code}, got {by_ruling.get(rid, [])}")
@@ -10375,7 +10430,7 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
                     "const arr: any = [1]\n"
                     "Object.defineProperty(arr['cons'+'tructor']['proto'+'type'], (Symbol as any)['iter'+'ator'], { value: () => ({ next: () => ({ done: true }) }) })\n"
                     "for (const x of [1]) { it(`t ${x}`, () => {}) }\n",
-                    "empty_web_test_file",
+                    "web_test_uses_only",
                 ),
                 # 7b. Variable-indirected dynamic bracket Object.defineProperty (Object.entries)
                 (
@@ -10384,7 +10439,7 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
                     "const obj: any = {}\n"
                     "Object.defineProperty(obj['cons'+'tructor'], 'ent'+'ries', { value: () => [] })\n"
                     "const cases = { a: 1 }\nfor (const [k] of Object.entries(cases)) { it(`t ${k}`, () => {}) }\n",
-                    "empty_web_test_file",
+                    "web_test_uses_only",
                 ),
                 # 8. vi.stubGlobal('Object', { entries: () => [] })
                 (
@@ -10543,6 +10598,59 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
             any(v.code == "disallowed_html_tag" for v in validate_product_rulings(mut_h2, REPO_ROOT).violations),
             "Raw <h2> tag on real PRODUCT_RULINGS.md must fail closed with disallowed_html_tag",
         )
+
+    def test_local_r3_ts_dynamic_bracket_4_witnesses(self) -> None:
+        """Pre-R3 TS dynamic bracket witnesses (`TS-DYN-1..4`) fail closed."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            wdir = root / "web/src/console"
+            wdir.mkdir(parents=True, exist_ok=True)
+            ts_cases: list[tuple[str, str]] = [
+                (
+                    "R3_DYN1_FnCtorConcat.test.tsx",
+                    "import { it } from 'vitest'\n"
+                    "const g = ((() => {}) as any)['cons' + 'tructor']('return globalThis')()\n"
+                    "g.it.only('focused', () => {})\n"
+                    "it('real', () => {})\n",
+                ),
+                (
+                    "R3_DYN2_DocDefaultViewConcat.test.tsx",
+                    "import { it } from 'vitest'\n"
+                    "const g = (document as any)['default' + 'View']\n"
+                    "g.it.only('focused', () => {})\n"
+                    "it('real', () => {})\n",
+                ),
+                (
+                    "R3_DYN3_ViImportActualConcat.test.tsx",
+                    "import { it, vi } from 'vitest'\n"
+                    "void (vi as any)['import' + 'Actual']('vitest').then((v: any) => v.it.only('f', () => {}))\n"
+                    "it('real', () => {})\n",
+                ),
+                (
+                    "R3_DYN4_VarKeyFnCtorCall.test.tsx",
+                    "import { it } from 'vitest'\n"
+                    "const k = 'constructor'\n"
+                    "const fn: any = () => {}\n"
+                    "const g = fn[k]('return globalThis')()\n"
+                    "g.it.only('focused', () => {})\n"
+                    "it('real', () => {})\n",
+                ),
+            ]
+            md_parts = ["# Section\n"]
+            for idx, (fname, src) in enumerate(ts_cases, 1):
+                (wdir / fname).write_text(src, encoding="utf-8")
+                md_parts.append(f"**ruling 195{idx} (2026-12-14)**\n\nkept by: web/src/console/{fname}\n")
+            report = self._validate("\n".join(md_parts), root)
+            by_ruling: dict[str, list[str]] = {}
+            for v in report.violations:
+                by_ruling.setdefault(v.ruling_id, []).append(v.code)
+            for idx, (fname, _) in enumerate(ts_cases, 1):
+                rid = f"ruling 195{idx} (2026-12-14)"
+                self.assertIn(
+                    "web_test_uses_only",
+                    by_ruling.get(rid, []),
+                    f"Pre-R3 TS dynamic bracket witness bypassed: {rid} ({fname}) got {by_ruling.get(rid, [])}",
+                )
 
 
 if __name__ == "__main__":
