@@ -249,7 +249,8 @@ def _bytes(text):
 
 def require_writable(path):
     """Refuse a path longer than PATH_BOUND bytes, a name longer than NAME_BOUND bytes (or UTF-16 units once
-    decomposed), or a name git refuses to write (it folds to `.git`, or is `git~1`). The message never holds the name: it may be the founder's."""
+    decomposed), a name git refuses to write (it folds to `.git`, or is `git~1`), or a segment whose folded form
+    is empty, `.`, `..`, or introduces `/`. The message never holds the name: it may be the founder's."""
     require_portable_name(path)
     p = _norm(path) or path
     if _bytes(p) > PATH_BOUND:
@@ -258,8 +259,14 @@ def require_writable(path):
         if (len(seg.encode("utf-8", "surrogateescape")) > NAME_BOUND
                 or len(unicodedata.normalize("NFD", seg).encode("utf-16-le", "surrogatepass")) // 2 > NAME_BOUND):
             raise UnwritablePathError(f"a name longer than {NAME_BOUND} bytes: a machine that clones this repository may not write it")
-        if fold(seg) in (".git", "git~1"):
+    for seg in path.split("/"):
+        folded_seg = fold(seg)
+        if folded_seg in (".git", "git~1"):
             raise UnwritablePathError("a name git refuses to write (.git or git~1 in some form): a clone of it stops")
+        if "/" in folded_seg:
+            raise UnwritablePathError("a name whose folded form contains a path separator: a clone cannot write it safely")
+        if seg not in ("", ".", "..") and (folded_seg in ("", ".", "..") or not folded_seg.rstrip(". ")):
+            raise UnwritablePathError("a name whose folded form is an empty or dot segment: a clone cannot write it safely")
 
 
 def require_writable_target(target):
@@ -312,19 +319,75 @@ def _folders(m):
     return _held[id(rules)][1]
 
 
+def _folded_parts(p):
+    """Split `p` into folded segments, splitting any NFKD-introduced `/` and stripping trailing `. ` per piece."""
+    parts = []
+    for seg in p.split("/"):
+        for piece in fold(seg).split("/"):
+            parts.append(piece.rstrip(". ") or piece)
+    return parts
+
+
+def _folded_norm(p):
+    """Conservatively normalize folded segments of `p` into a tuple of segments.
+    Drops `""` and `"."` and collapses `".."` (clamping at root if empty rather than returning None)."""
+    out = []
+    for piece in _folded_parts(p):
+        trimmed = piece.rstrip(" ")
+        if trimmed in ("", "."):
+            continue
+        if trimmed == "..":
+            if out:
+                out.pop()
+        else:
+            out.append(piece)
+    return tuple(out)
+
+
 def _through(p, m):
     """The folding rules whose place the path `p` takes where a file system folds names, read through `fold`, in
     order from the root: for each node (each folder on the way, and the path itself) the first rule its folded name
     matches (a folder where a guarded file was, or the guarded path itself); and, for the path itself, each rule whose
     folder its folded name is (a file, link or submodule where that folder was). A twin of a folder ON THE WAY
     takes no place: its files join the folder's, and the path itself says what they become."""
-    segs, found = p.split("/"), []
-    folded = [fold(s) for s in segs]
+    segs, found, seen = p.split("/"), [], set()
+    raw_folded = [fold(s) for s in segs]
     walls = [r for r in m["rules"] if _folds(r)]
+
+    def _add(rule):
+        if id(rule) not in seen:
+            seen.add(id(rule))
+            found.append(rule)
+
+    def _check_name(name):
+        if not name:
+            return
+        for r in walls:
+            if r["re"].fullmatch(name):
+                _add(r)
+                break
+
     for i in range(1, len(segs) + 1):
-        name = "/".join(folded[:i])
-        found += [r for r in walls if r["re"].fullmatch(name)][:1]  # the first, as for any path
-    return found + [r for f, _exact, r in _folders(m) if f.fullmatch("/".join(folded))]
+        _check_name("/".join(raw_folded[:i]))
+    stack = []
+    for piece in _folded_parts(p):
+        trimmed = piece.rstrip(" ")
+        if trimmed in ("", "."):
+            continue
+        if trimmed == "..":
+            if stack:
+                stack.pop()
+        else:
+            stack.append(piece)
+            _check_name("/".join(stack))
+    finals = {"/".join(raw_folded)}
+    if stack:
+        finals.add("/".join(stack))
+    for final in finals:
+        for f, _exact, r in _folders(m):
+            if f.fullmatch(final):
+                _add(r)
+    return found
 
 
 def measure(path, m):
@@ -374,13 +437,30 @@ def classify(path, m):
 def twins(paths):
     """The names a tree holding `paths` (files, links, submodules) cannot hold where a file system folds names:
     -> sorted [[name, name, ...]], one list for each set of two or more distinct nodes whose names `fold` to one
-    (given where they first meet: their folders are the same), and [name, name + "/"] for a name that is both a
+    (given where they first meet, checking collisions per folded parent directory so an NFKD-slash or dot-folded
+    decoy cannot mask sibling or cross-parent collisions), and [name, name + "/"] for a name that is both a
     file and a folder."""
     files, groups = set(paths), {}
     folders = {"/".join(p.split("/")[:i]) for p in files for i in range(1, p.count("/") + 1)}
     for n in files | folders:
-        groups.setdefault(fold(n), set()).add(n)
-    out = [sorted(g) for g in groups.values() if len(g) > 1 and len({n.rpartition("/")[0] for n in g}) == 1]
+        groups.setdefault(_folded_norm(n), set()).add(n)
+    colliding_folders = {k for k, g in groups.items() if k and len(g) > 1}
+    out = []
+    for key, g in groups.items():
+        if len(g) < 2:
+            continue
+        by_parent = {}
+        for n in g:
+            by_parent.setdefault(n.rpartition("/")[0], set()).add(n)
+        parent_key = key[:-1]
+        if parent_key in colliding_folders and all(
+            p and _folded_norm(p) == parent_key for p in by_parent
+        ):
+            for sub in by_parent.values():
+                if len(sub) > 1:
+                    out.append(sorted(sub))
+        else:
+            out.append(sorted(g))
     return sorted(out + [[n, n + "/"] for n in files & folders])
 
 
