@@ -959,8 +959,11 @@ class FloodPage(_Flooding):
                              json={"answer_all_not_a_record_request": False})
         self.client.cookies.clear()
         self.assertEqual(r.status_code, 200, r.text)
-        later = self._flood(1, "b")[0][1]
-        self.assertEqual(self._row(later, "flood_opens")[0], True)
+        later = self._flood(21, "b")
+        self.assertEqual(self._row(later[0][1], "flood_opens, flood_of"),
+                         (False, None))
+        self.assertEqual(self._row(later[20][1], "flood_opens, flood_of::text"),
+                         (True, later[20][1]))
         self._beat(AFTER_HOURS)
         self.assertEqual(self._q(
             "SELECT count(*) FROM spine.pages WHERE tenant_id = %s AND "
