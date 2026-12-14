@@ -215,29 +215,42 @@ class Gate6NotifyCorePGTest(unittest.TestCase):
                     "entity_ref, relation, valid_from, source, as_of, "
                     "mirrored_at) VALUES (%s, %s, %s, 'residence', %s, "
                     "'sis.housing', %s, %s)",
-                    (tenant_id, mref, space, FIXTURE_AS_OF, FIXTURE_AS_OF, FIXTURE_AS_OF),
+                    (
+                        tenant_id,
+                        mref,
+                        space,
+                        FIXTURE_AS_OF - timedelta(days=30),
+                        FIXTURE_AS_OF - timedelta(hours=1),
+                        FIXTURE_AS_OF,
+                    ),
                 )
                 if with_contacts:
                     phone = "+1201" + f"55501{idx % 100:02d}"
                     cur.execute(
                         "INSERT INTO spine.member_contacts "
-                        "(tenant_id, member_ref, channel, endpoint, opted_out, "
+                        "(tenant_id, member_ref, channel, endpoint, "
                         "source, as_of, mirrored_at) VALUES "
-                        "(%s, %s, 'sms', %s, false, 'sis.contacts', %s, %s) "
+                        "(%s, %s, 'sms', %s, 'sis.contacts', %s, %s) "
                         "ON CONFLICT DO NOTHING",
-                        (tenant_id, mref, phone, FIXTURE_AS_OF, FIXTURE_AS_OF),
+                        (
+                            tenant_id,
+                            mref,
+                            phone,
+                            FIXTURE_AS_OF - timedelta(hours=1),
+                            FIXTURE_AS_OF,
+                        ),
                     )
                     cur.execute(
                         "INSERT INTO spine.member_contacts "
-                        "(tenant_id, member_ref, channel, endpoint, opted_out, "
+                        "(tenant_id, member_ref, channel, endpoint, "
                         "source, as_of, mirrored_at) VALUES "
-                        "(%s, %s, 'email', %s, false, 'sis.contacts', %s, %s) "
+                        "(%s, %s, 'email', %s, 'sis.contacts', %s, %s) "
                         "ON CONFLICT DO NOTHING",
                         (
                             tenant_id,
                             mref,
                             f"{mref}@example.edu",
-                            FIXTURE_AS_OF,
+                            FIXTURE_AS_OF - timedelta(hours=1),
                             FIXTURE_AS_OF,
                         ),
                     )
@@ -245,21 +258,17 @@ class Gate6NotifyCorePGTest(unittest.TestCase):
             self.conn,
             tenant_id=tenant_id,
             card_id=card_id,
-            affected_node_ids=[space],
-            as_of=FIXTURE_AS_OF,
-            release_id=RELEASE_T1,
-            criteria_version="criteria/v1",
-            owner_ref=approver_ref,
-            urgency="urgent" if urgent else "routine",
-            safety_adjacent=urgent,
+            entities=[space],
+            owner_ref="ops-lead",
+            now=FIXTURE_AS_OF,
         )
         notice_id = drafted["notice_id"]
         with self.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
             cur.execute(
-                "UPDATE spine.notices SET state = 'pending_approval' "
+                "UPDATE spine.notices SET urgency = %s, safety_adjacent = false "
                 "WHERE tenant_id = %s AND notice_id = %s",
-                (tenant_id, notice_id),
+                ("urgent" if urgent else "routine", tenant_id, notice_id),
             )
         record_approval(
             self.conn,
@@ -721,15 +730,6 @@ class Gate6NotifyCorePGTest(unittest.TestCase):
         try:
             with self.conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
-            # Claim N4 BEFORE N1 dispatches (so N4 has a valid claim while cap=150).
-            claim_for_send(
-                self.conn,
-                tenant_id=tid,
-                outbox_id=o4,
-                claimant="w-2618-n4",
-                lease_seconds=60,
-                window_clock=now_db,
-            )
 
             # Dispatch N1 (100 people today -> 100 + 80 = 180 > 150).
             run_send(
@@ -776,6 +776,18 @@ class Gate6NotifyCorePGTest(unittest.TestCase):
                 st2, pref2 = cur.fetchone()
             self.assertEqual(st2, "claimed")
             self.assertNotIn("aggregate_cap_hold", pref2)
+
+            # Release o2's claim so it does not contend with Part C, then claim
+            # o4 lawfully while cap=200 before restoring cap=150 for Parts B & C.
+            dispatch_mod._release(self.conn, tid, o2, "w-2618-n2")
+            claim_for_send(
+                self.conn,
+                tenant_id=tid,
+                outbox_id=o4,
+                claimant="w-2618-n4",
+                lease_seconds=60,
+                window_clock=now_db,
+            )
 
             self._restore_cap()
 
