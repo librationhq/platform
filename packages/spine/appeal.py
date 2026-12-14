@@ -286,7 +286,7 @@ from packages.spine.intake.damper import content_key
 from packages.spine.intake.intake import intake_report
 from packages.spine.intake.tripwire import TRIPWIRE_VERSION, tripwire_hit
 from packages.spine.reasons import has_visible_character
-from packages.spine.statespec.model import REOPENABLE
+from packages.spine.statespec.model import REOPENABLE, TERMINALS
 from packages.spine.tenancy import assert_session_tenant
 
 #: Registry seed #19 (GROUNDWORK §7d, ratified wholesale D-048): the appeal
@@ -840,6 +840,13 @@ def _recorded_appeal_hit(cur, tenant_id, appeal_id, card_id, report_id):
     return sealed_hit if sealed else staged_hit
 
 
+#: Terminal card bases (`statespec/model.py::TERMINALS`), as a sorted list
+#: for PostgreSQL `<> ALL(%(terminals)s)` (`closed_not_campus`,
+#: `closed_unverified`, `merged`, `resolved`). Un-anchored appeals never
+#: attach to or collapse into a bare card in a terminal base (issue #2569);
+#: anchored appeals still collapse on terminal report cards.
+_TERMINAL_BASES = sorted(b.value for b in TERMINALS)
+
 #: The statespec's `overlay_engage` guard (`statespec/model.py`: overlay
 #: `none`, base not a terminal), as SQL over `spine.cards`: the one predicate
 #: the engage compare-and-swap writes under and the repeat rule reads
@@ -952,6 +959,7 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
         "t": tenant_id,
         "report": str(report_id) if report_id else None,
         "window": APPEAL_BURST["window_seconds"],
+        "terminals": _TERMINAL_BASES,
     }
     if not anchored_hit:
         params["non_contested"] = _NON_CONTESTED_ACTS
@@ -963,12 +971,19 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
         "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
         "WHERE a.tenant_id = %(t)s AND a.state <> 'answered' "
         "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %(report)s "
+        # #2569: an un-anchored appeal never reuses a bare card whose base
+        # reached a terminal (anchored appeals still collapse on terminal
+        # report cards without staging new events onto them)
+        "AND (a.concerns ? 'report_id' OR c.base <> ALL(%(terminals)s)) "
         "AND a.created_at > now() - make_interval(secs => %(window)s) "
         + calm_act_guard +
         "ORDER BY a.created_at, a.appeal_id"
-        # #669: a seat's answer not yet committed is waited for, and an
-        # appeal it answered drops out when the row is re-read
-        + (" FOR SHARE OF a" if anchored_hit else ""),
+        # #669 / #2568: unconditionally wait for an uncommitted seat answer
+        # (`FOR UPDATE` in `_locked`) on EVERY content-leg mode (calm or
+        # hit, anchored or un-anchored), so an appeal it answered drops out
+        # under READ COMMITTED EPQ when the row is re-read. `OF a` locks
+        # only `spine.appeals`, never `spine.cards`.
+        " FOR SHARE OF a",
         params)
     rows = cur.fetchall()
     # #669: an anchored hit folds into the newest true act (see above)
@@ -994,15 +1009,20 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
 
 
 #: THE IDENTITY LEG's match (`open_appeal`): an open, unanswered appeal on
-#: the same anchor, opened by the same identity, inside the burst, and
-#: (issue #809, for an anchored contest) with no subsequent seat act on her
-#: report's card. Spelled once, so the fold and her receipt's page
-#: (`folds_her_next_contest`, issue 1048) cannot drift apart. Named
-#: parameters: `t`, `report`, `by`, `window`, `non_contested`.
+#: the same anchor, opened by the same identity, inside the burst, with a
+#: non-terminal bare card when un-anchored (issue #2569), and (issue #809,
+#: for an anchored contest) with no subsequent seat act on her report's card.
+#: Spelled once, so the fold and her receipt's page (`folds_her_next_contest`,
+#: issue 1048) cannot drift apart. Named parameters: `t`, `report`, `by`,
+#: `window`, `non_contested`, `fold_ignored`, `terminals`.
 _SAME_IDENTITY_OPEN = (
     "FROM spine.appeals a "
+    "LEFT JOIN spine.cards c "
+    "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
     "WHERE a.tenant_id = %(t)s AND a.state <> 'answered' "
     "AND a.concerns->>'report_id' IS NOT DISTINCT FROM %(report)s "
+    "AND (a.concerns ? 'report_id' OR c.base IS NULL "
+    "OR c.base <> ALL(%(terminals)s)) "
     "AND a.opened_by = %(by)s "
     "AND a.created_at > now() - make_interval(secs => %(window)s) "
     "AND (NOT (a.concerns ? 'report_id') OR NOT EXISTS ("
@@ -1024,7 +1044,8 @@ def folds_her_next_contest(cur, *, tenant_id: str, report_id: str) -> bool:
                  "by": f"reporter-of:{report_id}",
                  "window": APPEAL_BURST["window_seconds"],
                  "non_contested": _NON_CONTESTED_ACTS,
-                 "fold_ignored": _FOLD_IGNORED_ACTS})
+                 "fold_ignored": _FOLD_IGNORED_ACTS,
+                 "terminals": _TERMINAL_BASES})
     return cur.fetchone()[0]
 
 
@@ -1066,17 +1087,23 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         # THE IDENTITY LEG — a hit steps it aside (B4)
         if not hit:
             # (round four's E4: ~~routed_to~~ the holder rule, for the
-            # door's reply to her contest folded into this one)
+            # door's reply to her contest folded into this one; issue #2568:
+            # `FOR SHARE OF a` waits for an uncommitted `answer_appeal()`
+            # holding `FOR UPDATE` on `a`, so an appeal it answered drops out
+            # under READ COMMITTED EPQ rather than swallowing her new calm
+            # contest)
             cur.execute(
                 "SELECT a.appeal_id, a.card_id, " + _HOLDER_SQL + ", "
                 "a.concerns->>'report_id' " + _SAME_IDENTITY_OPEN
-                + "ORDER BY a.created_at LIMIT 1",
+                + "ORDER BY a.created_at, a.appeal_id LIMIT 1 "
+                "FOR SHARE OF a",
                 {"t": tenant_id,
                  "report": str(report_id) if report_id else None,
                  "by": by,
                  "window": APPEAL_BURST["window_seconds"],
                  "non_contested": _NON_CONTESTED_ACTS,
-                 "fold_ignored": _FOLD_IGNORED_ACTS})
+                 "fold_ignored": _FOLD_IGNORED_ACTS,
+                 "terminals": _TERMINAL_BASES})
             held = cur.fetchone()
             if held is not None:
                 # the same identity: canon's collapse into her open appeal
@@ -1657,9 +1684,13 @@ def _hold_cards(cur, tenant_id, cards) -> None:
     an appeal's row are another answer or take-over (this same order), the
     appeal clock's sweep and the page lane (FOR SHARE on the appeal, then
     rows whose foreign keys take KEY SHARE on the card, which FOR SHARE
-    admits), and `open_appeal` locks no existing appeal's row at all. So no
-    cycle. The wait is bounded by `SETTLE_SECONDS` (`lock_timeout`, this
-    statement only), then `CardBusy`."""
+    admits), anchored emergency `open_appeal` (FOR NO KEY UPDATE on the card,
+    then FOR SHARE OF a in `_same_words`: this same order), and calm or
+    un-anchored `open_appeal` (campus appeal advisory lock, then FOR SHARE OF
+    a on existing appeals, then INSERTs whose foreign keys take only KEY
+    SHARE on the card, which FOR SHARE admits — issue #2568). So no cycle.
+    The wait is bounded by `SETTLE_SECONDS` (`lock_timeout`, this statement
+    only), then `CardBusy`."""
     if not cards:
         return
     cur.execute("SELECT current_setting('lock_timeout')")
