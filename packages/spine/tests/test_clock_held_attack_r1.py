@@ -146,6 +146,15 @@ class _Campus:
                         approver_ref="dean-rivera",
                         reason="the outage affects Clock Hall")
         with self.conn.cursor() as cur:
+            # #483 (EX1): the send paths' expiry legs read the database's
+            # clock (`dispatch.NOTICE_UNEXPIRED`), while `run_send` stamps a
+            # missing expiry from `send_clock` (here 2026-11-01 for FallBack,
+            # already past on the database's clock). Carry an unexpired
+            # deadline in SQL (no process-clock read), which `run_send`'s
+            # COALESCE keeps, so both clock-change nights run on any date.
+            cur.execute("UPDATE spine.notices SET expiry = clock_timestamp() "
+                        "+ interval '1 day' WHERE tenant_id = %s AND "
+                        "notice_id = %s", (T1, drafted["notice_id"]))
             cur.execute(
                 "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
                 "payload_ref) VALUES (%s,'notice.dispatch',%s) "
@@ -179,13 +188,10 @@ class SpringForwardRelease(_Campus, unittest.TestCase):
     #: 03:05 PDT: after the window, by the planner's own reading.
     LATE_AT = datetime(2027, 3, 14, 10, 5, tzinfo=timezone.utc)
 
-    @unittest.expectedFailure
     def test_a_held_notice_goes_when_the_campus_clock_passes_the_window_end(self):
         """At 03:05 PDT the planner sends a fresh routine notice at once, so
         the window is over; the notice held since 01:55 PST must be due by
         then. It is held until 03:30 PDT instead.
-        EXPECTED_FAILURE: #896, a held routine notice is due at the first instant the campus clock reads the window's end or later, on the spring-forward night as on every other
-        EXPECTED_FAILURE_PATH: packages/spine/notify/cascade.py
         """
         held, sent, out = self._send("first", "+12015550142", self.HELD_AT)
         self.assertEqual((sent, out["deferred"]), ([], 1),
@@ -216,13 +222,10 @@ class FallBackLapse(_Campus, unittest.TestCase):
     #: 01:15 PST, thirty minutes of real time later: the clock fell back.
     LAPSE_AT = datetime(2026, 11, 1, 9, 15, tzinfo=timezone.utc)
 
-    @unittest.expectedFailure
     def test_quiet_hours_once_begun_do_not_lapse_when_the_clock_falls_back(self):
         """The notice composed at 01:45 PDT is held: the campus's quiet hours
         have begun. A routine notice composed half an hour later, at 01:15
         PST, must be held too. It is sent at once.
-        EXPECTED_FAILURE: #896, a routine notice composed after the campus's quiet hours began is held until they end, also in the hour the clock repeats
-        EXPECTED_FAILURE_PATH: packages/spine/notify/cascade.py
         """
         quiet, sent, out = self._send("first", "+12015550144", self.QUIET_AT)
         self.assertEqual((sent, out["deferred"]), ([], 1),
