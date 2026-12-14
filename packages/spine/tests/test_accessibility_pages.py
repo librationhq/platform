@@ -330,6 +330,7 @@ class ServerAccessibilityPages(unittest.TestCase):
     def ask_pages(self):
         short = record_requests.ref(FIXTURE_ID)
         with (patch.object(ask_door, "_conn", return_value=self.conn),
+              patch.object(ask_door, "assert_session_tenant"),
               patch.object(record_requests, "fictional", return_value=True),
               patch.object(record_requests, "file_request", return_value=(ASK_TOKEN, FIXTURE_ID)) as filed,
               patch.object(record_requests, "her_state", side_effect=lambda _c, *, token, **_:
