@@ -184,8 +184,24 @@ BANNED_ATTRS: frozenset[str] = frozenset({
     "ag_frame", "eval", "exec", "compile", "import_module", "modules", "open",
     "setattr", "delattr", "write_text", "write_bytes", "unlink", "rmdir",
     "mkdir", "rename", "touch", "chmod", "lchmod", "symlink_to", "hardlink_to",
+    "copy", "copy_into", "move", "move_into",
     "attrgetter",
 })
+ALLOWED_PATHLIB_FILE_ATTRS: dict[str, frozenset[str]] = {
+    "replay.py": frozenset({"Path", "get", "hex", "items", "loads", "read_text"}),
+}
+SAFE_BUILTIN_ANNOTATION_NAMES: frozenset[str] = frozenset({
+    "bool", "bytes", "dict", "float", "frozenset", "int", "list", "object",
+    "set", "str", "tuple", "type", "BaseException", "Exception",
+})
+ALLOWED_ANNOTATION_ATTR_CHAINS: frozenset[tuple[str, ...]] = frozenset({
+    ("threading", "Event"), ("threading", "Lock"), ("pathlib", "Path"), ("datetime", "datetime"),
+})
+ALLOWED_ANNOTATION_NODE_TYPES: tuple[type[ast.AST], ...] = (
+    ast.Attribute, ast.BinOp, ast.BitOr, ast.Constant, ast.List, ast.Load,
+    ast.Name, ast.Subscript, ast.Tuple,
+)
+ALLOWED_TOP_LEVEL_SQL_VERBS: frozenset[str] = frozenset({"SELECT", "WITH", "INSERT", "UPDATE"})
 ALLOWED_WAIT_CHAINS_BY_FILE: dict[str, frozenset[tuple[str, ...]]] = {
     "client.py": frozenset({("self", "_stop", "wait")}),
     "pipeline.py": frozenset({("slot", "done", "wait"), ("wake", "wait")}),
@@ -236,7 +252,7 @@ FORBIDDEN_WRITE_TABLES: frozenset[str] = frozenset({
 # ── Reusable closed-positive audit helpers ────────────────────────────────────
 
 _RAW_OPAQUE_SQL = re.compile(r"(?<![a-zA-Z0-9_])[eE]'|(?<![a-zA-Z0-9_])[uU]&['\"]|\$[^$\s]*\$|/\*")
-_SQL_LEX = re.compile(r'"(?:[^"]|"")*"|\'(?:[^\']|\'\')*\'|--[^\n]*', re.DOTALL)
+_SQL_LEX = re.compile(r'"(?:[^"]|"")*"|\'(?:[^\']|\'\')*\'|--[^\r\n]*', re.DOTALL)
 _SQL_WS = re.compile(r"\s+")
 _IDENT_PART = r'(?:"(?:[^"]|"")+"|`[^`]+`|[a-zA-Z_][a-zA-Z0-9_$]*)'
 _IDENT = rf"({_IDENT_PART}(?:\s*\.\s*{_IDENT_PART})*)"
@@ -280,7 +296,9 @@ _END_KW_RE = re.compile(r"END\b", re.IGNORECASE)
 _DISTINCT_BEFORE_FROM_RE = re.compile(r"\bDISTINCT\s+$", re.IGNORECASE)
 _OPAQUE_SQL = re.compile(
     r"(?:^|;)\s*(?:DO\b|EXECUTE\b|SET\s+(?:LOCAL\s+|SESSION\s+)?\w+|RESET\b|DISCARD\b|"
-    r"COPY\s*\(|GRANT\b|REVOKE\b|PREPARE\b|DEALLOCATE\b|NOTIFY\b|LISTEN\b|LOCK\b)"
+    r"COPY\s*\(|GRANT\b|REVOKE\b|PREPARE\b|DEALLOCATE\b|NOTIFY\b|LISTEN\b|LOCK\b|"
+    r"REFRESH\b|COMMENT\b|IMPORT\b|LOAD\b|REINDEX\b|VACUUM\b|CLUSTER\b|ANALYZE\b|"
+    r"SECURITY\s+LABEL\b|CHECKPOINT\b)"
     r"|\bON\s+CONFLICT\b[^;]*?\bDO\s+UPDATE\b|\bDO\s+UPDATE\s+SET\b"
     r"|\b(?:set_config|pg_notify)\s*\(",
     re.IGNORECASE,
@@ -487,29 +505,101 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
             valid_type_refs.add(n.value)
 
     has_pathlib = "pathlib" in ALLOWED_IMPORTS_BY_FILE.get(relpath, frozenset())
+    allowed_pathlib_attrs = ALLOWED_PATHLIB_FILE_ATTRS.get(relpath)
 
-    def _is_safe_literal_str(str_node: ast.Constant) -> bool:
-        par = parents.get(str_node)
+    # Closed-positive set of names permitted inside type annotations:
+    # safe builtins, un-rebound top-level ClassDefs / collections.namedtuple types,
+    # and un-rebound non-string imported type symbols.
+    assigned_name_counts: Counter[str] = Counter()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)):
+            assigned_name_counts[n.id] += 1
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            assigned_name_counts[n.name] += 1
+    local_class_names = {
+        stmt.name for stmt in tree.body
+        if isinstance(stmt, ast.ClassDef) and assigned_name_counts[stmt.name] == 1
+    }
+    imported_type_names: set[str] = set()
+    imported_namedtuple = False
+    allowed_mods = ALLOWED_IMPORTS_BY_FILE.get(relpath, frozenset())
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom):
+            resolved = _resolve_import_from(relpath, n)
+            mod_obj = importlib.import_module(resolved) if resolved in allowed_mods and resolved != "__future__" else None
+            for alias in n.names:
+                if alias.name == "*":
+                    continue
+                local_alias = alias.asname or alias.name
+                if resolved == "collections" and alias.name == "namedtuple" and alias.asname is None:
+                    imported_namedtuple = True
+                obj = getattr(mod_obj, alias.name, None) if mod_obj is not None else None
+                if not isinstance(obj, (str, types.ModuleType)) and assigned_name_counts[local_alias] == 0:
+                    imported_type_names.add(local_alias)
+    local_namedtuple_names: set[str] = set()
+    if imported_namedtuple:
+        for stmt in tree.body:
+            if (
+                isinstance(stmt, ast.Assign)
+                and len(stmt.targets) == 1
+                and isinstance(stmt.targets[0], ast.Name)
+                and assigned_name_counts[stmt.targets[0].id] == 1
+                and isinstance(stmt.value, ast.Call)
+                and isinstance(stmt.value.func, ast.Name)
+                and stmt.value.func.id == "namedtuple"
+            ):
+                local_namedtuple_names.add(stmt.targets[0].id)
+    safe_builtins = {n for n in SAFE_BUILTIN_ANNOTATION_NAMES if assigned_name_counts[n] == 0}
+    allowed_ann_names = safe_builtins | local_class_names | local_namedtuple_names | imported_type_names
+
+    def _is_safe_literal_const(const_node: ast.Constant) -> bool:
+        par = parents.get(const_node)
         if isinstance(par, ast.Tuple):
             par = parents.get(par)
-        return (
-            isinstance(par, ast.Subscript)
-            and isinstance(par.value, ast.Name)
-            and par.value.id == "Literal"
-            and isinstance(str_node.value, str)
-            and bool(re.fullmatch(r"[a-z0-9_]+", str_node.value))
-        )
+        if not (isinstance(par, ast.Subscript) and isinstance(par.value, ast.Name) and par.value.id == "Literal"):
+            return False
+        if isinstance(const_node.value, bool):
+            return True
+        return isinstance(const_node.value, str) and bool(re.fullmatch(r"[a-z0-9_]+", const_node.value))
+
+    def _audit_annotation_tree(ann: ast.AST) -> None:
+        allowed_attr_roots: set[ast.AST] = set()
+        for sub in ast.walk(ann):
+            if not isinstance(sub, ALLOWED_ANNOTATION_NODE_TYPES):
+                violations.append(f"{relpath}:{getattr(sub, 'lineno', 0)}: disallowed AST node {type(sub).__name__} in annotation")
+            elif isinstance(sub, ast.BinOp) and not isinstance(sub.op, ast.BitOr):
+                violations.append(f"{relpath}:{sub.lineno}: disallowed operator {type(sub.op).__name__} in annotation")
+            elif isinstance(sub, ast.Constant):
+                if sub.value is None or sub.value is Ellipsis:
+                    continue
+                if _is_safe_literal_const(sub):
+                    continue
+                violations.append(f"{relpath}:{sub.lineno}: disallowed constant {sub.value!r} in annotation")
+            elif isinstance(sub, ast.Attribute):
+                chain = _attr_chain(sub)
+                if not chain or tuple(chain) not in ALLOWED_ANNOTATION_ATTR_CHAINS:
+                    violations.append(f"{relpath}:{sub.lineno}: disallowed attribute {chain!r} in annotation")
+                else:
+                    cur_v: ast.AST = sub.value
+                    while isinstance(cur_v, ast.Attribute):
+                        cur_v = cur_v.value
+                    allowed_attr_roots.add(cur_v)
+        for sub in ast.walk(ann):
+            if isinstance(sub, ast.Name) and sub not in allowed_attr_roots and sub.id not in allowed_ann_names:
+                violations.append(f"{relpath}:{sub.lineno}: disallowed non-type variable {sub.id!r} in annotation")
+
+    type_alias_cls = getattr(ast, "TypeAlias", None)
 
     for node in ast.walk(tree):
+        if type_alias_cls is not None and isinstance(node, type_alias_cls):
+            violations.append(f"{relpath}:{node.lineno}: PEP 695 `type` alias statement forbidden")
         ann_roots: list[ast.AST] = []
         if isinstance(node, (ast.AnnAssign, ast.arg)) and node.annotation is not None:
             ann_roots.append(node.annotation)
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.returns is not None:
             ann_roots.append(node.returns)
         for ann in ann_roots:
-            for sub in ast.walk(ann):
-                if isinstance(sub, ast.Constant) and isinstance(sub.value, str) and not _is_safe_literal_str(sub):
-                    violations.append(f"{relpath}:{sub.lineno}: disallowed string annotation {sub.value!r}")
+            _audit_annotation_tree(ann)
 
         if isinstance(node, ast.Name):
             if node.id in BANNED_NAMES:
@@ -521,6 +611,8 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
         elif isinstance(node, ast.Attribute):
             if node.attr in BANNED_ATTRS or (has_pathlib and node.attr == "replace"):
                 violations.append(f"{relpath}:{node.lineno}: banned attribute .{node.attr}")
+            elif allowed_pathlib_attrs is not None and node.attr not in allowed_pathlib_attrs:
+                violations.append(f"{relpath}:{node.lineno}: unallowlisted attribute .{node.attr} in {relpath}")
             elif node.attr == "__setattr__":
                 if _attr_chain(node) == ["object", "__setattr__"]:
                     obj_setattr_count += 1
@@ -843,12 +935,41 @@ def _parse_event_staging_inserts(sql_text: str) -> tuple[list[tuple[str, object]
     return entries, errors
 
 
+def _check_top_level_sql_verbs(norm: str) -> list[str]:
+    """Closed-positive check: every top-level SQL statement must start with an allowed verb."""
+    errors: list[str] = []
+    stmts: list[str] = []
+    start = 0
+    i = 0
+    n = len(norm)
+    while i < n:
+        ch = norm[i]
+        if ch in ('"', "'"):
+            i = _skip_quoted(norm, i) + 1
+            continue
+        if ch == ";":
+            stmts.append(norm[start:i])
+            start = i + 1
+        i += 1
+    stmts.append(norm[start:])
+    for raw_stmt in stmts:
+        stmt = _trim_ws(raw_stmt)
+        if not stmt:
+            continue
+        m = re.match(r"^(?:\(\s*)*([a-zA-Z_]+)\b", stmt)
+        verb = m.group(1).upper() if m else ""
+        if verb not in ALLOWED_TOP_LEVEL_SQL_VERBS:
+            errors.append(f"disallowed top-level SQL statement verb {verb or stmt[:20]!r}")
+    return errors
+
+
 def _extract_sql_writes(sql_text: str) -> tuple[list[tuple[str, str]], dict[str, set[str]], list[str]]:
     norm, deq_norm, _no_comments, opaque_cmds = _lex_sql(sql_text)
     writes = [(verb, _norm_ident(m.group(1))) for verb, pat in _WRITE_PATTERNS for m in pat.finditer(norm)]
     update_cols, set_errors = _scan_update_set_cols(norm)
     opaque_cmds.extend(m.group(0) for m in _OPAQUE_SQL.finditer(norm))
     opaque_cmds.extend(m.group(0) for m in _OPAQUE_SQL.finditer(deq_norm))
+    opaque_cmds.extend(_check_top_level_sql_verbs(norm))
     opaque_cmds.extend(set_errors)
     # Fail closed if any UPDATE statement (outside quoted tokens & FOR/DO UPDATE) was not parsed.
     unquoted = _SQL_LEX.sub(" ", norm)
@@ -880,10 +1001,16 @@ def _scope_bindings(
         return None
 
     def _extract_const_dict_vals(expr: ast.AST) -> set[str] | None:
-        if isinstance(expr, ast.Dict) and expr.values and all(k is not None for k in expr.keys):
-            if all(isinstance(v, ast.Constant) and isinstance(v.value, str) for v in expr.values):
-                return {v.value for v in expr.values}
-        return None
+        if not (isinstance(expr, ast.Dict) and expr.values):
+            return None
+        seen_keys: set[object] = set()
+        for k, v in zip(expr.keys, expr.values):
+            if not (isinstance(k, ast.Constant) and isinstance(v, ast.Constant) and isinstance(v.value, str)):
+                return None
+            if k.value in seen_keys:
+                return None
+            seen_keys.add(k.value)
+        return {v.value for v in expr.values}
 
     def _mark(
         name: str,
@@ -1086,11 +1213,21 @@ def _prove_static_event_staging_call(
                     row_errs.append(f"{where}: cannot statically prove event_staging literal at param[{ref}]")
                     continue
             elif kind == "named_param" and isinstance(ref, str):
-                if isinstance(row_node, ast.Dict) and all(k is not None for k in row_node.keys):
+                if isinstance(row_node, ast.Dict):
+                    seen_keys: set[str] = set()
+                    valid_dict = True
                     for k, v in zip(row_node.keys, row_node.values):
-                        if isinstance(k, ast.Constant) and k.value == ref:
-                            val_node = v
+                        if not (isinstance(k, ast.Constant) and isinstance(k.value, str)):
+                            valid_dict = False
                             break
+                        if k.value in seen_keys:
+                            valid_dict = False
+                            break
+                        seen_keys.add(k.value)
+                        if k.value == ref:
+                            val_node = v
+                    if not valid_dict:
+                        val_node = None
                 if val_node is None:
                     row_errs.append(f"{where}: cannot statically prove event_staging literal at param[{ref!r}]")
                     continue
@@ -1158,16 +1295,36 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
 
     # Pre-analyze internal private helpers (`def _helper(...)`) so call sites can statically
     # prove string-set parameters (e.g. `_seal_pipeline(..., literal, ...)` in pipeline.py).
+    # Exclude any helper name that is shadowed/rebound anywhere in the AST (nested def,
+    # class method, assignment, import, parameter, except/match target, etc.).
     helper_defs: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {
         stmt.name: stmt for stmt in tree.body
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)) and stmt.name.startswith("_")
     }
+    binding_counts: Counter[str] = Counter()
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            binding_counts[n.name] += 1
+        elif isinstance(n, ast.arg):
+            binding_counts[n.arg] += 1
+        elif isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)):
+            binding_counts[n.id] += 1
+        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+            for alias in n.names:
+                binding_counts[alias.asname or alias.name.split(".")[0]] += 1
+        elif isinstance(n, ast.ExceptHandler) and n.name:
+            binding_counts[n.name] += 1
+        elif isinstance(n, (ast.MatchAs, ast.MatchStar)) and n.name:
+            binding_counts[n.name] += 1
+        elif isinstance(n, ast.MatchMapping) and n.rest:
+            binding_counts[n.rest] += 1
     called_names = {
         n.func for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
     }
     unaliased_helpers = {
         name for name in helper_defs
-        if all(
+        if binding_counts[name] == 1
+        and all(
             (n in called_names)
             for n in ast.walk(tree)
             if isinstance(n, ast.Name) and n.id == name
@@ -1236,20 +1393,22 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
         if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
             comp_sets = dict(s_sets)
             comp_dicts = dict(s_dicts)
+            comp_enc_sets = dict(enc_sets)
+            comp_enc_dicts = dict(enc_dicts)
             for idx_g, gen in enumerate(node.generators):
                 if idx_g == 0:
                     _record_helper_calls(gen.iter, s_sets, s_dicts, enc_sets, enc_dicts)
                 else:
-                    _record_helper_calls(gen.iter, comp_sets, comp_dicts, comp_sets, comp_dicts)
-                for mapping in (comp_sets, comp_dicts):
+                    _record_helper_calls(gen.iter, comp_sets, comp_dicts, comp_enc_sets, comp_enc_dicts)
+                for mapping in (comp_sets, comp_dicts, comp_enc_sets, comp_enc_dicts):
                     _pop_target_names(mapping, gen.target)
                 for cond in gen.ifs:
-                    _record_helper_calls(cond, comp_sets, comp_dicts, comp_sets, comp_dicts)
+                    _record_helper_calls(cond, comp_sets, comp_dicts, comp_enc_sets, comp_enc_dicts)
             if isinstance(node, ast.DictComp):
-                _record_helper_calls(node.key, comp_sets, comp_dicts, comp_sets, comp_dicts)
-                _record_helper_calls(node.value, comp_sets, comp_dicts, comp_sets, comp_dicts)
+                _record_helper_calls(node.key, comp_sets, comp_dicts, comp_enc_sets, comp_enc_dicts)
+                _record_helper_calls(node.value, comp_sets, comp_dicts, comp_enc_sets, comp_enc_dicts)
             else:
-                _record_helper_calls(node.elt, comp_sets, comp_dicts, comp_sets, comp_dicts)
+                _record_helper_calls(node.elt, comp_sets, comp_dicts, comp_enc_sets, comp_enc_dicts)
             return
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in unaliased_helpers:
             hname = node.func.id
@@ -1282,48 +1441,69 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
         scope_consts: dict[str, str],
         enclosing_consts: dict[str, str],
         scope_str_sets: dict[str, set[str]],
+        enclosing_str_sets: dict[str, set[str]],
         scope_str_dicts: dict[str, set[str]],
+        enclosing_str_dicts: dict[str, set[str]],
         fn_param_sets: dict[str, set[str]],
     ) -> None:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             for d in (*node.decorator_list, *node.args.defaults, *(x for x in node.args.kw_defaults if x is not None)):
-                _visit(d, scope_consts, enclosing_consts, scope_str_sets, scope_str_dicts, fn_param_sets)
+                _visit(
+                    d, scope_consts, enclosing_consts, scope_str_sets, enclosing_str_sets,
+                    scope_str_dicts, enclosing_str_dicts, fn_param_sets,
+                )
             for a in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs, node.args.vararg, node.args.kwarg):
                 if a is not None and a.annotation is not None:
-                    _visit(a.annotation, scope_consts, enclosing_consts, scope_str_sets, scope_str_dicts, fn_param_sets)
+                    _visit(
+                        a.annotation, scope_consts, enclosing_consts, scope_str_sets, enclosing_str_sets,
+                        scope_str_dicts, enclosing_str_dicts, fn_param_sets,
+                    )
             if node.returns is not None:
-                _visit(node.returns, scope_consts, enclosing_consts, scope_str_sets, scope_str_dicts, fn_param_sets)
+                _visit(
+                    node.returns, scope_consts, enclosing_consts, scope_str_sets, enclosing_str_sets,
+                    scope_str_dicts, enclosing_str_dicts, fn_param_sets,
+                )
             bound, inner_consts, inner_sets, inner_dicts = _scope_bindings(node, mutated_cross, non_readonly_dicts)
             local_consts = {k: v for k, v in enclosing_consts.items() if k not in bound}
-            local_sets = {k: v for k, v in scope_str_sets.items() if k not in bound}
-            local_dicts = {k: v for k, v in scope_str_dicts.items() if k not in bound}
+            local_sets = {k: v for k, v in enclosing_str_sets.items() if k not in bound}
+            local_dicts = {k: v for k, v in enclosing_str_dicts.items() if k not in bound}
             for mapping in (local_consts, local_sets, local_dicts):
                 _pop_args(mapping, node.args)
             local_consts.update(inner_consts)
             local_sets.update(inner_sets)
             local_dicts.update(inner_dicts)
             p_sets: dict[str, set[str]] = {}
-            if node.name in unaliased_helpers and helper_call_counts[node.name] > 0:
+            if (
+                node.name in unaliased_helpers
+                and helper_defs.get(node.name) is node
+                and helper_call_counts[node.name] > 0
+            ):
                 p_sets = {
                     k: v for k, v in helper_call_arg_sets[node.name].items()
                     if v is not None and k not in bound
                 }
             for stmt in node.body:
-                _visit(stmt, local_consts, local_consts, local_sets, local_dicts, p_sets)
+                _visit(stmt, local_consts, local_consts, local_sets, local_sets, local_dicts, local_dicts, p_sets)
             return
         if isinstance(node, ast.Lambda):
             for d in (*node.args.defaults, *(x for x in node.args.kw_defaults if x is not None)):
-                _visit(d, scope_consts, enclosing_consts, scope_str_sets, scope_str_dicts, fn_param_sets)
+                _visit(
+                    d, scope_consts, enclosing_consts, scope_str_sets, enclosing_str_sets,
+                    scope_str_dicts, enclosing_str_dicts, fn_param_sets,
+                )
             local_consts = dict(enclosing_consts)
-            local_sets = dict(scope_str_sets)
-            local_dicts = dict(scope_str_dicts)
+            local_sets = dict(enclosing_str_sets)
+            local_dicts = dict(enclosing_str_dicts)
             for mapping in (local_consts, local_sets, local_dicts):
                 _pop_args(mapping, node.args)
-            _visit(node.body, local_consts, local_consts, local_sets, local_dicts, {})
+            _visit(node.body, local_consts, local_consts, local_sets, local_sets, local_dicts, local_dicts, {})
             return
         if isinstance(node, ast.ClassDef):
             for child in (*node.decorator_list, *node.bases, *node.keywords):
-                _visit(child, scope_consts, enclosing_consts, scope_str_sets, scope_str_dicts, fn_param_sets)
+                _visit(
+                    child, scope_consts, enclosing_consts, scope_str_sets, enclosing_str_sets,
+                    scope_str_dicts, enclosing_str_dicts, fn_param_sets,
+                )
             bound, inner_consts, inner_sets, inner_dicts = _scope_bindings(node, mutated_cross, non_readonly_dicts)
             class_consts = {k: v for k, v in scope_consts.items() if k not in bound}
             class_consts.update(inner_consts)
@@ -1332,26 +1512,41 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
             class_dicts = {k: v for k, v in scope_str_dicts.items() if k not in bound}
             class_dicts.update(inner_dicts)
             for stmt in node.body:
-                _visit(stmt, class_consts, enclosing_consts, class_sets, class_dicts, {})
+                _visit(
+                    stmt, class_consts, enclosing_consts, class_sets, enclosing_str_sets,
+                    class_dicts, enclosing_str_dicts, {},
+                )
             return
         if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
             comp_consts = dict(scope_consts)
+            comp_enc_consts = dict(enclosing_consts)
             comp_sets = dict(scope_str_sets)
+            comp_enc_sets = dict(enclosing_str_sets)
             comp_dicts = dict(scope_str_dicts)
+            comp_enc_dicts = dict(enclosing_str_dicts)
             for idx_g, gen in enumerate(node.generators):
                 if idx_g == 0:
-                    _visit(gen.iter, scope_consts, enclosing_consts, scope_str_sets, scope_str_dicts, fn_param_sets)
+                    _visit(
+                        gen.iter, scope_consts, enclosing_consts, scope_str_sets, enclosing_str_sets,
+                        scope_str_dicts, enclosing_str_dicts, fn_param_sets,
+                    )
                 else:
-                    _visit(gen.iter, comp_consts, comp_consts, comp_sets, comp_dicts, {})
-                for mapping in (comp_consts, comp_sets, comp_dicts):
+                    _visit(
+                        gen.iter, comp_consts, comp_enc_consts, comp_sets, comp_enc_sets,
+                        comp_dicts, comp_enc_dicts, {},
+                    )
+                for mapping in (comp_consts, comp_enc_consts, comp_sets, comp_enc_sets, comp_dicts, comp_enc_dicts):
                     _pop_target_names(mapping, gen.target)
                 for cond in gen.ifs:
-                    _visit(cond, comp_consts, comp_consts, comp_sets, comp_dicts, {})
+                    _visit(
+                        cond, comp_consts, comp_enc_consts, comp_sets, comp_enc_sets,
+                        comp_dicts, comp_enc_dicts, {},
+                    )
             if isinstance(node, ast.DictComp):
-                _visit(node.key, comp_consts, comp_consts, comp_sets, comp_dicts, {})
-                _visit(node.value, comp_consts, comp_consts, comp_sets, comp_dicts, {})
+                _visit(node.key, comp_consts, comp_enc_consts, comp_sets, comp_enc_sets, comp_dicts, comp_enc_dicts, {})
+                _visit(node.value, comp_consts, comp_enc_consts, comp_sets, comp_enc_sets, comp_dicts, comp_enc_dicts, {})
             else:
-                _visit(node.elt, comp_consts, comp_consts, comp_sets, comp_dicts, {})
+                _visit(node.elt, comp_consts, comp_enc_consts, comp_sets, comp_enc_sets, comp_dicts, comp_enc_dicts, {})
             return
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in _EXEC_ATTRS:
             sql_text = _resolve_static_sql(node.args[0], scope_consts) if node.args else None
@@ -1366,9 +1561,15 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
                         where, node, sql_text, scope_str_sets, scope_str_dicts, fn_param_sets,
                     ))
         for child in ast.iter_child_nodes(node):
-            _visit(child, scope_consts, enclosing_consts, scope_str_sets, scope_str_dicts, fn_param_sets)
+            _visit(
+                child, scope_consts, enclosing_consts, scope_str_sets, enclosing_str_sets,
+                scope_str_dicts, enclosing_str_dicts, fn_param_sets,
+            )
 
-    _visit(tree, module_consts, module_consts, module_str_sets, module_str_dicts, {})
+    _visit(
+        tree, module_consts, module_consts, module_str_sets, module_str_sets,
+        module_str_dicts, module_str_dicts, {},
+    )
     return violations
 
 
@@ -1943,6 +2144,9 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("contracts.py", "type(object)('Evil', (object,), {})\n"),
             ("contracts.py", "type[int].__origin__\n"),
             ("contracts.py", "class M(BaseModel):\n    x: \"__import__('packages.spine.notify')\"\n"),
+            ("contracts.py", "EVIL_ANN = \"SIDE_EFFECT.append(1) or int\"\nclass M(BaseModel):\n    x: EVIL_ANN = 1\n"),
+            ("contracts.py", "int = \"SIDE_EFFECT.append(1) or str\"\nclass M(BaseModel):\n    x: int = 1\n"),
+            ("contracts.py", "type EvilAlias = \"SIDE_EFFECT.append(1) or int\"\n"),
             ("contracts.py", "class M(BaseModel):\n    __annotations__ = {'x': \"__import__('os')\"}\n"),
             ("contracts.py", "def f(m):\n    m.__annotations__['x'] = 'int'\n"),
             ("contracts.py", "def f(m):\n    m.model_rebuild(force=True)\n"),
@@ -1958,6 +2162,10 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("replay.py", "def f(p):\n    p.replace('/tmp/y')\n"),
             ("replay.py", "def f(p):\n    p.symlink_to('/tmp/y')\n"),
             ("replay.py", "def f(p):\n    p.hardlink_to('/tmp/y')\n"),
+            ("replay.py", "def f(p):\n    p.copy('/tmp/y')\n"),
+            ("replay.py", "def f(p):\n    p.copy_into('/tmp/d')\n"),
+            ("replay.py", "def f(p):\n    p.move('/tmp/y')\n"),
+            ("replay.py", "def f(p):\n    p.move_into('/tmp/d')\n"),
         ):
             with self.subTest(relpath=relpath, src=src):
                 self.assertTrue(audit_dynamic_escapes(relpath, src), f"mutant escaped: {src!r}")
@@ -2009,6 +2217,17 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("pipeline.py", "LIT = 'understand.card_landed'\ndef _h(cur, t, c, lit, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, lit, p))\ndef caller(cur, t, c, p, evil):\n    class _C:\n        LIT = evil\n        _h(cur, t, c, LIT, p)\n"),
             ("runs.py", "def f(cur, t, c, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', params=(t, c, 'notify.send_approved', p))\n"),
             ("runs.py", "def f(cur, t, c, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%(t)s, %(c)s, %(lit)s, %(p)s)', {'t': t, 'c': c, 'lit': 'notify.send_approved', 'p': p})\n"),
+            ("runs.py", "def f(cur, t, c, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%(t)s, %(c)s, %(lit)s, %(p)s)', {'t': t, 'c': c, 'lit': 'understand.step_completed', 'lit': 'notice.approved', 'p': p})\n"),
+            ("pipeline.py", "def _seal(cur, t, c, lit, p):\n    return lit\ndef benign(cur, t, c, p):\n    _seal(cur, t, c, 'understand.step_completed', p)\nclass Evil:\n    def _seal(self, cur, t, c, lit, p):\n        cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, lit, p))\n"),
+            ("pipeline.py", "def _seal(cur, t, c, lit, p):\n    return lit\ndef benign(cur, t, c, p):\n    _seal(cur, t, c, 'understand.step_completed', p)\ndef outer():\n    def _seal(cur, t, c, lit, p):\n        cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, lit, p))\n    return _seal\n"),
+            ("pipeline.py", "LIT = 'notice.approved'\nclass Evil:\n    LIT = 'understand.step_completed'\n    def emit(self, cur, t, c, p):\n        cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, LIT, p))\n"),
+            ("pipeline.py", "LIT = 'notice.approved'\nclass Evil:\n    LIT = 'understand.step_completed'\n    emit = lambda self, cur, t, c, p: cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, LIT, p))\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute('-- benign\\rDELETE FROM spine.reports')\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute('REFRESH MATERIALIZED VIEW spine.mv_cards')\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"COMMENT ON TABLE spine.cards IS 'x'\")\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute('IMPORT FOREIGN SCHEMA s FROM SERVER srv INTO spine')\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"LOAD 'evil_so'\")\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute('CHECKPOINT')\n"),
             ("runs.py", "def f(cur, t, c, lit, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, lit, p))\n"),
             ("runs.py", "def f(cur, t, c, p):\n    cur.executemany('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', [(t, c, 'understand.card_landed', p), (t, c, 'notify.send_approved', p)])\n"),
             ("runs.py", "def f(cur, rows):\n    cur.executemany('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', rows)\n"),
@@ -2073,7 +2292,12 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             )]),
             ("pipeline.py", [("UPDATE spine.cards SET owner_ref = %s WHERE card_id = %s", ("ops", "c1"))]),
             ("pipeline.py", [('SELECT 1 AS "--"; DELETE FROM spine.reports', ())]),
+            ("pipeline.py", [('-- benign\rDELETE FROM spine.reports', ())]),
             ("pipeline.py", [('DELETE FROM"spine"."reports"', ())]),
+            ("pipeline.py", [('REFRESH MATERIALIZED VIEW spine.mv_cards', ())]),
+            ("pipeline.py", [("COMMENT ON TABLE spine.cards IS 'x'", ())]),
+            ("pipeline.py", [('IMPORT FOREIGN SCHEMA s FROM SERVER srv INTO spine', ())]),
+            ("pipeline.py", [("LOAD 'evil_so'", ())]),
             ("runs.py", [("INSERT INTO spine.notifications (id) VALUES (%s)", ("n1",))]),
             ("runs.py", [(
                 "-- %s\nINSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)",
