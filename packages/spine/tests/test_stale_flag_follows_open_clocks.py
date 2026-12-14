@@ -567,9 +567,39 @@ class StaleFlagFollowsOpenClocks(la._Campus, unittest.TestCase):
             self.__class__._living_used += 1
             return self._living_card(place), None
 
+        from packages.spine.notify import lifecycle
+
+        bad_notice = str(uuid.uuid4())
+
+        def unreadable_dispatch():
+            card = self._card("triaged")
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.audiences (tenant_id, card_id, "
+                    "audience_idx, status) VALUES (%s, %s, 0, 'unserved')",
+                    (CAMPUS, card))
+                cur.execute(
+                    "INSERT INTO spine.approvals (tenant_id, card_id, "
+                    "approver_ref, reason, rendering_hash, artifact) VALUES "
+                    "(%s, %s, %s, 'fictional outage', %s, %s::jsonb) "
+                    "RETURNING approval_id",
+                    (CAMPUS, card, SEATS[0], b"\x00",
+                     json.dumps({"snapshot_id": "stale-not-a-snapshot"})))
+                approval = cur.fetchone()[0]
+                cur.execute(
+                    "INSERT INTO spine.notices (notice_id, tenant_id, "
+                    "card_id, audience_idx, state, owner_ref, approval_id, "
+                    "expiry) VALUES (%s, %s, %s, 0, 'dispatching', "
+                    "'ops-lead', %s, clock_timestamp())",
+                    (bad_notice, CAMPUS, card, approval))
+            return card, None
+
         return {
             ("packages/spine/escalation.py", "_open"):
                 (sweep, sweep_drive, {}, "card_waiting_received"),
+            ("packages/spine/notify/lifecycle.py", "_end_notice"):
+                (unreadable_dispatch, sweep_drive, {},
+                 lifecycle.unreadable_audience_kind(bad_notice)),
             ("packages/spine/ride_back.py", "answer"):
                 (ride_back, ride_back_drive, (200, True),
                  "ride_back_negatives"),
