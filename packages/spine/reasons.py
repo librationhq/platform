@@ -90,6 +90,8 @@ gap was open.
 """
 from __future__ import annotations
 
+import re
+
 
 #: Store half (0107 clause (1), Unicode 16.0): every character in Unicode
 #: `Other` (C*: Cc, Cf, Cs, Co) and `Separator` (Z*: Zs, Zl, Zp), matching
@@ -106,6 +108,14 @@ SQL_INVISIBLE_CHARS_REGEX = (
     r"\U000F0000-\U000FFFFD\U00100000-\U0010FFFD]"
 )
 
+#: Store half (0107 clause (2), as replaced by 0109): C0 + DEL + C1 +
+#: LINE/PARAGRAPH SEPARATOR + the nine bidi embedding/override/isolate controls
+#: (`U+202A-U+202E`, `U+2066-U+2069`). Shared between `console_api._CONTROL`,
+#: `require_visible_single_line`, and `spine.is_visible_text` clause (2).
+SINGLE_LINE_CONTROL_RE = re.compile(
+    r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
+)
+
 
 def has_visible_character(reason: str | None) -> bool:
     """True when `reason` contains at least one character a human can see.
@@ -116,3 +126,35 @@ def has_visible_character(reason: str | None) -> bool:
     shape of one. The value itself is never touched.
     """
     return any(c.isprintable() and not c.isspace() for c in reason or "")
+
+
+def require_visible_single_line(value: str, *, field_name: str = "reason",
+                                empty_message: str | None = None) -> str:
+    """Enforce 0107/0109 single-line plain-text validity before any DB write:
+    1. Exact ``str`` (refuses ``None``, ``int``, ``list``, ``bytes``, etc.);
+    2. UTF-8 encodable (refuses lone surrogates ``U+D800-U+DFFF``);
+    3. Contains no C0/C1/DEL controls (including NUL, ``\\t``, ``\\n``, ``\\r``,
+       ANSI ``\\x1b``), Unicode line/paragraph separators (``U+2028-U+2029``),
+       or 0109 bidi controls (``U+202A-U+202E``, ``U+2066-U+2069``);
+    4. Contains at least one visible character (``has_visible_character``).
+
+    Refuses or accepts — never silently mutates the caller's words.
+    """
+    if not isinstance(value, str):
+        raise ValueError(
+            empty_message
+            or f"{field_name} must be a non-empty plain-text string")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError(
+            f"{field_name} is not encodable as UTF-8") from None
+    if SINGLE_LINE_CONTROL_RE.search(value):
+        raise ValueError(
+            f"{field_name} must be one line of plain text — control "
+            "characters and bidi overrides are refused (0107/0109)")
+    if not has_visible_character(value):
+        raise ValueError(
+            empty_message
+            or f"{field_name} must contain at least one visible character")
+    return value
