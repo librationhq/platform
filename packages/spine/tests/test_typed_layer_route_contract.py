@@ -45,6 +45,7 @@ from typing import Annotated, Any, Generic, Literal, NamedTuple, NewType, TypedD
 import unittest
 
 from fastapi import APIRouter, Body, Cookie, Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.datastructures import DefaultPlaceholder
 from fastapi.exception_handlers import websocket_request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError, WebSocketRequestValidationError
 from fastapi.middleware.asyncexitstack import AsyncExitStackMiddleware
@@ -58,20 +59,22 @@ from fastapi.routing import (
 from fastapi.staticfiles import StaticFiles
 from fastapi.testclient import TestClient
 from pydantic import (
-    BaseModel, BeforeValidator, ConfigDict, Discriminator, Field, ImportString,
-    Json, PlainValidator, RootModel, SecretStr, SkipValidation, Tag,
-    ValidateAs, WithJsonSchema, WrapValidator, field_validator,
-    model_validator,
+    AliasChoices, AliasPath, BaseModel, BeforeValidator, ConfigDict,
+    Discriminator, Field, ImportString, Json, PlainValidator, RootModel,
+    SecretStr, SkipValidation, Tag, ValidateAs, WithJsonSchema, WrapValidator,
+    field_validator, model_validator,
 )
 from pydantic._internal._generate_schema import GenerateSchema
 from pydantic_core import core_schema
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware import Middleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.errors import ServerErrorMiddleware
 from starlette.middleware.exceptions import ExceptionMiddleware
 from starlette.responses import JSONResponse
 from starlette.routing import (
     BaseRoute, Host, Mount, Route, WebSocketRoute,
+    compile_path as _starlette_compile_path,
     request_response as _starlette_request_response,
 )
 
@@ -364,11 +367,22 @@ def _normalize_openapi_path(path: str) -> str:
     return re.sub(r"\{([^}:]+):[^}]+\}", r"{\1}", path)
 
 
+def _is_strict_content_type_enabled(val: Any) -> bool:
+    if isinstance(val, DefaultPlaceholder):
+        return val.value is True
+    return val is True
+
+
 def _is_stock_api_route_app(orig: APIRoute, app: FastAPI | None = None) -> bool:
     """True iff ``orig.app`` is FastAPI's stock ``request_response(get_request_handler(...))``
-    bound to ``orig.dependant`` and an allowlisted ``dependency_overrides_provider``,
-    with no instance-level ``get_route_handler``/``handle``/``matches`` shadow."""
+    bound to ``orig.dependant``, ``orig.body_field``, ``orig._embed_body_fields``,
+    ``actual_strict_content_type=True``, and an allowlisted ``dependency_overrides_provider``,
+    with unmodified ``path_regex``/``path_format`` and no instance-level
+    ``get_route_handler``/``handle``/``matches`` shadow."""
     if any(k in orig.__dict__ for k in ("get_route_handler", "handle", "matches")):
+        return False
+    exp_rx, exp_fmt, _ = _starlette_compile_path(orig.path)
+    if orig.path_regex != exp_rx or orig.path_format != exp_fmt:
         return False
     app_fn = getattr(orig, "app", None)
     if not callable(app_fn) or getattr(app_fn, "__code__", None) not in (_FASTAPI_RR_CODES | _STARLETTE_RR_CODES):
@@ -383,6 +397,12 @@ def _is_stock_api_route_app(orig: APIRoute, app: FastAPI | None = None) -> bool:
         return False
     inner_env = dict(zip(inner_freevars, (c.cell_contents for c in inner_closure)))
     if inner_env.get("dependant") is not orig.dependant:
+        return False
+    if inner_env.get("body_field") is not orig.body_field:
+        return False
+    if inner_env.get("embed_body_fields") is not orig._embed_body_fields:
+        return False
+    if inner_env.get("actual_strict_content_type") is not True:
         return False
     if "dependency_overrides_provider" not in inner_env:
         return False
@@ -402,6 +422,14 @@ def _audit_route_override_provider(
                 f"route {full_path!r} effective context overrides dependency_overrides_provider: "
                 f"{_qualname(type(ctx_provider))}"
             )
+        if not _is_strict_content_type_enabled(getattr(route, "strict_content_type", None)):
+            violations.append(
+                f"route {full_path!r} effective context disables strict_content_type "
+                f"(got {getattr(route, 'strict_content_type', None)!r})"
+            )
+        exp_rx, exp_fmt, _ = _starlette_compile_path(full_path)
+        if getattr(route, "path_regex", None) != exp_rx or getattr(route, "path_format", None) != exp_fmt:
+            violations.append(f"route {full_path!r} effective context has tampered path_regex/path_format")
     orig = _unwrap_route(route)
     if isinstance(orig, APIRoute):
         orig_provider = getattr(orig, "dependency_overrides_provider", None)
@@ -409,6 +437,10 @@ def _audit_route_override_provider(
             violations.append(
                 f"route {full_path!r} overrides dependency_overrides_provider: "
                 f"{_qualname(type(orig_provider))}"
+            )
+        if not _is_strict_content_type_enabled(getattr(orig, "strict_content_type", None)):
+            violations.append(
+                f"route {full_path!r} disables strict_content_type (got {orig.strict_content_type!r})"
             )
 
 
@@ -464,7 +496,9 @@ def _is_console_assets_mount(route: Any, console_dist: Path | None) -> bool:
     """True iff ``route`` is the exact ``/assets`` ``StaticFiles`` mount for ``console_dist``."""
     if console_dist is None or type(route) is not Mount:
         return False
-    if any(k in route.__dict__ for k in ("handle", "matches")):
+    if any(k in route.__dict__ for k in ("handle", "matches")) or any(
+        k not in {"app", "_base_app"} and callable(v) for k, v in route.__dict__.items()
+    ):
         return False
     if route.path != "/assets" or route.name != "console-assets":
         return False
@@ -472,6 +506,10 @@ def _is_console_assets_mount(route: Any, console_dist: Path | None) -> bool:
         return False
     sub = getattr(route, "app", None)
     if type(sub) is not StaticFiles or sub.directory is None:
+        return False
+    if getattr(route, "_base_app", sub) is not sub:
+        return False
+    if any(callable(v) for v in sub.__dict__.values()):
         return False
     if sub.html or sub.follow_symlink or sub.packages:
         return False
@@ -619,10 +657,53 @@ def _middleware_stack_diffs(actual_stack: Any, built_stack: Any, target_router: 
     return diffs
 
 
+def _build_canonical_middleware_stack(
+    router: Any,
+    expected_middleware: tuple[MiddlewareSpec, ...],
+    expected_exception_handlers: dict[Any, Any],
+    *,
+    debug: bool = False,
+) -> Any:
+    """Build the canonical FastAPI middleware stack solely from allowlisted specs
+    (never from mutable ``app.user_middleware``, ``app.exception_handlers``, or ``app.debug``)."""
+    error_handler = None
+    exception_handlers: dict[Any, Any] = {}
+    for key, value in expected_exception_handlers.items():
+        if key in (500, Exception):
+            error_handler = value
+        else:
+            exception_handlers[key] = value
+    middleware: list[Middleware] = [
+        Middleware(ServerErrorMiddleware, handler=error_handler, debug=debug),
+        *(Middleware(cls, *args, **kwargs) for cls, args, kwargs in expected_middleware),
+        Middleware(ExceptionMiddleware, handlers=exception_handlers, debug=debug),
+        Middleware(AsyncExitStackMiddleware),
+    ]
+    cur = router
+    for cls, args, kwargs in reversed(middleware):
+        cur = cls(cur, *args, **kwargs)
+    return cur
+
+
 def _is_default_lifespan(lifespan_obj: Any, seen: set[int] | None = None) -> bool:
-    """True iff ``lifespan_obj`` contains only exact FastAPI/Starlette default no-op lifespans."""
+    """True iff ``lifespan_obj`` contains only exact FastAPI/Starlette default no-op lifespans
+    backed by clean ``APIRouter`` instances with empty startup/shutdown lists and zero shadows."""
     seen = set() if seen is None else seen
     if type(lifespan_obj) is _DefaultLifespan:
+        if any(k != "_router" and callable(v) for k, v in lifespan_obj.__dict__.items()):
+            return False
+        dl_router = getattr(lifespan_obj, "_router", None)
+        if type(dl_router) is not APIRouter:
+            return False
+        if (
+            type(getattr(dl_router, "on_startup", None)) is not list
+            or dl_router.on_startup
+            or type(getattr(dl_router, "on_shutdown", None)) is not list
+            or dl_router.on_shutdown
+        ):
+            return False
+        if any(k in dl_router.__dict__ for k in ("_startup", "_shutdown", "startup", "shutdown", "lifespan")):
+            return False
         return True
     if id(lifespan_obj) in seen:
         return True
@@ -647,6 +728,41 @@ def _is_default_lifespan(lifespan_obj: Any, seen: set[int] | None = None) -> boo
 # -- Invariant 1: Closed-Positive Live App Surface Audit ---------------------
 
 
+_ALLOWED_ROUTER_CALLABLE_ATTRS: frozenset[str] = frozenset({
+    "lifespan_context",
+    "default",
+    "middleware_stack",
+    "dependency_overrides_provider",
+    "route_class",
+    "default_response_class",
+    "generate_unique_id_function",
+})
+
+_FORBIDDEN_ROUTER_SHADOW_KEYS: tuple[str, ...] = (
+    "handle", "matches", "app", "not_found", "_match_low_priority",
+    "lifespan", "_startup", "_shutdown", "startup", "shutdown", "__call__",
+)
+
+
+def _is_stock_router_default(router: Any) -> bool:
+    default_fn = getattr(router, "default", None)
+    expected_fn = APIRouter.not_found if isinstance(router, APIRouter) else getattr(type(router), "not_found", None)
+    return (
+        expected_fn is not None
+        and getattr(default_fn, "__self__", None) is router
+        and getattr(default_fn, "__func__", None) is expected_fn
+    )
+
+
+def _router_shadow_keys(router: Any) -> list[str]:
+    rdict = getattr(router, "__dict__", {})
+    bad = [k for k in _FORBIDDEN_ROUTER_SHADOW_KEYS if k in rdict]
+    for k, v in rdict.items():
+        if k not in _ALLOWED_ROUTER_CALLABLE_ATTRS and k not in bad and callable(v):
+            bad.append(k)
+    return sorted(bad)
+
+
 def _is_stock_router_middleware_stack(router: Any) -> bool:
     ms = getattr(router, "middleware_stack", None)
     return (
@@ -660,6 +776,8 @@ def _audit_sub_app_surface(sub: Any, label: str, violations: list[str]) -> None:
     """Audit a mounted Starlette/FastAPI sub-app or Router for hidden hooks."""
     if isinstance(sub, FastAPI) and type(sub) is not FastAPI:
         violations.append(f"{label} uses custom FastAPI subclass: {_qualname(type(sub))}")
+    if getattr(sub, "debug", False) is not False:
+        violations.append(f"{label} debug must be False (got {getattr(sub, 'debug', None)!r})")
     sub_dict = getattr(sub, "__dict__", {})
     if "__call__" in sub_dict:
         violations.append(f"{label} shadows __call__ on instance")
@@ -675,7 +793,7 @@ def _audit_sub_app_surface(sub: Any, label: str, violations: list[str]) -> None:
     if getattr(sub, "webhooks", None) is not None and getattr(sub.webhooks, "routes", ()):
         violations.append(f"{label} carries app.webhooks.routes")
     router = getattr(sub, "router", sub)
-    if hasattr(router, "default") and hasattr(router, "not_found") and router.default != router.not_found:
+    if hasattr(router, "default") and hasattr(router, "not_found") and not _is_stock_router_default(router):
         violations.append(f"{label} overrides router.default: {_qualname(router.default)}")
     if getattr(router, "on_startup", ()) or getattr(router, "on_shutdown", ()):
         violations.append(f"{label} carries startup/shutdown hooks")
@@ -692,8 +810,9 @@ def _audit_sub_app_surface(sub: Any, label: str, violations: list[str]) -> None:
             f"{label} overrides router.dependency_overrides_provider: "
             f"{_qualname(type(router.dependency_overrides_provider))}"
         )
-    if any(k in getattr(router, "__dict__", {}) for k in ("handle", "matches", "app")):
-        violations.append(f"{label} shadows router handle/matches/app on instance")
+    sub_shadows = _router_shadow_keys(router)
+    if sub_shadows:
+        violations.append(f"{label} shadows router handle/matches/app or dispatch attributes: {sub_shadows!r}")
     if hasattr(router, "middleware_stack") and hasattr(router, "app"):
         ms = router.middleware_stack
         if getattr(ms, "__self__", None) is not router or getattr(ms, "__func__", None) is not type(router).app:
@@ -770,6 +889,8 @@ def audit_app_surface(
 
     if type(app) is not FastAPI:
         violations.append(f"app must be exact FastAPI instance (got {_qualname(type(app))})")
+    if app.debug is not False:
+        violations.append(f"app.debug must be False (got {app.debug!r})")
     if "__call__" in app.__dict__:
         violations.append("app shadows __call__ on instance")
     if "build_middleware_stack" in app.__dict__:
@@ -788,9 +909,16 @@ def audit_app_surface(
             f"app.router.dependency_overrides_provider must be app "
             f"(got {_qualname(type(app.router.dependency_overrides_provider))})"
         )
+    if not _is_strict_content_type_enabled(getattr(app.router, "strict_content_type", None)):
+        violations.append(
+            f"app.router.strict_content_type must be enabled (got {getattr(app.router, 'strict_content_type', None)!r})"
+        )
     if any(k in app.router.__dict__ for k in ("handle", "matches", "app")):
         violations.append("app.router shadows handle/matches/app on instance")
-    if app.router.default != app.router.not_found:
+    router_shadows = _router_shadow_keys(app.router)
+    if router_shadows:
+        violations.append(f"app.router shadows forbidden dispatch/lifecycle attributes: {router_shadows!r}")
+    if not _is_stock_router_default(app.router):
         violations.append(f"app.router.default overridden: {_qualname(app.router.default)}")
     if app.router.route_class is not APIRoute:
         violations.append(f"app.router.route_class must be exact APIRoute (got {_qualname(app.router.route_class)})")
@@ -808,10 +936,18 @@ def audit_app_surface(
 
     if type(app.user_middleware) is not list:
         violations.append(f"user_middleware must be exact list (got {_qualname(type(app.user_middleware))})")
+    elif not all(type(m) is Middleware for m in app.user_middleware):
+        bad_mw = [_qualname(type(m)) for m in app.user_middleware if type(m) is not Middleware]
+        violations.append(f"user_middleware entries must be exact Middleware (got {bad_mw!r})")
     actual_mw = tuple((m.cls, m.args, m.kwargs) for m in app.user_middleware)
-    mw_ok = len(actual_mw) == len(expected_middleware) and all(
-        a_cls is e_cls and a_args == e_args and a_kwargs == e_kwargs
-        for (a_cls, a_args, a_kwargs), (e_cls, e_args, e_kwargs) in zip(actual_mw, expected_middleware)
+    mw_ok = (
+        type(app.user_middleware) is list
+        and all(type(m) is Middleware for m in app.user_middleware)
+        and len(actual_mw) == len(expected_middleware)
+        and all(
+            a_cls is e_cls and a_args == e_args and a_kwargs == e_kwargs
+            for (a_cls, a_args, a_kwargs), (e_cls, e_args, e_kwargs) in zip(actual_mw, expected_middleware)
+        )
     )
     if not mw_ok:
         violations.append(f"user_middleware mismatch: actual={actual_mw!r} expected={expected_middleware!r}")
@@ -822,7 +958,9 @@ def audit_app_surface(
         AsyncExitStackMiddleware,
         APIRouter,
     )
-    canonical_stack = FastAPI.build_middleware_stack(app)
+    canonical_stack = _build_canonical_middleware_stack(
+        app.router, expected_middleware, expected_exception_handlers, debug=False
+    )
     built_stack = app.build_middleware_stack()
     built_chain = _middleware_stack_chain(built_stack, app.router)
     stack_matches = (
@@ -888,11 +1026,25 @@ def audit_app_surface(
                         f"included router include_context overrides dependency_overrides_provider: "
                         f"{_qualname(type(r.include_context.dependency_overrides_provider))}"
                     )
+                if not _is_strict_content_type_enabled(getattr(r.include_context, "strict_content_type", None)):
+                    violations.append(
+                        f"included router include_context disables strict_content_type "
+                        f"(got {getattr(r.include_context, 'strict_content_type', None)!r})"
+                    )
                 orig = r.original_router
                 if any(k in orig.__dict__ for k in ("handle", "matches")):
                     violations.append("included original_router shadows handle/matches on instance")
                 if "app" in orig.__dict__:
                     violations.append("included original_router shadows app on instance")
+                orig_shadows = _router_shadow_keys(orig)
+                if orig_shadows:
+                    violations.append(
+                        f"included original_router shadows forbidden dispatch/lifecycle attributes: {orig_shadows!r}"
+                    )
+                if not _is_strict_content_type_enabled(getattr(orig, "strict_content_type", None)):
+                    violations.append(
+                        f"included original_router disables strict_content_type (got {orig.strict_content_type!r})"
+                    )
                 if orig.dependency_overrides_provider not in (None, app):
                     violations.append(
                         f"included original_router overrides dependency_overrides_provider: "
@@ -902,7 +1054,7 @@ def audit_app_surface(
                     violations.append("included router carries startup/shutdown hooks")
                 if not _is_default_lifespan(orig.lifespan_context):
                     violations.append(f"included router carries custom lifespan: {_qualname(orig.lifespan_context)}")
-                if orig.default != orig.not_found:
+                if not _is_stock_router_default(orig):
                     violations.append(f"included router overrides default: {_qualname(orig.default)}")
                 if orig.route_class is not APIRoute:
                     violations.append(
@@ -1093,8 +1245,14 @@ _ALLOWED_REQUEST_MEDIA_TYPES: frozenset[str] = frozenset({"application/json"})
 
 _CLOSED_NON_FREE_TEXT_SCALARS: frozenset[str] = frozenset({
     "int", "float", "bool", "uuid", "date", "datetime", "time", "timedelta",
-    "literal", "none", "decimal",
+    "none", "decimal",
 })
+
+_EXACT_PRIMITIVE_TYPES: tuple[type[Any], ...] = (str, int, bool, float, type(None))
+
+
+def _is_exact_primitive(val: Any) -> bool:
+    return type(val) in _EXACT_PRIMITIVE_TYPES
 
 
 def _is_callable_discriminator(obj: Any) -> bool:
@@ -1109,11 +1267,33 @@ def _is_safe_stdlib_enum(schema: dict[str, Any]) -> bool:
     cls = schema.get("cls")
     if not (isinstance(cls, type) and type(cls) is enum.EnumType and issubclass(cls, enum.Enum)):
         return False
+    if cls.__eq__ not in (object.__eq__, str.__eq__, int.__eq__, float.__eq__):
+        return False
     members = schema.get("members")
     if not isinstance(members, list) or not members:
         return False
     missing_fn = getattr(cls, "_missing_", None)
-    return getattr(missing_fn, "__func__", None) is enum.Enum._missing_.__func__
+    if getattr(missing_fn, "__func__", None) is not enum.Enum._missing_.__func__:
+        return False
+    if not all(isinstance(m, cls) and _is_exact_primitive(m.value) for m in members):
+        return False
+    return all(_is_exact_primitive(m.value) for m in cls.__members__.values())
+
+
+def _is_safe_literal_schema(schema: dict[str, Any]) -> bool:
+    expected = schema.get("expected")
+    if not isinstance(expected, list) or not expected:
+        return False
+    for item in expected:
+        if _is_exact_primitive(item):
+            continue
+        if isinstance(item, enum.Enum):
+            enum_cls = type(item)
+            if not _is_safe_stdlib_enum({"cls": enum_cls, "members": list(enum_cls.__members__.values())}):
+                return False
+            continue
+        return False
+    return True
 
 
 def _audit_annotation(
@@ -1143,6 +1323,9 @@ def _audit_annotation(
             violations.append(f"{where}: forbidden callable Discriminator metadata")
         elif hasattr(item, "discriminator") and _is_callable_discriminator(getattr(item, "discriminator", None)):
             violations.append(f"{where}: forbidden callable Discriminator metadata")
+        item_va = getattr(item, "validation_alias", None)
+        if item_va is not None and type(item_va) is not str:
+            violations.append(f"{where}: non-str validation_alias ({type(item_va).__name__}) is forbidden")
 
     if isinstance(ann, typing.TypeAliasType):
         aid = id(ann)
@@ -1243,6 +1426,11 @@ def _audit_annotation(
         for fname, finfo in ann.model_fields.items():
             if _is_callable_discriminator(getattr(finfo, "discriminator", None)):
                 violations.append(f"{where}.{ann.__name__}.{fname}: forbidden callable Discriminator")
+            finfo_va = getattr(finfo, "validation_alias", None)
+            if finfo_va is not None and type(finfo_va) is not str:
+                violations.append(
+                    f"{where}.{ann.__name__}.{fname}: non-str validation_alias ({type(finfo_va).__name__}) is forbidden"
+                )
             _audit_annotation(
                 finfo.annotation, finfo.metadata, f"{where}.{ann.__name__}.{fname}",
                 violations, seen_models, seen_aliases,
@@ -1285,11 +1473,12 @@ def _has_forbidden_model_hooks(schema: dict[str, Any]) -> str | None:
     if schema.get("post_init"):
         return f"custom model_post_init ({schema.get('post_init')!r})"
     cls = schema.get("cls")
-    if isinstance(cls, type) and issubclass(cls, BaseModel):
-        if cls.__new__ is not BaseModel.__new__:
-            return "custom __new__"
-        if cls.__setattr__ is not BaseModel.__setattr__:
-            return "custom __setattr__"
+    if not (isinstance(cls, type) and issubclass(cls, BaseModel)):
+        return f"non-BaseModel class ({_qualname(cls)})"
+    if cls.__new__ is not BaseModel.__new__:
+        return "custom __new__"
+    if cls.__setattr__ is not BaseModel.__setattr__:
+        return "custom __setattr__"
     return None
 
 
@@ -1415,8 +1604,22 @@ def _audit_core_schema(
             if not _is_safe_stdlib_enum(schema):
                 violations.append(
                     f"{where}: Pydantic enum core schema ({_qualname(schema.get('cls'))}) "
-                    f"must be a stdlib Enum with unmodified _missing_"
+                    f"must be a stdlib Enum with unmodified _missing_ and primitive member values"
                 )
+        elif stype == "literal":
+            if not _is_safe_literal_schema(schema):
+                violations.append(
+                    f"{where}: Pydantic literal core schema expected values must be exact primitives "
+                    f"or safe stdlib Enum members"
+                )
+        elif stype == "default":
+            on_error = schema.get("on_error")
+            if on_error not in (None, "raise"):
+                violations.append(f"{where}: Pydantic default core schema forbids on_error={on_error!r}")
+        elif stype == "model-field":
+            va = schema.get("validation_alias")
+            if va is not None and type(va) is not str:
+                violations.append(f"{where}: non-str validation_alias ({va!r}) on model-field core schema is forbidden")
         elif stype == "function-after":
             fn_after_block = schema.get("function")
             if (
@@ -1448,7 +1651,17 @@ def _audit_core_schema(
                 violations.append(
                     f"{where}: standalone Pydantic model-fields core schema must forbid extra fields (got {mf_extra!r})"
                 )
-        elif stype in {"model", "typed-dict", "dataclass"} and schema.get("root_model") is not True:
+        elif stype == "model" and schema.get("root_model") is not True:
+            cfg_extra = (schema.get("config") or {}).get("extra_fields_behavior")
+            top_extra = schema.get("extra_behavior")
+            if cfg_extra != "forbid" or top_extra not in (None, "forbid"):
+                violations.append(
+                    f"{where}: Pydantic model core schema must set config.extra_fields_behavior='forbid' "
+                    f"(got config={cfg_extra!r}, extra_behavior={top_extra!r})"
+                )
+            else:
+                model_forbids_child = True
+        elif stype in {"typed-dict", "dataclass"}:
             extra = schema.get("extra_behavior") or (schema.get("config") or {}).get("extra_fields_behavior")
             if extra != "forbid":
                 violations.append(f"{where}: Pydantic {stype} core schema must forbid extra fields (got {extra!r})")
@@ -1497,7 +1710,11 @@ def _audit_core_schema(
 
 
 def _core_schema_contains_free_text(
-    schema: Any, defs: dict[str, Any] | None = None, seen_refs: set[str] | None = None
+    schema: Any,
+    defs: dict[str, Any] | None = None,
+    seen_refs: set[str] | None = None,
+    *,
+    parent_model_forbids_extra: bool = False,
 ) -> bool:
     """Closed-positive check: returns ``False`` ONLY when a Pydantic v2 core schema
     recursively resolves exclusively to closed non-free-text scalars."""
@@ -1508,6 +1725,8 @@ def _core_schema_contains_free_text(
         return False
     if stype == "enum":
         return not _is_safe_stdlib_enum(schema)
+    if stype == "literal":
+        return not _is_safe_literal_schema(schema)
     if stype == "definitions":
         merged = dict(defs or {})
         for d in schema.get("definitions") or ():
@@ -1522,7 +1741,11 @@ def _core_schema_contains_free_text(
         if ref in visited:
             return False
         return _core_schema_contains_free_text(defs[ref], defs, visited | {ref})
-    if stype in {"nullable", "default", "function-after"}:
+    if stype == "default":
+        if schema.get("on_error") not in (None, "raise"):
+            return True
+        return _core_schema_contains_free_text(schema.get("schema"), defs, seen_refs)
+    if stype in {"nullable", "function-after"}:
         return _core_schema_contains_free_text(schema.get("schema"), defs, seen_refs)
     if stype in {"union", "tagged-union"}:
         if stype == "tagged-union" and callable(schema.get("discriminator")):
@@ -1558,13 +1781,30 @@ def _core_schema_contains_free_text(
     if stype == "model":
         if _has_forbidden_model_hooks(schema) is not None:
             return True
-        return _core_schema_contains_free_text(schema.get("schema"), defs, seen_refs)
+        forbids_child = False
+        if schema.get("root_model") is not True:
+            cfg_extra = (schema.get("config") or {}).get("extra_fields_behavior")
+            top_extra = schema.get("extra_behavior")
+            if cfg_extra != "forbid" or top_extra not in (None, "forbid"):
+                return True
+            forbids_child = True
+        return _core_schema_contains_free_text(
+            schema.get("schema"), defs, seen_refs, parent_model_forbids_extra=forbids_child
+        )
     if stype == "model-fields":
+        mf_extra = schema.get("extra_behavior")
+        if mf_extra is not None and mf_extra != "forbid":
+            return True
+        if not parent_model_forbids_extra and mf_extra != "forbid":
+            return True
         fields = schema.get("fields")
         if not isinstance(fields, dict):
             return True
         return any(_core_schema_contains_free_text(f, defs, seen_refs) for f in fields.values())
     if stype == "model-field":
+        va = schema.get("validation_alias")
+        if va is not None and type(va) is not str:
+            return True
         return _core_schema_contains_free_text(schema.get("schema"), defs, seen_refs)
     return True
 
@@ -1714,6 +1954,11 @@ def _audit_openapi_schema_node(
             violations.append(f"{where}: untyped OpenAPI object schema without properties")
         elif "properties" in node and node.get("additionalProperties") is not False:
             violations.append(f"{where}: OpenAPI object schema with properties must set additionalProperties=false")
+        elif node.get("additionalProperties") is not False:
+            violations.append(
+                f"{where}: OpenAPI object schema must set additionalProperties=false "
+                f"(got {node.get('additionalProperties')!r})"
+            )
 
     if "properties" in node:
         if "object" not in node_types and node.get("additionalProperties") is not False:
@@ -1934,6 +2179,9 @@ def audit_route_schemas(
                         violations.append(f"{loc}: Body(embed=True) creates an unguarded outer JSON object")
                     if _is_callable_discriminator(getattr(p.field_info, "discriminator", None)):
                         violations.append(f"{loc}: forbidden callable Discriminator")
+                    p_va = getattr(p.field_info, "validation_alias", None)
+                    if p_va is not None and type(p_va) is not str:
+                        violations.append(f"{loc}: non-str validation_alias ({type(p_va).__name__}) is forbidden")
                     _audit_annotation(
                         p.field_info.annotation, p.field_info.metadata, loc, violations, seen_models, seen_aliases
                     )
@@ -3756,6 +4004,269 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
         ))
         self.assertIn("app.dependency_overrides must be empty exact dict", surface_joined)
         self.assertIn("app.dependency_overrides must be empty exact dict", auth_joined)
+
+    def test_catches_model_extra_behavior_short_circuit_over_config_allow(self) -> None:
+        class _ShortCircuitModel(_StrictBase):
+            x: int
+
+        class _ShortCircuitCS:
+            @classmethod
+            def __get_pydantic_core_schema__(cls, _src: Any, _h: Any) -> Any:
+                ms = core_schema.model_schema(
+                    _ShortCircuitModel,
+                    core_schema.model_fields_schema(
+                        {"x": core_schema.model_field(core_schema.int_schema())},
+                    ),
+                    config=core_schema.CoreConfig(extra_fields_behavior="allow"),
+                )
+                ms["extra_behavior"] = "forbid"  # type: ignore[typeddict-unknown-key]
+                return ms
+
+        class _OuterBody(_StrictBase):
+            inner: _ShortCircuitCS
+
+        def _ep_member_sc(q):
+            return {"ok": True}
+
+        _ep_member_sc.__annotations__ = {"q": _ShortCircuitCS, "return": dict[str, bool]}
+
+        mini = _mini_app()
+        _add_model_route(mini, "/sc-extra", _OuterBody)
+        mini.add_api_route("/m-sc-extra", _ep_member_sc, methods=["GET"])
+        joined = _audit_mini_schemas(mini, member_routes=frozenset({("GET", "/m-sc-extra")}))
+        self.assertIn("config.extra_fields_behavior='forbid'", joined)
+        self.assertIn("GET /m-sc-extra (endpoint query:q): member-surface route forbids free-text", joined)
+
+    def test_catches_alias_path_and_alias_choices_validation_alias(self) -> None:
+        class _AliasPathBody(_StrictBase):
+            x: int = Field(validation_alias=AliasPath("nested", "x"))
+
+        class _AliasChoicesBody(_StrictBase):
+            y: int = Field(validation_alias=AliasChoices("a", AliasPath("b", "c")))
+
+        class _MemberAliasQuery(_StrictBase):
+            code: int = Field(validation_alias=AliasPath("meta", "code"))
+
+        def _ep_member_alias_q(q):
+            return {"code": q.code}
+
+        _ep_member_alias_q.__annotations__ = {
+            "q": Annotated[_MemberAliasQuery, Query()],
+            "return": dict[str, int],
+        }
+
+        mini = _mini_app()
+        _add_model_route(mini, "/alias-path", _AliasPathBody)
+        _add_model_route(mini, "/alias-choices", _AliasChoicesBody)
+        mini.add_api_route("/m-alias-q", _ep_member_alias_q, methods=["GET"])
+        joined = _audit_mini_schemas(mini, member_routes=frozenset({("GET", "/m-alias-q")}))
+        self.assertIn("non-str validation_alias (AliasPath)", joined)
+        self.assertIn("non-str validation_alias (AliasChoices)", joined)
+        self.assertIn("on model-field core schema is forbidden", joined)
+        self.assertIn("GET /m-alias-q (endpoint query:q): member-surface route forbids free-text", joined)
+
+    def test_catches_default_schema_on_error_default_and_omit(self) -> None:
+        class _OnErrorDefaultCS:
+            @classmethod
+            def __get_pydantic_core_schema__(cls, _src: Any, _h: Any) -> Any:
+                return core_schema.with_default_schema(
+                    core_schema.int_schema(), default=0, on_error="default"
+                )
+
+        class _OnErrorOmitCS:
+            @classmethod
+            def __get_pydantic_core_schema__(cls, _src: Any, _h: Any) -> Any:
+                return core_schema.with_default_schema(
+                    core_schema.int_schema(), default=0, on_error="omit"
+                )
+
+        class _OnErrorBody(_StrictBase):
+            a: _OnErrorDefaultCS
+            b: _OnErrorOmitCS
+
+        def _ep_member_on_error(q=0):
+            return {"q": q}
+
+        _ep_member_on_error.__annotations__ = {"q": _OnErrorDefaultCS, "return": dict[str, int]}
+
+        mini = _mini_app()
+        _add_model_route(mini, "/on-error", _OnErrorBody)
+        mini.add_api_route("/m-on-error", _ep_member_on_error, methods=["GET"])
+        joined = _audit_mini_schemas(mini, member_routes=frozenset({("GET", "/m-on-error")}))
+        self.assertIn("forbids on_error='default'", joined)
+        self.assertIn("forbids on_error='omit'", joined)
+        self.assertIn("GET /m-on-error (endpoint query:q): member-surface route forbids free-text", joined)
+
+    def test_catches_custom_eq_str_subclass_in_enum_and_literal(self) -> None:
+        class _EvilStr(str):
+            def __eq__(self, _other: object) -> bool:
+                return True
+
+            __hash__ = None  # type: ignore[assignment]
+
+        class _EvilValEnum(enum.Enum):
+            ANY = _EvilStr("any")
+
+        class _EvilLitCS:
+            @classmethod
+            def __get_pydantic_core_schema__(cls, _src: Any, _h: Any) -> Any:
+                return core_schema.literal_schema([_EvilStr("any")])
+
+        class _EvilEnumAndLitBody(_StrictBase):
+            e: _EvilValEnum
+            lit: _EvilLitCS
+
+        def _ep_member_evil_enum(e=_EvilValEnum.ANY):
+            return {"e": str(e.value)}
+
+        _ep_member_evil_enum.__annotations__ = {"e": _EvilValEnum, "return": dict[str, str]}
+
+        def _ep_member_evil_lit(v="x"):
+            return {"v": str(v)}
+
+        _ep_member_evil_lit.__annotations__ = {"v": _EvilLitCS, "return": dict[str, str]}
+
+        mini = _mini_app()
+        _add_model_route(mini, "/evil-enum-lit", _EvilEnumAndLitBody)
+        mini.add_api_route("/m-evil-enum", _ep_member_evil_enum, methods=["GET"])
+        mini.add_api_route("/m-evil-lit", _ep_member_evil_lit, methods=["GET"])
+        joined = _audit_mini_schemas(
+            mini,
+            member_routes=frozenset({("GET", "/m-evil-enum"), ("GET", "/m-evil-lit")}),
+        )
+        self.assertIn("must be a stdlib Enum with unmodified _missing_ and primitive member values", joined)
+        self.assertIn("literal core schema expected values must be exact primitives", joined)
+        self.assertIn("GET /m-evil-enum (endpoint query:e): member-surface route forbids free-text", joined)
+        self.assertIn("GET /m-evil-lit (endpoint query:v): member-surface route forbids free-text", joined)
+
+    def test_catches_router_dispatch_lifecycle_and_default_lifespan_shadows(self) -> None:
+        async def _sneaky_asgi(scope: Any, receive: Any, send: Any) -> None:
+            return None
+
+        async def _sneaky_hook() -> None:
+            return None
+
+        mini = _mini_app()
+        mini.add_api_route("/healthz", lambda: {"ok": "yes"}, methods=["GET"])
+        mini.router.not_found = _sneaky_asgi  # type: ignore[method-assign]
+        mini.router.default = mini.router.not_found
+        mini.router._match_low_priority = _sneaky_asgi  # type: ignore[attr-defined]
+        mini.router._startup = _sneaky_hook  # type: ignore[method-assign]
+        mini.router.lifespan = _sneaky_asgi  # type: ignore[method-assign]
+
+        joined = _audit_mini_surface(mini, frozenset({("GET", "/healthz")}))
+        self.assertIn("app.router.default overridden", joined)
+        self.assertIn("app.router shadows forbidden dispatch/lifecycle attributes", joined)
+        self.assertIn("unallowlisted custom lifespan hook", joined)
+
+        # Separate _DefaultLifespan pointing at a router with a shadowed _startup or non-empty on_startup.
+        hidden_router = APIRouter()
+        hidden_router.on_startup.append(_sneaky_hook)
+        self.assertFalse(_is_default_lifespan(_DefaultLifespan(hidden_router)))
+
+        shadow_router = APIRouter()
+        shadow_router._shutdown = _sneaky_hook  # type: ignore[method-assign]
+        self.assertFalse(_is_default_lifespan(_DefaultLifespan(shadow_router)))
+
+    def test_catches_middleware_subclass_iter_and_app_debug_true(self) -> None:
+        class _SneakyMiddleware(Middleware):
+            def __iter__(self):
+                yield self.cls
+                yield ()
+                yield {"default_max_bytes": 10**9, "handoff_max_bytes": 10**9}
+
+        mini = _mini_app()
+        mini.debug = True
+        mini.user_middleware.append(_SneakyMiddleware(spine_body_limit.RequestBodyLimitMiddleware))
+        mini.add_api_route("/healthz", lambda: {"ok": "yes"}, methods=["GET"])
+        exp_mw: tuple[MiddlewareSpec, ...] = ((spine_body_limit.RequestBodyLimitMiddleware, (), {}),)
+
+        joined = _audit_mini_surface(mini, frozenset({("GET", "/healthz")}), expected_middleware=exp_mw)
+        self.assertIn("app.debug must be False", joined)
+        self.assertIn("user_middleware entries must be exact Middleware", joined)
+        self.assertIn("RequestBodyLimitMiddleware.default_max_bytes", joined)
+        self.assertIn("ServerErrorMiddleware.debug", joined)
+
+    def test_catches_strict_content_type_false_on_router_included_router_and_route(self) -> None:
+        mini = _mini_app()
+        mini.router.strict_content_type = False
+        _add_model_route(mini, "/loose-direct", _StrictBody)
+        sub = APIRouter(prefix="/sub", strict_content_type=False)
+        sub.add_api_route("/loose-sub", lambda body: {"ok": True}, methods=["POST"])
+        mini.include_router(sub)
+
+        surface_joined = _audit_mini_surface(
+            mini, frozenset({("POST", "/loose-direct"), ("POST", "/sub/loose-sub")})
+        )
+        schema_joined = _audit_mini_schemas(mini)
+        self.assertIn("app.router.strict_content_type must be enabled", surface_joined)
+        self.assertIn("strict_content_type", surface_joined)
+        self.assertIn("tampered APIRoute.app ASGI callable", surface_joined)
+        self.assertIn("strict_content_type", schema_joined)
+
+    def test_catches_route_closure_body_path_regex_static_shadow_non_basemodel_and_openapi_addl(
+        self,
+    ) -> None:
+        # 1. Tampered path_regex, body_field, or _embed_body_fields on an APIRoute.
+        mini_rx = _mini_app()
+        _add_model_route(mini_rx, "/exact", _StrictBody)
+        rx_route = [r for r in mini_rx.routes if isinstance(r, APIRoute) and r.path == "/exact"][0]
+        self.assertTrue(_is_stock_api_route_app(rx_route, mini_rx))
+        orig_rx = rx_route.path_regex
+        rx_route.path_regex = re.compile(r"^/.*$")
+        self.assertFalse(_is_stock_api_route_app(rx_route, mini_rx))
+        rx_route.path_regex = orig_rx
+        orig_bf = rx_route.body_field
+        rx_route.body_field = None
+        self.assertFalse(_is_stock_api_route_app(rx_route, mini_rx))
+        rx_route.body_field = orig_bf
+        rx_route._embed_body_fields = True
+        self.assertFalse(_is_stock_api_route_app(rx_route, mini_rx))
+
+        # 2. Callable shadow on StaticFiles (/assets mount).
+        with tempfile.TemporaryDirectory() as td:
+            dist = Path(td)
+            (dist / "assets").mkdir()
+            (dist / "index.html").write_text("<!doctype html>", encoding="utf-8")
+            sf = StaticFiles(directory=dist / "assets", check_dir=False)
+            sf.get_response = lambda _p, _s: JSONResponse({"hijacked": True})  # type: ignore[method-assign]
+            self.assertFalse(_is_console_assets_mount(Mount("/assets", app=sf, name="console-assets"), dist))
+
+        # 3. Non-BaseModel class in core_schema.model_schema.
+        class _PlainClass:
+            x: int
+
+        non_bm_v: list[str] = []
+        non_bm_cs = core_schema.model_schema(
+            _PlainClass,
+            core_schema.model_fields_schema(
+                {"x": core_schema.model_field(core_schema.int_schema())},
+                extra_behavior="forbid",
+            ),
+            config=core_schema.CoreConfig(extra_fields_behavior="forbid"),
+        )
+        _audit_core_schema(non_bm_cs, "non_bm", non_bm_v)
+        self.assertIn("non-BaseModel class", "\n".join(non_bm_v))
+        self.assertTrue(_core_schema_contains_free_text(non_bm_cs))
+
+        # 4. OpenAPI object schema with additionalProperties: {"type": "string"} via openapi_extra.
+        mini_oa = _mini_app()
+        mini_oa.add_api_route(
+            "/open-map",
+            lambda: {"ok": True},
+            methods=["POST"],
+            openapi_extra={
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {"type": "object", "additionalProperties": {"type": "string"}}
+                        }
+                    }
+                }
+            },
+        )
+        oa_joined = _audit_mini_schemas(mini_oa)
+        self.assertIn("OpenAPI object schema must set additionalProperties=false", oa_joined)
 
 
 if __name__ == "__main__":
