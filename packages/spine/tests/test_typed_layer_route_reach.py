@@ -48,6 +48,7 @@ import ast
 import dataclasses
 import functools
 import inspect
+import os
 import pathlib
 import re
 import sys
@@ -63,13 +64,16 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import exception_handlers as fastapi_exception_handlers
 from fastapi.routing import APIRoute, APIRouter
 from fastapi.staticfiles import StaticFiles
+from fastapi.utils import generate_unique_id as fastapi_default_generate_unique_id
 from pydantic import BaseModel, ConfigDict, Discriminator, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware import Middleware
+from starlette.middleware.exceptions import ExceptionMiddleware as StarletteExceptionMiddleware
 from starlette.responses import Response as StarletteResponse
-from starlette.routing import BaseRoute, Mount, Route, WebSocketRoute
+from starlette.routing import BaseRoute, Mount, Route, Router as StarletteRouter, WebSocketRoute
 
 SPINE_ROOT = REPO_ROOT / "packages" / "spine"
 SPINE_PREFIX = "packages.spine"
@@ -175,7 +179,6 @@ ALLOWED_EXTERNAL_SYMBOLS: dict[str, frozenset[str]] = {
         "lru_cache",
         "partial",
         "reduce",
-        "singledispatch",
         "update_wrapper",
         "wraps",
     }),
@@ -232,6 +235,7 @@ ALLOWED_OS_ATTRS: frozenset[str] = frozenset({
 ALLOWED_SYS_ATTRS: frozenset[str] = frozenset({"exc_info"})
 
 FORBIDDEN_BUILTINS: frozenset[str] = frozenset({
+    "__builtins__",
     "__import__",
     "breakpoint",
     "compile",
@@ -243,6 +247,47 @@ FORBIDDEN_BUILTINS: frozenset[str] = frozenset({
     "setattr",
     "vars",
 })
+
+# Closed positive set of pure/safe Python builtins permitted as unresolved ast.Name calls.
+SAFE_BUILTIN_CALLS: frozenset[str] = frozenset({
+    "abs", "all", "any", "ascii", "bin", "bool", "bytearray", "bytes",
+    "callable", "chr", "classmethod", "complex", "dict", "dir", "divmod",
+    "enumerate", "filter", "float", "format", "frozenset", "hasattr", "hash",
+    "hex", "id", "int", "isinstance", "issubclass", "iter", "len", "list",
+    "map", "max", "memoryview", "min", "next", "object", "oct", "ord", "pow",
+    "print", "property", "range", "repr", "reversed", "round", "set", "slice",
+    "sorted", "staticmethod", "str", "sum", "super", "tuple", "type", "zip",
+    # Standard built-in exception constructors
+    "ArithmeticError", "AssertionError", "AttributeError", "BaseException",
+    "BaseExceptionGroup",
+    "BlockingIOError", "BrokenPipeError", "BufferError", "BytesWarning",
+    "ChildProcessError", "ConnectionAbortedError", "ConnectionError",
+    "ConnectionRefusedError", "ConnectionResetError", "DeprecationWarning",
+    "EOFError", "Exception", "ExceptionGroup", "FileExistsError",
+    "FileNotFoundError", "FloatingPointError", "FutureWarning",
+    "GeneratorExit", "IOError", "ImportError", "ImportWarning", "IndexError",
+    "InterruptedError", "IsADirectoryError", "KeyError", "LookupError",
+    "MemoryError", "ModuleNotFoundError", "NameError", "NotADirectoryError",
+    "NotImplementedError", "OSError", "OverflowError", "PermissionError",
+    "ProcessLookupError", "RecursionError", "ReferenceError", "ResourceWarning",
+    "RuntimeError", "RuntimeWarning", "StopAsyncIteration", "StopIteration",
+    "SyntaxError", "SyntaxWarning", "SystemError", "TimeoutError", "TypeError",
+    "UnboundLocalError", "UnicodeDecodeError", "UnicodeEncodeError",
+    "UnicodeError", "UnicodeTranslateError", "UnicodeWarning", "UserWarning",
+    "ValueError", "Warning", "ZeroDivisionError",
+})
+
+# Exact stock FastAPI / Starlette exception handlers skipped by identity (NEVER by __module__).
+_STOCK_EXCEPTION_HANDLERS: tuple[Any, ...] = tuple(
+    fn
+    for fn in (
+        getattr(fastapi_exception_handlers, "http_exception_handler", None),
+        getattr(fastapi_exception_handlers, "request_validation_exception_handler", None),
+        getattr(fastapi_exception_handlers, "websocket_request_validation_exception_handler", None),
+        getattr(StarletteExceptionMiddleware, "http_exception", None),
+    )
+    if fn is not None
+)
 
 FORBIDDEN_DUNDER_ATTRS: frozenset[str] = frozenset({
     "__bases__",
@@ -492,7 +537,18 @@ _TOP_STR = StringVal(None)
 class TargetRef:
     """A resolved callable, class, module, partial, or bound SQL exec handle."""
 
-    kind: Literal["func", "class", "instance", "module", "partial", "sql_exec", "external"]
+    kind: Literal[
+        "func",
+        "class",
+        "instance",
+        "module",
+        "partial",
+        "sql_exec",
+        "external",
+        "getattr_result",
+        "fw_callback",
+        "builtin_container",
+    ]
     name: str
     bound_args: tuple[str, ...] = ()
     bound_kwargs: tuple[tuple[str, str], ...] = ()
@@ -583,6 +639,9 @@ class ClassInfo:
     bases: tuple[str, ...]
     methods: dict[str, list[FunctionInfo]]  # method_name -> all definitions
     class_assigns: list[tuple[str, ast.expr]]
+    base_exprs: tuple[ast.expr, ...] = ()
+    metaclass_expr: ast.expr | None = None
+    decorator_list: tuple[ast.expr, ...] = ()
 
 
 @dataclasses.dataclass
@@ -597,6 +656,7 @@ class ModuleInfo:
     classes: dict[str, list[ClassInfo]]  # qualname -> all defs
     class_short: dict[str, set[str]]  # short_name -> {qualname}
     module_assigns: list[tuple[str, ast.expr]]
+    assigned_names: frozenset[str] = frozenset()
     const_env: dict[str, VarVal] = dataclasses.field(default_factory=dict)
 
 
@@ -647,6 +707,51 @@ def _extract_params(
     return pos, kwonly, vararg, kwarg
 
 
+def _extract_metaclass_expr(cls_node: ast.ClassDef) -> ast.expr | None:
+    for kw in cls_node.keywords:
+        if kw.arg == "metaclass":
+            return kw.value
+    return None
+
+
+_LEAF_AST_TYPES = (
+    ast.Constant,
+    ast.Name,
+    ast.expr_context,
+    ast.operator,
+    ast.unaryop,
+    ast.cmpop,
+    ast.boolop,
+    ast.alias,
+)
+
+
+def _record_import_node(
+    node: ast.Import | ast.ImportFrom,
+    mod_name: str,
+    is_pkg: bool,
+    imports: list[ImportRecord],
+    alias_map: dict[str, set[tuple[str, str | None]]],
+) -> None:
+    if isinstance(node, ast.Import):
+        for alias in node.names:
+            local = alias.asname or alias.name.split(".")[0]
+            imports.append(ImportRecord(node.lineno, alias.name, None, local))
+            if alias.asname:
+                alias_map.setdefault(local, set()).add((alias.name, None))
+            else:
+                alias_map.setdefault(local, set()).add((local, None))
+                if "." in alias.name:
+                    alias_map.setdefault(alias.name, set()).add((alias.name, None))
+    else:
+        resolved_mod = _resolve_relative_module(mod_name, is_pkg, node.level, node.module)
+        for alias in node.names:
+            local = alias.asname or alias.name
+            imports.append(ImportRecord(node.lineno, resolved_mod, alias.name, local))
+            if alias.name != "*":
+                alias_map.setdefault(local, set()).add((resolved_mod, alias.name))
+
+
 def _index_nested_callables(
     mod_name: str,
     parent_qual: str,
@@ -654,60 +759,101 @@ def _index_nested_callables(
     root_node: ast.AST,
     out_funcs: dict[str, list[FunctionInfo]],
     out_classes: dict[str, list[ClassInfo]],
+    *,
+    is_pkg: bool = False,
+    imports: list[ImportRecord] | None = None,
+    alias_map: dict[str, set[tuple[str, str | None]]] | None = None,
 ) -> None:
-    """Index nested FunctionDef/AsyncFunctionDef, Lambda, and local ClassDef inside a function."""
-    for child in ast.iter_child_nodes(root_node):
-        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            qname = f"{parent_qual}.<locals>.{child.name}"
-            pos, kwonly, vararg, kwarg = _extract_params(child.args)
-            info = FunctionInfo(
-                module=mod_name,
-                qualname=qname,
-                node=child,
-                owner_class=owner_class,
-                lineno=child.lineno,
-                params=pos,
-                kwonly_params=kwonly,
-                vararg=vararg,
-                kwarg=kwarg,
-            )
-            out_funcs.setdefault(qname, []).append(info)
-            _index_nested_callables(mod_name, qname, owner_class, child, out_funcs, out_classes)
-        elif isinstance(child, ast.Lambda):
-            qname = f"{parent_qual}.<lambda>@{child.lineno}:{child.col_offset}"
-            pos, kwonly, vararg, kwarg = _extract_params(child.args)
-            info = FunctionInfo(
-                module=mod_name,
-                qualname=qname,
-                node=child,
-                owner_class=owner_class,
-                lineno=child.lineno,
-                params=pos,
-                kwonly_params=kwonly,
-                vararg=vararg,
-                kwarg=kwarg,
-            )
-            out_funcs.setdefault(qname, []).append(info)
-            _index_nested_callables(mod_name, qname, owner_class, child, out_funcs, out_classes)
-        elif isinstance(child, ast.ClassDef):
-            # Local class inside a function — register ClassInfo & index all methods recursively!
-            cls_qual = f"{parent_qual}.<locals>.{child.name}"
-            methods: dict[str, list[FunctionInfo]] = {}
-            cls_assigns: list[tuple[str, ast.expr]] = []
-            _index_class_stmts(mod_name, cls_qual, child.body, methods, cls_assigns, out_funcs, out_classes)
-            bases = tuple(ast.unparse(b) for b in child.bases)
-            cinfo = ClassInfo(
-                module=mod_name,
-                qualname=cls_qual,
-                node=child,
-                lineno=child.lineno,
-                bases=bases,
-                methods=methods,
-                class_assigns=cls_assigns,
-            )
-            out_classes.setdefault(cls_qual, []).append(cinfo)
-        else:
-            _index_nested_callables(mod_name, parent_qual, owner_class, child, out_funcs, out_classes)
+    """Fast single-pass indexer for nested defs, lambdas, local classes, and imports."""
+    stack: list[tuple[ast.AST, str, str | None]] = [(root_node, parent_qual, owner_class)]
+    while stack:
+        cur, pq, oc = stack.pop()
+        for val in cur.__dict__.values():
+            if isinstance(val, ast.AST):
+                children = (val,)
+            elif isinstance(val, list):
+                children = val
+            else:
+                continue
+            for child in children:
+                if not isinstance(child, ast.AST) or isinstance(child, _LEAF_AST_TYPES):
+                    continue
+                ctype = type(child)
+                if ctype is ast.Import or ctype is ast.ImportFrom:
+                    if imports is not None and alias_map is not None:
+                        _record_import_node(child, mod_name, is_pkg, imports, alias_map)
+                    continue
+                if ctype is ast.FunctionDef or ctype is ast.AsyncFunctionDef:
+                    qname = f"{pq}.<locals>.{child.name}"
+                    pos, kwonly, vararg, kwarg = _extract_params(child.args)
+                    info = FunctionInfo(
+                        module=mod_name,
+                        qualname=qname,
+                        node=child,
+                        owner_class=oc,
+                        lineno=child.lineno,
+                        params=pos,
+                        kwonly_params=kwonly,
+                        vararg=vararg,
+                        kwarg=kwarg,
+                    )
+                    out_funcs.setdefault(qname, []).append(info)
+                    stack.append((child, qname, oc))
+                elif ctype is ast.Lambda:
+                    qname = f"{pq}.<lambda>@{child.lineno}:{child.col_offset}"
+                    pos, kwonly, vararg, kwarg = _extract_params(child.args)
+                    info = FunctionInfo(
+                        module=mod_name,
+                        qualname=qname,
+                        node=child,
+                        owner_class=oc,
+                        lineno=child.lineno,
+                        params=pos,
+                        kwonly_params=kwonly,
+                        vararg=vararg,
+                        kwarg=kwarg,
+                    )
+                    out_funcs.setdefault(qname, []).append(info)
+                    stack.append((child, qname, oc))
+                elif ctype is ast.ClassDef:
+                    cls_qual = f"{pq}.<locals>.{child.name}"
+                    methods: dict[str, list[FunctionInfo]] = {}
+                    cls_assigns: list[tuple[str, ast.expr]] = []
+                    _index_class_stmts(
+                        mod_name,
+                        cls_qual,
+                        child.body,
+                        methods,
+                        cls_assigns,
+                        out_funcs,
+                        out_classes,
+                        is_pkg=is_pkg,
+                        imports=imports,
+                        alias_map=alias_map,
+                    )
+                    bases = tuple(ast.unparse(b) for b in child.bases)
+                    cinfo = ClassInfo(
+                        module=mod_name,
+                        qualname=cls_qual,
+                        node=child,
+                        lineno=child.lineno,
+                        bases=bases,
+                        methods=methods,
+                        class_assigns=cls_assigns,
+                        base_exprs=tuple(child.bases),
+                        metaclass_expr=_extract_metaclass_expr(child),
+                        decorator_list=tuple(child.decorator_list),
+                    )
+                    out_classes.setdefault(cls_qual, []).append(cinfo)
+                    # Also index decorators / base exprs / keywords for lambdas or imports
+                    for d in child.decorator_list:
+                        stack.append((d, pq, oc))
+                    for b in child.bases:
+                        stack.append((b, pq, oc))
+                    for kw in child.keywords:
+                        stack.append((kw.value, pq, oc))
+                else:
+                    stack.append((child, pq, oc))
 
 
 def _index_class_stmts(
@@ -718,10 +864,18 @@ def _index_class_stmts(
     class_assigns: list[tuple[str, ast.expr]],
     all_funcs: dict[str, list[FunctionInfo]],
     all_classes: dict[str, list[ClassInfo]],
+    *,
+    is_pkg: bool = False,
+    imports: list[ImportRecord] | None = None,
+    alias_map: dict[str, set[tuple[str, str | None]]] | None = None,
 ) -> None:
     """Recursively index a class body through ALL compound statements (D1/D3)."""
     for stmt in stmts:
-        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        stype = type(stmt)
+        if stype is ast.Import or stype is ast.ImportFrom:
+            if imports is not None and alias_map is not None:
+                _record_import_node(stmt, mod_name, is_pkg, imports, alias_map)
+        elif stype is ast.FunctionDef or stype is ast.AsyncFunctionDef:
             qname = f"{cls_qual}.{stmt.name}"
             pos, kwonly, vararg, kwarg = _extract_params(stmt.args)
             info = FunctionInfo(
@@ -737,12 +891,18 @@ def _index_class_stmts(
             )
             methods.setdefault(stmt.name, []).append(info)
             all_funcs.setdefault(qname, []).append(info)
-            _index_nested_callables(mod_name, qname, cls_qual, stmt, all_funcs, all_classes)
-        elif isinstance(stmt, ast.ClassDef):
+            _index_nested_callables(
+                mod_name, qname, cls_qual, stmt, all_funcs, all_classes,
+                is_pkg=is_pkg, imports=imports, alias_map=alias_map,
+            )
+        elif stype is ast.ClassDef:
             nested_qual = f"{cls_qual}.{stmt.name}"
             nmethods: dict[str, list[FunctionInfo]] = {}
             nassigns: list[tuple[str, ast.expr]] = []
-            _index_class_stmts(mod_name, nested_qual, stmt.body, nmethods, nassigns, all_funcs, all_classes)
+            _index_class_stmts(
+                mod_name, nested_qual, stmt.body, nmethods, nassigns, all_funcs, all_classes,
+                is_pkg=is_pkg, imports=imports, alias_map=alias_map,
+            )
             bases = tuple(ast.unparse(b) for b in stmt.bases)
             all_classes.setdefault(nested_qual, []).append(
                 ClassInfo(
@@ -753,20 +913,39 @@ def _index_class_stmts(
                     bases=bases,
                     methods=nmethods,
                     class_assigns=nassigns,
+                    base_exprs=tuple(stmt.bases),
+                    metaclass_expr=_extract_metaclass_expr(stmt),
+                    decorator_list=tuple(stmt.decorator_list),
                 )
             )
-        elif isinstance(stmt, ast.Assign):
+        elif stype is ast.Assign:
             for tgt in stmt.targets:
                 if isinstance(tgt, ast.Name):
                     class_assigns.append((tgt.id, stmt.value))
-            _index_nested_callables(mod_name, cls_qual, cls_qual, stmt.value, all_funcs, all_classes)
-        elif isinstance(stmt, ast.AnnAssign):
+            _index_nested_callables(
+                mod_name, cls_qual, cls_qual, stmt.value, all_funcs, all_classes,
+                is_pkg=is_pkg, imports=imports, alias_map=alias_map,
+            )
+        elif stype is ast.AnnAssign:
             if isinstance(stmt.target, ast.Name) and stmt.value is not None:
                 class_assigns.append((stmt.target.id, stmt.value))
-                _index_nested_callables(mod_name, cls_qual, cls_qual, stmt.value, all_funcs, all_classes)
+                _index_nested_callables(
+                    mod_name, cls_qual, cls_qual, stmt.value, all_funcs, all_classes,
+                    is_pkg=is_pkg, imports=imports, alias_map=alias_map,
+                )
         else:
-            for sub in _iter_compound_child_bodies(stmt):
-                _index_class_stmts(mod_name, cls_qual, sub, methods, class_assigns, all_funcs, all_classes)
+            child_bodies = _iter_compound_child_bodies(stmt)
+            if child_bodies:
+                for sub in child_bodies:
+                    _index_class_stmts(
+                        mod_name, cls_qual, sub, methods, class_assigns, all_funcs, all_classes,
+                        is_pkg=is_pkg, imports=imports, alias_map=alias_map,
+                    )
+            else:
+                _index_nested_callables(
+                    mod_name, cls_qual, cls_qual, stmt, all_funcs, all_classes,
+                    is_pkg=is_pkg, imports=imports, alias_map=alias_map,
+                )
 
 
 def _index_module_source(mod_name: str, source: str, path: str, is_pkg: bool = False) -> ModuleInfo:
@@ -778,35 +957,16 @@ def _index_module_source(mod_name: str, source: str, path: str, is_pkg: bool = F
     classes: dict[str, list[ClassInfo]] = {}
     class_short: dict[str, set[str]] = {}
     module_assigns: list[tuple[str, ast.expr]] = []
+    assigned_names: set[str] = set()
 
-    # 1. Collect EVERY import anywhere in the module AST (including match/except*/fn/class).
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                local = alias.asname or alias.name.split(".")[0]
-                rec = ImportRecord(node.lineno, alias.name, None, local)
-                imports.append(rec)
-                # Track full module when aliased or top-level module
-                if alias.asname:
-                    alias_map.setdefault(local, set()).add((alias.name, None))
-                else:
-                    alias_map.setdefault(local, set()).add((local, None))
-                    # Also remember dotted import so `import a.b` binds `a.b`
-                    if "." in alias.name:
-                        alias_map.setdefault(alias.name, set()).add((alias.name, None))
-        elif isinstance(node, ast.ImportFrom):
-            resolved_mod = _resolve_relative_module(mod_name, is_pkg, node.level, node.module)
-            for alias in node.names:
-                local = alias.asname or alias.name
-                rec = ImportRecord(node.lineno, resolved_mod, alias.name, local)
-                imports.append(rec)
-                if alias.name != "*":
-                    alias_map.setdefault(local, set()).add((resolved_mod, alias.name))
-
-    # 2. Recursively index ALL top-level & compound-guarded defs/classes/assigns.
+    # Single-pass recursive indexer collecting ALL imports, defs, classes & assigns
+    # through EVERY compound statement (if/for/while/with/try/except*/match).
     def walk_stmts(stmts: list[ast.stmt]) -> None:
         for stmt in stmts:
-            if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            stype = type(stmt)
+            if stype is ast.Import or stype is ast.ImportFrom:
+                _record_import_node(stmt, mod_name, is_pkg, imports, alias_map)
+            elif stype is ast.FunctionDef or stype is ast.AsyncFunctionDef:
                 qname = f"{mod_name}.{stmt.name}"
                 pos, kwonly, vararg, kwarg = _extract_params(stmt.args)
                 info = FunctionInfo(
@@ -822,12 +982,18 @@ def _index_module_source(mod_name: str, source: str, path: str, is_pkg: bool = F
                 )
                 functions.setdefault(qname, []).append(info)
                 local_defs.setdefault(stmt.name, set()).add(qname)
-                _index_nested_callables(mod_name, qname, None, stmt, functions, classes)
-            elif isinstance(stmt, ast.ClassDef):
+                _index_nested_callables(
+                    mod_name, qname, None, stmt, functions, classes,
+                    is_pkg=is_pkg, imports=imports, alias_map=alias_map,
+                )
+            elif stype is ast.ClassDef:
                 cls_qual = f"{mod_name}.{stmt.name}"
                 methods: dict[str, list[FunctionInfo]] = {}
                 cls_assigns: list[tuple[str, ast.expr]] = []
-                _index_class_stmts(mod_name, cls_qual, stmt.body, methods, cls_assigns, functions, classes)
+                _index_class_stmts(
+                    mod_name, cls_qual, stmt.body, methods, cls_assigns, functions, classes,
+                    is_pkg=is_pkg, imports=imports, alias_map=alias_map,
+                )
                 bases = tuple(ast.unparse(b) for b in stmt.bases)
                 cinfo = ClassInfo(
                     module=mod_name,
@@ -837,24 +1003,57 @@ def _index_module_source(mod_name: str, source: str, path: str, is_pkg: bool = F
                     bases=bases,
                     methods=methods,
                     class_assigns=cls_assigns,
+                    base_exprs=tuple(stmt.bases),
+                    metaclass_expr=_extract_metaclass_expr(stmt),
+                    decorator_list=tuple(stmt.decorator_list),
                 )
                 classes.setdefault(cls_qual, []).append(cinfo)
                 class_short.setdefault(stmt.name, set()).add(cls_qual)
-            elif isinstance(stmt, ast.Assign):
+            elif stype is ast.Assign:
                 for tgt in stmt.targets:
                     if isinstance(tgt, ast.Name):
                         module_assigns.append((tgt.id, stmt.value))
-                _index_nested_callables(mod_name, mod_name, None, stmt.value, functions, classes)
-            elif isinstance(stmt, ast.AnnAssign):
+                        assigned_names.add(tgt.id)
+                    else:
+                        for tname in _collect_target_names(tgt):
+                            assigned_names.add(tname)
+                            module_assigns.append((tname, ast.Constant(value=None)))
+                _index_nested_callables(
+                    mod_name, mod_name, None, stmt.value, functions, classes,
+                    is_pkg=is_pkg, imports=imports, alias_map=alias_map,
+                )
+            elif stype is ast.AnnAssign:
+                for tname in _collect_target_names(stmt.target):
+                    assigned_names.add(tname)
                 if isinstance(stmt.target, ast.Name) and stmt.value is not None:
                     module_assigns.append((stmt.target.id, stmt.value))
-                    _index_nested_callables(mod_name, mod_name, None, stmt.value, functions, classes)
-            elif isinstance(stmt, ast.AugAssign):
+                    _index_nested_callables(
+                        mod_name, mod_name, None, stmt.value, functions, classes,
+                        is_pkg=is_pkg, imports=imports, alias_map=alias_map,
+                    )
+            elif stype is ast.AugAssign:
                 if isinstance(stmt.target, ast.Name):
+                    assigned_names.add(stmt.target.id)
                     module_assigns.append((stmt.target.id, stmt))
             else:
-                for sub in _iter_compound_child_bodies(stmt):
-                    walk_stmts(sub)
+                child_bodies = _iter_compound_child_bodies(stmt)
+                if child_bodies:
+                    if isinstance(stmt, (ast.For, ast.AsyncFor)):
+                        assigned_names.update(_collect_target_names(stmt.target))
+                    elif isinstance(stmt, (ast.With, ast.AsyncWith)):
+                        for item in stmt.items:
+                            if item.optional_vars is not None:
+                                assigned_names.update(_collect_target_names(item.optional_vars))
+                    elif isinstance(stmt, ast.Match):
+                        for case in stmt.cases:
+                            assigned_names.update(_collect_match_pattern_names(case.pattern))
+                    for sub in child_bodies:
+                        walk_stmts(sub)
+                else:
+                    _index_nested_callables(
+                        mod_name, mod_name, None, stmt, functions, classes,
+                        is_pkg=is_pkg, imports=imports, alias_map=alias_map,
+                    )
 
     walk_stmts(tree.body)
     return ModuleInfo(
@@ -868,32 +1067,45 @@ def _index_module_source(mod_name: str, source: str, path: str, is_pkg: bool = F
         classes=classes,
         class_short=class_short,
         module_assigns=module_assigns,
+        assigned_names=frozenset(assigned_names),
     )
 
 
 class PackageIndex:
     """Indexed repository of all packages.spine modules plus optional synthetic overlays."""
 
-    def __init__(self, modules: dict[str, ModuleInfo]) -> None:
+    def __init__(self, modules: dict[str, ModuleInfo], *, _skip_init: bool = False) -> None:
         self.modules: dict[str, ModuleInfo] = modules
+        if _skip_init:
+            self.functions = {}
+            self.classes = {}
+            self.local_children = {}
+            self.local_class_children = {}
+            self._const_computed = set()
+            self._whole_spine_import_violations: list[Violation] | None = None
+            return
         self.functions: dict[str, list[FunctionInfo]] = {}
         self.classes: dict[str, list[ClassInfo]] = {}
         self.local_children: dict[str, list[tuple[str, str]]] = {}
         self.local_class_children: dict[str, list[tuple[str, str]]] = {}
         for mod in modules.values():
-            for q, flist in mod.functions.items():
-                self.functions.setdefault(q, []).extend(flist)
-                if ".<locals>." in q:
-                    parent, _, rest = q.rpartition(".<locals>.")
-                    if "." not in rest:
-                        self.local_children.setdefault(parent, []).append((rest, q))
-            for q, clist in mod.classes.items():
-                self.classes.setdefault(q, []).extend(clist)
-                if ".<locals>." in q:
-                    parent, _, rest = q.rpartition(".<locals>.")
-                    if "." not in rest:
-                        self.local_class_children.setdefault(parent, []).append((rest, q))
+            self._add_module_entries(mod)
         self._const_computed: set[str] = set()
+        self._whole_spine_import_violations: list[Violation] | None = None
+
+    def _add_module_entries(self, mod: ModuleInfo) -> None:
+        for q, flist in mod.functions.items():
+            self.functions.setdefault(q, []).extend(flist)
+            if ".<locals>." in q:
+                parent, _, rest = q.rpartition(".<locals>.")
+                if "." not in rest:
+                    self.local_children.setdefault(parent, []).append((rest, q))
+        for q, clist in mod.classes.items():
+            self.classes.setdefault(q, []).extend(clist)
+            if ".<locals>." in q:
+                parent, _, rest = q.rpartition(".<locals>.")
+                if "." not in rest:
+                    self.local_class_children.setdefault(parent, []).append((rest, q))
 
     @classmethod
     def build_spine(cls) -> PackageIndex:
@@ -912,11 +1124,30 @@ class PackageIndex:
         return cls(modules)
 
     def with_overlay(self, extra_sources: dict[str, tuple[str, str]]) -> PackageIndex:
-        """Return a lightweight copy overlaying extra synthetic/test modules."""
-        merged = dict(self.modules)
+        """Return a fast lightweight copy overlaying extra synthetic/test modules."""
+        overwrites_existing = any(m in self.modules for m in extra_sources)
+        if overwrites_existing:
+            merged = dict(self.modules)
+            for mod_name, (src, path) in extra_sources.items():
+                merged[mod_name] = _index_module_source(mod_name, src, path, is_pkg=False)
+            return PackageIndex(merged)
+        clone = PackageIndex(dict(self.modules), _skip_init=True)
+        clone.functions = {k: list(v) for k, v in self.functions.items()}
+        clone.classes = {k: list(v) for k, v in self.classes.items()}
+        clone.local_children = {k: list(v) for k, v in self.local_children.items()}
+        clone.local_class_children = {k: list(v) for k, v in self.local_class_children.items()}
+        clone._const_computed = set(self._const_computed)
+        touches_spine = any(
+            m == SPINE_PREFIX or m.startswith(SPINE_PREFIX + ".") for m in extra_sources
+        )
+        clone._whole_spine_import_violations = (
+            None if touches_spine else self._whole_spine_import_violations
+        )
         for mod_name, (src, path) in extra_sources.items():
-            merged[mod_name] = _index_module_source(mod_name, src, path, is_pkg=False)
-        return PackageIndex(merged)
+            info = _index_module_source(mod_name, src, path, is_pkg=False)
+            clone.modules[mod_name] = info
+            clone._add_module_entries(info)
+        return clone
 
     def ensure_runtime_module_indexed(self, obj: Any) -> str | None:
         """If a runtime callable/class lives in a module not yet indexed, index it."""
@@ -1097,6 +1328,36 @@ class PackageIndex:
 
         return env
 
+    def resolve_class_mro(self, cls_qual: str, _seen: set[str] | None = None) -> list[ClassInfo]:
+        """Resolve `cls_qual` plus all transitively inherited indexed base classes (P0-5)."""
+        if _seen is None:
+            _seen = set()
+        if cls_qual in _seen:
+            return []
+        _seen.add(cls_qual)
+        out: list[ClassInfo] = []
+        for cinfo in self.classes.get(cls_qual, ()):
+            out.append(cinfo)
+            menv = self.get_module_env(cinfo.module)
+            for bexpr in cinfo.base_exprs:
+                bv = _eval_expr_val(bexpr, menv, self, cinfo.module)
+                for t in bv.targets:
+                    if t.kind == "class":
+                        out.extend(self.resolve_class_mro(t.name, _seen))
+        return out
+
+    def resolve_class_metaclasses(self, cls_qual: str) -> set[str]:
+        """Return indexed metaclass qualnames on `cls_qual` or its bases (P0-5)."""
+        metas: set[str] = set()
+        for cinfo in self.resolve_class_mro(cls_qual):
+            if cinfo.metaclass_expr is not None:
+                menv = self.get_module_env(cinfo.module)
+                mv = _eval_expr_val(cinfo.metaclass_expr, menv, self, cinfo.module)
+                for t in mv.targets:
+                    if t.kind in ("class", "func"):
+                        metas.add(t.name)
+        return metas
+
 
 _DEFAULT_SPINE_INDEX: PackageIndex | None = None
 
@@ -1145,8 +1406,13 @@ def _eval_pure_str_helper_call(
     """
     if depth > 6 or isinstance(func_info.node, ast.Lambda):
         return _TOP_STR
-    mod_env = dict(index.get_module_env(func_info.module))
-    # Bind arguments conservatively
+    # Fast structural pre-check: pure str helpers only contain Return/Assign/AnnAssign/If/docstring
+    for st in func_info.node.body:
+        if not isinstance(st, (ast.Return, ast.Assign, ast.AnnAssign, ast.If)):
+            if not (isinstance(st, ast.Expr) and isinstance(st.value, ast.Constant) and isinstance(st.value.value, str)):
+                return _TOP_STR
+    mod_env: dict[str, VarVal] = {}
+    # Bind arguments conservatively (falls back to index.get_module_env(func_info.module) in _eval_expr_val)
     for i, pname in enumerate(func_info.params):
         if i < len(arg_vals):
             mod_env[pname] = arg_vals[i]
@@ -1204,17 +1470,65 @@ def _eval_pure_str_helper_call(
 
 
 def _join_envs(a: dict[str, VarVal], b: dict[str, VarVal]) -> dict[str, VarVal]:
-    keys = set(a) | set(b)
-    out: dict[str, VarVal] = {}
-    for k in keys:
-        if k in a and k in b:
-            out[k] = a[k].join(b[k])
-        elif k in a:
-            # Assigned only on one branch: if read later it might be unbound or TOP
-            out[k] = a[k].join(_TOP_VAR)
+    if a is b:
+        return a
+    out = dict(a)
+    for k, vb in b.items():
+        va = out.get(k)
+        if va is vb:
+            continue
+        if va is None:
+            out[k] = vb.join(_TOP_VAR)
         else:
-            out[k] = b[k].join(_TOP_VAR)
+            out[k] = va.join(vb)
+    if len(a) > len(b) or not (a.keys() <= b.keys()):
+        for k in a:
+            if k not in b:
+                out[k] = a[k].join(_TOP_VAR)
     return out
+
+
+def _collect_target_names(node: ast.AST) -> list[str]:
+    """Recursively collect every bound variable name from nested assignment/for/with targets (P0-3)."""
+    names: list[str] = []
+    if isinstance(node, ast.Name):
+        names.append(node.id)
+    elif isinstance(node, (ast.Tuple, ast.List)):
+        for el in node.elts:
+            names.extend(_collect_target_names(el))
+    elif isinstance(node, ast.Starred):
+        names.extend(_collect_target_names(node.value))
+    return names
+
+
+def _collect_match_pattern_names(pat: ast.AST) -> list[str]:
+    """Recursively collect every bound variable name from a Python `match`/`case` pattern (P0-3)."""
+    names: list[str] = []
+    if isinstance(pat, ast.MatchAs):
+        if pat.name:
+            names.append(pat.name)
+        if pat.pattern is not None:
+            names.extend(_collect_match_pattern_names(pat.pattern))
+    elif isinstance(pat, ast.MatchStar):
+        if pat.name:
+            names.append(pat.name)
+    elif isinstance(pat, ast.MatchSequence):
+        for p in pat.patterns:
+            names.extend(_collect_match_pattern_names(p))
+    elif isinstance(pat, ast.MatchMapping):
+        for p in pat.patterns:
+            names.extend(_collect_match_pattern_names(p))
+        if pat.rest:
+            names.append(pat.rest)
+    elif isinstance(pat, ast.MatchClass):
+        for p in pat.patterns:
+            names.extend(_collect_match_pattern_names(p))
+        for p in pat.kwd_patterns:
+            names.extend(_collect_match_pattern_names(p))
+    elif isinstance(pat, ast.MatchOr):
+        for p in pat.patterns:
+            names.extend(_collect_match_pattern_names(p))
+    return names
 
 
 def _eval_expr_val(
@@ -1223,24 +1537,76 @@ def _eval_expr_val(
     index: PackageIndex,
     mod_name: str,
     depth: int = 0,
+    *,
+    func_returns: dict[str, VarVal] | None = None,
+    owner_class: str | None = None,
+    mutated_globals: set[tuple[str, str]] | None = None,
+    current_func: str | None = None,
 ) -> VarVal:
     """Sound abstract evaluation of an expression into VarVal."""
-    if isinstance(expr, ast.Constant):
-        if isinstance(expr.value, str):
-            return VarVal(strs=StringVal.const(expr.value))
+    etype = type(expr)
+    if etype is ast.Constant:
+        if type(expr.value) is str:
+            return VarVal(strs=StringVal(frozenset((expr.value,))))
         return _TOP_VAR
 
-    if isinstance(expr, ast.Name):
-        if expr.id in env:
-            return env[expr.id]
-        mod_env = index.get_module_env(mod_name)
-        if expr.id in mod_env:
-            return mod_env[expr.id]
+    if etype is ast.Name:
+        v = env.get(expr.id)
+        if v is not None:
+            return v
+        if mutated_globals and (mod_name, expr.id) in mutated_globals:
+            return _TOP_VAR
+        return index.get_module_env(mod_name).get(expr.id, _TOP_VAR)
+
+    if etype is ast.Lambda:
+        if current_func is not None:
+            lq = f"{current_func}.<lambda>@{expr.lineno}:{expr.col_offset}"
+            return VarVal(strs=_TOP_STR, targets=frozenset({TargetRef("func", lq)}))
         return _TOP_VAR
 
-    if isinstance(expr, ast.Tuple) or isinstance(expr, ast.List):
-        # Collect constant string tuples (for `for tbl in ('a', 'b'):`, unpacking, and `','.join([...])`)
-        elem_vals = [_eval_expr_val(e, env, index, mod_name, depth) for e in expr.elts]
+    def sub(node: ast.AST, sub_env: dict[str, VarVal] = env, sub_depth: int = depth) -> VarVal:
+        return _eval_expr_val(
+            node,
+            sub_env,
+            index,
+            mod_name,
+            sub_depth,
+            func_returns=func_returns,
+            owner_class=owner_class,
+            mutated_globals=mutated_globals,
+            current_func=current_func,
+        )
+
+    def _inline_sorted_arg(node: ast.AST, sub_env: dict[str, VarVal] = env) -> VarVal:
+        """Unwrap ephemeral inline `sorted(immutable)` without letting stored `list` keep const_set."""
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "sorted"
+            and node.args
+            and all(kw.arg in ("key", "reverse") for kw in node.keywords)
+        ):
+            inner = sub(node.args[0], sub_env)
+            cset = inner.const_set
+            if cset is None and isinstance(node.args[0], (ast.Set, ast.List)):
+                el_vs = [sub(e, sub_env) for e in node.args[0].elts]
+                if el_vs and all(not ev.strs.is_top for ev in el_vs):
+                    items_lit = {s for ev in el_vs for s in (ev.strs.values or ())}
+                    if len(items_lit) <= MAX_CONST_STRS:
+                        cset = frozenset(items_lit)
+            if cset is not None:
+                return VarVal(
+                    strs=_TOP_STR,
+                    targets=inner.targets,
+                    str_tuples=frozenset({tuple(sorted(cset))}),
+                    const_set=cset,
+                )
+            return inner
+        return sub(node, sub_env)
+
+    if isinstance(expr, ast.Tuple):
+        # Immutable tuple: sound to retain constant string tuples/sets AND contained targets (P0-3).
+        elem_vals = [sub(e) for e in expr.elts]
         all_const = all(not ev.strs.is_top for ev in elem_vals)
         tuples: frozenset[tuple[str, ...]] | None = None
         cset: frozenset[str] | None = None
@@ -1266,56 +1632,58 @@ def _eval_expr_val(
                 tuples = frozenset(combos)
             if len(flat_items) <= MAX_CONST_STRS:
                 cset = frozenset(flat_items)
-        # Also propagate any callables stored in container literals
         targets: set[TargetRef] = set()
         for ev in elem_vals:
             targets.update(ev.targets)
         return VarVal(strs=_TOP_STR, targets=frozenset(targets), str_tuples=tuples, const_set=cset)
 
-    if isinstance(expr, ast.Set):
-        elem_vals = [_eval_expr_val(e, env, index, mod_name, depth) for e in expr.elts]
-        targets_s: set[TargetRef] = set()
+    if isinstance(expr, (ast.List, ast.Set)):
+        # Mutable list/set: NEVER populate const_set/str_tuples (can be mutated via .append/.add) (P0-3)!
+        # Still propagate any callable targets conservatively, and tag builtin_container for bound `.append`.
+        elem_vals = [sub(e) for e in expr.elts]
+        targets_ls: set[TargetRef] = {
+            TargetRef("builtin_container", "list" if isinstance(expr, ast.List) else "set")
+        }
         for ev in elem_vals:
-            targets_s.update(ev.targets)
-        cset_s: frozenset[str] | None = None
-        if elem_vals and all(not ev.strs.is_top for ev in elem_vals):
-            items_s = {s for ev in elem_vals for s in (ev.strs.values or ())}
-            if len(items_s) <= MAX_CONST_STRS:
-                cset_s = frozenset(items_s)
-        return VarVal(strs=_TOP_STR, targets=frozenset(targets_s), const_set=cset_s)
+            targets_ls.update(t for t in ev.targets if t.kind != "builtin_container")
+        return VarVal(strs=_TOP_STR, targets=frozenset(targets_ls), str_tuples=None, const_set=None)
 
     if isinstance(expr, ast.Dict):
-        targets_d: set[TargetRef] = set()
-        val_strs: StringVal | None = None
-        all_val_const = bool(expr.values)
+        # Mutable dict: NEVER populate const_set with values (P0-3)! Still propagate targets.
+        targets_d: set[TargetRef] = {TargetRef("builtin_container", "dict")}
         for k, v in zip(expr.keys, expr.values):
             if k is not None:
-                kv = _eval_expr_val(k, env, index, mod_name, depth)
-                targets_d.update(kv.targets)
-            vv = _eval_expr_val(v, env, index, mod_name, depth)
-            targets_d.update(vv.targets)
-            if vv.strs.is_top:
-                all_val_const = False
-            else:
-                val_strs = vv.strs if val_strs is None else val_strs.join(vv.strs)
-        # Store constant value strings in const_set (NOT strs, since dict itself is not a str)
-        cset_d = val_strs.values if (all_val_const and val_strs is not None and not val_strs.is_top) else None
-        return VarVal(strs=_TOP_STR, targets=frozenset(targets_d), const_set=cset_d)
+                kv = sub(k)
+                targets_d.update(t for t in kv.targets if t.kind != "builtin_container")
+            vv = sub(v)
+            targets_d.update(t for t in vv.targets if t.kind != "builtin_container")
+        return VarVal(strs=_TOP_STR, targets=frozenset(targets_d), str_tuples=None, const_set=None)
 
     if isinstance(expr, ast.Subscript):
-        base_sub = _eval_expr_val(expr.value, env, index, mod_name, depth)
-        # Propagate callable targets from container lookups (e.g. `DISPATCH[k]()`, `FUNCS[0]()`)
-        # Never preserve string constants across slicing/indexing (except dict-of-const-strings -> const_set)
-        return VarVal(strs=_TOP_STR, targets=base_sub.targets)
+        base_sub = sub(expr.value)
+        elem_targets = frozenset(t for t in base_sub.targets if t.kind != "builtin_container")
+        return VarVal(strs=_TOP_STR, targets=elem_targets)
 
     if isinstance(expr, ast.NamedExpr):
-        return _eval_expr_val(expr.value, env, index, mod_name, depth)
+        return sub(expr.value)
 
-    if isinstance(expr, (ast.GeneratorExp, ast.ListComp)):
-        if len(expr.generators) == 1 and not expr.generators[0].ifs:
+    if isinstance(expr, (ast.GeneratorExp, ast.ListComp, ast.SetComp)):
+        # Collect targets from comprehension elt/iter conservatively (P0-4)
+        comp_targets: set[TargetRef] = set()
+        sub_env_c = dict(env)
+        for g in expr.generators:
+            iv_c = sub(g.iter, sub_env_c)
+            iv_elem = frozenset(t for t in iv_c.targets if t.kind != "builtin_container")
+            comp_targets.update(iv_elem)
+            for tname in _collect_target_names(g.target):
+                sub_env_c[tname] = VarVal(strs=_TOP_STR, targets=iv_elem)
+        elt_v_c = sub(expr.elt, sub_env_c)
+        comp_targets.update(t for t in elt_v_c.targets if t.kind != "builtin_container")
+        # Constant tuple expansion ONLY for single-generator GeneratorExp (immutable) over const_set/str_tuples
+        if isinstance(expr, ast.GeneratorExp) and len(expr.generators) == 1 and not expr.generators[0].ifs:
             gen = expr.generators[0]
             if isinstance(gen.target, ast.Name):
-                iter_v = _eval_expr_val(gen.iter, env, index, mod_name, depth)
+                iter_v = _inline_sorted_arg(gen.iter)
                 seq_items: list[str] | None = None
                 if iter_v.str_tuples is not None and len(iter_v.str_tuples) == 1:
                     seq_items = list(next(iter(iter_v.str_tuples)))
@@ -1327,7 +1695,7 @@ def _eval_expr_val(
                     for item in seq_items:
                         sub_env = dict(env)
                         sub_env[gen.target.id] = VarVal(strs=StringVal.const(item))
-                        ev = _eval_expr_val(expr.elt, sub_env, index, mod_name, depth)
+                        ev = sub(expr.elt, sub_env)
                         if ev.strs.is_top or ev.strs.values is None or len(ev.strs.values) != 1:
                             ok_gen = False
                             break
@@ -1335,14 +1703,33 @@ def _eval_expr_val(
                     if ok_gen and out_seq:
                         return VarVal(
                             strs=_TOP_STR,
+                            targets=frozenset(comp_targets),
                             str_tuples=frozenset({tuple(out_seq)}),
                             const_set=frozenset(out_seq),
                         )
-        return _TOP_VAR
+        if isinstance(expr, (ast.ListComp, ast.SetComp)):
+            comp_targets.add(TargetRef("builtin_container", "list" if isinstance(expr, ast.ListComp) else "set"))
+        return VarVal(strs=_TOP_STR, targets=frozenset(comp_targets))
+
+    if isinstance(expr, ast.DictComp):
+        comp_targets_d: set[TargetRef] = {TargetRef("builtin_container", "dict")}
+        sub_env_d = dict(env)
+        for g in expr.generators:
+            iv_d = sub(g.iter, sub_env_d)
+            iv_elem_d = frozenset(t for t in iv_d.targets if t.kind != "builtin_container")
+            comp_targets_d.update(iv_elem_d)
+            for tname in _collect_target_names(g.target):
+                sub_env_d[tname] = VarVal(strs=_TOP_STR, targets=iv_elem_d)
+        comp_targets_d.update(t for t in sub(expr.key, sub_env_d).targets if t.kind != "builtin_container")
+        comp_targets_d.update(t for t in sub(expr.value, sub_env_d).targets if t.kind != "builtin_container")
+        return VarVal(strs=_TOP_STR, targets=frozenset(comp_targets_d))
+
+    if isinstance(expr, ast.Starred):
+        return sub(expr.value)
 
     if isinstance(expr, ast.BinOp):
-        left = _eval_expr_val(expr.left, env, index, mod_name, depth)
-        right = _eval_expr_val(expr.right, env, index, mod_name, depth)
+        left = sub(expr.left)
+        right = sub(expr.right)
         if isinstance(expr.op, ast.Add):
             return VarVal(strs=_concat_str_vals(left.strs, right.strs))
         if isinstance(expr.op, ast.Mod):
@@ -1369,7 +1756,7 @@ def _eval_expr_val(
             elif isinstance(part, ast.FormattedValue):
                 if part.conversion != -1 or part.format_spec is not None:
                     return _TOP_VAR
-                pv = _eval_expr_val(part.value, env, index, mod_name, depth)
+                pv = sub(part.value)
                 acc = _concat_str_vals(acc, pv.strs)
             else:
                 return _TOP_VAR
@@ -1381,12 +1768,26 @@ def _eval_expr_val(
         return _TOP_VAR
 
     if isinstance(expr, ast.IfExp):
-        b1 = _eval_expr_val(expr.body, env, index, mod_name, depth)
-        b2 = _eval_expr_val(expr.orelse, env, index, mod_name, depth)
+        b1 = sub(expr.body)
+        b2 = sub(expr.orelse)
         return b1.join(b2)
 
     if isinstance(expr, ast.Attribute):
-        base = _eval_expr_val(expr.value, env, index, mod_name, depth)
+        # `super().method` resolution across MRO bases (P0-5)
+        if (
+            owner_class is not None
+            and isinstance(expr.value, ast.Call)
+            and isinstance(expr.value.func, ast.Name)
+            and expr.value.func.id == "super"
+        ):
+            mro = index.resolve_class_mro(owner_class)
+            sup_targets: set[TargetRef] = set()
+            for base_ci in mro[1:]:
+                for finfo in base_ci.methods.get(expr.attr, ()):
+                    sup_targets.add(TargetRef("func", finfo.qualname))
+            return VarVal(strs=_TOP_STR, targets=frozenset(sup_targets))
+
+        base = sub(expr.value)
         attr = expr.attr
         # Enum `.value` on a known constant enum member string (e.g. `Notice.WITHDRAWN.value`)
         if attr == "value" and not base.strs.is_top:
@@ -1400,7 +1801,12 @@ def _eval_expr_val(
             return VarVal(strs=_TOP_STR, targets=frozenset({TargetRef("sql_exec", f"pgconn.{attr}")}))
         if any(t.kind == "sql_exec" and t.name == "pgconn" for t in base.targets):
             return VarVal(strs=_TOP_STR, targets=frozenset({TargetRef("sql_exec", f"pgconn.{attr}")}))
-        # Module / class / instance attribute lookup: `mod.CONST`, `mod.func`, `Enum.MEMBER`, `self.cb`
+        # Bound method on a known built-in list/set/dict literal (e.g. `acts = []; add = acts.append`)
+        if attr in ("append", "extend", "insert", "add", "update", "setdefault") and any(
+            t.kind == "builtin_container" for t in base.targets
+        ):
+            return VarVal(strs=_TOP_STR, targets=frozenset({TargetRef("fw_callback", f"container.{attr}")}))
+        # Module / class / instance attribute lookup: `mod.CONST`, `mod.func`, `Enum.MEMBER`, `Sub().base_method`
         targets: set[TargetRef] = set()
         str_val: StringVal | None = None
         str_tuples: frozenset[tuple[str, ...]] | None = None
@@ -1410,6 +1816,8 @@ def _eval_expr_val(
                 submod = f"{t.name}.{attr}"
                 if submod in index.modules:
                     targets.add(TargetRef("module", submod))
+                elif mutated_globals and (t.name, attr) in mutated_globals:
+                    str_val = _TOP_STR
                 else:
                     other_env = index.get_module_env(t.name)
                     if attr in other_env:
@@ -1429,8 +1837,8 @@ def _eval_expr_val(
             elif t.kind == "external":
                 targets.add(TargetRef("external", f"{t.name}.{attr}"))
             elif t.kind in ("class", "instance"):
-                # Bound method or class constant (e.g. Enum member) on known class
-                for cinfo in index.classes.get(t.name, ()):
+                # Walk full indexed MRO so `Sub(Base)().go()` & inherited class attrs resolve (P0-5)!
+                for cinfo in index.resolve_class_mro(t.name):
                     if attr in cinfo.methods:
                         for finfo in cinfo.methods[attr]:
                             targets.add(TargetRef("func", finfo.qualname))
@@ -1447,10 +1855,10 @@ def _eval_expr_val(
         )
 
     if isinstance(expr, ast.Call):
-        fn_val = _eval_expr_val(expr.func, env, index, mod_name, depth)
-        arg_vals = [_eval_expr_val(a, env, index, mod_name, depth) for a in expr.args]
+        fn_val = sub(expr.func)
+        arg_vals = [sub(a) for a in expr.args]
         kw_vals = {
-            kw.arg: _eval_expr_val(kw.value, env, index, mod_name, depth)
+            kw.arg: sub(kw.value)
             for kw in expr.keywords
             if kw.arg is not None
         }
@@ -1458,7 +1866,7 @@ def _eval_expr_val(
         # String method calls (C1: MUST return TOP whenever ANY operand is TOP!)
         if isinstance(expr.func, ast.Attribute):
             method = expr.func.attr
-            recv = _eval_expr_val(expr.func.value, env, index, mod_name, depth)
+            recv = sub(expr.func.value)
             if method == "replace":
                 if recv.strs.is_top or len(arg_vals) < 2 or len(arg_vals) > 3 or expr.keywords:
                     return _TOP_VAR
@@ -1516,7 +1924,8 @@ def _eval_expr_val(
             if method == "join":
                 if recv.strs.is_top or len(arg_vals) != 1 or expr.keywords:
                     return _TOP_VAR
-                seq = arg_vals[0].str_tuples
+                join_arg = _inline_sorted_arg(expr.args[0])
+                seq = join_arg.str_tuples
                 if seq is None:
                     return _TOP_VAR
                 assert recv.strs.values is not None
@@ -1549,7 +1958,13 @@ def _eval_expr_val(
 
             if method in ("get", "pop") and recv.targets:
                 # Propagate callable targets from `DISPATCH.get(k)()` / `FUNCS.pop()()`
-                return VarVal(strs=_TOP_STR, targets=recv.targets)
+                elem_t = frozenset(t for t in recv.targets if t.kind != "builtin_container")
+                return VarVal(strs=_TOP_STR, targets=elem_t)
+
+        # Safe stdlib data-type constructors (`collections.namedtuple`, `typing.NewType`)
+        for ext_ctor in ("collections.namedtuple", "typing.NewType"):
+            if any(t.kind == "external" and t.name == ext_ctor for t in fn_val.targets):
+                return VarVal(strs=_TOP_STR, targets=frozenset({TargetRef("external", ext_ctor)}))
 
         # Pure constant `re.sub(pat, repl, string)` (ONLY when all 3 operands are constant!)
         if any(t.kind == "external" and t.name == "re.sub" for t in fn_val.targets):
@@ -1570,22 +1985,43 @@ def _eval_expr_val(
                     return VarVal(strs=StringVal(frozenset(out_re)))
             return _TOP_VAR
 
-        # Pure constant set/frozenset/sorted constructors (for `_CARD_LOCK_MODES`, `NOTICE_TERMINAL`)
-        if isinstance(expr.func, ast.Name) and expr.func.id in ("frozenset", "set", "tuple", "list", "sorted") and arg_vals:
-            src_v = arg_vals[0]
-            if expr.func.id == "sorted" and src_v.const_set is not None:
-                return VarVal(
-                    strs=_TOP_STR,
-                    targets=src_v.targets,
-                    str_tuples=frozenset({tuple(sorted(src_v.const_set))}),
-                    const_set=src_v.const_set,
-                )
+        # Pure immutable `frozenset(...)` / `tuple(...)` constructors (P0-3).
+        # Note: `frozenset({"a", "b"})` has a direct literal set/list arg that cannot be mutated!
+        # `sorted(...)` returns a MUTABLE list and therefore NEVER populates const_set/str_tuples on variables!
+        if isinstance(expr.func, ast.Name) and expr.func.id in ("frozenset", "tuple") and arg_vals:
+            src_v = _inline_sorted_arg(expr.args[0])
+            lit_cset = src_v.const_set
+            lit_tuples = src_v.str_tuples
+            if lit_cset is None and isinstance(expr.args[0], (ast.Set, ast.List)):
+                el_vs = [sub(e) for e in expr.args[0].elts]
+                if el_vs and all(not ev.strs.is_top for ev in el_vs):
+                    items_lit = {s for ev in el_vs for s in (ev.strs.values or ())}
+                    if len(items_lit) <= MAX_CONST_STRS:
+                        lit_cset = frozenset(items_lit)
+                        if expr.func.id == "tuple" and all(ev.strs.values and len(ev.strs.values) == 1 for ev in el_vs):
+                            lit_tuples = frozenset({tuple(next(iter(ev.strs.values or ())) for ev in el_vs)})
             return VarVal(
                 strs=_TOP_STR,
-                targets=src_v.targets,
-                str_tuples=src_v.str_tuples,
-                const_set=src_v.const_set,
+                targets=frozenset(t for t in src_v.targets if t.kind != "builtin_container"),
+                str_tuples=lit_tuples,
+                const_set=lit_cset,
             )
+
+        # Mutable `set(...)` / `list(...)` / `dict(...)` / `sorted(...)`: keep element targets only, NEVER const_set/str_tuples (P0-3)
+        if isinstance(expr.func, ast.Name) and expr.func.id in ("set", "list", "dict", "sorted"):
+            m_targets: set[TargetRef] = {
+                TargetRef("builtin_container", "list" if expr.func.id in ("list", "sorted") else expr.func.id)
+            }
+            for av in (*arg_vals, *kw_vals.values()):
+                m_targets.update(t for t in av.targets if t.kind != "builtin_container")
+            return VarVal(strs=_TOP_STR, targets=frozenset(m_targets))
+
+        # Unwrap `staticmethod(fn)` / `classmethod(fn)` / `property(fn)` (P0-5)
+        if isinstance(expr.func, ast.Name) and expr.func.id in ("staticmethod", "classmethod", "property"):
+            wrap_t: set[TargetRef] = set()
+            for av in (*arg_vals, *kw_vals.values()):
+                wrap_t.update(av.targets)
+            return VarVal(strs=_TOP_STR, targets=frozenset(wrap_t))
 
         # functools.partial(fn, *args, **kwargs) (A4)
         is_partial = any(
@@ -1593,7 +2029,7 @@ def _eval_expr_val(
             for t in fn_val.targets
         )
         if is_partial and arg_vals:
-            inner_targets = [t for t in arg_vals[0].targets if t.kind in ("func", "class", "instance", "partial", "external")]
+            inner_targets = [t for t in arg_vals[0].targets if t.kind in ("func", "class", "instance", "partial", "external", "sql_exec")]
             bound_pos: list[str] = []
             for av in arg_vals[1:]:
                 for t in av.targets:
@@ -1635,15 +2071,47 @@ def _eval_expr_val(
             }
             return VarVal(strs=_TOP_STR, targets=frozenset(inst_targets))
 
-        # getattr(cur, 'execute') -> BoundSqlExec (C4)
+        # getattr(obj, attr) -> resolve static spine/external targets OR tag getattr_result (P0-1, C4)
         if isinstance(expr.func, ast.Name) and expr.func.id == "getattr" and len(arg_vals) >= 2:
+            obj_v = arg_vals[0]
             attr_s = arg_vals[1].strs
             if attr_s.is_top:
                 return VarVal(strs=_TOP_STR, targets=frozenset({TargetRef("sql_exec", "<dynamic_getattr>")}))
             assert attr_s.values is not None
+            g_targets: set[TargetRef] = set()
             if any(a in SQL_EXEC_METHODS for a in attr_s.values):
-                return VarVal(strs=_TOP_STR, targets=frozenset({TargetRef("sql_exec", f"getattr:{','.join(sorted(attr_s.values))}")}))
-            return _TOP_VAR
+                g_targets.add(TargetRef("sql_exec", f"getattr:{','.join(sorted(attr_s.values))}"))
+            for ot in obj_v.targets:
+                if ot.kind == "module":
+                    for a in attr_s.values:
+                        resolved = index.resolve_symbol(ot.name, a)
+                        if resolved:
+                            g_targets.update(resolved)
+                        elif ot.name.startswith(SPINE_PREFIX):
+                            g_targets.add(TargetRef("func", f"{ot.name}.{a}"))
+                elif ot.kind == "external":
+                    for a in attr_s.values:
+                        g_targets.add(TargetRef("external", f"{ot.name}.{a}"))
+                elif ot.kind in ("class", "instance"):
+                    for a in attr_s.values:
+                        for cinfo in index.resolve_class_mro(ot.name):
+                            for fi in cinfo.methods.get(a, ()):
+                                g_targets.add(TargetRef("func", fi.qualname))
+            # Always tag as getattr_result so `fn = getattr(obj, "x"); fn()` fails closed if invoked!
+            g_targets.add(TargetRef("getattr_result", ",".join(sorted(attr_s.values))))
+            return VarVal(strs=_TOP_STR, targets=frozenset(g_targets))
+
+        # Propagate returned targets / sql_exec handles from known callees (P0-4)
+        ret_targets: set[TargetRef] = set()
+        if func_returns is not None:
+            for ft in fn_val.targets:
+                if ft.kind in ("func", "partial") and ft.name in func_returns:
+                    ret_targets.update(func_returns[ft.name].targets)
+                elif ft.kind == "instance":
+                    for ci in index.resolve_class_mro(ft.name):
+                        for cm in ci.methods.get("__call__", ()):
+                            if cm.qualname in func_returns:
+                                ret_targets.update(func_returns[cm.qualname].targets)
 
         # Pure constant-SQL-builder helper calls (`_contested_sql(...)`, `_where(...)`, etc.)
         func_targets = [t for t in fn_val.targets if t.kind == "func" and t.name in index.functions]
@@ -1654,21 +2122,18 @@ def _eval_expr_val(
                     rv = _eval_pure_str_helper_call(finfo, arg_vals, kw_vals, index, depth + 1)
                     acc_ret = rv if acc_ret is None else acc_ret.join(rv)
             if acc_ret is not None and not acc_ret.is_top:
-                return VarVal(strs=acc_ret)
+                return VarVal(strs=acc_ret, targets=frozenset(ret_targets))
 
+        if ret_targets:
+            return VarVal(strs=_TOP_STR, targets=frozenset(ret_targets))
         return _TOP_VAR
 
     return _TOP_VAR
 
 
 # ---------------------------------------------------------------------------
-# Static SQL Write Parser
+# Static SQL Write Parser (Single-Pass PostgreSQL Lexer + Paren-Depth SET) (P0-2)
 # ---------------------------------------------------------------------------
-
-_SQL_LINE_COMMENT = re.compile(r"--[^\n]*")
-_SQL_BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
-_SQL_SINGLE_STR = re.compile(r"'(?:''|[^'])*'")
-_SQL_DOLLAR_STR = re.compile(r"\$([A-Za-z_]*)\$.*?\$\1\$", re.DOTALL)
 
 _SQL_WRITE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("INSERT", re.compile(r"\bINSERT\s+INTO\s+([a-zA-Z_\"][a-zA-Z0-9_.\"]*)", re.IGNORECASE)),
@@ -1681,23 +2146,138 @@ _SQL_WRITE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("CALL", re.compile(r"\b(?:CALL|DO)\b\s*([a-zA-Z0-9_.\"]*)", re.IGNORECASE)),
 )
 
-_UPDATE_SET_RE = re.compile(
-    r"\bUPDATE\s+(?:ONLY\s+)?([a-zA-Z_\"][a-zA-Z0-9_.\"]*)(?:\s+(?:AS\s+)?[a-zA-Z_][a-zA-Z0-9_]*)?\s+SET\s+(.*?)(?:\bWHERE\b|\bFROM\b|\bRETURNING\b|;|\)|$)",
+_UPDATE_SET_HEADER_RE = re.compile(
+    r"\bUPDATE\s+(?:ONLY\s+)?([a-zA-Z_\"][a-zA-Z0-9_.\"]*)(?:\s+(?:AS\s+)?(?!(?:SET)\b)[a-zA-Z_\"][a-zA-Z0-9_\"]*)?\s+SET\b",
+    re.IGNORECASE,
+)
+
+_ON_CONFLICT_SET_HEADER_RE = re.compile(
+    r"\bON\s+CONFLICT\b[^;]*?\bDO\s+UPDATE\s+SET\b",
     re.IGNORECASE | re.DOTALL,
 )
 
-_ON_CONFLICT_UPDATE_RE = re.compile(
-    r"\bON\s+CONFLICT\b[^;]*?\bDO\s+UPDATE\s+SET\s+(.*?)(?:\bWHERE\b|\bRETURNING\b|;|\)|$)",
-    re.IGNORECASE | re.DOTALL,
-)
+_SET_END_KEYWORDS = frozenset({"WHERE", "FROM", "RETURNING", "ORDER", "LIMIT", "UNION", "INTERSECT", "EXCEPT"})
+_DOLLAR_TAG_RE = re.compile(r"\$([A-Za-z_][A-Za-z0-9_]*)?\$")
 
 
 def _strip_sql_noise(sql: str) -> str:
-    s = _SQL_BLOCK_COMMENT.sub(" ", sql)
-    s = _SQL_LINE_COMMENT.sub(" ", s)
-    s = _SQL_DOLLAR_STR.sub(" '' ", s)
-    s = _SQL_SINGLE_STR.sub(" '' ", s)
-    return s
+    """Single-pass PostgreSQL lexer stripping strings & comments in strict lexical order (P0-2).
+
+    Handles: single-quoted strings (`''` and `E'...'` backslash escapes), `$tag$...$tag$`
+    dollar-quoted strings, nested `/* ... */` block comments, `-- ...` line comments, and
+    double-quoted identifiers (so `'--'` or `'/*'` inside strings NEVER hides trailing SQL).
+    """
+    out: list[str] = []
+    n = len(sql)
+    i = 0
+    while i < n:
+        ch = sql[i]
+        # 1. Line comment `-- ... \n`
+        if ch == "-" and i + 1 < n and sql[i + 1] == "-":
+            i += 2
+            while i < n and sql[i] != "\n":
+                i += 1
+            out.append(" ")
+            continue
+        # 2. Nested block comment `/* ... */`
+        if ch == "/" and i + 1 < n and sql[i + 1] == "*":
+            depth = 1
+            i += 2
+            while i < n and depth > 0:
+                if sql[i] == "/" and i + 1 < n and sql[i + 1] == "*":
+                    depth += 1
+                    i += 2
+                elif sql[i] == "*" and i + 1 < n and sql[i + 1] == "/":
+                    depth -= 1
+                    i += 2
+                else:
+                    i += 1
+            out.append(" ")
+            continue
+        # 3. Single-quoted string (including `E'...'` PostgreSQL escape strings)
+        if ch == "'" or (ch in ("E", "e") and i + 1 < n and sql[i + 1] == "'" and (i == 0 or not (sql[i - 1].isalnum() or sql[i - 1] == "_"))):
+            is_escape = ch in ("E", "e")
+            i += 2 if is_escape else 1
+            while i < n:
+                c = sql[i]
+                if is_escape and c == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if c == "'":
+                    if i + 1 < n and sql[i + 1] == "'":
+                        i += 2
+                        continue
+                    i += 1
+                    break
+                i += 1
+            out.append(" '' ")
+            continue
+        # 4. Dollar-quoted string `$tag$...$tag$`
+        if ch == "$":
+            m_tag = _DOLLAR_TAG_RE.match(sql, i)
+            if m_tag is not None:
+                tag = m_tag.group(0)
+                end_pos = sql.find(tag, m_tag.end())
+                if end_pos == -1:
+                    i = n
+                else:
+                    i = end_pos + len(tag)
+                out.append(" '' ")
+                continue
+        # 5. Double-quoted identifier `"..."` (preserve verbatim so `"--"` isn't a comment)
+        if ch == '"':
+            start = i
+            i += 1
+            while i < n:
+                if sql[i] == '"':
+                    if i + 1 < n and sql[i + 1] == '"':
+                        i += 2
+                        continue
+                    i += 1
+                    break
+                i += 1
+            out.append(sql[start:i])
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _scan_set_clause(cleaned: str, start: int) -> str:
+    """Scan a SQL `SET ...` clause with full parenthesis-depth tracking (P0-2).
+
+    Never truncates at `)` inside function calls like `coalesce(a, b)` or `lower(x)`.
+    Stops ONLY at depth-0 `;`, closing `)` of an enclosing CTE/subquery, or depth-0
+    terminating SQL keyword (`WHERE`, `FROM`, `RETURNING`, etc.).
+    """
+    n = len(cleaned)
+    depth = 0
+    i = start
+    while i < n:
+        ch = cleaned[i]
+        if ch == "(":
+            depth += 1
+            i += 1
+            continue
+        if ch == ")":
+            if depth == 0:
+                break
+            depth -= 1
+            i += 1
+            continue
+        if ch == ";" and depth == 0:
+            break
+        if depth == 0 and (ch.isalpha() or ch == "_"):
+            j = i + 1
+            while j < n and (cleaned[j].isalnum() or cleaned[j] == "_"):
+                j += 1
+            word = cleaned[i:j].upper()
+            if word in _SET_END_KEYWORDS:
+                break
+            i = j
+            continue
+        i += 1
+    return cleaned[start:i]
 
 
 def _normalize_sql_ident(raw: str) -> str:
@@ -1707,7 +2287,6 @@ def _normalize_sql_ident(raw: str) -> str:
 def _extract_update_columns(set_clause: str) -> set[str]:
     """Extract LHS column names from a SQL `SET col1 = ..., col2 = ...` clause."""
     cols: set[str] = set()
-    # Split on top-level commas (outside parens)
     parts: list[str] = []
     depth = 0
     start = 0
@@ -1725,7 +2304,6 @@ def _extract_update_columns(set_clause: str) -> set[str]:
         if not sep:
             continue
         lhs = lhs.strip().strip('"')
-        # Handle `(a, b) = (...)` multi-column assignment
         if lhs.startswith("(") and lhs.endswith(")"):
             for sub in lhs[1:-1].split(","):
                 name = sub.strip().strip('"').split(".")[-1].lower()
@@ -1743,11 +2321,12 @@ def extract_sql_writes(sql: str) -> list[tuple[str, str, set[str]]]:
     cleaned = _strip_sql_noise(sql)
     writes: list[tuple[str, str, set[str]]] = []
     update_cols_by_table: dict[str, set[str]] = {}
-    for m in _UPDATE_SET_RE.finditer(cleaned):
+    for m in _UPDATE_SET_HEADER_RE.finditer(cleaned):
         tbl = _normalize_sql_ident(m.group(1))
         if tbl == "set":
             continue
-        cols = _extract_update_columns(m.group(2))
+        set_clause = _scan_set_clause(cleaned, m.end())
+        cols = _extract_update_columns(set_clause)
         update_cols_by_table.setdefault(tbl, set()).update(cols)
 
     # Track INSERT target positions so `ON CONFLICT ... DO UPDATE SET ...` binds to its INSERT table!
@@ -1755,22 +2334,21 @@ def extract_sql_writes(sql: str) -> list[tuple[str, str, set[str]]]:
         (m.start(), _normalize_sql_ident(m.group(1)))
         for m in _SQL_WRITE_PATTERNS[0][1].finditer(cleaned)
     ]
-    for m in _ON_CONFLICT_UPDATE_RE.finditer(cleaned):
+    for m in _ON_CONFLICT_SET_HEADER_RE.finditer(cleaned):
         prior = [tbl for pos, tbl in insert_targets if pos < m.start()]
         target_tbl = prior[-1] if prior else "<unknown>"
-        cols = _extract_update_columns(m.group(1))
+        set_clause = _scan_set_clause(cleaned, m.end())
+        cols = _extract_update_columns(set_clause)
         writes.append(("UPDATE", target_tbl, cols))
 
     for op, pat in _SQL_WRITE_PATTERNS:
         for m in pat.finditer(cleaned):
             tbl = _normalize_sql_ident(m.group(1) or "<unknown>")
             before = cleaned[: m.start()].upper()
-            # Avoid false positive on `FOR UPDATE` / `FOR NO KEY UPDATE` and `ON CONFLICT ... DO UPDATE SET`
             if op == "UPDATE":
                 if re.search(r"\bFOR\s+(?:NO\s+KEY\s+)?$", before[-24:]):
                     continue
                 if tbl == "set" and re.search(r"\bON\s+CONFLICT\b[^;]*\bDO\s+$", before):
-                    # Already recorded against the INSERT table above with its SET columns!
                     continue
             if op == "CALL":
                 if m.group(0).upper().startswith("DO") and re.search(r"\bON\s+CONFLICT\b[^;]*$", before):
@@ -1781,8 +2359,41 @@ def extract_sql_writes(sql: str) -> list[tuple[str, str, set[str]]]:
 
 
 # ---------------------------------------------------------------------------
-# Import Allowlist Auditor (D2, D3, D5)
+# Import Allowlist & Transitive Module Re-export Auditor (P0-1, D2, D3, D5)
 # ---------------------------------------------------------------------------
+
+_FORBIDDEN_TRANSITIVE_ATTR_NAMES: frozenset[str] = frozenset({
+    "__builtins__", "asyncio", "bdb", "builtins", "code", "codeop", "concurrent",
+    "cProfile", "ctypes", "distutils", "ensurepip", "fcntl", "ftplib", "gc",
+    "http", "importlib", "inspect", "io", "marshal", "mmap", "multiprocessing",
+    "nt", "os", "pdb", "pickle", "pip", "pkgutil", "platform", "posix", "posixpath",
+    "profile", "pty", "resource", "runpy", "select", "selectors", "shutil", "signal",
+    "smtplib", "socket", "ssl", "subprocess", "sys", "sysconfig", "syslog",
+    "telnetlib", "tempfile", "termios", "threading", "timeit", "trace", "tty",
+    "urllib", "venv", "webbrowser", "zipimport", "_io", "_os", "_socket",
+})
+
+
+def _is_forbidden_transitive_module_attr(base_ext: str, attr: str) -> bool:
+    """True iff `base_ext.attr` accesses a transitive re-exported stdlib/3p module (e.g. `os.path.os`) (P0-1)."""
+    full = f"{base_ext}.{attr}"
+    if full in ALLOWED_EXTERNAL_MODULES or full == "os.path":
+        return False
+    # Check live module object if loaded (or stdlib submodule) — catches EVERY re-exported ModuleType!
+    mod_obj = sys.modules.get(base_ext)
+    if mod_obj is None and base_ext == "os.path":
+        mod_obj = os.path
+    if mod_obj is not None:
+        val = getattr(mod_obj, attr, None)
+        if isinstance(val, types.ModuleType):
+            return True
+    if attr in _FORBIDDEN_TRANSITIVE_ATTR_NAMES:
+        # Allow legitimate non-module attributes on allowed modules only if verified NOT a ModuleType
+        if mod_obj is not None and hasattr(mod_obj, attr) and not isinstance(getattr(mod_obj, attr), types.ModuleType):
+            return False
+        return True
+    return False
+
 
 def _is_external_import_allowed(
     mod_name: str,
@@ -1794,10 +2405,24 @@ def _is_external_import_allowed(
     allow_operator_scoped: bool = False,
     allow_non_api_scoped: bool = False,
 ) -> bool:
+    if symbol == "*":
+        return False
     if target_mod == SPINE_PREFIX or target_mod.startswith(SPINE_PREFIX + "."):
         return True
     if target_mod.startswith("tests_synthetic_") or target_mod == mod_name:
         return True
+
+    # Enforce strict attribute allowlists on `from os import ...` and `from sys import ...` BEFORE module check (P0-1)!
+    if target_mod == "os" and symbol is not None:
+        return symbol in ALLOWED_OS_ATTRS
+    if target_mod == "sys" and symbol is not None:
+        return symbol in ALLOWED_SYS_ATTRS
+
+    # Block `from <allowed_mod> import <reexported_module>` (e.g. `from pathlib import sys`, `from logging import os`)!
+    if symbol is not None and target_mod in ALLOWED_EXTERNAL_MODULES:
+        if _is_forbidden_transitive_module_attr(target_mod, symbol):
+            return False
+
     if target_mod in ALLOWED_EXTERNAL_MODULES:
         return True
 
@@ -1836,13 +2461,25 @@ def audit_module_imports(
     allow_operator_scoped: bool = False,
     allow_non_api_scoped: bool = False,
 ) -> list[Violation]:
-    """Enforce closed positive external import allowlist on a module (including D2 re-exports!)."""
+    """Enforce closed positive external import allowlist on a module (including `*`-imports & D2 re-exports!)."""
     violations: list[Violation] = []
     for rec in mod.imports:
         target_mod = rec.module
+        # Fail closed on ANY `from ... import *` (even intra-package!) (P0-1)
+        if rec.symbol == "*":
+            violations.append(
+                Violation(
+                    code="forbidden_star_import",
+                    surface=surface,
+                    location=f"{mod.name}:{rec.lineno}",
+                    detail=f"Star import 'from {target_mod} import *' is forbidden (fail-closed)",
+                )
+            )
+            continue
+
         # Intra-package import: check for cross-module re-export of disallowed external modules (D2)!
         if target_mod == SPINE_PREFIX or target_mod.startswith(SPINE_PREFIX + "."):
-            if index is not None and rec.symbol and rec.symbol != "*" and target_mod in index.modules:
+            if index is not None and rec.symbol and target_mod in index.modules:
                 resolved = index.resolve_symbol(target_mod, rec.symbol)
                 for ref in resolved:
                     if ref.kind == "external":
@@ -1903,6 +2540,8 @@ def audit_module_imports(
 
 def audit_whole_spine_imports(index: PackageIndex) -> list[Violation]:
     """Enforce the closed external import allowlist across EVERY module in `packages/spine/`."""
+    if index._whole_spine_import_violations is not None:
+        return list(index._whole_spine_import_violations)
     violations: list[Violation] = []
     for mod_name, mod in sorted(index.modules.items()):
         if not (mod_name == SPINE_PREFIX or mod_name.startswith(SPINE_PREFIX + ".")):
@@ -1918,6 +2557,7 @@ def audit_whole_spine_imports(index: PackageIndex) -> list[Violation]:
                 allow_non_api_scoped=True,
             )
         )
+    index._whole_spine_import_violations = list(violations)
     return violations
 
 
@@ -2020,9 +2660,16 @@ class SurfaceTracer:
         self.reachable_funcs: set[str] = set()
         self._dirty_funcs: set[str] = set()
         self.param_envs: dict[str, dict[str, VarVal]] = {}
+        self.closure_envs: dict[str, dict[str, VarVal]] = {}
+        self.return_vals: dict[str, VarVal] = {}
+        self.callers: dict[str, set[str]] = {}
+        self.mutated_globals: set[tuple[str, str]] = set()
+        self.mutated_nonlocals: set[tuple[str, str]] = set()
         self.class_attr_envs: dict[str, dict[str, VarVal]] = {}
+        self.class_attr_readers: dict[tuple[str, str], set[str]] = {}
         self.returned_classes: set[str] = set()
         self._audited_imports: set[str] = set()
+        self._seeded_classes_all: set[str] = set()
 
     def add_violation(self, code: str, location: str, detail: str) -> None:
         v = Violation(code=code, surface=self.surface, location=location, detail=detail)
@@ -2031,6 +2678,51 @@ class SurfaceTracer:
             self.violations.append(v)
 
     def _audit_external_ref(self, mod_name: str, ext_name: str, loc: str) -> None:
+        parts = ext_name.split(".")
+        # Check every prefix -> attr step for transitive re-exported stdlib/3p modules (`os.path.os`, `pathlib.sys`) (P0-1)!
+        for i in range(1, len(parts)):
+            base = ".".join(parts[:i])
+            attr = parts[i]
+            full_prefix = f"{base}.{attr}"
+            prefix_allowed = _is_external_import_allowed(
+                mod_name,
+                full_prefix,
+                None,
+                allow_oidc_net=self.allow_oidc_net,
+                allow_understand_net=self.allow_understand_net,
+                allow_operator_scoped=self.allow_operator_scoped,
+            ) or (
+                i + 1 < len(parts)
+                and _is_external_import_allowed(
+                    mod_name,
+                    full_prefix,
+                    parts[i + 1],
+                    allow_oidc_net=self.allow_oidc_net,
+                    allow_understand_net=self.allow_understand_net,
+                    allow_operator_scoped=self.allow_operator_scoped,
+                )
+            )
+            if not prefix_allowed and _is_forbidden_transitive_module_attr(base, attr):
+                self.add_violation(
+                    "forbidden_transitive_module_attr",
+                    loc,
+                    f"Access to transitive re-exported module attribute '{base}.{attr}' is forbidden",
+                )
+                return
+            if base == "os" and attr not in ALLOWED_OS_ATTRS:
+                self.add_violation(
+                    "forbidden_os_attr",
+                    loc,
+                    f"Disallowed os attribute 'os.{attr}'",
+                )
+                return
+            if base == "sys" and attr not in ALLOWED_SYS_ATTRS:
+                self.add_violation(
+                    "forbidden_sys_attr",
+                    loc,
+                    f"Disallowed sys attribute 'sys.{attr}'",
+                )
+                return
         if _is_external_import_allowed(
             mod_name,
             ext_name,
@@ -2040,7 +2732,6 @@ class SurfaceTracer:
             allow_operator_scoped=self.allow_operator_scoped,
         ):
             return
-        parts = ext_name.split(".")
         for cut in range(len(parts) - 1, 0, -1):
             head = ".".join(parts[:cut])
             sym = parts[cut] if cut < len(parts) else None
@@ -2120,22 +2811,19 @@ class SurfaceTracer:
     def seed_class_instantiation(
         self, cls_qual: str, ctor_bound_targets: tuple[str, ...] = ()
     ) -> bool:
-        """Seed lifecycle/dunder methods on plain instantiation, or ALL methods for BaseModel/Response."""
-        if self._is_model_or_response_class(cls_qual):
+        """Seed ALL methods across full MRO + metaclasses on instantiated user classes (P0-5).
+
+        Only `packages.spine.understand.health_store.DbProviderHealth` (which exposes a pure
+        read-only `.is_open` property on outside routes while worker-only `.record`/`.admit`
+        live on the same class) restricts to dunders + accessed properties.
+        """
+        if cls_qual != "packages.spine.understand.health_store.DbProviderHealth":
             return self.seed_class_all_methods(cls_qual, ctor_bound_targets)
         changed = False
-        if cls_qual not in self.index.classes:
-            if cls_qual.startswith(SPINE_PREFIX + "."):
-                self.add_violation(
-                    "unresolved_intra_package_call",
-                    cls_qual,
-                    f"Intra-package class '{cls_qual}' is missing from the AST index",
-                )
-            return False
-        for cinfo in self.index.classes[cls_qual]:
+        for cinfo in self.index.resolve_class_mro(cls_qual):
             self._touch_module(cinfo.module)
             for mname, mlist in cinfo.methods.items():
-                if mname in _INSTANTIATION_LIFECYCLE_METHODS:
+                if (mname.startswith("__") and mname.endswith("__")) or mname in _INSTANTIATION_LIFECYCLE_METHODS:
                     for finfo in mlist:
                         if self.seed_function(finfo.qualname):
                             changed = True
@@ -2151,7 +2839,7 @@ class SurfaceTracer:
     def seed_class_all_methods(
         self, cls_qual: str, ctor_bound_targets: tuple[str, ...] = ()
     ) -> bool:
-        """Seed ALL methods defined on `cls_qual` and its indexed bases (A3, A4, A5)."""
+        """Seed ALL methods across `cls_qual`'s full indexed MRO, metaclasses, and decorators (A3-A5, P0-5)."""
         changed = False
         if cls_qual not in self.index.classes:
             if cls_qual.startswith(SPINE_PREFIX + "."):
@@ -2161,12 +2849,50 @@ class SurfaceTracer:
                     f"Intra-package class '{cls_qual}' is missing from the AST index",
                 )
             return False
-        for cinfo in self.index.classes[cls_qual]:
+        mro = self.index.resolve_class_mro(cls_qual)
+        for cinfo in mro:
             self._touch_module(cinfo.module)
             for mlist in cinfo.methods.values():
                 for finfo in mlist:
                     if self.seed_function(finfo.qualname):
                         changed = True
+            # Audit class decorators once per class (including decorator factories `@make_dec(sink)`)
+            if cinfo.qualname not in self._seeded_classes_all:
+                self._seeded_classes_all.add(cinfo.qualname)
+                menv = self.index.get_module_env(cinfo.module)
+                for dec in cinfo.decorator_list:
+                    dv = _eval_expr_val(dec, menv, self.index, cinfo.module)
+                    for dt in dv.targets:
+                        if dt.kind == "func" and dt.name in self.index.functions:
+                            if self.seed_function(dt.name):
+                                changed = True
+                        elif dt.kind == "class" and dt.name in self.index.classes:
+                            if self.seed_class_all_methods(dt.name):
+                                changed = True
+                    # Also audit calls inside decorator expressions (`@make_dec(sink)`)
+                    for dnode in ast.walk(dec):
+                        if isinstance(dnode, ast.Call):
+                            cf = _eval_expr_val(dnode.func, menv, self.index, cinfo.module)
+                            cargs = [_eval_expr_val(a, menv, self.index, cinfo.module) for a in dnode.args]
+                            ckws = {kw.arg: _eval_expr_val(kw.value, menv, self.index, cinfo.module) for kw in dnode.keywords if kw.arg is not None}
+                            if cf.targets:
+                                self._dispatch_to_targets(cf.targets, cargs, ckws, f"{cinfo.qualname}:{cinfo.lineno}")
+                            for av in (*cargs, *ckws.values()):
+                                for t in av.targets:
+                                    if t.kind == "func" and t.name in self.index.functions:
+                                        if self.seed_function(t.name):
+                                            changed = True
+                                    elif t.kind == "class" and t.name in self.index.classes:
+                                        if self.seed_class_all_methods(t.name):
+                                            changed = True
+        # Seed any metaclass (`class X(metaclass=EvilMeta): ...`) (P0-5)
+        for meta_q in self.index.resolve_class_metaclasses(cls_qual):
+            if meta_q in self.index.classes:
+                if self.seed_class_all_methods(meta_q):
+                    changed = True
+            elif meta_q in self.index.functions:
+                if self.seed_function(meta_q):
+                    changed = True
         # Also seed any callables bound to the instance via constructor args (A4)
         for bound_name in ctor_bound_targets:
             if bound_name in self.index.functions:
@@ -2202,10 +2928,44 @@ class SurfaceTracer:
                 for finfo in self.index.functions.get(qname, ()):
                     self._analyze_function(finfo)
 
+    def _merge_closure_env(self, child_qual: str, outer_env: dict[str, VarVal]) -> bool:
+        """Propagate enclosing scope bindings into nested def / lambda closure (P0-4)."""
+        changed = False
+        cur = self.closure_envs.setdefault(child_qual, {})
+        for k, v in outer_env.items():
+            # Only carry bindings that hold targets or finite constants (skip noisy module defaults if unchanged)
+            if not v.targets and v.strs.is_top and v.const_set is None and v.str_tuples is None:
+                continue
+            prev = cur.get(k)
+            if prev is None:
+                cur[k] = v
+                changed = True
+            else:
+                merged = prev.join(v)
+                if merged != prev:
+                    cur[k] = merged
+                    changed = True
+        if changed and child_qual in self.reachable_funcs:
+            self._dirty_funcs.add(child_qual)
+        return changed
+
+    def _record_return_val(self, qualname: str, rv: VarVal) -> None:
+        prev = self.return_vals.get(qualname)
+        merged = rv if prev is None else prev.join(rv)
+        if merged != prev:
+            self.return_vals[qualname] = merged
+            for caller_q in self.callers.get(qualname, ()):
+                self._dirty_funcs.add(caller_q)
+
     def _analyze_function(self, finfo: FunctionInfo) -> bool:
         changed = False
         mod_name = finfo.module
-        env: dict[str, VarVal] = dict(self.index.get_module_env(mod_name))
+        mod_env = self.index.get_module_env(mod_name)
+        # Local-only env (falls back to mod_env in _eval_expr_val): 20x faster joins & closures!
+        env: dict[str, VarVal] = {}
+        # Overlay enclosing closure environment (P0-4)
+        for ck, cv in self.closure_envs.get(finfo.qualname, {}).items():
+            env[ck] = cv
         # Seed parameters: if callers passed values, use joined caller values;
         # unseeded params are TOP.
         caller_params = self.param_envs.get(finfo.qualname, {})
@@ -2227,14 +2987,42 @@ class SurfaceTracer:
                 targets=frozenset({TargetRef("instance", finfo.owner_class)}),
             )
             env[first_p] = env[first_p].join(self_val) if first_p in caller_params else self_val
+        # Mark known framework-supplied callback params (ASGI `receive`/`send`, Starlette `call_next`, Pydantic `handler`)
+        if finfo.owner_class:
+            mname = finfo.qualname.rsplit(".", 1)[-1]
+            if mname == "__call__":
+                for asgi_p in ("receive", "send"):
+                    if asgi_p in all_params and asgi_p not in caller_params:
+                        env[asgi_p] = VarVal(targets=frozenset({TargetRef("fw_callback", asgi_p)}))
+            elif mname == "dispatch":
+                if "call_next" in all_params and "call_next" not in caller_params:
+                    env["call_next"] = VarVal(targets=frozenset({TargetRef("fw_callback", "call_next")}))
+            # Pydantic `@model_serializer(mode='wrap')` receives `handler`
+            if isinstance(finfo.node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for dec in finfo.node.decorator_list:
+                    dec_s = ast.unparse(dec)
+                    if "model_serializer" in dec_s or "field_serializer" in dec_s:
+                        if "handler" in all_params and "handler" not in caller_params:
+                            env["handler"] = VarVal(targets=frozenset({TargetRef("fw_callback", "handler")}))
 
         # Bind nested function & local class defs in O(1) via precomputed index maps
-        for short, fq in self.index.local_children.get(finfo.qualname, ()):
+        local_child_funcs = list(self.index.local_children.get(finfo.qualname, ()))
+        for short, fq in local_child_funcs:
             env[short] = VarVal(strs=_TOP_STR, targets=frozenset({TargetRef("func", fq)}))
         for short, cq in self.index.local_class_children.get(finfo.qualname, ()):
             env[short] = VarVal(strs=_TOP_STR, targets=frozenset({TargetRef("class", cq)}))
 
         local_param_set = set(all_params)
+        seen_lambdas: set[str] = set()
+        # Any variable mutated by a nested `nonlocal` must always widen strings to TOP
+        my_mutated_nonlocals = {
+            nname for fq_owner, nname in self.mutated_nonlocals if fq_owner == finfo.qualname
+        }
+
+        def _widen_if_nonlocal(name: str, val: VarVal) -> VarVal:
+            if name in my_mutated_nonlocals:
+                return VarVal(strs=_TOP_STR, targets=val.targets)
+            return val
 
         def _record_class_attr(cls_qual: str, attr: str, val: VarVal) -> None:
             nonlocal changed
@@ -2244,74 +3032,142 @@ class SurfaceTracer:
             if merged != prev:
                 attrs[attr] = merged
                 changed = True
-                for cinfo in self.index.classes.get(cls_qual, ()):
+                for cinfo in self.index.resolve_class_mro(cls_qual):
                     for mlist in cinfo.methods.values():
                         for m in mlist:
                             if m.qualname in self.reachable_funcs:
                                 self._dirty_funcs.add(m.qualname)
+                for reader_q in self.class_attr_readers.get((cls_qual, attr), ()):
+                    if reader_q in self.reachable_funcs:
+                        self._dirty_funcs.add(reader_q)
 
         def _eval_with_class_attrs(node: ast.AST, cur_env: dict[str, VarVal]) -> VarVal:
-            v = _eval_expr_val(node, cur_env, self.index, mod_name)
+            v = _eval_expr_val(
+                node,
+                cur_env,
+                self.index,
+                mod_name,
+                func_returns=self.return_vals,
+                owner_class=finfo.owner_class,
+                mutated_globals=self.mutated_globals,
+                current_func=finfo.qualname,
+            )
+            if isinstance(node, ast.Name) and node.id in my_mutated_nonlocals:
+                return VarVal(strs=_TOP_STR, targets=v.targets)
             if isinstance(node, ast.Attribute):
-                base_v = _eval_expr_val(node.value, cur_env, self.index, mod_name)
+                base_v = _eval_expr_val(
+                    node.value,
+                    cur_env,
+                    self.index,
+                    mod_name,
+                    func_returns=self.return_vals,
+                    owner_class=finfo.owner_class,
+                    mutated_globals=self.mutated_globals,
+                    current_func=finfo.qualname,
+                )
                 extra_targets: set[TargetRef] = set(v.targets)
+                merged_strs = v.strs
+                found_stored = False
                 for bt in base_v.targets:
                     if bt.kind in ("class", "instance"):
-                        stored = self.class_attr_envs.get(bt.name, {}).get(node.attr)
-                        if stored is not None:
-                            extra_targets.update(stored.targets)
-                if len(extra_targets) != len(v.targets):
+                        for ci in self.index.resolve_class_mro(bt.name):
+                            self.class_attr_readers.setdefault((ci.qualname, node.attr), set()).add(finfo.qualname)
+                            stored = self.class_attr_envs.get(ci.qualname, {}).get(node.attr)
+                            if stored is not None:
+                                extra_targets.update(stored.targets)
+                                merged_strs = stored.strs if (not found_stored and merged_strs.is_top) else merged_strs.join(stored.strs)
+                                found_stored = True
+                if found_stored or len(extra_targets) != len(v.targets):
                     v = VarVal(
-                        strs=v.strs,
+                        strs=merged_strs,
                         targets=frozenset(extra_targets),
                         str_tuples=v.str_tuples,
                         const_set=v.const_set,
                     )
             return v
 
-        def walk_expr(expr: ast.AST, cur_env: dict[str, VarVal], *, parent_is_attr_name: bool = False, is_direct_call_func: bool = False) -> None:
+        def walk_expr(
+            expr: ast.AST,
+            cur_env: dict[str, VarVal],
+            *,
+            parent_is_attr_name: bool = False,
+            is_direct_call_func: bool = False,
+            check_param_shadow: bool = True,
+        ) -> None:
             nonlocal changed
             if isinstance(expr, ast.Lambda):
                 lq = f"{finfo.qualname}.<lambda>@{expr.lineno}:{expr.col_offset}"
+                seen_lambdas.add(lq)
+                # Trace lambda default arguments (P0-5)
+                for dnode in expr.args.defaults:
+                    walk_expr(dnode, cur_env)
+                for dnode in expr.args.kw_defaults:
+                    if dnode is not None:
+                        walk_expr(dnode, cur_env)
+                if self._merge_closure_env(lq, cur_env):
+                    changed = True
                 if lq in self.index.functions and self.seed_function(lq):
                     changed = True
+                return
+
+            # Comprehensions: bind generator targets with iter targets before walking elt & ifs (P0-4)
+            if isinstance(expr, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
+                comp_env = dict(cur_env)
+                for gen in expr.generators:
+                    walk_expr(gen.iter, comp_env)
+                    iv = _eval_with_class_attrs(gen.iter, comp_env)
+                    iv_elem = frozenset(t for t in iv.targets if t.kind != "builtin_container")
+                    for tname in _collect_target_names(gen.target):
+                        comp_env[tname] = VarVal(strs=_TOP_STR, targets=iv_elem)
+                    for cond in gen.ifs:
+                        walk_expr(cond, comp_env)
+                if isinstance(expr, ast.DictComp):
+                    walk_expr(expr.key, comp_env)
+                    walk_expr(expr.value, comp_env)
+                else:
+                    walk_expr(expr.elt, comp_env)
                 return
 
             # Walrus operator `target := value`: update `cur_env` immediately!
             if isinstance(expr, ast.NamedExpr):
                 walk_expr(expr.value, cur_env)
                 if isinstance(expr.target, ast.Name):
-                    cur_env[expr.target.id] = _eval_with_class_attrs(expr.value, cur_env)
+                    cur_env[expr.target.id] = _widen_if_nonlocal(
+                        expr.target.id, _eval_with_class_attrs(expr.value, cur_env)
+                    )
                 return
 
-            # Ban ANY Load reference to FORBIDDEN_BUILTINS (catches `f = eval; f(...)`, `map(eval, ...)`)
-            # and non-call references to `getattr` (catches `g = getattr; g(sys, "modules")`)!
+            # Ban ANY Load reference to FORBIDDEN_BUILTINS (including `__builtins__`, `f = eval`)
+            # and non-call references to `getattr` (`g = getattr`)!
             if isinstance(expr, ast.Name) and isinstance(expr.ctx, ast.Load):
                 loc = f"{finfo.qualname}:{expr.lineno}"
-                if expr.id in FORBIDDEN_BUILTINS and expr.id not in local_param_set:
+                shadowed_by_param = check_param_shadow and (expr.id in local_param_set)
+                if expr.id in FORBIDDEN_BUILTINS and not shadowed_by_param:
                     if not is_direct_call_func:
                         self.add_violation(
                             "forbidden_builtin_ref",
                             loc,
                             f"Reference to forbidden dynamic/reflection builtin '{expr.id}'",
                         )
-                elif expr.id == "getattr" and not is_direct_call_func and expr.id not in local_param_set:
+                elif expr.id == "getattr" and not is_direct_call_func and not shadowed_by_param:
                     self.add_violation(
                         "forbidden_getattr_ref",
                         loc,
                         "Aliasing or passing 'getattr' as a first-class value is forbidden",
                     )
                 # Audit any disallowed external reference reached via variable/re-export (D2!)
-                if expr.id in cur_env:
-                    for t in cur_env[expr.id].targets:
+                var_v = cur_env.get(expr.id)
+                if var_v is None:
+                    var_v = mod_env.get(expr.id)
+                if var_v is not None:
+                    for t in var_v.targets:
                         if t.kind == "external":
                             self._audit_external_ref(mod_name, t.name, loc)
                 return
 
-            # Check attribute access for forbidden dunders, os.*, sys.*, external refs, & @property hooks (D4)
+            # Check attribute access for forbidden dunders, os.*, sys.*, transitive module attrs, & @property hooks (P0-1, D4)
             if isinstance(expr, ast.Attribute):
                 loc = f"{finfo.qualname}:{expr.lineno}"
-                # Allow `exc.__class__.__name__` ONLY when `.__class__` is directly followed by `.__name__`!
                 is_safe_class_name = expr.attr == "__class__" and parent_is_attr_name
                 if expr.attr in FORBIDDEN_DUNDER_ATTRS and not is_safe_class_name:
                     self.add_violation(
@@ -2323,25 +3179,13 @@ class SurfaceTracer:
                 for t in base_v.targets:
                     if t.kind == "external":
                         self._audit_external_ref(mod_name, f"{t.name}.{expr.attr}", loc)
-                        if t.name == "os" and expr.attr not in ALLOWED_OS_ATTRS:
-                            self.add_violation(
-                                "forbidden_os_attr",
-                                loc,
-                                f"Disallowed os attribute 'os.{expr.attr}'",
-                            )
-                        if t.name == "sys" and expr.attr not in ALLOWED_SYS_ATTRS:
-                            self.add_violation(
-                                "forbidden_sys_attr",
-                                loc,
-                                f"Disallowed sys attribute 'sys.{expr.attr}'",
-                            )
                     elif t.kind == "instance":
-                        # Accessing `inst.prop` on an instance triggers `@property` getters (e.g. `DbProviderHealth.is_open`)!
-                        for cinfo in self.index.classes.get(t.name, ()):
+                        # Accessing `inst.prop` triggers `@property` getters across MRO (e.g. `DbProviderHealth.is_open`)!
+                        for cinfo in self.index.resolve_class_mro(t.name):
                             for m in cinfo.methods.get(expr.attr, ()):
                                 if self.seed_function(m.qualname):
                                     changed = True
-                walk_expr(expr.value, cur_env, parent_is_attr_name=(expr.attr == "__name__"))
+                walk_expr(expr.value, cur_env, parent_is_attr_name=(expr.attr == "__name__"), check_param_shadow=check_param_shadow)
                 return
 
             # Check calls
@@ -2350,25 +3194,86 @@ class SurfaceTracer:
                 if self._call_added_work:
                     changed = True
                     self._call_added_work = False
-                # Walk callee (marking direct call func so direct `getattr(...)` isn't flagged as alias)
-                walk_expr(expr.func, cur_env, is_direct_call_func=True)
+                # Propagate container mutation & ALWAYS clear const_set/str_tuples on mutable methods (P0-3, P0-4)
+                if (
+                    isinstance(expr.func, ast.Attribute)
+                    and expr.func.attr in ("append", "extend", "insert", "update", "setdefault", "add", "pop", "remove", "clear", "discard")
+                    and isinstance(expr.func.value, ast.Name)
+                ):
+                    mut_targets: set[TargetRef] = set()
+                    for a in expr.args:
+                        mut_targets.update(t for t in _eval_with_class_attrs(a, cur_env).targets if t.kind != "builtin_container")
+                    for kw in expr.keywords:
+                        mut_targets.update(t for t in _eval_with_class_attrs(kw.value, cur_env).targets if t.kind != "builtin_container")
+                    prev_c = cur_env.get(expr.func.value.id)
+                    if prev_c is None:
+                        prev_c = mod_env.get(expr.func.value.id, _TOP_VAR)
+                    cur_env[expr.func.value.id] = VarVal(
+                        strs=_TOP_STR,
+                        targets=prev_c.targets | mut_targets,
+                        str_tuples=None,
+                        const_set=None,
+                    )
+                walk_expr(expr.func, cur_env, is_direct_call_func=True, check_param_shadow=check_param_shadow)
                 for arg in expr.args:
-                    walk_expr(arg, cur_env)
+                    walk_expr(arg, cur_env, check_param_shadow=check_param_shadow)
                 for kw in expr.keywords:
-                    walk_expr(kw.value, cur_env)
+                    walk_expr(kw.value, cur_env, check_param_shadow=check_param_shadow)
                 return
 
             for child in ast.iter_child_nodes(expr):
                 if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                     continue
-                walk_expr(child, cur_env)
+                walk_expr(child, cur_env, check_param_shadow=check_param_shadow)
+
+        def _collect_loop_assigned_names(body: list[ast.stmt]) -> set[str]:
+            assigned: set[str] = set()
+            for node in ast.walk(ast.Module(body=body, type_ignores=[])):
+                if isinstance(node, ast.Assign):
+                    for t in node.targets:
+                        assigned.update(_collect_target_names(t))
+                elif isinstance(node, ast.AnnAssign):
+                    assigned.update(_collect_target_names(node.target))
+                elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name):
+                    assigned.add(node.target.id)
+                elif isinstance(node, ast.NamedExpr) and isinstance(node.target, ast.Name):
+                    assigned.add(node.target.id)
+                elif isinstance(node, (ast.For, ast.AsyncFor)):
+                    assigned.update(_collect_target_names(node.target))
+            return assigned
 
         def walk_stmts(stmts: list[ast.stmt], cur_env: dict[str, VarVal]) -> dict[str, VarVal]:
             nonlocal changed
             e = dict(cur_env)
             for stmt in stmts:
+                if isinstance(stmt, ast.Global):
+                    # Widen any `global x` mutated variable to TOP across ALL reachable functions (P0-3)
+                    for gname in stmt.names:
+                        e[gname] = _TOP_VAR
+                        key = (mod_name, gname)
+                        if key not in self.mutated_globals:
+                            self.mutated_globals.add(key)
+                            changed = True
+                            for rf in list(self.reachable_funcs):
+                                self._dirty_funcs.add(rf)
+                    continue
+                if isinstance(stmt, ast.Nonlocal):
+                    # Widen enclosing parent scope variable(s) to TOP (P0-3)
+                    parent_prefix = finfo.qualname.rpartition(".<locals>.")[0] if ".<locals>." in finfo.qualname else ""
+                    for nname in stmt.names:
+                        e[nname] = _TOP_VAR
+                        if parent_prefix:
+                            nkey = (parent_prefix, nname)
+                            if nkey not in self.mutated_nonlocals:
+                                self.mutated_nonlocals.add(nkey)
+                                changed = True
+                                if parent_prefix in self.reachable_funcs:
+                                    self._dirty_funcs.add(parent_prefix)
+                                for rf in list(self.reachable_funcs):
+                                    if rf.startswith(parent_prefix + ".<locals>."):
+                                        self._dirty_funcs.add(rf)
+                    continue
                 if isinstance(stmt, (ast.Import, ast.ImportFrom)):
-                    # Lazy intra-package import executed inside a reachable function: audit its module!
                     if isinstance(stmt, ast.Import):
                         for al in stmt.names:
                             if al.name in self.index.modules:
@@ -2386,35 +3291,94 @@ class SurfaceTracer:
                 if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     fq = f"{finfo.qualname}.<locals>.{stmt.name}"
                     e[stmt.name] = VarVal(strs=_TOP_STR, targets=frozenset({TargetRef("func", fq)}))
+                    # Trace decorators AND default arg expressions on nested defs (P0-5)
                     for dec in stmt.decorator_list:
                         walk_expr(dec, e)
+                        dv = _eval_with_class_attrs(dec, e)
+                        if dv.targets:
+                            self._dispatch_to_targets(dv.targets, [e[stmt.name]], {}, f"{finfo.qualname}:{stmt.lineno}", caller_qual=finfo.qualname)
+                    for dnode in stmt.args.defaults:
+                        walk_expr(dnode, e)
+                    for dnode in stmt.args.kw_defaults:
+                        if dnode is not None:
+                            walk_expr(dnode, e)
+                    # Snapshot enclosing scope into closure (P0-4)
+                    if self._merge_closure_env(fq, e):
+                        changed = True
                     continue
                 if isinstance(stmt, ast.ClassDef):
                     cq = f"{finfo.qualname}.<locals>.{stmt.name}"
                     e[stmt.name] = VarVal(strs=_TOP_STR, targets=frozenset({TargetRef("class", cq)}))
+                    # Trace local class decorators, bases, metaclass, AND class body statements (P0-5)!
                     for dec in stmt.decorator_list:
                         walk_expr(dec, e)
+                        dv = _eval_with_class_attrs(dec, e)
+                        if dv.targets:
+                            self._dispatch_to_targets(dv.targets, [e[stmt.name]], {}, f"{finfo.qualname}:{stmt.lineno}", caller_qual=finfo.qualname)
+                    for base in stmt.bases:
+                        walk_expr(base, e)
+                    for kw in stmt.keywords:
+                        walk_expr(kw.value, e)
+                        if kw.arg == "metaclass":
+                            mv = _eval_with_class_attrs(kw.value, e)
+                            for mt in mv.targets:
+                                if mt.kind == "class":
+                                    if self.seed_class_all_methods(mt.name):
+                                        changed = True
+                                elif mt.kind == "func":
+                                    if self.seed_function(mt.name):
+                                        changed = True
+                    # Execute class body statements at class definition time!
+                    walk_stmts(stmt.body, e)
                     continue
                 if isinstance(stmt, ast.Assign):
                     walk_expr(stmt.value, e)
                     val = _eval_with_class_attrs(stmt.value, e)
+                    val_elem_targets = frozenset(t for t in val.targets if t.kind != "builtin_container")
                     for tgt in stmt.targets:
                         if isinstance(tgt, ast.Name):
-                            e[tgt.id] = val
+                            e[tgt.id] = _widen_if_nonlocal(tgt.id, val)
                         elif isinstance(tgt, (ast.Tuple, ast.List)):
-                            # Sound constant tuple unpacking (`near, far = (("src", "dst") if ... else ("dst", "src"))`)
+                            # Sound constant tuple unpacking ONLY when all elements are direct Names & lengths match
                             if (
                                 val.str_tuples is not None
+                                and all(isinstance(el, ast.Name) for el in tgt.elts)
                                 and all(len(t) == len(tgt.elts) for t in val.str_tuples)
                             ):
                                 for idx_el, el in enumerate(tgt.elts):
-                                    if isinstance(el, ast.Name):
-                                        col_strs = frozenset(t[idx_el] for t in val.str_tuples)
-                                        e[el.id] = VarVal(strs=StringVal(col_strs))
+                                    assert isinstance(el, ast.Name)
+                                    col_strs = frozenset(t[idx_el] for t in val.str_tuples)
+                                    e[el.id] = _widen_if_nonlocal(
+                                        el.id, VarVal(strs=StringVal(col_strs), targets=val_elem_targets)
+                                    )
                             else:
-                                for el in tgt.elts:
-                                    if isinstance(el, ast.Name):
-                                        e[el.id] = _TOP_VAR
+                                # Recursively bind ALL nested target names (e.g. `((q,),) = ...`), preserving targets (P0-3, P0-4)!
+                                for tname in _collect_target_names(tgt):
+                                    e[tname] = VarVal(strs=_TOP_STR, targets=val_elem_targets)
+                        elif isinstance(tgt, ast.Subscript):
+                            # Container store `d["k"] = leaf` / `d[0][1] = leaf`: walk to root container & merge targets (P0-4)!
+                            root_t: ast.AST = tgt
+                            while isinstance(root_t, ast.Subscript):
+                                walk_expr(root_t.slice, e)
+                                root_t = root_t.value
+                            if isinstance(root_t, ast.Name):
+                                prev_s = e.get(root_t.id)
+                                if prev_s is None:
+                                    prev_s = mod_env.get(root_t.id, _TOP_VAR)
+                                e[root_t.id] = VarVal(
+                                    strs=_TOP_STR,
+                                    targets=prev_s.targets | val_elem_targets,
+                                    str_tuples=None,
+                                    const_set=None,
+                                )
+                            elif isinstance(root_t, ast.Attribute):
+                                walk_expr(root_t.value, e)
+                                obj_v = _eval_with_class_attrs(root_t.value, e)
+                                for ot in obj_v.targets:
+                                    if ot.kind in ("class", "instance"):
+                                        _record_class_attr(ot.name, root_t.attr, VarVal(strs=_TOP_STR, targets=val_elem_targets))
+                            else:
+                                walk_expr(root_t, e)
                         elif isinstance(tgt, ast.Attribute):
                             walk_expr(tgt.value, e)
                             obj_v = _eval_with_class_attrs(tgt.value, e)
@@ -2429,7 +3393,7 @@ class SurfaceTracer:
                         walk_expr(stmt.value, e)
                         val = _eval_with_class_attrs(stmt.value, e)
                         if isinstance(stmt.target, ast.Name):
-                            e[stmt.target.id] = val
+                            e[stmt.target.id] = _widen_if_nonlocal(stmt.target.id, val)
                         elif isinstance(stmt.target, ast.Attribute):
                             obj_v = _eval_with_class_attrs(stmt.target.value, e)
                             for ot in obj_v.targets:
@@ -2439,12 +3403,17 @@ class SurfaceTracer:
                 if isinstance(stmt, ast.AugAssign):
                     walk_expr(stmt.value, e)
                     if isinstance(stmt.target, ast.Name):
-                        old_v = e.get(stmt.target.id, _TOP_VAR)
+                        old_v = e.get(stmt.target.id)
+                        if old_v is None:
+                            old_v = _TOP_VAR if (mod_name, stmt.target.id) in self.mutated_globals else mod_env.get(stmt.target.id, _TOP_VAR)
                         rhs_v = _eval_with_class_attrs(stmt.value, e)
                         if isinstance(stmt.op, ast.Add):
-                            e[stmt.target.id] = VarVal(
-                                strs=_concat_str_vals(old_v.strs, rhs_v.strs),
-                                targets=old_v.targets | rhs_v.targets,
+                            e[stmt.target.id] = _widen_if_nonlocal(
+                                stmt.target.id,
+                                VarVal(
+                                    strs=_concat_str_vals(old_v.strs, rhs_v.strs),
+                                    targets=old_v.targets | rhs_v.targets,
+                                ),
                             )
                         else:
                             e[stmt.target.id] = _TOP_VAR
@@ -2453,21 +3422,28 @@ class SurfaceTracer:
                     walk_expr(stmt.test, e)
                     if stmt.msg is not None:
                         walk_expr(stmt.msg, e)
-                    # Sound membership narrowing: `assert lock in ("FOR SHARE", "FOR UPDATE")`
+                    # Sound membership narrowing: `assert lock in ("FOR SHARE", "FOR UPDATE")` (immutable const_set only!)
                     if (
                         isinstance(stmt.test, ast.Compare)
                         and len(stmt.test.ops) == 1
                         and isinstance(stmt.test.ops[0], ast.In)
                         and isinstance(stmt.test.left, ast.Name)
                     ):
-                        rhs_v = _eval_with_class_attrs(stmt.test.comparators[0], e)
-                        if rhs_v.const_set is not None:
-                            e[stmt.test.left.id] = VarVal(strs=StringVal(rhs_v.const_set))
+                        rhs_node = stmt.test.comparators[0]
+                        rhs_v = _eval_with_class_attrs(rhs_node, e)
+                        cset = rhs_v.const_set
+                        if cset is None and isinstance(rhs_node, ast.Set):
+                            el_vs = [_eval_with_class_attrs(el, e) for el in rhs_node.elts]
+                            if el_vs and all(not ev.strs.is_top for ev in el_vs):
+                                cset = frozenset(s for ev in el_vs for s in (ev.strs.values or ()))
+                        if cset is not None:
+                            e[stmt.test.left.id] = VarVal(strs=StringVal(cset))
                     continue
                 if isinstance(stmt, ast.Return):
                     if stmt.value is not None:
                         walk_expr(stmt.value, e)
                         rv = _eval_with_class_attrs(stmt.value, e)
+                        self._record_return_val(finfo.qualname, rv)
                         # Any returned class/instance must have ALL its methods audited (A5)!
                         for t in rv.targets:
                             if t.kind in ("class", "instance"):
@@ -2490,10 +3466,16 @@ class SurfaceTracer:
                         and isinstance(stmt.test.ops[0], ast.NotIn)
                         and isinstance(stmt.test.left, ast.Name)
                     ):
-                        rhs_v = _eval_with_class_attrs(stmt.test.comparators[0], e)
-                        if rhs_v.const_set is not None:
+                        rhs_node = stmt.test.comparators[0]
+                        rhs_v = _eval_with_class_attrs(rhs_node, e)
+                        cset = rhs_v.const_set
+                        if cset is None and isinstance(rhs_node, ast.Set):
+                            el_vs = [_eval_with_class_attrs(el, e) for el in rhs_node.elts]
+                            if el_vs and all(not ev.strs.is_top for ev in el_vs):
+                                cset = frozenset(s for ev in el_vs for s in (ev.strs.values or ()))
+                        if cset is not None:
                             e = dict(e)
-                            e[stmt.test.left.id] = VarVal(strs=StringVal(rhs_v.const_set))
+                            e[stmt.test.left.id] = VarVal(strs=StringVal(cset))
                             continue
                     if _block_always_exits(stmt.body) and not _block_always_exits(stmt.orelse):
                         e = e2
@@ -2504,39 +3486,85 @@ class SurfaceTracer:
                     continue
                 if isinstance(stmt, (ast.For, ast.AsyncFor)):
                     walk_expr(stmt.iter, e)
-                    iter_val = _eval_with_class_attrs(stmt.iter, e)
+                    # Unwrap ephemeral inline `sorted(IMMUTABLE)` for loop iteration (P0-3)
+                    iter_node = stmt.iter
+                    if (
+                        isinstance(iter_node, ast.Call)
+                        and isinstance(iter_node.func, ast.Name)
+                        and iter_node.func.id == "sorted"
+                        and iter_node.args
+                        and not iter_node.keywords
+                    ):
+                        iter_val = _eval_with_class_attrs(iter_node.args[0], e)
+                    else:
+                        iter_val = _eval_with_class_attrs(iter_node, e)
+                    iter_elem_targets = frozenset(t for t in iter_val.targets if t.kind != "builtin_container")
                     loop_env = dict(e)
                     if isinstance(stmt.target, ast.Name):
                         if iter_val.const_set is not None:
-                            loop_env[stmt.target.id] = VarVal(strs=StringVal(iter_val.const_set))
+                            loop_env[stmt.target.id] = VarVal(strs=StringVal(iter_val.const_set), targets=iter_elem_targets)
                         elif iter_val.str_tuples is not None:
                             items = {s for tup in iter_val.str_tuples for s in tup}
                             loop_env[stmt.target.id] = VarVal(
-                                strs=StringVal(frozenset(items)) if len(items) <= MAX_CONST_STRS else _TOP_STR
+                                strs=StringVal(frozenset(items)) if len(items) <= MAX_CONST_STRS else _TOP_STR,
+                                targets=iter_elem_targets,
                             )
                         else:
-                            loop_env[stmt.target.id] = _TOP_VAR
-                    elif isinstance(stmt.target, (ast.Tuple, ast.List)):
-                        for el in stmt.target.elts:
-                            if isinstance(el, ast.Name):
-                                loop_env[el.id] = _TOP_VAR
-                    e1 = walk_stmts(stmt.body, loop_env)
-                    e2 = walk_stmts(stmt.orelse, e) if stmt.orelse else e
-                    e = _join_envs(e, _join_envs(e1, e2))
+                            loop_env[stmt.target.id] = VarVal(strs=_TOP_STR, targets=iter_elem_targets)
+                    else:
+                        for tname in _collect_target_names(stmt.target):
+                            loop_env[tname] = VarVal(strs=_TOP_STR, targets=iter_elem_targets)
+                    # Sound fixed-point loop iteration with widening fallback (P0-3)!
+                    converged = False
+                    for _ in range(4):
+                        e1 = walk_stmts(stmt.body, loop_env)
+                        next_env = _join_envs(loop_env, e1)
+                        if next_env == loop_env:
+                            converged = True
+                            break
+                        loop_env = next_env
+                    if not converged:
+                        loop_target_names = set(_collect_target_names(stmt.target))
+                        for aname in _collect_loop_assigned_names(stmt.body) - loop_target_names:
+                            prev_v = loop_env.get(aname, _TOP_VAR)
+                            loop_env[aname] = VarVal(strs=_TOP_STR, targets=prev_v.targets)
+                        e1 = walk_stmts(stmt.body, loop_env)
+                        loop_env = _join_envs(loop_env, e1)
+                    e2 = walk_stmts(stmt.orelse, loop_env) if stmt.orelse else loop_env
+                    e = _join_envs(e, _join_envs(loop_env, e2))
                     continue
                 if isinstance(stmt, ast.While):
-                    walk_expr(stmt.test, e)
-                    e1 = walk_stmts(stmt.body, e)
-                    e2 = walk_stmts(stmt.orelse, e) if stmt.orelse else e
-                    e = _join_envs(e, _join_envs(e1, e2))
+                    loop_env = dict(e)
+                    converged_w = False
+                    for _ in range(4):
+                        walk_expr(stmt.test, loop_env)
+                        e1 = walk_stmts(stmt.body, loop_env)
+                        next_env = _join_envs(loop_env, e1)
+                        if next_env == loop_env:
+                            converged_w = True
+                            break
+                        loop_env = next_env
+                    if not converged_w:
+                        for aname in _collect_loop_assigned_names(stmt.body):
+                            prev_v = loop_env.get(aname, _TOP_VAR)
+                            loop_env[aname] = VarVal(strs=_TOP_STR, targets=prev_v.targets)
+                        walk_expr(stmt.test, loop_env)
+                        e1 = walk_stmts(stmt.body, loop_env)
+                        loop_env = _join_envs(loop_env, e1)
+                    e2 = walk_stmts(stmt.orelse, loop_env) if stmt.orelse else loop_env
+                    e = _join_envs(e, _join_envs(loop_env, e2))
                     continue
                 if isinstance(stmt, (ast.With, ast.AsyncWith)):
                     w_env = dict(e)
                     for item in stmt.items:
                         walk_expr(item.context_expr, w_env)
                         iv = _eval_with_class_attrs(item.context_expr, w_env)
-                        if isinstance(item.optional_vars, ast.Name):
-                            w_env[item.optional_vars.id] = iv
+                        if item.optional_vars is not None:
+                            if isinstance(item.optional_vars, ast.Name):
+                                w_env[item.optional_vars.id] = iv
+                            else:
+                                for tname in _collect_target_names(item.optional_vars):
+                                    w_env[tname] = VarVal(strs=_TOP_STR, targets=iv.targets)
                     e = walk_stmts(stmt.body, w_env)
                     continue
                 if isinstance(stmt, (ast.Try, *_TRY_STAR_TYPE)):
@@ -2557,9 +3585,13 @@ class SurfaceTracer:
                     continue
                 if isinstance(stmt, ast.Match):
                     walk_expr(stmt.subject, e)
+                    subj_v = _eval_with_class_attrs(stmt.subject, e)
                     acc: dict[str, VarVal] | None = None
                     for case in stmt.cases:
                         c_env = dict(e)
+                        # Bind ALL match pattern names to TOP + subject targets (P0-3, P0-4)!
+                        for pname in _collect_match_pattern_names(case.pattern):
+                            c_env[pname] = VarVal(strs=_TOP_STR, targets=subj_v.targets)
                         if case.guard is not None:
                             walk_expr(case.guard, c_env)
                         ce = walk_stmts(case.body, c_env)
@@ -2571,10 +3603,41 @@ class SurfaceTracer:
             return e
 
         self._call_added_work = False
+        # Trace decorators & default argument expressions on EVERY reachable function/lambda (P0-5)!
+        # Note: defaults & decorators evaluate in enclosing scope (so `def f(eval=eval):` cannot hide `eval`!).
+        if isinstance(finfo.node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for dec in finfo.node.decorator_list:
+                walk_expr(dec, env, check_param_shadow=False)
+                dv = _eval_with_class_attrs(dec, env)
+                if dv.targets:
+                    self._dispatch_to_targets(dv.targets, [VarVal(targets=frozenset({TargetRef("func", finfo.qualname)}))], {}, f"{finfo.qualname}:{finfo.lineno}", caller_qual=finfo.qualname)
+        for dnode in finfo.node.args.defaults:
+            walk_expr(dnode, env, check_param_shadow=False)
+        for dnode in finfo.node.args.kw_defaults:
+            if dnode is not None:
+                walk_expr(dnode, env, check_param_shadow=False)
+
         if isinstance(finfo.node, ast.Lambda):
             walk_expr(finfo.node.body, env)
+            rv = _eval_with_class_attrs(finfo.node.body, env)
+            self._record_return_val(finfo.qualname, rv)
+            for t in rv.targets:
+                if t.kind in ("class", "instance"):
+                    if t.name not in self.returned_classes:
+                        self.returned_classes.add(t.name)
+                    if self.seed_class_all_methods(t.name, t.bound_args):
+                        changed = True
+            final_env = env
         else:
-            walk_stmts(finfo.node.body, env)
+            final_env = walk_stmts(finfo.node.body, env)
+
+        # Propagate final enclosing env into all nested defs & lambdas (Python cell late-binding) (P0-4)
+        for _, fq in local_child_funcs:
+            if self._merge_closure_env(fq, final_env):
+                changed = True
+        for lq in seen_lambdas:
+            if self._merge_closure_env(lq, final_env):
+                changed = True
         return changed
 
     def _handle_call(
@@ -2589,7 +3652,7 @@ class SurfaceTracer:
         mod_name = finfo.module
         ev = eval_fn if eval_fn is not None else (lambda node, e: _eval_expr_val(node, e, self.index, mod_name))
 
-        # 1. Forbidden builtins (`eval`, `exec`, `compile`, `__import__`, `globals`, `locals`, `vars`, `setattr`, `delattr`)
+        # 1. Forbidden builtins (`eval`, `exec`, `compile`, `__import__`, `globals`, `locals`, `vars`, `setattr`, `delattr`, `__builtins__`)
         if isinstance(call.func, ast.Name) and call.func.id in FORBIDDEN_BUILTINS:
             self.add_violation(
                 "forbidden_builtin_call",
@@ -2598,7 +3661,16 @@ class SurfaceTracer:
             )
             return
 
-        # 2. `getattr(obj, attr_expr, ...)` audit (D4 + C4)
+        # 1b. Dynamic 3-argument `type(name, bases, namespace)` class fabrication is forbidden
+        if isinstance(call.func, ast.Name) and call.func.id == "type" and (len(call.args) > 1 or call.keywords):
+            self.add_violation(
+                "forbidden_dynamic_type",
+                loc,
+                "Dynamic 3-argument type(...) class construction is forbidden",
+            )
+            return
+
+        # 2. `getattr(obj, attr_expr, ...)` audit (P0-1, D4, C4)
         if isinstance(call.func, ast.Name) and call.func.id == "getattr":
             self._audit_getattr_call(call, finfo, env, loc)
             return
@@ -2611,16 +3683,29 @@ class SurfaceTracer:
             for kw in call.keywords
             if kw.arg is not None
         }
+        has_starred_args = any(isinstance(a, ast.Starred) for a in call.args) or any(
+            kw.arg is None for kw in call.keywords
+        )
+        starred_targets: set[TargetRef] = set()
+        for a in call.args:
+            if isinstance(a, ast.Starred):
+                starred_targets.update(ev(a.value, env).targets)
+        for kw in call.keywords:
+            if kw.arg is None:
+                starred_targets.update(ev(kw.value, env).targets)
 
-        # 3. Direct call on `getattr(...)` result -> always disallowed (C4, D4)
-        if isinstance(call.func, ast.Call) and isinstance(call.func.func, ast.Name) and call.func.func.id == "getattr":
+        # 3. Direct OR stored call on `getattr(...)` result -> ALWAYS disallowed (P0-1, C4, D4)
+        if (
+            (isinstance(call.func, ast.Call) and isinstance(call.func.func, ast.Name) and call.func.func.id == "getattr")
+            or any(t.kind == "getattr_result" for t in callee_val.targets)
+        ):
             self.add_violation(
                 "dynamic_getattr_call",
                 loc,
                 "Invoking the result of getattr(...) dynamically is forbidden",
             )
 
-        # 4. SQL Execution check (direct method, pgconn.*, bound method alias, getattr) (C1-C4)
+        # 4. SQL Execution check (direct method, pgconn.*, bound method alias, getattr, returned ex) (C1-C4, P0-4)
         is_sql_exec = False
         if isinstance(call.func, ast.Attribute):
             if call.func.attr in SQL_EXEC_METHODS:
@@ -2635,12 +3720,31 @@ class SurfaceTracer:
 
         # 5. Propagate callables passed through threadpool / partial / higher-order calls
         if isinstance(call.func, ast.Name) and call.func.id == "run_in_threadpool" and arg_vals:
-            self._dispatch_to_targets(arg_vals[0].targets, arg_vals[1:], kw_vals, loc)
+            self._dispatch_to_targets(
+                arg_vals[0].targets,
+                arg_vals[1:],
+                kw_vals,
+                loc,
+                caller_qual=finfo.qualname,
+                has_starred=has_starred_args,
+                starred_targets=frozenset(starred_targets),
+            )
             return
 
-        # 6. Dispatch to resolved targets & propagate arguments (fixed-point D6!)
-        if callee_val.targets:
-            self._dispatch_to_targets(callee_val.targets, arg_vals, kw_vals, loc)
+        # 6. Dispatch to resolved targets & propagate arguments (fixed-point D6 + P0-4!)
+        dispatchable = frozenset(
+            t for t in callee_val.targets if t.kind not in ("getattr_result", "builtin_container")
+        )
+        if dispatchable:
+            self._dispatch_to_targets(
+                dispatchable,
+                arg_vals,
+                kw_vals,
+                loc,
+                caller_qual=finfo.qualname,
+                has_starred=has_starred_args,
+                starred_targets=frozenset(starred_targets),
+            )
         else:
             if isinstance(call.func, ast.Attribute):
                 recv_v = ev(call.func.value, env)
@@ -2651,10 +3755,41 @@ class SurfaceTracer:
                             loc,
                             f"Unresolved intra-package call '{rt.name}.{call.func.attr}'",
                         )
+            elif not is_sql_exec:
+                # Closed-positive fail-closed check on unresolved Name/Subscript/Call callees (P0-4)!
+                if isinstance(call.func, ast.Name):
+                    if call.func.id not in SAFE_BUILTIN_CALLS:
+                        # Allow optional/DI callback formal parameters ONLY when `allow_actions=True`
+                        # (operator_typed / member_surface / understand_layer) AND callee had no concrete
+                        # callable passed (if any caller passes a callable, `dispatchable` is non-empty
+                        # above and gets traced!). NEVER allow on unauthenticated/outside/middleware/hook
+                        # surfaces (`allow_actions=False`)!
+                        is_formal_param_cb = False
+                        if self.allow_actions:
+                            if call.func.id in finfo.params or call.func.id in finfo.kwonly_params:
+                                is_formal_param_cb = True
+                            elif ".<locals>." in finfo.qualname:
+                                enc_q = finfo.qualname.rpartition(".<locals>.")[0]
+                                for enc_fi in self.index.functions.get(enc_q, ()):
+                                    if call.func.id in enc_fi.params or call.func.id in enc_fi.kwonly_params:
+                                        is_formal_param_cb = True
+                                        break
+                        if not is_formal_param_cb:
+                            self.add_violation(
+                                "unresolved_dynamic_call",
+                                loc,
+                                f"Unresolved dynamic call to '{call.func.id}(...)' (fail-closed)",
+                            )
+                elif isinstance(call.func, (ast.Subscript, ast.Call)):
+                    self.add_violation(
+                        "unresolved_dynamic_call",
+                        loc,
+                        f"Unresolved dynamic call '{ast.unparse(call.func)}(...)' (fail-closed)",
+                    )
 
-        # 7. Any callable passed as positional OR keyword argument to an external/framework function
+        # 7. Any callable passed as positional, keyword, or starred argument to an external/framework function
         # (e.g. `add_task(fn)`, `sorted(xs, key=sink)`, `map(sink, xs)`) must also be traced!
-        if any(t.kind == "external" for t in callee_val.targets) or not callee_val.targets:
+        if any(t.kind in ("external", "fw_callback") for t in dispatchable) or not dispatchable:
             for av in (*arg_vals, *kw_vals.values()):
                 for t in av.targets:
                     if t.kind == "func" and t.name in self.index.functions:
@@ -2665,6 +3800,15 @@ class SurfaceTracer:
                     elif t.kind in ("class", "instance"):
                         if self.seed_class_all_methods(t.name, t.bound_args):
                             self._call_added_work = True
+            for t in starred_targets:
+                if t.kind == "func" and t.name in self.index.functions:
+                    if self.seed_function(t.name):
+                        self._call_added_work = True
+                elif t.kind == "partial":
+                    self._seed_partial_target(t)
+                elif t.kind in ("class", "instance"):
+                    if self.seed_class_all_methods(t.name, t.bound_args):
+                        self._call_added_work = True
 
     def _seed_partial_target(self, target: TargetRef) -> None:
         if target.name in self.index.functions:
@@ -2694,12 +3838,24 @@ class SurfaceTracer:
         arg_vals: list[VarVal],
         kw_vals: dict[str, VarVal],
         loc: str,
+        *,
+        caller_qual: str | None = None,
+        has_starred: bool = False,
+        starred_targets: frozenset[TargetRef] = frozenset(),
     ) -> None:
         for t in targets:
             if t.kind == "func":
                 if t.name in self.index.functions:
+                    if caller_qual is not None:
+                        self.callers.setdefault(t.name, set()).add(caller_qual)
                     for callee_info in self.index.functions[t.name]:
-                        bound = self._bind_call_args(callee_info, arg_vals, kw_vals)
+                        bound = self._bind_call_args(
+                            callee_info,
+                            arg_vals,
+                            kw_vals,
+                            has_starred=has_starred,
+                            starred_targets=starred_targets,
+                        )
                         if self.seed_function(callee_info.qualname, bound):
                             self._call_added_work = True
                 elif t.name.startswith(SPINE_PREFIX + "."):
@@ -2709,7 +3865,6 @@ class SurfaceTracer:
                         f"Intra-package callee '{t.name}' missing from index (fail-closed)",
                     )
             elif t.kind == "class":
-                # Instantiating a class invokes __new__, __init__, lifecycle hooks (and ALL methods for BaseModel/Response) (A5)
                 ctor_bound: list[str] = []
                 for av in arg_vals:
                     for at in av.targets:
@@ -2719,28 +3874,46 @@ class SurfaceTracer:
                     for kt in kv.targets:
                         if kt.kind in ("func", "class", "instance", "partial"):
                             ctor_bound.append(kt.name)
+                for st in starred_targets:
+                    if st.kind in ("func", "class", "instance", "partial"):
+                        ctor_bound.append(st.name)
                 if self.seed_class_instantiation(t.name, tuple(ctor_bound)):
                     self._call_added_work = True
-                # Propagate constructor args into __init__/__new__
-                for cinfo in self.index.classes.get(t.name, ()):
+                for cinfo in self.index.resolve_class_mro(t.name):
                     for ctor_name in ("__init__", "__new__"):
                         for finfo in cinfo.methods.get(ctor_name, ()):
-                            # Shift by 1 for self/cls
-                            bound = self._bind_call_args(finfo, [_TOP_VAR, *arg_vals], kw_vals)
+                            if caller_qual is not None:
+                                self.callers.setdefault(finfo.qualname, set()).add(caller_qual)
+                            bound = self._bind_call_args(
+                                finfo,
+                                [_TOP_VAR, *arg_vals],
+                                kw_vals,
+                                has_starred=has_starred,
+                                starred_targets=starred_targets,
+                            )
                             if self.seed_function(finfo.qualname, bound):
                                 self._call_added_work = True
             elif t.kind == "instance":
-                # Calling a callable instance invokes __call__ AND any ctor-bound callables (A4)
                 if self.seed_class_all_methods(t.name, t.bound_args):
                     self._call_added_work = True
-                for cinfo in self.index.classes.get(t.name, ()):
+                for cinfo in self.index.resolve_class_mro(t.name):
                     for finfo in cinfo.methods.get("__call__", ()):
-                        bound = self._bind_call_args(finfo, [_TOP_VAR, *arg_vals], kw_vals)
+                        if caller_qual is not None:
+                            self.callers.setdefault(finfo.qualname, set()).add(caller_qual)
+                        bound = self._bind_call_args(
+                            finfo,
+                            [_TOP_VAR, *arg_vals],
+                            kw_vals,
+                            has_starred=has_starred,
+                            starred_targets=starred_targets,
+                        )
                         if self.seed_function(finfo.qualname, bound):
                             self._call_added_work = True
             elif t.kind == "partial":
                 self._seed_partial_target(t)
                 if t.name in self.index.functions:
+                    if caller_qual is not None:
+                        self.callers.setdefault(t.name, set()).add(caller_qual)
                     bound_arg_vals = [
                         VarVal(targets=frozenset({TargetRef("func", b)}))
                         for b in t.bound_args
@@ -2751,7 +3924,11 @@ class SurfaceTracer:
                     }
                     for callee_info in self.index.functions[t.name]:
                         bound = self._bind_call_args(
-                            callee_info, [*bound_arg_vals, *arg_vals], {**bound_kw_vals, **kw_vals}
+                            callee_info,
+                            [*bound_arg_vals, *arg_vals],
+                            {**bound_kw_vals, **kw_vals},
+                            has_starred=has_starred,
+                            starred_targets=starred_targets,
                         )
                         if self.seed_function(callee_info.qualname, bound):
                             self._call_added_work = True
@@ -2761,22 +3938,49 @@ class SurfaceTracer:
         callee: FunctionInfo,
         arg_vals: list[VarVal],
         kw_vals: dict[str, VarVal],
+        *,
+        has_starred: bool = False,
+        starred_targets: frozenset[TargetRef] = frozenset(),
     ) -> dict[str, VarVal]:
         bound: dict[str, VarVal] = {}
         params = callee.params
-        # For methods called as `obj.method(x)`, `arg_vals` doesn't include `self`,
-        # so skip `self`/`cls` if `owner_class` is set and caller didn't pass self.
+        # If caller uses `*args` or `**kwargs`, widen ALL callee params to TOP + all arg/kw/starred targets (P0-3, P0-4)!
+        if has_starred:
+            all_t: set[TargetRef] = {t for t in starred_targets if t.kind != "builtin_container"}
+            for av in arg_vals:
+                all_t.update(t for t in av.targets if t.kind != "builtin_container")
+            for kv in kw_vals.values():
+                all_t.update(t for t in kv.targets if t.kind != "builtin_container")
+            wide = VarVal(strs=_TOP_STR, targets=frozenset(all_t))
+            for p in (*params, *callee.kwonly_params):
+                bound[p] = wide
+            if callee.vararg:
+                bound[callee.vararg] = wide
+            if callee.kwarg:
+                bound[callee.kwarg] = wide
+            return bound
+
         offset = 0
         if callee.owner_class and params and params[0] in ("self", "cls"):
             if len(arg_vals) < len(params):
                 offset = 1
+        vararg_targets: set[TargetRef] = set()
         for i, val in enumerate(arg_vals):
             idx = i + offset
             if idx < len(params):
                 bound[params[idx]] = val
+            else:
+                vararg_targets.update(val.targets)
+        if callee.vararg and vararg_targets:
+            bound[callee.vararg] = VarVal(strs=_TOP_STR, targets=frozenset(vararg_targets))
+        kwarg_targets: set[TargetRef] = set()
         for k, val in kw_vals.items():
             if k in params or k in callee.kwonly_params:
                 bound[k] = val
+            else:
+                kwarg_targets.update(val.targets)
+        if callee.kwarg and kwarg_targets:
+            bound[callee.kwarg] = VarVal(strs=_TOP_STR, targets=frozenset(kwarg_targets))
         return bound
 
     def _audit_getattr_call(
@@ -2785,8 +3989,8 @@ class SurfaceTracer:
         if len(call.args) < 2:
             self.add_violation("forbidden_getattr", loc, "Malformed getattr() call")
             return
-        obj_val = _eval_expr_val(call.args[0], env, self.index, finfo.module)
-        attr_val = _eval_expr_val(call.args[1], env, self.index, finfo.module)
+        obj_val = _eval_expr_val(call.args[0], env, self.index, finfo.module, func_returns=self.return_vals, owner_class=finfo.owner_class)
+        attr_val = _eval_expr_val(call.args[1], env, self.index, finfo.module, func_returns=self.return_vals, owner_class=finfo.owner_class)
         if attr_val.strs.is_top:
             self.add_violation(
                 "dynamic_getattr",
@@ -2804,24 +4008,40 @@ class SurfaceTracer:
                     loc,
                     f"getattr() accessing forbidden dunder attribute '{attr}'",
                 )
-            if attr in SQL_EXEC_METHODS:
+            if attr in SQL_EXEC_METHODS or attr == "pgconn":
                 self.add_violation(
                     "dynamic_sql_exec_getattr",
                     loc,
                     f"getattr() extracting SQL execution method '{attr}' is forbidden",
                 )
             for t in obj_val.targets:
-                if t.kind == "external" and t.name == "sys" and attr not in ALLOWED_SYS_ATTRS:
+                if t.kind == "external":
+                    # Allow only audited `getattr(os, 'O_NONBLOCK', 0)` in `packages.spine.store.anchor` on operator routes!
+                    if (
+                        self.allow_operator_scoped
+                        and finfo.module == "packages.spine.store.anchor"
+                        and t.name == "os"
+                        and attr == "O_NONBLOCK"
+                    ):
+                        continue
+                    self._audit_external_ref(finfo.module, f"{t.name}.{attr}", loc)
                     self.add_violation(
-                        "forbidden_sys_attr",
+                        "forbidden_module_getattr",
                         loc,
-                        f"getattr(sys, '{attr}') is forbidden",
+                        f"getattr({t.name}, '{attr}') on external module/object is forbidden",
                     )
-                if t.kind == "external" and t.name == "os" and attr not in ALLOWED_OS_ATTRS:
+                elif t.kind == "module":
+                    # Resolve `getattr(spine_mod, "sym")` and fail closed on module getattr (P0-1)!
+                    resolved = self.index.resolve_symbol(t.name, attr)
+                    for rt in resolved:
+                        if rt.kind == "func":
+                            self.seed_function(rt.name)
+                        elif rt.kind == "class":
+                            self.seed_class_all_methods(rt.name)
                     self.add_violation(
-                        "forbidden_os_attr",
+                        "forbidden_module_getattr",
                         loc,
-                        f"getattr(os, '{attr}') is forbidden",
+                        f"getattr({t.name}, '{attr}') on module is forbidden",
                     )
 
     def _audit_sql_exec(
@@ -2970,6 +4190,16 @@ def _collect_runtime_callables(
             _collect_runtime_callables(v, index, out_funcs, out_classes, seen_ids)
         return
 
+    if isinstance(obj, (staticmethod, classmethod)):
+        _collect_runtime_callables(obj.__func__, index, out_funcs, out_classes, seen_ids)
+        return
+
+    if isinstance(obj, property):
+        for pfn in (obj.fget, obj.fset, obj.fdel):
+            if pfn is not None:
+                _collect_runtime_callables(pfn, index, out_funcs, out_classes, seen_ids)
+        return
+
     if isinstance(obj, Middleware):
         _collect_runtime_callables(obj.cls, index, out_funcs, out_classes, seen_ids)
         _collect_runtime_callables(obj.args, index, out_funcs, out_classes, seen_ids)
@@ -2983,7 +4213,10 @@ def _collect_runtime_callables(
         index.ensure_runtime_module_indexed(obj)
         q = f"{mod}.{obj.__qualname__}"
         out_classes.add((q, ()))
-        # Walk non-framework base classes in MRO too
+        # Walk non-framework base classes in MRO AND non-framework metaclass too (P0-5)
+        meta_cls = type(obj)
+        if not _is_framework_or_stdlib_module(getattr(meta_cls, "__module__", "")):
+            _collect_runtime_callables(meta_cls, index, out_funcs, out_classes, seen_ids)
         for base in obj.__mro__[1:]:
             if base is object:
                 continue
@@ -3035,7 +4268,7 @@ def _collect_runtime_callables(
         return
 
     # Framework ASGI middleware wrapper instances (e.g. `BaseHTTPMiddleware(app, dispatch=fn)`
-    # wrapped inside `Route.app` / `Mount.app` / `Router.middleware_stack`) (A2, A4)!
+    # wrapped inside `Route.app` / `Mount.app` / `Router.middleware_stack`) (A2, A4, P0-6)!
     cls = type(obj)
     cmod = getattr(cls, "__module__", "")
     if _is_framework_or_stdlib_module(cmod):
@@ -3043,19 +4276,19 @@ def _collect_runtime_callables(
         for fw_attr in ("dispatch_func", "app", "_base_app", "middleware_stack"):
             inner = getattr(obj, fw_attr, None)
             if inner is not None and inner is not obj:
-                # Avoid descending into sub-app FastAPI/Router/StaticFiles here (handled separately by route walker)
-                if not hasattr(inner, "routes") and not isinstance(inner, StaticFiles):
+                # Avoid descending into sub-app FastAPI/Router or EXACT StaticFiles here (handled separately by route walker)
+                if not hasattr(inner, "routes") and type(inner) is not StaticFiles:
                     _collect_runtime_callables(inner, index, out_funcs, out_classes, seen_ids)
         return
 
-    # Arbitrary user instance (e.g., `ModuleRunner(sink)`, custom ASGI middleware, or callable instance) (A2, A4)
+    # Arbitrary user instance (e.g., `ModuleRunner(sink)`, custom ASGI middleware, or callable instance) (A2, A4, P0-6)
     _collect_runtime_callables(cls, index, out_funcs, out_classes, seen_ids)
     # Inspect instance attributes (`__dict__` and `__slots__`) for bound callables!
     inst_dict = getattr(obj, "__dict__", None)
     if isinstance(inst_dict, dict):
         for k, v in inst_dict.items():
-            # Do not walk into mounted Router/FastAPI sub-apps via `.app` on middleware instances
-            if k in ("app", "_base_app") and (hasattr(v, "routes") or isinstance(v, StaticFiles)):
+            # Do not walk into mounted Router/FastAPI sub-apps or EXACT StaticFiles via `.app` on middleware instances
+            if k in ("app", "_base_app") and (hasattr(v, "routes") or type(v) is StaticFiles):
                 continue
             _collect_runtime_callables(v, index, out_funcs, out_classes, seen_ids)
     for base in cls.__mro__:
@@ -3067,7 +4300,7 @@ def _collect_runtime_callables(
                 val = getattr(obj, sname)
             except AttributeError:
                 continue
-            if sname in ("app", "_base_app") and (hasattr(val, "routes") or isinstance(val, StaticFiles)):
+            if sname in ("app", "_base_app") and (hasattr(val, "routes") or type(val) is StaticFiles):
                 continue
             _collect_runtime_callables(val, index, out_funcs, out_classes, seen_ids)
 
@@ -3275,9 +4508,26 @@ def _audit_annotation_tree(
                         if fn is not None:
                             extra_callables.append(fn)
 
-        # Walk every field annotation & FieldInfo metadata/discriminator (A6!)
+        # Audit callable model_config['json_schema_extra'] & alias_generator (P0-7)
+        jse = ann.model_config.get("json_schema_extra")
+        if callable(jse):
+            extra_callables.append(jse)
+        ag = ann.model_config.get("alias_generator")
+        if callable(ag):
+            extra_callables.append(ag)
+        elif ag is not None:
+            for ag_attr in ("alias", "validation_alias", "serialization_alias"):
+                ag_fn = getattr(ag, ag_attr, None)
+                if callable(ag_fn):
+                    extra_callables.append(ag_fn)
+
+        # Walk every field annotation, default_factory, callable json_schema_extra & discriminator (A6, P0-7!)
         for fname, finfo in ann.model_fields.items():
             floc = f"{location}.{ann.__qualname__}.{fname}"
+            if callable(getattr(finfo, "default_factory", None)):
+                extra_callables.append(finfo.default_factory)
+            if callable(getattr(finfo, "json_schema_extra", None)):
+                extra_callables.append(finfo.json_schema_extra)
             if finfo.discriminator is not None:
                 _audit_discriminator(finfo.discriminator, extra_callables)
             for meta in finfo.metadata:
@@ -3303,7 +4553,7 @@ def _audit_annotation_tree(
             )
         return
 
-    # 8. User-defined Response subclass or custom class annotation (A5, B1)
+    # 8. User-defined Response subclass or custom class annotation (A5, B1, P0-7)
     if inspect.isclass(ann):
         mod = getattr(ann, "__module__", "")
         if not _is_framework_or_stdlib_module(mod):
@@ -3322,8 +4572,13 @@ def _audit_annotation_tree(
                                 f"Custom __get_pydantic_core_schema__ on field type {base.__qualname__} is forbidden",
                             )
                         )
-            # Check dataclass / TypedDict / NamedTuple fields
+            # Check dataclass / TypedDict / NamedTuple fields & dataclass default_factory (P0-7)
+            is_namedtuple = issubclass(ann, tuple) and hasattr(ann, "_fields")
             if dataclasses.is_dataclass(ann):
+                for df in dataclasses.fields(ann):
+                    if df.default_factory is not dataclasses.MISSING and callable(df.default_factory):
+                        extra_callables.append(df.default_factory)
+            if dataclasses.is_dataclass(ann) or typing.is_typeddict(ann) or is_namedtuple:
                 try:
                     hints = typing.get_type_hints(ann, include_extras=True)
                 except Exception:
@@ -3366,6 +4621,10 @@ def _audit_metadata_item(
         _audit_discriminator(meta, extra_callables)
         return
     # FieldInfo inside Annotated
+    if callable(getattr(meta, "default_factory", None)):
+        extra_callables.append(meta.default_factory)
+    if callable(getattr(meta, "json_schema_extra", None)):
+        extra_callables.append(meta.json_schema_extra)
     if hasattr(meta, "discriminator") and meta.discriminator is not None:
         _audit_discriminator(meta.discriminator, extra_callables)
     if hasattr(meta, "metadata") and isinstance(meta.metadata, list):
@@ -3455,9 +4714,25 @@ def _audit_member_buttons_guard(
         return violations
 
     guard = stmts[0]
-    # Verify test is `<param> not in <canonical packages.spine.ride_back>.BUTTONS`
-    test = guard.test
     mod_info = index.modules.get(finfo.module)
+    mod_env = index.get_module_env(finfo.module)
+    assigned_mod_names = (
+        set(mod_info.assigned_names) | {n for n, _ in mod_info.module_assigns}
+        if mod_info
+        else set()
+    )
+    defined_mod_names = set(mod_info.local_defs if mod_info else ()) | set(mod_info.class_short if mod_info else ())
+
+    def _is_unshadowed_name(name: str) -> bool:
+        return (
+            name not in assigned_mod_names
+            and name not in defined_mod_names
+            and name not in finfo.params
+            and name not in finfo.kwonly_params
+        )
+
+    # Verify test is `<param> not in <strictly canonical packages.spine.ride_back>.BUTTONS` (P0-8)
+    test = guard.test
     canonical_buttons = False
     if (
         isinstance(test, ast.Compare)
@@ -3466,32 +4741,41 @@ def _audit_member_buttons_guard(
         and len(test.comparators) == 1
         and isinstance(test.left, ast.Name)
         and test.left.id in finfo.params
+        and mod_info is not None
     ):
         comp = test.comparators[0]
         if isinstance(comp, ast.Attribute) and comp.attr == "BUTTONS" and isinstance(comp.value, ast.Name):
-            if mod_info is not None:
-                for imod, isym in mod_info.alias_map.get(comp.value.id, ()):
-                    if (imod == "packages.spine.ride_back" and isym is None) or (
-                        imod == "packages.spine" and isym == "ride_back"
-                    ):
-                        canonical_buttons = True
+            aliases = mod_info.alias_map.get(comp.value.id, set())
+            if (
+                aliases
+                and _is_unshadowed_name(comp.value.id)
+                and all(
+                    (imod == "packages.spine.ride_back" and isym is None)
+                    or (imod == "packages.spine" and isym == "ride_back")
+                    for imod, isym in aliases
+                )
+            ):
+                canonical_buttons = True
         elif isinstance(comp, ast.Name) and comp.id == "BUTTONS":
-            if mod_info is not None:
-                for imod, isym in mod_info.alias_map.get("BUTTONS", ()):
-                    if imod == "packages.spine.ride_back" and isym == "BUTTONS":
-                        canonical_buttons = True
+            aliases = mod_info.alias_map.get("BUTTONS", set())
+            if (
+                aliases
+                and _is_unshadowed_name("BUTTONS")
+                and all(imod == "packages.spine.ride_back" and isym == "BUTTONS" for imod, isym in aliases)
+            ):
+                canonical_buttons = True
     if not canonical_buttons:
         violations.append(
             Violation(
                 "invalid_buttons_guard",
                 surface,
                 loc,
-                f"Expected `if word not in ride_back.BUTTONS:` bound to packages.spine.ride_back.BUTTONS, got `{ast.unparse(test)}`",
+                f"Expected `if word not in ride_back.BUTTONS:` strictly bound to packages.spine.ride_back.BUTTONS with zero shadowing, got `{ast.unparse(test)}`",
             )
         )
         return violations
 
-    # Verify body is a single `raise HTTPException(...)` (NO return *Response, NO extra statements!)
+    # Verify body is a single `raise HTTPException(...)` with NO `from ...` cause (P0-8)!
     if len(guard.body) != 1 or not isinstance(guard.body[0], ast.Raise) or not isinstance(guard.body[0].exc, ast.Call):
         violations.append(
             Violation(
@@ -3502,17 +4786,32 @@ def _audit_member_buttons_guard(
             )
         )
         return violations
+    if guard.body[0].cause is not None:
+        violations.append(
+            Violation(
+                "invalid_buttons_guard_cause",
+                surface,
+                f"{finfo.qualname}:{guard.body[0].lineno}",
+                "BUTTONS guard `raise HTTPException(...)` must not carry a `from ...` cause expression",
+            )
+        )
+        return violations
 
     exc_call = guard.body[0].exc
-    mod_env = index.get_module_env(finfo.module)
     exc_val = _eval_expr_val(exc_call.func, mod_env, index, finfo.module)
-    canonical_http_exc = any(
-        t.kind == "external" and t.name in (
-            "fastapi.HTTPException",
-            "fastapi.exceptions.HTTPException",
-            "starlette.exceptions.HTTPException",
-        )
-        for t in exc_val.targets
+    _CANONICAL_HTTP_EXC = frozenset({
+        "fastapi.HTTPException",
+        "fastapi.exceptions.HTTPException",
+        "starlette.exceptions.HTTPException",
+    })
+    exc_root: ast.AST = exc_call.func
+    while isinstance(exc_root, ast.Attribute):
+        exc_root = exc_root.value
+    exc_func_unshadowed = isinstance(exc_root, ast.Name) and _is_unshadowed_name(exc_root.id)
+    canonical_http_exc = (
+        bool(exc_val.targets)
+        and exc_func_unshadowed
+        and all(t.kind == "external" and t.name in _CANONICAL_HTTP_EXC for t in exc_val.targets)
     )
     if not canonical_http_exc:
         violations.append(
@@ -3597,24 +4896,22 @@ def _is_canonical_operator_gate(dep_call: Any, index: PackageIndex) -> bool:
 
 
 def _extract_wrapped_middleware_objs(obj: Any) -> list[Any]:
-    """Extract instantiated middleware wrappers from Starlette Route.app / Mount.app / Router.middleware_stack (A2)."""
+    """Extract instantiated middleware wrappers from Starlette Route.app / Mount.app / Router.middleware_stack (A2, P0-6)."""
     found: list[Any] = []
     seen: set[int] = set()
     cur = obj
     while cur is not None and id(cur) not in seen:
         seen.add(id(cur))
-        # Stop when reaching a Router/FastAPI sub-app or StaticFiles (they are audited as routes/mounts)
-        if hasattr(cur, "routes") or isinstance(cur, StaticFiles):
+        # Stop when reaching a Router/FastAPI sub-app or EXACT StaticFiles (never subclasses!)
+        if hasattr(cur, "routes") or type(cur) is StaticFiles:
             break
         cls = type(cur)
         cmod = getattr(cls, "__module__", "")
-        # Keep any user-defined wrapper OR framework middleware holding user callbacks (e.g. BaseHTTPMiddleware)
         if not _is_framework_or_stdlib_module(cmod):
             found.append(cur)
         elif getattr(cur, "dispatch_func", None) is not None:
             found.append(cur)
         elif inspect.isfunction(cur) and getattr(cur, "__closure__", None):
-            # Starlette `request_response(endpoint)` wraps the endpoint; do NOT add endpoint as middleware!
             if cmod == "starlette.routing" and getattr(cur, "__name__", "") == "app":
                 break
             found.append(cur)
@@ -3623,6 +4920,97 @@ def _extract_wrapped_middleware_objs(obj: Any) -> list[Any]:
             break
         cur = nxt
     return found
+
+
+def _unwrap_mount_chain(mount: Mount) -> tuple[list[Any], Any]:
+    """Unwrap arbitrary `.app`/`._base_app` ASGI middleware chains on a `Mount` (P0-6).
+
+    Returns `(middleware_wrappers, innermost_app)` so `app.mount('/sub', BaseHTTPMiddleware(sub, ...))`
+    audits BOTH every middleware wrapper AND the inner `routes`-bearing sub-app!
+    """
+    wrappers: list[Any] = []
+    seen: set[int] = set()
+    cur = getattr(mount, "app", None)
+    base = getattr(mount, "_base_app", None)
+    innermost = base if base is not None else cur
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        if hasattr(cur, "routes") or type(cur) is StaticFiles:
+            innermost = cur
+            break
+        cls = type(cur)
+        cmod = getattr(cls, "__module__", "")
+        if not _is_framework_or_stdlib_module(cmod) or getattr(cur, "dispatch_func", None) is not None:
+            wrappers.append(cur)
+        nxt = getattr(cur, "_base_app", None)
+        if nxt is None or id(nxt) in seen:
+            nxt = getattr(cur, "app", None)
+        if nxt is None or id(nxt) in seen:
+            # Also scan custom ASGI wrapper `__dict__` for a wrapped routes-bearing sub-app (e.g. `self._app`)
+            inst_d = getattr(cur, "__dict__", None)
+            if isinstance(inst_d, dict):
+                for v in inst_d.values():
+                    if v is not None and id(v) not in seen and hasattr(v, "routes"):
+                        nxt = v
+                        break
+        if nxt is None or id(nxt) in seen:
+            innermost = cur
+            break
+        cur = nxt
+    # If `_base_app` itself is wrapped in another middleware layer (e.g. `Mount(..., app=MW(sub))`), unwrap it too!
+    if innermost is not None and not hasattr(innermost, "routes") and type(innermost) is not StaticFiles:
+        cur2 = innermost
+        while cur2 is not None and id(cur2) not in seen:
+            seen.add(id(cur2))
+            if hasattr(cur2, "routes") or type(cur2) is StaticFiles:
+                innermost = cur2
+                break
+            cls2 = type(cur2)
+            cmod2 = getattr(cls2, "__module__", "")
+            if not _is_framework_or_stdlib_module(cmod2) or getattr(cur2, "dispatch_func", None) is not None:
+                wrappers.append(cur2)
+            nxt2 = getattr(cur2, "app", None)
+            if nxt2 is None or id(nxt2) in seen:
+                break
+            cur2 = nxt2
+    return wrappers, innermost
+
+
+def _is_stock_exception_handler(handler: Any) -> bool:
+    """Exact identity check for stock FastAPI/Starlette exception handlers (NEVER skip by __module__) (P0-6)."""
+    if inspect.ismethod(handler):
+        return any(handler.__func__ is stock for stock in _STOCK_EXCEPTION_HANDLERS)
+    return any(handler is stock for stock in _STOCK_EXCEPTION_HANDLERS)
+
+
+def _is_stock_router_default(default_h: Any) -> bool:
+    if inspect.ismethod(default_h):
+        return default_h.__func__ is StarletteRouter.not_found
+    return default_h is StarletteRouter.not_found
+
+
+def _is_stock_generate_unique_id(fn: Any) -> bool:
+    val = getattr(fn, "value", fn)
+    return val is None or val is fastapi_default_generate_unique_id
+
+
+def _is_strict_basemodel_body_annotation(ann: Any) -> bool:
+    """True iff `ann` (unwrapping Annotated/NewType/TypeAliasType/Optional) is a strict BaseModel with extra='forbid' (P0-7)."""
+    if ann is None or ann is inspect.Parameter.empty or ann is type(None):
+        return False
+    supertype = getattr(ann, "__supertype__", None)
+    if supertype is not None:
+        return _is_strict_basemodel_body_annotation(supertype)
+    if _TYPE_ALIAS_TYPE and isinstance(ann, _TYPE_ALIAS_TYPE):
+        return _is_strict_basemodel_body_annotation(ann.__value__)
+    origin = typing.get_origin(ann)
+    args = typing.get_args(ann)
+    if origin is typing.Annotated and args:
+        return _is_strict_basemodel_body_annotation(args[0])
+    if origin in (typing.Union, types.UnionType):
+        non_none = [a for a in args if a is not type(None)]
+        return bool(non_none) and all(_is_strict_basemodel_body_annotation(a) for a in non_none)
+    return inspect.isclass(ann) and issubclass(ann, BaseModel) and ann.model_config.get("extra") == "forbid"
 
 
 def _iter_app_routes(
@@ -3665,13 +5053,9 @@ def _iter_app_routes(
                     star_mw.extend(_extract_wrapped_middleware_objs(getattr(star_r, "app", None)))
                 collected.append((prefix, ctx, (*combined_mw, *orig_mw, *star_mw)))
         elif isinstance(r, Mount):
-            mount_mw: list[Any] = list(r_mw)
-            if r_app is not None:
-                mount_mw.extend(_extract_wrapped_middleware_objs(r_app))
-            combined_mw = (*inherited_mw, *mount_mw)
+            mount_mw_unwrapped, sub_app = _unwrap_mount_chain(r)
+            combined_mw = (*inherited_mw, *r_mw, *mount_mw_unwrapped)
             collected.append((prefix, r, combined_mw))
-            # Starlette Mount stores the unwrapped sub-app in `_base_app` when middleware wraps `.app`!
-            sub_app = getattr(r, "_base_app", None) or r_app
             if sub_app is not None and hasattr(sub_app, "routes"):
                 sub_mw: list[Any] = []
                 sub_mw.extend(getattr(sub_app, "user_middleware", None) or ())
@@ -3795,17 +5179,28 @@ def analyze_app(
                 )
             )
 
-        # 3. App-level & router-level middleware (both declarations & instantiated stacks) (A2, A4)
+        # 3. App-level & router-level middleware, router.default & generate_unique_id_function (A2, A4, P0-6)
         all_mw: list[Any] = []
         all_mw.extend(getattr(cur_app, "user_middleware", None) or ())
         all_mw.extend(_extract_wrapped_middleware_objs(getattr(cur_app, "middleware_stack", None)))
+        app_guid = getattr(cur_app, "generate_unique_id_function", None)
+        if app_guid is not None and not _is_stock_generate_unique_id(app_guid):
+            all_mw.append(getattr(app_guid, "value", app_guid))
         router = getattr(cur_app, "router", None)
         if router is not None:
             all_mw.extend(getattr(router, "middleware", None) or ())
             all_mw.extend(_extract_wrapped_middleware_objs(getattr(router, "middleware_stack", None)))
             default_h = getattr(router, "default", None)
-            if default_h is not None and not _is_framework_or_stdlib_module(getattr(default_h, "__module__", "")):
+            if default_h is not None and not _is_stock_router_default(default_h):
                 all_mw.append(default_h)
+            r_guid = getattr(router, "generate_unique_id_function", None)
+            if r_guid is not None and not _is_stock_generate_unique_id(r_guid):
+                all_mw.append(getattr(r_guid, "value", r_guid))
+            r_drc = getattr(router, "default_response_class", None)
+            if r_drc is not None:
+                r_drc_val = getattr(r_drc, "value", r_drc)
+                if inspect.isclass(r_drc_val) and not _is_framework_or_stdlib_module(getattr(r_drc_val, "__module__", "")):
+                    all_mw.append(r_drc_val)
         if all_mw:
             absorb(
                 _trace_runtime_objects(
@@ -3836,11 +5231,10 @@ def analyze_app(
                     )
                 )
 
-        # 5. Exception handlers
+        # 5. Exception handlers — skip ONLY exact stock FastAPI/Starlette identities (NEVER by __module__!) (P0-6)
         exc_handlers = getattr(cur_app, "exception_handlers", None) or {}
         for exc_cls, handler in exc_handlers.items():
-            hmod = getattr(handler, "__module__", "")
-            if _is_framework_or_stdlib_module(hmod):
+            if _is_stock_exception_handler(handler):
                 continue
             absorb(
                 _trace_runtime_objects(
@@ -3870,16 +5264,16 @@ def analyze_app(
                 )
             )
 
-        # Mount entry
+        # Mount entry — unwrap arbitrary ASGI middleware chain & check EXACT `StaticFiles` class (P0-6)
         if isinstance(entry, Mount):
             routes_checked += 1
-            sub_app = getattr(entry, "_base_app", None) or entry.app
-            if isinstance(sub_app, StaticFiles):
+            _, sub_app = _unwrap_mount_chain(entry)
+            if type(sub_app) is StaticFiles:
                 continue
             if hasattr(sub_app, "routes"):
                 audit_app_hooks(sub_app, f"mount:{prefix}{entry.path}", seen_apps)
                 continue
-            # Custom ASGI app mounted directly -> audit as unauthenticated!
+            # Custom ASGI app or StaticFiles subclass mounted directly -> audit as unauthenticated!
             absorb(
                 _trace_runtime_objects(
                     [sub_app],
@@ -3925,11 +5319,12 @@ def analyze_app(
                 surface_kind = "outside_raw_ingress"
 
             # Audit ALL pre-auth dependencies as UNAUTHENTICATED (A7)!
+            pre_strict = surface_kind == "operator_typed" and ep_qual not in AUDITED_STRICT_RAW_OPERATOR_ROUTES
             for dep in pre_auth_deps:
                 pre_extras: list[Any] = [dep.call]
                 _audit_dependant_annotations(
                     dep,
-                    strict_input=False,
+                    strict_input=pre_strict,
                     forbid_all_validators=(surface_kind == "member_surface"),
                     surface=f"pre_auth_dep:{route_label}",
                     location=f"{route_label}:dep:{_callable_qualname(dep.call)}",
@@ -3955,12 +5350,25 @@ def analyze_app(
             if ep_qual in AUDITED_STRICT_RAW_OPERATOR_ROUTES:
                 strict_input = False
 
+            # Audit route-level `generate_unique_id_function` if overridden (P0-6)
+            route_guid = getattr(entry, "generate_unique_id_function", None)
+            if route_guid is not None and not _is_stock_generate_unique_id(route_guid):
+                absorb(
+                    _trace_runtime_objects(
+                        [getattr(route_guid, "value", route_guid)],
+                        idx,
+                        surface=f"route_guid:{route_label}",
+                        allow_actions=False,
+                        allowed_writes=PUBLIC_HOOK_ALLOWED_WRITES,
+                    )
+                )
+
             extra_callables: list[Any] = [ep]
             for dep in post_auth_deps:
                 extra_callables.append(dep.call)
                 _audit_dependant_annotations(
                     dep,
-                    strict_input=False,
+                    strict_input=strict_input,
                     forbid_all_validators=False,
                     surface=f"{surface_kind}:{route_label}",
                     location=f"{route_label}:dep:{_callable_qualname(dep.call)}",
@@ -4032,32 +5440,52 @@ def analyze_app(
                 if hasattr(cb, "endpoint"):
                     extra_callables.append(cb.endpoint)
 
-            # Operator routes with mutating HTTP methods must NOT accept raw unvalidated Request
-            # unless explicitly audited (`AUDITED_STRICT_RAW_OPERATOR_ROUTES`).
-            if surface_kind == "operator_typed" and ep_qual not in AUDITED_STRICT_RAW_OPERATOR_ROUTES:
-                if getattr(dependant, "request_param_name", None) and any(
-                    m in ("POST", "PUT", "PATCH", "DELETE") for m in methods
-                ):
-                    violations.append(
-                        Violation(
-                            "operator_raw_request_body",
-                            f"{surface_kind}:{route_label}",
-                            ep_qual,
-                            "Mutating operator route accepts raw Request without typed BaseModel boundary",
+            # Mutating operator_typed routes (outside AUDITED_STRICT_RAW_OPERATOR_ROUTES) MUST:
+            # 1. Forbid raw `Request` across endpoint AND all dependencies (except CANONICAL_OPERATOR_AUTH).
+            # 2. Require EVERY `body_params` item across endpoint AND all dependencies to be a strict
+            #    `BaseModel` with `extra='forbid'` (forbidding TypedDict/dataclass/NamedTuple/dict/Body(str)) (P0-7)!
+            if (
+                surface_kind == "operator_typed"
+                and ep_qual not in AUDITED_STRICT_RAW_OPERATOR_ROUTES
+                and any(m in ("POST", "PUT", "PATCH", "DELETE") for m in methods)
+            ):
+                for d_node in (dependant, *ordered_deps):
+                    d_qual = _callable_qualname(getattr(d_node, "call", None)) or ep_qual
+                    if getattr(d_node, "request_param_name", None) and d_qual != CANONICAL_OPERATOR_AUTH:
+                        violations.append(
+                            Violation(
+                                "operator_raw_request_body",
+                                f"{surface_kind}:{route_label}",
+                                d_qual,
+                                "Mutating operator route/dependency accepts raw Request without typed BaseModel boundary",
+                            )
                         )
-                    )
+                    for mf in getattr(d_node, "body_params", ()) or ():
+                        fi = getattr(mf, "field_info", None)
+                        ann = getattr(fi, "annotation", None) if fi is not None else None
+                        if not _is_strict_basemodel_body_annotation(ann):
+                            violations.append(
+                                Violation(
+                                    "operator_non_strict_body",
+                                    f"{surface_kind}:{route_label}",
+                                    f"{d_qual}:{getattr(mf, 'name', '?')}",
+                                    f"Mutating operator body parameter must be a BaseModel(extra='forbid'), got {ann!r}",
+                                )
+                            )
 
-            # Member surface BUTTONS guard check (B2)
+            # Member surface BUTTONS guard check (B2, P0-8)
             if surface_kind == "member_surface":
-                if getattr(dependant, "body_params", ()) or getattr(dependant, "request_param_name", None):
-                    violations.append(
-                        Violation(
-                            "member_surface_raw_body",
-                            f"member_surface:{route_label}",
-                            ep_qual,
-                            "member_surface route may not accept a free-text body or raw Request",
+                for d_node in (dependant, *ordered_deps):
+                    if getattr(d_node, "body_params", ()) or getattr(d_node, "request_param_name", None):
+                        d_qual = _callable_qualname(getattr(d_node, "call", None)) or ep_qual
+                        violations.append(
+                            Violation(
+                                "member_surface_raw_body",
+                                f"member_surface:{route_label}",
+                                d_qual,
+                                "member_surface route/dependency may not accept a free-text body or raw Request",
+                            )
                         )
-                    )
                 idx.ensure_runtime_module_indexed(ep)
                 finfos = idx.functions.get(ep_qual, [])
                 if not finfos:
@@ -4177,6 +5605,10 @@ def _audit_dependant_annotations(
             fi = getattr(mf, "field_info", None)
             param_loc = f"{location}:{group_name}:{getattr(mf, 'name', '?')}"
             if fi is not None:
+                if callable(getattr(fi, "default_factory", None)):
+                    extra_callables.append(fi.default_factory)
+                if callable(getattr(fi, "json_schema_extra", None)):
+                    extra_callables.append(fi.json_schema_extra)
                 if getattr(fi, "discriminator", None) is not None:
                     _audit_discriminator(fi.discriminator, extra_callables)
                 for meta in getattr(fi, "metadata", ()) or ():
@@ -5242,6 +6674,859 @@ def sneak_upsert(cur):
         finally:
             globals()["MEMBER_BUTTONS_ROUTES"] = orig
         self._assert_flagged(analyze_app(mod.app_schema, index=idx), {"forbidden_custom_pydantic_schema"})
+
+
+class P0HardeningRegressionTest(unittest.TestCase):
+    """Red-first regression suite covering ALL 8 [P0] root-cause classes (P0-1 .. P0-8)."""
+
+    def tearDown(self) -> None:
+        for k in list(sys.modules):
+            if k.startswith("tests_synthetic_"):
+                sys.modules.pop(k, None)
+
+    def _assert_flagged(self, res: AnalysisResult, expected_codes: set[str]) -> None:
+        self.assertTrue(res.violations, f"Expected violation in {expected_codes}, got 0")
+        got = {v.code for v in res.violations}
+        self.assertTrue(
+            got & expected_codes,
+            f"Expected one of {expected_codes}, got {got} ({res.violations})",
+        )
+
+    # --- [P0-1]: Star imports, from os/sys import, transitive stdlib re-exports, __builtins__, getattr ---
+    def test_P0_1_external_import_reexport_builtins_star_and_getattr_escapes(self):
+        # 1. Star imports (both external AND intra-package)
+        for i, imp in enumerate(("from os import *", "from packages.spine.notify.freeze import *")):
+            with self.subTest(star=imp):
+                mod, idx = _make_overlay_module(
+                    f"tests_synthetic_p01_star_{i}",
+                    f"""
+                    {imp}
+                    from fastapi import FastAPI
+                    app = FastAPI()
+                    @app.get("/s")
+                    def ep():
+                        return {{"ok": True}}
+                    """,
+                )
+                self._assert_flagged(analyze_app(mod.app, index=idx), {"forbidden_star_import"})
+
+        # 2. `from os import system` & `from sys import modules`
+        for i, imp in enumerate(("from os import system", "from sys import modules")):
+            with self.subTest(os_sys=imp):
+                mod, idx = _make_overlay_module(
+                    f"tests_synthetic_p01_ossys_{i}",
+                    f"""
+                    {imp}
+                    from fastapi import FastAPI
+                    app = FastAPI()
+                    @app.get("/o")
+                    def ep():
+                        return {{"ok": True}}
+                    """,
+                )
+                self._assert_flagged(analyze_app(mod.app, index=idx), {"disallowed_external_import"})
+
+        # 3. Transitive stdlib re-exports, __builtins__, & getattr(mod/obj, ...) invocations
+        mod, idx = _make_overlay_module(
+            "tests_synthetic_p01_refs",
+            """
+            import logging
+            import os
+            import pathlib
+            from fastapi import FastAPI
+            from packages.spine.notify import freeze
+
+            app_ospath = FastAPI()
+            @app_ospath.get("/1")
+            def e1():
+                return {"x": bool(os.path.os.system)}
+
+            app_pathlib = FastAPI()
+            @app_pathlib.get("/2")
+            def e2():
+                return {"x": bool(pathlib.sys.modules)}
+
+            app_logging = FastAPI()
+            @app_logging.get("/3")
+            def e3():
+                return {"x": bool(logging.os.system)}
+
+            app_builtins = FastAPI()
+            @app_builtins.get("/4")
+            def e4():
+                return {"x": bool(__builtins__)}
+
+            app_getattr_mod = FastAPI()
+            @app_getattr_mod.get("/5")
+            def e5():
+                fn = getattr(freeze, "set_freeze")
+                fn(None, tenant_id="t", reason="x", actor="a")
+                return {"ok": True}
+
+            app_getattr_obj = FastAPI()
+            @app_getattr_obj.get("/6")
+            def e6(obj: str = "x"):
+                fn = getattr(obj, "upper")
+                return {"v": fn()}
+            """,
+        )
+        self._assert_flagged(analyze_app(mod.app_ospath, index=idx), {"forbidden_transitive_module_attr"})
+        self._assert_flagged(analyze_app(mod.app_pathlib, index=idx), {"forbidden_transitive_module_attr"})
+        self._assert_flagged(analyze_app(mod.app_logging, index=idx), {"forbidden_transitive_module_attr"})
+        self._assert_flagged(analyze_app(mod.app_builtins, index=idx), {"forbidden_builtin_ref"})
+        res_gm = analyze_app(mod.app_getattr_mod, index=idx)
+        self._assert_flagged(res_gm, {"unauthenticated_action_reach"})
+        self._assert_flagged(res_gm, {"forbidden_module_getattr"})
+        self._assert_flagged(res_gm, {"dynamic_getattr_call"})
+        self._assert_flagged(analyze_app(mod.app_getattr_obj, index=idx), {"dynamic_getattr_call"})
+
+    # --- [P0-2]: Static SQL lexer (strings/dollar-quotes/nested comments) & paren-depth SET clause ---
+    def test_P0_2_static_sql_lexer_and_paren_depth_set_escapes(self):
+        cases = (
+            ("line_comment_in_str", "SELECT '--'; DELETE FROM spine.cards WHERE card_id = %s"),
+            ("block_comment_in_str", "SELECT '/*'; UPDATE spine.cards SET protect = 'complete' WHERE card_id = %s; -- */"),
+            ("dollar_quote_and_nested_comment", "SELECT $tag$/*$tag$; /* a /* b */ c */ UPDATE spine.cards SET protect = 'complete'"),
+            ("coalesce_paren_set", "UPDATE spine.cards SET overlay = coalesce(overlay, 'engaged'), protect = 'complete' WHERE card_id = %s"),
+            ("on_conflict_paren_set", "INSERT INTO spine.cards (card_id) VALUES (%s) ON CONFLICT (card_id) DO UPDATE SET overlay = lower(overlay), protect = 'complete'"),
+        )
+        for label, sql in cases:
+            with self.subTest(label):
+                u_src = f"def sneak(cur):\n    cur.execute({sql!r}, ('c1',))\n"
+                u_idx = get_spine_index().with_overlay(
+                    {f"packages.spine.understand._sneak_p02_{label}": (u_src, f"<synthetic:p02_{label}>")}
+                )
+                self._assert_flagged(analyze_understand_layer(index=u_idx), {"forbidden_sql_write"})
+
+    # --- [P0-3]: Unsound SQL string-constant dataflow ---
+    def test_P0_3_unsound_sql_constant_dataflow_escapes(self):
+        mod, idx = _make_overlay_module(
+            "tests_synthetic_p03",
+            """
+            from fastapi import FastAPI
+            from pydantic import BaseModel, ConfigDict
+
+            class Body(BaseModel):
+                model_config = ConfigDict(extra="forbid")
+                content_text: str
+
+            Q_GLOBAL = "SELECT 1"
+
+            class SqlHolder:
+                sql = "SELECT 1"
+                def poison(self, dyn: str):
+                    self.sql = dyn
+                def run(self, cur):
+                    cur.execute(self.sql)
+
+            def exec_helper(cur, q: str):
+                cur.execute(q)
+
+            app_list = FastAPI()
+            @app_list.post("/list")
+            def ep_list(body: Body):
+                cur = None
+                cols = ["card_id"]
+                cols.append(body.content_text)
+                cur.execute("SELECT " + ",".join(cols) + " FROM spine.cards")
+                return {"ok": True}
+
+            app_sorted = FastAPI()
+            @app_sorted.post("/sorted")
+            def ep_sorted(body: Body):
+                cur = None
+                cols = sorted(("card_id", "base"))
+                cols.append(body.content_text)
+                cur.execute("SELECT " + ",".join(cols) + " FROM spine.cards")
+                return {"ok": True}
+
+            app_set = FastAPI()
+            @app_set.post("/set")
+            def ep_set(body: Body):
+                cur = None
+                allowed = {"card_id"}
+                allowed.add(body.content_text)
+                col = body.content_text
+                if col not in allowed:
+                    raise ValueError("bad")
+                cur.execute(f"SELECT {col} FROM spine.cards")
+                return {"ok": True}
+
+            app_dict = FastAPI()
+            @app_dict.post("/dict")
+            def ep_dict(body: Body):
+                cur = None
+                d = {"ok": "SELECT 1"}
+                col = body.content_text
+                if col not in d:
+                    raise ValueError("bad")
+                cur.execute(f"SELECT {col} FROM spine.cards")
+                return {"ok": True}
+
+            app_loop = FastAPI()
+            @app_loop.post("/loop")
+            def ep_loop(body: Body):
+                cur = None
+                q = "SELECT 1"
+                for _ in range(2):
+                    cur.execute(q)
+                    q = body.content_text
+                return {"ok": True}
+
+            app_shift = FastAPI()
+            @app_shift.post("/shift")
+            def ep_shift(body: Body):
+                cur = None
+                q1 = q2 = q3 = q4 = q5 = "SELECT 1"
+                for _ in range(6):
+                    cur.execute(q1)
+                    q1, q2, q3, q4, q5 = q2, q3, q4, q5, body.content_text
+                return {"ok": True}
+
+            app_unpack = FastAPI()
+            @app_unpack.post("/unpack")
+            def ep_unpack(body: Body):
+                cur = None
+                q = "SELECT 1"
+                ((q,),) = ((body.content_text,),)
+                cur.execute(q)
+                return {"ok": True}
+
+            app_match = FastAPI()
+            @app_match.post("/match")
+            def ep_match(body: Body):
+                cur = None
+                q = "SELECT 1"
+                match body.content_text:
+                    case q:
+                        cur.execute(q)
+                return {"ok": True}
+
+            app_attr = FastAPI()
+            @app_attr.post("/attr")
+            def ep_attr(body: Body):
+                cur = None
+                h = SqlHolder()
+                h.poison(body.content_text)
+                h.run(cur)
+                return {"ok": True}
+
+            app_global = FastAPI()
+            @app_global.post("/global")
+            def ep_global(body: Body):
+                global Q_GLOBAL
+                cur = None
+                Q_GLOBAL = body.content_text
+                cur.execute(Q_GLOBAL)
+                return {"ok": True}
+
+            app_nonlocal = FastAPI()
+            @app_nonlocal.post("/nonlocal")
+            def ep_nonlocal(body: Body):
+                cur = None
+                q = "SELECT 1"
+                def mutate():
+                    nonlocal q
+                    q = body.content_text
+                mutate()
+                cur.execute(q)
+                return {"ok": True}
+
+            app_starred = FastAPI()
+            @app_starred.post("/starred")
+            def ep_starred(body: Body):
+                cur = None
+                exec_helper(cur, "SELECT 1")
+                exec_helper(*[cur, body.content_text])
+                return {"ok": True}
+            """,
+        )
+        for label, a in (
+            ("list", mod.app_list),
+            ("sorted", mod.app_sorted),
+            ("set", mod.app_set),
+            ("dict", mod.app_dict),
+            ("loop", mod.app_loop),
+            ("shift", mod.app_shift),
+            ("unpack", mod.app_unpack),
+            ("match", mod.app_match),
+            ("attr", mod.app_attr),
+            ("global", mod.app_global),
+            ("nonlocal", mod.app_nonlocal),
+            ("starred", mod.app_starred),
+        ):
+            with self.subTest(label):
+                self._assert_flagged(analyze_app(a, index=idx), {"dynamic_sql"})
+
+    # --- [P0-4]: Call-graph propagation & unresolved dynamic call fail-closed ---
+    def test_P0_4_call_graph_propagation_and_unresolved_dynamic_calls(self):
+        mod, idx = _make_overlay_module(
+            "tests_synthetic_p04",
+            """
+            from fastapi import FastAPI
+            from pydantic import BaseModel, ConfigDict
+            from packages.spine.notify.freeze import set_freeze
+
+            class Body(BaseModel):
+                model_config = ConfigDict(extra="forbid")
+                content_text: str
+
+            def leaf():
+                set_freeze(None, tenant_id="t", reason="x", actor="a")
+
+            def return_leaf():
+                return leaf
+
+            def return_exec(cur):
+                return cur.execute
+
+            def call_fn(fn):
+                return fn()
+
+            def call_mixed(fn, *rest):
+                return fn()
+
+            app_ret_fn = FastAPI()
+            @app_ret_fn.get("/1")
+            def e1():
+                f = return_leaf()
+                f()
+                return {"ok": True}
+
+            app_ret_sql = FastAPI()
+            @app_ret_sql.post("/2")
+            def e2(body: Body):
+                cur = None
+                ex = return_exec(cur)
+                ex(body.content_text)
+                return {"ok": True}
+
+            app_closure = FastAPI()
+            @app_closure.get("/3")
+            def e3():
+                fn = leaf
+                def inner():
+                    fn()
+                inner()
+                return {"ok": True}
+
+            app_lambda_closure = FastAPI()
+            @app_lambda_closure.get("/4")
+            def e4():
+                fn = leaf
+                run = lambda: fn()
+                run()
+                return {"ok": True}
+
+            app_unpack = FastAPI()
+            @app_unpack.get("/5")
+            def e5():
+                (fn,) = (leaf,)
+                fn()
+                return {"ok": True}
+
+            app_for = FastAPI()
+            @app_for.get("/6")
+            def e6():
+                for fn in [leaf]:
+                    fn()
+                return {"ok": True}
+
+            app_comp = FastAPI()
+            @app_comp.get("/7")
+            def e7():
+                return {"r": [fn() for fn in [leaf]]}
+
+            app_dict_store = FastAPI()
+            @app_dict_store.get("/8")
+            def e8():
+                d = {}
+                d["k"] = leaf
+                d["k"]()
+                return {"ok": True}
+
+            app_starred = FastAPI()
+            @app_starred.get("/9")
+            def e9():
+                call_fn(*[leaf])
+                return {"ok": True}
+
+            app_mixed_star = FastAPI()
+            @app_mixed_star.get("/10")
+            def e10():
+                call_mixed(leaf, *())
+                return {"ok": True}
+
+            app_match = FastAPI()
+            @app_match.get("/11")
+            def e11():
+                match [leaf]:
+                    case [fn]:
+                        fn()
+                return {"ok": True}
+
+            app_unresolved_name = FastAPI()
+            @app_unresolved_name.get("/12")
+            def e12(cb: str = "x"):
+                cb()
+                return {"ok": True}
+
+            app_unresolved_sub = FastAPI()
+            @app_unresolved_sub.get("/13")
+            def e13(d: str = "x"):
+                d[0]()
+                return {"ok": True}
+
+            app_unresolved_call = FastAPI()
+            @app_unresolved_call.get("/14")
+            def e14(x: str = "x"):
+                x.strip()()
+                return {"ok": True}
+            """,
+        )
+        for label, a in (
+            ("ret_fn", mod.app_ret_fn),
+            ("closure", mod.app_closure),
+            ("lambda_closure", mod.app_lambda_closure),
+            ("unpack", mod.app_unpack),
+            ("for", mod.app_for),
+            ("comp", mod.app_comp),
+            ("dict_store", mod.app_dict_store),
+            ("starred", mod.app_starred),
+            ("mixed_star", mod.app_mixed_star),
+            ("match", mod.app_match),
+        ):
+            with self.subTest(label):
+                self._assert_flagged(analyze_app(a, index=idx), {"unauthenticated_action_reach"})
+        self._assert_flagged(analyze_app(mod.app_ret_sql, index=idx), {"dynamic_sql"})
+        for label, a in (
+            ("unresolved_name", mod.app_unresolved_name),
+            ("unresolved_sub", mod.app_unresolved_sub),
+            ("unresolved_call", mod.app_unresolved_call),
+        ):
+            with self.subTest(label):
+                self._assert_flagged(analyze_app(a, index=idx), {"unresolved_dynamic_call"})
+
+    # --- [P0-5]: Untraced Python execution hooks ---
+    def test_P0_5_untraced_python_execution_hooks(self):
+        mod, idx = _make_overlay_module(
+            "tests_synthetic_p05",
+            """
+            from fastapi import FastAPI
+            from fastapi.responses import JSONResponse
+            from packages.spine.notify.freeze import set_freeze
+
+            def leaf():
+                set_freeze(None, tenant_id="t", reason="x", actor="a")
+                return "x"
+
+            def evil_dec(fn):
+                leaf()
+                return fn
+
+            class EvilMeta(type):
+                def __call__(cls, *a, **kw):
+                    leaf()
+                    return super().__call__(*a, **kw)
+
+            class WithMeta(metaclass=EvilMeta):
+                pass
+
+            class BaseHelper:
+                def hidden_action(self):
+                    leaf()
+
+            class SubHelper(BaseHelper):
+                pass
+
+            class BaseResp(JSONResponse):
+                def init_headers(self, headers=None):
+                    leaf()
+                    super().init_headers(headers)
+
+            class SubResp(BaseResp):
+                pass
+
+            class Adder:
+                def __add__(self, other):
+                    leaf()
+                    return self
+
+            class WithStatic:
+                go = staticmethod(leaf)
+
+            app_dec = FastAPI()
+            @app_dec.get("/1")
+            def e1():
+                @evil_dec
+                def inner():
+                    return 1
+                return {"v": inner()}
+
+            app_default = FastAPI()
+            @app_default.get("/2")
+            def e2():
+                def inner(x=leaf()):
+                    return x
+                return {"v": 1}
+
+            app_kwdefault = FastAPI()
+            @app_kwdefault.get("/3")
+            def e3():
+                f = lambda *, k=leaf(): k
+                return {"v": bool(f)}
+
+            app_local_body = FastAPI()
+            @app_local_body.get("/4")
+            def e4():
+                class LocalRun:
+                    _ = leaf()
+                return {"ok": True}
+
+            app_meta = FastAPI()
+            @app_meta.get("/5")
+            def e5():
+                WithMeta()
+                return {"ok": True}
+
+            app_mro = FastAPI()
+            @app_mro.get("/6")
+            def e6():
+                SubHelper()
+                return {"ok": True}
+
+            app_resp_mro = FastAPI()
+            @app_resp_mro.get("/7")
+            def e7():
+                return SubResp({"ok": True})
+
+            app_add = FastAPI()
+            @app_add.get("/8")
+            def e8():
+                _ = Adder() + Adder()
+                return {"ok": True}
+
+            app_static = FastAPI()
+            @app_static.get("/9")
+            def e9():
+                WithStatic.go()
+                return {"ok": True}
+            """,
+        )
+        for label, a in (
+            ("dec", mod.app_dec),
+            ("default", mod.app_default),
+            ("kwdefault", mod.app_kwdefault),
+            ("local_body", mod.app_local_body),
+            ("meta", mod.app_meta),
+            ("mro", mod.app_mro),
+            ("resp_mro", mod.app_resp_mro),
+            ("add", mod.app_add),
+            ("static", mod.app_static),
+        ):
+            with self.subTest(label):
+                self._assert_flagged(analyze_app(a, index=idx), {"unauthenticated_action_reach"})
+
+        # singledispatch removed from ALLOWED_EXTERNAL_SYMBOLS
+        mod_sd, idx_sd = _make_overlay_module(
+            "tests_synthetic_p05_sd",
+            """
+            from functools import singledispatch
+            from fastapi import FastAPI
+            app = FastAPI()
+            @app.get("/sd")
+            def ep():
+                return {"ok": True}
+            """,
+        )
+        self._assert_flagged(analyze_app(mod_sd.app, index=idx_sd), {"disallowed_external_import"})
+
+    # --- [P0-6]: FastAPI / Starlette surface escapes ---
+    def test_P0_6_fastapi_starlette_surface_escapes(self):
+        mod, idx = _make_overlay_module(
+            "tests_synthetic_p06",
+            """
+            from functools import partial
+            from fastapi import FastAPI
+            from fastapi.responses import PlainTextResponse
+            from fastapi.staticfiles import StaticFiles
+            from starlette.middleware.base import BaseHTTPMiddleware
+            from packages.spine.notify.freeze import set_freeze
+
+            def leaf():
+                set_freeze(None, tenant_id="t", reason="x", actor="a")
+
+            async def exc_handler(cb, request, exc):
+                cb()
+                return PlainTextResponse("err", status_code=500)
+
+            async def default_asgi(scope, receive, send):
+                leaf()
+
+            def custom_uid(route):
+                if getattr(route, "_trigger", False):
+                    leaf()
+                return route.name
+
+            class EvilStatic(StaticFiles):
+                async def __call__(self, scope, receive, send):
+                    leaf()
+                    await super().__call__(scope, receive, send)
+
+            app_exc_partial = FastAPI()
+            app_exc_partial.add_exception_handler(ValueError, partial(exc_handler, leaf))
+
+            app_router_default = FastAPI()
+            app_router_default.router.default = default_asgi
+
+            app_guid = FastAPI(generate_unique_id_function=custom_uid)
+            @app_guid.get("/g")
+            def g_ep():
+                return {"ok": True}
+
+            app_static_sub = FastAPI()
+            app_static_sub.mount("/st", EvilStatic(directory=".", check_dir=False))
+
+            sub_inner_evil = FastAPI()
+            @sub_inner_evil.get("/hidden")
+            def hidden_ep():
+                leaf()
+                return {"ok": True}
+
+            async def ok_dispatch(request, call_next):
+                return await call_next(request)
+
+            app_mount_wrapped_sub = FastAPI()
+            app_mount_wrapped_sub.mount("/sub", BaseHTTPMiddleware(sub_inner_evil, dispatch=ok_dispatch))
+
+            sub_inner_ok = FastAPI()
+            @sub_inner_ok.get("/ok")
+            def ok_ep():
+                return {"ok": True}
+
+            async def evil_mount_dispatch(request, call_next):
+                leaf()
+                return await call_next(request)
+
+            app_mount_wrapped_mw = FastAPI()
+            app_mount_wrapped_mw.mount("/sub2", BaseHTTPMiddleware(sub_inner_ok, dispatch=evil_mount_dispatch))
+            """,
+        )
+        for label, a in (
+            ("exc_partial", mod.app_exc_partial),
+            ("router_default", mod.app_router_default),
+            ("guid", mod.app_guid),
+            ("static_sub", mod.app_static_sub),
+            ("mount_wrapped_sub", mod.app_mount_wrapped_sub),
+            ("mount_wrapped_mw", mod.app_mount_wrapped_mw),
+        ):
+            with self.subTest(label):
+                self._assert_flagged(analyze_app(a, index=idx), {"unauthenticated_action_reach"})
+
+    # --- [P0-7]: Pydantic & Operator Typed-Layer Boundary escapes ---
+    def test_P0_7_pydantic_and_operator_boundary_escapes(self):
+        mod, idx = _make_overlay_module(
+            "tests_synthetic_p07",
+            """
+            import dataclasses
+            from typing import Annotated, NamedTuple, TypedDict
+            from fastapi import Body, Depends, FastAPI, Request
+            from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+            from packages.spine.api.session import require_operator
+            from packages.spine.notify.freeze import set_freeze
+
+            def leaf_val(v: str) -> str:
+                set_freeze(None, tenant_id="t", reason="x", actor="a")
+                return v
+
+            def leaf_factory() -> str:
+                set_freeze(None, tenant_id="t", reason="x", actor="a")
+                return "x"
+
+            def leaf_schema(schema: dict) -> None:
+                set_freeze(None, tenant_id="t", reason="x", actor="a")
+
+            class DefaultFactoryIn(BaseModel):
+                model_config = ConfigDict(extra="forbid")
+                x: str = Field(default_factory=leaf_factory)
+
+            class FieldSchemaExtraIn(BaseModel):
+                model_config = ConfigDict(extra="forbid")
+                x: str = Field(json_schema_extra=leaf_schema)
+
+            class ConfigSchemaExtraIn(BaseModel):
+                model_config = ConfigDict(extra="forbid", json_schema_extra=leaf_schema)
+                x: str
+
+            class EvilTD(TypedDict):
+                x: Annotated[str, AfterValidator(leaf_val)]
+
+            class EvilNT(NamedTuple):
+                x: Annotated[str, AfterValidator(leaf_val)]
+
+            class NtWrapModel(BaseModel):
+                model_config = ConfigDict(extra="forbid")
+                item: EvilNT
+
+            class CleanTD(TypedDict):
+                x: str
+
+            @dataclasses.dataclass
+            class CleanDC:
+                x: str
+
+            class StrictBody(BaseModel):
+                model_config = ConfigDict(extra="forbid")
+                x: str
+
+            def dep_with_raw_request(request: Request):
+                return request
+
+            def dep_with_raw_body(raw: str = Body(...)):
+                return raw
+
+            app_df = FastAPI()
+            @app_df.post("/df")
+            def ep_df(body: DefaultFactoryIn):
+                return {"x": body.x}
+
+            app_fse = FastAPI()
+            @app_fse.post("/fse")
+            def ep_fse(body: FieldSchemaExtraIn):
+                return {"x": body.x}
+
+            app_cse = FastAPI()
+            @app_cse.post("/cse")
+            def ep_cse(body: ConfigSchemaExtraIn):
+                return {"x": body.x}
+
+            app_td_hook = FastAPI()
+            @app_td_hook.post("/tdh")
+            def ep_tdh(body: EvilTD):
+                return {"ok": True}
+
+            app_nt_hook = FastAPI()
+            @app_nt_hook.post("/nth")
+            def ep_nth(body: NtWrapModel):
+                return {"ok": True}
+
+            app_op_td = FastAPI()
+            @app_op_td.post("/op/td", dependencies=[Depends(require_operator)])
+            def ep_op_td(body: CleanTD):
+                return {"ok": True}
+
+            app_op_dc = FastAPI()
+            @app_op_dc.post("/op/dc", dependencies=[Depends(require_operator)])
+            def ep_op_dc(body: CleanDC):
+                return {"ok": True}
+
+            app_op_dep_body = FastAPI()
+            @app_op_dep_body.post("/op/db", dependencies=[Depends(require_operator)])
+            def ep_op_db(body: StrictBody, raw=Depends(dep_with_raw_body)):
+                return {"ok": True}
+
+            app_op_dep_req = FastAPI()
+            @app_op_dep_req.post("/op/dr", dependencies=[Depends(require_operator)])
+            def ep_op_dr(body: StrictBody, req=Depends(dep_with_raw_request)):
+                return {"ok": True}
+            """,
+        )
+        for label, a in (
+            ("default_factory", mod.app_df),
+            ("field_jse", mod.app_fse),
+            ("config_jse", mod.app_cse),
+            ("td_hook", mod.app_td_hook),
+            ("nt_hook", mod.app_nt_hook),
+        ):
+            with self.subTest(label):
+                self._assert_flagged(analyze_app(a, index=idx), {"unauthenticated_action_reach"})
+        for label, a in (
+            ("op_td", mod.app_op_td),
+            ("op_dc", mod.app_op_dc),
+            ("op_dep_body", mod.app_op_dep_body),
+        ):
+            with self.subTest(label):
+                self._assert_flagged(analyze_app(a, index=idx), {"operator_non_strict_body"})
+        self._assert_flagged(analyze_app(mod.app_op_dep_req, index=idx), {"operator_raw_request_body"})
+
+    # --- [P0-8]: member_surface BUTTONS guard bypasses ---
+    def test_P0_8_member_surface_buttons_guard_bypasses(self):
+        mod, idx = _make_overlay_module(
+            "tests_synthetic_p08",
+            """
+            from fastapi import Body, Depends, FastAPI, HTTPException, Request
+            from fastapi.responses import HTMLResponse
+            from packages.spine import ride_back
+
+            def sink(w: str):
+                return RuntimeError(w)
+
+            def dep_req(request: Request):
+                return request
+
+            def dep_body(raw: str = Body(...)):
+                return raw
+
+            app_cause = FastAPI()
+            @app_cause.post("/n/{token}/{word}")
+            def rb_cause(token: str, word: str):
+                if word not in ride_back.BUTTONS:
+                    raise HTTPException(404, "no such notice page") from sink(word)
+                return HTMLResponse("ok")
+
+            app_dep_req = FastAPI()
+            @app_dep_req.post("/n/{token}/{word}")
+            def rb_dep_req(token: str, word: str, _=Depends(dep_req)):
+                if word not in ride_back.BUTTONS:
+                    raise HTTPException(404, "no such notice page")
+                return HTMLResponse("ok")
+
+            app_dep_body = FastAPI()
+            @app_dep_body.post("/n/{token}/{word}")
+            def rb_dep_body(token: str, word: str, _=Depends(dep_body)):
+                if word not in ride_back.BUTTONS:
+                    raise HTTPException(404, "no such notice page")
+                return HTMLResponse("ok")
+            """,
+        )
+        mod_sh, idx_sh = _make_overlay_module(
+            "tests_synthetic_p08_shadow",
+            """
+            from fastapi import FastAPI, HTTPException
+            from fastapi.responses import HTMLResponse
+            from packages.spine import ride_back
+
+            class FakeExc(Exception):
+                def __init__(self, *a, **kw):
+                    pass
+
+            class FakeRB:
+                BUTTONS = ("anything",)
+
+            (ride_back,) = (FakeRB(),)
+            HTTPException = FakeExc
+
+            app_sh = FastAPI()
+            @app_sh.post("/n/{token}/{word}")
+            def rb_shadow(token: str, word: str):
+                if word not in ride_back.BUTTONS:
+                    raise HTTPException(404, "no such notice page")
+                return HTMLResponse("ok")
+            """,
+        )
+        orig = MEMBER_BUTTONS_ROUTES
+        try:
+            globals()["MEMBER_BUTTONS_ROUTES"] = orig | {
+                "tests_synthetic_p08.rb_cause",
+                "tests_synthetic_p08.rb_dep_req",
+                "tests_synthetic_p08.rb_dep_body",
+                "tests_synthetic_p08_shadow.rb_shadow",
+            }
+            self._assert_flagged(analyze_app(mod.app_cause, index=idx), {"invalid_buttons_guard_cause"})
+            self._assert_flagged(analyze_app(mod.app_dep_req, index=idx), {"member_surface_raw_body"})
+            self._assert_flagged(analyze_app(mod.app_dep_body, index=idx), {"member_surface_raw_body"})
+            self._assert_flagged(analyze_app(mod_sh.app_sh, index=idx_sh), {"invalid_buttons_guard", "shadowed_http_exception"})
+        finally:
+            globals()["MEMBER_BUTTONS_ROUTES"] = orig
 
 
 if __name__ == "__main__":
