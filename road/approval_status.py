@@ -453,11 +453,137 @@ def _strip_spans(text, spans):
     return "".join(out)
 
 
+_LIST_MARKER_RE = re.compile(r"^(?:[-*+]|\d{1,9}[.)])(?=$|[ \t])")
+_QUOTE_PREFIX_RE = re.compile(r"^(?:[ ]{0,3}>[ ]?)+")
+_QUOTE_BLANK_RE = re.compile(r"^[ \t>]*$")
+
+
+def _expand_leading_ws(s, start_col=0):
+    """Return (first_non_ws_idx, ws_cols) expanding leading spaces/tabs from `start_col`."""
+    idx, col, n = 0, start_col, len(s)
+    while idx < n:
+        ch = s[idx]
+        if ch == " ":
+            col += 1
+            idx += 1
+        elif ch == "\t":
+            col += 4 - (col % 4)
+            idx += 1
+        else:
+            break
+    return idx, col - start_col
+
+
+def _consume_indent_cols(s, req_cols, start_col=0):
+    """Consume `req_cols` columns of leading spaces/tabs from `s`, preserving leftover tab spaces."""
+    idx, col, n = 0, start_col, len(s)
+    target = start_col + req_cols
+    while idx < n and col < target:
+        ch = s[idx]
+        if ch == " ":
+            col += 1
+            idx += 1
+        elif ch == "\t":
+            nxt = col + (4 - (col % 4))
+            idx += 1
+            if nxt > target:
+                return (" " * (nxt - target)) + s[idx:], target
+            col = nxt
+        else:
+            return None
+    if col < target:
+        return None
+    return s[idx:], col
+
+
+def _parse_container_stack(line):
+    """Parse CommonMark §2.2/§5.1/§5.2 container markers on `line` -> (stack, rest_line)."""
+    stack = []
+    cur = line
+    col = 0
+    while True:
+        idx, indent = _expand_leading_ws(cur, col)
+        if indent > 3 or idx >= len(cur):
+            break
+        after_ws = cur[idx:]
+        col_after_ws = col + indent
+        if after_ws.startswith(">"):
+            stack.append(("Q", 1))
+            rem = after_ws[1:]
+            col = col_after_ws + 1
+            if rem.startswith(" "):
+                cur = rem[1:]
+                col += 1
+            elif rem.startswith("\t"):
+                tab_w = 4 - (col % 4)
+                cur = (" " * (tab_w - 1)) + rem[1:]
+                col += 1
+            else:
+                cur = rem
+            continue
+        lm = _LIST_MARKER_RE.match(after_ws)
+        if lm:
+            mlen = lm.end()
+            rem = after_ws[mlen:]
+            marker_end_col = col_after_ws + mlen
+            w_idx, w_cols = _expand_leading_ws(rem, marker_end_col)
+            if w_idx == len(rem):
+                req = indent + mlen + 1
+                stack.append(("L", req))
+                cur = ""
+                col = marker_end_col + 1
+                break
+            if w_cols >= 5:
+                req = indent + mlen + 1
+                stack.append(("L", req))
+                consumed = _consume_indent_cols(rem, 1, marker_end_col)
+                cur, col = consumed if consumed is not None else (rem, marker_end_col)
+                break
+            req = indent + mlen + w_cols
+            stack.append(("L", req))
+            cur = rem[w_idx:]
+            col = marker_end_col + w_cols
+            continue
+        break
+    return stack, cur
+
+
+def _strip_active_containers(line, active_stack):
+    """Match every active container in `active_stack` against `line` -> (True, rem) or None."""
+    cur = line
+    col = 0
+    for kind, req_cols in active_stack:
+        if kind == "Q":
+            idx, indent = _expand_leading_ws(cur, col)
+            if indent > 3 or idx >= len(cur) or not cur[idx:].startswith(">"):
+                return None
+            rem = cur[idx + 1 :]
+            col = col + indent + 1
+            if rem.startswith(" "):
+                cur = rem[1:]
+                col += 1
+            elif rem.startswith("\t"):
+                tab_w = 4 - (col % 4)
+                cur = (" " * (tab_w - 1)) + rem[1:]
+                col += 1
+            else:
+                cur = rem
+        else:
+            if cur.strip(" \t") == "":
+                return True, ""
+            consumed = _consume_indent_cols(cur, req_cols, col)
+            if consumed is None:
+                return None
+            cur, col = consumed
+    return True, cur
+
+
 def _split_blocks(text_lf):
-    """Split text into ('FENCE', str) and ('PARA', str) blocks, honoring §4.4 indented code
-    (top-level and container-nested), §4.5/§5.1/§5.2 fences, and §4.6/§5.1 Type 2 comments."""
+    """Split text into ('FENCE', str) and ('PARA', str) blocks, honoring CommonMark §2.2 tabs,
+    §4.4 indented code, §4.5/§5.1/§5.2 container-nested fences, and §4.6/§5.1/§5.2 Type 2 comments."""
     lines = text_lf.split("\n")
     blocks, para_lines = [], []
+    para_q_depth = 0
     i, n = 0, len(lines)
 
     def flush_para():
@@ -467,19 +593,22 @@ def _split_blocks(text_lf):
 
     while i < n:
         line = lines[i]
-        cm = _CONTAINER_PREFIX_RE.match(line)
-        prefix = cm.group(0) if cm else ""
-        rest_line = line[len(prefix) :]
-        in_quote = ">" in prefix
+        stack, rest_line = _parse_container_stack(line)
+        q_depth = sum(1 for k, _ in stack if k == "Q")
+        if line.strip(" \t") == "" or (all(k == "Q" for k, _ in stack) and rest_line.strip(" \t") == ""):
+            flush_para()
+            i += 1
+            continue
+        if para_lines and (q_depth != para_q_depth or any(k == "L" for k, _ in stack)):
+            flush_para()
         if not para_lines and rest_line.strip(" \t") != "" and _leading_indent_cols(rest_line) >= 4:
             body = [rest_line]
             i += 1
             while i < n:
-                cm2 = _CONTAINER_PREFIX_RE.match(lines[i])
-                p2 = cm2.group(0) if cm2 else ""
-                r2 = lines[i][len(p2) :]
-                if in_quote and ">" not in p2:
+                matched = _strip_active_containers(lines[i], stack)
+                if matched is None:
                     break
+                r2 = matched[1]
                 if r2.strip(" \t") != "" and _leading_indent_cols(r2) < 4:
                     break
                 body.append(r2)
@@ -496,11 +625,10 @@ def _split_blocks(text_lf):
                 body = []
                 i += 1
                 while i < n:
-                    cm2 = _CONTAINER_PREFIX_RE.match(lines[i])
-                    p2 = cm2.group(0) if cm2 else ""
-                    r2 = lines[i][len(p2) :]
-                    if in_quote and ">" not in p2:
+                    matched = _strip_active_containers(lines[i], stack)
+                    if matched is None:
                         break
+                    r2 = matched[1]
                     if close_re.match(r2):
                         i += 1
                         break
@@ -513,12 +641,20 @@ def _split_blocks(text_lf):
             if rest_line.startswith("<!-->", cstart):
                 rest = rest_line[:cstart] + rest_line[cstart + 5 :]
                 if rest.strip(" \t"):
+                    if para_lines and q_depth != para_q_depth:
+                        flush_para()
+                    if not para_lines:
+                        para_q_depth = q_depth
                     para_lines.append(rest)
                 i += 1
                 continue
             if rest_line.startswith("<!--->", cstart):
                 rest = rest_line[:cstart] + rest_line[cstart + 6 :]
                 if rest.strip(" \t"):
+                    if para_lines and q_depth != para_q_depth:
+                        flush_para()
+                    if not para_lines:
+                        para_q_depth = q_depth
                     para_lines.append(rest)
                 i += 1
                 continue
@@ -526,6 +662,10 @@ def _split_blocks(text_lf):
             if cend != -1:
                 rest = rest_line[:cstart] + rest_line[cend + 3 :]
                 if rest.strip(" \t"):
+                    if para_lines and q_depth != para_q_depth:
+                        flush_para()
+                    if not para_lines:
+                        para_q_depth = q_depth
                     para_lines.append(rest)
                 i += 1
                 continue
@@ -533,11 +673,10 @@ def _split_blocks(text_lf):
             i += 1
             rest = ""
             while i < n:
-                cm2 = _CONTAINER_PREFIX_RE.match(lines[i])
-                p2 = cm2.group(0) if cm2 else ""
-                r2 = lines[i][len(p2) :]
-                if in_quote and ">" not in p2:
+                matched = _strip_active_containers(lines[i], stack)
+                if matched is None:
                     break
+                r2 = matched[1]
                 cend = r2.find("-->")
                 if cend != -1:
                     rest = r2[cend + 3 :]
@@ -545,13 +684,15 @@ def _split_blocks(text_lf):
                     break
                 i += 1
             if rest.strip(" \t"):
+                para_q_depth = q_depth
                 para_lines.append(rest)
             continue
-        if line.strip(" \t") == "":
+        if para_lines and q_depth != para_q_depth:
             flush_para()
-            i += 1
-            continue
-        para_lines.append(line)
+        if not para_lines:
+            para_q_depth = q_depth
+        stripped_q = _QUOTE_PREFIX_RE.sub("", line) if q_depth else line
+        para_lines.append(stripped_q)
         i += 1
     flush_para()
     return blocks
@@ -743,10 +884,29 @@ def _render_non_blinding(text_lf):
     comment_ends = _find_all("-->")
     pi_ends = _find_all("?>")
     cdata_ends = _find_all("]]>")
+    opener_positions = sorted(_find_all("<!--") + _find_all("<?") + _find_all("<![CDATA["))
+    blank_positions = _find_all("\n\n")
 
     def _safe_strip_interior(start, end):
         sp = bisect.bisect_left(specials, start)
         if sp < len(specials) and specials[sp] < end:
+            return False
+        inner = text_lf[start:end]
+        inner_cf = _fold_d146(
+            _strip_invisibles(
+                re.sub(r"[*_`~\\]+", "", _decode_html_entities(inner)),
+                strip_cc=True,
+                fillers_as_space=False,
+            )
+        )
+        return "approval" not in inner_cf
+
+    def _safe_comment_interior(start, end):
+        op = bisect.bisect_left(opener_positions, start)
+        if op < len(opener_positions) and opener_positions[op] < end:
+            return False
+        bp = bisect.bisect_left(blank_positions, start)
+        if bp < len(blank_positions) and blank_positions[bp] < end:
             return False
         inner = text_lf[start:end]
         inner_cf = _fold_d146(
@@ -786,7 +946,7 @@ def _render_non_blinding(text_lf):
                     i += 6
                     continue
                 p = bisect.bisect_left(comment_ends, i + 4)
-                if p < len(comment_ends) and _safe_strip_interior(i + 4, comment_ends[p]):
+                if p < len(comment_ends) and _safe_comment_interior(i + 4, comment_ends[p]):
                     i = comment_ends[p] + 3
                     continue
                 tokens.append(("TEXT", "<!--", i, i + 4))
@@ -794,7 +954,7 @@ def _render_non_blinding(text_lf):
                 continue
             if text_lf.startswith("<?", i):
                 p = bisect.bisect_left(pi_ends, i + 2)
-                if p < len(pi_ends) and _safe_strip_interior(i + 2, pi_ends[p]):
+                if p < len(pi_ends) and _safe_comment_interior(i + 2, pi_ends[p]):
                     i = pi_ends[p] + 2
                     continue
                 tokens.append(("TEXT", "<?", i, i + 2))
@@ -802,7 +962,7 @@ def _render_non_blinding(text_lf):
                 continue
             if text_lf.startswith("<![CDATA[", i):
                 p = bisect.bisect_left(cdata_ends, i + 9)
-                if p < len(cdata_ends) and _safe_strip_interior(i + 9, cdata_ends[p]):
+                if p < len(cdata_ends) and _safe_comment_interior(i + 9, cdata_ends[p]):
                     i = cdata_ends[p] + 3
                     continue
                 tokens.append(("TEXT", "<![CDATA[", i, i + 9))
@@ -1054,6 +1214,151 @@ def _render_single_line_stripped(text_lf):
     return "\n".join(rendered_lines)
 
 
+def _render_links_and_tags_unwrapped(text_lf):
+    """Blank/quote-blank chunked O(N) unwrapper for all inline/ref links and HTML open/close tags:
+    never deletes fences, comments, PIs, or CDATA, so block/comment blinders cannot hide 2-line splitters."""
+    chunks = []
+    cur_lines = []
+    for line in text_lf.split("\n"):
+        if _QUOTE_BLANK_RE.match(line):
+            if cur_lines:
+                chunks.append("\n".join(cur_lines))
+                cur_lines.clear()
+        else:
+            cur_lines.append(_QUOTE_PREFIX_RE.sub("", line))
+    if cur_lines:
+        chunks.append("\n".join(cur_lines))
+
+    ref_defs = set()
+    chunk_def_brackets = {}
+    for ci, chunk in enumerate(chunks):
+        defs, brackets, _spans = _collect_ref_defs_in_paragraph(chunk)
+        ref_defs.update(defs)
+        chunk_def_brackets[ci] = brackets
+
+    rendered_chunks = []
+    for ci, chunk in enumerate(chunks):
+        n = len(chunk)
+        def_brackets = chunk_def_brackets[ci]
+        state = {
+            "last_gt": chunk.rfind(">"),
+            "last_rparen": chunk.rfind(")"),
+            "no_dquote": False,
+            "no_squote": False,
+            "no_pi": True,
+            "no_cdata": True,
+            "no_angle_gt": False,
+            "failed_attr_starts": set(),
+        }
+        tokens = []
+        inline_open_stack = []
+        i = 0
+        while i < n:
+            ch = chunk[i]
+            if ch == "\\" and i + 1 < n and chunk[i + 1] in _ASCII_PUNCT:
+                tokens.append(("TEXT", chunk[i + 1], i, i + 2))
+                i += 2
+                continue
+            if ch == "<" and i + 2 < n and chunk[i + 1] not in ("!", "?"):
+                end = _match_html_tag(chunk, i, state, allow_tagfilter=True)
+                if end != -1:
+                    if chunk[i + 1].isascii() and chunk[i + 1].isalpha():
+                        nj = i + 2
+                        while nj < n and chunk[nj].isascii() and (chunk[nj].isalnum() or chunk[nj] == "-"):
+                            nj += 1
+                        if chunk[i + 1 : nj].lower() in _GFM_TAGFILTER:
+                            tokens.append(("TEXT", chunk[i:end], i, end))
+                            i = end
+                            continue
+                    i = end
+                    continue
+                tokens.append(("TEXT", "<", i, i + 1))
+                i += 1
+                continue
+            if ch == "!" and i + 1 < n and chunk[i + 1] == "[":
+                inline_open_stack.append(len(tokens))
+                tokens.append(("OPEN", "![", i, i + 2))
+                i += 2
+                continue
+            if ch == "[":
+                inline_open_stack.append(len(tokens))
+                tokens.append(("OPEN", "[", i, i + 1))
+                i += 1
+                continue
+            if ch == "]":
+                if inline_open_stack and i + 1 < n and chunk[i + 1] == "(":
+                    tail_end = _match_inline_link_tail(chunk, i + 1, state)
+                    if tail_end != -1:
+                        o = inline_open_stack.pop()
+                        tokens[o] = ("DROP", "", tokens[o][2], tokens[o][3])
+                        i = tail_end
+                        continue
+                if inline_open_stack:
+                    inline_open_stack.pop()
+                tokens.append(("CLOSE", "]", i, i + 1))
+                i += 1
+                continue
+            if ch == "&":
+                m = _HTML_ENTITY_RE.match(chunk, i)
+                if m:
+                    tokens.append(("TEXT", html.unescape(m.group(0)), i, m.end()))
+                    i = m.end()
+                    continue
+            tokens.append(("TEXT", ch, i, i + 1))
+            i += 1
+
+        kept = [tok[0] != "DROP" for tok in tokens]
+        open_stack = []
+        idx = 0
+        while idx < len(tokens):
+            kind, _val, _start, end = tokens[idx]
+            if kind == "OPEN":
+                open_stack.append(idx)
+                idx += 1
+                continue
+            if kind == "CLOSE" and open_stack:
+                o = open_stack.pop()
+                if not ref_defs:
+                    idx += 1
+                    continue
+                lbl_len = tokens[idx][2] - tokens[o][3]
+                after = end
+                tail_end = -1
+                if lbl_len <= 1000 and after + 1 < n and chunk[after : after + 2] == "[]":
+                    if _norm_link_label(chunk[tokens[o][3] : tokens[idx][2]]) in ref_defs:
+                        tail_end = after + 2
+                elif after < n and chunk[after] == "[":
+                    k = after + 1
+                    ref_close = -1
+                    while k < n and (k - after) <= 1000:
+                        c2 = chunk[k]
+                        if c2 == "\\":
+                            k += 2 if k + 1 < n and chunk[k + 1] in _ASCII_PUNCT else 1
+                            continue
+                        if c2 == "[":
+                            break
+                        if c2 == "]":
+                            ref_close = k
+                            break
+                        k += 1
+                    if ref_close != -1 and _norm_link_label(chunk[after + 1 : ref_close]) in ref_defs:
+                        tail_end = ref_close + 1
+                if tail_end != -1:
+                    kept[o] = False
+                    while idx < len(tokens) and tokens[idx][2] < tail_end:
+                        kept[idx] = False
+                        idx += 1
+                    continue
+                if lbl_len <= 1000 and tokens[o][2] not in def_brackets and _norm_link_label(chunk[tokens[o][3] : tokens[idx][2]]) in ref_defs:
+                    kept[o] = False
+                    kept[idx] = False
+            idx += 1
+
+        out = [tok[1] for tok, is_kept in zip(tokens, kept) if is_kept]
+        rendered_chunks.append(re.sub(r"[*_`~]+", "", "".join(out)))
+    return "\n\n".join(rendered_chunks)
+
+
 def _render_commonmark_visible(text_lf):
     """Render visible text of CommonMark blocks/inlines without blinding or quadratic blowup."""
     blocks = _split_blocks(text_lf)
@@ -1185,6 +1490,7 @@ def read_record(text, commit):
     unescaped_text = re.sub(r"[*_`~]+", "", _CM_ESCAPED_PUNCT.sub("", _decode_html_entities(text_lf)))
     rendered_text = _render_commonmark_visible(text_lf)
     non_blinding_text = _render_non_blinding(text_lf)
+    links_tags_text = _render_links_and_tags_unwrapped(text_lf)
     single_line_text = _render_single_line_stripped(text_lf)
     for fillers_as_space in (True, False):
         folded = _fold_d146(_strip_invisibles(text_lf, strip_cc=True, fillers_as_space=fillers_as_space))
@@ -1193,10 +1499,13 @@ def read_record(text, commit):
         non_blinding_folded = _fold_d146(
             _strip_invisibles(non_blinding_text, strip_cc=True, fillers_as_space=fillers_as_space)
         )
+        links_tags_folded = _fold_d146(
+            _strip_invisibles(links_tags_text, strip_cc=True, fillers_as_space=fillers_as_space)
+        )
         single_line_folded = _fold_d146(
             _strip_invisibles(single_line_text, strip_cc=True, fillers_as_space=fillers_as_space)
         )
-        for view in (folded, unescaped_folded, rendered_folded, non_blinding_folded, single_line_folded):
+        for view in (folded, unescaped_folded, rendered_folded, non_blinding_folded, links_tags_folded, single_line_folded):
             if len(re.findall(r"approval\s*:", view)) != 1 or not re.match(r"approval:", view.split("\n", 1)[0].lstrip()):
                 raise ValueError("`APPROVAL:` occurs once in the record, on its first line, and nowhere else in any form")
     role_forms = {

@@ -791,6 +791,77 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
                         approval_status._strip_invisibles_unicode(ch, strip_cc=sc, fillers_as_space=fas),
                     )
 
+    def test_v3_r3_container_stack_and_multiline_splitters(self):
+        import time
+
+        def run_apply(record_text):
+            with tempfile.TemporaryDirectory() as tmp:
+                rec = os.path.join(tmp, "rec.md")
+                with open(rec, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(record_text)
+                called = []
+
+                def fake_run(call):
+                    called.append(call)
+                    return subprocess.CompletedProcess(call, 0)
+
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    code = approval_status.main(
+                        ["--repo", "librationhq/platform", "--commit", SHA, "--record", rec, "--apply"],
+                        run=fake_run,
+                        who=("", True),
+                    )
+                return code, called
+
+        def prefix_lines(text, pfx):
+            return "\n".join(pfx + ln for ln in text.split("\n"))
+
+        blinders = {
+            "dash list fence": lambda p: f"- ```\n\n{p}\n",
+            "star list fence": lambda p: f"* ```\n\n{p}\n",
+            "plus list fence": lambda p: f"+ ```\n\n{p}\n",
+            "ordered list fence": lambda p: f"1. ```\n\n{p}\n",
+            "tab list fence": lambda p: f"-\t```\n\n{p}\n",
+            "double-space ordered fence": lambda p: f"1.  ```\n\n{p}\n",
+            "dash list html comment": lambda p: f"- <!--\n\n{p}\n`-->`\n",
+            "nested 2-level quote fence": lambda p: f"> > ```\n>\n{prefix_lines(p, '> ')}\n",
+            "nested 3-level quote fence": lambda p: f"> > > ```\n> >\n{prefix_lines(p, '> > ')}\n",
+            "list inside quote fence": lambda p: f"> - ```\n>\n{prefix_lines(p, '> ')}\n",
+            "quote indented code comment": lambda p: f">     <!--\n{prefix_lines(p, '> ')}\n> `-->`\n",
+            "tab list indented code comment": lambda p: f"-\t    <!--\n{prefix_lines(p, '  ')}\n  `-->`\n",
+        }
+        splitters = {
+            "2-line pure md link ltgt": '[APPRO](https://example.com\n"<>")VAL: REFUSED',
+            "2-line pure md link approval": '[APPRO](https://example.com\n"approval")VAL: REFUSED',
+            "2-line html comment lt": "APPRO<!-- <\n-->VAL: REFUSED",
+            "2-line html comment approval": "APPRO<!-- approval\n-->VAL: REFUSED",
+            "2-line html span ltgt": 'APPRO<span\ntitle="<>"></span>VAL: REFUSED',
+            "2-line html span approval": 'APPRO<span\ntitle="approval"></span>VAL: REFUSED',
+            "2-line html pi lt": "APPRO<? <\n?>VAL: REFUSED",
+        }
+        for bname, wrap in blinders.items():
+            for sname, payload in splitters.items():
+                with self.subTest(blinder=bname, splitter=sname):
+                    self.assertEqual(run_apply(_sample_approval_record() + wrap(payload)), (2, []))
+
+        # Negative controls: blockquote prose and reference link definitions remain accepted.
+        legit_q = (
+            _sample_approval_record()
+            + "> Verified [doc][ref] and [approval](https://example.com) cleanly.\n>\n"
+            + "[ref]: https://example.com/doc\n"
+            + "[approval]: https://example.com/unused\n"
+        )
+        self.assertEqual(run_apply(legit_q)[0], 0)
+
+        # Linear scaling across k=1000..4000 on nested link DoS witness.
+        for k in (1000, 4000):
+            dos = ("[" * k) + "](u '" + ("](u \\'" * (k - 1)) + "approval')\n"
+            t0 = time.monotonic()
+            code, called = run_apply(_sample_approval_record() + dos)
+            dt = time.monotonic() - t0
+            self.assertEqual((code, len(called)), (0, 1))
+            self.assertLess(dt, 0.5, f"k={k} took {dt:.3f}s")
+
 
 if __name__ == "__main__":
     unittest.main()
