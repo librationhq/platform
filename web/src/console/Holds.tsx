@@ -4,7 +4,8 @@ import {
 
 import { hasVisibleCharacter } from './reason'
 import {
-  useAct, useConsoleRead, useDraft, useInFlight,
+  authEpochOf, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
+  useInFlight, useRefusal,
 } from './session'
 
 // THE HOLDS — what keeps THIS card open, and the four acts that let a named
@@ -195,6 +196,10 @@ export type CardHolds = {
   unrendered_web?: boolean
   // J6 round 2, always served: PS-108's minutes (`UNRENDERED_MINUTES`).
   unrendered_minutes?: number
+  // issue 941: monotonic count of `redirect.contact_attempted` events staged
+  // for this card (`holds.py`'s default is 0). Optional so fixtures predating
+  // it still type.
+  attempt_count?: number
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -344,10 +349,15 @@ async function post(url: string, body: unknown, fallback: string,
   }))
   if (!r.ok) {
     const parsed = await r.json().catch(() => null)
-    // A validation 422's detail is a LIST, not a sentence — only a string
-    // detail is the server's own words; anything else earns the fallback.
-    const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
-    throw new Error(detail || `${fallback} (${r.status})`)
+    try {
+      // A validation 422's detail is a LIST, not a sentence — only a string
+      // detail is the server's own words; anything else earns the fallback.
+      const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
+      throw new Error(detail || `${fallback} (${r.status})`)
+    } catch (err) {
+      tagAuthError(err, r)
+      throw err
+    }
   }
 }
 
@@ -368,16 +378,16 @@ function Unsigned({ act }: { act: string }) {
  *  refuse. The reason travels AS TYPED — this posts `reason`, never a
  *  cleaned copy of it. */
 function ReleaseAct(
-  { id, url, well, label, small, lead, meta, seat, row, onActed }:
-  { id: string; url: string; well: string; label: string; small: string
+  { id, draftKey = `release:${id}`, url, refusalKey = url, well, label, small, lead, meta, seat, row, onActed }:
+  { id: string; draftKey?: string; url: string; refusalKey?: string; well: string; label: string; small: string
     lead: React.ReactNode; meta: string; seat: Seat; row?: Row
     onActed: () => void },
 ) {
-  const [reason, setReason] = useDraft(`release:${id}`)
+  const [reason, setReason] = useDraft(draftKey)
   const answer = useAct(setReason)
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [refused, setRefused] = useRefusal(refusalKey)
   const ready = hasVisibleCharacter(reason) && !sending
   const commit = () => once(release)
   async function release() {
@@ -388,7 +398,7 @@ function ReleaseAct(
       await post(url, { reason }, 'the act was refused', answer)
       onActed()
     } catch (err) {
-      setRefused((err as Error).message)
+      setRefused((err as Error).message, authEpochOf(err))
     }
   }
   return (
@@ -406,7 +416,7 @@ function ReleaseAct(
         aria-describedby={row && row.description}
         value={reason}
         disabled={sending}
-        onChange={(ev) => setReason(ev.target.value)}
+        onChange={(ev) => { setRefused(null); setReason(ev.target.value) }}
       />
       <HoldToSign
         ready={ready}
@@ -487,10 +497,10 @@ const BARE_REACH = 'This person appealed on the web, and this case holds no '
 
 function OverlayRow(
   { cardId, overlay, smsOnly, attemptOpen, renderedLate, unrendered, minutes,
-    seat, onActed }:
+    attemptCount = 0, seat, onActed }:
   { cardId: string; overlay: string; smsOnly: boolean; attemptOpen: boolean
     renderedLate: boolean; unrendered: boolean; minutes: number | undefined
-    seat: Seat | null; onActed: () => void },
+    attemptCount?: number; seat: Seat | null; onActed: () => void },
 ) {
   const releasable = overlay === RELEASABLE_OVERLAY
   const attemptable = smsOnly || attemptOpen
@@ -629,6 +639,8 @@ function OverlayRow(
         ? (
           <ReleaseAct
             id={`attempt-${cardId}`}
+            draftKey={`release:attempt-${cardId}:${overlay}:${attemptCount}`}
+            refusalKey={`release:attempt-${cardId}:${overlay}:${attemptCount}`}
             url={`/api/console/cards/${cardId}/contact-attempted`}
             // ~~DRAFT — not seated (SR-5; ruling 126)~~ seated by his ruling
             // 267 (2026-10-13), the mark off at this landing: W-3 to W-7.
@@ -885,8 +897,7 @@ export function Holds(
   // A RE-READ AFTER EVERY ACT, not a local state patch (the siblings'
   // precedent): what the surface then shows is the RECORD's answer to what
   // still holds, read back from the wire.
-  const [acted, setActed] = useState(0)
-  const onActed = useCallback(() => setActed((n) => n + 1), [])
+  const [acted, onActed] = useActed(`holds:${cardId}`)
 
   useEffect(() => {
     let live = true
@@ -992,6 +1003,7 @@ export function Holds(
                       renderedLate={data.rendered_after_attempt === true}
                       unrendered={data.unrendered_web === true}
                       minutes={data.unrendered_minutes}
+                      attemptCount={data.attempt_count}
                       seat={seat} onActed={onActed} />
         </div>
       )}

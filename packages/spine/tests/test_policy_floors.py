@@ -517,8 +517,23 @@ class PolicyFloors(unittest.TestCase):
                 with self.conn.cursor() as cur:
                     cur.execute(sql, (appeal,))
 
-        # Two-sided: a lawful answer, with its class and its human, lands.
+        # Two-sided: a lawful answer, with its class, its human seat, and its
+        # sealed human appeal.answered act (0153, #696), lands.
         with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES (%s, 'dean-rivera', "
+                "'Dean Rivera', crypt('fictional-fixture', gen_salt('bf'))) "
+                "ON CONFLICT (tenant_id, handle) DO NOTHING", (T1,))
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, NULL, 'appeal.answered', %s)",
+                (T1, json.dumps({
+                    "scope": "tenant", "appeal_id": appeal,
+                    "outcome": "covered",
+                    "reason": "Fictional: verified under campus coverage.",
+                    "_actor": {"type": "human", "ref": "dean-rivera"},
+                })))
             cur.execute(
                 "UPDATE spine.appeals SET state = 'answered', "
                 "answer_class = 'covered', answered_by = 'dean-rivera' "

@@ -395,8 +395,9 @@ class ReceiptEveryContest(unittest.TestCase):
         alarm = f"There is smoke in the fictional {tag} hall."
         if road == "false_then_true":
             # the same content key, only the tripwire's verdict differs
-            # (AP1 records the later true hit as its own appeal)
-            calm = alarm.replace("smoke", "s​moke", 1)
+            # (AP1 records the later true hit as its own appeal; WIRE_GATE 4e
+            # closed U+200B evasion, so space-split keeps the same content key)
+            calm = alarm.replace("smoke", "s moke", 1)
         elif road == "other_words":
             calm = f"Nobody told me the fictional {tag} hall was shut."
         else:
@@ -464,7 +465,7 @@ class ReceiptEveryContest(unittest.TestCase):
         change opens). Otherwise the words differ (a road main has)."""
         report, tag = self._report()
         alarm = f"There is smoke in the fictional {tag} hall."
-        calm = (alarm.replace("smoke", "s​moke", 1) if same_words
+        calm = (alarm.replace("smoke", "s moke", 1) if same_words
                 else f"Nobody told me the fictional {tag} hall was shut.")
         self.assertTrue(tripwire_hit(alarm), "fixture: the alarm missed")
         self.assertFalse(tripwire_hit(calm), "fixture: the calm words hit")

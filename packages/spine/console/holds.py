@@ -300,6 +300,11 @@ class CardHolds(BaseModel):
     #: J6 round 2 (door 4992's A5): PS-108's value, so the row's "after N
     #: minutes" is read, never typed into the page.
     unrendered_minutes: int = UNRENDERED_MINUTES
+    #: #941: monotonic count of `redirect.contact_attempted` events staged for
+    #: `(tenant_id, card_id)`. Keys the attempt draft beside `overlay` so a
+    #: lost-answer write on 2nd+ attempts or after `overlay_reengage` never
+    #: re-offers already-sealed words armed. Defaults to 0 for fixture parity.
+    attempt_count: int = 0
     #: #690 slice one, round two (#826 round one, R4): a member's alarm for a
     #: report on this card waits in the web door's queue, and the card can
     #: hold, so every act a live hold would refuse is refused for it
@@ -373,6 +378,11 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
             "AND d.payload->>'surface' = 'member_web' "
             "AND d.staging_seq > a.staging_seq)", (tenant_id, wanted))
         rendered_late = cur.fetchone()[0]
+        cur.execute(
+            "SELECT COUNT(*) FROM spine.event_staging "
+            "WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'redirect.contact_attempted'", (tenant_id, wanted))
+        attempt_count = int(cur.fetchone()[0])
         alarm_waiting = waiting_alarm_holds(cur, tenant_id, wanted,
                                             card[0], card[1])
     corrections = ([CorrectionHold(**h) for h in correction_holds(
@@ -387,4 +397,5 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
                      attempt_open=texted or bare or bool(web and web[1]),
                      rendered_after_attempt=rendered_late,
                      unrendered_web=web is not None,
+                     attempt_count=attempt_count,
                      alarm_waiting=alarm_waiting)

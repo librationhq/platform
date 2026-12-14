@@ -766,15 +766,23 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
 
     # the TENANT checkpoint (version 2 only; the header says how): the
     # qualifying row with the highest seq_to first, its root recomputed from
-    # this bundle's own events, its token by the TIMESTAMP layer's path
+    # this bundle's own events, its token by the TIMESTAMP layer's path.
+    # Full-chain, genesis-rooted bundles only (#2307): a scoped/gapped
+    # bundle relaxes genesis-rooting and prev_hash contiguity in layer 2,
+    # so hashing its carried subset into `tenant_root` would bless a
+    # synthetic checkpoint over an incomplete chain.
     first, tenant_to = events[0]["seq"], None
-    if v2 and type(first) is int:
+    if (v2 and scoped is None and not gapped
+            and events[0]["prev_hash"] in (None, b"")
+            and type(first) is int):
         roots = {}
         for name, cp, _ in sorted(
                 (o for o in checkpoints
                  if not o[2] and o[1]["seq_from"] == first),
                 key=lambda o: (-o[1]["seq_to"], o[0])):
             to = cp["seq_to"]
+            if tenant_to is not None and to < tenant_to:
+                break
             if to not in roots:
                 inside = [e["row_hash"] for e in events
                           if type(e["seq"]) is int and e["seq"] <= to]
@@ -784,13 +792,14 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
             if verify_token(openssl, cp["_token"],
                             checkpoint_digest(roots[to], first, to),
                             ca_paths, log):
-                at = gen_time(openssl, cp["_token"])
-                when = (at.isoformat().replace("+00:00", "Z") if at
-                        else "an unreadable genTime")
-                lines.append(f"anchored: tenant chain seq {first}..{to} at "
-                             f"{when} (checkpoint {name})")
-                tenant_to = to
-                break
+                if tenant_to is None:
+                    at = gen_time(openssl, cp["_token"])
+                    when = (at.isoformat().replace("+00:00", "Z") if at
+                            else "an unreadable genTime")
+                    lines.append(f"anchored: tenant chain seq {first}..{to} at "
+                                 f"{when} (checkpoint {name})")
+                    tenant_to = to
+                continue
             lines.append(f"unverified: checkpoint {name} [timestamp] over "
                          f"the tenant chain through seq {to}")
         log(f"  tenant: {'through seq ' + str(tenant_to) if tenant_to is not None else 'no tenant checkpoint verified'}")

@@ -106,9 +106,10 @@ K_THRESHOLD = 5
 #: statement, for the reason `URGENCY_FLOOR` is one: ONE reading, never a copy
 #: to keep true. **The lineage filter is load-bearing** (0086) — dropping it
 #: restores P1-1 from the read side.
-#: `recipient_count` rides along unused by `record_approval` (it re-reads the
-#: whole snapshot through `rendering_artifact`); selecting it here is what lets
-#: the console read the SAME row rather than a second one.
+#: `recipient_count` rides along for the console read and for
+#: `record_approval(..., require_recipients=True)` (direct callers with
+#: `require_recipients=False` tolerate a 1-tuple stub); selecting it here is
+#: what lets the console read the SAME row rather than a second one.
 NEWEST_SNAPSHOT = (
     "SELECT snapshot_id, recipient_count FROM spine.impact_snapshots "
     "WHERE tenant_id = %s AND card_id = %s AND harm_correction = %s "
@@ -575,7 +576,8 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
 def record_approval(conn, *, tenant_id: str, notice_id: str,
                     approver_ref: str, reason: str,
                     authorized_by: Mapping[str, str] | None = None,
-                    expiry: datetime | None = None) -> str:
+                    expiry: datetime | None = None,
+                    require_recipients: bool = False) -> str:
     """A named human's approval, and the notice's only lawful way to fly.
 
     §5.6's schema lock: the approval row carries *"the approver's
@@ -773,6 +775,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"lineage: §5.6 binds the approval to the recipient SET, "
                 f"and there is no set of this notice's kind")
         snapshot_id = str(snap[0])
+        recipient_count = snap[1] if len(snap) > 1 else None
         if state not in ("draft", "pending_approval"):
             # `pending_approval` is approvable too (Q-19 door F3): after a
             # reassess re-touch/invalidation the approval was CLEARED and
@@ -785,6 +788,35 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"draft or a re-touched pending_approval, and re-signing "
                 f"something already in flight would record a ceremony "
                 f"that did not happen")
+        if prior_approval_id is not None:
+            # Issue #2460 (D-086): a draft/pending_approval still carrying an
+            # uncleared prior approval_id reads that signed artifact on the
+            # console (`console/notice_read.py::_words`), never the mutable
+            # notice columns. Approving it here would silently seal fresh
+            # `render_body()` bytes different from what the operator saw, or
+            # deadlock against a pre-piece-2 seal lacking `rendered_body`.
+            # Lawful re-approval requires invalidation first (`approval_id`
+            # cleared to NULL, Q-19 / 0106).
+            raise ValueError(
+                f"notice {notice_id!r} still carries prior approval "
+                f"{prior_approval_id!r} while in {state!r}: §5.6 / D-086 "
+                f"requires a prior approval to be cleared before a fresh "
+                f"signature can seal new words — reject or withdraw it, or "
+                f"clear the prior approval first; no approval is recorded")
+        if require_recipients and (recipient_count is None or recipient_count <= 0):
+            # Issue #2369: `POST /api/console/notices/{id}/approve` binds the
+            # console's §5.2 consequence-in-people ("N phones will ring") and
+            # refuses a zero-recipient snapshot with 409 in exact parity with
+            # `console/notice_read.py::console_approvability` (`no_recipients`).
+            # Lower-producer direct callers default to `require_recipients=False`
+            # so `reassess.py`'s known-zero baseline ceremony stays intact.
+            raise ValueError(
+                f"card {card_id!r}'s newest assessment in the "
+                f"{'harm_correction' if harm_correction else 'ordinary'} "
+                f"lineage has {recipient_count or 0} recipients: §5.2 has "
+                f"a console signature bind an audience of people, never a "
+                f"zero-recipient assessment — reject or withdraw notice "
+                f"{notice_id!r} instead")
     artifact = rendering_artifact(conn, tenant_id=tenant_id,
                                   snapshot_id=snapshot_id,
                                   notice_id=notice_id)
@@ -824,8 +856,11 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             # locked check; no approval has been inserted yet.
             raise ValueError(f"notice {notice_id!r} moved out of draft while this "
                              "approval was being recorded")
-        if locked.approval_id != prior_approval_id:
-            raise ValueError(f"notice {notice_id!r} changed approval under this ceremony")
+        if locked.approval_id is not None:
+            raise ValueError(
+                f"notice {notice_id!r} carries prior approval "
+                f"{locked.approval_id!r} under this ceremony: no approval is "
+                f"recorded")
         base, protect = locked.base, locked.protect
         if base in OFF_SPAN:
             # U11h (door 4471 O1): its own cause, so its own sentence — the
@@ -905,7 +940,8 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             # approve is the statespec's own lawful exit from
             # pending_approval, and without this the state was a tombstone.
             "WHERE tenant_id = %s AND notice_id = %s "
-            "AND state IN ('draft','pending_approval')",
+            "AND state IN ('draft','pending_approval') "
+            "AND approval_id IS NULL",
             (approval_id, tenant_id, notice_id))
         if cur.rowcount != 1:
             # **THE CAS IS DEFENSIVE AND ITS SABOTAGE SURVIVES —

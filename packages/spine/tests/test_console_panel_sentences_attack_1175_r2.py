@@ -152,11 +152,7 @@ class HeldWordsStayOutOfAReleasedLabel(unittest.TestCase):
                     self.assertTrue(red(teeth(), *edited(position, lambda _: words)),
                                     f"a released label renders held words: {words!r}")
 
-    @unittest.expectedFailure
     def test_OPEN_an_invisible_character_outside_the_list_does_not_hide_held_words(self):
-        """EXPECTED_FAILURE: #447, the floor is asked to stop held words hidden on purpose, by any assigned character that Unicode says is not displayed (variation selectors, Mongolian selectors, Khmer inherent vowels)
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_console_panel_sentences.py
-        """
         whole = next(e for e in kept() if not re.search(r"[{}—·]", e) and len(e.split()) >= 4)
         first, rest = whole.split(" ", 1)
         accepted = [f"U+{ord(ch):04X}" for ch in "\u17b4\u17b5\u180b\u180d\u180f\ufe00\ufe0f\U000e0100\U000e01ef"

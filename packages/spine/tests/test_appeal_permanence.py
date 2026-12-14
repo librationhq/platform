@@ -18,6 +18,7 @@ The guard is the DATABASE's own voice (`spine.an_appeal_is_not_removed()`,
 in the family of 0051's `a_mirrored_belief_is_not_rewritten()`), so it
 binds every role and every path — psql included — not just the app.
 """
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -43,6 +44,20 @@ def _answer(cur, appeal_id):
     cur.execute(
         "UPDATE spine.appeals SET state='routed', routed_to='ops' "
         "WHERE appeal_id=%s", (appeal_id,))
+    cur.execute(
+        "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+        "password_hash) VALUES (%s, 'a-named-human', 'A Named Human', "
+        "crypt('fictional-fixture', gen_salt('bf'))) "
+        "ON CONFLICT (tenant_id, handle) DO NOTHING", (T1,))
+    cur.execute(
+        "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+        "payload) VALUES (%s, NULL, 'appeal.answered', %s)",
+        (T1, json.dumps({
+            "scope": "tenant", "appeal_id": str(appeal_id),
+            "outcome": "covered",
+            "reason": "Fictional: verified by a named human.",
+            "_actor": {"type": "human", "ref": "a-named-human"},
+        })))
     cur.execute(
         "UPDATE spine.appeals SET state='answered', "
         "answer_class='covered', answered_by='a-named-human' "
