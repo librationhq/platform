@@ -11,6 +11,7 @@ serializes cooperating release runners, not arbitrary owner/superuser SQL.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 import errno
 import hashlib
@@ -19,8 +20,10 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 import tempfile
+from types import MappingProxyType, ModuleType
 
 PLACEHOLDER = '(computed by the apply harness at apply time)'
 # Stable, database-local, two-int advisory key; every release uses this key.
@@ -134,6 +137,99 @@ def statements(source: bytes):
     if tokens: raise ValueError('SQL statement missing terminal semicolon')
 
 
+class CapturedCorpus(list):
+    """Immutable list[Migration] carrying the verified BUNDLE_FILES bytes from check_release()."""
+
+    __slots__ = ('bundle_files',)
+
+    def __init__(self, migrations: Sequence[Migration], bundle_files: Mapping[str, bytes]):
+        super().__init__(migrations)
+        self.bundle_files = MappingProxyType(dict(bundle_files))
+
+    def _immutable(self, *args, **kwargs):
+        raise TypeError('verified release corpus is immutable')
+
+    __setitem__ = _immutable
+    __delitem__ = _immutable
+    append = _immutable
+    extend = _immutable
+    insert = _immutable
+    pop = _immutable
+    remove = _immutable
+    clear = _immutable
+    reverse = _immutable
+    sort = _immutable
+    __iadd__ = _immutable
+    __imul__ = _immutable
+
+
+class CheckedRelease(tuple):
+    """Verified release bundle from a single _read() pass per file.
+
+    Unpacks as (version, sha, migrations) and exposes .version, .sha, .migrations, .files.
+    """
+
+    __slots__ = ()
+
+    def __new__(cls, version: str, sha: str, migrations: CapturedCorpus):
+        if not isinstance(migrations, CapturedCorpus):
+            raise TypeError('CheckedRelease requires a CapturedCorpus')
+        return super().__new__(cls, (version, sha, migrations))
+
+    @property
+    def version(self) -> str:
+        return self[0]
+
+    @property
+    def sha(self) -> str:
+        return self[1]
+
+    @property
+    def migrations(self) -> CapturedCorpus:
+        return self[2]
+
+    @property
+    def files(self) -> Mapping[str, bytes]:
+        return self[2].bundle_files
+
+
+def capture_sources(entries: Sequence[tuple[str, bytes]]) -> list[Migration]:
+    """Validate and capture migrations from already-read (name, bytes) pairs without reopening disk."""
+    if not entries:
+        raise ValueError('no migration files')
+    versions = []
+    for name, source in entries:
+        if not re.fullmatch(r'[0-9]{4}_[a-z0-9_]+\.sql', name):
+            raise ValueError(f'unsupported migration filename: {name}')
+        if type(source) is not bytes:
+            raise ValueError(f'{name}: migration source must be bytes')
+        versions.append(name[:4])
+    if len(set(versions)) != len(versions):
+        raise ValueError('duplicate migration version')
+    if versions != [f'{i:04d}' for i in range(1, len(entries) + 1)]:
+        raise ValueError('migration versions must be contiguous from 0001')
+    result = []
+    for (name, source), version in zip(entries, versions):
+        parts = list(statements(source))
+        if len(parts) < 3 or parts[0][2] != [b'BEGIN'] or parts[-1][2] != [b'COMMIT']:
+            raise ValueError(f'{name}: expected one BEGIN; ... COMMIT; envelope')
+        for _, _, tokens in parts[1:-1]:
+            # The complete historical corpus has precisely this top-level SET
+            # form (0001 and 0092). RESET/DISCARD could restore hostile defaults
+            # without spelling any of the parsing controls above.
+            tenant_local = [b'SET', b'LOCAL', b'APP', b'.', b'TENANT_ID', b'=', b'LITERAL']
+            if (tokens[0] in {b'RESET', b'DISCARD'} or
+                (tokens[0] == b'SET' and tokens != tenant_local)):
+                raise ValueError(f'{name}: only SET LOCAL app.tenant_id = literal is supported')
+            if tokens[0] in {b'BEGIN',b'START',b'COMMIT',b'END',b'ABORT',b'ROLLBACK',
+                             b'SAVEPOINT',b'RELEASE',b'PREPARE'}:
+                raise ValueError(f'{name}: internal transaction control is unsupported')
+            if b'BEGIN' in tokens or b'ATOMIC' in tokens:
+                raise ValueError(f'{name}: unquoted routine body is unsupported')
+        result.append(Migration(name, version, source, hashlib.sha256(source).hexdigest(), parts[-1][0]))
+    return result
+
+
 def capture(directory: Path) -> list[Migration]:
     paths = sorted(directory.glob('*.sql'))
     if not paths: raise ValueError('no migration files')
@@ -145,27 +241,8 @@ def capture(directory: Path) -> list[Migration]:
     if len(set(versions)) != len(versions): raise ValueError('duplicate migration version')
     if versions != [f'{i:04d}' for i in range(1,len(paths)+1)]:
         raise ValueError('migration versions must be contiguous from 0001')
-    result = []
-    for path, version in zip(paths, versions):
-        source = path.read_bytes()  # Exactly one read; execution never reopens it.
-        parts = list(statements(source))
-        if len(parts) < 3 or parts[0][2] != [b'BEGIN'] or parts[-1][2] != [b'COMMIT']:
-            raise ValueError(f'{path.name}: expected one BEGIN; ... COMMIT; envelope')
-        for _, _, tokens in parts[1:-1]:
-            # The complete historical corpus has precisely this top-level SET
-            # form (0001 and 0092). RESET/DISCARD could restore hostile defaults
-            # without spelling any of the parsing controls above.
-            tenant_local = [b'SET', b'LOCAL', b'APP', b'.', b'TENANT_ID', b'=', b'LITERAL']
-            if (tokens[0] in {b'RESET', b'DISCARD'} or
-                (tokens[0] == b'SET' and tokens != tenant_local)):
-                raise ValueError(f'{path.name}: only SET LOCAL app.tenant_id = literal is supported')
-            if tokens[0] in {b'BEGIN',b'START',b'COMMIT',b'END',b'ABORT',b'ROLLBACK',
-                             b'SAVEPOINT',b'RELEASE',b'PREPARE'}:
-                raise ValueError(f'{path.name}: internal transaction control is unsupported')
-            if b'BEGIN' in tokens or b'ATOMIC' in tokens:
-                raise ValueError(f'{path.name}: unquoted routine body is unsupported')
-        result.append(Migration(path.name,version,source,hashlib.sha256(source).hexdigest(),parts[-1][0]))
-    return result
+    # Exactly one read per file; execution never reopens it.
+    return capture_sources([(path.name, path.read_bytes()) for path in paths])
 
 
 def verify_sql(count: str) -> str:
@@ -184,8 +261,66 @@ END IF;
 """
 
 
+_REQUIRED_BOOTSTRAP_FILES = (
+    'db/__init__.py',
+    'db/bootstrap.py',
+    'db/bootstrap/pre0046_ri_always_v1.sql',
+)
+
+
+def _validate_bundle_files(bundle_files: Mapping[str, bytes]) -> dict[str, bytes]:
+    if not isinstance(bundle_files, Mapping):
+        raise ValueError('verified bundle files must be a mapping')
+    validated: dict[str, bytes] = {}
+    for rel in _REQUIRED_BOOTSTRAP_FILES:
+        body = bundle_files.get(rel)
+        if type(body) is not bytes:
+            raise ValueError(f'verified bundle bytes missing for {rel}')
+        validated[rel] = body
+    return validated
+
+
+def _load_verified_bootstrap(bundle_files: Mapping[str, bytes]):
+    """Load db/__init__.py and db/bootstrap.py strictly from verified in-memory bytes (zero disk reads)."""
+    verified = _validate_bundle_files(bundle_files)
+    init_bytes = verified['db/__init__.py']
+    bootstrap_bytes = verified['db/bootstrap.py']
+    root = Path(__file__).resolve().parents[1]
+    pkg_name = '_libration_verified_db'
+    mod_name = f'{pkg_name}.bootstrap'
+
+    pkg = ModuleType(pkg_name)
+    pkg.__file__ = str(root / 'db/__init__.py')
+    pkg.__path__ = []
+    pkg.__package__ = pkg_name
+
+    mod = ModuleType(mod_name)
+    mod.__file__ = str(root / 'db/bootstrap.py')
+    mod.__package__ = pkg_name
+    mod._VERIFIED_CODE = bootstrap_bytes
+    mod._VERIFIED_PACKAGE = init_bytes
+
+    prev_pkg = sys.modules.get(pkg_name)
+    prev_mod = sys.modules.get(mod_name)
+    sys.modules[pkg_name] = pkg
+    sys.modules[mod_name] = mod
+    try:
+        exec(compile(init_bytes, pkg.__file__, 'exec'), pkg.__dict__)
+        exec(compile(bootstrap_bytes, mod.__file__, 'exec'), mod.__dict__)
+    finally:
+        if prev_pkg is None:
+            sys.modules.pop(pkg_name, None)
+        else:
+            sys.modules[pkg_name] = prev_pkg
+        if prev_mod is None:
+            sys.modules.pop(mod_name, None)
+        else:
+            sys.modules[mod_name] = prev_mod
+    return mod
+
+
 def _bootstrap():
-    """db.bootstrap, imported at first use: in a bundled run only after check_release() has passed."""
+    """db.bootstrap imported from disk for non-bundled runs only."""
     root = str(Path(__file__).resolve().parents[1])
     if sys.path[:1] != [root]:
         sys.path.insert(0, root)
@@ -193,10 +328,42 @@ def _bootstrap():
     return bootstrap
 
 
-def script(migrations: list[Migration]) -> bytes:
-    bootstrap = _bootstrap()
-    captured = bootstrap.from_sources(tuple(bootstrap.Source(m.name,m.version,m.source,m.sha)
-                                            for m in migrations), ledger_mode='reconciled')
+def script(migrations: list[Migration], *, bundle_files: Mapping[str, bytes] | None = None) -> bytes:
+    attached_files = migrations.bundle_files if isinstance(migrations, CapturedCorpus) else None
+    if attached_files is not None and bundle_files is not None:
+        if not isinstance(bundle_files, Mapping):
+            raise ValueError('verified bundle files must be a mapping')
+        if set(bundle_files) != set(attached_files) or any(
+            bundle_files[rel] != attached_files[rel] for rel in attached_files
+        ):
+            raise ValueError('conflicting verified bundle files')
+    verified_files = bundle_files if bundle_files is not None else attached_files
+    if verified_files is not None:
+        verified = _validate_bundle_files(verified_files)
+        bridge_bytes = verified['db/bootstrap/pre0046_ri_always_v1.sql']
+        bridge_sha = hashlib.sha256(bridge_bytes).hexdigest()
+        expected_impl_sha = hashlib.sha256(
+            verified['db/bootstrap.py'] + b'\0' + verified['db/__init__.py']
+        ).hexdigest()
+        bootstrap = _load_verified_bootstrap(verified)
+        captured = bootstrap.from_sources(
+            tuple(bootstrap.Source(m.name, m.version, m.source, m.sha) for m in migrations),
+            ledger_mode='reconciled',
+            bridge_source=bridge_bytes,
+            expected_bridge_sha=bridge_sha,
+        )
+        if captured.bridge is not None:
+            if captured.bridge.artifact_sha != bridge_sha:
+                raise ValueError('bootstrap bridge digest differs from verified bundle')
+            if captured.bridge.implementation_sha != expected_impl_sha:
+                raise ValueError('bootstrap implementation digest differs from verified bundle')
+    else:
+        root = Path(__file__).resolve().parents[1]
+        if os.path.lexists(root / MANIFEST):
+            raise ValueError('verified bundle files are required when a release manifest is present')
+        bootstrap = _bootstrap()
+        captured = bootstrap.from_sources(tuple(bootstrap.Source(m.name, m.version, m.source, m.sha)
+                                                for m in migrations), ledger_mode='reconciled')
     count = len(migrations)
     rows = ',\n'.join(f"({i},'{m.version}','{m.sha}')" for i,m in enumerate(migrations,1))
     out = [f"""SET client_encoding = 'UTF8';
@@ -309,17 +476,47 @@ def manifest_bytes(version, files, migrations) -> bytes:
 
 
 def _read(root: Path, rel: str) -> bytes:
-    """One read of a bundle file, never through a final link; a refusal names the bundle-relative path."""
+    """One read of a bundle regular file, never through any link inside root; a refusal names the bundle-relative path."""
+    parts = rel.split('/')
+    if not parts or any(part in ('', '.', '..') for part in parts):
+        raise ValueError(f'bundle file {shown(rel)} cannot be read')
+    dir_fd = None
     try:
-        fd = os.open(root / rel, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        dir_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+        for part in parts[:-1]:
+            try:
+                next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=dir_fd)
+            except OSError as exc:
+                if exc.errno == errno.ELOOP:
+                    raise ValueError(f'bundle path {shown(rel)} is a link') from None
+                if exc.errno == errno.ENOTDIR:
+                    try:
+                        if stat.S_ISLNK(os.lstat(part, dir_fd=dir_fd).st_mode):
+                            raise ValueError(f'bundle path {shown(rel)} is a link') from None
+                    except OSError:
+                        pass
+                if exc.errno == errno.ENOENT:
+                    raise ValueError(f'bundle file {shown(rel)} is missing') from None
+                raise ValueError(f'bundle file {shown(rel)} cannot be read') from None
+            os.close(dir_fd)
+            dir_fd = next_fd
+        try:
+            fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)
+        except FileNotFoundError:
+            raise ValueError(f'bundle file {shown(rel)} is missing') from None
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise ValueError(f'bundle path {shown(rel)} is a link') from None
+            raise ValueError(f'bundle file {shown(rel)} cannot be read') from None
         with os.fdopen(fd, 'rb') as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                raise ValueError(f'bundle file {shown(rel)} cannot be read')
             return stream.read()
-    except FileNotFoundError:
-        raise ValueError(f'bundle file {shown(rel)} is missing') from None
-    except OSError as exc:
-        if exc.errno == errno.ELOOP:
-            raise ValueError(f'bundle path {shown(rel)} is a link') from None
+    except OSError:
         raise ValueError(f'bundle file {shown(rel)} cannot be read') from None
+    finally:
+        if dir_fd is not None:
+            os.close(dir_fd)
 
 
 def _canonical(data: bytes) -> dict:
@@ -367,10 +564,11 @@ def _exact_tree(root: Path, listed: set) -> None:
         raise ValueError(f'bundle file {shown(rel)} is missing')
 
 
-def check_release(root: Path, named, migrations_dir: Path):
+def check_release(root: Path, named, migrations_dir: Path) -> CheckedRelease:
     """Refuse, before anything connects, a bundle that is not exactly the named release.
 
-    -> (version, manifest sha256, the corpus captured by its single read). main() calls it before psql starts.
+    -> CheckedRelease(version, manifest sha256, captured corpus, verified bundle files).
+    Every file is read once via _read(); neither migrations nor bootstrap files are reopened.
     """
     if named is None:
         raise ValueError('a release bundle is present; name it in RELEASE_BUNDLE as <version>@<manifest sha256>')
@@ -388,17 +586,23 @@ def check_release(root: Path, named, migrations_dir: Path):
     if obj['version'] != version:
         raise ValueError(f"bundle version {shown(obj['version'])} is not the named release {shown(version)}")
     _exact_tree(root, {MANIFEST, *BUNDLE_FILES, *('db/migrations/' + m[1] for m in obj['migrations'])})
+    verified_files: dict[str, bytes] = {}
     for rel, digest in obj['files']:
-        if hashlib.sha256(_read(root, rel)).hexdigest() != digest:
+        body = _read(root, rel)
+        if hashlib.sha256(body).hexdigest() != digest:
             raise ValueError(f'bundle file {shown(rel)} differs from its manifest digest')
+        verified_files[rel] = body
     if Path(migrations_dir).resolve() != (root / 'db/migrations').resolve():
         raise ValueError("MIGRATIONS_DIR is not the bundle's own corpus")
-    for _, name, digest in obj['migrations']:  # Before capture() lexes them: an edit is named, whatever it breaks.
-        if hashlib.sha256(_read(root, 'db/migrations/' + name)).hexdigest() != digest:
+    raw_migrations: list[tuple[str, bytes]] = []
+    for _, name, digest in obj['migrations']:  # Before lexing: an edit is named, whatever it breaks.
+        body = _read(root, 'db/migrations/' + name)
+        if hashlib.sha256(body).hexdigest() != digest:
             raise ValueError(f'bundle migrations differ from the manifest (changed: {shown(name)})')
+        raw_migrations.append((name, body))
     try:
-        captured = capture(root / 'db/migrations')
-    except (ValueError, OSError, UnicodeError) as exc:  # Reached only if the corpus changes after the walk.
+        captured = capture_sources(raw_migrations)
+    except (ValueError, OSError, UnicodeError) as exc:
         raise ValueError(shown(str(exc))) from None
     listed = {m[0]: (m[1], m[2]) for m in obj['migrations']}
     read = {m.version: (m.name, m.sha) for m in captured}
@@ -409,7 +613,8 @@ def check_release(root: Path, named, migrations_dir: Path):
     if differ:
         raise ValueError('bundle migrations differ from the manifest ('
                          + '; '.join(f"{word}: {', '.join(map(shown, names))}" for word, names in differ) + ')')
-    return version, sha, captured
+    corpus = CapturedCorpus(captured, verified_files)
+    return CheckedRelease(version, sha, corpus)
 
 
 # Standard libpq connection parameter -> PG* environment variable mapping so
@@ -878,10 +1083,11 @@ def main() -> int:
     bundle = None
     if named is not None or os.path.lexists(root / MANIFEST):
         bundle = check_release(root, named, Path(sys.argv[1]))
-        migrations = bundle[2]
+        migrations = bundle.migrations
+        payload = script(migrations, bundle_files=bundle.files)
     else:
         migrations = capture(Path(sys.argv[1]))
-    payload = script(migrations)
+        payload = script(migrations)
     # Pass connection parameters strictly via libpq PG* environment variables
     # (never via psql argv) so credentials never appear in process listings and
     # DSN values can never be parsed as psql CLI flags. Scrub all ambient PG*
