@@ -657,9 +657,12 @@ _DSN_PARAM_TO_ENV = {
 # Strictly TLS-strengthening vs known weak ambient allowlists for fail-closed PG* scrubbing.
 _STRICT_AMBIENT_SSLMODES = frozenset({'require', 'verify-ca', 'verify-full'})
 _WEAK_AMBIENT_SSLMODES = frozenset({'disable', 'allow', 'prefer'})
+_VALID_SSLMODES = _STRICT_AMBIENT_SSLMODES | _WEAK_AMBIENT_SSLMODES
 _STRICT_AMBIENT_TLS_VERSIONS = frozenset({'TLSv1.2', 'TLSv1.3'})
 _WEAK_AMBIENT_TLS_VERSIONS = frozenset({'TLSv1', 'TLSv1.1'})
+_VALID_TLS_VERSIONS = _STRICT_AMBIENT_TLS_VERSIONS | _WEAK_AMBIENT_TLS_VERSIONS
 _WEAK_AMBIENT_CHANNELBINDING = frozenset({'disable', 'prefer'})
+_VALID_CHANNELBINDING = frozenset({'require'}) | _WEAK_AMBIENT_CHANNELBINDING
 _KNOWN_REQUIREAUTH_METHODS = frozenset({'none', 'password', 'md5', 'scram-sha-256', 'gss', 'sspi', 'oauth'})
 _STRICT_AMBIENT_REQUIREAUTH = frozenset({'scram-sha-256', 'gss', 'sspi'})
 _HEX_DIGITS = frozenset('0123456789abcdefABCDEF')
@@ -764,6 +767,56 @@ def _validate_hostaddr_entry(entry: str) -> None:
             raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid hostaddr') from None
 
 
+def _validate_sslmode(value: str, *, source: str) -> None:
+    if value not in _VALID_SSLMODES:
+        raise ValueError(f'{source} has an unrecognized value')
+
+
+def _validate_sslrootcert(value: str, *, source: str) -> None:
+    try:
+        value.encode('utf-8', errors='strict')
+    except UnicodeEncodeError:
+        raise ValueError(f'{source} has invalid UTF-8 encoding') from None
+    if not value.strip() or _has_ascii_control(value):
+        raise ValueError(f'{source} has an invalid value')
+
+
+def _validate_channel_binding(value: str, *, source: str) -> None:
+    if value not in _VALID_CHANNELBINDING:
+        raise ValueError(f'{source} has an unrecognized value')
+
+
+def _validate_require_auth(value: str, *, source: str) -> list[str]:
+    if not value or any(ch.isspace() for ch in value) or _has_ascii_control(value):
+        raise ValueError(f'{source} has an invalid value')
+    tokens = value.split(',')
+    seen_methods: set[str] = set()
+    has_pos = False
+    has_neg = False
+    for tok in tokens:
+        if not tok:
+            raise ValueError(f'{source} has an invalid value')
+        if tok.startswith('!'):
+            has_neg = True
+            method = tok[1:]
+        else:
+            has_pos = True
+            method = tok
+        if method not in _KNOWN_REQUIREAUTH_METHODS:
+            raise ValueError(f'{source} has an unrecognized method')
+        if method in seen_methods:
+            raise ValueError(f'{source} has a duplicate method')
+        seen_methods.add(method)
+    if has_pos and has_neg:
+        raise ValueError(f'{source} cannot mix positive and negated methods')
+    return tokens
+
+
+def _validate_ssl_min_protocol_version(value: str, *, source: str) -> None:
+    if value not in _VALID_TLS_VERSIONS:
+        raise ValueError(f'{source} has an unrecognized value')
+
+
 def _set_param(params: dict[str, str], seen_keys: set[str], key: str, value: str) -> None:
     if key in seen_keys:
         raise ValueError('SPINE_MIGRATE_DATABASE_URL contains a duplicate parameter')
@@ -771,6 +824,27 @@ def _set_param(params: dict[str, str], seen_keys: set[str], key: str, value: str
         raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an unsupported parameter')
     if _has_ascii_control(value):
         raise ValueError('SPINE_MIGRATE_DATABASE_URL parameter value must not contain control characters')
+    if key == 'host':
+        if not value:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL has an invalid host')
+    elif key == 'hostaddr':
+        if not value:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid hostaddr')
+    elif key == 'dbname':
+        if not value.strip():
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid dbname')
+    elif key == 'sslmode':
+        _validate_sslmode(value, source='SPINE_MIGRATE_DATABASE_URL sslmode')
+    elif key == 'sslrootcert':
+        _validate_sslrootcert(value, source='SPINE_MIGRATE_DATABASE_URL sslrootcert')
+    elif key == 'channel_binding':
+        _validate_channel_binding(value, source='SPINE_MIGRATE_DATABASE_URL channel_binding')
+    elif key == 'require_auth':
+        _validate_require_auth(value, source='SPINE_MIGRATE_DATABASE_URL require_auth')
+    elif key == 'ssl_min_protocol_version':
+        _validate_ssl_min_protocol_version(
+            value, source='SPINE_MIGRATE_DATABASE_URL ssl_min_protocol_version'
+        )
     seen_keys.add(key)
     params[key] = value
 
@@ -781,61 +855,32 @@ def _snapshot_ambient_tls(environ: dict[str, str]) -> dict[str, str]:
 
     sslmode = environ.get('PGSSLMODE')
     if sslmode:
+        _validate_sslmode(sslmode, source='ambient PGSSLMODE')
         if sslmode in _STRICT_AMBIENT_SSLMODES:
             preserved['PGSSLMODE'] = sslmode
-        elif sslmode not in _WEAK_AMBIENT_SSLMODES:
-            raise ValueError('ambient PGSSLMODE has an unrecognized value')
 
     rootcert = environ.get('PGSSLROOTCERT')
     if rootcert:
-        try:
-            rootcert.encode('utf-8', errors='strict')
-        except UnicodeEncodeError:
-            raise ValueError('ambient PGSSLROOTCERT has invalid UTF-8 encoding') from None
-        if not rootcert.strip() or _has_ascii_control(rootcert):
-            raise ValueError('ambient PGSSLROOTCERT has an invalid value')
+        _validate_sslrootcert(rootcert, source='ambient PGSSLROOTCERT')
         preserved['PGSSLROOTCERT'] = rootcert
 
     channel_binding = environ.get('PGCHANNELBINDING')
     if channel_binding:
+        _validate_channel_binding(channel_binding, source='ambient PGCHANNELBINDING')
         if channel_binding == 'require':
             preserved['PGCHANNELBINDING'] = 'require'
-        elif channel_binding not in _WEAK_AMBIENT_CHANNELBINDING:
-            raise ValueError('ambient PGCHANNELBINDING has an unrecognized value')
 
     require_auth = environ.get('PGREQUIREAUTH')
     if require_auth:
-        if any(ch.isspace() for ch in require_auth) or _has_ascii_control(require_auth):
-            raise ValueError('ambient PGREQUIREAUTH has an invalid value')
-        tokens = require_auth.split(',')
-        seen_methods: set[str] = set()
-        has_pos = False
-        has_neg = False
-        for tok in tokens:
-            if not tok:
-                raise ValueError('ambient PGREQUIREAUTH has an invalid value')
-            if tok.startswith('!'):
-                has_neg = True
-                method = tok[1:]
-            else:
-                has_pos = True
-                method = tok
-            if method not in _KNOWN_REQUIREAUTH_METHODS:
-                raise ValueError('ambient PGREQUIREAUTH has an unrecognized method')
-            if method in seen_methods:
-                raise ValueError('ambient PGREQUIREAUTH has a duplicate method')
-            seen_methods.add(method)
-        if has_pos and has_neg:
-            raise ValueError('ambient PGREQUIREAUTH cannot mix positive and negated methods')
+        tokens = _validate_require_auth(require_auth, source='ambient PGREQUIREAUTH')
         if all(tok in _STRICT_AMBIENT_REQUIREAUTH for tok in tokens):
             preserved['PGREQUIREAUTH'] = require_auth
 
     min_tls = environ.get('PGSSLMINPROTOCOLVERSION')
     if min_tls:
+        _validate_ssl_min_protocol_version(min_tls, source='ambient PGSSLMINPROTOCOLVERSION')
         if min_tls in _STRICT_AMBIENT_TLS_VERSIONS:
             preserved['PGSSLMINPROTOCOLVERSION'] = min_tls
-        elif min_tls not in _WEAK_AMBIENT_TLS_VERSIONS:
-            raise ValueError('ambient PGSSLMINPROTOCOLVERSION has an unrecognized value')
 
     return preserved
 
@@ -1040,7 +1085,7 @@ def dsn_env(dsn: str) -> dict[str, str]:
                     i += 1
                 value = ''.join(buf)
             _set_param(params, seen_keys, key, value)
-            if key == 'host' and value:
+            if key == 'host':
                 for host_entry in value.split(','):
                     _validate_host_entry(host_entry)
     else:
@@ -1048,17 +1093,17 @@ def dsn_env(dsn: str) -> dict[str, str]:
 
     if not params:
         raise ValueError('SPINE_MIGRATE_DATABASE_URL must include connection parameters')
-    if 'dbname' in params and params['dbname'] and not params['dbname'].strip():
+    if 'dbname' in params and not params['dbname'].strip():
         raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid dbname')
     if not (params.get('host') or params.get('hostaddr') or params.get('dbname', '').strip()):
         raise ValueError('SPINE_MIGRATE_DATABASE_URL must specify a non-empty host or dbname')
     host_parts: list[str] = []
-    if 'host' in params and params['host']:
+    if 'host' in params:
         host_parts = params['host'].split(',')
         if any(not h or any(ch.isspace() for ch in h) for h in host_parts):
             raise ValueError('SPINE_MIGRATE_DATABASE_URL has an invalid host')
     hostaddr_parts: list[str] = []
-    if 'hostaddr' in params and params['hostaddr']:
+    if 'hostaddr' in params:
         hostaddr_parts = params['hostaddr'].split(',')
         for addr_entry in hostaddr_parts:
             _validate_hostaddr_entry(addr_entry)
@@ -1096,10 +1141,10 @@ def main() -> int:
     for key in list(os.environ):
         if key.startswith('PG'):
             os.environ.pop(key, None)
-    for key, value in ambient_tls.items():
-        if key not in pg_env:
-            os.environ[key] = value
     os.environ.update(pg_env)
+    for key, value in ambient_tls.items():
+        if not pg_env.get(key):
+            os.environ[key] = value
     os.environ.pop('SPINE_MIGRATE_DATABASE_URL', None)
     # Also bind psql's startup encoding; the ASCII-only SQL preamble explicitly
     # seats/checks it even when the connection DSN overrides startup defaults.
