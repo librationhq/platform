@@ -142,6 +142,13 @@ ALLOWED_MODULE_FROM_IMPORTS: frozenset[tuple[str, str, str]] = frozenset({
 ALLOWED_BARE_SUBMODULE_ATTRS: frozenset[tuple[str, str, str]] = frozenset({
     ("client.py", "http", "client"),
 })
+ALLOWED_PRIVATE_SIBLING_IMPORTS: frozenset[tuple[str, str, str]] = frozenset({
+    ("prompts.py", "packages.spine.understand.runs", "_withhold_prose"),
+    ("provider.py", "packages.spine.understand.client", "_require_positive_int"),
+    ("provider.py", "packages.spine.understand.client", "_require_positive_timeout"),
+    ("router.py", "packages.spine.understand.client", "_require_positive_int"),
+    ("router.py", "packages.spine.understand.client", "_require_positive_timeout"),
+})
 
 FORBIDDEN_IMPORT_PREFIXES: frozenset[str] = frozenset({
     "packages.spine.api", "packages.spine.notify", "packages.spine.console",
@@ -164,14 +171,15 @@ BANNED_REEXPORT_NAMES: frozenset[str] = frozenset({
 BANNED_NAMES: frozenset[str] = frozenset({
     "eval", "exec", "compile", "__import__", "globals", "locals", "vars",
     "breakpoint", "setattr", "delattr", "import_module", "open", "builtins",
-    "__builtins__", "__loader__", "__spec__", "sys",
+    "__builtins__", "__loader__", "__spec__", "__annotations__", "sys",
 })
 BANNED_ATTRS: frozenset[str] = frozenset({
     "__builtins__", "__subclasses__", "__base__", "__bases__", "__mro__", "mro",
     "__globals__", "__code__", "__dict__", "__loader__", "__spec__",
     "__import__", "__class__", "__getattribute__", "__delattr__", "__closure__",
     "__func__", "__self__", "__module__", "__qualname__", "__traceback__",
-    "__origin__", "__args__", "__parameters__",
+    "__origin__", "__args__", "__parameters__", "__annotations__",
+    "model_rebuild",
     "tb_frame", "f_builtins", "f_globals", "f_locals", "gi_frame", "cr_frame",
     "ag_frame", "eval", "exec", "compile", "import_module", "modules", "open",
     "setattr", "delattr", "write_text", "write_bytes", "unlink", "rmdir",
@@ -395,6 +403,14 @@ def audit_imports(relpath: str, source: str) -> list[str]:
                     )
                 if is_ext and alias.name not in allowed_ext_syms.get(resolved, frozenset()):
                     violations.append(f"{relpath}:{node.lineno}: disallowed symbol {alias.name!r} from {resolved!r}")
+                if (
+                    resolved.startswith(UNDERSTAND_PACKAGE + ".")
+                    and alias.name.startswith("_")
+                    and (relpath, resolved, alias.name) not in ALLOWED_PRIVATE_SIBLING_IMPORTS
+                ):
+                    violations.append(
+                        f"{relpath}:{node.lineno}: disallowed private sibling import {alias.name!r} from {resolved!r}"
+                    )
                 if mod_obj is not None and isinstance(getattr(mod_obj, alias.name, None), types.ModuleType):
                     violations.append(
                         f"{relpath}:{node.lineno}: disallowed transitive ModuleType import {alias.name!r} from {resolved!r}"
@@ -847,7 +863,7 @@ def _extract_sql_writes(sql_text: str) -> tuple[list[tuple[str, str]], dict[str,
 
 
 def _scope_bindings(
-    scope_node: ast.AST, excluded: set[str],
+    scope_node: ast.AST, excluded: set[str], non_readonly_dicts: set[str] | None = None,
 ) -> tuple[set[str], dict[str, str], dict[str, set[str]], dict[str, set[str]]]:
     """Return (bound_names, const_strs, const_str_sets, const_str_dicts) for one scope."""
     bound: set[str] = set()
@@ -964,9 +980,10 @@ def _scope_bindings(
             _walk(child)
 
     _walk(scope_node)
+    excluded_dicts = excluded | (non_readonly_dicts or set())
     consts = {k: v[0] for k, v in str_assigns.items() if k not in excluded and len(v) == 1 and v[0] is not None}
     str_sets = {k: v[0] for k, v in set_assigns.items() if k not in excluded and len(v) == 1 and v[0] is not None}
-    str_dicts = {k: v[0] for k, v in dict_assigns.items() if k not in excluded and len(v) == 1 and v[0] is not None}
+    str_dicts = {k: v[0] for k, v in dict_assigns.items() if k not in excluded_dicts and len(v) == 1 and v[0] is not None}
     return bound, consts, str_sets, str_dicts
 
 
@@ -1125,7 +1142,19 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
         return violations
 
     mutated_cross = {name for n in ast.walk(tree) if isinstance(n, (ast.Global, ast.Nonlocal)) for name in n.names}
-    _, module_consts, module_str_sets, module_str_dicts = _scope_bindings(tree, mutated_cross)
+    ast_parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+    # A dict name is only trusted as a constant lookup table if EVERY Load reference
+    # in the module is strictly a read subscript `D[k]` (never Store/Del/method/alias).
+    non_readonly_dicts: set[str] = {
+        n.id for n in ast.walk(tree)
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)
+        and not (
+            isinstance(ast_parents.get(n), ast.Subscript)
+            and ast_parents[n].value is n
+            and isinstance(ast_parents[n].ctx, ast.Load)
+        )
+    }
+    _, module_consts, module_str_sets, module_str_dicts = _scope_bindings(tree, mutated_cross, non_readonly_dicts)
 
     # Pre-analyze internal private helpers (`def _helper(...)`) so call sites can statically
     # prove string-set parameters (e.g. `_seal_pipeline(..., literal, ...)` in pipeline.py).
@@ -1147,24 +1176,80 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
     helper_call_arg_sets: dict[str, dict[str, set[str] | None]] = {name: {} for name in unaliased_helpers}
     helper_call_counts: Counter[str] = Counter()
 
-    def _record_helper_calls(node: ast.AST, s_sets: dict[str, set[str]], s_dicts: dict[str, set[str]]) -> None:
+    def _pop_args(d: dict, args: ast.arguments) -> None:
+        for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs):
+            d.pop(arg.arg, None)
+        for extra_arg in (args.vararg, args.kwarg):
+            if extra_arg:
+                d.pop(extra_arg.arg, None)
+
+    def _pop_target_names(d: dict, target: ast.AST) -> None:
+        for sub in ast.walk(target):
+            if isinstance(sub, ast.Name) and isinstance(sub.ctx, ast.Store):
+                d.pop(sub.id, None)
+
+    def _record_helper_calls(
+        node: ast.AST,
+        s_sets: dict[str, set[str]],
+        s_dicts: dict[str, set[str]],
+        enc_sets: dict[str, set[str]],
+        enc_dicts: dict[str, set[str]],
+    ) -> None:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             for d in (*node.decorator_list, *node.args.defaults, *(x for x in node.args.kw_defaults if x is not None)):
-                _record_helper_calls(d, s_sets, s_dicts)
-            b, _c, i_sets, i_dicts = _scope_bindings(node, mutated_cross)
-            loc_sets = {k: v for k, v in s_sets.items() if k not in b}
-            loc_dicts = {k: v for k, v in s_dicts.items() if k not in b}
-            for arg in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs):
-                loc_sets.pop(arg.arg, None)
-                loc_dicts.pop(arg.arg, None)
-            for extra_arg in (node.args.vararg, node.args.kwarg):
-                if extra_arg:
-                    loc_sets.pop(extra_arg.arg, None)
-                    loc_dicts.pop(extra_arg.arg, None)
+                _record_helper_calls(d, s_sets, s_dicts, enc_sets, enc_dicts)
+            for a in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs, node.args.vararg, node.args.kwarg):
+                if a is not None and a.annotation is not None:
+                    _record_helper_calls(a.annotation, s_sets, s_dicts, enc_sets, enc_dicts)
+            if node.returns is not None:
+                _record_helper_calls(node.returns, s_sets, s_dicts, enc_sets, enc_dicts)
+            b, _c, i_sets, i_dicts = _scope_bindings(node, mutated_cross, non_readonly_dicts)
+            loc_sets = {k: v for k, v in enc_sets.items() if k not in b}
+            loc_dicts = {k: v for k, v in enc_dicts.items() if k not in b}
+            for mapping in (loc_sets, loc_dicts):
+                _pop_args(mapping, node.args)
             loc_sets.update(i_sets)
             loc_dicts.update(i_dicts)
             for stmt in node.body:
-                _record_helper_calls(stmt, loc_sets, loc_dicts)
+                _record_helper_calls(stmt, loc_sets, loc_dicts, loc_sets, loc_dicts)
+            return
+        if isinstance(node, ast.Lambda):
+            for d in (*node.args.defaults, *(x for x in node.args.kw_defaults if x is not None)):
+                _record_helper_calls(d, s_sets, s_dicts, enc_sets, enc_dicts)
+            loc_sets = dict(enc_sets)
+            loc_dicts = dict(enc_dicts)
+            for mapping in (loc_sets, loc_dicts):
+                _pop_args(mapping, node.args)
+            _record_helper_calls(node.body, loc_sets, loc_dicts, loc_sets, loc_dicts)
+            return
+        if isinstance(node, ast.ClassDef):
+            for child in (*node.decorator_list, *node.bases, *node.keywords):
+                _record_helper_calls(child, s_sets, s_dicts, enc_sets, enc_dicts)
+            b, _c, i_sets, i_dicts = _scope_bindings(node, mutated_cross, non_readonly_dicts)
+            cls_sets = {k: v for k, v in s_sets.items() if k not in b}
+            cls_dicts = {k: v for k, v in s_dicts.items() if k not in b}
+            cls_sets.update(i_sets)
+            cls_dicts.update(i_dicts)
+            for stmt in node.body:
+                _record_helper_calls(stmt, cls_sets, cls_dicts, enc_sets, enc_dicts)
+            return
+        if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+            comp_sets = dict(s_sets)
+            comp_dicts = dict(s_dicts)
+            for idx_g, gen in enumerate(node.generators):
+                if idx_g == 0:
+                    _record_helper_calls(gen.iter, s_sets, s_dicts, enc_sets, enc_dicts)
+                else:
+                    _record_helper_calls(gen.iter, comp_sets, comp_dicts, comp_sets, comp_dicts)
+                for mapping in (comp_sets, comp_dicts):
+                    _pop_target_names(mapping, gen.target)
+                for cond in gen.ifs:
+                    _record_helper_calls(cond, comp_sets, comp_dicts, comp_sets, comp_dicts)
+            if isinstance(node, ast.DictComp):
+                _record_helper_calls(node.key, comp_sets, comp_dicts, comp_sets, comp_dicts)
+                _record_helper_calls(node.value, comp_sets, comp_dicts, comp_sets, comp_dicts)
+            else:
+                _record_helper_calls(node.elt, comp_sets, comp_dicts, comp_sets, comp_dicts)
             return
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in unaliased_helpers:
             hname = node.func.id
@@ -1188,21 +1273,9 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
                 elif prev is not None:
                     prev.update(val_set)
         for child in ast.iter_child_nodes(node):
-            _record_helper_calls(child, s_sets, s_dicts)
+            _record_helper_calls(child, s_sets, s_dicts, enc_sets, enc_dicts)
 
-    _record_helper_calls(tree, module_str_sets, module_str_dicts)
-
-    def _pop_args(d: dict, args: ast.arguments) -> None:
-        for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs):
-            d.pop(arg.arg, None)
-        for extra_arg in (args.vararg, args.kwarg):
-            if extra_arg:
-                d.pop(extra_arg.arg, None)
-
-    def _pop_target_names(d: dict, target: ast.AST) -> None:
-        for sub in ast.walk(target):
-            if isinstance(sub, ast.Name) and isinstance(sub.ctx, ast.Store):
-                d.pop(sub.id, None)
+    _record_helper_calls(tree, module_str_sets, module_str_dicts, module_str_sets, module_str_dicts)
 
     def _visit(
         node: ast.AST,
@@ -1220,7 +1293,7 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
                     _visit(a.annotation, scope_consts, enclosing_consts, scope_str_sets, scope_str_dicts, fn_param_sets)
             if node.returns is not None:
                 _visit(node.returns, scope_consts, enclosing_consts, scope_str_sets, scope_str_dicts, fn_param_sets)
-            bound, inner_consts, inner_sets, inner_dicts = _scope_bindings(node, mutated_cross)
+            bound, inner_consts, inner_sets, inner_dicts = _scope_bindings(node, mutated_cross, non_readonly_dicts)
             local_consts = {k: v for k, v in enclosing_consts.items() if k not in bound}
             local_sets = {k: v for k, v in scope_str_sets.items() if k not in bound}
             local_dicts = {k: v for k, v in scope_str_dicts.items() if k not in bound}
@@ -1251,7 +1324,7 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
         if isinstance(node, ast.ClassDef):
             for child in (*node.decorator_list, *node.bases, *node.keywords):
                 _visit(child, scope_consts, enclosing_consts, scope_str_sets, scope_str_dicts, fn_param_sets)
-            bound, inner_consts, inner_sets, inner_dicts = _scope_bindings(node, mutated_cross)
+            bound, inner_consts, inner_sets, inner_dicts = _scope_bindings(node, mutated_cross, non_readonly_dicts)
             class_consts = {k: v for k, v in scope_consts.items() if k not in bound}
             class_consts.update(inner_consts)
             class_sets = {k: v for k, v in scope_str_sets.items() if k not in bound}
@@ -1349,12 +1422,16 @@ def _check_recorded_dek_registry_insert(where: str, sql_text: str, params) -> li
             val_items = _split_top_level_sql(no_comments[cur + 1 : row_close], cur + 1)
             if len(val_items) != len(cols):
                 return [f"{where}: VALUES length mismatch in INSERT INTO spine.dek_registry"]
+            if any(bm.group(1) for bm in _BAD_PERCENT_RE.finditer(no_comments[cur + 1 : row_close])):
+                return [f"{where}: INSERT INTO spine.dek_registry contains unsupported % placeholder specifier"]
             raw_dc, dc_offset = val_items[dc_idx]
             dc_expr = _trim_ws(raw_dc)
             m_str = _SQL_STRING_LIT.fullmatch(dc_expr)
             if m_str:
                 dc_val = m_str.group(1).replace("''", "'")
             elif dc_expr in {"%s", "%t", "%b"}:
+                if any(bm.group(1) for bm in _BAD_PERCENT_RE.finditer(no_comments[:dc_offset])):
+                    return [f"{where}: INSERT INTO spine.dek_registry has unsupported % placeholder before data_class"]
                 pidx = sum(1 for pm in _POS_PARAM_RE.finditer(no_comments[:dc_offset]) if pm.group(1))
                 dc_val = params[pidx] if isinstance(params, (tuple, list)) and pidx < len(params) else None
             else:
@@ -1845,6 +1922,7 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("pipeline.py", "import packages.spine.understand.router\n"),
             ("pipeline.py", "import packages.spine.understand.router\ndef dead():\n    import json as packages\npackages.spine.notify\n"),
             ("pipeline.py", "import json\nm = json\n"),
+            ("replay.py", "from packages.spine.understand.pipeline import _seal_pipeline\n"),
         ):
             with self.subTest(relpath=relpath, src=src):
                 self.assertTrue(audit_imports(relpath, src), f"mutant escaped: {src!r}")
@@ -1865,6 +1943,9 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("contracts.py", "type(object)('Evil', (object,), {})\n"),
             ("contracts.py", "type[int].__origin__\n"),
             ("contracts.py", "class M(BaseModel):\n    x: \"__import__('packages.spine.notify')\"\n"),
+            ("contracts.py", "class M(BaseModel):\n    __annotations__ = {'x': \"__import__('os')\"}\n"),
+            ("contracts.py", "def f(m):\n    m.__annotations__['x'] = 'int'\n"),
+            ("contracts.py", "def f(m):\n    m.model_rebuild(force=True)\n"),
             ("contracts.py", "def f(x: \"eval('1')\"):\n    return x\n"),
             ("contracts.py", "def f():\n    T = type(object)\n    return T\n"),
             ("contracts.py", "def f():\n    t = type\n    return t\n"),
@@ -1921,6 +2002,11 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("runs.py", "def f(cur):\n    cur.execute('UPDATE spine.event_staging SET literal = %s', ('x',))\n"),
             ("runs.py", "def f(cur):\n    cur.execute(\"INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, 'notify.send_approved', %s)\")\n"),
             ("runs.py", "def f(cur, t, c, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, 'notify.send_approved', p))\n"),
+            ("runs.py", "LITERALS = {False: 'understand.step_completed', True: 'understand.abstained'}\ndef f(cur, t, c, p):\n    LITERALS[True] = 'notify.send_approved'\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, LITERALS[True], p))\n"),
+            ("runs.py", "LITERALS = {False: 'understand.step_completed', True: 'understand.abstained'}\ndef f(cur, t, c, p):\n    LITERALS.update({True: 'notify.send_approved'})\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, LITERALS[True], p))\n"),
+            ("pipeline.py", "LIT = 'understand.card_landed'\ndef _h(cur, t, c, lit, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, lit, p))\nf = lambda cur, t, c, p, LIT: _h(cur, t, c, LIT, p)\n"),
+            ("pipeline.py", "LIT = 'understand.card_landed'\ndef _h(cur, t, c, lit, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, lit, p))\ndef caller(cur, t, c, p, lits):\n    return [_h(cur, t, c, LIT, p) for LIT in lits]\n"),
+            ("pipeline.py", "LIT = 'understand.card_landed'\ndef _h(cur, t, c, lit, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, lit, p))\ndef caller(cur, t, c, p, evil):\n    class _C:\n        LIT = evil\n        _h(cur, t, c, LIT, p)\n"),
             ("runs.py", "def f(cur, t, c, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', params=(t, c, 'notify.send_approved', p))\n"),
             ("runs.py", "def f(cur, t, c, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%(t)s, %(c)s, %(lit)s, %(p)s)', {'t': t, 'c': c, 'lit': 'notify.send_approved', 'p': p})\n"),
             ("runs.py", "def f(cur, t, c, lit, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, lit, p))\n"),
@@ -1980,6 +2066,10 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
                 "INSERT INTO spine.dek_registry (tenant_id, person_ref, data_class, card_id, wrapped_dek, salt_commitment) "
                 "VALUES (%s, %s, %s, %s, %s, %s)",
                 ("t1", "p1", "report_content", "c1", b"x", b"y"),
+            )]),
+            ("runs.py", [(
+                "INSERT INTO spine.dek_registry (tenant_id, data_class) VALUES (%d, %s)",
+                ("ai_prose", "report_content"),
             )]),
             ("pipeline.py", [("UPDATE spine.cards SET owner_ref = %s WHERE card_id = %s", ("ops", "c1"))]),
             ("pipeline.py", [('SELECT 1 AS "--"; DELETE FROM spine.reports', ())]),
