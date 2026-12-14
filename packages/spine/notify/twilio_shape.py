@@ -26,11 +26,11 @@ obliging than the provider. There is no `lookup` (slice 4 adds one that matches 
 | 307 or 308 | `SendRefused` | they promise the request was not processed; no redirect is followed |
 | any other 3xx | `SendAmbiguous` | 302 and 303 after a POST can follow processing |
 | 429 | `SendAmbiguous` | see below |
-| any other complete 4xx | `SendRefused` (status and a bounded numeric code only), declared for one recipient when its code is on `ONE_RECIPIENT_CODES` | the provider said no |
+| any other complete 4xx | `SendRefused` (status and a bounded numeric code only), declared for one recipient only on HTTP 400 when its code is on `ONE_RECIPIENT_CODES` | the provider said no |
 | 5xx, or any other status | `SendAmbiguous` | the provider may have accepted first |
 | anything else after the first byte was written | `SendAmbiguous` | nobody knows |
 
-**A DEFINITE REFUSAL FOR ONE RECIPIENT IS DECLARED (#946).** The wall's two refusals, and a complete 4xx whose
+**A DEFINITE REFUSAL FOR ONE RECIPIENT IS DECLARED (#946).** The wall's two refusals, and a complete 400 whose
 provider code is on `ONE_RECIPIENT_CODES`, are raised as the same `SendRefused` with the same text and nothing
 chained, with `for_one_recipient` set on the instance (`provider.SendRefused`). Every other refusal keeps the
 class's default, False. Page delivery reads it: such a "no" is about one number and stops none of the round's
@@ -105,7 +105,7 @@ OUTSIDE_REGISTER = "not sent: the endpoint is outside the fictional register"
 NOT_DIALABLE = "not sent: the endpoint is not a dialable number with an area code"
 NO_ID = "an accepting answer without a message id"
 
-#: THE PROVIDER'S ERROR CODES THAT REFUSE ONE RECIPIENT (#946): a complete 4xx carrying one of these is a definite
+#: THE PROVIDER'S ERROR CODES THAT REFUSE ONE RECIPIENT (#946): a complete 400 carrying one of these is a definite
 #: refusal for that one number, not of the account, the sender, the body or the request. GENERAL KNOWLEDGE OF THE
 #: PROVIDER'S PUBLIC API, NOT VERIFIED TODAY (#550 owns that): 21211, the 'To' number is not a valid phone number.
 ONE_RECIPIENT_CODES = frozenset({21211})
@@ -305,9 +305,28 @@ class OpenSend:
         self._connection.close()
 
 
+def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Reject duplicate JSON object keys (fail closed so later keys cannot silently shadow earlier ones)."""
+    out: dict[str, object] = {}
+    for key, val in pairs:
+        if key in out:
+            raise ValueError("duplicate JSON key")
+        out[key] = val
+    return out
+
+
+def _reject_constant(_constant: str) -> None:
+    """Reject non-standard JSON constants (`NaN`, `Infinity`, `-Infinity`)."""
+    raise ValueError("non-standard JSON constant")
+
+
 def _json(body: bytes):
     try:
-        value = json.loads(body.decode("utf-8"))
+        value = json.loads(
+            body.decode("utf-8"),
+            object_pairs_hook=_no_duplicate_keys,
+            parse_constant=_reject_constant,
+        )
     except (UnicodeDecodeError, ValueError, RecursionError):
         return None
     return value if type(value) is dict else None
@@ -345,7 +364,7 @@ def _classify(reply: transport.Reply):
     if status == 429:
         return SendAmbiguous, "throttled by the provider, outcome not certain: HTTP 429"
     if 400 <= status < 500:
-        if _code(reply.body) in ONE_RECIPIENT_CODES:
+        if status == 400 and _code(reply.body) in ONE_RECIPIENT_CODES:
             return _for_one_recipient, _refused(status, reply.body)
         return SendRefused, _refused(status, reply.body)
     if 500 <= status < 600:

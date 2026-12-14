@@ -109,9 +109,13 @@ class WhenTheTimeIsSpent(unittest.TestCase):
         steps.append((b"", 0.0))
         self.assertDeadline(steps)
 
-    def test_a_HEAD_still_to_parse_after_the_deadline_is_not_parsed(self):
+    def test_a_HEAD_still_to_parse_after_the_deadline_without_drain_is_not_parsed(self):
+        self.assertDeadline([(HEAD_CLOSE_DELIMITED, 2.0), (BODY, 0.0), (b"", 0.0)])
+
+    def test_a_HEAD_and_BODY_already_arrived_at_the_deadline_complete_through_the_drain(self):
         head = HEAD_CLOSE_DELIMITED
-        self.assertDeadline([(head[:20], 2.0), (head[20:] + BODY, 0.0), (b"", 0.0)])
+        reply = parse([(head[:20], 2.0), (head[20:] + BODY, 0.0), (b"", 0.0)])
+        self.assertEqual((reply.status, reply.body), (201, BODY))
 
     def test_INTERIM_answers_are_not_parsed_on_after_the_deadline(self):
         final = b"HTTP/1.1 201 Created\r\n\r\n"

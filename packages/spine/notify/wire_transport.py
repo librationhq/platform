@@ -31,12 +31,13 @@ where the last search stopped, so a reply that arrives a byte at a time is scann
 most `HEAD_FIELDS` lines of at most `HEAD_LINE` bytes, and a chunk-size line to `CHUNK_LINE` bytes: anything beyond
 them is "not a well-formed HTTP reply".
 
-**WHEN THE TIME IS SPENT.** Nothing more is waited for and nothing more is parsed. Bytes that have ALREADY arrived
-are taken once, without waiting: one non-blocking drain of the socket, until it has nothing more or the far end has
-closed. If they complete a Content-Length body, or a close-delimited body whose close is among them, that answer is
-final, because it is complete by its own framing and nothing is guessed. A head or a chunk line that still needs
-parsing is not parsed after the deadline: no complete answer within the deadline (ambiguous). Round one's side note
-was the close-delimited case: its close had arrived, and the answer was thrown away unread.
+**WHEN THE TIME IS SPENT.** Nothing more is waited for and nothing more is read. Bytes that have ALREADY arrived
+are taken once, without waiting: one non-blocking drain of the socket, up to `REPLY_LIMIT`, until it has nothing more
+or the far end has closed. If those already-drained bytes complete an answer by its own framing (Content-Length,
+chunked, or close-delimited whose close is among them), parsing finishes over that bounded buffer and that answer is
+final, because nothing is guessed and no further read is made. Otherwise: no complete answer within the deadline
+(ambiguous). Round one's side note was the close-delimited case: its close had arrived, and the answer was thrown
+away unread.
 
 **AN ANSWER IS FINAL WHEN IT IS COMPLETE BY ITS OWN FRAMING.** Content-Length and chunked answers are complete the
 moment their last byte is read, and reading stops there: a provider that holds the socket open after a complete
@@ -126,9 +127,13 @@ class _Reader:
         self.buf = bytearray()
         self.eof = False      # the far end closed
         self.drained = False  # the one read after the time was spent has been made
+        self._drain_error: str | None = None
 
     def tick(self) -> None:
-        """Between pieces of parsing: no more parsing once the time is spent."""
+        """Between pieces of parsing: no more parsing once the time is spent, except to finish parsing bytes
+        already taken by the one non-blocking drain (bounded structurally by HEAD_FIELDS and REPLY_LIMIT)."""
+        if self.drained:
+            return
         if self.clock() >= self.deadline:
             raise Unknown(DEADLINE)
 
@@ -160,7 +165,7 @@ class _Reader:
     def _drain(self) -> bool:
         """The time is spent: take, once and without waiting, what has already arrived."""
         if self.drained:
-            raise Unknown(DEADLINE)
+            raise Unknown(self._drain_error or DEADLINE)
         self.drained = True
         got = False
         try:
@@ -170,17 +175,24 @@ class _Reader:
                 if not chunk:
                     self.eof = True
                     break
-                self._take(chunk)
+                room = REPLY_LIMIT - len(self.buf)
+                if len(chunk) > room:
+                    if room > 0:
+                        self.buf += chunk[:room]
+                        got = True
+                    self._drain_error = TOO_LARGE
+                    break
+                self.buf += chunk
                 got = True
         except BlockingIOError:
             pass  # nothing more has arrived
         except OSError:
-            raise Unknown(ENDED) from None
+            self._drain_error = ENDED
         if got:
             return True
         if self.eof:
             return False
-        raise Unknown(DEADLINE)
+        raise Unknown(self._drain_error or DEADLINE)
 
     def find(self, marker: bytes, start: int) -> int:
         """The index of `marker` at or after `start`, reading as needed. Each search resumes where the last one
