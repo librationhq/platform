@@ -61,26 +61,56 @@ log = logging.getLogger(__name__)
 #: rest.
 WINDOW = timedelta(hours=72)
 
+#: Lawful 0070 delivery states that may be threaded into inbound report
+#: provenance (#2718): post-accept active/delivered rungs only. Excludes
+#: `failed`, `outcome_ambiguous`, `endpoint_suppressed`, `sending`, and
+#: `queued`, because `0089` `accepted_at` is write-once and remains non-NULL
+#: when a carrier DLR later demotes a dispatched/accepted SMS row to `failed`
+#: (Ruling 161 / #512) or `outcome_ambiguous`.
+THREADABLE_STATES = (
+    "dispatched",
+    "gateway_accepted",
+    "carrier_delivered",
+    "confirmed_read",
+)
+
 # Most recent accept first, then by delivery id: deterministic sealed bytes.
+# #2717 (W6-3 reporter shield): join `spine.cards` and exclude any card with
+# presumptive `implicated_refs` or any report whose `shield_level` is distinct
+# from `'default'` (`'elevated'`), so notices on elevated cards never leak into
+# an ordinary inbound SMS report's sealed `notice_thread` provenance.
+# #2718 (Ruling 161 / 0089): whitelist post-accept active/delivered states so
+# carrier-failed or ambiguous rows retaining write-once `accepted_at` never
+# thread.
 _THREAD_SQL = (
     "SELECT d.delivery_id, d.notice_id, n.card_id "
     "FROM spine.delivery_projections d "
     "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
     "AND n.notice_id = d.notice_id "
-    "WHERE d.tenant_id = %s AND n.tenant_id = %s AND d.channel = %s "
-    "AND d.endpoint = %s AND d.accepted_at > now() - %s "
+    "JOIN spine.cards c ON c.tenant_id = n.tenant_id "
+    "AND c.card_id = n.card_id "
+    "WHERE d.tenant_id = %s AND n.tenant_id = %s AND c.tenant_id = %s "
+    "AND d.channel = %s AND d.endpoint = %s "
+    "AND d.state = ANY(%s) "
+    "AND d.accepted_at > now() - %s "
+    "AND (c.implicated_refs IS NULL OR cardinality(c.implicated_refs) = 0) "
+    "AND NOT EXISTS ("
+    "SELECT 1 FROM spine.reports r "
+    "WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id "
+    "AND r.shield_level IS DISTINCT FROM 'default') "
     "ORDER BY d.accepted_at DESC, d.delivery_id")
 
 
 def thread(cur, *, tenant_id: str, endpoint: str, channel: str) -> list[dict]:
-    """The deliveries on `channel` accepted to `endpoint` inside `WINDOW`,
-    each `{"delivery_id", "notice_id", "card_id", "match"}`; `[]` on any
-    failure (logged by class only)."""
+    """The non-elevated, active/delivered deliveries on `channel` accepted to
+    `endpoint` inside `WINDOW`, each `{"delivery_id", "notice_id", "card_id",
+    "match"}`; `[]` on any failure (logged by class only)."""
     try:
         with cur.connection.transaction():
             assert_session_tenant(cur, tenant_id)
-            cur.execute(_THREAD_SQL, (tenant_id, tenant_id, channel,
-                                      endpoint, WINDOW))
+            cur.execute(_THREAD_SQL, (tenant_id, tenant_id, tenant_id,
+                                      channel, endpoint,
+                                      list(THREADABLE_STATES), WINDOW))
             rows = cur.fetchall()
     except Exception as exc:
         log.warning("reply thread skipped: %s", type(exc).__name__)
