@@ -163,12 +163,11 @@ _BIDI_RE = re.compile(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 #: (matching `reasons.FORBIDDEN_SINGLE_LINE_CHARS_RE`, #2688).
 _SURROGATE_RE = re.compile(r"[\ud800-\udfff]")
 
-#: Invisible / blank-rendering non-C*/Z* code points that Python's
-#: `str.isprintable()` admits as printable (`So`, `Mn`, `Lo`) yet render blank
-#: to an operator reading the audit trail: variation selectors (BMP + supp.),
-#: Braille Pattern Blank (U+2800), Hangul fillers, invisible joiners, and
-#: Unicode blank fillers (matching `aggregate_cap._is_forbidden_approver_char`, #2688).
-_NON_VISIBLE_EXTRA = frozenset(
+#: Original 0154 invisible/blank-rendering code points (variation selectors,
+#: Braille Pattern Blank U+2800, Hangul fillers, invisible joiners). Used when
+#: hydrating already-persisted 0154-valid rows so legacy rows never brick reads,
+#: stand-down, or expiry.
+_NON_VISIBLE_EXTRA_0154 = frozenset(
     {
         0x034F,   # COMBINING GRAPHEME JOINER
         0x17B4,   # KHMER VOWEL INHERENT AQ
@@ -178,15 +177,22 @@ _NON_VISIBLE_EXTRA = frozenset(
         0x1160,   # HANGUL JUNGSEONG FILLER
         0x3164,   # HANGUL FILLER
         0xFFA0,   # HALFWIDTH HANGUL FILLER
+    }
+    | set(range(0x180B, 0x1810))    # MONGOLIAN FREE VARIATION SELECTORS
+    | set(range(0xFE00, 0xFE10))    # VARIATION SELECTORS 1..16
+    | set(range(0xE0100, 0xE01F0))  # VARIATION SELECTORS SUPPLEMENT
+)
+
+#: Write-side invisible / blank-rendering non-C*/Z* code points: 0154 set plus
+#: Unicode blank fillers (matching `aggregate_cap._is_forbidden_approver_char`, #2688).
+_NON_VISIBLE_EXTRA = _NON_VISIBLE_EXTRA_0154 | frozenset(
+    {
         0x13441,  # EGYPTIAN HIEROGLYPH FULL BLANK
         0x13442,  # EGYPTIAN HIEROGLYPH HALF BLANK
         0x16FE4,  # KHITAN SMALL SCRIPT FILLER
         0x1BC9D,  # DUPLOYAN THICK LETTER SELECTOR
         0x1D159,  # MUSICAL SYMBOL NULL NOTEHEAD
     }
-    | set(range(0x180B, 0x1810))    # MONGOLIAN FREE VARIATION SELECTORS
-    | set(range(0xFE00, 0xFE10))    # VARIATION SELECTORS 1..16
-    | set(range(0xE0100, 0xE01F0))  # VARIATION SELECTORS SUPPLEMENT
 )
 
 #: System actor for automatic serious-event mode expiry seals.
@@ -243,11 +249,53 @@ class SeriousEventEpisode:
     supersedes_mode_id: str | None = None
 
     def __post_init__(self) -> None:
+        self._validate(persisted=False)
+
+    @classmethod
+    def _from_persisted(
+        cls,
+        *,
+        tenant_id: str,
+        mode_id: str,
+        activated_by: str,
+        reason: str,
+        scope_zone: str | None,
+        activated_at: datetime,
+        ttl_minutes: int,
+        expires_at: datetime,
+        ended_at: datetime | None = None,
+        ended_reason: str | None = None,
+        ended_by: str | None = None,
+        end_reason_text: str | None = None,
+        supersedes_mode_id: str | None = None,
+    ) -> SeriousEventEpisode:
+        """Hydrate an already-persisted `0154`-valid `spine.serious_event_modes`
+        row, validating every structural invariant while admitting legacy
+        reserved `scope_zone` values and legacy blank-filler reasons so
+        immutable persisted rows never brick reads, stand-down, or expiry."""
+        obj = object.__new__(cls)
+        object.__setattr__(obj, "tenant_id", tenant_id)
+        object.__setattr__(obj, "mode_id", mode_id)
+        object.__setattr__(obj, "activated_by", activated_by)
+        object.__setattr__(obj, "reason", reason)
+        object.__setattr__(obj, "scope_zone", scope_zone)
+        object.__setattr__(obj, "activated_at", activated_at)
+        object.__setattr__(obj, "ttl_minutes", ttl_minutes)
+        object.__setattr__(obj, "expires_at", expires_at)
+        object.__setattr__(obj, "ended_at", ended_at)
+        object.__setattr__(obj, "ended_reason", ended_reason)
+        object.__setattr__(obj, "ended_by", ended_by)
+        object.__setattr__(obj, "end_reason_text", end_reason_text)
+        object.__setattr__(obj, "supersedes_mode_id", supersedes_mode_id)
+        obj._validate(persisted=True)
+        return obj
+
+    def _validate(self, *, persisted: bool) -> None:
         _validate_uuid(self.tenant_id, name="tenant_id")
         mid = _validate_uuid(self.mode_id, name="mode_id")
         _validate_actor_ref(self.activated_by)
-        validate_serious_event_reason(self.reason)
-        validate_scope_zone(self.scope_zone)
+        validate_serious_event_reason(self.reason, allow_legacy_fillers=persisted)
+        validate_scope_zone(self.scope_zone, allow_legacy_reserved=persisted)
         act_utc = require_aware_utc(self.activated_at, name="activated_at")
         ttl = validate_ttl_minutes(self.ttl_minutes)
         exp_utc = require_aware_utc(self.expires_at, name="expires_at")
@@ -296,7 +344,9 @@ class SeriousEventEpisode:
                         f"ended_reason={self.ended_reason!r} requires ended_by and end_reason_text"
                     )
                 _validate_actor_ref(self.ended_by)
-                validate_serious_event_reason(self.end_reason_text)
+                validate_serious_event_reason(
+                    self.end_reason_text, allow_legacy_fillers=persisted
+                )
         else:
             if self.ended_by is not None or self.end_reason_text is not None:
                 raise SeriousEventError(
@@ -382,14 +432,18 @@ def _add_minutes_checked(ts_utc: datetime, minutes: int) -> datetime:
         ) from exc
 
 
-def _has_genuinely_visible_glyph(text: str) -> bool:
+def _has_genuinely_visible_glyph(
+    text: str,
+    *,
+    extra: frozenset[int] = _NON_VISIBLE_EXTRA,
+) -> bool:
     for ch in text:
         if ch.isspace():
             continue
         if not ch.isprintable():
             continue
         cp = ord(ch)
-        if cp in _NON_VISIBLE_EXTRA:
+        if cp in extra:
             continue
         cat = unicodedata.category(ch)
         if cat[0] in ("C", "Z"):
@@ -398,13 +452,18 @@ def _has_genuinely_visible_glyph(text: str) -> bool:
     return False
 
 
-def validate_serious_event_reason(reason: str | None) -> str:
+def validate_serious_event_reason(
+    reason: str | None,
+    *,
+    allow_legacy_fillers: bool = False,
+) -> str:
     """Validate an explicit operational reason and return it verbatim.
 
     Refuses None, non-strings, empty/whitespace, >512 chars, control/line-break
-    characters, bidi override/isolate controls, and strings composed solely of
-    invisible characters, variation selectors, Braille blanks, or Hangul fillers.
-    Never silently rewrites or strips the operator's words.
+    characters, bidi override/isolate controls, lone UTF-16 surrogates, and
+    strings composed solely of invisible characters, variation selectors,
+    Braille blanks, Hangul fillers, or Unicode blank fillers. Never silently
+    rewrites or strips the operator's words.
     """
     if not isinstance(reason, str):
         raise SeriousEventError("serious-event mode requires an explicit visible reason")
@@ -425,7 +484,10 @@ def validate_serious_event_reason(reason: str | None) -> str:
         raise SeriousEventError(
             "serious-event reason must not contain lone UTF-16 surrogate code points"
         )
-    if not has_visible_character(reason) or not _has_genuinely_visible_glyph(reason):
+    extra = _NON_VISIBLE_EXTRA_0154 if allow_legacy_fillers else _NON_VISIBLE_EXTRA
+    if not has_visible_character(reason) or not _has_genuinely_visible_glyph(
+        reason, extra=extra
+    ):
         raise SeriousEventError(
             "serious-event reason must contain at least one visible character "
             "(blank, invisible, variation-selector-only, and Braille-blank "
@@ -449,7 +511,11 @@ def validate_ttl_minutes(ttl_minutes: object) -> int:
     return ttl_minutes
 
 
-def validate_scope_zone(scope_zone: object) -> str | None:
+def validate_scope_zone(
+    scope_zone: object,
+    *,
+    allow_legacy_reserved: bool = False,
+) -> str | None:
     """Validate an optional zone name using 0138's shared `[!-~]{1,64}` law,
     refusing reserved system scopes (`"campus"`, `"intake.damper"`, #2710)."""
     if scope_zone is None:
@@ -459,7 +525,10 @@ def validate_scope_zone(scope_zone: object) -> str | None:
             "scope_zone must be None (campus-wide) or 1..64 printable ASCII "
             "non-whitespace characters"
         )
-    if scope_zone.strip().casefold() in RESERVED_SCOPE_ZONES:
+    if (
+        not allow_legacy_reserved
+        and scope_zone.strip().casefold() in RESERVED_SCOPE_ZONES
+    ):
         raise SeriousEventError(
             f"scope_zone {scope_zone!r} is a reserved system scope and cannot "
             "be used as a zoned serious-event mode scope"
@@ -1019,19 +1088,25 @@ def plan_channels_under_mode(
     # Reuse the ONE ratified quiet-hours and cascade planner (`cascade.plan_channels`)
     # over ONLY the channels not suppressed by member STOP (#905: first deliverable
     # channel fires without waiting for a suppressed primary channel).
-    planned_deliverable = {
-        pl.channel: pl
-        for pl in plan_channels(
-            urgency=urgency,
-            safety_adjacent=is_safety,
-            harm_correction=is_harm,
-            channels=deliverable_channels,
-            tenant_timezone=checked_tz,
-            quiet_hours=checked_qh,
-            cascade_window_minutes=checked_cascade,
-            now=now,
-        )
-    }
+    try:
+        planned_deliverable = {
+            pl.channel: pl
+            for pl in plan_channels(
+                urgency=urgency,
+                safety_adjacent=is_safety,
+                harm_correction=is_harm,
+                channels=deliverable_channels,
+                tenant_timezone=checked_tz,
+                quiet_hours=checked_qh,
+                cascade_window_minutes=checked_cascade,
+                now=now,
+            )
+        }
+    except OverflowError as exc:
+        raise SeriousEventError(
+            "channel schedule overflows datetime bounds "
+            f"(cascade_window_minutes={checked_cascade})"
+        ) from exc
     planned = tuple(
         ChannelPlan(ch, reason=stop_reason_msg, refused=True)
         if ch in suppressed_by_stop
@@ -1114,6 +1189,11 @@ def schedule_pending_notices(
     ):
         raise SeriousEventError("ordinary_max_per_beat must be a non-negative integer")
 
+    if isinstance(notices, (str, bytes, bytearray)) or not isinstance(notices, Iterable):
+        raise SeriousEventError(
+            "notices must be a non-string iterable of NoticeScheduleItem, "
+            f"got {type(notices).__name__}"
+        )
     items = list(notices)
     classified: list[tuple[NoticeScheduleItem, str]] = []
     seen_notice_ids: set[str] = set()
@@ -1122,7 +1202,11 @@ def schedule_pending_notices(
             raise SeriousEventError(
                 f"schedule item must be a NoticeScheduleItem, got {type(item).__name__}"
             )
-        if type(item.notice_id) is not str or not has_visible_character(item.notice_id):
+        if (
+            type(item.notice_id) is not str
+            or not has_visible_character(item.notice_id)
+            or not _has_genuinely_visible_glyph(item.notice_id)
+        ):
             raise SeriousEventError(
                 "item.notice_id must be a non-empty exact str with at least one "
                 "visible character"
@@ -1308,6 +1392,58 @@ def _require_idle_autocommit_connection(conn, *, caller: str) -> None:
         )
 
 
+def _is_idle_autocommit_connection(conn) -> bool:
+    """True iff `conn` is an open, idle autocommit connection (so `LOCK TABLE`
+    inside `roles.require_active_non_shield_operator` needs an explicit
+    `conn.transaction()` block)."""
+    if getattr(conn, "closed", False) is True:
+        return False
+    if getattr(conn, "autocommit", None) is not True:
+        return False
+    info = getattr(conn, "info", None)
+    status = getattr(info, "transaction_status", None) if info is not None else None
+    if _PG_TX_IDLE is not None:
+        return not isinstance(status, bool) and status == _PG_TX_IDLE
+    return (
+        (not isinstance(status, bool) and status == 0)
+        or getattr(status, "name", None) == "IDLE"
+    )
+
+
+def _require_serious_event_authority(
+    conn,
+    *,
+    tenant_id: str,
+    actor_ref: str,
+    scope_zone: str | None = None,
+    allow_legacy_reserved: bool = False,
+) -> str:
+    tid = _validate_uuid(tenant_id, name="tenant_id")
+    handle = _validate_actor_ref(actor_ref)
+    zone = validate_scope_zone(
+        scope_zone, allow_legacy_reserved=allow_legacy_reserved
+    )
+
+    def _check() -> str:
+        with conn.cursor() as cur:
+            _require_active_non_shield_on_cursor(
+                cur, tenant_id=tid, actor_ref=handle
+            )
+        for role in AUTHORIZED_ROLES:
+            if roles.holds(conn, tenant_id=tid, handle=handle, role=role, zone=zone):
+                return role
+        scope_desc = f"zone {zone!r}" if zone is not None else "campus-wide scope"
+        raise SeriousEventUnauthorized(
+            f"seat {handle!r} does not hold active authority ({', '.join(AUTHORIZED_ROLES)}) "
+            f"for {scope_desc}"
+        )
+
+    if _is_idle_autocommit_connection(conn):
+        with conn.transaction():
+            return _check()
+    return _check()
+
+
 def require_serious_event_authority(
     conn,
     *,
@@ -1321,23 +1457,17 @@ def require_serious_event_authority(
     SHARE MODE`, and Ruling-140 shield-seat exclusion) followed by
     `packages.spine.roles.holds`.
 
+    Opens a short transaction automatically when called directly on an idle
+    `autocommit=True` connection so `LOCK TABLE` never raises `25P01`.
     Returns the matched role name (`"approver"`), or raises
     `SeriousEventUnauthorized` (or `ValueError` on isolation/tenancy violation).
     """
-    tid = _validate_uuid(tenant_id, name="tenant_id")
-    handle = _validate_actor_ref(actor_ref)
-    zone = validate_scope_zone(scope_zone)
-    with conn.cursor() as cur:
-        _require_active_non_shield_on_cursor(
-            cur, tenant_id=tid, actor_ref=handle
-        )
-    for role in AUTHORIZED_ROLES:
-        if roles.holds(conn, tenant_id=tid, handle=handle, role=role, zone=zone):
-            return role
-    scope_desc = f"zone {zone!r}" if zone is not None else "campus-wide scope"
-    raise SeriousEventUnauthorized(
-        f"seat {handle!r} does not hold active authority ({', '.join(AUTHORIZED_ROLES)}) "
-        f"for {scope_desc}"
+    return _require_serious_event_authority(
+        conn,
+        tenant_id=tenant_id,
+        actor_ref=actor_ref,
+        scope_zone=scope_zone,
+        allow_legacy_reserved=False,
     )
 
 
@@ -1410,7 +1540,7 @@ _EPISODE_COLS = (
 
 
 def _row_to_episode(row) -> SeriousEventEpisode:
-    return SeriousEventEpisode(
+    return SeriousEventEpisode._from_persisted(
         tenant_id=str(row[0]),
         mode_id=str(row[1]),
         activated_by=row[2],
@@ -1589,9 +1719,24 @@ def renew_serious_event_mode(
                 raise SeriousEventNotFound(_FLAT_MISS_SERIOUS_EVENT)
             existing = _row_to_episode(row)
             try:
-                require_serious_event_authority(
-                    conn, tenant_id=tid, actor_ref=actor, scope_zone=existing.scope_zone
-                )
+                if (
+                    existing.scope_zone is not None
+                    and existing.scope_zone.strip().casefold() in RESERVED_SCOPE_ZONES
+                ):
+                    _require_serious_event_authority(
+                        conn,
+                        tenant_id=tid,
+                        actor_ref=actor,
+                        scope_zone=existing.scope_zone,
+                        allow_legacy_reserved=True,
+                    )
+                else:
+                    require_serious_event_authority(
+                        conn,
+                        tenant_id=tid,
+                        actor_ref=actor,
+                        scope_zone=existing.scope_zone,
+                    )
             except SeriousEventUnauthorized:
                 raise SeriousEventNotFound(_FLAT_MISS_SERIOUS_EVENT) from None
             if existing.ended_at is not None:
@@ -1744,9 +1889,24 @@ def stand_down_serious_event_mode(
                 raise SeriousEventNotFound(_FLAT_MISS_SERIOUS_EVENT)
             existing = _row_to_episode(row)
             try:
-                require_serious_event_authority(
-                    conn, tenant_id=tid, actor_ref=actor, scope_zone=existing.scope_zone
-                )
+                if (
+                    existing.scope_zone is not None
+                    and existing.scope_zone.strip().casefold() in RESERVED_SCOPE_ZONES
+                ):
+                    _require_serious_event_authority(
+                        conn,
+                        tenant_id=tid,
+                        actor_ref=actor,
+                        scope_zone=existing.scope_zone,
+                        allow_legacy_reserved=True,
+                    )
+                else:
+                    require_serious_event_authority(
+                        conn,
+                        tenant_id=tid,
+                        actor_ref=actor,
+                        scope_zone=existing.scope_zone,
+                    )
             except SeriousEventUnauthorized:
                 raise SeriousEventNotFound(_FLAT_MISS_SERIOUS_EVENT) from None
             if existing.ended_at is not None:
@@ -2335,6 +2495,16 @@ def evaluate_notice_dispatch_posture(
     checked_ord_cap = _require_int_in_range(
         ordinary_cap, name="ordinary_cap", minimum=0
     )
+    if member_ref is not None:
+        if (
+            not isinstance(member_ref, str)
+            or not has_visible_character(member_ref)
+            or not _has_genuinely_visible_glyph(member_ref)
+        ):
+            raise SeriousEventError(
+                "member_ref must be a non-empty string with at least one "
+                "visible character or None"
+            )
     _require_idle_autocommit_connection(
         conn, caller="evaluate_notice_dispatch_posture"
     )
@@ -2492,7 +2662,12 @@ def order_pending_outbox_items(
             seen_notice_ids.add(canon_nid)
             rows.append(row)
         modes = _active_modes_on_cursor(cur, tenant_id=tid, now_utc=now_utc)
-        active_zones = [m.scope_zone for m in modes if m.scope_zone is not None]
+        active_zones = [
+            m.scope_zone
+            for m in modes
+            if m.scope_zone is not None
+            and m.scope_zone.strip().casefold() not in RESERVED_SCOPE_ZONES
+        ]
         if rows and active_zones:
             unresolved_nids = [
                 str(r[2]) for r in rows if str(r[2]).lower() not in zones

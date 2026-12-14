@@ -136,6 +136,8 @@ class _StrictAuthorityCursor:
             )
         elif s.startswith("LOCK TABLE spine.operator_roles"):
             self._one = None
+        elif "FROM spine.operator_roles r JOIN spine.operators o" in s and "SELECT EXISTS" in s:
+            self._one = (self.holds_approver,)
         elif "shield_officer" in s and "shield_backup" in s and "SELECT EXISTS" in s:
             self._one = (self.is_shield,)
         elif "FROM spine.operator_roles r" in s and "SELECT EXISTS" in s:
@@ -992,6 +994,238 @@ class WaveL1aIssue2807ScheduleValidationAndOverflowTest(unittest.TestCase):
         self.assertEqual([it.outbox_id for it in batch.scheduled], [o_unheld_1])
         self.assertEqual(batch.deferred_ordinary, ())
         self.assertIn("o_sib.state <> 'dead_letter'", captured_sql[0])
+
+
+class WaveL1aRound2AttackerCuresTest(unittest.TestCase):
+    """Round 2 Side-Kick cures: [P1-1] legacy 0154 persisted rows, [P1-2]
+    require_serious_event_authority on idle autocommit conn, and [P2] polish."""
+
+    def test_r2_p1_1_persisted_legacy_0154_rows_hydrate_and_lifecycle_without_bricking(self):
+        """[P1-1]: _row_to_episode MUST hydrate immutable 0154-valid persisted
+        legacy rows (scope_zone in ('campus', 'intake.damper') or newly-banned
+        blank fillers U+13441/U+13442/U+16FE4/U+1BC9D/U+1D159), while direct
+        writes and direct SeriousEventEpisode(...) construction remain strictly
+        refused."""
+        act = QUIET_NOW - timedelta(minutes=20)
+        exp = act + timedelta(minutes=60)
+        legacy_cases = (
+            ("legacy_scope_damper", "intake.damper", "Active intake incident"),
+            ("legacy_scope_campus", "campus", "Legacy campus scope"),
+            ("legacy_filler_16fe4", "bldg-aspen", "\U00016fe4"),
+            ("legacy_filler_1d159", "bldg-aspen", "\U0001d159"),
+            ("legacy_filler_13441", "bldg-aspen", "\U00013441"),
+            ("legacy_filler_13442", "bldg-aspen", "\U00013442"),
+            ("legacy_filler_1bc9d", "bldg-aspen", "\U0001bc9d"),
+        )
+        for label, scope_zone, reason in legacy_cases:
+            with self.subTest(case=label):
+                row = (
+                    T_A,
+                    "00000000-0000-4000-8000-000000009501",
+                    "dean-rivera",
+                    reason,
+                    scope_zone,
+                    act,
+                    60,
+                    exp,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+                # Direct construction remains strictly refused (write-side law intact)
+                with self.assertRaises(se.SeriousEventError):
+                    se.SeriousEventEpisode(
+                        tenant_id=T_A,
+                        mode_id=row[1],
+                        activated_by=row[2],
+                        reason=reason,
+                        scope_zone=scope_zone,
+                        activated_at=act,
+                        ttl_minutes=60,
+                        expires_at=exp,
+                    )
+                # Persisted row hydration succeeds cleanly
+                ep = se._row_to_episode(row)
+                self.assertEqual(ep.scope_zone, scope_zone)
+                self.assertEqual(ep.reason, reason)
+                self.assertTrue(ep.is_live_at(QUIET_NOW))
+
+        # stand_down_serious_event_mode on a legacy scope_zone='intake.damper' row succeeds
+        legacy_live_row = (
+            T_A,
+            "00000000-0000-4000-8000-000000009502",
+            "dean-rivera",
+            "\U00016fe4",
+            "intake.damper",
+            act,
+            60,
+            exp,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        legacy_ended_row = (
+            T_A,
+            "00000000-0000-4000-8000-000000009502",
+            "dean-rivera",
+            "\U00016fe4",
+            "intake.damper",
+            act,
+            60,
+            exp,
+            QUIET_NOW,
+            "stood_down",
+            "dean-rivera",
+            "Standing down legacy episode",
+            None,
+        )
+        cur = _StrictAuthorityCursor(episode_row=legacy_live_row)
+        orig_exec = cur.execute
+
+        def _sd_exec(sql, params=None):
+            orig_exec(sql, params)
+            if str(sql).startswith("UPDATE spine.serious_event_modes"):
+                cur._one = legacy_ended_row
+
+        cur.execute = _sd_exec
+        conn = _StrictAuthorityConn(cur)
+        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"), \
+             mock.patch("packages.spine.roles.assert_session_tenant"):
+            ended = se.stand_down_serious_event_mode(
+                conn,
+                tenant_id=T_A,
+                mode_id=legacy_live_row[1],
+                actor_ref="dean-rivera",
+                reason="Standing down legacy episode",
+                now=QUIET_NOW,
+            )
+        self.assertEqual(ended.ended_reason, "stood_down")
+        self.assertEqual(ended.scope_zone, "intake.damper")
+
+    def test_r2_p1_2_require_serious_event_authority_opens_tx_when_idle_autocommit(self):
+        """[P1-2]: Public require_serious_event_authority() on an idle autocommit
+        connection MUST open conn.transaction() before LOCK TABLE spine.operator_roles."""
+        tx_events: list[str] = []
+
+        class _IdleLockCursor(_StrictAuthorityCursor):
+            def execute(self, sql, params=None):
+                s = " ".join(str(sql).split())
+                if s.startswith("LOCK TABLE"):
+                    if "tx_enter" not in tx_events or "tx_exit" in tx_events:
+                        raise RuntimeError("25P01: LOCK TABLE can only be used in transaction blocks")
+                super().execute(sql, params)
+
+        class _IdleConn:
+            def __init__(self, c):
+                self._c = c
+                self.autocommit = True
+                self.closed = False
+                self.info = SimpleNamespace(transaction_status=_tx_idle())
+
+            def transaction(self):
+                class _Tx:
+                    def __enter__(self_tx):
+                        tx_events.append("tx_enter")
+                        self.info.transaction_status = _tx_intrans()
+                        return self_tx
+
+                    def __exit__(self_tx, *a):
+                        tx_events.append("tx_exit")
+                        self.info.transaction_status = _tx_idle()
+                        return False
+
+                return _Tx()
+
+            def cursor(self):
+                return self._c
+
+        cur = _IdleLockCursor()
+        conn = _IdleConn(cur)
+        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"), \
+             mock.patch("packages.spine.roles.assert_session_tenant"):
+            role = se.require_serious_event_authority(
+                conn,
+                tenant_id=T_A,
+                actor_ref="dean-rivera",
+                scope_zone=None,
+            )
+        self.assertEqual(role, "approver")
+        self.assertEqual(tx_events, ["tx_enter", "tx_exit"])
+
+    def test_r2_p2_polish_non_iterable_blank_filler_notice_id_pre_tx_member_ref_and_cascade_overflow(self):
+        """[P2] polish: schedule_pending_notices non-iterable & blank-filler notice_id,
+        pre-tx member_ref validation in evaluate_notice_dispatch_posture, and
+        cascade_window_minutes OverflowError -> SeriousEventError."""
+        mode = _active_mode()
+
+        # 1) Non-iterable / string / bytes notices -> SeriousEventError (never raw TypeError)
+        for bad_notices in (None, 42, "not-a-list", b"bytes"):
+            with self.subTest(bad_notices=repr(bad_notices)):
+                with self.assertRaises(se.SeriousEventError):
+                    se.schedule_pending_notices(
+                        bad_notices,  # type: ignore[arg-type]
+                        mode=mode,
+                        tenant_id=T_A,
+                        now=QUIET_NOW,
+                    )
+
+        # 2) Blank fillers in item.notice_id -> SeriousEventError
+        for filler in ("\u2800", "\U00016fe4", "\U0001bc9d", "\U0001d159", "\U00013441"):
+            with self.subTest(filler_notice_id=repr(filler)):
+                item = se.NoticeScheduleItem(
+                    notice_id=filler,
+                    created_at=QUIET_NOW - timedelta(seconds=10),
+                    urgency="routine",
+                )
+                with self.assertRaises(se.SeriousEventError):
+                    se.schedule_pending_notices(
+                        [item], mode=mode, tenant_id=T_A, now=QUIET_NOW
+                    )
+
+        # 3) evaluate_notice_dispatch_posture validates member_ref BEFORE opening DB tx
+        tx_opened = False
+
+        class _NoTxConn:
+            autocommit = True
+            closed = False
+            info = SimpleNamespace(transaction_status=_tx_idle())
+
+            def transaction(self):
+                nonlocal tx_opened
+                tx_opened = True
+                raise AssertionError("transaction must not open for invalid member_ref")
+
+        nid = "00000000-0000-4000-8000-000000009599"
+        for bad_mref in ("", "   ", "\u200b", "\u2800", "\U00016fe4", 123):
+            with self.subTest(bad_member_ref=repr(bad_mref)):
+                with self.assertRaises(se.SeriousEventError):
+                    se.evaluate_notice_dispatch_posture(
+                        _NoTxConn(),
+                        tenant_id=T_A,
+                        notice_id=nid,
+                        now=QUIET_NOW,
+                        member_ref=bad_mref,  # type: ignore[arg-type]
+                    )
+        self.assertFalse(tx_opened)
+
+        # 4) Huge cascade_window_minutes -> SeriousEventError (never raw OverflowError)
+        with self.assertRaises(se.SeriousEventError):
+            se.plan_channels_under_mode(
+                urgency="routine",
+                safety_adjacent=False,
+                channels=("sms", "email"),
+                tenant_timezone=CAMPUS_TZ,
+                quiet_hours=QUIET_HOURS,
+                cascade_window_minutes=10**12,
+                now=QUIET_NOW,
+                mode=mode,
+                tenant_id=T_A,
+                recipient_count=5,
+            )
 
 
 if __name__ == "__main__":

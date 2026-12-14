@@ -818,6 +818,155 @@ class WaveL1aSeriousEventHardeningPGTest(unittest.TestCase):
         self.assertNotIn(oid_h_lower, sched_oids)
         self.assertNotIn(oid_h_upper, sched_oids)
 
+    def test_r2_p1_1_pg_legacy_0154_persisted_rows_never_brick_reads_stand_down_expiry_or_activation(self):
+        """[P1-1]: Persisted 0154-valid legacy rows carrying reserved scope_zone
+        ('intake.damper', 'campus') or newly-banned blank fillers (U+16FE4,
+        U+1D159) MUST hydrate cleanly through active_serious_event_modes,
+        list_serious_event_episodes, order_pending_outbox_items,
+        stand_down_serious_event_mode, expire_serious_event_modes, and never
+        block subsequent campus-wide activation."""
+        conn = self._app_conn()
+        now = self._next_now()
+        self._stand_down_all_live(conn, now)
+
+        act_live = now - timedelta(minutes=10)
+        exp_live = act_live + timedelta(minutes=60)
+        act_elapsed = now - timedelta(minutes=70)
+        exp_elapsed = act_elapsed + timedelta(minutes=60)
+
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            # 1) Legacy live row with reserved scope_zone='intake.damper'
+            cur.execute(
+                "INSERT INTO spine.serious_event_modes "
+                "(tenant_id, activated_by, reason, scope_zone, activated_at, ttl_minutes, expires_at) "
+                "VALUES (%s, 'dean-rivera', 'Legacy damper scope episode', 'intake.damper', %s, 60, %s) "
+                "RETURNING mode_id",
+                (T1, act_live, exp_live),
+            )
+            mid_damper = str(cur.fetchone()[0])
+
+            # 2) Legacy live row with reserved scope_zone='campus' and U+16FE4 reason
+            cur.execute(
+                "INSERT INTO spine.serious_event_modes "
+                "(tenant_id, activated_by, reason, scope_zone, activated_at, ttl_minutes, expires_at) "
+                "VALUES (%s, 'dean-rivera', %s, 'campus', %s, 60, %s) "
+                "RETURNING mode_id",
+                (T1, "\U00016fe4", act_live, exp_live),
+            )
+            mid_campus = str(cur.fetchone()[0])
+
+            # 3) Legacy elapsed campus-wide row (scope_zone IS NULL) with U+1D159 reason
+            cur.execute(
+                "INSERT INTO spine.serious_event_modes "
+                "(tenant_id, activated_by, reason, scope_zone, activated_at, ttl_minutes, expires_at) "
+                "VALUES (%s, 'dean-rivera', %s, NULL, %s, 60, %s) "
+                "RETURNING mode_id",
+                (T1, "\U0001d159", act_elapsed, exp_elapsed),
+            )
+            mid_elapsed_cw = str(cur.fetchone()[0])
+
+        # Reads succeed without crashing
+        live_modes = se.active_serious_event_modes(conn, tenant_id=T1, now=now)
+        live_ids = {ep.mode_id for ep in live_modes}
+        self.assertIn(mid_damper, live_ids)
+        self.assertIn(mid_campus, live_ids)
+
+        all_eps = se.list_serious_event_episodes(conn, tenant_id=T1, limit=50)
+        all_ids = {ep.mode_id for ep in all_eps}
+        self.assertTrue({mid_damper, mid_campus, mid_elapsed_cw}.issubset(all_ids))
+
+        # Pending outbox ordering succeeds with live legacy rows present
+        batch = se.order_pending_outbox_items(conn, tenant_id=T1, now=now)
+        self.assertIsNotNone(batch)
+
+        # Stand-down of legacy scope_zone='intake.damper' succeeds
+        ended_damper = se.stand_down_serious_event_mode(
+            conn,
+            tenant_id=T1,
+            mode_id=mid_damper,
+            actor_ref="dean-rivera",
+            reason="Standing down legacy damper scope",
+            now=now,
+        )
+        self.assertEqual(ended_damper.ended_reason, "stood_down")
+        self.assertEqual(ended_damper.scope_zone, "intake.damper")
+
+        # Subsequent campus-wide activation succeeds (auto-expiring elapsed U+1D159 row!)
+        fresh_cw = se.activate_serious_event_mode(
+            conn,
+            tenant_id=T1,
+            actor_ref="dean-rivera",
+            reason="Fresh campus activation after legacy rows",
+            now=now + timedelta(minutes=1),
+            ttl_minutes=30,
+            scope_zone=None,
+        )
+        self.assertIsNone(fresh_cw.scope_zone)
+        self.addCleanup(
+            self._stand_down_all_live, conn, now + timedelta(minutes=2)
+        )
+
+        # Auto-expiry cleanly closes legacy scope_zone='campus' (U+16FE4) + fresh_cw
+        expired = se.expire_serious_event_modes(
+            conn, tenant_id=T1, now=now + timedelta(hours=2)
+        )
+        expired_ids = {ep.mode_id for ep in expired}
+        self.assertIn(mid_campus, expired_ids)
+        self.assertIn(fresh_cw.mode_id, expired_ids)
+
+    def test_r2_p1_2_pg_require_serious_event_authority_direct_on_idle_autocommit(self):
+        """[P1-2]: Public require_serious_event_authority() called directly on
+        an autocommit=True idle spine_app connection MUST NOT raise 25P01
+        NoActiveSqlTransaction, and enforces approver / shield / active checks."""
+        conn = self._app_conn(autocommit=True)
+        self.assertTrue(conn.autocommit)
+        self.assertEqual(
+            conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE
+        )
+
+        # 1) Authorized campus-wide approver succeeds and leaves connection IDLE
+        role = se.require_serious_event_authority(
+            conn, tenant_id=T1, actor_ref="dean-rivera", scope_zone=None
+        )
+        self.assertEqual(role, "approver")
+        self.assertEqual(
+            conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE
+        )
+
+        # 2) Shield officer refused cleanly with SeriousEventUnauthorized (Ruling 140)
+        with self.assertRaisesRegex(se.SeriousEventUnauthorized, "Ruling 140"):
+            se.require_serious_event_authority(
+                conn, tenant_id=T1, actor_ref="shield-officer", scope_zone=None
+            )
+        self.assertEqual(
+            conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE
+        )
+
+        # 3) Deactivated operator refused cleanly with SeriousEventUnauthorized
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+                "password_hash, active) VALUES (%s, 'l1a-deact-direct', "
+                "'Deactivated Direct (fictional)', crypt('meridian-sandbox', gen_salt('bf')), "
+                "false) ON CONFLICT (tenant_id, handle) DO UPDATE SET active = false",
+                (T1,),
+            )
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
+                "VALUES (%s, 'l1a-deact-direct', 'approver', NULL, 'fixture:l1a') "
+                "ON CONFLICT DO NOTHING",
+                (T1,),
+            )
+        with self.assertRaises(se.SeriousEventUnauthorized):
+            se.require_serious_event_authority(
+                conn, tenant_id=T1, actor_ref="l1a-deact-direct", scope_zone=None
+            )
+        self.assertEqual(
+            conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
