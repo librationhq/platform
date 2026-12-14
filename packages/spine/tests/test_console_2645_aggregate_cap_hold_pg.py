@@ -194,6 +194,15 @@ class Console2645AggregateCapHoldPgTest(unittest.TestCase):
             self.conn, tenant_id=tenant, notice_id=notice_id,
             approver_ref=APPROVER, reason="Cadwell Commons outage",
         )
+        # Arm the pending notice.dispatch rail row (mirroring worker._arm_approved,
+        # since record_approval intentionally leaves rail arming to the worker).
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, payload_ref) "
+                "VALUES (%s, 'notice.dispatch', jsonb_build_object('notice_id', %s::text))",
+                (tenant, notice_id),
+            )
         return card_id, notice_id
 
     def test_approved_notice_pending_outbox_hold_visible_on_notices_and_holds(self):
@@ -321,7 +330,7 @@ class Console2645AggregateCapHoldPgTest(unittest.TestCase):
                 cur.execute(
                     "INSERT INTO spine.delivery_projections "
                     "(tenant_id, notice_id, recipient_ref, channel, state) "
-                    "VALUES (%s,%s,%s,'sms','queued')",
+                    "VALUES (%s,%s,%s,'sms','dispatched')",
                     (T1, notice_id, f"PERSON-SECRET-DLR-{i:02d}"),
                 )
                 cur.execute(
@@ -348,10 +357,15 @@ class Console2645AggregateCapHoldPgTest(unittest.TestCase):
             len(read_holds(app_conn, tenant_id=T1, card_id=card_id).aggregate_cap_holds), 1
         )
 
-        # Once SMS DLRs confirm delivery and sibling emails are suppressed (0 queued rows),
-        # neither surface may falsely claim queued deliveries are held from thawing.
+        # Walk lawful 0144 edges: SMS dispatched -> gateway_accepted -> carrier_delivered,
+        # and sibling email queued -> endpoint_suppressed (0 queued rows remaining).
         with self.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            cur.execute(
+                "UPDATE spine.delivery_projections SET state = 'gateway_accepted' "
+                "WHERE tenant_id = %s AND notice_id = %s AND channel = 'sms'",
+                (T1, notice_id),
+            )
             cur.execute(
                 "UPDATE spine.delivery_projections SET state = 'carrier_delivered' "
                 "WHERE tenant_id = %s AND notice_id = %s AND channel = 'sms'",
@@ -401,6 +415,7 @@ class Console2645AggregateCapHoldPgTest(unittest.TestCase):
                     notice_id,
                 ),
             )
+            self.assertEqual(cur.rowcount, 1)
 
         app_conn = self._app_conn(T1)
         n = read_notices(app_conn, tenant_id=T1, card_id=card_id).notices[0]
