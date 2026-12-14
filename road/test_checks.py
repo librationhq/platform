@@ -3048,7 +3048,7 @@ class Sample(unittest.TestCase):
                          [("road/test_barrier_a.py", "ok"), ("road/test_barrier_b.py", "ok")], ran)
 
     def test_non_road_product_or_test_change_skips_road_tests_and_runs_all_other_checks(self):
-        expected = ["tier", "scan", "expected failures", "road tests", "card", "pins", "pii-lint",
+        expected = ["twin canary", "tier", "scan", "expected failures", "road tests", "card", "pins", "pii-lint",
                     "entry files", "size caps", "code owners", "dependency locks", "tests"]
         note_line = "note    0.0s  road tests: skipped (no road/workflow/law paths changed; still run on push, merge_group, or --force-road-tests)"
         for label, rel, body in (
