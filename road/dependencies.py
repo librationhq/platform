@@ -97,9 +97,9 @@ def _mount_from_refs(spec):
     if not raw:
         raise ValueError("Dockerfile RUN --mount requires mount options")
     try:
-        fields = next(csv.reader([raw]))
+        fields = next(csv.reader([raw], strict=True))
         if len(fields) == 1 and "," in fields[0] and raw.startswith('"') and raw.endswith('"'):
-            fields = next(csv.reader([fields[0]]))
+            fields = next(csv.reader([fields[0]], strict=True))
     except csv.Error as exc:
         raise ValueError(f"Dockerfile RUN --mount options could not be parsed: {exc}") from None
     if not fields or not any(field.strip(_HWS) for field in fields):
@@ -129,16 +129,18 @@ def external_images(dockerfile):
     seen_directives = set()
     ambiguous_prefix = False
     for line in lines:
-        directive = re.fullmatch(r"(\s*)#(\s*)([A-Za-z][A-Za-z0-9]*)(\s*)=(\s*)(.*?)(\s*)", line)
+        directive = re.fullmatch(r"(\s*)#(\s*)([A-Za-z][A-Za-z0-9]*)(\s*)=(\s*)(.*)", line)
         if not directive:
             break
         if directive[1]:
             raise ValueError("Dockerfile parser directive cannot have leading whitespace")
-        ws = directive[2] + directive[4] + directive[5] + directive[7]
+        raw_val = directive[6]
+        value = raw_val.rstrip()
+        trailing_ws = raw_val[len(value):]
+        ws = directive[2] + directive[4] + directive[5] + trailing_ws
         if any(ch not in " \t\f" for ch in ws):
             raise ValueError("Dockerfile parser directive whitespace must be space, tab, or form feed")
         kind = directive[3].lower()
-        value = directive[6]
         if kind in ("syntax", "escape", "check"):
             if ambiguous_prefix:
                 raise ValueError(f"Dockerfile #{kind} directive cannot follow an unknown or empty parser directive")

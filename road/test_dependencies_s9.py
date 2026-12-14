@@ -337,6 +337,39 @@ class DockerfileDependencyHardeningTests(unittest.TestCase):
             dependencies.external_images(long_cont_trailing)
         self.assertLess(time.monotonic() - started, 0.5)
 
+        long_directive = "# custom=x" + (" " * 20000) + "y\n" + f"FROM {PYTHON_PINNED}\n"
+        started = time.monotonic()
+        self.assertEqual(dependencies.external_images(long_directive), [PYTHON_PINNED])
+        self.assertLess(time.monotonic() - started, 0.5)
+
+    def test_strict_csv_blocks_lazyquotes_desync_in_run_mount_r2(self):
+        base = f"FROM {NODE_PINNED} AS console\nFROM {PYTHON_PINNED}\n"
+        for bad_line in (
+            'RUN --mount=type=cache,"id=a"b"c,",from=alpine:3.20,target=/mnt ls\n',
+            'RUN --mount="target=/tmp/a"b"c,",from=alpine:3.20 ls\n',
+            'RUN --mount=type=cache,"id=a"b,",from=alpine:3.20,target=/mnt/c"d ls\n',
+            'ONBUILD RUN --mount=type=cache,"id=a"b"c,",from=alpine:3.20,target=/mnt ls\n',
+            'RUN --mount="type=cache,""id=a""b""c,"",from=alpine:3.20" ls\n',
+        ):
+            with self.subTest(bad_line=bad_line):
+                with self.assertRaises(ValueError):
+                    dependencies.external_images(base + bad_line)
+                self.assertEqual(
+                    dependencies.check_locks(self._write_lock_tree(base + bad_line))[0],
+                    "FAIL",
+                )
+
+        for good_line in (
+            f"RUN --mount=type=cache,id=pkg-cache,from={ALPINE_PINNED},target=/mnt ls\n",
+            "RUN --mount=type=bind,from=console,source=/web,target=/mnt ls\n",
+            'RUN --mount=type=cache,target="/tmp/a b",from=console ls\n',
+        ):
+            with self.subTest(good_line=good_line):
+                self.assertEqual(
+                    dependencies.check_locks(self._write_lock_tree(base + good_line))[0],
+                    "ok",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
