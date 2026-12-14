@@ -27,6 +27,7 @@ from packages.spine.subject_access_core import (
     MAX_DEPTH,
     MAX_INT_DIGITS,
     MAX_STRING_BYTES,
+    MAX_TOTAL_BYTES,
     MAX_VISITS,
     REDACTION_MARKER,
     SubjectAccessValidationError,
@@ -95,6 +96,7 @@ class ConstantsAndZeroRegexTest(unittest.TestCase):
         self.assertEqual(MAX_DEPTH, 64)
         self.assertEqual(MAX_VISITS, 50_000)
         self.assertEqual(MAX_STRING_BYTES, 2 * 1024 * 1024)
+        self.assertEqual(MAX_TOTAL_BYTES, 16 * 1024 * 1024)
         self.assertEqual(MAX_INT_DIGITS, 4300)
 
     def test_core_module_contains_zero_regex_imports(self):
@@ -215,6 +217,8 @@ class ExactTypeValidationTest(unittest.TestCase):
                 with self.assertRaises(SubjectAccessValidationError):
                     validate_json_value({}, max_string_bytes=bad)
                 with self.assertRaises(SubjectAccessValidationError):
+                    validate_json_value({}, max_total_bytes=bad)
+                with self.assertRaises(SubjectAccessValidationError):
                     validate_json_value({}, max_int_digits=bad)
         with self.assertRaises(SubjectAccessValidationError):
             validate_json_value({}, max_int_digits=MAX_INT_DIGITS + 1)
@@ -223,6 +227,8 @@ class ExactTypeValidationTest(unittest.TestCase):
             walk_json_preorder({}, max_depth=0)
         with self.assertRaises(SubjectAccessValidationError):
             walk_json_preorder({}, max_visits=True)
+        with self.assertRaises(SubjectAccessValidationError):
+            walk_json_preorder({}, max_total_bytes=False)
 
 
 class DepthVisitCycleAndDagTest(unittest.TestCase):
@@ -307,6 +313,40 @@ class DepthVisitCycleAndDagTest(unittest.TestCase):
             dag = [dag, dag]
         with self.assertRaises(SubjectAccessValidationError):
             validate_json_value(dag, max_visits=5000)
+
+    def test_cumulative_total_bytes_blocks_shared_ref_and_diamond_dag_amplification(self):
+        # Exact boundary counting both dict keys and string values (2 + 3 = 5)
+        validate_json_value({"ab": "cde"}, max_total_bytes=5)
+        with self.assertRaises(SubjectAccessValidationError):
+            validate_json_value({"ab": "cde"}, max_total_bytes=4)
+
+        # Shared dict key references charged on every visited edge
+        shared_dict = {"k" * 1000: 1}
+        validate_json_value([shared_dict] * 20, max_total_bytes=20_000)
+        with self.assertRaises(SubjectAccessValidationError):
+            validate_json_value([shared_dict] * 20, max_total_bytes=19_999)
+
+        # Finding 1 reproducer A: 10 shared copies of a 2 MiB string (> 16 MiB)
+        big = "a" * (2 * 1024 * 1024)
+        shared_list = [big] * 10
+        with self.assertRaises(SubjectAccessValidationError):
+            validate_json_value(shared_list)
+        with self.assertRaises(SubjectAccessValidationError):
+            canonical_bundle_bytes(shared_list)
+        with self.assertRaises(SubjectAccessValidationError):
+            canonical_bundle_sha256(shared_list)
+        with self.assertRaises(SubjectAccessValidationError):
+            collect_implicated_refs({"implicated_refs": shared_list})
+
+        # Finding 1 reproducer B: 14-level diamond DAG over 10 KiB string
+        # (~160 MiB output > 16 MiB cap, while visits == 32_767 < 50_000)
+        dag: object = "x" * 10_240
+        for _ in range(14):
+            dag = [dag, dag]
+        with self.assertRaises(SubjectAccessValidationError):
+            validate_json_value(dag)
+        with self.assertRaises(SubjectAccessValidationError):
+            canonical_bundle_bytes(dag)
 
     def test_walk_json_preorder_yields_exact_paths_in_preorder(self):
         doc = {"a": [10, {"x": True}], "b": "end"}
@@ -459,6 +499,17 @@ class CanonicalNormalizationTest(unittest.TestCase):
             "\uff53elf_asserted",         # Fullwidth Latin 'ｓ'
             "t\u0435l",                   # Cyrillic scheme confusable
             "self asserted",              # Internal space
+            "re\x00ceipt",                # Cc NUL
+            "re\nceipt",                  # Cc LF
+            "re\rceipt",                  # Cc CR
+            "re\tceipt",                  # Cc TAB
+            "re\x1bceipt",                # Cc ESC
+            "re\x7fceipt",                # Cc DEL
+            "re\u2028ceipt",              # Zl Line Separator
+            "re\u2029ceipt",              # Zp Paragraph Separator
+            "self_asserted\x00",
+            "uncovered_claim\n",
+            "report\r",
             "",
             "   ",
             "\u200b",
@@ -478,6 +529,47 @@ class CanonicalNormalizationTest(unittest.TestCase):
                     canonical_appeal_via(bad)  # type: ignore[arg-type]
                 with self.assertRaises(SubjectAccessValidationError):
                     canonical_claim_kind(bad)  # type: ignore[arg-type]
+
+    def test_reserved_default_ignorable_code_points_stripped_everywhere(self):
+        reserved_cps = (
+            "\u2065",
+            "\ufff0",
+            "\ufff8",
+            "\U000e0000",
+            "\U000e0002",
+            "\U000e001f",
+            "\U000e0080",
+            "\U000e00ff",
+            "\U000e01f0",
+            "\U000e0fff",
+        )
+        for ch in reserved_cps:
+            with self.subTest(cp=hex(ord(ch))):
+                self.assertEqual(strip_invisible_chars(f"a{ch}b"), "ab")
+                self.assertEqual(
+                    canonical_identity(f"Alice{ch}@Example.EDU"),
+                    "alice@example.edu",
+                )
+                self.assertEqual(canonical_report_id(f"RPT-1{ch}"), "rpt-1")
+                self.assertEqual(
+                    canonical_appeal_via(f"self_asserted{ch}"), "self_asserted"
+                )
+                self.assertEqual(
+                    canonical_claim_kind(f"uncovered_claim{ch}"),
+                    "uncovered_claim",
+                )
+                self.assertEqual(
+                    collect_implicated_refs(
+                        {f"implicated_refs{ch}": [f"Alice{ch}@Example.EDU"]}
+                    ),
+                    frozenset({"alice@example.edu"}),
+                )
+                with self.assertRaises(SubjectAccessValidationError):
+                    canonical_identity(f"{REDACTION_MARKER}{ch}")
+                with self.assertRaises(SubjectAccessValidationError):
+                    canonical_report_id(f"{REDACTION_MARKER}{ch}")
+                with self.assertRaises(SubjectAccessValidationError):
+                    canonical_token(f"{REDACTION_MARKER}{ch}")
 
 
 class CanonicalBundleSerializationTest(unittest.TestCase):
@@ -505,6 +597,26 @@ class CanonicalBundleSerializationTest(unittest.TestCase):
         sha_b = canonical_bundle_sha256(bundle_b)
         self.assertEqual(sha_a, sha_b)
         self.assertEqual(sha_a, hashlib.sha256(bytes_a).hexdigest())
+
+    def test_negative_zero_normalizes_to_positive_zero_without_mutation(self):
+        import math
+
+        neg_doc = {"x": -0.0, "nested": [-0.0, {"y": -0.0, "z": 1.5}]}
+        pos_doc = {"x": 0.0, "nested": [0.0, {"y": 0.0, "z": 1.5}]}
+        self.assertEqual(
+            canonical_bundle_bytes(neg_doc), canonical_bundle_bytes(pos_doc)
+        )
+        self.assertEqual(
+            canonical_bundle_bytes(neg_doc),
+            b'{"nested":[0.0,{"y":0.0,"z":1.5}],"x":0.0}',
+        )
+        self.assertEqual(
+            canonical_bundle_sha256(neg_doc), canonical_bundle_sha256(pos_doc)
+        )
+        self.assertEqual(canonical_bundle_bytes(-0.0), b"0.0")
+        # Caller's original structure must not be mutated
+        self.assertLess(math.copysign(1.0, neg_doc["x"]), 0.0)
+        self.assertLess(math.copysign(1.0, neg_doc["nested"][0]), 0.0)
 
     def test_serialization_fails_closed_on_invalid_structures(self):
         cases = (

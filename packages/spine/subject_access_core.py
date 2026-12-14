@@ -31,8 +31,8 @@ import uuid
 __all__ = [
     "APPEAL_VIA_RECEIPT", "APPEAL_VIA_SELF_ASSERTED",
     "CLAIM_KIND_REPORT", "CLAIM_KIND_UNCOVERED", "IMPLICATED_REF_KEYS",
-    "MAX_DEPTH", "MAX_INT_DIGITS", "MAX_STRING_BYTES", "MAX_VISITS",
-    "REDACTION_MARKER", "SubjectAccessValidationError",
+    "MAX_DEPTH", "MAX_INT_DIGITS", "MAX_STRING_BYTES", "MAX_TOTAL_BYTES",
+    "MAX_VISITS", "REDACTION_MARKER", "SubjectAccessValidationError",
     "canonical_appeal_via", "canonical_bundle_bytes",
     "canonical_bundle_sha256", "canonical_claim_kind",
     "canonical_identity", "canonical_report_id", "canonical_token",
@@ -46,6 +46,7 @@ _REDACTION_MARKER_CF = REDACTION_MARKER.casefold()
 MAX_DEPTH = 64
 MAX_VISITS = 50_000
 MAX_STRING_BYTES = 2 * 1024 * 1024
+MAX_TOTAL_BYTES = 16 * 1024 * 1024
 MAX_INT_DIGITS = 4300
 
 APPEAL_VIA_SELF_ASSERTED = "self_asserted"
@@ -57,7 +58,6 @@ IMPLICATED_REF_KEYS = frozenset({"implicated_refs", "implicated_ref"})
 _DEFAULT_MAX_INT_ABS = 10**MAX_INT_DIGITS - 1
 _DEFAULT_MAX_INT_BITS = _DEFAULT_MAX_INT_ABS.bit_length()
 
-_INVISIBLE_CATEGORIES = frozenset({"Cf", "Cc", "Zl", "Zp"})
 _CONTROL_CATEGORIES = frozenset({"Cc", "Zl", "Zp"})
 _EXTRA_INVISIBLE_CHARS = frozenset({
     "\U00013441", "\U00013442",  # Egyptian Hieroglyph full/half blanks
@@ -91,8 +91,8 @@ def _int_bounds(max_int_digits: object) -> tuple[int, int]:
     return limit_abs.bit_length(), limit_abs
 
 
-def _validate_str(value: object, *, max_string_bytes: int,
-                  label: str = "string") -> str:
+def _validate_str_bytes(value: object, *, max_string_bytes: int,
+                        label: str = "string") -> tuple[str, int]:
     if type(value) is not str:
         raise SubjectAccessValidationError(
             f"{label} must be exact str, got {type(value).__name__}")
@@ -104,10 +104,17 @@ def _validate_str(value: object, *, max_string_bytes: int,
     except UnicodeEncodeError as exc:
         raise SubjectAccessValidationError(
             f"{label} contains lone UTF-16 surrogate") from exc
-    if len(encoded) > max_string_bytes:
+    byte_len = len(encoded)
+    if byte_len > max_string_bytes:
         raise SubjectAccessValidationError(
             f"{label} exceeds max_string_bytes ({max_string_bytes})")
-    return value
+    return value, byte_len
+
+
+def _validate_str(value: object, *, max_string_bytes: int,
+                  label: str = "string") -> str:
+    return _validate_str_bytes(
+        value, max_string_bytes=max_string_bytes, label=label)[0]
 
 
 def _validate_int(value: int, *, limit_bits: int, limit_abs: int) -> None:
@@ -118,19 +125,47 @@ def _validate_int(value: int, *, limit_bits: int, limit_abs: int) -> None:
 
 def walk_json_preorder(
     value: Any, *, max_depth: int = MAX_DEPTH, max_visits: int = MAX_VISITS,
-    max_string_bytes: int = MAX_STRING_BYTES, max_int_digits: int = MAX_INT_DIGITS,
+    max_string_bytes: int = MAX_STRING_BYTES,
+    max_total_bytes: int = MAX_TOTAL_BYTES,
+    max_int_digits: int = MAX_INT_DIGITS,
 ) -> Iterator[tuple[tuple[str | int, ...], Any]]:
     """Iteratively validate and yield `(path, node)` pairs in preorder."""
     depth_cap = _require_positive_int(max_depth, "max_depth")
     visit_cap = _require_positive_int(max_visits, "max_visits")
     str_cap = _require_positive_int(max_string_bytes, "max_string_bytes")
+    total_bytes_cap = _require_positive_int(max_total_bytes, "max_total_bytes")
     limit_bits, limit_abs = _int_bounds(max_int_digits)
 
     def _walk() -> Iterator[tuple[tuple[str | int, ...], Any]]:
         visits = 1
+        total_bytes = 0
+        str_byte_cache: dict[int, tuple[str, int]] = {}
         ancestors: set[int] = set()
         cur_path: list[str | int] = []
         stack: list[tuple[Any, ...]] = [(_VISIT, None, value, 0, False)]
+
+        def _charge_str(text: object, label: str) -> None:
+            nonlocal total_bytes
+            if type(text) is not str:
+                raise SubjectAccessValidationError(
+                    f"{label} must be exact str, got {type(text).__name__}")
+            sid = id(text)
+            cached = str_byte_cache.get(sid)
+            if cached is not None and cached[0] is text:
+                byte_len = cached[1]
+            else:
+                if total_bytes + len(text) > total_bytes_cap:
+                    raise SubjectAccessValidationError(
+                        "cumulative string bytes exceeded "
+                        f"(max_total_bytes={total_bytes_cap})")
+                _, byte_len = _validate_str_bytes(
+                    text, max_string_bytes=str_cap, label=label)
+                str_byte_cache[sid] = (text, byte_len)
+            total_bytes += byte_len
+            if total_bytes > total_bytes_cap:
+                raise SubjectAccessValidationError(
+                    "cumulative string bytes exceeded "
+                    f"(max_total_bytes={total_bytes_cap})")
 
         while stack:
             frame = stack.pop()
@@ -151,7 +186,7 @@ def walk_json_preorder(
                     raise SubjectAccessValidationError(
                         "non-finite float is not valid JSON")
             elif node_type is str:
-                _validate_str(node, max_string_bytes=str_cap, label="string")
+                _charge_str(node, "string")
             elif node_type is list or node_type is dict:
                 obj_id = id(node)
                 if obj_id in ancestors:
@@ -179,8 +214,7 @@ def walk_json_preorder(
                     )
                     for child_seg, child in children:
                         if node_type is dict:
-                            _validate_str(child_seg, max_string_bytes=str_cap,
-                                          label="dict key")
+                            _charge_str(child_seg, "dict key")
                         ct = type(child)
                         if (ct is list or ct is dict) and id(child) in ancestors:
                             raise SubjectAccessValidationError(
@@ -205,19 +239,47 @@ def walk_json_preorder(
 
 def validate_json_value(
     value: Any, *, max_depth: int = MAX_DEPTH, max_visits: int = MAX_VISITS,
-    max_string_bytes: int = MAX_STRING_BYTES, max_int_digits: int = MAX_INT_DIGITS,
+    max_string_bytes: int = MAX_STRING_BYTES,
+    max_total_bytes: int = MAX_TOTAL_BYTES,
+    max_int_digits: int = MAX_INT_DIGITS,
 ) -> None:
     """Validate `value` fail-closed against exact JSON, depth, visit, and DAG rules."""
     for _ in walk_json_preorder(
         value, max_depth=max_depth, max_visits=max_visits,
-        max_string_bytes=max_string_bytes, max_int_digits=max_int_digits,
+        max_string_bytes=max_string_bytes, max_total_bytes=max_total_bytes,
+        max_int_digits=max_int_digits,
     ):
         pass
 
 
+def _is_default_ignorable_reserved(cp: int) -> bool:
+    return (
+        cp == 0x2065
+        or 0xFFF0 <= cp <= 0xFFF8
+        or cp == 0xE0000
+        or 0xE0002 <= cp <= 0xE001F
+        or 0xE0080 <= cp <= 0xE00FF
+        or 0xE01F0 <= cp <= 0xE0FFF
+    )
+
+
+def _is_format_invisible(ch: str) -> bool:
+    return (
+        unicodedata.category(ch) == "Cf"
+        or ch in _EXTRA_INVISIBLE_CHARS
+        or _is_default_ignorable_reserved(ord(ch))
+    )
+
+
 def _is_invisible(ch: str) -> bool:
-    return (unicodedata.category(ch) in _INVISIBLE_CATEGORIES
-            or ch in _EXTRA_INVISIBLE_CHARS)
+    return (
+        unicodedata.category(ch) in _CONTROL_CATEGORIES
+        or _is_format_invisible(ch)
+    )
+
+
+def _strip_format_invisibles_unchecked(text: str) -> str:
+    return "".join(ch for ch in text if not _is_format_invisible(ch))
 
 
 def _strip_invisibles_unchecked(text: str) -> str:
@@ -287,9 +349,7 @@ def canonical_report_id(
         if unicodedata.category(ch) in _CONTROL_CATEGORIES:
             raise SubjectAccessValidationError(
                 "report_id must not contain control or line-separator chars")
-    stripped = "".join(
-        ch for ch in raw
-        if unicodedata.category(ch) != "Cf" and ch not in _EXTRA_INVISIBLE_CHARS)
+    stripped = _strip_format_invisibles_unchecked(raw)
     normalized = _nfkc_casefold_unchecked(stripped).strip()
     if not normalized:
         raise SubjectAccessValidationError("report_id must not be empty")
@@ -304,7 +364,11 @@ def canonical_token(
     """Strictly normalize an ASCII control/enum token without Unicode confusables."""
     str_cap = _require_positive_int(max_string_bytes, "max_string_bytes")
     raw = _validate_str(value, max_string_bytes=str_cap, label="token")
-    cleaned = _strip_invisibles_unchecked(raw).strip(" ")
+    for ch in raw:
+        if unicodedata.category(ch) in _CONTROL_CATEGORIES:
+            raise SubjectAccessValidationError(
+                "token must not contain control or line-separator chars")
+    cleaned = _strip_format_invisibles_unchecked(raw).strip(" ")
     if not cleaned:
         raise SubjectAccessValidationError("token must not be empty")
     for ch in cleaned:
@@ -332,17 +396,67 @@ def canonical_claim_kind(
     return canonical_token(value, max_string_bytes=max_string_bytes)
 
 
+def _normalize_neg_zero(root: Any) -> Any:
+    if type(root) is float:
+        return 0.0 if root == 0.0 else root
+    if type(root) is not list and type(root) is not dict:
+        return root
+    clone_root: Any = [] if type(root) is list else {}
+    stack: list[tuple[Any, Any]] = [(root, clone_root)]
+    while stack:
+        src, dst = stack.pop()
+        if type(src) is list:
+            for item in src:
+                it = type(item)
+                if it is float and item == 0.0:
+                    dst.append(0.0)
+                elif it is list:
+                    child: Any = []
+                    dst.append(child)
+                    stack.append((item, child))
+                elif it is dict:
+                    child = {}
+                    dst.append(child)
+                    stack.append((item, child))
+                else:
+                    dst.append(item)
+        else:
+            for k, item in src.items():
+                it = type(item)
+                if it is float and item == 0.0:
+                    dst[k] = 0.0
+                elif it is list:
+                    child = []
+                    dst[k] = child
+                    stack.append((item, child))
+                elif it is dict:
+                    child = {}
+                    dst[k] = child
+                    stack.append((item, child))
+                else:
+                    dst[k] = item
+    return clone_root
+
+
 def canonical_bundle_bytes(
     value: Any, *, max_depth: int = MAX_DEPTH, max_visits: int = MAX_VISITS,
-    max_string_bytes: int = MAX_STRING_BYTES, max_int_digits: int = MAX_INT_DIGITS,
+    max_string_bytes: int = MAX_STRING_BYTES,
+    max_total_bytes: int = MAX_TOTAL_BYTES,
+    max_int_digits: int = MAX_INT_DIGITS,
 ) -> bytes:
     """Validate `value` and emit deterministic UTF-8 canonical JSON bytes."""
-    validate_json_value(
+    has_neg_zero = False
+    for _, node in walk_json_preorder(
         value, max_depth=max_depth, max_visits=max_visits,
-        max_string_bytes=max_string_bytes, max_int_digits=max_int_digits)
+        max_string_bytes=max_string_bytes, max_total_bytes=max_total_bytes,
+        max_int_digits=max_int_digits,
+    ):
+        if type(node) is float and node == 0.0 and math.copysign(1.0, node) < 0.0:
+            has_neg_zero = True
+    target = _normalize_neg_zero(value) if has_neg_zero else value
     try:
         rendered = json.dumps(
-            value, sort_keys=True, separators=(",", ":"),
+            target, sort_keys=True, separators=(",", ":"),
             ensure_ascii=False, allow_nan=False)
     except RecursionError as exc:
         raise SubjectAccessValidationError(
@@ -352,12 +466,15 @@ def canonical_bundle_bytes(
 
 def canonical_bundle_sha256(
     value: Any, *, max_depth: int = MAX_DEPTH, max_visits: int = MAX_VISITS,
-    max_string_bytes: int = MAX_STRING_BYTES, max_int_digits: int = MAX_INT_DIGITS,
+    max_string_bytes: int = MAX_STRING_BYTES,
+    max_total_bytes: int = MAX_TOTAL_BYTES,
+    max_int_digits: int = MAX_INT_DIGITS,
 ) -> str:
     """Validate `value` and return the hex SHA-256 of its canonical JSON bytes."""
     return hashlib.sha256(canonical_bundle_bytes(
         value, max_depth=max_depth, max_visits=max_visits,
-        max_string_bytes=max_string_bytes, max_int_digits=max_int_digits,
+        max_string_bytes=max_string_bytes, max_total_bytes=max_total_bytes,
+        max_int_digits=max_int_digits,
     )).hexdigest()
 
 
@@ -367,16 +484,20 @@ def _is_implicated_refs_key(key: str) -> bool:
 
 def collect_implicated_refs(
     value: Any, *, max_depth: int = MAX_DEPTH, max_visits: int = MAX_VISITS,
-    max_string_bytes: int = MAX_STRING_BYTES, max_int_digits: int = MAX_INT_DIGITS,
+    max_string_bytes: int = MAX_STRING_BYTES,
+    max_total_bytes: int = MAX_TOTAL_BYTES,
+    max_int_digits: int = MAX_INT_DIGITS,
 ) -> frozenset[str]:
     """Iteratively collect all canonical implicated identity refs in `value`."""
     str_cap = _require_positive_int(max_string_bytes, "max_string_bytes")
     refs: set[str] = set()
+    ident_cache: dict[int, tuple[str, str]] = {}
     implicated_root_depth: int | None = None
 
     for path, node in walk_json_preorder(
         value, max_depth=max_depth, max_visits=max_visits,
-        max_string_bytes=str_cap, max_int_digits=max_int_digits,
+        max_string_bytes=str_cap, max_total_bytes=max_total_bytes,
+        max_int_digits=max_int_digits,
     ):
         depth = len(path)
         if implicated_root_depth is not None and depth <= implicated_root_depth:
@@ -388,7 +509,14 @@ def collect_implicated_refs(
         if implicated_root_depth is not None:
             node_type = type(node)
             if node_type is str:
-                refs.add(canonical_identity(node, max_string_bytes=str_cap))
+                nid = id(node)
+                cached = ident_cache.get(nid)
+                if cached is not None and cached[0] is node:
+                    refs.add(cached[1])
+                else:
+                    norm = canonical_identity(node, max_string_bytes=str_cap)
+                    ident_cache[nid] = (node, norm)
+                    refs.add(norm)
             elif node_type is list or node_type is dict:
                 continue
             else:
