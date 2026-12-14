@@ -421,7 +421,9 @@ def _expand_markdown_links(body: str, line_no: int) -> tuple[str, list[str], lis
                     out.append(f" {label} ; {path_part} ; {frag} ")
                 else:
                     out.append(f" {label} ; {path_part} ")
-                if path_part != "":
+                if path_part == "":
+                    violations.append(Violation("empty_link_target", line_no, raw_dest))
+                else:
                     targets.append(path_part)
             else:
                 targets.append(raw_dest)
@@ -562,7 +564,11 @@ def _normalize_candidate_token(raw: str) -> str:
                 break
     if tok.endswith(".") and not tok.endswith("..") and _CLEAN_CODE_EXT_END_RE.search(tok[:-1]):
         tok = tok[:-1]
-    return tok.split("::", 1)[0]
+    if "::" in tok:
+        head, tail = tok.split("::", 1)
+        if _CODE_EXT_HINT_RE.search(tail) is None:
+            return head
+    return tok
 
 
 def _extract_kept_by_citations(
@@ -1125,6 +1131,23 @@ class ProductRulingsMarkdownWitnessTest(unittest.TestCase):
             "test_COMPLETELY_MISSING.py\n"
         )
         self.assertTrue({"trailing_post_status_line", "missing_cited_file"} <= self._codes(after_changed_by))
+
+    def test_rejects_fragment_only_link_target_and_chained_double_colon_code_file(self) -> None:
+        for anchor in ("#L1-L5", "#L1"):
+            doc = (
+                "# S\n\n**ruling 93 (2026-09-30)**\n\nBody.\n\n"
+                f"kept by: [test_alpha.py]({anchor})\n"
+            )
+            with self.subTest(anchor=anchor):
+                self.assertIn("empty_link_target", self._codes(doc))
+
+        chained_doc = (
+            "# S\n\n**ruling 94 (2026-09-30)**\n\nBody.\n\n"
+            "kept by: test_alpha.py::test_COMPLETELY_MISSING.py\n"
+        )
+        self.assertTrue(
+            {"unsafe_citation_path", "missing_cited_file"} & self._codes(chained_doc)
+        )
 
 
 if __name__ == "__main__":
