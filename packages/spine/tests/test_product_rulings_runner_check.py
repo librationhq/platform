@@ -124,6 +124,7 @@ sys.path.insert(0, str(repo_root))
 LIFECYCLE_HOOKS = frozenset({
     "setUp", "tearDown", "setUpClass", "tearDownClass",
     "setUpModule", "tearDownModule", "addCleanup", "doCleanups", "subTest",
+    "asyncSetUp", "asyncTearDown", "addAsyncCleanup",
 })
 allowed_lifecycle = {tuple(pair) for pair in payload.get("allowed_lifecycle", [])}
 used_lifecycle = set()
@@ -364,7 +365,7 @@ def _parse_backtick_clause(lineno: int, clause: str) -> tuple[list[Citation], li
             if not has_visible_character(cleaned):
                 continue
             for piece in _CONNECTOR_SPLIT_RE.split(cleaned):
-                piece = _READING_NOTE_RE.sub("", _MORE_NOTE_RE.sub("", piece.strip()).strip()).strip()
+                piece = _strip_safe_reading_note(_MORE_NOTE_RE.sub("", piece.strip()).strip())
                 piece = piece.rstrip(".").strip()
                 if not has_visible_character(piece) or _MODULE_TEXT_RE.match(piece):
                     continue
@@ -1033,12 +1034,18 @@ class PythonRunnerSelfTest(unittest.TestCase):
             class FictionalRulingTest(unittest.TestCase):
                 def setUp(self): pass
                 def test_real_case(self): self.assertTrue(True)
+            class FictionalAsyncRulingTest(unittest.IsolatedAsyncioTestCase):
+                async def asyncSetUp(self): pass
+                async def asyncTearDown(self): pass
+                async def test_async_case(self): self.assertTrue(True)
         """
         for label, kept_by, needle in (
             ("imported module", "test_owned.py::os", "os"),
             ("module constant", "test_owned.py::MY_CONST", "MY_CONST"),
             ("inherited TestCase method", "test_owned.py FictionalRulingTest::assertEqual", "assertEqual"),
             ("lifecycle setUp hook", "test_owned.py FictionalRulingTest::setUp", "setUp"),
+            ("lifecycle asyncSetUp hook", "test_owned.py FictionalAsyncRulingTest::asyncSetUp", "asyncSetUp"),
+            ("lifecycle asyncTearDown hook", "test_owned.py FictionalAsyncRulingTest::asyncTearDown", "asyncTearDown"),
         ):
             with self.subTest(case=label):
                 report = self._run_py(kept_by, "packages/spine/tests/test_owned.py", source)
@@ -1057,6 +1064,10 @@ class PythonRunnerSelfTest(unittest.TestCase):
             ),
             "paren note hiding missing file": (
                 "kept by: test_ok.py (the whole behaviour: test_COMPLETELY_MISSING.py)\n",
+                "test_COMPLETELY_MISSING.py",
+            ),
+            "backtick paren note hiding missing file": (
+                "kept by: `test_ok.py` (the whole behaviour: test_COMPLETELY_MISSING.py)\n",
                 "test_COMPLETELY_MISSING.py",
             ),
             "inline HTML comment before kept by": (
