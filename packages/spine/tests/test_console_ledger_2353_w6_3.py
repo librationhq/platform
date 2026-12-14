@@ -139,6 +139,57 @@ class _FakeCursor:
             self.description = [_FakeCol("current_tenant")]
             self._rows = [(self._stub.session_tenant,)]
             return
+        if "WITH reader_gucs AS" in norm:
+            g = self._stub.gucs
+            tid = str(params["t"])
+            cid = str(params["card_id"])
+            card = self._stub.cards.get((tid, cid))
+            implicated_refs = (
+                list(card["implicated_refs"])
+                if card is not None and card["elevated"] and card["implicated_refs"]
+                else None
+            )
+            operators = (
+                [
+                    [op_id, handle]
+                    for op_tid, op_id, handle in self._stub.operators
+                    if op_tid == tid
+                ]
+                if implicated_refs
+                else []
+            )
+            cols = [
+                "row_kind", "reader_gucs", "implicated_refs", "operators",
+                "observed_at", "event_id", "tenant_id", "seq", "card_id",
+                "literal", "actor_type", "actor_ref", "payload",
+                "canonical_bytes", "prev_hash", "row_hash", "recorded_at",
+            ]
+            self.description = [_FakeCol(c) for c in cols]
+            out = [(
+                0,
+                [
+                    g.get("app.reader_seat"),
+                    g.get("app.operator_ref"),
+                    g.get("app.reader_operator_id"),
+                    g.get("app.operator_id"),
+                ],
+                implicated_refs,
+                operators,
+                None, None, None, None, None, None, None, None,
+                None, None, None, None, None,
+            )]
+            for r in self._stub.events:
+                if str(r["tenant_id"]) != tid:
+                    continue
+                out.append((
+                    1, None, None, None,
+                    r["observed_at"], r["event_id"], r["tenant_id"], r["seq"],
+                    r["card_id"], r["literal"], r["actor_type"], r["actor_ref"],
+                    r["payload"], r["canonical_bytes"], r["prev_hash"],
+                    r["row_hash"], r["recorded_at"],
+                ))
+            self._rows = out
+            return
         if "current_setting('app.reader_seat'" in norm:
             g = self._stub.gucs
             self.description = [
