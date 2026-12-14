@@ -140,8 +140,11 @@ import json
 import uuid
 from datetime import datetime, timezone
 from typing import Iterable
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import psycopg
+
+from packages.spine.notify.cascade import OVERRIDES_QUIET, _UNPLACED
 
 from packages.spine.notify.aggregate_cap import (
     AggregateCapExceeded,
@@ -2085,6 +2088,42 @@ def verify_epoch_on_cursor(
     }
 
 
+def _planning_timezone_for_notice(
+    tenant_tz: str | None,
+    *,
+    urgency: str | None,
+    safety_adjacent: bool,
+    harm_correction: bool,
+) -> str | None:
+    """Normalize PG-0075-accepted non-IANA campus timezones (e.g. 'EDT',
+    'PST', '-05') to `None` ONLY for non-held notice classes whose delivery
+    never consults quiet hours (`urgent`, `critical`, `safety_adjacent`,
+    `harm_correction`, `elevated`, or unclassified `urgency=None`).
+
+    Held classes (`routine` without `safety_adjacent` or `harm_correction`)
+    ALWAYS receive `tenant_tz` verbatim so quiet-hours evaluation never
+    silently bypasses or guesses a campus clock (Q-31; #2685).
+    """
+    if tenant_tz is None:
+        return None
+    overrides = (
+        bool(harm_correction)
+        or bool(safety_adjacent)
+        or urgency in OVERRIDES_QUIET
+    )
+    unplaced = None if overrides else _UNPLACED.get(urgency, "") or None
+    held_class = not overrides and unplaced is None
+    if held_class:
+        return tenant_tz
+    if isinstance(tenant_tz, str):
+        try:
+            ZoneInfo(tenant_tz)
+            return tenant_tz
+        except (ZoneInfoNotFoundError, KeyError, ValueError):
+            return None
+    return None
+
+
 def evaluate_serious_event_posture(
     conn,
     *,
@@ -2094,6 +2133,7 @@ def evaluate_serious_event_posture(
     channels=("sms", "email"),
     notice_zone: str | None = None,
     claim_serious_event: bool = False,
+    ordinary_cap: int | None = None,
     member_ref: str | None = None,
 ):
     """Thin dispatch-seam wrapper for Phase 3 [P1] Serious-Event Mode
@@ -2101,26 +2141,126 @@ def evaluate_serious_event_posture(
 
     Enforces this fence's connection contract (autocommit + READ COMMITTED)
     and evaluates the notice's dispatch posture in a single consistent
-    snapshot transaction against notice state, expiry, live approval tokens,
-    signed and newest audience snapshots, live freeze switches, send policy,
-    E9.2 blast-radius cap, real member consent, and any active serious-event
-    mode episode. Ordinary notices stay strictly bounded; freezes are never
-    overridden.
+    `REPEATABLE READ, READ ONLY` snapshot transaction against notice state,
+    expiry, live approval tokens, signed and newest audience snapshots, live
+    freeze switches, send policy, E9.2 blast-radius cap, real member consent,
+    and any active serious-event mode episode.
+
+    #2688: Exposes optional `ordinary_cap: int | None = None` (rejecting
+    `bool`, non-int, and `<= 0`). When `ordinary_cap` is omitted/None and no
+    live serious-event mode covers the notice (`mode is None`), aligns with
+    `verify_epoch_on_cursor()` / `run_send()` so lawful 2-human ordinary
+    notices and raised-cap (`> 150`) ordinary notices are not spuriously
+    refused by a hardcoded 150 ceiling; under an active covering mode,
+    ordinary notices stay strictly bounded to `DEFAULT_ORDINARY_CAP` unless
+    an explicit `ordinary_cap` is supplied. Freezes are never overridden.
     """
     from packages.spine.notify.serious_event import (
-        evaluate_notice_dispatch_posture,
+        DEFAULT_ORDINARY_CAP,
+        SeriousEventError,
+        SeriousEventRefused,
+        _active_mode_for_notice_on_cursor,
+        _active_mode_on_cursor,
+        _read_suppressed_channels_on_cursor,
+        _require_bool,
+        _validate_channels,
+        _validate_uuid,
+        plan_channels_under_mode,
+        require_aware_utc,
+        validate_scope_zone,
     )
 
+    if ordinary_cap is not None and (
+        isinstance(ordinary_cap, bool)
+        or not isinstance(ordinary_cap, int)
+        or ordinary_cap <= 0
+    ):
+        raise SeriousEventError(
+            "ordinary_cap must be None or a positive integer (> 0)"
+        )
+
     _assert_connection_contract(conn)
-    return evaluate_notice_dispatch_posture(
-        conn,
-        tenant_id=tenant_id,
-        notice_id=notice_id,
+
+    tid = _validate_uuid(tenant_id, name="tenant_id")
+    nid = _validate_uuid(notice_id, name="notice_id")
+    now_utc = require_aware_utc(now)
+    checked_channels = _validate_channels(channels)
+    zone = validate_scope_zone(notice_zone)
+    claims = _require_bool(claim_serious_event, name="claim_serious_event")
+
+    try:
+        with conn.transaction(), conn.cursor() as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            epoch = verify_epoch_on_cursor(
+                cur, tenant_id=tid, notice_id=nid, now_utc=now_utc
+            )
+            cur.execute(
+                "SELECT timezone FROM spine.tenants WHERE tenant_id = %s",
+                (tid,),
+            )
+            trow = cur.fetchone()
+            tenant_tz = trow[0] if trow is not None else None
+            suppressed_channels = _read_suppressed_channels_on_cursor(
+                cur,
+                tenant_id=tid,
+                traces=epoch["inclusion_traces"],
+                channels=checked_channels,
+                member_ref=member_ref,
+            )
+            if zone is not None:
+                mode = _active_mode_on_cursor(
+                    cur, tenant_id=tid, now_utc=now_utc, scope_zone=zone
+                )
+                effective_zone = zone
+            else:
+                mode = _active_mode_for_notice_on_cursor(
+                    cur, tenant_id=tid, notice_id=nid, now_utc=now_utc
+                )
+                effective_zone = mode.scope_zone if mode is not None else None
+    except EpochStale as exc:
+        raise SeriousEventRefused(str(exc)) from exc
+
+    if ordinary_cap is not None:
+        effective_ordinary_cap = ordinary_cap
+    elif mode is None:
+        if epoch["two_human_approval"]:
+            effective_ordinary_cap = max(
+                DEFAULT_ORDINARY_CAP,
+                epoch["blast_radius_cap"],
+                epoch["effective_recipient_count"],
+            )
+        else:
+            effective_ordinary_cap = epoch["blast_radius_cap"]
+    else:
+        effective_ordinary_cap = DEFAULT_ORDINARY_CAP
+
+    effective_tz = _planning_timezone_for_notice(
+        tenant_tz,
+        urgency=epoch["urgency"],
+        safety_adjacent=epoch["safety_adjacent"],
+        harm_correction=epoch["harm_correction"],
+    )
+
+    return plan_channels_under_mode(
+        urgency=epoch["urgency"],
+        safety_adjacent=epoch["safety_adjacent"],
+        harm_correction=epoch["harm_correction"],
+        channels=checked_channels,
+        tenant_timezone=effective_tz,
+        quiet_hours=epoch["quiet_hours"],
+        cascade_window_minutes=epoch["fallback_cascade_window"],
         now=now,
-        channels=channels,
-        notice_zone=notice_zone,
-        claim_serious_event=claim_serious_event,
-        member_ref=member_ref,
+        mode=mode,
+        tenant_id=tid,
+        notice_zone=effective_zone,
+        claim_serious_event=claims,
+        global_frozen=epoch["global_frozen"],
+        tenant_frozen=epoch["tenant_frozen"],
+        recipient_count=epoch["effective_recipient_count"],
+        blast_radius_cap=epoch["blast_radius_cap"],
+        ordinary_cap=effective_ordinary_cap,
+        opted_out_channels=suppressed_channels,
+        two_human_approval=epoch["two_human_approval"],
     )
 
 
