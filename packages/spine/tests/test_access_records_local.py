@@ -293,7 +293,7 @@ class AccessRecords(unittest.TestCase):
                 self.assertEqual(found, {"notice": [REPORT], "task": [PAGE]})
                 self.assertNotIn("member_ref", found)
                 self.cursor.execute.reset_mock()
-                seat = MagicMock(handle=HANDLE)
+                seat = MagicMock(handle=HANDLE, tenant_id=TENANT)
                 access.seal(self.cursor, "GET /api/console/escalations",
                             tenant_id=TENANT, seat=seat, served=served)
                 [(_t, _c, lit, body)] = self.staged(self.cursor)
@@ -324,7 +324,8 @@ class AccessRecords(unittest.TestCase):
             with self.subTest(seat_handle=seat_handle):
                 self.cursor.execute.reset_mock()
                 access.seal(self.cursor, "GET /api/console/cards/{card_id}/ledger",
-                            tenant_id=TENANT, seat=MagicMock(handle=seat_handle),
+                            tenant_id=TENANT,
+                            seat=MagicMock(handle=seat_handle, tenant_id=TENANT),
                             subjects={"card": [CARD]})
                 [(_t, _c, lit, body)] = self.staged(self.cursor)
                 self.assertEqual(lit, access.MEMBER_VIEW)
