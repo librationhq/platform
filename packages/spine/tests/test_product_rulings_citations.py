@@ -269,6 +269,26 @@ function collectBindingNames(nameNode, out) {
   }
 }
 
+function isGlobalRootExpr(expr, shadowed, globalAliasVars) {
+  const cur = unwrapParens(expr);
+  if (!cur) return false;
+  if (ts.isIdentifier(cur)) {
+    return (GLOBAL_ROOTS.has(cur.text) && !(shadowed && shadowed.has(cur.text)))
+      || Boolean(globalAliasVars && globalAliasVars.has(cur.text));
+  }
+  if (ts.isPropertyAccessExpression(cur) && GLOBAL_ROOTS.has(cur.name.text)) {
+    return isGlobalRootExpr(cur.expression, shadowed, globalAliasVars);
+  }
+  if (ts.isElementAccessExpression(cur)) {
+    const arg = unwrapParens(cur.argumentExpression);
+    if (arg && (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg))
+        && GLOBAL_ROOTS.has(arg.text)) {
+      return isGlobalRootExpr(cur.expression, shadowed, globalAliasVars);
+    }
+  }
+  return false;
+}
+
 function parseVitestChain(expr, shadowed, vitestAliases, vitestNamespaces, allowGlobalRoot = false, globalAliasVars = null) {
   const mods = [];
   const curriedCalls = [];
@@ -288,10 +308,7 @@ function parseVitestChain(expr, shadowed, vitestAliases, vitestNamespaces, allow
     if (ts.isPropertyAccessExpression(cur)) {
       const left = unwrapParens(cur.expression);
       const isNs = ts.isIdentifier(left) && vitestNamespaces.has(left.text) && !shadowed.has(left.text);
-      const isGlob = allowGlobalRoot && ts.isIdentifier(left) && (
-        (GLOBAL_ROOTS.has(left.text) && !shadowed.has(left.text))
-        || Boolean(globalAliasVars && globalAliasVars.has(left.text))
-      );
+      const isGlob = allowGlobalRoot && isGlobalRootExpr(left, shadowed, globalAliasVars);
       if (isNs || isGlob) {
         const propName = cur.name.text;
         if (ALL_API_ROOTS.has(propName)) {
@@ -313,10 +330,7 @@ function parseVitestChain(expr, shadowed, vitestAliases, vitestNamespaces, allow
         ? arg.text
         : '[dynamic]';
       const isNs = ts.isIdentifier(left) && vitestNamespaces.has(left.text) && !shadowed.has(left.text);
-      const isGlob = allowGlobalRoot && ts.isIdentifier(left) && (
-        (GLOBAL_ROOTS.has(left.text) && !shadowed.has(left.text))
-        || Boolean(globalAliasVars && globalAliasVars.has(left.text))
-      );
+      const isGlob = allowGlobalRoot && isGlobalRootExpr(left, shadowed, globalAliasVars);
       if (isNs || isGlob) {
         if (ALL_API_ROOTS.has(key)) {
           mods.reverse();
@@ -484,11 +498,11 @@ function hasProvableStringKeyProp(objLit) {
 }
 
 function collectGlobalAliasVars(sf) {
-  // Propagate `const g = globalThis`, `let g; g = window`, `const g2 = g` to a fixed point.
+  // Propagate `const g = globalThis`, `const g = globalThis.globalThis`,
+  // `let g; g = window.self`, `const g2 = g` to a fixed point.
   const aliasVars = new Set();
   function isGlobExpr(expr) {
-    const cur = unwrapParens(expr);
-    return Boolean(cur && ts.isIdentifier(cur) && (GLOBAL_ROOTS.has(cur.text) || aliasVars.has(cur.text)));
+    return isGlobalRootExpr(expr, null, aliasVars);
   }
   let changed = true;
   while (changed) {
@@ -516,6 +530,8 @@ function collectGlobalAliasVars(sf) {
   return aliasVars;
 }
 
+const ENV_MUTATION_PROPS = new Set(['constructor', 'prototype', '__proto__', 'setPrototypeOf', 'getPrototypeOf']);
+
 function collectEnvMutations(sf, globalAliasVars) {
   let objectMutated = false;
   let arrayProtoMutated = false;
@@ -538,22 +554,41 @@ function collectEnvMutations(sf, globalAliasVars) {
     }
     if (ts.isPropertyAccessExpression(node)) {
       const left = unwrapParens(node.expression);
-      if (ts.isIdentifier(left) && left.text === 'Array' && node.name.text === 'prototype') {
-        arrayProtoMutated = true;
-      }
-      if (ts.isIdentifier(left) && left.text === 'Object' && node.name.text === 'prototype') {
+      // Any `.constructor` / `.prototype` / `.__proto__` / `setPrototypeOf` / `getPrototypeOf`
+      // access (e.g. `([] as any).constructor.prototype[...] = ...`, `({} as any).constructor.entries = ...`)
+      // fails closed on both Object and Array prototype invariants.
+      if (ENV_MUTATION_PROPS.has(node.name.text)) {
         objectMutated = true;
         arrayProtoMutated = true;
       }
-      if (node.name.text === '__proto__' || node.name.text === 'setPrototypeOf') {
-        objectMutated = true;
+      if (ts.isIdentifier(left) && left.text === 'Symbol' && node.name.text === 'iterator') {
         arrayProtoMutated = true;
       }
-      if (ts.isIdentifier(left) && (GLOBAL_ROOTS.has(left.text) || globalAliasVars.has(left.text))) {
+      if (isGlobalRootExpr(left, null, globalAliasVars)) {
         if (node.name.text === 'Object') objectMutated = true;
         if (node.name.text === 'Array') arrayProtoMutated = true;
         if (node.name.text === 'Reflect') {
           objectMutated = true;
+          arrayProtoMutated = true;
+        }
+      }
+    } else if (ts.isElementAccessExpression(node)) {
+      const left = unwrapParens(node.expression);
+      const arg = unwrapParens(node.argumentExpression);
+      const key = (arg && (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)))
+        ? arg.text
+        : null;
+      if (key !== null && ENV_MUTATION_PROPS.has(key)) {
+        objectMutated = true;
+        arrayProtoMutated = true;
+      }
+      if (isGlobalRootExpr(left, null, globalAliasVars)) {
+        if (key === null || key === 'Reflect') {
+          objectMutated = true;
+          arrayProtoMutated = true;
+        } else if (key === 'Object') {
+          objectMutated = true;
+        } else if (key === 'Array') {
           arrayProtoMutated = true;
         }
       }
@@ -1208,29 +1243,84 @@ function inspectSource(source, filename) {
     return Boolean(chain && SUITE_ROOTS.has(chain.rootName));
   }
 
-  function isSafeGlobalIdentUse(idNode) {
-    const wrapped = skipWrappersUp(idNode);
+  function isSafeSpyOnCallArg(wrappedExpr) {
+    const p = wrappedExpr.parent;
+    if (!p || !ts.isCallExpression(p) || p.arguments.length < 2 || p.arguments[0] !== wrappedExpr) {
+      return false;
+    }
+    const callee = unwrapParens(p.expression);
+    const arg1 = unwrapParens(p.arguments[1]);
+    return Boolean(
+      ts.isPropertyAccessExpression(callee) && callee.name.text === 'spyOn'
+      && arg1 && (ts.isStringLiteral(arg1) || ts.isNoSubstitutionTemplateLiteral(arg1))
+      && !ALL_API_ROOTS.has(arg1.text) && arg1.text !== 'Object' && arg1.text !== 'Array'
+      && arg1.text !== 'Reflect' && !ENV_MUTATION_PROPS.has(arg1.text)
+    );
+  }
+
+  function isSafeWindowMapSpy(idNode, arrLit) {
+    // Allow ONLY `[window, ...].map((el) => ... vi.spyOn(el, '<safe_literal>') ...)` —
+    // never `globalThis`/`self`/aliases, and verify EVERY use of the callback parameter.
+    if (!ts.isIdentifier(idNode) || idNode.text !== 'window') return false;
+    const mapProp = arrLit.parent;
+    if (!mapProp || !ts.isPropertyAccessExpression(mapProp)
+        || mapProp.expression !== arrLit || mapProp.name.text !== 'map') {
+      return false;
+    }
+    const mapCall = mapProp.parent;
+    if (!mapCall || !ts.isCallExpression(mapCall)
+        || mapCall.expression !== mapProp || mapCall.arguments.length < 1) {
+      return false;
+    }
+    const cb = unwrapParens(mapCall.arguments[0]);
+    if (!cb || !(ts.isArrowFunction(cb) || ts.isFunctionExpression(cb))) return false;
+    if (cb.parameters.length !== 1 || cb.parameters[0].dotDotDotToken
+        || !ts.isIdentifier(cb.parameters[0].name)) {
+      return false;
+    }
+    const paramName = cb.parameters[0].name.text;
+    const isFnExpr = ts.isFunctionExpression(cb);
+    let allSafe = true;
+    function verifyBody(n) {
+      if (!allSafe || !n || ts.isTypeNode(n)) return;
+      if (ts.isIdentifier(n) && !isNonValueIdentPosition(n)) {
+        if (isFnExpr && n.text === 'arguments') {
+          allSafe = false;
+          return;
+        }
+        if (n.text === paramName) {
+          if (!isSafeSpyOnCallArg(skipWrappersUp(n))) {
+            allSafe = false;
+            return;
+          }
+        }
+      }
+      ts.forEachChild(n, verifyBody);
+    }
+    verifyBody(cb.body);
+    return allSafe;
+  }
+
+  function isSafeGlobalIdentUse(exprNode) {
+    const wrapped = skipWrappersUp(exprNode);
     const p = wrapped.parent;
     if (!p) return false;
-    // `globalThis.prop` (checked separately if prop is Vitest API or Object).
-    if (ts.isPropertyAccessExpression(p) && p.expression === wrapped) return true;
+    // `globalThis.prop`: if `.prop` is itself a global root (`globalThis.globalThis`,
+    // `window.self`), keep verifying the outer expression recursively.
+    if (ts.isPropertyAccessExpression(p) && p.expression === wrapped) {
+      if (GLOBAL_ROOTS.has(p.name.text)) {
+        return isSafeGlobalIdentUse(p);
+      }
+      return true;
+    }
     // `const g = globalThis` / `g = globalThis` (tracked in `globalAliasVars`).
     if (ts.isVariableDeclaration(p) && p.initializer === wrapped && ts.isIdentifier(p.name)) return true;
     if (ts.isBinaryExpression(p) && p.operatorToken.kind === ts.SyntaxKind.EqualsToken
         && p.right === wrapped && ts.isIdentifier(unwrapParens(p.left))) return true;
     // `vi.spyOn(globalThis, 'fetch')` — safe literal spy target.
-    if (ts.isCallExpression(p) && p.arguments.length >= 2 && p.arguments[0] === wrapped) {
-      const callee = unwrapParens(p.expression);
-      const arg1 = unwrapParens(p.arguments[1]);
-      if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'spyOn'
-          && arg1 && (ts.isStringLiteral(arg1) || ts.isNoSubstitutionTemplateLiteral(arg1))
-          && !ALL_API_ROOTS.has(arg1.text) && arg1.text !== 'Object' && arg1.text !== 'Array') {
-        return true;
-      }
-    }
-    // `[window, document].map(...)` — safe listener-count spy array.
-    if (ts.isArrayLiteralExpression(p) && p.parent && ts.isPropertyAccessExpression(p.parent)
-        && p.parent.expression === p && p.parent.name.text === 'map') {
+    if (isSafeSpyOnCallArg(wrapped)) return true;
+    // `[window, document].map((el) => [vi.spyOn(el, 'addEventListener'), ...])`.
+    if (ts.isArrayLiteralExpression(p) && isSafeWindowMapSpy(exprNode, p)) {
       return true;
     }
     return false;
@@ -1282,7 +1372,7 @@ function inspectSource(source, filename) {
     } else if (ts.isPropertyAccessExpression(node)) {
       const left = unwrapParens(node.expression);
       const isNs = ts.isIdentifier(left) && vitestNamespaces.has(left.text) && !nextShadowed.has(left.text);
-      const isGlob = isGlobalIdent(left, nextShadowed);
+      const isGlob = isGlobalRootExpr(left, nextShadowed, globalAliasVars);
       if ((isNs || isGlob) && ALL_API_ROOTS.has(node.name.text)) {
         verifyVitestRootUse(node, node.name.text);
       } else if (node.name.text === 'only') {
@@ -1294,7 +1384,7 @@ function inspectSource(source, filename) {
       }
     } else if (ts.isElementAccessExpression(node)) {
       const left = unwrapParens(node.expression);
-      const isGlob = isGlobalIdent(left, nextShadowed);
+      const isGlob = isGlobalRootExpr(left, nextShadowed, globalAliasVars);
       if (isGlob) {
         const arg = unwrapParens(node.argumentExpression);
         if (arg && (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg))) {
@@ -1433,9 +1523,11 @@ function inspectSource(source, filename) {
         if (ts.isBlock(fnUnwrapped.body)) {
           visitSuiteStatements(fnUnwrapped.body.statements, childDepth, fnShadowed, fnInnerShadowed, nonEmptyArrays, nonEmptyObjects);
         } else {
+          const exprHasSkippingHook = hasEscapedHook || blockHasSkippingHook([fnUnwrapped.body], fnShadowed, fnInnerShadowed);
+          const exprDepth = exprHasSkippingHook ? childDepth + 1 : childDepth;
           const expr = unwrapParens(fnUnwrapped.body);
           if (expr && ts.isCallExpression(expr) && !isContinuationOfVitestCall(expr)) {
-            visitCall(expr, childDepth, fnShadowed, fnInnerShadowed, nonEmptyArrays, nonEmptyObjects);
+            visitCall(expr, exprDepth, fnShadowed, fnInnerShadowed, nonEmptyArrays, nonEmptyObjects);
           }
         }
       }
@@ -2172,6 +2264,7 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
     open_code_backticks = 0
     in_indented_code = False
     prev_was_blank_or_block_start = True
+    prev_was_blockquote = False
 
     current_id: str | None = None
     current_line = 0
@@ -2274,11 +2367,36 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
                 )
             continue
 
-        # CommonMark §4.4 indented code block (4+ leading spaces after a blank line
-        # or block boundary): literal code, never opens HTML comments, fences, or headers.
-        if (prev_was_blank_or_block_start or in_indented_code) and raw.startswith("    ") and stripped:
+        # CommonMark §4.4 / §5.1 indented code block (4+ leading spaces or leading tab
+        # after a blank line, block boundary, or blockquote prefix `>     ...`):
+        # literal code, never opens HTML comments, fences, or headers.
+        bq_stripped = re.sub(r"^[ ]{0,3}(?:>[ ]?)+", "", raw)
+        is_blockquote = bq_stripped != raw
+        if is_blockquote and not bq_stripped.strip():
+            # Blank line inside a blockquote resets paragraph / indented-code state.
+            prev_plain_line = None
+            pending_bold_header = None
+            open_code_backticks = 0
+            in_indented_code = False
+            prev_was_blank_or_block_start = True
+            prev_was_blockquote = True
+            _flush_status()
+            if _has_invisible_prefix(raw):
+                violations.append(
+                    Violation(
+                        lineno,
+                        current_id or "<document>",
+                        "invisible_line_prefix",
+                        "line contains an invisible, control, or non-CommonMark line-break character",
+                    )
+                )
+            continue
+        at_block_start = prev_was_blank_or_block_start or (is_blockquote and not prev_was_blockquote)
+        indented_target = bq_stripped if is_blockquote else raw
+        if (at_block_start or in_indented_code) and indented_target.startswith(("    ", "\t")) and stripped:
             in_indented_code = True
             prev_was_blank_or_block_start = False
+            prev_was_blockquote = is_blockquote
             open_code_backticks = 0
             pending_bold_header = None
             prev_plain_line = None
@@ -2295,6 +2413,7 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
             continue
         if stripped:
             in_indented_code = False
+            prev_was_blockquote = is_blockquote
 
         if _ANY_VERBATIM_MARKER_RE.search(
             _mask_inline_code_spans(raw, open_bt=open_code_backticks, lines=lines, next_line_idx=lineno)
@@ -2372,6 +2491,7 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
             open_code_backticks = 0
             in_indented_code = False
             prev_was_blank_or_block_start = True
+            prev_was_blockquote = False
             if _has_invisible_prefix(raw):
                 _flush_status()
                 violations.append(
@@ -2863,12 +2983,41 @@ _BANNED_SYS_ATTRS = frozenset({
 _BANNED_OPERATOR_CALLERS = frozenset({"methodcaller", "attrgetter"})
 _BANNED_RUNTIME_NAMES_AND_ATTRS = frozenset({
     "_patch",
+    "_patch_dict",
+    "_patch_multiple",
+    "_Outcome",
     "TestLoader",
     "TestResult",
+    "TextTestResult",
     "TestSuite",
     "TextTestRunner",
     "ExitStack",
     "AsyncExitStack",
+})
+_ALLOWED_UNITTEST_FROM_NAMES = frozenset({
+    "TestCase",
+    "IsolatedAsyncioTestCase",
+    "mock",
+    "skip",
+    "expectedFailure",
+    "skipIf",
+    "skipUnless",
+    "SkipTest",
+})
+_ALLOWED_UNITTEST_MOCK_FROM_NAMES = frozenset({
+    "patch",
+    "Mock",
+    "MagicMock",
+    "AsyncMock",
+    "NonCallableMock",
+    "NonCallableMagicMock",
+    "ANY",
+    "call",
+    "sentinel",
+    "DEFAULT",
+    "PropertyMock",
+    "create_autospec",
+    "mock_open",
 })
 _SAFE_SUPPRESSED_EXCEPTIONS = frozenset({
     "FileNotFoundError",
@@ -3583,9 +3732,16 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
                     imported_sensitive_mods.add(local)
                 elif root_pkg == "inspect":
                     banned_import_taint = True
-                elif alias.name == "unittest" or alias.name in {f"unittest.{s}" for s in _UNITTEST_SUBMODULES}:
+                elif alias.name == "unittest":
                     unittest_mod_aliases.add(local)
                     imported_sensitive_mods.add(local)
+                elif alias.name == "unittest.mock":
+                    mock_mod_aliases.add(local)
+                    imported_sensitive_mods.add(local)
+                elif root_pkg == "unittest":
+                    # Closed positive allowlist: reject `import unittest.case`,
+                    # `unittest.runner`, `unittest.loader`, `unittest.result`, etc.
+                    banned_import_taint = True
                 elif alias.name == "pytest":
                     pytest_mod_aliases.add(local)
                     imported_sensitive_mods.add(local)
@@ -3594,9 +3750,6 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
                     imported_sensitive_mods.add(local)
                 elif alias.name == "builtins":
                     builtins_mod_aliases.add(local)
-                    imported_sensitive_mods.add(local)
-                elif alias.name == "unittest.mock":
-                    mock_mod_aliases.add(local)
                     imported_sensitive_mods.add(local)
                 elif alias.name == "contextlib":
                     contextlib_mod_aliases.add(local)
@@ -3610,10 +3763,12 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
                 banned_import_taint = True
             if mod_name in _SENSITIVE_STAR_MODULES and any(a.name == "*" for a in node.names):
                 banned_import_taint = True
-            if mod_name in ("unittest", "unittest.case", "unittest.async_case", "unittest.loader", "unittest.result", "unittest.suite", "unittest.runner", "pytest"):
+            if mod_name == "unittest":
+                # Closed positive allowlist for `from unittest import ...`:
+                # anything outside `_ALLOWED_UNITTEST_FROM_NAMES` fails closed.
                 for alias in node.names:
                     local = alias.asname or alias.name
-                    if alias.name in _BANNED_RUNTIME_NAMES_AND_ATTRS:
+                    if alias.name not in _ALLOWED_UNITTEST_FROM_NAMES:
                         banned_import_taint = True
                     elif alias.name == "TestCase":
                         direct_testcase_names.add(local)
@@ -3623,9 +3778,7 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
                         skip_names.add(local)
                     elif alias.name == "expectedFailure":
                         expected_failure_names.add(local)
-                    elif alias.name == "xfail":
-                        xfail_names.add(local)
-                    elif alias.name in ("skipIf", "skipif"):
+                    elif alias.name == "skipIf":
                         skip_if_names.add(local)
                     elif alias.name == "skipUnless":
                         skip_unless_names.add(local)
@@ -3634,9 +3787,31 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
                     elif alias.name == "mock":
                         mock_mod_aliases.add(local)
                         imported_sensitive_mods.add(local)
-                    elif mod_name == "unittest" and alias.name in _UNITTEST_SUBMODULES:
-                        unittest_mod_aliases.add(local)
-                        imported_sensitive_mods.add(local)
+            elif mod_name == "unittest.mock":
+                # Closed positive allowlist for `from unittest.mock import ...`:
+                # rejects `_patch`, `_patch_dict`, `_patch_multiple`, `*`, etc.
+                for alias in node.names:
+                    local = alias.asname or alias.name
+                    if alias.name not in _ALLOWED_UNITTEST_MOCK_FROM_NAMES:
+                        banned_import_taint = True
+                    elif alias.name == "patch":
+                        mock_patch_aliases.add(local)
+                        imported_patch_aliases.add(local)
+            elif mod_name.startswith("unittest."):
+                # Reject all internal/runner/case/loader/result/suite submodules
+                # (`from unittest.case import _Outcome`, `from unittest.runner import TextTestResult`, etc.).
+                banned_import_taint = True
+            elif mod_name == "pytest":
+                for alias in node.names:
+                    local = alias.asname or alias.name
+                    if alias.name in _BANNED_RUNTIME_NAMES_AND_ATTRS:
+                        banned_import_taint = True
+                    elif alias.name == "skip":
+                        skip_names.add(local)
+                    elif alias.name == "xfail":
+                        xfail_names.add(local)
+                    elif alias.name == "skipif":
+                        skip_if_names.add(local)
             elif mod_name == "builtins":
                 for alias in node.names:
                     local = alias.asname or alias.name
@@ -3649,14 +3824,6 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
                     local = alias.asname or alias.name
                     if alias.name in _BANNED_SYS_ATTRS:
                         banned_sys_aliases.add(local)
-            elif mod_name == "unittest.mock":
-                for alias in node.names:
-                    local = alias.asname or alias.name
-                    if alias.name == "_patch":
-                        banned_import_taint = True
-                    elif alias.name == "patch":
-                        mock_patch_aliases.add(local)
-                        imported_patch_aliases.add(local)
             elif mod_name == "operator":
                 for alias in node.names:
                     local = alias.asname or alias.name
@@ -4235,33 +4402,39 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
     # AND first-class aliases `fn = _skip_helper`), same-class receiver refs (`self`,
     # `cls`, non-`self` first param `this`, aliased `me = self`, `super()`), explicit
     # cross-class `T._mute(self)` references, AND non-`TestCase` helper/descriptor
-    # classes (`h = Helper(); h.skip_me(self)`, `SkipDesc.__get__`).
+    # classes (`h = Helper(); h.skip_me(self)`, `Helper.test_hide()`, `SkipDesc.__get__`).
+    # For non-`TestCase` classes, include ALL skipped methods (including `test_*`-named
+    # methods); for `TestCase` subclasses, exclude `test_*` methods so one skipped test
+    # method does not falsely taint sibling active `test_*` methods.
+    testcase_class_names: set[str] = {
+        cn for cn, anc in ancestors_by_class.items() if any(a in direct_tc for a in anc)
+    }
     changed = True
     while changed:
         changed = False
-        classes_with_skipped_non_test: set[str] = {
+        classes_with_skipped_helper: set[str] = {
             cn
             for cn, sk_set in skipped_methods_mut.items()
-            if any(not m.startswith("test_") for m in sk_set)
+            if any((cn not in testcase_class_names) or (not m.startswith("test_")) for m in sk_set)
         }
-        all_skipped_non_test_methods: set[str] = {
+        all_skipped_helper_methods: set[str] = {
             m
-            for sk_set in skipped_methods_mut.values()
+            for cn, sk_set in skipped_methods_mut.items()
             for m in sk_set
-            if not m.startswith("test_")
+            if (cn not in testcase_class_names) or (not m.startswith("test_"))
         }
         for fname in top_funcs:
             if fname in skipped_top_funcs:
                 continue
             brefs = top_func_bare_calls.get(fname, frozenset())
-            if (brefs & skipped_top_funcs) or (brefs & classes_with_skipped_non_test):
+            if (brefs & skipped_top_funcs) or (brefs & classes_with_skipped_helper):
                 skipped_top_funcs.add(fname)
                 changed = True
                 continue
             for owner_cls, callee_m in top_func_attr_calls.get(fname, frozenset()):
                 if (
                     (owner_cls is not None and callee_m in skipped_methods_mut.get(owner_cls, set()))
-                    or callee_m in all_skipped_non_test_methods
+                    or callee_m in all_skipped_helper_methods
                 ):
                     skipped_top_funcs.add(fname)
                     changed = True
@@ -4274,13 +4447,13 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
                 if mname in sk:
                     continue
                 brefs = bc_map.get(mname, frozenset())
-                if (brefs & skipped_top_funcs) or (brefs & (classes_with_skipped_non_test - {cls_name})):
+                if (brefs & skipped_top_funcs) or (brefs & (classes_with_skipped_helper - {cls_name})):
                     sk.add(mname)
                     changed = True
                     continue
                 for owner_cls, callee_m in ac_map.get(mname, frozenset()):
                     if owner_cls is None or owner_cls not in skipped_methods_mut:
-                        if callee_m in sk or callee_m in all_skipped_non_test_methods:
+                        if callee_m in sk or callee_m in all_skipped_helper_methods:
                             sk.add(mname)
                             changed = True
                             break
@@ -4309,17 +4482,17 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
                         alias_changed = True
 
     # Any import-time expression in `exec_exprs` (bare decorators `@_nuke`,
-    # subscript calls `[_hide][0]()`, staticmethods `Helper.hide()`, operators
-    # `Trigger() + 1`, descriptors `x = SkipDesc()`, etc.) that references ANY
-    # skipped top-level helper or ANY class with a skipped non-`test_*` method
+    # subscript calls `[_hide][0]()`, staticmethods `Helper.hide()` / `Helper.test_hide()`,
+    # operators `Trigger() + 1`, descriptors `x = SkipDesc()`, etc.) that references ANY
+    # skipped top-level helper or ANY class with a skipped helper method
     # — or any import-time `ast.Call` referencing a `TestCase`-related class/alias —
     # can mutate or silence test classes at import time -> taint the module.
-    classes_with_skipped_non_test_final: set[str] = {
+    classes_with_skipped_helper_final: set[str] = {
         cn
         for cn, sk_set in skipped_methods_mut.items()
-        if any(not m.startswith("test_") for m in sk_set)
+        if any((cn not in testcase_class_names) or (not m.startswith("test_")) for m in sk_set)
     }
-    tainted_exec_names = skipped_top_funcs | classes_with_skipped_non_test_final
+    tainted_exec_names = skipped_top_funcs | classes_with_skipped_helper_final
     for expr in exec_exprs:
         for sub in ast.walk(expr):
             if isinstance(sub, ast.Name) and sub.id in tainted_exec_names:
@@ -8891,6 +9064,152 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
                     ("ruling 1362 (2026-12-14)", "empty_web_test_file"),
                 ],
             )
+
+    def test_local_r2_delta_13_witnesses(self):
+        """Local R2 Delta: all 13 delta witnesses (PY-D1..D5, MD-D1, TS-D1..D7) fail closed."""
+        with self._make_repo() as td:
+            root = pathlib.Path(td)
+            # PY-D1: non-TestCase helper staticmethod named test_* invoked at import time
+            (root / "packages/spine/tests/test_pyd1_helper_static_test.py").write_text(
+                "import unittest\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_one(self): self.fail('MUST FAIL')\n"
+                "class Helper:\n"
+                "    @staticmethod\n"
+                "    def test_hide():\n"
+                "        unittest.skip('muted')(T)\n"
+                "_ = Helper.test_hide()\n",
+                encoding="utf-8",
+            )
+            # PY-D2: non-TestCase helper instance method named test_* called from TestCase
+            (root / "packages/spine/tests/test_pyd2_helper_inst_test.py").write_text(
+                "import unittest\n"
+                "class Helper:\n"
+                "    def test_hide(self, tc):\n"
+                "        tc.skipTest('muted')\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_one(self):\n"
+                "        h = Helper()\n"
+                "        h.test_hide(self)\n"
+                "        self.fail('MUST FAIL')\n",
+                encoding="utf-8",
+            )
+            # PY-D3: from unittest.case import _Outcome
+            (root / "packages/spine/tests/test_pyd3_outcome.py").write_text(
+                "import unittest\n"
+                "from unittest.case import _Outcome\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_one(self): self.fail('MUST FAIL')\n",
+                encoding="utf-8",
+            )
+            # PY-D4: from unittest.mock import _patch_dict
+            (root / "packages/spine/tests/test_pyd4_patch_dict_priv.py").write_text(
+                "import unittest\n"
+                "from unittest.mock import _patch_dict\n"
+                "class T(unittest.TestCase):\n"
+                "    def setUp(self):\n"
+                "        _patch_dict(__name__ + '.__dict__', {'T': None}).start()\n"
+                "    def test_one(self): self.fail('MUST FAIL')\n",
+                encoding="utf-8",
+            )
+            # PY-D5: from unittest.runner import TextTestResult
+            (root / "packages/spine/tests/test_pyd5_text_result.py").write_text(
+                "import unittest\n"
+                "from unittest.runner import TextTestResult\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_one(self): self.fail('MUST FAIL')\n",
+                encoding="utf-8",
+            )
+            # TS-D1 & TS-D2: [globalThis].map(...) leaking globalThis
+            (root / "web/src/console/TSD1MapGlobalOnly.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "[globalThis].map((g: any) => g.it.only('D1_ONLY', () => {}))\n"
+                "it('SIBLING', () => {})\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/TSD2MapGlobalHook.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "[globalThis].map((g: any) => g.beforeEach((ctx: any) => ctx.skip()))\n"
+                "it('D2_HOOK', () => {})\n",
+                encoding="utf-8",
+            )
+            # TS-D3 & TS-D4: globalThis.globalThis alias
+            (root / "web/src/console/TSD3SelfRefGlobalOnly.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "const g = globalThis.globalThis as any\n"
+                "g.it.only('D3_ONLY', () => {})\n"
+                "it('SIBLING', () => {})\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/TSD4SelfRefGlobalHook.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "const g = globalThis.globalThis as any\n"
+                "g.beforeEach((ctx: any) => ctx.skip())\n"
+                "it('D4_HOOK', () => {})\n",
+                encoding="utf-8",
+            )
+            # TS-D5 & TS-D6: [].constructor.prototype and {}.constructor.entries
+            (root / "web/src/console/TSD5CtorProto.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "([] as any).constructor.prototype[Symbol.iterator] = function* () {}\n"
+                "for (const x of [1]) { it(`D5 ${x}`, () => {}) }\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/console/TSD6CtorEntries.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "({} as any).constructor.entries = () => []\n"
+                "for (const [k] of Object.entries({ a: 1 })) { it(`D6 ${k}`, () => {}) }\n",
+                encoding="utf-8",
+            )
+            # TS-D7: expression-body describe with skipping hook inside template arg
+            (root / "web/src/console/TSD7ExprDescribeHook.test.tsx").write_text(
+                "import { beforeEach, describe, it } from 'vitest'\n"
+                "describe('s', () => it(`exact_title ${beforeEach((ctx) => ctx.skip())}`, () => {}))\n",
+                encoding="utf-8",
+            )
+
+            md = (
+                "# Section\n\n"
+                "**ruling 1401 (2026-12-14)**\n\nkept by: test_pyd1_helper_static_test.py\n\n"
+                "**ruling 1402 (2026-12-14)**\n\nkept by: test_pyd2_helper_inst_test.py\n\n"
+                "**ruling 1403 (2026-12-14)**\n\nkept by: test_pyd3_outcome.py\n\n"
+                "**ruling 1404 (2026-12-14)**\n\nkept by: test_pyd4_patch_dict_priv.py\n\n"
+                "**ruling 1405 (2026-12-14)**\n\nkept by: test_pyd5_text_result.py\n\n"
+                "**ruling 1406 (2026-12-14)**\n\n"
+                ">     <!--\n\n"
+                "OWED: real owed after blockquoted indented code block\n\n"
+                "**ruling 1407 (2026-12-14)**\n\n"
+                "kept by: test_hidden_by_blockquote_indented_code.py\n\n"
+                ">     -->\n\n"
+                "**ruling 1408 (2026-12-14)**\n\nkept by: web/src/console/TSD1MapGlobalOnly.test.tsx\n\n"
+                "**ruling 1409 (2026-12-14)**\n\nkept by: web/src/console/TSD2MapGlobalHook.test.tsx\n\n"
+                "**ruling 1410 (2026-12-14)**\n\nkept by: web/src/console/TSD3SelfRefGlobalOnly.test.tsx\n\n"
+                "**ruling 1411 (2026-12-14)**\n\nkept by: web/src/console/TSD4SelfRefGlobalHook.test.tsx\n\n"
+                "**ruling 1412 (2026-12-14)**\n\nkept by: web/src/console/TSD5CtorProto.test.tsx\n\n"
+                "**ruling 1413 (2026-12-14)**\n\nkept by: web/src/console/TSD6CtorEntries.test.tsx\n\n"
+                "**ruling 1414 (2026-12-14)**\n\nkept by: web/src/console/TSD7ExprDescribeHook.test.tsx\n"
+            )
+            report = self._validate(md, root)
+            by_ruling: dict[str, list[str]] = {}
+            for v in report.violations:
+                by_ruling.setdefault(v.ruling_id, []).append(v.code)
+            expected_nonempty = [
+                ("ruling 1401 (2026-12-14)", "empty_python_test_file"),
+                ("ruling 1402 (2026-12-14)", "empty_python_test_file"),
+                ("ruling 1403 (2026-12-14)", "empty_python_test_file"),
+                ("ruling 1404 (2026-12-14)", "empty_python_test_file"),
+                ("ruling 1405 (2026-12-14)", "empty_python_test_file"),
+                ("ruling 1407 (2026-12-14)", "missing_test_file"),
+                ("ruling 1408 (2026-12-14)", "web_test_uses_only"),
+                ("ruling 1409 (2026-12-14)", "web_test_uses_only"),
+                ("ruling 1410 (2026-12-14)", "web_test_uses_only"),
+                ("ruling 1411 (2026-12-14)", "empty_web_test_file"),
+                ("ruling 1412 (2026-12-14)", "empty_web_test_file"),
+                ("ruling 1413 (2026-12-14)", "empty_web_test_file"),
+                ("ruling 1414 (2026-12-14)", "empty_web_test_file"),
+            ]
+            for rid, code in expected_nonempty:
+                self.assertIn(code, by_ruling.get(rid, []), f"Delta witness bypassed guard: {rid} expected {code}, got {by_ruling.get(rid, [])}")
 
 
 if __name__ == "__main__":
