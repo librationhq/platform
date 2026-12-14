@@ -102,12 +102,16 @@ _URI_DELIM_CONFUSABLE: dict[str, str] = _char_map((
     ("\uff1f\ufe56", "?"),
     ("\uff03\ufe5f", "#"),
     ("\uff1a\ufe55\u2236\ua789", ":"),
+    ("\uff1b\ufe54", ";"),
+    ("\uff1d\ufe66", "="),
+    ("\uff06\ufe60", "&"),
+    ("\uff0c\ufe50", ","),
     ("\u3002\uff0e\uff61\u2024\ufe52\u00b7\u2219\u2022\u2027\u30fb\u22c5", "."),
 ))
 
 _PHONE_CHARS_RE = re.compile(r"\A\+?[\d\s.\-/()]+\Z", re.ASCII)
 _PAREN_ZERO_RE = re.compile(r"\(\s*0\s*\)")
-_REPEAT_SEP_RE = re.compile(r"--|\.\.|//")
+_REPEAT_SEP_RE = re.compile(r"[.\-/]{2}|\+[.\-/]")
 _PLUS_TRUNK_RE = re.compile(
     r"\A\+\s*([1-9]\d{0,2})[\s.\-/]*\(\s*0\s*\)[\s.\-/]*([\d\s.\-/()]+)\Z", re.ASCII)
 _IDD_TRUNK_RE = re.compile(
@@ -125,6 +129,7 @@ _WORD_AT_RE = re.compile(r"(?<=\s)at(?=\s)")
 _WORD_DOT_RE = re.compile(r"(?<=\s)dot(?=\s)")
 _SPACE_AT_RE = re.compile(r"\s*@\s*")
 _SPACE_DOT_RE = re.compile(r"\s*\.\s*")
+_WRAPPER_SQUOTE_RE = re.compile(r"(?<![a-z0-9])'|'(?![a-z0-9])")
 
 _SCHEME_RE = re.compile(r"\A([a-z][a-z0-9+.-]*):(.*)\Z", re.DOTALL)
 _UUID_HYPHEN_RE = re.compile(
@@ -203,8 +208,9 @@ def _project_non_ascii_char(ch: str) -> tuple[str, bool, bool]:
         return (" ", False, True)
 
     nfkd = unicodedata.normalize("NFKD", ch)
-    expanded = unicodedata.normalize("NFKD", nfkd.casefold()).casefold()
-    obf = (nfkd != ch) or (len(expanded) != 1)
+    pre_mapped = "".join(_PRE_CONFUSABLE.get(c, c) for c in nfkd)
+    expanded = unicodedata.normalize("NFKD", pre_mapped.casefold()).casefold()
+    obf = (nfkd != ch) or (pre_mapped != nfkd) or (len(expanded) != 1)
     out: list[str] = []
     for sub in expanded:
         sub_ord = ord(sub)
@@ -446,6 +452,13 @@ def _fold_idn_text(text: str) -> tuple[bool, str]:
             out.append(" ")
             obf = True
             continue
+        if cat == "Nd":
+            try:
+                out.append(str(unicodedata.digit(ch)))
+                obf = True
+                continue
+            except ValueError:
+                pass
         post = _POST_CONFUSABLE.get(ch)
         if post is not None:
             out.append(post)
@@ -457,7 +470,11 @@ def _fold_idn_text(text: str) -> tuple[bool, str]:
             obf = True
             continue
         cf = ch.casefold()
-        if len(cf) != 1 or ord(cf) < 0x80:
+        post_cf = _POST_CONFUSABLE.get(cf)
+        if post_cf is not None:
+            out.append(post_cf)
+            obf = True
+        elif len(cf) != 1 or ord(cf) < 0x80:
             out.append(_project_non_ascii_char(ch)[0])
             obf = True
         else:
@@ -542,7 +559,7 @@ def extract_email_keys(raw: object) -> _KeyPair:
     if (len(cand) >= 5 and cand.startswith("<") and cand.endswith(">")
             and "<" not in cand[1:-1] and ">" not in cand[1:-1]):
         cand = cand[1:-1].strip()
-    cand = cand.replace('"', " ").replace("'", " ")
+    cand = _WRAPPER_SQUOTE_RE.sub(" ", cand.replace('"', " "))
     cand = _DECORATIVE_TOKEN_RE.sub(r" \1 ", cand)
     if "@" not in cand:
         cand = _WORD_AT_RE.sub("@", cand)

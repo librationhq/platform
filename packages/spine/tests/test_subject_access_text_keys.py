@@ -7,6 +7,7 @@ Non-dialable or international phone spellings are assembled at runtime via
 """
 from __future__ import annotations
 
+import gc
 import time
 import unittest
 
@@ -250,6 +251,22 @@ class LinearTextProjectionTests(unittest.TestCase):
         for ch, target in (*tk._PRE_CONFUSABLE.items(), *tk._POST_CONFUSABLE.items()):
             self.assertEqual(tk.fold_text(ch), target, f"dead confusable U+{ord(ch):04X}")
 
+        # P2 #3 (R2): zero NFC vs NFD diffs across U+0080..U+2FFF (incl. accented Greek/Cyrillic).
+        import unicodedata
+        for lhs, rhs in (
+            ("\u0389", "\u0397\u0301"),
+            ("\u038e", "\u03a5\u0301"),
+            ("\u040c", "\u041a\u0301"),
+        ):
+            self.assertEqual(tk.fold_text(lhs), tk.fold_text(rhs))
+        for cp in range(0x0080, 0x3000):
+            ch = chr(cp)
+            self.assertEqual(
+                tk.fold_text(ch),
+                tk.fold_text(unicodedata.normalize("NFD", ch)),
+                f"NFC/NFD mismatch at U+{cp:04X}",
+            )
+
     def test_rejects_bad_types_surrogates_and_oversized_inputs(self) -> None:
         for bad in (None, b"abc", 42, _HostileStr("abc")):
             with self.subTest(bad=type(bad).__name__):
@@ -275,19 +292,27 @@ class LinearTextProjectionTests(unittest.TestCase):
         unit = "\u0430\u0301\u200b\uff20\u2212" + "12345"
         s100 = (unit * (100_000 // len(unit.encode("utf-8"))))
         s400 = s100 * 4
-        # Warm cache once.
+        # Warm cache and collect prior sweep garbage; use process_time to avoid OS wall-clock jitter.
         tk.project_text(unit)
+        gc.collect()
 
-        t0 = time.perf_counter()
+        times_100: list[float] = []
         p100 = tk.project_text(s100)
-        dt100 = max(time.perf_counter() - t0, 1e-6)
+        for _ in range(3):
+            t0 = time.process_time()
+            p100 = tk.project_text(s100)
+            times_100.append(max(time.process_time() - t0, 1e-6))
 
-        t1 = time.perf_counter()
+        times_400: list[float] = []
         p400 = tk.project_text(s400)
-        dt400 = time.perf_counter() - t1
+        for _ in range(3):
+            t1 = time.process_time()
+            p400 = tk.project_text(s400)
+            times_400.append(time.process_time() - t1)
 
+        dt100, dt400 = min(times_100), min(times_400)
         self.assertEqual(len(p400.norm), 4 * len(p100.norm))
-        # Strictly linear: 4x input must be well below 10x time (quadratic is ~16x)
+        # Strictly linear: 4x input must be well below 10x CPU time (quadratic is ~16x)
         # and absolute 400KB pass must finish quickly (< 2.0s).
         self.assertLess(dt400, 2.0)
         self.assertLess(dt400 / dt100, 10.0)
@@ -365,6 +390,9 @@ class AsymmetricPhoneKeyAlgebraTests(unittest.TestCase):
             _asm("+1 ", ")(201)( ", "555-", "0142"),
             _asm("---", "201-", "555-", "0142---"),
             _asm("()", "201-", "555-", "0142()"),
+            _asm("+-1-", "201-", "555-", "0142"),
+            _asm("+.1.", "201.", "555.", "0142"),
+            _asm("+1.-", "201-.", "555-/", "0142"),
         ):
             with self.subTest(bad_punct=bad_punct):
                 bp_s, bp_l = tk.parse_phone_keys(bad_punct)
@@ -535,6 +563,24 @@ class EmailUriUuidHandleKeyTests(unittest.TestCase):
                 self.assertEqual(s, frozenset())
                 self.assertEqual(l, expected)
 
+        # P1 #1 (R2): intra-word apostrophe preserved in obfuscated emails while quote wrappers stripped.
+        ap_s, ap_l = tk.extract_email_keys("o'brien [at] example [dot] org")
+        self.assertEqual(ap_s, frozenset())
+        self.assertEqual(ap_l, frozenset({("email", "o'brien@example.org")}))
+
+        # P1 #2 (R2): post-casefold confusables and non-ASCII Nd digits in IDN domains.
+        for raw_dom_ch, ascii_ch in (
+            ("\u04ba", "h"), ("\u051a", "q"), ("\u051c", "w"), ("\u04c0", "l"),
+            ("\u0500", "d"), ("\u0474", "v"), ("\u037f", "j"), ("\ua7ac", "g"),
+        ):
+            with self.subTest(raw_dom_ch=f"U+{ord(raw_dom_ch):04X}"):
+                ds, dl = tk.extract_email_keys(f"alice@{raw_dom_ch}sub.example.org")
+                self.assertEqual(ds, frozenset())
+                self.assertEqual(dl, frozenset({("email", f"alice@{ascii_ch}sub.example.org")}))
+        nd_s, nd_l = tk.extract_email_keys("alice@sub\u0661.example.org")
+        self.assertEqual(nd_s, frozenset())
+        self.assertEqual(nd_l, frozenset({("email", "alice@sub1.example.org")}))
+
         # Combining mark on email local: strict empty, loose matches.
         cm_s, cm_l = tk.extract_email_keys("a\u0301@example.org")
         self.assertEqual(cm_s, frozenset())
@@ -681,6 +727,28 @@ class EmailUriUuidHandleKeyTests(unittest.TestCase):
         self.assertEqual(tel_ratio_s, frozenset())
         self.assertIn(("phone_e164", "12015550142"), tel_ratio_l)
         self.assertIn(("uri", "tel:" + _US_E164_COMPACT), tel_ratio_l)
+
+        # P2 #1 (R2): fullwidth/small URI query/list/param delimiters (;, =, &, ,).
+        tg_eq_s, tg_eq_l = tk.extract_uri_keys("tg://resolve?domain\uff1dalice_ops")
+        self.assertEqual(tg_eq_s, frozenset())
+        self.assertIn(("handle", "alice_ops"), tg_eq_l)
+
+        wa_amp_s, wa_amp_l = tk.extract_uri_keys(
+            _asm("https://api.whatsapp.com/send?a=1\uff06phone\uff1d1", "201", "555", "0142")
+        )
+        self.assertEqual(wa_amp_s, frozenset())
+        self.assertIn(("phone_e164", "12015550142"), wa_amp_l)
+
+        ml_comma_s, ml_comma_l = tk.extract_uri_keys(
+            "mailto:alice@example.org\uff0cbob@example.org"
+        )
+        self.assertEqual(ml_comma_s, frozenset())
+        self.assertIn(("email", "alice@example.org"), ml_comma_l)
+        self.assertIn(("email", "bob@example.org"), ml_comma_l)
+
+        tel_semi_s, tel_semi_l = tk.extract_uri_keys("tel:" + _US_E164_COMPACT + "\uff1bext=9")
+        self.assertEqual(tel_semi_s, frozenset())
+        self.assertIn(("phone_e164", "12015550142"), tel_semi_l)
 
         # P2 #2: multi-@ in URI handle must NOT enter strict_keys.
         for multi_at_uri in (
