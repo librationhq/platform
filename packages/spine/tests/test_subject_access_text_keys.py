@@ -1645,12 +1645,12 @@ class SideKickRound1RegressionTests(unittest.TestCase):
                 iso_s, _ = tk.parse_phone_keys(iso_d)
                 self.assertEqual(iso_s, frozenset())
 
-        # 8. IPv4 dotted-quad masks/addresses must NOT emit loose phone_e164.
+        # 8. IPv4 dotted-quad masks/addresses must NOT emit strict phone keys
+        # (while preserving loose recall for 10/11-digit dotted phones, see SideKickRound2RegressionTests).
         for ip in ("255.255.255.0", "192.0.2.1"):
             with self.subTest(ip=ip):
-                ip_s, ip_l = tk.parse_phone_keys(ip)
+                ip_s, _ = tk.parse_phone_keys(ip)
                 self.assertEqual(ip_s, frozenset())
-                self.assertEqual(ip_l, frozenset())
 
     def test_r2_local_attacker_mailto_strict_and_quote_splitting(self) -> None:
         # [P1]-1: obfuscated mailto: forms MUST NOT enter strict_keys.
@@ -1696,6 +1696,118 @@ class SideKickRound1RegressionTests(unittest.TestCase):
         self.assertEqual(unclosed_s, frozenset())
         self.assertIn(("email", "alice@example.org"), unclosed_l)
         self.assertIn(("email", "bob@example.org"), unclosed_l)
+
+
+class SideKickRound2RegressionTests(unittest.TestCase):
+    """Witnesses for all 4 Side-Kick Round 2 [P1] findings."""
+
+    def test_p1_1_ipv4_quad_preserves_loose_phone_recall_while_demoting_strict(self) -> None:
+        dotted_11 = _asm("120.", "155.", "50.", "142")
+        exp_11 = _asm("120", "155", "50", "142")
+        s11, l11 = tk.parse_phone_keys(dotted_11)
+        self.assertEqual(s11, frozenset())
+        self.assertIn(("phone_nat", exp_11), l11)
+        self.assertIn(("phone_e164", exp_11), l11)
+
+        dotted_10 = _asm("201.", "55.", "101.", "42")
+        exp_10 = _asm("201", "55", "101", "42")
+        s10, l10 = tk.parse_phone_keys(dotted_10)
+        self.assertEqual(s10, frozenset())
+        self.assertIn(("phone_nat", exp_10), l10)
+        self.assertIn(("phone_e164", "1" + exp_10), l10)
+
+        # W6-3 Floor-2 recall: dotted-quad phone still blocks standard formatted candidate.
+        self.assertFalse(_w63_is_allowed([_US_E164], [dotted_11], _US_E164))
+
+    def test_p1_2_mailto_quote_aware_query_and_fragment_splitting(self) -> None:
+        q_s, q_l = tk.extract_uri_keys('mailto:"a?b"@example.org')
+        self.assertIn(("email", "a?b@example.org"), q_l)
+        self.assertIn(("uri", "mailto:a?b@example.org"), q_l)
+        self.assertLessEqual(q_s, q_l)
+
+        h_s, h_l = tk.extract_uri_keys('mailto:"a#b"@example.org')
+        self.assertIn(("email", "a#b@example.org"), h_l)
+        self.assertIn(("uri", "mailto:a#b@example.org"), h_l)
+        self.assertLessEqual(h_s, h_l)
+
+        both_s, both_l = tk.extract_uri_keys('mailto:"a?b"@example.org,bob@example.org')
+        self.assertEqual(both_s, frozenset())
+        self.assertIn(("email", "a?b@example.org"), both_l)
+        self.assertIn(("uri", "mailto:a?b@example.org"), both_l)
+        self.assertIn(("email", "bob@example.org"), both_l)
+        self.assertIn(("uri", "mailto:bob@example.org"), both_l)
+
+        # Quoted '?' inside local-part alongside real unquoted '?to=' query recipient.
+        qt_s, qt_l = tk.extract_uri_keys('mailto:"a?b"@example.org?to=bob@example.org')
+        self.assertEqual(qt_s, frozenset())
+        self.assertIn(("email", "a?b@example.org"), qt_l)
+        self.assertIn(("email", "bob@example.org"), qt_l)
+
+    def test_p1_3_rfc5322_quoted_angle_cfws_comments_and_mailto_angle_addr(self) -> None:
+        expected = frozenset({("email", "alice@example.edu")})
+        rfc5322_cases = [
+            '"a < b" <alice@example.edu>',
+            '"a > b" <alice@example.edu>',
+            "alice@example.edu (work)",
+            "(work) alice@example.edu",
+            "Alice <alice@example.edu> (work)",
+            "Alice <mailto:alice@example.edu>",
+            "<mailto:alice@example.edu>",
+            "Alice (outer (inner)) <alice@example.edu>",
+            r"Alice (outer (inner \) still)) <alice@example.edu> (tail)",
+            "(a (b)) alice@example.edu (c (d))",
+        ]
+        for raw_em in rfc5322_cases:
+            with self.subTest(raw_em=raw_em):
+                es, el = tk.extract_email_keys(raw_em)
+                self.assertEqual(es, frozenset())
+                self.assertEqual(el, expected)
+
+        # Unclosed CFWS fails safe without raising or hanging.
+        uc_s, uc_l = tk.extract_email_keys("alice@example.edu (unclosed")
+        self.assertEqual(uc_s, frozenset())
+        tk.IdentityKeySet.from_key_pairs([(uc_s, uc_l)])
+
+        # Linear-time DoS witness for nested CFWS and large quoted mailto: payloads (< 0.05s).
+        dos_cfws = "(" * 200 + "a" + ")" * 200 + " alice@example.edu"
+        dos_unclosed_cfws = "alice@example.edu " + "(" * 480
+        dos_quoted_mailto = 'mailto:"' + ("a?b#c," * 5000) + '"@example.org,bob@example.org'
+        gc.collect()
+        t0 = time.process_time()
+        cs, cl = tk.extract_email_keys(dos_cfws)
+        tk.extract_email_keys(dos_unclosed_cfws)
+        ms, ml = tk.extract_uri_keys(dos_quoted_mailto)
+        elapsed = time.process_time() - t0
+        self.assertEqual(cs, frozenset())
+        self.assertEqual(cl, expected)
+        self.assertEqual(ms, frozenset())
+        self.assertIn(("email", "bob@example.org"), ml)
+        self.assertLess(elapsed, 0.05, f"CFWS/quoted-mailto DoS guard took {elapsed:.4f}s (>= 0.05s)")
+
+    def test_p1_4_mixed_script_non_ascii_idna_demoted_from_strict(self) -> None:
+        # Cyrillic 'а' + Latin 'é' and Cyrillic 'п' + Greek 'α' MUST NOT enter strict_keys.
+        for mixed in (
+            "alice@\u0430\u00e9.example.edu",   # аé (Cyrillic + Latin)
+            "alice@\u043f\u03b1.example.edu",   # пα (Cyrillic + Greek)
+        ):
+            with self.subTest(mixed=repr(mixed)):
+                ms, ml = tk.extract_email_keys(mixed)
+                self.assertEqual(ms, frozenset())
+                self.assertTrue(ml)
+                tk.IdentityKeySet.from_key_pairs([(ms, ml)])
+            # Symmetric A-label rejection as well.
+            lbl = mixed.split("@", 1)[1].split(".", 1)[0]
+            a_mixed = "alice@xn--" + lbl.encode("punycode").decode("ascii").lower() + ".example.edu"
+            with self.subTest(a_mixed=a_mixed):
+                as_, al = tk.extract_email_keys(a_mixed)
+                self.assertEqual(as_, frozenset())
+                self.assertTrue(al)
+                tk.IdentityKeySet.from_key_pairs([(as_, al)])
+
+        # Positive control: pure-Latin accented label stays in strict_keys.
+        de_s, de_l = tk.extract_email_keys("alice@m\u00fcnchen.example.org")
+        self.assertEqual(de_s, frozenset({("email", "alice@xn--mnchen-3ya.example.org")}))
+        self.assertLessEqual(de_s, de_l)
 
 
 if __name__ == "__main__":
