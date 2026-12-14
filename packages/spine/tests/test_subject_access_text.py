@@ -1,0 +1,624 @@
+"""Red-first tests for packages.spine.subject_access_text (PR-504b).
+
+Covers every text, URI, email, obfuscated-email, phone, handle, reporter-of:,
+Unicode/invisible, Cyrillic/U+017F, W6-3 priority, zero-drift, and O(N) linear
+scaling witness.
+
+Fictional data only (example.edu / example.org / 555-01xx). Non-dialable or
+formatted phone test shapes are constructed at run time.
+"""
+
+from __future__ import annotations
+
+import statistics
+import time
+import unittest
+
+from packages.spine.subject_access_text import (
+    DEFAULT_REDACTION_MARKER,
+    FindingSpan,
+    find_residual_leaks,
+    redact_text,
+    scan_text_spans,
+)
+
+
+def _j(*parts: str) -> str:
+    """Build synthetic phone/URI test fixtures at run time."""
+    return "".join(parts)
+
+
+class _StrSubclass(str):
+    pass
+
+
+class TestInputValidation(unittest.TestCase):
+    def test_rejects_non_exact_str_inputs(self):
+        bad_inputs = (None, 123, b"alice@example.org", ["alice@example.org"], _StrSubclass("hello"))
+        for bad in bad_inputs:
+            with self.subTest(bad=type(bad).__name__):
+                with self.assertRaises(ValueError):
+                    scan_text_spans(bad)
+                with self.assertRaises(ValueError):
+                    redact_text(bad)
+                with self.assertRaises(ValueError):
+                    find_residual_leaks(bad)
+
+    def test_rejects_lone_surrogates_in_text_and_params(self):
+        for bad in ("\ud800", "hello\udfffworld", "\ud83d"):
+            with self.subTest(bad=repr(bad)):
+                with self.assertRaises(ValueError):
+                    scan_text_spans(bad)
+                with self.assertRaises(ValueError):
+                    redact_text(bad)
+                with self.assertRaises(ValueError):
+                    find_residual_leaks(bad)
+                with self.assertRaises(ValueError):
+                    redact_text("clean", own_identities=(bad,))
+                with self.assertRaises(ValueError):
+                    redact_text("clean", own_report_ids=(bad,))
+                with self.assertRaises(ValueError):
+                    redact_text("clean", implicated_identities=(bad,))
+                with self.assertRaises(ValueError):
+                    redact_text("clean", redaction_marker=bad)
+
+    def test_rejects_invalid_redaction_marker(self):
+        dial = _j("+1", "201", "555", "0142")
+        for bad_marker in ("", "   ", _StrSubclass("[REDACTED]"), 42, "bob@example.org", dial, "@bob"):
+            with self.subTest(marker=repr(bad_marker)):
+                with self.assertRaises(ValueError):
+                    redact_text("hello", redaction_marker=bad_marker)
+                with self.assertRaises(ValueError):
+                    scan_text_spans("hello", redaction_marker=bad_marker)
+
+    def test_rejects_bare_string_or_non_str_elements_in_collections(self):
+        for kw in ("own_identities", "own_report_ids", "implicated_identities"):
+            with self.subTest(kw=kw, shape="bare_str"):
+                with self.assertRaises(ValueError):
+                    redact_text("hello", **{kw: "alice@example.org"})
+            with self.subTest(kw=kw, shape="bare_bytes"):
+                with self.assertRaises(ValueError):
+                    redact_text("hello", **{kw: b"alice@example.org"})
+            with self.subTest(kw=kw, shape="subclass_elem"):
+                with self.assertRaises(ValueError):
+                    redact_text("hello", **{kw: (_StrSubclass("alice@example.org"),)})
+            with self.subTest(kw=kw, shape="int_elem"):
+                with self.assertRaises(ValueError):
+                    redact_text("hello", **{kw: (12345,)})
+
+    def test_finding_span_never_leaks_raw_value_in_repr(self):
+        spans = scan_text_spans("Contact bob@example.org now.")
+        self.assertEqual(len(spans), 1)
+        span = spans[0]
+        self.assertIsInstance(span, FindingSpan)
+        self.assertEqual(span.kind, "email")
+        self.assertNotIn("bob", repr(span))
+        self.assertNotIn("example.org", repr(span))
+
+
+class TestUriAndMessagingLinks(unittest.TestCase):
+    def test_all_messaging_and_dialling_schemes_redacted(self):
+        dial = _j("+1", "201", "555", "0142")
+        dashed = _j("+1-", "201-", "555-", "0142")
+        bare11 = _j("1", "201", "555", "0142")
+        cases = [
+            f"Call tel:{dial} immediately.",
+            f"Text sms:{dashed}?body=hello please.",
+            f"Use smsto:{dial} now.",
+            f"Send mms:{dial} image.",
+            f"Send mmsto:{dial} image.",
+            "Write mailto:bob@example.org?subject=hi&cc=carol@example.edu today.",
+            f"Ring callto:{dial}.",
+            "Video facetime:alice@example.org now.",
+            f"Audio facetime-audio:{dial} now.",
+            "Telegram tg://resolve?domain=alice_ops here.",
+            "Telegram https://t.me/alice_ops or t.me/bob_ops here.",
+            f"Viber viber://chat?number={bare11} here.",
+            "Skype skype:alice.ops?call here.",
+            "SIP sip:alice@example.org and sips:bob@example.edu.",
+            f"WA whatsapp://send?phone={bare11}&text=hi.",
+            f"WA https://wa.me/{bare11} and wa.me/{bare11}?text=hi.",
+            f"API https://api.whatsapp.com/send?phone={bare11}&text=hi.",
+            "Chat https://chat.whatsapp.com/AbCdEf123456.",
+        ]
+        for text in cases:
+            with self.subTest(text=text):
+                out = redact_text(text)
+                self.assertIn(DEFAULT_REDACTION_MARKER, out)
+                self.assertEqual(find_residual_leaks(out), ())
+                self.assertNotIn("201", out)
+                self.assertNotIn("alice", out)
+                self.assertNotIn("bob", out)
+
+    def test_whatsapp_query_order_empty_param_bare_host_and_long_query(self):
+        bare11 = _j("1", "201", "555", "0142")
+        long_text = "x" * 400
+        cases = [
+            f"See whatsapp.com?phone={bare11}",
+            f"See whatsapp.com/send?text=hi&phone={bare11}",
+            f"See whatsapp.com/help?&phone={bare11}",
+            f"See https://api.whatsapp.com/send?text={long_text}&phone=%2B{bare11}",
+            f"See whatsapp.com/send?text={long_text}&phone={bare11}&app_absent=0",
+            f"See https://www.whatsapp.com/help?&foo=bar&phone=%2B{bare11}",
+        ]
+        for text in cases:
+            with self.subTest(text=text[:60]):
+                out = redact_text(text)
+                self.assertEqual(out, f"See {DEFAULT_REDACTION_MARKER}")
+                self.assertEqual(find_residual_leaks(out), ())
+
+    def test_cyrillic_greek_and_invisible_obfuscated_schemes(self):
+        dial = _j("+1", "201", "555", "0142")
+        bare11 = _j("1", "201", "555", "0142")
+        cases = [
+            f"t\u0435l:{dial}",          # Cyrillic е
+            f"sm\u0455:{dial}",          # Cyrillic ѕ
+            f"w\u0430.me/{bare11}",      # Cyrillic а
+            "t.m\u0435/alice_ops",       # Cyrillic е
+            "m\u0430ilto:bob@example.org",  # Cyrillic а
+            f"\u03c4el:{dial}",          # Greek τ
+            f"t\u200bel:{dial}",         # ZWSP inside tel:
+            f"w\u200ba.me/{bare11}",     # ZWSP inside wa.me/
+            f"sm\ufeffs:{dial}",         # BOM inside sms:
+            f"wh\u00adatsapp.com?phone={bare11}",  # soft hyphen
+        ]
+        for text in cases:
+            with self.subTest(text=repr(text)):
+                out = redact_text(text)
+                self.assertEqual(out, DEFAULT_REDACTION_MARKER)
+                self.assertEqual(find_residual_leaks(out), ())
+
+    def test_cyrillic_scheme_never_granted_own_allowlist(self):
+        dial = _j("+1", "201", "555", "0142")
+        out = redact_text(
+            f"t\u0435l:{dial}",
+            own_identities=(f"tel:{dial}", dial),
+        )
+        self.assertEqual(out, DEFAULT_REDACTION_MARKER)
+        self.assertEqual(find_residual_leaks(out, own_identities=(f"tel:{dial}", dial)), ())
+
+    def test_long_s_u017f_never_casefolds_into_sms_scheme_grant(self):
+        dial = _j("+1", "201", "555", "0142")
+        # Even if own_identities allows "sms:+12015550142", "\u017fm\u017f:+12015550142"
+        # must NOT be granted as matching "sms:" via str.casefold().
+        own = (f"sms:{dial}",)
+        text = f"\u017fm\u017f:{dial}"
+        out = redact_text(text, own_identities=own)
+        self.assertNotIn(dial, out)
+        self.assertIn(DEFAULT_REDACTION_MARKER, out)
+        self.assertEqual(find_residual_leaks(out, own_identities=own), ())
+
+        # Non-contact prose using U+017F before colon is not misclassified as sms: scheme.
+        harmless = "\u017fm\u017f:historical_note"
+        self.assertEqual(scan_text_spans(harmless), [])
+        self.assertEqual(redact_text(harmless), harmless)
+
+
+class TestEmailsAndObfuscatedEmails(unittest.TestCase):
+    def test_plain_percent_encoded_invisible_and_glued_emails(self):
+        cases = [
+            "Email alice@example.org now.",
+            "Email alice+bob@example.org now.",
+            "Email alice%40example.org now.",
+            "Email alice%40campus now.",
+            "Email b\u200bob@example.org now.",
+            "Email bob@\u200bexample.org now.",
+            "Email bob@example\u200b.org now.",
+            "Glued " + ("a@example.org" * 5) + " end.",
+        ]
+        for text in cases:
+            with self.subTest(text=repr(text)):
+                out = redact_text(text)
+                self.assertIn(DEFAULT_REDACTION_MARKER, out)
+                self.assertNotIn("example.org", out)
+                self.assertNotIn("%40", out)
+                self.assertEqual(find_residual_leaks(out), ())
+
+    def test_plus_tag_email_has_zero_drift_with_partial_own_identity(self):
+        text = "Write alice+bob@example.org for updates."
+        for own in (("alice@example.org",), ("bob@example.org",)):
+            with self.subTest(own=own):
+                out = redact_text(text, own_identities=own)
+                self.assertEqual(out, f"Write {DEFAULT_REDACTION_MARKER} for updates.")
+                self.assertEqual(find_residual_leaks(out, own_identities=own), ())
+        # Exact own match is preserved cleanly with zero drift.
+        exact_own = ("alice+bob@example.org",)
+        self.assertEqual(redact_text(text, own_identities=exact_own), text)
+        self.assertEqual(find_residual_leaks(text, own_identities=exact_own), ())
+
+    def test_obfuscated_emails_including_r2_r3_witnesses(self):
+        cases = [
+            "Reach bob [at] example [dot] org soon.",
+            "Reach bob (at) example (dot) org soon.",
+            'Reach bob [at] "example" [dot] "org" soon.',
+            "Reach (bob) at (example.org) soon.",
+            "Reach bob AT example DOT edu soon.",
+            "Reach bob[at]example.org soon.",
+            "Reach bob(at)example.org soon.",
+            "Reach bob at example dot org soon.",
+            "Reach bob{at}sub{dot}example{dot}edu soon.",
+            "Glued " + ("bob[at]example.org" * 5) + " end.",
+        ]
+        for text in cases:
+            with self.subTest(text=text):
+                out = redact_text(text)
+                self.assertIn(DEFAULT_REDACTION_MARKER, out)
+                self.assertNotIn("bob", out)
+                self.assertNotIn("example", out)
+                self.assertEqual(find_residual_leaks(out), ())
+
+
+class TestPhones(unittest.TestCase):
+    def test_international_uk_trunk_zero_national_unmatched_paren_and_extensions(self):
+        cases = [
+            _j("Call +1 ", "201-", "555-", "0142 now."),
+            _j("Call +1 (", "201) ", "555-", "0142 now."),
+            _j("Call +1", "201", "555", "0142 now."),
+            _j("UK +44 ", "(020) ", "555 ", "0199 now."),
+            _j("UK +44 ", "(0) 20 ", "555 ", "0199 now."),
+            _j("Nat (", "201) ", "555-", "0142 now."),
+            _j("Dot ", "201.", "555.", "0142 now."),
+            _j("Unmatched 020", ") 555", "-0142 now."),
+            _j("Unmatched 201", ")555", "-0142 now."),
+            _j("Local ", "555-", "0142 now."),
+            _j("Office1 +1-", "201-", "555-", "0142;ext=42 now."),
+            _j("Office2 ", "201-", "555-", "0142 ext. 42 now."),
+            _j("Office3 ", "201-", "555-", "0142 x42 now."),
+            _j("Office4 ", "201-", "555-", "0142 extension 420 now."),
+        ]
+        for text in cases:
+            with self.subTest(text=text):
+                out = redact_text(text)
+                self.assertIn(DEFAULT_REDACTION_MARKER, out)
+                self.assertNotIn("555", out)
+                self.assertNotIn("0142", out)
+                self.assertNotIn("0199", out)
+                self.assertNotIn("ext", out.lower())
+                self.assertNotIn("x42", out)
+                self.assertEqual(find_residual_leaks(out), ())
+
+    def test_unicode_digits_u3007_invisibles_and_exotic_separators(self):
+        exotic_seps = (
+            "\u02d7",  # MODIFIER LETTER MINUS SIGN
+            "\u30fc",  # KATAKANA-HIRAGANA PROLONGED SOUND MARK
+            "\u2500",  # BOX DRAWINGS LIGHT HORIZONTAL
+            "\ua789",  # MODIFIER LETTER COLON
+            "\u2e31",  # WORD SEPARATOR MIDDLE DOT
+            "\u25e6",  # WHITE BULLET
+            "\u2011",  # NON-BREAKING HYPHEN
+            "\u2013",  # EN DASH
+            "\u2014",  # EM DASH
+        )
+        for sep in exotic_seps:
+            phone = _j("201", sep, "555", sep, "0142")
+            with self.subTest(sep=hex(ord(sep))):
+                out = redact_text(f"Dial {phone} now.")
+                self.assertEqual(out, f"Dial {DEFAULT_REDACTION_MARKER} now.")
+                self.assertEqual(find_residual_leaks(out), ())
+
+        # U+3007 ideographic zero, fullwidth digits, Arabic-Indic digits, ZWSP split
+        special_cases = [
+            _j("Dial 2", "\u3007", "1-555-", "\u3007", "142 now."),
+            "Dial \uff12\uff10\uff11-\uff15\uff15\uff15-\uff10\uff11\uff14\uff12 now.",
+            "Dial \u0662\u0660\u0661-\u0665\u0665\u0665-\u0660\u0661\u0664\u0662 now.",
+            _j("Dial 201-", "555\u200b-", "0142 now."),
+        ]
+        for text in special_cases:
+            with self.subTest(text=repr(text)):
+                out = redact_text(text)
+                self.assertEqual(out, f"Dial {DEFAULT_REDACTION_MARKER} now.")
+                self.assertEqual(find_residual_leaks(out), ())
+
+    def test_adjacent_own_and_third_party_phones_separated_cleanly(self):
+        own_p = _j("+1", "201", "555", "0142")
+        own_fmt = _j("201-", "555-", "0142")
+        other_fmt = _j("201-", "555-", "0143")
+        text = f"Mine {own_fmt} theirs {other_fmt}."
+        out = redact_text(text, own_identities=(own_p, own_fmt))
+        self.assertEqual(out, f"Mine {own_fmt} theirs {DEFAULT_REDACTION_MARKER}.")
+        self.assertEqual(find_residual_leaks(out, own_identities=(own_p, own_fmt)), ())
+
+
+class TestHandlesAndReporterRefs(unittest.TestCase):
+    def test_handles_with_punctuation_possessives_and_gluing(self):
+        cases = [
+            ("Ask @alice.", f"Ask {DEFAULT_REDACTION_MARKER}."),
+            ("Hey @alice!", f"Hey {DEFAULT_REDACTION_MARKER}!"),
+            ("Who is @alice?", f"Who is {DEFAULT_REDACTION_MARKER}?"),
+            ("Read @alice's note.", f"Read {DEFAULT_REDACTION_MARKER}'s note."),
+            ("See @alice.smith.", f"See {DEFAULT_REDACTION_MARKER}."),
+            ("Glued @alice@bob@carol here.", None),
+        ]
+        for text, expected in cases:
+            with self.subTest(text=text):
+                out = redact_text(text)
+                if expected is not None:
+                    self.assertEqual(out, expected)
+                else:
+                    self.assertNotIn("alice", out)
+                    self.assertNotIn("bob", out)
+                    self.assertNotIn("carol", out)
+                self.assertEqual(find_residual_leaks(out), ())
+
+    def test_own_handle_preserved_with_punctuation(self):
+        text = "Read @alice's note and ask @alice. Not @bob."
+        out = redact_text(text, own_identities=("@alice",))
+        self.assertEqual(out, f"Read @alice's note and ask @alice. Not {DEFAULT_REDACTION_MARKER}.")
+        self.assertEqual(find_residual_leaks(out, own_identities=("@alice",)), ())
+
+    def test_reporter_of_uuid_mixed_case_glued_and_marker_bypass(self):
+        own_uuid = "00000000-0000-4000-8000-000000000001"
+        other_uuid = "00000000-0000-4000-8000-000000000002"
+
+        # Clean own UUID preserved; third-party redacted
+        text = f"Filed by reporter-of:{own_uuid}. Also reporter-of:{other_uuid}."
+        out = redact_text(text, own_report_ids=(own_uuid,))
+        self.assertEqual(out, f"Filed by reporter-of:{own_uuid}. Also {DEFAULT_REDACTION_MARKER}.")
+        self.assertEqual(find_residual_leaks(out, own_report_ids=(own_uuid,)), ())
+
+        # Mixed-case non-UUID report_id preserved with zero drift
+        mixed = "Filed by REPORTER-OF:Case-Alpha-9."
+        out_mixed = redact_text(mixed, own_report_ids=("case-alpha-9",))
+        self.assertEqual(out_mixed, mixed)
+        self.assertEqual(find_residual_leaks(out_mixed, own_report_ids=("case-alpha-9",)), ())
+
+        # Glued own reporter-of:<OWN>alice%40campus MUST be redacted (R3 witness 5)
+        glued_cases = [
+            f"reporter-of:{own_uuid}alice%40campus",
+            f"reporter-of:{own_uuid}bob@example.org",
+            f"reporter-of:Case-Alpha-9\u200balice%40campus",
+        ]
+        for glued in glued_cases:
+            with self.subTest(glued=repr(glued)):
+                out_g = redact_text(glued, own_report_ids=(own_uuid, "case-alpha-9"))
+                self.assertEqual(out_g, DEFAULT_REDACTION_MARKER)
+                self.assertEqual(find_residual_leaks(out_g, own_report_ids=(own_uuid, "case-alpha-9")), ())
+
+        # REDACTION_MARKER in own_report_ids MUST NEVER bypass reporter-of:[REDACTED] (R3 witness 6)
+        bypass = f"See reporter-of:{DEFAULT_REDACTION_MARKER} here."
+        out_b = redact_text(bypass, own_report_ids=(DEFAULT_REDACTION_MARKER,))
+        self.assertEqual(out_b, f"See {DEFAULT_REDACTION_MARKER} here.")
+        self.assertEqual(find_residual_leaks(out_b, own_report_ids=(DEFAULT_REDACTION_MARKER,)), ())
+
+
+class TestAllowlistAndImplicatedPriority(unittest.TestCase):
+    def test_w6_3_implicated_always_wins_over_own_identities(self):
+        own_dial = _j("+1", "201", "555", "0142")
+        own_fmt = _j("+1-", "201-", "555-", "0142")
+        uk_canon = _j("+44", "20", "555", "0199")
+        uk_trunk = _j("+44 ", "(020) ", "555 ", "0199")
+        uk_trunk2 = _j("+44 ", "(0) 20 ", "555 ", "0199")
+        own_uuid = "00000000-0000-4000-8000-000000000001"
+
+        cases = [
+            ("Email alice@example.org.", ("alice@example.org",), (), ("ALICE@EXAMPLE.ORG",)),
+            (f"Phone {own_fmt}.", (own_dial,), (), (own_dial,)),
+            (f"Phone {own_fmt};ext=42.", (own_dial,), (), (own_dial,)),
+            (f"UK {uk_trunk}.", (uk_canon,), (), (uk_canon,)),
+            (f"UK {uk_trunk2}.", (uk_canon,), (), (uk_trunk,)),
+            ("Handle @alice's report.", ("@alice",), (), ("@ALICE",)),
+            (f"Ref reporter-of:{own_uuid}.", (), (own_uuid,), (f"reporter-of:{own_uuid}",)),
+            (f"Ref reporter-of:{own_uuid}.", (), (own_uuid,), (own_uuid,)),
+            (f"URI mailto:alice@example.org.", ("mailto:alice@example.org",), (), ("alice@example.org",)),
+            (f"URI tel:{own_dial}.", (f"tel:{own_dial}",), (), (own_dial,)),
+            (
+                f"WA https://api.whatsapp.com/send?text=hi&phone={own_dial[1:]}.",
+                (f"https://api.whatsapp.com/send?text=hi&phone={own_dial[1:]}",),
+                (),
+                (own_dial,),
+            ),
+        ]
+        for text, own_ids, own_rpts, imp_ids in cases:
+            with self.subTest(text=text):
+                out = redact_text(
+                    text,
+                    own_identities=own_ids,
+                    own_report_ids=own_rpts,
+                    implicated_identities=imp_ids,
+                )
+                self.assertIn(DEFAULT_REDACTION_MARKER, out)
+                self.assertNotIn("alice", out.lower())
+                self.assertNotIn("555", out)
+                self.assertNotIn(own_uuid, out)
+                self.assertEqual(
+                    find_residual_leaks(
+                        out,
+                        own_identities=own_ids,
+                        own_report_ids=own_rpts,
+                        implicated_identities=imp_ids,
+                    ),
+                    (),
+                )
+
+    def test_stealth_invisibles_never_allowed_even_for_own_identity(self):
+        text = "Email al\u200bice@example.org."
+        out = redact_text(text, own_identities=("alice@example.org",))
+        self.assertEqual(out, f"Email {DEFAULT_REDACTION_MARKER}.")
+        self.assertEqual(find_residual_leaks(out, own_identities=("alice@example.org",)), ())
+
+
+class TestFalsePositiveGuards(unittest.TestCase):
+    def test_dates_timestamps_uuids_short_numbers_and_calm_prose_preserved(self):
+        safe_texts = [
+            "Incident logged on 2026-12-14 at 06:35:00 UTC.",
+            "Window 2026/12/14 through 14-12-2026 closed at 14:22:09.",
+            "Record 00000000-0000-4000-8000-000000000001 verified.",
+            "Record a1b2c3d4-e5f6-4789-abcd-0123456789ab verified.",
+            "Building 42 room 100 floor 3 capacity 2026 value 3.14159265.",
+            "Host 192.168.10.20 running pkg@1.0.0 and v2.4.1.",
+            "Look at index.html and check published at example.org after taking a sip: cold water.",
+            "Steps: 1) inspect valve 2) log 100 items 3) confirm 2025-2026 budget.",
+            "The cafeteria hallway leak was contained within 15 minutes with zero injuries.",
+            "Empty string check:",
+            "",
+        ]
+        for text in safe_texts:
+            with self.subTest(text=text):
+                self.assertEqual(scan_text_spans(text), [])
+                self.assertEqual(redact_text(text), text)
+                self.assertEqual(find_residual_leaks(text), ())
+
+
+class TestZeroDriftInvariant(unittest.TestCase):
+    def test_zero_drift_and_idempotency_across_100_plus_adversarial_cases(self):
+        dial = _j("+1", "201", "555", "0142")
+        dial2 = _j("+1", "201", "555", "0143")
+        bare11 = _j("1", "201", "555", "0142")
+        uk = _j("+44 ", "(020) ", "555 ", "0199")
+        unmatched = _j("020", ") 555", "-0142")
+        own_uuid = "00000000-0000-4000-8000-000000000001"
+        other_uuid = "00000000-0000-4000-8000-000000000002"
+
+        atoms = [
+            "alice@example.org",
+            "alice+bob@example.org",
+            "bob%40example.org",
+            "bob%40campus",
+            "b\u200bob@example.org",
+            'bob [at] "example" [dot] "org"',
+            "(bob) at (example.org)",
+            "bob AT example DOT edu",
+            "bob[at]example.org",
+            f"tel:{dial}",
+            f"t\u0435l:{dial}",
+            f"sm\u0455:{dial}",
+            f"w\u0430.me/{bare11}",
+            f"whatsapp.com/send?text=hi&phone={bare11}",
+            f"whatsapp.com/help?&phone=%2B{bare11}",
+            f"facetime-audio:{dial}",
+            "tg://resolve?domain=alice_ops",
+            "viber://chat?number=12345",
+            "skype:alice.ops",
+            "sip:alice@example.org",
+            f"mailto:bob@example.org?cc=carol@example.edu",
+            dial,
+            uk,
+            unmatched,
+            _j("201-", "555-", "0142;ext=42"),
+            _j("201\u02d7", "555\u30fc", "\u3007142"),
+            "@alice.",
+            "@alice's",
+            "@bob@carol",
+            f"reporter-of:{own_uuid}",
+            f"reporter-of:{other_uuid}",
+            f"reporter-of:{own_uuid}alice%40campus",
+            f"reporter-of:{DEFAULT_REDACTION_MARKER}",
+            f"\u017fm\u017f:{dial}",
+        ]
+        # Build >100 adversarial strings: singles, glued pairs, boundary juxtapositions
+        corpus: list[str] = list(atoms)
+        for idx in range(len(atoms)):
+            a = atoms[idx]
+            b = atoms[(idx + 7) % len(atoms)]
+            corpus.append(a + b)
+            corpus.append(f"({a}) {b}!")
+        # Boundary synthesis probes (including phone glued to handle/URI/reporter-of:,
+        # obfuscated/percent emails glued to phones/UUIDs/reporter-of:)
+        corpus.extend([
+            f"bob [at] {dial}.org",
+            f"bob [at] ({dial}).org",
+            f"mailto: {atoms[0]}",
+            f"tel: {dial2}",
+            f"201{atoms[0]}-555-0142",
+            f"t{atoms[0]}el:{dial}",
+            f"{dial}@bob@carol",
+            f"{dial}wa.me/{bare11}",
+            f"{dial}callto:{dial2}",
+            f"{dial}reporter-of:{other_uuid}",
+            f"bob[at]example.org.reporter-of:{other_uuid}",
+            f"bob[at]example.org{uk}",
+            f"carol%40example.org.reporter-of:{DEFAULT_REDACTION_MARKER}",
+            _j("06:35:00\u202e", "201\u02d7", "555\u30fc", "\u3007142", "carol%40example.org"),
+            f"bob [at] example [dot] org.{own_uuid}",
+        ])
+        self.assertGreaterEqual(len(corpus), 100)
+
+        configs = [
+            {"redaction_marker": DEFAULT_REDACTION_MARKER},
+            {
+                "redaction_marker": DEFAULT_REDACTION_MARKER,
+                "own_identities": ("alice@example.org", dial, "@alice"),
+                "own_report_ids": (own_uuid, DEFAULT_REDACTION_MARKER),
+                "implicated_identities": ("bob@example.org", dial2),
+            },
+            {
+                "redaction_marker": "REDACTED",
+                "own_identities": ("alice@example.org",),
+                "implicated_identities": ("alice@example.org",),
+            },
+        ]
+        for cfg in configs:
+            for sample in corpus:
+                out = redact_text(sample, **cfg)
+                leaks = find_residual_leaks(out, **cfg)
+                self.assertEqual(leaks, (), f"Residual leak {leaks!r} for input={sample!r} cfg={cfg!r}")
+                self.assertEqual(redact_text(out, **cfg), out)
+
+
+class TestLinearTimeScaling(unittest.TestCase):
+    @staticmethod
+    def _median_seconds(payload: str, repeats: int = 3) -> float:
+        # Warm-up once to avoid cold-path noise
+        redact_text(payload[: min(len(payload), 256)])
+        samples = []
+        for _ in range(repeats):
+            t0 = time.perf_counter()
+            out = redact_text(payload)
+            leaks = find_residual_leaks(out)
+            t1 = time.perf_counter()
+            if leaks:
+                raise AssertionError(f"Residual leaks after redaction: {leaks!r}")
+            samples.append(t1 - t0)
+        return statistics.median(samples)
+
+    def test_four_x_input_scales_linearly_under_six_x_wall_time(self):
+        n_small = 1500
+        n_large = n_small * 4
+        workloads = {
+            "glued_plain_emails": (
+                "a@example.org" * n_small,
+                "a@example.org" * n_large,
+            ),
+            "glued_obfuscated_emails": (
+                "bob[at]example.org" * n_small,
+                "bob[at]example.org" * n_large,
+            ),
+            "glued_phones_e164": (
+                _j("+1", "201", "555", "0142") * n_small,
+                _j("+1", "201", "555", "0142") * n_large,
+            ),
+            "glued_phones_dashed": (
+                _j("201-", "555-", "0142 ") * n_small,
+                _j("201-", "555-", "0142 ") * n_large,
+            ),
+            "glued_handles": (
+                "@alice" * n_small,
+                "@alice" * n_large,
+            ),
+            "glued_uris": (
+                _j("tel:", "555", "0142 ") * n_small,
+                _j("tel:", "555", "0142 ") * n_large,
+            ),
+            "long_whatsapp_query": (
+                "https://api.whatsapp.com/send?text=" + ("a" * (n_small * 10)) + _j("&phone=1", "201", "555", "0142"),
+                "https://api.whatsapp.com/send?text=" + ("a" * (n_large * 10)) + _j("&phone=1", "201", "555", "0142"),
+            ),
+            "dot_flood_email_domain": (
+                "a@" + ("1." * n_small) + "1",
+                "a@" + ("1." * n_large) + "1",
+            ),
+        }
+        for name, (small, large) in workloads.items():
+            with self.subTest(workload=name):
+                t_small = self._median_seconds(small)
+                t_large = self._median_seconds(large)
+                ratio = t_large / max(t_small, 1e-6)
+                self.assertLess(
+                    ratio,
+                    6.0,
+                    f"{name}: 4x input ratio={ratio:.2f}x (small={t_small:.4f}s, large={t_large:.4f}s) exceeded 6.0x",
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()
