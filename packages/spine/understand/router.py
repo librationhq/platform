@@ -41,12 +41,16 @@ import os
 from collections import namedtuple
 from typing import Callable
 
-from packages.spine.understand.client import (
-    _require_positive_int,
-    _require_positive_timeout,
+from packages.spine.understand.client import _require_positive_int
+from packages.spine.understand.provider import (
+    _require_bool,
+    _require_exact_timeout,
+    _require_optional_reasoning_effort,
+    _require_port,
+    _require_visible_single_line_str,
+    make_anthropic_call,
+    make_openai_compat_call,
 )
-from packages.spine.understand.provider import (make_anthropic_call,
-                                                make_openai_compat_call)
 
 #: host · port · path · wire protocol · the ENV VAR the key lives in.
 #: `wire` picks the factory (and with it the adapter + auth header
@@ -103,6 +107,8 @@ def route_in_force(conn, step: str | None) -> Route:
     that awaits ratification if one stands — and `UnknownProvider` when
     the ratified row's provider is not in the allowlist above.
     """
+    if step is not None:
+        step = _require_visible_single_line_str("step", step)
     where = ("WHERE authority = %s AND rank = 0 "
              "AND (step = %s OR step IS NULL) "
              "ORDER BY (step IS NULL), ratified_at DESC, routing_id DESC "
@@ -125,18 +131,20 @@ def route_in_force(conn, step: str | None) -> Route:
             raise NoRatifiedRoute(
                 f"no FOUNDER_RATIFIED route is in force for {which}{seeded}")
     route = Route(*row)
-    if route.provider not in PROVIDERS:
+    if type(route.provider) is not str or route.provider not in PROVIDERS:
         raise UnknownProvider(
             f"the ratified route for {step or 'the wildcard'} names provider "
             f"{route.provider!r}, which is not in the egress allowlist — the "
             "allowlist is code, and a row cannot widen it")
+    _require_visible_single_line_str("model_id", route.model_id)
+    _require_visible_single_line_str("model_version", route.model_version)
     return route
 
 
 def _require_non_negative_finite_price(
     name: str, value, *, provider: str, model_id: str
 ) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+    if type(value) not in (int, float, Decimal):
         raise ValueError(
             f"ratified price {name} for ({provider!r}, {model_id!r}) must be "
             f"a finite non-negative number, got {value!r}"
@@ -178,6 +186,8 @@ def price_in_force(conn, provider: str,
     read `input_tokens`/`prompt_tokens` only, and `ai_runs` carries no
     cached count), so the cached rate is SEATED here and applied nowhere —
     it waits for the wire's report and the column that seals it."""
+    provider = _require_visible_single_line_str("provider", provider)
+    model_id = _require_visible_single_line_str("model_id", model_id)
     with conn.cursor() as cur:
         cur.execute("SELECT usd_per_mtok_in, usd_per_mtok_cached_in, "
                     "usd_per_mtok_out "
@@ -220,33 +230,41 @@ def build_call(*, provider: str, model: str, first_progress_seconds: float,
     overrides exist so every witness points at a local fake — the
     REGISTRY hosts stay the only real egress destinations.
     """
-    try:
-        spec = PROVIDERS[provider]
-    except KeyError:
+    if type(provider) is not str or provider not in PROVIDERS:
         raise ValueError(
             f"unknown provider {provider!r} — the egress allowlist is "
-            "code, and this name is not in it") from None
-    if host is not None and host not in ("127.0.0.1", "localhost"):
+            "code, and this name is not in it")
+    spec = PROVIDERS[provider]
+    model = _require_visible_single_line_str("model", model)
+    if host is not None and (
+        type(host) is not str or host not in ("127.0.0.1", "localhost")
+    ):
         raise ValueError(
             "build_call's host override is FOR WITNESSES ONLY (loopback) — "
             "the registry is the egress allowlist, and a non-loopback "
             "override would carry this provider's key off it")
-    first_progress_seconds = _require_positive_timeout(
+    resolved_port = spec.port if port is None else _require_port(port)
+    tls = _require_bool("tls", tls)
+    reasoning_effort = _require_optional_reasoning_effort(reasoning_effort)
+    first_progress_seconds = _require_exact_timeout(
         "first_progress_seconds", first_progress_seconds
     )
-    hard_timeout_seconds = _require_positive_timeout(
+    hard_timeout_seconds = _require_exact_timeout(
         "hard_timeout_seconds", hard_timeout_seconds
     )
     max_tokens = _require_positive_int("max_tokens", max_tokens)
     # .strip(): a trailing newline in an env var otherwise reaches the
     # stdlib header check, which raises with THE KEY VERBATIM in the
     # exception string — and the likelier failure is a silent 401.
-    api_key = os.environ.get(spec.key_env, "").strip()
+    raw_key = os.environ.get(spec.key_env, "")
+    if type(raw_key) is not str:
+        raise ValueError(f"{spec.key_env} must be a str")
+    api_key = raw_key.strip()
     kw = dict(model=model, api_key=api_key,
               first_progress_seconds=first_progress_seconds,
               hard_timeout_seconds=hard_timeout_seconds,
               host=host if host is not None else spec.host,
-              port=port if port is not None else spec.port, tls=tls)
+              port=resolved_port, tls=tls)
     if spec.wire == "anthropic":
         # the reasoning control is OpenAI-compat-only today; Anthropic's
         # thinking surface is a different ruled param and is not taken.
