@@ -566,6 +566,14 @@ function mockJourneyBWire(
         campus_episode: null,
       })
     }
+    if (url === '/api/console/send-posture/serious-event') {
+      return json({
+        active: false,
+        campus_wide_active: false,
+        automation_suspended: false,
+        episodes: [],
+      })
+    }
     if (url === '/api/console/queue') {
       return json({
         rows: [],

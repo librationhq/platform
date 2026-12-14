@@ -79,6 +79,10 @@ ACT_PANELS = frozenset({
     # pass carries a reason (a closed choice), so it is an acting panel and
     # every act is the house's hold ceremony on `HOLD_MS`
     "RecordRequests.tsx",
+    # (2026-12-14, Phase 3B PR-2) bounded serious-event mode panel: activate,
+    # renew, and stand-down each require a visible reason and the house's hold
+    # ceremony on `HOLD_MS`
+    "SeriousEvent.tsx",
 })
 
 #: THE HOUSE'S OWN MARKER for a panel that collects an operator's typed

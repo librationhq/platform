@@ -1,0 +1,539 @@
+import './console-tokens.css'
+import './console-shell.css'
+
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import axe from 'axe-core'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import {
+  DEFAULT_TTL_MINUTES,
+  HOLD_MS,
+  MAX_TTL_MINUTES,
+  MIN_TTL_MINUTES,
+  SeriousEvent,
+  type Seat,
+  type SeriousEventPosture,
+} from './SeriousEvent'
+import { SessionEnds } from './session'
+
+const APPROVER: Seat = {
+  handle: 'dean-rivera',
+  display_name: 'Dean Rivera',
+}
+
+const FIXED_NOW = () => new Date('2026-12-14T10:30:00.000Z')
+
+const INACTIVE_POSTURE: SeriousEventPosture = {
+  active: false,
+  campus_wide_active: false,
+  automation_suspended: false,
+  episodes: [],
+}
+
+const ACTIVE_CAMPUS_POSTURE: SeriousEventPosture = {
+  active: true,
+  campus_wide_active: true,
+  automation_suspended: true,
+  episodes: [
+    {
+      mode_id: '11111111-2222-4333-8444-555555555501',
+      activated_by: 'dean-rivera',
+      reason: 'Gas odor reported in Halvorsen Hall; evacuating nearby buildings',
+      scope_zone: null,
+      activated_at: '2026-12-14T10:00:00.000Z',
+      ttl_minutes: 60,
+      expires_at: '2026-12-14T11:00:00.000Z',
+      supersedes_mode_id: null,
+    },
+  ],
+}
+
+const ACTIVE_ZONED_POSTURE: SeriousEventPosture = {
+  active: true,
+  campus_wide_active: false,
+  automation_suspended: false,
+  episodes: [
+    {
+      mode_id: '11111111-2222-4333-8444-555555555502',
+      activated_by: 'ops-lead',
+      reason: 'Power outage in North Quad residence halls',
+      scope_zone: 'north-quad',
+      activated_at: '2026-12-14T10:15:00.000Z',
+      ttl_minutes: 45,
+      expires_at: '2026-12-14T11:00:00.000Z',
+      supersedes_mode_id: null,
+    },
+    {
+      mode_id: '11111111-2222-4333-8444-555555555503',
+      activated_by: 'dean-rivera',
+      reason: 'Steam line isolation near Cadwell Commons',
+      scope_zone: 'cadwell-commons',
+      activated_at: '2026-12-14T10:20:00.000Z',
+      ttl_minutes: 30,
+      expires_at: '2026-12-14T10:50:00.000Z',
+      supersedes_mode_id: '11111111-2222-4333-8444-555555555500',
+    },
+  ],
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe('SeriousEvent — standing posture readout', () => {
+  it('materializes nothing while reading is false', () => {
+    const spy = vi.spyOn(globalThis, 'fetch')
+    const { container } = render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading={false} now={FIXED_NOW} />
+      </main>,
+    )
+    expect(spy).not.toHaveBeenCalled()
+    expect(container.querySelector('.sebox')).toBeNull()
+  })
+
+  it('displays inactive standing posture and bounded ordinary-notice note', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(INACTIVE_POSTURE))
+    render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    const value = await screen.findByText('inactive')
+    expect(value).toBeTruthy()
+    expect(screen.getByText(/ordinary notices stay bounded/i)).toBeTruthy()
+    expect(screen.getByText(/5 to 240 minutes/i)).toBeTruthy()
+    expect(screen.getByRole('button', { name: /activate serious-event mode/i })).toBeTruthy()
+  })
+
+  it('displays active campus-wide episode with bounds, expiry, remaining time, and automation suspension', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(ACTIVE_CAMPUS_POSTURE))
+    render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    expect(await screen.findByText('active')).toBeTruthy()
+    expect(screen.getByText(/automation suspended/i)).toBeTruthy()
+    expect(screen.getByText('campus-wide')).toBeTruthy()
+    expect(screen.getByText('11111111-2222-4333-8444-555555555501')).toBeTruthy()
+    expect(screen.getByText('dean-rivera')).toBeTruthy()
+    expect(screen.getByText(/Gas odor reported in Halvorsen Hall/)).toBeTruthy()
+    expect(screen.getByText(/60 min/)).toBeTruthy()
+    expect(screen.getByText(/30m left/)).toBeTruthy()
+    expect(screen.getByText(/11:00 UTC/)).toBeTruthy()
+  })
+
+  it('displays multiple zoned episodes without claiming campus-wide automation suspension and keeps IDs unique', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(ACTIVE_ZONED_POSTURE))
+    const { container } = render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    expect(await screen.findByText('active')).toBeTruthy()
+    expect(screen.queryByText(/campus automation suspended/i)).toBeNull()
+    expect(screen.getByText('north-quad')).toBeTruthy()
+    expect(screen.getByText('cadwell-commons')).toBeTruthy()
+    expect(screen.getByText(/20m left/)).toBeTruthy()
+    expect(screen.getByText(/renews 11111111-2222-4333-8444-555555555500/i)).toBeTruthy()
+
+    // Open both renew forms and verify no duplicate IDs in the DOM
+    const renewButtons = screen.getAllByRole('button', { name: /renew/i })
+    expect(renewButtons).toHaveLength(2)
+    fireEvent.click(renewButtons[0])
+    fireEvent.click(renewButtons[1])
+    const ids = [...container.querySelectorAll('[id]')].map((el) => el.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+})
+
+describe('SeriousEvent — fail-closed read handling', () => {
+  it.each([
+    ['null payload', jsonResponse(null)],
+    ['missing episodes array', jsonResponse({ active: false, campus_wide_active: false, automation_suspended: false })],
+    ['active true with empty episodes', jsonResponse({ active: true, campus_wide_active: true, automation_suspended: true, episodes: [] })],
+    ['active false with non-empty episodes', jsonResponse({ ...ACTIVE_CAMPUS_POSTURE, active: false })],
+    ['malformed episode ttl', jsonResponse({ ...ACTIVE_CAMPUS_POSTURE, episodes: [{ ...ACTIVE_CAMPUS_POSTURE.episodes[0], ttl_minutes: 999 }] })],
+    ['unparseable timestamp', jsonResponse({ ...ACTIVE_CAMPUS_POSTURE, episodes: [{ ...ACTIVE_CAMPUS_POSTURE.episodes[0], expires_at: 'not-a-date' }] })],
+    ['500 non-JSON', new Response('upstream error', { status: 500 })],
+    ['422 FastAPI list detail', jsonResponse({ detail: [{ loc: ['query'], msg: 'bad' }] }, 422)],
+  ])('fails closed on %s without fabricating inactive or active state', async (_label, reply) => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(reply)
+    render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    const msg = await screen.findByText('could not read')
+    expect(msg.className).toContain('warn')
+    expect(screen.queryByText('inactive')).toBeNull()
+    expect(screen.queryByText('active')).toBeNull()
+    expect(document.body.textContent).not.toContain('[object Object]')
+  })
+
+  it('notifies SessionEnds when GET returns 401', async () => {
+    const onEnd = vi.fn()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse({ detail: 'this seat has no witnessed session' }, 401),
+    )
+    render(
+      <main className="console">
+        <SessionEnds.Provider value={onEnd}>
+          <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+        </SessionEnds.Provider>
+      </main>,
+    )
+    await screen.findByText('could not read')
+    expect(onEnd).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('SeriousEvent — client-side validation & Hold-to-Sign arming', () => {
+  it('keeps Hold-to-Sign disarmed on invalid reasons, TTLs, and scope zones', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(INACTIVE_POSTURE))
+    render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /activate serious-event mode/i }))
+
+    const reasonInput = screen.getByLabelText(/why serious-event mode is needed/i) as HTMLInputElement
+    const ttlInput = screen.getByLabelText(/duration \(minutes\)/i) as HTMLInputElement
+    const zoneInput = screen.getByLabelText(/zone scope/i) as HTMLInputElement
+    const holdBtn = screen.getByRole('button', { name: /hold to activate serious-event mode/i }) as HTMLButtonElement
+
+    expect(ttlInput.value).toBe(String(DEFAULT_TTL_MINUTES))
+    expect(holdBtn.disabled).toBe(true)
+
+    // Invisible / disallowed reasons must keep hold disarmed
+    for (const badReason of [
+      '   ',
+      '\u200b',
+      '\u200d\ufeff',
+      '\u2800',
+      '\ufe00',
+      '\u3164',
+      'line1\nline2',
+      'spoof\u202etext',
+      'a'.repeat(513),
+    ]) {
+      fireEvent.change(reasonInput, { target: { value: badReason } })
+      expect(holdBtn.disabled).toBe(true)
+    }
+
+    // Valid reason arms with default TTL and empty (campus-wide) zone
+    fireEvent.change(reasonInput, { target: { value: 'Confirmed gas leak at Halvorsen Hall' } })
+    expect(holdBtn.disabled).toBe(false)
+
+    // Invalid TTLs disarm
+    for (const badTtl of ['', String(MIN_TTL_MINUTES - 1), String(MAX_TTL_MINUTES + 1), '60.5', '1e2', '-10', 'abc']) {
+      fireEvent.change(ttlInput, { target: { value: badTtl } })
+      expect(holdBtn.disabled).toBe(true)
+    }
+    fireEvent.change(ttlInput, { target: { value: '90' } })
+    expect(holdBtn.disabled).toBe(false)
+
+    // Invalid scope zones disarm
+    for (const badZone of ['   ', 'north quad', 'bâtiment-1', 'z'.repeat(65)]) {
+      fireEvent.change(zoneInput, { target: { value: badZone } })
+      expect(holdBtn.disabled).toBe(true)
+    }
+    fireEvent.change(zoneInput, { target: { value: 'north-quad' } })
+    expect(holdBtn.disabled).toBe(false)
+  })
+})
+
+describe('SeriousEvent — Activate, Renew, Stand-down ceremonies & wire payloads', () => {
+  it('activates via full HOLD_MS pointer hold, cancels on early release, and sends exact JSON body', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/console/send-posture/serious-event' && !init?.method) {
+        return jsonResponse(INACTIVE_POSTURE)
+      }
+      if (url === '/api/console/send-posture/serious-event/activate' && init?.method === 'POST') {
+        return jsonResponse(ACTIVE_CAMPUS_POSTURE)
+      }
+      throw new Error(`unexpected fetch: ${init?.method || 'GET'} ${url}`)
+    })
+
+    render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /activate serious-event mode/i }))
+
+    const reasonInput = screen.getByLabelText(/why serious-event mode is needed/i)
+    const ttlInput = screen.getByLabelText(/duration \(minutes\)/i)
+    const zoneInput = screen.getByLabelText(/zone scope/i)
+    const holdBtn = screen.getByRole('button', { name: /hold to activate serious-event mode/i })
+
+    // Keep exact text verbatim (including trailing space)
+    fireEvent.change(reasonInput, { target: { value: 'Gas odor in Halvorsen Hall ' } })
+    fireEvent.change(ttlInput, { target: { value: '60' } })
+    fireEvent.change(zoneInput, { target: { value: '' } })
+
+    vi.useFakeTimers()
+    // Early release commits nothing
+    fireEvent.pointerDown(holdBtn)
+    act(() => { vi.advanceTimersByTime(HOLD_MS - 100) })
+    fireEvent.pointerUp(holdBtn)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    // Full hold commits POST
+    fireEvent.pointerDown(holdBtn)
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    vi.useRealTimers()
+
+    await screen.findByText('active')
+    const postCall = fetchMock.mock.calls.find(
+      ([u, i]) => String(u) === '/api/console/send-posture/serious-event/activate' && i?.method === 'POST',
+    )
+    expect(postCall).toBeTruthy()
+    const [, init] = postCall!
+    expect(init?.headers).toEqual({ 'Content-Type': 'application/json' })
+    expect(JSON.parse(String(init?.body))).toEqual({
+      reason: 'Gas odor in Halvorsen Hall ',
+      ttl_minutes: 60,
+      scope_zone: null,
+    })
+  })
+
+  it('renews an active episode via Space-hold with exact { reason, ttl_minutes } payload', async () => {
+    const modeId = ACTIVE_CAMPUS_POSTURE.episodes[0].mode_id
+    const renewedPosture: SeriousEventPosture = {
+      ...ACTIVE_CAMPUS_POSTURE,
+      episodes: [
+        {
+          ...ACTIVE_CAMPUS_POSTURE.episodes[0],
+          mode_id: '11111111-2222-4333-8444-555555555599',
+          ttl_minutes: 90,
+          activated_at: '2026-12-14T10:30:00.000Z',
+          expires_at: '2026-12-14T12:00:00.000Z',
+          reason: 'Evacuation perimeter still active per fire marshal',
+          supersedes_mode_id: modeId,
+        },
+      ],
+    }
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/console/send-posture/serious-event' && !init?.method) {
+        return jsonResponse(ACTIVE_CAMPUS_POSTURE)
+      }
+      if (url === `/api/console/send-posture/serious-event/${modeId}/renew` && init?.method === 'POST') {
+        return jsonResponse(renewedPosture)
+      }
+      throw new Error(`unexpected fetch: ${init?.method || 'GET'} ${url}`)
+    })
+
+    render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /renew/i }))
+
+    const reasonInput = screen.getByLabelText(/why this window needs renewal/i)
+    const ttlInput = screen.getByLabelText(/renewal duration \(minutes\)/i)
+    const holdBtn = screen.getByRole('button', { name: /hold to renew serious-event mode/i })
+
+    fireEvent.change(reasonInput, { target: { value: 'Evacuation perimeter still active per fire marshal' } })
+    fireEvent.change(ttlInput, { target: { value: '90' } })
+
+    vi.useFakeTimers()
+    fireEvent.keyDown(holdBtn, { key: ' ' })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    fireEvent.keyUp(holdBtn, { key: ' ' })
+    vi.useRealTimers()
+
+    expect(await screen.findByText('11111111-2222-4333-8444-555555555599')).toBeTruthy()
+    expect(screen.getByText(/90m left/)).toBeTruthy()
+
+    const postCall = fetchMock.mock.calls.find(
+      ([u, i]) => String(u) === `/api/console/send-posture/serious-event/${modeId}/renew` && i?.method === 'POST',
+    )
+    expect(postCall).toBeTruthy()
+    expect(JSON.parse(String(postCall![1]?.body))).toEqual({
+      reason: 'Evacuation perimeter still active per fire marshal',
+      ttl_minutes: 90,
+    })
+  })
+
+  it('stands down an active episode via Enter two-press Confirm step (Escape cancels safely)', async () => {
+    const modeId = ACTIVE_CAMPUS_POSTURE.episodes[0].mode_id
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/console/send-posture/serious-event' && !init?.method) {
+        return jsonResponse(ACTIVE_CAMPUS_POSTURE)
+      }
+      if (url === `/api/console/send-posture/serious-event/${modeId}/stand-down` && init?.method === 'POST') {
+        return jsonResponse(INACTIVE_POSTURE)
+      }
+      throw new Error(`unexpected fetch: ${init?.method || 'GET'} ${url}`)
+    })
+
+    render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /stand down/i }))
+
+    const reasonInput = screen.getByLabelText(/why serious-event mode can stand down/i)
+    const holdBtn = screen.getByRole('button', { name: /hold to stand down serious-event mode/i })
+    fireEvent.change(reasonInput, { target: { value: 'Fire department cleared Halvorsen Hall' } })
+
+    // Enter opens confirm step without committing
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const confirmGroup = screen.getByRole('group')
+    expect(document.activeElement).toBe(confirmGroup)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    // Escape closes confirm step and returns focus to hold button
+    fireEvent.keyDown(confirmGroup, { key: 'Escape' })
+    expect(screen.queryByRole('group')).toBeNull()
+    expect(document.activeElement).toBe(holdBtn)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    // Open again and click Confirm
+    fireEvent.keyDown(holdBtn, { key: 'Enter' })
+    const confirmBtn = within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i })
+    fireEvent.click(confirmBtn)
+
+    await screen.findByText('inactive')
+    const postCall = fetchMock.mock.calls.find(
+      ([u, i]) => String(u) === `/api/console/send-posture/serious-event/${modeId}/stand-down` && i?.method === 'POST',
+    )
+    expect(postCall).toBeTruthy()
+    expect(JSON.parse(String(postCall![1]?.body))).toEqual({
+      reason: 'Fire department cleared Halvorsen Hall',
+    })
+  })
+})
+
+describe('SeriousEvent — 403/409/422 refusals & seat gating', () => {
+  it('displays server 403/409 detail verbatim and handles 422 array detail without [object Object]', async () => {
+    const replies: Response[] = [
+      jsonResponse(INACTIVE_POSTURE),
+      jsonResponse({ detail: 'shield seats cannot activate serious-event mode (Ruling 140)' }, 403),
+      jsonResponse({ detail: 'serious-event mode renewal chain reached its cap of 3 renewals' }, 409),
+      jsonResponse({ detail: [{ loc: ['body', 'reason'], msg: 'too short' }] }, 422),
+    ]
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      const next = replies.shift()
+      if (!next) throw new Error('no more mock replies')
+      return next
+    })
+
+    render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /activate serious-event mode/i }))
+    const reasonInput = screen.getByLabelText(/why serious-event mode is needed/i) as HTMLInputElement
+    fireEvent.change(reasonInput, { target: { value: 'Emergency water main break' } })
+
+    const triggerConfirm = async () => {
+      const holdBtn = screen.getByRole('button', { name: /hold to activate serious-event mode/i })
+      fireEvent.click(holdBtn)
+      const confirmBtn = within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i })
+      fireEvent.click(confirmBtn)
+    }
+
+    await triggerConfirm()
+    expect(await screen.findByText('shield seats cannot activate serious-event mode (Ruling 140)')).toBeTruthy()
+    // Draft preserved on refusal
+    expect(reasonInput.value).toBe('Emergency water main break')
+
+    await triggerConfirm()
+    expect(await screen.findByText('serious-event mode renewal chain reached its cap of 3 renewals')).toBeTruthy()
+
+    await triggerConfirm()
+    await waitFor(() => {
+      expect(screen.getByText(/422/)).toBeTruthy()
+    })
+    expect(document.body.textContent).not.toContain('[object Object]')
+  })
+
+  it('withholds controls when seat is null or holds non-approver / shield roles', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(INACTIVE_POSTURE))
+    const { rerender } = render(
+      <main className="console">
+        <SeriousEvent seat={null} reading now={FIXED_NOW} />
+      </main>,
+    )
+    expect(await screen.findByText(/asking is free; acting signs your name/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /activate serious-event mode/i })).toBeNull()
+
+    rerender(
+      <main className="console">
+        <SeriousEvent
+          seat={{ handle: 'shield-officer', display_name: 'Shield Officer', roles: ['approver', 'shield_officer'] }}
+          reading
+          now={FIXED_NOW}
+        />
+      </main>,
+    )
+    expect(await screen.findByText(/approver seats only/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /activate serious-event mode/i })).toBeNull()
+
+    rerender(
+      <main className="console">
+        <SeriousEvent
+          seat={{ handle: 'dispatcher-one', display_name: 'Dispatcher One', roles: ['dispatcher'] }}
+          reading
+          now={FIXED_NOW}
+        />
+      </main>,
+    )
+    expect(screen.getByText(/approver seats only/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /activate serious-event mode/i })).toBeNull()
+  })
+})
+
+describe('SeriousEvent — WCAG 2.2 AA & axe-core accessibility', () => {
+  it('passes axe-core with zero violations across inactive, open activate form, and active episode views', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(INACTIVE_POSTURE))
+    const { container, unmount } = render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    await screen.findByText('inactive')
+    expect((await axe.run(container)).violations).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: /activate serious-event mode/i }))
+    expect((await axe.run(container)).violations).toEqual([])
+    expect(container.querySelector('.holdring')?.hasAttribute('data-safety-motion')).toBe(true)
+    unmount()
+
+    fetchMock.mockResolvedValue(jsonResponse(ACTIVE_CAMPUS_POSTURE))
+    const activeView = render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    await screen.findByText('active')
+    fireEvent.click(screen.getByRole('button', { name: /renew/i }))
+    expect((await axe.run(activeView.container)).violations).toEqual([])
+  })
+})

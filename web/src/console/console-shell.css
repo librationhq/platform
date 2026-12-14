@@ -840,3 +840,33 @@ main.console {
 .console .ledger-cutoff-result dt { font-size: var(--fs-meta); color: var(--ink-soft); }
 .console .ledger-cutoff-result dd { margin: 2px 0 10px; font-size: var(--fs-meta); }
 .console .ledger-cutoff-result p, .console .ledger-cutoff-result ul { font-size: var(--fs-meta); }
+
+/* Phase 3B PR-2: bounded serious-event mode posture and controls inside ThisSeat. */
+.console .sebox {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+.console .sebox .wnote { max-width: none; margin: 6px 0 10px; }
+.console .sebox .reasonin { max-width: 100%; margin-bottom: 8px; }
+.console .seep {
+  margin: 10px 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--hair2);
+}
+.console .seacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+}
+.console .seform {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hair2);
+}
+.console .sehint {
+  margin: 0 0 8px;
+  font-size: var(--fs-caption);
+  color: var(--warn-text);
+}

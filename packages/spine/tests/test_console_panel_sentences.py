@@ -227,6 +227,12 @@ UNRULED_SURFACES: dict[str, str] = {
         "seats' record-request panel. No sentence sitting has happened since "
         "it existed; its labels are the hand's routine labels inside the "
         "approved behaviour, and no founder wording authority is claimed",
+    "SeriousEvent.tsx":
+        "Phase 3B Quiet Cockpit UI PR-2, prepared 2026-12-14: bounded "
+        "serious-event mode posture readout and activate/renew/stand-down "
+        "controls under #2397. No sentence sitting has happened since it "
+        "existed; its labels are routine operator labels inside approved "
+        "behaviour, and no founder wording authority is claimed",
 }
 
 
