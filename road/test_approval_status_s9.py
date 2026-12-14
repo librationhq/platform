@@ -427,6 +427,76 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
                 code, called = run_apply(rec)
                 self.assertEqual((code, called), (2, []), f"expected refusal for {label}")
 
+    def test_v2_r2_body_unassigned_iota_display_and_commonmark_html_entities_links(self):
+        import time
+
+        def run_apply(record_text):
+            with tempfile.TemporaryDirectory() as tmp:
+                rec = os.path.join(tmp, "rec.md")
+                with open(rec, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(record_text)
+                called = []
+
+                def fake_run(call):
+                    called.append(call)
+                    return subprocess.CompletedProcess(call, 0)
+
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    code = approval_status.main(
+                        ["--repo", "librationhq/platform", "--commit", SHA, "--record", rec, "--apply"],
+                        run=fake_run,
+                        who=("", True),
+                    )
+                return code, called
+
+        # [P1] Outlined Latin / unassigned-portable Unicode anywhere in record body refused identically on Py 3.12 & 3.14.
+        outlined_approval = "\U0001ccd6\U0001cce5\U0001cce5\U0001cce7\U0001cce4\U0001cceb\U0001ccd6\U0001cce1"
+        for label, body_line in {
+            "full outlined APPROVAL body": f"{outlined_approval}: REFUSED\n",
+            "partial outlined APPROVAL body": "\U0001ccd6PPROVAL: REFUSED\n",
+            "bold partial outlined APPROVAL body": "**\U0001ccd6PPROVAL:** REFUSED\n",
+            "body-only unassigned char": "Note with \U0001ccd6.\n",
+        }.items():
+            with self.subTest(v2_r2_p1=label):
+                self.assertEqual(run_apply(_sample_approval_record() + body_line), (2, []), label)
+
+        # [P2-2] Visually blank combining iota subscript U+0345 / U+037A rejected in display and all 4 roles.
+        for ch in ("\u0345", "\u037a"):
+            for field in ("approved_by", "made_by", "attacked_by", "orchestrated_by"):
+                with self.subTest(v2_r2_iota=(ascii(ch), field)):
+                    val = f"{ch} (Model B)" if field == "approved_by" else ch
+                    self.assertEqual(run_apply(_sample_approval_record(**{field: val})), (2, []))
+
+        # [P2-3] CommonMark HTML character references, inline HTML tags/comments, and Markdown links splitting APPROVAL:.
+        for label, body_line in {
+            "numeric entity colon": "APPROVAL&#58; REFUSED\n",
+            "named entity colon": "APPROVAL&colon; REFUSED\n",
+            "bold html tag": "<b>APPROVAL</b>: REFUSED\n",
+            "html comment split": "APPRO<!-- -->VAL: REFUSED\n",
+            "markdown link": "[APPROVAL](https://example.com): REFUSED\n",
+            "combined html + comment + link + hair space + entity": "[<b>APPRO<!-- x -->\u200aVAL</b>](https://example.com)&#58; REFUSED\n",
+        }.items():
+            with self.subTest(v2_r2_cm=label):
+                self.assertEqual(run_apply(_sample_approval_record() + body_line), (2, []), label)
+
+        # Negative controls: legitimate Markdown link, angle brackets, and strict O(N) performance on unclosed delimiters.
+        legit = (
+            _sample_approval_record()
+            + "Reviewed [PR #2930](https://example.com) with a < b and c > d.\n"
+            + "Checked all gates and approval_status.py cleanly.\n"
+        )
+        code, called = run_apply(legit)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(called), 1)
+
+        adversarial = _sample_approval_record() + ("<!--" * 10000) + "\n" + ("<a" * 10000) + "\n" + ("[a" * 10000) + "\n"
+        t0 = time.monotonic()
+        code_adv, called_adv = run_apply(adversarial)
+        elapsed = time.monotonic() - t0
+        self.assertEqual(code_adv, 0)
+        self.assertEqual(len(called_adv), 1)
+        self.assertLess(elapsed, 0.5, f"O(N) check took {elapsed:.3f}s")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -36,7 +36,7 @@ add a line to the description; whoever merges reads the head's newest `approval`
 It PRINTS the exact call (`gh api ...`) and does nothing more unless `--apply` is given; then it makes that one call
 and prints APPLIED. Exit 0; 2 when the record, the commit or the repository name cannot be read as asked; with
 `--apply`, 1 when the call fails. Standard library only; runs on Python 3.12."""
-import argparse, bisect, os, re, shlex, subprocess, sys, unicodedata
+import argparse, bisect, html, os, re, shlex, subprocess, sys, unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -69,6 +69,23 @@ _COMPACT_HEADER_RE = re.compile(
     r"^(?:" + "|".join(re.escape("".join(k.casefold().split())) for k in ("APPROVAL",) + LINES) + r"):"
 )
 _CM_ESCAPED_PUNCT = re.compile(r"\\(?=[!\"#$%&'()*+,\-./:;<=>?@\[\]^_`{|}~])")
+_HTML_TAG = re.compile(r"</?[A-Za-z][^<>\n]*>")
+_MD_LINK = re.compile(r"\[([^\[\]\n]*)\]\([^()\n]*\)")
+
+
+def _strip_html_comments(text):
+    out, i = [], 0
+    while True:
+        start = text.find("<!--", i)
+        if start == -1:
+            out.append(text[i:])
+            return "".join(out)
+        end = text.find("-->", start + 4)
+        if end == -1:
+            out.append(text[i:])
+            return "".join(out)
+        out.append(text[i:start])
+        i = end + 3
 
 
 def _is_unassigned_portable(c):
@@ -161,6 +178,8 @@ def read_record(text, commit):
                 raise ValueError(
                     "a line the tool reads is given twice (an `APPROVAL:` line anywhere, indented or quoted)"
                 )
+    if any(_is_unassigned_portable(c) for c in text_lf):
+        raise ValueError("the record contains an unassigned or non-portable Unicode character")
     if any(c in _HEADER_FORBIDDEN_BREAKS for c in lines[1]) or got["Commit approved"] != commit:
         raise ValueError("`Commit approved:` is not the commit named by --commit")
     for fillers_as_space in (True, False):
@@ -169,7 +188,13 @@ def read_record(text, commit):
             views = (folded,)
         else:
             md_stripped = re.sub(r"[*_`~]+", "", _CM_ESCAPED_PUNCT.sub("", folded))
-            views = (folded, md_stripped)
+            rendered = html.unescape(text_lf)
+            rendered = _strip_html_comments(rendered)
+            rendered = _HTML_TAG.sub("", rendered)
+            rendered = _MD_LINK.sub(r"\1", rendered)
+            rendered = re.sub(r"[*_`~]+", "", _CM_ESCAPED_PUNCT.sub("", rendered))
+            rendered_folded = _fold_d146(_strip_invisibles(rendered, strip_cc=True, fillers_as_space=False))
+            views = (folded, md_stripped, rendered_folded)
         for view in views:
             if len(re.findall(r"approval\s*:", view)) != 1 or not re.match(r"approval:", view.split("\n", 1)[0].lstrip()):
                 raise ValueError("`APPROVAL:` occurs once in the record, on its first line, and nowhere else in any form")
@@ -183,6 +208,12 @@ def read_record(text, commit):
     }
     if not all(any(c.isalnum() for c in form) for forms in role_forms.values() for form in forms):
         raise ValueError("`Approved by:`, `Made by:`, `Attacked by:` and `Orchestrated by:` each name someone")
+    for key in ("Approved by", "Orchestrated by", "Attacked by", "Made by"):
+        visible_role = unicodedata.normalize(
+            "NFKC", _strip_invisibles(got[key], strip_cc=True, fillers_as_space=True).split("(", 1)[0]
+        )
+        if not any(c.isalnum() for c in visible_role):
+            raise ValueError("`Approved by:`, `Made by:`, `Attacked by:` and `Orchestrated by:` each name someone")
     approver_forms = role_forms["Approved by"]
     if approver_forms & role_forms["Made by"]:
         raise ValueError("the approver is the session that made the change: nobody approves what they made")
@@ -200,6 +231,8 @@ def read_record(text, commit):
     display = unicodedata.normalize(
         "NFKC", _strip_invisibles(got["Approved by"], strip_cc=False, fillers_as_space=True).split("(", 1)[0]
     ).strip()
+    if not any(c.isalnum() for c in display):
+        raise ValueError("`Approved by:` must display a non-empty name")
     return first[10:], display
 
 
