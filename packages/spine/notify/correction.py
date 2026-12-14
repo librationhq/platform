@@ -38,7 +38,10 @@ from __future__ import annotations
 import json
 
 from packages.spine.notify.confession import confession_told_first
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import (
+    is_visible_single_line,
+    require_visible_single_line,
+)
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import REOPENABLE, Notice
 from packages.spine.tenancy import assert_session_tenant
@@ -65,12 +68,28 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
     a real notice on this card; a correction that points at a notice
     that never existed is refused the same way an event is.
     """
-    if not has_visible_character(actor_ref):
+    require_visible_single_line(
+        actor_ref,
+        empty_message="a correction is a named human's act — never anonymous",
+        field="actor_ref",
+    )
+    require_visible_single_line(
+        reason,
+        empty_message="a correction states why the record is being corrected",
+        field="reason",
+    )
+    harmed = list(harmed_recipients or [])
+    if not all(map(is_visible_single_line, harmed)):
+        # A caller who NAMED harmed people but handed only empty refs
+        # is a bug, and this is the safety floor — it must fail loud,
+        # never silently declass a harm_correction to a routine one.
+        # And since 2026-09-24 (U2i, door 4479 A3) a blank AMONG named
+        # ones is refused too, never filtered away in silence: the
+        # route's law, held once here, where every caller routes through.
         raise ValueError(
-            "a correction is a named human's act — never anonymous")
-    if not has_visible_character(reason):
-        raise ValueError(
-            "a correction states why the record is being corrected")
+            "harmed_recipients were named but a ref among them is empty "
+            "or carries control/bidi characters — a confession must know "
+            "who it is owed to")
     with conn.transaction(), conn.cursor() as cur:
         cur.execute(
             "SELECT 1 FROM spine.events WHERE event_id = %s "
@@ -89,17 +108,6 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
                 raise ValueError(
                     "corrects_notice_id names a notice that does not "
                     "exist on this card")
-        harmed = list(harmed_recipients or [])
-        if not all(map(has_visible_character, harmed)):
-            # A caller who NAMED harmed people but handed only empty refs
-            # is a bug, and this is the safety floor — it must fail loud,
-            # never silently declass a harm_correction to a routine one.
-            # And since 2026-09-24 (U2i, door 4479 A3) a blank AMONG named
-            # ones is refused too, never filtered away in silence: the
-            # route's law, held once here, where every caller routes through.
-            raise ValueError(
-                "harmed_recipients were named but a ref among them is empty "
-                "— a confession must know who it is owed to")
         payload = {
             "corrects_event_id": corrects_event_id,
             "reason": reason,
@@ -147,12 +155,16 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
     move together), and writes `resolve` and `protect_complete` back as it
     read them, where 0003's I3 needs them for the return to `resolved`. Its
     refusal is turned into this act's own words below."""
-    if not has_visible_character(actor_ref):
-        raise ValueError(
-            "a reopen is a named human's act — never anonymous")
-    if not has_visible_character(reason):
-        raise ValueError(
-            "a reopen states why a closed record is being reopened")
+    require_visible_single_line(
+        actor_ref,
+        empty_message="a reopen is a named human's act — never anonymous",
+        field="actor_ref",
+    )
+    require_visible_single_line(
+        reason,
+        empty_message="a reopen states why a closed record is being reopened",
+        field="reason",
+    )
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
     try:

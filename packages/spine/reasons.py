@@ -90,6 +90,8 @@ gap was open.
 """
 from __future__ import annotations
 
+import re
+
 
 #: Store half (0107 clause (1), Unicode 16.0): every character in Unicode
 #: `Other` (C*: Cc, Cf, Cs, Co) and `Separator` (Z*: Zs, Zl, Zp), matching
@@ -106,6 +108,17 @@ SQL_INVISIBLE_CHARS_REGEX = (
     r"\U000F0000-\U000FFFFD\U00100000-\U0010FFFD]"
 )
 
+#: Store half (0109 clause (2)): C0 controls (`\x00-\x1f`), DEL + C1 controls
+#: (`\x7f-\x9f`), LINE/PARAGRAPH SEPARATOR (`\u2028-\u2029`), and the nine
+#: Unicode bidi embedding/override/isolate controls (`\u202A-\u202E`,
+#: `\u2066-\u2069`). Matches
+#: `db/migrations/0109_a_stated_line_may_not_reverse_itself.sql` clause (2)
+#: byte for byte. Bidi MARKS (`\u200E`, `\u200F`, `\u061C`) are intentionally
+#: excluded because they reorder no run.
+FORBIDDEN_SINGLE_LINE_CHARS_RE = re.compile(
+    r"[\x00-\x1f\x7f-\x9f\u2028-\u2029\u202a-\u202e\u2066-\u2069]"
+)
+
 
 def has_visible_character(reason: str | None) -> bool:
     """True when `reason` contains at least one character a human can see.
@@ -116,3 +129,36 @@ def has_visible_character(reason: str | None) -> bool:
     shape of one. The value itself is never touched.
     """
     return any(c.isprintable() and not c.isspace() for c in reason or "")
+
+
+def is_visible_single_line(text: str | None) -> bool:
+    """True when `text` satisfies 0107 clause (1) AND 0109 clause (2):
+    contains at least one visible character (`has_visible_character`) and
+    carries no control character, line/paragraph separator, or Unicode bidi
+    override/embedding/isolate control. The value itself is never rewritten.
+    """
+    if not isinstance(text, str):
+        return False
+    return (has_visible_character(text)
+            and FORBIDDEN_SINGLE_LINE_CHARS_RE.search(text) is None)
+
+
+def require_visible_single_line(text: str | None, *,
+                                empty_message: str,
+                                field: str = "stated line") -> str:
+    """Enforce 0107 clause (1) + 0109 clause (2) on a single-line operator
+    field before any database write.
+
+    Raises `ValueError(empty_message)` when blank/invisible (preserving each
+    call site's covenant refusal sentence) and raises `ValueError` naming
+    `field` when any control, line/paragraph separator, or bidi-override
+    character is present. Returns `text` unchanged.
+    """
+    if not isinstance(text, str) or not has_visible_character(text):
+        raise ValueError(empty_message)
+    if FORBIDDEN_SINGLE_LINE_CHARS_RE.search(text) is not None:
+        raise ValueError(
+            f"{field} must be one line of plain text — control characters, "
+            "line/paragraph separators, and bidi overrides are refused "
+            "(0107/0109)")
+    return text

@@ -136,9 +136,10 @@ from __future__ import annotations
 
 import json
 import logging
+import uuid
 
 from packages.spine.notify.locking import lock_notice_parent
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import require_visible_single_line
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.tenancy import assert_session_tenant
 
@@ -253,20 +254,38 @@ def complete_protect(cur, *, tenant_id: str, card_id) -> bool:
     return True
 
 
+def _canonical_uuid(value) -> str:
+    """Return canonical lowercase hyphenated UUID text when `value` parses
+    as a UUID, or `str(value)` otherwise (e.g. non-UUID test stubs)."""
+    if isinstance(value, uuid.UUID):
+        return str(value)
+    text = str(value)
+    try:
+        return str(uuid.UUID(text.strip()))
+    except (ValueError, AttributeError, TypeError):
+        return text
+
+
 def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 reason: str, act: str,
                 actor_type: str = "human", require_due: bool = False,
                 due_before=None) -> dict:
     literal, from_states, to_state, rows_may_exist, supersedes_approval = \
         _ACTS[act]
-    if not has_visible_character(actor_ref):
-        raise ValueError(
+    require_visible_single_line(
+        actor_ref,
+        empty_message=(
             f"a notice is {act}d by a NAMED human — an ending signed by "
-            "nobody is a false record of who was in the loop")
-    if not has_visible_character(reason):
-        raise ValueError(
+            "nobody is a false record of who was in the loop"),
+        field="actor_ref",
+    )
+    require_visible_single_line(
+        reason,
+        empty_message=(
             f"{act} carries its reason: an ending nobody can explain is "
-            "an ending nobody can appeal")
+            "an ending nobody can appeal"),
+        field="reason",
+    )
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -291,7 +310,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     if due_before is not None else
                     "AND expiry IS NOT NULL AND expiry <= clock_timestamp() ")
                    if require_due else "")
-                + "RETURNING card_id, approval_id, expiry",
+                + "RETURNING notice_id, card_id, approval_id, expiry",
                 (to_state, tenant_id, notice_id, list(from_states))
                 + ((due_before,) if require_due and due_before is not None
                    else ()))
@@ -319,7 +338,11 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     f"{got[0]!r} and {act} moves only "
                     f"from {'/'.join(from_states)} — the statespec's own "
                     "edge, not a preference")
-            card_id, prior_approval_id, original_expiry = row
+            returned_notice_id, card_id, prior_approval_id, original_expiry = row
+            canonical_notice_id = _canonical_uuid(returned_notice_id)
+            card_id = _canonical_uuid(card_id)
+            canonical_prior_approval_id = (
+                _canonical_uuid(prior_approval_id) if prior_approval_id else None)
             if supersedes_approval:
                 # SUPERSEDE THE SEALED APPROVAL (founder ruling 2026-08-12):
                 # clear approval_id on the now-terminal row so it no longer
@@ -330,7 +353,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 cur.execute(
                     "UPDATE spine.notices SET approval_id = NULL "
                     "WHERE tenant_id = %s AND notice_id = %s",
-                    (tenant_id, notice_id))
+                    (tenant_id, canonical_notice_id))
             if not rows_may_exist:
                 # §5.9 B-4: a DRAFT-side terminal. If delivery rows exist,
                 # something already sent on this notice's authority and
@@ -338,7 +361,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 cur.execute("SELECT count(*) FROM "
                             "spine.delivery_projections WHERE "
                             "tenant_id = %s AND notice_id = %s",
-                            (tenant_id, notice_id))
+                            (tenant_id, canonical_notice_id))
                 if cur.fetchone()[0] != 0:
                     raise ValueError(
                         f"notice {notice_id!r} has delivery rows: {act} "
@@ -368,7 +391,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     "AND state = 'queued' "
                     "RETURNING recipient_ref, channel",
                     (f"notice {act}d: never sent — {reason.strip()}",
-                     tenant_id, notice_id))
+                     tenant_id, canonical_notice_id))
                 ended = cur.fetchall()
                 withdrawn = len(ended)
                 for member_ref, channel in ended:
@@ -377,7 +400,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                         "card_id, literal, payload) VALUES (%s,%s,"
                         "'delivery.endpoint_suppressed',%s)",
                         (tenant_id, card_id, json.dumps({
-                            "notice_id": str(notice_id),
+                            "notice_id": canonical_notice_id,
                             "member_ref": member_ref,
                             "channel": channel,
                             "why": f"notice_{act}d",
@@ -429,7 +452,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     "  AND n.audience_idx = a.audience_idx "
                     "  AND n.tenant_id = %s AND n.notice_id = %s "
                     "  AND a.status = 'unserved'",
-                    (tenant_id, notice_id))
+                    (tenant_id, canonical_notice_id))
             # ── AND THE LAW, after EVERY ending (D-6; U11f, door 4450 A4 —
             # not only `_SERVES`): if nothing is owed and nothing is in
             # flight, the protect track completes — same transaction, over
@@ -438,7 +461,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
             # lands the last notice out of flight is what completes.
             complete_protect(cur, tenant_id=tenant_id, card_id=card_id)
             payload = {
-                "notice_id": str(notice_id),
+                "notice_id": canonical_notice_id,
                 "actor_ref": actor_ref.strip(),
                 "reason": reason.strip(),
                 "held_rows_withdrawn": withdrawn,
@@ -480,7 +503,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     "spine.delivery_projections WHERE tenant_id = %s "
                     "AND notice_id = %s AND state = ANY(%s) "
                     "ORDER BY delivery_id",
-                    (tenant_id, notice_id, list(_REACHED)))
+                    (tenant_id, canonical_notice_id, list(_REACHED)))
                 payload["reached_at_end"] = [r[0] for r in cur.fetchall()]
             if supersedes_approval:
                 # THE WITHDRAWAL POINTS BACK (founder ruling 2026-08-12): the
@@ -490,17 +513,15 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 # record distinguishes the two even though both seal
                 # notice.withdrawn (the vocabulary door's PREFER-reuse).
                 payload["from_state"] = from_states[0]
-                payload["superseded_approval_id"] = (
-                    str(prior_approval_id) if prior_approval_id else None)
+                payload["superseded_approval_id"] = canonical_prior_approval_id
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s, %s, %s, %s)",
                 (tenant_id, card_id, literal, json.dumps(payload)))
-    out = {"notice_id": str(notice_id), "state": to_state,
+    out = {"notice_id": canonical_notice_id, "state": to_state,
            "held_rows_withdrawn": withdrawn}
     if supersedes_approval:
-        out["superseded_approval_id"] = (
-            str(prior_approval_id) if prior_approval_id else None)
+        out["superseded_approval_id"] = canonical_prior_approval_id
     return out
 
 
