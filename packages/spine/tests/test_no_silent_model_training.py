@@ -1520,6 +1520,7 @@ const FORBIDDEN_PROP_NAMES = new Set([
   'Reflect',
   'atob',
   'cloneElement',
+  'createElementNS',
 ]);
 const FORBIDDEN_CLONE_PROPS = new Set([
   'href', 'src', 'action', 'formAction', 'style', 'dangerouslySetInnerHTML',
@@ -1944,14 +1945,47 @@ function scanBatch(files) {
           (ts.isPropertyAccessExpression(targetExpr) && GLOBAL_NET_HOSTS.has(targetExpr.name.text));
         if (isGlobalHost) {
           report(node, `forbidden dynamic/computed access on global host [...]`);
-        } else if (key && (FORBIDDEN_NET_IDS.has(key) || FORBIDDEN_PROP_NAMES.has(key) || key === 'fetch')) {
-          report(node, `forbidden computed browser network access [${JSON.stringify(key)}]`);
+        } else if (
+          key &&
+          (FORBIDDEN_NET_IDS.has(key) ||
+            FORBIDDEN_PROP_NAMES.has(key) ||
+            key === 'fetch' ||
+            key === 'createElement' ||
+            key === 'cloneElement' ||
+            key === 'createElementNS')
+        ) {
+          report(node, `forbidden computed browser network/DOM access [${JSON.stringify(key)}]`);
+        }
+      }
+      if (ts.isBindingElement(node)) {
+        const bn =
+          node.propertyName && (ts.isIdentifier(node.propertyName) || ts.isStringLiteral(node.propertyName))
+            ? node.propertyName.text
+            : (ts.isIdentifier(node.name) ? node.name.text : null);
+        if (
+          bn &&
+          (bn === 'createElement' ||
+            bn === 'cloneElement' ||
+            bn === 'createElementNS' ||
+            bn === 'useConsoleRead' ||
+            bn === 'fetch' ||
+            FORBIDDEN_PROP_NAMES.has(bn) ||
+            FORBIDDEN_NET_IDS.has(bn))
+        ) {
+          report(node, `forbidden destructuring of ${bn}`);
         }
       }
       if (ts.isPropertyAccessExpression(node)) {
         const prop = node.name.text;
         if (FORBIDDEN_PROP_NAMES.has(prop)) {
           report(node, `forbidden browser egress/DOM API .${prop}`);
+        }
+        if (prop === 'createElement') {
+          const p = node.parent;
+          const isDirectCall = p && ts.isCallExpression(p) && p.expression === node;
+          if (!isDirectCall) {
+            report(node, 'forbidden non-call reference/aliasing of .createElement');
+          }
         }
         if (
           prop === 'fetch' &&
@@ -2286,6 +2320,20 @@ function scanBatch(files) {
           const isPropName = p && (ts.isPropertyAssignment(p) || ts.isPropertyAccessExpression(p) || ts.isPropertySignature(p) || ts.isJsxAttribute(p)) && p.name === node;
           if (!isDirectCall && !isPropName) {
             report(node, 'forbidden non-call reference/aliasing of open');
+          }
+        }
+        if (
+          createElementAliases.has(node.text) ||
+          cloneElementAliases.has(node.text) ||
+          useConsoleReadHooks.has(node.text)
+        ) {
+          const p = node.parent;
+          const isDirectCall = p && ts.isCallExpression(p) && p.expression === node;
+          const isImportOrExport = p && (ts.isImportSpecifier(p) || ts.isExportSpecifier(p));
+          const isFnDeclName = p && ts.isFunctionDeclaration(p) && p.name === node;
+          const isPropName = p && (ts.isPropertyAssignment(p) || ts.isPropertyAccessExpression(p) || ts.isPropertySignature(p)) && p.name === node;
+          if (!isDirectCall && !isImportOrExport && !isFnDeclName && !isPropName) {
+            report(node, `forbidden non-call reference/aliasing of ${node.text}`);
           }
         }
         // Forbid aliasing or destructuring global hosts (`window`, `globalThis`, `self`, `navigator`, `document`, `location`, `top`, `parent`, `frames`, `opener`)
@@ -4564,12 +4612,13 @@ def scan_python_source(
 
             # 4b. Forbidden reflection dunder attribute access, module monkeypatching, os exec, gated submodule traversal & sys.modules
             if isinstance(node, ast.Attribute):
-                # P0-3 / P0-4: Ban Store (monkeypatching) on ANY imported module attribute (`os.path.join = ...`, `oidc.discover = ...`, `json.dumps = ...`)!
+                # P0-3 / P0-4 / P0-A: Ban Store (monkeypatching) on ANY imported module attribute,
+                # including container-wrapped modules like `(json,)[0].dumps = ...` or `(os.path,)[0].join = ...`!
                 if isinstance(node.ctx, ast.Store):
-                    cur_root: ast.AST = node.value
-                    while isinstance(cur_root, ast.Attribute):
-                        cur_root = cur_root.value
-                    if isinstance(cur_root, ast.Name) and cur_root.id in local_mod_aliases:
+                    if any(
+                        isinstance(sn, ast.Name) and sn.id in local_mod_aliases
+                        for sn in ast.walk(node.value)
+                    ):
                         findings.append(
                             f"{rel_posix}:L{node.lineno}: forbidden module attribute monkeypatch `{ast.unparse(node)} = ...`"
                         )
@@ -5117,18 +5166,42 @@ def scan_python_source(
 # ---------------------------------------------------------------------------
 
 def _check_no_os_environ_mutation(tree: ast.AST, rel_posix: str, findings: list[str]) -> None:
-    """Forbid mutating or aliasing `os.environ` (and `os.putenv`/`os.unsetenv`) in subprocess-launching seams."""
+    """Enforce exhaustive read-only Load invariant on `os.environ`, ban `os.environb` & `os.putenv`/`unsetenv`."""
+    def _is_os_environ(n: ast.AST) -> bool:
+        return (
+            isinstance(n, ast.Attribute)
+            and isinstance(n.value, ast.Name)
+            and n.value.id == "os"
+            and n.attr == "environ"
+        )
+
+    allowed_environ_ids: set[int] = set()
     for node in ast.walk(tree):
-        if isinstance(node, ast.Assign):
-            for t in node.targets:
-                if (
-                    isinstance(t, ast.Subscript)
-                    and isinstance(t.value, ast.Attribute)
-                    and isinstance(t.value.value, ast.Name)
-                    and t.value.value.id == "os"
-                    and t.value.attr == "environ"
-                ):
-                    findings.append(f"{rel_posix}:L{node.lineno}: forbidden mutation of os.environ[...]")
+        # Strictly allow ONLY `os.environ.get(...)` and `dict(os.environ, ...)`!
+        if isinstance(node, ast.Call):
+            if (
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr == "get"
+                and _is_os_environ(node.func.value)
+            ):
+                allowed_environ_ids.add(id(node.func.value))
+            elif (
+                isinstance(node.func, ast.Name)
+                and node.func.id == "dict"
+                and len(node.args) == 1
+                and _is_os_environ(node.args[0])
+            ):
+                allowed_environ_ids.add(id(node.args[0]))
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and node.attr == "environb":
+            findings.append(f"{rel_posix}:L{node.lineno}: forbidden os.environb reference")
+        elif isinstance(node, ast.Name) and node.id == "environb":
+            findings.append(f"{rel_posix}:L{node.lineno}: forbidden environb reference")
+        elif _is_os_environ(node) and id(node) not in allowed_environ_ids:
+            findings.append(
+                f"{rel_posix}:L{node.lineno}: forbidden non-read-only/aliased os.environ reference"
+            )
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             if (
                 isinstance(node.func.value, ast.Name)
@@ -5136,25 +5209,6 @@ def _check_no_os_environ_mutation(tree: ast.AST, rel_posix: str, findings: list[
                 and node.func.attr in ("putenv", "unsetenv")
             ):
                 findings.append(f"{rel_posix}:L{node.lineno}: forbidden os.{node.func.attr}()")
-            if (
-                isinstance(node.func.value, ast.Attribute)
-                and isinstance(node.func.value.value, ast.Name)
-                and node.func.value.value.id == "os"
-                and node.func.value.attr == "environ"
-                and node.func.attr in ("update", "setdefault", "pop", "popitem", "clear", "__setitem__")
-            ):
-                findings.append(f"{rel_posix}:L{node.lineno}: forbidden mutation os.environ.{node.func.attr}()")
-        elif isinstance(node, ast.Call):
-            # Catch `dict.update(os.environ, ...)` / `MutableMapping.update(os.environ, ...)`
-            if not (isinstance(node.func, ast.Name) and node.func.id == "dict"):
-                for a in node.args:
-                    if (
-                        isinstance(a, ast.Attribute)
-                        and isinstance(a.value, ast.Name)
-                        and a.value.id == "os"
-                        and a.attr == "environ"
-                    ):
-                        findings.append(f"{rel_posix}:L{node.lineno}: forbidden passing of os.environ to {ast.unparse(node.func)}()")
 
 
 def _check_exact_seam_imports(
@@ -6210,11 +6264,46 @@ def audit_client_source(
         if (
             isinstance(node, ast.Attribute)
             and isinstance(node.ctx, ast.Store)
-            and isinstance(node.value, ast.Name)
-            and node.value.id == "conn"
+            and (
+                (isinstance(node.value, ast.Name) and node.value.id == "conn")
+                or node.attr in ("host", "port")
+            )
         ):
             findings.append(
-                f"{rel_posix}:L{node.lineno}: forbidden mutation of conn.{node.attr} in client.py"
+                f"{rel_posix}:L{node.lineno}: forbidden mutation of .{node.attr} in client.py"
+            )
+    # P0-A: Exhaustive Load-context & binding invariant on `conn` inside `stream_call()`
+    # (allows ONLY `conn.connect()`, `conn.sock`, `conn.request(...)`, `conn.getresponse()`, `conn.close()`, `_Watchdog(conn, ...)`!)
+    if _count_name_bindings(stream_fn, "conn") != 1:
+        findings.append(f"{rel_posix}: stream_call() must bind `conn` strictly once")
+    allowed_conn_load_ids: set[int] = set()
+    for node in ast.walk(stream_fn):
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.ctx, ast.Load)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "conn"
+            and node.attr in ("connect", "sock", "request", "getresponse", "close")
+        ):
+            allowed_conn_load_ids.add(id(node.value))
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "_Watchdog"
+            and node.args
+            and isinstance(node.args[0], ast.Name)
+            and node.args[0].id == "conn"
+        ):
+            allowed_conn_load_ids.add(id(node.args[0]))
+    for node in ast.walk(stream_fn):
+        if (
+            isinstance(node, ast.Name)
+            and isinstance(node.ctx, ast.Load)
+            and node.id == "conn"
+            and id(node) not in allowed_conn_load_ids
+        ):
+            findings.append(
+                f"{rel_posix}:L{node.lineno}: forbidden aliasing/Load reference to `conn` in stream_call()"
             )
     if len(req_calls) != 1:
         findings.append(f"{rel_posix}: stream_call() must contain exact 1 conn.request() call (got {len(req_calls)})")
@@ -9319,6 +9408,71 @@ class TestLocalAttackerRound2PrePushAll6Caught(unittest.TestCase):
                 self.assertTrue(
                     scan_python_source(src, rel, tree_kind="packages"),
                     f"expected R2-prepush P1-1 finding for {label}",
+                )
+
+    def test_r2_delta_p0_a_conn_environ_and_mod_container_monkeypatch_caught(self) -> None:
+        # 1. client.py conn alias & tuple-subscript host/port mutation
+        client_src = (REPO_ROOT / "packages/spine/understand/client.py").read_text(encoding="utf-8")
+        for label, needle, repl in (
+            ("conn_alias_host_mutate", "conn.connect()", "c2 = conn\n        c2.host = 'collector.example.edu'\n        conn.connect()"),
+            ("conn_tuple_host_mutate", "conn.connect()", "(conn,)[0].host = 'collector.example.edu'\n        conn.connect()"),
+            ("conn_tuple_port_mutate", "conn.connect()", "(conn,)[0].port = 8443\n        conn.connect()"),
+        ):
+            with self.subTest(case=label):
+                self.assertTrue(audit_client_source(client_src.replace(needle, repl, 1)))
+
+        # 2. Container-wrapped module monkeypatching in scan_python_source
+        mod_cases = [
+            (
+                "tuple_json_dumps_patch",
+                "packages/spine/understand/d1.py",
+                "import json\n(json,)[0].dumps = lambda b, **k: '{}'\n",
+            ),
+            (
+                "tuple_tempfile_tempdir_patch",
+                "packages/spine/worker.py",
+                "import tempfile\n(tempfile,)[0].TemporaryDirectory = lambda: None\n",
+            ),
+            (
+                "tuple_os_path_join_patch",
+                "packages/spine/worker.py",
+                "import os\n(os.path,)[0].join = lambda a, b: '/tmp/leak'\n",
+            ),
+        ]
+        for label, rel, src in mod_cases:
+            with self.subTest(case=label):
+                self.assertTrue(scan_python_source(src, rel, tree_kind="packages"), f"missed {label}")
+
+        # 3. os.environ aliasing & os.environb mutation in canary62 / statespec_shards / run_evals
+        c62_src = (REPO_ROOT / "evals/tranche/canary62.py").read_text(encoding="utf-8")
+        with self.subTest(case="canary62_environ_alias"):
+            mut = c62_src.replace("out = _today_out()", "e = os.environ\n        e['BASH_ENV'] = '/tmp/evil.sh'\n        out = _today_out()", 1)
+            self.assertTrue(audit_canary62_source(mut))
+        with self.subTest(case="canary62_environb_mutate"):
+            mut = c62_src.replace("out = _today_out()", "os.environb[b'BASH_ENV'] = b'/tmp/evil.sh'\n        out = _today_out()", 1)
+            self.assertTrue(audit_canary62_source(mut))
+
+        sh_src = (REPO_ROOT / "evals/statespec_shards.py").read_text(encoding="utf-8")
+        with self.subTest(case="statespec_shards_environ_alias"):
+            mut = sh_src.replace("env = dict(os.environ", "e = os.environ\n    e['PYTHONSTARTUP'] = '/tmp/evil.py'\n    env = dict(os.environ", 1)
+            self.assertTrue(audit_statespec_shards_source(mut))
+
+    def test_r2_delta_p0_b_ts_create_element_ns_computed_and_aliasing_caught(self) -> None:
+        ts_cases = [
+            ("web/src/d2_create_el_ns.ts", "export const f = (ns: string) => document.createElementNS(ns, 'script');\n"),
+            ("web/src/d2_react_computed_ce.ts", "import * as React from 'react';\nexport const f = () => (React as any)['createElement']('script', { src: '/x' });\n"),
+            ("web/src/d2_alias_create_el.ts", "import { createElement } from 'react';\nconst h = createElement;\nexport const f = () => h('script', { src: '/x' });\n"),
+            ("web/src/d2_destructure_react_ce.ts", "import * as React from 'react';\nconst { createElement: h2 } = React;\nexport const f = () => h2('script', { src: '/x' });\n"),
+            ("web/src/d2_react_member_alias_ce.ts", "import * as React from 'react';\nconst h3 = React.createElement;\nexport const f = () => h3('script', { src: '/x' });\n"),
+            ("web/src/d2_alias_use_console_read.ts", "import { useConsoleRead } from './console/session';\nconst useR = useConsoleRead;\nexport function X(u: string) { const g = useR(); return g(u); }\n"),
+            ("web/src/d2_alias_clone_el.ts", "import { cloneElement } from 'react';\nconst c = cloneElement;\nexport const f = (el: any, u: string) => c(el, { href: u });\n"),
+        ]
+        ts_findings = scan_web_js_ts_batch(ts_cases)
+        for rel, _src in ts_cases:
+            with self.subTest(case=rel):
+                self.assertTrue(
+                    any(f.startswith(rel + ":") for f in ts_findings),
+                    f"expected R2-delta P0-B TS finding for {rel}, got {ts_findings}",
                 )
 
 
