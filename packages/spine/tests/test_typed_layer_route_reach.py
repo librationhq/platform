@@ -101,6 +101,8 @@ ALLOWED_EXTERNAL_MODULES: frozenset[str] = frozenset({
     "dataclasses",
     "datetime",
     "decimal",
+    "email",  # RFC-2045 Content-Type parsing in api/json_strict.py; only email.message allowed
+    "email.message",
     "enum",
     "hashlib",
     "hmac",
@@ -332,6 +334,9 @@ SQL_EXEC_METHODS: frozenset[str] = frozenset({
 
 # Canonical operator authentication dependency.
 CANONICAL_OPERATOR_AUTH = "packages.spine.api.session.require_operator"
+
+# Canonical read-only strict-JSON validator dependency (returns None; body still statically traced).
+CANONICAL_STRICT_JSON_DEP = "packages.spine.api.json_strict.require_strict_json"
 
 # Action-plane modules: unreachable from unauthenticated/outside routes,
 # pre-auth dependencies, middleware, hooks, and understand/.
@@ -5471,6 +5476,33 @@ def _is_stock_generate_unique_id(fn: Any) -> bool:
     return val is None or val is fastapi_default_generate_unique_id
 
 
+def _is_audited_none_returning_request_dep(d_qual: str, idx: PackageIndex) -> bool:
+    """True iff `d_qual` is CANONICAL_STRICT_JSON_DEP and every indexed body strictly returns None (no yield/value)."""
+    if d_qual != CANONICAL_STRICT_JSON_DEP:
+        return False
+    finfos = idx.functions.get(d_qual)
+    if not finfos:
+        return False
+    for finfo in finfos:
+        fn_node = finfo.node
+        if not isinstance(fn_node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return False
+        stack: list[ast.AST] = list(fn_node.body)
+        while stack:
+            cur = stack.pop()
+            if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+                continue
+            if isinstance(cur, (ast.Yield, ast.YieldFrom)):
+                return False
+            if isinstance(cur, ast.Return):
+                if cur.value is not None and not (
+                    isinstance(cur.value, ast.Constant) and cur.value.value is None
+                ):
+                    return False
+            stack.extend(ast.iter_child_nodes(cur))
+    return True
+
+
 def _is_strict_basemodel_body_annotation(ann: Any) -> bool:
     """True iff `ann` (unwrapping Annotated/NewType/TypeAliasType/Optional) is a strict BaseModel with extra='forbid' (P0-7)."""
     if ann is None or ann is inspect.Parameter.empty or ann is type(None):
@@ -5934,7 +5966,8 @@ def analyze_app(
                     extra_callables.append(cb.endpoint)
 
             # Mutating operator_typed routes (outside AUDITED_STRICT_RAW_OPERATOR_ROUTES) MUST:
-            # 1. Forbid raw `Request` across endpoint AND all dependencies (except CANONICAL_OPERATOR_AUTH).
+            # 1. Forbid raw `Request` across endpoint AND all dependencies (except CANONICAL_OPERATOR_AUTH
+            #    and audited None-returning CANONICAL_STRICT_JSON_DEP whose body is still statically traced).
             # 2. Require EVERY `body_params` item across endpoint AND all dependencies to be a strict
             #    `BaseModel` with `extra='forbid'` (forbidding TypedDict/dataclass/NamedTuple/dict/Body(str)) (P0-7)!
             if (
@@ -5944,7 +5977,10 @@ def analyze_app(
             ):
                 for d_node in (dependant, *ordered_deps):
                     d_qual = _callable_qualname(getattr(d_node, "call", None)) or ep_qual
-                    if getattr(d_node, "request_param_name", None) and d_qual != CANONICAL_OPERATOR_AUTH:
+                    if getattr(d_node, "request_param_name", None) and not (
+                        d_qual == CANONICAL_OPERATOR_AUTH
+                        or (d_node is not dependant and _is_audited_none_returning_request_dep(d_qual, idx))
+                    ):
                         violations.append(
                             Violation(
                                 "operator_raw_request_body",
@@ -8595,6 +8631,98 @@ class Round2P0HardeningRegressionTest(unittest.TestCase):
             self._assert_flagged(analyze_app(mod_mut.app_mut, index=idx_mut), {"mutated_buttons_guard_target"})
         finally:
             globals()["MEMBER_BUTTONS_ROUTES"] = orig
+
+    def test_email_message_allowlist_stays_tight(self):
+        """email.message.Message is allowed for api/json_strict.py; other email.* submodules remain blocked."""
+        mod_ok, idx_ok = _make_overlay_module(
+            "tests_synthetic_email_ok",
+            """
+            import email.message
+            from fastapi import FastAPI
+
+            app_ok = FastAPI()
+            @app_ok.get("/ok")
+            def ep_ok():
+                msg = email.message.Message()
+                msg["content-type"] = "application/json"
+                return {"t": msg.get_content_type()}
+            """,
+        )
+        mod_sub, idx_sub = _make_overlay_module(
+            "tests_synthetic_email_sub",
+            """
+            import email.utils
+            from fastapi import FastAPI
+
+            app_bad_sub = FastAPI()
+            @app_bad_sub.get("/bad-sub")
+            def ep_bad_sub():
+                return {"v": str(email.utils.formatdate())}
+            """,
+        )
+        mod_trans, idx_trans = _make_overlay_module(
+            "tests_synthetic_email_trans",
+            """
+            import email.message
+            from fastapi import FastAPI
+
+            app_bad_trans = FastAPI()
+            @app_bad_trans.get("/bad-trans")
+            def ep_bad_trans():
+                return {"v": str(email.message.quopri)}
+            """,
+        )
+        self.assertEqual(analyze_app(mod_ok.app_ok, index=idx_ok).violations, [])
+        self._assert_flagged(
+            analyze_app(mod_sub.app_bad_sub, index=idx_sub),
+            {"disallowed_external_import"},
+        )
+        self._assert_flagged(
+            analyze_app(mod_trans.app_bad_trans, index=idx_trans),
+            {"forbidden_transitive_module_attr"},
+        )
+
+    def test_require_strict_json_none_return_guard(self):
+        """CANONICAL_STRICT_JSON_DEP is allowed only while it strictly returns None and stays read-only."""
+        mod_ok, idx_ok = _make_overlay_module(
+            "tests_synthetic_strict_json_ok",
+            """
+            from fastapi import Depends, FastAPI
+            from pydantic import BaseModel, ConfigDict
+            from packages.spine.api.json_strict import require_strict_json
+            from packages.spine.api.session import require_operator
+
+            class StrictReq(BaseModel):
+                model_config = ConfigDict(extra="forbid")
+                note: str
+
+            app_ok = FastAPI()
+            @app_ok.post("/op/strict")
+            def ep_ok(
+                body: StrictReq,
+                _op=Depends(require_operator),
+                _strict: None = Depends(require_strict_json),
+            ):
+                return {"note": body.note}
+            """,
+        )
+        self.assertEqual(analyze_app(mod_ok.app_ok, index=idx_ok).violations, [])
+
+        # Overlay mutating require_strict_json to return parsed raw JSON MUST be flagged.
+        bad_src = textwrap.dedent(
+            """
+            from fastapi import Request
+            async def require_strict_json(req: Request):
+                return await req.json()
+            """
+        )
+        idx_bad = idx_ok.with_overlay(
+            {"packages.spine.api.json_strict": (bad_src, "<synthetic:bad_json_strict>")}
+        )
+        self._assert_flagged(
+            analyze_app(mod_ok.app_ok, index=idx_bad),
+            {"operator_raw_request_body"},
+        )
 
 
 if __name__ == "__main__":
