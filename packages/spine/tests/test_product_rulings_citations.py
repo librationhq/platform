@@ -55,9 +55,10 @@ _BACKTICK_FENCE_RE = re.compile(r"^ {0,3}(`{3,})[^`]*$")
 _TILDE_FENCE_RE = re.compile(r"^ {0,3}(~{3,})")
 _BLOCKQUOTE_RE = re.compile(r"^ {0,3}>")
 _HTML_LINE_START_RE = re.compile(r"^ {0,3}<")
-_LIST_ITEM_RE = re.compile(r"^( {0,3}(?:[-+*]|\d{1,9}[.)])(?:[ \t]+|$))")
+_LIST_MARKER_STEP_RE = re.compile(r"^( {0,3}(?:[-+*]|\d{1,9}[.)]))( +|\t|$)")
 _ATX_HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$")
 _SETEXT_UNDERLINE_RE = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
+_LINK_REF_DEF_RE = re.compile(r"^ {0,3}\[[^\]]+\]:")
 
 _BOLD_NUMBERED_RULING_RE = re.compile(
     r"^\*\*ruling\s+(?P<num>\d+)(?:\s+of\s+\d{4}-\d{2}-\d{2}|\s*\(\d{4}-\d{2}-\d{2}\))?\*\*"
@@ -66,6 +67,9 @@ _BOLD_NUMBERED_RULING_RE = re.compile(
 )
 _BOLD_TITLED_RULING_RE = re.compile(
     r"^\*\*(?P<title>[^*]+?)\s+·\s+\d{4}-\d{2}-\d{2}\s+UTC\s+·\s+issue\s+#?\d+\*\*\s*$"
+)
+_HEADING_TITLED_RULING_RE = re.compile(
+    r"^(?:\*\*)?(?P<title>[^*]+?)\s+·\s+\d{4}-\d{2}-\d{2}\s+UTC\s+·\s+issue\s+#?\d+(?:\*\*)?\s*$"
 )
 _HEADING_NUMBERED_RULING_RE = re.compile(
     r"^\*{0,2}(?:founder\s+)?ruling\s+(?P<num>\d+)(?:\b.*)?$",
@@ -90,13 +94,11 @@ _ALLOWED_PAREN_NOTES = frozenset({
     "(the whole behaviour, by its name: the test that cites ruling 115, which 217 keeps unchanged)",
 })
 _PLUS_MORE_RE = re.compile(r"^\(\+[1-9]\d* more\)$")
-_FILE_TOKEN_RE = re.compile(
-    r"(?<![A-Za-z0-9_./~\\-])([A-Za-z0-9_./~\\-]+\.(?:py|tsx|ts|jsx|js))"
-    r"(?![A-Za-z0-9_]|(?:\.[A-Za-z0-9_]))",
-    re.IGNORECASE,
-)
+_CODE_EXT_HINT_RE = re.compile(r"\.(?:py|tsx|ts|jsx|js)(?:$|[^A-Za-z0-9])", re.IGNORECASE)
+_CLEAN_CODE_EXT_END_RE = re.compile(r"\.(?:py|tsx|ts|jsx|js)$", re.IGNORECASE)
+_LINE_ANCHOR_RE = re.compile(r"^L\d+(?:-L?\d+)?$")
 _WINDOWS_DRIVE_RE = re.compile(r"^[A-Za-z]:")
-_HTTP_URL_RE = re.compile(r"^https?://", re.IGNORECASE)
+_URI_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://")
 
 
 @dataclass(frozen=True)
@@ -209,6 +211,54 @@ def _mask_inline_code_spans(text: str, start_line: int) -> tuple[str, list[Viola
     return "".join(out), violations
 
 
+def _has_forbidden_unicode_char(line: str) -> bool:
+    for ch in line:
+        cat = unicodedata.category(ch)
+        if (ch != "\t" and cat in ("Cf", "Cc")) or cat in ("Zl", "Zp") or (ch != " " and cat == "Zs"):
+            return True
+    return False
+
+
+def _check_nested_block_constructs(text: str, ln: int) -> list[Violation]:
+    """Reject any block construct nested inside a list item or continuation."""
+    found: list[Violation] = []
+    lead_ws = text[: len(text) - len(text.lstrip(" \t"))]
+    if "\t" in lead_ws or len(lead_ws) >= 4:
+        found.append(Violation("forbidden_indented_code", ln, "indented code inside list"))
+    if _BACKTICK_FENCE_RE.match(text) or _TILDE_FENCE_RE.match(text):
+        found.append(Violation("forbidden_code_fence", ln, "fenced code inside list"))
+    if _BLOCKQUOTE_RE.match(text):
+        found.append(Violation("forbidden_blockquote", ln, "blockquote inside list"))
+    if _HTML_LINE_START_RE.match(text):
+        found.append(Violation("forbidden_raw_html", ln, "raw HTML inside list"))
+    if _ATX_HEADING_RE.match(text):
+        found.append(Violation("forbidden_nested_heading", ln, "ATX heading inside list"))
+    if _LINK_REF_DEF_RE.match(text):
+        found.append(Violation("forbidden_link_ref_def", ln, "link ref def inside list"))
+    if _SETEXT_UNDERLINE_RE.match(text):
+        found.append(Violation("forbidden_setext_heading", ln, "Setext underline inside list"))
+    return found
+
+
+def _strip_list_markers(text: str, ln: int) -> tuple[bool, int, str, list[Violation]]:
+    """Recursively strip CommonMark list markers on one line; reject >=5-space or tab gaps."""
+    matched = False
+    consumed = 0
+    rest = text
+    viols: list[Violation] = []
+    while True:
+        m = _LIST_MARKER_STEP_RE.match(rest)
+        if m is None:
+            break
+        matched = True
+        sep = m.group(2)
+        if "\t" in sep or len(sep) >= 5:
+            viols.append(Violation("forbidden_indented_code", ln, "indented code after list marker"))
+        consumed += m.end()
+        rest = rest[m.end() :]
+    return matched, consumed, rest, viols
+
+
 def _scan_commonmark_grammar(lines: list[str]) -> list[Violation]:
     """Enforce closed-positive CommonMark block and inline grammar."""
     violations: list[Violation] = []
@@ -231,8 +281,8 @@ def _scan_commonmark_grammar(lines: list[str]) -> list[Violation]:
 
     for idx, line in enumerate(lines):
         ln = idx + 1
-        if any(c != "\t" and unicodedata.category(c) in ("Cf", "Cc") for c in line):
-            violations.append(Violation("forbidden_control_or_format_char", ln, "Cf/Cc char"))
+        if _has_forbidden_unicode_char(line):
+            violations.append(Violation("forbidden_control_or_format_char", ln, "Cf/Cc/Zl/Zp/non-ASCII Zs"))
             flush()
             list_indent = None
             continue
@@ -251,6 +301,11 @@ def _scan_commonmark_grammar(lines: list[str]) -> list[Violation]:
             list_indent = None
             violations.append(Violation("forbidden_blockquote", ln, "blockquote '>'"))
             continue
+        if _LINK_REF_DEF_RE.match(line):
+            flush()
+            list_indent = None
+            violations.append(Violation("forbidden_link_ref_def", ln, "link reference definition"))
+            continue
         lead_ws = line[: len(line) - len(line.lstrip(" \t"))]
         if "\t" in lead_ws:
             flush()
@@ -258,24 +313,50 @@ def _scan_commonmark_grammar(lines: list[str]) -> list[Violation]:
             violations.append(Violation("forbidden_indented_code", ln, "tab indent"))
             continue
         leading_spaces = len(lead_ws)
-        if leading_spaces >= 4:
-            in_list_cont = list_indent is not None and 4 <= list_indent <= leading_spaces < list_indent + 4
-            if not in_list_cont:
+
+        # Active list-continuation line: strip list_indent and check for nested blocks.
+        if list_indent is not None and leading_spaces >= list_indent:
+            inner = line[list_indent:]
+            nested_matched, nested_consumed, inner_rest, marker_viols = _strip_list_markers(inner, ln)
+            nested_viols = marker_viols + _check_nested_block_constructs(inner_rest, ln)
+            if nested_viols:
                 flush()
                 list_indent = None
-                violations.append(Violation("forbidden_indented_code", ln, f"{leading_spaces} spaces"))
+                violations.extend(nested_viols)
                 continue
+            if nested_matched:
+                flush()
+                list_indent = list_indent + nested_consumed
+                para_start, para_lines = ln, [inner_rest]
+                continue
+            if not para_lines:
+                para_start = ln
+            para_lines.append(inner)
+            continue
+
+        if leading_spaces >= 4:
+            flush()
+            list_indent = None
+            violations.append(Violation("forbidden_indented_code", ln, f"{leading_spaces} spaces"))
+            continue
         if _HTML_LINE_START_RE.match(line):
             flush()
             list_indent = None
             violations.append(Violation("forbidden_raw_html", ln, "raw HTML at line start"))
             continue
-        list_m = _LIST_ITEM_RE.match(line)
-        if list_m is not None:
+
+        is_list, consumed, rest, marker_viols = _strip_list_markers(line, ln)
+        if is_list:
             flush()
-            list_indent = len(list_m.group(1))
-            para_start, para_lines = ln, [line]
+            nested_viols = marker_viols + _check_nested_block_constructs(rest, ln)
+            if nested_viols:
+                list_indent = None
+                violations.extend(nested_viols)
+                continue
+            list_indent = consumed
+            para_start, para_lines = ln, [rest]
             continue
+
         if list_indent is not None and leading_spaces < list_indent:
             list_indent = None
         if _parse_atx_heading(line) is not None:
@@ -320,14 +401,31 @@ def _expand_markdown_links(body: str, line_no: int) -> tuple[str, list[str], lis
                 out.append(body[i:])
                 break
             label = body[i + 1 : close_br]
-            raw_dest = body[close_br + 2 : j - 1].strip()
-            dest_token = raw_dest.split()[0] if raw_dest else ""
-            dest_clean = re.split(r"[#?]", dest_token, maxsplit=1)[0]
-            if dest_clean == "":
+            raw_dest = body[close_br + 2 : j - 1].strip(" \t")
+            if raw_dest == "":
                 violations.append(Violation("empty_link_target", line_no, "empty link target"))
-            elif _HTTP_URL_RE.match(dest_clean) is None:
-                targets.append(dest_clean)
-            out.append(f" {label} ; {dest_clean} ")
+                out.append(f" {label} ")
+            elif any(ch in (" ", "\t") for ch in raw_dest):
+                violations.append(Violation("disallowed_link_title", line_no, raw_dest))
+                out.append(f" {label} ; {raw_dest} ")
+            elif _URI_SCHEME_RE.match(raw_dest) is not None:
+                violations.append(Violation("disallowed_link_scheme", line_no, raw_dest))
+                out.append(f" {label} ")
+            elif "?" in raw_dest:
+                violations.append(Violation("disallowed_link_query", line_no, raw_dest))
+                out.append(f" {label} ; {raw_dest} ")
+            elif "#" in raw_dest:
+                path_part, frag = raw_dest.split("#", 1)
+                if _LINE_ANCHOR_RE.match(frag) is None:
+                    violations.append(Violation("disallowed_link_fragment", line_no, raw_dest))
+                    out.append(f" {label} ; {path_part} ; {frag} ")
+                else:
+                    out.append(f" {label} ; {path_part} ")
+                if path_part != "":
+                    targets.append(path_part)
+            else:
+                targets.append(raw_dest)
+                out.append(f" {label} ; {raw_dest} ")
             i = j
             continue
         out.append(body[i : close_br + 1])
@@ -417,6 +515,7 @@ class _RepoFileIndex:
             or token.startswith(("/", "~"))
             or "\\" in token
             or "//" in token
+            or ":" in token
             or _WINDOWS_DRIVE_RE.match(token) is not None
             or any(p in ("", ".", "..") for p in token.split("/"))
         ):
@@ -445,6 +544,27 @@ class _RepoFileIndex:
         return Citation(token, rel, line_no), []
 
 
+def _normalize_candidate_token(raw: str) -> str:
+    """Strip outer Markdown wrappers and sentence punctuation without losing path suffixes."""
+    tok = raw
+    while tok and tok[0] in "([{":
+        tok = tok[1:]
+    while tok and tok[-1] in ")]},;":
+        tok = tok[:-1]
+    changed = True
+    while changed and len(tok) >= 2:
+        changed = False
+        for wrap in ("``", "**", "__", "`", "*", "_", '"', "'"):
+            wlen = len(wrap)
+            if len(tok) > 2 * wlen and tok.startswith(wrap) and tok.endswith(wrap):
+                tok = tok[wlen:-wlen]
+                changed = True
+                break
+    if tok.endswith(".") and not tok.endswith("..") and _CLEAN_CODE_EXT_END_RE.search(tok[:-1]):
+        tok = tok[:-1]
+    return tok.split("::", 1)[0]
+
+
 def _extract_kept_by_citations(
     body: str, line_no: int, index: _RepoFileIndex
 ) -> tuple[list[Citation], list[Violation]]:
@@ -454,10 +574,18 @@ def _extract_kept_by_citations(
 
     raw_tokens: list[str] = []
     seen_tokens: set[str] = set()
-    for tok in [*link_targets, *(m.group(1) for m in _FILE_TOKEN_RE.finditer(expanded.replace("`", " ")))]:
-        if tok not in seen_tokens:
-            seen_tokens.add(tok)
-            raw_tokens.append(tok)
+    for target in link_targets:
+        if target not in seen_tokens:
+            seen_tokens.add(target)
+            raw_tokens.append(target)
+    for piece in re.split(r"[ \t;]+", expanded):
+        if piece == "":
+            continue
+        candidate = _normalize_candidate_token(piece)
+        if candidate != "" and _CODE_EXT_HINT_RE.search(candidate) is not None:
+            if candidate not in seen_tokens:
+                seen_tokens.add(candidate)
+                raw_tokens.append(candidate)
 
     if not raw_tokens:
         violations.append(Violation("empty_kept_by_citations", line_no, "zero cited files"))
@@ -473,7 +601,12 @@ def _extract_kept_by_citations(
 
 def _detect_heading_ruling_id(text: str) -> str | None:
     m = _HEADING_NUMBERED_RULING_RE.match(text)
-    return f"ruling:{int(m.group('num'))}" if m is not None else None
+    if m is not None:
+        return f"ruling:{int(m.group('num'))}"
+    tm = _HEADING_TITLED_RULING_RE.match(text)
+    if tm is not None:
+        return "title:" + " ".join(tm.group("title").lower().split())
+    return None
 
 
 def verify_product_rulings_text(
@@ -489,11 +622,10 @@ def verify_product_rulings_text(
     current: RulingRecord | None = None
     in_begin, begin_raw_id, begin_line, begin_body_nonempty = False, "", 0, False
     part_state: dict[str, tuple[int, int]] = {}
-    just_recorded_status_line: int | None = None
+    outer_para: list[tuple[int, str]] = []
 
     def start_ruling(ruling_id: str, raw_header: str, header_line: int) -> None:
-        nonlocal current, in_begin, just_recorded_status_line
-        just_recorded_status_line = None
+        nonlocal current, in_begin
         if in_begin:
             violations.append(Violation("unclosed_begin_marker", begin_line, begin_raw_id))
             in_begin = False
@@ -505,8 +637,6 @@ def verify_product_rulings_text(
         rulings.append(current)
 
     def record_status(kind: str, body: str, ln: int) -> None:
-        nonlocal just_recorded_status_line
-        just_recorded_status_line = ln
         if current is None:
             violations.append(Violation("orphan_status_line", ln, kind))
         elif current.status is not None:
@@ -529,7 +659,7 @@ def verify_product_rulings_text(
 
         begin_m = _BEGIN_MARKER_RE.match(line)
         if begin_m is not None:
-            just_recorded_status_line = None
+            outer_para.clear()
             if in_begin:
                 violations.append(Violation("nested_begin_marker", ln, begin_raw_id))
             raw_id = begin_m.group("id")
@@ -549,7 +679,7 @@ def verify_product_rulings_text(
 
         end_m = _END_MARKER_RE.match(line)
         if end_m is not None:
-            just_recorded_status_line = None
+            outer_para.clear()
             raw_id = end_m.group("id")
             if not in_begin:
                 violations.append(Violation("unmatched_end_marker", ln, raw_id))
@@ -573,64 +703,106 @@ def verify_product_rulings_text(
 
         stripped = line.strip(" \t")
         if stripped == "":
-            just_recorded_status_line = None
+            outer_para.clear()
             i += 1
             continue
 
-        if just_recorded_status_line is not None and not line.startswith("changed by:"):
-            violations.append(Violation("trailing_status_continuation", ln, f"after L{just_recorded_status_line}"))
-            _, c_viols = _extract_kept_by_citations(line, ln, index)
-            violations.extend(c_viols)
-            just_recorded_status_line = None
+        if _SETEXT_UNDERLINE_RE.match(line) is not None and outer_para:
+            violations.append(Violation("forbidden_setext_heading", ln, line))
+            matched_any = False
+            for pln, ptext in outer_para:
+                rid = _detect_heading_ruling_id(ptext)
+                if rid is not None:
+                    start_ruling(rid, ptext, pln)
+                    matched_any = True
+            if not matched_any:
+                violations.append(Violation("unexpected_outer_heading", outer_para[0][0], outer_para[0][1]))
+            outer_para.clear()
             i += 1
-            continue
-        just_recorded_status_line = None
-
-        if (
-            i + 1 < n
-            and _SETEXT_UNDERLINE_RE.match(lines[i + 1]) is not None
-            and _parse_atx_heading(line) is None
-        ):
-            if _UNCLOSED_BOLD_RULING_RE.match(stripped) and "**" not in stripped[2:]:
-                violations.append(Violation("unclosed_ruling_header", ln, stripped))
-            rid = _detect_heading_ruling_id(stripped)
-            if rid is not None:
-                start_ruling(rid, stripped, ln)
-            else:
-                violations.append(Violation("unexpected_outer_heading", ln, stripped))
-            i += 2
             continue
 
         atx = _parse_atx_heading(line)
         if atx is not None:
+            outer_para.clear()
             level, heading_text = atx
             rid = _detect_heading_ruling_id(heading_text)
             if rid is not None:
                 start_ruling(rid, heading_text, ln)
-            elif level >= 2:
+            elif level == 1:
+                current = None
+            else:
                 violations.append(Violation("unexpected_outer_heading", ln, heading_text))
             i += 1
             continue
 
         if (bm := _BOLD_NUMBERED_RULING_RE.match(stripped)) is not None:
+            outer_para.clear()
             start_ruling(f"ruling:{int(bm.group('num'))}", stripped, ln)
-        elif (tm := _BOLD_TITLED_RULING_RE.match(stripped)) is not None:
+            i += 1
+            continue
+
+        if (tm := _BOLD_TITLED_RULING_RE.match(stripped)) is not None:
+            outer_para.clear()
             start_ruling("title:" + " ".join(tm.group("title").lower().split()), stripped, ln)
-        elif _UNCLOSED_BOLD_RULING_RE.match(stripped) and "**" not in stripped[2:]:
+            i += 1
+            continue
+
+        if _UNCLOSED_BOLD_RULING_RE.match(stripped) and "**" not in stripped[2:]:
             violations.append(Violation("unclosed_ruling_header", ln, stripped))
-        elif (km := _KEPT_BY_PREFIX_RE.match(line)) is not None:
+            outer_para.append((ln, stripped))
+            i += 1
+            continue
+
+        if (km := _KEPT_BY_PREFIX_RE.match(line)) is not None:
+            outer_para.clear()
             record_status("kept", km.group("body"), ln)
-        elif (om := _OWED_PREFIX_RE.match(line)) is not None:
+            i += 1
+            continue
+        if (om := _OWED_PREFIX_RE.match(line)) is not None:
+            outer_para.clear()
             record_status("owed", om.group("body"), ln)
-        elif (rm := _REPLACED_PREFIX_RE.match(line)) is not None:
+            i += 1
+            continue
+        if (rm := _REPLACED_PREFIX_RE.match(line)) is not None:
+            outer_para.clear()
             record_status("replaced", rm.group("body"), ln)
-        elif _NONCANONICAL_STATUS_RE.match(line):
+            i += 1
+            continue
+        if _NONCANONICAL_STATUS_RE.match(line):
+            outer_para.clear()
             violations.append(Violation("noncanonical_status_line", ln, line))
             if re.match(r"^[ \t]*kept[ \t]+by\b", line, re.IGNORECASE):
                 colon = line.find(":")
                 _, c_viols = _extract_kept_by_citations(line[colon + 1 :] if colon != -1 else line, ln, index)
                 violations.extend(c_viols)
-        elif current is not None and not line.startswith(("index class:", "REPLACED by ", "changed by:")):
+            i += 1
+            continue
+
+        if current is not None and current.status is not None:
+            if line.startswith("changed by:"):
+                outer_para.clear()
+                i += 1
+                continue
+            k = i + 1
+            while k < n:
+                k_stripped = lines[k].strip(" \t")
+                if k_stripped == "":
+                    break
+                if _SETEXT_UNDERLINE_RE.match(lines[k]) is not None:
+                    outer_para.append((ln, stripped))
+                    break
+                k += 1
+            if not outer_para or outer_para[-1][0] != ln:
+                violations.append(Violation("trailing_post_status_line", ln, f"after status at L{current.status_line}"))
+                if _CODE_EXT_HINT_RE.search(line) is not None:
+                    _, c_viols = _extract_kept_by_citations(line, ln, index)
+                    violations.extend(c_viols)
+                outer_para.clear()
+            i += 1
+            continue
+
+        outer_para.append((ln, stripped))
+        if current is not None and not line.startswith(("index class:", "REPLACED by ", "changed by:")):
             current.body_lines.append(line)
         i += 1
 
@@ -838,7 +1010,121 @@ class ProductRulingsMarkdownWitnessTest(unittest.TestCase):
         self.assertIn("empty_ruling_body", self._codes("# S\n\n**ruling 51 (2026-09-30)**\n\n<!-- BEGIN ruling 51 | x:1-1 -->\n  \n<!-- END ruling 51 -->\n\nOWED: none\n"))
         self.assertIn("missing_ruling_status", self._codes("# S\n\n**ruling 52 (2026-09-30)**\n\nBody without status.\n"))
         self.assertTrue({"noncanonical_status_line", "missing_cited_file"} <= self._codes("# S\n\n**ruling 53 (2026-09-30)**\n\nBody.\n\nKept By: test_COMPLETELY_MISSING.py\n"))
-        self.assertTrue({"trailing_status_continuation", "missing_cited_file"} <= self._codes("# S\n\n**ruling 54 (2026-09-30)**\n\nBody.\n\nkept by: test_alpha.py\ntest_COMPLETELY_MISSING.py\n"))
+        self.assertTrue({"trailing_post_status_line", "missing_cited_file"} <= self._codes("# S\n\n**ruling 54 (2026-09-30)**\n\nBody.\n\nkept by: test_alpha.py\ntest_COMPLETELY_MISSING.py\n"))
+
+    def test_rejects_list_nested_and_list_continuation_block_constructs(self) -> None:
+        cases = (
+            ("10. ```html\n<style>x</style>\n```\n", "forbidden_code_fence"),
+            ("10. list item\n    ```html\n    <style>hidden</style>\n    ```\n", "forbidden_code_fence"),
+            ("- > quoted hidden\n", "forbidden_blockquote"),
+            ("10. list item\n    > quoted continuation\n", "forbidden_blockquote"),
+            ("- ## ruling 14 of 2026-09-02\n", "forbidden_nested_heading"),
+            ("10. list item\n    ## ruling 14 of 2026-09-02\n", "forbidden_nested_heading"),
+            ("1. - <style>x</style>\n", "forbidden_raw_html"),
+            ("10. list item\n    <style>x</style>\n", "forbidden_raw_html"),
+            ("-     indented code in list\n", "forbidden_indented_code"),
+        )
+        for snippet, expected_code in cases:
+            with self.subTest(expected_code=expected_code, snippet=snippet[:32]):
+                self.assertIn(expected_code, self._codes(self._base_doc(snippet)))
+
+    def test_rejects_chained_extensions_corrupted_suffixes_colons_and_emphasis_citations(self) -> None:
+        missing_cases = (
+            "test_alpha.py; test_COMPLETELY_MISSING.py.bak",
+            "test_alpha.py; ghost.ts.md",
+            "test_alpha.py-DOES-NOT-EXIST",
+            "test_alpha.py/nonexistent_subdir",
+            "test_alpha.py~",
+            "test_alpha.py; _test_COMPLETELY_MISSING.py_",
+            "test_alpha.py; __test_COMPLETELY_MISSING.py__",
+        )
+        for kept_tail in missing_cases:
+            doc = f"# S\n\n**ruling 60 (2026-09-30)**\n\nBody.\n\nkept by: {kept_tail}\n"
+            with self.subTest(kept_tail=kept_tail):
+                self.assertIn("missing_cited_file", self._codes(doc))
+
+        for unsafe_tail in ("C:test_alpha.py", "../../etc/passwd:test_alpha.py"):
+            doc = f"# S\n\n**ruling 61 (2026-09-30)**\n\nBody.\n\nkept by: {unsafe_tail}\n"
+            with self.subTest(unsafe_tail=unsafe_tail):
+                self.assertIn("unsafe_citation_path", self._codes(doc))
+
+    def test_rejects_link_titles_queries_bad_fragments_http_targets_and_ref_defs(self) -> None:
+        cases = (
+            (
+                "# S\n\n**ruling 70 (2026-09-30)**\n\nBody.\n\n"
+                'kept by: [test_alpha.py](packages/spine/tests/test_alpha.py "test_COMPLETELY_MISSING.py")\n',
+                "disallowed_link_title",
+            ),
+            (
+                "# S\n\n**ruling 71 (2026-09-30)**\n\nBody.\n\n"
+                "kept by: [test_alpha.py](packages/spine/tests/test_alpha.py#test_COMPLETELY_MISSING.py)\n",
+                "disallowed_link_fragment",
+            ),
+            (
+                "# S\n\n**ruling 72 (2026-09-30)**\n\nBody.\n\n"
+                "kept by: [test_alpha.py](packages/spine/tests/test_alpha.py?file=test_COMPLETELY_MISSING.py)\n",
+                "disallowed_link_query",
+            ),
+            (
+                "# S\n\n**ruling 73 (2026-09-30)**\n\nBody.\n\n"
+                "kept by: [test_alpha.py](https://example.edu/nonexistent)\n",
+                "disallowed_link_scheme",
+            ),
+            (
+                "# S\n\n**ruling 74 (2026-09-30)**\n\nBody.\n\n"
+                "kept by: test_alpha.py [cited in module text only]\n\n"
+                "[cited in module text only]: packages/spine/tests/test_COMPLETELY_MISSING.py\n",
+                "forbidden_link_ref_def",
+            ),
+        )
+        for doc, expected_code in cases:
+            with self.subTest(expected_code=expected_code):
+                self.assertIn(expected_code, self._codes(doc))
+
+        valid_anchor = (
+            "# S\n\n**ruling 75 (2026-09-30)**\n\nBody.\n\n"
+            "kept by: [test_alpha.py](packages/spine/tests/test_alpha.py#L1-L5)\n"
+        )
+        self.assertEqual(self._codes(valid_anchor), set())
+
+    def test_rejects_non_ascii_unicode_whitespace_and_line_separators(self) -> None:
+        for ch, label in (("\u00a0", "nbsp"), ("\u2028", "line_sep"), ("\u2029", "para_sep"), ("\u3000", "ideographic")):
+            doc = f"# S\n\n**ruling 80 (2026-09-30)**\n\nBody.\n\nOWED: {ch}\n"
+            with self.subTest(label=label):
+                self.assertIn("forbidden_control_or_format_char", self._codes(doc))
+
+    def test_rejects_multiline_setext_h1_titled_duplicate_and_post_status_trailing_lines(self) -> None:
+        multiline_setext = (
+            "ruling 14 of 2026-09-02\n"
+            "subtitle continuation line\n"
+            "---\nBody.\n\nOWED: none\n"
+        )
+        ms_codes = self._codes(self._base_doc(multiline_setext))
+        self.assertTrue({"duplicate_ruling_id", "forbidden_setext_heading"} <= ms_codes)
+
+        h1_titled_dupe = (
+            "# S\n\n"
+            "**Machine-selected thing · 2026-11-25 UTC · issue #958**\n\n"
+            "Body one.\n\nOWED: none\n\n"
+            "# **Machine-selected thing · 2026-11-25 UTC · issue #958**\n\n"
+            "Body two.\n\nOWED: none\n"
+        )
+        self.assertIn("duplicate_ruling_id", self._codes(h1_titled_dupe))
+
+        after_blank = (
+            "# S\n\n**ruling 90 (2026-09-30)**\n\nBody.\n\n"
+            "kept by: test_alpha.py\n\n"
+            "test_COMPLETELY_MISSING.py\n"
+        )
+        self.assertTrue({"trailing_post_status_line", "missing_cited_file"} <= self._codes(after_blank))
+
+        after_changed_by = (
+            "# S\n\n**ruling 91 (2026-09-30)**\n\nBody.\n\n"
+            "kept by: test_alpha.py\n"
+            "changed by: ruling 92\n"
+            "test_COMPLETELY_MISSING.py\n"
+        )
+        self.assertTrue({"trailing_post_status_line", "missing_cited_file"} <= self._codes(after_changed_by))
 
 
 if __name__ == "__main__":
