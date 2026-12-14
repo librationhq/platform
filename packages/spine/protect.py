@@ -101,11 +101,13 @@ _APPROVAL_SNAPSHOT_UUID = (
     "THEN btrim(ap.artifact->>'snapshot_id')::uuid END)"
 )
 _EVENT_APPROVAL_UUID = (
-    "(CASE WHEN btrim(COALESCE(ev.payload->>'approval_id', "
-    "ev.payload->>'superseded_approval_id')) "
+    "(CASE WHEN COALESCE("
+    "NULLIF(btrim(ev.payload->>'approval_id'), ''), "
+    "NULLIF(btrim(ev.payload->>'superseded_approval_id'), '')) "
     f"~* '{_UUID_REGEX}' "
-    "THEN btrim(COALESCE(ev.payload->>'approval_id', "
-    "ev.payload->>'superseded_approval_id'))::uuid END)"
+    "THEN COALESCE("
+    "NULLIF(btrim(ev.payload->>'approval_id'), ''), "
+    "NULLIF(btrim(ev.payload->>'superseded_approval_id'), ''))::uuid END)"
 )
 _EVENT_SNAPSHOT_UUID = (
     f"(CASE WHEN btrim(ap2.artifact->>'snapshot_id') ~* '{_UUID_REGEX}' "
@@ -357,6 +359,14 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                         )
                         orphan_discharged = cur.rowcount == 1
                     if not orphan_discharged:
+                        if live:
+                            raise ValueError(
+                                f"audience {audience_idx} has a harm_correction "
+                                f"confession notice in flight ({', '.join(live)}) "
+                                "and cannot be discharged — RESOLVE THE NOTICE "
+                                "instead: its honest ending serves this audience "
+                                "and carries the confession to its HR-2 reach "
+                                "record (§5.9's G-1)")
                         raise ValueError(
                             f"audience {audience_idx} is bound to a "
                             "harm_correction confession obligation and cannot be "

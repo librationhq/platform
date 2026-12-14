@@ -512,7 +512,9 @@ class _DischargeStore:
                     ev.get("literal") in ("notice.approved", "notice.withdrawn")
                     and ev.get("notice_id") == n.get("notice_id")
                 ):
-                    ev_ap = ev.get("approval_id") or ev.get("superseded_approval_id")
+                    raw_ap = (ev.get("approval_id") or "").strip()
+                    raw_sup = (ev.get("superseded_approval_id") or "").strip()
+                    ev_ap = raw_ap or raw_sup
                     if ev_ap and ev_ap in self.approvals:
                         snap_id = self.approvals[ev_ap].get("snapshot_id")
                         if snap_id and self.snapshots.get(snap_id):
@@ -866,6 +868,77 @@ class ProtectDischargeHarmCorrectionGuardTest(unittest.TestCase):
                     reason="slot had delivery rows",
                 )
         self.assertFalse(store_deliveries.mutated_audiences)
+        cp.assert_not_called()
+
+    def test_in_flight_harm_correction_slot_names_live_state_and_resolve_guidance(self):
+        for live_state in ("approved", "dispatching", "notice_active"):
+            with self.subTest(state=live_state):
+                store = _DischargeStore(
+                    audience_status="unserved",
+                    notices=[{
+                        "notice_id": NOTICE_CONF,
+                        "state": live_state,
+                        "harm_correction": True,
+                        "approval_id": APPROVAL_CONF,
+                        "correction_event_id": CORR_EVENT,
+                    }],
+                )
+                with mock.patch.object(protect, "complete_protect") as cp:
+                    with self.assertRaises(ValueError) as caught:
+                        protect.discharge_audience(
+                            store,
+                            tenant_id=TENANT,
+                            card_id=CARD,
+                            audience_idx=1,
+                            actor_ref="dean-rivera",
+                            reason="attempt over live confession",
+                        )
+                msg = str(caught.exception)
+                self.assertIn("harm_correction", msg)
+                self.assertIn(live_state, msg)
+                self.assertIn("RESOLVE THE NOTICE", msg)
+                self.assertFalse(store.mutated_audiences)
+                self.assertEqual(store.staged_discharges, [])
+                cp.assert_not_called()
+
+    def test_event_approval_uuid_nullifs_empty_approval_id_so_superseded_id_is_not_shadowed(self):
+        # SQL predicate MUST wrap both legs of COALESCE in NULLIF(btrim(...), '')
+        self.assertIn(
+            "COALESCE(NULLIF(btrim(ev.payload->>'approval_id'), ''), "
+            "NULLIF(btrim(ev.payload->>'superseded_approval_id'), ''))",
+            protect._EVENT_APPROVAL_UUID,
+        )
+        # Empty-string approval_id alongside valid superseded_approval_id still refuses
+        store = _DischargeStore(
+            audience_status="unserved",
+            notices=[{
+                "notice_id": NOTICE_CONF,
+                "state": "withdrawn",
+                "harm_correction": False,
+                "approval_id": None,
+                "correction_event_id": None,
+            }],
+            approvals={APPROVAL_CONF: {"snapshot_id": SNAP_CONF}},
+            snapshots={SNAP_CONF: True},
+            staged_events=[{
+                "literal": "notice.withdrawn",
+                "notice_id": NOTICE_CONF,
+                "approval_id": "   ",
+                "superseded_approval_id": APPROVAL_CONF,
+            }],
+        )
+        with mock.patch.object(protect, "complete_protect") as cp:
+            with self.assertRaisesRegex(ValueError, "harm_correction"):
+                protect.discharge_audience(
+                    store,
+                    tenant_id=TENANT,
+                    card_id=CARD,
+                    audience_idx=1,
+                    actor_ref="dean-rivera",
+                    reason="empty approval_id must not shadow superseded_approval_id",
+                )
+        self.assertFalse(store.mutated_audiences)
+        self.assertEqual(store.staged_discharges, [])
         cp.assert_not_called()
 
 

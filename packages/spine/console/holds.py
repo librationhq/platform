@@ -261,11 +261,13 @@ class AggregateCapHoldRow(BaseModel):
 
 
 class CardHolds(BaseModel):
-    """One card's four clauses, as facts — and, for a card reopened for
-    correction, what holds its return (a fifth list, empty otherwise); and,
-    for a card whose protection reached nobody, what holds its rest (a
-    sixth, ruling 118, empty otherwise); and the ride-back ask (a seventh,
-    2026-09-30, empty when none was made or a YES ended it)."""
+    """One card's four clauses, as facts — plus harm-correction and HR-2 reach
+    holds (a fifth list, populated via `correction_holds` for
+    `reopened_for_correction` cards and via `active_correction_holds` for
+    non-reopened cards, #2849); and, for a card whose protection reached
+    nobody, what holds its rest (a sixth, ruling 118, empty otherwise); and
+    the ride-back ask (a seventh, 2026-09-30, empty when none was made or a
+    YES ended it)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -292,7 +294,9 @@ class CardHolds(BaseModel):
     unserved: list[AudienceHold]
     in_flight: list[NoticeHold]
     open_tasks: list[TaskHold]
-    #: U11i (door 4525): empty unless `base` is `reopened_for_correction`.
+    #: U11i (door 4525) & #2849: populated via `correction_holds()` for
+    #: `reopened_for_correction` cards and via `active_correction_holds()` for
+    #: non-reopened cards.
     correction_holds: list[CorrectionHold] = []
     #: Ruling 118: empty unless the card is at the rest gate, no audience
     #: slot is `served`, and a notice's rail item is still live.
