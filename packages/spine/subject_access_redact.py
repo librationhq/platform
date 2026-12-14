@@ -1759,6 +1759,49 @@ def _scan_obf_email_anchors(
             if lbl_e == lbl_s:
                 break
             next_lbl = text[lbl_s:lbl_e]
+            if "-" in next_lbl:
+                # If a trailing TLD is immediately followed by `-` (e.g. `bob at example. org-`,
+                # `bob at example. org-hello`, `bob at example. org-+1-201-555-0101`) and NO
+                # further dot+label continues the domain, truncate the final TLD label at `-`
+                # so hyphenated suffixes never defeat TLD matching (while preserving benign
+                # prose like `Met at noon. well-known fact` whose prefix is not a known TLD).
+                hyphen_idx = next_lbl.find("-")
+                tld_prefix = next_lbl[:hyphen_idx]
+                tld_low = tld_prefix.lower()
+                is_known_hyphen_tld = (
+                    len(tld_prefix) >= 2
+                    and tld_prefix.isalpha()
+                    and (
+                        (
+                            (tld_prefix.islower() or tld_prefix.isupper())
+                            and tld_low in _WORD_AT_COMMON_TLDS
+                        )
+                        or (
+                            tld_prefix[0].isupper()
+                            and tld_prefix[1:].islower()
+                            and tld_low in _TITLECASE_KNOWN_TLDS
+                        )
+                    )
+                )
+                if is_known_hyphen_tld:
+                    peek_dot = _consume_obf_dot_right_info(
+                        text,
+                        lbl_e,
+                        right_ceil,
+                        allow_trailing_space_after_plain_dot=True,
+                    )
+                    has_more_domain = (
+                        peek_dot is not None
+                        and peek_dot[0] > lbl_e
+                        and peek_dot[0] < right_ceil
+                        and (
+                            text[peek_dot[0]] in _OBF_DOMAIN_CHARS
+                            or (not text[peek_dot[0]].isascii() and text[peek_dot[0]].isalpha())
+                        )
+                    )
+                    if not has_more_domain:
+                        lbl_e = lbl_s + hyphen_idx
+                        next_lbl = tld_prefix
             commit_this_label = True
 
             if step_plain_trail_ws:
@@ -2055,7 +2098,7 @@ def _is_valid_phone_atoms(atoms: list[_PhoneAtom], folded: str = "") -> bool:
         if (
             n_atoms == 7
             and all(len(a.digits) == 1 for a in atoms)
-            and atoms[3].sep_before.strip() != ""
+            and any(not ch.isspace() for ch in atoms[3].sep_before)
         ):
             return True
         return False
@@ -2427,7 +2470,13 @@ def _trim_or_reject_benign_run(run: list[_PhoneAtom], folded: str) -> list[list[
             prev_is_paren = cur_is_paren
             idx = nxt
             continue
-        if sep != "" and sep.strip() == "-" and cur_kind in ("date", "clock_hm", "clock_hms") and not cur_is_paren:
+        if (
+            "-" in sep
+            and sep.count("-") == 1
+            and all(ch == "-" or ch.isspace() for ch in sep)
+            and cur_kind in ("date", "clock_hm", "clock_hms")
+            and not cur_is_paren
+        ):
             prev_kind = cur_kind
             prev_sep = "-"
             prev_is_paren = False
@@ -3080,11 +3129,43 @@ _WITHHOLD_COMMENT_STRIP_RE = re.compile(r"\([^()]*\)|\[[^\[\]]*\]")
 _WITHHOLD_PHONE_TRAILING_LABEL_RE = re.compile(
     r"(?:\s*[\(\[][^()\[\]]*[A-Za-z][^()\[\]]*[\)\]])+\Z"
 )
+_WITHHOLD_PHONE_LEADING_LABEL_RE = re.compile(
+    r"\A(?:[\(\[][^()\[\]]*[A-Za-z][^()\[\]]*[\)\]]\s*)+"
+)
+_WITHHOLD_PHONE_LEADING_PREFIX_RE = re.compile(
+    r"\A[A-Za-z][A-Za-z0-9 _.-]{0,31}\s*:\s*"
+)
 _WITHHOLD_PHONE_EXT_RE = re.compile(
     r"(?i)(?:\s*\(\s*(?:ext(?:ension)?\.?|x)\s*[:=#.]?\s*[0-9]+(?:\s*[-,]\s*[0-9]+)*\s*\)"
     r"|\s*(?:ext(?:ension)?\.?|x|[pw]+)\s*[:=#.]?\s*[0-9]+(?:\s*[-,]\s*[0-9]+)*)\Z"
 )
 _WITHHOLD_WRAPPER_PAIRS = (("<", ">"), ("(", ")"), ("[", "]"), ('"', '"'), ("'", "'"))
+
+
+def _strip_nested_withhold_comments(s: str) -> str:
+    """Single-pass O(len(s)) stripper for arbitrarily nested `(...)` and `[...]`
+    comments in email strings (strictly for W6-3 DENY withholding)."""
+    if "(" not in s and "[" not in s:
+        return s
+    out: list[str] = []
+    paren_depth = 0
+    bracket_depth = 0
+    for ch in s:
+        if ch == "(":
+            if paren_depth == 0 and bracket_depth == 0:
+                out.append(" ")
+            paren_depth += 1
+        elif ch == ")" and paren_depth > 0:
+            paren_depth -= 1
+        elif ch == "[":
+            if paren_depth == 0 and bracket_depth == 0:
+                out.append(" ")
+            bracket_depth += 1
+        elif ch == "]" and bracket_depth > 0:
+            bracket_depth -= 1
+        elif paren_depth == 0 and bracket_depth == 0:
+            out.append(ch)
+    return "".join(out)
 
 
 def _unwrap_withhold_wrappers(raw: str) -> str:
@@ -3107,8 +3188,8 @@ def _unwrap_withhold_wrappers(raw: str) -> str:
 
 def _withhold_email_candidates(raw: str) -> list[str]:
     """Extract unwrapped email candidates from display-name, angle-bracket,
-    parenthesized/bracketed comment, quoted, `<mailto:...>`, or comma/semicolon-
-    separated multi-address strings (W6-3 DENY only)."""
+    nested parenthesized/bracketed comment, quoted, `<mailto:...>`, or comma/
+    semicolon-separated multi-address strings (W6-3 DENY only)."""
     cands: list[str] = []
 
     def _push(val: str) -> None:
@@ -3120,7 +3201,7 @@ def _withhold_email_candidates(raw: str) -> list[str]:
         unwrapped = _unwrap_withhold_wrappers(v)
         if unwrapped and unwrapped not in cands:
             cands.append(unwrapped)
-        comment_stripped = _WITHHOLD_COMMENT_STRIP_RE.sub(" ", v).strip()
+        comment_stripped = _strip_nested_withhold_comments(v).strip()
         if comment_stripped and comment_stripped != v:
             if comment_stripped not in cands:
                 cands.append(comment_stripped)
@@ -3154,39 +3235,44 @@ def _withhold_email_candidates(raw: str) -> list[str]:
     _scan_part(raw)
     if "," in raw or ";" in raw:
         for seg in re.split(r"[,;]", raw):
-            if seg.strip():
+            if has_visible_character(seg):
                 _scan_part(seg)
     return cands
 
 
 def _strip_withhold_phone_suffix(raw: str) -> list[str]:
-    """Return phone candidates with outer wrappers, schemes, trailing text labels
-    `(home)`/`[work]`, and extension/pause suffixes (`ext. 42`, `x42`, `ext:42`,
-    `ext 42`, `#42`, `,123`, `;ext=42`, `p42`, `w42`) stripped
-    (strictly for W6-3 DENY withholding, never for GRANT matching)."""
+    """Return phone candidates across comma/semicolon-separated items with outer
+    wrappers, schemes, leading/trailing text labels (`(home)`, `[work]`, `Mobile:`),
+    and extension/pause suffixes (`ext. 42`, `x42`, `ext:42`, `ext 42`, `#42`,
+    `*42`, `,123`, `;ext=42`, `p42`, `w42`) stripped (strictly W6-3 DENY only)."""
     raw_items: list[str] = [raw]
     if "<" in raw and ">" in raw:
         for m in _WITHHOLD_ANGLE_RE.finditer(raw):
             raw_items.append(m.group(1))
-    out: list[str] = []
+    expanded_items: list[str] = []
     for item in raw_items:
+        expanded_items.append(item)
+        if "," in item or ";" in item:
+            for seg in re.split(r"[,;]", item):
+                if has_visible_character(seg):
+                    expanded_items.append(seg)
+    out: list[str] = []
+    for item in expanded_items:
         pv = _unwrap_withhold_wrappers(item)
-        for _ in range(2):
-            pv_low = pv.lower()
-            stripped_scheme = False
-            for scheme in ("tel:", "sms:", "callto:"):
-                if pv_low.startswith(scheme):
-                    pv = _unwrap_withhold_wrappers(pv[len(scheme):])
-                    stripped_scheme = True
-                    break
-            if not stripped_scheme:
+        for _ in range(3):
+            prev = pv
+            pv = _WITHHOLD_PHONE_LEADING_LABEL_RE.sub("", pv).strip()
+            pv = _WITHHOLD_PHONE_LEADING_PREFIX_RE.sub("", pv).strip()
+            pv = _unwrap_withhold_wrappers(pv)
+            if pv == prev:
                 break
-        for delim in (";", ",", "#"):
+        for delim in (";", ",", "#", "*"):
             if delim in pv:
                 pv = pv.split(delim, 1)[0].strip()
         for _ in range(3):
             nxt = _WITHHOLD_PHONE_EXT_RE.sub("", pv).strip()
             nxt = _WITHHOLD_PHONE_TRAILING_LABEL_RE.sub("", nxt).strip()
+            nxt = _WITHHOLD_PHONE_LEADING_LABEL_RE.sub("", nxt).strip()
             if nxt == pv:
                 break
             pv = nxt
@@ -3441,22 +3527,47 @@ def _unwrap_outer_balanced_parens(raw_tok: str) -> str:
 
 def _strip_unmatched_outer_phone_brackets(raw_tok: str) -> str:
     """Strip strictly unmatched leading `(`/`[` (or trailing `)`/`]`) wrappers from
-    a phone token when no foreign digits precede them (e.g. `(+1-201-555-0101`
-    or `[+1-201-555-0101` left immediately after redacting a preceding phone),
-    while never stripping a balanced `(area)` prefix or any leading digits."""
-    s = raw_tok
-    while s:
-        if s[0] == "(" and s.count("(") > s.count(")"):
-            s = s[1:].lstrip(" ")
-        elif s[0] == "[" and s.count("[") > s.count("]"):
-            s = s[1:].lstrip(" ")
-        elif s[-1] == ")" and s.count(")") > s.count("("):
-            s = s[:-1].rstrip(" ")
-        elif s[-1] == "]" and s.count("]") > s.count("["):
-            s = s[:-1].rstrip(" ")
-        else:
-            break
-    return s
+    a phone token in strict O(len(raw_tok)) time when no foreign digits precede
+    them (e.g. `(+1-201-555-0101` or `[+1-201-555-0101`), while never stripping a
+    balanced `(area)` prefix or any leading digits."""
+    n = len(raw_tok)
+    if n == 0:
+        return raw_tok
+    open_p = raw_tok.count("(")
+    close_p = raw_tok.count(")")
+    open_b = raw_tok.count("[")
+    close_b = raw_tok.count("]")
+    lo = 0
+    hi = n
+    while lo < hi:
+        ch_l = raw_tok[lo]
+        if ch_l == "(" and open_p > close_p:
+            open_p -= 1
+            lo += 1
+            while lo < hi and raw_tok[lo] == " ":
+                lo += 1
+            continue
+        if ch_l == "[" and open_b > close_b:
+            open_b -= 1
+            lo += 1
+            while lo < hi and raw_tok[lo] == " ":
+                lo += 1
+            continue
+        ch_r = raw_tok[hi - 1]
+        if ch_r == ")" and close_p > open_p:
+            close_p -= 1
+            hi -= 1
+            while lo < hi and raw_tok[hi - 1] == " ":
+                hi -= 1
+            continue
+        if ch_r == "]" and close_b > open_b:
+            close_b -= 1
+            hi -= 1
+            while lo < hi and raw_tok[hi - 1] == " ":
+                hi -= 1
+            continue
+        break
+    return raw_tok if (lo == 0 and hi == n) else raw_tok[lo:hi]
 
 
 def _phone_token_matches_requester(raw_tok: str, requester: RequesterIdentity) -> bool:
@@ -3868,6 +3979,21 @@ def _redact_decoded_layer(
             new_parts.append(part)
             continue
 
+        # Mask requester's own decoded `reporter-of:<own_uuid>` spans 1-to-1 with
+        # spaces symmetrically with `_redact_text` and `_mask_segment` so encoded
+        # own refs (`reporter-of%3A<OWN_HEX>555-0199`, `reporter-of&#58;<OWN_HEX>`)
+        # neither swallow adjacent third-party PII nor trigger verifier drift.
+        if ":" in decoded and len(decoded) >= 40:
+            folded_dec_own_rep = _fold_for_reporter_of_scan(decoded)
+            own_dec_rep_spans = tuple(
+                (m.start(), m.end())
+                for m in _REPORTER_OF_UUID_RE.finditer(folded_dec_own_rep)
+                if (norm_u := _norm_id(m.group(1))) is not None
+                and requester.matches(f"reporter-of:{norm_u}")
+            )
+            if own_dec_rep_spans:
+                decoded = _mask_spans_with_spaces(decoded, own_dec_rep_spans)
+
         own_obf_spans = _own_obfuscated_email_spans(decoded, requester)
         own_req_spans = _own_requester_spans(decoded, requester) if known_refs else ()
         folded_dec_phone = _fold_unicode_digits(decoded)
@@ -3947,8 +4073,6 @@ def _redact_decoded_layer(
                     if os_i < oe_i:
                         orig_hits.append((os_i, oe_i, count_key))
 
-        if ":" in decoded:
-            _collect_decoded(_DIALLING_URI_RE, match_kind=None, count_key="dialling_uris_redacted")
         if _may_contain_obfuscated_email(decoded):
             _collect_decoded(
                 _OBFUSCATED_EMAIL_RE,
@@ -3956,6 +4080,8 @@ def _redact_decoded_layer(
                 count_key="emails_redacted",
                 canonicalizer=_canonicalize_obfuscated_email,
             )
+        if ":" in decoded:
+            _collect_decoded(_DIALLING_URI_RE, match_kind=None, count_key="dialling_uris_redacted")
         if "@" in decoded:
             _collect_decoded(_EMAIL_RE, match_kind="email", count_key="emails_redacted")
         for ds, de in _scan_phone_spans(folded_dec_phone, dec_safe_spans, raw_text=decoded):
@@ -4063,7 +4189,7 @@ def _apply_whole_token_redaction(
                 continue
             if skip_dialling_prefix:
                 head_low = part[s : min(e, s + 8)].lower()
-                if head_low.startswith(("mailto:", "tel:", "sms:", "callto:")):
+                if head_low.startswith("mailto:") and not any(ch.isspace() for ch in part[s:e]):
                     continue
             if spans and s < spans[-1][1]:
                 spans[-1] = (spans[-1][0], max(spans[-1][1], e))
@@ -4347,6 +4473,21 @@ def _find_marker_bridged_hits_on_source(
     ) -> None:
         if not view:
             return
+        # Mask requester's own `reporter-of:<own_uuid>` spans 1-to-1 with spaces
+        # symmetrically between redactor and verifier so glued bridged phones
+        # (`reporter-of%3A<OWN_HEX>555[REDACTED_THIRD_PARTY]0199`) are never
+        # swallowed into 39-hex `_SAFE_TOKEN_RE`, and own refs adjacent to
+        # `[REDACTED_THIRD_PARTY]mailto:<own>` never cause `marker_bridged_pii` drift.
+        if ":" in view and len(view) >= 40:
+            folded_v_own_rep = _fold_for_reporter_of_scan(view)
+            own_v_rep_spans = tuple(
+                (m.start(), m.end())
+                for m in _REPORTER_OF_UUID_RE.finditer(folded_v_own_rep)
+                if (norm_u := _norm_id(m.group(1))) is not None
+                and requester.matches(f"reporter-of:{norm_u}")
+            )
+            if own_v_rep_spans:
+                view = _mask_spans_with_spaces(view, own_v_rep_spans)
         own_obf_spans = _own_obfuscated_email_spans(view, requester)
         own_req_spans = _own_requester_spans(view, requester)
         folded_v_phone = _fold_unicode_digits(view)
@@ -4814,7 +4955,12 @@ def _redact_text(
                         counts=counts,
                     )
                 )
-            return "".join(rebuilt)
+            joined = "".join(rebuilt)
+            if REDACTION_MARKER in joined or "&" in joined or "%" in joined or not joined.isascii():
+                joined = _redact_marker_bridged_layer(
+                    joined, requester=requester, known_refs=known_refs, counts=counts
+                )
+            return joined
 
     return _redact_text_segment(
         out,

@@ -1349,6 +1349,45 @@ class LinearScalingPerformanceTests(unittest.TestCase):
                         f"{label}: 4x scaling ratio {ratio:.2f}x (10KB={t10 * 1000:.1f}ms, 40KB={t40 * 1000:.1f}ms)",
                     )
 
+        # Side-Kick / Local Attacker R2-A: unmatched trailing brackets on own phone
+        # must scale strictly O(N) (<= 4.5x, <= 250ms at 40KB), never O(N^2).
+        own_prefix = _j("+1 (", OWN_AREA, OWN_LOCAL_3, OWN_LOCAL_4)
+        s10_br = own_prefix + ("]" * (10_000 - len(own_prefix)))
+        s40_br = own_prefix + ("]" * (40_000 - len(own_prefix)))
+        t10_br = self._best_cpu_time(s10_br, req)
+        t40_br = self._best_cpu_time(s40_br, req)
+        self.assertLess(
+            t40_br,
+            0.250,
+            f"unmatched_trailing_brackets: 40KB best CPU {t40_br * 1000:.1f}ms exceeded 250ms budget",
+        )
+        if t40_br >= 0.005:
+            ratio_br = t40_br / max(t10_br, 1e-6)
+            self.assertLess(
+                ratio_br,
+                4.5,
+                f"unmatched_trailing_brackets: 4x scaling ratio {ratio_br:.2f}x "
+                f"(10KB={t10_br * 1000:.1f}ms, 40KB={t40_br * 1000:.1f}ms)",
+            )
+
+        # Nested email comments in matches_for_withholding must also scale strictly O(N)
+        def _best_withhold_time(val: str) -> float:
+            req.matches_for_withholding(val)
+            samples: list[float] = []
+            for _ in range(3):
+                t0 = time.process_time()
+                self.assertTrue(req.matches_for_withholding(val))
+                samples.append(time.process_time() - t0)
+            return min(samples)
+
+        c10 = "alice@example.edu " + ("(" * 4_900) + "x" + (")" * 4_900)
+        c40 = "alice@example.edu " + ("(" * 19_900) + "x" + (")" * 19_900)
+        wt10 = _best_withhold_time(c10)
+        wt40 = _best_withhold_time(c40)
+        self.assertLess(wt40, 0.250)
+        if wt40 >= 0.005:
+            self.assertLess(wt40 / max(wt10, 1e-6), 4.5)
+
 
 class SideKickRound2RegressionTests(unittest.TestCase):
     """Red-first regression suite for all 7 Side-Kick Round 2 findings on PR #2489."""
@@ -2901,6 +2940,115 @@ class LocalAttackerRound4RegressionTests(unittest.TestCase):
                 verify_bundle_clean(out, requester=req)
                 self.assertEqual(out["reports"][0]["content_text"], benign)
                 self.assertEqual(out["redaction_summary"]["total_redactions"], 0)
+
+
+class LocalAttackerRound5RegressionTests(unittest.TestCase):
+    """Red-first regression witnesses for all 4 local-attacker R2 findings on 27f8eb80."""
+
+    def test_r2b_encoded_own_reporter_of_and_bridged_symmetry(self) -> None:
+        req = RequesterIdentity.from_values(
+            handles=["alice.member"],
+            emails=["alice@example.org"],
+            phones=[OWN_PHONE_E164],
+        )
+        own_hex = REPORT_OWN.replace("-", "")
+        tp_7d = _j("555", "-", "0199")
+
+        cases: list[tuple[str, str, tuple[str, ...]]] = [
+            ("pct3a_own_glued_tp_phone", _j("reporter-of%3A", own_hex, tp_7d), (tp_7d,)),
+            ("html58_own_glued_tp_phone", _j("reporter-of&#58;", own_hex, tp_7d), (tp_7d,)),
+            ("pct3a_own_glued_leading_obf_email", f"bob at example. churchreporter-of%3A{own_hex}", ("bob",)),
+            ("pct3a_own_glued_own_tel", f"reporter-of%3A{own_hex}tel:{OWN_PHONE_E164}", ()),
+            (
+                "pct3a_own_glued_bridged_tp_phone",
+                _j("reporter-of%3A", own_hex, "555", REDACTION_MARKER, "0199 "),
+                ("555", "0199"),
+            ),
+            (
+                "own_rep_marker_own_mailto",
+                f"reporter-of:{own_hex}{REDACTION_MARKER}mailto:alice@example.org",
+                (),
+            ),
+        ]
+        for label, prose, forbidden in cases:
+            with self.subTest(r2b_case=label):
+                raw = _single_text_bundle(prose)
+                out = redact_subject_access_bundle(raw, requester=req)
+                verify_bundle_clean(out, requester=req)
+                redacted = out["reports"][0]["content_text"]
+                for needle in forbidden:
+                    self.assertNotIn(needle, redacted, f"{label} leaked {needle!r} in {redacted!r}")
+                if label == "pct3a_own_glued_bridged_tp_phone":
+                    # Raw bundle with bridged TP phone MUST be rejected by verifier
+                    with self.assertRaises(RedactionVerificationError):
+                        verify_bundle_clean(raw, requester=req)
+
+    def test_r2c_hyphenated_tld_and_tel_glued_obfuscated_email_leaks(self) -> None:
+        req = _base_requester()
+        own_dash_11 = _j("+1-", OWN_AREA, "-", OWN_LOCAL_3, "-", OWN_LOCAL_4)
+        tp_7d = _j("555", "-", "0199")
+
+        leak_cases = [
+            ("word_at_org_trailing_dash", "bob at example. org-"),
+            ("word_at_org_dash_hello", "bob at example. org-hello"),
+            ("word_at_org_dash_own_phone", f"bob at example. org-{own_dash_11}"),
+            ("tel_tp_glued_obf_email", _j("tel:", tp_7d, "bob [at] example [dot] org")),
+            ("tel_own_glued_obf_email", f"tel:{OWN_PHONE_E164}bob [at] example [dot] org"),
+            ("mailto_spaced_obf_email", "mailto:bob [at] example [dot] org"),
+        ]
+        for label, prose in leak_cases:
+            with self.subTest(r2c_leak=label):
+                raw = _single_text_bundle(prose)
+                with self.assertRaises(RedactionVerificationError, msg=f"verifier missed {label}"):
+                    verify_bundle_clean(raw, requester=req)
+                out = redact_subject_access_bundle(raw, requester=req)
+                verify_bundle_clean(out, requester=req)
+                redacted = out["reports"][0]["content_text"]
+                self.assertIn(REDACTION_MARKER, redacted)
+                self.assertNotIn("bob", redacted)
+                self.assertNotIn("[at]", redacted)
+                self.assertNotIn("example", redacted)
+
+        # Benign English prose with hyphenated non-TLD words MUST stay untouched
+        for benign in (
+            "Met at noon. well-known fact.",
+            "Arrived at hall. Follow-up scheduled.",
+        ):
+            with self.subTest(r2c_benign=benign):
+                out = redact_subject_access_bundle(_single_text_bundle(benign), requester=req)
+                verify_bundle_clean(out, requester=req)
+                self.assertEqual(out["reports"][0]["content_text"], benign)
+                self.assertEqual(out["redaction_summary"]["total_redactions"], 0)
+
+    def test_r2d_w63_multi_phone_leading_labels_star_ext_and_nested_email_comments(self) -> None:
+        req = RequesterIdentity.from_values(
+            handles=["alice_req"],
+            emails=["alice@example.org"],
+            phones=[OWN_PHONE_E164],
+        )
+        own_dash_11 = _j("+1-", OWN_AREA, "-", OWN_LOCAL_3, "-", OWN_LOCAL_4)
+        tp_dash_11 = _j("+1-", OWN_AREA, "-", OWN_LOCAL_3, "-0199")
+
+        vectors = [
+            ("multi_phone_comma", f"{tp_dash_11}, {own_dash_11}"),
+            ("multi_phone_semicolon", f"{tp_dash_11}; {own_dash_11}"),
+            ("phone_leading_paren_label", f"(home) {own_dash_11}"),
+            ("phone_leading_bracket_label", f"[work] {own_dash_11}"),
+            ("phone_leading_word_colon_label", f"Mobile: {own_dash_11}"),
+            ("phone_star_ext", f"{own_dash_11} *42"),
+            ("email_nested_paren_comments", "alice@example.org (home (alt))"),
+            ("email_nested_bracket_comments", "alice@example.org [home [alt]]"),
+        ]
+        for label, cand in vectors:
+            with self.subTest(r2d_withhold=label):
+                self.assertTrue(
+                    req.matches_for_withholding(cand),
+                    f"{label} bypassed matches_for_withholding()",
+                )
+                self.assertFalse(
+                    req.matches(cand),
+                    f"GRANT matches() must reject {label}",
+                )
 
 
 class DifferentialFuzzParityTests(unittest.TestCase):
