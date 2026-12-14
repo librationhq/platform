@@ -541,6 +541,16 @@ class _SendLockStore:
             self.rows = [(0,)]
         elif sql.startswith("SELECT count(*) FROM spine.delivery_projections"):
             self.rows = [(0,)]
+        elif sql == "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY":
+            self.rows = []
+        elif sql.startswith("WITH RECURSIVE seed_snap AS"):
+            # Phase 3 [P1] serious-event mode lookup: no active episode in double.
+            self.rows = []
+        elif sql.startswith("SELECT o.outbox_id, o.created_at, n.notice_id"):
+            self.rows = []
+        elif (sql.startswith("SELECT tenant_id, mode_id, activated_by")
+              and "FROM spine.serious_event_modes" in sql):
+            self.rows = []
         elif sql.startswith("SELECT pg_advisory_xact_lock("):
             assert in_tx, "aggregate-cap advisory lock must run inside a transaction"
             self.rows = [(None,)]

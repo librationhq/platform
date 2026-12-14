@@ -158,7 +158,13 @@ _CARD_FREE_HUMAN_ACTS = frozenset({
     # with a `scope`): a person who asked at `/ask` has no card. Its own
     # branch in `_card_free_legs` drives it through its producer,
     # `record_requests.answer`.
-    "access.door_answered"})
+    "access.door_answered",
+    # (2026-12-07, Phase 3 [P1] serious-event mode): `degrade.*` is strictly
+    # card-less (`card_id IS NULL AND payload ? 'scope'`, 0003/0136 card_scope
+    # law). Driven card-free through `serious_event.activate_serious_event_mode`
+    # and `serious_event.stand_down_serious_event_mode` in `_card_free_legs`.
+    "degrade.entered",
+    "degrade.exited"})
 
 #: THE PRODUCTION ROOT this file sweeps. `parents[1]` is `packages/spine`.
 SPINE = pathlib.Path(__file__).resolve().parents[1]
@@ -425,6 +431,11 @@ HUMAN_ACTOR_SITES = {
     # seat handles from phone-PII false positives. The export's word is
     # HUMAN (`fold.py`), the member view MIXED (above).
     "access.py": (2, ("access.export_generated", "access.member_view")),
+    # Phase 3 [P1] serious-event mode: ONE mention (`_human_actor`, one dict
+    # builder reused by activate, renew, and stand-down), TWO literals seated
+    # in `fold.py::HUMAN_ACT_LITERALS` (explicit `system_job` on automatic TTL
+    # expiry still folds faithfully under P-5; omitted/blank `_actor` quarantines).
+    "notify/serious_event.py": (1, ("degrade.entered", "degrade.exited")),
     # `api/console_api.py` is ABSENT on purpose: its only mention is inside
     # a DOCSTRING, and an AST scan reads the docstring as one constant whose
     # value is the whole paragraph. Prose about a seal seals nothing.
@@ -602,6 +613,36 @@ _HUMAN_ACT_PAYLOADS = {
         "seat": "dean-rivera", "subjects": {}, "count": 0,
         "at": "2026-10-31T00:00:00+00:00", "tenant": "t", "events": 1,
         "as_of": "k-1"},
+    # Phase 3 [P1] serious-event mode (`notify/serious_event.py`): shaped as
+    # activate/stand-down stage them (`degrade.entered` / `degrade.exited`).
+    "degrade.entered": {
+        "mode": "serious_event",
+        "action": "activated",
+        "mode_id": "00000000-0000-4000-8000-000000000167",
+        "scope": "campus",
+        "scope_zone": None,
+        "reason": "Fictional confirmed gas odor in North Quad.",
+        "window": {
+            "activated_at": "2026-08-07T06:30:00+00:00",
+            "expires_at": "2026-08-07T07:30:00+00:00",
+            "ttl_minutes": 60,
+        },
+    },
+    "degrade.exited": {
+        "mode": "serious_event",
+        "action": "stood_down",
+        "mode_id": "00000000-0000-4000-8000-000000000167",
+        "scope": "campus",
+        "scope_zone": None,
+        "ended_reason": "stood_down",
+        "reason": "Fictional incident resolved; returning to normal posture.",
+        "window": {
+            "activated_at": "2026-08-07T06:30:00+00:00",
+            "expires_at": "2026-08-07T07:30:00+00:00",
+            "ended_at": "2026-08-07T06:45:00+00:00",
+            "ttl_minutes": 60,
+        },
+    },
 }
 
 
@@ -634,6 +675,12 @@ class HumanActActor(unittest.TestCase):
                 "tenant_id = %s AND handle = 'dean-rivera' RETURNING "
                 "operator_id, handle, display_name", (T, db_util.TENANT))
             seat = cur.fetchone()
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, "
+                "zone, granted_by) SELECT %s, handle, role, zone, granted_by "
+                "FROM spine.operator_roles WHERE tenant_id = %s "
+                "AND handle = 'dean-rivera' AND role = 'approver' "
+                "ON CONFLICT DO NOTHING", (T, db_util.TENANT))
         # The witnessed seat the console would hand the producer (`_start`
         # and `_request` read its tenant, id and handle).
         cls.operator = WitnessedOperator(
@@ -718,6 +765,39 @@ class HumanActActor(unittest.TestCase):
             record_requests.answer(
                 self.conn, tenant_id=T, request_id=request_id, seat=handle,
                 answer_class="proofing_needed")
+        elif literal == "degrade.entered":
+            from datetime import datetime, timezone
+            from packages.spine.notify import serious_event
+            handle = self.operator.handle
+            serious_event.activate_serious_event_mode(
+                self.conn,
+                tenant_id=T,
+                actor_ref=handle,
+                reason="Card-free human-act witness activation",
+                now=datetime(2026, 8, 7, 12, 0, tzinfo=timezone.utc),
+                ttl_minutes=60,
+            )
+        elif literal == "degrade.exited":
+            from datetime import datetime, timezone
+            from packages.spine.notify import serious_event
+            live = self._q(
+                "SELECT mode_id FROM spine.serious_event_modes "
+                "WHERE tenant_id=%s AND ended_at IS NULL "
+                "ORDER BY activated_at DESC LIMIT 1", T)
+            if not live:
+                self.fail(
+                    f"{literal}: no live serious-event mode on this campus "
+                    "to stand down — the degrade.entered leg makes it, and "
+                    "it did not run")
+            handle = self.operator.handle
+            serious_event.stand_down_serious_event_mode(
+                self.conn,
+                tenant_id=T,
+                mode_id=str(live[0][0]),
+                actor_ref=handle,
+                reason="Card-free human-act witness stand-down",
+                now=datetime(2026, 8, 7, 12, 10, tzinfo=timezone.utc),
+            )
         elif literal == "emergency_handoff.artifact_ratified":
             _status, made = ratify_artifact(
                 self.conn, tenant_id=T, operator=self.operator, body=body)

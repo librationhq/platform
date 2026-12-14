@@ -237,6 +237,8 @@ from packages.spine.roles import ShieldSeatRefused
 from packages.spine.appeal import (
     RETRY_CLEARS, SETTLE_SECONDS, CardBusy, NotThisSeat, answer_appeal,
     open_appeals, take_over_appeal)
+from packages.spine.api.body_limit import (HANDOFF_MAX_BODY_BYTES,
+                                            read_bounded_body)
 from packages.spine.api.session import (WitnessedOperator, require_operator,
                                         storable_text)
 from packages.spine.assign.store import (
@@ -251,7 +253,9 @@ from packages.spine.console.disposition_read import (
 from packages.spine.console.ledger import (
     AsRecordedLedger, CardLedger, read_ledger, read_ledger_as_recorded)
 from packages.spine.console.notice_read import CardNotices, read_notices
-from packages.spine.console.posture import SendPosture, read_send_posture
+from packages.spine.console.posture import (
+    SendPosture, SeriousEventPosture, read_send_posture,
+    read_serious_event_posture)
 from packages.spine.console.quarantine_read import (
     OpenQuarantine, read_quarantine)
 from packages.spine.intake.damper import readmit_quarantined
@@ -260,6 +264,11 @@ from packages.spine.notify.confession import authorize_confession_send_record
 from packages.spine.notify.correction import (
     issue_correction, reopen_for_correction)
 from packages.spine.notify.freeze import set_freeze
+from packages.spine.notify.serious_event import (
+    DEFAULT_TTL_MINUTES, MAX_TTL_MINUTES, MIN_TTL_MINUTES,
+    SeriousEventError, SeriousEventNotFound, SeriousEventRefused,
+    SeriousEventUnauthorized, activate_serious_event_mode,
+    renew_serious_event_mode, stand_down_serious_event_mode)
 from packages.spine.notify.lifecycle import (
     reject_notice, resolve_notice, withdraw_from_approved_notice)
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
@@ -2717,6 +2726,149 @@ def console_lift_freeze(
     return _move_switch(frozen=False, reason=body.reason, operator=operator)
 
 
+# ── SERIOUS-EVENT MODE (3_Engineering.md §7 line 242; Canon E9.2) ────────────
+def _optional_storable_text(value: str | None) -> str | None:
+    if value is None:
+        return None
+    return storable_text(value)
+
+
+class SeriousEventActivateIn(BaseModel):
+    """Activation body for serious-event mode; actor comes only from session."""
+
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=512)
+    ttl_minutes: int = Field(
+        default=DEFAULT_TTL_MINUTES, ge=MIN_TTL_MINUTES, le=MAX_TTL_MINUTES)
+    scope_zone: str | None = Field(default=None, min_length=1, max_length=64)
+    _text = field_validator("reason")(storable_text)
+    _zone_text = field_validator("scope_zone")(_optional_storable_text)
+
+
+class SeriousEventRenewIn(BaseModel):
+    """Renewal body for an active serious-event mode episode."""
+
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=512)
+    ttl_minutes: int = Field(
+        default=DEFAULT_TTL_MINUTES, ge=MIN_TTL_MINUTES, le=MAX_TTL_MINUTES)
+    _text = field_validator("reason")(storable_text)
+
+
+class SeriousEventStandDownIn(BaseModel):
+    """Stand-down body for an active serious-event mode episode."""
+
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=512)
+    _text = field_validator("reason")(storable_text)
+
+
+@router.get("/send-posture/serious-event", response_model=SeriousEventPosture,
+            dependencies=[Depends(require_operator)])
+def console_serious_event_posture() -> SeriousEventPosture:
+    """Standing console readout of active serious-event mode episodes and
+    Canon E9.2 automation suspension for this campus.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        return read_serious_event_posture(
+            conn, tenant_id=tenant_id, now=datetime.now(timezone.utc))
+
+
+@router.post("/send-posture/serious-event/activate",
+             response_model=SeriousEventPosture)
+def console_activate_serious_event(
+    body: SeriousEventActivateIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> SeriousEventPosture:
+    """Activate a bounded serious-event mode episode (approver seats only;
+    shield seats excluded by Ruling 140; actor witnessed from session).
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    now = datetime.now(timezone.utc)
+    with _conn() as conn:
+        try:
+            activate_serious_event_mode(
+                conn,
+                tenant_id=tenant_id,
+                actor_ref=operator.handle,
+                reason=body.reason,
+                now=now,
+                ttl_minutes=body.ttl_minutes,
+                scope_zone=body.scope_zone,
+            )
+        except SeriousEventUnauthorized as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from None
+        except SeriousEventRefused as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+        except SeriousEventError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        return read_serious_event_posture(conn, tenant_id=tenant_id, now=now)
+
+
+@router.post("/send-posture/serious-event/{mode_id}/renew",
+             response_model=SeriousEventPosture)
+def console_renew_serious_event(
+    mode_id: str,
+    body: SeriousEventRenewIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> SeriousEventPosture:
+    """Explicitly renew a currently-live serious-event mode episode."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    now = datetime.now(timezone.utc)
+    with _conn() as conn:
+        try:
+            renew_serious_event_mode(
+                conn,
+                tenant_id=tenant_id,
+                mode_id=mode_id,
+                actor_ref=operator.handle,
+                reason=body.reason,
+                now=now,
+                ttl_minutes=body.ttl_minutes,
+            )
+        except SeriousEventUnauthorized as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from None
+        except SeriousEventNotFound as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from None
+        except SeriousEventRefused as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+        except SeriousEventError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        return read_serious_event_posture(conn, tenant_id=tenant_id, now=now)
+
+
+@router.post("/send-posture/serious-event/{mode_id}/stand-down",
+             response_model=SeriousEventPosture)
+def console_stand_down_serious_event(
+    mode_id: str,
+    body: SeriousEventStandDownIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> SeriousEventPosture:
+    """Explicitly stand down a currently-live serious-event mode episode early."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    now = datetime.now(timezone.utc)
+    with _conn() as conn:
+        try:
+            stand_down_serious_event_mode(
+                conn,
+                tenant_id=tenant_id,
+                mode_id=mode_id,
+                actor_ref=operator.handle,
+                reason=body.reason,
+                now=now,
+            )
+        except SeriousEventUnauthorized as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from None
+        except SeriousEventNotFound as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from None
+        except SeriousEventRefused as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+        except SeriousEventError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        return read_serious_event_posture(conn, tenant_id=tenant_id, now=now)
+
+
 # ── THE CONFESSION'S TWO HUMAN ACTS (C2-1's "missing organ routes") ──────────
 #: The last-inch task's flat miss, one class over: these two routes point at a
 #: SEALED EVENT, and a refusal that told a witnessed seat "that event exists
@@ -4037,7 +4189,8 @@ def _handoff_conn():
 async def console_handoff_ratify(req: Request, response: Response,
                                  operator: WitnessedOperator = Depends(require_operator)):
     try:
-        body = governed_handoff.parse_body(await req.body())
+        raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
+        body = governed_handoff.parse_body(raw)
         with _handoff_conn() as conn:
             _forbid_shield_seat(conn, operator.tenant_id, operator)
             status, result = governed_handoff.ratify_artifact(
@@ -4063,7 +4216,8 @@ def console_handoff_artifact(artifact_id: uuid.UUID,
 async def console_handoff_revoke(artifact_id: uuid.UUID, req: Request,
                                  operator: WitnessedOperator = Depends(require_operator)):
     try:
-        body = governed_handoff.parse_body(await req.body())
+        raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
+        body = governed_handoff.parse_body(raw)
         with _handoff_conn() as conn:
             _forbid_shield_seat(conn, operator.tenant_id, operator)
             return governed_handoff.revoke_artifact(
@@ -4102,7 +4256,8 @@ def console_card_handoff(card_id: uuid.UUID,
 async def console_handoff_claim(episode_id: uuid.UUID, req: Request,
                                 operator: WitnessedOperator = Depends(require_operator)):
     try:
-        body = governed_handoff.parse_body(await req.body())
+        raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
+        body = governed_handoff.parse_body(raw)
         with _handoff_conn() as conn:
             _forbid_shield_seat(conn, operator.tenant_id, operator)
             return governed_handoff.claim_handoff(

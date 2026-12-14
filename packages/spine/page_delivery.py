@@ -135,6 +135,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import re
 import time
 import uuid
 from datetime import timedelta
@@ -214,6 +215,32 @@ class ManualFallbackRefused(ValueError):
     """The page is not waiting for a manual-path record."""
 
 _ACTOR = {"type": "system_job", "ref": "page_delivery.beat"}
+_WIRE_NAME_RE = re.compile(r"[a-z][a-z0-9_]{0,31}", re.ASCII)
+
+
+def _wire_name(wire) -> str:
+    """Validate `wire.wire` as an exact `str` matching 0134's
+    `^[a-z][a-z0-9_]{0,31}$` CHECK before any database write or wire
+    connection is opened."""
+    name = getattr(wire, "wire", None)
+    if type(name) is not str or _WIRE_NAME_RE.fullmatch(name) is None:
+        raise ValueError(
+            "wire.wire must match ^[a-z][a-z0-9_]{0,31}$ (ASCII), "
+            f"got {name!r}")
+    return name
+
+
+def _valid_provider_ref(provider_ref) -> bool:
+    """True iff `provider_ref` is an exact `str` that PostgreSQL UTF-8 `text`
+    accepts (no NUL bytes, no lone UTF-16 surrogates) and carries at least one
+    visible character."""
+    if type(provider_ref) is not str or "\x00" in provider_ref:
+        return False
+    try:
+        provider_ref.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return has_visible_character(provider_ref)
 
 
 def _connection(conn) -> None:
@@ -255,6 +282,7 @@ def beat(conn, *, tenant_id: str, wire, now=None, judgment=None) -> dict:
 
     ponytail: `now` is accepted; PG-1 reads only
     the database clock."""
+    wire_name = _wire_name(wire) if wire is not None else None
     _connection(conn)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -273,8 +301,8 @@ def beat(conn, *, tenant_id: str, wire, now=None, judgment=None) -> dict:
         gate = {"unconfigured": "adapter (the SMS seam)"}
         moved = {k: out[k] for k in ("escalated", "manual", "failed")}
         return {**gate, **moved} if any(moved.values()) else gate
-    return deliver_due(conn, tenant_id=tenant_id, wire=wire, out=out,
-                       judgment=judgment)
+    return _deliver_due(conn, tenant_id=tenant_id, wire=wire,
+                        wire_name=wire_name, out=out, judgment=judgment)
 
 
 #: The counts that tell events (each attempt, each escalation, each error), which two passes of one beat add up.
@@ -609,12 +637,14 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
             "INSERT INTO spine.page_manual_fallbacks (tenant_id, page_id, "
             "actor_ref, outcome, reached_ref) VALUES (%s, %s, %s, %s, %s) "
             "ON CONFLICT ON CONSTRAINT page_manual_fallback_once DO NOTHING "
-            "RETURNING action_id",
+            "RETURNING action_id, page_id",
             (tenant_id, page_id, actor_ref, outcome, reached_ref))
-        if cur.fetchone() is None:
+        inserted = cur.fetchone()
+        if inserted is None:
             raise ManualFallbackRefused(
                 "this page is not waiting for a manual-path record")
-        payload = {"page_id": str(page_id), "outcome": outcome}
+        _action_id, canonical_page_id = inserted
+        payload = {"page_id": str(canonical_page_id), "outcome": outcome}
         if reached_ref is not None:
             payload["reached_ref"] = reached_ref
         payload["_actor"] = {"type": "human", "ref": actor_ref}
@@ -645,9 +675,15 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
     `_attempt`. Returns the four counts, plus `frozen` and `held` once a
     freeze is read. Every try asks `judgment` first (ONE FINDING PER ROUND);
     None makes one for this call."""
+    wire_name = _wire_name(wire)
+    return _deliver_due(conn, tenant_id=tenant_id, wire=wire,
+                        wire_name=wire_name, out=out, judgment=judgment)
+
+
+def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
+                 out=None, judgment=None) -> dict:
     out = _counts() if out is None else out
     judgment = Judgment() if judgment is None else judgment
-    wire_name = wire.wire
     touched: set = set()
     with conn.cursor() as cur:
         _frozen(cur, tenant_id, out)
@@ -967,7 +1003,10 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
     began = judgment.now()
     try:
         provider_ref = wire_open.send()
-        outcome, answered = "accepted", True
+        if _valid_provider_ref(provider_ref):
+            outcome, answered = "accepted", True
+        else:
+            provider_ref, outcome, answered = None, "unknown", False
     except SendRefused as exc:
         provider_ref, outcome = None, "refused"
         answered = _a_no(refusal if refusal is not None else exc)
@@ -976,11 +1015,11 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
     except Exception as exc:
         raise RuntimeError(f"the wire raised {type(exc).__name__}") from None
     judgment.judge(opened_for + (judgment.now() - began), answered=answered)
-    out["sent"] += 1
     if _settle(conn, tenant_id=tenant_id, attempt_id=attempt_id,
                lease_token=lease_token, outcome=outcome,
                provider_ref=provider_ref) is not None:
-        out[outcome] += 1
+        out["sent"] = out.get("sent", 0) + 1
+        out[outcome] = out.get(outcome, 0) + 1
 
 
 def _settle(conn, *, tenant_id, attempt_id, lease_token, outcome,

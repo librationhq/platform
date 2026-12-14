@@ -41,7 +41,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from packages.spine import access, appeal, ride_back
 from packages.spine import consent_commands
-from packages.spine.api import receipt_door, session, webhook_auth
+from packages.spine.api import body_limit, receipt_door, session, webhook_auth
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake.damper import submit_report
@@ -272,6 +272,11 @@ app.include_router(oncall_pages_router)
 # catch-all), and the shield seats' read and acts on what was asked.
 from packages.spine.api.ask_door import router as ask_router  # noqa: E402
 app.include_router(ask_router)
+# Issue #2579: streaming request-body byte caps on every HTTP door BEFORE
+# body buffering (256 KiB general cap; 16 KiB on the 3 emergency-handoff
+# routes). Registered before `DoorPolicy` so `DoorPolicy` stays outermost and
+# stamps its six security headers onto `/ask` 413/400 responses too.
+app.add_middleware(body_limit.RequestBodyLimitMiddleware)
 # (round two, #948, item E1) the door's six headers on EVERY response under
 # `/ask`, those the framework answers too, and no trailing-slash redirect
 # (its `Location` would carry her link)
@@ -1407,6 +1412,17 @@ NOTICE_DRAFTS = {
 }
 
 
+def _sms_keyword(text: str) -> str:
+    """Single-word ASCII SMS consent/help keyword, aligned with
+    `consent_commands.is_stop_all` (`consent_commands.SEP` whitespace and
+    ASCII-only letters so Unicode `.upper()` never folds U+017F/U+0131 into
+    STOP/START/YES/INFO; issue #2578)."""
+    stripped = text.strip(consent_commands.SEP)
+    if not stripped or not stripped.isascii() or not stripped.isalpha():
+        return ""
+    return stripped.upper()
+
+
 @app.post("/webhooks/sms/inbound", response_model=SmsInboundOut, responses={
     400: {"model": Refusal, "description": "Invalid inbound message."}})
 def sms_inbound(
@@ -1466,7 +1482,7 @@ def sms_inbound(
     adapter lands at the wire gate). That is a gap, named, not closed.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    keyword = body.body.strip().upper()
+    keyword = _sms_keyword(body.body)
     # STOP ALL (issue 532, #2322): never when the tripwire or a reserved word
     # engages the text. On a fictional campus (`synthetic = true`), STOP ALL
     # stops routine SMS and email with the unseated DRAFT reply; on a
