@@ -151,6 +151,19 @@ class LinearTextProjectionTests(unittest.TestCase):
         self.assertEqual(raw_email[proj_email.orig_starts[0]:proj_email.orig_ends[0]],
                          "a\u0301\u0308")
 
+        # Trailing combining mark after invisible(s) absorbs across contiguous tail.
+        inv_comb = "a\u200b\u0301"
+        proj_ic = tk.project_text(inv_comb)
+        self._assert_projection_invariants(proj_ic, inv_comb)
+        self.assertEqual(proj_ic.norm, "a")
+        self.assertEqual((proj_ic.orig_starts[0], proj_ic.orig_ends[0]), (0, 3))
+
+        inv_comb2 = "a\u200b\u200c\u0301\u0308"
+        proj_ic2 = tk.project_text(inv_comb2)
+        self._assert_projection_invariants(proj_ic2, inv_comb2)
+        self.assertEqual(proj_ic2.norm, "a")
+        self.assertEqual((proj_ic2.orig_starts[0], proj_ic2.orig_ends[0]), (0, 5))
+
         # Leading combining mark does not crash or break monotonicity.
         lead = "\u0301abc"
         proj_lead = tk.project_text(lead)
@@ -210,6 +223,32 @@ class LinearTextProjectionTests(unittest.TestCase):
         pua_s, pua_l = tk.extract_email_keys(pua_nonchar)
         self.assertEqual(pua_s, frozenset())
         self.assertEqual(pua_l, frozenset({("email", "alice@example.org")}))
+
+        # Unicode §3.13 D145/D146 Greek pairs fold identically.
+        for lhs, rhs in (
+            ("\u0391\u0342\u0345", "\u1fb7"),
+            ("\u0391\u0345", "\u1fbc"),
+            ("\u03b1\u0345", "\u1fb3"),
+            ("\u03a9\u0342\u0345", "\u1ff7"),
+        ):
+            with self.subTest(lhs=lhs, rhs=rhs):
+                self.assertEqual(tk.fold_text(lhs), tk.fold_text(rhs))
+
+        # NFC/NFD Latin equivalence & Sk spacing modifiers (zero spurious space).
+        self.assertEqual(tk.fold_text("ops-jos\u00e9"), "ops-jose")
+        self.assertEqual(tk.fold_text("ops-jose\u0301"), "ops-jose")
+        for sk_char in ("\u00b4", "\u00a8", "\u00af", "\u02dc", "\u00b8"):
+            with self.subTest(sk=f"U+{ord(sk_char):04X}"):
+                self.assertEqual(tk.fold_text("ops-jose" + sk_char), "ops-jose")
+
+        # Previously dead confusables (\u03c2, \u03f2, \u2033) must be live, and
+        # zero dead entries may exist in _PRE_CONFUSABLE or _POST_CONFUSABLE.
+        self.assertEqual(tk.fold_text("\u03f2arol"), "carol")
+        self.assertEqual(tk.fold_text("ali\u03f2e@example.org"), "alice@example.org")
+        self.assertEqual(tk.fold_text("ali\u03c2e@example.org"), "alice@example.org")
+        self.assertEqual(tk.fold_text("\u2033hi\u2033"), '"hi"')
+        for ch, target in (*tk._PRE_CONFUSABLE.items(), *tk._POST_CONFUSABLE.items()):
+            self.assertEqual(tk.fold_text(ch), target, f"dead confusable U+{ord(ch):04X}")
 
     def test_rejects_bad_types_surrogates_and_oversized_inputs(self) -> None:
         for bad in (None, b"abc", 42, _HostileStr("abc")):
@@ -303,6 +342,34 @@ class AsymmetricPhoneKeyAlgebraTests(unittest.TestCase):
         self.assertEqual(it_no0_s, frozenset({("phone_e164", "39655500142")}))
         self.assertEqual(it0_s & it_no0_s, frozenset())
         self.assertEqual(it0_l & it_no0_l, frozenset())
+
+        # Explicit (0) trunk forms MUST NEVER emit strict_keys (blocks +12 (0) 1 -> +1 201
+        # and +39 (0) 6 -> +39 06 strict smuggling).
+        for trunk_smuggle in (
+            _asm("+12 ", "(0) ", "1 ", "555-", "0142"),
+            _asm("00 ", "12 ", "(0) ", "1 ", "555-", "0142"),
+            _asm("+39 ", "(0) ", "6 ", "5550-", "0142"),
+        ):
+            with self.subTest(trunk_smuggle=trunk_smuggle):
+                ts, _ = tk.parse_phone_keys(trunk_smuggle)
+                self.assertEqual(ts, frozenset())
+
+        tel_trunk_smuggle = _asm("tel:+12", "(0)", "1", "555", "0142")
+        tel_ts, _ = tk.extract_uri_keys(tel_trunk_smuggle)
+        self.assertEqual(tel_ts, frozenset())
+
+        # Unbalanced / garbage punctuation MUST NEVER emit strict_keys.
+        for bad_punct in (
+            _asm("+1 ", "(201 ", "555-", "0142"),
+            _asm("+1 ", "201) ", "555-", "0142"),
+            _asm("+1 ", ")(201)( ", "555-", "0142"),
+            _asm("---", "201-", "555-", "0142---"),
+            _asm("()", "201-", "555-", "0142()"),
+        ):
+            with self.subTest(bad_punct=bad_punct):
+                bp_s, bp_l = tk.parse_phone_keys(bad_punct)
+                self.assertEqual(bp_s, frozenset())
+                self.assertTrue(bp_l)
 
     def test_strict_keys_keep_nanp_10_11_and_e164_disjoint_while_loose_unifies(self) -> None:
         nat10_s, nat10_l = tk.parse_phone_keys(_US_NAT10)
@@ -411,23 +478,44 @@ class EmailUriUuidHandleKeyTests(unittest.TestCase):
             (frozenset(), frozenset()),
         )
 
-        # IDN / Punycode symmetry
+        # IDN / Punycode symmetry (NFC, NFD, and Punycode)
         idn_u_s, idn_u_l = tk.extract_email_keys("alice@m\u00fcnchen.example.org")
+        idn_d_s, idn_d_l = tk.extract_email_keys("alice@mu\u0308nchen.example.org")
         idn_p_s, idn_p_l = tk.extract_email_keys("alice@xn--mnchen-3ya.example.org")
         expected_idn = frozenset({("email", "alice@xn--mnchen-3ya.example.org")})
         self.assertEqual(idn_u_s, expected_idn)
         self.assertEqual(idn_u_l, expected_idn)
+        self.assertEqual(idn_d_s, frozenset())
+        self.assertEqual(idn_d_l, expected_idn)
         self.assertEqual(idn_p_s, expected_idn)
         self.assertEqual(idn_p_l, expected_idn)
+
+        # Leading/trailing hyphen U-label must be rejected before IDNA2003 encoding.
+        for bad_hyphen_idn in ("alice@-\u00fc.example.org", "alice@\u00fc-.example.org"):
+            with self.subTest(bad_hyphen_idn=bad_hyphen_idn):
+                self.assertEqual(tk.extract_email_keys(bad_hyphen_idn), (frozenset(), frozenset()))
+
+        # Sharp s (\u00df / \u1e9e) must never enter strict_keys (loose_keys only).
+        for sharp_email in ("ali\u00dfe@example.org", "ali\u1e9ee@example.org"):
+            with self.subTest(sharp_email=sharp_email):
+                sh_s, sh_l = tk.extract_email_keys(sharp_email)
+                self.assertEqual(sh_s, frozenset())
+                self.assertEqual(sh_l, frozenset({("email", "alisse@example.org")}))
 
         # Obfuscated & percent-encoded emails: strict MUST be empty, loose MUST match!
         obfuscated_alice = [
             "alice [at] example [dot] org",
             "alice [at] [ example ] [dot] [ org ]",
             "alice (at) example (dot) org",
+            'alice [at] "example [dot] org"',
+            'alice [at] "example" [dot] "org"',
+            '"alice" [at] "example [dot] org"',
+            "alice [at] 'example [dot] org'",
+            "<alice [at] example [dot] org>",
             "alice%40example.org",
             "alice%2540example.org",
             "\u0430lice@example.org",
+            "ali\u03f2e@example.org",
             "alice\u200b@example.org",
         ]
         for raw in obfuscated_alice:
@@ -546,6 +634,65 @@ class EmailUriUuidHandleKeyTests(unittest.TestCase):
         self.assertEqual(tk.extract_uri_keys("https://example.org/docs"),
                          (frozenset(), frozenset()))
 
+        # P0: malformed bracket/IPv6/fullwidth URLs must NEVER crash urlsplit with ValueError.
+        for malformed in (
+            "https://[bad/alice",
+            "https://]bad/alice",
+            "http://[1234::5678::90ab]/alice",
+            "https://t.me\uff1f/alice_ops",
+            "tg://[bad?domain=alice",
+            "viber://[bad?number=12015550142",
+            "signal://[bad#u/alice",
+            "whatsapp://[bad?phone=12015550142",
+        ):
+            with self.subTest(malformed=malformed):
+                ms, ml = tk.extract_uri_keys(malformed)
+                self.assertIsInstance(ms, frozenset)
+                self.assertIsInstance(ml, frozenset)
+                # Also safe through extract_identity_keys & IdentityKeySet.from_identities
+                tk.IdentityKeySet.from_identities(own_identities=[malformed])
+
+        # P1 #1: confusable colons/slashes and percent-encoded host/segment bypasses.
+        confusable_tg = [
+            "https\uff1a//t.me/alice_ops",
+            "https\uff1a//t.me:443/alice_ops",
+            "https://t.me\uff0falice_ops",
+            "https://t.me\u2044alice_ops",
+            "https://t.me/%73/alice_ops",
+            "https://%74.me/alice_ops",
+        ]
+        for raw_tg in confusable_tg:
+            with self.subTest(raw_tg=raw_tg):
+                s, l = tk.extract_uri_keys(raw_tg)
+                self.assertEqual(s, frozenset())
+                self.assertEqual(l, frozenset({
+                    ("uri", "https://t.me/alice_ops"),
+                    ("handle", "alice_ops"),
+                }))
+
+        m_s, m_l = tk.extract_uri_keys("mailto\uff1aalice@example.org")
+        self.assertEqual(m_s, frozenset())
+        self.assertEqual(m_l, frozenset({
+            ("email", "alice@example.org"),
+            ("uri", "mailto:alice@example.org"),
+        }))
+
+        tel_ratio_s, tel_ratio_l = tk.extract_uri_keys("tel\u2236" + _US_E164_COMPACT)
+        self.assertEqual(tel_ratio_s, frozenset())
+        self.assertIn(("phone_e164", "12015550142"), tel_ratio_l)
+        self.assertIn(("uri", "tel:" + _US_E164_COMPACT), tel_ratio_l)
+
+        # P2 #2: multi-@ in URI handle must NOT enter strict_keys.
+        for multi_at_uri in (
+            "https://t.me/@@@alice_ops",
+            "tg://resolve?domain=@@@alice_ops",
+            "skype:@@@alice_ops",
+        ):
+            with self.subTest(multi_at_uri=multi_at_uri):
+                ma_s, ma_l = tk.extract_uri_keys(multi_at_uri)
+                self.assertEqual(ma_s, frozenset())
+                self.assertIn(("handle", "alice_ops"), ma_l)
+
     def test_uuid_and_handle_keys(self) -> None:
         canon = "12345678-1234-4123-8123-1234567890ab"
         expected = frozenset({("uuid", canon)})
@@ -580,10 +727,17 @@ class EmailUriUuidHandleKeyTests(unittest.TestCase):
         self.assertEqual(h_s, frozenset({("handle", "alice_ops")}))
         self.assertEqual(h_l, frozenset({("handle", "alice_ops")}))
 
-        # Homoglyph handle: strict empty, loose matches.
-        hom_s, hom_l = tk.extract_handle_keys("@\u0430lice_ops")
-        self.assertEqual(hom_s, frozenset())
-        self.assertEqual(hom_l, frozenset({("handle", "alice_ops")}))
+        # Homoglyph & sharp-s & lunate-sigma handles: strict empty, loose matches.
+        for raw_h, expected_h in (
+            ("@\u0430lice_ops", "alice_ops"),
+            ("@ali\u00dfe", "alisse"),
+            ("@ali\u1e9ee", "alisse"),
+            ("@\u03f2arol", "carol"),
+        ):
+            with self.subTest(raw_h=raw_h):
+                hs, hl = tk.extract_handle_keys(raw_h)
+                self.assertEqual(hs, frozenset())
+                self.assertEqual(hl, frozenset({("handle", expected_h)}))
 
         self.assertEqual(tk.extract_handle_keys("alice_ops"), (frozenset(), frozenset()))
         self.assertEqual(tk.extract_handle_keys("alice@example.org"), (frozenset(), frozenset()))
