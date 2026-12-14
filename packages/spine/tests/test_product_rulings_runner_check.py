@@ -38,6 +38,7 @@ Scope & limits stated plainly:
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -63,10 +64,20 @@ _KNOWN_SHARD_RELOCATIONS: dict[tuple[str, str], str] = {
     ): "packages/spine/tests/test_overlay_release_part2.py",
 }
 
-_KEPT_BY_RE = re.compile(r"^kept by(?:\s*\([^)]*\))?:\s*(.+)$")
-_BRACKET_NOTE_RE = re.compile(r"\[[^\]]*\]")
+#: Pre-existing lifecycle citation in `PRODUCT_RULINGS.md:1140` (WALL-WORDS)
+#: where `JourneyOne.setUpClass` explicitly cites the ruling in setup.
+_KNOWN_LEGACY_LIFECYCLE_CITATIONS: frozenset[tuple[str, str]] = frozenset({
+    ("packages/spine/tests/test_journey_1_member_reports.py", "JourneyOne::setUpClass"),
+})
+
+_KEPT_BY_RE = re.compile(r"^(?:\s*>\s*)*\s*kept by(?:\s*\([^)]*\))?:\s*(.+)$")
+_KNOWN_TRAILING_BRACKET_RE = re.compile(
+    r"(?:\s*(?:\[cited in module text only\]"
+    r"|\[some give the number without its date; the date is read from context\]))+\s*$"
+)
 _MORE_NOTE_RE = re.compile(r"\(\+\d+\s+more\)\s*$")
 _READING_NOTE_RE = re.compile(r"\(the whole behaviour[^)]*\)\s*$")
+_CODE_OR_PATH_HINT_RE = re.compile(r"(?:\.(?:py|tsx?|jsx?|mjs|cjs)\b|/|::)")
 _MODULE_TEXT_RE = re.compile(r"^\(module text\)\s*$")
 _PY_ENTRY_RE = re.compile(
     r"^([A-Za-z0-9_./-]+\.py)"
@@ -97,22 +108,41 @@ class RunnerReport(NamedTuple):
     checked_python_symbols: int
     checked_web_titles: int
     used_relocations: tuple[tuple[str, str], ...]
+    used_legacy_lifecycle: tuple[tuple[str, str], ...]
     failures: tuple[str, ...]
 
 
 _PY_LOADER_SCRIPT = r"""
-import importlib, inspect, json, sys, unittest
+import importlib, inspect, json, pathlib, sys, unittest
 
 real_stdout = sys.stdout
 sys.stdout = sys.stderr
 payload = json.loads(sys.stdin.read())
-sys.path.insert(0, payload["repo_root"])
+repo_root = pathlib.Path(payload["repo_root"]).resolve()
+sys.path.insert(0, str(repo_root))
+
+LIFECYCLE_HOOKS = frozenset({
+    "setUp", "tearDown", "setUpClass", "tearDownClass",
+    "setUpModule", "tearDownModule", "addCleanup", "doCleanups", "subTest",
+})
+allowed_lifecycle = {tuple(pair) for pair in payload.get("allowed_lifecycle", [])}
+used_lifecycle = set()
 
 def path_to_module(rel_path):
     return rel_path[:-3].replace("/", ".")
 
 def tail_msg(text, limit=400):
     return text[-limit:] if len(text) > limit else text
+
+def verify_module_origin(mod, rel_path):
+    mod_file = getattr(mod, "__file__", None)
+    if not mod_file:
+        return f"loaded module has no __file__ (expected {rel_path})"
+    expected = (repo_root / rel_path).resolve()
+    actual = pathlib.Path(mod_file).resolve()
+    if actual != expected:
+        return f"loaded module resolved outside target repo (expected {rel_path})"
+    return None
 
 def flatten_cases(suite):
     cases, stack = [], [suite]
@@ -155,10 +185,17 @@ def load_target(dotted_name):
 
 module_counts, module_runnable_ids, failures = {}, {}, []
 for rel in payload["modules"]:
-    errors, total, runnable_ids = load_target(path_to_module(rel))
+    mod_name = path_to_module(rel)
+    errors, total, runnable_ids = load_target(mod_name)
     if errors:
         failures.append(f"{rel}: unittest.TestLoader failed: {tail_msg(errors[0])}")
-    elif total == 0:
+        continue
+    loaded_mod = sys.modules.get(mod_name)
+    origin_err = verify_module_origin(loaded_mod, rel) if loaded_mod is not None else f"{mod_name} not in sys.modules"
+    if origin_err:
+        failures.append(f"{rel}: {origin_err}")
+        continue
+    if total == 0:
         failures.append(f"{rel}: unittest.TestLoader collected 0 tests")
     elif not runnable_ids:
         failures.append(f"{rel}: all {total} collected test(s) are skipped or expectedFailure (0 runnable tests)")
@@ -177,6 +214,10 @@ for entry in payload["symbols"]:
         mod = importlib.import_module(mod_name)
     except BaseException as exc:
         failures.append(f"line {lineno}: {cited_file} {symbol}: could not import {target_file}: {type(exc).__name__}: {exc}")
+        continue
+    origin_err = verify_module_origin(mod, target_file)
+    if origin_err:
+        failures.append(f"line {lineno}: {cited_file} {symbol}: {origin_err}")
         continue
     dotted = symbol.replace("::", ".")
     parts = dotted.split(".")
@@ -211,15 +252,55 @@ for entry in payload["symbols"]:
             failures.append(f"line {lineno}: {cited_file} {symbol}: all {total} collected test(s) are skipped or expectedFailure (0 runnable tests)")
         elif not (sym_ids & mod_ids):
             failures.append(f"line {lineno}: {cited_file} {symbol}: excluded from module collection (e.g. by load_tests) in {target_file}")
-    elif isinstance(parent, type) and issubclass(parent, unittest.TestCase):
-        parent_name = ".".join(parts[:-1])
-        errors, _total, parent_ids = load_target(f"{mod_name}.{parent_name}")
-        if errors or not (parent_ids & mod_ids):
-            failures.append(f"line {lineno}: {cited_file} {symbol}: enclosing TestCase {parent_name} has 0 runnable tests in module collection (load_tests)")
+        continue
+
+    if len(parts) > 2:
+        failures.append(f"line {lineno}: {cited_file} {symbol}: nested non-test attribute is not a valid test citation")
+        continue
+    attr_name = parts[-1]
+    if attr_name in LIFECYCLE_HOOKS:
+        key = (cited_file, symbol)
+        if key not in allowed_lifecycle:
+            failures.append(f"line {lineno}: {cited_file} {symbol}: unittest lifecycle fixture {attr_name!r} is not a runnable test citation")
+            continue
+        used_lifecycle.add(key)
+
+    if isinstance(parent, type):
+        if attr_name not in parent.__dict__:
+            failures.append(f"line {lineno}: {cited_file} {symbol}: {attr_name!r} is inherited, not defined on {parent.__name__}")
+            continue
+        raw = parent.__dict__[attr_name]
+        unwrapped = raw.__func__ if isinstance(raw, (staticmethod, classmethod)) else raw
+        if not callable(unwrapped):
+            failures.append(f"line {lineno}: {cited_file} {symbol}: {attr_name!r} on {parent.__name__} is not callable")
+            continue
+        if getattr(unwrapped, "__module__", None) != mod_name:
+            failures.append(f"line {lineno}: {cited_file} {symbol}: {attr_name!r} is not owned by {target_file}")
+            continue
+        if issubclass(parent, unittest.TestCase):
+            parent_name = ".".join(parts[:-1])
+            errors, _total, parent_ids = load_target(f"{mod_name}.{parent_name}")
+            if errors or not (parent_ids & mod_ids):
+                failures.append(f"line {lineno}: {cited_file} {symbol}: enclosing TestCase {parent_name} has 0 runnable tests in module collection (load_tests)")
+        elif getattr(parent, "__module__", None) != mod_name:
+            failures.append(f"line {lineno}: {cited_file} {symbol}: enclosing class {parent.__name__} is not owned by {target_file}")
+    else:
+        if attr_name not in mod.__dict__:
+            failures.append(f"line {lineno}: {cited_file} {symbol}: {attr_name!r} is not defined directly in {target_file}")
+            continue
+        if not callable(obj):
+            failures.append(f"line {lineno}: {cited_file} {symbol}: {attr_name!r} is not callable (module/constant citations are refused)")
+            continue
+        if getattr(obj, "__module__", None) != mod_name:
+            failures.append(f"line {lineno}: {cited_file} {symbol}: {attr_name!r} is imported, not owned by {target_file}")
+            continue
+        if not mod_ids:
+            failures.append(f"line {lineno}: {cited_file} {symbol}: module {target_file} collected 0 runnable tests")
 
 real_stdout.write(json.dumps({
     "module_counts": module_counts,
     "checked_symbols": checked_symbols,
+    "used_lifecycle": sorted(list(pair) for pair in used_lifecycle),
     "failures": failures,
 }))
 """
@@ -342,11 +423,44 @@ def _parse_backtick_clause(lineno: int, clause: str) -> tuple[list[Citation], li
     return citations, errors
 
 
+def _strip_safe_reading_note(text: str) -> str:
+    match = _READING_NOTE_RE.search(text)
+    if match and not _CODE_OR_PATH_HINT_RE.search(match.group(0)):
+        return text[:match.start()].strip()
+    return text
+
+
+def _strip_inline_html_comments(
+    raw_line: str, lineno: int, in_html_comment: bool, comment_open_line: int | None
+) -> tuple[str, bool, int | None]:
+    line = raw_line
+    if in_html_comment:
+        close_idx = line.find("-->")
+        if close_idx == -1:
+            return "", True, comment_open_line
+        line = line[close_idx + 3:]
+        in_html_comment = False
+        comment_open_line = None
+    while "<!--" in line:
+        start = line.find("<!--")
+        end = line.find("-->", start + 4)
+        if end != -1:
+            line = line[:start] + " " + line[end + 3:]
+        else:
+            line = line[:start]
+            in_html_comment = True
+            comment_open_line = lineno
+            break
+    return line, in_html_comment, comment_open_line
+
+
 def _extract_kept_by_citations(text: str) -> tuple[list[Citation], list[str]]:
     citations: list[Citation] = []
     errors: list[str] = []
     fence_marker: str | None = None
+    fence_open_line: int | None = None
     in_html_comment = False
+    comment_open_line: int | None = None
 
     for lineno, raw_line in enumerate(text.splitlines(), 1):
         stripped = raw_line.strip()
@@ -355,26 +469,30 @@ def _extract_kept_by_citations(text: str) -> tuple[list[Citation], list[str]]:
                 stripped.lstrip(fence_marker[0])
             ):
                 fence_marker = None
+                fence_open_line = None
             continue
-        if in_html_comment:
-            in_html_comment = "-->" not in raw_line
-            continue
-        fence_open = _FENCE_OPEN_RE.match(stripped)
-        if fence_open:
-            fence_marker = fence_open.group(1)
-            continue
-        if stripped.startswith("<!--"):
-            in_html_comment = "-->" not in raw_line
+        if not in_html_comment:
+            fence_open = _FENCE_OPEN_RE.match(stripped)
+            if fence_open:
+                fence_marker = fence_open.group(1)
+                fence_open_line = lineno
+                continue
+
+        visible_line, in_html_comment, comment_open_line = _strip_inline_html_comments(
+            raw_line, lineno, in_html_comment, comment_open_line
+        )
+        if not has_visible_character(visible_line):
             continue
 
-        match = _KEPT_BY_RE.match(raw_line)
+        match = _KEPT_BY_RE.match(visible_line)
         if not match:
             continue
-        body = _MORE_NOTE_RE.sub("", _BRACKET_NOTE_RE.sub("", match.group(1)).strip()).strip()
+        body = _KNOWN_TRAILING_BRACKET_RE.sub("", match.group(1).strip()).strip()
+        body = _MORE_NOTE_RE.sub("", body).strip()
         found_on_line = False
         had_error_on_line = False
         for raw_part in _split_semicolons_outside_backticks(body):
-            part = _READING_NOTE_RE.sub("", _MORE_NOTE_RE.sub("", raw_part.strip()).strip()).strip()
+            part = _strip_safe_reading_note(_MORE_NOTE_RE.sub("", raw_part.strip()).strip())
             if not has_visible_character(part):
                 continue
             if "`" in part:
@@ -393,29 +511,45 @@ def _extract_kept_by_citations(text: str) -> tuple[list[Citation], list[str]]:
                 found_on_line = True
         if not found_on_line and not had_error_on_line:
             errors.append(f"line {lineno}: kept-by line yielded no test citations")
+    if in_html_comment:
+        errors.append(f"line {comment_open_line}: unclosed HTML comment '<!--' in rulings file")
+    if fence_marker is not None:
+        errors.append(f"line {fence_open_line}: unclosed fenced code block in rulings file")
     return citations, errors
 
 
 def _run_python_collection(
-    repo_root: pathlib.Path, modules: list[str], symbols: list[dict[str, object]],
-) -> tuple[dict[str, int], int, list[str]]:
+    repo_root: pathlib.Path,
+    modules: list[str],
+    symbols: list[dict[str, object]],
+    *,
+    allowed_lifecycle: frozenset[tuple[str, str]] = frozenset(),
+) -> tuple[dict[str, int], int, tuple[tuple[str, str], ...], list[str]]:
     if not modules and not symbols:
-        return {}, 0, []
-    payload = json.dumps({"repo_root": str(repo_root.resolve()), "modules": modules, "symbols": symbols})
+        return {}, 0, (), []
+    payload = json.dumps({
+        "repo_root": str(repo_root.resolve()),
+        "modules": modules,
+        "symbols": symbols,
+        "allowed_lifecycle": sorted([f, s] for f, s in allowed_lifecycle),
+    })
+    clean_env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     proc = subprocess.run(
-        [sys.executable, "-B", "-c", _PY_LOADER_SCRIPT],
-        input=payload, cwd=repo_root, capture_output=True, text=True, timeout=RUNNER_TIMEOUT,
+        [sys.executable, "-I", "-B", "-c", _PY_LOADER_SCRIPT],
+        input=payload, cwd=repo_root, env=clean_env,
+        capture_output=True, text=True, timeout=RUNNER_TIMEOUT,
     )
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout).strip()[-400:]
-        return {}, 0, [f"python unittest collector exited {proc.returncode}: {detail}"]
+        return {}, 0, (), [f"python unittest collector exited {proc.returncode}: {detail}"]
     try:
         data = json.loads(proc.stdout)
     except json.JSONDecodeError as exc:
-        return {}, 0, [f"python unittest collector returned invalid JSON: {exc}"]
+        return {}, 0, (), [f"python unittest collector returned invalid JSON: {exc}"]
     return (
         {str(k): int(v) for k, v in data["module_counts"].items()},
         int(data["checked_symbols"]),
+        tuple((str(p[0]), str(p[1])) for p in data.get("used_lifecycle", [])),
         [str(item) for item in data["failures"]],
     )
 
@@ -452,13 +586,22 @@ def _run_web_collection(
     if not vitest_bin.is_file():
         return {}, 0, [f"local vitest binary not found: {vitest_bin.name}"]
 
-    filters = [rel[len("web/"):] for rel in web_files]
+    web_root = (repo_root / "web").resolve()
+    filters: list[str] = []
+    for rel in web_files:
+        resolved = (repo_root / rel).resolve()
+        if not resolved.is_relative_to(web_root):
+            return {}, 0, [f"{rel}: web test path escapes web/ root"]
+        # Pass exact resolved absolute paths BEFORE --json so leading '-'
+        # filenames cannot inject CLI flags into cac and Vitest matches the
+        # literal path prefix via isAbsolute(f) && t.startsWith(f).
+        filters.append(str(resolved))
     if use_own_config:
         cmd, cwd = [str(vitest_bin), "list", *filters, "--json"], repo_root / "web"
     else:
         cmd = [
             str(vitest_bin), "list", *filters,
-            "--root", str((repo_root / "web").resolve()),
+            "--root", str(web_root),
             "--globals", "--environment", "node", "--json",
         ]
         cwd = vitest_cwd
@@ -508,13 +651,14 @@ def verify_product_rulings_runners(
     vitest_cwd: pathlib.Path | None = None,
     use_own_vitest_config: bool = True,
     shard_relocations: dict[tuple[str, str], str] | None = None,
+    allowed_lifecycle: frozenset[tuple[str, str]] | None = None,
 ) -> RunnerReport:
     """Verify every `kept by:` test file and symbol in `PRODUCT_RULINGS.md`
     against real `unittest.TestLoader` and local `./node_modules/.bin/vitest`."""
     repo_root = pathlib.Path(repo_root).resolve()
     rulings_path = repo_root / rulings_relpath
     if not rulings_path.is_file():
-        return RunnerReport({}, {}, 0, 0, (), (f"{rulings_relpath}: file not found",))
+        return RunnerReport({}, {}, 0, 0, (), (), (f"{rulings_relpath}: file not found",))
 
     citations, failures = _extract_kept_by_citations(rulings_path.read_text(encoding="utf-8"))
     if not citations and not failures:
@@ -523,7 +667,7 @@ def verify_product_rulings_runners(
     try:
         tracked, by_basename = _git_tracked_files(repo_root)
     except (OSError, subprocess.SubprocessError) as exc:
-        return RunnerReport({}, {}, 0, 0, (), (f"git ls-files failed: {exc}",))
+        return RunnerReport({}, {}, 0, 0, (), (), (f"git ls-files failed: {exc}",))
 
     relocations = dict(shard_relocations or {})
     used_relocations: set[tuple[str, str]] = set()
@@ -570,7 +714,12 @@ def verify_product_rulings_runners(
         else:
             failures.append(f"line {cit.lineno}: cited file {resolved!r} is not a recognized Python or web test module")
 
-    py_counts, checked_py_symbols, py_failures = _run_python_collection(repo_root, sorted(py_files), py_symbols)
+    py_counts, checked_py_symbols, used_lifecycle, py_failures = _run_python_collection(
+        repo_root,
+        sorted(py_files),
+        py_symbols,
+        allowed_lifecycle=allowed_lifecycle or frozenset(),
+    )
     failures.extend(py_failures)
     web_counts, checked_web_titles, web_failures = _run_web_collection(
         repo_root,
@@ -587,6 +736,7 @@ def verify_product_rulings_runners(
         checked_python_symbols=checked_py_symbols,
         checked_web_titles=checked_web_titles,
         used_relocations=tuple(sorted(used_relocations)),
+        used_legacy_lifecycle=used_lifecycle,
         failures=tuple(failures),
     )
 
@@ -631,7 +781,11 @@ class RealProductRulingsRunnerTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.report = verify_product_rulings_runners(REPO, shard_relocations=_KNOWN_SHARD_RELOCATIONS)
+        cls.report = verify_product_rulings_runners(
+            REPO,
+            shard_relocations=_KNOWN_SHARD_RELOCATIONS,
+            allowed_lifecycle=_KNOWN_LEGACY_LIFECYCLE_CITATIONS,
+        )
 
     def test_every_cited_test_file_and_symbol_collects_runnable_tests(self):
         self.assertEqual(
@@ -650,10 +804,15 @@ class RealProductRulingsRunnerTest(unittest.TestCase):
         self.assertGreaterEqual(self.report.checked_web_titles, 3)
 
     def test_known_shard_relocations_are_not_stale(self):
-        stale = sorted(set(_KNOWN_SHARD_RELOCATIONS) - set(self.report.used_relocations))
+        stale_reloc = sorted(set(_KNOWN_SHARD_RELOCATIONS) - set(self.report.used_relocations))
         self.assertEqual(
-            stale, [],
-            "remove stale _KNOWN_SHARD_RELOCATIONS entries once PRODUCT_RULINGS.md updates: " + str(stale),
+            stale_reloc, [],
+            "remove stale _KNOWN_SHARD_RELOCATIONS entries once PRODUCT_RULINGS.md updates: " + str(stale_reloc),
+        )
+        stale_lifecycle = sorted(set(_KNOWN_LEGACY_LIFECYCLE_CITATIONS) - set(self.report.used_legacy_lifecycle))
+        self.assertEqual(
+            stale_lifecycle, [],
+            "remove stale _KNOWN_LEGACY_LIFECYCLE_CITATIONS entries once PRODUCT_RULINGS.md updates: " + str(stale_lifecycle),
         )
 
 
@@ -837,6 +996,92 @@ class PythonRunnerSelfTest(unittest.TestCase):
         self.assertIn("test_excluded_by_hook", joined)
         self.assertIn("load_tests", joined)
 
+    def test_pythonpath_env_cannot_hijack_broken_target_repo(self):
+        with tempfile.TemporaryDirectory(prefix="pypath-decoy-") as decoy_dir:
+            decoy = pathlib.Path(decoy_dir)
+            for rel, content in {
+                "packages/__init__.py": "",
+                "packages/spine/__init__.py": "",
+                "packages/spine/tests/__init__.py": "",
+                "packages/spine/tests/test_ghost_hijack.py": _VALID_PY,
+            }.items():
+                target = decoy / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content, encoding="utf-8")
+            prev = os.environ.get("PYTHONPATH")
+            os.environ["PYTHONPATH"] = str(decoy)
+            try:
+                report = self._run_py(
+                    "test_ghost_hijack.py (module text)",
+                    "packages/spine/tests/test_ghost_hijack.py",
+                    "def broken(:\n    pass\n",
+                )
+            finally:
+                if prev is None:
+                    os.environ.pop("PYTHONPATH", None)
+                else:
+                    os.environ["PYTHONPATH"] = prev
+        joined = "\n".join(report.failures)
+        self.assertIn("test_ghost_hijack.py", joined)
+        self.assertIn("SyntaxError", joined)
+
+    def test_unowned_noncallable_or_lifecycle_python_symbols_fail_loudly(self):
+        source = """\
+            import os
+            import unittest
+            MY_CONST = 42
+            class FictionalRulingTest(unittest.TestCase):
+                def setUp(self): pass
+                def test_real_case(self): self.assertTrue(True)
+        """
+        for label, kept_by, needle in (
+            ("imported module", "test_owned.py::os", "os"),
+            ("module constant", "test_owned.py::MY_CONST", "MY_CONST"),
+            ("inherited TestCase method", "test_owned.py FictionalRulingTest::assertEqual", "assertEqual"),
+            ("lifecycle setUp hook", "test_owned.py FictionalRulingTest::setUp", "setUp"),
+        ):
+            with self.subTest(case=label):
+                report = self._run_py(kept_by, "packages/spine/tests/test_owned.py", source)
+                self.assertTrue(report.failures, f"{label}: expected failure, got none")
+                self.assertIn(needle, "\n".join(report.failures))
+
+    def test_bracket_paren_inline_comment_unclosed_comment_and_indented_kept_by_fail_loudly(self):
+        base = {
+            "packages/spine/tests/__init__.py": "",
+            "packages/spine/tests/test_ok.py": _VALID_PY,
+        }
+        cases = {
+            "bracketed missing file": (
+                "kept by: test_ok.py (module text) [test_COMPLETELY_MISSING.py]\n",
+                "test_COMPLETELY_MISSING.py",
+            ),
+            "paren note hiding missing file": (
+                "kept by: test_ok.py (the whole behaviour: test_COMPLETELY_MISSING.py)\n",
+                "test_COMPLETELY_MISSING.py",
+            ),
+            "inline HTML comment before kept by": (
+                "<!-- note --> kept by: test_COMPLETELY_MISSING.py (module text)\n",
+                "test_COMPLETELY_MISSING.py",
+            ),
+            "unclosed HTML comment": (
+                "kept by: test_ok.py (module text)\n<!-- open comment\nkept by: test_COMPLETELY_MISSING.py (module text)\n",
+                "unclosed HTML comment",
+            ),
+            "indented kept by": (
+                "kept by: test_ok.py (module text)\n  kept by: test_COMPLETELY_MISSING.py (module text)\n",
+                "test_COMPLETELY_MISSING.py",
+            ),
+            "blockquoted kept by": (
+                "kept by: test_ok.py (module text)\n> kept by: test_COMPLETELY_MISSING.py (module text)\n",
+                "test_COMPLETELY_MISSING.py",
+            ),
+        }
+        for label, (rulings, needle) in cases.items():
+            with self.subTest(case=label):
+                report = _verify_synthetic({**base, "PRODUCT_RULINGS.md": rulings})
+                self.assertTrue(report.failures, f"{label}: expected failure, got none")
+                self.assertIn(needle, "\n".join(report.failures))
+
 
 class WebRunnerSelfTest(unittest.TestCase):
     """Prove the real local Vitest runner fails loudly on nonexistent, absent,
@@ -918,6 +1163,15 @@ class WebRunnerSelfTest(unittest.TestCase):
             source,
         )
         self.assertEqual(ok_report.failures, ())
+
+    def test_leading_dash_web_test_file_does_not_inject_vitest_cli_flags(self):
+        report = self._run_web(
+            "web/-dash-panel.test.ts (module text)",
+            "web/-dash-panel.test.ts",
+            "it('runs safely despite leading dash', () => { expect(1).toBe(1) })\n",
+        )
+        self.assertEqual(report.failures, ())
+        self.assertEqual(report.web_files, {"web/-dash-panel.test.ts": 1})
 
     def test_missing_vitest_binary_fails_closed(self):
         with tempfile.TemporaryDirectory(prefix="no-vitest-") as empty_dir:
