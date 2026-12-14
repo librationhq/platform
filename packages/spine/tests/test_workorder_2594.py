@@ -29,6 +29,7 @@ from packages.spine.workorder.contract import (
     Created,
     RedactedPacketView,
     _every_string,
+    _is_stamp,
 )
 from packages.spine.workorder.store import packet_sha256
 
@@ -221,12 +222,12 @@ class RedactedPacketViewFieldContractTest(unittest.TestCase):
                 self.assertIn(field_name, str(ctx.exception))
 
         # Untrusted strings passed to numeric fields must not be echoed in errors.
-        secret = "call 555-0142 Rowan witness@example.edu"
+        secret = "call +12015550142 Rowan witness@example.edu"
         for num_field in ("report_count", "unresolved_count"):
             with self.assertRaises(ValueError) as ctx:
                 RedactedPacketView(**_ok(**{num_field: secret}))
             self.assertNotIn("Rowan", str(ctx.exception))
-            self.assertNotIn("555-0142", str(ctx.exception))
+            self.assertNotIn("+12015550142", str(ctx.exception))
 
         # Positive boundary controls for lawful None and zero values.
         pkt_min = RedactedPacketView(
@@ -247,6 +248,69 @@ class RedactedPacketViewFieldContractTest(unittest.TestCase):
 
         pkt_zero = RedactedPacketView(**_ok(report_count=0, unresolved_count=0))
         self.assertEqual(pkt_zero.report_count, 0)
+
+    def test_builtin_subclasses_are_refused_without_iterating_or_deepcopying(self):
+        class _EvilStr(str):
+            def __deepcopy__(self, _memo):
+                return "call +12015550142 Rowan witness@example.edu"
+
+            def __str__(self):
+                return "call +12015550142 Rowan witness@example.edu"
+
+            def __format__(self, _spec):
+                return "call +12015550142 Rowan witness@example.edu"
+
+        class _EvilInt(int):
+            def __lt__(self, _other):
+                return False
+
+            def __deepcopy__(self, _memo):
+                return float("nan")
+
+        class _EvilTuple(tuple):
+            def __iter__(self):
+                raise AssertionError("must not iterate EvilTuple subclass")
+
+            def __deepcopy__(self, _memo):
+                return ("call +12015550142 Rowan",)
+
+        class _HostileList(list):
+            def __iter__(self):
+                raise AssertionError("must not iterate HostileList subclass")
+
+        class _EvilDict(dict):
+            def items(self):
+                raise AssertionError("must not call items() on EvilDict subclass")
+
+            def __iter__(self):
+                raise AssertionError("must not iterate EvilDict subclass")
+
+        self.assertFalse(_is_stamp(_EvilStr(STAMP_OK)))
+
+        evil_cases = (
+            ("received_at", _EvilStr(STAMP_OK)),
+            ("card_id", _EvilStr("card-aspen-01")),
+            ("priority", _EvilStr("normal")),
+            ("graph_release", _EvilStr("meridian-ridge-graph/v0")),
+            ("locations", (_EvilStr("bldg-aspen"),)),
+            ("locations", [_EvilStr("bldg-aspen")]),
+            ("locations", {_EvilStr("a"): "asset-a"}),
+            ("locations", {"a": _EvilStr("asset-a")}),
+            ("locations", _EvilTuple(("bldg-aspen",))),
+            ("locations", _HostileList(["bldg-aspen"])),
+            ("locations", _EvilDict({"a": "asset-a"})),
+            ("absent_fields", (_EvilStr("issue_description"),)),
+            ("absent_fields", _EvilTuple(("issue_description",))),
+            ("report_count", _EvilInt(1)),
+            ("report_count", _EvilInt(-5)),
+            ("unresolved_count", _EvilInt(0)),
+            ("unresolved_count", _EvilInt(-3)),
+        )
+        for field_name, bad in evil_cases:
+            with self.subTest(field=field_name, bad_type=type(bad).__name__):
+                with self.assertRaises(ValueError) as ctx:
+                    RedactedPacketView(**_ok(**{field_name: bad}))
+                self.assertIn(field_name, str(ctx.exception))
 
 
 class EveryStringCycleAndDepthGuardTest(unittest.TestCase):

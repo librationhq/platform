@@ -90,7 +90,7 @@ def _is_stamp(value: str) -> bool:
     (admitting lowercase `t`), and space-padded single-digit day/hour
     (`" 4"`). `datetime.strptime` then validates that the date and clock
     exist on the Gregorian calendar."""
-    if not isinstance(value, str) or _STAMP.match(value) is None:
+    if type(value) is not str or _STAMP.match(value) is None:
         return False
     try:
         datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
@@ -185,18 +185,18 @@ class RedactedPacketView:
                         f"timestamp: {value!r}")
                 continue
             if name == "card_id":
-                if not isinstance(value, str):
+                if type(value) is not str:
                     raise ValueError(
                         f"a work-order packet's card_id must be a str, "
                         f"got {type(value).__name__}")
             elif name in ("priority", "graph_release"):
-                if value is not None and not isinstance(value, str):
+                if value is not None and type(value) is not str:
                     raise ValueError(
                         f"a work-order packet's {name} must be a str or "
                         f"None, got {type(value).__name__}")
             elif name == "report_count":
                 if value is not None:
-                    if isinstance(value, bool) or not isinstance(value, int):
+                    if type(value) is not int:
                         raise ValueError(
                             f"a work-order packet's report_count must be a "
                             f"non-negative int or None, got "
@@ -206,7 +206,7 @@ class RedactedPacketView:
                             f"a work-order packet's report_count must be "
                             f"non-negative, got {value}")
             elif name == "unresolved_count":
-                if isinstance(value, bool) or not isinstance(value, int):
+                if type(value) is not int:
                     raise ValueError(
                         f"a work-order packet's unresolved_count must be a "
                         f"non-negative int, got {type(value).__name__}")
@@ -215,42 +215,42 @@ class RedactedPacketView:
                         f"a work-order packet's unresolved_count must be "
                         f"non-negative, got {value}")
             elif name == "elevated":
-                if not isinstance(value, bool):
+                if type(value) is not bool:
                     raise ValueError(
                         f"a work-order packet's elevated must be a bool, "
                         f"got {type(value).__name__}")
             elif name == "absent_fields":
-                if not isinstance(value, tuple) or not all(
-                        isinstance(el, str) for el in value):
+                if type(value) is not tuple or not all(
+                        type(el) is str for el in value):
                     raise ValueError(
                         f"a work-order packet's absent_fields must be a "
                         f"tuple of str, got {type(value).__name__}")
             elif name == "locations":
-                if isinstance(value, tuple):
-                    if not all(isinstance(el, str) for el in value):
+                if type(value) is tuple:
+                    if not all(type(el) is str for el in value):
                         raise ValueError(
                             "a work-order packet's locations elements "
                             "must all be str")
-                elif isinstance(value, list):
-                    # Freeze list inputs (accepted by FLOOR witness
+                elif type(value) is list:
+                    # Freeze exact list inputs (accepted by FLOOR witness
                     # `test_workorder.py`) before checking elements so
-                    # neither subclass overrides nor post-construction
-                    # caller mutation can smuggle prose past the shield.
+                    # post-construction caller mutation cannot smuggle
+                    # prose past the shield.
                     frozen = tuple(value)
-                    if not all(isinstance(el, str) for el in frozen):
+                    if not all(type(el) is str for el in frozen):
                         raise ValueError(
                             "a work-order packet's locations elements "
                             "must all be str")
                     value = frozen
                     object.__setattr__(self, "locations", value)
-                elif isinstance(value, dict):
+                elif type(value) is dict:
                     # FLOOR witness `test_workorder.py` constructs
                     # `locations={"a": "asset-a"}` as a two-sided positive
                     # control for `_every_string`'s Mapping walk; copy
-                    # before checking flat str->str entries to prevent
-                    # external caller aliasing mutation.
+                    # exact dict inputs before checking flat str->str
+                    # entries to prevent external caller aliasing mutation.
                     copied = dict(value)
-                    if not all(isinstance(k, str) and isinstance(v, str)
+                    if not all(type(k) is str and type(v) is str
                                for k, v in copied.items()):
                         raise ValueError(
                             "a work-order packet's locations mapping "
