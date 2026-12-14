@@ -346,6 +346,7 @@ class WaveL1aIssue2683Ruling140AndGuardsTest(unittest.TestCase):
             ("non_autocommit", False, _tx_idle()),
             ("intrans", True, _tx_intrans()),
             ("non_autocommit_and_intrans", False, _tx_intrans()),
+            ("bool_false_status", True, False),
         ):
             bad_conn = SimpleNamespace(
                 autocommit=autocommit,
@@ -898,6 +899,99 @@ class WaveL1aIssue2807ScheduleValidationAndOverflowTest(unittest.TestCase):
                 candidate_members=["m-1"],
                 prior_dispatches=(),
             )
+
+    def test_p1_order_pending_outbox_items_dedups_duplicate_case_rows_and_preserves_sibling_hold(self):
+        """Local Attacker [P1]: duplicate pending notice.dispatch rows (e.g.
+        uppercase vs lowercase UUID spellings under 0097) MUST NOT crash
+        order_pending_outbox_items() -> schedule_pending_notices(), and if ANY
+        non-dead_letter sibling row carries an active single-sig aggregate_cap_hold,
+        an unheld duplicate row MUST NOT bypass that hold."""
+        mode = _active_mode()
+        n_dup_unheld = "00000000-0000-4000-8000-000000009101"
+        n_dup_held = "00000000-0000-4000-8000-000000009102"
+        n_sib_held = "00000000-0000-4000-8000-000000009103"
+        o_unheld_1 = "00000000-0000-4000-8000-000000009201"
+        o_unheld_2 = "00000000-0000-4000-8000-000000009202"
+        o_held_1_unheld = "00000000-0000-4000-8000-000000009203"
+        o_held_2_held = "00000000-0000-4000-8000-000000009204"
+        o_sib_unheld = "00000000-0000-4000-8000-000000009205"
+
+        pending_rows = [
+            # Duplicate unheld pending rows for n_dup_unheld -> dedup to earliest o_unheld_1
+            (o_unheld_1, QUIET_NOW - timedelta(minutes=5), n_dup_unheld, "urgent", True, False, False, "dean-rivera", {}, False, False),
+            (o_unheld_2, QUIET_NOW - timedelta(minutes=4), n_dup_unheld.upper(), "urgent", True, False, False, "dean-rivera", {}, False, False),
+            # Duplicate pending rows for n_dup_held: earlier row unheld, later sibling row cap_held -> BOTH excluded!
+            (o_held_1_unheld, QUIET_NOW - timedelta(minutes=3), n_dup_held, "routine", False, False, False, "dean-rivera", {}, False, False),
+            (o_held_2_held, QUIET_NOW - timedelta(minutes=2), n_dup_held.upper(), "routine", False, False, True, "dean-rivera", {}, False, False),
+            # Pending unheld row whose non-dead_letter sibling (e.g. claimed/executed) carries cap_held -> excluded!
+            (o_sib_unheld, QUIET_NOW - timedelta(minutes=1), n_sib_held, "routine", False, False, False, "dean-rivera", {}, False, True),
+        ]
+        captured_sql: list[str] = []
+
+        class _Cur:
+            def __init__(self):
+                self._rows: list[tuple] = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def execute(self, sql, params=None):
+                s = " ".join(str(sql).split())
+                if s.startswith("SET TRANSACTION ISOLATION LEVEL"):
+                    self._rows = []
+                elif s.startswith("SELECT o.outbox_id, o.created_at, n.notice_id"):
+                    captured_sql.append(s)
+                    self._rows = list(pending_rows)
+                elif "FROM spine.serious_event_modes" in s:
+                    self._rows = [(
+                        mode.tenant_id,
+                        mode.mode_id,
+                        mode.activated_by,
+                        mode.reason,
+                        mode.scope_zone,
+                        mode.activated_at,
+                        mode.ttl_minutes,
+                        mode.expires_at,
+                        mode.ended_at,
+                        mode.ended_reason,
+                        mode.ended_by,
+                        mode.end_reason_text,
+                        mode.supersedes_mode_id,
+                    )]
+                else:
+                    raise AssertionError(f"unexpected SQL: {s}")
+
+            def fetchall(self):
+                return list(self._rows)
+
+        class _Conn:
+            autocommit = True
+            closed = False
+            info = SimpleNamespace(transaction_status=_tx_idle())
+
+            def transaction(self):
+                class _Tx:
+                    def __enter__(self_tx):
+                        return self_tx
+
+                    def __exit__(self_tx, *a):
+                        return False
+
+                return _Tx()
+
+            def cursor(self):
+                return _Cur()
+
+        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+            batch = se.order_pending_outbox_items(
+                _Conn(), tenant_id=T_A, now=QUIET_NOW
+            )
+        self.assertEqual([it.outbox_id for it in batch.scheduled], [o_unheld_1])
+        self.assertEqual(batch.deferred_ordinary, ())
+        self.assertIn("o_sib.state <> 'dead_letter'", captured_sql[0])
 
 
 if __name__ == "__main__":

@@ -59,6 +59,19 @@ T1 = db_util.TENANT
 RELEASE = "wave-l1a-graph/v1"
 BASE_QUIET_NOW = datetime(2026, 9, 10, 6, 30, tzinfo=timezone.utc)  # 02:30 EDT
 
+#: Concrete dialable fictional 555-01xx numbers (no split numeric prefixes).
+FICTIONAL_PHONES = (
+    "+12015550181",
+    "+12015550182",
+    "+12015550183",
+    "+12015550184",
+    "+12015550185",
+    "+12015550186",
+    "+12015550187",
+    "+12015550188",
+    "+12015550189",
+)
+
 
 class WaveL1aSeriousEventHardeningPGTest(unittest.TestCase):
     LOGIN = "wave_l1a_se_app"
@@ -193,12 +206,12 @@ class WaveL1aSeriousEventHardeningPGTest(unittest.TestCase):
         self,
         *,
         space: str,
-        entities: list[str] | None = None,
+        multi_seeds: list[str] | None = None,
         urgency: str = "urgent",
         safety_adjacent: bool = True,
         member_prefix: str = "l1a",
         people: int = 1,
-        phone_base: int = 10,
+        phone_index: int = 0,
         use_declaration: bool = False,
         revoke_declaration: bool = False,
         two_human: bool = False,
@@ -215,7 +228,7 @@ class WaveL1aSeriousEventHardeningPGTest(unittest.TestCase):
             card_id = str(cur.fetchone()[0])
             for i in range(people):
                 mref = f"{member_prefix}-{self._clock_day}-{i:03d}@example.edu"
-                phone = f"+120155501{(phone_base + (i % 80)):02d}"
+                phone = FICTIONAL_PHONES[(phone_index + i) % len(FICTIONAL_PHONES)]
                 cur.execute(
                     "INSERT INTO spine.member_contacts "
                     "(tenant_id, member_ref, channel, endpoint, opted_out, source, as_of, mirrored_at) "
@@ -243,17 +256,39 @@ class WaveL1aSeriousEventHardeningPGTest(unittest.TestCase):
                     )
                     dep_id = None
 
+        # Single-place template law (`templates.py:316`) requires 1 entity on draft.
         drafted = assess_and_draft(
             self.conn,
             tenant_id=T1,
             card_id=card_id,
-            entities=entities if entities is not None else [space],
+            entities=[space],
             owner_ref="ops-lead",
             urgency=urgency,
             safety_adjacent=safety_adjacent,
             now=now,
         )
         notice_id = drafted["notice_id"]
+
+        # For multi-seed tie-break probes, append a fresh multi-seed impact snapshot
+        # on the same card before approval so `record_approval` signs it cleanly.
+        if multi_seeds is not None:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                cur.execute(
+                    "INSERT INTO spine.impact_snapshots ("
+                    "    tenant_id, card_id, criteria_version, graph_release_ref, "
+                    "    memberships_digest, threshold_versions, recipient_count, "
+                    "    inclusion_traces, seeds, harm_correction, created_at"
+                    ") "
+                    "SELECT tenant_id, card_id, criteria_version, graph_release_ref, "
+                    "       memberships_digest, threshold_versions, recipient_count, "
+                    "       inclusion_traces, %s::text[], harm_correction, "
+                    "       created_at + interval '1 second' "
+                    "FROM spine.impact_snapshots "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1",
+                    (multi_seeds, T1, card_id),
+                )
 
         if two_human:
             with self.conn.cursor() as cur:
@@ -466,7 +501,7 @@ class WaveL1aSeriousEventHardeningPGTest(unittest.TestCase):
             urgency="critical",
             safety_adjacent=True,
             member_prefix="tz-evac",
-            phone_base=11,
+            phone_index=0,
             now=now,
         )
         plan = dispatch.evaluate_serious_event_posture(
@@ -494,7 +529,7 @@ class WaveL1aSeriousEventHardeningPGTest(unittest.TestCase):
             urgency="critical",
             safety_adjacent=True,
             member_prefix="revoked-decl",
-            phone_base=12,
+            phone_index=1,
             use_declaration=True,
             revoke_declaration=True,
             now=now,
@@ -525,7 +560,7 @@ class WaveL1aSeriousEventHardeningPGTest(unittest.TestCase):
             safety_adjacent=False,
             member_prefix="cap-2h",
             people=160,
-            phone_base=13,
+            phone_index=2,
             two_human=True,
             now=now,
         )
@@ -557,11 +592,11 @@ class WaveL1aSeriousEventHardeningPGTest(unittest.TestCase):
 
         multi_nid, _ = self._create_approved_notice(
             space="space-l1a-a1",
-            entities=["space-l1a-a1", "space-l1a-b1"],
+            multi_seeds=["space-l1a-a1", "space-l1a-b1"],
             urgency="urgent",
             safety_adjacent=True,
             member_prefix="multi-seed",
-            phone_base=14,
+            phone_index=3,
             now=now + timedelta(minutes=3),
         )
         with conn.cursor() as cur:
@@ -663,7 +698,7 @@ class WaveL1aSeriousEventHardeningPGTest(unittest.TestCase):
             urgency="routine",
             safety_adjacent=False,
             member_prefix="jsonb-str",
-            phone_base=15,
+            phone_index=4,
             now=now,
         )
         with self.conn.cursor() as cur:
@@ -697,7 +732,7 @@ class WaveL1aSeriousEventHardeningPGTest(unittest.TestCase):
             urgency="routine",
             safety_adjacent=False,
             member_prefix="jsonb-dl",
-            phone_base=16,
+            phone_index=5,
             now=now,
         )
         with self.conn.cursor() as cur:
@@ -721,6 +756,67 @@ class WaveL1aSeriousEventHardeningPGTest(unittest.TestCase):
             )
         self.assertTrue(dec_dl.allowed)
         self.assertFalse(dec_dl.held_prior)
+
+    def test_p1_pg_order_pending_outbox_items_dedups_case_variant_rows_and_preserves_sibling_hold(self):
+        """Local Attacker [P1]: uppercase+lowercase duplicate pending outbox
+        rows (allowed by 0097 raw-text unique index) deduplicate cleanly to the
+        earliest row without crashing schedule_pending_notices(), and a held
+        sibling row blocks an unheld duplicate row for the same notice_id."""
+        conn = self._app_conn()
+        now = self._next_now()
+        self._stand_down_all_live(conn, now)
+
+        # 1) Unheld duplicate uppercase + lowercase pending rows -> deduped to earliest
+        nid_u, oid_u_lower = self._create_approved_notice(
+            space="space-l1a-a1",
+            urgency="urgent",
+            safety_adjacent=True,
+            member_prefix="dup-unheld",
+            phone_index=6,
+            now=now,
+        )
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, payload_ref, created_at) "
+                "VALUES (%s, 'notice.dispatch', %s::jsonb, %s) RETURNING outbox_id",
+                (T1, json.dumps({"notice_id": nid_u.upper()}), now + timedelta(seconds=5)),
+            )
+            oid_u_upper = str(cur.fetchone()[0])
+
+        # 2) Duplicate pending rows where earlier lowercase row is unheld, later uppercase row is held -> BOTH excluded!
+        nid_h, oid_h_lower = self._create_approved_notice(
+            space="space-l1a-a1",
+            urgency="routine",
+            safety_adjacent=False,
+            member_prefix="dup-held",
+            phone_index=7,
+            now=now + timedelta(seconds=10),
+        )
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, payload_ref, created_at) "
+                "VALUES (%s, 'notice.dispatch', %s::jsonb, %s) RETURNING outbox_id",
+                (
+                    T1,
+                    json.dumps({
+                        "notice_id": nid_h.upper(),
+                        "aggregate_cap_hold": {"held": True, "cap": 150},
+                    }),
+                    now + timedelta(seconds=15),
+                ),
+            )
+            oid_h_upper = str(cur.fetchone()[0])
+
+        batch = se.order_pending_outbox_items(
+            conn, tenant_id=T1, now=now + timedelta(minutes=1)
+        )
+        sched_oids = [it.outbox_id for it in batch.scheduled]
+        self.assertIn(oid_u_lower, sched_oids)
+        self.assertNotIn(oid_u_upper, sched_oids)
+        self.assertNotIn(oid_h_lower, sched_oids)
+        self.assertNotIn(oid_h_upper, sched_oids)
 
 
 if __name__ == "__main__":

@@ -1295,9 +1295,12 @@ def _require_idle_autocommit_connection(conn, *, caller: str) -> None:
     info = getattr(conn, "info", None)
     status = getattr(info, "transaction_status", None) if info is not None else None
     if _PG_TX_IDLE is not None:
-        is_idle = status == _PG_TX_IDLE
+        is_idle = not isinstance(status, bool) and status == _PG_TX_IDLE
     else:
-        is_idle = status == 0 or getattr(status, "name", None) == "IDLE"
+        is_idle = (
+            (not isinstance(status, bool) and status == 0)
+            or getattr(status, "name", None) == "IDLE"
+        )
     if not is_idle:
         raise SeriousEventError(
             f"{caller} requires an IDLE autocommit connection before setting "
@@ -2410,6 +2413,7 @@ def order_pending_outbox_items(
     from packages.spine.notify.aggregate_cap import (
         _SNAPSHOT_UUID,
         _outbox_cap_held_sql,
+        _outbox_notice_uuid,
         is_two_human_approval,
     )
 
@@ -2429,7 +2433,15 @@ def order_pending_outbox_items(
             f"       {_outbox_cap_held_sql('o')} AS cap_held, "
             "       a.approver_ref, a.artifact, "
             "       COALESCE(n.harm_correction AND s.harm_correction, FALSE) "
-            "           AS verified_harm_correction "
+            "           AS verified_harm_correction, "
+            "       EXISTS ("
+            "           SELECT 1 FROM spine.outbox o_sib "
+            "           WHERE o_sib.tenant_id = o.tenant_id "
+            "             AND o_sib.side_effect_type = 'notice.dispatch' "
+            "             AND o_sib.state <> 'dead_letter' "
+            f"             AND {_outbox_notice_uuid('o_sib')} = n.notice_id "
+            f"             AND {_outbox_cap_held_sql('o_sib')}"
+            "       ) AS sibling_cap_held "
             "FROM spine.outbox o "
             "JOIN spine.notices n "
             "  ON n.tenant_id = o.tenant_id "
@@ -2452,14 +2464,33 @@ def order_pending_outbox_items(
             "ORDER BY o.created_at, o.outbox_id",
             (tid, now_utc),
         )
-        rows = [
-            row for row in cur.fetchall()
-            if not (
-                bool(row[6])
+        raw_rows = cur.fetchall()
+        # Preserve sticky aggregate_cap_hold across duplicate case-variant rows
+        # (0097 unique index is on raw text payload_ref->>'notice_id'): if ANY
+        # pending or non-dead_letter sibling row for a canonical notice_id
+        # carries an active single-signature hold (without 2-human approval or
+        # verified harm_correction), exclude that notice completely; otherwise
+        # deduplicate to the earliest (created_at, outbox_id) row so
+        # schedule_pending_notices() never crashes on duplicate notice_ids.
+        held_notice_ids: set[str] = set()
+        for row in raw_rows:
+            canon_nid = str(row[2]).lower()
+            is_held_row = bool(row[6]) or (len(row) >= 11 and bool(row[10]))
+            if (
+                is_held_row
                 and not is_two_human_approval(row[7], row[8])
                 and not (len(row) >= 10 and row[9] is True)
-            )
-        ]
+            ):
+                held_notice_ids.add(canon_nid)
+
+        rows = []
+        seen_notice_ids: set[str] = set()
+        for row in raw_rows:
+            canon_nid = str(row[2]).lower()
+            if canon_nid in held_notice_ids or canon_nid in seen_notice_ids:
+                continue
+            seen_notice_ids.add(canon_nid)
+            rows.append(row)
         modes = _active_modes_on_cursor(cur, tenant_id=tid, now_utc=now_utc)
         active_zones = [m.scope_zone for m in modes if m.scope_zone is not None]
         if rows and active_zones:
