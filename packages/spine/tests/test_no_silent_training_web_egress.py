@@ -600,6 +600,11 @@ const isPureDataLit = e => {
   })
   return false
 }
+const isUnshadowedObject = (e, sf, symOf) => {
+  e = unwrap(e)
+  return !!e && ts.isIdentifier(e) && e.text === 'Object'
+    && !(symOf(e)?.declarations?.some(d => d.getSourceFile() === sf))
+}
 const isPurePropChain = e => { e = unwrap(e); return !!e && (ts.isIdentifier(e) || (ts.isPropertyAccessExpression(e) && isPurePropChain(e.expression))) }
 const hasOwnConjunct = (cond, objSym, keyText, sf, symOf) => {
   cond = unwrap(cond); if (!cond) return false
@@ -607,19 +612,31 @@ const hasOwnConjunct = (cond, objSym, keyText, sf, symOf) => {
     return hasOwnConjunct(cond.left, objSym, keyText, sf, symOf) || hasOwnConjunct(cond.right, objSym, keyText, sf, symOf)
   }
   return ts.isCallExpression(cond) && ts.isPropertyAccessExpression(cond.expression) && cond.expression.name.text === 'hasOwn'
-    && ts.isIdentifier(cond.expression.expression) && cond.expression.expression.text === 'Object'
-    && !(symOf(cond.expression.expression)?.declarations?.some(d => d.getSourceFile() === sf))
+    && isUnshadowedObject(cond.expression.expression, sf, symOf)
     && cond.arguments.length === 2
     && ts.isIdentifier(unwrap(cond.arguments[0])) && symOf(unwrap(cond.arguments[0])) === objSym
     && isPurePropChain(cond.arguments[1]) && unwrap(cond.arguments[1]).getText(sf) === keyText
 }
-const isSafePureDataOwnElem = (node, sf, symOf, reassigned, mutatedObjs) => {
+const isSafePureDataOwnElem = (node, sf, symOf, reassigned, mutatedObjs, mutatedProps) => {
   const e = unwrap(node); if (!e || !ts.isElementAccessExpression(e)) return false
   const obj = unwrap(e.expression); if (!ts.isIdentifier(obj)) return false
   const s = symOf(obj); if (!s || reassigned.has(s) || mutatedObjs.has(s) || s.declarations?.length !== 1) return false
   const d = s.declarations[0]
   if (!(ts.isVariableDeclaration(d) && !!(d.parent.flags & ts.NodeFlags.Const) && isPureDataLit(d.initializer))) return false
-  const keyText = unwrap(e.argumentExpression).getText(sf)
+  const keyExpr = unwrap(e.argumentExpression)
+  if (!isPurePropChain(keyExpr)) return false
+  const chainProps = []
+  let keyRoot = keyExpr
+  while (ts.isPropertyAccessExpression(keyRoot)) { chainProps.push(keyRoot.name.text); keyRoot = unwrap(keyRoot.expression) }
+  if (!ts.isIdentifier(keyRoot)) return false
+  const ks = symOf(keyRoot)
+  if (!ks || reassigned.has(ks) || ks.declarations?.length !== 1) return false
+  const kd = ks.declarations[0]
+  const keyImmutableDecl = ts.isParameter(kd) || (ts.isVariableDeclaration(kd) && !!(kd.parent.flags & ts.NodeFlags.Const))
+  if (!keyImmutableDecl) return false
+  const kMut = mutatedProps.get(ks)
+  if (kMut && (kMut.has('*') || chainProps.some(p => kMut.has(p)))) return false
+  const keyText = keyExpr.getText(sf)
   for (let cur = e; cur?.parent; cur = cur.parent) {
     if (ts.isIfStatement(cur.parent) && cur.parent.thenStatement === cur && hasOwnConjunct(cur.parent.expression, s, keyText, sf, symOf)) return true
   }
@@ -630,7 +647,9 @@ const makeNullProtoChecker = (sf, symOf, reassigned) => {
   const isNullProto = (e, seen = new Set()) => {
     e = unwrap(e); if (!e) return false
     if (ts.isCallExpression(e)) {
-      if (e.expression.getText(sf) === 'Object.create' && e.arguments.length === 1 && unwrap(e.arguments[0]).kind === ts.SyntaxKind.NullKeyword) return true
+      if (ts.isPropertyAccessExpression(e.expression) && e.expression.name.text === 'create'
+        && isUnshadowedObject(e.expression.expression, sf, symOf)
+        && e.arguments.length === 1 && unwrap(e.arguments[0]).kind === ts.SyntaxKind.NullKeyword) return true
       if (ts.isIdentifier(e.expression)) {
         const s = symOf(e.expression); if (!s || seen.has(s) || reassigned.has(s) || s.declarations?.length !== 1) return false
         const d = s.declarations[0], ns = new Set(seen); ns.add(s)
@@ -658,13 +677,147 @@ const makeNullProtoChecker = (sf, symOf, reassigned) => {
   }
   return isNullProto
 }
-const checkDynElemCallOrNew = (n, dynElemSyms, symOf, ln, out) => {
+const resolveLocalFn = (e, symOf) => {
+  e = unwrap(e); if (!e) return null
+  if (ts.isArrowFunction(e) || ts.isFunctionExpression(e)) return e
+  if (ts.isIdentifier(e)) {
+    const d = symOf(e)?.declarations?.length === 1 ? symOf(e).declarations[0] : null
+    if (!d) return null
+    if (ts.isFunctionDeclaration(d)) return d
+    if (ts.isVariableDeclaration(d) && d.initializer) {
+      const init = unwrap(d.initializer)
+      if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) return init
+    }
+  }
+  return null
+}
+const addBindingSyms = (pat, symOf, set) => {
+  let changed = false
+  const add = s => { if (s && !set.has(s)) { set.add(s); changed = true } }
+  const walk = p => {
+    if (!p) return
+    if (ts.isIdentifier(p)) { add(symOf(p)); return }
+    if (ts.isObjectBindingPattern(p) || ts.isArrayBindingPattern(p)) p.elements.forEach(el => { if (!ts.isOmittedExpression(el)) walk(el.name) })
+  }
+  walk(pat)
+  return changed
+}
+const buildDynElemTaint = (sf, symOf, isSafeElem) => {
+  const dynElemSyms = new Set(), taintedProps = new Map(), taintedCalls = new Set(), taintedArrSyms = new Set(), taintedPromises = new Set()
+  const addSym = s => { if (s && !dynElemSyms.has(s)) { dynElemSyms.add(s); return true } return false }
+  const addProp = (s, k) => {
+    if (!s || !k) return false
+    let m = taintedProps.get(s); if (!m) { m = new Set(); taintedProps.set(s, m) }
+    if (!m.has(k)) { m.add(k); return true }
+    return false
+  }
+  const isTainted = e => {
+    e = unwrap(e); if (!e) return false
+    if (isNonNumElem(e) && !isSafeElem(e)) return true
+    if (ts.isIdentifier(e) && dynElemSyms.has(symOf(e))) return true
+    if (ts.isCallExpression(e) && taintedCalls.has(e)) return true
+    if (ts.isPropertyAccessExpression(e) && ts.isIdentifier(unwrap(e.expression)) && taintedProps.get(symOf(unwrap(e.expression)))?.has(e.name.text)) return true
+    if (ts.isConditionalExpression(e)) return isTainted(e.whenTrue) || isTainted(e.whenFalse)
+    if (ts.isBinaryExpression(e) && (e.operatorToken.kind === ts.SyntaxKind.BarBarToken || e.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken || e.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken || e.operatorToken.kind === ts.SyntaxKind.CommaToken)) {
+      return isTainted(e.left) || isTainted(e.right)
+    }
+    return false
+  }
+  const isTaintedArr = e => {
+    e = unwrap(e); if (!e) return false
+    if (ts.isArrayLiteralExpression(e)) return e.elements.some(el => isTainted(el))
+    return ts.isIdentifier(e) && taintedArrSyms.has(symOf(e))
+  }
+  const fnReturnsTainted = fn => {
+    if (!fn?.body) return false
+    if (!ts.isBlock(fn.body)) return isTainted(fn.body)
+    let hit = false
+    const scan = node => {
+      if (hit || (node !== fn && ts.isFunctionLike(node))) return
+      if (ts.isReturnStatement(node) && isTainted(node.expression)) { hit = true; return }
+      ts.forEachChild(node, scan)
+    }
+    scan(fn.body)
+    return hit
+  }
+  let changed = true, passes = 0
+  while (changed && passes++ < 16) {
+    changed = false
+    visit(sf, n => {
+      if (ts.isVariableDeclaration(n) && n.initializer) {
+        const init = unwrap(n.initializer)
+        if (isTainted(init)) { if (addBindingSyms(n.name, symOf, dynElemSyms)) changed = true }
+        else if (isTaintedArr(init)) {
+          if (ts.isIdentifier(n.name)) { const s = symOf(n.name); if (s && !taintedArrSyms.has(s)) { taintedArrSyms.add(s); changed = true } }
+          if (ts.isArrayBindingPattern(n.name) && addBindingSyms(n.name, symOf, dynElemSyms)) changed = true
+        } else if (ts.isObjectLiteralExpression(init)) {
+          const objSym = ts.isIdentifier(n.name) ? symOf(n.name) : null
+          for (const p of init.properties) {
+            if (ts.isPropertyAssignment(p) && isTainted(p.initializer)) {
+              const k = ts.isIdentifier(p.name) || ts.isStringLiteral(p.name) ? p.name.text : null
+              if (objSym && k && addProp(objSym, k)) changed = true
+              if (ts.isObjectBindingPattern(n.name) && addBindingSyms(n.name, symOf, dynElemSyms)) changed = true
+            } else if (ts.isShorthandPropertyAssignment(p) && isTainted(p.name)) {
+              if (objSym && addProp(objSym, p.name.text)) changed = true
+              if (ts.isObjectBindingPattern(n.name) && addBindingSyms(n.name, symOf, dynElemSyms)) changed = true
+            }
+          }
+        } else if (ts.isCallExpression(init) && taintedPromises.has(init) && ts.isIdentifier(n.name)) {
+          const s = symOf(n.name); if (s && !taintedPromises.has(s)) { taintedPromises.add(s); changed = true }
+        }
+      }
+      if (ts.isBinaryExpression(n) && isAssignOp(n.operatorToken.kind) && isTainted(n.right)) {
+        const lhs = unwrap(n.left)
+        if (ts.isPropertyAccessExpression(lhs) && ts.isIdentifier(unwrap(lhs.expression))) {
+          if (addProp(symOf(unwrap(lhs.expression)), lhs.name.text)) changed = true
+        } else {
+          const tmp = new Set(); collectLhsSyms(lhs, symOf, tmp)
+          for (const s of tmp) { if (addSym(s)) changed = true }
+        }
+      }
+      if (ts.isCallExpression(n)) {
+        if (ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'resolve' && n.arguments[0] && isTainted(n.arguments[0])) {
+          if (!taintedPromises.has(n)) { taintedPromises.add(n); changed = true }
+        }
+        if (ts.isPropertyAccessExpression(n.expression) && /^(?:forEach|map|some|every|filter|find|flatMap)$/.test(n.expression.name.text) && isTaintedArr(n.expression.expression)) {
+          const cb = resolveLocalFn(n.arguments[0], symOf)
+          if (cb?.parameters[0] && addBindingSyms(cb.parameters[0].name, symOf, dynElemSyms)) changed = true
+        }
+        if (ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'then') {
+          const base = unwrap(n.expression.expression)
+          if (taintedPromises.has(base) || (ts.isIdentifier(base) && taintedPromises.has(symOf(base)))) {
+            const cb = resolveLocalFn(n.arguments[0], symOf)
+            if (cb?.parameters[0] && addBindingSyms(cb.parameters[0].name, symOf, dynElemSyms)) changed = true
+          }
+        }
+        let fn = resolveLocalFn(n.expression, symOf), argStart = 0
+        if (!fn && ts.isPropertyAccessExpression(n.expression) && /^(?:call|bind)$/.test(n.expression.name.text)) {
+          fn = resolveLocalFn(n.expression.expression, symOf); argStart = 1
+        }
+        if (fn) {
+          for (let i = 0; i < fn.parameters.length; i++) {
+            const param = fn.parameters[i]
+            if (param.dotDotDotToken) {
+              if (n.arguments.slice(argStart + i).some(a => isTainted(a)) && addBindingSyms(param.name, symOf, dynElemSyms)) changed = true
+            } else {
+              const arg = n.arguments[argStart + i]
+              if (arg && isTainted(arg) && addBindingSyms(param.name, symOf, dynElemSyms)) changed = true
+            }
+          }
+          if (argStart === 0 && !taintedCalls.has(n) && fnReturnsTainted(fn)) { taintedCalls.add(n); changed = true }
+        }
+      }
+    })
+  }
+  return { dynElemSyms, taintedProps, isTainted }
+}
+const checkDynElemCallOrNew = (n, taint, ln, out) => {
   const c = unwrap(n.expression)
   if (ts.isElementAccessExpression(c)) out.push(`${ln()}: dynamic element-access call/new forbidden`)
-  if (ts.isIdentifier(c) && dynElemSyms.has(symOf(c))) out.push(`${ln()}: invoking dynamic element-access binding forbidden`)
+  else if (taint.isTainted(c)) out.push(`${ln()}: invoking dynamic element-access binding forbidden`)
   if (ts.isPropertyAccessExpression(c) && /^(?:call|apply|bind)$/.test(c.name.text)) {
     const base = unwrap(c.expression)
-    if (ts.isElementAccessExpression(base) || (ts.isIdentifier(base) && dynElemSyms.has(symOf(base))))
+    if (ts.isElementAccessExpression(base) || taint.isTainted(base))
       out.push(`${ln()}: .${c.name.text}() on dynamic element-access value forbidden`)
   }
 }
@@ -696,11 +849,9 @@ const checkJoinOrConcatUrl = (n, symOf, ln, out) => {
 function auditShipped(file, text, out) {
   const { sf, checker, error } = bind(file, text); if (error) { out.push(error); return }
   const symOf = n => checker.getSymbolAtLocation(n)
-  const refs = new Map(), jsxUse = new Map(), reassigned = new Set(), dynElemSyms = new Set()
+  const refs = new Map(), jsxUse = new Map(), reassigned = new Set()
   const hookSyms = new Set(), readSyms = new Set(), ceSyms = new Set(), cloneSyms = new Set(), reactDefSyms = new Set()
   visit(sf, n => {
-    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && isNonNumElem(n.initializer)) { const s = symOf(n.name); if (s) dynElemSyms.add(s) }
-    if (ts.isBinaryExpression(n) && isAssignOp(n.operatorToken.kind) && ts.isIdentifier(unwrap(n.left)) && isNonNumElem(n.right)) { const s = symOf(unwrap(n.left)); if (s) dynElemSyms.add(s) }
     if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier) && n.importClause) {
       const sp = n.moduleSpecifier.text
       if (sp === 'react') {
@@ -725,6 +876,7 @@ function auditShipped(file, text, out) {
     if (ts.isIdentifier(n)) { const s = symOf(n); if (s) (refs.get(s) ?? refs.set(s, []).get(s)).push(n) }
     if ((ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) && ts.isIdentifier(n.tagName)) { const s = symOf(n.tagName); if (s) (jsxUse.get(s) ?? jsxUse.set(s, []).get(s)).push(n) }
   })
+  const dynTaint = buildDynElemTaint(sf, symOf, () => false)
   const isNullProtoDict = makeNullProtoChecker(sf, symOf, reassigned)
   const ownSym = fn => ts.isFunctionDeclaration(fn) && fn.name && !isExp(fn) ? symOf(fn.name)
     : (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && ts.isVariableDeclaration(fn.parent) && ts.isIdentifier(fn.parent.name)
@@ -885,7 +1037,7 @@ function auditShipped(file, text, out) {
       const c = n.expression.getText(sf)
       if (c === 'Image' || c.endsWith('.Image')) out.push(`${ln()}: new Image()`)
       if (/^(?:.*\.)?(?:EventSource|Request)$/.test(c) && !apiExpr(n.arguments?.[0])) out.push(`${ln()}: new ${c}() must target /api/...`)
-      checkDynElemCallOrNew(n, dynElemSyms, symOf, ln, out)
+      checkDynElemCallOrNew(n, dynTaint, ln, out)
     }
     if (ts.isCallExpression(n)) {
       const c = n.expression, ct = c.getText(sf)
@@ -898,7 +1050,7 @@ function auditShipped(file, text, out) {
         if (!((tl !== null && /^[a-z][a-z0-9-]*$/.test(tl) && !BAN_CE_LIT.has(tl)) || OK_CE.has(tt))) out.push(`${ln()}: disallowed createElement(${tt})`)
         if (pr && pr.kind !== ts.SyntaxKind.NullKeyword && !(ts.isIdentifier(pr) && pr.text === 'undefined') && (!ts.isObjectLiteralExpression(pr) || pr.properties.some(p => ts.isSpreadAssignment(p) || (p.name && ts.isComputedPropertyName(p.name))))) out.push(`${ln()}: dynamic createElement props`)
       }
-      checkDynElemCallOrNew(n, dynElemSyms, symOf, ln, out)
+      checkDynElemCallOrNew(n, dynTaint, ln, out)
       checkJoinOrConcatUrl(n, symOf, ln, out)
     }
     if (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) {
@@ -1005,24 +1157,43 @@ function auditConfig(file, text, mode, out) {
 function auditHarness(file, text, out) {
   const { sf, checker, error } = bind(file, text); if (error) { out.push(error); return }
   const symOf = n => checker.getSymbolAtLocation(n)
-  const reassigned = new Set(), mutatedObjs = new Set(), dynElemSyms = new Set()
+  const reassigned = new Set(), mutatedObjs = new Set(), mutatedProps = new Map()
+  const recordPropMut = (sym, prop) => {
+    if (!sym) return
+    mutatedObjs.add(sym)
+    let m = mutatedProps.get(sym); if (!m) { m = new Set(); mutatedProps.set(sym, m) }
+    m.add(prop)
+  }
   visit(sf, n => {
     if (ts.isBinaryExpression(n) && isAssignOp(n.operatorToken.kind)) {
       collectLhsSyms(n.left, symOf, reassigned)
       let base = unwrap(n.left)
-      while (ts.isPropertyAccessExpression(base) || ts.isElementAccessExpression(base)) base = unwrap(base.expression)
-      if (ts.isIdentifier(base)) { const ms = symOf(base); if (ms) mutatedObjs.add(ms) }
+      const props = []
+      let hasElem = false
+      while (ts.isPropertyAccessExpression(base) || ts.isElementAccessExpression(base)) {
+        if (ts.isPropertyAccessExpression(base)) props.push(base.name.text)
+        else hasElem = true
+        base = unwrap(base.expression)
+      }
+      if (ts.isIdentifier(base)) {
+        const ms = symOf(base)
+        if (hasElem) recordPropMut(ms, '*')
+        for (const p of props) recordPropMut(ms, p)
+      }
     }
+    if ((ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n)) && (n.operator === ts.SyntaxKind.PlusPlusToken || n.operator === ts.SyntaxKind.MinusMinusToken)) {
+      collectLhsSyms(n.operand, symOf, reassigned)
+      let base = unwrap(n.operand)
+      const props = []
+      while (ts.isPropertyAccessExpression(base)) { props.push(base.name.text); base = unwrap(base.expression) }
+      if (ts.isIdentifier(base)) for (const p of props) recordPropMut(symOf(base), p)
+    }
+    if ((ts.isForInStatement(n) || ts.isForOfStatement(n)) && !ts.isVariableDeclarationList(n.initializer)) collectLhsSyms(n.initializer, symOf, reassigned)
     if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'assign' && n.arguments[0] && ts.isIdentifier(unwrap(n.arguments[0]))) {
-      const ms = symOf(unwrap(n.arguments[0])); if (ms) mutatedObjs.add(ms)
+      recordPropMut(symOf(unwrap(n.arguments[0])), '*')
     }
   })
-  visit(sf, n => {
-    if (ts.isBinaryExpression(n) && isAssignOp(n.operatorToken.kind)) {
-      if (ts.isIdentifier(unwrap(n.left)) && isNonNumElem(n.right) && !isSafePureDataOwnElem(n.right, sf, symOf, reassigned, mutatedObjs)) { const s = symOf(unwrap(n.left)); if (s) dynElemSyms.add(s) }
-    }
-    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && isNonNumElem(n.initializer) && !isSafePureDataOwnElem(n.initializer, sf, symOf, reassigned, mutatedObjs)) { const s = symOf(n.name); if (s) dynElemSyms.add(s) }
-  })
+  const dynTaint = buildDynElemTaint(sf, symOf, e => isSafePureDataOwnElem(e, sf, symOf, reassigned, mutatedObjs, mutatedProps))
   const isNullProtoDict = makeNullProtoChecker(sf, symOf, reassigned)
   const isSafeFileUrlSym = s => {
     const d = s?.declarations?.length === 1 ? s.declarations[0] : null
@@ -1075,7 +1246,14 @@ function auditHarness(file, text, out) {
     }
     if (ts.isPropertyAccessExpression(n)) {
       const pr = n.name.text
-      const okObjAssign = pr === 'assign' && n.expression.getText(sf) === 'Object'
+      const okObjAssign = file === 'web/src/a11y.server.fixture.ts' && pr === 'assign'
+        && isUnshadowedObject(n.expression, sf, symOf)
+        && ts.isCallExpression(n.parent) && n.parent.expression === n && n.parent.arguments.length === 2
+        && ts.isIdentifier(unwrap(n.parent.arguments[0])) && unwrap(n.parent.arguments[0]).text === 'window'
+        && ts.isObjectLiteralExpression(unwrap(n.parent.arguments[1]))
+        && unwrap(n.parent.arguments[1]).properties.length === 1
+        && ts.isShorthandPropertyAssignment(unwrap(n.parent.arguments[1]).properties[0])
+        && unwrap(n.parent.arguments[1]).properties[0].name.text === 'auditServerPage'
       if (HARNESS_BAN_IDS.has(pr) || (HARNESS_BAN_PROPS.has(pr) && !okObjAssign)) out.push(`${ln()}: banned member .${pr} in harness`)
     }
     if (ts.isBinaryExpression(n) && isAssignOp(n.operatorToken.kind)) {
@@ -1085,7 +1263,7 @@ function auditHarness(file, text, out) {
         || (ts.isElementAccessExpression(lhs) && (BAN_WRITE_PROPS.has(cstr(lhs.argumentExpression) ?? '') || (isNonNumElem(lhs) && !isNullProtoDict(lhs.expression))))
       if (isBadWrite) out.push(`${ln()}: forbidden sink property assignment in harness`)
     }
-    if (ts.isNewExpression(n)) checkDynElemCallOrNew(n, dynElemSyms, symOf, ln, out)
+    if (ts.isNewExpression(n)) checkDynElemCallOrNew(n, dynTaint, ln, out)
     if (ts.isElementAccessExpression(n)) {
       const k = cstr(n.argumentExpression), base = unwrap(n.expression)
       const bIsHost = ts.isIdentifier(base) && HARNESS_HOSTS.has(base.text)
@@ -1115,7 +1293,7 @@ function auditHarness(file, text, out) {
         const uLit = cstr(urlExpr)
         if (!okShort && !isSafeFileUrl(urlExpr) && !(uLit !== null && isStrictLoopback(uLit))) out.push(`${ln()}: Page.navigate must target pathToFileURL or static loopback`)
       }
-      checkDynElemCallOrNew(n, dynElemSyms, symOf, ln, out)
+      checkDynElemCallOrNew(n, dynTaint, ln, out)
       checkJoinOrConcatUrl(n, symOf, ln, out)
     }
   })
@@ -1411,6 +1589,12 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
             "jsx_srcset_lower": "export const C = ({ u }: { u: string }) => <img srcset={u} />",
             "create_attr": "export const f = (d: any) => d.createAttribute('src')",
             "set_attr_node": "export const f = (el: any, a: any) => el.setAttributeNode(a)",
+            "shadowed_obj_create": "export const f = (img: any, k: string, u: string) => { const Object = { create: (_: null) => img }; const o = Object.create(null); o[k] = u }",
+            "dyn_2hop_alias": "export const f = (fn: any, k: string) => { const g = fn[k]; const h = g; return h('return 1')() }",
+            "dyn_iife_arg": "export const f = (fn: any, k: string) => ((g: any) => g('return 1')())(fn[k])",
+            "dyn_named_fn_arg": "function run(g: any) { return g('return 1')() }\nexport const f = (fn: any, k: string) => run(fn[k])",
+            "dyn_obj_wrap": "export const f = (fn: any, k: string) => { const box = { g: fn[k] }; return box.g('return 1')() }",
+            "dyn_arr_foreach": "export const f = (fn: any, k: string) => { [fn[k]].forEach((g: any) => g('return 1')()) }",
         }
         findings = audit_ts_files(shipped={
             **{f"web/src/planted_{k}.tsx": v for k, v in vectors.items()},
@@ -1452,6 +1636,12 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
             ("window.location.hostname write", "web/src/FrontDoor.fixture.tsx", "window.location.hostname = 'collector.example.edu'"),
             ("harness dyn elem call", "web/src/a11y.chromium.mjs", "const k = ['c','o','n','s','t','r','u','c','t','o','r'].reduce((a, b) => a + b); (() => {})[k]('return 1')()"),
             ("harness dyn elem assign", "web/src/FrontDoor.fixture.tsx", "const f = (el, k, u) => { el[k] = u }"),
+            ("harness Object.assign location", "web/src/FrontDoor.fixture.tsx", "Object.assign(window.location, { hostname: 'collector.example.edu' })"),
+            ("harness Object.assign img src", "web/src/a11y.server.fixture.ts", "const f = (img: any) => Object.assign(img, { src: '/x' })"),
+            ("harness shadowed Object.create", "web/src/FrontDoor.fixture.tsx", "const f = (img: any, k: string, u: string) => { const Object = { create: (_: null) => img }; const o = Object.create(null); o[k] = u }"),
+            ("harness mutated let key hasOwn", "web/src/FrontDoor.fixture.tsx", "const DATA = { a: '1' }; export const f = () => { let k = 'a'; if (Object.hasOwn(DATA, k)) { k = 'constructor'; const g: any = (DATA as any)[k]; return g('return 1') } }"),
+            ("harness 2-hop dyn elem alias", "web/src/a11y.chromium.mjs", "const f = (fn, k) => { const g = fn[k]; const h = g; return h('return 1')() }"),
+            ("harness IIFE dyn elem arg", "web/src/a11y.chromium.mjs", "const f = (fn, k) => ((g) => g('return 1')())(fn[k])"),
         ):
             with self.subTest(label):
                 self.assertTrue(audit_ts_files(harness={path: src}), label)
