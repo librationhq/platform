@@ -30,11 +30,14 @@ import json
 import pathlib
 import re
 import sys
+import types
 import unittest
 from unittest import mock
 import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+from psycopg.pq import TransactionStatus  # noqa: E402
 
 from packages.spine import escalation  # noqa: E402
 from packages.spine import reasons  # noqa: E402
@@ -1457,7 +1460,9 @@ class RunsPostErasureDekContract(unittest.TestCase):
             def execute(self, sql: str, params=()):
                 low = _norm_sql(sql).lower()
                 ensure_ops.append((low, tuple(params)))
-                if "pg_advisory_xact_lock(" in low:
+                if low == "show transaction_isolation":
+                    self._rows = [("read committed",)]
+                elif "pg_advisory_xact_lock(" in low:
                     self._rows = [(None,)]
                 elif low.startswith(
                     "select dek_id, wrapped_dek, shredded_at from spine.dek_registry"
@@ -1470,6 +1475,9 @@ class RunsPostErasureDekContract(unittest.TestCase):
                 return self._rows[0] if self._rows else None
 
         class _EnsureConn:
+            closed = False
+            info = types.SimpleNamespace(transaction_status=TransactionStatus.INTRANS)
+
             def cursor(self):
                 return _EnsureCursor()
 

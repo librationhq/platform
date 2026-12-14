@@ -1306,9 +1306,10 @@ class ConsoleReadPathTest(unittest.TestCase):
                 "(%s, %s, 'member_web', 'm.reyes@example.edu', "
                 "'unverified', %s, '{}', 'normal')",
                 (T1, card, "I saw the supervisor push him"))
-        dek_id, _salt = ensure_envelope(
-            self.conn, tenant_id=T1, person_ref="k.diallo@example.edu",
-            data_class="report_content", card_id=card)
+        with self.conn.transaction():
+            dek_id, _salt = ensure_envelope(
+                self.conn, tenant_id=T1, person_ref="k.diallo@example.edu",
+                data_class="report_content", card_id=card)
         shred_envelope(self.conn, tenant_id=T1, dek_id=dek_id)
         row = next(r for r in read_queue(self.conn, tenant_id=T1).rows
                    if r.card_id == card)
@@ -1391,9 +1392,10 @@ class ConsoleReadPathTest(unittest.TestCase):
         card = self._seed(T1, "my supervisor has been skipping inspections",
                           priority="normal", shield="elevated",
                           reporter="n.custodian@example.edu")
-        dek_id, _ = ensure_envelope(
-            self.conn, tenant_id=T1, person_ref="n.custodian@example.edu",
-            data_class="report_content", card_id=card)
+        with self.conn.transaction():
+            dek_id, _ = ensure_envelope(
+                self.conn, tenant_id=T1, person_ref="n.custodian@example.edu",
+                data_class="report_content", card_id=card)
         shred_envelope(self.conn, tenant_id=T1, dek_id=dek_id)
         row = next(r for r in read_queue(self.conn, tenant_id=T1).rows
                    if r.card_id == card)

@@ -14,6 +14,8 @@ import json
 import secrets
 import uuid
 
+from psycopg.pq import TransactionStatus
+
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -47,15 +49,61 @@ def _lock_slice(cur, *, tenant_id: str, person_ref: str | None,
     cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (key,))
 
 
+def _require_intrans(conn) -> None:
+    """Fail closed unless `conn` is open and already inside a transaction.
+
+    `_lock_slice` uses `pg_advisory_xact_lock`, which releases immediately at
+    statement end on an `autocommit=True` `IDLE` connection — completely
+    defeating #2388's slice serialization. Checking `TransactionStatus.INTRANS`
+    BEFORE any SQL also prevents `SHOW transaction_isolation` from implicitly
+    starting a transaction on an `autocommit=False` `IDLE` connection.
+    """
+    if getattr(conn, "closed", False):
+        raise RuntimeError(
+            "ensure_envelope requires an open transaction "
+            "(connection is closed)"
+        )
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if tx_status is not TransactionStatus.INTRANS:
+        raise RuntimeError(
+            "ensure_envelope requires an open transaction "
+            f"(connection transaction_status is {tx_status!r}, "
+            "expected TransactionStatus.INTRANS)"
+        )
+
+
+def _require_read_committed(cur) -> None:
+    """Fail closed unless the active transaction runs at `READ COMMITTED`.
+
+    Under `REPEATABLE READ` or `SERIALIZABLE`, a snapshot taken before
+    `_lock_slice` returns an already-shredded DEK/salt without raising
+    `"refusing to resurrect"`. Checked BEFORE `_lock_slice` so snapshot
+    callers fail immediately without waiting on or acquiring slice locks.
+    """
+    cur.execute("SHOW transaction_isolation")
+    row = cur.fetchone()
+    isolation = row[0] if row else None
+    if type(isolation) is not str or isolation != "read committed":
+        raise RuntimeError(
+            "ensure_envelope requires READ COMMITTED transaction isolation "
+            f"(connection transaction_isolation is {isolation!r})"
+        )
+
+
 def ensure_envelope(conn, *, tenant_id: str, person_ref: str,
                     data_class: str, card_id: str) -> tuple[str, bytes]:
     """Return (dek_id, salt) for the slice, creating the envelope if new.
 
-    Runs inside the caller's transaction — envelope birth commits with the
-    report that references it, or not at all.
+    Runs inside the caller's `READ COMMITTED` transaction — envelope birth
+    commits with the report that references it, or not at all, and
+    `_lock_slice`'s transaction-scoped advisory lock stays held until the
+    caller's transaction finishes.
     """
+    _require_intrans(conn)
     person_ref = person_ref or "anonymous"
     with conn.cursor() as cur:
+        _require_read_committed(cur)
         _lock_slice(cur, tenant_id=tenant_id, person_ref=person_ref,
                     card_id=card_id)
         cur.execute(

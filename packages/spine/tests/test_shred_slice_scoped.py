@@ -688,13 +688,14 @@ class ShredSliceScopedLivePgWitness(unittest.TestCase):
             report_id=rep_unreg,
             rationale=unreg_prose,
         )
-        ensure_envelope(
-            self.conn,
-            tenant_id=t1,
-            person_ref=unreg_person,
-            data_class="z_unregistered_class",
-            card_id=c_unreg,
-        )
+        with self.conn.transaction():
+            ensure_envelope(
+                self.conn,
+                tenant_id=t1,
+                person_ref=unreg_person,
+                data_class="z_unregistered_class",
+                card_id=c_unreg,
+            )
         pre_unreg_envs = self._slice_envelopes(t1, unreg_person, c_unreg)
         pre_unreg_prose = self._q(
             "SELECT prose FROM spine.ai_prose WHERE tenant_id = %s AND run_id = %s::uuid",
@@ -812,13 +813,14 @@ class ShredSliceScopedLivePgWitness(unittest.TestCase):
         )
         c_ghost = out_ghost["card_id"]
         rep_ghost = out_ghost["report_id"]
-        ensure_envelope(
-            self.conn,
-            tenant_id=t1,
-            person_ref=ghost_prose_person,
-            data_class="ai_prose",
-            card_id=c_ghost,
-        )
+        with self.conn.transaction():
+            ensure_envelope(
+                self.conn,
+                tenant_id=t1,
+                person_ref=ghost_prose_person,
+                data_class="ai_prose",
+                card_id=c_ghost,
+            )
         pre_ghost_envs = self._slice_envelopes(t1, ghost_prose_person, c_ghost)
         with self.assertRaises(ValueError) as caught_ghost:
             shred_envelope(
@@ -842,13 +844,14 @@ class ShredSliceScopedLivePgWitness(unittest.TestCase):
         )
 
         # ── 3. Card-less slice (card_id IS NULL) refuses safely and rolls back ──
-        cardless_dek, cardless_salt = ensure_envelope(
-            self.conn,
-            tenant_id=t1,
-            person_ref="member-r48-cardless@example.edu",
-            data_class="report_content",
-            card_id=None,
-        )
+        with self.conn.transaction():
+            cardless_dek, cardless_salt = ensure_envelope(
+                self.conn,
+                tenant_id=t1,
+                person_ref="member-r48-cardless@example.edu",
+                data_class="report_content",
+                card_id=None,
+            )
         with self.assertRaises(ValueError) as caught_cardless:
             shred_envelope(self.conn, tenant_id=t1, dek_id=cardless_dek)
         self.assertIn("erased no content", str(caught_cardless.exception))
