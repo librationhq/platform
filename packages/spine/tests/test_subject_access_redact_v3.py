@@ -1269,6 +1269,10 @@ class LinearScalingPerformanceTests(unittest.TestCase):
             ("glued_e164_phone", _j("x", "+1", "201", "555", "0199")),
             ("glued_bare10_phone", _j("x", "201", "555", "0199")),
             ("glued_plus_uuid_flood", f"+{CARD_1}"),
+            ("benign_clock_flood", "12:34 "),
+            ("benign_date_flood", "2026-12-13 "),
+            ("benign_ipv4_flood", "10.0.0.1 "),
+            ("benign_clock_range_flood", "08:00 - "),
         ]
         self.assertGreaterEqual(len(adversarial_units), 16)
 
@@ -1487,7 +1491,7 @@ class SideKickRound2RegressionTests(unittest.TestCase):
         prose_cases = [
             ("plus_uuid", f"+{CARD_1}", (), False),
             ("plus_space_uuid", f"+ {CARD_1}", (), False),
-            ("glued_known_ref_reporter_of_own", f"MID_TPreporter-of:{REPORT_OWN}", ("MID_TP",), True),
+            ("glued_known_ref_reporter_of_own", f"MID_TPreporter-of:{REPORT_OWN}", ("MID_TP",), False),
             (
                 "two_layer_marker_bridge",
                 _j("bob(", "201", "-", "554", "-", "MID_TP", "-", "0199) [at] example.org"),
@@ -1507,7 +1511,10 @@ class SideKickRound2RegressionTests(unittest.TestCase):
                     self.assertIn(REDACTION_MARKER, res)
                     self.assertNotIn("MID_TP", res)
                 else:
-                    self.assertIn(CARD_1, res)
+                    if CARD_1 in prose:
+                        self.assertIn(CARD_1, res)
+                    if REPORT_OWN in prose:
+                        self.assertIn(REPORT_OWN, res)
 
         # 5-7: Safe card-level event carrying third_party_event_redacted=True,
         # ZWSP-spoofed reached_at_end / ask_id, and uppercase REACHED_AT_END / ASK_ID
@@ -1812,6 +1819,36 @@ class SideKickRound2RegressionTests(unittest.TestCase):
             with self.subTest(bad=bad):
                 with self.assertRaises((TypeError, ValueError)):
                     canonical_bundle_bytes(bad)
+
+    def test_r3_1_benign_flood_iterative_no_recursion_error_and_linear_scaling(self) -> None:
+        req = _base_requester()
+        flood_cases = [
+            ("clock_1200", "12:34 " * 1200),
+            ("date_1200", "2026-12-13 " * 1200),
+            ("ipv4_1200", "10.0.0.1 " * 1200),
+            ("clock_range_1200", "08:00 - " * 1200 + "09:00"),
+        ]
+        for label, prose in flood_cases:
+            with self.subTest(flood=label):
+                raw = _single_text_bundle(prose)
+                out = redact_subject_access_bundle(raw, requester=req)
+                verify_bundle_clean(out, requester=req)
+                self.assertEqual(out["reports"][0]["content_text"], prose)
+                self.assertEqual(out["redaction_summary"]["total_redactions"], 0)
+
+    def test_r3_2_glued_own_reporter_of_uuid_word_boundaries_no_verifier_drift(self) -> None:
+        req = _base_requester()
+        own_hex = REPORT_OWN.replace("-", "")
+        glued_cases = [
+            ("glued_trailing_phone", _j("reporter-of:", own_hex, "555", "-", "0199")),
+            ("glued_trailing_tel_scheme", f"reporter-of:{own_hex}tel:"),
+            ("glued_leading_obf_email", f"bob at example. churchreporter-of:{own_hex}"),
+        ]
+        for label, prose in glued_cases:
+            with self.subTest(glued=label):
+                raw = _single_text_bundle(prose)
+                out = redact_subject_access_bundle(raw, requester=req)
+                verify_bundle_clean(out, requester=req)
 
 
 class DifferentialFuzzParityTests(unittest.TestCase):

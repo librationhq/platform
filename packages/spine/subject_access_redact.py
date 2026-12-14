@@ -842,9 +842,10 @@ _NON_PHONE_BENIGN_RE = re.compile(
     r")\Z"
 )
 _REPORTER_OF_UUID_RE = re.compile(
-    r"(?i)reporter(?:\s{0,3}[-_]\s{0,3}|\s{0,3})of\s{0,3}:\s{0,3}"
+    r"(?i)(?<![A-Za-z0-9_])reporter(?:\s{0,3}[-_]\s{0,3}|\s{0,3})of\s{0,3}:\s{0,3}"
     r"(?:urn\s{0,2}:\s{0,2}uuid\s{0,2}:\s{0,2})?"
     r"(\{?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}?|\{?[0-9a-f]{32}\}?)"
+    r"(?![0-9A-Za-z])"
 )
 
 _HANDLE_RE = re.compile(r"(?<![A-Za-z0-9._%+-])@[A-Za-z0-9_][A-Za-z0-9._-]{1,63}")
@@ -2234,63 +2235,81 @@ def _expand_unclosed_foreign_prefix(folded: str, s: int) -> int:
     return s
 
 
-def _is_benign_atom_slice(atoms: list[_PhoneAtom], folded: str) -> bool:
-    """True iff `atoms` as a complete slice is a standalone benign date, clock time,
-    IPv4 address, or IPv4:port (never a prefix of a larger 10+ digit phone)."""
-    if not atoms or atoms[0].has_plus_prefix:
+def _is_benign_atom_range(run: list[_PhoneAtom], start: int, end: int, folded: str) -> bool:
+    """True iff `run[start:end]` as a complete slice is a standalone benign date,
+    clock time, IPv4 address, or IPv4:port (zero list allocation, strict O(1))."""
+    count = end - start
+    if count <= 0 or count > 5 or run[start].has_plus_prefix:
         return False
-    s = folded[atoms[0].start:atoms[-1].end]
+    s = folded[run[start].start:run[end - 1].end]
     if _NON_PHONE_BENIGN_RE.fullmatch(s):
         return True
-    if len(atoms) == 1 and atoms[0].kind == "paren":
+    if count == 1 and run[start].kind == "paren":
         inner = s[1:-1].strip()
         if _NON_PHONE_BENIGN_RE.fullmatch(inner):
             return True
     if (
-        len(atoms) == 5
-        and atoms[4].sep_before == ":"
-        and atoms[4].kind == "plain"
-        and 1 <= len(atoms[4].digits) <= 5
-        and int(atoms[4].digits) <= 65535
-        and _NON_PHONE_BENIGN_RE.fullmatch(folded[atoms[0].start:atoms[3].end])
+        count == 5
+        and run[start + 4].sep_before == ":"
+        and run[start + 4].kind == "plain"
+        and 1 <= len(run[start + 4].digits) <= 5
+        and int(run[start + 4].digits) <= 65535
+        and _NON_PHONE_BENIGN_RE.fullmatch(folded[run[start].start:run[start + 3].end])
     ):
         return True
     return False
 
 
 def _trim_or_reject_benign_run(run: list[_PhoneAtom], folded: str) -> list[list[_PhoneAtom]]:
-    """Apply benign date/time/IPv4 exemptions ONLY to complete lexed runs (never
-    skipping a benign prefix of a 10+ digit phone like `20:15:55 (0199)` or
-    `192.0.2.201/794/0188`)."""
-    if not run or run[0].has_plus_prefix:
-        return [run] if run else []
-    if _is_benign_atom_slice(run, folded):
-        return []
-    # List marker prefix `(1) <benign>`
-    if (
-        len(run) >= 2
-        and run[0].kind == "paren"
-        and len(run[0].digits) == 1
-        and run[1].sep_before != ""
-        and run[1].sep_before.isspace()
-        and _trim_or_reject_benign_run(run[1:], folded) == []
-    ):
-        return []
-    # Find longest benign leading prefix (date=3 atoms, time=2..3, IPv4=4, IPv4:port=5, paren=1)
-    max_k = min(len(run) - 1, 5)
-    best_k = 0
-    for k in range(max_k, 0, -1):
-        if _is_benign_atom_slice(run[:k], folded):
-            best_k = k
+    """Strict O(len(run)), O(1)-stack iterative benign-run filter.
+
+    Applies benign date/time/IPv4 exemptions ONLY to complete lexed runs or
+    benign-only sequences (e.g. `2026-12-13 10:00`, `08:00 - 09:30`,
+    `"12:34 " * 1200`), or splits off leading benign prefixes separated by
+    whitespace from a standalone valid phone (`2026-12-13 201-555-0101`),
+    while never skipping a benign prefix of a 10+ digit phone like
+    `20:15:55 (0199)` or `192.0.2.201/794/0188`.
+    """
+    n_run = len(run)
+    if n_run == 0 or run[0].has_plus_prefix:
+        return [run] if n_run else []
+
+    idx = 0
+    last_ws_after_benign: int | None = None
+    while idx < n_run:
+        if run[idx].has_plus_prefix:
             break
-    if best_k > 0:
-        sep = run[best_k].sep_before
-        rest = run[best_k:]
-        # Benign + benign sequence (e.g. `2026-12-13 10:00`, `08:00 - 09:30`, `2026-12-01 - 2026-12-13`)
-        if (sep.isspace() or sep.strip() in ("", "-", "/")) and _trim_or_reject_benign_run(rest, folded) == []:
+        if n_run - idx <= 5 and _is_benign_atom_range(run, idx, n_run, folded):
             return []
-        # Benign + whitespace + standalone valid phone (e.g. `2026-12-13 201-555-0101`)
-        if sep != "" and sep.isspace() and _is_valid_phone_atoms(rest, folded):
+        if (
+            idx + 1 < n_run
+            and run[idx].kind == "paren"
+            and len(run[idx].digits) == 1
+            and run[idx + 1].sep_before != ""
+            and run[idx + 1].sep_before.isspace()
+        ):
+            idx += 1
+            continue
+        max_k = min(n_run - idx - 1, 5)
+        best_k = 0
+        for k in range(max_k, 0, -1):
+            if _is_benign_atom_range(run, idx, idx + k, folded):
+                best_k = k
+                break
+        if best_k == 0:
+            break
+        nxt = idx + best_k
+        sep = run[nxt].sep_before
+        if sep != "" and sep.isspace():
+            last_ws_after_benign = nxt
+        if sep.isspace() or sep.strip() in ("", "-", "/"):
+            idx = nxt
+            continue
+        break
+
+    if last_ws_after_benign is not None:
+        rest = run[last_ws_after_benign:]
+        if _is_valid_phone_atoms(rest, folded):
             return [rest]
     return [run]
 
