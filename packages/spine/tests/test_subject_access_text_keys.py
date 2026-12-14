@@ -1341,5 +1341,317 @@ class W63PrecedenceFuzzAndScalingTests(unittest.TestCase):
         self.assertLess(elapsed, 0.1, f"tel phone-context DoS took {elapsed:.3f}s (>= 0.1s)")
 
 
+class SideKickRound1RegressionTests(unittest.TestCase):
+    """Witnesses for all 8 Side-Kick Round 1 findings (6 [P1] + 2 [P2])."""
+
+    def test_f1_reserved_default_ignorable_code_point_parity(self) -> None:
+        reserved_samples = [
+            ("\u2065", "%E2%81%A5"),
+            ("\ufff0", "%EF%BF%B0"),
+            ("\ufff8", "%EF%BF%B8"),
+            ("\U000e0000", "%F3%A0%80%80"),
+            ("\U000e0002", "%F3%A0%80%82"),
+            ("\U000e001f", "%F3%A0%80%9F"),
+            ("\U000e0080", "%F3%A0%82%80"),
+            ("\U000e00ff", "%F3%A0%83%BF"),
+            ("\U000e01f0", "%F3%A0%87%B0"),
+            ("\U000e0fff", "%F3%A0%BF%BF"),
+        ]
+        # Verify exact count (3,769) of reserved Default_Ignorable_Code_Point scalars.
+        reserved_count = sum(
+            1
+            for cp in range(0x110000)
+            if not (0xD800 <= cp <= 0xDFFF)
+            and tk._is_default_ignorable_reserved(cp)
+        )
+        self.assertEqual(reserved_count, 3769)
+
+        for raw_ch, pct_ch in reserved_samples:
+            with self.subTest(cp=f"U+{ord(raw_ch):04X}"):
+                # 1. IdentityKeySet rejects raw reserved scalars directly.
+                with self.assertRaises(ValueError):
+                    tk.IdentityKeySet(
+                        strict_keys=frozenset(),
+                        loose_keys=frozenset({("email", f"alice{raw_ch}@example.org")}),
+                    )
+
+                # 2. Quoted email (raw & %XX) strips reserved scalar and produces valid IdentityKeySet.
+                for em in (
+                    f'"alice{raw_ch}"@example.org',
+                    f"alice{raw_ch}@example.org",
+                    f"alice{pct_ch}@example.org",
+                ):
+                    es, el = tk.extract_email_keys(em)
+                    self.assertEqual(es, frozenset())
+                    self.assertIn(("email", "alice@example.org"), el)
+                    tk.IdentityKeySet.from_key_pairs([(es, el)])
+
+                # 3. Phone (raw & %XX).
+                for ph in (
+                    _asm("+1", raw_ch, "201", "555", "0142"),
+                    _asm("+1", pct_ch, "201", "555", "0142"),
+                ):
+                    ps, pl = tk.parse_phone_keys(ph)
+                    self.assertEqual(ps, frozenset())
+                    self.assertIn(("phone_e164", "12015550142"), pl)
+
+                # 4. URI (raw & %XX).
+                for u in (
+                    f"https://t.me/ali{raw_ch}ce_ops",
+                    f"https://t.me/ali{pct_ch}ce_ops",
+                ):
+                    us, ul = tk.extract_uri_keys(u)
+                    self.assertEqual(us, frozenset())
+                    self.assertIn(("handle", "alice_ops"), ul)
+
+                # 5. UUID (raw & %XX).
+                for uid in (
+                    f"00000000{raw_ch}-0000-4000-8000-000000000042",
+                    f"00000000{pct_ch}-0000-4000-8000-000000000042",
+                ):
+                    ids, idl = tk.extract_uuid_keys(uid)
+                    self.assertEqual(ids, frozenset())
+                    self.assertIn(("uuid", "00000000-0000-4000-8000-000000000042"), idl)
+
+                # 6. Handle (raw & %XX).
+                for h in (f"@ali{raw_ch}ce_ops", f"@ali{pct_ch}ce_ops"):
+                    hs, hl = tk.extract_handle_keys(h)
+                    self.assertEqual(hs, frozenset())
+                    self.assertIn(("handle", "alice_ops"), hl)
+
+    def test_f2_combining_and_halfwidth_marks_around_uri_delimiters(self) -> None:
+        tg_expected = frozenset({
+            ("uri", "https://t.me/alice_ops"),
+            ("handle", "alice_ops"),
+        })
+        for raw_u in (
+            "https:/\u0301/t.me/alice_ops",
+            "https:/%CC%81/t.me/alice_ops",
+            "https%3A%2F%CC%81%2Ft.me%2Falice_ops",
+            "https:\u200b\u0301//t.me/alice_ops",
+            "https:\x00\u0301//t.me/alice_ops",
+            "https:\uff9e//t.me/alice_ops",
+            "https:\\\u0301\\t.me\\alice_ops",
+        ):
+            with self.subTest(raw_u=repr(raw_u)):
+                us, ul = tk.extract_uri_keys(raw_u)
+                self.assertEqual(us, frozenset())
+                self.assertEqual(ul, tg_expected)
+
+        wa_s, wa_l = tk.extract_uri_keys(_asm("https:/\u0301/wa.me/+1-", "201-", "555-", "0142"))
+        self.assertEqual(wa_s, frozenset())
+        self.assertIn(("phone_e164", "12015550142"), wa_l)
+        self.assertIn(("uri", "https://wa.me/12015550142"), wa_l)
+
+        tel_s, tel_l = tk.extract_uri_keys(_asm("tel:/\u0301/+1-", "201-", "555-", "0142"))
+        self.assertEqual(tel_s, frozenset())
+        self.assertIn(("phone_e164", "12015550142"), tel_l)
+        self.assertIn(("uri", "tel:+12015550142"), tel_l)
+
+        sk_s, sk_l = tk.extract_uri_keys("skype:/\u0301/alice_ops")
+        self.assertEqual(sk_s, frozenset())
+        self.assertEqual(sk_l, frozenset({("uri", "skype:alice_ops"), ("handle", "alice_ops")}))
+
+        for mailto_raw in (
+            "mailto:/\u0301/alice@example.org",
+            "mailto:/%CC%81/alice@example.org",
+        ):
+            with self.subTest(mailto_raw=repr(mailto_raw)):
+                ms, ml = tk.extract_uri_keys(mailto_raw)
+                self.assertEqual(ms, frozenset())
+                self.assertIn(("email", "alice@example.org"), ml)
+                self.assertIn(("uri", "mailto:alice@example.org"), ml)
+                self.assertNotIn(("email", "//alice@example.org"), ml)
+                self.assertNotIn(("uri", "mailto://alice@example.org"), ml)
+
+        # Positive control: NFD IDN host label combining mark is preserved.
+        nfd_s, nfd_l = tk.extract_uri_keys("mailto:alice@mu\u0308nchen.example.org")
+        self.assertEqual(nfd_s, frozenset())
+        self.assertIn(("email", "alice@xn--mnchen-3ya.example.org"), nfd_l)
+
+    def test_f3_whatwg_url_ascii_tab_lf_cr(self) -> None:
+        cases = [
+            ("ht\ntps://t.me/alice_ops", {("uri", "https://t.me/alice_ops"), ("handle", "alice_ops")}),
+            ("ht\ttps://t.me/alice_ops", {("uri", "https://t.me/alice_ops"), ("handle", "alice_ops")}),
+            ("ht\rtps://t.me/alice_ops", {("uri", "https://t.me/alice_ops"), ("handle", "alice_ops")}),
+            ("ht%0Atps://t.me/alice_ops", {("uri", "https://t.me/alice_ops"), ("handle", "alice_ops")}),
+            ("mail\nto:alice@example.org", {("email", "alice@example.org"), ("uri", "mailto:alice@example.org")}),
+            ("mailto:ali\nce@example.org", {("email", "alice@example.org"), ("uri", "mailto:alice@example.org")}),
+            ("skype:ali\nce_ops", {("uri", "skype:alice_ops"), ("handle", "alice_ops")}),
+            (_asm("te\nl:+1-", "201-", "555-", "0142"),
+             {("phone_e164", "12015550142"), ("uri", "tel:+12015550142")}),
+            (_asm("sm\ns:+1-", "201-", "555-", "0142"),
+             {("phone_e164", "12015550142"), ("uri", "sms:+12015550142")}),
+        ]
+        for raw_u, expected_subset in cases:
+            with self.subTest(raw_u=repr(raw_u)):
+                us, ul = tk.extract_uri_keys(raw_u)
+                self.assertEqual(us, frozenset())
+                self.assertTrue(expected_subset <= ul, f"missing {expected_subset - ul}")
+
+    def test_f4_quote_aware_mailto_comma_and_semicolon_splitting(self) -> None:
+        cases = [
+            ('mailto:"alice,smith"@example.org', "alice,smith@example.org", True),
+            ("mailto:%22alice%2Csmith%22@example.org", "alice,smith@example.org", False),
+            ('mailto:"alice;smith"@example.org', "alice;smith@example.org", True),
+            ("mailto:%22alice%3Bsmith%22@example.org", "alice;smith@example.org", False),
+        ]
+        for raw_u, expected_email, expect_strict in cases:
+            with self.subTest(raw_u=raw_u):
+                ms, ml = tk.extract_uri_keys(raw_u)
+                self.assertIn(("email", expected_email), ml)
+                self.assertIn(("uri", f"mailto:{expected_email}"), ml)
+                self.assertNotIn(("email", "smith@example.org"), ml)
+                self.assertNotIn(("uri", "mailto:smith@example.org"), ml)
+                if expect_strict:
+                    self.assertIn(("email", expected_email), ms)
+                else:
+                    self.assertEqual(ms, frozenset())
+
+        # Escaped quote inside quoted comma + multi-recipient unquoted comma.
+        esc_s, esc_l = tk.extract_uri_keys('mailto:"alice\\"x,smith"@example.org')
+        self.assertEqual(esc_s, frozenset())
+        self.assertIn(("email", 'alice"x,smith@example.org'), esc_l)
+        self.assertNotIn(("email", "smith@example.org"), esc_l)
+
+        multi_s, multi_l = tk.extract_uri_keys('mailto:"alice,smith"@example.org,bob@example.org')
+        self.assertEqual(multi_s, frozenset())
+        self.assertIn(("email", "alice,smith@example.org"), multi_l)
+        self.assertIn(("email", "bob@example.org"), multi_l)
+        self.assertNotIn(("email", "smith@example.org"), multi_l)
+
+    def test_f5_email_fast_path_2_loose_fallback_union(self) -> None:
+        dot_s, dot_l = tk.extract_email_keys("alice{dot}smith@example.org")
+        self.assertEqual(dot_s, frozenset({("email", "alice{dot}smith@example.org")}))
+        self.assertIn(("email", "alice{dot}smith@example.org"), dot_l)
+        self.assertIn(("email", "alice.smith@example.org"), dot_l)
+
+        sq_s, sq_l = tk.extract_email_keys("'alice'@example.org")
+        self.assertEqual(sq_s, frozenset({("email", "'alice'@example.org")}))
+        self.assertIn(("email", "alice@example.org"), sq_l)
+
+        csq_s, csq_l = tk.extract_email_keys("\u2018alice\u2019@example.org")
+        self.assertEqual(csq_s, frozenset())
+        self.assertIn(("email", "alice@example.org"), csq_l)
+
+        # Mid-word apostrophe remains untouched.
+        ap_s, ap_l = tk.extract_email_keys("o'connor@example.org")
+        self.assertEqual(ap_s, frozenset({("email", "o'connor@example.org")}))
+        self.assertEqual(ap_l, frozenset({("email", "o'connor@example.org")}))
+
+    def test_f6_separated_00_idd_and_nanp_011_idd(self) -> None:
+        sep_00_cases = [
+            _asm("0-0-1-", "201-", "555-", "0142"),
+            _asm("(00) 1 ", "201 ", "555 ", "0142"),
+        ]
+        for raw_p in sep_00_cases:
+            with self.subTest(raw_p=raw_p):
+                ps, pl = tk.parse_phone_keys(raw_p)
+                self.assertEqual(ps, frozenset())
+                self.assertIn(("phone_e164", "12015550142"), pl)
+
+        nanp_011_cases = [
+            (_asm("011 49 ", "170 ", "5550 ", "0142"), "4917055500142"),
+            (_asm("011-44-", "20-", "5550-", "0142"), "442055500142"),
+        ]
+        for raw_p, expected_e164 in nanp_011_cases:
+            with self.subTest(raw_p=raw_p):
+                ps, pl = tk.parse_phone_keys(raw_p)
+                self.assertNotIn(("phone_e164", expected_e164), ps)
+                self.assertIn(("phone_e164", expected_e164), pl)
+
+        # Invalid 011 tail starting with 0 must not emit phone_e164.
+        _, bad_011_l = tk.parse_phone_keys(_asm("011-0-", "201-", "555-", "0142"))
+        self.assertFalse(any(k == "phone_e164" and v.startswith("0") for k, v in bad_011_l))
+
+    def test_f7_whole_label_homoglyphs_and_casefold_divergent_idna_strict_rejection(self) -> None:
+        homoglyph_labels = [
+            "\u0412\u041d\u041a\u041c\u0422",          # ВНКМТ
+            "\u0392\u0396\u0397\u039c\u039d\u03a5",    # ΒΖΗΜΝΥ
+            "\u0412",                                  # В
+            "\u039c",                                  # Μ
+            "\u03c2",                                  # ς
+            "\u03f2",                                  # ϲ
+            "\u1c82",                                  # ᲂ
+            "\u1c83",                                  # ᲃ
+            "\u0430\u03c2\u0435",                      # аςе
+            "\u0430\u1c83\u0435",                      # аᲃе
+        ]
+        for lbl in homoglyph_labels:
+            u_email = f"alice@{lbl}.example.org"
+            with self.subTest(u_email=repr(u_email)):
+                us, ul = tk.extract_email_keys(u_email)
+                self.assertEqual(us, frozenset())
+                self.assertTrue(ul)
+                tk.IdentityKeySet.from_key_pairs([(us, ul)])
+            # Symmetric A-label rejection for lowercase-only confusable/casefold-divergent labels.
+            if lbl == lbl.lower():
+                a_lbl = "xn--" + lbl.encode("punycode").decode("ascii").lower()
+                a_email = f"alice@{a_lbl}.example.org"
+                with self.subTest(a_email=a_email):
+                    as_, al = tk.extract_email_keys(a_email)
+                    self.assertEqual(as_, frozenset())
+                    self.assertTrue(al)
+                    tk.IdentityKeySet.from_key_pairs([(as_, al)])
+
+    def test_f8_coverage_and_strict_key_minimality(self) -> None:
+        # 1. callto: loose extraction.
+        ct_s, ct_l = tk.extract_uri_keys(_asm("callto:+1-", "201-", "555-", "0142"))
+        self.assertEqual(ct_s, frozenset())
+        self.assertIn(("phone_e164", "12015550142"), ct_l)
+        self.assertIn(("uri", "callto:+12015550142"), ct_l)
+
+        # 2. web.whatsapp.com loose extraction.
+        ww_s, ww_l = tk.extract_uri_keys(_asm("https://web.whatsapp.com/send?phone=+1-", "201-", "555-", "0142"))
+        self.assertEqual(ww_s, frozenset())
+        self.assertIn(("phone_e164", "12015550142"), ww_l)
+        self.assertIn(("uri", "https://wa.me/12015550142"), ww_l)
+
+        # 3. RFC 5322 display-name loose extraction.
+        for disp in ("Alice Smith <alice@example.org>", '"Alice Smith" <alice@example.org>'):
+            with self.subTest(disp=disp):
+                ds, dl = tk.extract_email_keys(disp)
+                self.assertEqual(ds, frozenset())
+                self.assertEqual(dl, frozenset({("email", "alice@example.org")}))
+
+        # 4. mailto:alice@münchen.example.org aligns strict email key with extract_email_keys.
+        em_s, _ = tk.extract_email_keys("alice@m\u00fcnchen.example.org")
+        mt_s, mt_l = tk.extract_uri_keys("mailto:alice@m\u00fcnchen.example.org")
+        self.assertEqual(em_s, frozenset({("email", "alice@xn--mnchen-3ya.example.org")}))
+        self.assertEqual(
+            mt_s,
+            frozenset({
+                ("email", "alice@xn--mnchen-3ya.example.org"),
+                ("uri", "mailto:alice@xn--mnchen-3ya.example.org"),
+            }),
+        )
+        self.assertLessEqual(mt_s, mt_l)
+
+        # 5. tel:001-... must NOT emit strict keys (RFC 3966 requires '+' for global numbers).
+        t00_s, t00_l = tk.extract_uri_keys(_asm("tel:001-", "201-", "555-", "0142"))
+        self.assertEqual(t00_s, frozenset())
+        self.assertIn(("phone_e164", "12015550142"), t00_l)
+
+        # 6. tg://user?id= capped at 20 decimal digits (uint64 max).
+        self.assertEqual(tk.extract_uri_keys("tg://user?id=" + ("9" * 21)), (frozenset(), frozenset()))
+        self.assertEqual(tk.extract_uri_keys("tg://user?id=" + ("9" * 500)), (frozenset(), frozenset()))
+        tg20_s, tg20_l = tk.extract_uri_keys("tg://user?id=18446744073709551615")
+        self.assertEqual(tg20_s, frozenset({("uri", "tg:id:18446744073709551615")}))
+        self.assertEqual(tg20_l, tg20_s)
+
+        # 7. ISO dates must NOT emit strict phone_nat.
+        for iso_d in ("2026-12-14", "2026/12/14", "2026.12.14"):
+            with self.subTest(iso_d=iso_d):
+                iso_s, _ = tk.parse_phone_keys(iso_d)
+                self.assertEqual(iso_s, frozenset())
+
+        # 8. IPv4 dotted-quad masks/addresses must NOT emit loose phone_e164.
+        for ip in ("255.255.255.0", "192.0.2.1"):
+            with self.subTest(ip=ip):
+                ip_s, ip_l = tk.parse_phone_keys(ip)
+                self.assertEqual(ip_s, frozenset())
+                self.assertEqual(ip_l, frozenset())
+
+
 if __name__ == "__main__":
     unittest.main()
