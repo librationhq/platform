@@ -100,12 +100,14 @@ ALLOWED_IMPORTS_BY_FILE: dict[str, frozenset[str]] = {
 }
 
 ALLOWED_EXTERNAL_SYMBOLS_BY_FILE: dict[str, dict[str, frozenset[str]]] = {
+    "client.py": {"collections": frozenset({"namedtuple"})},
     "contracts.py": {
         "typing": frozenset({"Literal"}),
         "pydantic": frozenset({"BaseModel", "ConfigDict", "Field", "PrivateAttr", "field_validator"}),
     },
     "health_store.py": {"psycopg.types.json": frozenset({"Json"})},
     "pipeline.py": {
+        "dataclasses": frozenset({"dataclass", "field"}),
         "psycopg": frozenset({"pq"}),
         "typing": frozenset({"Any", "Callable"}),
         "packages.spine.pii": frozenset({"addresses_a_person", "assert_no_person_data"}),
@@ -118,13 +120,18 @@ ALLOWED_EXTERNAL_SYMBOLS_BY_FILE: dict[str, dict[str, frozenset[str]]] = {
         "packages.spine.tenancy": frozenset({"session_tenant"}),
     },
     "provider.py": {"typing": frozenset({"Callable"})},
-    "router.py": {"typing": frozenset({"Callable"})},
+    "router.py": {
+        "collections": frozenset({"namedtuple"}),
+        "decimal": frozenset({"Decimal"}),
+        "typing": frozenset({"Callable"}),
+    },
     "runs.py": {
         "pydantic": frozenset({"ValidationError"}),
         "typing": frozenset({"Any", "NamedTuple"}),
         "packages.spine.store.envelope": frozenset({"_lock_slice", "content_commitment", "ensure_envelope"}),
         "packages.spine.tenancy": frozenset({"assert_session_tenant"}),
     },
+    "spend.py": {"datetime": frozenset({"datetime", "timezone"})},
 }
 
 RESTRICTED_MODULE_ATTRS: dict[str, dict[str, frozenset[str]]] = {
@@ -336,8 +343,8 @@ def _attr_chain(node: ast.AST) -> list[str] | None:
 def _is_pinned_external(mod: str) -> bool:
     return (
         (mod.startswith("packages.spine.") and not mod.startswith(UNDERSTAND_PACKAGE + "."))
-        or mod in {"psycopg", "pydantic", "typing"}
-        or mod.startswith(("psycopg.", "pydantic.", "typing."))
+        or mod in {"psycopg", "pydantic", "typing", "dataclasses", "collections", "datetime", "decimal"}
+        or mod.startswith(("psycopg.", "pydantic.", "typing.", "dataclasses.", "collections.", "datetime.", "decimal."))
     )
 
 
@@ -421,6 +428,10 @@ def audit_imports(relpath: str, source: str) -> list[str]:
                     )
                 if is_ext and alias.name not in allowed_ext_syms.get(resolved, frozenset()):
                     violations.append(f"{relpath}:{node.lineno}: disallowed symbol {alias.name!r} from {resolved!r}")
+                if not resolved.startswith("packages.spine.") and alias.name.startswith("_"):
+                    violations.append(
+                        f"{relpath}:{node.lineno}: disallowed private stdlib/external import {alias.name!r} from {resolved!r}"
+                    )
                 if (
                     resolved.startswith(UNDERSTAND_PACKAGE + ".")
                     and alias.name.startswith("_")
@@ -508,20 +519,30 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
     allowed_pathlib_attrs = ALLOWED_PATHLIB_FILE_ATTRS.get(relpath)
 
     # Closed-positive set of names permitted inside type annotations:
-    # safe builtins, un-rebound top-level ClassDefs / collections.namedtuple types,
-    # and un-rebound non-string imported type symbols.
+    # safe builtins, un-rebound top-level ClassDefs (undecorated or bare @dataclass)
+    # / collections.namedtuple types, and un-rebound non-string imported type symbols.
     assigned_name_counts: Counter[str] = Counter()
     for n in ast.walk(tree):
         if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)):
             assigned_name_counts[n.id] += 1
         elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             assigned_name_counts[n.name] += 1
-    local_class_names = {
-        stmt.name for stmt in tree.body
-        if isinstance(stmt, ast.ClassDef) and assigned_name_counts[stmt.name] == 1
-    }
+        elif isinstance(n, ast.arg):
+            assigned_name_counts[n.arg] += 1
+        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+            for alias in n.names:
+                if alias.name != "*":
+                    assigned_name_counts[alias.asname or alias.name.split(".")[0]] += 1
+        elif isinstance(n, ast.ExceptHandler) and n.name:
+            assigned_name_counts[n.name] += 1
+        elif isinstance(n, (ast.MatchAs, ast.MatchStar)) and n.name:
+            assigned_name_counts[n.name] += 1
+        elif isinstance(n, ast.MatchMapping) and n.rest:
+            assigned_name_counts[n.rest] += 1
+
     imported_type_names: set[str] = set()
     imported_namedtuple = False
+    imported_dataclass = False
     allowed_mods = ALLOWED_IMPORTS_BY_FILE.get(relpath, frozenset())
     for n in ast.walk(tree):
         if isinstance(n, ast.ImportFrom):
@@ -533,11 +554,29 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
                 local_alias = alias.asname or alias.name
                 if resolved == "collections" and alias.name == "namedtuple" and alias.asname is None:
                     imported_namedtuple = True
+                if resolved == "dataclasses" and alias.name == "dataclass" and alias.asname is None:
+                    imported_dataclass = True
                 obj = getattr(mod_obj, alias.name, None) if mod_obj is not None else None
-                if not isinstance(obj, (str, types.ModuleType)) and assigned_name_counts[local_alias] == 0:
+                if not isinstance(obj, (str, types.ModuleType)) and assigned_name_counts[local_alias] == 1:
                     imported_type_names.add(local_alias)
+
+    def _is_bare_dataclass_decorator(dec: ast.expr) -> bool:
+        if isinstance(dec, ast.Name) and dec.id == "dataclass":
+            return True
+        return isinstance(dec, ast.Call) and isinstance(dec.func, ast.Name) and dec.func.id == "dataclass"
+
+    dataclass_trusted = imported_dataclass and assigned_name_counts["dataclass"] == 1
+    local_class_names = {
+        stmt.name for stmt in tree.body
+        if isinstance(stmt, ast.ClassDef)
+        and assigned_name_counts[stmt.name] == 1
+        and (
+            not stmt.decorator_list
+            or (dataclass_trusted and all(_is_bare_dataclass_decorator(d) for d in stmt.decorator_list))
+        )
+    }
     local_namedtuple_names: set[str] = set()
-    if imported_namedtuple:
+    if imported_namedtuple and assigned_name_counts["namedtuple"] == 1:
         for stmt in tree.body:
             if (
                 isinstance(stmt, ast.Assign)
@@ -588,11 +627,14 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
             if isinstance(sub, ast.Name) and sub not in allowed_attr_roots and sub.id not in allowed_ann_names:
                 violations.append(f"{relpath}:{sub.lineno}: disallowed non-type variable {sub.id!r} in annotation")
 
-    type_alias_cls = getattr(ast, "TypeAlias", None)
+    pep695_nodes = tuple(
+        cls for name in ("TypeAlias", "TypeVar", "ParamSpec", "TypeVarTuple")
+        if (cls := getattr(ast, name, None)) is not None
+    )
 
     for node in ast.walk(tree):
-        if type_alias_cls is not None and isinstance(node, type_alias_cls):
-            violations.append(f"{relpath}:{node.lineno}: PEP 695 `type` alias statement forbidden")
+        if pep695_nodes and isinstance(node, pep695_nodes):
+            violations.append(f"{relpath}:{getattr(node, 'lineno', 0)}: PEP 695 {type(node).__name__} syntax forbidden")
         ann_roots: list[ast.AST] = []
         if isinstance(node, (ast.AnnAssign, ast.arg)) and node.annotation is not None:
             ann_roots.append(node.annotation)
@@ -1299,7 +1341,9 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
     # class method, assignment, import, parameter, except/match target, etc.).
     helper_defs: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {
         stmt.name: stmt for stmt in tree.body
-        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)) and stmt.name.startswith("_")
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and stmt.name.startswith("_")
+        and not stmt.decorator_list
     }
     binding_counts: Counter[str] = Counter()
     for n in ast.walk(tree):
@@ -2110,6 +2154,7 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("replay.py", "import pathlib\npathlib.os.system('true')\n"),
             ("pipeline.py", "import threading\nthreading._os.system('true')\n"),
             ("pipeline.py", "from dataclasses import sys\n"),
+            ("pipeline.py", "from dataclasses import _create_fn\n"),
             ("pipeline.py", "import copy\ncopy.types\n"),
             ("pipeline.py", "from contextlib import sys\n"),
             ("pipeline.py", "from psycopg import pq\npq.PGconn.connect(b'')\n"),
@@ -2146,6 +2191,10 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("contracts.py", "class M(BaseModel):\n    x: \"__import__('packages.spine.notify')\"\n"),
             ("contracts.py", "EVIL_ANN = \"SIDE_EFFECT.append(1) or int\"\nclass M(BaseModel):\n    x: EVIL_ANN = 1\n"),
             ("contracts.py", "int = \"SIDE_EFFECT.append(1) or str\"\nclass M(BaseModel):\n    x: int = 1\n"),
+            ("contracts.py", "@_dec\nclass Evil:\n    pass\nclass M(BaseModel):\n    x: Evil\n"),
+            ("contracts.py", "match 'evil':\n    case int:\n        pass\nclass M(BaseModel):\n    x: int\n"),
+            ("contracts.py", "def boom(int):\n    class M(BaseModel):\n        x: int\n"),
+            ("contracts.py", "class M[T: \"SIDE_EFFECT.append(1)\"](BaseModel):\n    pass\n"),
             ("contracts.py", "type EvilAlias = \"SIDE_EFFECT.append(1) or int\"\n"),
             ("contracts.py", "class M(BaseModel):\n    __annotations__ = {'x': \"__import__('os')\"}\n"),
             ("contracts.py", "def f(m):\n    m.__annotations__['x'] = 'int'\n"),
@@ -2220,6 +2269,7 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("runs.py", "def f(cur, t, c, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%(t)s, %(c)s, %(lit)s, %(p)s)', {'t': t, 'c': c, 'lit': 'understand.step_completed', 'lit': 'notice.approved', 'p': p})\n"),
             ("pipeline.py", "def _seal(cur, t, c, lit, p):\n    return lit\ndef benign(cur, t, c, p):\n    _seal(cur, t, c, 'understand.step_completed', p)\nclass Evil:\n    def _seal(self, cur, t, c, lit, p):\n        cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, lit, p))\n"),
             ("pipeline.py", "def _seal(cur, t, c, lit, p):\n    return lit\ndef benign(cur, t, c, p):\n    _seal(cur, t, c, 'understand.step_completed', p)\ndef outer():\n    def _seal(cur, t, c, lit, p):\n        cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, lit, p))\n    return _seal\n"),
+            ("pipeline.py", "def _wrap(fn):\n    return fn\n@_wrap\ndef _h(cur, t, c, lit, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, lit, p))\ndef benign(cur, t, c, p):\n    _h(cur, t, c, 'understand.step_completed', p)\n"),
             ("pipeline.py", "LIT = 'notice.approved'\nclass Evil:\n    LIT = 'understand.step_completed'\n    def emit(self, cur, t, c, p):\n        cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, LIT, p))\n"),
             ("pipeline.py", "LIT = 'notice.approved'\nclass Evil:\n    LIT = 'understand.step_completed'\n    emit = lambda self, cur, t, c, p: cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, LIT, p))\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute('-- benign\\rDELETE FROM spine.reports')\n"),
