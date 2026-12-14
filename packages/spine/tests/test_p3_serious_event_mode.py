@@ -788,11 +788,12 @@ class ChannelPostureAndBoundsTest(unittest.TestCase):
                     se._extract_trace_reason_refs(bad_traces)
 
     def test_invalid_caps_notice_zone_and_policy_inputs_are_refused(self):
-        """Cure #3, #6 & D4: strict cap (>=1, honoring ratified policy raises >150),
-        cascade_window_minutes, quiet_hours, and notice_zone checks.
+        """Cure #3, #6, D4 & [P1]-F1: strict cap (>=0, honoring stop-order 0
+        and ratified policy raises >150), cascade_window_minutes, quiet_hours,
+        and notice_zone checks.
         """
         mode = _active_mode()
-        for bad_cap in (0, -1, True, False, "150", None):
+        for bad_cap in (-1, True, False, "150", None):
             with self.subTest(bad_blast_radius_cap=bad_cap):
                 with self.assertRaises(se.SeriousEventError):
                     se.plan_channels_under_mode(
@@ -1251,7 +1252,7 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
         # Must use short-circuit canonical UUID matching rather than raw ::uuid cast on untrusted JSONB
         self.assertNotIn("a.artifact->>'snapshot_id')::uuid", src)
         self.assertNotIn("o.payload_ref->>'notice_id')::uuid", src)
-        self.assertIn("THEN n.notice_id = CAST(o.payload_ref->>'notice_id' AS uuid)", src)
+        self.assertIn("THEN n.notice_id = CAST(btrim(o.payload_ref->>'notice_id') AS uuid)", src)
         self.assertIn("AND n.state = 'approved'", src)
         self.assertIn("AND (n.expiry IS NULL OR n.expiry > %s)", src)
         self.assertIn("REPEATABLE READ, READ ONLY", src)
@@ -2101,10 +2102,11 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
         n3_id = "00000000-0000-4000-8000-000000004203"
 
         pending_rows = [
-            # (outbox_id, created_at, notice_id, urgency, safety_adjacent, harm_correction, held)
-            (o1_id, QUIET_NOW - timedelta(minutes=3), n1_id, "routine", False, False, True),
-            (o2_id, QUIET_NOW - timedelta(minutes=2), n2_id, "routine", False, False, True),
-            (o3_id, QUIET_NOW - timedelta(minutes=1), n3_id, "routine", False, False, False),
+            # (outbox_id, created_at, notice_id, urgency, safety_adjacent,
+            #  harm_correction, cap_held, approver_ref, artifact)
+            (o1_id, QUIET_NOW - timedelta(minutes=3), n1_id, "routine", False, False, True, "dean-rivera", {}),
+            (o2_id, QUIET_NOW - timedelta(minutes=2), n2_id, "routine", False, False, True, "dean-rivera", {}),
+            (o3_id, QUIET_NOW - timedelta(minutes=1), n3_id, "routine", False, False, False, "dean-rivera", {}),
         ]
         captured_outbox_sql: list[str] = []
 
@@ -2124,15 +2126,7 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
                     self._rows = []
                 elif s.startswith("SELECT o.outbox_id, o.created_at, n.notice_id"):
                     captured_outbox_sql.append(s)
-                    filters_held = (
-                        "COALESCE(o.payload_ref->'aggregate_cap_hold'->>'held', 'false') <> 'true'"
-                        in s
-                    )
-                    self._rows = [
-                        r[:6]
-                        for r in pending_rows
-                        if not (filters_held and r[6])
-                    ]
+                    self._rows = list(pending_rows)
                 elif "FROM spine.serious_event_modes" in s:
                     self._rows = [(
                         mode.tenant_id,
@@ -2179,15 +2173,283 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
 
         self.assertEqual(len(captured_outbox_sql), 1)
         self.assertIn(
-            "COALESCE(o.payload_ref->'aggregate_cap_hold'->>'held', 'false') <> 'true'",
+            "COALESCE(o.payload_ref->'aggregate_cap_hold'->>'held', 'false') = 'true' AS cap_held",
             captured_outbox_sql[0],
         )
+        self.assertIn("LEFT JOIN spine.approvals a", captured_outbox_sql[0])
         scheduled_outbox_ids = [it.outbox_id for it in batch.scheduled]
         deferred_outbox_ids = [it.outbox_id for it in batch.deferred_ordinary]
         self.assertEqual(scheduled_outbox_ids, [o3_id])
         self.assertEqual(deferred_outbox_ids, [])
         self.assertNotIn(o1_id, scheduled_outbox_ids)
         self.assertNotIn(o2_id, scheduled_outbox_ids)
+
+    def test_p1_f1_stop_order_cap_zero_allows_two_human_and_refuses_single_human(self):
+        """[P1]-F1: Lawful stop-order policy `{"cap": 0}` allows 2-human
+        serious-event evacuations through verify_epoch_on_cursor +
+        evaluate_notice_dispatch_posture + plan_channels_under_mode, refuses
+        single-human notices with recipient_count >= 1, and rejects cap = -1.
+        """
+        disp_mod = self._get_dispatch()
+        mode = _active_mode(tenant_id=T_A, activated_at=QUIET_NOW - timedelta(minutes=10))
+
+        # 1a) plan_channels_under_mode: cap=0 + 2-human serious-event -> ALLOWED
+        plan_0_2h = se.plan_channels_under_mode(
+            urgency="urgent",
+            safety_adjacent=True,
+            channels=("sms", "email"),
+            tenant_timezone=CAMPUS_TZ,
+            quiet_hours=QUIET_HOURS,
+            cascade_window_minutes=15,
+            now=QUIET_NOW,
+            mode=mode,
+            tenant_id=T_A,
+            recipient_count=50,
+            blast_radius_cap=0,
+            two_human_approval=True,
+        )
+        self.assertTrue(plan_0_2h.mode_applied)
+        self.assertEqual(plan_0_2h.lane, se.LANE_SERIOUS_EVENT)
+
+        # 1b) plan_channels_under_mode: cap=0 + single-human serious-event -> REFUSED
+        with self.assertRaises(se.SeriousEventRefused):
+            se.plan_channels_under_mode(
+                urgency="urgent",
+                safety_adjacent=True,
+                channels=("sms", "email"),
+                tenant_timezone=CAMPUS_TZ,
+                quiet_hours=QUIET_HOURS,
+                cascade_window_minutes=15,
+                now=QUIET_NOW,
+                mode=mode,
+                tenant_id=T_A,
+                recipient_count=1,
+                blast_radius_cap=0,
+                two_human_approval=False,
+            )
+
+        # 1c) plan_channels_under_mode: cap=0 + single-human ordinary -> REFUSED (min(0, ord_cap) == 0)
+        with self.assertRaises(se.SeriousEventRefused):
+            se.plan_channels_under_mode(
+                urgency="routine",
+                safety_adjacent=False,
+                channels=("sms", "email"),
+                tenant_timezone=CAMPUS_TZ,
+                quiet_hours=QUIET_HOURS,
+                cascade_window_minutes=15,
+                now=QUIET_NOW,
+                mode=mode,
+                tenant_id=T_A,
+                recipient_count=1,
+                blast_radius_cap=0,
+                two_human_approval=False,
+            )
+
+        # 1d) plan_channels_under_mode: negative cap = -1 -> SeriousEventError
+        with self.assertRaises(se.SeriousEventError):
+            se.plan_channels_under_mode(
+                urgency="urgent",
+                safety_adjacent=True,
+                channels=("sms",),
+                tenant_timezone=CAMPUS_TZ,
+                quiet_hours=QUIET_HOURS,
+                cascade_window_minutes=15,
+                now=QUIET_NOW,
+                mode=mode,
+                tenant_id=T_A,
+                recipient_count=1,
+                blast_radius_cap=-1,
+                two_human_approval=True,
+            )
+
+        # 1e) End-to-end verify_epoch_on_cursor + evaluate_notice_dispatch_posture with {"cap": 0}
+        nid = "00000000-0000-4000-8000-000000005001"
+        cid = "00000000-0000-4000-8000-000000005101"
+        aid = "00000000-0000-4000-8000-000000005201"
+        sid = "00000000-0000-4000-8000-000000005301"
+        two_human_artifact = {
+            "snapshot_id": sid,
+            "second_approval": {"approver_ref": "dean-patel"},
+        }
+        conn_2h, _ = self._make_posture_conn(
+            notice_id=nid,
+            card_id=cid,
+            approval_id=aid,
+            signed_snapshot_id=sid,
+            newest_snapshot_id=sid,
+            approver_ref="dean-rivera",
+            artifact=two_human_artifact,
+            recipient_count=50,
+            member_prefix="cap0-2h",
+            cap_policy={"cap": 0},
+            active_mode=mode,
+        )
+        with mock.patch("packages.spine.notify.dispatch.assert_session_tenant"), \
+             mock.patch("packages.spine.notify.aggregate_cap.assert_session_tenant"), \
+             mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+            with conn_2h.cursor() as cur:
+                epoch = disp_mod.verify_epoch_on_cursor(
+                    cur, tenant_id=T_A, notice_id=nid, now_utc=QUIET_NOW
+                )
+            self.assertEqual(epoch["blast_radius_cap"], 0)
+            self.assertTrue(epoch["two_human_approval"])
+            plan = se.evaluate_notice_dispatch_posture(
+                conn_2h, tenant_id=T_A, notice_id=nid, now=QUIET_NOW
+            )
+            self.assertTrue(plan.mode_applied)
+            self.assertEqual(plan.serious_event_mode_id, mode.mode_id)
+
+        # 1f) Single-human notice under {"cap": 0} is refused by evaluate_notice_dispatch_posture
+        conn_1h, _ = self._make_posture_conn(
+            notice_id=nid,
+            card_id=cid,
+            approval_id=aid,
+            signed_snapshot_id=sid,
+            newest_snapshot_id=sid,
+            approver_ref="dean-rivera",
+            artifact={"snapshot_id": sid},
+            recipient_count=1,
+            member_prefix="cap0-1h",
+            cap_policy={"cap": 0},
+            active_mode=mode,
+        )
+        with mock.patch("packages.spine.notify.dispatch.assert_session_tenant"), \
+             mock.patch("packages.spine.notify.aggregate_cap.assert_session_tenant"), \
+             mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+            with self.assertRaises(se.SeriousEventRefused):
+                se.evaluate_notice_dispatch_posture(
+                    conn_1h, tenant_id=T_A, notice_id=nid, now=QUIET_NOW
+                )
+
+    def test_p1_f2_two_human_cap_held_evacuation_prioritized_and_ordinary_rate_capped(self):
+        """[P1]-F2: `order_pending_outbox_items` MUST honor #2443's 2-human
+        override on `aggregate_cap_hold`:
+          (a) a 2-human urgent evacuation with a prior `aggregate_cap_hold`
+              schedules FIRST (ahead of ordinary notices), never demoted to the
+              orphan tail;
+          (b) 2-human ordinary notices with a prior `aggregate_cap_hold` still
+              count against `ORDINARY_MAX_PER_BEAT = 2` (cannot bypass rate cap
+              via the orphan tail), while single-signature cap-held ordinary
+              notices remain excluded so they never starve unheld ordinary notices.
+        """
+        mode = _active_mode(tenant_id=T_A, activated_at=QUIET_NOW - timedelta(minutes=10))
+        two_human_art = {"second_approval": {"approver_ref": "dean-patel"}}
+        single_human_art = {}
+
+        def _run_order(rows_spec):
+            captured_sql: list[str] = []
+
+            class _Cursor:
+                def __init__(self):
+                    self._rows: list[tuple] = []
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, exc_type, exc, tb):
+                    return False
+
+                def execute(self, sql, params=None):
+                    s = " ".join(str(sql).split())
+                    if s.startswith("SET TRANSACTION ISOLATION LEVEL"):
+                        self._rows = []
+                    elif s.startswith("SELECT o.outbox_id, o.created_at, n.notice_id"):
+                        captured_sql.append(s)
+                        sql_excludes_all_held = (
+                            "COALESCE(o.payload_ref->'aggregate_cap_hold'->>'held', 'false') <> 'true'"
+                            in s
+                        )
+                        selects_approval = (
+                            "a.approver_ref" in s and "a.artifact" in s
+                        )
+                        out_rows = []
+                        for r in rows_spec:
+                            if sql_excludes_all_held and r[6]:
+                                continue
+                            out_rows.append(r if selects_approval else r[:6])
+                        self._rows = out_rows
+                    elif "FROM spine.serious_event_modes" in s:
+                        self._rows = [(
+                            mode.tenant_id,
+                            mode.mode_id,
+                            mode.activated_by,
+                            mode.reason,
+                            mode.scope_zone,
+                            mode.activated_at,
+                            mode.ttl_minutes,
+                            mode.expires_at,
+                            mode.ended_at,
+                            mode.ended_reason,
+                            mode.ended_by,
+                            mode.end_reason_text,
+                            mode.supersedes_mode_id,
+                        )]
+                    else:
+                        raise AssertionError(f"unexpected SQL in F2 order double: {s}")
+
+                def fetchall(self):
+                    return list(self._rows)
+
+            class _Tx:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, exc_type, exc, tb):
+                    return False
+
+            class _Conn:
+                def transaction(self):
+                    return _Tx()
+
+                def cursor(self):
+                    return _Cursor()
+
+            with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+                batch = se.order_pending_outbox_items(
+                    _Conn(),
+                    tenant_id=T_A,
+                    now=QUIET_NOW,
+                    ordinary_max_per_beat=2,
+                )
+            return batch, captured_sql
+
+        # (a) 2-human urgent evacuation with prior aggregate_cap_hold schedules FIRST
+        o_ord = "00000000-0000-4000-8000-000000006101"
+        o_urg_2h = "00000000-0000-4000-8000-000000006102"
+        o_held_1h = "00000000-0000-4000-8000-000000006103"
+        batch_a, sql_a = _run_order([
+            (o_ord, QUIET_NOW - timedelta(minutes=3), "00000000-0000-4000-8000-000000006201",
+             "routine", False, False, False, "dean-rivera", single_human_art),
+            (o_urg_2h, QUIET_NOW - timedelta(minutes=2), "00000000-0000-4000-8000-000000006202",
+             "urgent", True, False, True, "dean-rivera", two_human_art),
+            (o_held_1h, QUIET_NOW - timedelta(minutes=1), "00000000-0000-4000-8000-000000006203",
+             "routine", False, False, True, "dean-rivera", single_human_art),
+        ])
+        self.assertEqual([it.outbox_id for it in batch_a.scheduled], [o_urg_2h, o_ord])
+        self.assertEqual(batch_a.deferred_ordinary, ())
+        self.assertIn("LEFT JOIN spine.approvals a", sql_a[0])
+
+        # (b) 2 unheld ordinary + 2 two-human cap-held ordinary + 1 single-sig cap-held ordinary
+        #     -> at most 2 scheduled, 2 deferred (never dropped to orphan tail!), single-sig excluded.
+        o_u1 = "00000000-0000-4000-8000-000000007101"
+        o_u2 = "00000000-0000-4000-8000-000000007102"
+        o_2h1 = "00000000-0000-4000-8000-000000007103"
+        o_2h2 = "00000000-0000-4000-8000-000000007104"
+        o_1hh = "00000000-0000-4000-8000-000000007105"
+        batch_b, _ = _run_order([
+            (o_u1, QUIET_NOW - timedelta(minutes=5), "00000000-0000-4000-8000-000000007201",
+             "routine", False, False, False, "dean-rivera", single_human_art),
+            (o_u2, QUIET_NOW - timedelta(minutes=4), "00000000-0000-4000-8000-000000007202",
+             "routine", False, False, False, "dean-rivera", single_human_art),
+            (o_2h1, QUIET_NOW - timedelta(minutes=3), "00000000-0000-4000-8000-000000007203",
+             "routine", False, False, True, "dean-rivera", two_human_art),
+            (o_2h2, QUIET_NOW - timedelta(minutes=2), "00000000-0000-4000-8000-000000007204",
+             "routine", False, False, True, "dean-rivera", two_human_art),
+            (o_1hh, QUIET_NOW - timedelta(minutes=1), "00000000-0000-4000-8000-000000007205",
+             "routine", False, False, True, "dean-rivera", single_human_art),
+        ])
+        self.assertEqual([it.outbox_id for it in batch_b.scheduled], [o_u1, o_u2])
+        self.assertEqual([it.outbox_id for it in batch_b.deferred_ordinary], [o_2h1, o_2h2])
 
 
 if __name__ == "__main__":

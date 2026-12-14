@@ -130,6 +130,7 @@ class SeriousEventModePGTest(unittest.TestCase):
                 "aspen-ord1", "aspen-ord2", "aspen-ord3", "aspen-urg",
                 "cedar-ord1", "cedar-urg", "hyp-space", "d4", "d5", "d6",
                 "g6-s1", "g6-s2", "g6-2h", "g6-o1", "g6-o2", "g6-o3",
+                "g6-o4", "g6-2ho1", "g6-2ho2",
             ):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
@@ -2544,7 +2545,9 @@ class SeriousEventModePGTest(unittest.TestCase):
             self.assertTrue(plan_2h.mode_applied)
             self.assertEqual(plan_2h.serious_event_mode_id, ep.mode_id)
 
-            # Probe 3: malformed blast_radius_cap.window_seconds (-1) -> fails closed
+            # Probe 3 + [P1]-F1: malformed window_seconds (-1) fails closed;
+            # lawful stop-order policy {"cap": 0} allows 2-human serious-event
+            # evacuation while refusing single-human notices.
             try:
                 with self.conn.cursor() as cur:
                     cur.execute(
@@ -2556,6 +2559,20 @@ class SeriousEventModePGTest(unittest.TestCase):
                     dispatch.evaluate_serious_event_posture(
                         self.app, tenant_id=T1, notice_id=twoh_nid, now=g6_clock
                     )
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.send_policy SET value = '{\"cap\": 0}'::jsonb "
+                        "WHERE policy_key = 'blast_radius_cap'"
+                    )
+                plan_cap0 = dispatch.evaluate_serious_event_posture(
+                    self.app, tenant_id=T1, notice_id=twoh_nid, now=g6_clock
+                )
+                self.assertTrue(plan_cap0.mode_applied)
+                self.assertEqual(plan_cap0.serious_event_mode_id, ep.mode_id)
+                with self.assertRaises(se.SeriousEventRefused):
+                    dispatch.evaluate_serious_event_posture(
+                        self.app, tenant_id=T1, notice_id=s2_nid, now=g6_clock
+                    )
             finally:
                 with self.conn.cursor() as cur:
                     cur.execute(
@@ -2563,8 +2580,10 @@ class SeriousEventModePGTest(unittest.TestCase):
                         "WHERE policy_key = 'blast_radius_cap'"
                     )
 
-            # Probe 4: sticky aggregate_cap_hold ordinary notices (O1, O2) do not
-            # starve unheld ordinary notice (O3) under ORDINARY_MAX_PER_BEAT = 2
+            # Probe 4 + [P1]-F2: single-sig sticky aggregate_cap_hold ordinary
+            # notices (O1, O2) do not starve unheld ordinary notice (O3), while
+            # 2-human cap-held urgent evacuations schedule FIRST and 2-human
+            # cap-held ordinary notices remain subject to ORDINARY_MAX_PER_BEAT.
             with self.conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
                 cur.execute(
@@ -2578,21 +2597,21 @@ class SeriousEventModePGTest(unittest.TestCase):
                 people=1,
                 urgency="routine",
                 safety_adjacent=False,
-                now=g6_clock - timedelta(minutes=3),
+                now=g6_clock - timedelta(minutes=5),
             )
             _, o2_oid = self._approved_outbox_notice(
                 sfx="g6-o2",
                 people=1,
                 urgency="routine",
                 safety_adjacent=False,
-                now=g6_clock - timedelta(minutes=2),
+                now=g6_clock - timedelta(minutes=4),
             )
             _, o3_oid = self._approved_outbox_notice(
                 sfx="g6-o3",
                 people=1,
                 urgency="routine",
                 safety_adjacent=False,
-                now=g6_clock - timedelta(minutes=1),
+                now=g6_clock - timedelta(minutes=3),
             )
             with self.conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
@@ -2603,16 +2622,139 @@ class SeriousEventModePGTest(unittest.TestCase):
                     "WHERE tenant_id = %s AND outbox_id = ANY(%s::uuid[])",
                     (T1, [o1_oid, o2_oid]),
                 )
-            batch = dispatch.prioritize_pending_dispatches(
+                # Enqueue the 2-human urgent evacuation WITH a prior aggregate_cap_hold
+                cur.execute(
+                    "INSERT INTO spine.outbox (tenant_id, side_effect_type, payload_ref, created_at) "
+                    "VALUES (%s, 'notice.dispatch', %s, %s) RETURNING outbox_id",
+                    (
+                        T1,
+                        json.dumps({
+                            "notice_id": twoh_nid,
+                            "aggregate_cap_hold": {"held": True, "cap": 150},
+                        }),
+                        g6_clock - timedelta(minutes=2),
+                    ),
+                )
+                twoh_oid = str(cur.fetchone()[0])
+            batch_f2a = dispatch.prioritize_pending_dispatches(
                 self.app,
                 tenant_id=T1,
                 now=g6_clock,
                 ordinary_max_per_beat=2,
             )
-            scheduled_oids = [it.outbox_id for it in batch.scheduled]
-            deferred_oids = [it.outbox_id for it in batch.deferred_ordinary]
-            self.assertEqual(scheduled_oids, [o3_oid])
-            self.assertEqual(deferred_oids, [])
+            self.assertEqual(
+                [it.outbox_id for it in batch_f2a.scheduled],
+                [twoh_oid, o3_oid],
+            )
+            self.assertEqual(batch_f2a.deferred_ordinary, ())
+
+            # [P1]-F2(b): 2 unheld ordinary (O3, O4) + 2 two-human cap-held ordinary
+            # -> ORDINARY_MAX_PER_BEAT = 2 caps total ordinary scheduled to 2 and
+            # defers the other 2 (never leaving them to worker orphan tail).
+            _, o4_oid = self._approved_outbox_notice(
+                sfx="g6-o4",
+                people=1,
+                urgency="routine",
+                safety_adjacent=False,
+                now=g6_clock - timedelta(seconds=90),
+            )
+            twoh_ord_oids = []
+            for idx, ord_sfx in enumerate(("g6-2ho1", "g6-2ho2")):
+                space_o = f"space-p3-{ord_sfx}"
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                    cur.execute(
+                        "INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'triaged') "
+                        "RETURNING card_id",
+                        (T1,),
+                    )
+                    c_o = str(cur.fetchone()[0])
+                    cur.execute(
+                        "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                        "entity_ref, relation, valid_from, source, as_of, mirrored_at) "
+                        "VALUES (%s, %s, %s, 'residence', %s, 'sis.housing', %s, %s) "
+                        "ON CONFLICT DO NOTHING",
+                        (
+                            T1,
+                            f"p3-{ord_sfx}-{self._clock_day}-000",
+                            space_o,
+                            g6_clock - timedelta(days=30),
+                            g6_clock - timedelta(hours=1),
+                            g6_clock,
+                        ),
+                    )
+                d_o = assess_and_draft(
+                    self.conn,
+                    tenant_id=T1,
+                    card_id=c_o,
+                    entities=[space_o],
+                    owner_ref="ops-lead",
+                    urgency="routine",
+                    safety_adjacent=False,
+                    now=g6_clock - timedelta(seconds=60 - idx * 10),
+                )
+                n_o = d_o["notice_id"]
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                    cur.execute(
+                        "SELECT snapshot_id FROM spine.impact_snapshots "
+                        "WHERE tenant_id = %s AND card_id = %s "
+                        "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1",
+                        (T1, c_o),
+                    )
+                    s_o = str(cur.fetchone()[0])
+                art_o = rendering_artifact(
+                    self.conn, tenant_id=T1, snapshot_id=s_o, notice_id=n_o
+                )
+                art_o["second_approval"] = {"approver_ref": "dean-patel"}
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                    cur.execute(
+                        "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
+                        "reason, rendering_hash, artifact) "
+                        "VALUES (%s, %s, %s, %s, %s, %s) RETURNING approval_id",
+                        (
+                            T1,
+                            c_o,
+                            "dean-rivera",
+                            "Two-human ordinary cap-hold rate-bound witness",
+                            artifact_hash(art_o),
+                            json.dumps(art_o),
+                        ),
+                    )
+                    appr_o = cur.fetchone()[0]
+                    cur.execute(
+                        "UPDATE spine.notices SET state = 'approved', approval_id = %s "
+                        "WHERE tenant_id = %s AND notice_id = %s AND state = 'draft'",
+                        (appr_o, T1, n_o),
+                    )
+                    cur.execute(
+                        "INSERT INTO spine.outbox (tenant_id, side_effect_type, payload_ref, created_at) "
+                        "VALUES (%s, 'notice.dispatch', %s, %s) RETURNING outbox_id",
+                        (
+                            T1,
+                            json.dumps({
+                                "notice_id": n_o,
+                                "aggregate_cap_hold": {"held": True, "cap": 150},
+                            }),
+                            g6_clock - timedelta(seconds=60 - idx * 10),
+                        ),
+                    )
+                    twoh_ord_oids.append(str(cur.fetchone()[0]))
+            batch_f2b = dispatch.prioritize_pending_dispatches(
+                self.app,
+                tenant_id=T1,
+                now=g6_clock,
+                ordinary_max_per_beat=2,
+            )
+            self.assertEqual(
+                [it.outbox_id for it in batch_f2b.scheduled],
+                [twoh_oid, o3_oid, o4_oid],
+            )
+            self.assertEqual(
+                [it.outbox_id for it in batch_f2b.deferred_ordinary],
+                twoh_ord_oids,
+            )
         finally:
             with self.conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))

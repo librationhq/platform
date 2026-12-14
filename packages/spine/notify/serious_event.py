@@ -775,10 +775,10 @@ def plan_channels_under_mode(
       1. Strict input types: booleans (`safety_adjacent`, `harm_correction`,
          `claim_serious_event`, `global_frozen`, `tenant_frozen`,
          `recipient_opted_out`), aware `now`, non-string valid `channels`,
-         valid IANA `tenant_timezone`, naive ISO `quiet_hours`, positive
-         `blast_radius_cap` (`>= 1`, honoring ratified `spine.send_policy`
-         adjustments), non-negative `ordinary_cap` / `cascade_window_minutes`,
-         and valid `notice_zone`.
+         valid IANA `tenant_timezone`, naive ISO `quiet_hours`, non-negative
+         `blast_radius_cap` (`>= 0`, honoring ratified `spine.send_policy`
+         adjustments including stop-order `{"cap": 0}`), non-negative
+         `ordinary_cap` / `cascade_window_minutes`, and valid `notice_zone`.
       2. Gate-6 send freeze (global OR tenant) -> always refused.
       3. Lane classification + anti-smuggling -> ordinary notice claiming
          serious-event privileges is refused.
@@ -817,7 +817,7 @@ def plan_channels_under_mode(
     checked_cap = _require_int_in_range(
         blast_radius_cap,
         name="blast_radius_cap",
-        minimum=1,
+        minimum=0,
     )
     checked_ord_cap = _require_int_in_range(
         ordinary_cap,
@@ -2167,6 +2167,8 @@ def order_pending_outbox_items(
     transaction, using case-insensitive canonical UUID matching so uppercase
     UUID outbox payloads are never dropped.
     """
+    from packages.spine.notify.aggregate_cap import is_two_human_approval
+
     tid = _validate_uuid(tenant_id, name="tenant_id")
     now_utc = require_aware_utc(now)
     zones = _normalize_notice_zones(notice_zones)
@@ -2176,25 +2178,31 @@ def order_pending_outbox_items(
         assert_session_tenant(cur, tid)
         cur.execute(
             "SELECT o.outbox_id, o.created_at, n.notice_id, n.urgency, "
-            "       n.safety_adjacent, n.harm_correction "
+            "       n.safety_adjacent, n.harm_correction, "
+            "       COALESCE(o.payload_ref->'aggregate_cap_hold'->>'held', 'false') = 'true' AS cap_held, "
+            "       a.approver_ref, a.artifact "
             "FROM spine.outbox o "
             "JOIN spine.notices n "
             "  ON n.tenant_id = o.tenant_id "
             " AND CASE "
-            f"      WHEN (o.payload_ref->>'notice_id') ~* '{_PG_UUID_RE}' "
-            "       THEN n.notice_id = CAST(o.payload_ref->>'notice_id' AS uuid) "
+            f"      WHEN btrim(o.payload_ref->>'notice_id') ~* '{_PG_UUID_RE}' "
+            "       THEN n.notice_id = CAST(btrim(o.payload_ref->>'notice_id') AS uuid) "
             "       ELSE false "
             "     END "
+            "LEFT JOIN spine.approvals a "
+            "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
             "WHERE o.tenant_id = %s "
             "  AND o.state = 'pending' "
             "  AND o.side_effect_type = 'notice.dispatch' "
-            "  AND COALESCE(o.payload_ref->'aggregate_cap_hold'->>'held', 'false') <> 'true' "
             "  AND n.state = 'approved' "
             "  AND (n.expiry IS NULL OR n.expiry > %s) "
             "ORDER BY o.created_at, o.outbox_id",
             (tid, now_utc),
         )
-        rows = cur.fetchall()
+        rows = [
+            row for row in cur.fetchall()
+            if not (bool(row[6]) and not is_two_human_approval(row[7], row[8]))
+        ]
         modes = _active_modes_on_cursor(cur, tenant_id=tid, now_utc=now_utc)
         active_zones = [m.scope_zone for m in modes if m.scope_zone is not None]
         if rows and active_zones:
@@ -2221,7 +2229,17 @@ def order_pending_outbox_items(
             harm_correction=bool(harm_correction),
             notice_zone=zones.get(str(notice_id).lower()),
         )
-        for outbox_id, created_at, notice_id, urgency, safety_adjacent, harm_correction in rows
+        for (
+            outbox_id,
+            created_at,
+            notice_id,
+            urgency,
+            safety_adjacent,
+            harm_correction,
+            _cap_held,
+            _approver_ref,
+            _artifact,
+        ) in rows
     ]
     return schedule_pending_notices(
         items,
