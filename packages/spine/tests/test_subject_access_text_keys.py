@@ -393,6 +393,9 @@ class AsymmetricPhoneKeyAlgebraTests(unittest.TestCase):
             _asm("+-1-", "201-", "555-", "0142"),
             _asm("+.1.", "201.", "555.", "0142"),
             _asm("+1.-", "201-.", "555-/", "0142"),
+            _asm("+ -1", "201", "555", "0142"),
+            _asm("+1 - - ", "201 ", "555 ", "0142"),
+            _asm("+1 (201) ", "555 ", "(0142)"),
         ):
             with self.subTest(bad_punct=bad_punct):
                 bp_s, bp_l = tk.parse_phone_keys(bad_punct)
@@ -489,16 +492,29 @@ class EmailUriUuidHandleKeyTests(unittest.TestCase):
         self.assertEqual(plain_s, expected)
         self.assertEqual(plain_l, expected)
 
-        # Quoted local (plain dot-atom, escaped char, and spaced local)
+        # Quoted local (plain dot-atom, escaped char demoted to loose-only, spaced local)
         q_s, q_l = tk.extract_email_keys('"alice.smith"@example.org')
         self.assertEqual(q_l, expected)
         self.assertEqual(q_s, expected)
         qe_s, qe_l = tk.extract_email_keys('"alice\\.smith"@example.org')
         self.assertEqual(qe_l, expected)
-        self.assertEqual(qe_s, expected)
+        self.assertEqual(qe_s, frozenset())
         qs_s, qs_l = tk.extract_email_keys('"alice smith"@example.org')
         self.assertEqual(qs_l, frozenset({("email", "alice smith@example.org")}))
         self.assertEqual(qs_s, qs_l)
+
+        # P1-4(b): backslash-escaped quoted locals, trailing-dot domains, and padded <...>
+        # must NEVER enter strict_keys (loose_keys only).
+        for demoted_email, canon_email in (
+            (r'"\a\l\i\c\e"@example.edu', "alice@example.edu"),
+            ("alice@example.edu.....", "alice@example.edu"),
+            ("alice@example.edu.", "alice@example.edu"),
+            ("<  alice@example.edu  >", "alice@example.edu"),
+        ):
+            with self.subTest(demoted_email=demoted_email):
+                ds, dl = tk.extract_email_keys(demoted_email)
+                self.assertEqual(ds, frozenset())
+                self.assertEqual(dl, frozenset({("email", canon_email)}))
 
         # Invalid/overlong IDN label fails safely without crashing.
         self.assertEqual(
@@ -585,6 +601,31 @@ class EmailUriUuidHandleKeyTests(unittest.TestCase):
         cm_s, cm_l = tk.extract_email_keys("a\u0301@example.org")
         self.assertEqual(cm_s, frozenset())
         self.assertEqual(cm_l, frozenset({("email", "a@example.org")}))
+
+        # P1-3: Exhaustive NFC vs NFD 0-diff invariant for _fold_idn_text across U+0080..U+10FFFF
+        # plus W6-3 IdentityKeySet witness on U+0386 vs U+0391+U+0301.
+        import unicodedata
+        for cp in range(0x0080, 0x110000):
+            if 0xD800 <= cp <= 0xDFFF:
+                continue
+            ch = chr(cp)
+            nfd = unicodedata.normalize("NFD", ch)
+            if nfd != ch:
+                self.assertEqual(
+                    tk._fold_idn_text(ch)[1],
+                    tk._fold_idn_text(nfd)[1],
+                    f"_fold_idn_text NFC/NFD mismatch at U+{cp:04X}",
+                )
+        nfc_greek = "alice@\u0386.example.org"
+        nfd_greek = "alice@\u0391\u0301.example.org"
+        ks_greek_fwd = tk.IdentityKeySet.from_identities(
+            own_identities=[nfc_greek], implicated_identities=[nfd_greek],
+        )
+        self.assertFalse(ks_greek_fwd.is_allowed_own(*tk.extract_identity_keys(nfc_greek)))
+        ks_greek_rev = tk.IdentityKeySet.from_identities(
+            own_identities=[nfc_greek], implicated_identities=[nfc_greek],
+        )
+        self.assertFalse(ks_greek_rev.is_allowed_own(*tk.extract_identity_keys(nfd_greek)))
 
         # Non-email prose must not false-match.
         for prose in ("not an email", "meet at the dot", "we met at campus and saw a dot com",
@@ -760,6 +801,91 @@ class EmailUriUuidHandleKeyTests(unittest.TestCase):
                 ma_s, ma_l = tk.extract_uri_keys(multi_at_uri)
                 self.assertEqual(ma_s, frozenset())
                 self.assertIn(("handle", "alice_ops"), ma_l)
+
+        # P1-1: Signal URI W6-3 evasion (all 9 witnesses).
+        for sig_phone in (
+            _asm("https://signal.me/#P/+1", "201", "555", "0142"),
+            _asm("https://signal.me/#%50%2F%2B1", "201", "555", "0142"),
+            _asm("https://signal.me/#p%E2%80%8B/+1", "201", "555", "0142"),
+            _asm("https://signal.me/#\uff50/+1", "201", "555", "0142"),
+            _asm("https://signal.me/#\u0440/+1", "201", "555", "0142"),
+            _asm("signal:#P/+1", "201", "555", "0142"),
+            _asm("https://signal.me/%23P/%2B1", "201", "555", "0142"),
+        ):
+            with self.subTest(sig_phone=sig_phone):
+                ss, sl = tk.extract_uri_keys(sig_phone)
+                self.assertEqual(ss, frozenset())
+                self.assertIn(("phone_e164", "12015550142"), sl)
+                self.assertIn(("uri", "https://signal.me/#p/" + _US_E164_COMPACT), sl)
+        for sig_user in ("https://signal.me/#U/alice.01", "signal:#U/alice.01"):
+            with self.subTest(sig_user=sig_user):
+                ss, sl = tk.extract_uri_keys(sig_user)
+                self.assertEqual(ss, frozenset())
+                self.assertIn(("handle", "alice.01"), sl)
+                self.assertIn(("uri", "https://signal.me/#u/alice.01"), sl)
+
+        # P1-2: All 19 percent-encoded URI delimiter / multi-recipient / mailto:?to= / skype:live:.cid.* witnesses.
+        p1_2_cases = [
+            ("mailto%3Aalice%40example.edu", ("email", "alice@example.edu")),
+            (_asm("tel%3A%2B1", "201", "555", "0142"), ("phone_e164", "12015550142")),
+            ("https%3A%2F%2Ft.me%2Falice", ("handle", "alice")),
+            ("mailto:alice%40example.edu%3Fsubject=hi", ("email", "alice@example.edu")),
+            ("mailto:alice@example.edu%23frag", ("email", "alice@example.edu")),
+            ("mailto:?to=alice@example.edu", ("email", "alice@example.edu")),
+            (_asm("tel:%2B1", "201", "555", "0142", "%3Bext=123"), ("phone_e164", "12015550142")),
+            (_asm("https://api.whatsapp.com/send%3Fphone=1", "201", "555", "0142"),
+             ("phone_e164", "12015550142")),
+            (_asm("https://api.whatsapp.com/send?phone%3D1", "201", "555", "0142"),
+             ("phone_e164", "12015550142")),
+            (_asm("whatsapp://send%3Fphone=1", "201", "555", "0142"),
+             ("phone_e164", "12015550142")),
+            ("tg://resolve%3Fdomain=alice", ("handle", "alice")),
+            ("tg://resolve?foo=1%26domain=alice", ("handle", "alice")),
+            ("https://t.me/alice%2F123", ("handle", "alice")),
+            ("https://t.me/s%2Falice", ("handle", "alice")),
+            ("https://t.me/alice%3Fstart=1", ("handle", "alice")),
+            (_asm("https://wa.me/1", "201", "555", "0142", "%3Ftext=hi"),
+             ("phone_e164", "12015550142")),
+            (_asm("viber://chat%3Fnumber=%2B1", "201", "555", "0142"),
+             ("phone_e164", "12015550142")),
+        ]
+        for raw_u, expected_key in p1_2_cases:
+            with self.subTest(raw_u=raw_u):
+                us, ul = tk.extract_uri_keys(raw_u)
+                self.assertEqual(us, frozenset())
+                self.assertIn(expected_key, ul)
+
+        sms_multi = _asm("sms:+1", "201", "555", "0142", ",+1", "201", "555", "0199")
+        sms_ms, sms_ml = tk.extract_uri_keys(sms_multi)
+        self.assertEqual(sms_ms, frozenset())
+        self.assertIn(("phone_e164", "12015550142"), sms_ml)
+        self.assertIn(("phone_e164", "12015550199"), sms_ml)
+
+        cid_s, cid_l = tk.extract_uri_keys("skype:live:.cid.1234567890abcdef")
+        self.assertIn(("uri", "skype:live:.cid.1234567890abcdef"), cid_s)
+        self.assertIn(("uri", "skype:live:.cid.1234567890abcdef"), cid_l)
+        self.assertIn(("handle", "live:.cid.1234567890abcdef"), cid_l)
+
+        # P1-4(a): tg://user?id= with non-ASCII No digits must NOT enter strict_keys.
+        for bad_tg_id in ("tg://user?id=\u1369", "tg://user?id=\u2776"):
+            with self.subTest(bad_tg_id=bad_tg_id):
+                ts, _ = tk.extract_uri_keys(bad_tg_id)
+                self.assertEqual(ts, frozenset())
+
+        # P1-4(b): multi-dot trailing host must NOT enter strict_keys.
+        td_s, td_l = tk.extract_uri_keys("https://t.me..../alice")
+        self.assertEqual(td_s, frozenset())
+        self.assertIn(("handle", "alice"), td_l)
+
+        # P1-4(d): RFC 3966 tel: with ;phone-context= must NEVER enter strict_keys
+        # and must emit combined foreign E.164 into loose_keys.
+        tel_ctx = _asm("tel:", "201-", "555-", "0142", ";phone-context=+44")
+        tc_s, tc_l = tk.extract_uri_keys(tel_ctx)
+        self.assertEqual(tc_s, frozenset())
+        self.assertIn(("phone_nat", _US_NAT10_DIGITS), tc_l)
+        self.assertIn(("phone_e164", "442015550142"), tc_l)
+        ks_own_nat = tk.IdentityKeySet.from_identities(own_identities=[_US_NAT10])
+        self.assertFalse(ks_own_nat.is_allowed_own(tc_s, tc_l))
 
     def test_uuid_and_handle_keys(self) -> None:
         canon = "12345678-1234-4123-8123-1234567890ab"
