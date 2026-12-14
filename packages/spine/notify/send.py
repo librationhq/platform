@@ -128,6 +128,7 @@ import json
 import logging
 import os
 import secrets
+import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -142,8 +143,8 @@ from packages.spine.notify.compose import artifact_hash
 from packages.spine.notify.dispatch import (
     NOTICE_IN_FORCE, NOTICE_OPEN_FOR_HANDOFF, NOTICE_UNEXPIRED, EpochStale,
     NotFictional, _NOT_FICTIONAL, _release, _require_fictional, claim_for_send,
-    prepare_proceed_to_wire, proceed_to_wire, proceed_to_wire_in_tx,
-    verify_hold_epoch)
+    clear_notice_thaw, prepare_proceed_to_wire, proceed_to_wire,
+    proceed_to_wire_in_tx, renew_notice_thaw, verify_hold_epoch)
 from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.notify.provider import SendNotAttempted, opened
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
@@ -366,10 +367,18 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                 # `delivery_projections` row lock (`delivery_projections ->
                 # tenants`, acyclic).
                 _require_fictional(cur, tenant_id=tenant_id, lock=True)
+            attempted_at = (
+                send_clock.astimezone(timezone.utc).isoformat()
+                if (to == "sending" and send_clock is not None
+                    and send_clock.tzinfo is not None
+                    and send_clock.utcoffset() is not None)
+                else None
+            )
             _seal(cur, tenant_id, card_id, "delivery.state_changed",
                   {"delivery_id": str(delivery_id), "from": expect,
                    "to": to, "detail": detail,
-                   **({"wire": wire, "channel": channel} if wire else {})})
+                   **({"wire": wire, "channel": channel} if wire else {}),
+                   **({"attempted_at": attempted_at} if attempted_at else {})})
 
 
 def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
@@ -929,116 +938,130 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                             "reason": pl.reason, "people": 0})
                         entry["people"] += 1
 
+        pinned_approval_id = None
         if fictional_only:
             # #2299: validate epoch before opening the ONE atomic mint+fence
             # transaction so `outbox.state = 'executed'` never commits before
             # `notices -> dispatching` + `spine.tenants FOR SHARE`.
-            prepare_proceed_to_wire(
+            _, pinned_epoch = prepare_proceed_to_wire(
                 conn, tenant_id=tenant_id, outbox_id=outbox_id,
-                claimant=claimant)
+                claimant=claimant, fictional_only=True)
+            if (isinstance(pinned_epoch, dict)
+                    and isinstance(pinned_epoch.get("approval"), dict)):
+                pinned_approval_id = pinned_epoch["approval"].get("approval_id")
 
         # ② the lawful notice move + its seal, one transaction.
+        cap_refusal = None
         with conn.transaction():
             with conn.cursor() as cur:
                 if fictional_only:
-                    # #2299: strict acyclic lock order
-                    # `cards -> notices -> outbox -> tenants FOR SHARE` in ONE
-                    # atomic transaction so a concurrent cutover rolls back
-                    # outbox (`claimed`), notice (`approved`), and all mints.
+                    # #2299 + #655: strict acyclic lock order
+                    # `cards -> notices -> advisory_lock -> outbox -> tenants
+                    # FOR SHARE` in ONE atomic transaction so a concurrent
+                    # cutover rolls back outbox (`claimed`), notice
+                    # (`approved`), and all mints, while a Gate-6 aggregate-cap
+                    # hold commits durably (fenced by `tenants FOR SHARE`)
+                    # without transitioning the notice or minting rows.
                     parent = lock_notice_parent(
                         cur, tenant_id=tenant_id, notice_id=notice_id)
                     if parent.card_id != str(card_id):
                         raise ValueError(
                             "notice and locked parent disagree on card")
-                    proceed_to_wire_in_tx(
+                    cap_refusal = proceed_to_wire_in_tx(
                         cur, tenant_id=tenant_id, outbox_id=outbox_id,
-                        claimant=claimant, notice_id=notice_id)
-                    _require_fictional(cur, tenant_id=tenant_id, lock=True)
-                # §5.6's triad: an in-flight notice CARRIES its expiry
-                # (the schema's expiry_in_flight CHECK). Nothing upstream
-                # sets one yet, so the dispatch move SUPPLIES IT VISIBLY —
-                # 7 days, a seed awaiting ratification (the value slate's
-                # pattern) — while COALESCE respects any policy-set expiry
-                # composition later provides.
-                cur.execute(
-                    "UPDATE spine.notices SET state = 'dispatching', "
-                    "expiry = COALESCE(expiry, %s + interval '7 days') "
-                    "WHERE tenant_id = %s AND notice_id = %s "
-                    "AND state = 'approved' RETURNING expiry",
-                    (send_clock, tenant_id, notice_id))
-                moved = cur.fetchall()
-                if len(moved) != 1:
-                    raise ValueError(
-                        f"notice {notice_id!r} was not 'approved' at dispatch "
-                        "— the fence authorized a state that then moved")
-                _seal(cur, tenant_id, card_id, "notice.dispatched",
-                      {"notice_id": str(notice_id),
-                       # ONE "channel" key would be false the moment there are
-                       # two — the seal names every channel and what its clock
-                       # says, because a held leg is part of what was decided.
-                       "channels": {
-                           ch: {"deferred_until": (
-                                    pl.deferred_until.isoformat()
-                                    if pl.deferred_until else None),
-                                "reason": pl.reason}
-                           for ch, pl in plan.items()},
-                       # the SIGNED count and the LIVE count, both stated: a
-                       # seal that reported only one would hide the other.
-                       "signed_count": len(signed_people),
-                       "recipient_count": len(members),
-                       "withdrawn_count": len(withdrawn),
-                       "expiry": moved[0][0].isoformat(),
-                       **({"first_channel_she_has": rebased} if rebased
-                          else {}),
-                       **({"serious_event_mode": se_audit} if se_audit
-                          else {})})
-                # ④a queued/suppressed rows, in the same transaction as the
-                # act they belong to.
-                # ONE ROW PER (PERSON, CHANNEL) — the UNIQUE key's own
-                # grain (0070). A withdrawal or an opt-out is recorded on
-                # every channel it withholds, and each queued leg carries the
-                # PLAN's clock, so a held leg is a fact with a release moment
-                # and never an unexplained wait.
-                for m in members + withdrawn:
-                    for ch in channels:
-                        # the address and the why (or None), decided in
-                        # `_consent_why` — its branches carry the Q-37 / R1
-                        # / FCC-ruling comments that used to sit here.
-                        endpoint, why = consent[(m, ch)]
-                        if why is not None:
-                            cur.execute(
-                                "INSERT INTO spine.delivery_projections "
-                                "(tenant_id, notice_id, recipient_ref, "
-                                "channel, endpoint, state, detail, created_at, "
-                                "updated_at) VALUES "
-                                "(%s,%s,%s,%s,%s,'endpoint_suppressed',%s,%s,%s)",
-                                (tenant_id, notice_id, m, ch, endpoint, why,
-                                 send_clock, send_clock))
-                            _seal(cur, tenant_id, card_id,
-                                  "delivery.endpoint_suppressed",
-                                  {"notice_id": str(notice_id),
-                                   "member_ref": m, "channel": ch,
-                                   "why": why})
-                        else:
-                            cur.execute(
-                                "INSERT INTO spine.delivery_projections "
-                                "(tenant_id, notice_id, recipient_ref, "
-                                "channel, endpoint, state, deferred_until, "
-                                "detail, created_at, updated_at) VALUES "
-                                "(%s,%s,%s,%s,%s,'queued',%s,%s,%s,%s)",
-                                (tenant_id, notice_id, m, ch, endpoint,
-                                 her_plan[m][ch].deferred_until,
-                                 # 0075: "detail says why it WAITS" — so only
-                                 # a row with a clock carries one. The
-                                 # decision-level reason (an exemption, the
-                                 # hold) lives in the notice.dispatched seal's
-                                 # channels dict either way. HER plan (#905):
-                                 # a leg moved to the first position carries
-                                 # the hold's sentence or none, never the
-                                 # stagger's.
-                                 her_plan[m][ch].reason
-                                 if her_plan[m][ch].deferred_until is not None
-                                 else None, send_clock, send_clock))
+                        claimant=claimant, notice_id=notice_id,
+                        pinned_approval_id=pinned_approval_id,
+                        fictional_only=True)
+                    if cap_refusal is None:
+                        _require_fictional(cur, tenant_id=tenant_id, lock=True)
+                if cap_refusal is None:
+                    # §5.6's triad: an in-flight notice CARRIES its expiry
+                    # (the schema's expiry_in_flight CHECK). Nothing upstream
+                    # sets one yet, so the dispatch move SUPPLIES IT VISIBLY —
+                    # 7 days, a seed awaiting ratification (the value slate's
+                    # pattern) — while COALESCE respects any policy-set expiry
+                    # composition later provides.
+                    cur.execute(
+                        "UPDATE spine.notices SET state = 'dispatching', "
+                        "expiry = COALESCE(expiry, %s + interval '7 days') "
+                        "WHERE tenant_id = %s AND notice_id = %s "
+                        "AND state = 'approved' RETURNING expiry",
+                        (send_clock, tenant_id, notice_id))
+                    moved = cur.fetchall()
+                    if len(moved) != 1:
+                        raise ValueError(
+                            f"notice {notice_id!r} was not 'approved' at dispatch "
+                            "— the fence authorized a state that then moved")
+                    _seal(cur, tenant_id, card_id, "notice.dispatched",
+                          {"notice_id": str(notice_id),
+                           # ONE "channel" key would be false the moment there are
+                           # two — the seal names every channel and what its clock
+                           # says, because a held leg is part of what was decided.
+                           "channels": {
+                               ch: {"deferred_until": (
+                                        pl.deferred_until.isoformat()
+                                        if pl.deferred_until else None),
+                                    "reason": pl.reason}
+                               for ch, pl in plan.items()},
+                           # the SIGNED count and the LIVE count, both stated: a
+                           # seal that reported only one would hide the other.
+                           "signed_count": len(signed_people),
+                           "recipient_count": len(members),
+                           "withdrawn_count": len(withdrawn),
+                           "expiry": moved[0][0].isoformat(),
+                           **({"first_channel_she_has": rebased} if rebased
+                              else {}),
+                           **({"serious_event_mode": se_audit} if se_audit
+                              else {})})
+                    # ④a queued/suppressed rows, in the same transaction as the
+                    # act they belong to.
+                    # ONE ROW PER (PERSON, CHANNEL) — the UNIQUE key's own
+                    # grain (0070). A withdrawal or an opt-out is recorded on
+                    # every channel it withholds, and each queued leg carries the
+                    # PLAN's clock, so a held leg is a fact with a release moment
+                    # and never an unexplained wait.
+                    for m in members + withdrawn:
+                        for ch in channels:
+                            # the address and the why (or None), decided in
+                            # `_consent_why` — its branches carry the Q-37 / R1
+                            # / FCC-ruling comments that used to sit here.
+                            endpoint, why = consent[(m, ch)]
+                            if why is not None:
+                                cur.execute(
+                                    "INSERT INTO spine.delivery_projections "
+                                    "(tenant_id, notice_id, recipient_ref, "
+                                    "channel, endpoint, state, detail, created_at, "
+                                    "updated_at) VALUES "
+                                    "(%s,%s,%s,%s,%s,'endpoint_suppressed',%s,%s,%s)",
+                                    (tenant_id, notice_id, m, ch, endpoint, why,
+                                     send_clock, send_clock))
+                                _seal(cur, tenant_id, card_id,
+                                      "delivery.endpoint_suppressed",
+                                      {"notice_id": str(notice_id),
+                                       "member_ref": m, "channel": ch,
+                                       "why": why})
+                            else:
+                                cur.execute(
+                                    "INSERT INTO spine.delivery_projections "
+                                    "(tenant_id, notice_id, recipient_ref, "
+                                    "channel, endpoint, state, deferred_until, "
+                                    "detail, created_at, updated_at) VALUES "
+                                    "(%s,%s,%s,%s,%s,'queued',%s,%s,%s,%s)",
+                                    (tenant_id, notice_id, m, ch, endpoint,
+                                     her_plan[m][ch].deferred_until,
+                                     # 0075: "detail says why it WAITS" — so only
+                                     # a row with a clock carries one. The
+                                     # decision-level reason (an exemption, the
+                                     # hold) lives in the notice.dispatched seal's
+                                     # channels dict either way. HER plan (#905):
+                                     # a leg moved to the first position carries
+                                     # the hold's sentence or none, never the
+                                     # stagger's.
+                                     her_plan[m][ch].reason
+                                     if her_plan[m][ch].deferred_until is not None
+                                     else None, send_clock, send_clock))
+        if cap_refusal is not None:
+            raise cap_refusal
         return notice_id, card_id, signed_people, members, withdrawn
 
     if fictional_only:
@@ -1334,9 +1357,53 @@ def record_unsendable(conn, *, tenant_id: str, notice_id: str,
         return cur.rowcount > 0
 
 
+def _has_drivable_due_rows(conn, *, tenant_id: str, notice_id: str,
+                           adapters: dict, send_clock: datetime,
+                           budget) -> bool:
+    """True iff the beat budget has room and at least one due queued row has a
+    configured adapter on this pass (so a thaw lease is only stamped when wire
+    work can actually run)."""
+    if budget is not None and budget.spent():
+        return False
+    routable_channels = [ch for ch, seam in adapters.items()
+                         if seam is not None]
+    if not routable_channels:
+        return False
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT EXISTS (SELECT 1 FROM spine.delivery_projections "
+            "WHERE tenant_id = %s AND notice_id = %s "
+            "AND state = 'queued' "
+            "AND (deferred_until IS NULL OR deferred_until <= %s) "
+            "AND channel = ANY(%s))",
+            (tenant_id, notice_id, send_clock, routable_channels))
+        return bool(cur.fetchone()[0])
+
+
+def _release_thaw_lease(conn, *, tenant_id: str, notice_id: str,
+                        lease_id: str | None) -> None:
+    """Clear this worker's thaw lease in `finally:` without ever masking an
+    active unwinding exception (such as `psycopg.OperationalError` for the
+    worker's reconnect contract)."""
+    if lease_id is None:
+        return
+    if sys.exc_info()[0] is not None:
+        try:
+            clear_notice_thaw(conn, tenant_id=tenant_id,
+                              notice_id=notice_id, lease_id=lease_id)
+        except Exception as exc:  # noqa: BLE001 — never mask active unwind
+            _LOG.warning(
+                "thaw lease cleanup skipped during unwind for notice %s: %s",
+                notice_id, exc)
+    else:
+        clear_notice_thaw(conn, tenant_id=tenant_id,
+                          notice_id=notice_id, lease_id=lease_id)
+
+
 def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                   adapters, send_clock: datetime | None = None,
-                  budget=None) -> dict:
+                  budget=None, thaw_lease_id: str | None = None) -> dict:
     """The wire loop: every DUE queued row → one adapter call → one
     honest outcome, each move sealed. A mid-loop freeze raises typed out
     of `_move` and leaves the remainder honestly queued for
@@ -1568,6 +1635,12 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                   **({"subject": subject} if channel == "email" else {})}
         wire_open, refused = None, None
         if unreachable is None:
+            if thaw_lease_id is not None:
+                renew_notice_thaw(
+                    conn, tenant_id=tenant_id,
+                    notice_id=str(notice_id),
+                    lease_id=thaw_lease_id,
+                    **({"fictional_only": True} if fictional_only else {}))
             try:
                 wire_open = opened(seam, **kwargs)
             except SendRefused as exc:
@@ -1717,10 +1790,23 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     # whose fence ran long ago — same hold, same gap, same law.** A
     # single-notice operator act refuses LOUDLY rather than in a return
     # value; the rows stay queued and recoverable.
-    verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
-    counts = _drive_queued(conn, tenant_id=tenant_id, card_id=str(card_id),
-                           notice_id=notice_id, adapters=adapters,
-                           send_clock=send_clock, budget=budget)
+    has_drivable = _has_drivable_due_rows(
+        conn, tenant_id=tenant_id, notice_id=notice_id,
+        adapters=adapters, send_clock=send_clock, budget=budget)
+    raw_lease = verify_hold_epoch(
+        conn, tenant_id=tenant_id, notice_id=notice_id,
+        stamp_thaw=has_drivable,
+        **({"fictional_only": True} if fictional_only else {}))
+    thaw_lease_id = raw_lease if isinstance(raw_lease, str) else None
+    try:
+        counts = _drive_queued(conn, tenant_id=tenant_id, card_id=str(card_id),
+                               notice_id=notice_id,
+                               adapters=adapters,
+                               send_clock=send_clock, budget=budget,
+                               thaw_lease_id=thaw_lease_id)
+    finally:
+        _release_thaw_lease(conn, tenant_id=tenant_id,
+                            notice_id=notice_id, lease_id=thaw_lease_id)
     _activate(conn, tenant_id=tenant_id, notice_id=notice_id,
               fictional_only=fictional_only)
     # **NO FALSE ZEROS (the door's P3).** ~~A resumer never re-computes
@@ -1823,9 +1909,16 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         # and continue: one notice's stop order must not silence another
         # notice's morning release, and the rows stay queued because an
         # epoch refusal is recoverable, never an ending.
+        thaw_lease_id = None
         try:
-            verify_hold_epoch(conn, tenant_id=tenant_id,
-                              notice_id=str(notice_id))
+            has_drivable = _has_drivable_due_rows(
+                conn, tenant_id=tenant_id, notice_id=str(notice_id),
+                adapters=adapters, send_clock=send_clock, budget=budget)
+            raw_lease = verify_hold_epoch(
+                conn, tenant_id=tenant_id, notice_id=str(notice_id),
+                stamp_thaw=has_drivable,
+                **({"fictional_only": True} if fictional_only else {}))
+            thaw_lease_id = raw_lease if isinstance(raw_lease, str) else None
             # #873: the epoch FIRST, then the words. A notice whose words
             # waiting never cures is recorded once on its rows and passed:
             # one notice that cannot be sent never keeps another from being
@@ -1844,7 +1937,8 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                                    card_id=str(card_id),
                                    notice_id=str(notice_id),
                                    adapters=adapters,
-                                   send_clock=send_clock, budget=budget)
+                                   send_clock=send_clock, budget=budget,
+                                   thaw_lease_id=thaw_lease_id)
         except EpochStale as exc:
             # The refusal — whether at the head or raised by `_move`
             # mid-drive (a freeze thrown between the check and a row, or
@@ -1889,6 +1983,10 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             released.append({"notice_id": str(notice_id),
                              "epoch_refused": str(exc)})
             continue
+        finally:
+            _release_thaw_lease(conn, tenant_id=tenant_id,
+                                notice_id=str(notice_id),
+                                lease_id=thaw_lease_id)
         # Same no-false-zeros rule as `resume_send`: ~~suppression was
         # recorded per person in the dispatch transaction and is NOT
         # re-derived here~~ — AMENDED 2026-09-02 (D-24 / F-22): CONSENT

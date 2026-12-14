@@ -136,13 +136,29 @@ authorizes a call it does not make.**
 """
 from __future__ import annotations
 
-from contextlib import nullcontext
 import json
 import uuid
 from datetime import datetime, timezone
 
 import psycopg
 
+from packages.spine.notify.aggregate_cap import (
+    AggregateCapExceeded,
+    EpochStale,
+    canonical_notice_id,
+    check_windowed_aggregate_cap,
+    clear_notice_thaw as _clear_notice_thaw_cur,
+    effective_window_clock,
+    is_two_human_approval,
+    lock_tenant_aggregate_cap,
+    parse_cap_policy,
+    read_cap_policy,
+    renew_notice_thaw_cur,
+    should_stamp_aggregate_cap_hold,
+    stamp_aggregate_cap_hold,
+    stamp_notice_thaw,
+)
+from packages.spine.notify.compose import artifact_hash
 from packages.spine.statespec.model import NOTICE_TERMINAL
 from packages.spine.tenancy import assert_session_tenant
 
@@ -253,15 +269,9 @@ def _assert_connection_contract(conn) -> None:
             f"calls 'not a lock'")
 
 
-class EpochStale(Exception):
-    """The authorization moved between the claim and the wire.
-
-    Its own type because the caller must fail CLOSED on it — §5.7 says
-    a stale claimant *"fails closed back to re-validation before the
-    wire"*, which is a different act from a transport error or a
-    provider refusal, and a bare `ValueError` would invite one `except`
-    to swallow all three.
-    """
+# `EpochStale` and `AggregateCapExceeded` live in `aggregate_cap.py` and are
+# re-exported here so every existing `from packages.spine.notify.dispatch
+# import EpochStale` import keeps its exact identity without circular imports.
 
 
 class NotFictional(ValueError):
@@ -305,7 +315,8 @@ def _require_fictional(cur, *, tenant_id: str, lock: bool = False) -> None:
 # which is why a MISSING policy row raises rather than defaulting.
 
 
-def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
+def current_epoch(conn, *, tenant_id: str, notice_id: str,
+                  window_clock: datetime | None = None) -> dict:
     """What can be observed of §5.7's epoch, right now.
 
     **THE APPROVAL LEG IS THE ROW *AND* ITS LIVE TOKENS**, because
@@ -314,6 +325,10 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
     is INSERT-only, so the row alone could never move.
     """
     _assert_connection_contract(conn)
+    try:
+        notice_id = canonical_notice_id(notice_id)
+    except ValueError as exc:
+        raise EpochStale(str(exc)) from None
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -439,10 +454,14 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
         # and it is §5.6.3's FIRST check, the one this module claims to
         # have built. **My release witness used a DIFFERENT release, so
         # it stopped at exactly the boundary of its own demonstration.**
-        cur.execute("SELECT artifact->>'snapshot_id' FROM spine.approvals "
+        cur.execute("SELECT artifact->>'snapshot_id', approver_ref, artifact "
+                    "FROM spine.approvals "
                     "WHERE tenant_id = %s AND approval_id = %s",
                     (tenant_id, approval_id))
         signed = cur.fetchone()
+        cand_two_human = (
+            is_two_human_approval(signed[1], signed[2]) if signed else False
+        )
     # ── Q-22's MECHANISM: the freeze and the cap are STORED and READ
     #    (0067). The epoch pins their VERSIONS (drift claim→wire →
     #    EpochStale via the canonical compare), and a LIVE freeze or an
@@ -472,12 +491,10 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
             raise EpochStale(
                 "the global_send_freeze value is malformed — refusing to "
                 "read a kill switch whose shape cannot be trusted")
-        if (not isinstance(capval, dict)
-                or not isinstance(capval.get("cap"), int)
-                or isinstance(capval.get("cap"), bool)):
-            raise EpochStale(
-                "the blast_radius_cap value is malformed — refusing to "
-                "read a cap whose shape cannot be trusted")
+        try:
+            cap, window_seconds = parse_cap_policy(capval)
+        except ValueError as exc:
+            raise EpochStale(str(exc)) from None
         cur.execute("SELECT frozen, version FROM spine.tenant_send_freeze "
                     "WHERE tenant_id = %s", (tenant_id,))
         trow = cur.fetchone()
@@ -487,8 +504,7 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
             raise EpochStale(
                 f"the {which} send FREEZE is live (§5.6.3's kill switch): "
                 "no wire proceeds while it holds")
-        cap = capval["cap"]
-        if signed and signed[0]:
+        if signed and signed[0] and not cand_two_human:
             # census R2: the E9.2 cap gate — the one gate binding the
             # machine's power to reach many people — read the count across
             # the tenant boundary (measured live, redoor-d122). The
@@ -503,6 +519,23 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
                     f"cap is {cap}: one named human's approval reaches at "
                     f"most {cap} — a DISTINCT SECOND approval is required, "
                     "and that ceremony is unbuilt (named, not simulated)")
+        # Gate-6 rolling-window aggregate cap (#655): single-signature
+        # notices cannot split an audience across smaller sends inside the
+        # rolling window to bypass E9.2's cap.
+        agg_decision, _ = check_windowed_aggregate_cap(
+            cur,
+            tenant_id=tenant_id,
+            notice_id=notice_id,
+            cap=cap,
+            window_seconds=window_seconds,
+            window_clock=window_clock,
+            include_live_claims=False,
+        )
+        if not agg_decision.allowed:
+            raise AggregateCapExceeded(
+                agg_decision.reason or "rolling-window aggregate cap exceeded",
+                decision=agg_decision,
+            )
     return {
         "approval": {"approval_id": str(approval_id), "live_tokens": live,
                      "signed_snapshot_id": signed[0] if signed else None},
@@ -511,12 +544,63 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
                                     "version": gver},
                          "tenant": {"frozen": bool(tfrozen),
                                     "version": tver}},
-        "policy_cap": {"stored": True, "cap": cap, "version": capver},
+        "policy_cap": {"stored": True, "cap": cap, "version": capver,
+                       "window_seconds": window_seconds},
         "graph_release": graph_release,
     }
 
 
-def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
+def _is_notice_sendable_for_thaw(
+    cur,
+    *,
+    tenant_id: str,
+    artifact,
+    rendering_hash,
+    own_content: tuple,
+) -> bool:
+    """Return True iff the notice's immutable signed words and snapshot pass
+    the exact sendability checks `send.check_sendable` enforces.
+
+    Used only to avoid stamping a `thaw_at` cap reservation for an unsendable
+    notice whose drive will immediately refuse in `check_sendable` with zero
+    messages leaving the wire (#655). Does not raise: `release_deferred` still
+    runs `check_sendable` and records `words_refused`.
+    """
+    if not isinstance(artifact, dict) or rendering_hash is None:
+        return False
+    if artifact.get("rendered_body") is None:
+        return False
+    try:
+        computed, sealed = artifact_hash(artifact), bytes(rendering_hash)
+    except (KeyError, TypeError, AttributeError):
+        return False
+    if computed != sealed:
+        return False
+    if [artifact.get(k) for k in ("template_release", "template_id",
+                                  "template_slots", "instruction")] \
+            != list(own_content):
+        return False
+    snap_id = artifact.get("snapshot_id")
+    if not snap_id:
+        return False
+    cur.execute(
+        "SELECT inclusion_traces FROM spine.impact_snapshots "
+        "WHERE tenant_id = %s AND snapshot_id = %s",
+        (tenant_id, snap_id),
+    )
+    snap = cur.fetchone()
+    if snap is None:
+        return False
+    traces = snap[0]
+    if traces and not {ref for t in traces for ref in t.get("reason_refs", ())}:
+        return False
+    return True
+
+
+def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
+                      window_clock: datetime | None = None,
+                      stamp_thaw: bool = True,
+                      fictional_only: bool = False) -> str | None:
     """Q-33 — §5.7 ACROSS THE HOLD. Raises `EpochStale` if the
     authorization that dispatched this notice no longer stands.
 
@@ -583,12 +667,25 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
     # skip; it RUNS AGAINST THE WRONG CAMPUS'S COUNT, full and
     # valid-looking. The assertion is the only belt.
     _assert_connection_contract(conn)
-    with conn.cursor() as cur:
+    try:
+        notice_id = canonical_notice_id(notice_id)
+    except ValueError as exc:
+        raise EpochStale(str(exc)) from None
+    cap_refusal: EpochStale | None = None
+    thaw_lease_id: str | None = None
+    with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        # Serialize hold-release/thaw aggregate-cap verification per tenant
+        # (#655) so concurrent thaw workers (e.g. a quiet-hours backlog waking
+        # up together) cannot burst past E9.2's rolling-window cap.
+        lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
         cur.execute(
             "SELECT n.state, n.approval_id, a.artifact->>'snapshot_id', "
             "       n.expiry, "
-            "       (n.expiry IS NOT NULL AND n.expiry <= now()) AS expired "
+            "       (n.expiry IS NOT NULL AND n.expiry <= clock_timestamp()) AS expired, "
+            "       a.approver_ref, a.artifact, a.rendering_hash, "
+            "       n.template_release, n.template_id, n.template_slots, "
+            "       n.instruction "
             "FROM spine.notices n "
             "LEFT JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
             "  AND a.approval_id = n.approval_id "
@@ -597,7 +694,12 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
         row = cur.fetchone()
         if row is None:
             raise EpochStale(f"no notice {notice_id!r} in this tenant")
-        state, approval_id, snapshot_id, expiry, expired = row
+        (state, approval_id, snapshot_id, expiry, expired,
+         approver_ref, artifact, rendering_hash,
+         template_release, template_id, template_slots, instruction) = row
+        own_content = (template_release, template_id, template_slots,
+                       instruction)
+        cand_two_human = is_two_human_approval(approver_ref, artifact)
         if expired:
             # **THE TWIN OF `current_epoch`'s LEG, AND THE HOLD IS WHERE IT
             # BITES HARDEST.** This function exists because D3 built a
@@ -659,15 +761,16 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
         cur.execute("SELECT value FROM spine.send_policy WHERE "
                     "policy_key = 'blast_radius_cap'")
         prow = cur.fetchone()
-        if (prow is None or not isinstance(prow[0], dict)
-                or not isinstance(prow[0].get("cap"), int)
-                or isinstance(prow[0].get("cap"), bool)):
+        if prow is None:
             raise EpochStale(
                 "the blast_radius_cap row is missing or malformed — "
                 "refusing to release a hold against a cap that cannot "
                 "be read")
-        cap = prow[0]["cap"]
-        if snapshot_id:
+        try:
+            cap, window_seconds = parse_cap_policy(prow[0])
+        except ValueError as exc:
+            raise EpochStale(str(exc)) from None
+        if snapshot_id and not cand_two_human:
             # census R3: the same cap gate on the hold-release path.
             cur.execute("SELECT recipient_count FROM spine.impact_snapshots "
                         "WHERE tenant_id = %s AND snapshot_id = %s",
@@ -696,6 +799,115 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
             raise EpochStale(
                 f"the {which} send FREEZE is live: a held send does not "
                 "outlive the kill switch")
+        agg_decision, effective_now = check_windowed_aggregate_cap(
+            cur,
+            tenant_id=tenant_id,
+            notice_id=notice_id,
+            cap=cap,
+            window_seconds=window_seconds,
+            window_clock=window_clock,
+            include_live_claims=True,
+            thaw_only=True,
+        )
+        if not agg_decision.allowed:
+            if should_stamp_aggregate_cap_hold(agg_decision):
+                stamp_aggregate_cap_hold(
+                    cur,
+                    tenant_id=tenant_id,
+                    notice_id=notice_id,
+                    decision=agg_decision,
+                    held_at=effective_now,
+                    approval_id=str(approval_id) if approval_id else None,
+                    expected_state="queued_hold",
+                )
+                if fictional_only:
+                    _require_fictional(cur, tenant_id=tenant_id, lock=True)
+            cap_refusal = AggregateCapExceeded(
+                agg_decision.reason or "rolling-window aggregate cap exceeded",
+                decision=agg_decision,
+            )
+        elif (stamp_thaw and not cand_two_human
+              and _is_notice_sendable_for_thaw(
+                  cur,
+                  tenant_id=tenant_id,
+                  artifact=artifact,
+                  rendering_hash=rendering_hash,
+                  own_content=own_content,
+              )):
+            thaw_lease_id = stamp_notice_thaw(
+                cur,
+                tenant_id=tenant_id,
+                notice_id=notice_id,
+                thawed_at=effective_now,
+                window_seconds=window_seconds,
+            )
+            if fictional_only:
+                _require_fictional(cur, tenant_id=tenant_id, lock=True)
+    if cap_refusal is not None:
+        raise cap_refusal
+    return thaw_lease_id
+
+
+def renew_notice_thaw(conn, *, tenant_id: str, notice_id: str, lease_id: str,
+                      window_clock: datetime | None = None,
+                      fictional_only: bool = False) -> None:
+    """Renew an active thaw lease mid-drive, or re-verify the rolling
+    aggregate cap fail-closed if the lease lapsed (#655)."""
+    _assert_connection_contract(conn)
+    try:
+        notice_id = canonical_notice_id(notice_id)
+    except ValueError as exc:
+        raise EpochStale(str(exc)) from None
+    cap_refusal: AggregateCapExceeded | None = None
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+        cap_refusal = renew_notice_thaw_cur(
+            cur,
+            tenant_id=tenant_id,
+            notice_id=notice_id,
+            lease_id=lease_id,
+            window_clock=window_clock,
+        )
+        if fictional_only:
+            # #2299: lock `advisory_lock -> outbox -> tenants FOR SHARE`
+            # unconditionally inside the transaction so a concurrent
+            # synthetic -> live cutover rolls back any thaw_at renewal,
+            # lapsed-lease re-stamp, or sticky aggregate_cap_hold write and
+            # raises NotFictional before any fictional wire socket opens.
+            _require_fictional(cur, tenant_id=tenant_id, lock=True)
+    if cap_refusal is not None:
+        raise cap_refusal
+
+
+def clear_notice_thaw(conn, *, tenant_id: str, notice_id: str,
+                      lease_id: str | None) -> None:
+    """Release this worker's thaw lease token on drive exit (#655).
+
+    Returns silently when the connection is already closed or in
+    `TransactionStatus.UNKNOWN` (the bounded `THAW_LEASE_SECONDS` lease
+    expires automatically) so cleanup never masks an `OperationalError`.
+    """
+    if not lease_id:
+        return
+    if (getattr(conn, "closed", False)
+            or getattr(getattr(conn, "info", None), "transaction_status", None)
+            == psycopg.pq.TransactionStatus.UNKNOWN):
+        return
+    _assert_connection_contract(conn)
+    try:
+        notice_id = canonical_notice_id(notice_id)
+    except ValueError:
+        return
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+        _clear_notice_thaw_cur(
+            cur,
+            tenant_id=tenant_id,
+            notice_id=notice_id,
+            lease_id=lease_id,
+        )
 
 
 def _canonical(epoch: dict) -> str:
@@ -735,17 +947,18 @@ def _notice_of(payload, outbox_id: str) -> str:
     # Kept because refusing by INSPECTION beats refusing by exception,
     # and said here rather than left to read as a load-bearing guard.
     lawful = isinstance(notice_id, str) and bool(notice_id)
+    canonical_id = None
     if lawful:
         try:
             # **A STRING IS NOT A UUID, and the type check alone let
             # `"not-a-uuid"` through to crash in psycopg** — the exact
-            # residual a door named after the type check landed. The
-            # referee validates the SHAPE it is about to hand to the
-            # database, so the refusal is this module's own typed one.
-            uuid.UUID(notice_id)
+            # residual a door named after the type check landed. Use the
+            # exact same UUID grammar (`canonical_notice_id`) as SQL so
+            # Python and PostgreSQL `::uuid` never diverge.
+            canonical_id = canonical_notice_id(notice_id)
         except (ValueError, AttributeError, TypeError):
             lawful = False
-    if not lawful:
+    if not lawful or canonical_id is None:
         shape = (sorted(payload) if isinstance(payload, dict)
                  else type(payload).__name__)
         raise EpochStale(
@@ -753,7 +966,7 @@ def _notice_of(payload, outbox_id: str) -> str:
             f"({shape}): this fence authorizes notice sends, and §5.7's "
             f"rail carries other side effects it must not pretend to "
             f"have checked")
-    return notice_id
+    return canonical_id
 
 
 #: **TWO OF THE THREE CONTRACT ASSERTS ARE REDUNDANT, AND A DOOR
@@ -766,7 +979,8 @@ def _notice_of(payload, outbox_id: str) -> str:
 
 
 def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
-                   lease_seconds: int, fictional_only: bool = False) -> dict:
+                   lease_seconds: int, fictional_only: bool = False,
+                   window_clock: datetime | None = None) -> dict:
     """Take a single-claimant lease and PIN the epoch inside the claim.
 
     `0002`'s `lease_shape` CHECK already requires a claimed row to carry
@@ -783,35 +997,115 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     if row is None:
         raise EpochStale(f"no outbox item {outbox_id!r} in this tenant")
     notice_id = _notice_of(row[0], outbox_id)
-    epoch = current_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
-    # #2299: when `fictional_only`, wrap the `pending -> claimed` UPDATE and
-    # `SELECT synthetic ... FOR SHARE` (`outbox -> tenants`) in one
-    # transaction so a concurrent synthetic -> live cutover rolls back the
-    # claim and leaves the outbox row `pending`.
-    tx = conn.transaction() if fictional_only else nullcontext()
-    with tx, conn.cursor() as cur:
-        cur.execute(
-            "UPDATE spine.outbox SET state = 'claimed', claimant = %s, "
-            "claimed_at = now(), lease_expires_at = now() + "
-            "make_interval(secs => %s), claimed_epoch = %s "
-            "WHERE tenant_id = %s AND outbox_id = %s AND state = 'pending'",
-            (claimant, lease_seconds, json.dumps(epoch), tenant_id,
-             outbox_id))
-        if cur.rowcount != 1:
-            raise EpochStale(
-                f"outbox item {outbox_id!r} was not pending: a claim is a "
-                f"single-claimant lease and someone else holds it")
-        if fictional_only:
-            _require_fictional(cur, tenant_id=tenant_id, lock=True)
+    try:
+        if window_clock is None:
+            epoch = current_epoch(conn, tenant_id=tenant_id,
+                                  notice_id=notice_id)
+        else:
+            epoch = current_epoch(conn, tenant_id=tenant_id,
+                                  notice_id=notice_id,
+                                  window_clock=window_clock)
+    except AggregateCapExceeded as exc:
+        # Durably record the aggregate-cap hold on the pending outbox row so
+        # the held notice is NOT released merely by the rolling window moving
+        # on (#655). Scoped to `state = 'pending'` so a concurrent claimant's
+        # live lease is never stomped.
+        dec = exc.decision
+        if should_stamp_aggregate_cap_hold(dec):
+            with conn.transaction(), conn.cursor() as cur:
+                lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+                cur.execute(
+                    "SELECT approval_id FROM spine.notices "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (tenant_id, notice_id),
+                )
+                arow = cur.fetchone()
+                held_at = effective_window_clock(cur, window_clock)
+                stamp_aggregate_cap_hold(
+                    cur,
+                    tenant_id=tenant_id,
+                    outbox_id=outbox_id,
+                    decision=dec,
+                    held_at=held_at,
+                    approval_id=str(arow[0]) if arow and arow[0] else None,
+                    expected_state="pending",
+                )
+                if fictional_only:
+                    _require_fictional(cur, tenant_id=tenant_id, lock=True)
+        raise
+
+    cap_refusal: EpochStale | None = None
+    claimed = False
+    # #655 + #2299: wrap the per-tenant aggregate-cap serialization,
+    # `pending -> claimed` UPDATE, and (when `fictional_only`) `SELECT
+    # synthetic ... FOR SHARE` (`advisory_lock -> outbox -> tenants`, acyclic)
+    # in one transaction so a concurrent synthetic -> live cutover rolls back
+    # the claim and leaves the outbox row `pending`.
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+        try:
+            cap, window_seconds, _ = read_cap_policy(cur)
+        except ValueError as exc:
+            cap_refusal = EpochStale(str(exc))
+        else:
+            decision, effective_now = check_windowed_aggregate_cap(
+                cur,
+                tenant_id=tenant_id,
+                notice_id=notice_id,
+                cap=cap,
+                window_seconds=window_seconds,
+                window_clock=window_clock,
+                include_live_claims=True,
+            )
+            if not decision.allowed:
+                if should_stamp_aggregate_cap_hold(decision):
+                    stamp_aggregate_cap_hold(
+                        cur,
+                        tenant_id=tenant_id,
+                        outbox_id=outbox_id,
+                        decision=decision,
+                        held_at=effective_now,
+                        approval_id=epoch["approval"]["approval_id"],
+                        expected_state="pending",
+                    )
+                    if fictional_only:
+                        _require_fictional(cur, tenant_id=tenant_id, lock=True)
+                cap_refusal = AggregateCapExceeded(
+                    decision.reason or "rolling-window aggregate cap exceeded",
+                    decision=decision,
+                )
+            else:
+                cur.execute(
+                    "UPDATE spine.outbox SET state = 'claimed', claimant = %s, "
+                    "claimed_at = clock_timestamp(), "
+                    "lease_expires_at = clock_timestamp() + "
+                    "make_interval(secs => %s), claimed_epoch = %s "
+                    "WHERE tenant_id = %s AND outbox_id = %s "
+                    "AND state = 'pending'",
+                    (claimant, lease_seconds, json.dumps(epoch), tenant_id,
+                     outbox_id))
+                claimed = (cur.rowcount == 1)
+                if claimed and fictional_only:
+                    _require_fictional(cur, tenant_id=tenant_id, lock=True)
+    if cap_refusal is not None:
+        raise cap_refusal
+    if not claimed:
+        raise EpochStale(
+            f"outbox item {outbox_id!r} was not pending: a claim is a "
+            f"single-claimant lease and someone else holds it")
     return epoch
 
 
 def prepare_proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
-                            claimant: str) -> tuple[str, dict]:
+                            claimant: str,
+                            window_clock: datetime | None = None,
+                            fictional_only: bool = False) -> tuple[str, dict]:
     """Pre-transaction epoch validation for `proceed_to_wire` and `run_send`'s
     atomic fictional-enclosure mint (#2299). Verifies connection contract,
-    live claim ownership, and epoch equality (releasing on `EpochStale`), and
-    returns `(notice_id, now_epoch)`."""
+    live claim ownership, and epoch equality (recording any durable Gate-6
+    aggregate-cap hold and releasing on `EpochStale`), and returns
+    `(notice_id, now_epoch)`."""
     _assert_connection_contract(conn)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -837,11 +1131,45 @@ def prepare_proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             f"outbox item {outbox_id!r} is {state!r} held by {holder!r}, "
             f"not a live claim of {claimant!r}")
 
+    pinned_approval_id = (
+        pinned.get("approval", {}).get("approval_id")
+        if isinstance(pinned, dict) and isinstance(pinned.get("approval"), dict)
+        else None
+    )
+
     # Recompute. `current_epoch` itself refuses a notice that is no
     # longer approved, which is the independent re-read.
     try:
-        now_epoch = current_epoch(conn, tenant_id=tenant_id,
-                                  notice_id=notice_id)
+        if window_clock is None:
+            now_epoch = current_epoch(conn, tenant_id=tenant_id,
+                                      notice_id=notice_id)
+        else:
+            now_epoch = current_epoch(conn, tenant_id=tenant_id,
+                                      notice_id=notice_id,
+                                      window_clock=window_clock)
+    except AggregateCapExceeded as exc:
+        dec = exc.decision
+        try:
+            if should_stamp_aggregate_cap_hold(dec):
+                with conn.transaction(), conn.cursor() as cur:
+                    lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+                    held_at = effective_window_clock(cur, window_clock)
+                    stamp_aggregate_cap_hold(
+                        cur,
+                        tenant_id=tenant_id,
+                        outbox_id=outbox_id,
+                        decision=dec,
+                        held_at=held_at,
+                        approval_id=pinned_approval_id,
+                        claimant=claimant,
+                    )
+                    if fictional_only:
+                        _require_fictional(cur, tenant_id=tenant_id, lock=True)
+        except NotFictional:
+            _release(conn, tenant_id, outbox_id, claimant)
+            raise
+        _release(conn, tenant_id, outbox_id, claimant)
+        raise
     except EpochStale:
         _release(conn, tenant_id, outbox_id, claimant)
         raise
@@ -855,11 +1183,57 @@ def prepare_proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
 
 
 def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
-                          claimant: str, notice_id: str) -> None:
-    """Execute the compare-and-proceed `claimed -> executed` fence on `cur`
-    inside the caller's open transaction (#2299). Raises `EpochStale` if the
+                          claimant: str, notice_id: str,
+                          pinned_approval_id: str | None = None,
+                          window_clock: datetime | None = None,
+                          fictional_only: bool = False) -> AggregateCapExceeded | None:
+    """Execute Gate 6's serialized rolling-window aggregate-cap check (#655)
+    and the compare-and-proceed `claimed -> executed` fence on `cur` inside
+    the caller's open transaction (#2299).
+
+    Returns `AggregateCapExceeded` (without raising inside the transaction)
+    when the rolling-window cap refuses so the caller commits any durable
+    `aggregate_cap_hold` (fenced by `_require_fictional(..., lock=True)` when
+    `fictional_only`), skips dispatch/mint writes, and calls `_release()`
+    before raising. Raises `EpochStale` if the policy row is invalid or the
     fence does not match; the caller rolls back and calls `_release()` outside
     the transaction."""
+    assert_session_tenant(cur, tenant_id)
+    # Per-tenant serialization inside the DB transaction (#655):
+    # two concurrent workers racing on two sibling notices cannot both
+    # pass the rolling-window aggregate cap.
+    lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+    try:
+        cap, window_seconds, _ = read_cap_policy(cur)
+    except ValueError as exc:
+        raise EpochStale(str(exc)) from None
+    decision, effective_now = check_windowed_aggregate_cap(
+        cur,
+        tenant_id=tenant_id,
+        notice_id=notice_id,
+        cap=cap,
+        window_seconds=window_seconds,
+        window_clock=window_clock,
+        include_live_claims=False,
+    )
+    if not decision.allowed:
+        if should_stamp_aggregate_cap_hold(decision):
+            stamp_aggregate_cap_hold(
+                cur,
+                tenant_id=tenant_id,
+                outbox_id=outbox_id,
+                decision=decision,
+                held_at=effective_now,
+                approval_id=pinned_approval_id,
+                claimant=claimant,
+            )
+            if fictional_only:
+                _require_fictional(cur, tenant_id=tenant_id, lock=True)
+        return AggregateCapExceeded(
+            decision.reason or "rolling-window aggregate cap exceeded",
+            decision=decision,
+        )
+
     # **THE FIRST VERSION OF THIS "FENCE" DID NOT FENCE, AND ITS OWN
     # WITNESS CAUGHT IT.** It put the RECOMPUTED epoch in the WHERE
     # clause and compared it to the stored one — but if the
@@ -899,7 +1273,9 @@ def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
     # correction appended leaves the stale version where a reader
     # meets it first.
     cur.execute(
-        "UPDATE spine.outbox o SET state = 'executed' "
+        "UPDATE spine.outbox o SET state = 'executed', "
+        "payload_ref = o.payload_ref || "
+        "  jsonb_build_object('dispatched_at', %(dispatched_at)s::text) "
         "WHERE o.tenant_id = %(t)s AND o.outbox_id = %(o)s "
         "  AND o.state = 'claimed' AND o.claimant = %(c)s "
         # THE FREEZE LEGS ARE IN THE FENCE ITSELF (Q-22 door P0-2):
@@ -1089,9 +1465,10 @@ def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
         # "single-claimant leases WITH EXPIRY", and nothing read
         # `lease_expires_at` — a door claimed with a negative lease,
         # confirmed it had expired, and reached the wire.
-        "  AND o.lease_expires_at > now()",
+        "  AND o.lease_expires_at > clock_timestamp()",
         {"t": tenant_id, "o": outbox_id, "c": claimant,
-         "n": notice_id})
+         "n": notice_id,
+         "dispatched_at": effective_now.isoformat()})
     if cur.rowcount != 1:
         raise EpochStale(
             f"outbox {outbox_id!r} failed the compare-and-proceed "
@@ -1099,10 +1476,12 @@ def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
             f"point before the wire, and this fails closed back to "
             f"re-validation rather than calling a provider on a "
             f"comparison that was true a moment ago")
+    return None
 
 
 def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
-                    claimant: str, fictional_only: bool = False) -> dict:
+                    claimant: str, fictional_only: bool = False,
+                    window_clock: datetime | None = None) -> dict:
     """Authorize the provider call — **compare-and-proceed INSIDE the
     claim**, which is the whole of FX-4's cure.
 
@@ -1117,23 +1496,37 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
     true here and must NOT be reported as AC-2's worker-race leg met.
     """
     notice_id, now_epoch = prepare_proceed_to_wire(
-        conn, tenant_id=tenant_id, outbox_id=outbox_id, claimant=claimant)
-    # #2299: when `fictional_only`, wrap `claimed -> executed` and
-    # `SELECT synthetic ... FOR SHARE` (`outbox -> tenants`) in one
-    # transaction; on cutover, roll back `executed` and durably `_release()`
+        conn, tenant_id=tenant_id, outbox_id=outbox_id, claimant=claimant,
+        window_clock=window_clock, fictional_only=fictional_only)
+    pinned_approval_id = (
+        now_epoch.get("approval", {}).get("approval_id")
+        if isinstance(now_epoch, dict)
+        and isinstance(now_epoch.get("approval"), dict)
+        else None
+    )
+    # #655 + #2299: wrap Gate-6 per-tenant serialization, `claimed -> executed`,
+    # and (when `fictional_only`) `SELECT synthetic ... FOR SHARE`
+    # (`advisory_lock -> outbox -> tenants`, acyclic) in one transaction; on
+    # cutover or fence refusal, roll back `executed` and durably `_release()`
     # `claimed -> pending` outside the transaction so the outbox item is never
     # stranded `executed` (blocking migration 0097's UNIQUE index).
-    tx = conn.transaction() if fictional_only else nullcontext()
+    cap_refusal: EpochStale | None = None
     try:
-        with tx, conn.cursor() as cur:
-            proceed_to_wire_in_tx(
+        with conn.transaction(), conn.cursor() as cur:
+            cap_refusal = proceed_to_wire_in_tx(
                 cur, tenant_id=tenant_id, outbox_id=outbox_id,
-                claimant=claimant, notice_id=notice_id)
-            if fictional_only:
+                claimant=claimant, notice_id=notice_id,
+                pinned_approval_id=pinned_approval_id,
+                window_clock=window_clock,
+                fictional_only=fictional_only)
+            if cap_refusal is None and fictional_only:
                 _require_fictional(cur, tenant_id=tenant_id, lock=True)
     except (EpochStale, NotFictional):
         _release(conn, tenant_id, outbox_id, claimant)
         raise
+    if cap_refusal is not None:
+        _release(conn, tenant_id, outbox_id, claimant)
+        raise cap_refusal
     return now_epoch
 
 

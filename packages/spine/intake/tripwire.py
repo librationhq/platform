@@ -654,17 +654,77 @@ _LEXICON_DASHES = str.maketrans({
 })
 
 
+# WIRE_GATE_CHECKLIST 4e: non-Cf invisible/default-ignorable characters
+# (Hangul fillers, combining grapheme joiner, Khmer invisible vowels,
+# Mongolian free variation selectors) stripped alongside Unicode Cf format
+# characters and variation selectors (U+FE00..U+FE0F, U+E0100..U+E01EF).
+# Every code point here is assigned in both Unicode 15.0 (Python 3.12) and
+# Unicode 16.0 (Python 3.14), and unassigned (Cn) code points are never
+# dropped. Kept outside `_fold()` so `_THREAT_PUNCT` clause barriers,
+# `_PATTERN.pattern`, `test_intake`'s FLOOR Cn pin, and Ruling 127's
+# reserved-word token fold remain untouched.
+_EXTRA_INVISIBLE = frozenset({
+    "\u034f",  # COMBINING GRAPHEME JOINER
+    "\u115f",  # HANGUL CHOSEONG FILLER
+    "\u1160",  # HANGUL JUNGSEONG FILLER (also NFKD target of U+3164, U+FFA0)
+    "\u17b4",  # KHMER VOWEL INHERENT AQ
+    "\u17b5",  # KHMER VOWEL INHERENT AA
+    "\u180b",  # MONGOLIAN FREE VARIATION SELECTOR ONE
+    "\u180c",  # MONGOLIAN FREE VARIATION SELECTOR TWO
+    "\u180d",  # MONGOLIAN FREE VARIATION SELECTOR THREE
+    "\u180f",  # MONGOLIAN FREE VARIATION SELECTOR FOUR
+    "\u3164",  # HANGUL FILLER
+    "\uffa0",  # HALFWIDTH HANGUL FILLER
+})
+
+
+def _is_invisible(c: str) -> bool:
+    """True for Unicode Cf format characters, variation selectors, and
+    default-ignorable invisible fillers (WIRE_GATE_CHECKLIST 4e)."""
+    o = ord(c)
+    return (unicodedata.category(c) == "Cf"
+            or c in _EXTRA_INVISIBLE
+            or 0xFE00 <= o <= 0xFE0F
+            or 0xE0100 <= o <= 0xE01EF)
+
+
+def _drop_format(text: str) -> str:
+    """Every Unicode format character (Cf) and invisible filler/selector
+    removed (issue 1068, WIRE_GATE_CHECKLIST 4e)."""
+    if text.isascii():
+        return text
+    return "".join(c for c in text if not _is_invisible(c))
+
+
 def _fold_lexicon(text: str) -> str:
     """Fold text for lexicon matching (`_PATTERN` / `_SPANISH_PATTERN`),
+    stripping invisible/format characters (WIRE_GATE_CHECKLIST 4e) and
     normalizing Unicode hyphens and dashes to ASCII `-` without altering
-    `_fold()`'s `_THREAT_PUNCT` clause barriers."""
-    return _fold(text).translate(_LEXICON_DASHES)
+    `_fold()`'s `_THREAT_PUNCT` clause barriers or Ruling 127's token fold."""
+    return _drop_format(_fold(text)).translate(_LEXICON_DASHES)
+
+
+def _lexicon_match(pattern: re.Pattern, text: str) -> bool:
+    """Match `pattern` against `text` after lexicon folding.
+
+    When U+00AD SOFT HYPHEN is present, check both the stripped reading (so
+    `s\\u00admoke` matches `smoke`, WIRE_GATE_CHECKLIST 4e) and the hyphen
+    reading (so `self\\u00adharm` still matches `self-harm`, #2293).
+    """
+    folded = _fold(text)
+    if pattern.search(_drop_format(folded).translate(_LEXICON_DASHES)) is not None:
+        return True
+    if "\u00ad" in folded:
+        as_hyphen = _drop_format(folded.replace("\u00ad", "-")).translate(
+            _LEXICON_DASHES)
+        return pattern.search(as_hyphen) is not None
+    return False
 
 
 def tripwire_hit(content_text: str) -> bool:
     """The entries' expression, or the rule above (issue 1068); nothing
     else."""
-    return (_PATTERN.search(_fold_lexicon(content_text)) is not None
+    return (_lexicon_match(_PATTERN, content_text)
             or next(_threats(content_text), None) is not None)
 
 
@@ -716,7 +776,7 @@ def spanish_entry_hit(content_text: str) -> bool:
     """A Spanish entry, or a Spanish clause of the rule (issue 1068): what
     the SMS reply reads to add ruling 348's bilingual DRAFT. True only for
     a text `tripwire_hit` holds."""
-    return (_SPANISH_PATTERN.search(_fold_lexicon(content_text)) is not None
+    return (_lexicon_match(_SPANISH_PATTERN, content_text)
             or any(lang == "es" for _c, _a, lang in _threats(content_text)))
 
 
@@ -1064,13 +1124,6 @@ def _which(m) -> int:
     """The index of the act whose named group matched."""
     return next(k for k in range(len(_THREAT_ES_NAMES))
                 if m.group("a%d" % k) is not None)
-
-
-def _drop_format(text: str) -> str:
-    """Every Unicode format character (Cf) removed (issue 1068)."""
-    if text.isascii():
-        return text
-    return "".join(c for c in text if unicodedata.category(c) != "Cf")
 
 
 def _stretched(word: str) -> tuple:

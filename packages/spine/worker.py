@@ -304,7 +304,8 @@ from packages.spine.proof.export import export_card, read_export, write_export
 from packages.spine.proof.verify import VerifyResult, verify_export
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import (ActionRefused, _actor,
-                                        _card_is_elevated, _literal,
+                                        _card_is_elevated,
+                                        _intake_distress_engaged, _literal,
                                         commit_action, route_card)
 from packages.spine.route.resolve import Assignment
 from packages.spine.store.anchor import (checkpoint_card, checkpoint_digest,
@@ -624,6 +625,13 @@ def _recover_sealed_strand(conn, *, tenant_id: str, card_id: str) -> bool:
     return True
 
 
+def _card_intake_distress(conn, tenant_id: str, card_id: str) -> bool:
+    """Tenant-scoped check for §5.1a deterministic intake distress (#2471)."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        return _intake_distress_engaged(cur, tenant_id, card_id)
+
+
 def _understand(conn, *, tenant_id: str, understanding: Understanding,
                 now: datetime) -> dict:
     """Walk every pending card through the REAL pipeline, then draft.
@@ -720,12 +728,18 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
             # and Q-38's opt-out carve-out unreachable — the machine
             # computing a person-facing classification and then throwing
             # it away one function later.
+            effective_urgency = walked["urgency"]
+            effective_safety_adjacent = walked["safety_adjacent"]
+            if (walked.get("intake_distress") is True
+                    or _card_intake_distress(conn, tenant_id, card_id)):
+                effective_urgency = "critical"
+                effective_safety_adjacent = True
             out = assess_and_draft(
                 conn, tenant_id=tenant_id, card_id=card_id,
                 entities=walked["entities"],
                 owner_ref=walked["outcome"].owner_ref, now=now,
-                urgency=walked["urgency"],
-                safety_adjacent=walked["safety_adjacent"])
+                urgency=effective_urgency,
+                safety_adjacent=effective_safety_adjacent)
             # `notice_id is None` is §5.5's RECORDED no-impact
             # determination — sealed, and deliberately not a notice to
             # nobody. It is not a failure and is not counted as a draft.
@@ -1203,7 +1217,10 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
         # longer raises out of this loop. Caught by TYPE: a database error
         # is no refusal.
         try:
-            verify_hold_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
+            verify_hold_epoch(
+                conn, tenant_id=tenant_id, notice_id=notice_id,
+                stamp_thaw=False,
+                **({"fictional_only": True} if fictional_only else {}))
             check_sendable(conn, tenant_id=tenant_id, notice_id=notice_id)
         except EpochStale:
             out["refused"] += 1
@@ -1393,12 +1410,24 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
                                       card_id=card_id)
             if claims is None:  # raced away between the two reads
                 continue
+            intake_distress = _card_intake_distress(conn, tenant_id, card_id)
+            effective_urgency = (
+                "critical" if intake_distress else claims["urgency"]
+            )
+            effective_safety_adjacent = (
+                True if intake_distress else bool(claims.get("safety_adjacent"))
+            )
+            def _mark_distress() -> None:
+                nonlocal intake_distress
+                intake_distress = True
+
             outcome = route_card(
                 conn, tenant_id=tenant_id, card_id=card_id,
                 issue_class=claims["issue_class"],
                 entities=list(claims["entities"]),
-                urgency=claims["urgency"],
-                calendar_window=window_at(now), now=now)
+                urgency=effective_urgency,
+                calendar_window=window_at(now), now=now,
+                on_distress=_mark_distress)
             routed += 1
             if not isinstance(outcome, Assignment):
                 # A `RoutingException` — no owner resolved, so there is no
@@ -1420,6 +1449,13 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
                 # bare line number carries nothing to recover from",
                 # applied to a source-side cite nothing gates.
                 continue
+            # Sticky distress from route_card's FOR UPDATE lock + re-check
+            # before drafting in case an overlay or tripwire report landed
+            # between routing and drafting (#2471).
+            if (intake_distress
+                    or _card_intake_distress(conn, tenant_id, card_id)):
+                effective_urgency = "critical"
+                effective_safety_adjacent = True
             # The class the human ratified must reach the notice — the same
             # seam `_understand` drops a card's work on if it forgets it
             # (`safety_adjacent` is what overrides a ROUTINE opt-out to
@@ -1429,8 +1465,8 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
                 conn, tenant_id=tenant_id, card_id=card_id,
                 entities=list(claims["entities"]),
                 owner_ref=outcome.owner_ref, now=now,
-                urgency=claims["urgency"],
-                safety_adjacent=bool(claims.get("safety_adjacent")))
+                urgency=effective_urgency,
+                safety_adjacent=effective_safety_adjacent)
             drafted += 1 if out["notice_id"] else 0
         except Exception as exc:  # noqa: BLE001 — one card, never the campus
             # IDS AND COUNTS IN A LOG, NEVER THE PEOPLE (C3-4).

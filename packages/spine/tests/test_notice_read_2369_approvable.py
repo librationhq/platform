@@ -78,7 +78,7 @@ class _ParityCursor:
             self.description = [SimpleNamespace(name=c) for c in cols]
             self._rows = [(
                 s["notice_id"], s["state"], "ops-lead", "urgent",
-                s["harm_correction"], None, None, None,
+                s["harm_correction"], None, None, s.get("instruction"),
                 s["approver_ref"],
                 "prior seal" if s["approver_ref"] is not None else None,
                 _APPROVED_AT if s["approver_ref"] is not None else None,
@@ -97,9 +97,10 @@ class _ParityCursor:
                 s["approval_id"],
             )]
         elif q.startswith("SELECT card_id, audience_idx, harm_correction, state, approval_id FROM spine.notices"):
+            locked_aid = s.get("locked_approval_id", s["approval_id"])
             self._rows = [(
                 s["card_id"], 0, s["harm_correction"], s["state"],
-                s["approval_id"],
+                locked_aid,
             )]
         elif q.startswith("SELECT card_id, audience_idx, harm_correction FROM spine.notices"):
             self._rows = [(s["card_id"], 0, s["harm_correction"])]
@@ -117,14 +118,17 @@ class _ParityCursor:
         elif q.startswith("SELECT recipient_count, inclusion_traces, criteria_version FROM spine.impact_snapshots"):
             self._rows = [(s["recipient_count"], [], "criteria/v1")]
         elif q.startswith("SELECT template_release, template_id, template_slots, instruction FROM spine.notices"):
-            self._rows = [("notice-templates/v2", "ordinary.urgent", {"place": "Cadwell Commons"}, None)]
+            self._rows = [("notice-templates/v2", "ordinary.urgent", {"place": "Cadwell Commons"}, s.get("instruction"))]
         elif q.startswith("SELECT criteria_version, graph_release_ref, memberships_digest, threshold_versions::text FROM spine.impact_snapshots"):
             self._rows = [("criteria/v1", "graph/v1", b"\x00" * 32, "{}")]
         elif q.startswith("INSERT INTO spine.approvals"):
+            s["approval_inserts"] = s.get("approval_inserts", 0) + 1
             self._rows = [(_NEW_APPR,)]
             self.rowcount = 1
         elif q.startswith("UPDATE spine.notices SET state = 'approved'"):
-            if s["state"] in ("draft", "pending_approval"):
+            if s["state"] in ("draft", "pending_approval") and (
+                "AND approval_id IS NULL" not in q or s["approval_id"] is None
+            ):
                 self.rowcount = 1
         elif q.startswith("INSERT INTO spine.event_staging"):
             self.rowcount = 1
@@ -348,6 +352,8 @@ class NoticeReadApprovabilityUnitTest(unittest.TestCase):
             approver_ref=None,
             approval_id=None,
             artifact=None,
+            instruction=None,
+            approval_inserts=0,
         )
         s.update(overrides)
         return s
@@ -399,49 +405,129 @@ class NoticeReadApprovabilityUnitTest(unittest.TestCase):
             )
             self.assertEqual(aid, _NEW_APPR)
 
-    def test_legacy_approval_id_draft_without_rendered_body_matches_approve_parity(self):
+    def test_2460_leg_a_prior_approval_with_stale_artifact_never_approves_new_words(self):
+        """Issue #2460 Leg (a) — D-086 ('you approve what you are looking at'):
+        a draft/pending_approval carrying a prior approval_id with stale
+        artifact['rendered_body'] while spine.notices.instruction/slots render
+        new words MUST NOT report approvable=True and MUST be refused 409 by
+        POST /approve (and ValueError by record_approval) so an operator can
+        never view stale signed_artifact text and seal/dispatch new bytes."""
+        stale_body = "OLD STALE SIGNED TEXT about Cadwell Commons."
+        new_instruction = "Use the Hargrove Hall entrance until cleared."
+        new_body = (
+            "Campus notice about Cadwell Commons. "
+            f"{new_instruction} Open the link. — Meridian Ridge College"
+        )
         for st in (Notice.DRAFT.value, Notice.PENDING_APPROVAL.value):
-            with self.subTest(state=st, renderable=True):
+            with self.subTest(state=st):
                 conn = _ParityConn(self._state(
                     state=st,
                     approver_ref="dean-okonkwo",
                     approval_id=_APPR,
-                    artifact={"recipient_count": 3},
+                    artifact={"recipient_count": 3, "rendered_body": stale_body},
+                    instruction=new_instruction,
                 ))
                 with mock.patch("packages.spine.console.notice_read.render_body",
-                                return_value="Campus notice about Cadwell Commons."):
+                                return_value=new_body) as read_render:
                     n = read_notices(conn, tenant_id=_T, card_id=_CARD).notices[0]
-                # D-086 piece 3: signed_artifact without rendered_body stays refused on `words`.
+                # D-086 piece 3 preserved: signed_artifact stays untouched, never re-rendered.
+                self.assertEqual(read_render.call_count, 0)
                 self.assertEqual(n.words.source, "signed_artifact")
-                self.assertIsNone(n.words.body)
-                self.assertEqual(n.words.refusal, f"notice {_NOTICE!r}{NO_SIGNED_WORDS}")
-                # Parity: record_approval renders via notice_columns and succeeds (200).
-                self.assertTrue(n.approvable)
-                self.assertIsNone(n.unapprovable_reason)
-                self.assertEqual(self._call_console_approve(conn, renderable=True), 200)
-
-            with self.subTest(state=st, renderable=False):
-                # Converse: prior approval_id WITH rendered_body, yet notice columns unrenderable.
-                conn = _ParityConn(self._state(
-                    state=st,
-                    approver_ref="dean-okonkwo",
-                    approval_id=_APPR,
-                    artifact={"recipient_count": 3, "rendered_body": "old signed text"},
-                ))
-                with mock.patch("packages.spine.console.notice_read.render_body",
-                                side_effect=ValueError("template BUILD_AUTHORED refused")):
-                    n = read_notices(conn, tenant_id=_T, card_id=_CARD).notices[0]
-                self.assertEqual(n.words.source, "signed_artifact")
-                self.assertEqual(n.words.body, "old signed text")
+                self.assertEqual(n.words.body, stale_body)
+                self.assertEqual(n.words.instruction, new_instruction)
+                # Cannot be approved while prior approval_id is uncleared.
                 self.assertFalse(n.approvable)
-                self.assertEqual(n.unapprovable_reason, "unwordable")
-                self.assertEqual(self._call_console_approve(conn, renderable=False), 409)
+                self.assertEqual(n.unapprovable_reason, "prior_approval")
+                self.assertEqual(self._call_console_approve(conn, renderable=True), 409)
+                self.assertEqual(conn.state["approval_inserts"], 0)
+                with mock.patch("packages.spine.notify.compose.render_body",
+                                return_value=new_body):
+                    with self.assertRaisesRegex(ValueError, "prior approval"):
+                        record_approval(
+                            conn, tenant_id=_T, notice_id=_NOTICE,
+                            approver_ref="dean-okonkwo",
+                            reason="attempting re-sign over stale prior approval",
+                        )
+                self.assertEqual(conn.state["approval_inserts"], 0)
+
+    def test_2460_leg_b_prior_approval_without_rendered_body_refuses_consistently(self):
+        """Issue #2460 Leg (b) — UI/API parity deadlock: a draft/pending_approval
+        carrying a legacy pre-piece-2 approval_id lacking rendered_body keeps
+        the FLOOR D-086 piece 3 refusal on `words` (`source='signed_artifact'`,
+        `body=None`, `NO_SIGNED_WORDS`) AND refuses approval consistently
+        (`approvable=False`, `unapprovable_reason='prior_approval'`, HTTP 409)
+        whether or not notice columns are renderable."""
+        for st in (Notice.DRAFT.value, Notice.PENDING_APPROVAL.value):
+            for renderable in (True, False):
+                with self.subTest(state=st, renderable=renderable):
+                    conn = _ParityConn(self._state(
+                        state=st,
+                        approver_ref="dean-okonkwo",
+                        approval_id=_APPR,
+                        artifact={"recipient_count": 3},
+                    ))
+                    render_mock = (
+                        mock.patch("packages.spine.console.notice_read.render_body",
+                                   return_value="Campus notice about Cadwell Commons.")
+                        if renderable else
+                        mock.patch("packages.spine.console.notice_read.render_body",
+                                   side_effect=ValueError("template BUILD_AUTHORED refused"))
+                    )
+                    with render_mock as read_render:
+                        n = read_notices(conn, tenant_id=_T, card_id=_CARD).notices[0]
+                    # FLOOR contract (test_console_notices.py:352): pre-piece-2
+                    # seal keeps signed_artifact + NO_SIGNED_WORDS without re-rendering.
+                    self.assertEqual(read_render.call_count, 0)
+                    self.assertEqual(n.words.source, "signed_artifact")
+                    self.assertIsNone(n.words.body)
+                    self.assertEqual(n.words.refusal, f"notice {_NOTICE!r}{NO_SIGNED_WORDS}")
+                    # Exact read/UI/API parity: unapprovable + HTTP 409.
+                    self.assertFalse(n.approvable)
+                    self.assertEqual(n.unapprovable_reason, "prior_approval")
+                    self.assertEqual(self._call_console_approve(conn, renderable=renderable), 409)
+                    self.assertEqual(conn.state["approval_inserts"], 0)
+
+    def test_2460_non_approvable_signed_notice_reads_signed_artifact_without_rendering(self):
+        signed_body = "Signed campus notice about Cadwell Commons."
+        for st in ("approved", "dispatching", "notice_active", "withdrawn", "expired"):
+            with self.subTest(state=st):
+                conn = _ParityConn(self._state(
+                    state=st,
+                    approver_ref="dean-okonkwo",
+                    approval_id=_APPR,
+                    artifact={"recipient_count": 3, "rendered_body": signed_body},
+                ))
+                with mock.patch("packages.spine.console.notice_read.render_body",
+                                side_effect=AssertionError("must never re-render signed notice")):
+                    n = read_notices(conn, tenant_id=_T, card_id=_CARD).notices[0]
+                self.assertEqual(n.words.source, "signed_artifact")
+                self.assertEqual(n.words.body, signed_body)
+                self.assertIsNone(n.words.refusal)
+                self.assertFalse(n.approvable)
+                self.assertEqual(n.unapprovable_reason, "not_draft")
+
+    def test_2460_concurrent_prior_approval_under_lock_refuses_without_insert(self):
+        conn = _ParityConn(self._state(
+            state=Notice.DRAFT.value,
+            approver_ref=None,
+            approval_id=None,
+            locked_approval_id=_APPR,
+        ))
+        with mock.patch("packages.spine.notify.compose.render_body",
+                        return_value="Campus notice about Cadwell Commons."):
+            with self.assertRaises(ValueError):
+                record_approval(
+                    conn, tenant_id=_T, notice_id=_NOTICE,
+                    approver_ref="dean-okonkwo",
+                    reason="concurrent prior approval race",
+                )
+        self.assertEqual(conn.state["approval_inserts"], 0)
 
     def test_exhaustive_parity_between_read_notices_and_console_approve_notice(self):
         """Exhaustive oracle over all 10 Notice × 2 harm_correction × 12 Base ×
-        5 Protect × 3 Aud × 3 recipient_count × 2 renderable = 21,600 states
-        proving exact iff-200/409 parity between `read_notices` / `console_approvability`
-        and `POST /api/console/notices/{id}/approve`."""
+        5 Protect × 3 Aud × 3 recipient_count × 2 renderable × 2 prior_approval
+        = 43,200 states proving exact iff-200/409 parity between `read_notices`
+        / `console_approvability` and `POST /api/console/notices/{id}/approve`."""
         mismatches: list[tuple] = []
         render_ok = "Campus notice about Cadwell Commons."
         operator = SimpleNamespace(handle="dean-okonkwo")
@@ -464,7 +550,7 @@ class NoticeReadApprovabilityUnitTest(unittest.TestCase):
                                side_effect=fake_render),
                 ):
                     for (
-                        nstate, harm, base, protect, aud, rcount
+                        nstate, harm, base, protect, aud, rcount, has_prior
                     ) in itertools.product(
                         (n.value for n in Notice),
                         (False, True),
@@ -472,6 +558,7 @@ class NoticeReadApprovabilityUnitTest(unittest.TestCase):
                         (p.value for p in Protect),
                         (a.value for a in Aud),
                         (None, 0, 3),
+                        (False, True),
                     ):
                         approvable, reason = console_approvability(
                             state=nstate,
@@ -481,6 +568,7 @@ class NoticeReadApprovabilityUnitTest(unittest.TestCase):
                             audience_status=aud,
                             recipient_count=rcount,
                             words_body=render_ok if renderable else None,
+                            has_prior_approval=has_prior,
                         )
                         self.assertEqual(approvable, reason is None)
                         conn = _ParityConn(self._state(
@@ -490,6 +578,9 @@ class NoticeReadApprovabilityUnitTest(unittest.TestCase):
                             card_protect=protect,
                             audience_status=aud,
                             recipient_count=rcount,
+                            approver_ref="dean-okonkwo" if has_prior else None,
+                            approval_id=_APPR if has_prior else None,
+                            artifact={"recipient_count": 3, "rendered_body": "old"} if has_prior else None,
                         ))
                         with mock.patch.object(console_api, "_conn", return_value=conn):
                             try:
@@ -502,7 +593,7 @@ class NoticeReadApprovabilityUnitTest(unittest.TestCase):
                         if status != expected_status:
                             mismatches.append((
                                 nstate, harm, base, protect, aud, rcount,
-                                renderable, approvable, reason, status,
+                                renderable, has_prior, approvable, reason, status,
                             ))
         self.assertEqual(
             mismatches, [],
