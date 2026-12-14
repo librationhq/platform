@@ -49,7 +49,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine import reasons  # noqa: E402
 from packages.spine.notify import compose as compose_mod  # noqa: E402
+from packages.spine.notify import correction as correction_mod  # noqa: E402
 from packages.spine.notify import lifecycle as lifecycle_mod  # noqa: E402
+from packages.spine.statespec.model import Base  # noqa: E402
 from packages.spine.notify.compose import (  # noqa: E402
     artifact_hash,
     compose_notice,
@@ -410,6 +412,21 @@ class Issue2541SingleLineControlsTest(unittest.TestCase):
                         harmed_recipients=[dirty],
                     )
 
+    def test_issue_correction_refuses_bare_str_bytes_and_non_iterable_harmed_recipients(self):
+        conn = _TouchForbiddingConn()
+        for bad in ("m-2543-01", "", "   ", b"m-2543-01", bytearray(b"m-2543-01"), 42, True):
+            with self.subTest(harmed_recipients=repr(bad)):
+                with self.assertRaises(ValueError):
+                    issue_correction(
+                        conn,
+                        tenant_id=T1,
+                        card_id=CARD_ID,
+                        corrects_event_id=EVENT_ID,
+                        reason="wrong stair named",
+                        actor_ref="dean-rivera",
+                        harmed_recipients=bad,
+                    )
+
     def test_reopen_for_correction_refuses_controls_and_bidi_before_db(self):
         conn = _TouchForbiddingConn()
         for name, ch in FORBIDDEN_CHARS.items():
@@ -703,6 +720,131 @@ class Issue2543CanonicalUuidSealingTest(unittest.TestCase):
                 self.assertEqual(art["snapshot_id"], SNAP_ID)
                 self.assertEqual(art, baseline)
                 self.assertEqual(artifact_hash(art), baseline_hash)
+
+    def test_issue_correction_seals_canonical_uuids_and_accepts_uuid_objects(self):
+        class _CorrectionUuidStubCursor:
+            def __init__(self, state: dict):
+                self._s = state
+                self._rows: list[tuple] = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, sql: str, params=None):
+                q = " ".join(sql.split())
+                self._rows = []
+                s = self._s
+                ev_u = uuid.UUID(s["event_id"])
+                card_u = uuid.UUID(s["card_id"])
+                nid_u = uuid.UUID(s["notice_id"])
+                if q.startswith("SELECT event_id, card_id FROM spine.events"):
+                    if _pg_parse_uuid(params[0]) == ev_u and _pg_parse_uuid(params[2]) == card_u:
+                        self._rows = [(ev_u, card_u)]
+                elif q.startswith("SELECT 1 FROM spine.events"):
+                    if _pg_parse_uuid(params[0]) == ev_u and _pg_parse_uuid(params[2]) == card_u:
+                        self._rows = [(1,)]
+                elif q.startswith("SELECT notice_id FROM spine.notices"):
+                    if _pg_parse_uuid(params[0]) == nid_u and _pg_parse_uuid(params[2]) == card_u:
+                        self._rows = [(nid_u,)]
+                elif q.startswith("SELECT 1 FROM spine.notices"):
+                    if _pg_parse_uuid(params[0]) == nid_u and _pg_parse_uuid(params[2]) == card_u:
+                        self._rows = [(1,)]
+                elif q.startswith("INSERT INTO spine.event_staging"):
+                    s["staged"].append((params[1], json.loads(params[2])))
+                else:
+                    raise AssertionError(f"unexpected SQL in correction stub: {q}")
+
+            def fetchone(self):
+                return self._rows[0] if self._rows else None
+
+        class _CorrectionUuidStubConn:
+            def __init__(self, state: dict):
+                self.state = state
+
+            def cursor(self):
+                return _CorrectionUuidStubCursor(self.state)
+
+            @contextlib.contextmanager
+            def transaction(self):
+                yield
+
+        ev_variants = {
+            **_uuid_variants(EVENT_ID),
+            "uuid_obj": uuid.UUID(EVENT_ID),
+        }
+        nid_variants = {
+            **_uuid_variants(NOTICE_ID),
+            "uuid_obj": uuid.UUID(NOTICE_ID),
+        }
+        card_variants = {
+            **_uuid_variants(CARD_ID),
+            "uuid_obj": uuid.UUID(CARD_ID),
+        }
+        for vname in ev_variants:
+            with self.subTest(variant=vname):
+                state = {
+                    "event_id": EVENT_ID,
+                    "notice_id": NOTICE_ID,
+                    "card_id": CARD_ID,
+                    "staged": [],
+                }
+                conn = _CorrectionUuidStubConn(state)
+                is_harm = issue_correction(
+                    conn,
+                    tenant_id=T1,
+                    card_id=card_variants[vname],
+                    corrects_event_id=ev_variants[vname],
+                    reason="guidance misdirected resident",
+                    actor_ref="dean-rivera",
+                    harmed_recipients=["m-2543-01"],
+                    corrects_notice_id=nid_variants[vname],
+                )
+                self.assertTrue(is_harm)
+                self.assertEqual(len(state["staged"]), 1)
+                staged_card, payload = state["staged"][0]
+                self.assertEqual(staged_card, CARD_ID)
+                self.assertEqual(payload["corrects_event_id"], EVENT_ID)
+                self.assertEqual(payload["corrects_notice_id"], NOTICE_ID)
+
+    def test_reopen_for_correction_returns_canonical_card_id_across_variants(self):
+        class _ReopenStubConn:
+            def cursor(self):
+                class _Cur:
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *_exc):
+                        return False
+
+                    def execute(self, sql, params=None):
+                        pass
+
+                    def fetchone(self):
+                        return (T1,)
+
+                return _Cur()
+
+        fake_after = mock.Mock(
+            base=Base.REOPENED_FOR_CORRECTION,
+            prior_terminal=Base.RESOLVED,
+        )
+        variants = {**_uuid_variants(CARD_ID), "uuid_obj": uuid.UUID(CARD_ID)}
+        for vname, raw_cid in variants.items():
+            with self.subTest(variant=vname):
+                with mock.patch.object(
+                    correction_mod, "commit_action", return_value=fake_after
+                ):
+                    out = reopen_for_correction(
+                        _ReopenStubConn(),
+                        tenant_id=T1,
+                        card_id=raw_cid,
+                        actor_ref="dean-rivera",
+                        reason="reopening for harm confession",
+                    )
+                self.assertEqual(out["card_id"], CARD_ID)
 
 
 if __name__ == "__main__":

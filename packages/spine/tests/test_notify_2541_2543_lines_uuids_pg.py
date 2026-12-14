@@ -378,6 +378,11 @@ class Notify25412543LinesUuidsPgTest(unittest.TestCase):
                 issue_token(app_conn, tenant_id=T1, approval_id=appr_id, kind="case")
                 with app_conn.cursor() as cur:
                     cur.execute(
+                        "UPDATE spine.notices SET expiry = %s "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (EXPIRY, T1, ordinary_nid),
+                    )
+                    cur.execute(
                         "INSERT INTO spine.outbox (tenant_id, side_effect_type, payload_ref) "
                         "VALUES (%s, 'notice.dispatch', %s) RETURNING outbox_id::text",
                         (T1, json.dumps({"notice_id": ordinary_nid})),
@@ -416,29 +421,33 @@ class Notify25412543LinesUuidsPgTest(unittest.TestCase):
                 issue_correction(
                     app_conn,
                     tenant_id=T1,
-                    card_id=card_id,
-                    corrects_event_id=approved_ev,
+                    card_id=transform(card_id),
+                    corrects_event_id=transform(approved_ev),
                     reason="initial guidance misdirected resident",
                     actor_ref=NAMED,
                     harmed_recipients=[member],
-                    corrects_notice_id=ordinary_nid,
+                    corrects_notice_id=transform(ordinary_nid),
                 )
-                reopen_for_correction(
+                reopened = reopen_for_correction(
                     app_conn,
                     tenant_id=T1,
-                    card_id=card_id,
+                    card_id=transform(card_id),
                     actor_ref=NAMED,
                     reason="reopening for harm confession",
                 )
+                self.assertEqual(reopened["card_id"], card_id)
                 fold_staging(app_conn, tenant_id=T1)
                 with app_conn.cursor() as cur:
                     cur.execute(
-                        "SELECT event_id::text FROM spine.events "
+                        "SELECT event_id::text, payload->>'corrects_event_id', "
+                        "payload->>'corrects_notice_id' FROM spine.events "
                         "WHERE tenant_id = %s AND card_id = %s AND literal = 'correction.issued' "
                         "ORDER BY seq DESC LIMIT 1",
                         (T1, card_id),
                     )
-                    corr_ev = cur.fetchone()[0]
+                    corr_ev, sealed_corr_ev, sealed_corr_nid = cur.fetchone()
+                self.assertEqual(sealed_corr_ev, approved_ev)
+                self.assertEqual(sealed_corr_nid, ordinary_nid)
                 confession_nid = str(
                     authorize_confession_send(
                         app_conn,

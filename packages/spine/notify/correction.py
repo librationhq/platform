@@ -36,6 +36,8 @@ ratification).
 from __future__ import annotations
 
 import json
+import uuid
+from collections.abc import Iterable
 
 from packages.spine.notify.confession import confession_told_first
 from packages.spine.reasons import (
@@ -45,6 +47,18 @@ from packages.spine.reasons import (
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import REOPENABLE, Notice
 from packages.spine.tenancy import assert_session_tenant
+
+
+def _canonical_uuid(value) -> str:
+    """Return canonical lowercase hyphenated UUID text when `value` parses
+    as a UUID, or `str(value)` otherwise (e.g. non-UUID test stubs)."""
+    if isinstance(value, uuid.UUID):
+        return str(value)
+    text = str(value)
+    try:
+        return str(uuid.UUID(text.strip()))
+    except (ValueError, AttributeError, TypeError):
+        return text
 
 
 def issue_correction(conn, *, tenant_id: str, card_id: str,
@@ -78,8 +92,17 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
         empty_message="a correction states why the record is being corrected",
         field="reason",
     )
-    harmed = list(harmed_recipients or [])
-    if not all(map(is_visible_single_line, harmed)):
+    if harmed_recipients is None:
+        harmed = []
+    elif (isinstance(harmed_recipients, (str, bytes, bytearray))
+          or not isinstance(harmed_recipients, Iterable)):
+        raise ValueError(
+            "harmed_recipients must be an iterable of recipient refs, not a "
+            "bare string, bytes, or scalar — a confession must name each "
+            "harmed person explicitly")
+    else:
+        harmed = list(harmed_recipients)
+    if not all(isinstance(r, str) and is_visible_single_line(r) for r in harmed):
         # A caller who NAMED harmed people but handed only empty refs
         # is a bug, and this is the safety floor — it must fail loud,
         # never silently declass a harm_correction to a routine one.
@@ -92,34 +115,40 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
             "who it is owed to")
     with conn.transaction(), conn.cursor() as cur:
         cur.execute(
-            "SELECT 1 FROM spine.events WHERE event_id = %s "
+            "SELECT event_id, card_id FROM spine.events WHERE event_id = %s "
             "AND tenant_id = %s AND card_id = %s",
             (corrects_event_id, tenant_id, card_id))
-        if cur.fetchone() is None:
+        ev_row = cur.fetchone()
+        if ev_row is None:
             raise ValueError(
                 "the corrected event does not exist on this card — a "
                 "correction of nothing is not a correction")
+        canonical_event_id = _canonical_uuid(ev_row[0])
+        canonical_card_id = _canonical_uuid(ev_row[1])
+        canonical_notice_id = None
         if corrects_notice_id is not None:
             cur.execute(
-                "SELECT 1 FROM spine.notices WHERE notice_id = %s "
+                "SELECT notice_id FROM spine.notices WHERE notice_id = %s "
                 "AND tenant_id = %s AND card_id = %s",
-                (corrects_notice_id, tenant_id, card_id))
-            if cur.fetchone() is None:
+                (corrects_notice_id, tenant_id, canonical_card_id))
+            notice_row = cur.fetchone()
+            if notice_row is None:
                 raise ValueError(
                     "corrects_notice_id names a notice that does not "
                     "exist on this card")
+            canonical_notice_id = _canonical_uuid(notice_row[0])
         payload = {
-            "corrects_event_id": corrects_event_id,
+            "corrects_event_id": canonical_event_id,
             "reason": reason,
             "harmed_recipients": harmed,
             "_actor": {"type": "human", "ref": actor_ref},
         }
-        if corrects_notice_id is not None:
-            payload["corrects_notice_id"] = corrects_notice_id
+        if canonical_notice_id is not None:
+            payload["corrects_notice_id"] = canonical_notice_id
         cur.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
             "payload) VALUES (%s, %s, 'correction.issued', %s)",
-            (tenant_id, card_id, json.dumps(payload)))
+            (tenant_id, canonical_card_id, json.dumps(payload)))
     return bool(harmed)
 
 
@@ -183,7 +212,7 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
             f"correction only from "
             f"{' · '.join(sorted(b.value for b in REOPENABLE))} (a "
             "merged card reopens through its survivor, never here)") from None
-    return {"card_id": str(card_id), "base": after.base.value,
+    return {"card_id": _canonical_uuid(card_id), "base": after.base.value,
             "prior_terminal": after.prior_terminal.value,
             "reopened_by": actor_ref.strip()}
 
