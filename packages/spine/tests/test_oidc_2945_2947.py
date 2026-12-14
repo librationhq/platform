@@ -301,19 +301,32 @@ class OidcReachabilityAndSsrfTest(_EnvIsolatedTestCase):
             "https://[::1]:8443/authorize",
             "https://localhost/authorize",
             "https://localhost:8443/authorize",
-            # Local hostnames, trailing dots, and empty labels
+            # Local/internal/metadata/single-label hostnames, trailing dots, and empty labels
             "https://localhost./authorize",
             "https://sub.localhost/authorize",
             "https://sub.localhost./authorize",
             "https://ip6-localhost/authorize",
             "https://ip6-loopback/authorize",
             "https://localhost.localdomain/authorize",
+            "https://metadata/authorize",
+            "https://instance-data/authorize",
+            "https://redis/authorize",
+            "https://metadata.goog/authorize",
+            "https://sub.metadata.goog/authorize",
+            "https://metadata.google.internal/authorize",
+            "https://db.internal/authorize",
+            "https://printer.local/authorize",
+            "https://router.home.arpa/authorize",
+            "https://sub.router.home.arpa/authorize",
             "https://idp.example.edu./authorize",
             "https://idp..example.edu/authorize",
             "https://.idp.example.edu/authorize",
             "https://127.0.0.1./authorize",
             "https://169.254.169.254./authorize",
-            # IPv4-mapped IPv6, 6to4, Teredo, NAT64, IPv6 private/link-local/reserved/multicast/zone
+            # IPv4-mapped IPv6, 6to4, Teredo, NAT64, IPv6 site-local/private/link-local/reserved/multicast/zone
+            "https://[fec0::1]/authorize",
+            "https://[fec0:0:0:ffff::1]/authorize",
+            "https://[feff::1]/authorize",
             "https://[::ffff:169.254.169.254]/authorize",
             "https://[::ffff:127.0.0.1]/authorize",
             "https://[::ffff:7f00:1]/authorize",
@@ -369,12 +382,17 @@ class OidcReachabilityAndSsrfTest(_EnvIsolatedTestCase):
             "https://evil\uff20127.0.0.1/authorize",
             "https://127.0.0.1\uff0f/authorize",
             "https://evil\uff3c127.0.0.1/authorize",
-            # Whitespace & invalid port tricks
+            # Whitespace & invalid/non-canonical port tricks
             " https://idp.example.edu/authorize",
             "https://idp.example.edu/authorize ",
             "https://idp.example.edu /authorize",
+            "https://idp.example.edu:/authorize",
             "https://idp.example.edu:0/authorize",
+            "https://idp.example.edu:0443/authorize",
+            "https://idp.example.edu:00443/authorize",
             "https://idp.example.edu:65536/authorize",
+            "https://[2606:2800:220:1:248:1893:25c8:1946]:/authorize",
+            "https://[2606:2800:220:1:248:1893:25c8:1946]:0443/authorize",
         )
         for allow_loopback in (None, "1"):
             if allow_loopback is None:
@@ -392,10 +410,12 @@ class OidcReachabilityAndSsrfTest(_EnvIsolatedTestCase):
         os.environ.pop("SPINE_OIDC_ALLOW_HTTP_LOOPBACK", None)
         for url in (
             "https://idp.example.edu/authorize",
+            "https://idp.example.edu:443/authorize",
             "https://idp.example.edu:8443/authorize",
             "https://123.example.edu/authorize",
             "https://93.184.216.34/authorize",
             "https://[2606:2800:220:1:248:1893:25c8:1946]/authorize",
+            "https://[2606:2800:220:1:248:1893:25c8:1946]:443/authorize",
         ):
             with self.subTest(public_https=url):
                 oidc._assert_reachable(url)
@@ -421,8 +441,11 @@ class OidcReachabilityAndSsrfTest(_EnvIsolatedTestCase):
             "http://127.1:8080/authorize",
             f"http://{int(ipaddress.IPv4Address('127.0.0.1'))}:8080/authorize",
             "http://[::ffff:127.0.0.1]:8080/authorize",
+            "http://127.0.0.1:/authorize",
             "http://127.0.0.1:0/authorize",
             "http://127.0.0.1:08080/authorize",
+            "http://[::1]:/authorize",
+            "http://[::1]:08080/authorize",
         ):
             with self.subTest(bad_http_loopback=bad_loopback):
                 with self.assertRaises(ValueError):
@@ -449,6 +472,15 @@ class OidcReachabilityAndSsrfTest(_EnvIsolatedTestCase):
             "https://idp.example.edu/tenant/%2e%2e%2fother",
             "https://idp.example.edu/tenant%2fother",
             "https://idp.example.edu/tenant%5cother",
+            "https://idp.example.edu/realms/%252e%252e/admin",
+            "https://idp.example.edu/realms/%252E%252E/admin",
+            "https://idp.example.edu/realms/%252e/admin",
+            "https://idp.example.edu/realms/%252f/admin",
+            "https://idp.example.edu/realms/%252F/admin",
+            "https://idp.example.edu/realms/%255c/admin",
+            "https://idp.example.edu/realms/%255C/admin",
+            "https://idp.example.edu/realms/%25252e%25252e/admin",
+            "https://idp.example.edu/realms/%" + "25" * 10 + "2e",
             "https://idp.example.edu//",
             "https://idp.example.edu///",
             "https://idp.example.edu/tenant//meridian",
@@ -473,6 +505,7 @@ class OidcReachabilityAndSsrfTest(_EnvIsolatedTestCase):
             "https://idp.example.edu/tenant/meridian",
             "https://idp.example.edu/tenant/meridian/",
             "https://idp.example.edu/v1.0/tenant.a..b",
+            "https://idp.example.edu/tenant/meridian%20campus",
         ):
             with self.subTest(valid_issuer=valid_issuer):
                 transport = _InProcessProviderTransport(valid_issuer)
@@ -696,10 +729,16 @@ class OidcIdTokenClaimAndNonceHardeningTest(_EnvIsolatedTestCase):
         )
 
     def test_empty_or_non_string_nonce_and_ct_eq_never_accept_or_raise(self) -> None:
-        # Empty nonce refused even when token carries matching empty string.
-        empty_nonce_tok = _mint_claims_token(_base_claims(nonce=""))
-        self.assertIsNone(self._assert_signed_and_validate(empty_nonce_tok, nonce=""))
-        self.assertIsNone(self._assert_signed_and_validate(empty_nonce_tok, nonce=_NONCE))
+        # Empty, whitespace-only, and invisible nonces refused even when token matches.
+        for blank_nonce in ("", "   ", "\t\n", "\u200b", "\ufeff"):
+            with self.subTest(blank_nonce=repr(blank_nonce)):
+                blank_tok = _mint_claims_token(_base_claims(nonce=blank_nonce))
+                self.assertIsNone(
+                    self._assert_signed_and_validate(blank_tok, nonce=blank_nonce)
+                )
+                self.assertIsNone(
+                    self._assert_signed_and_validate(blank_tok, nonce=_NONCE)
+                )
 
         valid_tok = _mint_claims_token(_base_claims())
         for bad_expected_nonce in (

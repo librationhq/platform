@@ -279,7 +279,17 @@ _BLOCKED_HOSTNAMES = frozenset({
     "localhost.localdomain",
     "ip6-localhost",
     "ip6-loopback",
+    "metadata.goog",
 })
+_BLOCKED_HOST_SUFFIXES = (
+    ".localhost",
+    ".localhost.localdomain",
+    ".metadata.goog",
+    ".internal",
+    ".local",
+    ".home.arpa",
+)
+_MAX_UNQUOTE_ROUNDS = 8
 _CGNAT_NET = ipaddress.IPv4Network("100.64.0.0/10")
 _NAT64_WELL_KNOWN_NET = ipaddress.IPv6Network("64:ff9b::/96")
 _NAT64_LOCAL_NET = ipaddress.IPv6Network("64:ff9b:1::/48")
@@ -294,6 +304,7 @@ def _is_public_unicast_ip(
         or addr.is_loopback
         or addr.is_private
         or addr.is_link_local
+        or getattr(addr, "is_site_local", False)
         or addr.is_multicast
         or addr.is_reserved
         or addr.is_unspecified
@@ -365,8 +376,7 @@ def _assert_public_host(host: str) -> None:
 
     if (
         ascii_host in _BLOCKED_HOSTNAMES
-        or ascii_host.endswith(".localhost")
-        or ascii_host.endswith(".localhost.localdomain")
+        or any(ascii_host.endswith(suffix) for suffix in _BLOCKED_HOST_SUFFIXES)
     ):
         raise ValueError("identity provider host must be a public host")
 
@@ -380,6 +390,8 @@ def _assert_public_host(host: str) -> None:
         )
 
     labels = ascii_host.split(".")
+    if len(labels) < 2:
+        raise ValueError("identity provider host must be a fully qualified public hostname")
     if all(_is_numeric_label(label) for label in labels):
         raise ValueError(
             "identity provider host must not be a non-canonical numeric address"
@@ -396,29 +408,76 @@ def _assert_public_host(host: str) -> None:
 
 
 def _assert_clean_issuer_path(path: str) -> None:
-    """Refuse `//`, `.`, `..`, and percent-encoded path traversal in OIDC issuer paths."""
-    if "//" in path:
-        raise ValueError("the identity provider issuer path must not contain '//'")
-    for seg in path.split("/"):
-        if seg in (".", ".."):
-            raise ValueError(
-                "the identity provider issuer path must not contain dot segments"
-            )
-        decoded_seg = urllib.parse.unquote(seg)
-        if decoded_seg in (".", "..") or "\\" in decoded_seg or "/" in decoded_seg:
+    """Refuse `//`, `.`, `..`, and single/multi-encoded path traversal in OIDC issuer paths."""
+    def _check_layer(candidate: str, *, allow_slash: bool) -> None:
+        if "\\" in candidate:
             raise ValueError(
                 "the identity provider issuer path contains forbidden path traversal"
             )
-    decoded_path = urllib.parse.unquote(path)
-    if "//" in decoded_path or "\\" in decoded_path:
-        raise ValueError(
-            "the identity provider issuer path contains forbidden path traversal"
-        )
-    for seg in decoded_path.split("/"):
-        if seg in (".", ".."):
+        if allow_slash:
+            if "//" in candidate:
+                raise ValueError(
+                    "the identity provider issuer path must not contain '//'"
+                )
+            for segment in candidate.split("/"):
+                if segment in (".", ".."):
+                    raise ValueError(
+                        "the identity provider issuer path must not contain dot segments"
+                    )
+        elif "/" in candidate or candidate in (".", ".."):
             raise ValueError(
-                "the identity provider issuer path must not contain dot segments"
+                "the identity provider issuer path contains forbidden path traversal"
             )
+
+    def _check_all_unquote_layers(value: str, *, allow_slash: bool) -> None:
+        current = value
+        _check_layer(current, allow_slash=allow_slash)
+        for _ in range(_MAX_UNQUOTE_ROUNDS):
+            decoded = urllib.parse.unquote(current)
+            if decoded == current:
+                return
+            current = decoded
+            _check_layer(current, allow_slash=allow_slash)
+        if urllib.parse.unquote(current) != current:
+            raise ValueError(
+                "the identity provider issuer path has excessive percent-encoding"
+            )
+
+    for seg in path.split("/"):
+        _check_all_unquote_layers(seg, allow_slash=False)
+    _check_all_unquote_layers(path, allow_slash=True)
+
+
+def _extract_canonical_port(netloc: str, parsed_port: int | None) -> int | None:
+    """Validate canonical decimal port spelling on `netloc` (no empty `:` or leading zeros)."""
+    if netloc.startswith("["):
+        close = netloc.find("]")
+        if close == -1:
+            raise ValueError("identity provider URL is malformed")
+        rest = netloc[close + 1:]
+        if not rest:
+            if parsed_port is not None:
+                raise ValueError("identity provider URL has an invalid port")
+            return None
+        if not rest.startswith(":"):
+            raise ValueError("identity provider URL is malformed")
+        raw_port = rest[1:]
+    elif ":" in netloc:
+        _, _, raw_port = netloc.partition(":")
+    else:
+        if parsed_port is not None:
+            raise ValueError("identity provider URL has an invalid port")
+        return None
+    if (
+        not raw_port
+        or not (raw_port.isascii() and raw_port.isdigit())
+        or raw_port.startswith("0")
+        or parsed_port is None
+        or parsed_port < 1
+        or raw_port != str(parsed_port)
+    ):
+        raise ValueError("identity provider URL has an invalid port")
+    return parsed_port
 
 
 def _assert_reachable(url: str) -> None:
@@ -456,11 +515,10 @@ def _assert_reachable(url: str) -> None:
     if any(ch.isspace() for ch in parts.netloc):
         raise ValueError("identity provider URL host contains whitespace")
     try:
-        port = parts.port
+        parsed_port = parts.port
     except ValueError:
         raise ValueError("identity provider URL has an invalid port") from None
-    if port is not None and port < 1:
-        raise ValueError("identity provider URL has an invalid port")
+    port = _extract_canonical_port(parts.netloc, parsed_port)
     host = parts.hostname
     if parts.scheme == "http":
         if (
@@ -873,10 +931,14 @@ def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
             or auth_time > now + CLOCK_SKEW_SECONDS
         ):
             return None
-    if type(nonce) is not str or not nonce:
+    if type(nonce) is not str or not is_visible_single_line(nonce):
         return None
     got_nonce = claims.get("nonce")
-    if type(got_nonce) is not str or not got_nonce or not ct_eq(got_nonce, nonce):
+    if (
+        type(got_nonce) is not str
+        or not is_visible_single_line(got_nonce)
+        or not ct_eq(got_nonce, nonce)
+    ):
         return None
     subject = claims.get("sub")
     if not isinstance(subject, str) or not is_visible_single_line(subject):
