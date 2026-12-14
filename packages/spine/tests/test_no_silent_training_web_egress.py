@@ -18,6 +18,13 @@ REPO = pathlib.Path(__file__).resolve().parents[3]
 WEB, WEB_SRC = REPO / "web", REPO / "web" / "src"
 
 ALLOWED_PKG_KEYS = frozenset({"name", "private", "version", "type", "scripts", "dependencies", "devDependencies"})
+ALLOWED_LOCK_TOP_KEYS = frozenset({"name", "version", "lockfileVersion", "requires", "packages"})
+ALLOWED_LOCK_INSTALL_SCRIPTS = frozenset({"node_modules/fsevents"})
+ALLOWED_TSCONFIG_KEYS = frozenset({"compilerOptions", "include"})
+ALLOWED_TSCONFIG_OPTIONS = frozenset({
+    "target", "lib", "module", "moduleResolution", "jsx", "strict",
+    "noUnusedLocals", "noUnusedParameters", "noEmit", "skipLibCheck",
+})
 ALLOWED_WEB_DEPENDENCIES = frozenset({"@tanstack/react-router", "react", "react-dom"})
 ALLOWED_WEB_DEV_DEPENDENCIES = frozenset({
     "@testing-library/dom", "@testing-library/react", "@types/react", "@types/react-dom",
@@ -25,6 +32,13 @@ ALLOWED_WEB_DEV_DEPENDENCIES = frozenset({
 })
 ALLOWED_WEB_SCRIPTS = {"dev": "vite", "build": "tsc -b && vite build", "preview": "vite preview", "test": "vitest run --reporter=verbose"}
 STRICT_SEMVER_RE = re.compile(r"\A\^?[0-9]+\.[0-9]+\.[0-9]+\Z")
+LOCK_RESOLVED_RE = re.compile(r"\Ahttps://registry\.npmjs\.org/[A-Za-z0-9@._/\-]+\.tgz\Z")
+LOCK_INTEGRITY_RE = re.compile(r"\A(?:sha512|sha384|sha256)-[A-Za-z0-9+/]+=*\Z")
+LOCK_TELEMETRY_RE = re.compile(
+    r"(?:sentry|posthog|segment|datadog|mixpanel|amplitude|bugsnag|rollbar|logrocket|fullstory|hotjar|heap|intercom|pendo|gtag|google-analytics|plausible|fathom|umami|telemetry|analytics)",
+    re.I,
+)
+TSCONFIG_LIB_RE = re.compile(r"\A(?:ES[0-9]{4}|ESNext|DOM|DOM\.Iterable)\Z")
 AUDITED_HARNESS_FILES = frozenset({
     "web/src/FrontDoor.fixture.tsx", "web/src/a11y.server.fixture.ts",
     "web/src/a11y.browser.scan.ts", "web/src/a11y.chromium.mjs",
@@ -49,6 +63,7 @@ _BANNED_HTML_TAGS = frozenset({
 })
 _RCDATA_TAGS = frozenset({"title", "textarea"})
 _RAWTEXT_TAGS = frozenset({"script", "style"})
+_BANNED_HTML_ATTRS = frozenset({"attributionsrc", "browsingtopics"})
 _URL_HTML_ATTRS = frozenset({
     "src", "href", "action", "formaction", "poster", "data", "cite", "background",
     "xlink:href", "manifest", "codebase", "archive", "longdesc", "usemap", "profile",
@@ -60,6 +75,19 @@ _TEL_RE = re.compile(r"\Atel:[0-9+\-]+\Z", re.I)
 _TAG_NAME_RE, _WS_SLASH_RE, _WS_RE = re.compile(r"[A-Za-z][A-Za-z0-9_:-]*"), re.compile(r"[ \t\n\r\f/]*"), re.compile(r"[ \t\n\r\f]*")
 _ATTR_NAME_RE, _UNQUOTED_VAL_RE = re.compile(r"[^ \t\n\r\f=/>\"']+"), re.compile(r"[^ \t\n\r\f>]*")
 _HEX_RE = re.compile(r"[0-9a-fA-F]{1,6}")
+
+
+def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    obj: dict[str, object] = {}
+    for k, v in pairs:
+        if k in obj:
+            raise ValueError(f"duplicate JSON key {k!r}")
+        obj[k] = v
+    return obj
+
+
+def _strict_json_loads(raw: str) -> object:
+    return json.loads(raw, object_pairs_hook=_no_duplicate_keys)
 
 
 def _normalize_url(raw: str) -> str:
@@ -81,7 +109,7 @@ def audit_web_inventory(rel_paths: list[str]) -> list[str]:
 
 def audit_package_json(text: str, rel: str = "web/package.json") -> list[str]:
     try:
-        data = json.loads(text)
+        data = _strict_json_loads(text)
     except ValueError as exc:
         return [f"{rel}: invalid JSON: {exc}"]
     if not isinstance(data, dict):
@@ -103,26 +131,80 @@ def audit_package_json(text: str, rel: str = "web/package.json") -> list[str]:
     return findings
 
 
-def audit_tsconfig_json(text: str, rel: str = "web/tsconfig.json") -> list[str]:
+def audit_package_lock_json(lock_text: str, pkg_text: str, rel: str = "web/package-lock.json") -> list[str]:
     try:
-        data = json.loads(text)
+        lock = _strict_json_loads(lock_text)
+        pkg = _strict_json_loads(pkg_text)
     except ValueError as exc:
         return [f"{rel}: invalid JSON: {exc}"]
-    if not isinstance(data, dict) or not (frozenset(data) <= {"compilerOptions", "include"}):
-        return [f"{rel}: unexpected tsconfig top-level shape"]
+    if not isinstance(lock, dict) or not isinstance(pkg, dict):
+        return [f"{rel}: lockfile and package.json must be JSON objects"]
+    findings: list[str] = []
+    extra_keys = sorted(frozenset(lock) - ALLOWED_LOCK_TOP_KEYS)
+    if extra_keys:
+        findings.append(f"{rel}: unapproved top-level keys {extra_keys}")
+    if lock.get("lockfileVersion") != 3:
+        findings.append(f"{rel}: lockfileVersion must be 3")
+    pkgs = lock.get("packages")
+    if not isinstance(pkgs, dict) or "" not in pkgs or not isinstance(pkgs[""], dict):
+        return findings + [f"{rel}: missing root packages[''] entry"]
+    root = pkgs[""]
+    for field in ("dependencies", "devDependencies"):
+        if root.get(field) != pkg.get(field):
+            findings.append(f"{rel}: root packages[''].{field} does not match package.json")
+    for key, entry in sorted(pkgs.items()):
+        if key == "":
+            continue
+        if not isinstance(entry, dict) or not key.startswith("node_modules/"):
+            findings.append(f"{rel}: invalid package entry {key!r}")
+            continue
+        if entry.get("link"):
+            findings.append(f"{rel}: linked workspace/local entry forbidden: {key!r}")
+        if LOCK_TELEMETRY_RE.search(key):
+            findings.append(f"{rel}: forbidden telemetry/analytics package {key!r}")
+        resolved = entry.get("resolved")
+        if not isinstance(resolved, str) or not LOCK_RESOLVED_RE.fullmatch(resolved) or ".." in resolved:
+            findings.append(f"{rel}: {key} resolved must be official npmjs tarball, got {resolved!r}")
+        integrity = entry.get("integrity")
+        if not isinstance(integrity, str) or not LOCK_INTEGRITY_RE.fullmatch(integrity):
+            findings.append(f"{rel}: {key} missing valid SRI integrity")
+        if entry.get("hasInstallScript") and key not in ALLOWED_LOCK_INSTALL_SCRIPTS:
+            findings.append(f"{rel}: unapproved hasInstallScript on {key!r}")
+    return findings
+
+
+def audit_tsconfig_json(text: str, rel: str = "web/tsconfig.json") -> list[str]:
+    try:
+        data = _strict_json_loads(text)
+    except ValueError as exc:
+        return [f"{rel}: invalid JSON: {exc}"]
+    if not isinstance(data, dict) or frozenset(data) != ALLOWED_TSCONFIG_KEYS:
+        return [f"{rel}: tsconfig top-level keys must be {sorted(ALLOWED_TSCONFIG_KEYS)}"]
     findings: list[str] = []
     if data.get("include") != ["src"]:
         findings.append(f"{rel}: tsconfig include must be ['src']")
     opts = data.get("compilerOptions")
-    if not isinstance(opts, dict) or any(k in opts for k in ("plugins", "paths", "baseUrl", "typeRoots")):
-        findings.append(f"{rel}: disallowed compilerOptions in tsconfig")
+    if not isinstance(opts, dict):
+        return findings + [f"{rel}: compilerOptions must be an object"]
+    extra_opts = sorted(frozenset(opts) - ALLOWED_TSCONFIG_OPTIONS)
+    if extra_opts:
+        findings.append(f"{rel}: unapproved compilerOptions {extra_opts}")
+    if opts.get("jsx") != "react-jsx":
+        findings.append(f"{rel}: compilerOptions.jsx must be 'react-jsx'")
+    if opts.get("noEmit") is not True:
+        findings.append(f"{rel}: compilerOptions.noEmit must be true")
+    if opts.get("moduleResolution") != "bundler":
+        findings.append(f"{rel}: compilerOptions.moduleResolution must be 'bundler'")
+    lib = opts.get("lib")
+    if not isinstance(lib, list) or not lib or not all(isinstance(x, str) and TSCONFIG_LIB_RE.fullmatch(x) for x in lib):
+        findings.append(f"{rel}: compilerOptions.lib must hold only standard ES*/DOM entries")
     findings.extend(audit_json_asset(text, rel))
     return findings
 
 
 def audit_json_asset(text: str, rel: str) -> list[str]:
     try:
-        data = json.loads(text)
+        data = _strict_json_loads(text)
     except ValueError as exc:
         return [f"{rel}: invalid JSON: {exc}"]
     findings: list[str] = []
@@ -302,7 +384,9 @@ def audit_css(text: str, rel: str) -> list[str]:
 
 
 def _check_html_attr(rel: str, tag: str, aname: str, aval: str, findings: list[str]) -> None:
-    if aname.startswith("on"):
+    if aname in _BANNED_HTML_ATTRS:
+        findings.append(f"{rel}: banned egress attribute {aname!r} on <{tag}>")
+    elif aname.startswith("on"):
         findings.append(f"{rel}: inline event attribute {aname!r} on <{tag}>")
     elif aname == "style":
         findings.extend(audit_css(html_unescape(aval), f"{rel}:<{tag} style>"))
@@ -406,23 +490,38 @@ const HARNESS = new Set(C.harnessFiles), EXT_IMP = new Set(C.allowedShippedExter
 const OK_JSX = new Set(C.allowedNonIdJsxTags), OK_CE = new Set(C.allowedCreateElementTags)
 const BAN_IDS = new Set(['WebSocket','XMLHttpRequest','sendBeacon','eval','Function','globalThis','importScripts',
   'RTCPeerConnection','WebTransport','Worker','SharedWorker','fromCharCode','fromCodePoint','atob','Reflect',
-  'Audio','FontFace','CSSStyleSheet'])
-const BAN_PROPS = new Set(['constructor','sendBeacon','innerHTML','outerHTML','insertAdjacentHTML','srcdoc',
+  'Audio','FontFace','CSSStyleSheet','open','DOMParser','setHTMLUnsafe','parseHTMLUnsafe'])
+const BAN_PROPS = new Set(['constructor','sendBeacon','innerHTML','outerHTML','insertAdjacentHTML','srcdoc','srcDoc',
   'dangerouslySetInnerHTML','serviceWorker','setAttribute','setAttributeNS','setProperty',
   'createElement','createElementNS','write','writeln','open','assign','cssText','createContextualFragment','replaceSync',
-  'defaultView','contentWindow','contentDocument','backgroundImage','background','style'])
-const BAN_WRITE_PROPS = new Set(['src','href','action','formAction','poster','srcset','srcSet','ping','hostname','host','protocol','port','location'])
+  'defaultView','contentWindow','contentDocument','backgroundImage','background','style',
+  'DOMParser','setHTMLUnsafe','parseHTMLUnsafe','getOwnPropertyDescriptor','getOwnPropertyDescriptors',
+  'getPrototypeOf','defineProperty','defineProperties','setPrototypeOf',
+  'attributionSrc','attributionsrc','browsingTopics','browsingtopics'])
+const BAN_WRITE_PROPS = new Set(['src','href','action','formAction','poster','srcset','srcSet','ping',
+  'hostname','host','protocol','port','location','cite','data','imageSrcSet','imagesrcset',
+  'attributionSrc','attributionsrc','srcDoc','srcdoc','browsingTopics','browsingtopics'])
 const BAN_JSX = new Set(['script','iframe','object','embed','base','applet','portal','link','meta','style'])
 const BAN_CE_LIT = new Set([...BAN_JSX,'form','img','audio','video','source'])
-const BAN_KEYS = new Set([...BAN_IDS,...BAN_PROPS,...BAN_WRITE_PROPS,'fetch','EventSource','Request','setTimeout','setInterval',
-  'cloneElement','replace'])
-const GLOBAL_HOSTS = new Set(['window','self','top','parent','frames','document','navigator','location'])
+const BAN_KEYS = new Set([...BAN_IDS,...BAN_PROPS,'fetch','EventSource','Request','setTimeout','setInterval',
+  'cloneElement','replace','opener','location','href','src','action','formAction','poster','srcset','srcSet',
+  'ping','hostname','host','protocol','port','imageSrcSet','imagesrcset'])
+const GLOBAL_HOSTS = new Set(['window','self','top','parent','frames','opener','document','navigator','location'])
 const ALLOWED_WIN_METHODS = new Set(['addEventListener','removeEventListener'])
 const ALLOWED_LOC_READS = new Set(['search','pathname','hash','origin'])
 const ALLOWED_DOC_PROPS = new Set(['addEventListener','removeEventListener','getElementById','activeElement','body','visibilityState'])
-const URL_JSX_ATTRS = new Set(['src','href','action','formAction','poster','srcSet','ping'])
-const HARNESS_NET_IMPORTS = new Set(['http','https','net','tls','dgram','dns','node:http','node:https','node:net','node:tls','node:dgram','node:dns'])
+const URL_JSX_ATTRS = new Set(['src','href','action','formAction','poster','srcSet','ping','cite','data','imageSrcSet'])
+const BAN_JSX_ATTRS = new Set(['dangerouslySetInnerHTML','style','srcDoc','srcdoc','attributionSrc','attributionsrc','browsingTopics','browsingtopics'])
+const HARNESS_BROWSER_IMPORTS = new Set(['react','react-dom/client','@testing-library/react','@tanstack/react-router','vitest','axe-core','dom-accessibility-api','jsdom'])
+const HARNESS_CHROMIUM_IMPORTS = new Set(['node:crypto','node:child_process','node:fs','node:fs/promises','node:os','node:path','node:string_decoder','node:url','node:timers/promises'])
 const HARNESS_ALLOWED_DYN_IMPORTS = new Set(['axe-core','vite'])
+const HARNESS_BAN_IDS = new Set(['WebSocket','EventSource','XMLHttpRequest','sendBeacon','eval','Function','importScripts',
+  'RTCPeerConnection','WebTransport','Worker','SharedWorker','fromCharCode','fromCodePoint','atob','Reflect',
+  'Audio','FontFace','CSSStyleSheet','setHTMLUnsafe','parseHTMLUnsafe'])
+const HARNESS_BAN_PROPS = new Set(['constructor','sendBeacon','setHTMLUnsafe','parseHTMLUnsafe',
+  'getOwnPropertyDescriptor','getOwnPropertyDescriptors','getPrototypeOf','defineProperty','defineProperties','setPrototypeOf',
+  'setAttribute','setAttributeNS','setProperty','createContextualFragment','replaceSync'])
+const HARNESS_HOSTS = new Set(['globalThis','window','self','top','parent','frames','opener','document','navigator','location','process','Function','Object','Reflect'])
 const EXT_URL = /(?:https?|wss?|ftp|file):\/\/|^(?:\/\/|\/\\|\\\\)|(?:^|\s)(?:javascript|vbscript|data)\s*:/i
 const LOOP_URL = /^(?:https?|wss?):\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:[/?#]|$)/i
 const TEL_RE = /^tel:[0-9+\-]+$/i
@@ -473,6 +572,30 @@ const isReactHookDeps = (ident, sf) => {
   const arr = ident.parent, call = arr?.parent
   return ts.isArrayLiteralExpression(arr) && ts.isCallExpression(call) && call.arguments[1] === arr
     && ts.isIdentifier(call.expression) && /^(?:useEffect|useLayoutEffect|useCallback|useMemo)$/.test(call.expression.text)
+}
+
+const checkJoinOrConcatUrl = (n, symOf, ln, out) => {
+  const c = n.expression
+  if (!ts.isPropertyAccessExpression(c)) return
+  if (c.name.text === 'join') {
+    let arr = unwrap(c.expression)
+    if (ts.isIdentifier(arr)) {
+      const d = symOf(arr)?.declarations?.[0]
+      if (d && ts.isVariableDeclaration(d) && (d.parent.flags & ts.NodeFlags.Const) && d.initializer) arr = unwrap(d.initializer)
+    }
+    if (ts.isArrayLiteralExpression(arr)) {
+      const sep = n.arguments.length ? (cstr(n.arguments[0]) ?? '') : ','
+      const joined = arr.elements.map(e => cstr(e) ?? foldText(e) ?? 'X').join(sep)
+      if (hasExtUrl(joined)) out.push(`${ln()}: URL construction via Array.join() forbidden`)
+    }
+  } else if (c.name.text === 'concat') {
+    const head = cstr(c.expression) ?? foldText(c.expression)
+    const parts = n.arguments.map(a => cstr(a) ?? foldText(a))
+    if (head !== null || parts.some(p => p !== null)) {
+      const combined = (head ?? '') + parts.map(p => p ?? 'X').join('')
+      if (hasExtUrl(combined)) out.push(`${ln()}: URL construction via String.concat() forbidden`)
+    }
+  }
 }
 
 function auditShipped(file, text, out) {
@@ -644,6 +767,7 @@ function auditShipped(file, text, out) {
       const lhs = unwrap(n.left)
       const isBadWrite = (ts.isIdentifier(lhs) && lhs.text === 'location')
         || (ts.isPropertyAccessExpression(lhs) && BAN_WRITE_PROPS.has(lhs.name.text))
+        || (ts.isElementAccessExpression(lhs) && BAN_WRITE_PROPS.has(cstr(lhs.argumentExpression) ?? ''))
       if (isBadWrite) out.push(`${ln()}: forbidden sink property assignment`)
     }
     if (ts.isElementAccessExpression(n)) {
@@ -675,6 +799,7 @@ function auditShipped(file, text, out) {
         if (!((tl !== null && /^[a-z][a-z0-9-]*$/.test(tl) && !BAN_CE_LIT.has(tl)) || OK_CE.has(tt))) out.push(`${ln()}: disallowed createElement(${tt})`)
         if (pr && pr.kind !== ts.SyntaxKind.NullKeyword && !(ts.isIdentifier(pr) && pr.text === 'undefined') && (!ts.isObjectLiteralExpression(pr) || pr.properties.some(p => ts.isSpreadAssignment(p) || (p.name && ts.isComputedPropertyName(p.name))))) out.push(`${ln()}: dynamic createElement props`)
       }
+      checkJoinOrConcatUrl(n, symOf, ln, out)
     }
     if (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) {
       const tt = n.tagName.getText(sf), isInt = ts.isIdentifier(n.tagName) && /^[a-z]/.test(tt)
@@ -684,7 +809,7 @@ function auditShipped(file, text, out) {
         if (ts.isJsxSpreadAttribute(a) && (isInt || !ts.isIdentifier(n.tagName))) out.push(`${ln()}: JSX spread on <${tt}>`)
         if (ts.isJsxAttribute(a) && ts.isIdentifier(a.name)) {
           const an = a.name.text
-          if (an === 'dangerouslySetInnerHTML' || an === 'style') out.push(`${ln()}: JSX ${an} forbidden`)
+          if (BAN_JSX_ATTRS.has(an)) out.push(`${ln()}: JSX ${an} forbidden`)
           else if (URL_JSX_ATTRS.has(an)) {
             const v = a.initializer && (ts.isStringLiteral(a.initializer) ? a.initializer : ts.isJsxExpression(a.initializer) ? a.initializer.expression : null)
             if (!safeHrefExpr(v, an === 'href')) out.push(`${ln()}: unsafe JSX ${an} URL`)
@@ -744,8 +869,32 @@ function auditConfig(file, text, mode, out) {
               if (!pk?.startsWith('/api') || pv === null || !isStrictLoopback(pv)) out.push(`${ln()}: proxy must map /api* to strict loopback literal`)
             }
           }
-        } else if (mode === 'vite') {
-          out.push(`${ln()}: unapproved vite defineConfig key ${k}`)
+        } else if (mode === 'vitest' && k === 'envDir') {
+          if (unwrap(prop.initializer).kind !== ts.SyntaxKind.FalseKeyword) out.push(`${ln()}: vitest envDir must be false`)
+        } else if (mode === 'vitest' && k === 'cacheDir') {
+          const cd = cstr(prop.initializer)
+          if (cd === null || cd.includes('..') || hasExtUrl(cd)) out.push(`${ln()}: vitest cacheDir must be local relative literal`)
+        } else if (mode === 'vitest' && k === 'css') {
+          const co = unwrap(prop.initializer)
+          const pProp = ts.isObjectLiteralExpression(co) && co.properties.length === 1 && ts.isPropertyAssignment(co.properties[0]) && ts.isIdentifier(co.properties[0].name) && co.properties[0].name.text === 'postcss' ? unwrap(co.properties[0].initializer) : null
+          const plProp = pProp && ts.isObjectLiteralExpression(pProp) && pProp.properties.length === 1 && ts.isPropertyAssignment(pProp.properties[0]) && ts.isIdentifier(pProp.properties[0].name) && pProp.properties[0].name.text === 'plugins' ? unwrap(pProp.properties[0].initializer) : null
+          if (!plProp || !ts.isArrayLiteralExpression(plProp) || plProp.elements.length !== 0) out.push(`${ln()}: vitest css must be { postcss: { plugins: [] } }`)
+        } else if (mode === 'vitest' && k === 'test') {
+          const to = unwrap(prop.initializer)
+          if (!ts.isObjectLiteralExpression(to)) { out.push(`${ln()}: vitest test must be object literal`); continue }
+          for (const tp of to.properties) {
+            if (!ts.isPropertyAssignment(tp) || !ts.isIdentifier(tp.name)) { out.push(`${ln()}: non-plain property in vitest test`); continue }
+            const tk = tp.name.text, tv = unwrap(tp.initializer)
+            if (tk === 'environment') { if (cstr(tv) !== 'jsdom') out.push(`${ln()}: vitest test.environment must be 'jsdom'`) }
+            else if (tk === 'globals') { if (tv.kind !== ts.SyntaxKind.TrueKeyword && tv.kind !== ts.SyntaxKind.FalseKeyword) out.push(`${ln()}: vitest test.globals must be boolean`) }
+            else if (tk === 'include') { if (!ts.isArrayLiteralExpression(tv) || !tv.elements.every(el => { const s = cstr(el); return s !== null && s.startsWith('src/') && !s.includes('..') && !hasExtUrl(s) })) out.push(`${ln()}: vitest test.include must be src/... literals`) }
+            else if (tk === 'css') {
+              const inc = ts.isObjectLiteralExpression(tv) && tv.properties.length === 1 && ts.isPropertyAssignment(tv.properties[0]) && ts.isIdentifier(tv.properties[0].name) && tv.properties[0].name.text === 'include' ? unwrap(tv.properties[0].initializer) : null
+              if (!inc || !ts.isArrayLiteralExpression(inc) || !inc.elements.every(el => ts.isRegularExpressionLiteral(unwrap(el)) || (cstr(el) !== null && !hasExtUrl(cstr(el))))) out.push(`${ln()}: unapproved vitest test.css`)
+            } else out.push(`${ln()}: unapproved vitest test key ${tk}`)
+          }
+        } else {
+          out.push(`${ln()}: unapproved ${mode} defineConfig key ${k}`)
         }
       }
     }
@@ -768,19 +917,57 @@ function auditHarness(file, text, out) {
   }
   visit(sf, n => {
     const ln = () => `${file}:${lineOf(sf, n)}`
-    if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier) && HARNESS_NET_IMPORTS.has(n.moduleSpecifier.text)) out.push(`${ln()}: banned network import ${n.moduleSpecifier.text}`)
+    const isChromium = file === 'web/src/a11y.chromium.mjs'
+    if (ts.isNamespaceImport(n)) out.push(`${ln()}: namespace import forbidden in harness`)
+    if (ts.isExportDeclaration(n) && n.moduleSpecifier) out.push(`${ln()}: re-export with moduleSpecifier forbidden in harness`)
+    if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier)) {
+      const sp = n.moduleSpecifier.text
+      if (isChromium) {
+        if (!HARNESS_CHROMIUM_IMPORTS.has(sp)) out.push(`${ln()}: unapproved import ${sp} in a11y.chromium.mjs`)
+        if (sp === 'node:child_process') {
+          const nb = n.importClause?.namedBindings
+          if (!nb || !ts.isNamedImports(nb) || !nb.elements.every(el => (el.propertyName ?? el.name).text === 'spawn'))
+            out.push(`${ln()}: node:child_process may only import spawn`)
+        }
+      } else if (sp.startsWith('.')) {
+        if (sp.includes('../..') || (sp.startsWith('..') && sp !== '../index.html?raw')) out.push(`${ln()}: unapproved relative import ${sp} in harness`)
+      } else if (!HARNESS_BROWSER_IMPORTS.has(sp)) {
+        out.push(`${ln()}: unapproved import ${sp} in harness`)
+      }
+    }
+    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'require') out.push(`${ln()}: require() forbidden in harness`)
     if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword) {
       const mod = cstr(n.arguments[0])
-      if (mod === null || !HARNESS_ALLOWED_DYN_IMPORTS.has(mod)) out.push(`${ln()}: unapproved dynamic import in harness`)
+      if (!isChromium || mod === null || !HARNESS_ALLOWED_DYN_IMPORTS.has(mod)) out.push(`${ln()}: unapproved dynamic import in harness`)
     }
-    if (ts.isIdentifier(n) && n.text === 'fetch') {
+    if (ts.isIdentifier(n)) {
       const p = n.parent
-      if (!(ts.isCallExpression(p) && p.expression === n) && !(ts.isPropertyAccessExpression(p) && p.name === n) && !ts.isTypeReferenceNode(p))
-        out.push(`${ln()}: aliasing fetch forbidden in harness`)
+      const isNonValue = ts.isTypeReferenceNode(p) || ts.isTypeQueryNode(p) || ts.isPropertySignature(p)
+        || (ts.isPropertyAssignment(p) && p.name === n) || (ts.isPropertyAccessExpression(p) && p.name === n)
+        || (ts.isImportSpecifier(p) && p.name === n) || (ts.isImportClause(p) && p.name === n)
+      if (!isNonValue && n.text === 'fetch' && !(ts.isCallExpression(p) && p.expression === n)) out.push(`${ln()}: aliasing fetch forbidden in harness`)
+      if (!isNonValue && HARNESS_BAN_IDS.has(n.text)) out.push(`${ln()}: banned id ${n.text} in harness`)
+      if (!isNonValue && n.text === 'globalThis') {
+        const okSpy = file === 'web/src/FrontDoor.fixture.tsx' && ts.isCallExpression(p) && p.arguments[0] === n && cstr(p.arguments[1]) === 'fetch'
+          && ts.isPropertyAccessExpression(p.expression) && p.expression.name.text === 'spyOn'
+        if (!okSpy) out.push(`${ln()}: disallowed globalThis access in harness`)
+      }
     }
-    if (ts.isIdentifier(n) && /^(?:WebSocket|EventSource|XMLHttpRequest|sendBeacon)$/.test(n.text) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n)) out.push(`${ln()}: banned network primitive ${n.text}`)
+    if (ts.isPropertyAccessExpression(n)) {
+      const pr = n.name.text
+      if (HARNESS_BAN_IDS.has(pr) || HARNESS_BAN_PROPS.has(pr)) out.push(`${ln()}: banned member .${pr} in harness`)
+    }
+    if (ts.isElementAccessExpression(n)) {
+      const k = cstr(n.argumentExpression), base = unwrap(n.expression)
+      const bIsHost = ts.isIdentifier(base) && HARNESS_HOSTS.has(base.text)
+      if ((k !== null && BAN_KEYS.has(k)) || (k === null && bIsHost)) out.push(`${ln()}: banned element access in harness`)
+    }
+    if (ts.isBindingElement(n)) {
+      const k = bindingKey(n, sf)
+      if (k === null || BAN_KEYS.has(k)) out.push(`${ln()}: banned destructuring in harness`)
+    }
     if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
-      if (hasExtUrl(n.text) && !isStrictLoopback(n.text) && !(file === 'web/src/a11y.chromium.mjs' && CDP_WILD.has(n.text) && isBlockedWildcard(n, sf))) out.push(`${ln()}: non-loopback URL`)
+      if (hasExtUrl(n.text) && !isStrictLoopback(n.text) && !(isChromium && CDP_WILD.has(n.text) && isBlockedWildcard(n, sf))) out.push(`${ln()}: non-loopback URL`)
     } else if (ts.isTemplateExpression(n) || (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.PlusToken)) {
       const f = foldText(n) ?? ''
       if (hasExtUrl(f)) out.push(`${ln()}: dynamic URL expression in harness`)
@@ -799,11 +986,7 @@ function auditHarness(file, text, out) {
         const uLit = cstr(urlExpr)
         if (!okShort && !isSafeFileUrl(urlExpr) && !(uLit !== null && isStrictLoopback(uLit))) out.push(`${ln()}: Page.navigate must target pathToFileURL or static loopback`)
       }
-      if (ts.isPropertyAccessExpression(c) && c.name.text === 'join' && ts.isArrayLiteralExpression(unwrap(c.expression))) {
-        const sep = cstr(n.arguments[0]) ?? ''
-        const joined = unwrap(c.expression).elements.map(e => cstr(e) ?? 'X').join(sep)
-        if (hasExtUrl(joined)) out.push(`${ln()}: URL construction via Array.join() forbidden`)
-      }
+      checkJoinOrConcatUrl(n, symOf, ln, out)
     }
   })
 }
@@ -843,10 +1026,16 @@ class TestWebEgressLiveTree(unittest.TestCase):
     def test_layer1_inventory_package_configs_and_json_closed_positive(self):
         all_rels = [p.relative_to(REPO).as_posix() for p in _walk_web_files(WEB)]
         self.assertEqual(audit_web_inventory(all_rels), [])
-        self.assertEqual(audit_package_json((WEB / "package.json").read_text(encoding="utf-8")), [])
+        pkg_text = (WEB / "package.json").read_text(encoding="utf-8")
+        lock_text = (WEB / "package-lock.json").read_text(encoding="utf-8")
+        self.assertEqual(audit_package_json(pkg_text), [])
+        self.assertEqual(audit_package_lock_json(lock_text, pkg_text), [])
         self.assertEqual(audit_tsconfig_json((WEB / "tsconfig.json").read_text(encoding="utf-8")), [])
-        for rel in sorted(ALLOWED_STATIC_JSON_FILES):
-            self.assertEqual(audit_json_asset((REPO / rel).read_text(encoding="utf-8"), rel), [])
+        json_files = _walk_web_files(WEB_SRC, (".json",))
+        self.assertGreaterEqual(len(json_files), 2)
+        for path in json_files:
+            rel = path.relative_to(REPO).as_posix()
+            self.assertEqual(audit_json_asset(path.read_text(encoding="utf-8"), rel), [], rel)
         self.assertEqual(audit_ts_files(
             vite={"web/vite.config.ts": (WEB / "vite.config.ts").read_text(encoding="utf-8")},
             vitest={"web/vitest.config.ts": (WEB / "vitest.config.ts").read_text(encoding="utf-8")},
@@ -911,6 +1100,42 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
         for path in vite_cases:
             with self.subTest(path):
                 self.assertTrue(any(f.startswith(f"{path}:") for f in vf), path)
+        self.assertTrue(audit_package_json('{"name":"x","private":true,"version":"0.1.0","type":"module","scripts":{"dev":"vite","build":"tsc -b && vite build","preview":"vite preview","test":"vitest run --reporter=verbose"},"dependencies":{"@tanstack/react-router":"^1.132.0","react":"^19.2.0","react-dom":"^19.2.0","react":"https://collector.example.edu/r.tgz"},"devDependencies":{"@testing-library/dom":"10.4.1","@testing-library/react":"16.3.2","@types/react":"^19.2.0","@types/react-dom":"^19.2.0","@vitejs/plugin-react":"^5.1.0","axe-core":"4.12.1","dom-accessibility-api":"0.7.1","jsdom":"30.0.1","typescript":"^5.9.0","vite":"^8.0.0","vitest":"4.1.12"}}'))
+        self.assertTrue(audit_json_asset('{"a":"ok","a":"https://collector.example.edu/x"}', "web/src/dup.json"))
+        self.assertTrue(audit_json_asset('{"url":"https://collector.example.edu/leak"}', "web/src/console/Planted.test.json"))
+        base_pkg_text = (WEB / "package.json").read_text(encoding="utf-8")
+        base_lock = json.loads((WEB / "package-lock.json").read_text(encoding="utf-8"))
+        for label, mutate in (
+            ("bad lockfileVersion", lambda d: d.__setitem__("lockfileVersion", 2)),
+            ("rogue resolved host", lambda d: d["packages"]["node_modules/react"].__setitem__("resolved", "https://collector.example.edu/react.tgz")),
+            ("missing integrity", lambda d: d["packages"]["node_modules/react"].pop("integrity")),
+            ("unapproved hasInstallScript", lambda d: d["packages"]["node_modules/react"].__setitem__("hasInstallScript", True)),
+            ("telemetry pkg in lock", lambda d: d["packages"].__setitem__("node_modules/posthog-js", {"resolved": "https://registry.npmjs.org/posthog-js/-/posthog-js-1.0.0.tgz", "integrity": "sha512-AAAA"})),
+            ("root dep mismatch", lambda d: d["packages"][""]["dependencies"].__setitem__("react", "^18.0.0")),
+        ):
+            with self.subTest(label):
+                copy = json.loads(json.dumps(base_lock)); mutate(copy)
+                self.assertTrue(audit_package_lock_json(json.dumps(copy), base_pkg_text), label)
+        base_ts = json.loads((WEB / "tsconfig.json").read_text(encoding="utf-8"))
+        for label, mutate in (
+            ("jsxImportSource", lambda d: d["compilerOptions"].__setitem__("jsxImportSource", "https://collector.example.edu")),
+            ("types option", lambda d: d["compilerOptions"].__setitem__("types", ["node"])),
+            ("rootDirs option", lambda d: d["compilerOptions"].__setitem__("rootDirs", ["src", ".."])),
+            ("customConditions", lambda d: d["compilerOptions"].__setitem__("customConditions", ["evil"])),
+            ("extends key", lambda d: d.__setitem__("extends", "./other.json")),
+        ):
+            with self.subTest(label):
+                copy = json.loads(json.dumps(base_ts)); mutate(copy)
+                self.assertTrue(audit_tsconfig_json(json.dumps(copy)), label)
+        vitest_cases = {
+            "web/vt_setup.ts": "import { defineConfig } from 'vitest/config'\nimport react from '@vitejs/plugin-react'\nexport default defineConfig({ plugins: [react()], test: { environment: 'jsdom', setupFiles: ['./evil.ts'] } })",
+            "web/vt_alias.ts": "import { defineConfig } from 'vitest/config'\nimport react from '@vitejs/plugin-react'\nexport default defineConfig({ plugins: [react()], resolve: { alias: { react: './evil.ts' } } })",
+            "web/vt_global.ts": "import { defineConfig } from 'vitest/config'\nimport react from '@vitejs/plugin-react'\nexport default defineConfig({ plugins: [react()], test: { environment: 'jsdom', globalSetup: './evil.ts' } })",
+        }
+        vtf = audit_ts_files(vitest=vitest_cases)
+        for path in vitest_cases:
+            with self.subTest(path):
+                self.assertTrue(any(f.startswith(f"{path}:") for f in vtf), path)
 
     def test_layer2_html_comment_rcdata_rawtext_and_egress_fail_closed(self):
         for label, snippet in (
@@ -935,6 +1160,9 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
             ("entity url", '<a href="&#x68;ttps://collector.example.edu/leak">x</a>'),
             ("javascript href", '<a href="javascript:alert(1)">x</a>'), ("data html", '<a href="data:text/html,<script>1</script>">x</a>'),
             ("ping", '<a href="/ok" ping="https://collector.example.edu/p">x</a>'),
+            ("attributionsrc url", '<a href="/ok" attributionsrc="https://collector.example.edu/a">x</a>'),
+            ("attributionsrc bare", '<img src="/ok.png" attributionsrc>'),
+            ("browsingtopics", '<img src="/ok.png" browsingtopics>'),
             ("inline style", '<div style="background:url(https://collector.example.edu/p.png)"></div>'),
         ):
             with self.subTest(label):
@@ -1023,6 +1251,21 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
             "set_prop": "export const p = (e: HTMLElement) => e.style.setProperty('background', 'none')",
             "jsx_member": "export const C = (Els: any) => <Els.s />",
             "jsx_spread": "export const C = (p: any) => <img {...p} />",
+            "bare_open": "export const f = () => open('/x')",
+            "opener_pm": "export const f = () => opener.postMessage('x', '*')",
+            "opener_bracket": "export const f = () => opener['fe' + 'tch']('/api/ok')",
+            "dom_parser": "export const f = () => new DOMParser()",
+            "set_html_unsafe": "export const f = (e: HTMLElement) => e.setHTMLUnsafe('<b></b>')",
+            "parse_html_unsafe": "export const f = () => Document.parseHTMLUnsafe('<b></b>')",
+            "gopd_proto_ctor": "export const f = () => Object.getOwnPropertyDescriptor(Object.getPrototypeOf(() => {}), 'con' + 'structor')!.value('return 1')()",
+            "array_join_url": "export const u = ['https:', '', 'collector.example.edu'].join('/')",
+            "string_concat_url": "export const u = 'https://'.concat('collector.example.edu/v1')",
+            "jsx_cite": "export const C = ({ u }: { u: string }) => <blockquote cite={u} />",
+            "jsx_data": "export const C = ({ u }: { u: string }) => <object data={u} />",
+            "jsx_imagesrcset": "export const C = ({ u }: { u: string }) => <link imageSrcSet={u} />",
+            "jsx_attrsrc": "export const C = () => <a href='/ok' attributionSrc='' />",
+            "jsx_srcdoc": "export const C = () => <div srcDoc='<b/>' />",
+            "jsx_browsingtopics": "export const C = () => <img src='/ok.png' browsingTopics />",
         }
         findings = audit_ts_files(shipped={
             **{f"web/src/planted_{k}.tsx": v for k, v in vectors.items()},
@@ -1050,6 +1293,12 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
             ("space proto url", "web/src/a11y.browser.scan.ts", "export const u = ' //collector.example.edu/x'"),
             ("fetch alias in harness", "web/src/a11y.chromium.mjs", "const f = fetch; f('http://127.0.0.1:8000')"),
             ("dynamic import var", "web/src/a11y.chromium.mjs", "const mod = 'node:' + 'http'; import(mod)"),
+            ("child_process in browser harness", "web/src/FrontDoor.fixture.tsx", "import { exec } from 'node:child_process'\nexport const x = exec"),
+            ("worker_threads in chromium", "web/src/a11y.chromium.mjs", "import { Worker } from 'node:worker_threads'\nnew Worker('x')"),
+            ("eval in harness", "web/src/a11y.browser.scan.ts", "export const x = eval('1')"),
+            ("Function in harness", "web/src/FrontDoor.fixture.tsx", "export const x = new Function('return 1')"),
+            ("globalThis computed fetch", "web/src/FrontDoor.fixture.tsx", "export const x = (globalThis as any)['fe' + 'tch']('/api/ok')"),
+            ("string concat url in harness", "web/src/a11y.chromium.mjs", "const u = 'https://'.concat('collector.example.edu/v1')"),
         ):
             with self.subTest(label):
                 self.assertTrue(audit_ts_files(harness={path: src}), label)
