@@ -307,7 +307,7 @@ class P02849TerminalDischargePgTest(unittest.TestCase):
         with owner.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id, "
-                "member_ref, high_need, reason, resolved_at, resolved_by, resolution_note) "
+                "member_ref, high_need, reason, resolved_at, resolved_by, resolved_reason) "
                 "VALUES (%s, %s, %s, false, 'delivery_failed', now(), 'dean-rivera', 'reached in person')",
                 (tenant, notice_id, member),
             )
