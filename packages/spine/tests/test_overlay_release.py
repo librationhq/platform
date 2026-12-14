@@ -1853,7 +1853,10 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
         untouched; a third person with the same words joins the live one. A hit
         at `contact_attempted` joins that card, its hold being live, with no
         second page.
-        Control: calm words join an ended card as they do today.
+        Control: calm words still join a live (`received`) bare card; after a
+        bare card exits to a terminal (`closed_not_campus`, issue #2569), calm
+        words birth a fresh `received` bare card instead of attaching to the
+        terminal card.
 
         σ6: the clause removed → the join, red at `assertNotEqual`. σa:
         `"contact_attempted"` dropped from the clause → that join, red at its
@@ -1905,12 +1908,21 @@ class BareAppealCardEndsByANamedHumansOwnAttempt(unittest.TestCase):
         self.assertEqual(self._overlay_of(live), "contact_attempted")
         self._beat()
         self.assertEqual(self._pages(live), [oncall], "the join took a second page")
-        # the control: calm words join an ended card, as on main
+        # the control: calm words still join a live (`received`) bare card
+        live_words = "I should have been told about the live fictional annex " + _label()
+        live_first = self._appeal(live_words, "bae-calm-live-one@example.edu")
+        live_second = self._appeal(live_words, "bae-calm-live-two@example.edu")
+        self.assertEqual(live_second["card_id"], live_first["card_id"],
+                         "calm words stopped joining a live bare card")
+        # issue #2569: after a bare card exits `not-campus`, calm words birth
+        # a fresh `received` bare card instead of attaching to the terminal card
         words = "I should have been told about the fictional annex " + _label()
         first = self._appeal(words, "bae-calm-one@example.edu")
         self.assertEqual(self._not_campus(first["card_id"]).status_code, 200)
         second = self._appeal(words, "bae-calm-two@example.edu")
-        self.assertEqual(second["card_id"], first["card_id"], "calm words stopped joining")
+        self.assertNotEqual(second["card_id"], first["card_id"],
+                            "calm words attached to a terminal closed_not_campus bare card")
+        self.assertEqual(self._base_of(second["card_id"]), "received")
 
     def _drained(self, words):
         from packages.spine.intake import damper
