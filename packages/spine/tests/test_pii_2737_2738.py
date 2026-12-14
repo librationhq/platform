@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import pathlib
 import sys
+import time
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -214,9 +215,68 @@ class Pii2738InvisibleAndConfusableTest(unittest.TestCase):
             ("math_and_units", "Floor 3 temp 72\u00b0F, area 120 m\u00b2, pressure 10\u00b3 Pa."),
             ("uuid_and_epoch", "00000000-0000-4000-8000-000000000001 ts=1754640300"),
             ("fictional_prose", "Reach ra@example.edu or +12015550134 for demo."),
+            ("em_dash_around_fictional", "Reach ra@example.edu \u2014 or 212-555-0134 \u2014 step u1."),
         ):
             with self.subTest(label=label):
                 self.assertEqual(pii.non_fictional_pii(text), [])
+
+    def test_combining_marks_controls_dashes_braille_and_unassigned_are_caught(self):
+        """P0 #3 regression: Mn/Mc/Me combining marks, non-whitespace C0/C1
+        controls, non-ASCII hyphens/dashes/minus, Braille blank U+2800, and
+        Cn unassigned code points must never bypass PII/person guards."""
+        email_cases = (
+            ("mn_after_dot", _asm("alice@example.edu.", "\u0301", "evil.test")),
+            ("mc_before_at", _asm("alice", "\u0903", "@", "realcampus", ".test")),
+            ("me_keycap_before_at", _asm("alice", "\u20e3", "@", "realcampus", ".test")),
+            ("c0_nul", _asm("alice", "\x00", "@", "realcampus", ".test")),
+            ("c0_bel", _asm("alice", "\x07", "@", "realcampus", ".test")),
+            ("ascii_del", _asm("alice", "\x7f", "@", "realcampus", ".test")),
+            ("c1_pad_u0080", _asm("alice", "\u0080", "@", "realcampus", ".test")),
+            ("c1_u009f", _asm("alice", "\u009f", "@", "realcampus", ".test")),
+            ("braille_blank", _asm("alice", "\u2800", "@", "realcampus", ".test")),
+            ("cn_unassigned_u0378", _asm("alice", "\u0378", "@", "realcampus", ".test")),
+        )
+        for label, sample in email_cases:
+            with self.subTest(email=label):
+                self.assertEqual(pii.non_fictional_pii(sample), ["email"])
+                self.assertTrue(pii.addresses_a_person(sample))
+                with self.assertRaises(pii.PersonalDataInPrompt):
+                    pii.assert_no_person_data({"u2": f"reach {sample}"}, [])
+
+        phone_cases = (
+            ("mn_acute", _asm("415", "\u0301", "-867-", "5309")),
+            ("me_keycap", _asm("4", "\ufe0f\u20e3", "15-867-", "5309")),
+            ("mc_visarga", _asm("415", "\u0903", "-867-", "5309")),
+            ("c0_nul", _asm("415", "\x00", "-867-", "5309")),
+            ("ascii_del", _asm("415", "\x7f", "-867-", "5309")),
+            ("c1_u0080", _asm("415", "\u0080", "-867-", "5309")),
+            ("braille_blank", _asm("415", "\u2800", "-867-", "5309")),
+            ("cn_unassigned_u0378", _asm("415", "\u0378", "-867-", "5309")),
+            ("hyphen_u2010", _asm("415", "\u2010", "867", "\u2010", "5309")),
+            ("nb_hyphen_u2011", _asm("415", "\u2011", "867", "\u2011", "5309")),
+            ("figure_dash_u2012", _asm("415", "\u2012", "867", "\u2012", "5309")),
+            ("en_dash_u2013", _asm("415", "\u2013", "867", "\u2013", "5309")),
+            ("em_dash_u2014", _asm("415", "\u2014", "867", "\u2014", "5309")),
+            ("minus_u2212", _asm("415", "\u2212", "867", "\u2212", "5309")),
+        )
+        for label, sample in phone_cases:
+            with self.subTest(phone=label):
+                self.assertEqual(pii.non_fictional_pii(sample), ["phone"])
+                self.assertTrue(pii.addresses_a_person(sample))
+                with self.assertRaises(pii.PersonalDataInPrompt):
+                    pii.assert_no_person_data({}, [f"cb:{sample}"])
+
+        uri_cases = (
+            ("tel_mn_acute", _asm("t", "\u0301", "el:1234")),
+            ("tel_c0_nul", _asm("t", "\x00", "el:1234")),
+            ("tel_ascii_del", _asm("t", "\x7f", "el:1234")),
+            ("tel_braille_blank", _asm("t", "\u2800", "el:1234")),
+            ("tel_cn_u0378", _asm("t", "\u0378", "el:1234")),
+            ("local_en_dash", _asm("555", "\u2013", "0142")),
+        )
+        for label, sample in uri_cases:
+            with self.subTest(uri=label):
+                self.assertTrue(pii.addresses_a_person(sample))
 
 
 class Pii2737PhoneBoundaryAndAllowlistTest(unittest.TestCase):
@@ -318,6 +378,56 @@ class Pii2737PhoneBoundaryAndAllowlistTest(unittest.TestCase):
         for label, text in prose_and_ids:
             with self.subTest(quiet=label):
                 self.assertEqual(pii.non_fictional_pii(text), [])
+
+    def test_hex_suffixed_extensions_never_fail_open_and_scan_is_linear_time(self):
+        """P0 #1 & #2 regression: trailing hex letters after an extension must
+        never cause PHONE to fail open or backtrack quadratically."""
+        for label, sample in (
+            ("dashed_ext_hex", _asm("415-", "867-", "5309", "-1a")),
+            ("parens_ext_hex", _asm("(415) ", "867-", "5309", "-1a")),
+            ("bare_ten_ext_hex", _asm("415", "867", "5309", "-1a")),
+            ("fictional_ext_hex", _asm("212-", "555-", "0142", "-1a")),
+            ("e164_ext_hex", _asm("+1415", "867", "5309", "-1a")),
+        ):
+            with self.subTest(label=label):
+                self.assertEqual(pii.non_fictional_pii(sample), ["phone"])
+                self.assertTrue(pii.addresses_a_person(sample))
+
+        # O(N) scaling check on adversarial repeated-group chain ending in hex.
+        chunk = _asm("-", "123", "-", "456", "-", "7890")
+        chain = (_asm("212-", "555-", "0142") + chunk * 1600 + "a").encode("ascii")
+        t0 = time.perf_counter()
+        hits = pii.PHONE.findall(chain)
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        self.assertGreater(len(hits), 0)
+        self.assertLess(elapsed_ms, 50.0, f"PHONE scan took {elapsed_ms:.1f}ms (expected < 50ms)")
+        self.assertEqual(pii.non_fictional_pii(chain.decode("ascii")), ["phone"])
+
+    def test_space_separated_prefixes_and_extensions_are_not_exempted(self):
+        """P1 #4 regression: space-separated international/double-1/4-digit
+        prefixes and space-separated numeric extensions must not be truncated
+        into ALLOWED_PHONE."""
+        cases = (
+            ("spaced_nanp_ext", _asm("212 ", "555 ", "0142", " 9999")),
+            ("dashed_nanp_space_ext", _asm("212-", "555-", "0142", " 9999")),
+            ("parens_nanp_space_ext", _asm("(212) ", "555-", "0142", " 9999")),
+            ("one_spaced_ext", _asm("1 212 ", "555 ", "0142", " 9999")),
+            ("one_dashed_space_ext", _asm("1-212-", "555-", "0142", " 9999")),
+            ("plus1_dashed_single_digit_ext", _asm("+1-212-", "555-", "0142", " 9")),
+            ("e164_space_ext", _asm("+1212", "555", "0142", " 9999")),
+            ("bare_ten_space_ext", _asm("212", "555", "0142", " 9999")),
+            ("exit_011_44_spaced", _asm("011 44 ", "212 ", "555 ", "0142")),
+            ("exit_011_44_dashed", _asm("011 44 ", "212-", "555-", "0142")),
+            ("exit_00_44_spaced", _asm("00 44 ", "212 ", "555 ", "0142")),
+            ("four_digit_space_prefix", _asm("9999 ", "212-", "555-", "0142")),
+            ("double_one_spaced", _asm("1 1 ", "212 ", "555 ", "0142")),
+        )
+        for label, sample in cases:
+            with self.subTest(label=label):
+                self.assertEqual(pii.non_fictional_pii(sample), ["phone"])
+                self.assertTrue(pii.addresses_a_person(sample))
+                with self.assertRaises(pii.PersonalDataInPrompt):
+                    pii.assert_no_person_data({"u2": f"reach {sample}"}, [])
 
 
 if __name__ == "__main__":

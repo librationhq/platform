@@ -72,22 +72,22 @@ ALLOWED_DOMAINS = (b"example.edu", b"example.com", b"example.org",
 #: a trailing `NPA-555-01xx` substring and exempted by `ALLOWED_PHONE` (#2737).
 _PHONE_PREFIX = (
     rb"\+\d{1,3}(?:[ .-]\(\d{1,3}\)|[ .-]\d{1,4}){0,2}[ .-]?"
-    rb"|(?:\d+[.-]){1,3}"
+    rb"|(?:\d++[.-]){1,3}"
     rb"|1[ .-]"
 )
 
 PHONE = re.compile(
     # +CC grouped international form (including optional trunk `(0)` / single-
-    # digit group and trailing extensions). Evaluated before the NANP branch so
-    # `+1 NPA 555 01xx NNNN` or `+CC (0) NPA-555-01xx` is captured whole rather
-    # than truncated to an `ALLOWED_PHONE` substring (#2737).
+    # digit group and possessive trailing extensions). Evaluated before the
+    # NANP branch so `+1 NPA 555 01xx NNNN` or `+CC (0) NPA-555-01xx` is
+    # captured whole rather than truncated to an `ALLOWED_PHONE` substring
+    # (#2737).
     rb"\+\d{1,3}(?:[ .-]\(\d{1,3}\)|[ .-]\d)?(?:[ .-]\d{2,4}){2,4}"
-    rb"\d*(?:[.-]\d+)*(?!\d)(?![.-]\d)"
+    rb"\d*+(?:[.-]\d++)*+(?!\d)"
     rb"|(?<![0-9A-Fa-f])"
     rb"(?:" + _PHONE_PREFIX + rb")?"
     rb"(?:\(\d{3}\)[ .-]?|\d{3}[ .-])\d{3}[ .-]\d{4}"
-    rb"(?:[.-]\d+)*"
-    rb"(?![0-9A-Fa-f])(?![.-]\d)"
+    rb"(?:(?:[.-]\d++)++(?!\d)|(?![0-9A-Fa-f]))"
     # bare, as people paste them — NANP-tightened by the founder's Q-39
     # ruling (2026-08-08): a bare run must START [2-9], because no valid
     # NANP number begins 0 or 1. This kills the epoch/id false-positive
@@ -96,7 +96,7 @@ PHONE = re.compile(
     # over-refuses, fail-safe, as ruled.
     rb"|(?<![0-9A-Fa-f])"
     rb"(?:" + _PHONE_PREFIX + rb")?"
-    rb"[2-9]\d{9}(?:[.-]\d+)*(?![0-9A-Fa-f])(?![.-]\d)"
+    rb"[2-9]\d{9}(?:(?:[.-]\d++)++(?!\d)|(?![0-9A-Fa-f]))"
     # E.164 (PII-1) — how a text-message provider writes EVERY number: `+`,
     # then 8-15 digits, no separator. The `+` is what the hex boundaries
     # above stand in for: the hex digests, UUIDs and epochs this tree
@@ -120,7 +120,7 @@ PHONE = re.compile(
     # sabotaged scanner may do (ruling 63; plan door 4751's A8), so its
     # sabotage is shown by a probe of the form, never by running the test.
     # Upgrade: a pattern-only leg for that form, outside the tree walk.
-    rb"|\+\d{8,15}(?:[.-]\d+)*(?!\d)(?![.-]\d)")
+    rb"|\+\d{8,15}(?:[.-]\d++)*+(?!\d)")
 #: THE WHOLE HIT MUST BE A NANP FICTION NUMBER — mutually exclusive `+1` or
 #: long-distance `1`, optional balanced area code, then 555-01xx, and nothing
 #: after (#2737). Unanchored, the rule admitted any hit that merely CONTAINED
@@ -156,25 +156,50 @@ FICTIONAL_LOCAL_PHONE = re.compile(
     rb"(?<![0-9A-Fa-f])555[ .-]?01\d\d(?![0-9A-Fa-f])")
 
 
+_ASCII_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_UNICODE_DASHES = str.maketrans("\u2010\u2011\u2012\u2013\u2014\u2212", "------")
+_IGNORED_CATEGORIES = frozenset({"Cf", "Cs", "Co", "Cn", "Mn", "Mc", "Me"})
+
+#: O(1) bounded context windows around an `ALLOWED_PHONE` hit so space-separated
+#: international/double-1/4-digit prefixes or trailing numeric extensions cannot
+#: truncate into a fictional exemption (#2737).
+_PREFIX_CTX_WINDOW = 32
+_SUFFIX_CTX_WINDOW = 16
+_PHONE_PREFIX_EXT_RE = re.compile(
+    rb"(?:"
+    rb"(?:\A|[^\d])(?:00|011)[ -]+\d{1,3}[ -]+(?:\(0\)[ -]+)?"
+    rb"|(?:\A|[^\d])1[ -]+1[ -]+"
+    rb"|\+\d{1,4}[ -]+(?:\(0\)[ -]+)?"
+    rb"|(?:\A|[^\d])\d{4,}[ -]+"
+    rb")\Z"
+)
+_PHONE_DOUBLE_ONE_PREFIX_RE = re.compile(rb"(?:\A|[^\d])1[ -]+\Z")
+_PHONE_SUFFIX_EXT_RE = re.compile(rb"\A[ ]+\d+")
+
+
 def _is_ignorable_char(ch: str) -> bool:
     """True for code points stripped in the normalized scan view (#2738):
-    Unicode format characters (`Cf`, including ZWSP/ZWNJ/ZWJ/LRM/RLM/ALM/BOM/
-    SHY/WJ/bidi controls/tags), lone UTF-16 surrogates (`Cs`), private-use
-    code points (`Co`), all 66 Unicode noncharacters (`U+FDD0..U+FDEF`,
-    `nFFFE`, `nFFFF`), and non-`Cf` `Default_Ignorable_Code_Point` characters
-    (CGJ, Hangul fillers, Khmer invisible vowels, Mongolian free variation
-    selectors, variation selectors, and reserved default-ignorable ranges).
+    non-whitespace C0/DEL/C1 controls (`Cc` other than TAB/LF/CR), Unicode
+    format characters (`Cf`), lone UTF-16 surrogates (`Cs`), private-use code
+    points (`Co`), unassigned code points (`Cn`), combining marks (`Mn`/`Mc`/
+    `Me`), Braille blank (`U+2800`), all 66 Unicode noncharacters
+    (`U+FDD0..U+FDEF`, `nFFFE`, `nFFFF`), and non-`Cf`
+    `Default_Ignorable_Code_Point` characters (CGJ, Hangul fillers, Khmer
+    invisible vowels, Mongolian free variation selectors, variation selectors,
+    and reserved default-ignorable ranges).
     """
     cp = ord(ch)
     if cp < 0x80:
-        return False
-    if unicodedata.category(ch) in ("Cf", "Cs", "Co"):
+        return (cp < 0x20 and cp not in (9, 10, 13)) or cp == 0x7F
+    if 0x80 <= cp <= 0x9F:
+        return True
+    if unicodedata.category(ch) in _IGNORED_CATEGORIES:
         return True
     if 0xFDD0 <= cp <= 0xFDEF or (cp & 0xFFFF) in (0xFFFE, 0xFFFF):
         return True
     return (
-        cp in (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x2065, 0x3164,
-               0xFFA0, 0xE0000)
+        cp in (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x2065, 0x2800,
+               0x3164, 0xFFA0, 0xE0000)
         or 0x180B <= cp <= 0x180F
         or 0xFE00 <= cp <= 0xFE0F
         or 0xFFF0 <= cp <= 0xFFF8
@@ -187,15 +212,37 @@ def _is_ignorable_char(ch: str) -> bool:
 
 def _normalize_for_scan(text: str) -> str:
     """Normalized scan view for `addresses_a_person` and `non_fictional_pii`
-    (#2738): strips invisible/default-ignorable/surrogate/PUA/noncharacter
-    code points before and after NFKC normalization, folding fullwidth/small
-    `@` (`U+FF20`, `U+FE6B`) and NFKC-confusable ASCII letters, digits,
-    punctuation, and spaces to ASCII. Pure ASCII inputs return unchanged."""
-    if text.isascii():
+    (#2738): strips invisible/control/combining/surrogate/PUA/unassigned/
+    noncharacter code points before and after `NFKC -> NFKD` folding
+    (covering fullwidth/small `@` `U+FF20`/`U+FE6B`, NFKC-confusable ASCII
+    letters/digits/punctuation/spaces, and combining-mark obfuscation), then
+    folds non-ASCII hyphens/dashes/minus to `-`. Plain ASCII without
+    non-whitespace controls returns unchanged."""
+    if text.isascii() and _ASCII_CTRL_RE.search(text) is None:
         return text
     stripped = "".join(ch for ch in text if not _is_ignorable_char(ch))
-    folded = unicodedata.normalize("NFKC", stripped)
-    return "".join(ch for ch in folded if not _is_ignorable_char(ch))
+    folded = unicodedata.normalize(
+        "NFKD", unicodedata.normalize("NFKC", stripped))
+    cleaned = "".join(ch for ch in folded if not _is_ignorable_char(ch))
+    return cleaned.translate(_UNICODE_DASHES)
+
+
+def _phone_context_refuses_exemption(data: bytes, match: re.Match[bytes]) -> bool:
+    """O(1) boundary check on the bytes immediately surrounding an
+    `ALLOWED_PHONE` hit: refuses exemption when a space-separated
+    international/double-1/4-digit numeric prefix or trailing space+digits
+    extension shows the hit is a truncated substring of a longer number."""
+    before = data[max(0, match.start() - _PREFIX_CTX_WINDOW):match.start()]
+    after = data[match.end():match.end() + _SUFFIX_CTX_WINDOW]
+    if _PHONE_SUFFIX_EXT_RE.match(after) is not None:
+        return True
+    if _PHONE_PREFIX_EXT_RE.search(before) is not None:
+        return True
+    hit = match.group(0)
+    if (hit.startswith((b"1 ", b"1-", b"1."))
+            and _PHONE_DOUBLE_ONE_PREFIX_RE.search(before) is not None):
+        return True
+    return False
 
 
 def _addresses_a_person_view(text: str) -> bool:
@@ -241,11 +288,13 @@ def registered_email(hit: bytes) -> bool:
 
 def _scan_non_fictional_pii(text: str, kinds: set[str]) -> None:
     data = text.encode("utf-8", "surrogatepass")
-    for hit in EMAIL.findall(data):
-        if not registered_email(hit):
-            kinds.add("email")
-    for hit in PHONE.findall(data):
-        if not ALLOWED_PHONE.search(hit):
+    if b"@" in data:
+        for hit in EMAIL.findall(data):
+            if not registered_email(hit):
+                kinds.add("email")
+    for match in PHONE.finditer(data):
+        if (not ALLOWED_PHONE.search(match.group(0))
+                or _phone_context_refuses_exemption(data, match)):
             kinds.add("phone")
 
 
