@@ -1530,6 +1530,167 @@ class ScanHomePathE2(unittest.TestCase):
                 if t4 > 0.005:
                     self.assertLess(t4 / max(t2, 0.0002), 3.0, f"{name} superlinear: 2k={t2:.4f}s 4k={t4:.4f}s")
 
+    def test_r2_architectural_cures_buildout_and_v1(self):
+        """Round 2 architectural cures covering all Buildout Side-Kick & V1 findings."""
+        pct = chr(37)
+        at = chr(64)
+        drv = "C:"
+        decoy = (
+            f"foo\x1b[0m//bar a\x1b(B b\x1b: c\x9b/ d\x9bm e\x9bU f\x1b[31\x18 g^[[31\x18 "
+            f"{F}//u{pct}20v{at}host/x{BS}033[0m "
+            f"p{BS}n/q{BS}033[1m "
+            f"{BS * 4}x1b[31m{BS * 4}u200b "
+            f"r{BS}u0020{BS}040{pct}2520\u200b"
+        )
+        self.assertFalse(scan.has_home_path(decoy))
+
+        must_reject = (
+            # 1. Stage 3 URL-embedded backslash & spaced-tilde bypasses
+            ("r2_url_a_users_acct_bs", f"https://example.com/a/{U}/{ACCT}{BS}secret"),
+            ("r2_url_a_home_acct_bs", f"https://example.com/a/{H}/{ACCT}{BS}secret"),
+            ("r2_url_a_users_acct_pct5c", f"https://example.com/a/{U}/{ACCT}{pct}5csecret"),
+            ("r2_url_a_users_sub_bs", f"https://example.com/a/{U}/{ACCT}/sub{BS}file"),
+            ("r2_url_a_home_sub_bs", f"https://example.com/a/{H}/{ACCT}/sub{BS}file"),
+            ("r2_url_mnt_c_users_bs", f"https://example.com/mnt/c/{U}/{ACCT}{BS}secret"),
+            ("r2_url_a_mnt_c_users_bs", f"https://example.com/a/mnt/c/{U}/{ACCT}{BS}secret"),
+            ("r2_url_a_cygdrive_users_bs", f"https://example.com/a/cygdrive/c/{U}/{ACCT}{BS}secret"),
+            ("r2_url_a_gitbash_c_users_bs", f"https://example.com/a/c/{U}/{ACCT}{BS}secret"),
+            ("r2_url_a_apfs_users_bs", f"https://example.com/a/System/Volumes/Data/{U}/{ACCT}{BS}secret"),
+            ("r2_url_a_volumes_users_bs", f"https://example.com/a/Volumes/Macintosh HD/{U}/{ACCT}{BS}secret"),
+            ("r2_url_query_eq_users_bs", f"https://example.com/a?x=1/{U}/{ACCT}{BS}secret"),
+            ("r2_url_colon_seg_users_bs", f"https://example.com/a:b/{U}/{ACCT}{BS}secret"),
+            ("r2_url_tilde_sub_spaced_bs", f"https://example.com/{TILDE}{ACCT}/sub/Docs Dir{BS}secret"),
+            ("r2_url_tilde_a_spaced_bs", f"https://example.com/{TILDE}{ACCT}/a/Docs Dir{BS}sub"),
+            ("r2_url_tilde_spaced_sub_bs", f"https://example.com/{TILDE}{ACCT}/Docs Dir/sub{BS}secret"),
+            ("r2_url_tilde_dotdot_spaced_bs", f"https://example.com/{TILDE}/a/../{ACCT}/My Dir{BS}foo"),
+            ("r2_url_tilde_dotdot_t1_bs", f"https://example.com/{TILDE}/../{ACCT}/{TILDE}1{BS}secret"),
+            # 2. Encoded file:// userinfo bypasses (all scheme/slash/at/space encodings)
+            ("r2_file_pct66_scheme", f"{pct}66ile://user{pct}20name{at}localhost/{U}/{ACCT}"),
+            ("r2_file_pct69_scheme", f"f{pct}69le://user{pct}20name{at}localhost/{pct}55sers/{ACCT}"),
+            ("r2_file_dbl_pct_slashes", f"{F}{pct}252f{pct}252fuser{pct}20name{at}localhost/{U}/{ACCT}"),
+            ("r2_file_dbl_pct_colon", f"fi" f"le{pct}253a//user{pct}20name{at}localhost/{U}/{ACCT}"),
+            ("r2_file_oct_scheme", f"f{BS}151le://user{pct}20name{at}localhost/{U}/{ACCT}"),
+            ("r2_file_oct_slashes", f"{F}{BS}057{BS}057user{pct}20name{at}localhost/{U}/{ACCT}"),
+            ("r2_file_pct20_pct40_pct55", f"{F}//user{pct}20name{pct}40localhost/{pct}55sers/{ACCT}"),
+            ("r2_file_pct20_pct40_pct68", f"{F}//user{pct}20name{pct}40localhost/{pct}68ome/{ACCT}"),
+            ("r2_file_pct20_u0040_pct55", f"{F}//user{pct}20name{BS}u0040localhost/{pct}55sers/{ACCT}"),
+            ("r2_file_x20_pct40_users", f"{F}//user{BS}x20name{pct}40localhost/{U}/{ACCT}"),
+            ("r2_file_u0020_u0040_users", f"{F}//user{BS}u0020name{BS}u0040localhost/{U}/{ACCT}"),
+            ("r2_file_named_space", f"{F}//user{BS}N{{SPACE}}name{at}localhost/{U}/{ACCT}"),
+            ("r2_file_uni_scheme_and_space", f"f{BS}u0069le://user{BS}u0020name{at}localhost/{U}/{ACCT}"),
+            ("r2_file_pct2f2f_pct40", f"{F}{pct}2f{pct}2fuser{pct}20name{pct}40localhost/{pct}55sers/{ACCT}"),
+            ("r2_file_pct3a_pct40", f"fi" f"le{pct}3a//user{pct}20name{pct}40localhost/{pct}55sers/{ACCT}"),
+            ("r2_file_dbl_pct_all", f"{F}//user{pct}2520name{pct}2540localhost/{pct}2555sers/{ACCT}"),
+            ("r2_file_wsl_pct20_pct40", f"{F}//user{pct}20name{pct}40wsl.localhost/Ubuntu/{U}/{ACCT}"),
+            # 3. _boundary_space mid-path split suppression + decoy recovery
+            ("r2_bnd_zwsp_users_dbl", f"foo\u200b/{U}\u200b//{ACCT}"),
+            ("r2_bnd_zwsp_home_dot", f"foo\u200b/{H}\u200b/./{ACCT}"),
+            ("r2_bnd_csi_users_dbl", f"foo\x1b[0m/{U}\x1b[0m//{ACCT}"),
+            ("r2_bnd_zwsp_tilde_dbl", f"foo\u200b{TILDE}{ACCT}\u200b//secret"),
+            ("r2_bnd_csi_mnt_c_pct55", f"foo\x1b[0m/mnt/c/\x1b[0m{pct}5\x1b[0m5sers/{ACCT}"),
+            ("r2_bnd_csi_c_pct55", f"foo\x1b[0m/c/\x1b[0m{pct}5\x1b[0m5sers/{ACCT}"),
+            ("r2_bnd_csi_users_dot_pct2f", f"foo\x1b[0m/{U}/.\x1b[0m{pct}2\x1b[0mf{ACCT}"),
+            ("r2_bnd_csi_apfs_pct55", f"foo\x1b[0m/System/Volumes/Data/\x1b[0m{pct}5\x1b[0m5sers/{ACCT}"),
+            ("r2_bnd_long_volume_pct55", f"foo\u200b/Volumes/" + "V" * 50 + f"/\u200b{pct}55sers/{ACCT}"),
+            ("r2_bnd_spaced_volume_pct55", f"foo\x1b[0m/Volumes/Macintosh HD/\x1b[0m{pct}55sers/{ACCT}"),
+            ("r2_bnd_decoy_bar_users", f"foo\u200b//bar/baz\u200b/{U}/{ACCT}"),
+            # 4. Printable-ASCII depth>=2/3 BFS suppression cured (both standalone & behind universal decoy)
+            ("r2_bfs_ascii_pct_zwsp_csi", f"foo{pct}1{pct}E2{pct}80{pct}8Bb[0m/{pct}5{pct}1{pct}E2{pct}80{pct}8Bb[0m5sers/{ACCT}"),
+            ("r2_bfs_ascii_uni_zwsp_csi", f"foo{BS}u00{BS}u200b1b[0m/{pct}5{BS}u00{BS}u200b1b[0m5sers/{ACCT}"),
+            ("r2_bfs_ascii_bare_pct_zwsp", f"/Us{pct}6{pct}1{pct}E2{pct}80{pct}8Bb5rs/{ACCT}"),
+            ("r2_bfs_ascii_bare_uni_zwsp", f"/Us{pct}6{BS}u00{BS}u200b1b5rs/{ACCT}"),
+            ("r2_bfs_ascii_bare_raw_zwsp", f"/Us{pct}6{pct}1\u200bb5rs/{ACCT}"),
+            ("r2_bfs_decoy_v1_vt500_4step", decoy + f" foo\x1b[31\x18/\x1b{U[:2]}\x1b[31\x18{pct}65rs{pct}2{pct}e2{pct}80{pct}8bf{ACCT}"),
+            ("r2_bfs_decoy_v1_vt500_d1s2d3", decoy + f" foo\x1b[31\x18/\x1b{U[:2]}\x1b[31\x18{pct}65{pct}e2{pct}80{pct}8b{pct}72s{pct}\x1b[31\x182f{ACCT}"),
+            ("r2_bfs_decoy_v1_c1sgr_4step", decoy + f" foo\x9bm/\x9b{U[:2]}\x9bm{pct}65rs{pct}2{pct}e2{pct}80{pct}8bf{ACCT}"),
+            ("r2_bfs_decoy_bs_1", decoy + f" foo{pct}1{pct}E2{pct}80{pct}8Bb[0m/{pct}5{pct}1{pct}E2{pct}80{pct}8Bb[0m5sers/{ACCT}"),
+            ("r2_bfs_decoy_bs_2", decoy + f" foo{BS}u00{BS}u200b1b[0m/{pct}5{BS}u00{BS}u200b1b[0m5sers/{ACCT}"),
+            ("r2_bfs_decoy_bs_3", decoy + f" /Us{pct}6{pct}1{pct}E2{pct}80{pct}8Bb5rs/{ACCT}"),
+            ("r2_bfs_decoy_bs_4", decoy + f" /Us{pct}6{BS}u00{BS}u200b1b5rs/{ACCT}"),
+            ("r2_bfs_decoy_bs_5", decoy + f" /Us{pct}6{pct}1\u200bb5rs/{ACCT}"),
+            # 5. _sub_root_safe extended root preservation (|, trailing seps, PowerShell tilde, encoded ANSI)
+            ("r2_rs_pipe_drv_x99", f"{F}C|{BS}u0055sers{BS}x99"),
+            ("r2_rs_trailing_fwd_x99", f"/{BS}u0055sers/{BS}x99"),
+            ("r2_rs_trailing_bs_x99", f"{drv}{BS}u0055sers{BS * 3}x99"),
+            ("r2_rs_json_bs3_x99", f"{drv}{BS * 3}u0055sers{BS * 3}x99"),
+            ("r2_rs_tilde_sub_dotdot_x41", f"{BS}u007e{BS}sub{BS}..{BS}x41lice"),
+            ("r2_rs_tilde_sub_dotdot_u0061", f"{BS}u007e{BS}sub{BS}..{BS}u0061lice"),
+            ("r2_rs_tilde_oct_sub_dotdot_061", f"{BS}176{BS}sub{BS}..{BS}061lice"),
+            ("r2_rs_tilde_dbl_dotdot_x41", f"{BS}u007e{BS}..{BS}..{BS}x41lice"),
+            ("r2_rs_tilde_mixed_dotdot_x41", f"{BS}u007e/a{BS}b{BS}..{BS}x41lice"),
+            ("r2_rs_tilde_spaced_dotdot_x99", f"{BS}u007e/My Dir/..{BS}x99"),
+            ("r2_rs_tilde_long_dotdot_x99", f"{BS}u007e/" + "a" * 55 + f"/..{BS}x99"),
+            ("r2_rs_tilde_oct_filename", f"{BS}176{ACCT}{BS}141bc.txt"),
+            ("r2_rs_osc_enc_rbrack_x41", f"{drv}{BS}Us{BS}x1b{BS}x5d0;title{BS}x07ers{BS}x41lice"),
+            ("r2_rs_osc_u005d_x41", f"{drv}{BS}Us{BS}u001b{BS}u005d0;t{BS}u0007ers{BS}x41lice"),
+            ("r2_rs_dcs_enc_P_x41", f"{drv}{BS}Us{BS}x1b{BS}x50foo{BS}x1b{BS}x5cers{BS}x41lice"),
+            ("r2_rs_iso_enc_lparen_x41", f"{drv}{BS}Us{BS}x1b{BS}x28Bers{BS}x41lice"),
+            ("r2_rs_caret_enc_5e_x41", f"{drv}{BS}Us{BS}x5e[[31mers{BS}x41lice"),
+            ("r2_rs_nested_csi_enc_x41", f"{drv}{BS}Us{BS}x1b[3{BS}x1b[31m1mers{BS}x41lice"),
+            # 6. Stage 1 VT500 struct / c1_sgr / nested-NEL modes
+            ("r2_vt500_bare_esc_iso_restart", f"/\x1b{U[0]}\x1b(B{U[1]}\x1b[31\x1b[0m{U[2:]}/{ACCT}/secret"),
+            ("r2_vt500_bare_esc_iso_nel", f"/\x1b{U[0]}\x1b(B{U[1]}\x1b[31\x85{U[2:]}/{ACCT}/secret"),
+            ("r2_vt500_bare_colon_iso_nel", f"C\x1b:{U[0]}\x1b(B{U[1]}\x1b[31\x85{U[2:]}/{ACCT}/secret"),
+            ("r2_vt500_bare_colon_iso_restart", f"C\x1b:{U[0]}\x1b(B{U[1]}\x1b[31\x1b[0m{U[2:]}/{ACCT}/secret"),
+            ("r2_vt500_c1_bare_c1m_restart", f"/\x9b{U[0]}\x9bm{U[1]}\x1b[31\x1b[0m{U[2:]}/{ACCT}/secret"),
+            ("r2_vt500_c1_bare_c1m_nel", f"/\x9b{U[0]}\x9bm{U[1]}\x1b[31\x85{U[2:]}/{ACCT}/secret"),
+            ("r2_vt500_nested_csi_inner_nel", f"/{U[0]}\x1b[3\x1b[31\x851m{U[1:]}/{ACCT}/secret"),
+            ("r2_vt500_iso_split_csi_nel", f"/{U[0]}\x1b(\x1b[31\x85B{U[1:]}/{ACCT}/secret"),
+            # 7. [P2] Unicode long-s U+017F endpos bypass (both raw and decoded via _has_home_path_raw)
+            ("r2_p2_long_s_endpos_raw", f"{H} " + "a" * 2050 + f" /u\u017fer\u017f/{ACCT}"),
+            ("r2_p2_long_s_endpos_pct", f"{H} " + "a" * 2050 + f" {pct}2fu\u017fer\u017f/{ACCT}"),
+        )
+        for label, sample in must_reject:
+            with self.subTest(reject=label):
+                self.assertTrue(scan.has_home_path(sample), sample)
+                self.assertEqual(scan.shown(sample, ""), "[redacted home-directory path]")
+
+        # Cure 7: scan_change() newline="" preserves bare CR on same line
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "bare_cr.txt"), "wb") as fh:
+                fh.write(f"/{U[0]}\r{U[1:]}/{ACCT}/secret\n".encode("utf-8"))
+            found = scan.scan_change(tmp, [("A", "bare_cr.txt")], [])
+            self.assertTrue(
+                any(f.startswith("home-directory path at bare_cr.txt:") for f in found),
+                f"scan_change missed bare-CR path: {found}",
+            )
+
+        # Negative controls: plain forward-slash URLs and unrelated backslash prose remain allowed
+        for label, ok_sample in (
+            ("r2_allow_url_users", f"https://example.com/a/{U.lower()}/{ACCT}/profile"),
+            ("r2_allow_url_home", f"https://example.com/a/{H}/{ACCT}/dashboard"),
+            ("r2_allow_url_tilde_spaced", f"https://example.com/{TILDE}{ACCT}/sub/Docs Dir"),
+            ("r2_allow_url_tilde_dotdot", f"https://example.com/{TILDE}/a/../b"),
+            ("r2_allow_bs_then_url", f"foo{BS}bar https://example.com/a/{U.lower()}/{ACCT}/profile"),
+            ("r2_allow_url_then_bs", f"https://example.com/a/{U.lower()}/{ACCT}/profile foo{BS}bar"),
+            ("r2_allow_prose_file_https", f"{F}//./relative.txt https://{ACCT}{at}github.com/{U.lower()}/{ACCT}"),
+        ):
+            with self.subTest(allow=label):
+                self.assertFalse(scan.has_home_path(ok_sample), ok_sample)
+
+        # All 8 ReDoS probes (with _RAW_HINT present!) — generous CI caps (<= 0.5s, 4x ratio < 8x)
+        redos_probes = (
+            ("r2_dos_slash_qx_tilde", lambda n: "a" + "/?x" * n + f" {TILDE}", 1000, 4000),
+            ("r2_dos_https_qx_tilde", lambda n: "https://a.com" + "/?x" * n + f" {TILDE}", 1000, 4000),
+            ("r2_dos_slash_qqa_home", lambda n: "a" + "/??a" * n + f" {H}", 1000, 4000),
+            ("r2_dos_slash_dot_tilde", lambda n: "a" + "/." * n + f" {TILDE}", 1500, 6000),
+            ("r2_dos_https_dot_bs_home", lambda n: "https://a.com" + "/." * n + f"{BS}x {H}", 1500, 6000),
+            ("r2_dos_file_pct2f2f", lambda n: f"{at} " + f"{F}{pct}2f{pct}2f" * n, 1000, 4000),
+            ("r2_dos_file_pct5c5c", lambda n: f"{at} " + f"{F}{pct}5c{pct}5c" * n, 1000, 4000),
+            ("r2_dos_file_pct3a2f2f", lambda n: f"{at} " + f"fi" f"le{pct}3a{pct}2f{pct}2f" * n, 1000, 4000),
+            ("r2_dos_tab_esct_lbrack", lambda n: f"\t{BS}t" * n + "[", 1500, 6000),
+            ("r2_dos_bel_esca_nl", lambda n: f"\x07{BS}a" * n + "\n", 1500, 6000),
+            ("r2_dos_esc_esct_x", lambda n: f"\x1b{BS}t" * n + "x", 1500, 6000),
+        )
+        for name, gen, n_small, n_large in redos_probes:
+            with self.subTest(dos=name):
+                dt_small = _cpu_time_min(scan.has_home_path, gen(n_small))
+                dt_large = _cpu_time_min(scan.has_home_path, gen(n_large))
+                self.assertLess(dt_large, 0.50, f"{name} took {dt_large:.4f}s (small={dt_small:.4f}s)")
+                if dt_large > 0.02:
+                    ratio = dt_large / max(dt_small, 0.0005)
+                    self.assertLess(ratio, 8.0, f"{name} quadratic: small={dt_small:.4f}s large={dt_large:.4f}s ({ratio:.1f}x)")
+
 
 if __name__ == "__main__":
     unittest.main()

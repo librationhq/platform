@@ -43,8 +43,8 @@ _RAW_HINT = re.compile(r"~|users|home", re.IGNORECASE)
 # U+202A..U+202E, U+2060..U+206F, U+FE00..U+FE0F, U+FEFF, U+1BCA0..U+1BCA3, U+E0001..U+E01EF).
 _ANSI_CSI_BODY = r"[\x30-\x3f]*+[\x20-\x2f]*+(?!\^\[\[)[\x40-\x7e]"
 _ANSI_CSI_BODY_RE = re.compile(_ANSI_CSI_BODY)
-_CSI_PEEL_FAST_RE = re.compile(r"[\x30-\x3f]*+[\x20-\x2f]*+(?:(?!\^\[\[)[\x40-\x7e]|[\x18\x1a])")
-_CSI_VT500_FAST_RE = re.compile(r"[\x30-\x3f]*+[\x20-\x2f]*+(?:(?!\^\[\[)[\x40-\x7e]|[\x18\x1a\x85])")
+_CSI_PEEL_FAST_RE = re.compile(r"[\x30-\x3f]*+[\x20-\x2f]*+(?:(?!\^\[\[)[\x40-\x7e]|[\x18\x1a\x85])")
+_CSI_VT500_FAST_RE = _CSI_PEEL_FAST_RE
 _ESC_ISO_BODY = (
     r"[\x07\t\x90\x98\x9c-\x9f]*+(?:[\x28-\x2b][\x07\t\x9c]*+[\x30-\x5b\x5d-\x7d]"
     r"|\$[\x07\t\x9c]*+(?:[@AB]|[\x28-\x2b][\x07\t\x9c]*+[\x30-\x5b\x5d-\x7d])"
@@ -60,6 +60,7 @@ _OSC_DCS_FULL_PAT = (
 _OSC_DCS_FULL_RE = re.compile(_OSC_DCS_FULL_PAT)
 _OSC_DCS_RE = re.compile(r"\x1b[\x07\t\x90\x98\x9c-\x9f]*+[\]PX^_]|[\x90\x98\x9d-\x9f]")
 _CSI_INTRO_RE = re.compile(r"\x1b[\x07\t\x90\x98\x9c-\x9f]*+\[|\x9b|\^\[\[")
+_CSI_NEL_RE = re.compile(r"(?:\x1b[\x07\t\x90\x98\x9c-\x9f]*+\[|\x9b|\^\[\[)[\x30-\x3f\x20-\x2f\t\x07\x9c]*+\x85")
 _CSI_INTERIOR_CTRL = frozenset("\t\x07\x9c\x90\x98\x9d\x9e\x9f")
 _ESC_OTHER_STRUCT_RE = re.compile(rf"\x1b{_ESC_ISO_BODY}")
 _ESC_OTHER_FULL_BODY = r"(?:(?:[\x20-\x2f][\x07\t\x9c]*+)++[\x30-\x7e]|[\x30-\x4f\x51-\x57\x59-\x5a\x5c\x60-\x7e])"
@@ -102,14 +103,11 @@ _RAW_INVIS_RUN = re.compile(rf"(?:{_ANSI_STRUCT_PAT}|[{_INVIS_CTRL_CLS}])++")
 _BARE_INVIS_RUN = re.compile(rf"(?:{_ANSI_BARE_PAT}|[{_INVIS_CTRL_CLS}])++")
 _STRIP_ANY = re.compile(rf"(?:{_ANSI_ESC_PAT}|[{_INVIS_CTRL_CLS}])")
 _STRIP_RUN = re.compile(rf"(?:{_ANSI_ESC_PAT}|[{_INVIS_CTRL_CLS}])++")
-_BOUNDARY_ACTIVE_ROOT_RE = re.compile(
-    r"(?:[\\/](?:(?i:u(?:s(?:e(?:r(?:s\$?)?)?)?)?|h(?:o(?:m(?:e(?:s|\$)?)?)?)?)"
-    r"|(?i:users\$?|homes?|home\$)[\\/]"
-    r"|(?i:mnt|cygdrive|system|volumes|device|globalroot|dosdevices|global\?\?|unc|volume)[\\/]?)"
-    r"|(?:^|[\\/])%(?:2[fF]|5[cC])"
-    r"|~[^\s/\\]*+[\\/]?"
-    r"|[A-Za-z]:(?:[\\/]|(?i:u(?:s(?:e(?:r(?:s)?)?)?)?)[\\/]?)?"
-    r"|\.\.[\\/]?)$"
+_BOUNDARY_TOKEN_START_RE = re.compile(
+    r"(?:[\\/~]|\.\.|[A-Za-z]:|(?i:file:)|%(?:2[fF]|5[cC]|7[eE])"
+    r"|(?i:f(?:i(?:l(?:e)?)?)?)(?:%[0-9A-Fa-f]|\\[uUxN/0-7])"
+    r"|[A-Za-z](?:%3[aA]|\\(?:x3[aA]|u003[aA]|u\{0*3[aA]\}|U0000003[aA]|0?72))"
+    r"|\\(?:u00(?:2[fF]|5[cC]|7[eE])|u\{0*(?:2[fF]|5[cC]|7[eE])\}|U000000(?:2[fF]|5[cC]|7[eE])|x(?:2[fF]|5[cC]|7[eE])|0?57|134|176|/|\\))"
 )
 _ANSI_BOUNDARY = re.compile(
     r"(?:[\\/]{2}|[\\/]\.(?:[\\/]|%[0-9A-Fa-f]|\\[uUxN/0-7])"
@@ -127,13 +125,14 @@ _ANSI_BOUNDARY = re.compile(
 
 # Stage 2: RFC 3986 UTF-8 percent-encoding + split character vs root-safe streaming vs octal vs C/Python escapes.
 _PCT_RE = re.compile(r"%[0-9A-Fa-f]{2}")
+_ESC_TA_RUN = r"(?:[\x07\t\x90\x98\x9c-\x9f]|\\[ta])"
 _ESC_ANSI_TARGET = r"(?:[\[\]PX^_78=>c()%]|\\(?![abfnrtv])|[\x20-\x2f]++[\x30-\x7e])"
-_ESC_ANSI_LA = rf"(?=(?:[\x07\t\x90\x98\x9c-\x9f]|\\[ta])*+{_ESC_ANSI_TARGET})"
-_ESC_AFTER_ESC_TA = rf"(?<=[\x1b\t\x07\x90\x98\x9c-\x9f]\\)[ta](?=(?:[\x07\t\x90\x98\x9c-\x9f]|\\[ta])*+{_ESC_ANSI_TARGET})"
-_HAS_CHAR_ONLY_ESC_RE = re.compile(rf"\\(?:u[0-9A-Fa-f{{]|U[0-9A-Fa-f]|x[0-9A-Fa-f]|N\{{|/|[eE]{_ESC_ANSI_LA}|{_ESC_AFTER_ESC_TA})")
-_HAS_CHAR_ESC_RE = re.compile(rf"\\(?:u[0-9A-Fa-f{{]|U[0-9A-Fa-f]|x[0-9A-Fa-f]|N\{{|[/\\]|[eE]{_ESC_ANSI_LA}|{_ESC_AFTER_ESC_TA})")
+_ESC_E_ANSI = rf"[eE]{_ESC_TA_RUN}*+(?={_ESC_ANSI_TARGET})"
+_ESC_X1B_TA = rf"\x1b{_ESC_TA_RUN}*+\\[ta]{_ESC_TA_RUN}*+(?={_ESC_ANSI_TARGET})"
+_HAS_CHAR_ONLY_ESC_RE = re.compile(rf"\\(?:u[0-9A-Fa-f{{]|U[0-9A-Fa-f]|x[0-9A-Fa-f]|N\{{|/|{_ESC_E_ANSI})|{_ESC_X1B_TA}")
+_HAS_CHAR_ESC_RE = re.compile(rf"\\(?:u[0-9A-Fa-f{{]|U[0-9A-Fa-f]|x[0-9A-Fa-f]|N\{{|[/\\]|{_ESC_E_ANSI})|{_ESC_X1B_TA}")
 _HAS_OCT_ESC_RE = re.compile(r"\\[0-7]")
-_HAS_CHAR_OCT_ESC_RE = re.compile(rf"\\(?:u[0-9A-Fa-f{{]|U[0-9A-Fa-f]|x[0-9A-Fa-f]|N\{{|[/\\]|[eE]{_ESC_ANSI_LA}|{_ESC_AFTER_ESC_TA}|[0-7])")
+_HAS_CHAR_OCT_ESC_RE = re.compile(rf"\\(?:u[0-9A-Fa-f{{]|U[0-9A-Fa-f]|x[0-9A-Fa-f]|N\{{|[/\\]|{_ESC_E_ANSI}|[0-7])|{_ESC_X1B_TA}")
 _HAS_CTRL_ESC_RE = re.compile(r"\\[abefnrtvE]")
 _HAS_ANY_ESC_RE = re.compile(r"\\(?:u[0-9A-Fa-f{]|U[0-9A-Fa-f]|x[0-9A-Fa-f]|N\{|[/\\abefnrtvE0-7])")
 _WS_ESC_RE = re.compile(
@@ -142,36 +141,62 @@ _WS_ESC_RE = re.compile(
     r"|(?i:f(?:i(?:l(?:e)?)?)?)(?::|\\[0-7xXuUN]|%[0-9A-Fa-f])|%[0-9A-Fa-f])"
 )
 _ROOT_TAIL_RE = re.compile(
-    r"(?:(?:[:/\\]|%(?:2[fF]|5[cC]))(?i:users\$?|homes?|home\$)(?:[\\/]\.)*+|~[^\s\"'<>|`\\]*?[\\/]\.\.|(?P<tu>~[^\W\d][\w.-]{0,31}))$"
+    r"(?:(?:[:|/\\]|%(?:2[fF]|5[cC]))(?i:users\$?|homes?|home\$)(?:[\\/]\.)*+[\\/]*+"
+    r"|~(?:[\\/](?:[^\s\"'<>|`]| (?!\.\.[\\/])){0,140})?(?:[\\/]\.\.)++[\\/]*+"
+    r"|(?P<tu>~[^\W\d][\w.-]{0,31}[\\/]*+))$"
 )
+_RS_OCT_TILDE_TAIL_RE = re.compile(r"[\w.-]{0,64}(?:[./]|\\(?![xXuUN0-7]))")
 _RS_ENC_LBRACK_RE = re.compile(r"\\(?:x5[bB]|u005[bB]|u\{0*5[bB]\}|U0000005[bB]|133)")
-_RS_CSI_BODY_RE = re.compile(
-    r"(?:[\x07\t\x30-\x3f\x20-\x2f]|\\(?:x[23][0-9A-Fa-f]|u00[23][0-9A-Fa-f]|0[4-7][0-7]))*+"
-    r"(?:\\(?:x(?:1[8aA]|85)|u00(?:1[8aA]|85)|03[02]|205)|[\x40-\x5b\x5d-\x7e]|\x18|\x1a|\x85"
-    r"|(?=\x1b|\\(?:x1[bB]|u001[bB]|033|[eE]))|\\)"
+_RS_ENC_RBRACK_RE = re.compile(r"\\(?:x5[dD]|u005[dD]|u\{0*5[dD]\}|U0000005[dD]|135)")
+_RS_ENC_DCS_RE = re.compile(r"\\(?:x5[08eEfF]|u005[08eEfF]|u\{0*5[08eEfF]\}|U0000005[08eEfF]|120|13[067])")
+_RS_ENC_INTERM_RE = re.compile(
+    r"(?:\\(?:x2[0-9A-Fa-f]|u002[0-9A-Fa-f]|u\{0*2[0-9A-Fa-f]\}|U0000002[0-9A-Fa-f]|0[45][0-7])|[\x20-\x2f])++"
+    r"(?:[\x30-\x7e]|\\(?:x[3-7][0-9A-Fa-f]|u00[3-7][0-9A-Fa-f]|u\{0*[3-7][0-9A-Fa-f]\}|U000000[3-7][0-9A-Fa-f]|0[67][0-7]|1[0-7][0-7]))"
 )
-_RS_ST_ESC = r"(?:[eE]|033|x1[bB]|u001[bB]|u\{0*1[bB]\}|U0000001[bB])(?:\\{1,2}|\\(?:x5[cC]|u005[cC]|u\{0*5[cC]\}|U0000005[cC]|134))"
+_RS_ESC_PREFIX_RE = re.compile(r"\x1b|\\(?:x1[bB]|u001[bB]|u\{0*1[bB]\}|U0000001[bB]|033|[eE])")
+_RS_CSI_PARAMS_RE = re.compile(
+    r"(?:[\x07\t\x30-\x3f\x20-\x2f]|\\(?:x[23][0-9A-Fa-f]|u00[23][0-9A-Fa-f]|u\{0*[23][0-9A-Fa-f]\}|U000000[23][0-9A-Fa-f]|0[4-7][0-7]))*+"
+)
+_RS_CSI_FINAL_RE = re.compile(
+    r"\\(?:x(?:1[8aA]|85)|u00(?:1[8aA]|85)|u\{0*(?:1[8aA]|85)\}|U000000(?:1[8aA]|85)|03[02]|205)|[\x40-\x5b\x5d-\x7e]|\x18|\x1a|\x85"
+)
+_RS_CSI_NEST_RE = re.compile(
+    r"(?:\x1b|\\(?:x1[bB]|u001[bB]|u\{0*1[bB]\}|U0000001[bB]|033|[eE]))"
+    r"(?:[\x07\t\x90\x98\x9c-\x9f]|\\[ta])*+(?:\[|\\(?:x5[bB]|u005[bB]|u\{0*5[bB]\}|U0000005[bB]|133))"
+)
+_RS_CSI_CONT_RE = re.compile(
+    r"[\x07\t\x20-\x3fm]|\\(?:x[23][0-9A-Fa-f]|u00[23][0-9A-Fa-f]|u\{0*[23][0-9A-Fa-f]\}|U000000[23][0-9A-Fa-f]|0[4-7][0-7])"
+)
+_RS_ST_ESC = (
+    r"(?:[eE]|033|x1[bB]|u001[bB]|u\{0*1[bB]\}|U0000001[bB])"
+    r"(?:[\x07\t]|\\[ta])*+(?:\\{1,2}|\\(?:x5[cC]|u005[cC]|u\{0*5[cC]\}|U0000005[cC]|134))"
+)
 _RS_OSC_END_RE = re.compile(
-    rf"\x07|\x9c|\x18|\x1a|\x1b[\x07\t\x90\x98\x9c-\x9f]*+\\"
-    rf"|\\(?:a|00?7|x07|u0007|u\{{0*7\}}|U00000007|x9[cC]|u009[cC]|u\{{0*9[cC]\}}|U0000009[cC]|x1[8aA]|u001[8aA]|03[02]|{_RS_ST_ESC})|\n"
+    rf"\x07|\x9c|\x18|\x1a|\x85|\x1b[\x07\t\x90\x98\x9c-\x9f]*+\\"
+    rf"|\\(?:a|00?7|x07|u0007|u\{{0*7\}}|U00000007|x9[cC]|u009[cC]|u\{{0*9[cC]\}}|U0000009[cC]|x1[8aA]|u001[8aA]|x85|u0085|03[02]|205|{_RS_ST_ESC})|\n"
 )
 _RS_DCS_END_RE = re.compile(
-    rf"\x9c|\x18|\x1a|\x1b[\x07\t\x90\x98\x9c-\x9f]*+\\"
-    rf"|\\(?:x9[cC]|u009[cC]|u\{{0*9[cC]\}}|U0000009[cC]|x1[8aA]|u001[8aA]|03[02]|{_RS_ST_ESC})|\n"
+    rf"\x9c|\x18|\x1a|\x85|\x1b[\x07\t\x90\x98\x9c-\x9f]*+\\"
+    rf"|\\(?:x9[cC]|u009[cC]|u\{{0*9[cC]\}}|U0000009[cC]|x1[8aA]|u001[8aA]|x85|u0085|03[02]|205|{_RS_ST_ESC})|\n"
 )
 _CHAR_ONLY_ESC_PAT = (
     r"\\(?:u([dD][89abAB][0-9A-Fa-f]{2})\\u([dD][cdefCDEF][0-9A-Fa-f]{2})"
     r"|u([0-9A-Fa-f]{4})|u\{([0-9A-Fa-f]++)\}|U([0-9A-Fa-f]{8})|x([0-9A-Fa-f]{2})"
-    rf"|N\{{([A-Za-z0-9 -]{{1,80}})\}}|(/|[eE]{_ESC_ANSI_LA}|{_ESC_AFTER_ESC_TA}))"
+    rf"|N\{{([A-Za-z0-9 -]{{1,80}})\}}|(/|{_ESC_E_ANSI}))|{_ESC_X1B_TA}"
 )
 _CHAR_ESC_PAT = (
     r"\\(?:u([dD][89abAB][0-9A-Fa-f]{2})\\u([dD][cdefCDEF][0-9A-Fa-f]{2})"
     r"|u([0-9A-Fa-f]{4})|u\{([0-9A-Fa-f]++)\}|U([0-9A-Fa-f]{8})|x([0-9A-Fa-f]{2})"
-    rf"|N\{{([A-Za-z0-9 -]{{1,80}})\}}|([/\\]|[eE]{_ESC_ANSI_LA}|{_ESC_AFTER_ESC_TA}))"
+    rf"|N\{{([A-Za-z0-9 -]{{1,80}})\}}|([/\\]|{_ESC_E_ANSI}))|{_ESC_X1B_TA}"
+)
+_CHAR_OCT_ESC_PAT = (
+    r"\\(?:u([dD][89abAB][0-9A-Fa-f]{2})\\u([dD][cdefCDEF][0-9A-Fa-f]{2})"
+    r"|u([0-9A-Fa-f]{4})|u\{([0-9A-Fa-f]++)\}|U([0-9A-Fa-f]{8})|x([0-9A-Fa-f]{2})"
+    rf"|N\{{([A-Za-z0-9 -]{{1,80}})\}}|([/\\]|{_ESC_E_ANSI})|([0-3][0-7]{{2}}|[0-7]{{1,2}}))|{_ESC_X1B_TA}"
 )
 _CHAR_ONLY_ESC_RE = re.compile(_CHAR_ONLY_ESC_PAT)
 _CHAR_ESC_RE = re.compile(_CHAR_ESC_PAT)
-_CHAR_OCT_ESC_RE = re.compile(_CHAR_ESC_PAT[:-1] + r"|([0-3][0-7]{2}|[0-7]{1,2}))")
+_CHAR_OCT_ESC_RE = re.compile(_CHAR_OCT_ESC_PAT)
 _ESC_RE = re.compile(
     r"\\(?:u([dD][89abAB][0-9A-Fa-f]{2})\\u([dD][cdefCDEF][0-9A-Fa-f]{2})"
     r"|u([0-9A-Fa-f]{4})|u\{([0-9A-Fa-f]++)\}|U([0-9A-Fa-f]{8})|x([0-9A-Fa-f]{2})"
@@ -197,15 +222,8 @@ _WSL_HOST = rf"(?:{_URL_USERINFO})?(?i:wsl(?:\.localhost\.?|\$))(?::\d*+)?"
 _UNC_HOST = r"(?:\[[0-9A-Fa-f:.]++(?:%[A-Za-z0-9._-]++)?\]|[A-Za-z0-9][A-Za-z0-9._-]*+(?:@(?:(?i:SSL)|\d++))*+)"
 _DAV_SHARE = rf"(?:(?i:DavWWWRoot){_WSEP})?(?:(?i:[a-z]\$){_WSEP})?"
 _HOME_SHARE = r"(?i:users\$?|home[s\$]?)"
-_URL_USERINFO_ESC = (
-    r"(?:[A-Za-z0-9._~%!$&'()*+,;=:-]"
-    r"|\\(?:u[0-9A-Fa-f]{4}|u\{[0-9A-Fa-f]{1,6}\}|U[0-9A-Fa-f]{8}|x[0-9A-Fa-f]{2}|[0-3]?[0-7]{1,2}))*+@"
-)
 _FILE_SCHEME = r"(?i:(?:[a-z0-9+.-]{1,15}-)?file:)"
-_FILE_SEP_ENC = r"(?:[\\/]|\\/|%(?:2[fF]|5[cC]))"
-_FILE_USERINFO_STRIP_RE = re.compile(
-    rf"((?i:(?:[a-z0-9+.-]{{1,15}}-)?file)(?::|%3[aA]){_FILE_SEP_ENC}{{2}}){_URL_USERINFO_ESC}"
-)
+_FILE_PREFIX_RE = re.compile(r"(?i:(?:[a-z0-9+.-]{1,15}-)?file:[\\/]{2})")
 _FILE_STOP = r"(?i:file:(?:[\\/]|[a-z][:|]))"
 _FILE_STOP_RE = re.compile(_FILE_STOP)
 _DRIVE_STOP = r"[A-Za-z]:(?:[\\/]|\.[\\/]|(?i:users)[\\/])"
@@ -215,20 +233,12 @@ _TILDE_SPACE_WORD = (
     rf" (?!\.\.{_WSEP}|(?:and|or|then|else|with|from|into|like|run|use|see|check|pass|for|to|in|of|the|an|is|are|was|were|be|but|not|via)"
     r"(?: |$|[/\\]))[^\s\"'<>|`\\/~()\[\]{};,:]++"
 )
-_TILDE_FWD_SEG = rf"(?:(?!\.\.{_WSEP}){_TILDE_SEG_CHAR}++(?:{_TILDE_SPACE_WORD}){{0,3}}+/)"
-_TILDE_USER_SPACED_BS = rf"~[^\W\d][\w.-]{{0,31}}/(?:[^\s/\\]*+(?:{_TILDE_SPACE_WORD}){{1,3}}+{_WIN_BS})"
-_TILDE_REL_HAS_BS = (
-    rf"~(?:{_WIN_BS}|/{_TILDE_FWD_SEG}*+"
-    rf"(?:(?:\.\./)*+\.\.{_WIN_BS}|(?:\.\./)++[^\s/\\]++{_WIN_BS}|(?!\.\.{_WSEP}){_TILDE_SEG_CHAR}++(?:{_TILDE_SPACE_WORD}){{0,3}}+{_WIN_BS}))"
-    rf"|{_TILDE_USER_SPACED_BS}"
-)
 _NON_FILE_URL = (
     r"(?<![A-Za-z0-9+.\-/:_~\\@])(?i:[a-z][a-z0-9+.-]*+(?<!file)://)"
     rf"(?:{_URL_USERINFO})?+"
     r"(?!(?i:wsl(?:\.localhost\.?|\$)(?:[/\\:]|$)))"
     rf"(?:\[[0-9A-Fa-f:.]++(?:%[A-Za-z0-9._-]++)?\]|(?:(?!{_FILE_STOP}|{_DRIVE_STOP}|(?i:@wsl(?:\.localhost\.?|\$)(?:[/\\:]|$)))[A-Za-z0-9.-]|_(?=[A-Za-z0-9.-])(?!{_FILE_STOP}|{_DRIVE_STOP}))++)(?::\d++)?+(?![@\\])"
-    rf"(?![A-Za-z0-9._~%+/@${{}}?;-]*+{_WIN_BS})"
-    rf"(?:/(?!~[\\/]|{_TILDE_USER_SPACED_BS}|{_DRIVE_STOP}|{_FILE_STOP})(?:(?!{_FILE_STOP}|{_DRIVE_STOP}|(?i:@wsl(?:\.localhost\.?|\$)(?:[/\\:]|$)))[A-Za-z0-9._~%+@-])*+)*+"
+    rf"(?:/(?!~[\\/]|{_DRIVE_STOP}|{_FILE_STOP})(?:(?!{_FILE_STOP}|{_DRIVE_STOP}|(?i:@wsl(?:\.localhost\.?|\$)(?:[/\\:]|$)))[A-Za-z0-9._~%+@-])*+)*+"
 )
 _NON_FILE_URL_RE = re.compile(_NON_FILE_URL)
 _TILDE_HOME = (
@@ -271,16 +281,27 @@ _FILE_URI_BODY = (
     rf"|[A-Za-z][:|](?:{_WSEP}|(?:\.[\\/]++)++)?(?i:users){_WSEP}{_USER})"
 )
 
-_URL_BS_LA = (
-    rf"(?:/{{2,}}+(?:(?!//)[^\s\\])*+{_WIN_BS}"
-    rf"|/++(?:\./++)*+(?i:users\$?|homes?|home\$)(?:/++(?:\./++)*+)?(?:\.)?{_WIN_BS}"
-    rf"|/++(?:\./++)*+(?i:device|volume\{{)(?:(?!/+(?i:device|dosdevices|globalroot|global\?\?|volume\{{))[^\s\\])*+{_WIN_BS}"
-    rf"|/++(?:\./++)*+(?:\?{{1,2}}|(?i:dosdevices|globalroot|global\?\?))(?:/+(?:\?{{1,2}}|(?i:globalroot|dosdevices|global\?\?)))?+(?:/+(?i:device|volume\{{))?+"
-    rf"(?:(?!/+(?:\?{{1,2}}(?:[/\\]|$)|(?i:device|dosdevices|globalroot|global\?\?|volume\{{)))[^\s\\])*+{_WIN_BS})"
+_WIN_BS_RE = re.compile(_WIN_BS)
+_BS_DELIM = frozenset(" \t\r\n\"'<>|`")
+_BS_PROSE_STOP = frozenset({
+    "and", "or", "then", "else", "with", "from", "into", "like", "run", "use",
+    "see", "check", "pass", "for", "to", "in", "of", "the", "an", "is", "are",
+    "was", "were", "be", "but", "not", "via", "on", "at", "by", "as", "if", "email",
+})
+_BS_TIGHT_HOME_RE = re.compile(
+    rf"(?:(?<![/\\])(?<!/\.)(?<!\\\.)[\\/]++(?:\.[\\/]++)*+"
+    rf"(?:(?:{_APFS})?(?i:users|home){_HOME_USER_W}|(?:{_WSL_MNT})?(?i:users){_WSEP}{_USER}|(?i:home){_HOME_USER_W}"
+    rf"|{_NT_PREFIX}[\\/]++(?i:UNC)[\\/]++{_UNC_TAIL}|{_NT_DEVICE_BODY})"
+    rf"|(?<![/\\])[\\/]{{2,}}+{_UNC_TAIL}"
+    rf"|(?:^|[\\/:=?;&@~]){_TILDE_HOME})"
+)
+_BS_WIDE_HOME_RE = re.compile(
+    rf"(?:(?<![/\\])(?<!/\.)(?<!\\\.)[\\/]++(?:\.[\\/]++)*+{_VOLUMES}(?i:users|home){_HOME_USER_W}"
+    rf"|(?:^|[\\/:=?;&@~]){_TILDE_HOME})"
 )
 
 PATH_START = re.compile(
-    rf"(?=[/\\~A-Za-z.@])(?:(?:(?<![\w./\\~])|(?<=_)(?=[/\\~A-Za-z])|(?<=~~)(?=[/\\A-Za-z]|~(?:[^\W\d]|[/\\]))|(?<=\\)(?=~)|(?<=/)(?=~(?:(?!/~)[^\s\\])*+{_WIN_BS}|{_TILDE_REL_HAS_BS})|(?<=/~)(?=~(?:(?!/~)[^\s\\])*+{_WIN_BS})|(?<=[A-Za-z0-9._~%+@-])(?={_URL_BS_LA}))"
+    rf"(?=[/\\~A-Za-z.@])(?:(?:(?<![\w./\\~])|(?<=_)(?=[/\\~A-Za-z])|(?<=~~)(?=[/\\A-Za-z]|~(?:[^\W\d]|[/\\]))|(?<=\\)(?=~))"
     rf"(?:"
     rf"(?P<safe>(?:{_MACOS_RUNNER}|{_GHA_MACOS_RUNNER})(?=$|[\s/\"'<>|`;)&\]}}:,\\])|{_CI_WORK_PREFIX})"
     rf"|(?P<home>"
@@ -360,31 +381,164 @@ def _dedup_key(s):
     return (len(s), hashlib.blake2b(s.encode("utf-8", "surrogatepass"), digest_size=16).digest())
 
 
+def _has_win_bs_url_home(text):
+    """Single-pass provably-O(N) check for URL/path-embedded home roots containing a Windows
+    backslash (`_WIN_BS`), replacing all forward lookahead URL-backslash regexes. Each byte of
+    `text` is visited at most once across all `_WIN_BS` spans."""
+    n = len(text)
+    delim = _BS_DELIM
+    stop_words = _BS_PROSE_STOP
+    last_end = 0
+    for m in _WIN_BS_RE.finditer(text):
+        bs = m.start()
+        if bs < last_end:
+            continue
+        # 1. Expand tight (zero-space) forward/backward around `bs`, never crossing `last_end`.
+        tight_start = bs
+        while tight_start > last_end and text[tight_start - 1] not in delim:
+            tight_start -= 1
+        end = m.end()
+        while end < n and text[end] not in delim:
+            end += 1
+        # Continue forward across single-space directory words ONLY if no scheme `://` starts.
+        wide_end = end
+        fwd_spaces = 0
+        while wide_end < n and text[wide_end] == " " and fwd_spaces < 3:
+            w_start = wide_end + 1
+            if w_start >= n or text[w_start] in delim:
+                break
+            w_end = w_start
+            while w_end < n and text[w_end] not in delim:
+                w_end += 1
+            word = text[w_start:w_end]
+            if "://" in word or word.lower() in stop_words:
+                break
+            wide_end = w_end
+            fwd_spaces = 0 if ("/" in word or "\\" in word) else (fwd_spaces + 1)
+        seg_tight = text[tight_start:end]
+        if _RAW_HINT.search(seg_tight) is not None and _BS_TIGHT_HOME_RE.search(seg_tight) is not None:
+            return True
+        # 2. Expand backward across bounded directory spaces (for `Volumes/<words>/` and `~` dirs)
+        # without ever crossing `last_end`, `://`, or prose stop words.
+        wide_start = tight_start
+        bwd_spaces = 0
+        while wide_start > last_end and text[wide_start - 1] == " " and bwd_spaces < 3:
+            # Check the word immediately to the right of this space isn't a prose stop word or URL.
+            rw_end = wide_start
+            while rw_end < wide_end and text[rw_end] not in delim and text[rw_end] not in "/\\":
+                rw_end += 1
+            rword = text[wide_start:rw_end]
+            if "://" in rword or rword.lower() in stop_words:
+                break
+            lw_end = wide_start - 1
+            lw_start = lw_end
+            while lw_start > last_end and text[lw_start - 1] not in delim:
+                lw_start -= 1
+            lword = text[lw_start:lw_end]
+            # Extract trailing segment of `lword` after any `/` or `\` to test against stop words.
+            sl = max(lword.rfind("/"), lword.rfind("\\"))
+            tail_word = lword[sl + 1 :] if sl >= 0 else lword
+            if not tail_word or tail_word.lower() in stop_words:
+                break
+            wide_start = lw_start
+            if "://" in lword:
+                break
+            bwd_spaces = 0 if sl >= 0 else (bwd_spaces + 1)
+        if wide_start < tight_start or wide_end > end:
+            seg_wide = text[wide_start:wide_end]
+            if ("~" in seg_wide or "volumes" in seg_wide.lower()) and _BS_WIDE_HOME_RE.search(seg_wide) is not None:
+                return True
+        last_end = wide_end
+    return False
+
+
+def _strip_decoded_file_userinfo(text):
+    """Single-pass provably-O(N) post-decode `file://userinfo@host/` normalizer: strips decoded
+    userinfo (including spaces, extra `@`, quotes, `<`, `|`, `\\`, `\\n`) strictly between
+    `file://` and the first `/` or next scheme/double-backslash, visiting every byte <= once."""
+    if "@" not in text or ("f" not in text and "F" not in text):
+        return None
+    n = len(text)
+    out = []
+    emit_pos = 0
+    scan_pos = 0
+    changed = False
+    while scan_pos < n:
+        m = _FILE_PREFIX_RE.search(text, scan_pos)
+        if m is None:
+            break
+        pos = m.end()
+        i = pos
+        last_at = -1
+        while i < n:
+            ch = text[i]
+            if ch == "/":
+                break
+            if ch == "\\" and (last_at != -1 or (i + 1 < n and text[i + 1] == "\\")):
+                break
+            if ch == ":" and i + 2 < n and text[i + 1] in "/\\" and text[i + 2] in "/\\":
+                break
+            if ch == "@":
+                last_at = i
+            i += 1
+        if last_at != -1 and i < n and text[i] in "/\\":
+            host = text[last_at + 1 : i]
+            if host and not any(c in host for c in " \t\r\n\"'<>|`"):
+                out.append(text[emit_pos:pos])
+                emit_pos = last_at + 1
+                changed = True
+        scan_pos = max(i, pos)
+    if not changed:
+        return None
+    out.append(text[emit_pos:])
+    return "".join(out)
+
+
 def _boundary_space(clean, offsets):
-    """Insert a single space before deduplicated strip offsets starting a home-path root."""
-    b_parts, prev, last_off = [], 0, -1
+    """Insert a single space before deduplicated strip offsets starting a home-path root.
+    Returns `(primary_btext, raw_btext)` where `primary_btext` suppresses mid-token splits
+    inside an already-open path root in strict O(N) time, and `raw_btext` (emitted only when
+    at least one offset was suppressed) keeps all boundary spaces for decoy-prefix recovery."""
+    b_parts, raw_parts = [], []
+    prev = raw_prev = 0
+    last_off = -1
+    ws_scan = 0
+    last_ws = -1
+    suppressed = False
     n = len(clean)
     for off in offsets:
         if off <= last_off:
             continue
         last_off = off
-        if prev < off < n and (clean[off - 1].isalnum() or clean[off - 1] in "_./\\~"):
-            if _ANSI_BOUNDARY.match(clean, off) is not None:
-                if prev > 0 and clean[off] in "%\\" and off - prev <= 40:
-                    seg = clean[prev:off]
-                    if (
-                        " " not in seg
-                        and "\t" not in seg
-                        and "\n" not in seg
-                        and _BOUNDARY_ACTIVE_ROOT_RE.search(seg) is not None
-                    ):
-                        continue
-                b_parts.extend((clean[prev:off], " "))
-                prev = off
+        if not (0 < off < n):
+            continue
+        if ws_scan < off:
+            chunk = clean[ws_scan:off]
+            for ws_ch in (" ", "\t", "\n", "\r"):
+                idx = chunk.rfind(ws_ch)
+                if idx >= 0 and ws_scan + idx > last_ws:
+                    last_ws = ws_scan + idx
+            ws_scan = off
+        if (clean[off - 1].isalnum() or clean[off - 1] in "_./\\~") and _ANSI_BOUNDARY.match(clean, off) is not None:
+            raw_parts.extend((clean[raw_prev:off], " "))
+            raw_prev = off
+            if prev > 0 and _BOUNDARY_TOKEN_START_RE.match(clean, prev) is not None and (
+                last_ws < prev
+                or (clean[prev] in "/\\" and clean[prev + 1 : prev + 9].lower() == "volumes/" and clean[off - 1] in "/\\")
+            ):
+                suppressed = True
+                continue
+            b_parts.extend((clean[prev:off], " "))
+            prev = off
     if prev == 0:
-        return None
+        return None, None
     b_parts.append(clean[prev:])
-    return "".join(b_parts)
+    primary_b = "".join(b_parts)
+    if not suppressed:
+        return primary_b, None
+    raw_parts.append(clean[raw_prev:])
+    raw_b = "".join(raw_parts)
+    return primary_b, (raw_b if raw_b != primary_b else None)
 
 
 def _strip_re_marks(text, pat, marks):
@@ -426,7 +580,7 @@ def _peel_osc_dcs_stack(text, marks):
     """True O(N)-CPU / O(N)-RAM stack-based peeler for arbitrarily nested 7-bit/8-bit OSC
     (`\\x1b]`, `\\x9d`, terminated by BEL/ST) and DCS/SOS/PM/APC (`\\x1b[PX^_]`, `[\\x90\\x98\\x9e\\x9f]`,
     terminated by ST), allowing unpaired C1 controls inside OSC and preserving deduplicated marks."""
-    if "\x07" not in text and "\x9c" not in text and "\\" not in text and "\x18" not in text and "\x1a" not in text:
+    if "\x07" not in text and "\x9c" not in text and "\\" not in text and "\x18" not in text and "\x1a" not in text and "\x85" not in text:
         return text, marks, False
     if _OSC_DCS_RE.search(text) is None:
         return text, marks, False
@@ -547,7 +701,7 @@ def _peel_osc_dcs_stack(text, marks):
             out_len += 1
             i += 1
             continue
-        if ch == "\x18" or ch == "\x1a":
+        if ch == "\x18" or ch == "\x1a" or ch == "\x85":
             i += 1
             pop_one(i)
             continue
@@ -765,7 +919,7 @@ def _peel_csi_stack(text, marks, *, c1_mode="full"):
             i += 1
             continue
 
-        if ch == "\x18" or ch == "\x1a":
+        if ch == "\x18" or ch == "\x1a" or ch == "\x85":
             psi = st_si.pop()
             ppe = st_pe.pop()
             psl = st_sl.pop()
@@ -849,11 +1003,15 @@ def _peel_csi_stack(text, marks, *, c1_mode="full"):
     return "".join(out), new_marks, True
 
 
-def _strip_vt500_abort(text, marks, *, bare=False, clean_only=False):
+def _strip_vt500_abort(text, marks, *, mode="full", clean_only=False):
     """Single-pass O(N) ECMA-48 / VT500 state-machine stripper handling aborted CSI/OSC/DCS/ESC
-    sequences (`CAN` \\x18 / `SUB` \\x1a / `NEL` \\x85 abort and `ESC`/C1 restart) while flushing
-    unclosed sequences verbatim and piping output through `_peel_and_strip` so `^[[` and residual
-    nested CSI are always stripped."""
+    sequences (`CAN` \\x18 / `SUB` \\x1a / `NEL` \\x85 abort and `ESC`/C1 restart) across all 4
+    modes (`full`, `bare`, `struct`, `c1_sgr`), flushing unclosed sequences verbatim and piping
+    residual nested sequences through `_peel_and_strip`."""
+    is_bare = mode == "bare"
+    is_struct = mode == "struct"
+    is_sgr = mode == "c1_sgr"
+    c1_require_param = is_bare or is_struct
     n = len(text)
     out, new_marks = [], []
     out_len = 0
@@ -920,8 +1078,9 @@ def _strip_vt500_abort(text, marks, *, bare=False, clean_only=False):
                                 i = csi_m2.end()
                             discard_seq(i)
                             continue
-                    elif not bare and nxt not in "]PX^_\x1b\t\x07\x9c\x90\x98\x9d\x9e\x9f":
-                        esc_m = _ESC_OTHER_FULL_RE.match(text, s)
+                    elif not is_bare and nxt not in "]PX^_\x1b\t\x07\x9c\x90\x98\x9d\x9e\x9f":
+                        esc_re = _ESC_OTHER_STRUCT_RE if is_struct else _ESC_OTHER_FULL_RE
+                        esc_m = esc_re.match(text, s)
                         if esc_m is not None:
                             i = esc_m.end()
                             discard_seq(i)
@@ -951,14 +1110,14 @@ def _strip_vt500_abort(text, marks, *, bare=False, clean_only=False):
                             discard_seq(i)
                             continue
                     elif 0x40 <= o0 <= 0x7E:
-                        if bare or ch0 == "\\":
+                        if c1_require_param or ch0 == "\\" or (is_sgr and ch0 not in "JKm"):
                             emit_verbatim(s, s + 1)
                             i = s + 1
                             continue
                         i = s + 2
                         discard_seq(i)
                         continue
-                    elif 0x20 <= o0 <= 0x2F and (bare or ch0 != "!"):
+                    elif 0x20 <= o0 <= 0x2F and (c1_require_param or is_sgr or ch0 != "!"):
                         emit_verbatim(s, s + 1)
                         i = s + 1
                         continue
@@ -1058,11 +1217,21 @@ def _strip_vt500_abort(text, marks, *, bare=False, clean_only=False):
                 state = DCS
                 i += 1
                 continue
-            if not bare and 0x20 <= o <= 0x2F:
+            if is_struct:
+                iso_m = _ESC_ISO_BODY_RE.match(text, i)
+                if iso_m is not None:
+                    i = iso_m.end()
+                    discard_seq(i)
+                    state = GROUND
+                    continue
+                emit_verbatim(seq_start, i)
+                state = GROUND
+                continue
+            if not is_bare and 0x20 <= o <= 0x2F:
                 state = ESC_INTERM
                 i += 1
                 continue
-            if not bare and 0x30 <= o <= 0x7E:
+            if not is_bare and 0x30 <= o <= 0x7E:
                 i += 1
                 discard_seq(i)
                 state = GROUND
@@ -1100,7 +1269,7 @@ def _strip_vt500_abort(text, marks, *, bare=False, clean_only=False):
             state = GROUND
             continue
         if 0x20 <= o <= 0x2F:
-            if csi_c1_bare and (bare or ch != "!"):
+            if csi_c1_bare and (c1_require_param or is_sgr or ch != "!"):
                 emit_verbatim(seq_start, i)
                 state = GROUND
                 continue
@@ -1109,7 +1278,7 @@ def _strip_vt500_abort(text, marks, *, bare=False, clean_only=False):
             i += 1
             continue
         if 0x40 <= o <= 0x7E:
-            if csi_c1_bare and (bare or ch == "\\"):
+            if csi_c1_bare and (c1_require_param or ch == "\\" or (is_sgr and ch not in "JKm")):
                 emit_verbatim(seq_start, i)
                 state = GROUND
                 continue
@@ -1138,20 +1307,21 @@ def _strip_vt500_abort(text, marks, *, bare=False, clean_only=False):
                     break
         return _INVIS_CTRL_RUN.sub("", cur)
     if _VT500_REPEEL_RE.search(vt_out) is not None:
-        return _peel_and_strip(vt_out, new_marks, esc_mode="bare" if bare else "full")
+        return _peel_and_strip(vt_out, new_marks, esc_mode=mode)
     clean, final_marks, _ = _strip_re_marks(vt_out, _INVIS_CTRL_RUN, new_marks)
-    res = [clean]
-    if final_marks:
-        b_text = _boundary_space(clean, final_marks)
-        if b_text is not None and b_text != clean:
-            res.append(b_text)
-    return res
+    b_text, raw_b = _boundary_space(clean, final_marks) if final_marks else (None, None)
+    if b_text == clean:
+        b_text = None
+    if raw_b == clean or raw_b == b_text:
+        raw_b = None
+    return clean, b_text, raw_b, None
 
 
 def _peel_and_strip(seed, initial_marks, *, esc_mode):
     """Unified O(N) peeler: strip nested OSC/DCS via stack peeler, peel arbitrarily nested CSI
     via stack peeler, and strip mode-appropriate ISO-2022/2-byte ESC inside the bounded loop so
-    ESC-split CSI/OSC reassembles and peels cleanly, preserving exact deduplicated strip marks."""
+    ESC-split CSI/OSC reassembles and peels cleanly, preserving exact deduplicated strip marks.
+    Returns `(clean, b_text, raw_btext, spaced)`."""
     cur, marks = seed, initial_marks
     c1_mode = "sgr" if esc_mode == "c1_sgr" else ("bare" if esc_mode in ("bare", "struct") else "full")
     for _ in range(8):
@@ -1169,23 +1339,23 @@ def _peel_and_strip(seed, initial_marks, *, esc_mode):
             break
     # Final O(N) strip of any remaining controls/invisibles (including bare `\x1b` / `\x9b`).
     clean, final_marks, _ = _strip_re_marks(cur, _INVIS_CTRL_RUN, marks)
-
-    out = [clean]
-    if final_marks:
-        b_text = _boundary_space(clean, final_marks)
-        if b_text is not None and b_text != clean:
-            out.append(b_text)
+    b_text, raw_b = _boundary_space(clean, final_marks) if final_marks else (None, None)
+    if b_text == clean:
+        b_text = None
+    if raw_b == clean or raw_b == b_text:
+        raw_b = None
     run_re = _STRIP_RUN if esc_mode in ("full", "c1_sgr") else _RAW_INVIS_RUN if esc_mode == "struct" else _BARE_INVIS_RUN
     spaced = run_re.sub(" ", seed)
-    if spaced != clean and spaced not in out:
-        out.append(spaced)
-    return out
+    if spaced == clean or spaced == b_text or spaced == raw_b:
+        spaced = None
+    return clean, b_text, raw_b, spaced
 
 
-def _strip_compact(text, include_btext_canon=False, all_modes_canon=True):
+def _strip_compact(text, *, full_only=False):
     """Stage 1: Strip ANSI escapes, C0/C1 controls (incl. CR, NEL, bare ESC, bare C1, TAB/BEL/ST
-    inside CSI, and VT500 CAN/SUB/ESC-restart aborts), and Unicode Cf/Default-Ignorables. Returns
-    (primary_canon, secondary_canon, all_variants) with strictly bounded O(N) CPU and O(N) RAM."""
+    inside CSI, and VT500 CAN/SUB/NEL/ESC-restart aborts across all 4 modes), and Unicode Cf /
+    Default-Ignorables. Returns `(primary_canon, secondary_canon, all_variants)` with strictly
+    bounded O(N) CPU and O(N) RAM."""
     if _STRIP_ANY.search(text) is None:
         return (), (), ()
     all_out, seen = [], {_dedup_key(text)}
@@ -1193,12 +1363,16 @@ def _strip_compact(text, include_btext_canon=False, all_modes_canon=True):
     canon_seen = {_dedup_key(text)}
 
     def add(v):
+        if v is None:
+            return
         k = _dedup_key(v)
         if k not in seen:
             seen.add(k)
             all_out.append(v)
 
     def add_canon(v, tier):
+        if v is None:
+            return
         add(v)
         if "%" not in v and "\\" not in v:
             return
@@ -1212,25 +1386,29 @@ def _strip_compact(text, include_btext_canon=False, all_modes_canon=True):
             else:
                 sec_lo.append(v)
 
-    def emit_mode(seed, marks, mode, record_canon, is_primary):
-        res = _peel_and_strip(seed, marks, esc_mode=mode)
-        for v in res:
-            add(v)
-        if record_canon and res:
-            add_canon(res[0], 0 if is_primary else 1)
-            if include_btext_canon and len(res) > 1:
-                add_canon(res[1], 1 if is_primary else 2)
+    def record_tuple(res, is_primary):
+        clean, b_text, raw_b, spaced = res
+        add(clean)
+        add(b_text)
+        add(raw_b)
+        add(spaced)
+        add_canon(clean, 0 if is_primary else 1)
+        add_canon(b_text, 1 if is_primary else 2)
+        if is_primary:
+            add_canon(raw_b, 2)
 
     def emit(seed, marks):
-        emit_mode(seed, marks, "full", True, True)
+        record_tuple(_peel_and_strip(seed, marks, esc_mode="full"), True)
+        if full_only:
+            return
         if _ESC_OTHER_STRUCT_RE.search(seed) is not None and (
             _BARE_ESC_LETTER_RE.search(seed) is not None or "\x9b" in seed
         ):
-            emit_mode(seed, marks, "struct", all_modes_canon, False)
+            record_tuple(_peel_and_strip(seed, marks, esc_mode="struct"), False)
         if _BARE_ESC_OR_C1_RE.search(seed) is not None:
-            emit_mode(seed, marks, "bare", all_modes_canon, False)
+            record_tuple(_peel_and_strip(seed, marks, esc_mode="bare"), False)
         if _C1_SGR_RE.search(seed) is not None and _BARE_C1_NON_SGR_RE.search(seed) is not None:
-            emit_mode(seed, marks, "c1_sgr", all_modes_canon, False)
+            record_tuple(_peel_and_strip(seed, marks, esc_mode="c1_sgr"), False)
 
     # Pre-strip non-ANSI invisibles/controls while preserving exact strip-site marks.
     pre_clean, pre_marks, pre_changed = _strip_re_marks(text, _PRE_ANSI_INVIS_RE, [])
@@ -1245,40 +1423,41 @@ def _strip_compact(text, include_btext_canon=False, all_modes_canon=True):
         else:
             add_canon(pre_clean, 0)
             if pre_marks:
-                b_pre = _boundary_space(pre_clean, pre_marks)
+                b_pre, raw_pre = _boundary_space(pre_clean, pre_marks)
                 if b_pre is not None and b_pre != pre_clean:
-                    add(b_pre)
-                    if include_btext_canon:
-                        add_canon(b_pre, 1)
+                    add_canon(b_pre, 1)
+                if raw_pre is not None and raw_pre != pre_clean and raw_pre != b_pre:
+                    add_canon(raw_pre, 2)
+
+    if full_only:
+        return primary, sec_hi + sec_lo, all_out
 
     # VT500 abort/restart pass runs on `u_clean` (only Unicode invisibles stripped, leaving
     # all C0/C1 control bytes intact so unclosed CSI/caret-CSI never fuses across them).
     u_clean, u_marks, _ = _strip_re_marks(text, _UNICODE_INVIS_RUN, [])
+    if "\x85" in u_clean and _CSI_NEL_RE.search(u_clean) is not None:
+        record_tuple(_peel_and_strip(u_clean, u_marks, esc_mode="full"), False)
     m1 = _VT500_INTRO_RE.search(u_clean)
     if m1 is not None and (
         _VT500_BREAK_RE.search(u_clean) is not None
         or _VT500_INTRO_RE.search(u_clean, m1.end()) is not None
     ):
-        vt_res = _strip_vt500_abort(u_clean, u_marks, bare=False)
-        for v in vt_res:
-            add(v)
-        if all_modes_canon and vt_res:
-            add_canon(vt_res[0], 1)
-            if include_btext_canon and len(vt_res) > 1:
-                add_canon(vt_res[1], 2)
+        record_tuple(_strip_vt500_abort(u_clean, u_marks, mode="full"), False)
+        if _ESC_OTHER_STRUCT_RE.search(u_clean) is not None and (
+            _BARE_ESC_LETTER_RE.search(u_clean) is not None or "\x9b" in u_clean
+        ):
+            record_tuple(_strip_vt500_abort(u_clean, u_marks, mode="struct"), False)
         if _BARE_ESC_OR_C1_RE.search(u_clean) is not None:
-            vtb_res = _strip_vt500_abort(u_clean, u_marks, bare=True)
-            for v in vtb_res:
-                add(v)
-            if all_modes_canon and vtb_res:
-                add_canon(vtb_res[0], 1)
-                if include_btext_canon and len(vtb_res) > 1:
-                    add_canon(vtb_res[1], 2)
+            record_tuple(_strip_vt500_abort(u_clean, u_marks, mode="bare"), False)
+        if _C1_SGR_RE.search(u_clean) is not None and _BARE_C1_NON_SGR_RE.search(u_clean) is not None:
+            record_tuple(_strip_vt500_abort(u_clean, u_marks, mode="c1_sgr"), False)
     return primary, sec_hi + sec_lo, all_out
 
 
 def _decode_esc_match(m):
     g = m.lastindex
+    if g is None:
+        return m.group(0).replace("\\t", "\t").replace("\\a", "\x07")
     if g == 2:
         hi, lo = int(m.group(1), 16), int(m.group(2), 16)
         return chr(0x10000 + ((hi - 0xD800) << 10) + (lo - 0xDC00))
@@ -1296,7 +1475,8 @@ def _decode_esc_match(m):
         except KeyError:
             return m.group(0)
     if g == 8:
-        return _ESC_SIMPLE[m.group(8)]
+        s8 = m.group(8)
+        return _ESC_SIMPLE[s8] if len(s8) == 1 else "\x1b" + s8[1:].replace("\\t", "\t").replace("\\a", "\x07")
     if g == 9 and (val := int(m.group(9), 8)) <= 0xFF:
         return chr(val)
     return m.group(0)
@@ -1309,7 +1489,7 @@ def _sub_plain(esc_re, text):
 def _strip_gap(chunk):
     """Fast disjoint O(N) ANSI/control stripper for `_sub_root_safe` inter-match gaps."""
     if "\x85" in chunk or "\x18" in chunk or "\x1a" in chunk:
-        return _strip_vt500_abort(chunk, (), bare=False, clean_only=True)
+        return _strip_vt500_abort(chunk, (), mode="full", clean_only=True)
     cur = chunk
     for _ in range(4):
         oh = ch = eh = False
@@ -1322,11 +1502,11 @@ def _strip_gap(chunk):
         if not oh and not ch and not eh:
             break
     g1 = _INVIS_CTRL_RUN.sub("", cur)
-    if _ROOT_TAIL_RE.search(g1[-40:]) is None and any(c in chunk for c in "sSeE~.$"):
+    if _ROOT_TAIL_RE.search(g1[-160:]) is None and any(c in chunk for c in "sSeE~.$"):
         m1 = _VT500_INTRO_RE.search(chunk)
         if m1 is not None and _VT500_INTRO_RE.search(chunk, m1.end()) is not None:
-            g2 = _strip_vt500_abort(chunk, (), bare=False, clean_only=True)
-            if _ROOT_TAIL_RE.search(g2[-40:]) is not None:
+            g2 = _strip_vt500_abort(chunk, (), mode="full", clean_only=True)
+            if _ROOT_TAIL_RE.search(g2[-160:]) is not None:
                 return g2
     return g1
 
@@ -1340,6 +1520,7 @@ def _sub_root_safe(esc_re, text):
     skip_tail_until = 0
     osc_fail_nl = -1
     dcs_fail_nl = -1
+    csi_fail_nl = -1
     tail = ""
     n = len(text)
     has_strip = _STRIP_ANY.search(text) is not None
@@ -1362,6 +1543,41 @@ def _sub_root_safe(esc_re, text):
         else:
             skip_tail_until = m_end.end()
 
+    def skip_csi(pos):
+        nonlocal skip_tail_until, csi_fail_nl
+        if pos < skip_tail_until or pos < csi_fail_nl:
+            return
+        p = pos
+        depth = 1
+        while depth > 0 and p < n:
+            p = _RS_CSI_PARAMS_RE.match(text, p).end()
+            if p >= n:
+                csi_fail_nl = n + 1
+                return
+            if text[p] == "\n":
+                csi_fail_nl = p
+                return
+            if (nest := _RS_CSI_NEST_RE.match(text, p)) is not None:
+                if depth < 64:
+                    depth += 1
+                p = nest.end()
+                continue
+            if (fin := _RS_CSI_FINAL_RE.match(text, p)) is not None:
+                depth -= 1
+                p = fin.end()
+                # If an inner CSI closed inside an outer CSI, only continue the outer CSI when
+                # followed by CSI params/interm/`m`/nested CSI; otherwise treat outer as ESC-restart abort.
+                if depth > 0 and p < n and _RS_CSI_CONT_RE.match(text, p) is None and _RS_CSI_NEST_RE.match(text, p) is None:
+                    skip_tail_until = p
+                    return
+                continue
+            if _RS_ESC_PREFIX_RE.match(text, p) is not None:
+                skip_tail_until = p
+                return
+            return
+        if depth == 0:
+            skip_tail_until = p
+
     def cb(m):
         nonlocal last_end, skip_tail_until, tail
         s = m.start()
@@ -1377,59 +1593,77 @@ def _sub_root_safe(esc_re, text):
                 elif not (chunk.isascii() and chunk.isprintable()):
                     chunk = _INVIS_CTRL_RUN.sub("", chunk)
                 if chunk:
-                    tail = chunk[-40:] if len(chunk) >= 40 else (tail + chunk)[-40:]
-            elif s - seg_start >= 40:
-                tail = text[s - 40 : s]
+                    tail = chunk[-160:] if len(chunk) >= 160 else (tail + chunk)[-160:]
+            elif s - seg_start >= 160:
+                tail = text[s - 160 : s]
             else:
-                tail = (tail + text[seg_start:s])[-40:]
+                tail = (tail + text[seg_start:s])[-160:]
         last_end = m.end()
         dec = _decode_esc_match(m)
         if dec == "/" or dec == "\\":
             emitted = dec
         else:
             is_root = False
-            if tail and (tail[-1] in "sSeE$." or "~" in tail):
+            if tail and (tail[-1] in "sSeE$./\\" or "~" in tail):
                 m_rt = _ROOT_TAIL_RE.search(tail)
                 if m_rt is not None:
                     if m_rt.group("tu") is not None:
-                        is_root = (not m.group(0)[1].isdigit()) or (last_end < n and text[last_end] in "./\\")
+                        is_root = (not m.group(0)[1].isdigit()) or (_RS_OCT_TILDE_TAIL_RE.match(text, last_end) is not None)
                     else:
                         is_root = True
             if is_root:
                 emitted = m.group(0)
             else:
-                if dec == "\x1b" and last_end < n:
+                if dec and dec[0] == "\x1b" and last_end < n:
                     j = last_end
                     while j < n and text[j] in _CSI_INTERIOR_CTRL:
                         j += 1
                     if j < n:
                         nxt = text[j]
                         if nxt == "[":
-                            csi_m = _RS_CSI_BODY_RE.match(text, j + 1)
-                            if csi_m is not None:
-                                skip_tail_until = csi_m.end()
-                            return "\x1b"
-                        if nxt == "\\" and (lb_m := _RS_ENC_LBRACK_RE.match(text, j)) is not None:
-                            csi_m = _RS_CSI_BODY_RE.match(text, lb_m.end())
-                            if csi_m is not None:
-                                skip_tail_until = csi_m.end()
-                            return "\x1b"
+                            skip_csi(j + 1)
+                            return dec
                         if nxt == "]":
                             skip_osc_dcs(j + 1, False)
-                            return "\x1b"
+                            return dec
                         if nxt in "PX^_":
                             skip_osc_dcs(j + 1, True)
-                            return "\x1b"
+                            return dec
                         if nxt == "\\":
-                            return "\x1b"
+                            if (lb_m := _RS_ENC_LBRACK_RE.match(text, j)) is not None:
+                                skip_csi(lb_m.end())
+                                return dec
+                            if (rb_m := _RS_ENC_RBRACK_RE.match(text, j)) is not None:
+                                skip_osc_dcs(rb_m.end(), False)
+                                return dec
+                            if (dcs_m := _RS_ENC_DCS_RE.match(text, j)) is not None:
+                                skip_osc_dcs(dcs_m.end(), True)
+                                return dec
+                            if (ei_m := _RS_ENC_INTERM_RE.match(text, j)) is not None:
+                                skip_tail_until = ei_m.end()
+                                return dec
+                            return dec
                         esc_m = _ESC_OTHER_FULL_BODY_RE.match(text, j)
                         if esc_m is not None:
                             skip_tail_until = esc_m.end()
-                            return "\x1b"
+                            return dec
+                if dec == "^" and last_end < n:
+                    if text[last_end : last_end + 2] == "[[":
+                        skip_csi(last_end + 2)
+                        return "^"
+                    if text[last_end] == "[" and (lb2 := _RS_ENC_LBRACK_RE.match(text, last_end + 1)) is not None:
+                        skip_csi(lb2.end())
+                        return "^"
+                    if (lb1 := _RS_ENC_LBRACK_RE.match(text, last_end)) is not None:
+                        p2 = lb1.end()
+                        if p2 < n and text[p2] == "[":
+                            skip_csi(p2 + 1)
+                            return "^"
+                        if (lb2 := _RS_ENC_LBRACK_RE.match(text, p2)) is not None:
+                            skip_csi(lb2.end())
+                            return "^"
                 if dec == "\x9b":
-                    csi_m = _RS_CSI_BODY_RE.match(text, last_end)
-                    if csi_m is not None:
-                        skip_tail_until = csi_m.end()
+                    skip_csi(last_end)
                     return "\x9b"
                 if dec == "\x9d":
                     skip_osc_dcs(last_end, False)
@@ -1444,7 +1678,7 @@ def _sub_root_safe(esc_re, text):
                     if _UNICODE_INVIS_RE.match(dec) is not None or unicodedata.category(dec) == "Cf":
                         return dec
                 emitted = dec
-        tail = emitted[-40:] if len(emitted) >= 40 else (tail + emitted)[-40:]
+        tail = emitted[-160:] if len(emitted) >= 160 else (tail + emitted)[-160:]
         return emitted
 
     return esc_re.sub(cb, text)
@@ -1509,34 +1743,25 @@ def _decode_stage2_fp(text, checked):
                 else:
                     sec_lo.append(s)
 
-    # Additive pre-unquote `file://userinfo@host/` stripping covering encoded scheme/slashes
-    # (`file:%2f%2f`, `file%3a//`, `f\u0069le://`, `file:\/\/`), percent/Unicode-escaped userinfo,
-    # and octal-escaped roots after userinfo, while unstripped `pct_cur` still catches paths
-    # hidden inside userinfo with zero cross-token prose FPs.
-    if "@" in text and ("%" in text or "\\" in text) and ("f" in text or "F" in text):
-        fu_seeds = [text]
-        if "\\" in text and _HAS_CHAR_ONLY_ESC_RE.search(text) is not None:
-            esc_only = _CHAR_ONLY_ESC_RE.sub(_decode_esc_match, text)
-            if esc_only != text:
-                fu_seeds.append(esc_only)
-        for fu_src in fu_seeds:
-            stripped_fu = _FILE_USERINFO_STRIP_RE.sub(r"\1", fu_src)
-            if stripped_fu != fu_src:
-                fk = _dedup_key(stripped_fu)
-                if fk not in checked:
-                    checked.add(fk)
-                    if _has_home_path_raw(stripped_fu):
-                        return True, (), ()
-                hit, fu_dec = _decode_fp_branch(stripped_fu, _CHAR_ONLY_ESC_RE, _HAS_CHAR_ONLY_ESC_RE, checked)
-                if hit:
-                    return True, (), ()
-                fu_cur = fu_dec if fu_dec is not None else stripped_fu
-                add_cand(fu_cur, tier=2)
-                if "\\" in fu_cur and _HAS_OCT_ESC_RE.search(fu_cur) is not None:
-                    hit, fu_oct = _decode_fp_branch(fu_cur, _CHAR_OCT_ESC_RE, _HAS_CHAR_OCT_ESC_RE, checked)
-                    if hit:
-                        return True, (), ()
-                    add_cand(fu_oct, tier=2)
+    fu_cand_emitted = False
+
+    def check_decoded_fu(s, *, emit_cand=False):
+        """Post-decode linear `file://userinfo@host/` check on any decoded candidate."""
+        nonlocal fu_cand_emitted
+        if s is None or s == text:
+            return False
+        stripped = _strip_decoded_file_userinfo(s)
+        if stripped is None:
+            return False
+        fk = _dedup_key(stripped)
+        if fk not in checked:
+            checked.add(fk)
+            if _has_home_path_raw(stripped):
+                return True
+        if emit_cand and not fu_cand_emitted:
+            fu_cand_emitted = True
+            add_cand(stripped, tier=2)
+        return False
 
     # Shared initial RFC 3986 percent-decoding (up to 3 passes) so Path A1/A2/root-safe never
     # redundantly unquote the same string 3 times over.
@@ -1552,14 +1777,16 @@ def _decode_stage2_fp(text, checked):
                 checked.add(k)
                 if _has_home_path_raw(pct_cur):
                     return True, (), ()
+            if check_decoded_fu(pct_cur):
+                return True, (), ()
             if "%" not in pct_cur or _PCT_RE.search(pct_cur) is None:
                 break
 
     # Path A1: non-destructive percent + Unicode/hex/named/`\/`/`\e[` (preserves `\\` UNC & `\alice`).
     hit, d_char_only = _decode_fp_branch(pct_cur, _CHAR_ONLY_ESC_RE, _HAS_CHAR_ONLY_ESC_RE, checked)
-    if hit:
-        return True, (), ()
     base_a1 = d_char_only if d_char_only is not None else pct_cur
+    if hit or check_decoded_fu(base_a1, emit_cand=True):
+        return True, (), ()
     if base_a1 != text:
         add_cand(base_a1, tier=0)
 
@@ -1570,7 +1797,7 @@ def _decode_stage2_fp(text, checked):
         hit, d_rs = _decode_fp_branch(
             pct_cur, _CHAR_OCT_ESC_RE, _HAS_CHAR_OCT_ESC_RE, checked, sub_fn=_sub_root_safe
         )
-        if hit:
+        if hit or check_decoded_fu(d_rs):
             return True, (), ()
         add_cand(d_rs if d_rs is not None else (pct_cur if pct_cur != text else None), tier=0)
 
@@ -1578,7 +1805,7 @@ def _decode_stage2_fp(text, checked):
     d_oct = None
     if "\\" in base_a1 and _HAS_OCT_ESC_RE.search(base_a1) is not None:
         hit, d_oct = _decode_fp_branch(base_a1, _CHAR_OCT_ESC_RE, _HAS_CHAR_OCT_ESC_RE, checked)
-        if hit:
+        if hit or check_decoded_fu(d_oct):
             return True, (), ()
         add_cand(d_oct, tier=1)
 
@@ -1586,7 +1813,7 @@ def _decode_stage2_fp(text, checked):
     # emitted alongside Path A and NEVER overwriting Path A.
     if "\\" in base_a1 and _HAS_CTRL_ESC_RE.search(base_a1) is not None:
         hit, d_full = _decode_fp_branch(base_a1, _ESC_RE, _HAS_ANY_ESC_RE, checked)
-        if hit:
+        if hit or check_decoded_fu(d_full):
             return True, (), ()
         add_cand(d_full, tier=1)
 
@@ -1654,7 +1881,7 @@ def _decode_stage2_fp(text, checked):
     # JSON `\\` unescaping + char escapes on `pct_cur` when `\\` encodes invisibles/ANSI for Stage 1.
     if "\\\\" in pct_cur:
         hit, d_char_bs = _decode_fp_branch(pct_cur, _CHAR_ESC_RE, _HAS_CHAR_ESC_RE, checked)
-        if hit:
+        if hit or check_decoded_fu(d_char_bs):
             return True, (), ()
         add_cand(d_char_bs, tier=2)
 
@@ -1730,20 +1957,21 @@ def _has_home_path_raw(text):
         return False
     pos, n = 0, len(text)
     endpos = n
-    if n > 2048 and "~" not in text and "://" not in text:
+    if n > 2048 and "~" not in text and "://" not in text and text.isascii():
         low = text.lower()
-        if len(low) == n:
-            last_hint = max(low.rfind("users"), low.rfind("home"))
-            if last_hint >= 0 and last_hint + 8 < n:
-                k = last_hint + (5 if low[last_hint] == "u" else 4)
-                if text[k] in "sS$":
-                    k += 1
-                if text[k] not in "/\\":
-                    endpos = last_hint + 8
+        last_hint = max(low.rfind("users"), low.rfind("home"))
+        if last_hint >= 0 and last_hint + 8 < n:
+            k = last_hint + (5 if low[last_hint] == "u" else 4)
+            if text[k] in "sS$":
+                k += 1
+            if text[k] not in "/\\":
+                endpos = last_hint + 8
     while pos < endpos and (match := PATH_START.search(text, pos, endpos)) is not None:
         if match.lastgroup is not None:
             return True
         pos = max(match.end(), pos + 1)
+    if "\\" in text and _has_win_bs_url_home(text if endpos == n else text[:endpos]):
+        return True
     return False
 
 
@@ -1794,26 +2022,26 @@ def has_home_path(text):
     if unsafe:
         return True
     base = _mask_spans(text, safe_spans) if safe_spans else text
+    if "\\" in base and _RAW_HINT.search(base) and _has_win_bs_url_home(base):
+        return True
 
     # Globally deduplicated, zero-starvation split-budget BFS closure alternating Stage 1 (S)
     # and Stage 2 (D) up to depth 5 (all checks run with allow_exempt=False):
-    # - Phase 1 (primary spine, `max_prim_ops = 24`): drains all primary chains (`"full"` / Path A1 /
+    # - Phase 1 (primary spine, `max_prim_ops = 28`): drains all primary chains (`"full"` / Path A1 /
     #   streaming root-safe) through depths 0..4 without spending primary ops on secondary branches.
-    # - Phase 2 (secondary fair round-robin BFS, `max_sec_ops = 28`): drains depths 1..4 alternating
-    #   1-for-1 between D-bound (`S`-emitted) and S-bound (`D`-emitted) queues, running every
-    #   depth-1 secondary's primary continuation before lower-priority secondary-of-secondary queues.
+    # - Phase 2 (secondary fair round-robin BFS, `max_sec_ops = 128`): drains all `cont[1..4]` and
+    #   `p_sec[1..4]` level-by-level (alternating 1-for-1 between D and S) BEFORE `sec2[2..4]`,
+    #   so multi-mode decoy prefixes never starve valid depth-2..4 secondary chains.
     checked = {_dedup_key(base)}
     stripped_done = set()
     decoded_done = set()
 
-    def apply_strip(s, depth):
+    def apply_strip(s, *, full_only=False):
         k = _dedup_key(s)
         if k in stripped_done or _STRIP_ANY.search(s) is None:
             return False, False, (), ()
         stripped_done.add(k)
-        prim, sec, variants = _strip_compact(
-            s, include_btext_canon=(depth < 3), all_modes_canon=(depth < 2)
-        )
+        prim, sec, variants = _strip_compact(s, full_only=full_only)
         for v in variants:
             vk = _dedup_key(v)
             if vk not in checked:
@@ -1837,8 +2065,8 @@ def has_home_path(text):
     sec2_d = [deque() for _ in range(5)]
     sec2_s = [deque() for _ in range(5)]
 
-    # Phase 1: Primary spine (dedicated budget = 24 ops; complete 5-level tree <= 23 ops).
-    prim_ops, max_prim_ops = 0, 24
+    # Phase 1: Primary spine (dedicated budget = 28 ops; complete 5-level tree <= 23 ops).
+    prim_ops, max_prim_ops = 0, 28
     primary_q = deque([(0, "D", base), (0, "S", base)])
     while prim_ops < max_prim_ops and primary_q:
         depth, op, cur = primary_q.popleft()
@@ -1846,7 +2074,7 @@ def has_home_path(text):
             ran, hit, prim, sec = apply_decode(cur)
             next_op = "S"
         else:
-            ran, hit, prim, sec = apply_strip(cur, depth)
+            ran, hit, prim, sec = apply_strip(cur)
             next_op = "D"
         if not ran:
             continue
@@ -1861,12 +2089,13 @@ def has_home_path(text):
             for nxt in sec:
                 target_sec.append(nxt)
 
-    # Phase 2: Secondary fair level-order round-robin BFS (dedicated budget = 34 ops).
-    # At each depth: drain depth-1 secondary continuations (`cont`) BEFORE Phase-1 depth-2+
-    # decoys (`p_sec`) BEFORE secondary-of-secondary (`sec2`), alternating 1-for-1 between D and S.
-    sec_ops, max_sec_ops = 0, 34
+    # Phase 2: Secondary fair level-order round-robin BFS (dedicated budget = 112 ops).
+    # Drain ALL `p_sec[1..4]` + `cont[1..4]` BEFORE `sec2[2..4]`, alternating 1-for-1 D/S,
+    # keeping `cont` branching linear (`prim[0]` in `cont`, `prim[1:]` in `sec2`) and running
+    # `full_only=True` for depth>=2 `cont` strip continuations so worst-case 64KB decoys stay fast.
+    sec_ops, max_sec_ops = 0, 112
 
-    def drain_pair(qd, qs, depth, *, is_sec2=False):
+    def drain_pair(qd, qs, depth, *, is_sec2=False, is_cont=False):
         nonlocal sec_ops
         turn = 0
         while sec_ops < max_sec_ops and (qd or qs):
@@ -1880,7 +2109,7 @@ def has_home_path(text):
                 ran, hit, prim, sec = apply_decode(cur)
                 next_op = "S"
             else:
-                ran, hit, prim, sec = apply_strip(cur, depth)
+                ran, hit, prim, sec = apply_strip(cur, full_only=(is_cont or is_sec2))
                 next_op = "D"
             if not ran:
                 continue
@@ -1891,27 +2120,41 @@ def has_home_path(text):
             if next_depth < 5:
                 if not is_sec2:
                     target_c = cont_d[next_depth] if next_op == "D" else cont_s[next_depth]
-                    for nxt in prim:
-                        target_c.append(nxt)
-                    if depth < 2:
+                    if prim:
+                        target_c.append(prim[0])
+                        if len(prim) > 1:
+                            target_s2 = sec2_d[next_depth] if next_op == "D" else sec2_s[next_depth]
+                            for extra in prim[1:]:
+                                target_s2.append(extra)
+                    if depth < 2 and not is_cont:
                         target_s2 = sec2_d[next_depth] if next_op == "D" else sec2_s[next_depth]
                         for nxt in sec:
                             target_s2.append(nxt)
                 else:
                     target_p2 = sec2_d[next_depth] if next_op == "D" else sec2_s[next_depth]
-                    for nxt in prim:
-                        target_p2.append(nxt)
+                    if prim:
+                        target_p2.append(prim[0])
         return False
 
+    # First run terminal/spine direct secondaries (`p_sec[1..4]`) interleaved with `cont[1..4]`:
+    # drain `p_sec[depth]` and `cont[depth]` at every depth 1..4 before `sec2[2..4]`.
     for depth in range(1, 5):
         if sec_ops >= max_sec_ops:
             break
-        if drain_pair(cont_d[depth], cont_s[depth], depth):
-            return True
         if drain_pair(p_sec_d[depth], p_sec_s[depth], depth):
             return True
-        if drain_pair(sec2_d[depth], sec2_s[depth], depth, is_sec2=True):
+        if drain_pair(cont_d[depth], cont_s[depth], depth, is_cont=True):
             return True
+    sec2_limit = min(max_sec_ops, 40)
+    if sec_ops < sec2_limit:
+        saved_max = max_sec_ops
+        max_sec_ops = sec2_limit
+        for depth in range(2, 5):
+            if sec_ops >= max_sec_ops:
+                break
+            if drain_pair(sec2_d[depth], sec2_s[depth], depth, is_sec2=True):
+                return True
+        max_sec_ops = saved_max
     return False
 
 
@@ -2017,7 +2260,7 @@ def scan_change(tree, changes, messages=(), his=lambda path: False):
                     found += scan_text(f"the link target of {name_label}", target)
             elif os.path.isfile(full):
                 try:
-                    with open(full, encoding="utf-8", errors="replace") as fh:
+                    with open(full, encoding="utf-8", errors="replace", newline="") as fh:
                         contents = fh.read()
                 except OSError:
                     found.append(f"could not read file contents (changed path {k} of {len(changes)})")
