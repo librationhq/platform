@@ -138,19 +138,30 @@ _PG_UUID_RE = re.compile(
     r"(?:\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}"
     r"|\{[0-9a-fA-F]{32}\}"
     r"|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
-    r"|[0-9a-fA-F]{32})"
+    r"|[0-9a-fA-F]{32})",
+    re.ASCII,
+)
+
+#: Strict canonical lowercase hyphenated RFC-4122 UUID text (`8-4-4-4-12`).
+_STRICT_UUID_RE = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+    re.ASCII,
 )
 
 
 def has_visible_character(reason: str | None) -> bool:
-    """True when `reason` contains at least one character a human can see.
+    """True when `reason` is an exact `str` containing at least one character
+    a human can see.
 
-    Empty, `None`, whitespace-only, and invisible-only (zero-width space,
-    zero-width joiner, byte-order mark, and every other `Other`/`Separator`
-    character) are all False — they are the absence of a reason wearing the
-    shape of one. The value itself is never touched.
+    Empty, `None`, non-`str` (including `str` subclasses), whitespace-only,
+    and invisible-only (zero-width space, zero-width joiner, byte-order mark,
+    and every other `Other`/`Separator` character) are all False — they are
+    the absence of a reason wearing the shape of one. The value itself is
+    never touched.
     """
-    return any(c.isprintable() and not c.isspace() for c in reason or "")
+    if type(reason) is not str:
+        return False
+    return any(c.isprintable() and not c.isspace() for c in reason)
 
 
 def is_visible_single_line(text: str | None) -> bool:
@@ -208,29 +219,73 @@ def require_visible_single_line(
     return text
 
 
-def require_canonical_uuid(value: object, *, field: str = "id") -> str:
-    """Validate a caller-supplied PostgreSQL UUID input (UUID object,
-    hyphenated, 32-hex, or braced) and return canonical lowercase hyphenated
-    RFC-4122 text.
+def _canonical_uuid_obj(value: uuid.UUID) -> str | None:
+    """Format an exact `uuid.UUID` instance to canonical lowercase RFC-4122
+    text, returning `None` if its internal state was tampered out of range."""
+    raw_int = getattr(value, "int", None)
+    if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
+        return None
+    try:
+        canonical = uuid.UUID.__str__(value)
+    except (OverflowError, TypeError, ValueError):
+        return None
+    if type(canonical) is not str or _STRICT_UUID_RE.fullmatch(canonical) is None:
+        return None
+    return canonical
 
-    Raises `ValueError` before any SQL when `value` is malformed, uses a
-    non-PostgreSQL `urn:uuid:` prefix, carries whitespace/newlines, or is not
-    a UUID/str.
+
+def require_canonical_uuid(value: object, *, field: str = "id") -> str:
+    """Validate a caller-supplied PostgreSQL UUID input (exact `uuid.UUID` or
+    exact `str` in hyphenated, 32-hex, or braced form) and return canonical
+    lowercase hyphenated RFC-4122 text.
+
+    Raises `ValueError` (naming only `field` and `type(value).__name__`,
+    never reflecting raw untrusted input) before any SQL when `value` is
+    malformed, uses a non-PostgreSQL `urn:uuid:` prefix, carries
+    whitespace/newlines, is a `uuid.UUID`/`str` subclass, or is not a
+    `uuid.UUID`/`str`.
     """
-    if isinstance(value, uuid.UUID):
-        return str(value)
-    if not isinstance(value, str) or _PG_UUID_RE.fullmatch(value) is None:
-        raise ValueError(
-            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced), "
-            f"got {value!r}")
-    return str(uuid.UUID(value))
+    if type(value) is uuid.UUID:
+        canonical = _canonical_uuid_obj(value)
+        if canonical is not None:
+            return canonical
+    elif type(value) is str and _PG_UUID_RE.fullmatch(value) is not None:
+        canonical = str(uuid.UUID(value))
+        if _STRICT_UUID_RE.fullmatch(canonical) is not None:
+            return canonical
+    raise ValueError(
+        f"{field} must be a valid UUID (hyphenated, 32-hex, or braced), "
+        f"got {type(value).__name__}")
 
 
 def normalize_db_uuid(value: object) -> str:
-    """Canonicalize a database-returned UUID value; preserves non-UUID unit
-    mock sentinel strings returned by offline cursor stubs."""
-    if isinstance(value, uuid.UUID):
-        return str(value)
-    if isinstance(value, str) and _PG_UUID_RE.fullmatch(value) is not None:
-        return str(uuid.UUID(value))
-    return str(value)
+    """Canonicalize a database-returned UUID value; preserves exact plain
+    single-line mock sentinel strings returned by offline cursor stubs while
+    refusing `None`, subclasses (`uuid.UUID`/`str` subclasses), non-UUID
+    objects, and blank/control/whitespace-padded/`urn:uuid:` strings with
+    `ValueError` (never reflecting raw input)."""
+    if type(value) is uuid.UUID:
+        canonical = _canonical_uuid_obj(value)
+        if canonical is None:
+            raise ValueError(
+                "database UUID value must be a valid UUID, "
+                f"got {type(value).__name__}")
+        return canonical
+    if type(value) is str:
+        if _PG_UUID_RE.fullmatch(value) is not None:
+            canonical = str(uuid.UUID(value))
+            if _STRICT_UUID_RE.fullmatch(canonical) is None:
+                raise ValueError(
+                    "database UUID value must be a valid UUID, "
+                    f"got {type(value).__name__}")
+            return canonical
+        if (is_visible_single_line(value)
+                and value == value.strip()
+                and not value.lower().startswith("urn:uuid:")):
+            return value
+        raise ValueError(
+            "database UUID value must be a valid UUID or visible single-line "
+            "mock sentinel, got str")
+    raise ValueError(
+        "database UUID value must be uuid.UUID or str, "
+        f"got {type(value).__name__}")
