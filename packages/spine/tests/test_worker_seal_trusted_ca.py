@@ -684,18 +684,22 @@ class WorkerSealTrustedCaTests(unittest.TestCase):
 
         self.assertIn("chain", out["errors"], out)
         self.assertIn(
-            "ValueError: checkpoint_tenant requires trusted_ca_pem or sign.pin",
+            "requires trusted_ca_pem or sign.pin",
             out["errors"]["chain"],
         )
         self.assertIn("unconfigured", out["terminal"])
+        self.assertEqual(conn.card_merkle, [])
+        self.assertEqual(conn.checkpoints, [])
         self.assertEqual(self._tenant_checkpoints(conn), [])
 
         with self.assertRaises(worker._Partial) as ctx:
             worker._seal(conn, tenant_id=T_2344, sign=external_sign)
         self.assertIn(
-            "ValueError: checkpoint_tenant requires trusted_ca_pem or sign.pin",
+            "requires trusted_ca_pem or sign.pin",
             str(ctx.exception),
         )
+        self.assertEqual(conn.card_merkle, [])
+        self.assertEqual(conn.checkpoints, [])
         self.assertEqual(self._tenant_checkpoints(conn), [])
 
     def test_fail_closed_when_trusted_ca_pem_is_empty_bytes_even_with_sign_pin(self):
@@ -712,9 +716,11 @@ class WorkerSealTrustedCaTests(unittest.TestCase):
 
         self.assertIn("chain", out["errors"], out)
         self.assertIn(
-            "ValueError: checkpoint_tenant requires trusted_ca_pem or sign.pin",
+            "requires trusted_ca_pem or sign.pin",
             out["errors"]["chain"],
         )
+        self.assertEqual(conn.card_merkle, [])
+        self.assertEqual(conn.checkpoints, [])
         self.assertEqual(self._tenant_checkpoints(conn), [])
 
     def test_backwards_compatible_sign_pin_fallback_when_trusted_ca_pem_omitted(self):
