@@ -59,6 +59,9 @@ _DEFAULT_MAX_INT_ABS = 10**MAX_INT_DIGITS - 1
 _DEFAULT_MAX_INT_BITS = _DEFAULT_MAX_INT_ABS.bit_length()
 
 _CONTROL_CATEGORIES = frozenset({"Cc", "Zl", "Zp"})
+_FORMAT_INVISIBLE_CATEGORIES = frozenset({"Cf", "Co"})
+_ASCII_HEX_LOWER = frozenset("0123456789abcdef")
+_UUID_HYPHEN_INDICES = frozenset({8, 13, 18, 23})
 _EXTRA_INVISIBLE_CHARS = frozenset({
     "\U00013441", "\U00013442",  # Egyptian Hieroglyph full/half blanks
     "\U00016fe4", "\U0001bc9d", "\U0001d159",  # Khitan/Duployan/Musical blanks
@@ -287,11 +290,17 @@ def _is_default_ignorable_reserved(cp: int) -> bool:
     )
 
 
+def _is_unicode_noncharacter(cp: int) -> bool:
+    return 0xFDD0 <= cp <= 0xFDEF or (cp & 0xFFFE) == 0xFFFE
+
+
 def _is_format_invisible(ch: str) -> bool:
+    cp = ord(ch)
     return (
-        unicodedata.category(ch) == "Cf"
+        unicodedata.category(ch) in _FORMAT_INVISIBLE_CATEGORIES
         or ch in _EXTRA_INVISIBLE_CHARS
-        or _is_default_ignorable_reserved(ord(ch))
+        or _is_default_ignorable_reserved(cp)
+        or _is_unicode_noncharacter(cp)
     )
 
 
@@ -311,8 +320,9 @@ def _strip_invisibles_unchecked(text: str) -> str:
 
 
 def _nfkc_casefold_unchecked(text: str) -> str:
-    return unicodedata.normalize(
-        "NFKC", unicodedata.normalize("NFKC", text).casefold())
+    folded = unicodedata.normalize("NFKD", text).casefold()
+    folded = unicodedata.normalize("NFKD", folded).casefold()
+    return unicodedata.normalize("NFKC", folded)
 
 
 def strip_invisible_chars(
@@ -327,19 +337,44 @@ def strip_invisible_chars(
 def nfkc_casefold(
     value: str, *, max_string_bytes: int = MAX_STRING_BYTES,
 ) -> str:
-    """Apply idempotent `toNFKC_Casefold` (`NFKC -> casefold -> NFKC`) closure."""
+    """Apply idempotent Unicode §3.13 D146 `toNFKC_Casefold` (`NFKD -> casefold -> NFKD -> casefold -> NFKC`) closure."""
     str_cap = _require_positive_int(max_string_bytes, "max_string_bytes")
     return _nfkc_casefold_unchecked(
         _validate_str(value, max_string_bytes=str_cap, label="string"))
 
 
+def _is_strict_uuid_hex(body: str) -> bool:
+    length = len(body)
+    if length == 32:
+        return all(ch in _ASCII_HEX_LOWER for ch in body)
+    if length == 36:
+        return (
+            body[8] == "-"
+            and body[13] == "-"
+            and body[18] == "-"
+            and body[23] == "-"
+            and all(
+                ch in _ASCII_HEX_LOWER
+                for idx, ch in enumerate(body)
+                if idx not in _UUID_HYPHEN_INDICES
+            )
+        )
+    return False
+
+
 def _maybe_canonical_uuid(text: str) -> str:
-    if text.isascii():
-        try:
-            return str(uuid.UUID(text))
-        except ValueError:
-            pass
-    return text
+    if not text.isascii():
+        return text
+    lowered = text.lower()
+    if lowered.startswith("urn:uuid:"):
+        body = lowered[9:]
+    elif len(lowered) in (34, 38) and lowered[0] == "{" and lowered[-1] == "}":
+        body = lowered[1:-1]
+    else:
+        body = lowered
+    if not _is_strict_uuid_hex(body):
+        return text
+    return str(uuid.UUID(body))
 
 
 def canonical_identity(
@@ -359,6 +394,9 @@ def canonical_identity(
         if not suffix or suffix == _REDACTION_MARKER_CF:
             raise SubjectAccessValidationError(
                 "reporter-of identity must carry a non-empty non-redacted id")
+        if suffix.startswith(prefix):
+            raise SubjectAccessValidationError(
+                "reporter-of identity must not nest reporter-of: prefix")
         return f"{prefix}{_maybe_canonical_uuid(suffix)}"
     return _maybe_canonical_uuid(normalized)
 
