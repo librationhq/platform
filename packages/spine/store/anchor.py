@@ -27,6 +27,7 @@ injection), with a timeout, and its scratch files live in a
 from __future__ import annotations
 
 import base64
+from collections.abc import Iterable
 import contextlib
 import hashlib
 import logging
@@ -447,24 +448,34 @@ def local_tsa_signer(tsa_dir: str, *, load_pin: bool = True):
     return sign
 
 
-def checkpoint_card(conn, *, tenant_id: str, card_id: str, sign) -> str:
+def checkpoint_card(
+    conn, *, tenant_id: str, card_id: str, sign,
+    trusted_ca_pem: bytes | None = None,
+) -> str:
     """Checkpoint AND anchor a card in one immutable record: compute the
     per-card Merkle root over its folded events, have `sign` (a TSA)
-    produce a REAL RFC-3161 token over that root, and INSERT the leaves +
-    a checkpoint carrying BOTH the root and the token. Returns the
+    produce a REAL RFC-3161 token over that root, strictly verify the token
+    against the query, digest, sha256 imprint algorithm, and pinned CA
+    (`trusted_ca_pem`, falling back to `sign.pin`), and INSERT the leaves +
+    a checkpoint carrying BOTH the root and the verified token. Returns the
     checkpoint_id.
 
     `sign` is INJECTED so this code never hard-codes which TSA is trusted
     — a founder/config choice. §5.7: the leaves and the checkpoint commit
     in ONE transaction. The events are immutable (`spine.events` is
-    INSERT-only), so reading them and signing BEFORE the write cannot
-    race — the token always covers exactly the root that lands in the row.
+    INSERT-only), so reading them, signing, and verifying BEFORE the write
+    cannot race — the token always covers exactly the root that lands in
+    the row, and an unverified/rejected TSA reply never commits bogus
+    INSERT-only `spine.card_merkle` leaves or strands the card (#2595).
 
     **RE-RUNNABLE, additive.** Leaves are `ON CONFLICT DO NOTHING` (a
     card's event → one leaf, forever); each call writes a NEW checkpoint
     (a longitudinal record), because the store is INSERT-only and a fresh
     anchor is a new proof, never an edit of the old one.
     """
+    trusted_ca_pem = _resolve_trusted_ca_pem(
+        sign, trusted_ca_pem, caller="checkpoint_card"
+    )
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT event_id, seq, row_hash FROM spine.events "
@@ -479,12 +490,14 @@ def checkpoint_card(conn, *, tenant_id: str, card_id: str, sign) -> str:
     leaves = [leaf_hash(bytes(row_hash)) for _eid, _seq, row_hash in rows]
     root = merkle_root(leaves)
     seq_from, seq_to = rows[0][1], rows[-1][1]
-    # Sign the root BOUND TO ITS SEQ RANGE (D-141), not the bare root, so
-    # the head the checkpoint claims cannot be forged. Sign OUTSIDE the
-    # transaction — openssl is slow and the digest is already fixed;
-    # holding a lock across a subprocess would gain nothing.
+    # Sign AND verify OUTSIDE the transaction (#2595) — openssl is slow and
+    # the digest is already fixed; holding a lock across a subprocess would
+    # gain nothing, and verifying before opening the transaction guarantees
+    # no bogus leaf or unverified token can ever commit into INSERT-only
+    # `spine.card_merkle` or `spine.checkpoints`.
     digest = checkpoint_digest(root, seq_from, seq_to)
-    token_b64 = base64.b64encode(sign(make_query(digest))).decode("ascii")
+    with _write_ca_file(trusted_ca_pem) as ca_path:
+        token_b64 = _sign_and_verify_checkpoint_token(sign, digest, ca_path)
     with conn.transaction(), conn.cursor() as cur:
         for (event_id, _seq, _rh), leaf in zip(rows, leaves):
             cur.execute(
@@ -507,7 +520,7 @@ def checkpoint_card(conn, *, tenant_id: str, card_id: str, sign) -> str:
 TENANT_LEAF, TENANT_NODE = b"\x02", b"\x03"
 
 
-def tenant_root(row_hashes: list[bytes]) -> bytes:
+def tenant_root(row_hashes: Iterable[bytes]) -> bytes:
     """The tenant checkpoint's root: RFC 6962's tree shape (split at the
     largest power of two strictly below n) over the tenant chain's
     `row_hash`es IN SEQ ORDER, leaf `sha256(0x02 ‖ row_hash)`, node
@@ -516,8 +529,24 @@ def tenant_root(row_hashes: list[bytes]) -> bytes:
     own row_hash (`canonical_bytes` carries it). A tenant-wide tree, not
     the head's row_hash alone, so a later card-scoped export can prove one
     event's place by an inclusion path (export format v2's residual)."""
-    if not row_hashes:
+    if isinstance(row_hashes, (bytes, bytearray, memoryview, str)):
+        raise ValueError(
+            "row_hashes must be an iterable of 32-byte bytes hashes, "
+            "not a bare bytes/str value"
+        )
+    try:
+        hashes = list(row_hashes)
+    except TypeError:
+        raise ValueError(
+            "row_hashes must be an iterable of 32-byte bytes hashes"
+        ) from None
+    if not hashes:
         raise ValueError("a tenant root over no events is not a checkpoint")
+    for idx, h in enumerate(hashes):
+        if type(h) is not bytes or len(h) != 32:
+            raise ValueError(
+                f"row_hashes[{idx}] must be an exact 32-byte bytes digest"
+            )
 
     def tree(leaves):
         n = len(leaves)
@@ -529,7 +558,7 @@ def tenant_root(row_hashes: list[bytes]) -> bytes:
         return hashlib.sha256(TENANT_NODE + tree(leaves[:k])
                               + tree(leaves[k:])).digest()
     return tree([hashlib.sha256(TENANT_LEAF + h).digest()
-                 for h in row_hashes])
+                 for h in hashes])
 
 
 @contextlib.contextmanager
@@ -807,21 +836,62 @@ def _has_verified_head_checkpoint(
     return False
 
 
-def _resolve_trusted_ca_pem(sign, trusted_ca_pem) -> bytes:
+def _resolve_trusted_ca_pem(
+    sign, trusted_ca_pem, *, caller: str = "checkpoint_tenant"
+) -> bytes:
     """Resolve `trusted_ca_pem` (falling back to `sign.pin` when omitted) and
-    strictly validate it as one or more PEM X.509 certificates (#2474)."""
+    strictly validate it as one or more PEM X.509 certificates (#2474, #2595)."""
     if trusted_ca_pem is None:
         pin = getattr(sign, "pin", None)
         if pin is None or (isinstance(pin, (bytes, bytearray)) and not pin):
             raise ValueError(
-                "checkpoint_tenant requires trusted_ca_pem or sign.pin to verify checkpoints"
+                f"{caller} requires trusted_ca_pem or sign.pin to verify checkpoints"
             )
         trusted_ca_pem = pin
     elif isinstance(trusted_ca_pem, (bytes, bytearray)) and not trusted_ca_pem:
         raise ValueError(
-            "checkpoint_tenant requires trusted_ca_pem or sign.pin to verify checkpoints"
+            f"{caller} requires trusted_ca_pem or sign.pin to verify checkpoints"
         )
     return _validate_ca_pem(trusted_ca_pem)
+
+
+def _sign_and_verify_checkpoint_token(sign, digest: bytes, ca_path: str) -> str:
+    """Ask `sign` to timestamp `make_query(digest)`, strictly verify the
+    returned RFC-3161 DER reply against the query, digest, sha256 imprint
+    algorithm, and pinned CA at `ca_path`, and return its ASCII base64
+    encoding (#2476, #2595)."""
+    query_der = make_query(digest)
+    token_der = sign(query_der)
+    if not isinstance(token_der, (bytes, bytearray)):
+        raise ValueError(
+            "TSA signer returned non-bytes token; refusing to insert checkpoint"
+        )
+    token_bytes = bytes(token_der)
+    der_refusal = _der_sequence_refusal(token_bytes)
+    if der_refusal is not None:
+        raise ValueError(
+            f"TSA signer returned invalid checkpoint token ({der_refusal}); "
+            "refusing to insert checkpoint"
+        )
+    token_b64 = base64.b64encode(token_bytes).decode("ascii")
+    decoded_der, refusal = _decode_token(token_b64)
+    if refusal is not None:
+        raise ValueError(
+            f"TSA signer returned invalid checkpoint token ({refusal}); "
+            "refusing to insert checkpoint"
+        )
+    if not verify_reply(query_der, decoded_der, ca_path):
+        raise ValueError(
+            "TSA signer returned a token that failed query/CA verification; "
+            "refusing to insert checkpoint"
+        )
+    alg_refusal = _imprint_algorithm_refusal(decoded_der)
+    if alg_refusal is not None:
+        raise ValueError(
+            f"TSA signer returned a token that failed verification ({alg_refusal}); "
+            "refusing to insert checkpoint"
+        )
+    return token_b64
 
 
 def checkpoint_tenant(
@@ -900,37 +970,7 @@ def checkpoint_tenant(
         # signs, so no DB lock is held across OpenSSL and no unverified row
         # can ever commit into INSERT-only `spine.checkpoints` (#2476).
         digest = checkpoint_digest(root, seq_from, seq_to)
-        query_der = make_query(digest)
-        token_der = sign(query_der)
-        if not isinstance(token_der, (bytes, bytearray)):
-            raise ValueError(
-                "TSA signer returned non-bytes token; refusing to insert checkpoint"
-            )
-        token_bytes = bytes(token_der)
-        der_refusal = _der_sequence_refusal(token_bytes)
-        if der_refusal is not None:
-            raise ValueError(
-                f"TSA signer returned invalid checkpoint token ({der_refusal}); "
-                "refusing to insert checkpoint"
-            )
-        token_b64 = base64.b64encode(token_bytes).decode("ascii")
-        decoded_der, refusal = _decode_token(token_b64)
-        if refusal is not None:
-            raise ValueError(
-                f"TSA signer returned invalid checkpoint token ({refusal}); "
-                "refusing to insert checkpoint"
-            )
-        if not verify_reply(query_der, decoded_der, ca_path):
-            raise ValueError(
-                "TSA signer returned a token that failed query/CA verification; "
-                "refusing to insert checkpoint"
-            )
-        alg_refusal = _imprint_algorithm_refusal(decoded_der)
-        if alg_refusal is not None:
-            raise ValueError(
-                f"TSA signer returned a token that failed verification ({alg_refusal}); "
-                "refusing to insert checkpoint"
-            )
+        token_b64 = _sign_and_verify_checkpoint_token(sign, digest, ca_path)
     with conn.transaction(), conn.cursor() as cur:
         cur.execute(
             "INSERT INTO spine.checkpoints (tenant_id, seq_from, seq_to, "

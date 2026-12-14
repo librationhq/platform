@@ -13,6 +13,7 @@ import { LateDisposition } from './LateDisposition'
 import { Ledger } from './Ledger'
 import { Quarantine } from './Quarantine'
 import { RecordRequests } from './RecordRequests'
+import { SeriousEvent } from './SeriousEvent'
 import { Storm } from './Storm'
 import { hasVisibleCharacter } from './reason'
 import {
@@ -978,6 +979,7 @@ function ThisSeat(
             />
           </>
         )}
+        <SeriousEvent seat={seat} reading={reading} />
       </div>
     </aside>
   )

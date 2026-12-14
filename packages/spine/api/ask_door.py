@@ -63,6 +63,7 @@ from packages.spine import access, record_requests, ride_back
 from packages.spine.api import receipt_door, session
 from packages.spine.intake.tripwire import tripwire_hit
 from packages.spine.reasons import has_visible_character
+from packages.spine.tenancy import assert_session_tenant
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -526,10 +527,23 @@ def _report(words: str) -> HTMLResponse:
             engaged = False
             if out["disposition"] != "overflowed":
                 with conn.cursor() as cur:
+                    try:
+                        assert_session_tenant(cur, tenant_id)
+                    except ValueError as exc:
+                        if (
+                            isinstance(exc.__cause__, psycopg.Error)
+                            and not isinstance(
+                                exc.__cause__,
+                                psycopg.errors.InvalidTextRepresentation,
+                            )
+                        ):
+                            raise exc.__cause__ from None
+                        raise
                     cur.execute(
                         "SELECT overlay FROM spine.cards WHERE tenant_id = %s "
                         "AND card_id = %s", (tenant_id, out["card_id"]))
-                    engaged = cur.fetchone()[0] == "engaged"
+                    row = cur.fetchone()
+                    engaged = row is not None and row[0] == "engaged"
     except psycopg.Error as exc:
         log.warning("ask door: the report could not be filed (%s)",
                     type(exc).__name__)

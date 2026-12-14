@@ -211,6 +211,12 @@ function world() {
         first_break: null, at: '2026-09-28T00:00:00Z', checked: ['canonical', 'chain'],
         unchecked: ['merkle', 'timestamp', 'coverage'] } }))
     }
+    if (url.endsWith('/send-posture/serious-event')) {
+      return Promise.resolve(json({
+        active: false, campus_wide_active: false, automation_suspended: false,
+        episodes: [],
+      }))
+    }
     if (url.endsWith('/send-posture')) return Promise.resolve(json(w.reads.posture))
     return Promise.resolve(json({ detail: `this world serves no ${url}` }, 404))
   })

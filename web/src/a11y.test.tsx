@@ -97,6 +97,10 @@ const CONSOLE_READS: Record<string, unknown> = {
     operator_id: 'op-1', handle: 'dean-rivera', display_name: 'Dean Rivera',
     tenant_id: 't-1', seat: 'dean',
   },
+  '/api/console/send-posture/serious-event': {
+    active: false, campus_wide_active: false, automation_suspended: false,
+    episodes: [],
+  },
   '/api/console/send-posture': {
     sends_open: true, frozen_for_campus: false, thrown_by: null,
     reason: null, at: null, last_beat_at: null,
@@ -120,10 +124,11 @@ const CONSOLE_READS: Record<string, unknown> = {
 
 function mockConsoleReads(over: Record<string, unknown> = {}) {
   const reads = { ...CONSOLE_READS, ...over }
+  const keys = Object.keys(reads).sort((a, b) => b.length - a.length)
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = typeof input === 'string' ? input
       : input instanceof URL ? input.toString() : (input as Request).url
-    const key = Object.keys(reads).find((k) => url.startsWith(k))
+    const key = keys.find((k) => url.startsWith(k))
     return new Response(JSON.stringify(key ? reads[key] : {}),
                         { status: 200,
                           headers: { 'Content-Type': 'application/json' } })
@@ -361,6 +366,35 @@ describe('axe — the necessary layer, never the sufficient one', () => {
     await waitFor(() => expect(
       /could not be read|the read failed/i.test(container.textContent ?? ''),
     ).toBe(true))
+    const result = await axe.run(container, { resultTypes: ['violations'] })
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+
+  it('finds no violation on /console with an active renewed serious-event episode', async () => {
+    mockConsoleReads({
+      '/api/console/send-posture/serious-event': {
+        active: true,
+        campus_wide_active: false,
+        automation_suspended: false,
+        episodes: [
+          {
+            mode_id: '11111111-2222-4333-8444-555555555511',
+            activated_by: 'dean-rivera',
+            reason: 'Steam line isolation near Cadwell Commons',
+            scope_zone: 'cadwell-commons',
+            activated_at: '2026-12-14T10:00:00.000Z',
+            ttl_minutes: 60,
+            expires_at: '2026-12-14T11:00:00.000Z',
+            supersedes_mode_id: '11111111-2222-4333-8444-555555555510',
+          },
+        ],
+      },
+    })
+    const { container } = await at('/console')
+    await expectsARealSurface(container)
+    await waitFor(() => expect(container.querySelector('.sebox .seep')).toBeTruthy())
+    expect(within(container).getByText('Supersedes')).toBeTruthy()
+    expect(within(container).queryByText('Chain')).toBeNull()
     const result = await axe.run(container, { resultTypes: ['violations'] })
     expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
   })

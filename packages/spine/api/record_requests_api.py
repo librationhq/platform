@@ -30,6 +30,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
 
 from packages.spine import access, record_requests as rr
+from packages.spine.api import json_strict
 from packages.spine.api.session import (
     WitnessedOperator, _conn, require_operator)
 
@@ -98,8 +99,12 @@ def read_requests(operator: WitnessedOperator = Depends(require_operator)):
 
 
 @router.post("/{request_id}/answer")
-def answer_request(request_id: uuid.UUID, body: AnswerIn,
-                   operator: WitnessedOperator = Depends(require_operator)):
+def answer_request(
+    request_id: uuid.UUID,
+    body: AnswerIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    _strict_json: None = Depends(json_strict.require_strict_json),
+):
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         _seat(conn, operator)
@@ -115,8 +120,12 @@ def answer_request(request_id: uuid.UUID, body: AnswerIn,
 
 
 @router.post("/{request_id}/pass")
-def pass_request(request_id: uuid.UUID, body: PassIn,
-                 operator: WitnessedOperator = Depends(require_operator)):
+def pass_request(
+    request_id: uuid.UUID,
+    body: PassIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    _strict_json: None = Depends(json_strict.require_strict_json),
+):
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         if _seat(conn, operator) != "shield_officer":
@@ -134,8 +143,12 @@ def pass_request(request_id: uuid.UUID, body: PassIn,
 
 
 @router.post("/floods/{flood_id}/end")
-def close_flood(flood_id: uuid.UUID, body: FloodCloseIn,
-                operator: WitnessedOperator = Depends(require_operator)):
+def close_flood(
+    flood_id: uuid.UUID,
+    body: FloodCloseIn,
+    operator: WitnessedOperator = Depends(require_operator),
+    _strict_json: None = Depends(json_strict.require_strict_json),
+):
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
         _seat(conn, operator)
