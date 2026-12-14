@@ -218,11 +218,14 @@ def required() -> bool:
     raw = os.environ.get("SPINE_OIDC_REQUIRED")
     if raw is None or raw == "":
         return False
-    if (raw.isascii()
-            and is_visible_single_line(raw)
-            and raw.strip(" ").lower() in _FALSY_LATCH):
-        return False
-    return True
+    if not (raw.isascii() and is_visible_single_line(raw)):
+        return True
+    lo, hi = 0, len(raw)
+    while lo < hi and raw[lo] == " ":
+        lo += 1
+    while hi > lo and raw[hi - 1] == " ":
+        hi -= 1
+    return raw[lo:hi].lower() not in _FALSY_LATCH
 
 
 # ── the transport (stdlib; no new dependency) ───────────────────────────────
