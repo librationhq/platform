@@ -438,30 +438,33 @@ _PINNED = {
             "heriste", "hirió", "hirieron", "hería", "herían", "herirá",
             "herirán", "heriría", "herirían", "herido", "herida", "heridos",
             "heridas", "hiriendo", "hiera", "hieras", "hieran", "hiriera",
-            "hirieran"),
+            "hirieran", "hiriese", "hirieses", "hiriésemos", "hiriesen"),
         "hacer": (
             "hacer", "hago", "haces", "hace", "hacemos", "hacen", "hice",
             "hiciste", "hizo", "hicimos", "hicieron", "hacía", "hacías",
             "hacían", "haré", "harás", "hará", "haremos", "harán", "haría",
             "harías", "harían", "haga", "hagas", "hagan", "hiciera",
-            "hicieran", "hecho", "haciendo"),
+            "hicieran", "hiciese", "hicieses", "hiciésemos", "hiciesen",
+            "hecho", "haciendo"),
         "dar": (
             "dar", "doy", "das", "da", "damos", "dan", "di", "diste", "dio",
             "dimos", "dieron", "daba", "dabas", "daban", "daré", "darás",
             "dará", "daremos", "darán", "daría", "darían", "dé", "des", "den",
-            "diera", "dieran", "dado", "dando")},
+            "diera", "dieran", "diese", "dieses", "diésemos", "diesen", "dado",
+            "dando")},
     "_THREAT_ENDINGS_AR": (
         "ar", "o", "as", "a", "amos", "ais", "an", "e", "aste", "asteis",
         "aron", "aba", "abas", "abamos", "abais", "aban", "ara", "aras",
-        "aramos", "aran", "ase", "ases", "asen", "aria", "arias", "ariamos",
-        "arian", "are", "aremos", "ado", "ada", "ados", "adas", "ando"),
+        "aramos", "aran", "ase", "ases", "asemos", "asen", "aria", "arias",
+        "ariamos", "arian", "are", "aremos", "ado", "ada", "ados", "adas",
+        "ando"),
     "_THREAT_ENDINGS_AR_E": ("e", "es", "emos", "eis", "en"),
     "_THREAT_ENDINGS_IR": (
         "ir", "o", "es", "e", "imos", "is", "en", "i", "iste", "io",
         "isteis", "ieron", "ia", "ias", "iamos", "ian", "a", "as", "amos",
-        "an", "iera", "ieras", "ieran", "iese", "ire", "ira", "iremos",
-        "iran", "iria", "irias", "irian", "ido", "ida", "idos", "idas",
-        "iendo"),
+        "an", "iera", "ieras", "ieran", "iese", "ieses", "iesemos", "iesen",
+        "ire", "ira", "iremos", "iran", "iria", "irias", "irian", "ido",
+        "ida", "idos", "idas", "iendo"),
     "_THREAT_PHRASES_ES": (
         ("hacer daño", "hacer", ("daño",)),
         ("dar una paliza", "dar", ("paliza",)),
@@ -519,8 +522,10 @@ _PINNED = {
     "_THREAT_PASSIVE_BE_EN": ("was", "were", "got", "get", "gets",
                               "getting", "gotten", "been", "being"),
     "_THREAT_BARE_PARTICIPLES_EN": ("hit", "hurt", "beat", "shot"),
-    "_THREAT_PASSIVE_HEADS_ES": ("fui", "fuimos", "he sido", "hemos sido",
-                                 "estoy siendo", "estamos siendo"),
+    "_THREAT_PASSIVE_HEADS_ES": (
+        "fui", "fuimos", "he sido", "hemos sido", "estoy siendo",
+        "estamos siendo", "soy", "somos", "era", "eramos", "estaba siendo",
+        "estabamos siendo", "habia sido", "habiamos sido"),
     "_THREAT_PARTICIPLE_ENDINGS_ES": ("ado", "ada", "ados", "adas", "ido",
                                       "ida", "idos", "idas"),
     "_THREAT_BARRIER_PUNCT": (".", ",", ";", ":", "!", "?", "¿", "¡", "(",
@@ -541,6 +546,11 @@ _PINNED = {
         "stepdad", "stepfather", "mom", "mother", "stepmom", "stepmother",
         "brother", "sister", "uncle", "cousin", "roommate", "neighbor",
         "neighbour", "man", "men", "guy", "guys", "stranger", "boss"),
+    "_THREAT_PARTE_NOUN_DETERMINERS_ES": (
+        "la", "las", "una", "unas", "esta", "estas", "esa", "esas",
+        "aquella", "aquellas"),
+    "_THREAT_CARA_ADJ_MODIFIERS_ES": (
+        "mas", "muy", "tan", "menos", "demasiado", "super", "bastante"),
 }
 
 class _Declared:
@@ -1025,8 +1035,10 @@ _LIMITS_STATED = (
     ("my dad says the heat is killing me", True),
     ("Me dieron una tremenda paliza", True),
     ("Me agarró fuerte del cuello", True),
-    ("Me enteré de golpe", True),
-    ("Me desperté de golpe con la alarma", True),
+    # Issue #2501: "de golpe" ("suddenly") without an intervening determiner
+    # is no longer read as "dar un golpe" (previously True at v1.20).
+    ("Me enteré de golpe", False),
+    ("Me desperté de golpe con la alarma", False),
     # WIRE_GATE_CHECKLIST 4e: lexicon matching now also strips Unicode Cf
     # format / invisible characters so a zero-width character inside an
     # entry's word cannot defeat the entry (previously False at v1.20).
@@ -1205,6 +1217,13 @@ def _moving_rows():
     for w in _rule._THREAT_BARRIER_WORDS_EN:
         rows[("E1 person, an earlier clause", w)] = (
             None, f"My dad called {w} this heat is killing me")
+    for w in _rule._THREAT_PARTE_NOUN_DETERMINERS_ES:
+        noun = "partes" if w.endswith("s") else "parte"
+        rows[("parte noun det ES", w)] = (
+            "Me parte la cara", f"Me asignaron {w} {noun} cara")
+    for w in _rule._THREAT_CARA_ADJ_MODIFIERS_ES:
+        rows[("cara adj mod ES", w)] = (
+            "Me parte la cara", f"Me dieron parte {w} cara")
     return rows
 
 
@@ -1223,7 +1242,8 @@ _STRETCHED_LISTS = (
     "passive head ES", "participle ES", "phrase head ES", "phrase word ES",
     "phrase head EN", "phrase word EN", "run EN", "act EN", "act ES",
     "barrier ES", "barrier EN", "barrier EN, E1's clause", "E1 form",
-    "E1 form, let go", "E1 be", "E1 person")
+    "E1 form, let go", "E1 be", "E1 person",
+    "parte noun det ES", "cara adj mod ES")
 #: The lists read as written, on purpose: a barrier word only ever stops a
 #: window, so a stretched one ("sooo", "queee") never stops one (toward
 #: holding): "The ball hit sooo me" is held, "The ball hit so me" is not.
@@ -1350,6 +1370,11 @@ def _stretch_rows():
                            else (f"The printer {b}{{}} killing me", False))
     for p in _rule._THREAT_E1_PERSONS_EN:
         r[("E1 person", p)] = (f"My {p}{{}} is killing me", True)
+    for w in _rule._THREAT_PARTE_NOUN_DETERMINERS_ES:
+        noun = "partes" if w.endswith("s") else "parte"
+        r[("parte noun det ES", w)] = (f"Me asignaron {w}{{}} {noun} cara", False)
+    for w in _rule._THREAT_CARA_ADJ_MODIFIERS_ES:
+        r[("cara adj mod ES", w)] = (f"Me dieron parte {w}{{}} cara", False)
     return r
 
 
