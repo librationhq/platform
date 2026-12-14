@@ -24,11 +24,13 @@ import ast
 from collections import Counter
 import contextlib
 from datetime import datetime, timezone
+import importlib
 import inspect
 import json
 import pathlib
 import re
 import tempfile
+import types
 import unittest
 import uuid
 
@@ -122,7 +124,14 @@ RESTRICTED_MODULE_ATTRS: dict[str, dict[str, frozenset[str]]] = {
         "socket": frozenset({"SHUT_RDWR"}),
         "http.client": frozenset({"HTTPConnection", "HTTPSConnection", "HTTPException", "IncompleteRead"}),
     },
+    "pipeline.py": {"pq": frozenset({"TransactionStatus"})},
 }
+ALLOWED_MODULE_FROM_IMPORTS: frozenset[tuple[str, str, str]] = frozenset({
+    ("pipeline.py", "psycopg", "pq"),
+})
+ALLOWED_BARE_SUBMODULE_ATTRS: frozenset[tuple[str, str, str]] = frozenset({
+    ("client.py", "http", "client"),
+})
 
 FORBIDDEN_IMPORT_PREFIXES: frozenset[str] = frozenset({
     "packages.spine.api", "packages.spine.notify", "packages.spine.console",
@@ -137,7 +146,8 @@ FORBIDDEN_IMPORT_PREFIXES: frozenset[str] = frozenset({
 BANNED_REEXPORT_NAMES: frozenset[str] = frozenset({
     "os", "_os", "sys", "_sys", "io", "_io", "socket", "http", "subprocess",
     "importlib", "builtins", "bltns", "shutil", "_shutil", "ctypes",
-    "psycopg", "_get_command_stdout",
+    "psycopg", "_get_command_stdout", "operator", "inspect", "types", "pq",
+    "attrgetter",
 })
 
 # ── 3. Closed-positive dynamic-escape / metaprogramming pins ──────────────────
@@ -154,7 +164,7 @@ BANNED_ATTRS: frozenset[str] = frozenset({
     "tb_frame", "f_builtins", "f_globals", "f_locals", "gi_frame", "cr_frame",
     "ag_frame", "eval", "exec", "compile", "import_module", "modules", "open",
     "setattr", "delattr", "write_text", "write_bytes", "unlink", "rmdir",
-    "mkdir", "rename",
+    "mkdir", "rename", "attrgetter",
 })
 ALLOWED_GETATTR_CALLS: dict[str, dict[str, int]] = {
     "contracts.py": {"__pydantic_private__": 1, "person_implicating": 1},
@@ -193,7 +203,7 @@ FORBIDDEN_WRITE_TABLES: frozenset[str] = frozenset({
 
 # ── Reusable closed-positive audit helpers ────────────────────────────────────
 
-_RAW_OPAQUE_SQL = re.compile(r"(?<![a-zA-Z0-9_])[eE]'|(?<![a-zA-Z0-9_])[uU]&['\"]|\$[^$\s]*\$")
+_RAW_OPAQUE_SQL = re.compile(r"(?<![a-zA-Z0-9_])[eE]'|(?<![a-zA-Z0-9_])[uU]&['\"]|\$[^$\s]*\$|/\*")
 _SQL_TOKEN = re.compile(r"'(?:[^']|'')*'|--[^\n]*|/\*.*?\*/", re.DOTALL)
 _SQL_COMMENT_ONLY = re.compile(r"'(?:[^']|'')*'|(--[^\n]*|/\*.*?\*/)", re.DOTALL)
 _SQL_WS = re.compile(r"\s+")
@@ -229,8 +239,12 @@ _SET_SINGLE_LHS = re.compile(rf"^({_IDENT_PART})(?:\s*(?:\[[^\]]*\]|\.\s*{_IDENT
 _IDENT_PART_RE = re.compile(_IDENT_PART)
 _INSERT_HEAD_RE = re.compile(r"\bINSERT\s+INTO\s+" + _IDENT, re.IGNORECASE)
 _SQL_STRING_LIT = re.compile(r"^'((?:[^']|'')*)'$", re.DOTALL)
-_NAMED_PARAM_RE = re.compile(r"^%\(([^)]+)\)s$")
-_POS_PARAM_RE = re.compile(r"'(?:[^']|'')*'|%%|(%(?!\()s)")
+_NAMED_PARAM_RE = re.compile(r"^%\(([^)]+)\)[stb]$")
+_POS_PARAM_RE = re.compile(r"'(?:[^']|'')*'|%%|(%(?!\()[stb])")
+_BAD_PERCENT_RE = re.compile(r"'(?:[^']|'')*'|%%|%(?:\([^)]+\))?[stb]|(%)")
+_CASE_KW_RE = re.compile(r"CASE\b", re.IGNORECASE)
+_END_KW_RE = re.compile(r"END\b", re.IGNORECASE)
+_DISTINCT_BEFORE_FROM_RE = re.compile(r"\bDISTINCT\s+$", re.IGNORECASE)
 _OPAQUE_SQL = re.compile(
     r"(?:^|;)\s*(?:DO\b|EXECUTE\b|SET\s+(?:LOCAL\s+|SESSION\s+)?\w+|RESET\b|DISCARD\b|"
     r"COPY\s*\(|GRANT\b|REVOKE\b|PREPARE\b|DEALLOCATE\b|NOTIFY\b|LISTEN\b|LOCK\b)"
@@ -239,8 +253,8 @@ _OPAQUE_SQL = re.compile(
 )
 _BANNED_DB_ESCAPE_ATTRS = frozenset({
     "stream", "copy", "callproc", "send_query", "prepare", "pipeline",
-    "pgconn", "exec_", "exec_params", "exec_prepared",
-    "send_query_params", "send_prepare", "send_query_prepared",
+    "pgconn", "PGconn", "connectdb", "connect_start", "exec_", "exec_params",
+    "exec_prepared", "send_query_params", "send_prepare", "send_query_prepared",
 })
 _EXEC_ATTRS = frozenset({"execute", "executemany"})
 
@@ -308,12 +322,19 @@ def audit_imports(relpath: str, source: str) -> list[str]:
     restricted = RESTRICTED_MODULE_ATTRS.get(relpath, {})
     tree = ast.parse(source, filename=relpath)
 
+    imported_modules: dict[str, types.ModuleType] = {}
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 mod = alias.name
                 if mod not in allowed_mods:
                     violations.append(f"{relpath}:{node.lineno}: disallowed import {mod!r}")
+                else:
+                    importlib.import_module(mod)
+                    local_name = alias.asname or mod.split(".")[0]
+                    target_mod = mod if alias.asname else local_name
+                    imported_modules[local_name] = importlib.import_module(target_mod)
                 if mod in restricted and alias.asname is not None:
                     violations.append(f"{relpath}:{node.lineno}: aliasing restricted module {mod!r} forbidden")
                 if _is_pinned_external(mod):
@@ -325,17 +346,40 @@ def audit_imports(relpath: str, source: str) -> list[str]:
             if resolved not in allowed_mods:
                 violations.append(f"{relpath}:{node.lineno}: disallowed `from {resolved} import ...`")
             is_ext = _is_pinned_external(resolved)
+            mod_obj = importlib.import_module(resolved) if resolved in allowed_mods and resolved != "__future__" else None
             for alias in node.names:
                 if alias.name == "*":
                     violations.append(f"{relpath}:{node.lineno}: wildcard import from {resolved!r} forbidden")
-                elif alias.name in BANNED_REEXPORT_NAMES:
+                    continue
+                is_pinned_mod = (relpath, resolved, alias.name) in ALLOWED_MODULE_FROM_IMPORTS
+                if is_pinned_mod:
+                    if alias.asname is not None:
+                        violations.append(
+                            f"{relpath}:{node.lineno}: aliasing pinned module import {alias.name!r} forbidden"
+                        )
+                    continue
+                if alias.name in BANNED_REEXPORT_NAMES:
                     violations.append(
                         f"{relpath}:{node.lineno}: disallowed module re-export {alias.name!r} from {resolved!r}"
                     )
-                elif is_ext and alias.name not in allowed_ext_syms.get(resolved, frozenset()):
+                if is_ext and alias.name not in allowed_ext_syms.get(resolved, frozenset()):
                     violations.append(f"{relpath}:{node.lineno}: disallowed symbol {alias.name!r} from {resolved!r}")
+                if mod_obj is not None and isinstance(getattr(mod_obj, alias.name, None), types.ModuleType):
+                    violations.append(
+                        f"{relpath}:{node.lineno}: disallowed transitive ModuleType import {alias.name!r} from {resolved!r}"
+                    )
         elif isinstance(node, ast.Attribute) and node.attr in BANNED_REEXPORT_NAMES:
             violations.append(f"{relpath}:{node.lineno}: disallowed module re-export attribute .{node.attr}")
+
+    if imported_modules:
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in imported_modules:
+                if (relpath, node.value.id, node.attr) in ALLOWED_BARE_SUBMODULE_ATTRS:
+                    continue
+                if isinstance(getattr(imported_modules[node.value.id], node.attr, None), types.ModuleType):
+                    violations.append(
+                        f"{relpath}:{node.lineno}: disallowed transitive ModuleType attribute {node.value.id}.{node.attr}"
+                    )
 
     if restricted:
         parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
@@ -377,11 +421,16 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
         n.func for n in ast.walk(tree)
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "getattr"
     }
+    parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
     valid_type_refs: set[ast.AST] = set()
     for n in ast.walk(tree):
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "type":
             if len(n.args) == 1 and not isinstance(n.args[0], ast.Starred) and not n.keywords:
-                valid_type_refs.add(n.func)
+                gp = parents.get(n)
+                if isinstance(gp, ast.Compare) or (
+                    isinstance(gp, ast.Attribute) and gp.value is n and gp.attr in {"__name__", "model_fields"}
+                ):
+                    valid_type_refs.add(n.func)
         elif isinstance(n, ast.Subscript) and isinstance(n.value, ast.Name) and n.value.id == "type":
             valid_type_refs.add(n.value)
 
@@ -444,6 +493,7 @@ def _scan_update_set_cols(norm: str) -> tuple[dict[str, set[str]], list[str]]:
         table = _norm_ident(m.group(1))
         pos = m.end()
         depth = 0
+        case_depth = 0
         seg_start = pos
         segments: list[str] = []
         i = pos
@@ -457,13 +507,28 @@ def _scan_update_set_cols(norm: str) -> tuple[dict[str, set[str]], list[str]]:
                     break
                 depth -= 1
             elif depth == 0:
+                at_word = i == pos or not (norm[i - 1].isalnum() or norm[i - 1] == "_")
+                if at_word and _CASE_KW_RE.match(norm, i):
+                    case_depth += 1
+                    i += 4
+                    continue
+                if at_word and case_depth > 0 and _END_KW_RE.match(norm, i):
+                    case_depth -= 1
+                    i += 3
+                    continue
                 if ch == ";":
                     break
-                if ch == ",":
-                    segments.append(norm[seg_start:i])
-                    seg_start = i + 1
-                elif (i == pos or not (norm[i - 1].isalnum() or norm[i - 1] == "_")) and _SET_TERMINATOR.match(norm, i):
-                    break
+                if case_depth == 0:
+                    if ch == ",":
+                        segments.append(norm[seg_start:i])
+                        seg_start = i + 1
+                    elif at_word:
+                        term = _SET_TERMINATOR.match(norm, i)
+                        if term:
+                            if term.group(0).upper() == "FROM" and _DISTINCT_BEFORE_FROM_RE.search(norm[pos:i]):
+                                i += 4
+                                continue
+                            break
             i += 1
         segments.append(norm[seg_start:i])
         cols: set[str] = set()
@@ -608,13 +673,19 @@ def _parse_event_staging_inserts(sql_text: str) -> tuple[list[tuple[str, object]
             if len(val_items) != len(cols):
                 errors.append("INSERT INTO spine.event_staging VALUES length does not match column list")
                 break
+            if any(bm.group(1) for bm in _BAD_PERCENT_RE.finditer(no_comments[cur + 1 : row_close])):
+                errors.append("INSERT INTO spine.event_staging contains unsupported % placeholder specifier")
+                break
             raw_lit, lit_offset = val_items[lit_col_idx]
             lit_expr = _trim_ws(raw_lit)
             m_str = _SQL_STRING_LIT.fullmatch(lit_expr)
             m_named = _NAMED_PARAM_RE.fullmatch(lit_expr)
             if m_str:
                 entries.append(("inline", m_str.group(1).replace("''", "'")))
-            elif lit_expr == "%s":
+            elif lit_expr in {"%s", "%t", "%b"}:
+                if any(bm.group(1) for bm in _BAD_PERCENT_RE.finditer(no_comments[:lit_offset])):
+                    errors.append("INSERT INTO spine.event_staging has unsupported % placeholder before literal")
+                    break
                 param_idx = sum(1 for pm in _POS_PARAM_RE.finditer(no_comments[:lit_offset]) if pm.group(1))
                 entries.append(("pos_param", param_idx))
             elif m_named:
@@ -773,14 +844,23 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
 
     def _visit(node: ast.AST, scope_consts: dict[str, str], enclosing_consts: dict[str, str]) -> None:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for d in (*node.decorator_list, *node.args.defaults, *(x for x in node.args.kw_defaults if x is not None)):
+                _visit(d, scope_consts, enclosing_consts)
+            for a in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs, node.args.vararg, node.args.kwarg):
+                if a is not None and a.annotation is not None:
+                    _visit(a.annotation, scope_consts, enclosing_consts)
+            if node.returns is not None:
+                _visit(node.returns, scope_consts, enclosing_consts)
             bound, inner_consts = _scope_bindings(node, mutated_cross)
             local_consts = {k: v for k, v in enclosing_consts.items() if k not in bound}
             _pop_args(local_consts, node.args)
             local_consts.update(inner_consts)
-            for child in ast.iter_child_nodes(node):
-                _visit(child, local_consts, local_consts)
+            for stmt in node.body:
+                _visit(stmt, local_consts, local_consts)
             return
         if isinstance(node, ast.Lambda):
+            for d in (*node.args.defaults, *(x for x in node.args.kw_defaults if x is not None)):
+                _visit(d, scope_consts, enclosing_consts)
             local_consts = dict(enclosing_consts)
             _pop_args(local_consts, node.args)
             _visit(node.body, local_consts, local_consts)
@@ -1241,6 +1321,12 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("replay.py", "from pathlib import os\n"),
             ("replay.py", "import pathlib\npathlib.os.system('true')\n"),
             ("pipeline.py", "import threading\nthreading._os.system('true')\n"),
+            ("pipeline.py", "from dataclasses import sys\n"),
+            ("pipeline.py", "import copy\ncopy.types\n"),
+            ("pipeline.py", "from contextlib import sys\n"),
+            ("pipeline.py", "from psycopg import pq\npq.PGconn.connect(b'')\n"),
+            ("pipeline.py", "from psycopg import pq as p\np.PGconn.connect(b'')\n"),
+            ("pipeline.py", "import json\njson.codecs\n"),
         ):
             with self.subTest(relpath=relpath, src=src):
                 self.assertTrue(audit_imports(relpath, src), f"mutant escaped: {src!r}")
@@ -1258,6 +1344,8 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("contracts.py", "object.__subclasses__()\n"),
             ("contracts.py", "object.mro()\n"),
             ("contracts.py", "type('Evil', (object,), {})\n"),
+            ("contracts.py", "type(object)('Evil', (object,), {})\n"),
+            ("contracts.py", "def f():\n    T = type(object)\n    return T\n"),
             ("contracts.py", "def f():\n    t = type\n    return t\n"),
             ("contracts.py", "def f(e):\n    return e.__traceback__.tb_frame.f_builtins\n"),
             ("contracts.py", "def f(x):\n    return x.__dict__\n"),
@@ -1275,11 +1363,15 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("runs.py", "def f(cur):\n    ex = cur.execute\n    ex('INSERT INTO spine.cards VALUES (1)')\n"),
             ("runs.py", "def f(cur):\n    cur.stream('DELETE FROM spine.reports')\n"),
             ("runs.py", "def f(conn):\n    conn.pgconn.exec_(b'DELETE FROM spine.reports')\n"),
+            ("runs.py", "def f(pq_mod):\n    pq_mod.PGconn.connectdb(b'')\n"),
             ("runs.py", "def f(pg):\n    pg.exec_params(b'DELETE FROM spine.reports', [])\n"),
             ("runs.py", "def f(pg):\n    pg.send_query_params(b'DELETE FROM spine.reports', [])\n"),
             ("runs.py", "SQL = 'SELECT 1'\ndef f(cur, q):\n    SQL = q\n    cur.execute(SQL)\n"),
             ("runs.py", "SQL = 'SELECT 1'\ndef g(q):\n    global SQL\n    SQL = q\ndef f(cur):\n    cur.execute(SQL)\n"),
             ("runs.py", "SQL = 'SELECT 1'\nf = lambda cur, SQL: cur.execute(SQL)\n"),
+            ("runs.py", "def f(cur, q):\n    return lambda x=cur.execute(q): x\n"),
+            ("runs.py", "def outer(cur, SQL):\n    def inner(x=cur.execute(SQL)):\n        SQL = 'SELECT 1'\n        return x\n    return inner\n"),
+            ("runs.py", "def outer(cur, SQL):\n    @cur.execute(SQL)\n    def inner():\n        SQL = 'SELECT 1'\n"),
             ("runs.py", "SQL = 'SELECT 1'\ndef f(cur, q):\n    class C:\n        SQL = q\n        cur.execute(SQL)\n"),
             ("runs.py", "SQL = 'SELECT 1'\ndef f(cur, q):\n    match q:\n        case SQL:\n            cur.execute(SQL)\n"),
             ("runs.py", "def f(cur, obj):\n    cur.execute(obj.SQL('SELECT 1'))\n"),
@@ -1289,6 +1381,7 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("runs.py", "def f(cur):\n    cur.execute('UPDATE spine.event_staging SET literal = %s', ('x',))\n"),
             ("runs.py", "def f(cur):\n    cur.execute(\"INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, 'notify.send_approved', %s)\")\n"),
             ("runs.py", "def f(cur, t, c, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, 'notify.send_approved', p))\n"),
+            ("runs.py", "def f(cur, t, c, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%t, %b, %s, %s)', ('understand.card_landed', c, 'notify.send_approved', p))\n"),
             ("runs.py", "def f(cur):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, payload) VALUES (%s, %s, %s)')\n"),
             ("health_store.py", "def f(cur):\n    cur.execute('INSERT INTO spine.notifications (id) VALUES (1)')\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute('UPDATE spine.cards SET owner_ref = %s', ('team',))\n"),
@@ -1296,8 +1389,11 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("pipeline.py", "def f(cur):\n    cur.execute('UPDATE spine.cards * SET owner_ref = %s', ('team',))\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute('UPDATE U&\"spine\".\"cards\" SET owner_ref = %s', ('team',))\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute('UPDATE spine.cards SET base = (SELECT base FROM spine.cards LIMIT 1), owner_ref = %s', ('team',))\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"UPDATE spine.cards SET base = CASE WHEN base IS DISTINCT FROM 'x' THEN 'a' ELSE 'b' END, owner_ref = %s\", ('team',))\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"UPDATE spine.cards SET base = base IS DISTINCT FROM 'x', owner_ref = %s\", ('team',))\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute('UPDATE spine.cards SET owner_ref[1] = %s', ('team',))\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute('UPDATE spine.cards SET (base, owner_ref) = (%s, %s)', ('a', 'b'))\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"SELECT /* /* */ ' */ ; UPDATE spine.cards SET owner_ref = 'team' --'\")\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute(\"SELECT E'\\'; UPDATE spine.cards SET owner_ref = ''team'' --'\")\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute('SELECT $\\u03b1$; UPDATE spine.cards SET owner_ref = 1; $\\u03b1$')\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute(\"SELECT '--'; UPDATE spine.cards SET owner_ref = 'team'\")\n"),
@@ -1323,6 +1419,10 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("runs.py", [(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)",
                 ("t1", "c1", "notify.send_approved", "{}"),
+            )]),
+            ("runs.py", [(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%t, %b, %s, %s)",
+                ("understand.card_landed", "c1", "notify.send_approved", "{}"),
             )]),
             ("runs.py", [(
                 "INSERT INTO spine.event_staging (literal, tenant_id, card_id, payload) VALUES (%s, %s, %s, %s)",
