@@ -178,9 +178,13 @@ three happen.
 from __future__ import annotations
 
 import json
+import uuid
 from typing import Any, NamedTuple
 
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import (FORBIDDEN_SINGLE_LINE_CHARS_RE,
+                                    has_visible_character,
+                                    require_canonical_uuid,
+                                    require_visible_single_line)
 from packages.spine.roles import (is_canonical_operator_handle,
                                   require_active_non_shield_operator)
 from packages.spine.route.apply import _literal, commit_action
@@ -423,6 +427,23 @@ def stage_class_selection(cur, tenant_id: str, card_id: str, payload: dict):
     return cur.fetchone()
 
 
+def _canonical_card_id(value: object) -> str:
+    """Validate an exact ``uuid.UUID`` or ``str`` card identifier and return
+    canonical lowercase hyphenated RFC-4122 text without reflecting raw
+    untrusted input."""
+    if type(value) is uuid.UUID:
+        return str(value)
+    if type(value) is not str:
+        raise ValueError(
+            "card_id must be a valid UUID (hyphenated, 32-hex, or braced)")
+    try:
+        return require_canonical_uuid(value, field="card_id")
+    except ValueError:
+        raise ValueError(
+            "card_id must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
+
+
 def attest_verification(conn, *, tenant_id: str, card_id: str,
                         actor_ref: str, reason_code: str, evidence: str,
                         override_reason: str | None = None) -> dict:
@@ -440,7 +461,7 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
     (`unknown`); a weakening with no override reason, or an override
     reason where the map's class is already the floor.
     """
-    if not isinstance(actor_ref, str) or not has_visible_character(actor_ref):
+    if type(actor_ref) is not str or not has_visible_character(actor_ref):
         raise ValueError(
             "an attestation is a HUMAN act and carries the human's name — "
             "verified work that nobody vouched for is paperwork, which "
@@ -449,25 +470,47 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
         raise ValueError(
             "an attestation actor handle must not contain leading, trailing, "
             "whitespace, invisible, or control characters")
-    if not has_visible_character(evidence):
-        raise ValueError(
-            "an attestation carries its evidence — what was tested, how, "
-            "and what was observed. A blank line is not evidence; it is the "
-            "absence of any wearing the shape of a field, and paperwork "
-            "alone never mints verified_resolved (§5.4)")
+    canonical_card_id = _canonical_card_id(card_id)
     actor = {"type": "human", "ref": actor_ref}
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             require_active_non_shield_operator(cur, tenant_id, actor_ref)
+            # Ruling 140: operator and shield-seat enforcement runs before
+            # body-content validation so a shield seat always receives
+            # ShieldSeatRefused rather than a content ValueError.
+            require_visible_single_line(
+                evidence,
+                field_name="evidence",
+                empty_message=(
+                    "an attestation carries its evidence — what was tested, "
+                    "how, and what was observed. A blank line is not "
+                    "evidence; it is the absence of any wearing the shape of "
+                    "a field, and paperwork alone never mints "
+                    "verified_resolved (§5.4)"),
+            )
+            if override_reason is not None:
+                if type(override_reason) is not str:
+                    require_visible_single_line(
+                        override_reason, field_name="override_reason")
+                elif has_visible_character(override_reason):
+                    require_visible_single_line(
+                        override_reason, field_name="override_reason")
+                elif FORBIDDEN_SINGLE_LINE_CHARS_RE.search(
+                        override_reason) is not None:
+                    raise ValueError(
+                        "override_reason must be one line of plain text — "
+                        "control characters, line/paragraph separators, bidi "
+                        "overrides, and lone surrogates are refused "
+                        "(0107/0109)")
             # THE LOCK: once, strongest, first.
             cur.execute("SELECT base, resolve FROM spine.cards WHERE "
                         "tenant_id = %s AND card_id = %s FOR UPDATE",
-                        (tenant_id, card_id))
+                        (tenant_id, canonical_card_id))
             row = cur.fetchone()
             if row is None:
                 raise LookupError(
-                    f"no card {card_id!r} is readable in this campus")
+                    f"no card {canonical_card_id!r} is readable in this campus")
             if tuple(row) != ("active", "work_done"):
                 # commit_action's own CAS would refuse this a beat later
                 # with the same shape; refusing here, before anything is
@@ -486,7 +529,7 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
                 "release_id = 'verification-map/v0' AND kind = 'reason' "
                 "ORDER BY key")
             codes = [r[0] for r in cur.fetchall()]
-            if reason_code not in codes:
+            if type(reason_code) is not str or reason_code not in codes:
                 raise ValueError(
                     "that reason code is not one of the ratified attestation "
                     f"reason codes ({' · '.join(codes)}; verification-map/v0, "
@@ -495,7 +538,7 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
                     "not among them, and attestation is the floor, never a "
                     "convenience downgrade")
             leaf, leaf_source, mapped, source_proof = leaf_class_and_source(
-                cur, tenant_id, card_id,
+                cur, tenant_id, canonical_card_id,
             )
             # **THE RIDE-BACK GATE (2026-09-30; the founder's rulings
             # 134–137; plan v3 §1.5e).** Where the map verifies this leaf
@@ -506,7 +549,8 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
             # time, because `ride_back` reads `leaf_and_class` above.
             if mapped == RIDE_BACK_CLASS:
                 from packages.spine import ride_back
-                held = ride_back.attestation_refusal(cur, tenant_id, card_id)
+                held = ride_back.attestation_refusal(
+                    cur, tenant_id, canonical_card_id)
                 if held is not None:
                     raise ValueError(held)
             payload = {
@@ -532,16 +576,18 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
                 **source_proof,
             }
             if mapped != FLOOR_CLASS:
-                if override_reason is None or not has_visible_character(
-                        override_reason):
-                    raise ValueError(
+                require_visible_single_line(
+                    override_reason,
+                    field_name="override_reason",
+                    empty_message=(
                         f"the map verifies {leaf!r} by {mapped!r}; attesting "
                         "it instead is a WEAKENING to the floor class, and "
                         "D-058 records a class override with its old and new "
                         "class, the actor, a reason and the evidence — no "
                         "override reason was given. Attestation is never a "
                         "convenience downgrade: say, in your own words, why "
-                        "the people this class would have asked could not be")
+                        "the people this class would have asked could not be"),
+                )
                 payload["override"] = {
                     "old": mapped, "new": FLOOR_CLASS, "actor": actor_ref,
                     "reason": override_reason, "evidence": evidence}
@@ -551,7 +597,7 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
                     "there is no class to override, and a reason recorded "
                     "against a change that did not happen is a false record")
             selection_id, staged_at = stage_class_selection(
-                cur, tenant_id, card_id, payload,
+                cur, tenant_id, canonical_card_id, payload,
             )
         # §5.9's last resolve transition, through the statespec's engine:
         # the CAS re-asserts the tuple this transaction read under its
@@ -560,8 +606,8 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
                         "reason_code": reason_code, "_actor": actor}
         if source_proof:
             confirmation["_class_selection_staging_id"] = str(selection_id)
-        commit_action(conn, tenant_id, card_id, "resolve_verified", confirmation,
-                      expect_base="active", expect_resolve="work_done",
-                      staged_at=staged_at)
-    return {"card_id": str(card_id), "resolve": "verified_resolved",
+        commit_action(conn, tenant_id, canonical_card_id, "resolve_verified",
+                      confirmation, expect_base="active",
+                      expect_resolve="work_done", staged_at=staged_at)
+    return {"card_id": canonical_card_id, "resolve": "verified_resolved",
             "class": FLOOR_CLASS, "attested_by": actor_ref}
