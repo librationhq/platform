@@ -37,16 +37,15 @@ class OpenAICompatAdapter(unittest.TestCase):
         self.assertTrue(openai_is_progress(usage_chunk))
 
     def test_progress_is_the_model_answering_R3_exact(self):
-        """Card 6 ruled R3's EXACT spec, and a door on this build proved
-        the wider reading re-entered the keep-alive defect. Progress:
-        non-empty content/reasoning_content, tool_calls, the usage
-        frame. NOT progress: {}, empty deltas, the bare role handshake."""
+        """Card 6 ruled R3's spec, tightened by #2854 to match what
+        `_assemble_openai` and `chars_in_events` actually consume. Progress:
+        non-empty `choices[0].delta.content` / `reasoning_content` or the
+        usage frame. NOT progress: {}, empty deltas, the bare role handshake,
+        `choices[1+]`, and unconsumed `tool_calls` fragments."""
         for yes in (
             _j(),
             _j(choices=[{"delta": {"reasoning_content": "hm"},
                          "finish_reason": None}]),
-            _j(choices=[{"delta": {"tool_calls": [
-                {"function": {"name": "f"}}]}, "finish_reason": None}]),
             json.dumps({"usage": {"prompt_tokens": 1}}),
         ):
             self.assertTrue(openai_is_progress(yes), yes)
@@ -57,6 +56,8 @@ class OpenAICompatAdapter(unittest.TestCase):
             _j(choices=[{"delta": {"content": ""}, "finish_reason": None}]),
             _j(choices=[{"delta": {"role": "assistant", "content": ""},
                          "finish_reason": None}]),
+            _j(choices=[{"delta": {"tool_calls": [
+                {"function": {"name": "f"}}]}, "finish_reason": None}]),
         ):
             self.assertFalse(openai_is_progress(no), no)
 
