@@ -35,6 +35,7 @@ from packages.spine.notify.compose import OFF_SPAN, compose_notice
 # rather than re-implemented: a door already fixed a string-sort bug in
 # it (`…/v10` losing to `…/v9`), and re-deriving the query here would
 # re-create exactly that. Extract, don't reconstruct.
+from packages.spine.route.apply import _intake_distress_engaged
 from packages.spine.route.resolve import _release_in_force
 from packages.spine.statespec.model import Base, CardState, Protect, actions
 from packages.spine.tenancy import assert_session_tenant
@@ -143,6 +144,15 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
             "VALUES (%s,%s,0) ON CONFLICT DO NOTHING", (tenant_id, card_id))
         _estimate_and_guide(conn, tenant_id=tenant_id, card_id=card_id,
                             audiences=1)
+        # Re-check §5.1a deterministic intake distress under the already-held
+        # `spine.cards FOR NO KEY UPDATE` lock (including waiting
+        # `spine.intake_overflow` tripwire alarms) so distress arriving during
+        # `_assess()` floors the draft before `compose_notice()` runs (#2581).
+        if _intake_distress_engaged(
+            cur, tenant_id, card_id, lock=True, lock_mode="FOR NO KEY UPDATE"
+        ):
+            urgency = "critical"
+            safety_adjacent = True
     # **`entities` NOW RIDES INTO THE COMPOSITION (D-086 piece 1), AND IT
     # IS THE SAME LIST THIS FUNCTION ALREADY ASSESSED AGAINST.** The
     # notice's `{place}` is the label of the card's resolved entity, so

@@ -44,17 +44,29 @@ _ACTOR_TYPES = frozenset({_HUMAN_ACTOR, "ai_run", "system_job"})
 _EMERGENCY_OVERLAYS = frozenset(
     o.value for o in Overlay if o is not Overlay.NONE
 )
+_CARD_LOCK_MODES = frozenset({"FOR UPDATE", "FOR NO KEY UPDATE", "FOR SHARE"})
 
 
 def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
-                             *, lock: bool = False) -> bool:
+                             *, lock: bool = False,
+                             lock_mode: str = "FOR UPDATE") -> bool:
     """True iff the card carries any §5.1a emergency overlay (`overlay != 'none'`,
     i.e. `engaged`, `contact_attempted`, or `handoff_confirmed` — a confirmed
-    emergency handoff is never a false alarm) OR any report attached to it
+    emergency handoff is never a false alarm), OR any report attached to it
     tripped the deterministic intake floor (`intake_priority =
-    'tripwire_lexicon'`). Kept local to `route/apply.py` so routing never
-    imports `understand` (§5.2) (#2471)."""
-    suffix = " FOR UPDATE" if lock else ""
+    'tripwire_lexicon'`), OR an anchored tripwire alarm for one of its reports
+    waits in `spine.intake_overflow` (`alarm_waits_for` / `_an_alarm_waits`).
+    When `lock=True`, locks `spine.cards` with `lock_mode` and checks the web
+    door's non-blocking shared advisory try-lock via `_an_alarm_waits`, failing
+    tight to `True` if the door is busy writing a submission right now.
+    Kept in `route/apply.py` so routing never imports `understand` (§5.2)
+    (#2471, #2581)."""
+    if lock:
+        if lock_mode not in _CARD_LOCK_MODES:
+            raise ValueError(f"unsupported card lock_mode {lock_mode!r}")
+        suffix = " " + lock_mode
+    else:
+        suffix = ""
     cur.execute(
         "SELECT overlay FROM spine.cards "
         "WHERE tenant_id = %s AND card_id = %s" + suffix,
@@ -69,7 +81,12 @@ def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
         "AND intake_priority = 'tripwire_lexicon' LIMIT 1",
         (tenant_id, card_id),
     )
-    return cur.fetchone() is not None
+    if cur.fetchone() is not None:
+        return True
+    if lock:
+        waits = _an_alarm_waits(cur, tenant_id, card_id)
+        return waits is None or bool(waits)
+    return bool(alarm_waits_for(cur, tenant_id, card_id))
 
 
 def _action(name, max_audiences=1, max_notices=1):

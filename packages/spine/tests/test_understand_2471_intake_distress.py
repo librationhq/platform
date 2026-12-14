@@ -100,6 +100,14 @@ class _FakeCursor:
             self._rows = [(self._conn.session_tenant,)]
             return
 
+        if low.startswith("select pg_try_advisory_xact_lock_shared(hashtext(%s))"):
+            self._rows = [(True,)]
+            return
+
+        if "from spine.intake_overflow o" in low and "join spine.reports r" in low:
+            self._rows = [(False,)]
+            return
+
         if low.startswith("select c.card_id from spine.cards c where c.tenant_id = %s and c.base = 'triaged'"):
             tenant_id = params[0]
             matched = [

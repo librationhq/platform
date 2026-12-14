@@ -89,6 +89,7 @@ from packages.spine.reasons import (
     require_canonical_uuid,
     require_visible_single_line,
 )
+from packages.spine.route.apply import _intake_distress_engaged
 from packages.spine.statespec.model import Aud, Base, Protect, TERMINALS
 from packages.spine.tenancy import assert_session_tenant
 
@@ -544,6 +545,18 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
                 f"lineage: a notice drafted now could never lawfully be "
                 f"approved, because §5.6 binds the approval to a recipient "
                 f"SET and there is none of this notice's kind")
+        # §5.1a deterministic intake distress floor (#2581): for ordinary
+        # notices, lock `spine.cards FOR SHARE` and re-check live overlays,
+        # `tripwire_lexicon` reports, and waiting `spine.intake_overflow`
+        # alarms (failing tight on busy web door) BEFORE `select_and_fill()`
+        # and `INSERT INTO spine.notices`, closing inter-tx TOCTOU from
+        # `worker` / `assess_and_draft` and guarding direct callers. Lawful
+        # `harm_correction=True` confessions remain governed by `URGENCY_FLOOR`.
+        if not harm_correction and _intake_distress_engaged(
+            cur, tenant_id, canonical_card_id, lock=True, lock_mode="FOR SHARE"
+        ):
+            urgency = "critical"
+            safety_adjacent = True
         # **THE WORDS ARE CHOSEN BEFORE THE ROW EXISTS, INSIDE THE SAME
         # TRANSACTION, so a notice the machine cannot lawfully word is a
         # notice that never persisted.** A `NoLawfulTemplate` here rolls
