@@ -39,6 +39,22 @@ _HANDOFF_ROUTE_RE = re.compile(
     r"emergency-handoffs/[^/]+/claim)\Z"
 )
 
+# Security headers stamped on every 400/413 rejection emitted by this module
+# (issue #2707): parity with `app._PAGE_HEADERS` / `app._NOTICE_PAGE_HEADERS`
+# and `ask_door.HEADERS`. `DoorPolicy` strips and re-stamps its six headers on
+# `/ask*`, so emitting these here never duplicates headers on `/ask*`.
+ERROR_SECURITY_HEADERS: tuple[tuple[str, str], ...] = (
+    ("Cache-Control", "no-store"),
+    ("Referrer-Policy", "no-referrer"),
+    ("X-Content-Type-Options", "nosniff"),
+    ("X-Robots-Tag", "noindex, nofollow, noarchive"),
+)
+_BASE_ERROR_HEADERS: tuple[tuple[str, str], ...] = ERROR_SECURITY_HEADERS
+_COOKIE_ERROR_HEADERS: tuple[tuple[str, str], ...] = (
+    *ERROR_SECURITY_HEADERS,
+    ("Vary", "Cookie"),
+)
+
 
 def _effective_path(scope: dict) -> str:
     path = scope.get("path") or ""
@@ -47,6 +63,23 @@ def _effective_path(scope: dict) -> str:
         path = path[len(root):]
     normalized = path.rstrip("/")
     return normalized or "/"
+
+
+def _needs_vary_cookie(scope: dict) -> bool:
+    path = _effective_path(scope)
+    return (
+        path == "/api/console"
+        or path.startswith("/api/console/")
+        or path == "/session"
+        or path.startswith("/session/")
+    )
+
+
+def error_headers_for_scope(scope: dict | None) -> dict[str, str]:
+    """Return fail-closed security headers for a 400/413 body-limit rejection."""
+    if scope is not None and _needs_vary_cookie(scope):
+        return dict(_COOKIE_ERROR_HEADERS)
+    return dict(_BASE_ERROR_HEADERS)
 
 
 def max_body_bytes_for_scope(
@@ -90,15 +123,21 @@ async def _send_json_error(
     detail: str,
     *,
     head_only: bool = False,
+    scope: dict | None = None,
 ) -> None:
     payload = json.dumps({"detail": detail}).encode("utf-8")
+    headers = [
+        (b"content-type", b"application/json"),
+        (b"content-length", str(len(payload)).encode("ascii")),
+        *(
+            (k.lower().encode("ascii"), v.encode("ascii"))
+            for k, v in error_headers_for_scope(scope).items()
+        ),
+    ]
     await send({
         "type": "http.response.start",
         "status": status_code,
-        "headers": [
-            (b"content-type", b"application/json"),
-            (b"content-length", str(len(payload)).encode("ascii")),
-        ],
+        "headers": headers,
     })
     await send({
         "type": "http.response.body",
@@ -110,14 +149,23 @@ async def read_bounded_body(req: Request, *, max_bytes: int) -> bytes:
     """Stream an HTTP request body up to `max_bytes` without buffering past
     the cap. Used as defense-in-depth inside routes that read raw bytes so
     standalone router mounts enforce the same streaming limit."""
+    err_headers = (
+        dict(_COOKIE_ERROR_HEADERS)
+        if _needs_vary_cookie(req.scope)
+        else dict(_BASE_ERROR_HEADERS)
+    )
     err = check_content_length(req.scope.get("headers") or (), max_bytes)
     if err is not None:
         status_code, detail = err
-        raise HTTPException(status_code=status_code, detail=detail)
+        raise HTTPException(
+            status_code=status_code, detail=detail, headers=err_headers,
+        )
     cached = getattr(req, "_body", None)
     if cached is not None:
         if len(cached) > max_bytes:
-            raise HTTPException(status_code=413, detail=TOO_LARGE_DETAIL)
+            raise HTTPException(
+                status_code=413, detail=TOO_LARGE_DETAIL, headers=err_headers,
+            )
         return cached
     chunks: list[bytes] = []
     total = 0
@@ -126,7 +174,9 @@ async def read_bounded_body(req: Request, *, max_bytes: int) -> bytes:
             continue
         total += len(chunk)
         if total > max_bytes:
-            raise HTTPException(status_code=413, detail=TOO_LARGE_DETAIL)
+            raise HTTPException(
+                status_code=413, detail=TOO_LARGE_DETAIL, headers=err_headers,
+            )
         chunks.append(chunk)
     return b"".join(chunks)
 
@@ -168,9 +218,12 @@ class RequestBodyLimitMiddleware:
         err = check_content_length(scope.get("headers") or (), max_bytes)
         if err is not None:
             status_code, detail = err
-            await _send_json_error(send, status_code, detail, head_only=head_only)
+            await _send_json_error(
+                send, status_code, detail, head_only=head_only, scope=scope,
+            )
             return
 
+        err_headers = error_headers_for_scope(scope)
         total = 0
         exceeded = False
         started = False
@@ -178,14 +231,20 @@ class RequestBodyLimitMiddleware:
         async def limited_receive():
             nonlocal total, exceeded
             if exceeded:
-                raise HTTPException(status_code=413, detail=TOO_LARGE_DETAIL)
+                raise HTTPException(
+                    status_code=413, detail=TOO_LARGE_DETAIL, headers=err_headers,
+                )
             message = await receive()
             if message.get("type") == "http.request":
                 chunk = message.get("body") or b""
                 total += len(chunk)
                 if total > max_bytes:
                     exceeded = True
-                    raise HTTPException(status_code=413, detail=TOO_LARGE_DETAIL)
+                    raise HTTPException(
+                        status_code=413,
+                        detail=TOO_LARGE_DETAIL,
+                        headers=err_headers,
+                    )
             return message
 
         async def tracked_send(message):
@@ -199,7 +258,7 @@ class RequestBodyLimitMiddleware:
         except StarletteHTTPException as exc:
             if exceeded and exc.status_code == 413 and not started:
                 await _send_json_error(
-                    send, 413, TOO_LARGE_DETAIL, head_only=head_only,
+                    send, 413, TOO_LARGE_DETAIL, head_only=head_only, scope=scope,
                 )
                 return
             raise
