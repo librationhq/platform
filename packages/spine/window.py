@@ -37,10 +37,14 @@ def assemble_window(conn, *, tenant_id: str):
                     "tenant_id = %s", (tenant_id,))
         row = cur.fetchone()
         tz_name = row[0] if row else None
-        if not tz_name:
+        if tz_name is None or tz_name == "":
             return None, ("the tenant carries no timezone (0075's column "
                           "awaits Gate A's hands-list) — a window without "
                           "a timezone is a guessed clock")
+        if not isinstance(tz_name, str):
+            return None, ("the tenant's timezone is not an IANA zone "
+                          "this clock can read — seat a canonical name "
+                          "(e.g. 'America/New_York')")
         # one row per key (policy_key is the bare PRIMARY KEY, 0067);
         # versions bump in place under 0068's trigger.
         cur.execute("SELECT value FROM spine.send_policy WHERE "
@@ -49,7 +53,21 @@ def assemble_window(conn, *, tenant_id: str):
         if row is None:
             return None, ("no ratified campus_window row — the campus's "
                           "hours are nobody's to invent")
-    value = row[0] if isinstance(row[0], dict) else json.loads(row[0])
+    raw_value = row[0]
+    if isinstance(raw_value, dict):
+        value = raw_value
+    elif isinstance(raw_value, (str, bytes, bytearray)):
+        try:
+            value = json.loads(raw_value)
+        except (ValueError, TypeError):
+            return None, ("the ratified campus_window row is not valid JSON "
+                          "— the campus's hours are nobody's to invent")
+    else:
+        return None, ("the ratified campus_window row is malformed — "
+                      "expected a JSON object")
+    if not isinstance(value, dict):
+        return None, ("the ratified campus_window row is malformed — "
+                      "expected a JSON object")
     try:
         # 0075's trigger validates timezones via Postgres AT TIME ZONE,
         # which also accepts abbreviations ('PST') that ZoneInfo refuses
@@ -61,8 +79,21 @@ def assemble_window(conn, *, tenant_id: str):
         return None, (f"the tenant's timezone {tz_name!r} is not an IANA "
                       "zone this clock can read — seat a canonical name "
                       "(e.g. 'America/New_York')")
-    open_t = time.fromisoformat(value["open_local"])
-    close_t = time.fromisoformat(value["close_local"])
+    open_raw = value.get("open_local")
+    close_raw = value.get("close_local")
+    days_raw = value.get("days")
+    if not isinstance(open_raw, str) or not isinstance(close_raw, str):
+        return None, ("the ratified campus_window hours are malformed — "
+                      "expected local HH:MM strings")
+    try:
+        open_t = time.fromisoformat(open_raw)
+        close_t = time.fromisoformat(close_raw)
+    except ValueError:
+        return None, ("the ratified campus_window hours are not valid "
+                      "local times — expected HH:MM strings")
+    if open_t.tzinfo is not None or close_t.tzinfo is not None:
+        return None, ("the ratified campus_window hours must be local "
+                      "times without a timezone offset")
     if not open_t < close_t:
         # The CHECK types the row's SHAPE; it cannot cheaply order two
         # HH:MM strings. A close at-or-before open would make the window
@@ -70,13 +101,19 @@ def assemble_window(conn, *, tenant_id: str):
         # door's #3. Midnight-spanning windows are UNMODELLED; the day a
         # campus ratifies a night shift, this refusal is where that
         # design lands, loudly, instead of as permanent after_hours.
-        return None, (f"the ratified window {value['open_local']}-"
-                      f"{value['close_local']} never opens (close must "
+        return None, (f"the ratified window {open_raw}-"
+                      f"{close_raw} never opens (close must "
                       "be after open; midnight-spanning windows are "
                       "unmodelled)")
-    weekdays_only = value["days"] == "weekdays"
+    if not isinstance(days_raw, str) or days_raw not in ("weekdays", "every_day"):
+        return None, ("the ratified campus_window days policy is "
+                      "unrecognized — expected 'weekdays' or 'every_day'")
+    weekdays_only = days_raw == "weekdays"
 
     def window_at(now: datetime) -> str:
+        if not isinstance(now, datetime):
+            raise ValueError("window_at needs an aware datetime — "
+                             "got a non-datetime value")
         if now.tzinfo is None:
             # astimezone on a naive datetime assumes the WORKER HOST's
             # zone — the tenant's clock silently replaced by the box's
@@ -86,7 +123,20 @@ def assemble_window(conn, *, tenant_id: str):
             raise ValueError("window_at needs an aware datetime — a "
                              "naive one would read the host's clock, "
                              "not the campus's")
-        local = now.astimezone(tz)
+        try:
+            offset = now.utcoffset()
+        except OverflowError as exc:
+            raise ValueError("window_at datetime UTC offset is out of "
+                             "representable range") from exc
+        if offset is None:
+            raise ValueError("window_at needs an aware datetime — a "
+                             "naive one would read the host's clock, "
+                             "not the campus's")
+        try:
+            local = now.astimezone(tz)
+        except OverflowError as exc:
+            raise ValueError("window_at datetime is out of representable "
+                             "range in the tenant's timezone") from exc
         if weekdays_only and local.weekday() >= 5:
             return "after_hours"
         return ("business_hours"
