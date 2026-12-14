@@ -1418,4 +1418,201 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     })
     expect(takeRow.querySelector('p.refused[role="status"]')?.textContent).toBe('Take-over card busy.')
   })
+
+  it('clears stale sibling refusals across ownership flips and never duplicates role="status" on same-form 403/409 (PROBE-4 R3 / P1-2)', async () => {
+    const WHO_A = {
+      operator_id: '00000000-0000-4000-8000-0000000000a1',
+      handle: SEAT.handle,
+      display_name: SEAT.display_name,
+      tenant_id: '00000000-0000-4000-8000-000000000001',
+      seat: 'Meridian Ridge University (synthetic) · Walk Second Look',
+    }
+    let currentAppeals: OpenAppeal[] = [anchoredHeldByMe()]
+    let nextPost!: () => Response
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (url.endsWith('/session/whoami')) return Promise.resolve(json(WHO_A))
+      if (init?.method === 'POST') return Promise.resolve(nextPost())
+      if (url.endsWith('/api/console/appeals')) return Promise.resolve(json({ appeals: currentAppeals }))
+      if (url.endsWith('/escalations')) return Promise.resolve(json({ escalations: [] }))
+      if (url.endsWith('/quarantine')) return Promise.resolve(json({ quarantined: [] }))
+      if (url.endsWith('/dispatch')) return Promise.resolve(json({ pages: [], assignments: [], follow_ups: [] }))
+      if (url.endsWith('/record-requests')) return Promise.resolve(json({ detail: 'not a shield seat' }, 403))
+      if (url.endsWith('/queue')) {
+        return Promise.resolve(json({
+          rows: [], total: 0, assist_banner: null,
+          backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 },
+        }))
+      }
+      if (url.endsWith('/send-posture')) {
+        return Promise.resolve(json({
+          sends_open: true, frozen_for_campus: false, thrown_by: null,
+          reason: null, at: null, last_beat_at: null, campus_episode: 'ep-1',
+        }))
+      }
+      return Promise.resolve(json({ detail: `unhandled ${url}` }, 404))
+    })
+
+    window.history.replaceState({}, '', '/console')
+    router.update({ history: createMemoryHistory({ initialEntries: ['/console'] }) })
+    const view = render(<RouterProvider router={router} />)
+
+    const appealsSection = async () => screen.findByRole('region', { name: 'Open appeals' })
+    const leaveAndReturn = async () => {
+      await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+      await waitFor(() => expect(view.container.querySelector('main[data-emergency-help]')).toBeTruthy())
+      await act(async () => { router.history.back() })
+      await waitFor(() => expect(view.container.querySelector('.console')).toBeTruthy())
+    }
+
+    // 1. Same-form 409 and 403 (form stays mounted): message appears in EXACTLY ONE role="status" element (never duplicated)
+    let section = await appealsSection()
+    let row = await within(section).findByRole('article')
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'handling_was_wrong' } })
+    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'Needs reopening first.' } })
+
+    const stillClosedMsg = 'Recording that handling was wrong requires reopening the report first.'
+    nextPost = () => json({ detail: stillClosedMsg }, 409)
+    fireEvent.click(within(row).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => {
+      expect(row.querySelector('p.refused[role="status"]')?.textContent).toBe(stillClosedMsg)
+    })
+    const statusWith409 = [...section.querySelectorAll('[role="status"]')]
+      .filter((el) => el.textContent?.includes(stillClosedMsg))
+    expect(statusWith409).toHaveLength(1)
+    expect(section.querySelector('section.holds > p[role="status"]')?.textContent).toBe('')
+
+    const contestedCardMsg = 'Your seat is contested on a named card for this appeal.'
+    nextPost = () => json({ detail: { code: 'contested_on_a_named_card', message: contestedCardMsg } }, 403)
+    fireEvent.click(within(row).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => {
+      expect(row.querySelector('p.refused[role="status"]')?.textContent).toBe(contestedCardMsg)
+    })
+    const statusWith403 = [...section.querySelectorAll('[role="status"]')]
+      .filter((el) => el.textContent?.includes(contestedCardMsg))
+    expect(statusWith403).toHaveLength(1)
+    expect(section.querySelector('section.holds > p[role="status"]')?.textContent).toBe('')
+
+    // 2. AnswerAct 403 not_yours -> reload flips to TakeOverAct -> TakeOverAct 200 OK -> AnswerAct remounts:
+    //    ZERO stale "Another seat holds this appeal." refusal under "held by you"!
+    const notYoursMsg = 'Another seat holds this appeal.'
+    nextPost = () => {
+      currentAppeals = [anchoredHeldByMe({
+        held_by: 'ops-lead',
+        this_seat: { may_answer: false, may_take_over: true, code: 'not_yours', message: notYoursMsg },
+      })]
+      return json({ detail: { code: 'not_yours', message: notYoursMsg } }, 403)
+    }
+    fireEvent.click(within(row).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => {
+      expect(within(row).queryByRole('button', { name: /Hold to take over/ })).toBeTruthy()
+    })
+    // Top status announces why the form switched; row has no stale refusal
+    expect(section.querySelector('section.holds > p[role="status"]')?.textContent).toBe(notYoursMsg)
+    expect(row.querySelector('p.refused[role="status"]')).toBeNull()
+
+    // Now take over (200 OK) -> AnswerAct remounts under "held by you" with ZERO stale refusal!
+    nextPost = () => {
+      currentAppeals = [anchoredHeldByMe({ held_by: WHO_A.handle })]
+      return json({ appeal_id: APPEAL_1, held_by: WHO_A.handle, taken_from: 'ops-lead' })
+    }
+    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'Taking over on shift.' } })
+    fireEvent.click(within(row).getByRole('button', { name: /Hold to take over/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => {
+      expect(within(row).queryByRole('button', { name: /Hold to record this answer/ })).toBeTruthy()
+    })
+    expect(section.querySelector('section.holds > p[role="status"]')?.textContent).toBe(`Took over appeal ${APPEAL_1}.`)
+    expect(row.querySelector('p.refused[role="status"]')).toBeNull()
+
+    // 3. Symmetric: TakeOverAct 409 already_yours -> AnswerAct mounts -> later another seat takes over ->
+    //    TakeOverAct remounts with ZERO stale "You already hold this appeal." refusal!
+    currentAppeals = [unheldAppeal({ held_by: 'ops-lead' })]
+    await leaveAndReturn()
+    section = await appealsSection()
+    row = await within(section).findByRole('article')
+
+    const alreadyYoursMsg = 'You already hold this appeal. Nothing was written.'
+    nextPost = () => {
+      currentAppeals = [unheldAppeal({
+        held_by: WHO_A.handle,
+        this_seat: { may_answer: true, may_take_over: false, code: null, message: null },
+      })]
+      return json({ detail: { code: 'already_yours', message: alreadyYoursMsg } }, 409)
+    }
+    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'Attempting stale take-over.' } })
+    fireEvent.click(within(row).getByRole('button', { name: /Hold to take over/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => {
+      expect(within(row).queryByRole('button', { name: /Hold to record this answer/ })).toBeTruthy()
+    })
+    expect(section.querySelector('section.holds > p[role="status"]')?.textContent).toBe(alreadyYoursMsg)
+    expect(row.querySelector('p.refused[role="status"]')).toBeNull()
+
+    // Later another seat takes over (this seat never answered) -> route unmount -> remount shows TakeOverAct cleanly
+    currentAppeals = [unheldAppeal({
+      held_by: 'ops-lead',
+      this_seat: { may_answer: false, may_take_over: true, code: 'not_yours', message: null },
+    })]
+    await leaveAndReturn()
+    section = await appealsSection()
+    row = await within(section).findByRole('article')
+    expect(within(row).getByRole('button', { name: /Hold to take over/ })).toBeTruthy()
+    expect(row.querySelector('p.refused[role="status"]')).toBeNull()
+    expect(section.querySelector('section.holds > p[role="status"]')?.textContent).toBe('')
+  })
+
+  it('omits "Live emergency hold:" on post-handoff_confirmed rows while keeping .esc.high and card link (P2-4)', async () => {
+    const bornCard = '88888888-0000-4000-8000-000000000888'
+    const postHandoff = unheldAppeal({
+      appeal_id: APPEAL_1,
+      card_id: CARD_1,
+      overlay: 'handoff_confirmed',
+      emergency: true,
+      concerns: {
+        report_id: REPORT_1,
+        description: 'Fictional post-handoff emergency appeal with no live hold.',
+      },
+    })
+    const postHandoffWithBornEmergency = unheldAppeal({
+      appeal_id: APPEAL_3,
+      card_id: CARD_3,
+      overlay: 'handoff_confirmed',
+      emergency: true,
+      concerns: {
+        report_id: 'eeeeeeee-0000-4000-8000-000000000003',
+        description: 'Fictional appeal with a separate born emergency card.',
+        emergency: { card_id: bornCard, report_id: 'eeeeeeee-0000-4000-8000-000000000888' },
+      },
+    })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ appeals: [postHandoff, postHandoffWithBornEmergency] }))
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2))
+    const [closedHoldRow, bornHoldRow] = screen.getAllByRole('article')
+
+    // Post-handoff row with no live overlay and no concerns.emergency: keeps .esc.high, kicker, and card link,
+    // but MUST NOT claim a "Live emergency hold"
+    expect(closedHoldRow.classList.contains('high')).toBe(true)
+    expect(closedHoldRow.querySelector('.esckick')?.textContent).toContain('emergency')
+    const closedLink = within(closedHoldRow).getByRole('link', { name: `Open card ${CARD_1}` })
+    expect(closedLink.classList.contains('ghost')).toBe(true)
+    expect(closedLink.getAttribute('href')).toBe(`/console?card=${encodeURIComponent(CARD_1)}`)
+    expect(closedHoldRow.textContent).not.toContain('Live emergency hold')
+    expect(closedHoldRow.textContent).not.toContain('does not release the emergency hold')
+
+    // Row with concerns.emergency still attached: DOES render the live emergency hold sentence and both links
+    expect(bornHoldRow.classList.contains('high')).toBe(true)
+    expect(bornHoldRow.textContent).toContain('Live emergency hold:')
+    expect(within(bornHoldRow).getByRole('link', { name: `Open card ${CARD_3}` })).toBeTruthy()
+    expect(within(bornHoldRow).getByRole('link', { name: `Open emergency card ${bornCard}` })).toBeTruthy()
+  })
 })
