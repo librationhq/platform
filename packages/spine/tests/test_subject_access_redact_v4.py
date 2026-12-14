@@ -3242,5 +3242,741 @@ class DifferentialFuzzParityTests(unittest.TestCase):
                 )
 
 
+class SideKickPr2573Round1RegressionTests(unittest.TestCase):
+    """Red-first regression witnesses for all 3 [P0], 3 [P1], and 5 [P2]
+    findings from Side-Kick Round 1 on PR #2573."""
+
+    def test_p0_1_casefold_eszett_does_not_take_over_ascii_email_ownership(self) -> None:
+        req = RequesterIdentity.from_values(
+            handles=["alice.member"],
+            emails=[
+                "strasse@example.edu",
+                "alice@strassen.example.edu",
+            ],
+        )
+        # Non-ASCII sharp-s emails MUST NOT canonicalize to ASCII ss emails
+        for spoof in (
+            "stra\u00dfe@example.edu",
+            "STRA\u1e9eE@example.edu",
+            "alice@stra\u00dfen.example.edu",
+        ):
+            with self.assertRaises(InvalidIdentityError, msg=f"accepted non-ASCII {spoof!r}"):
+                canonical_identity(spoof, kind="email")
+            self.assertFalse(req.matches(spoof), f"GRANT matched {spoof!r}")
+            self.assertFalse(req.matches(spoof, kind="email"), f"GRANT(email) matched {spoof!r}")
+
+            # Must NOT survive as own email in prose — must be redacted as third-party PII
+            raw = {
+                "tenant_id": TENANT_A,
+                "reports": [
+                    {
+                        "report_id": REPORT_OWN,
+                        "card_id": CARD_1,
+                        "reporter_ref": "alice.member",
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Contact {spoof} or strasse@example.edu",
+                    }
+                ],
+                "notices": [],
+                "appeals": [],
+                "timeline": [],
+            }
+            out = redact_subject_access_bundle(raw, requester=req)
+            verify_bundle_clean(out, requester=req)
+            txt = out["reports"][0]["content_text"]
+            self.assertNotIn(spoof, txt, f"leaked sharp-s email {spoof!r}: {txt!r}")
+            self.assertIn("strasse@example.edu", txt)
+            self.assertIn(REDACTION_MARKER, txt)
+
+    def test_p0_2_w6_3_elevated_card_withholding_19_vectors(self) -> None:
+        uk_intl = _j("+", "44", "20", "7946", "0101")
+        req = RequesterIdentity.from_values(
+            handles=["alice_req", f"reporter-of:{REPORT_OWN}"],
+            emails=["alice@example.org"],
+            phones=["+12015550101", uk_intl],
+        )
+        own_hex = REPORT_OWN.replace("-", "")
+        own_phone_dash = _j("+", "1", "-", "201", "-", "555", "-", "0101")
+        tp_phone_dash = _j("+", "1", "-", "201", "-", "555", "-", "0199")
+        uk_trunk = _j("+", "44", " (0) ", "20", " ", "7946", " ", "0101")
+
+        # (a) matches_for_withholding DENY vectors (GRANT matches() stays False)
+        deny_vectors = [
+            "ali&#x25;63e_req",
+            "bob_tp, ALICE_REQ",
+            "bob_tp, @alice_req",
+            "ALICE_REQ (primary)",
+            "Alice <ALICE_REQ>",
+            "Member: ALICE_REQ",
+            f"bob_tp, reporter-of:{own_hex}",
+            "Email: alice@example.org",
+            "Alice Member alice@example.org",
+            '"alice"@example.org',
+            f"{tp_phone_dash} / {own_phone_dash}",
+            f"*67 {own_phone_dash}",
+            f"#1 {own_phone_dash}",
+            uk_trunk,
+        ]
+        for vec in deny_vectors:
+            self.assertTrue(
+                req.matches_for_withholding(vec),
+                f"matches_for_withholding missed {vec!r}",
+            )
+            self.assertFalse(
+                req.matches(vec),
+                f"GRANT matches() unexpectedly accepted {vec!r}",
+            )
+
+        # (b) Dict keys in implicated_refs + elevated cards in non-card sections
+        def _bundle_with_elevated(section: str, extra_entry: dict) -> dict:
+            base = {
+                "tenant_id": TENANT_A,
+                "cards": [],
+                "reports": [
+                    {
+                        "report_id": REPORT_OWN,
+                        "card_id": CARD_ELEV,
+                        "reporter_ref": "alice_req",
+                        "verification_tier": "authenticated_member",
+                        "content_text": "Must be withheld.",
+                    }
+                ],
+                "notices": [],
+                "deliveries": [],
+                "appeals": [],
+                "timeline": [],
+            }
+            base[section].append(extra_entry)
+            return base
+
+        section_cases = [
+            (
+                "cards",
+                {
+                    "card_id": CARD_ELEV,
+                    "shield_level": "elevated",
+                    "implicated_refs": {"alice_req": True},
+                },
+            ),
+            (
+                "cards",
+                {
+                    "card_id": CARD_ELEV,
+                    "shield_level": "elevated",
+                    "implicated_refs": {"alice@example.org": "accused"},
+                },
+            ),
+            (
+                "reports",
+                {
+                    "report_id": REPORT_TP,
+                    "card_id": CARD_ELEV,
+                    "reporter_ref": "bob_tp",
+                    "verification_tier": "authenticated_member",
+                    "shield_level": "elevated",
+                    "implicated_refs": ["alice_req"],
+                },
+            ),
+            (
+                "notices",
+                {
+                    "delivery_id": DELIV_TP,
+                    "card_id": CARD_ELEV,
+                    "recipient_ref": "bob_tp",
+                    "shield_level": "elevated",
+                    "implicated_refs": ["alice@example.org"],
+                },
+            ),
+            (
+                "deliveries",
+                {
+                    "delivery_id": DELIV_TP,
+                    "card_id": CARD_ELEV,
+                    "recipient_ref": "bob_tp",
+                    "shield_level": "elevated",
+                    "implicated_scope": {"alice_req": "target"},
+                },
+            ),
+            (
+                "appeals",
+                {
+                    "appeal_id": APPEAL_TP,
+                    "card_id": CARD_ELEV,
+                    "opened_by": "bob_tp",
+                    "shield_level": "elevated",
+                    "implicated_refs": ["Email: alice@example.org"],
+                },
+            ),
+            (
+                "timeline",
+                {
+                    "seq": 1,
+                    "event_id": EVENT_1,
+                    "card_id": CARD_ELEV,
+                    "literal": "shield.elevated",
+                    "actor_ref": "system",
+                    "row_hash": "a" * 64,
+                    "payload": {
+                        "card_id": CARD_ELEV,
+                        "shield_level": "elevated",
+                        "implicated_refs": [f"*67 {own_phone_dash}"],
+                    },
+                },
+            ),
+        ]
+        for section, entry in section_cases:
+            raw = _bundle_with_elevated(section, entry)
+            out = redact_subject_access_bundle(raw, requester=req)
+            verify_bundle_clean(out, requester=req)
+            self.assertEqual(
+                out["reports"],
+                [],
+                f"W6-3 leak in section={section!r} entry={entry!r}: {out['reports']!r}",
+            )
+            self.assertNotIn(
+                "elevated_cards_withheld",
+                out["redaction_summary"],
+                "W6-3 anti-tip-off forbids exposing elevated_cards_withheld in summary",
+            )
+
+    def test_p0_3_d1_foreign_prefix_and_standalone_third_party_phones_19_vectors(self) -> None:
+        req = RequesterIdentity.from_values(handles=["alice.member"], phones=["+12015550101"])
+        own_10d = _j("201", "555", "0101")
+        own_dash = _j("201", "-", "555", "-", "0101")
+        intl_8d = _j("7946", "0199")
+        intl_4a = _j("79", "46")
+        intl_4b = _j("01", "99")
+        tp_local = _j("555", "0199")
+
+        vectors = [
+            # Brace / angle / lenticular wrappers (both foreign-prefix-on-own and standalone)
+            f"+44 {{{own_10d}}}",
+            f"+44 <{own_10d}>",
+            f"+44{{{own_10d}",
+            f"+44 {{{intl_8d}}}",
+            f"+44 <{intl_8d}>",
+            f"+44 \u3010{intl_8d}\u3011",
+            # 5+ separator spaces / multi-dash separator runs (no 4-char cliff)
+            f"+44     {own_dash}",
+            f"0044     {own_dash}",
+            f"tel:+44     {intl_4a} {intl_4b}",
+            _j("201", " - - ", "555", " - - ", "0199"),
+            # Unicode bullets / dots / wide dashes
+            f"+44\u2022{own_dash}",
+            _j("201", "\u2022", "555", "\u2022", "0199"),
+            _j("555", "\u2022", "0199"),
+            _j("201", "\u3002", "555", "\u3002", "0199"),
+            _j("201", "\u2e3a", "555", "\u2e3a", "0199"),
+            _j("201", "\u301c", "555", "\u301c", "0199"),
+            _j("201", "\u2796", "555", "\u2796", "0199"),
+            _j("201", "\u22c5", "555", "\u22c5", "0199"),
+            _j("201", "\u2043", "555", "\u2043", "0199"),
+        ]
+        for vec in vectors:
+            raw = {
+                "tenant_id": TENANT_A,
+                "reports": [
+                    {
+                        "report_id": REPORT_OWN,
+                        "card_id": CARD_1,
+                        "reporter_ref": "alice.member",
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Call {vec} now",
+                    }
+                ],
+                "notices": [],
+                "appeals": [],
+                "timeline": [],
+            }
+            out = redact_subject_access_bundle(raw, requester=req)
+            verify_bundle_clean(out, requester=req)
+            txt = out["reports"][0]["content_text"]
+            self.assertNotIn("0199", txt, f"leaked third-party digits for {vec!r}: {txt!r}")
+            self.assertNotIn("0101", txt, f"D1 foreign-prefix leaked own digits for {vec!r}: {txt!r}")
+            self.assertNotIn(tp_local, txt, f"leaked local phone for {vec!r}: {txt!r}")
+            self.assertIn(REDACTION_MARKER, txt, f"no marker for {vec!r}: {txt!r}")
+
+    def test_p1_1_redactor_verifier_drift_and_non_uuid_report_ref_pii(self) -> None:
+        req = RequesterIdentity.from_values(
+            handles=["alice.member", "alice@campus"],
+            emails=["alice@example.edu"],
+            phones=["+12015550101"],
+        )
+        tp_hex = REPORT_TP.replace("-", "")
+        tp_short = _j("555", "-", "0199")
+
+        # 1. Decoded-layer changed text before phone/obf-email/URI re-pass + marker split
+        drift_inputs = [
+            f"Caf\u00e9: bob at example. org{tp_short}",
+            f"A &amp; B: bob at example. org{tp_short}",
+            f"See%20bob at example. org{tp_short}",
+            f"reporter-of%3A{tp_hex}tel:123",
+            f"{REDACTION_MARKER}(alice%40campus",
+        ]
+        for prose in drift_inputs:
+            raw = {
+                "tenant_id": TENANT_A,
+                "reports": [
+                    {
+                        "report_id": REPORT_OWN,
+                        "card_id": CARD_1,
+                        "reporter_ref": "alice.member",
+                        "verification_tier": "authenticated_member",
+                        "content_text": prose,
+                    }
+                ],
+                "notices": [],
+                "appeals": [],
+                "timeline": [],
+            }
+            out = redact_subject_access_bundle(raw, requester=req)
+            verify_bundle_clean(out, requester=req)
+            txt = out["reports"][0]["content_text"]
+            self.assertNotIn("bob", txt.lower(), f"leaked bob on {prose!r}: {txt!r}")
+            self.assertNotIn(tp_hex, txt.lower(), f"leaked tp_hex on {prose!r}: {txt!r}")
+            self.assertNotIn("tel:123", txt.lower(), f"leaked tel on {prose!r}: {txt!r}")
+
+        # 2. reporter_ref == f"reporter-of:{REPORT_OWN}" on a second report must NOT crash
+        #    external verify_bundle_clean(out, requester=req)
+        raw_second_rep = {
+            "tenant_id": TENANT_A,
+            "reports": [
+                {
+                    "report_id": REPORT_OWN,
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "First report.",
+                },
+                {
+                    "report_id": "22222222-2222-4222-8222-222222222299",
+                    "card_id": CARD_1,
+                    "reporter_ref": f"reporter-of:{REPORT_OWN}",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Second report referencing first.",
+                },
+            ],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_second = redact_subject_access_bundle(raw_second_rep, requester=req)
+        verify_bundle_clean(out_second, requester=req)
+
+        # 3. Non-UUID provenance["report_ref"] carrying third-party PII MUST be redacted
+        #    and MUST be rejected by verify_bundle_clean if unredacted
+        raw_pii_ref = {
+            "tenant_id": TENANT_A,
+            "reports": [
+                {
+                    "report_id": "rep-bob@example.org",
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Clean.",
+                    "provenance": {"report_ref": "rep-bob@example.org"},
+                }
+            ],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_pii_ref = redact_subject_access_bundle(raw_pii_ref, requester=req)
+        verify_bundle_clean(out_pii_ref, requester=req)
+        self.assertNotIn("bob@example.org", out_pii_ref["reports"][0]["provenance"]["report_ref"])
+
+        tampered = {
+            "tenant_id": TENANT_A,
+            "reports": [
+                {
+                    "report_id": "rep-bob@example.org",
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Clean.",
+                    "provenance": {"report_ref": "rep-bob@example.org"},
+                }
+            ],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        with self.assertRaises(RedactionVerificationError):
+            verify_bundle_clean(tampered, requester=req)
+
+    def test_p1_2_obfuscated_email_and_messaging_uri_13_vectors(self) -> None:
+        req = RequesterIdentity.from_values(handles=["alice.member"], phones=["+12015550101"])
+        intl_12d = _j("44", "20", "7946", "0199")
+        vectors = [
+            '"bob" [at] example.org',
+            '(bob) [at] example.org',
+            'bob [at] "example.org"',
+            'bob [    at    ] example.org',
+            'bob     [at]     example.org',
+            'bob [\u1d00t] example.org',
+            'bob \u300cat\u300d example.org',
+            'bob \u00abat\u00bb example.org',
+            'bob at example. org123',
+            'bob at example. Tech',
+            'bob at example. church-note',
+            f'https://wa.me/{intl_12d}',
+            f'smsto:{intl_12d}',
+            f'whatsapp:{intl_12d}',
+        ]
+        for vec in vectors:
+            raw = {
+                "tenant_id": TENANT_A,
+                "reports": [
+                    {
+                        "report_id": REPORT_OWN,
+                        "card_id": CARD_1,
+                        "reporter_ref": "alice.member",
+                        "verification_tier": "authenticated_member",
+                        "content_text": f"Reach via {vec} today",
+                    }
+                ],
+                "notices": [],
+                "appeals": [],
+                "timeline": [],
+            }
+            out = redact_subject_access_bundle(raw, requester=req)
+            verify_bundle_clean(out, requester=req)
+            txt = out["reports"][0]["content_text"]
+            self.assertNotIn("example", txt.lower(), f"leaked email on {vec!r}: {txt!r}")
+            self.assertNotIn(intl_12d, txt, f"leaked intl messaging URI on {vec!r}: {txt!r}")
+            self.assertIn(REDACTION_MARKER, txt, f"no marker on {vec!r}: {txt!r}")
+
+        # Benign prose preservation guard
+        benign = "Met at noon. well-known fact. Checked at hall. Please follow up."
+        out_b = redact_subject_access_bundle(
+            {
+                "tenant_id": TENANT_A,
+                "reports": [
+                    {
+                        "report_id": REPORT_OWN,
+                        "card_id": CARD_1,
+                        "reporter_ref": "alice.member",
+                        "verification_tier": "authenticated_member",
+                        "content_text": benign,
+                    }
+                ],
+                "notices": [],
+                "appeals": [],
+                "timeline": [],
+            },
+            requester=req,
+        )
+        verify_bundle_clean(out_b, requester=req)
+        self.assertEqual(out_b["reports"][0]["content_text"], benign)
+
+    def test_p1_3_verifier_fail_open_structural_bypasses_and_cyclic_canonical_bytes(self) -> None:
+        req = RequesterIdentity.from_values(handles=["alice.member"])
+
+        # 1. Cyclic dict & list in canonical_bundle_bytes MUST raise cleanly (never hang)
+        cyclic_dict: dict = {"a": 1}
+        cyclic_dict["self"] = cyclic_dict
+        with self.assertRaises((ValueError, RedactionVerificationError)):
+            canonical_bundle_bytes(cyclic_dict)
+
+        cyclic_list: list = []
+        cyclic_list.append(cyclic_list)
+        with self.assertRaises((ValueError, RedactionVerificationError)):
+            canonical_bundle_bytes({"items": cyclic_list})
+
+        # Non-cyclic shared DAG object must still serialize fine
+        shared = {"ok": True}
+        raw_dag = {"a": shared, "b": shared}
+        self.assertIn(b'"ok":true', canonical_bundle_bytes(raw_dag))
+
+        # 2. Duplicate case-aliased redaction_summary MUST fail verification
+        base_clean = redact_subject_access_bundle(
+            {
+                "tenant_id": TENANT_A,
+                "reports": [],
+                "notices": [],
+                "appeals": [],
+                "timeline": [],
+            },
+            requester=req,
+        )
+        dup_summary = dict(base_clean)
+        dup_summary["REDACTION_SUMMARY"] = {"elevated_cards_withheld": 99}
+        with self.assertRaises(RedactionVerificationError):
+            verify_bundle_clean(dup_summary, requester=req)
+
+        # 3. third_party_event_redacted: True stub MUST enforce strict key allowlist
+        #    and actor_ref == REDACTION_MARKER
+        bad_stub_extra_key = dict(base_clean)
+        bad_stub_extra_key["timeline"] = [
+            {
+                "seq": 1,
+                "event_id": EVENT_1,
+                "card_id": CARD_1,
+                "literal": "report.received",
+                "actor_ref": REDACTION_MARKER,
+                "row_hash": "a" * 64,
+                "payload": {},
+                "third_party_event_redacted": True,
+                "smuggled_note": "secret",
+            }
+        ]
+        with self.assertRaises(RedactionVerificationError):
+            verify_bundle_clean(bad_stub_extra_key, requester=req)
+
+        bad_stub_actor = dict(base_clean)
+        bad_stub_actor["timeline"] = [
+            {
+                "seq": 1,
+                "event_id": EVENT_1,
+                "card_id": CARD_1,
+                "literal": "report.received",
+                "actor_ref": "bob.tp",
+                "row_hash": "a" * 64,
+                "payload": {},
+                "third_party_event_redacted": True,
+            }
+        ]
+        with self.assertRaises(RedactionVerificationError):
+            verify_bundle_clean(bad_stub_actor, requester=req)
+
+        # 4. Non-list top-level sections (`reports`, `notices`, `deliveries`, `appeals`, `timeline`)
+        #    MUST fail closed in verify_bundle_clean
+        for sec in ("reports", "notices", "deliveries", "appeals", "timeline"):
+            bad_sec = dict(base_clean)
+            bad_sec[sec] = {"injected": {"content_text": "bob@example.org"}}
+            with self.assertRaises(
+                RedactionVerificationError, msg=f"accepted dict for section {sec!r}"
+            ):
+                verify_bundle_clean(bad_sec, requester=req)
+
+    def test_p2_all_5_hardening_findings(self) -> None:
+        req = RequesterIdentity.from_values(handles=["alice.member", f"reporter-of:{REPORT_OWN}"])
+        own_report = {
+            "report_id": REPORT_OWN,
+            "card_id": CARD_1,
+            "reporter_ref": "alice.member",
+            "verification_tier": "authenticated_member",
+            "content_text": "Own report.",
+        }
+
+        # P2-1: Conflicting duplicate delivery_id (own + third-party) MUST fail closed
+        raw_conflict_deliv = {
+            "tenant_id": TENANT_A,
+            "reports": [own_report],
+            "notices": [
+                {"delivery_id": DELIV_OWN, "card_id": CARD_1, "recipient_ref": "alice.member"},
+                {"delivery_id": DELIV_OWN, "card_id": CARD_1, "recipient_ref": "bob.tp"},
+            ],
+            "appeals": [],
+            "timeline": [
+                {
+                    "seq": 1,
+                    "event_id": EVENT_1,
+                    "card_id": CARD_1,
+                    "literal": "delivery.state_changed",
+                    "actor_ref": "system",
+                    "row_hash": "a" * 64,
+                    "payload": {"delivery_id": DELIV_OWN, "state": "sent"},
+                }
+            ],
+        }
+        out_cd = redact_subject_access_bundle(raw_conflict_deliv, requester=req)
+        verify_bundle_clean(out_cd, requester=req)
+        self.assertTrue(
+            out_cd["timeline"][0].get("third_party_event_redacted"),
+            f"conflicting delivery_id was not redacted fail-closed: {out_cd['timeline'][0]!r}",
+        )
+
+        # P2-2: report.stale_escalated case-insensitive APPEAL_UNANSWERED key
+        raw_stale = {
+            "tenant_id": TENANT_A,
+            "reports": [own_report],
+            "notices": [],
+            "appeals": [],
+            "timeline": [
+                {
+                    "seq": 1,
+                    "event_id": EVENT_1,
+                    "card_id": CARD_1,
+                    "literal": "report.stale_escalated",
+                    "actor_ref": "system",
+                    "row_hash": "a" * 64,
+                    "payload": {
+                        "report_id": REPORT_OWN,
+                        "APPEAL_UNANSWERED": True,
+                    },
+                }
+            ],
+        }
+        out_stale = redact_subject_access_bundle(raw_stale, requester=req)
+        verify_bundle_clean(out_stale, requester=req)
+        self.assertTrue(
+            out_stale["timeline"][0].get("third_party_event_redacted"),
+            f"uppercase APPEAL_UNANSWERED bypassed isolation: {out_stale['timeline'][0]!r}",
+        )
+
+        # P2-3: Non-ASCII decimal digits in reporter-of:<UUID>
+        arabic_tp_uuid = REPORT_TP.replace("3", "\u0663")
+        raw_arabic_rep = {
+            "tenant_id": TENANT_A,
+            "reports": [
+                {
+                    "report_id": REPORT_OWN,
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": f"See reporter-of:{arabic_tp_uuid} here",
+                }
+            ],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_ar = redact_subject_access_bundle(raw_arabic_rep, requester=req)
+        verify_bundle_clean(out_ar, requester=req)
+        self.assertNotIn("\u0663", out_ar["reports"][0]["content_text"])
+        self.assertIn(REDACTION_MARKER, out_ar["reports"][0]["content_text"])
+
+        # P2-4: Own reporter-of:<OWN_UUID> embedded inside a third-party email MUST redact
+        #       the whole email (never leak `bob.`)
+        embedded = f"bob.reporter-of:{REPORT_OWN}@example.org"
+        raw_emb = {
+            "tenant_id": TENANT_A,
+            "reports": [
+                {
+                    "report_id": REPORT_OWN,
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": f"Email {embedded} now",
+                }
+            ],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_emb = redact_subject_access_bundle(raw_emb, requester=req)
+        verify_bundle_clean(out_emb, requester=req)
+        self.assertNotIn("bob", out_emb["reports"][0]["content_text"].lower())
+        self.assertNotIn("example.org", out_emb["reports"][0]["content_text"].lower())
+
+        # P2-5: MAX_NESTING_DEPTH boundary parity between redactor and verifier
+        # Build nested dict inside provenance so total depth from root == MAX_NESTING_DEPTH
+        # bundle(0) -> reports(1) -> report(2) -> provenance(3) -> nested...
+        nested: dict = {"leaf": "ok"}
+        for _ in range(MAX_NESTING_DEPTH - 4):
+            nested = {"d": nested}
+        raw_depth_ok = {
+            "tenant_id": TENANT_A,
+            "reports": [
+                {
+                    "report_id": REPORT_OWN,
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Depth ok.",
+                    "provenance": nested,
+                }
+            ],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_depth_ok = redact_subject_access_bundle(raw_depth_ok, requester=req)
+        verify_bundle_clean(out_depth_ok, requester=req)
+
+        # One level deeper MUST fail identically in redactor (not pass redactor and crash verifier)
+        too_deep = {"d": nested}
+        raw_depth_over = {
+            "tenant_id": TENANT_A,
+            "reports": [
+                {
+                    "report_id": REPORT_OWN,
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Depth over.",
+                    "provenance": too_deep,
+                }
+            ],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        with self.assertRaises(RedactionVerificationError):
+            redact_subject_access_bundle(raw_depth_over, requester=req)
+
+    def test_p0_3_and_p1_2_unbounded_separator_linear_scaling(self) -> None:
+        req = RequesterIdentity.from_values(handles=["alice.member"], phones=["+12015550101"])
+        own_dash = _j("201", "-", "555", "-", "0101")
+
+        def _median_ms_local(fn) -> float:
+            samples: list[float] = []
+            for _ in range(3):
+                t0 = time.perf_counter()
+                fn()
+                samples.append((time.perf_counter() - t0) * 1000.0)
+            samples.sort()
+            return samples[len(samples) // 2]
+
+        for label, builder in (
+            ("long_phone_spaces", lambda n: "+44" + " " * (n - 20) + own_dash),
+            ("long_phone_dashes", lambda n: "201" + " - " * ((n - 20) // 3) + _j("555", "-", "0199")),
+            ("long_obf_at_spaces", lambda n: "bob [" + " " * (n // 2) + "at" + " " * (n // 2 - 20) + "] example.org"),
+            ("long_obf_around_at", lambda n: "bob" + " " * (n // 2) + "[at]" + " " * (n // 2 - 20) + "example.org"),
+        ):
+            t10 = _median_ms_local(
+                lambda s=builder(10_000): redact_subject_access_bundle(
+                    {
+                        "tenant_id": TENANT_A,
+                        "reports": [
+                            {
+                                "report_id": REPORT_OWN,
+                                "card_id": CARD_1,
+                                "reporter_ref": "alice.member",
+                                "verification_tier": "authenticated_member",
+                                "content_text": s,
+                            }
+                        ],
+                        "notices": [],
+                        "appeals": [],
+                        "timeline": [],
+                    },
+                    requester=req,
+                )
+            )
+            t40 = _median_ms_local(
+                lambda s=builder(40_000): redact_subject_access_bundle(
+                    {
+                        "tenant_id": TENANT_A,
+                        "reports": [
+                            {
+                                "report_id": REPORT_OWN,
+                                "card_id": CARD_1,
+                                "reporter_ref": "alice.member",
+                                "verification_tier": "authenticated_member",
+                                "content_text": s,
+                            }
+                        ],
+                        "notices": [],
+                        "appeals": [],
+                        "timeline": [],
+                    },
+                    requester=req,
+                )
+            )
+            ratio = t40 / max(t10, 0.5)
+            self.assertLess(
+                ratio,
+                5.5,
+                f"{label} super-linear: 10KB={t10:.2f}ms, 40KB={t40:.2f}ms, ratio={ratio:.2f}x",
+            )
+            self.assertLess(
+                t40,
+                250.0,
+                f"{label} too slow at 40KB: {t40:.2f}ms",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

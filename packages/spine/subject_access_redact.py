@@ -615,27 +615,52 @@ _FORBIDDEN_EXTRA_CODEPOINTS = frozenset({
     0x1D159,  # Musical Symbol Null Notehead (Mn, Default_Ignorable)
 })
 
-#: Unicode dash/minus codepoints folded 1-to-1 to ASCII '-' during phone scan.
+#: Unicode dash/minus codepoints folded 1-to-1 to ASCII '-' during phone scan
+#: (all non-ASCII Unicode `Pd` punctuation dashes plus minus/bullet dashes).
 _UNICODE_DASH_CODEPOINTS = frozenset({
+    0x058A,  # Armenian hyphen
+    0x05BE,  # Hebrew punctuation maqaf
+    0x1400,  # Canadian syllabics hyphen
+    0x1806,  # Mongolian todo soft hyphen
     0x2010,  # Hyphen
     0x2011,  # Non-breaking hyphen
     0x2012,  # Figure dash
     0x2013,  # En dash
     0x2014,  # Em dash
     0x2015,  # Horizontal bar
+    0x2043,  # Hyphen bullet
     0x2212,  # Minus sign
+    0x2796,  # Heavy minus sign
+    0x2E17,  # Double oblique hyphen
+    0x2E1A,  # Hyphen with diaeresis
+    0x2E3A,  # Two-em dash
+    0x2E3B,  # Three-em dash
+    0x2E40,  # Double hyphen
+    0x2E5D,  # Oblique hyphen
+    0x301C,  # Wave dash
+    0x3030,  # Wavy dash
+    0x30A0,  # Katakana-Hiragana double hyphen
+    0xFE31,  # Presentation form for vertical em dash
+    0xFE32,  # Presentation form for vertical en dash
     0xFE58,  # Small em dash
     0xFE63,  # Small hyphen-minus
     0xFF0D,  # Fullwidth hyphen-minus
+    0x10EAD,  # Yezidi hyphenation mark
 })
 
-#: Unicode middle-dot separator codepoints folded 1-to-1 to ASCII '.' during phone scan.
+#: Unicode dot/bullet separator codepoints folded 1-to-1 to ASCII '.' during phone scan
+#: (strict superset of `_UNICODE_OBF_DOT_SET`).
 _UNICODE_DOT_CODEPOINTS = frozenset({
     0x00B7,  # Middle dot
+    0x2022,  # Bullet
     0x2024,  # One dot leader
     0x2027,  # Hyphenation point
     0x2219,  # Bullet operator
+    0x22C5,  # Dot operator
+    0x3002,  # Ideographic full stop
     0x30FB,  # Katakana middle dot
+    0xFF0E,  # Fullwidth full stop
+    0xFF61,  # Halfwidth ideographic full stop
 })
 
 #: Unicode slash/solidus separator codepoints folded 1-to-1 to ASCII '/' during phone scan.
@@ -664,7 +689,15 @@ _PII_FICTIONAL_LOCAL_STR_RE = re.compile(
 
 # ── Compiled PII detection patterns & strict O(N) linear scanners ────────────
 _DIALLING_SCHEME_RE = re.compile(
-    r"(?<![A-Za-z0-9])(mailto|tel|sms|callto):",
+    r"(?<![A-Za-z0-9])(mailto|tel|sms|smsto|callto|whatsapp):",
+    re.IGNORECASE,
+)
+_MESSAGING_URL_RE = re.compile(
+    r"(?<![A-Za-z0-9])(?:https?://)?(?:www\.)?"
+    r"(?:wa\.me/\+?\d{7,18}(?:\?[^\s,\"'<>()\[\]{}]*)?"
+    r"|api\.whatsapp\.com/send\?[^\s,\"'<>()\[\]{}]*phone=\+?\d{7,18}[^\s,\"'<>()\[\]{}]*"
+    r"|t\.me/\+\d{7,18}"
+    r"|signal\.me/#p/\+?\d{7,18})(?![A-Za-z0-9])",
     re.IGNORECASE,
 )
 _EMAIL_RE = re.compile(
@@ -680,36 +713,50 @@ _UNICODE_DOT_CLASS = r"[\u00b7\u2022\u2024\u2027\u2219\u22c5\u3002\u30fb\uff0e\u
 _UNICODE_OBF_DOT_SET = frozenset(
     "\u00b7\u2022\u2024\u2027\u2219\u22c5\u3002\u30fb\uff0e\uff61"
 )
+_OBF_BRACKET_CLOSE_FOR: dict[str, str] = {
+    "[": "]",
+    "(": ")",
+    "{": "}",
+    "<": ">",
+    "\u3010": "\u3011",
+    "\u300c": "\u300d",
+    "\u300e": "\u300f",
+    "\u00ab": "\u00bb",
+    "\u2039": "\u203a",
+    "\u3014": "\u3015",
+    "\u3008": "\u3009",
+    "\u300a": "\u300b",
+}
+_OBF_BRACKET_OPEN_FOR: dict[str, str] = {v: k for k, v in _OBF_BRACKET_CLOSE_FOR.items()}
+_OBF_AT_BRACKET_ALTS = "|".join(
+    f"{re.escape(op)}[ \\t]*at[ \\t]*{re.escape(cl)}"
+    for op, cl in _OBF_BRACKET_CLOSE_FOR.items()
+)
+_OBF_AT_BRACKET_SUB_ALTS = "|".join(
+    f"{re.escape(op)}\\s{{0,3}}at\\s{{0,3}}{re.escape(cl)}"
+    for op, cl in _OBF_BRACKET_CLOSE_FOR.items()
+)
+_OBF_DOT_BRACKET_SUB_ALTS = "|".join(
+    f"{re.escape(op)}\\s{{0,3}}dot\\s{{0,3}}{re.escape(cl)}"
+    for op, cl in _OBF_BRACKET_CLOSE_FOR.items()
+)
 _OBF_AT_EXPLICIT_ANCHOR_RE = re.compile(
-    r"\[\s{0,3}at\s{0,3}\]|\(\s{0,3}at\s{0,3}\)|\{\s{0,3}at\s{0,3}\}"
-    r"|<\s{0,3}at\s{0,3}>|\u3010\s{0,3}at\s{0,3}\u3011"
-    r"|@|%40|%2540|&#0{0,8}64;?|&#[Xx]0{0,8}40;?",
+    _OBF_AT_BRACKET_ALTS
+    + r"|@|%40|%2540|&#0{0,8}64;?|&#[Xx]0{0,8}40;?",
     re.IGNORECASE,
 )
 _OBF_AT_WORD_ANCHOR_RE = re.compile(r"(?<=\s)at(?=\s)", re.IGNORECASE)
 _OBF_DOT_HTML_RIGHT_RE = re.compile(r"&#0{0,8}46;?|&#[Xx]0{0,8}2[Ee];?")
 _OBF_DOT_HTML_LEFT_RE = re.compile(r"(?:&#0{0,8}46;?|&#[Xx]0{0,8}2[Ee];?)\Z")
-_OBF_DOT_BRACKET_RIGHT_RE = re.compile(
-    r"(?:\[\s{0,3}dot\s{0,3}\]|\(\s{0,3}dot\s{0,3}\)|\{\s{0,3}dot\s{0,3}\}"
-    r"|<\s{0,3}dot\s{0,3}>|\u3010\s{0,3}dot\s{0,3}\u3011)",
-    re.IGNORECASE,
-)
-_OBF_DOT_BRACKET_LEFT_RE = re.compile(
-    r"(?:\[\s{0,3}dot\s{0,3}\]|\(\s{0,3}dot\s{0,3}\)|\{\s{0,3}dot\s{0,3}\}"
-    r"|<\s{0,3}dot\s{0,3}>|\u3010\s{0,3}dot\s{0,3}\u3011)\Z",
-    re.IGNORECASE,
-)
 _OBF_AT_SUB_RE = re.compile(
-    r"(?:\s{0,4}(?:\[\s{0,3}at\s{0,3}\]|\(\s{0,3}at\s{0,3}\)|\{\s{0,3}at\s{0,3}\}"
-    r"|<\s{0,3}at\s{0,3}>|\u3010\s{0,3}at\s{0,3}\u3011"
-    r"|@|%40|%2540|&#0{0,8}64;?|&#[Xx]0{0,8}40;?)\s{0,4}|\s{1,4}at\s{1,4})",
+    r"(?:\s{0,1}(?:" + _OBF_AT_BRACKET_SUB_ALTS
+    + r"|@|%40|%2540|&#0{0,8}64;?|&#[Xx]0{0,8}40;?)\s{0,1}|\s{1,2}at\s{1,2})",
     re.IGNORECASE,
 )
 _OBF_DOT_SUB_RE = re.compile(
-    r"(?:\s{0,4}(?:\[\s{0,3}dot\s{0,3}\]|\(\s{0,3}dot\s{0,3}\)|\{\s{0,3}dot\s{0,3}\}"
-    r"|<\s{0,3}dot\s{0,3}>|\u3010\s{0,3}dot\s{0,3}\u3011|"
+    r"(?:\s{0,1}(?:" + _OBF_DOT_BRACKET_SUB_ALTS + r"|"
     + _UNICODE_DOT_CLASS
-    + r")\s{0,4}|\s{1,4}(?:dot\s{1,4}|\.+\s{0,4})|\.+|(?:%2[Ee]|%252[Ee])+"
+    + r")\s{0,1}|\s{1,2}(?:dot\s{1,2}|\.+\s{0,1})|\.+|(?:%2[Ee]|%252[Ee])+"
     r"|&#0{0,8}46;?|&#[Xx]0{0,8}2[Ee];?)",
     re.IGNORECASE,
 )
@@ -726,6 +773,9 @@ _WORD_AT_COMMON_TLDS = frozenset({
     "com", "org", "edu", "net", "gov", "mil", "int",
     "info", "biz", "pro", "app", "dev", "ai", "me", "xyz", "cat", "tel",
     "io", "co", "tv", "cc", "gg", "sh", "ly", "fm", "ws", "nu", "pw",
+    "tech", "church", "cloud", "online", "site", "store", "club", "coop",
+    "email", "health", "law", "legal", "media", "news", "school", "support",
+    "team", "work", "world",
     # Major ISO 3166-1 alpha-2 ccTLDs (excluding English 2-letter prose starters
     # like `it`, `is`, `if`, `he`, `we`, `do`, `go`, `be`, `so`, `to`, `no`, `at`, `as`, `am`, `by`, `my`, `of`, `on`, `or`, `up`)
     "ac", "ad", "ae", "af", "ag", "al", "ao", "aq", "ar", "au", "aw", "ax", "az",
@@ -760,6 +810,8 @@ _WORD_AT_COMMON_TLDS = frozenset({
 _TITLECASE_KNOWN_TLDS = frozenset({
     "com", "org", "edu", "net", "gov", "mil", "int",
     "info", "biz", "pro", "app", "dev", "xyz",
+    "tech", "church", "cloud", "online", "site", "store", "club", "coop",
+    "email", "health", "law", "legal", "media", "news", "school",
     "io", "co", "uk", "de", "fr", "ca", "au", "nz", "ie", "eu", "jp", "nl", "se", "ch", "es", "kr", "ac",
     "tv", "cc", "gg", "sh", "ly", "ai", "cn", "br", "ru", "sg", "hk", "tw", "mx", "pl", "za",
 })
@@ -793,10 +845,10 @@ _PROSE_SENTENCE_STARTERS = frozenset({
 _CONFUSABLE_LATIN_TRANS = str.maketrans({
     # Latin Extended / IPA lookalikes
     0x0131: "i", 0x0138: "k", 0x014B: "n", 0x017F: "s",
-    0x0251: "a", 0x0254: "c", 0x025B: "e", 0x0261: "g", 0x0268: "i",
+    0x0251: "a", 0x0254: "c", 0x025B: "e", 0x0261: "g", 0x0262: "g", 0x0268: "i",
     0x026A: "i", 0x026F: "m", 0x0274: "n", 0x0280: "r", 0x028F: "y",
-    0x029C: "h", 0x029F: "l",
-    0x1D04: "c", 0x1D05: "d", 0x1D07: "e", 0x1D0A: "j", 0x1D0B: "k",
+    0x0299: "b", 0x029C: "h", 0x029F: "l",
+    0x1D00: "a", 0x1D04: "c", 0x1D05: "d", 0x1D07: "e", 0x1D0A: "j", 0x1D0B: "k",
     0x1D0D: "m", 0x1D0F: "o", 0x1D18: "p", 0x1D1B: "t", 0x1D1C: "u",
     0x1D20: "v", 0x1D21: "w", 0x1D22: "z",
     # Armenian lookalikes
@@ -867,11 +919,11 @@ _DIGIT_RE = re.compile(r"\d")
 _PLAIN_DIGITS_RE = re.compile(r"\d+")
 _PHONE_ATOM_START_RE = re.compile(
     r"\d"
-    r"|\+ {0,2}[\d(\[]"
-    r"|[\(\[] {0,2}(?:[\(\[] {0,2}){0,5}\+? {0,2}\d"
-    r"|%2[bB] {0,2}[\d(\[]"
+    r"|\+ {0,2}[\d(\[{<\u3010]"
+    r"|[\(\[{<\u3010] {0,2}(?:[\(\[{<\u3010] {0,2}){0,5}\+? {0,2}\d"
+    r"|%2[bB] {0,2}[\d(\[{<\u3010]"
 )
-_PHONE_SEP_RE = re.compile(r"[ ._:/-]{0,4}")
+_PHONE_SEP_RE = re.compile(r"[ ._:/-]*")
 _PUNCTUATED_UNICODE_DIGIT_TRANS = str.maketrans({
     **{0x2474 + i: str(i + 1) for i in range(9)},
     **{0x2488 + i: str(i + 1) for i in range(9)},
@@ -897,8 +949,17 @@ _MAX_GROUP_NESTING = 5
 _MAX_GROUP_DIGITS = 24
 _MAX_GROUP_ATOMS = 16
 _MAX_GROUP_CHARS = 48
-_GROUP_CLOSE_FOR = {"(": ")", "[": "]"}
-_FLAT_PAREN_GROUP_RE = re.compile(r"\(\+?[0-9 ._:/-]{1,46}\)|\[\+?[0-9 ._:/-]{1,46}\]")
+_GROUP_CLOSE_FOR = {"(": ")", "[": "]", "{": "}", "<": ">", "\u3010": "\u3011"}
+_GROUP_OPEN_CHARS = frozenset(_GROUP_CLOSE_FOR.keys())
+_GROUP_CLOSE_CHARS = frozenset(_GROUP_CLOSE_FOR.values())
+_GROUP_OPEN_AND_SEP_CHARS = _GROUP_OPEN_CHARS | _PHONE_SEP_CHARS
+_FLAT_PAREN_GROUP_RE = re.compile(
+    r"\(\+?[0-9 ._:/-]{1,46}\)"
+    r"|\[\+?[0-9 ._:/-]{1,46}\]"
+    r"|\{\+?[0-9 ._:/-]{1,46}\}"
+    r"|<\+?[0-9 ._:/-]{1,46}>"
+    r"|\u3010\+?[0-9 ._:/-]{1,46}\u3011"
+)
 _NON_DIGIT_RE = re.compile(r"[^0-9]+")
 
 
@@ -1076,11 +1137,26 @@ def _fold_unicode_dashes(text: str) -> str:
 
 
 def _fold_for_reporter_of_scan(text: str) -> str:
-    """1-to-1 index-preserving fold of Unicode dashes and Latin confusables
-    for symmetric `reporter-of:<uuid>` scanning in redactor and verifier."""
+    """1-to-1 index-preserving fold of Unicode dashes, Latin confusables, and
+    non-ASCII decimal digits for symmetric `reporter-of:<uuid>` scanning."""
     if text.isascii():
         return text
-    return _fold_unicode_dashes(text).translate(_CONFUSABLE_LATIN_TRANS)
+    base = _fold_unicode_dashes(text).translate(_CONFUSABLE_LATIN_TRANS)
+    if base.isascii():
+        return base
+    digit_trans: dict[int, str] = {}
+    for ch in set(base):
+        if not ch.isascii():
+            d = unicodedata.digit(ch, None)
+            if d is not None:
+                digit_trans[ord(ch)] = str(d)
+                continue
+            if unicodedata.category(ch) == "No":
+                num = unicodedata.numeric(ch, None)
+                if num is not None and num == int(num) and 0 <= int(num) <= 9:
+                    if "DIGIT" in unicodedata.name(ch, ""):
+                        digit_trans[ord(ch)] = str(int(num))
+    return base.translate(digit_trans) if digit_trans else base
 
 
 def _fold_unicode_digits(text: str) -> str:
@@ -1208,15 +1284,15 @@ def _scan_balanced_numeric_group(
             i += 1
             continue
         in_digits = False
-        if ch == "(" or ch == "[":
+        if ch in _GROUP_CLOSE_FOR:
             if len(stack) >= _MAX_GROUP_NESTING:
                 return None
-            stack.append(")" if ch == "(" else "]")
+            stack.append(_GROUP_CLOSE_FOR[ch])
             has_digit_mask &= ~(1 << (len(stack) - 1))
             sep_run = 0
             i += 1
             continue
-        if ch == ")" or ch == "]":
+        if ch in _GROUP_CLOSE_CHARS:
             top_bit = 1 << (len(stack) - 1)
             if ch != stack[-1] or not (has_digit_mask & top_bit):
                 return None
@@ -1236,8 +1312,6 @@ def _scan_balanced_numeric_group(
             continue
         if ch in _PHONE_SEP_CHARS:
             sep_run += 1
-            if sep_run > 4:
-                return None
             i += 1
             continue
         return None
@@ -1315,19 +1389,19 @@ def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
                 pos = grp[0]
                 has_body = True
             else:
-                # Leading unclosed/mismatched paren/bracket (`tel:(+44 ...`, `tel:(0 ...`):
-                # advance linearly over `([ ._:/-` + optional `+` + digits + `)]`.
+                # Leading unclosed/mismatched wrapper (`tel:(+44 ...`, `tel:{0 ...`):
+                # advance linearly over wrapper/sep + optional `+` + digits + close.
                 u = ws_pos
-                while u < n and folded[u] in "([ ._:/-":
+                while u < n and folded[u] in _GROUP_OPEN_AND_SEP_CHARS:
                     u += 1
                 if u < n and folded[u] == "+":
                     u += 1
-                    while u < n and folded[u] in "([ ._:/-":
+                    while u < n and folded[u] in _GROUP_OPEN_AND_SEP_CHARS:
                         u += 1
                 if u < n and "0" <= folded[u] <= "9":
                     while u < n and "0" <= folded[u] <= "9":
                         u += 1
-                    while u < n and folded[u] in ")]":
+                    while u < n and folded[u] in _GROUP_CLOSE_CHARS:
                         u += 1
                     pos = u
                     has_body = True
@@ -1344,12 +1418,12 @@ def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
                     has_body = True
                 else:
                     u = p
-                    while u < n and folded[u] in "([ ._:/-":
+                    while u < n and folded[u] in _GROUP_OPEN_AND_SEP_CHARS:
                         u += 1
                     if u < n and "0" <= folded[u] <= "9":
                         while u < n and "0" <= folded[u] <= "9":
                             u += 1
-                        while u < n and folded[u] in ")]":
+                        while u < n and folded[u] in _GROUP_CLOSE_CHARS:
                             u += 1
                         pos = u
                         has_body = True
@@ -1363,10 +1437,9 @@ def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
             while pos < n:
                 saved = pos
                 sep_end = pos
-                while sep_end < n and folded[sep_end] in ")]":
+                while sep_end < n and folded[sep_end] in _GROUP_CLOSE_CHARS:
                     sep_end += 1
-                sep_after_close = sep_end
-                while sep_end < n and sep_end - sep_after_close < 4 and folded[sep_end] in _PHONE_SEP_CHARS:
+                while sep_end < n and folded[sep_end] in _PHONE_SEP_CHARS:
                     sep_end += 1
                 if sep_end < n and folded[sep_end] in _GROUP_CLOSE_FOR:
                     grp = _scan_balanced_numeric_group(
@@ -1375,15 +1448,15 @@ def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
                     if grp is not None:
                         pos = grp[0]
                         continue
-                    # Unclosed/mismatched/space-padded/inner-sep paren/bracket carrying digits
+                    # Unclosed/mismatched/space-padded/inner-sep wrapper carrying digits
                     # inside tel: URI: advance linearly with no arbitrary length cap.
                     u = sep_end
-                    while u < n and folded[u] in "([ ._:/-":
+                    while u < n and folded[u] in _GROUP_OPEN_AND_SEP_CHARS:
                         u += 1
                     if u < n and "0" <= folded[u] <= "9":
                         while u < n and "0" <= folded[u] <= "9":
                             u += 1
-                        while u < n and folded[u] in ")]":
+                        while u < n and folded[u] in _GROUP_CLOSE_CHARS:
                             u += 1
                         pos = u
                         continue
@@ -1402,6 +1475,27 @@ def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
 
         spans.append((s, pos))
         last_end = pos
+    # Also scan messaging URLs (`https://wa.me/...`, `api.whatsapp.com/send?phone=...`,
+    # `t.me/+...`, `signal.me/#p/...`) in O(N) and merge cleanly.
+    text_low = text.lower()
+    if (
+        "wa.me/" in text_low
+        or "whatsapp.com/" in text_low
+        or "t.me/+" in text_low
+        or "signal.me/" in text_low
+    ):
+        url_spans = [(um.start(), um.end()) for um in _MESSAGING_URL_RE.finditer(text)]
+        if url_spans:
+            if not spans:
+                return url_spans
+            merged = sorted(spans + url_spans)
+            dedup: list[tuple[int, int]] = [merged[0]]
+            for ms, me in merged[1:]:
+                if ms <= dedup[-1][1]:
+                    dedup[-1] = (dedup[-1][0], max(dedup[-1][1], me))
+                else:
+                    dedup.append((ms, me))
+            return dedup
     return spans
 
 
@@ -1423,6 +1517,40 @@ class _LinearDiallingUriScanner:
 _DIALLING_URI_RE = _LinearDiallingUriScanner()
 
 
+def _skip_obf_ws_left(text: str, pos: int, floor: int) -> int:
+    """Linearly skip horizontal whitespace (` ` / `\\t`) and at most 4 vertical
+    whitespace chars leftwards down to `floor`."""
+    p = pos
+    vert = 0
+    while p > floor:
+        ch = text[p - 1]
+        if ch == " " or ch == "\t":
+            p -= 1
+        elif ch.isspace() and vert < 4:
+            p -= 1
+            vert += 1
+        else:
+            break
+    return p
+
+
+def _skip_obf_ws_right(text: str, pos: int, ceil: int) -> int:
+    """Linearly skip horizontal whitespace (` ` / `\\t`) and at most 4 vertical
+    whitespace chars rightwards up to `ceil`."""
+    p = pos
+    vert = 0
+    while p < ceil:
+        ch = text[p]
+        if ch == " " or ch == "\t":
+            p += 1
+        elif ch.isspace() and vert < 4:
+            p += 1
+            vert += 1
+        else:
+            break
+    return p
+
+
 def _consume_obf_dot_left(
     text: str,
     pos: int,
@@ -1431,84 +1559,54 @@ def _consume_obf_dot_left(
     allow_leading_space_free_trailing_space: bool = False,
 ) -> int | None:
     """Try to consume ONE obfuscated dot separator immediately left of `pos`."""
-    p = pos
-    trail_ws = 0
-    while p > floor and trail_ws < 4 and text[p - 1].isspace():
-        p -= 1
-        trail_ws += 1
+    p = _skip_obf_ws_left(text, pos, floor)
+    trail_ws = pos - p
     if p <= floor:
         return None
     ch = text[p - 1]
 
-    if ch in "])}>\u3011":
-        win_s = max(floor, p - 16)
-        bm = _OBF_DOT_BRACKET_LEFT_RE.search(text[win_s:p])
-        if bm:
-            new_p = win_s + bm.start()
-            lead_ws = 0
-            while new_p > floor and lead_ws < 4 and text[new_p - 1].isspace():
-                new_p -= 1
-                lead_ws += 1
-            return new_p
+    if ch in _OBF_BRACKET_OPEN_FOR:
+        want_open = _OBF_BRACKET_OPEN_FOR[ch]
+        q = _skip_obf_ws_left(text, p - 1, floor)
+        if q - 3 >= floor and text[q - 3:q].lower() == "dot":
+            q = _skip_obf_ws_left(text, q - 3, floor)
+            if q > floor and text[q - 1] == want_open:
+                return _skip_obf_ws_left(text, q - 1, floor)
 
     if ch in _UNICODE_OBF_DOT_SET:
-        new_p = p - 1
-        lead_ws = 0
-        while new_p > floor and lead_ws < 4 and text[new_p - 1].isspace():
-            new_p -= 1
-            lead_ws += 1
-        return new_p
+        return _skip_obf_ws_left(text, p - 1, floor)
 
     if trail_ws >= 1 and p - 3 >= floor and text[p - 3:p].lower() == "dot":
-        new_p = p - 3
-        lead_ws = 0
-        while new_p > floor and lead_ws < 4 and text[new_p - 1].isspace():
-            new_p -= 1
-            lead_ws += 1
-        if lead_ws >= 1:
+        new_p = _skip_obf_ws_left(text, p - 3, floor)
+        if p - 3 - new_p >= 1:
             return new_p
 
     if ch == ".":
         new_p = p
         while new_p > floor and text[new_p - 1] == ".":
             new_p -= 1
-        lead_ws = 0
-        while new_p > floor and lead_ws < 4 and text[new_p - 1].isspace():
-            new_p -= 1
-            lead_ws += 1
+        after_lead = _skip_obf_ws_left(text, new_p, floor)
+        lead_ws = new_p - after_lead
         if trail_ws == 0 or lead_ws >= 1 or allow_leading_space_free_trailing_space:
-            return new_p
+            return after_lead
         return None
 
     if p - 5 >= floor and text[p - 5:p].lower() == "%252e":
         new_p = p - 5
         while new_p - 5 >= floor and text[new_p - 5:new_p].lower() == "%252e":
             new_p -= 5
-        lead_ws = 0
-        while new_p > floor and lead_ws < 4 and text[new_p - 1].isspace():
-            new_p -= 1
-            lead_ws += 1
-        return new_p
+        return _skip_obf_ws_left(text, new_p, floor)
     if p - 3 >= floor and text[p - 3:p].lower() == "%2e":
         new_p = p - 3
         while new_p - 3 >= floor and text[new_p - 3:new_p].lower() == "%2e":
             new_p -= 3
-        lead_ws = 0
-        while new_p > floor and lead_ws < 4 and text[new_p - 1].isspace():
-            new_p -= 1
-            lead_ws += 1
-        return new_p
+        return _skip_obf_ws_left(text, new_p, floor)
 
     if ch in ";6eE":
         win_s = max(floor, p - 16)
         hm = _OBF_DOT_HTML_LEFT_RE.search(text[win_s:p])
         if hm:
-            new_p = win_s + hm.start()
-            lead_ws = 0
-            while new_p > floor and lead_ws < 4 and text[new_p - 1].isspace():
-                new_p -= 1
-                lead_ws += 1
-            return new_p
+            return _skip_obf_ws_left(text, win_s + hm.start(), floor)
 
     return None
 
@@ -1524,52 +1622,37 @@ def _consume_obf_dot_right_info(
 
     Returns `(new_pos, is_obfuscated_dot, had_plain_trailing_space)` or `None`.
     """
-    p = pos
-    lead_ws = 0
-    while p < ceil and lead_ws < 4 and text[p].isspace():
-        p += 1
-        lead_ws += 1
+    p = _skip_obf_ws_right(text, pos, ceil)
+    lead_ws = p - pos
     if p >= ceil:
         return None
     ch = text[p]
 
-    if ch in "[({<\u3010":
-        bm = _OBF_DOT_BRACKET_RIGHT_RE.match(text, p, min(ceil, p + 16))
-        if bm:
-            new_p = bm.end()
-            trail_ws = 0
-            while new_p < ceil and trail_ws < 4 and text[new_p].isspace():
-                new_p += 1
-                trail_ws += 1
-            return new_p, True, False
+    if ch in _OBF_BRACKET_CLOSE_FOR:
+        want_close = _OBF_BRACKET_CLOSE_FOR[ch]
+        q = _skip_obf_ws_right(text, p + 1, ceil)
+        if q + 3 <= ceil and text[q:q + 3].lower() == "dot":
+            q = _skip_obf_ws_right(text, q + 3, ceil)
+            if q < ceil and text[q] == want_close:
+                return _skip_obf_ws_right(text, q + 1, ceil), True, False
 
     if ch in _UNICODE_OBF_DOT_SET:
-        new_p = p + 1
-        trail_ws = 0
-        while new_p < ceil and trail_ws < 4 and text[new_p].isspace():
-            new_p += 1
-            trail_ws += 1
-        return new_p, True, False
+        return _skip_obf_ws_right(text, p + 1, ceil), True, False
 
     if lead_ws >= 1 and p + 3 <= ceil and text[p:p + 3].lower() == "dot":
-        new_p = p + 3
-        trail_ws = 0
-        while new_p < ceil and trail_ws < 4 and text[new_p].isspace():
-            new_p += 1
-            trail_ws += 1
-        if trail_ws >= 1:
+        new_p = _skip_obf_ws_right(text, p + 3, ceil)
+        if new_p - (p + 3) >= 1:
             return new_p, True, False
 
     if ch == ".":
         new_p = p
         while new_p < ceil and text[new_p] == ".":
             new_p += 1
-        trail_ws = 0
+        after_dots = new_p
         if lead_ws >= 1 or allow_trailing_space_after_plain_dot:
-            while new_p < ceil and trail_ws < 4 and text[new_p].isspace():
-                new_p += 1
-                trail_ws += 1
-        is_obf = (lead_ws >= 1) or (trail_ws >= 1) or (new_p - p - trail_ws > 1)
+            new_p = _skip_obf_ws_right(text, after_dots, ceil)
+        trail_ws = new_p - after_dots
+        is_obf = (lead_ws >= 1) or (trail_ws >= 1) or (after_dots - p > 1)
         return new_p, is_obf, (lead_ws == 0 and trail_ws >= 1)
 
     if ch == "%":
@@ -1582,21 +1665,12 @@ def _consume_obf_dot_right_info(
             else:
                 break
         if new_p > p:
-            trail_ws = 0
-            while new_p < ceil and trail_ws < 4 and text[new_p].isspace():
-                new_p += 1
-                trail_ws += 1
-            return new_p, True, False
+            return _skip_obf_ws_right(text, new_p, ceil), True, False
 
     if ch == "&":
         hm = _OBF_DOT_HTML_RIGHT_RE.match(text, p, min(ceil, p + 16))
         if hm:
-            new_p = hm.end()
-            trail_ws = 0
-            while new_p < ceil and trail_ws < 4 and text[new_p].isspace():
-                new_p += 1
-                trail_ws += 1
-            return new_p, True, False
+            return _skip_obf_ws_right(text, hm.end(), ceil), True, False
 
     return None
 
@@ -1667,11 +1741,14 @@ def _scan_obf_email_anchors(
         right_ceil = min(next_at_s, blk_right)
 
         # ── Left scan: local-part ────────────────────────────────────────
-        lp = at_s
-        left_ws = 0
-        while lp > left_floor and left_ws < 4 and text[lp - 1].isspace():
+        lp = _skip_obf_ws_left(text, at_s, left_floor)
+        left_ws = at_s - lp
+        left_quote_open: str | None = None
+        if is_explicit_at and lp > left_floor and text[lp - 1] in "\"')]}":
+            _l_close = text[lp - 1]
+            left_quote_open = {'"': '"', "'": "'", ")": "(", "]": "[", "}": "{"}[_l_close]
             lp -= 1
-            left_ws += 1
+            lp = _skip_obf_ws_left(text, lp, left_floor)
         while lp > left_floor:
             d_prev = _consume_obf_dot_left(
                 text, lp, left_floor, allow_leading_space_free_trailing_space=True
@@ -1697,13 +1774,22 @@ def _scan_obf_email_anchors(
             if next_atom_s == d_pos:
                 break
             local_start = next_atom_s
+        if left_quote_open is not None:
+            q_lp = _skip_obf_ws_left(text, local_start, left_floor)
+            if q_lp > left_floor and text[q_lp - 1] == left_quote_open:
+                local_start = q_lp - 1
+            else:
+                continue
 
         # ── Right scan: domain labels + TLD ──────────────────────────────
-        rp = at_e
-        right_ws = 0
-        while rp < right_ceil and right_ws < 4 and text[rp].isspace():
+        rp = _skip_obf_ws_right(text, at_e, right_ceil)
+        right_ws = rp - at_e
+        right_quote_close: str | None = None
+        if is_explicit_at and rp < right_ceil and text[rp] in "\"'([{":
+            _r_open = text[rp]
+            right_quote_close = {'"': '"', "'": "'", "(": ")", "[": "]", "{": "}"}[_r_open]
             rp += 1
-            right_ws += 1
+            rp = _skip_obf_ws_right(text, rp, right_ceil)
         while rp < right_ceil:
             info = _consume_obf_dot_right_info(
                 text, rp, right_ceil, allow_trailing_space_after_plain_dot=True
@@ -1721,7 +1807,14 @@ def _scan_obf_email_anchors(
             continue
 
         at_raw = text[at_s:at_e]
-        tight_plain_at = is_explicit_at and at_raw == "@" and left_ws == 0 and right_ws == 0
+        tight_plain_at = (
+            is_explicit_at
+            and at_raw == "@"
+            and left_ws == 0
+            and right_ws == 0
+            and left_quote_open is None
+            and right_quote_close is None
+        )
         domain_saw_obf_dot = False
         domain_saw_explicit_obf_dot = False
         domain_all_lower = text[lbl_start:rp].islower()
@@ -1759,18 +1852,21 @@ def _scan_obf_email_anchors(
             if lbl_e == lbl_s:
                 break
             next_lbl = text[lbl_s:lbl_e]
-            if "-" in next_lbl:
-                # If a trailing TLD is immediately followed by `-` (e.g. `bob at example. org-`,
-                # `bob at example. org-hello`, `bob at example. org-+1-201-555-0101`) and NO
-                # further dot+label continues the domain, truncate the final TLD label at `-`
-                # so hyphenated suffixes never defeat TLD matching (while preserving benign
-                # prose like `Met at noon. well-known fact` whose prefix is not a known TLD).
-                hyphen_idx = next_lbl.find("-")
-                tld_prefix = next_lbl[:hyphen_idx]
+            if not next_lbl.isalpha():
+                # If a trailing TLD is immediately followed by `-` or digits
+                # (e.g. `bob at example. org-`, `bob at example. org-hello`,
+                # `bob at example. org123`, `bob at example. church-note`) and NO
+                # further dot+label continues the domain, truncate the final TLD
+                # label at the first non-alpha character so glued suffixes never
+                # defeat TLD matching (while preserving benign prose like
+                # `Met at noon. well-known fact` whose prefix is not a known TLD).
+                split_idx = 0
+                while split_idx < len(next_lbl) and next_lbl[split_idx].isalpha():
+                    split_idx += 1
+                tld_prefix = next_lbl[:split_idx]
                 tld_low = tld_prefix.lower()
-                is_known_hyphen_tld = (
+                is_known_prefixed_tld = (
                     len(tld_prefix) >= 2
-                    and tld_prefix.isalpha()
                     and (
                         (
                             (tld_prefix.islower() or tld_prefix.isupper())
@@ -1783,7 +1879,7 @@ def _scan_obf_email_anchors(
                         )
                     )
                 )
-                if is_known_hyphen_tld:
+                if is_known_prefixed_tld:
                     peek_dot = _consume_obf_dot_right_info(
                         text,
                         lbl_e,
@@ -1800,7 +1896,7 @@ def _scan_obf_email_anchors(
                         )
                     )
                     if not has_more_domain:
-                        lbl_e = lbl_s + hyphen_idx
+                        lbl_e = lbl_s + split_idx
                         next_lbl = tld_prefix
             commit_this_label = True
 
@@ -1888,6 +1984,10 @@ def _scan_obf_email_anchors(
                 best_end = lbl_e
 
         if best_end is not None:
+            if right_quote_close is not None:
+                q_rp = _skip_obf_ws_right(text, best_end, right_ceil)
+                if q_rp < right_ceil and text[q_rp] == right_quote_close:
+                    best_end = q_rp + 1
             spans.append((local_start, best_end))
             last_end = best_end
 
@@ -2257,7 +2357,7 @@ def _attach_phone_suffix(
         e < limit
         and not folded[e].isspace()
         and folded[e] not in _RIGHT_WRAPPERS
-        and folded[e] not in "([{<\"'"
+        and folded[e] not in "([{<\"'\u3010\u3011"
     ):
         e += 1
     if limit < n and e == limit and e > start_e and folded[e - 1] in "/-_":
@@ -2280,8 +2380,8 @@ def _expand_unclosed_foreign_prefix(folded: str, s: int) -> int:
     p = s
     saw_open = False
     steps = 0
-    while p > 0 and steps < 16 and folded[p - 1] in "([ ":
-        if folded[p - 1] in "([":
+    while p > 0 and steps < 16 and (folded[p - 1] == " " or folded[p - 1] in _GROUP_OPEN_CHARS):
+        if folded[p - 1] in _GROUP_OPEN_CHARS:
             saw_open = True
         p -= 1
         steps += 1
@@ -2329,7 +2429,7 @@ def _expand_unclosed_foreign_prefix(folded: str, s: int) -> int:
                 folded[ws:end_pre]
             ):
                 return s
-    if has_plus or (end_pre < s and folded[end_pre] in "(["):
+    if has_plus or (end_pre < s and folded[end_pre] in _GROUP_OPEN_CHARS):
         if p == 0 or not folded[p - 1].isalnum():
             return p
     return s
@@ -2556,18 +2656,18 @@ def _scan_phone_spans_with_core(
                 _flush_run()
                 i = ov_end
                 continue
-        if atom is None and folded[i] in "([+":
+        if atom is None and (folded[i] == "+" or folded[i] in _GROUP_OPEN_CHARS):
             u = i
             lead_plus = False
             if folded[u] == "+":
                 lead_plus = True
                 u += 1
-            while u < n and folded[u] in "([ ._:/-":
+            while u < n and folded[u] in _GROUP_OPEN_AND_SEP_CHARS:
                 u += 1
             if not lead_plus and u < n and folded[u] == "+":
                 lead_plus = True
                 u += 1
-                while u < n and folded[u] in "([ ._:/-":
+                while u < n and folded[u] in _GROUP_OPEN_AND_SEP_CHARS:
                     u += 1
             if (
                 u > i
@@ -2579,7 +2679,7 @@ def _scan_phone_spans_with_core(
                 dm = _PLAIN_DIGITS_RE.match(folded, u)
                 if dm is not None:
                     end_u = dm.end()
-                    while end_u < n and folded[end_u] in ")]":
+                    while end_u < n and folded[end_u] in _GROUP_CLOSE_CHARS:
                         end_u += 1
                     if _overlaps_safe(i, end_u) is None:
                         atom = _PhoneAtom(
@@ -2602,15 +2702,15 @@ def _scan_phone_spans_with_core(
 
         while i < n:
             close_end = i
-            if close_end < n and folded[close_end] in ")]":
-                # Allow stray closing `)]` (e.g. `+44 (0)) (2015550101`) when
-                # inside an explicit international run or short paren prefix,
+            if close_end < n and folded[close_end] in _GROUP_CLOSE_CHARS:
+                # Allow stray closing wrapper (e.g. `+44 (0)) (2015550101`) when
+                # inside an explicit international run or short wrapper prefix,
                 # never crossing prose parens after a complete phone (`(see 201-555-0101) 2026`).
                 if _run_is_explicit_intl() or (
                     cur_run[-1].kind in ("paren", "paren_plus")
                     and sum(len(a.digits) for a in cur_run) < 7
                 ):
-                    while close_end < n and folded[close_end] in ")]":
+                    while close_end < n and folded[close_end] in _GROUP_CLOSE_CHARS:
                         close_end += 1
             sep_m = _PHONE_SEP_RE.match(folded, close_end)
             sep_end = sep_m.end() if sep_m is not None else close_end
@@ -2623,7 +2723,7 @@ def _scan_phone_spans_with_core(
 
             if not sep_str and close_end == i:
                 prev_is_paren = cur_run[-1].kind in ("paren", "paren_plus")
-                next_is_paren = sep_end < n and folded[sep_end] in ("(", "[")
+                next_is_paren = sep_end < n and folded[sep_end] in _GROUP_OPEN_CHARS
                 if not (prev_is_paren or next_is_paren):
                     _flush_run()
                     break
@@ -2637,9 +2737,9 @@ def _scan_phone_spans_with_core(
                     break
             if next_atom is None and sep_end < n and folded[sep_end] in _GROUP_CLOSE_FOR:
                 # Linearly consume unclosed/mismatched/deeply-nested/space-padded/
-                # inner-separator `([` continuations into the active run (strict O(N)).
+                # inner-separator wrapper continuations into the active run (strict O(N)).
                 u = sep_end
-                while u < n and folded[u] in "([ ._:/-":
+                while u < n and folded[u] in _GROUP_OPEN_AND_SEP_CHARS:
                     u += 1
                 if (
                     u < n
@@ -2649,7 +2749,7 @@ def _scan_phone_spans_with_core(
                     dm = _PLAIN_DIGITS_RE.match(folded, u)
                     if dm is not None:
                         end_u = dm.end()
-                        while end_u < n and folded[end_u] in ")]":
+                        while end_u < n and folded[end_u] in _GROUP_CLOSE_CHARS:
                             end_u += 1
                         if _overlaps_safe(sep_end, end_u) is None:
                             next_atom = _PhoneAtom(
@@ -3064,9 +3164,9 @@ def canonical_identity(raw: str, *, kind: str | None = None) -> str:
             inferred_kind = "handle"
 
     if inferred_kind == "email":
-        if " " in body or body.count("@") != 1:
+        if not body.isascii() or " " in body or body.count("@") != 1:
             raise InvalidIdentityError("malformed email identity")
-        local, domain = body.casefold().split("@", 1)
+        local, domain = body.lower().split("@", 1)
         if not local or not domain or "." not in domain or domain.startswith(".") or domain.endswith("."):
             raise InvalidIdentityError("malformed email identity")
         if any(not (c.isascii() and (c.isalnum() or c in "._%+-")) for c in local):
@@ -3135,6 +3235,26 @@ _WITHHOLD_PHONE_LEADING_LABEL_RE = re.compile(
 _WITHHOLD_PHONE_LEADING_PREFIX_RE = re.compile(
     r"\A[A-Za-z][A-Za-z0-9 _.-]{0,31}\s*:\s*"
 )
+_WITHHOLD_PHONE_LEADING_STAR_CODE_RE = re.compile(
+    r"\A[*#][0-9]{1,3}#?\s+"
+)
+_WITHHOLD_PHONE_TRAILING_HASH_STAR_RE = re.compile(
+    r"(?<=\d)\s*[*#].*\Z"
+)
+_WITHHOLD_PHONE_TRUNK_ZERO_RE = re.compile(
+    r"\A(\+\s*[1-9]\d{0,2})\s*[\(\[]\s*0\s*[\)\]]\s*"
+)
+_WITHHOLD_EMAIL_LEADING_LABEL_RE = re.compile(
+    r"\A(?!(?:mailto)\s*:)[A-Za-z][A-Za-z0-9 _.-]{0,31}\s*:\s*",
+    re.IGNORECASE,
+)
+_WITHHOLD_HANDLE_LEADING_LABEL_RE = re.compile(
+    r"\A(?!(?:reporter\s*(?:[-_]\s*)?of|urn)\s*:)[A-Za-z][A-Za-z0-9 _.-]{0,31}\s*:\s*",
+    re.IGNORECASE,
+)
+_WITHHOLD_QUOTED_EMAIL_LOCAL_RE = re.compile(
+    r'\A"([^"\\\r\n]+)"@([^\s@]+)\Z'
+)
 _WITHHOLD_PHONE_EXT_RE = re.compile(
     r"(?i)(?:\s*\(\s*(?:ext(?:ension)?\.?|x)\s*[:=#.]?\s*[0-9]+(?:\s*[-,]\s*[0-9]+)*\s*\)"
     r"|\s*(?:ext(?:ension)?\.?|x|[pw]+)\s*[:=#.]?\s*[0-9]+(?:\s*[-,]\s*[0-9]+)*)\Z"
@@ -3188,8 +3308,91 @@ def _unwrap_withhold_wrappers(raw: str) -> str:
 
 def _withhold_email_candidates(raw: str) -> list[str]:
     """Extract unwrapped email candidates from display-name, angle-bracket,
-    nested parenthesized/bracketed comment, quoted, `<mailto:...>`, or comma/
-    semicolon-separated multi-address strings (W6-3 DENY only)."""
+    nested parenthesized/bracketed comment, quoted, `<mailto:...>`, label-prefixed,
+    RFC 5322 quoted local-part, embedded prose, or comma/semicolon-separated
+    multi-address strings (W6-3 DENY only)."""
+    cands: list[str] = []
+
+    def _add(val: str) -> None:
+        v = val.strip()
+        if not v:
+            return
+        if v not in cands:
+            cands.append(v)
+        qm = _WITHHOLD_QUOTED_EMAIL_LOCAL_RE.match(v)
+        if qm is not None:
+            unquoted = f"{qm.group(1)}@{qm.group(2)}"
+            if unquoted not in cands:
+                cands.append(unquoted)
+
+    def _push(val: str) -> None:
+        v = val.strip()
+        if not v:
+            return
+        _add(v)
+        unwrapped = _unwrap_withhold_wrappers(v)
+        if unwrapped and unwrapped != v:
+            _add(unwrapped)
+        comment_stripped = _strip_nested_withhold_comments(v).strip()
+        if comment_stripped and comment_stripped != v:
+            _add(comment_stripped)
+            cs_u = _unwrap_withhold_wrappers(comment_stripped)
+            if cs_u and cs_u != comment_stripped:
+                _add(cs_u)
+        for item in (v, unwrapped, comment_stripped):
+            if not item:
+                continue
+            no_lbl = _WITHHOLD_EMAIL_LEADING_LABEL_RE.sub("", item).strip()
+            if no_lbl and no_lbl != item:
+                _add(no_lbl)
+                nl_u = _unwrap_withhold_wrappers(no_lbl)
+                if nl_u and nl_u != no_lbl:
+                    _add(nl_u)
+            if item.lower().startswith("mailto:"):
+                body = item[7:].strip()
+                for sep in ("?", "#"):
+                    if sep in body:
+                        body = body.split(sep, 1)[0].strip()
+                if body:
+                    _add(body)
+                    body_u = _unwrap_withhold_wrappers(body)
+                    if body_u and body_u != body:
+                        _add(body_u)
+
+    def _scan_part(part: str) -> None:
+        _push(part)
+        if "<" in part and ">" in part:
+            for m in _WITHHOLD_ANGLE_RE.finditer(part):
+                _push(m.group(1))
+        if "(" in part and ")" in part:
+            for m in _WITHHOLD_PAREN_RE.finditer(part):
+                _push(m.group(1))
+        if "[" in part and "]" in part:
+            for m in _WITHHOLD_BRACKET_RE.finditer(part):
+                _push(m.group(1))
+        if "@" in part:
+            for m in _EMAIL_RE.finditer(part):
+                _push(m.group(0))
+            for tok in part.split():
+                if "@" in tok:
+                    _push(tok.strip(",;:"))
+        if _may_contain_obfuscated_email(part):
+            for os_i, oe_i in _scan_obfuscated_email_spans(part):
+                _push(part[os_i:oe_i])
+
+    _scan_part(raw)
+    if "," in raw or ";" in raw:
+        for seg in re.split(r"[,;]", raw):
+            if has_visible_character(seg):
+                _scan_part(seg)
+    return cands
+
+
+def _withhold_handle_candidates(raw: str) -> list[str]:
+    """Extract unwrapped handle / UUID / `reporter-of:<uuid>` candidates from
+    comma/semicolon/slash lists, angle/paren/bracket/quote wrappers, trailing
+    comments (`ALICE_REQ (primary)`), display names (`Alice <ALICE_REQ>`), and
+    leading labels (`Member: ALICE_REQ`) strictly for W6-3 DENY withholding."""
     cands: list[str] = []
 
     def _push(val: str) -> None:
@@ -3209,16 +3412,15 @@ def _withhold_email_candidates(raw: str) -> list[str]:
             if cs_u and cs_u not in cands:
                 cands.append(cs_u)
         for item in (v, unwrapped, comment_stripped):
-            if item and item.lower().startswith("mailto:"):
-                body = item[7:].strip()
-                for sep in ("?", "#"):
-                    if sep in body:
-                        body = body.split(sep, 1)[0].strip()
-                if body and body not in cands:
-                    cands.append(body)
-                body_u = _unwrap_withhold_wrappers(body)
-                if body_u and body_u not in cands:
-                    cands.append(body_u)
+            if not item:
+                continue
+            no_lbl = _WITHHOLD_HANDLE_LEADING_LABEL_RE.sub("", item).strip()
+            if no_lbl and no_lbl != item:
+                if no_lbl not in cands:
+                    cands.append(no_lbl)
+                nl_u = _unwrap_withhold_wrappers(no_lbl)
+                if nl_u and nl_u not in cands:
+                    cands.append(nl_u)
 
     def _scan_part(part: str) -> None:
         _push(part)
@@ -3233,18 +3435,20 @@ def _withhold_email_candidates(raw: str) -> list[str]:
                 _push(m.group(1))
 
     _scan_part(raw)
-    if "," in raw or ";" in raw:
-        for seg in re.split(r"[,;]", raw):
+    if "," in raw or ";" in raw or "/" in raw:
+        for seg in re.split(r"[,;/]", raw):
             if has_visible_character(seg):
                 _scan_part(seg)
     return cands
 
 
 def _strip_withhold_phone_suffix(raw: str) -> list[str]:
-    """Return phone candidates across comma/semicolon-separated items with outer
-    wrappers, schemes, leading/trailing text labels (`(home)`, `[work]`, `Mobile:`),
-    and extension/pause suffixes (`ext. 42`, `x42`, `ext:42`, `ext 42`, `#42`,
-    `*42`, `,123`, `;ext=42`, `p42`, `w42`) stripped (strictly W6-3 DENY only)."""
+    """Return phone candidates across comma/semicolon/slash-separated items with
+    outer wrappers, schemes, leading vertical service codes (`*67 `, `#1 `),
+    leading/trailing text labels (`(home)`, `[work]`, `Mobile:`), trunk-zero
+    (`+44 (0) 20 ...` -> `+44 20 ...`), and trailing extension/pause suffixes
+    (`ext. 42`, `x42`, `ext:42`, `ext 42`, `#42`, `*42`, `,123`, `;ext=42`,
+    `p42`, `w42`) stripped (strictly W6-3 DENY only)."""
     raw_items: list[str] = [raw]
     if "<" in raw and ">" in raw:
         for m in _WITHHOLD_ANGLE_RE.finditer(raw):
@@ -3252,8 +3456,8 @@ def _strip_withhold_phone_suffix(raw: str) -> list[str]:
     expanded_items: list[str] = []
     for item in raw_items:
         expanded_items.append(item)
-        if "," in item or ";" in item:
-            for seg in re.split(r"[,;]", item):
+        if "," in item or ";" in item or "/" in item:
+            for seg in re.split(r"[,;/]", item):
                 if has_visible_character(seg):
                     expanded_items.append(seg)
     out: list[str] = []
@@ -3263,22 +3467,28 @@ def _strip_withhold_phone_suffix(raw: str) -> list[str]:
             prev = pv
             pv = _WITHHOLD_PHONE_LEADING_LABEL_RE.sub("", pv).strip()
             pv = _WITHHOLD_PHONE_LEADING_PREFIX_RE.sub("", pv).strip()
+            pv = _WITHHOLD_PHONE_LEADING_STAR_CODE_RE.sub("", pv).strip()
             pv = _unwrap_withhold_wrappers(pv)
             if pv == prev:
                 break
-        for delim in (";", ",", "#", "*"):
+        for delim in (";", ","):
             if delim in pv:
                 pv = pv.split(delim, 1)[0].strip()
+        pv = _WITHHOLD_PHONE_TRAILING_HASH_STAR_RE.sub("", pv).strip()
         for _ in range(3):
             nxt = _WITHHOLD_PHONE_EXT_RE.sub("", pv).strip()
             nxt = _WITHHOLD_PHONE_TRAILING_LABEL_RE.sub("", nxt).strip()
             nxt = _WITHHOLD_PHONE_LEADING_LABEL_RE.sub("", nxt).strip()
+            nxt = _WITHHOLD_PHONE_TRAILING_HASH_STAR_RE.sub("", nxt).strip()
             if nxt == pv:
                 break
             pv = nxt
         pv = _unwrap_withhold_wrappers(pv)
         if pv and pv not in out:
             out.append(pv)
+        trunk_folded = _WITHHOLD_PHONE_TRUNK_ZERO_RE.sub(r"\1 ", pv).strip()
+        if trunk_folded and trunk_folded != pv and trunk_folded not in out:
+            out.append(trunk_folded)
     return out
 
 
@@ -3443,16 +3653,18 @@ class RequesterIdentity:
         cleaned = _strip_invisible_spoof(candidate).strip()
         if not cleaned:
             return False
-        decoded = _safe_html_unescape(
-            urllib.parse.unquote(
-                urllib.parse.unquote(_predecode_semicolonless_email_entities(cleaned))
-            )
+        predecoded = _predecode_semicolonless_email_entities(cleaned)
+        iter_decoded, _ = _decode_with_span_map(predecoded)
+        decoded_clean = _strip_invisible_spoof(iter_decoded).strip() if iter_decoded else ""
+        legacy_decoded = _safe_html_unescape(
+            urllib.parse.unquote(urllib.parse.unquote(predecoded))
         ).strip()
-        decoded_clean = _strip_invisible_spoof(decoded).strip() if decoded else ""
+        legacy_clean = _strip_invisible_spoof(legacy_decoded).strip() if legacy_decoded else ""
 
         views: list[str] = [cleaned]
-        if decoded_clean and decoded_clean != cleaned:
-            views.append(decoded_clean)
+        for dv in (decoded_clean, legacy_clean):
+            if dv and dv not in views:
+                views.append(dv)
         for v in list(views):
             if not v.isascii():
                 folded_c = v.translate(_CONFUSABLE_LATIN_TRANS)
@@ -3462,8 +3674,7 @@ class RequesterIdentity:
         for v in views:
             if self.matches(v):
                 return True
-            unwrapped_v = _unwrap_withhold_wrappers(v)
-            for hv in (v, unwrapped_v) if unwrapped_v and unwrapped_v != v else (v,):
+            for hv in _withhold_handle_candidates(v):
                 bare_cf = hv.lstrip("@").casefold()
                 if bare_cf and bare_cf in self._withhold_handles_cf:
                     return True
@@ -3526,42 +3737,29 @@ def _unwrap_outer_balanced_parens(raw_tok: str) -> str:
 
 
 def _strip_unmatched_outer_phone_brackets(raw_tok: str) -> str:
-    """Strip strictly unmatched leading `(`/`[` (or trailing `)`/`]`) wrappers from
-    a phone token in strict O(len(raw_tok)) time when no foreign digits precede
-    them (e.g. `(+1-201-555-0101` or `[+1-201-555-0101`), while never stripping a
-    balanced `(area)` prefix or any leading digits."""
+    """Strip strictly unmatched leading wrapper chars (`(`, `[`, `{`, `<`, `\\u3010`)
+    or trailing close chars from a phone token in strict O(len(raw_tok)) time when
+    no foreign digits precede them (e.g. `(+1-201-555-0101` or `{+1-201-555-0101`),
+    while never stripping a balanced `(area)` prefix or any leading digits."""
     n = len(raw_tok)
     if n == 0:
         return raw_tok
-    open_p = raw_tok.count("(")
-    close_p = raw_tok.count(")")
-    open_b = raw_tok.count("[")
-    close_b = raw_tok.count("]")
+    counts_open = {op: raw_tok.count(op) for op in _GROUP_CLOSE_FOR}
+    counts_close = {cl: raw_tok.count(cl) for cl in _GROUP_CLOSE_CHARS}
+    close_to_open = {cl: op for op, cl in _GROUP_CLOSE_FOR.items()}
     lo = 0
     hi = n
     while lo < hi:
         ch_l = raw_tok[lo]
-        if ch_l == "(" and open_p > close_p:
-            open_p -= 1
-            lo += 1
-            while lo < hi and raw_tok[lo] == " ":
-                lo += 1
-            continue
-        if ch_l == "[" and open_b > close_b:
-            open_b -= 1
+        if ch_l in _GROUP_CLOSE_FOR and counts_open[ch_l] > counts_close[_GROUP_CLOSE_FOR[ch_l]]:
+            counts_open[ch_l] -= 1
             lo += 1
             while lo < hi and raw_tok[lo] == " ":
                 lo += 1
             continue
         ch_r = raw_tok[hi - 1]
-        if ch_r == ")" and close_p > open_p:
-            close_p -= 1
-            hi -= 1
-            while lo < hi and raw_tok[hi - 1] == " ":
-                hi -= 1
-            continue
-        if ch_r == "]" and close_b > open_b:
-            close_b -= 1
+        if ch_r in _GROUP_CLOSE_CHARS and counts_close[ch_r] > counts_open[close_to_open[ch_r]]:
+            counts_close[ch_r] -= 1
             hi -= 1
             while lo < hi and raw_tok[hi - 1] == " ":
                 hi -= 1
@@ -3579,7 +3777,7 @@ def _phone_token_matches_requester(raw_tok: str, requester: RequesterIdentity) -
         inner = _unwrap_outer_balanced_parens(raw_tok)
         if inner and inner != raw_tok and requester.matches(inner, kind="phone"):
             return True
-    if raw_tok and (raw_tok[0] in "([" or raw_tok[-1] in ")]"):
+    if raw_tok and (raw_tok[0] in _GROUP_OPEN_CHARS or raw_tok[-1] in _GROUP_CLOSE_CHARS):
         trimmed = _strip_unmatched_outer_phone_brackets(raw_tok)
         if trimmed and trimmed != raw_tok:
             if requester.matches(trimmed, kind="phone"):
@@ -3602,6 +3800,10 @@ def _canonicalize_obfuscated_email(span: str) -> str | None:
     text = _safe_html_unescape(
         urllib.parse.unquote(urllib.parse.unquote(_predecode_semicolonless_email_entities(span)))
     )
+    # Collapse arbitrary whitespace runs to a single space BEFORE regex substitution
+    # so `_OBF_AT_SUB_RE` / `_OBF_DOT_SUB_RE` stay strictly O(len(span)) even on
+    # 40KB whitespace-padded obfuscated emails.
+    text = _WS_SUB_RE.sub(" ", text)
     text = _OBF_AT_SUB_RE.sub("@", text)
     text = _OBF_DOT_SUB_RE.sub(".", text)
     text = _UNICODE_DOT_SUB_RE.sub(".", text)
@@ -3725,29 +3927,47 @@ def _is_own_decoded_span(
 def _mask_own_encoded_handles_in_raw(text: str, requester: RequesterIdentity) -> str:
     if not requester._encoded_handles or not text:
         return text
-    n = len(text)
-    chunks: list[str] = []
-    cursor = 0
-    changed = False
-    i = 0
-    while i < n:
-        if text[i].isspace():
-            i += 1
-            continue
-        tok_s = i
-        while i < n and not text[i].isspace():
-            i += 1
-        tok_e = i
-        ws, we = _whole_token_span(text, tok_s, tok_e, requester=requester)
-        if ws < we and text[ws:we] in requester._encoded_handles:
-            chunks.append(text[cursor:ws])
-            chunks.append(" \ue004 ")
-            cursor = we
-            changed = True
-    if not changed:
-        return text
-    chunks.append(text[cursor:])
-    return "".join(chunks)
+
+    def _mask_one(seg: str) -> str:
+        n = len(seg)
+        chunks: list[str] = []
+        cursor = 0
+        changed = False
+        i = 0
+        while i < n:
+            if seg[i].isspace():
+                i += 1
+                continue
+            tok_s = i
+            while i < n and not seg[i].isspace():
+                i += 1
+            tok_e = i
+            ws, we = _whole_token_span(seg, tok_s, tok_e, requester=requester)
+            if ws < we and seg[ws:we] in requester._encoded_handles:
+                chunks.append(seg[cursor:ws])
+                chunks.append(" \ue004 ")
+                cursor = we
+                changed = True
+        if not changed:
+            return seg
+        chunks.append(seg[cursor:])
+        return "".join(chunks)
+
+    if REDACTION_MARKER not in text:
+        return _mask_one(text)
+    return REDACTION_MARKER.join(_mask_one(part) for part in text.split(REDACTION_MARKER))
+
+
+def _may_contain_dialling_uri(text: str) -> bool:
+    if ":" in text:
+        return True
+    low = text.lower()
+    return (
+        "wa.me/" in low
+        or "whatsapp.com/" in low
+        or "t.me/+" in low
+        or "signal.me/" in low
+    )
 
 
 def _may_contain_obfuscated_email(text: str) -> bool:
@@ -3822,7 +4042,7 @@ def _own_requester_spans(text: str, requester: RequesterIdentity) -> tuple[tuple
             if is_own:
                 spans.append((s, e))
 
-    if ":" in text:
+    if _may_contain_dialling_uri(text):
         _collect(_DIALLING_URI_RE, match_kind=None)
     if "%40" in text or "%2540" in text or "&#" in text:
         _collect(_PCT_EMAIL_RE, match_kind="email", canonicalizer=_canonicalize_pct_email)
@@ -4080,7 +4300,7 @@ def _redact_decoded_layer(
                 count_key="emails_redacted",
                 canonicalizer=_canonicalize_obfuscated_email,
             )
-        if ":" in decoded:
+        if _may_contain_dialling_uri(decoded):
             _collect_decoded(_DIALLING_URI_RE, match_kind=None, count_key="dialling_uris_redacted")
         if "@" in decoded:
             _collect_decoded(_EMAIL_RE, match_kind="email", count_key="emails_redacted")
@@ -4173,8 +4393,9 @@ def _apply_whole_token_redaction(
     skip_dialling_prefix: bool = False,
 ) -> str:
     parts = text.split(REDACTION_MARKER) if REDACTION_MARKER in text else [text]
+    n_parts = len(parts)
     new_parts: list[str] = []
-    for part in parts:
+    for part_idx, part in enumerate(parts):
         own_obf_spans = _own_obfuscated_email_spans(part, requester) if skip_own_obf_emails else ()
         spans: list[tuple[int, int]] = []
         last_end = 0
@@ -4184,6 +4405,17 @@ def _apply_whole_token_redaction(
             if skip_own_obf_emails and _is_inside_safe_token(own_obf_spans, m.start(), m.end()):
                 continue
             s, e = _whole_token_span(part, m.start(), m.end(), requester=requester)
+            if (
+                pattern is _OBFUSCATED_EMAIL_RE
+                and part_idx + 1 < n_parts
+                and m.end() < e == len(part)
+                and "0" <= part[m.end()] <= "9"
+            ):
+                # Preserve trailing digit prefix right before `REDACTION_MARKER`
+                # (e.g. `bob at example. org555[REDACTED_THIRD_PARTY]0199`) so the
+                # immediately following `_redact_marker_bridged_layer` sees the
+                # intact bridged phone (`555...0199`) instead of stranding `0199`.
+                e = m.end()
             last_end = max(last_end, e)
             if s >= e:
                 continue
@@ -4529,7 +4761,7 @@ def _find_marker_bridged_hits_on_source(
                     if mapped is not None:
                         hits.append((mapped[0], mapped[1], count_key))
 
-        if ":" in view:
+        if _may_contain_dialling_uri(view):
             _scan_pat(_DIALLING_URI_RE, match_kind=None, count_key="dialling_uris_redacted")
         if "%40" in view or "%2540" in view or "&#" in view:
             _scan_pat(
@@ -4724,7 +4956,7 @@ def _redact_text_segment(
                     skip_dialling_prefix=True,
                 )
 
-        if ":" in out:
+        if _may_contain_dialling_uri(out):
             out = _apply_whole_token_redaction(
                 out,
                 _DIALLING_URI_RE,
@@ -4756,7 +4988,9 @@ def _redact_text_segment(
             )
 
         decoded_checked_for: str | None = None
+        decoded_changed = False
         if "&" in out or "%" in out or not out.isascii():
+            before_decoded_out = out
             out = _redact_decoded_layer(
                 out,
                 requester=requester,
@@ -4764,6 +4998,7 @@ def _redact_text_segment(
                 counts=counts,
             )
             decoded_checked_for = out
+            decoded_changed = out != before_decoded_out
 
         before_phone_out = out
         out = _apply_phone_redaction(
@@ -4819,11 +5054,11 @@ def _redact_text_segment(
                 counts=counts,
             )
 
-        # If phone / handle / known-ref redaction exposed a previously glued obfuscated
-        # email (e.g. `bob at sub. example. edu555-0199` -> `bob at sub. example. edu[REDACTED_THIRD_PARTY]`),
-        # re-run `_OBFUSCATED_EMAIL_RE` once; also check against requester-own phone boundaries
-        # symmetrically with `_mask_requester_contact_spans` (`bob at sub. example. edu5550101`).
-        if out != before_phone_out and _may_contain_obfuscated_email(out):
+        # If phone / decoded / handle / known-ref redaction exposed a previously glued
+        # obfuscated email (e.g. `bob at sub. example. edu555-0199` -> `bob at sub. example. edu[REDACTED_THIRD_PARTY]`,
+        # `Café: bob at example. org555-0199`), re-run `_OBFUSCATED_EMAIL_RE` once; also check against
+        # requester-own phone boundaries symmetrically with `_mask_requester_contact_spans`.
+        if (out != before_phone_out or decoded_changed) and _may_contain_obfuscated_email(out):
             out = _apply_whole_token_redaction(
                 out,
                 _OBFUSCATED_EMAIL_RE,
@@ -4904,11 +5139,41 @@ def _redact_text_segment(
             )
 
         # Re-run bounded pass iff tail decoded/bridged layers altered `out` (exposing
-        # a previously glued prefix like `bob at example. org` or `reporter-of:<uuid>`)
-        # or late ref passes exposed a dialling URI (`reporter-of:<TP_HEX>tel:`).
-        if out == before_tail_out and not (late_refs_changed and ":" in out):
+        # a previously glued prefix like `bob at example. org` or `reporter-of:<uuid>`),
+        # mid-round `_redact_decoded_layer` exposed a dialling URI / obfuscated email
+        # (`reporter-of%3A<TP_HEX>tel:123`), or late ref passes exposed a dialling URI.
+        if (
+            out == before_tail_out
+            and not (late_refs_changed and _may_contain_dialling_uri(out))
+            and not (decoded_changed and (_may_contain_dialling_uri(out) or _may_contain_obfuscated_email(out)))
+        ):
             break
     return out
+
+
+_EMAIL_TOKEN_CHARS = frozenset(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._%+-@"
+)
+
+
+def _is_embedded_in_at_token(text: str, s: int, e: int) -> bool:
+    """True iff span `[s, e)` sits inside a contiguous email-like token containing `@`
+    (e.g. `bob.reporter-of:<OWN_UUID>@example.org`), so own `reporter-of:` isolation
+    never splits an email and leaves its third-party prefix (`bob.`) unredacted."""
+    n = len(text)
+    left_lim = max(0, s - _MAX_IDENTITY_LENGTH)
+    p = s
+    while p > left_lim and text[p - 1] in _EMAIL_TOKEN_CHARS:
+        if text[p - 1] == "@":
+            return True
+        p -= 1
+    right_lim = min(n, e + _MAX_IDENTITY_LENGTH)
+    q = e
+    while q < right_lim and text[q] in _EMAIL_TOKEN_CHARS:
+        if text[q] == "@":
+            return True
+        q += 1
+    return False
 
 
 def _redact_text(
@@ -4931,7 +5196,8 @@ def _redact_text(
     # Isolate requester's own `reporter-of:<own_uuid>` spans symmetrically with
     # `_mask_requester_contact_spans_with_phone_state` so glued third-party PII
     # (`reporter-of:<OWN_HEX>555-0199`, `bob at example. churchreporter-of:<OWN_HEX>`,
-    # `reporter-of:<OWN_HEX>tel:`) is cleanly redacted around the preserved own ref.
+    # `reporter-of:<OWN_HEX>tel:`) is cleanly redacted around the preserved own ref,
+    # while skipping spans embedded inside an `@` email (`bob.reporter-of:<OWN>@example.org`).
     if ":" in out and len(out) >= 40:
         out = _redact_reporter_of_refs_on_text(
             out,
@@ -4944,6 +5210,7 @@ def _redact_text(
             for m in _REPORTER_OF_UUID_RE.finditer(folded_rep)
             if (norm_u := _norm_id(m.group(1))) is not None
             and requester.matches(f"reporter-of:{norm_u}")
+            and not _is_embedded_in_at_token(out, m.start(), m.end())
         ]
         if own_rep_spans:
             rebuilt: list[str] = []
@@ -5138,6 +5405,13 @@ def _redact_value(
             raise RedactionVerificationError(kinds=("non_finite_float",), path=path)
         if isinstance(value, str):
             if _is_own_person_field_value(key_low, value, requester, own_report_ids):
+                if key_low == "report_ref" and not _UUID_RE.fullmatch(_norm_id(value) or ""):
+                    return _redact_text(
+                        value,
+                        requester=requester,
+                        known_refs=known_refs,
+                        counts=counts,
+                    )
                 return _strip_invisible_spoof(value)
             counts["third_party_fields_redacted"] += 1
             return REDACTION_MARKER
@@ -5157,7 +5431,17 @@ def _redact_value(
                 if item is None:
                     out_list.append(None)
                 elif _is_own_person_field_value(key_low, item, requester, own_report_ids):
-                    out_list.append(_strip_invisible_spoof(item) if isinstance(item, str) else item)
+                    if isinstance(item, str) and key_low == "report_ref" and not _UUID_RE.fullmatch(_norm_id(item) or ""):
+                        out_list.append(
+                            _redact_text(
+                                item,
+                                requester=requester,
+                                known_refs=known_refs,
+                                counts=counts,
+                            )
+                        )
+                    else:
+                        out_list.append(_strip_invisible_spoof(item) if isinstance(item, str) else item)
                 elif isinstance(item, (str, bool, int, float)):
                     counts["third_party_fields_redacted"] += 1
                     out_list.append(REDACTION_MARKER)
@@ -5184,7 +5468,7 @@ def _redact_value(
             value,
             in_free_payload=in_free_payload,
             depth=depth,
-            max_enum_depth=2,
+            max_enum_depth=3,
             parent_key=parent_key,
             event_literal=event_literal,
         )
@@ -5476,7 +5760,8 @@ def _withheld_elevated_card_ids(raw_bundle: dict, requester: RequesterIdentity) 
                 for sub in item:
                     stack.append((sub, depth + 1))
             elif isinstance(item, dict):
-                for sub in item.values():
+                for dk, sub in item.items():
+                    stack.append((dk, depth + 1))
                     stack.append((sub, depth + 1))
         if clean_refs:
             elevated_cards.add(norm_cid)
@@ -5489,48 +5774,56 @@ def _withheld_elevated_card_ids(raw_bundle: dict, requester: RequesterIdentity) 
                 out_vals.append(v)
         return out_vals
 
-    for card in _norm_iter_section(raw_bundle, "cards"):
-        if not isinstance(card, dict):
-            continue
-        cids = _norm_card_ids(card)
-        if cids:
-            is_elev = any(v == "elevated" for v in _norm_values(card, "shield_level")) or _norm_is_true(
-                card, "elevated"
+    def _inspect_row_for_elevation(row: dict) -> None:
+        cids = _norm_card_ids(row)
+        payloads = [p for p in _norm_values(row, "payload") if isinstance(p, dict)]
+        payload_cids: list[str] = []
+        for p in payloads:
+            for pcid in _norm_card_ids(p):
+                if pcid not in cids and pcid not in payload_cids:
+                    payload_cids.append(pcid)
+        all_cids = cids + payload_cids
+        if not all_cids:
+            return
+        is_elev = (
+            any(
+                isinstance(v, str) and _norm_key_name(v) == "elevated"
+                for v in _norm_values(row, "shield_level")
             )
-            imp_vals = _ci_values(card, ("implicated_refs", "implicated_scope"))
-            for norm_cid in cids:
-                if is_elev:
-                    elevated_cards.add(norm_cid)
-                for refs in imp_vals:
+            or _norm_is_true(row, "elevated")
+            or any(
+                any(
+                    isinstance(v, str) and _norm_key_name(v) == "elevated"
+                    for v in _norm_values(p, "shield_level")
+                )
+                or _norm_is_true(p, "elevated")
+                for p in payloads
+            )
+        )
+        imp_vals = _ci_values(row, ("implicated_refs", "implicated_scope"))
+        for p in payloads:
+            imp_vals.extend(_ci_values(p, ("implicated_refs", "implicated_scope")))
+        for norm_cid in all_cids:
+            if is_elev:
+                elevated_cards.add(norm_cid)
+            for refs in imp_vals:
+                if refs:
                     _add_implicated(norm_cid, refs)
 
-    for report in _norm_iter_section(raw_bundle, "reports"):
-        if not isinstance(report, dict):
-            continue
-        cids = _norm_card_ids(report)
-        if cids:
-            is_elev = any(v == "elevated" for v in _norm_values(report, "shield_level")) or _norm_is_true(
-                report, "elevated"
-            )
-            imp_vals = _ci_values(report, ("implicated_refs", "implicated_scope"))
-            for norm_cid in cids:
-                if is_elev:
-                    elevated_cards.add(norm_cid)
-                for refs in imp_vals:
-                    _add_implicated(norm_cid, refs)
-
-    for event in _norm_iter_section(raw_bundle, "timeline"):
-        if not isinstance(event, dict):
-            continue
-        cids = _norm_card_ids(event)
-        if cids:
-            for payload in _norm_values(event, "payload"):
-                if isinstance(payload, dict):
-                    imp_vals = _ci_values(payload, ("implicated_refs", "implicated_scope"))
-                    for norm_cid in cids:
-                        for refs in imp_vals:
-                            if refs:
-                                _add_implicated(norm_cid, refs)
+    for sec in (
+        "cards",
+        "reports",
+        "notices",
+        "deliveries",
+        "appeals",
+        "restore_reach_tasks",
+        "ride_back_asks",
+        "pages",
+        "timeline",
+    ):
+        for row in _norm_iter_section(raw_bundle, sec):
+            if isinstance(row, dict):
+                _inspect_row_for_elevation(row)
 
     return {
         cid
@@ -5830,6 +6123,7 @@ def _mask_requester_contact_spans_with_phone_state(
                 for m in _REPORTER_OF_UUID_RE.finditer(folded_out_rep)
                 if (norm_u := _norm_id(m.group(1))) is not None
                 and requester.matches(f"reporter-of:{norm_u}")
+                and not _is_embedded_in_at_token(out, m.start(), m.end())
             ]
             if rep_spans:
                 chunks = []
@@ -5848,7 +6142,7 @@ def _mask_requester_contact_spans_with_phone_state(
                 placeholder=" \ue002 ",
                 canonicalizer=_canonicalize_obfuscated_email,
             )
-        if ":" in out:
+        if _may_contain_dialling_uri(out):
             out = _mask_pattern(out, _DIALLING_URI_RE, match_kind=None, placeholder=" \ue001 ")
         if "%40" in out or "%2540" in out or "&#" in out:
             out = _mask_pattern(
@@ -5926,7 +6220,7 @@ def _detect_surviving_on_single_view(
     if pii.addresses_a_person(safe_neutral_residual) or pii.addresses_a_person(safe_neutral_folded):
         kinds.add("person_addressing_pii")
 
-    if ":" in residual:
+    if _may_contain_dialling_uri(residual):
         last_end = 0
         for m in _DIALLING_URI_RE.finditer(residual):
             if m.end() <= last_end:
@@ -6186,7 +6480,11 @@ def _is_third_party_timeline_event(
             return True
         for p in all_payloads:
             kinds = _norm_values(p, "kind")
-            if any(k == "appeal_unanswered" for k in kinds) or _norm_has_key(p, "appeal_id"):
+            if (
+                any(isinstance(k, str) and _norm_key_name(k) == "appeal_unanswered" for k in kinds)
+                or _norm_has_key(p, "appeal_id")
+                or _norm_has_key(p, "appeal_unanswered")
+            ):
                 aids = _norm_values(p, "appeal_id")
                 if not aids or any((aid := _norm_id(a)) is None or aid not in own_appeal_ids for a in aids):
                     return True
@@ -6243,6 +6541,19 @@ def _is_third_party_timeline_event(
     return True
 
 
+_REDACTED_TIMELINE_STUB_KEYS = frozenset({
+    "seq",
+    "event_id",
+    "card_id",
+    "literal",
+    "actor_ref",
+    "row_hash",
+    "prev_hash",
+    "payload",
+    "third_party_event_redacted",
+})
+
+
 def verify_bundle_clean(
     bundle: dict,
     *,
@@ -6257,6 +6568,13 @@ def verify_bundle_clean(
     """Fail-closed post-redaction verifier over the entire handover bundle."""
     if not isinstance(bundle, dict):
         raise RedactionVerificationError(kinds=("invalid_bundle_type",), path="$")
+
+    for sec in ("reports", "notices", "deliveries", "appeals", "timeline"):
+        sec_vals = _norm_values(bundle, sec)
+        if len(sec_vals) > 1 or any(not isinstance(sv, list) for sv in sec_vals):
+            raise RedactionVerificationError(
+                kinds=("invalid_section_type",), path=f"$.{sec}"
+            )
 
     all_reports = _norm_iter_section(bundle, "reports")
     for idx, report in enumerate(all_reports):
@@ -6454,9 +6772,19 @@ def verify_bundle_clean(
                         path=f"$.timeline[{idx}].payload",
                     )
         if is_redacted_tp:
+            stub_norm_keys = [
+                _norm_key_name(ek) if isinstance(ek, str) else None
+                for ek in event.keys()
+            ]
+            actor_vals = _norm_values(event, "actor_ref")
             if (
-                not payload_vals
-                or any(p != {} for p in payload_vals)
+                any(
+                    nk is None or nk not in _REDACTED_TIMELINE_STUB_KEYS
+                    for nk in stub_norm_keys
+                )
+                or len(set(stub_norm_keys)) != len(stub_norm_keys)
+                or actor_vals != [REDACTION_MARKER]
+                or payload_vals != [{}]
                 or _norm_has_key(event, "recorded_at")
             ):
                 raise RedactionVerificationError(
@@ -6516,8 +6844,13 @@ def verify_bundle_clean(
                                     path=f"$.timeline[{idx}].payload",
                                 )
 
-    summary = _norm_get(bundle, "redaction_summary")
-    if summary is not None:
+    summaries = _norm_values(bundle, "redaction_summary")
+    if len(summaries) > 1:
+        raise RedactionVerificationError(
+            kinds=("invalid_redaction_summary",), path="$.redaction_summary"
+        )
+    if len(summaries) == 1 and summaries[0] is not None:
+        summary = summaries[0]
         if not isinstance(summary, dict) or any(
             not isinstance(k, str)
             or k not in REDACTION_SUMMARY_KEYS
@@ -6625,6 +6958,18 @@ def verify_bundle_clean(
                                 kinds=("third_party_person_field",),
                                 path=f"{path}{seg}",
                             )
+                        if (
+                            eff_k == "report_ref"
+                            and v != REDACTION_MARKER
+                            and not _UUID_RE.fullmatch(_norm_id(v) or "")
+                        ):
+                            ref_hits = _detect_surviving_third_party_kinds(
+                                v, requester=effective_requester, known_refs=known_refs
+                            )
+                            if ref_hits:
+                                raise RedactionVerificationError(
+                                    kinds=ref_hits, path=f"{path}{seg}"
+                                )
                         continue
                     if isinstance(v, list):
                         for item_idx, item in enumerate(v):
@@ -6642,6 +6987,21 @@ def verify_bundle_clean(
                                     kinds=("third_party_person_field",),
                                     path=f"{path}{seg}[{item_idx}]",
                                 )
+                            if (
+                                eff_k == "report_ref"
+                                and isinstance(item, str)
+                                and not _UUID_RE.fullmatch(_norm_id(item) or "")
+                            ):
+                                ref_hits = _detect_surviving_third_party_kinds(
+                                    item,
+                                    requester=effective_requester,
+                                    known_refs=known_refs,
+                                )
+                                if ref_hits:
+                                    raise RedactionVerificationError(
+                                        kinds=ref_hits,
+                                        path=f"{path}{seg}[{item_idx}]",
+                                    )
                         continue
                     raise RedactionVerificationError(
                         kinds=("third_party_person_field",),
@@ -6692,6 +7052,13 @@ def redact_subject_access_bundle(
         raise ValueError("raw_bundle must be a dict")
     raw_tenant = _norm_get(raw_bundle, "tenant_id") if _norm_has_key(raw_bundle, "tenant_id") else raw_bundle["tenant_id"]
     tenant_id = canonical_tenant_id(raw_tenant)
+
+    for sec in ("reports", "notices", "deliveries", "appeals", "timeline"):
+        for sv in _norm_values(raw_bundle, sec):
+            if not isinstance(sv, (list, tuple)):
+                raise RedactionVerificationError(
+                    kinds=("invalid_section_type",), path=f"$.{sec}"
+                )
 
     raw_reports = _norm_iter_section(raw_bundle, "reports")
     raw_notices = _norm_iter_section(raw_bundle, "notices")
@@ -6744,7 +7111,10 @@ def redact_subject_access_bundle(
                         own_delivery_ids.add(did)
                     else:
                         third_party_delivery_ids.add(did)
-    third_party_delivery_ids -= own_delivery_ids
+    # Fail closed on conflicting duplicate delivery IDs (matching own_task_ids /
+    # own_ask_ids / own_page_ids): any delivery_id claimed by both own and
+    # third-party rows is treated as third-party.
+    own_delivery_ids -= third_party_delivery_ids
 
     unverified_appeal_ids: set[str] = set()
     for event in raw_timeline:
@@ -6941,7 +7311,7 @@ def redact_subject_access_bundle(
             continue
         if _row_is_withheld(report, withheld_cards):
             continue
-        if not _is_verified_own_report(report, effective_requester):
+        if not _is_verified_own_report(report, requester):
             counts["third_party_reports_stripped"] += 1
             continue
         own_reports.append(
@@ -6950,7 +7320,7 @@ def redact_subject_access_bundle(
                 requester=effective_requester,
                 known_refs=known_refs,
                 counts=counts,
-                depth=1,
+                depth=2,
                 path=f"$.reports[{idx}]",
                 own_report_ids=own_report_ids,
             )
@@ -6977,7 +7347,7 @@ def redact_subject_access_bundle(
                 requester=effective_requester,
                 known_refs=known_refs,
                 counts=counts,
-                depth=1,
+                depth=2,
                 path=f"$.notices[{idx}]",
                 own_report_ids=own_report_ids,
             )
@@ -7006,7 +7376,7 @@ def redact_subject_access_bundle(
                     requester=effective_requester,
                     known_refs=known_refs,
                     counts=counts,
-                    depth=1,
+                    depth=2,
                     path=f"$.deliveries[{idx}]",
                     own_report_ids=own_report_ids,
                 )
@@ -7033,7 +7403,7 @@ def redact_subject_access_bundle(
                 requester=effective_requester,
                 known_refs=known_refs,
                 counts=counts,
-                depth=1,
+                depth=2,
                 path=f"$.appeals[{idx}]",
                 own_report_ids=own_report_ids,
             )
@@ -7076,7 +7446,7 @@ def redact_subject_access_bundle(
                     requester=effective_requester,
                     known_refs=known_refs,
                     counts=counts,
-                    depth=2,
+                    depth=3,
                     path=f"$.timeline[{idx}].literal",
                     own_report_ids=own_report_ids,
                 )
@@ -7086,7 +7456,7 @@ def redact_subject_access_bundle(
                     requester=effective_requester,
                     known_refs=known_refs,
                     counts=counts,
-                    depth=2,
+                    depth=3,
                     path=f"$.timeline[{idx}].seq",
                     own_report_ids=own_report_ids,
                 ),
@@ -7095,7 +7465,7 @@ def redact_subject_access_bundle(
                     requester=effective_requester,
                     known_refs=known_refs,
                     counts=counts,
-                    depth=2,
+                    depth=3,
                     path=f"$.timeline[{idx}].event_id",
                     own_report_ids=own_report_ids,
                 ),
@@ -7104,7 +7474,7 @@ def redact_subject_access_bundle(
                     requester=effective_requester,
                     known_refs=known_refs,
                     counts=counts,
-                    depth=2,
+                    depth=3,
                     path=f"$.timeline[{idx}].card_id",
                     own_report_ids=own_report_ids,
                 ),
@@ -7115,7 +7485,7 @@ def redact_subject_access_bundle(
                     requester=effective_requester,
                     known_refs=known_refs,
                     counts=counts,
-                    depth=2,
+                    depth=3,
                     path=f"$.timeline[{idx}].row_hash",
                     own_report_ids=own_report_ids,
                 ),
@@ -7128,7 +7498,7 @@ def redact_subject_access_bundle(
                     requester=effective_requester,
                     known_refs=known_refs,
                     counts=counts,
-                    depth=2,
+                    depth=3,
                     path=f"$.timeline[{idx}].prev_hash",
                     own_report_ids=own_report_ids,
                 )
@@ -7264,7 +7634,7 @@ def redact_subject_access_bundle(
                     known_refs=known_refs,
                     counts=counts,
                     key_name=eff_ev_key,
-                    depth=2,
+                    depth=3,
                     path=f"$.timeline[{idx}]{seg}",
                     own_report_ids=own_report_ids,
                     in_free_payload=(
@@ -7294,7 +7664,7 @@ def redact_subject_access_bundle(
 
     verify_bundle_clean(
         out,
-        requester=effective_requester,
+        requester=requester,
         known_third_party_refs=all_third_party,
         own_task_ids=own_task_ids,
         own_ask_ids=own_ask_ids,
@@ -7308,21 +7678,36 @@ def redact_subject_access_bundle(
 def canonical_bundle_bytes(bundle: dict) -> bytes:
     """Deterministic UTF-8 canonical JSON encoding of a redacted subject-access bundle.
 
-    Strictly rejects non-string dict keys and non-finite floats (NaN/Inf).
+    Strictly rejects cyclic structures, nesting beyond `MAX_NESTING_DEPTH`,
+    non-string dict keys, and non-finite floats (NaN/Inf).
     """
-    stack: list[Any] = [bundle]
+    ancestors: set[int] = set()
+    # Explicit iterative DFS with (node, depth, exiting) frames to avoid recursion
+    # limits while accurately tracking active ancestor containers for cycle detection.
+    stack: list[tuple[Any, int, bool]] = [(bundle, 0, False)]
     while stack:
-        node = stack.pop()
-        if isinstance(node, dict):
-            for k, v in node.items():
-                if not isinstance(k, str):
-                    raise TypeError("canonical_bundle_bytes requires string dict keys")
-                if isinstance(v, (dict, list, tuple)):
-                    stack.append(v)
-        elif isinstance(node, (list, tuple)):
-            for item in node:
-                if isinstance(item, (dict, list, tuple)):
-                    stack.append(item)
+        node, depth, exiting = stack.pop()
+        if exiting:
+            ancestors.discard(id(node))
+            continue
+        if depth > MAX_NESTING_DEPTH:
+            raise ValueError("canonical_bundle_bytes exceeded MAX_NESTING_DEPTH")
+        if isinstance(node, (dict, list, tuple)):
+            nid = id(node)
+            if nid in ancestors:
+                raise ValueError("canonical_bundle_bytes encountered a circular reference")
+            ancestors.add(nid)
+            stack.append((node, depth, True))
+            if isinstance(node, dict):
+                for k, v in node.items():
+                    if not isinstance(k, str):
+                        raise TypeError("canonical_bundle_bytes requires string dict keys")
+                    if isinstance(v, (dict, list, tuple)):
+                        stack.append((v, depth + 1, False))
+            else:
+                for item in node:
+                    if isinstance(item, (dict, list, tuple)):
+                        stack.append((item, depth + 1, False))
     return json.dumps(
         bundle,
         sort_keys=True,
