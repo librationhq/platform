@@ -534,7 +534,7 @@ def validate_scope_zone(
         )
     if (
         not allow_legacy_reserved
-        and scope_zone.strip().casefold() in RESERVED_SCOPE_ZONES
+        and scope_zone.casefold() in RESERVED_SCOPE_ZONES
     ):
         raise SeriousEventError(
             f"scope_zone {scope_zone!r} is a reserved system scope and cannot "
@@ -805,7 +805,7 @@ def is_mode_active_for_notice(
     if not mode.is_live_at(now_utc):
         return False
     if mode.scope_zone is not None:
-        if mode.scope_zone.strip().casefold() in RESERVED_SCOPE_ZONES:
+        if mode.scope_zone.casefold() in RESERVED_SCOPE_ZONES:
             return False
         if zone != mode.scope_zone:
             return False
@@ -1731,7 +1731,7 @@ def renew_serious_event_mode(
             try:
                 if (
                     existing.scope_zone is not None
-                    and existing.scope_zone.strip().casefold() in RESERVED_SCOPE_ZONES
+                    and existing.scope_zone.casefold() in RESERVED_SCOPE_ZONES
                 ):
                     _require_serious_event_authority(
                         conn,
@@ -1751,7 +1751,7 @@ def renew_serious_event_mode(
                 raise SeriousEventNotFound(_FLAT_MISS_SERIOUS_EVENT) from None
             if (
                 existing.scope_zone is not None
-                and existing.scope_zone.strip().casefold() in RESERVED_SCOPE_ZONES
+                and existing.scope_zone.casefold() in RESERVED_SCOPE_ZONES
             ):
                 raise SeriousEventRefused(
                     f"serious-event mode {mid!r} carries legacy reserved scope_zone "
@@ -1911,7 +1911,7 @@ def stand_down_serious_event_mode(
             try:
                 if (
                     existing.scope_zone is not None
-                    and existing.scope_zone.strip().casefold() in RESERVED_SCOPE_ZONES
+                    and existing.scope_zone.casefold() in RESERVED_SCOPE_ZONES
                 ):
                     _require_serious_event_authority(
                         conn,
@@ -2697,7 +2697,7 @@ def order_pending_outbox_items(
             m.scope_zone
             for m in modes
             if m.scope_zone is not None
-            and m.scope_zone.strip().casefold() not in RESERVED_SCOPE_ZONES
+            and m.scope_zone.casefold() not in RESERVED_SCOPE_ZONES
         ]
         if rows and active_zones:
             unresolved_nids = [
