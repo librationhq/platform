@@ -112,8 +112,14 @@ def compose_packet(conn, *, tenant_id: str, card_id: str) -> RedactedPacketView:
 
 
 def packet_sha256(packet: RedactedPacketView) -> str:
+    if not isinstance(packet, RedactedPacketView):
+        raise TypeError(
+            f"packet_sha256 requires a RedactedPacketView, got "
+            f"{type(packet).__name__}")
     return hashlib.sha256(
-        json.dumps(asdict(packet), sort_keys=True).encode()).hexdigest()
+        json.dumps(
+            asdict(packet), sort_keys=True, allow_nan=False).encode()
+    ).hexdigest()
 
 
 def _refuse_a_foreign_contract(request: CreateRequest) -> None:
