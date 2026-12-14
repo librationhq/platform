@@ -16,7 +16,7 @@
   has_visible_character() on console_attest_verification and
   console_approve_ride_back.
 
-Fictional data only (``@example.edu``, dialable ``+120155501xx``).
+Fictional data only (example.edu, 555-01xx).
 """
 from __future__ import annotations
 
@@ -536,7 +536,7 @@ class ConsoleWaveL2aLivePg18Test(unittest.TestCase):
     def test_2719_attest_and_ride_back_forbid_shield_before_invisible_422_under_spine_app(self):
         for shield in ("shield-officer", "shield-backup"):
             self._login(shield)
-            for inv in ("   ", "\u200b"):
+            for inv in ("   ", "\u200b", "", "a\nb", "\x07", "a\u202eb"):
                 with self.subTest(shield=shield, inv=repr(inv)):
                     r1 = self.client.post(
                         f"/api/console/cards/{FICTIONAL_CARD_ABSENT}/attest-verification",

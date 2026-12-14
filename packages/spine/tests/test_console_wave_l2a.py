@@ -979,10 +979,10 @@ class WaveL2aAttestAndRideBackOrdering2719Tests(unittest.TestCase):
     in console_attest_verification and console_approve_ride_back."""
 
     def test_shield_seats_submitting_invisible_text_get_403_not_422(self):
-        invisible_values = ("   ", "\u200b", "\u2800")
+        rejected_values = ("   ", "\u200b", "\u2800", "", "a\nb", "\x07", "a\u202eb")
         for seat, op_id in (("shield-officer", OP_SHIELD_ID), ("shield-backup", OP_BACKUP_ID)):
             op = _witnessed(seat, op_id)
-            for inv in invisible_values:
+            for inv in rejected_values:
                 # 1. attest-verification with invisible evidence
                 with self.subTest(route="attest-evidence", seat=seat, inv=repr(inv)):
                     conn = _FakeConn()

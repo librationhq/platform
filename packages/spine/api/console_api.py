@@ -4127,10 +4127,24 @@ def _forbid_shield_seat(conn, tenant_id: str,
             )
 
 
+def _require_non_shield_operator(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> WitnessedOperator:
+    """Pre-validation Ruling-140 shield-seat exclusion dependency (#2719):
+    runs inside FastAPI dependency resolution BEFORE Pydantic body/path 422
+    validation so shield seats unconditionally receive HTTP 403
+    `{"code": "shield_seat"}` even on empty or control-character payloads,
+    while keeping `require_operator` in the dependant tree."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
+    return operator
+
+
 @router.post("/cards/{card_id}/attest-verification")
 def console_attest_verification(
     card_id: uuid.UUID, body: AttestIn,
-    operator: WitnessedOperator = Depends(require_operator),
+    operator: WitnessedOperator = Depends(_require_non_shield_operator),
 ) -> dict:
     """**A NAMED OPERATOR ATTESTS THE WORK, AND THE CARD REACHES
     `verified_resolved` FOR THE FIRST TIME** (§5.4's verification FLOOR;
@@ -4222,7 +4236,7 @@ class RideBackIn(BaseModel):
 @router.post("/cards/{card_id}/ride-back")
 def console_approve_ride_back(
     card_id: uuid.UUID, body: RideBackIn,
-    operator: WitnessedOperator = Depends(require_operator),
+    operator: WitnessedOperator = Depends(_require_non_shield_operator),
 ) -> dict:
     """**A NAMED OPERATOR APPROVES ONE RIDE-BACK ASK** — the question to the
     person who reported the problem, "did the fix hold?" (the founder's
