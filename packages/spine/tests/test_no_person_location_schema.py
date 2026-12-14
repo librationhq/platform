@@ -639,16 +639,18 @@ def _check_location_text(text: str) -> list[str]:
     for raw in variants:
         norm = _normalize_location_text(raw)
         expanded = _BOUNDARY_RE.sub(" ", norm)
-        digits_spaced = re.sub(r"[0-9]+", " ", expanded)
-        for candidate in (norm, expanded, digits_spaced):
+        norm_folded = norm.casefold()
+        expanded_folded = expanded.casefold()
+        digits_spaced = re.sub(r"[0-9]+", " ", expanded_folded)
+        for candidate in (norm_folded, expanded_folded, digits_spaced):
             for m in FORBIDDEN_COMPOUND_RE.finditer(candidate):
                 tag = f"compound:{m.group(0)!r}"
                 if tag not in hits:
                     hits.append(tag)
-        for seg in _SEG_SPLIT_RE.split(expanded):
+        for seg in _SEG_SPLIT_RE.split(expanded_folded):
             if not seg:
                 continue
-            low = seg.lower()
+            low = seg
             base = _TRAILING_DIGITS_RE.sub("", low)
             if low in FORBIDDEN_SINGLE_SEGMENTS:
                 tag = f"segment:{low}"
@@ -1245,17 +1247,34 @@ def _audit_guc_set(
             state.add(ln, "unallowlisted-schema", f"SET search_path = {name}")
 
 
-def _audit_record_coldefs(
-    state: _AuditState,
-    items: list[list[Token]],
-    context: str,
-    *,
-    skip_query_starters: bool = False,
-) -> None:
+def _is_cte_query_body(items: list[list[Token]]) -> bool:
+    """True only when AS (...) holds a CTE/view query body, never a record coldeflist."""
+    if not items or not items[0]:
+        return False
+    first = items[0]
+    t0 = first[0]
+    if t0.kind != "IDENT":
+        return False
+    if t0.value in ("select", "with", "table"):
+        return True
+    if t0.value == "values":
+        return len(first) >= 2 and first[1].kind == "OP" and first[1].value == "("
+    if t0.value in ("insert", "merge"):
+        return len(first) >= 2 and _is_kw(first[1], "into")
+    if t0.value == "delete":
+        return len(first) >= 2 and _is_kw(first[1], "from")
+    if t0.value == "update":
+        if len(first) < 2:
+            return False
+        if _is_kw(first[1], "only"):
+            return True
+        return any(_is_kw(first[m], "set") and not _is_kw(first[m - 1], "collate") for m in range(2, len(first)))
+    return False
+
+
+def _audit_record_coldefs(state: _AuditState, items: list[list[Token]], context: str) -> None:
     for item in items:
         if len(item) < 2 or item[0].kind not in ("IDENT", "QIDENT") or item[1].kind not in ("IDENT", "QIDENT"):
-            continue
-        if skip_query_starters and item[0].kind == "IDENT" and item[0].value in ("select", "values", "with", "insert", "update", "delete", "table"):
             continue
         if item[0].kind == "IDENT" and item[0].value == "nested" and (_is_kw(item[1], "path") or item[1].kind == "STRING"):
             continue
@@ -1263,6 +1282,32 @@ def _audit_record_coldefs(
             continue
         qtype, _, was_q = _read_qname_ex(item, 1)
         _check_ddl_type(state, item[1].line, qtype, f"{context} {item[0].value}", was_quoted=was_q)
+
+
+def _collect_columns_path_tokens(items: list[list[Token]], exempt_path_tokens: set[int]) -> None:
+    """Record exact STRING tokens belonging to JSON_TABLE / XMLTABLE PATH clauses."""
+    for item in items:
+        if len(item) >= 4 and _is_kw(item[0], "nested") and _is_kw(item[1], "path") and item[2].kind == "STRING" and _is_kw(item[3], "columns"):
+            exempt_path_tokens.add(id(item[2]))
+            continue
+        if len(item) < 4 or item[0].kind not in ("IDENT", "QIDENT") or item[1].kind not in ("IDENT", "QIDENT") or _is_kw(item[1], "for"):
+            continue
+        _, p, _ = _read_qname_ex(item, 1)
+        while p < len(item) and item[p].kind == "IDENT" and item[p].value in (
+            "precision", "varying", "with", "without", "time", "zone",
+            "year", "month", "day", "hour", "minute", "second",
+        ):
+            p += 1
+        if p < len(item) and item[p].kind == "OP" and item[p].value == "(":
+            _, p = _split_paren_items(item, p)
+        while p + 1 < len(item) and item[p].kind == "OP" and item[p].value == "[" and item[p + 1].kind == "OP" and item[p + 1].value == "]":
+            p += 2
+        if p + 1 < len(item) and _is_kw(item[p], "format") and _is_kw(item[p + 1], "json"):
+            p += 2
+            if p + 1 < len(item) and _is_kw(item[p], "encoding"):
+                p += 2
+        if p + 1 < len(item) and _is_kw(item[p], "path") and item[p + 1].kind == "STRING":
+            exempt_path_tokens.add(id(item[p + 1]))
 
 
 def _is_insert_values_clause(stmt: list[Token], idx: int) -> bool:
@@ -1309,12 +1354,20 @@ def _audit_rows_from_coldefs(state: _AuditState, stmt: list[Token], open_idx: in
                 _audit_record_coldefs(state, _split_paren_items(item, k + 1)[0], "ROWS FROM column")
 
 
-def _audit_table_columns_func(state: _AuditState, stmt: list[Token], open_idx: int, fn: str) -> None:
+def _audit_table_columns_func(
+    state: _AuditState,
+    stmt: list[Token],
+    open_idx: int,
+    fn: str,
+    exempt_path_tokens: set[int],
+) -> None:
     top_items, close_after = _split_paren_items(stmt, open_idx)
     body = stmt[open_idx + 1 : close_after - 1]
     for k, tok in enumerate(body):
         if _is_kw(tok, "columns") and k + 1 < len(body) and body[k + 1].kind == "OP" and body[k + 1].value == "(":
-            _audit_record_coldefs(state, _split_paren_items(body, k + 1)[0], f"{fn.upper()} COLUMNS")
+            col_items = _split_paren_items(body, k + 1)[0]
+            _audit_record_coldefs(state, col_items, f"{fn.upper()} COLUMNS")
+            _collect_columns_path_tokens(col_items, exempt_path_tokens)
     in_cols = False
     for item in top_items:
         if not in_cols:
@@ -1324,8 +1377,10 @@ def _audit_table_columns_func(state: _AuditState, stmt: list[Token], open_idx: i
                 rest = item[col_pos + 1 :]
                 if rest and not (rest[0].kind == "OP" and rest[0].value == "("):
                     _audit_record_coldefs(state, [rest], f"{fn.upper()} COLUMNS")
+                    _collect_columns_path_tokens([rest], exempt_path_tokens)
         else:
             _audit_record_coldefs(state, [item], f"{fn.upper()} COLUMNS")
+            _collect_columns_path_tokens([item], exempt_path_tokens)
 
 
 def _audit_statement(
@@ -1345,6 +1400,7 @@ def _audit_statement(
     body_lang = _stmt_language(stmt)
     pdepth = 0
     active_dml: list[str] = [""]
+    exempt_path_tokens: set[int] = set()
 
     for idx, tok in enumerate(stmt):
         if tok.kind == "OP" and tok.value == "(":
@@ -1370,7 +1426,7 @@ def _audit_statement(
                     if _is_kw(flat[k], "as"):
                         qtype, _, was_q = _read_qname_ex(flat, k + 1)
                         _check_type_ref(state, flat[k].line, qtype, "CAST(... AS ...)", was_quoted=was_q)
-            elif tok.kind == "STRING" and idx > 0 and stmt[idx - 1].kind in ("IDENT", "QIDENT"):
+            elif tok.kind == "STRING" and idx > 0 and stmt[idx - 1].kind in ("IDENT", "QIDENT") and id(tok) not in exempt_path_tokens:
                 was_q = stmt[idx - 1].kind == "QIDENT"
                 qtype = (
                     f"{_ident_low(stmt[idx - 3])}.{_ident_low(stmt[idx - 1])}"
@@ -1395,7 +1451,7 @@ def _audit_statement(
                             qtype, _, was_q = _read_qname_ex(flat, k + 1)
                             _check_ddl_type(state, flat[k].line, qtype, f"{fn.upper()} RETURNING", was_quoted=was_q)
                 elif fn in _TABLE_COLUMNS_FUNCS:
-                    _audit_table_columns_func(state, stmt, idx + 1, fn)
+                    _audit_table_columns_func(state, stmt, idx + 1, fn, exempt_path_tokens)
                 elif idx > 0 and stmt[idx - 1].kind == "OP" and stmt[idx - 1].value == ")":
                     is_clause_kw = (tok.kind == "IDENT" and fn in _NON_ALIAS_CLAUSE_KWS) or _is_insert_values_clause(stmt, idx)
                     items = _split_paren_items(stmt, idx + 1)[0]
@@ -1438,7 +1494,9 @@ def _audit_statement(
                 if idx + 2 < len(stmt) and stmt[idx + 1].kind in ("IDENT", "QIDENT") and stmt[idx + 2].kind == "OP" and stmt[idx + 2].value == "(":
                     _audit_record_coldefs(state, _split_paren_items(stmt, idx + 2)[0], f"record alias {stmt[idx + 1].value}")
                 elif idx > 0 and stmt[idx - 1].kind == "OP" and stmt[idx - 1].value == ")" and idx + 1 < len(stmt) and stmt[idx + 1].kind == "OP" and stmt[idx + 1].value == "(":
-                    _audit_record_coldefs(state, _split_paren_items(stmt, idx + 1)[0], "ROWS FROM column", skip_query_starters=True)
+                    as_items = _split_paren_items(stmt, idx + 1)[0]
+                    if not _is_cte_query_body(as_items):
+                        _audit_record_coldefs(state, as_items, "record column")
 
             if tok.kind == "IDENT" and tok.value == "execute":
                 nxt = stmt[idx + 1] if idx + 1 < len(stmt) else None
@@ -2031,6 +2089,54 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
         ]:
             with self.subTest(fn_name=fn_name):
                 self._assert_caught(io_sql, "forbidden-dynamic-sql", fn_name)
+
+    def test_catches_v4_r2_anonymous_record_coldefs_casefold_sharp_s_and_allows_benign_json_table_path(self) -> None:
+        # 1. [P0-1] Standalone jsonb_to_record / jsonb_to_recordset AS (insert/update/delete/values <type>).
+        sql_a = "SELECT * FROM jsonb_to_record('{}'::jsonb) AS (insert point, update inet, delete cidr, values box);"
+        for bad_type in ("point", "inet", "cidr", "box"):
+            self._assert_caught(sql_a, "forbidden-type", bad_type)
+        sql_b = "SELECT * FROM jsonb_to_record('{}'::jsonb) AS (insert polygon, update circle, delete lseg, values path);"
+        for bad_type in ("polygon", "circle", "lseg", "path"):
+            self._assert_caught(sql_b, "forbidden-type", bad_type)
+        self._assert_caught("SELECT * FROM jsonb_to_recordset('[]'::jsonb) AS (insert line);", "forbidden-type", "line")
+
+        # Benign CTEs with column lists still pass with 0 violations.
+        for benign_cte in [
+            "WITH x(id) AS (INSERT INTO spine.t VALUES (1) RETURNING id) SELECT id FROM x;",
+            "WITH y(a, b) AS (VALUES (1, 2)) SELECT a, b FROM y;",
+            "WITH z(id) AS (UPDATE spine.t SET status = 'ok' RETURNING id) SELECT id FROM z;",
+            "WITH d(id) AS (DELETE FROM spine.t RETURNING id) SELECT id FROM d;",
+        ]:
+            with self.subTest(benign_cte=benign_cte):
+                violations, _ = audit_migration_sql(benign_cte, "9999_benign_cte.sql")
+                self.assertEqual(violations, [])
+
+        # 2. [P1-1] German sharp-s (ß -> ss) casefold in location JSON keys / strings.
+        for key, expected in [
+            ("bßid", "bssid"),
+            ("rßi", "rssi"),
+            ("ßid", "ssid"),
+            ("ipaddreß", "ipaddress"),
+            ("streetaddreß", "streetaddress"),
+            ("homeaddreß", "homeaddress"),
+            ("workaddreß", "workaddress"),
+            ("street addreß", "street address"),
+        ]:
+            with self.subTest(sharp_s_key=key):
+                self._assert_caught(f"SELECT payload ->> '{key}' FROM spine.events;", "forbidden-location-term", expected)
+
+        # 3. [P2-1] Benign PG18 JSON_TABLE / XMLTABLE COLUMNS (... PATH '...') passes, while typed literal path '...' & DEFAULT path '...' fail.
+        for benign_jt in [
+            "CREATE VIEW spine.v_benign_jt AS SELECT * FROM JSON_TABLE('{\"id\":\"abc\"}'::jsonb, '$' COLUMNS (id text PATH '$.id'));",
+            "CREATE VIEW spine.v_benign_jt_nested AS SELECT * FROM JSON_TABLE('{\"a\":{\"id\":\"abc\"}}'::jsonb, '$' COLUMNS (NESTED PATH '$.a' COLUMNS (id text PATH '$.id')));",
+            "CREATE VIEW spine.v_benign_xt AS SELECT * FROM XMLTABLE('/r' PASSING '<r><id>1</id></r>'::xml COLUMNS id text PATH 'id');",
+        ]:
+            with self.subTest(benign_jt=benign_jt):
+                violations, _ = audit_migration_sql(benign_jt, "9999_benign_jt.sql")
+                self.assertEqual(violations, [])
+        self._assert_caught("SELECT path '((0,0),(1,1))';", "forbidden-type", "path")
+        self._assert_caught("SELECT * FROM JSON_TABLE(payload, '$' COLUMNS (id text DEFAULT path '((0,0),(1,1))'));", "forbidden-type", "path")
+        self._assert_caught("SELECT * FROM JSON_TABLE(payload, '$' COLUMNS (id text PATH '$.latitude'));", "forbidden-location-term", "latitude")
 
     def test_allows_nested_block_comments_and_benign_plpgsql_variable_names(self) -> None:
         benign = (
