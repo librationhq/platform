@@ -378,7 +378,7 @@ def _validate_key_entry(entry: object) -> tuple[str, str]:
     ):
         raise ValueError("identity key kind must be an ASCII lowercase identifier of 1..32 chars")
     val = _validate_exact_str(value, max_bytes=MAX_TEXT_BYTES, label="identity key value")
-    if not val or val != val.strip():
+    if not val or val[0].isspace() or val[-1].isspace():
         raise ValueError("identity key value must be non-empty stripped text")
     for ch in val:
         code = ord(ch)
