@@ -7,13 +7,13 @@
 // are made by construction: the POST changes what the next read serves, then
 // rejects as a transport failure does.
 //
-// An OPEN defect is `it.fails` (vitest's own expected-failure form: the case
-// passes only while its assertion fails, and itself fails the day the defect
-// is cured), with the tree's two mark lines in the comment above it.
+// Cured under issue 941: `Holds.tsx::OverlayRow` keys the attempt draft by the
+// card's `overlay`, so a read showing `contact_attempted` after a lost answer
+// opens a fresh key and never offers already-recorded words armed beneath it.
 //
-// The second case is not a defect: it is a passing guard, the only test that
-// holds the assignment acknowledgment's 401 (without it, that act could stop
-// asking the session seam and every other test would still pass).
+// The third case is a passing guard, the only test that holds the assignment
+// acknowledgment's 401 (without it, that act could stop asking the session
+// seam and every other test would still pass).
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -96,23 +96,12 @@ afterEach(() => {
 })
 
 describe('issue 534 attack r3 — an act whose answer is lost after the server wrote it', () => {
-  // FINDING OPEN (web/src/console/session.ts `useAct`, which empties a draft
-  // only on `r.ok`; and every act form's `catch`, e.g. `Holds.tsx` ReleaseAct
-  // and `post`, which show a transport failure as a refusal and do not read
-  // the panel again). The rule's own sentence counts "a network failure" as a
-  // refusal, but a failure after the write is the act itself: the attempt is
-  // recorded, her words stay armed under "Failed to fetch", and since round
-  // two they also survive the remount, so the next read shows "A named human
-  // recorded an attempt to reach this person." with the same words armed
-  // beneath it: round two's double seal by another road.
-  // OPEN, not blocking: the root is older than issue 534 (on main, after the
-  // same lost answer, the box keeps her words armed beside a panel that was
-  // never read again, which invites the same second hold); the change keeps
-  // the words longer, it did not make the double act reachable.
-  // EXPECTED_FAILURE: issue 941, console act answer lost after write (an act whose answer is lost in transport is not offered again, armed with its words, beside a read that shows it done)
-  // EXPECTED_FAILURE_PATH: web/src/console/session.ts
-  // EXPECTED_FAILURE_PATH: web/src/console/Holds.tsx
-  it.fails('an attempt recorded on the server whose answer was lost is not '
+  // Cured under issue 941: `Holds.tsx::OverlayRow` keys its attempt draft by
+  // `overlay` (`release:attempt-${cardId}:${overlay}`), so once the next read
+  // shows `contact_attempted` ("A named human recorded an attempt to reach
+  // this person.") the words typed at `engaged` are never offered armed
+  // beneath it.
+  it('an attempt recorded on the server whose answer was lost is not '
            + 'offered again, armed with the same words, once a read shows it recorded', async () => {
     let ended = false
     let holds = texted('engaged')
@@ -158,6 +147,52 @@ describe('issue 534 attack r3 — an act whose answer is lost after the server w
     expect(offeredAgain,
       'the words of an attempt the server recorded are offered again, armed, beneath the read that says it was recorded')
       .toBe(false)
+  }, 30000)
+
+  // Probe E (issue 941): the same lost-answer path reached via the standing
+  // safety line (`/console -> /emergency-help -> Back`) without a session end.
+  it('an attempt recorded on the server whose answer was lost is not offered '
+     + 'again, armed, after leaving for emergency guidance and coming back', async () => {
+    let holds = texted('engaged')
+    const posts: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (url.endsWith('/session/whoami')) return Promise.resolve(json(DEAN))
+      if (init?.method === 'POST') {
+        posts.push(url)
+        // the server writes the attempt; the answer is lost on the way back
+        holds = texted('contact_attempted')
+        return Promise.reject(new TypeError('Failed to fetch'))
+      }
+      if (url.endsWith('/holds')) return Promise.resolve(json(holds))
+      return Promise.resolve(seated(url))
+    })
+    window.history.replaceState({}, '', `/console?card=${CARD}`)
+    const view = await at('/console')
+    await waitFor(() => expect(attemptButton(view.container)).toBeTruthy())
+    fireEvent.change(attemptBox(view.container)!, { target: { value: ATTEMPT } })
+    fireEvent.pointerDown(attemptButton(view.container)!)
+    await waitFor(() => expect(posts).toHaveLength(1), { timeout: HOLD_MS * 3 })
+    await waitFor(() => expect(view.container.textContent).toContain('Failed to fetch'))
+
+    // She leaves via the standing safety line to /emergency-help and returns Back.
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(view.container.querySelector('main[data-emergency-help]')).toBeTruthy())
+    expect(view.container.querySelector('.console'), 'the console is still mounted').toBeNull()
+    await act(async () => { router.history.back() })
+    await waitFor(() => expect(masthead(view.container)).toBe(DEAN.seat))
+    await waitFor(() => expect(view.container.textContent)
+      .toContain('A named human recorded an attempt to reach this person.'))
+    await waitFor(() => expect(attemptButton(view.container)).toBeTruthy())
+    expect(posts).toHaveLength(1)
+
+    expect(attemptBox(view.container)!.value,
+      'the words of an attempt the server recorded survived into the new overlay').toBe('')
+    expect(attemptButton(view.container)!.disabled,
+      'the attempt hold is armed beneath the read that says it was recorded').toBe(true)
+    const offeredAgain = attemptBox(view.container)!.value === ATTEMPT
+      && !attemptButton(view.container)!.disabled
+    expect(offeredAgain).toBe(false)
   }, 30000)
 })
 

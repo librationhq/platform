@@ -35,9 +35,13 @@ from packages.spine.notify.compose import OFF_SPAN, compose_notice
 # rather than re-implemented: a door already fixed a string-sort bug in
 # it (`…/v10` losing to `…/v9`), and re-deriving the query here would
 # re-create exactly that. Extract, don't reconstruct.
+from packages.spine.route.apply import _intake_distress_engaged
 from packages.spine.route.resolve import _release_in_force
 from packages.spine.statespec.model import Base, CardState, Protect, actions
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import (
+    _canonical as _canonical_tenant_id,
+    assert_session_tenant,
+)
 
 #: §7d row 10 (D-048), RATIFIED: *"Dependency-edge depth bound | 4 hops
 #: (truncation sealed + clocked)"*. Not invented — quoted.
@@ -88,6 +92,7 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
             f"urgency {urgency!r} is not one of canon U4's classes "
             f"{URGENCY_CLASSES} — a notice's class is a ratified "
             "vocabulary, not free text")
+    tenant_id = _canonical_tenant_id(tenant_id)
     assessed = _assess(conn, tenant_id=tenant_id, card_id=card_id,
                        entities=entities, now=now)
     snapshot_id = assessed["snapshot_id"]
@@ -143,6 +148,17 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
             "VALUES (%s,%s,0) ON CONFLICT DO NOTHING", (tenant_id, card_id))
         _estimate_and_guide(conn, tenant_id=tenant_id, card_id=card_id,
                             audiences=1)
+        # Non-door check under the already-held `spine.cards FOR NO KEY UPDATE`
+        # lock: `compose_notice()` performs the authoritative pre-insert
+        # `member_web` door probe so `assess_and_draft()` never holds
+        # `member_web` SHARED twice back-to-back across Tx 2 and Tx 3 (#842,
+        # #2581).
+        if _intake_distress_engaged(
+            cur, tenant_id, card_id,
+            lock=True, lock_mode="FOR NO KEY UPDATE", check_door=False,
+        ):
+            urgency = "critical"
+            safety_adjacent = True
     # **`entities` NOW RIDES INTO THE COMPOSITION (D-086 piece 1), AND IT
     # IS THE SAME LIST THIS FUNCTION ALREADY ASSESSED AGAINST.** The
     # notice's `{place}` is the label of the card's resolved entity, so

@@ -56,6 +56,8 @@ import contextlib
 import html
 import json
 import os
+import re
+import uuid
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
@@ -72,6 +74,8 @@ from packages.spine.notify.templates import PersonDataInNotice, _place
 from packages.spine.notify.token import commit_fields
 from packages.spine.pii import non_fictional_pii
 from packages.spine.reasons import has_visible_character
+from packages.spine.roles import (is_canonical_operator_handle,
+                                  require_active_non_shield_operator)
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
@@ -284,16 +288,22 @@ def askable(cur, tenant_id: str, card_id: str, *,
 def receivable(cur, tenant_id: str, ask_id: str) -> tuple[bool, str | None]:
     """May this SENT ask still be answered — `(True, None)`, or `(False,
     term)`: `not_fictional`, `not_live` (not sent, or its window ended),
-    `card_moved` (the card left `('active', 'work_done')`) or `elevated`
-    (a shielded report). Nothing else of `askable()` is asked: an ask once
-    sent stays answerable for its whole window while these hold (PR-149,
-    as corrected by PR-151)."""
+    `card_moved` (the card left `('active', 'work_done')`), `elevated`
+    (a shielded report), `approval_card_mismatch`, or `report_card_mismatch`.
+    Nothing else of `askable()` is asked: an ask once sent stays answerable
+    for its whole window while these hold (PR-149, as corrected by PR-151)."""
     cur.execute(
         "SELECT t.synthetic, a.state IN ('sent', 'outcome_ambiguous') "
         "AND a.window_ends_at > now(), c.base = 'active' "
         "AND c.resolve = 'work_done', EXISTS (SELECT 1 FROM spine.reports r "
         "WHERE r.tenant_id = a.tenant_id AND r.card_id = a.card_id "
-        "AND r.shield_level <> 'default') "
+        "AND r.shield_level <> 'default'), "
+        "EXISTS (SELECT 1 FROM spine.approvals ap "
+        "WHERE ap.tenant_id = a.tenant_id AND ap.card_id = a.card_id "
+        "AND ap.approval_id = a.approval_id), "
+        "EXISTS (SELECT 1 FROM spine.reports ar "
+        "WHERE ar.tenant_id = a.tenant_id AND ar.card_id = a.card_id "
+        "AND ar.report_id = a.report_id) "
         "FROM spine.ride_back_asks a JOIN spine.cards c "
         "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
         "JOIN spine.tenants t ON t.tenant_id = a.tenant_id "
@@ -301,7 +311,8 @@ def receivable(cur, tenant_id: str, ask_id: str) -> tuple[bool, str | None]:
     row = cur.fetchone()
     if row is None:
         return False, "not_live"
-    synthetic, live, at_work_done, shielded = row
+    (synthetic, live, at_work_done, shielded,
+     approval_bound, report_bound) = row
     if synthetic is not True:
         return False, "not_fictional"
     if not live:
@@ -310,13 +321,22 @@ def receivable(cur, tenant_id: str, ask_id: str) -> tuple[bool, str | None]:
         return False, "card_moved"
     if shielded:
         return False, "elevated"
+    if not approval_bound:
+        return False, "approval_card_mismatch"
+    if not report_bound:
+        return False, "report_card_mismatch"
     return True, None
 
 
 def _why(term: str) -> str:
     """The why a withdrawn ask carries (the errata's A2)."""
-    return {"not_fictional": "not_fictional", "not_work_done": "card_moved",
-            "card_moved": "card_moved"}.get(term, f"not_askable:{term}")
+    return {
+        "not_fictional": "not_fictional",
+        "not_work_done": "card_moved",
+        "card_moved": "card_moved",
+        "approval_card_mismatch": "approval_card_mismatch",
+        "report_card_mismatch": "report_card_mismatch",
+    }.get(term, f"not_askable:{term}")
 
 
 def _refusal(term: str) -> str:
@@ -536,12 +556,23 @@ def terminal_close_candidates(cur, tenant_id: str) -> dict[str, str] | None:
 def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
             reason: str) -> dict:
     """A NAMED OPERATOR approves ONE ask (ruling 136) — one transaction.
-    Raises `LookupError` for a card this campus cannot read, `ValueError`
-    naming the refusing term, and the index's `UniqueViolation` when an ask
-    is already open on the card (the one fence, the errata's A3)."""
+    Raises `LookupError` for a card this campus cannot read, `ShieldSeatRefused`
+    (`PermissionError`) for a shield seat (ruling 140), `ValueError` naming
+    the refusing term or invalid/inactive operator, and the index's
+    `UniqueViolation` when an ask is already open on the card (the one fence,
+    the errata's A3)."""
+    if not isinstance(approver_ref, str) or not has_visible_character(approver_ref):
+        raise ValueError(
+            "a ride-back approval is a HUMAN act and carries an active "
+            "operator's handle")
+    if not is_canonical_operator_handle(approver_ref):
+        raise ValueError(
+            "a ride-back approver handle must not contain leading, trailing, "
+            "whitespace, invisible, or control characters")
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            require_active_non_shield_operator(cur, tenant_id, approver_ref)
             # THE ENCLOSURE, before any other read.
             if not _fictional(cur, tenant_id):
                 raise ValueError(_refusal("not_fictional"))
@@ -685,18 +716,26 @@ def _checked(conn, cur, tenant_id: str, ask_id: str):
     except ValueError:
         text = None
     cur.execute("SELECT rendering_hash FROM spine.approvals WHERE "
-                "tenant_id = %s AND approval_id = %s",
-                (tenant_id, ask["approval_id"]))
-    if text is None or _hash(text) != bytes(cur.fetchone()[0]):
+                "tenant_id = %s AND card_id = %s AND approval_id = %s",
+                (tenant_id, ask["card_id"], ask["approval_id"]))
+    approval = cur.fetchone()
+    if approval is None:
+        _end(cur, tenant_id, ask_id, "withdrawn", "approval_card_mismatch")
+        return "withdrawn"
+    if text is None or _hash(text) != bytes(approval[0]):
         _end(cur, tenant_id, ask_id, "withdrawn", "words_changed")
+        return "withdrawn"
+    cur.execute("SELECT reporter_ref FROM spine.reports WHERE "
+                "tenant_id = %s AND card_id = %s AND report_id = %s",
+                (tenant_id, ask["card_id"], ask["report_id"]))
+    report = cur.fetchone()
+    if report is None:
+        _end(cur, tenant_id, ask_id, "withdrawn", "report_card_mismatch")
         return "withdrawn"
     if not ok:  # consent, recorded on the row only (D-9 SECOND)
         _end(cur, tenant_id, ask_id, "suppressed", term)
         return "suppressed"
-    cur.execute("SELECT reporter_ref FROM spine.reports WHERE "
-                "tenant_id = %s AND report_id = %s",
-                (tenant_id, ask["report_id"]))
-    return ask, text, cur.fetchone()[0]
+    return ask, text, report[0]
 
 
 def _send_open(conn, tenant_id: str, ask_id: str, adapter, claimant: str,
@@ -837,6 +876,21 @@ def _withdraw(conn, tenant_id: str, report: dict) -> None:
     def decide(cur, ask):
         if ask["state"] == "approved":  # 4a: never the consent term
             ok, term = askable(cur, tenant_id, ask["card_id"], at="withdraw")
+            if ok:
+                cur.execute(
+                    "SELECT EXISTS (SELECT 1 FROM spine.approvals ap "
+                    "WHERE ap.tenant_id = %s AND ap.card_id = %s "
+                    "AND ap.approval_id = %s), "
+                    "EXISTS (SELECT 1 FROM spine.reports ar "
+                    "WHERE ar.tenant_id = %s AND ar.card_id = %s "
+                    "AND ar.report_id = %s)",
+                    (tenant_id, ask["card_id"], ask["approval_id"],
+                     tenant_id, ask["card_id"], ask["report_id"]))
+                appr_ok, rep_ok = cur.fetchone()
+                if not appr_ok:
+                    ok, term = False, "approval_card_mismatch"
+                elif not rep_ok:
+                    ok, term = False, "report_card_mismatch"
             why = None if ok else _why(term)
         elif ask["state"] in LIVE:  # 4b: only what ends a No too
             ok, term = receivable(cur, tenant_id, ask["ask_id"])
@@ -870,14 +924,42 @@ def _count_answered_no(conn, tenant_id: str, report: dict) -> None:
 
 
 # ── THE REPORTER'S PAGE ─────────────────────────────────────────────────
+#: Strict canonical lowercase hyphenated UUID (matches PostgreSQL `uuid::text`
+#: and `str(uuid.UUID(...))`). Rejects whitespace, newlines, braces, uppercase,
+#: `urn:uuid:`, compact 32-hex, NUL, lone surrogates, non-ASCII, and HTML chars.
+_CANONICAL_UUID_RE = re.compile(
+    r"\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z",
+    re.ASCII,
+)
+
+
+def _canonical_page_token(token: object) -> str | None:
+    """Return `token` if and only if it is a strict canonical lowercase UUID
+    `str`; otherwise `None` without touching the database."""
+    if type(token) is not str or _CANONICAL_UUID_RE.fullmatch(token) is None:
+        return None
+    try:
+        canonical = str(uuid.UUID(token))
+    except (ValueError, TypeError):
+        return None
+    return canonical if canonical == token else None
+
+
 #: The first read of a token, unlocked and filtered, so a dead token takes
 #: no lock (PR-135 A11).
 _LIVE_TOKEN = (
-    "SELECT a.ask_id, a.card_id, a.leaf FROM spine.ride_back_asks a "
+    "SELECT a.ask_id, a.card_id, a.leaf, a.page_token::text "
+    "FROM spine.ride_back_asks a "
     "JOIN spine.tenants t ON t.tenant_id = a.tenant_id "
     "WHERE a.tenant_id = %s AND a.page_token = %s "
     "AND a.state IN ('sent', 'outcome_ambiguous') "
-    "AND a.window_ends_at > now() AND t.synthetic")
+    "AND a.window_ends_at > now() AND t.synthetic "
+    "AND EXISTS (SELECT 1 FROM spine.approvals ap "
+    "WHERE ap.tenant_id = a.tenant_id AND ap.card_id = a.card_id "
+    "AND ap.approval_id = a.approval_id) "
+    "AND EXISTS (SELECT 1 FROM spine.reports ar "
+    "WHERE ar.tenant_id = a.tenant_id AND ar.card_id = a.card_id "
+    "AND ar.report_id = a.report_id)")
 
 
 def _html(title: str, *parts: str) -> str:
@@ -896,21 +978,37 @@ def page(conn, *, tenant_id: str, token: str) -> str | None:
     """`GET /n/{token}`'s miss branch: the page, when `receivable` holds;
     `None` otherwise, which the route answers with the unknown token's
     bytes. Reads only — no lock, nothing written."""
+    canonical_token = _canonical_page_token(token)
+    if canonical_token is None:
+        return None
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        cur.execute(_LIVE_TOKEN, (tenant_id, token))
+        cur.execute(_LIVE_TOKEN, (tenant_id, canonical_token))
         row = cur.fetchone()
         if row is None or not receivable(cur, tenant_id, str(row[0]))[0]:
             return None
         card_id, leaf = str(row[1]), row[2]
+        if len(row) >= 4:
+            raw_db_token = row[3]
+            if type(raw_db_token) is str:
+                page_token = _canonical_page_token(raw_db_token)
+            elif isinstance(raw_db_token, uuid.UUID):
+                page_token = _canonical_page_token(str(raw_db_token))
+            else:
+                page_token = None
+            if page_token is None:
+                return None
+        else:
+            page_token = canonical_token
     try:
         place = _place_of(conn, tenant_id, card_id)
     except ValueError:
         return None
     question = QUESTIONS[leaf]
+    escaped_token = html.escape(page_token, quote=True)
     buttons = "".join(
-        f"<button formaction='/n/{token}/{word}'>{html.escape(label)}"
-        "</button> " for word, label in BUTTONS.items())
+        f"<button formaction='/n/{escaped_token}/{html.escape(word, quote=True)}'>"
+        f"{html.escape(label)}</button> " for word, label in BUTTONS.items())
     return _html(
         question,
         f"<p>{html.escape(SAFETY)}</p>",
@@ -946,13 +1044,16 @@ def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
     whole `askable(at="answer")`. The seal's actor is `reporter-of:
     <report_id>`: the answer came through the per-ask link sent to the
     number that report came from; it does not claim who held the link."""
-    if word not in BUTTONS:
+    if type(word) is not str or word not in BUTTONS:
+        return False
+    canonical_token = _canonical_page_token(token)
+    if canonical_token is None:
         return False
     try:
         with conn.transaction():
             with conn.cursor() as cur:
                 assert_session_tenant(cur, tenant_id)
-                cur.execute(_LIVE_TOKEN, (tenant_id, token))
+                cur.execute(_LIVE_TOKEN, (tenant_id, canonical_token))
                 row = cur.fetchone()
                 if row is None:
                     return False

@@ -683,6 +683,12 @@ class TheTerminalHolds(unittest.TestCase):
         tenant = "00000000-0000-4000-8000-0000000000e2"
         conn, _, card = self._gate(tenant, "terminal-clock")
         with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES "
+                "(%s,'dean-rivera','Dean Rivera',crypt('meridian-sandbox',"
+                "gen_salt('bf'))) ON CONFLICT DO NOTHING",
+                (tenant,))
             # `escalation.py::_open`'s two rows: the task and the axis.
             cur.execute("INSERT INTO spine.escalation_tasks (tenant_id, "
                         "card_id, kind) VALUES (%s,%s,'notice_draft') "

@@ -27,9 +27,11 @@ approval job's summary says so each time it judges.
 
 1. **The verdict qualifies.** The verdict the tier asks for is PASS on this very commit, by a reviewer who built
    none of it, and names the model its harness reported.
-2. **The integration that was tested.** Every required check is green on the integration of this head with main's
-   tip: both parents and the whole tree are recomputed, and a job's checkout line is read where its log can be.
-   A green result on an older integration does not count.
+2. **The integration that was tested.** Where main has a merge queue: the pull request's required checks are green
+   on this head; the queue runs `checks` and `road` again on the exact commit that lands, and nothing lands unless
+   both pass there. Without a queue: every required check is green on the integration of this head with main's tip:
+   both parents and the whole tree are recomputed, and a job's checkout line is read where its log can be. A green
+   result on an older integration does not count.
 3. **One observation** of the changed behaviour through its actual entry point, with its limits said.
 4. **Rulings.** Each changed behaviour names the founder's ruling, or is recorded for him to strike under his
    standing delegation. A change that needs a decision kept his (`3_Engineering.md`, section 9;
@@ -50,9 +52,16 @@ approval job's summary says so each time it judges.
 8. **The description** says what changed, why, how it was verified and how to undo it, and states its limits.
 
 **Refuse** when any line fails: say which, and what would cure it. Never approve on a condition. A refusal is
-recorded as a status too. `road` judges again only when the pull request changes: after a refusal that follows a
-grant, add a line that names it to the description. Whoever merges reads the head's newest `approval` status
-itself at the merge; a refusal stops the landing even while an older `road` result still shows green.
+recorded as a status too. `road` judges again when the pull request changes, and again on its merge group. After a
+refusal that follows a grant, add a line that names it to the description. Where main has a merge queue, `road`
+reads the head's newest `approval` status on the merge group, and finishes while `checks` is still running: if a
+refusal or verdict withdrawal lands while the pull request is queued (including during that queued `checks` window
+after `road` has already passed), the pull request is removed from the queue at once. Dequeue authority rests with
+the founder, the orchestrator, and any approver whose GitHub identity may remove a queued entry; if whoever records
+the refusal or withdrawal cannot dequeue it directly, they state it on the pull request at once so the orchestrator
+or the founder dequeues it before `checks` completes (and if it lands first, its revert lands before anything
+else). Without a queue, whoever merges reads the head's newest `approval` status itself at the merge; a refusal
+stops the landing even while an older `road` result still shows green.
 
 **The record.** The approver posts its answers on the pull request, beginning with the lines the tool reads
 (`APPROVAL:`, `Commit approved:`, `Approved by:`, `Made by:`, `Attacked by:`, `Orchestrated by:`, `Integration:`), and adds the change to the
