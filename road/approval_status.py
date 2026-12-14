@@ -55,15 +55,23 @@ def identity(path=None):
     return attack_status.identity(path or os.path.join(HERE, "approval_identity.toml"))
 
 
-def _strip_invisibles(text):
+def _strip_invisibles(text, *, strip_cc=False):
     text = unicodedata.normalize("NFKC", text)
-    return "".join(c for c in text if unicodedata.category(c) != "Cf" and not _IGNORABLE.match(c))
+    out = []
+    for c in text:
+        cat = unicodedata.category(c)
+        if cat == "Cf" or _IGNORABLE.match(c) or c == "\u2800":
+            continue
+        if strip_cc and cat == "Cc" and c not in ("\n", "\t"):
+            continue
+        out.append(c)
+    return "".join(out)
 
 
 def name_of(words):
-    """The name a line gives, as it is compared: compatibility-normalized with format/ignorable characters stripped
-    before splitting on a first parenthesis, with letter case read away and blanks folded to one."""
-    text = _strip_invisibles(words).split("(", 1)[0]
+    """The name a line gives, as it is compared: compatibility-normalized with format/ignorable/control characters
+    stripped before splitting on a first parenthesis, with letter case read away and blanks folded to one."""
+    text = _strip_invisibles(words, strip_cc=True).split("(", 1)[0]
     return " ".join(unicodedata.normalize("NFKC", text.casefold()).split())
 
 
@@ -85,12 +93,12 @@ def read_record(text, commit):
         raise ValueError("a line the tool reads is given twice (an `APPROVAL:` line anywhere, indented or quoted)")
     if got["Commit approved"] != commit:
         raise ValueError("`Commit approved:` is not the commit named by --commit")
-    folded = _strip_invisibles(text).casefold()
+    folded = _strip_invisibles(text, strip_cc=True).casefold()
     if folded.count("approval:") != 1 or not folded.split("\n", 1)[0].lstrip().startswith("approval:"):
         raise ValueError("`APPROVAL:` occurs once in the record, on its first line, and nowhere else in any form")
     approver, orchestrator, attacker, maker = (name_of(got[k]) for k in ("Approved by", "Orchestrated by", "Attacked by",
                                                                           "Made by"))
-    if not approver or not orchestrator or not attacker or not maker:
+    if not all(any(c.isalnum() for c in who) for who in (approver, orchestrator, attacker, maker)):
         raise ValueError("`Approved by:`, `Made by:`, `Attacked by:` and `Orchestrated by:` each name someone")
     if approver == maker:
         raise ValueError("the approver is the session that made the change: nobody approves what they made")
@@ -98,7 +106,7 @@ def read_record(text, commit):
         raise ValueError("the approver is the session that orchestrated the change: nobody approves what they orchestrated")
     if approver == attacker:
         raise ValueError("the approver is the reviewer who attacked the change: nobody approves what they attacked")
-    integration_visible = _strip_invisibles(got["Integration"])
+    integration_visible = _strip_invisibles(got["Integration"], strip_cc=True)
     if not any(c.isalnum() for c in integration_visible):
         raise ValueError("`Integration:` names the integration that was tested")
     return first[10:], _strip_invisibles(got["Approved by"]).split("(", 1)[0].strip()

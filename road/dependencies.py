@@ -15,6 +15,8 @@ PIN = re.compile(r"([A-Za-z0-9_.-]+)(?:\[[A-Za-z0-9_,.-]+\])?==([0-9][A-Za-z0-9_
 HASH = re.compile(r"--hash=sha256:[0-9a-f]{64}")
 IMAGE = re.compile(r"[^@\s$]+@sha256:[0-9a-f]{64}")
 _STAGE_INDEX = re.compile(r"0|[1-9][0-9]*")
+_HWS = " \t\v\f"
+_HWS_CLASS = r"[ \t\v\f]"
 
 
 def locked_packages(path):
@@ -43,38 +45,47 @@ def locked_packages(path):
 
 
 def _unquote(value):
-    if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+    """Unwrap one layer of outer double quotes only when the opening quote spans the entire value."""
+    if len(value) >= 2 and value[0] == '"' and value[-1] == '"' and '"' not in value[1:-1]:
         return value[1:-1]
     return value
 
 
 def _leading_options(rest):
-    """Parse leading `--flag` / `--flag=value` tokens before the first non-option argument."""
+    """Parse leading `--flag` / `--flag=value` tokens before the first non-option argument.
+
+    Matches BuildKit's horizontal whitespace (`[ \\t\\v\\f]`) and never treats `'` as a quote delimiter.
+    Double quotes stay bounded within a single option; any unclosed `"` or quoted span containing
+    whitespace followed by `--` fails closed.
+    """
     options = []
     i, n = 0, len(rest)
     while i < n:
-        while i < n and rest[i] in (" ", "\t"):
+        while i < n and rest[i] in _HWS:
             i += 1
         if i >= n or not rest.startswith("--", i):
             break
-        if i + 2 == n or rest[i + 2] in (" ", "\t"):
+        if i + 2 == n or rest[i + 2] in _HWS:
             break  # end-of-options `--`
         start = i
-        quote = None
+        in_dquote = False
         while i < n:
             ch = rest[i]
-            if quote is not None:
-                if ch == quote:
-                    quote = None
+            if ch == '"':
+                in_dquote = not in_dquote
                 i += 1
-            elif ch in ("'", '"'):
-                quote = ch
+            elif ch in _HWS:
+                if not in_dquote:
+                    break
+                j = i
+                while j < n and rest[j] in _HWS:
+                    j += 1
+                if rest.startswith("--", j):
+                    raise ValueError("Dockerfile dependency checks cannot read an ambiguous quoted instruction option")
                 i += 1
-            elif ch in (" ", "\t"):
-                break
             else:
                 i += 1
-        if quote is not None:
+        if in_dquote:
             raise ValueError("Dockerfile dependency checks cannot parse an unclosed quote in instruction options")
         options.append(rest[start:i])
     return options
@@ -82,18 +93,22 @@ def _leading_options(rest):
 
 def _mount_from_refs(spec):
     """Extract any `from=<ref>` values from a Dockerfile `RUN --mount=<spec>` option."""
-    raw = _unquote(spec.strip())
+    raw = spec.strip(_HWS)
     if not raw:
         raise ValueError("Dockerfile RUN --mount requires mount options")
     try:
         fields = next(csv.reader([raw]))
+        if len(fields) == 1 and "," in fields[0] and raw.startswith('"') and raw.endswith('"'):
+            fields = next(csv.reader([fields[0]]))
     except csv.Error as exc:
         raise ValueError(f"Dockerfile RUN --mount options could not be parsed: {exc}") from None
+    if not fields or not any(field.strip(_HWS) for field in fields):
+        raise ValueError("Dockerfile RUN --mount requires mount options")
     refs = []
     for field in fields:
         key, sep, value = field.partition("=")
-        if key.strip().lower() == "from":
-            ref = _unquote(value.strip())
+        if _unquote(key.strip(_HWS)).lower() == "from":
+            ref = _unquote(value.strip(_HWS))
             if not sep or not ref:
                 raise ValueError("Dockerfile RUN --mount from= requires an image or stage reference")
             refs.append(ref)
@@ -109,33 +124,51 @@ def external_images(dockerfile):
     lines = text.split("\n")
     escape = "\\"
     images = []
+    seen_directives = set()
     for line in lines:
-        directive = re.fullmatch(r"\s*#\s*(syntax|escape|check)\s*=\s*(.*?)\s*", line, re.I)
+        directive = re.fullmatch(
+            rf"{_HWS_CLASS}*#{_HWS_CLASS}*(syntax|escape|check){_HWS_CLASS}*={_HWS_CLASS}*(.*?){_HWS_CLASS}*",
+            line,
+            re.I,
+        )
         if not directive:
             break
         kind = directive[1].lower()
-        if kind == "escape" and directive[2] in ("\\", "`"):
+        if kind in seen_directives:
+            raise ValueError(f"Dockerfile repeats the #{kind} parser directive")
+        seen_directives.add(kind)
+        if kind == "escape":
+            if directive[2] not in ("\\", "`"):
+                raise ValueError("Dockerfile escape directive must be \\ or `")
             escape = directive[2]
         elif kind == "syntax":
             if not directive[2]:
                 raise ValueError("Dockerfile syntax directive needs a pinned image reference")
             images.append(directive[2])
     # Docker drops full-line comments and blank continuations, then joins without an added space.
-    instructions = "\n".join(line for line in lines if line.strip() and not line.lstrip().startswith("#"))
+    instructions = "\n".join(line for line in lines if line.strip(_HWS) and not line.lstrip(_HWS).startswith("#"))
     token = re.escape(escape)
-    if re.search(rf"{token}{{2,}}[ \t]*(?:\n|\Z)", instructions):
+    if re.search(rf"{token}{{2,}}{_HWS_CLASS}*(?:\n|\Z)", instructions):
         raise ValueError("Dockerfile dependency checks cannot read a repeated escape at the end of a line")
-    logical = re.sub(rf"{token}[ \t]*\n", "", instructions)
+    logical = re.sub(rf"{token}{_HWS_CLASS}*\n", "", instructions)
     if "<<" in logical:
         raise ValueError("Dockerfile dependency checks require instructions without here-documents or << tokens")
-    declarations = re.findall(r"^[ \t]*FROM[ \t]+(.*)$", logical, re.I | re.M)
+    logical_lines = logical.split("\n")
+    declarations = []
+    for line in logical_lines:
+        from_match = re.fullmatch(rf"{_HWS_CLASS}*FROM{_HWS_CLASS}+(.*)", line, re.I)
+        if from_match:
+            declarations.append(from_match[1])
     if not declarations:
         raise ValueError("Dockerfile has no base image declaration")
     stages = {"scratch"}
     named_stages = set()
     for declaration in declarations:
-        source = re.fullmatch(r"(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+([a-z][a-z0-9_.-]*))?",
-                              declaration.strip(), re.I | re.ASCII)
+        source = re.fullmatch(
+            rf"(?:--platform=[^{_HWS}]+{_HWS_CLASS}+)?([^{_HWS}]+)(?:{_HWS_CLASS}+AS{_HWS_CLASS}+([a-z][a-z0-9_.-]*))?",
+            declaration.strip(_HWS),
+            re.I | re.ASCII,
+        )
         if not source:
             raise ValueError("unrecognized Dockerfile base image declaration")
         if source[1].lower() not in stages:
@@ -151,8 +184,8 @@ def external_images(dockerfile):
             return True
         return bool(_STAGE_INDEX.fullmatch(ref)) and int(ref) < stage_count
 
-    for line in logical.splitlines():
-        match = re.match(r"^[ \t]*(COPY|RUN)[ \t]+(.*)$", line, re.I)
+    for line in logical_lines:
+        match = re.fullmatch(rf"{_HWS_CLASS}*(?:ONBUILD{_HWS_CLASS}+)?(COPY|RUN){_HWS_CLASS}+(.*)", line, re.I)
         if not match:
             continue
         verb, rest = match[1].upper(), match[2]
@@ -160,7 +193,7 @@ def external_images(dockerfile):
             opt_name, sep, opt_value = option.partition("=")
             opt_lower = opt_name.lower()
             if verb == "COPY" and opt_lower == "--from":
-                ref = _unquote(opt_value.strip())
+                ref = _unquote(opt_value.strip(_HWS))
                 if not sep or not ref:
                     raise ValueError("Dockerfile COPY --from requires an image or stage reference")
                 if not _is_defined_stage(ref):

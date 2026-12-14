@@ -303,6 +303,83 @@ class Item2DockerfileDependencyHardeningTests(unittest.TestCase):
                 tree = self._write_lock_tree(base + good_run)
                 self.assertEqual(dependencies.check_locks(tree)[0], "ok")
 
+    def test_round2_flag_quoting_whitespace_directives_and_onbuild_cures(self):
+        base = f"FROM {NODE_PINNED} AS console\nFROM {PYTHON_PINNED}\n"
+
+        # [P1-1] Single-quote and ambiguous double-quote flag swallowing must fail closed.
+        for bad_line in (
+            "RUN --mount=type=cache,target=/tmp/a'b --mount=from=alpine:3.20,target=/mnt/c'd ls\n",
+            "RUN --mount=type=cache,target=/tmp/a'b --mount=from=alpine:3.20,target=/mnt echo \\'\n",
+            "COPY --exclude=a'b --from=alpine:3.20 /etc/os-release /tmp/a'b\n",
+            'COPY --exclude=a"b --from=alpine:3.20 /etc/os-release /tmp/a"b\n',
+            'RUN --mount=type=cache,target=/tmp/a"b --mount=from=alpine:3.20,target=/mnt/c"d ls\n',
+            'RUN --mount="" ls\n',
+        ):
+            with self.subTest(p1_1=bad_line):
+                tree = self._write_lock_tree(base + bad_line)
+                self.assertEqual(dependencies.check_locks(tree)[0], "FAIL")
+
+        # [P1-2] BuildKit horizontal whitespace (\x0b, \x0c) in FROM, COPY, RUN, and continuations.
+        for bad_line in (
+            "COPY \x0c--from=alpine:3.20 /bin/sh /tmp/sh\n",
+            "RUN \x0b--mount=type=bind,from=alpine:3.20,target=/mnt ls\n",
+            "FROM\x0calpine:3.20\n",
+            "COPY --link\x0c--from=alpine:3.20 /bin/sh /tmp/sh\n",
+            "COPY \\\x0c\n--from=alpine:3.20 /bin/sh /tmp/sh\n",
+        ):
+            with self.subTest(p1_2=ascii(bad_line)):
+                tree = self._write_lock_tree(base + bad_line)
+                self.assertEqual(dependencies.check_locks(tree)[0], "FAIL")
+
+        # [P1-2] False-positive control: literal \x0b inside a RUN shell argument is not a line split.
+        fp_control = base + "RUN printf 'fictional\x0bCOPY --from=alpine:3.20 /a /b'\n"
+        self.assertEqual(dependencies.check_locks(self._write_lock_tree(fp_control))[0], "ok")
+
+        # [P1-3] Duplicate parser directives and invalid # escape= values must fail closed.
+        for bad_dockerfile in (
+            "# escape=\\\n# escape=`\n" + base + "COPY \\\n  --from=alpine:3.20 /bin/sh /tmp/sh\n",
+            "# escape=\\\n# escape=`\n" + base + "RUN \\\n  --mount=type=bind,from=alpine:3.20,target=/mnt ls\n",
+            "# escape=`\n# escape=\\\n" + base + "COPY `\n  --from=alpine:3.20 /bin/sh /tmp/sh\n",
+            "# escape=x\n" + base,
+            "# escape=\n" + base,
+            f"# syntax=docker/dockerfile:1@sha256:{DIGEST_C}\n# syntax=docker/dockerfile:1@sha256:{DIGEST_C}\n" + base,
+            "# check=error=true\n# check=error=false\n" + base,
+        ):
+            with self.subTest(p1_3=ascii(bad_dockerfile[:40])):
+                tree = self._write_lock_tree(bad_dockerfile)
+                self.assertEqual(dependencies.check_locks(tree)[0], "FAIL")
+
+        # [P1-3] Negative control: distinct directives (one of each) with valid values pass cleanly.
+        distinct_directives = (
+            f"# syntax=docker/dockerfile:1@sha256:{DIGEST_C}\n"
+            "# escape=`\n"
+            "# check=error=true\n"
+            + base
+            + "COPY `\n  --from=console /web/dist ./web/dist\n"
+        )
+        self.assertEqual(dependencies.check_locks(self._write_lock_tree(distinct_directives))[0], "ok")
+
+        # [P2-1] ONBUILD COPY/RUN enforcement + multi-quoted mount spec preservation.
+        for bad_onbuild in (
+            "ONBUILD COPY --from=alpine:3.20 /bin/sh /tmp/sh\n",
+            "ONBUILD RUN --mount=type=bind,from=alpine:3.20,target=/mnt ls\n",
+            'RUN --mount="type=bind",from="alpine:3.20" ls\n',
+            'RUN --mount=type=bind,"from"=alpine:3.20,target=/mnt ls\n',
+        ):
+            with self.subTest(p2_1_bad=bad_onbuild):
+                tree = self._write_lock_tree(base + bad_onbuild)
+                self.assertEqual(dependencies.check_locks(tree)[0], "FAIL")
+
+        for good_p2_1 in (
+            'RUN --mount="type=bind",from="console" ls\n',
+            "ONBUILD COPY --from=console /web/dist ./web/dist\n",
+            f"ONBUILD RUN --mount=type=bind,from={ALPINE_PINNED},target=/mnt ls\n",
+            'RUN --mount=type=cache,target="/tmp/a b" --mount=type=bind,from=console,target=/mnt ls\n',
+        ):
+            with self.subTest(p2_1_good=good_p2_1):
+                tree = self._write_lock_tree(base + good_p2_1)
+                self.assertEqual(dependencies.check_locks(tree)[0], "ok")
+
 
 class Item3CheckFastTriggerAndDiscoveryTests(unittest.TestCase):
     def test_floor_test_and_extra_files_trigger_road_tests(self):
@@ -441,6 +518,41 @@ class Item4HarnessGlobsAndStatusHardeningTests(unittest.TestCase):
             ),
             ("GRANTED", "Approver Session"),
         )
+
+    def test_round2_approval_blocks_cc_controls_braille_blank_and_non_alnum_roles(self):
+        # [P2-2] Cc controls and U+2800 cannot bypass role separation, duplicate APPROVAL:, or empty-role checks.
+        self.assertEqual(approval_status.name_of("Maker\x00 Session"), "maker session")
+        self.assertEqual(approval_status.name_of("Maker\x07 Session"), "maker session")
+        self.assertEqual(approval_status.name_of("Maker\x7f Session"), "maker session")
+        self.assertEqual(approval_status.name_of("\u2800 (Model B)"), "")
+
+        bad_records = {
+            "nul self-approval vs maker": _sample_approval_record(approved_by="Maker\x00 Session"),
+            "bel self-approval vs maker": _sample_approval_record(approved_by="Maker\x07 Session"),
+            "del self-approval vs maker": _sample_approval_record(approved_by="Maker\x7f Session"),
+            "nul in body APPROVAL line": _sample_approval_record() + "APPROVAL\x00: REFUSED\n",
+            "bel in body APPROVAL line": _sample_approval_record() + "APPROVAL\x07: REFUSED\n",
+            "braille blank in body APPROVAL line": _sample_approval_record() + "APPROVAL\u2800: REFUSED\n",
+            "dot approver": _sample_approval_record(approved_by=". (Model B)"),
+            "braille blank approver": _sample_approval_record(approved_by="\u2800 (Model B)"),
+            "dot maker": _sample_approval_record(made_by="."),
+            "braille blank attacker": _sample_approval_record(attacked_by="\u2800"),
+            "punctuation orchestrator": _sample_approval_record(orchestrated_by="---"),
+            "braille blank integration": _sample_approval_record(integration="\u2800"),
+            "nul integration": _sample_approval_record(integration="\x00"),
+        }
+        for label, record in bad_records.items():
+            with self.subTest(label=label):
+                with self.assertRaises(ValueError):
+                    approval_status.read_record(record, SHA)
+
+        # Preserve raw display bytes for scan.shown() on distinct approver names containing escape bytes.
+        answer, display = approval_status.read_record(
+            _sample_approval_record(approved_by="Approver\x1b[0m Session (Model B)"),
+            SHA,
+        )
+        self.assertEqual(answer, "GRANTED")
+        self.assertEqual(display, "Approver\x1b[0m Session")
 
 
 if __name__ == "__main__":
