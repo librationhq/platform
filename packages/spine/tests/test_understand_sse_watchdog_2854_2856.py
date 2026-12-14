@@ -414,6 +414,102 @@ class StrictJSONUnderstand2855Test(unittest.TestCase):
         ]
         self.assertEqual(chars_in_events(events), 5)
 
+    def test_oversized_integer_digits_fail_closed_across_adapters_wire_and_factories(self):
+        huge = "9" * 5000
+        anthropic_frame = (
+            '{"type":"error","error":{"type":"overloaded_error","message":"x"},"n":'
+            + huge
+            + "}"
+        )
+        openai_frame = (
+            '{"error":{"type":"rate_limit","message":"x"},"n":' + huge + "}"
+        )
+        refusal_frame = (
+            '{"type":"message_delta","delta":{"stop_reason":"refusal"},"n":'
+            + huge
+            + "}"
+        )
+        self.assertEqual(anthropic_error_of(anthropic_frame)[0], "malformed_event")
+        self.assertEqual(openai_error_of(openai_frame)[0], "malformed_event")
+        self.assertFalse(anthropic_is_progress(anthropic_frame))
+        self.assertFalse(anthropic_is_terminal(anthropic_frame))
+        self.assertFalse(openai_is_progress(openai_frame))
+
+        for helper_name, fn, frame in (
+            ("_assemble", _assemble, anthropic_frame),
+            ("_anthropic_refused", _anthropic_refused, refusal_frame),
+            ("_assemble_openai", _assemble_openai, openai_frame),
+        ):
+            with self.subTest(helper=helper_name):
+                with self.assertRaises(ProviderStreamError) as caught:
+                    fn([frame])
+                self.assertEqual(caught.exception.kind, "malformed_event")
+
+        for label, adapter, frames in (
+            ("anthropic_wire", ANTHROPIC, [anthropic_frame.encode(), b'{"type":"message_stop"}']),
+            ("openai_wire", OPENAI_COMPAT, [openai_frame.encode(), b"[DONE]"]),
+        ):
+            with self.subTest(case=label):
+                with _pair_http_wire(_send_sse_frames(frames)):
+                    with self.assertRaises(ProviderStreamError) as caught:
+                        stream_call(
+                            host="127.0.0.1",
+                            port=8080,
+                            path="/v1/messages",
+                            headers={},
+                            body={"stream": True},
+                            on_progress=lambda: None,
+                            first_progress_seconds=2.0,
+                            hard_timeout_seconds=5.0,
+                            adapter=adapter,
+                            tls=False,
+                        )
+                self.assertEqual(caught.exception.kind, "malformed_event")
+
+        huge_model_body = '{"n":' + huge + "}"
+        anthropic_body_frames = [
+            json.dumps({
+                "type": "content_block_delta",
+                "delta": {"type": "text_delta", "text": huge_model_body},
+            }).encode(),
+            b'{"type":"message_stop"}',
+        ]
+        with _pair_http_wire(_send_sse_frames(anthropic_body_frames)):
+            call = make_anthropic_call(
+                model="fictional-claude",
+                api_key="sk-test-fake-key-000000",
+                first_progress_seconds=2.0,
+                hard_timeout_seconds=5.0,
+                max_tokens=256,
+                host="127.0.0.1",
+                port=8080,
+                tls=False,
+            )
+            self.assertEqual(
+                call("u1", "report", lambda: None).output,
+                Abstained(cause="invalid_output"),
+            )
+
+        openai_body_frames = [
+            json.dumps({"choices": [{"delta": {"content": huge_model_body}}]}).encode(),
+            b"[DONE]",
+        ]
+        with _pair_http_wire(_send_sse_frames(openai_body_frames)):
+            call = make_openai_compat_call(
+                model="fictional-kimi",
+                api_key="fw-test-fake-key-000000",
+                first_progress_seconds=2.0,
+                hard_timeout_seconds=5.0,
+                max_completion_tokens=256,
+                host="127.0.0.1",
+                port=8080,
+                tls=False,
+            )
+            self.assertEqual(
+                call("u1", "report", lambda: None).output,
+                Abstained(cause="invalid_output"),
+            )
+
 
 class OpenAIProgressParity2854Test(unittest.TestCase):
     """Issue #2854: `openai_is_progress` matches `_assemble_openai` / `chars_in_events`."""
@@ -454,6 +550,35 @@ class OpenAIProgressParity2854Test(unittest.TestCase):
             frame = json.dumps({"choices": bad_choices})
             with self.subTest(expected=False, choices=bad_choices):
                 self.assertFalse(openai_is_progress(frame))
+
+    def test_openai_is_progress_rejects_empty_and_invalid_usage_dicts(self):
+        invalid_usage_frames = (
+            json.dumps({"usage": {}}),
+            json.dumps({"usage": {"foo": "bar"}}),
+            json.dumps({"usage": {"prompt_tokens": -1}}),
+            json.dumps({"usage": {"prompt_tokens": True}}),
+            json.dumps({"usage": {"prompt_tokens": False}}),
+            json.dumps({"usage": {"prompt_tokens": "10"}}),
+            json.dumps({"usage": {"prompt_tokens": 1.5}}),
+            json.dumps({"usage": {"completion_tokens": -5}}),
+            json.dumps({"choices": [{"delta": {}, "usage": {}}]}),
+            json.dumps({"choices": [{"delta": {}, "usage": {"foo": "bar"}}]}),
+            json.dumps({"choices": [{"delta": {}, "usage": {"prompt_tokens": -1}}]}),
+            json.dumps({"choices": [{"delta": {}, "usage": {"prompt_tokens": True}}]}),
+        )
+        for frame in invalid_usage_frames:
+            with self.subTest(expected=False, frame=frame):
+                self.assertFalse(openai_is_progress(frame))
+
+        valid_usage_frames = (
+            json.dumps({"usage": {"prompt_tokens": 0}}),
+            json.dumps({"usage": {"completion_tokens": 3}}),
+            json.dumps({"choices": [{"delta": {}, "usage": {"prompt_tokens": 5}}]}),
+            json.dumps({"choices": [{"delta": {"content": "ok"}}], "usage": {}}),
+        )
+        for frame in valid_usage_frames:
+            with self.subTest(expected=True, frame=frame):
+                self.assertTrue(openai_is_progress(frame))
 
     def test_wire_stream_call_aborts_when_provider_only_sends_choices_1_or_tool_calls(self):
         def _serve_unconsumed(peer: socket.socket):
@@ -727,6 +852,38 @@ class WatchdogAndTransportGuards2856Test(unittest.TestCase):
                     any(line.lower() == "x-api-key: test-key" for line in header_lines),
                     f"caller header lost: {header_lines!r}",
                 )
+
+    def test_stream_call_rejects_non_str_headers_and_bytes_accept_before_connect(self):
+        def _tripwire(*args, **kwargs):
+            raise AssertionError("stream_call must reject invalid headers before creating connection")
+
+        bad_headers = (
+            ("bytes_accept_smuggling", {b"Accept": b"application/json"}),
+            ("bytes_key", {b"x-api-key": "test-key"}),
+            ("bytes_value", {"x-api-key": b"test-key"}),
+            ("int_key", {123: "abc"}),
+            ("none_value", {"x-api-key": None}),
+            ("int_value", {"x-api-key": 42}),
+            ("not_a_dict_none", None),
+            ("not_a_dict_list", [("Accept", "application/json")]),
+        )
+        with mock.patch.object(http.client, "HTTPConnection", side_effect=_tripwire), \
+                mock.patch.object(http.client, "HTTPSConnection", side_effect=_tripwire):
+            for label, bad in bad_headers:
+                with self.subTest(case=label):
+                    with self.assertRaises(ValueError):
+                        stream_call(
+                            host="127.0.0.1",
+                            port=8080,
+                            path="/v1/messages",
+                            headers=bad,
+                            body={"stream": True},
+                            on_progress=lambda: None,
+                            first_progress_seconds=1.0,
+                            hard_timeout_seconds=2.0,
+                            adapter=ANTHROPIC,
+                            tls=False,
+                        )
 
 
 if __name__ == "__main__":

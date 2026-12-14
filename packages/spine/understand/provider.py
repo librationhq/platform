@@ -173,8 +173,8 @@ def make_anthropic_call(*, model: str, api_key: str,
         "hard_timeout_seconds", hard_timeout_seconds
     )
     max_tokens = _require_positive_int("max_tokens", max_tokens)
-    port = _require_port("port", port)
-    tls = _require_bool("tls", tls)
+    _require_port("port", port)
+    _require_bool("tls", tls)
     headers = {
         "x-api-key": api_key,
         "anthropic-version": _VERSION,
@@ -312,8 +312,8 @@ def make_openai_compat_call(*, model: str, api_key: str,
     max_completion_tokens = _require_positive_int(
         "max_completion_tokens", max_completion_tokens
     )
-    port = _require_port("port", port)
-    tls = _require_bool("tls", tls)
+    _require_port("port", port)
+    _require_bool("tls", tls)
     headers = {
         "authorization": f"Bearer {api_key}",
         "content-type": "application/json",

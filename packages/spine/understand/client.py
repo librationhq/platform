@@ -168,9 +168,27 @@ def _require_bool(name: str, value: bool) -> bool:
     return value
 
 
+def _require_str_headers(headers: dict) -> dict[str, str]:
+    if not isinstance(headers, dict):
+        raise ValueError(
+            f"headers must be a dict of str->str, got {type(headers).__name__}"
+        )
+    cleaned: dict[str, str] = {}
+    for k, v in headers.items():
+        if not isinstance(k, str) or not isinstance(v, str):
+            raise ValueError(
+                "headers keys and values must be str, got "
+                f"({type(k).__name__}, {type(v).__name__})"
+            )
+        if k.lower() != "accept":
+            cleaned[k] = v
+    cleaned["accept"] = "text/event-stream"
+    return cleaned
+
+
 class _StrictJSONError(ValueError):
     """Raised on RFC-8259 strictness violations (duplicate keys, non-finite
-    constants/floats, or excessive nesting depth)."""
+    constants/floats, integer digit limit violations, or excessive depth)."""
 
 
 def _reject_duplicate_keys(
@@ -195,16 +213,24 @@ def _parse_finite_float(token: str) -> float:
     return value
 
 
+def _parse_strict_int(token: str) -> int:
+    try:
+        return int(token)
+    except ValueError:
+        raise _StrictJSONError("JSON integer digit limit exceeded") from None
+
+
 def _loads_strict(raw: str) -> object:
     """Decode one strict RFC-8259 JSON value, rejecting duplicate object keys
-    at any depth, `NaN`/`Infinity`/`-Infinity`, float overflow, and excessive
-    nesting depth."""
+    at any depth, `NaN`/`Infinity`/`-Infinity`, float overflow, integer digit
+    limit violations, and excessive nesting depth."""
     try:
         return json.loads(
             raw,
             object_pairs_hook=_reject_duplicate_keys,
             parse_constant=_reject_non_finite_constant,
             parse_float=_parse_finite_float,
+            parse_int=_parse_strict_int,
         )
     except RecursionError:
         raise _StrictJSONError("JSON nesting depth exceeded") from None
@@ -509,6 +535,16 @@ def anthropic_error_of(data: str):
 #: sentinel bug again (transport no longer asserts protocol) but its
 #: successor in the same class: one provider's protocol answered in two
 #: places.
+def _has_valid_openai_usage(usage: object) -> bool:
+    if not isinstance(usage, dict):
+        return False
+    for field in ("prompt_tokens", "completion_tokens"):
+        val = usage.get(field)
+        if isinstance(val, int) and not isinstance(val, bool) and val >= 0:
+            return True
+    return False
+
+
 def openai_is_progress(data: str) -> bool:
     """OpenAI-compatible progress — aligned with `_assemble_openai()` and
     `chars_in_events()` (issue #2854).
@@ -522,8 +558,10 @@ def openai_is_progress(data: str) -> bool:
     Progress is THE MODEL ANSWERING on the consumed choice (`choices[0]`):
     a non-empty `content` or `reasoning_content` delta (K3's thinking
     phase is progress — never silence), or a `usage` frame (top-level or
-    Moonshot's legacy `choices[0].usage`). NOT progress: `[DONE]`,
-    garbage, `{}`-shaped keep-alives, empty deltas, the bare role
+    Moonshot's legacy `choices[0].usage`) carrying at least one valid
+    non-bool non-negative `int` token count (`prompt_tokens` or
+    `completion_tokens`). NOT progress: `[DONE]`, garbage, `{}`-shaped
+    keep-alives, empty/invalid `usage` dicts, empty deltas, the bare role
     handshake, `choices[1+]`, and unconsumed `tool_calls` fragments.
     """
     try:
@@ -532,7 +570,7 @@ def openai_is_progress(data: str) -> bool:
         return False
     if not isinstance(frame, dict):
         return False
-    if isinstance(frame.get("usage"), dict):
+    if _has_valid_openai_usage(frame.get("usage")):
         return True
     choices = frame.get("choices")
     if not isinstance(choices, list) or not choices:
@@ -540,7 +578,7 @@ def openai_is_progress(data: str) -> bool:
     first = choices[0]
     if not isinstance(first, dict):
         return False
-    if isinstance(first.get("usage"), dict):
+    if _has_valid_openai_usage(first.get("usage")):
         return True
     delta = first.get("delta")
     if not isinstance(delta, dict):
@@ -643,8 +681,9 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
     what makes §5.1's first-progress budget a statement about the
     PROVIDER rather than about total latency.
     """
-    port = _require_port("port", port)
-    tls = _require_bool("tls", tls)
+    _require_port("port", port)
+    _require_bool("tls", tls)
+    req_headers = _require_str_headers(headers)
     first_progress_seconds = _require_positive_timeout(
         "first_progress_seconds", first_progress_seconds
     )
@@ -680,13 +719,6 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
         dog = _Watchdog(conn.sock, first_progress_seconds,
                         hard_timeout_seconds, started=started)
         dog.start()
-        req_headers = {
-            **{
-                k: v for k, v in headers.items()
-                if not (isinstance(k, str) and k.lower() == "accept")
-            },
-            "accept": "text/event-stream",
-        }
         conn.request("POST", path, body=payload, headers=req_headers)
         resp = conn.getresponse()
         if resp.status >= 400:
