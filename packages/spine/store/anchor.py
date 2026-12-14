@@ -90,6 +90,10 @@ _PEM_BODY_NON_B64_RE = re.compile(rb"[^A-Za-z0-9+/=]")
 #: (`U+0080`..`U+009F`) (#2725).
 _DISALLOWED_PEM_TEXT_CTRL_RE = re.compile(r"[\x00-\x08\x0a-\x1f\x7f-\x9f]")
 
+#: Non-ASCII-whitespace byte match used to reject whitespace-only PEM inputs
+#: without using `.strip()` in a boolean expression.
+_PEM_NON_WS_RE = re.compile(rb"[^ \t\r\n\v\f]")
+
 
 def _der_sequence_refusal(
     token_der: bytes,
@@ -207,7 +211,7 @@ def _validate_ca_pem(ca_pem: object) -> bytes:
         raise ValueError("pinned CA must not be empty")
     if len(pem_bytes) > _MAX_CA_PEM_BYTES:
         raise ValueError(f"pinned CA exceeds {_MAX_CA_PEM_BYTES} bytes")
-    if not pem_bytes.strip(b" \t\r\n\v\f"):
+    if _PEM_NON_WS_RE.search(pem_bytes) is None:
         raise ValueError("pinned CA must not be empty")
     normalized = pem_bytes.replace(b"\r\n", b"\n")
     if b"\r" in normalized:

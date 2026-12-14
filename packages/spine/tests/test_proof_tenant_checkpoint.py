@@ -722,7 +722,9 @@ class TenantCheckpointRules(unittest.TestCase):
                 self.sql = sql
 
             def fetchall(self):
-                tok = base64.b64encode(b"\x30" + b"\x00" * 63).decode("ascii")
+                tok = base64.b64encode(
+                    b"\x30\x3e\x04\x3c" + b"\x00" * 60
+                ).decode("ascii")
                 return [(k, f, t, r, tok) for k, f, t, r in self.served]
 
         refused = "the chain no longer matches checkpoint {} over seq {}..{}, "
