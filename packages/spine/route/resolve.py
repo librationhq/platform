@@ -32,6 +32,7 @@ finding, and the design named it as this slice's most likely defect.
 """
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
@@ -258,13 +259,16 @@ def _compute_ack_deadline(now: datetime, ack: timedelta) -> datetime:
 
 
 def _partition_known(cur, release_id, entities):
+    unique = list(dict.fromkeys(entities))
     cur.execute("SELECT node_id FROM graph.nodes WHERE release_id = %s "
-                "  AND node_id = ANY(%s)", (release_id, list(entities)))
+                "  AND node_id = ANY(%s)", (release_id, unique))
     known = {r[0] for r in cur.fetchall()}
-    # Order preserved from the caller's list so the record reads the way
-    # the operator's screen will.
-    return ([e for e in entities if e in known],
-            [e for e in entities if e not in known])
+    # Deduplicated with first-seen order preserved from the caller's list
+    # so the record reads the way the operator's screen will, and a
+    # repeated entity ID never inflates `reached` or `unknown_entities`
+    # (matching `criteria/expand.py`).
+    return ([e for e in unique if e in known],
+            [e for e in unique if e not in known])
 
 
 def _first_owner(cur, release_id, entities, issue_class, walkable, path):
@@ -320,30 +324,44 @@ def _answering_in_window(cur, release_id, seat, window, walkable, path):
     # that DECLARES this window is preferred over one that merely fails
     # to exclude itself. Only if the whole chain declares nothing does
     # silence win, which is the honest fallback rather than the default.
-    chain, seen, node = [], {seat}, seat
-    while True:
+    chain: list[str] = []
+    parent: dict[str, str] = {}
+    seen = {seat}
+    queue = deque([seat])
+    while queue:
+        node = queue.popleft()
         chain.append(node)
         if "backup_to" not in walkable:
-            break
+            continue
         cur.execute(
             "SELECT dst_node FROM graph.edges WHERE release_id = %s "
             "AND src_node = %s AND edge_type = 'backup_to' "
-            "ORDER BY dst_node LIMIT 1", (release_id, node))
-        row = cur.fetchone()
-        if row is None or row[0] in seen:
-            break
-        seen.add(row[0])
-        node = row[0]
+            "ORDER BY dst_node", (release_id, node))
+        for (dst,) in cur.fetchall():
+            if dst in seen:
+                continue
+            seen.add(dst)
+            parent[dst] = node
+            queue.append(dst)
 
+    rotas: dict[str, set[str | None]] = {}
     for want_explicit in (True, False):
-        for i, candidate in enumerate(chain):
-            declared = _rota(cur, release_id, candidate)
+        for candidate in chain:
+            if candidate not in rotas:
+                rotas[candidate] = _rota(cur, release_id, candidate)
+            declared = rotas[candidate]
             if want_explicit and window not in declared:
                 continue
             if not want_explicit and declared:
                 continue
-            for j in range(i):
-                path.append((chain[j], "backup_to", chain[j + 1]))
+            hops: list[tuple[str, str, str]] = []
+            cur_node = candidate
+            while cur_node != seat:
+                prev = parent[cur_node]
+                hops.append((prev, "backup_to", cur_node))
+                cur_node = prev
+            hops.reverse()
+            path.extend(hops)
             return candidate
     return None
 
@@ -360,21 +378,29 @@ def _rota(cur, release_id, seat):
 
 
 def _chain(cur, release_id, start, edge_type, walkable, path):
-    """Follow `edge_type` from `start` until it runs out.
+    """Follow every outgoing `edge_type` edge from `start` in deterministic
+    breadth-first (`ORDER BY dst_node`) order until no unseen node remains.
 
     **THE BOUND IS DERIVED, NOT INVENTED.** The design predicted I would
-    pick a depth like 5 and call it bounded. A simple path cannot revisit
-    a node, so tracking what has been seen bounds the walk by the
+    pick a depth like 5 and call it bounded. A visited-set traversal cannot
+    revisit a node, so tracking what has been seen bounds the walk by the
     release's own node count — the graph's shape decides, not my taste.
     The seed contains a deliberate escalation CYCLE so this is witnessed
     rather than argued: without the visited set, that pair does not
     terminate.
+
+    `spine.graph_edges` keys edges by `(tenant_id, release_id, src_node,
+    edge_type, dst_node)`, so a seat may hold multiple outgoing `backup_to`
+    edges (branching trees, diamonds, cycles). Traversing every outgoing
+    edge in BFS order guarantees every reachable backup seat lands in
+    `Assignment.backups` (and therefore in `implicated_refs` on elevated
+    cards under Floor-2 W6-3).
     """
     if edge_type not in walkable:
         return []
-    # **THE BELT, AND IT IS DERIVED TOO.** A simple path cannot visit
-    # more nodes than the release contains, so the release's own size is
-    # the bound — no invented depth. This is NOT the correctness
+    # **THE BELT, AND IT IS DERIVED TOO.** A visited-set traversal cannot
+    # visit more nodes than the release contains, so the release's own size
+    # is the bound — no invented depth. This is NOT the correctness
     # mechanism; `seen` is. It exists because I measured what happens
     # when `seen` is removed and the answer was **a HANG, not a red**:
     # the suite never returns, CI reports a job timeout, and nobody gets
@@ -384,26 +410,34 @@ def _chain(cur, release_id, start, edge_type, walkable, path):
     cur.execute("SELECT count(*) FROM graph.nodes WHERE release_id = %s",
                 (release_id,))
     ceiling = cur.fetchone()[0]
-    out, seen, node = [], {start}, start
-    while True:
-        if len(out) > ceiling:
-            raise RuntimeError(
-                f"the {edge_type!r} walk from {start!r} exceeded the "
-                f"release's own node count ({ceiling}) without repeating a "
-                "node, which is impossible for a simple path — the cycle "
-                "guard is not holding, and without this bound the call "
-                "would not return at all")
+    out: list[str] = []
+    seen = {start}
+    recorded_hops = set(path)
+    queue = deque([start])
+    while queue:
+        node = queue.popleft()
         cur.execute(
             "SELECT dst_node FROM graph.edges WHERE release_id = %s "
-            "AND src_node = %s AND edge_type = %s ORDER BY dst_node LIMIT 1",
+            "AND src_node = %s AND edge_type = %s ORDER BY dst_node",
             (release_id, node, edge_type))
-        row = cur.fetchone()
-        if row is None or row[0] in seen:
-            return out
-        path.append((node, edge_type, row[0]))
-        out.append(row[0])
-        seen.add(row[0])
-        node = row[0]
+        for (dst,) in cur.fetchall():
+            if dst in seen:
+                continue
+            seen.add(dst)
+            out.append(dst)
+            if len(out) > ceiling:
+                raise RuntimeError(
+                    f"the {edge_type!r} walk from {start!r} exceeded the "
+                    f"release's own node count ({ceiling}) without repeating a "
+                    "node, which is impossible for a simple traversal — the "
+                    "cycle guard is not holding, and without this bound the "
+                    "call would not return at all")
+            hop = (node, edge_type, dst)
+            if hop not in recorded_hops:
+                path.append(hop)
+                recorded_hops.add(hop)
+            queue.append(dst)
+    return out
 
 
 def _one_hop(cur, release_id, start, edge_type, walkable, path):
