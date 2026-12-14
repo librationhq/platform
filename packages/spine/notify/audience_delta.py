@@ -615,18 +615,23 @@ def _calculate(data):
                  "supplied_omissions": tuple(sorted(supplied["P"] - supplied["C"]))}
     else:
         delta = _ne("unknown-delta-input")
+    provenance_complete = (
+        complete["P"] and complete["C"]
+        and data["reason_coverage"]["P"] == "declared-complete"
+        and data["reason_coverage"]["C"] == "declared-complete"
+    )
     provenance = _ne("unknown-provenance-universe")
     if supplied["P"] is not None and supplied["C"] is not None:
-        changes = {}
-        for member in sorted(supplied["P"] & supplied["C"]):
-            if data["reason_coverage"]["P"] == data["reason_coverage"]["C"] == "declared-complete":
+        if provenance_complete:
+            changes = {}
+            for member in sorted(supplied["P"] & supplied["C"]):
                 left = data["reasons"]["P"][member]
                 right = data["reasons"]["C"][member]
                 changes[member] = _known("equal" if left == right else "different")
-            else:
-                changes[member] = _ne("incomplete-provenance-coverage")
-        provenance = {"status": "known" if complete["P"] and complete["C"] else "partial",
-                      "scope": "supplied-common-members", "members": changes}
+            provenance = {"status": "known",
+                          "scope": "supplied-common-members", "members": changes}
+        else:
+            provenance = _ne("incomplete-provenance-coverage")
     comparisons = {}
     for field, name in (("graph_ref", "graph_same"), ("ontology_ref", "ontology_same"),
                         ("criteria_ref", "criteria_same"), ("content_ref", "content_same"),
