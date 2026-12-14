@@ -1983,7 +1983,7 @@ class SideKickRound3RegressionTests(unittest.TestCase):
         # 3. Third-party wrapped/extension forms MUST NOT falsely withhold own cards
         for third_party in (
             "Bob Member <bob@example.org>",
-            _j("+1-201-555-0199", " ext. 42"),
+            _j("+1-", OWN_AREA, "-", OWN_LOCAL_3, "-0199 ext. 42"),
             uuid.UUID(REPORT_TP),
         ):
             with self.subTest(tp_must_not_match=third_party):
@@ -2351,6 +2351,556 @@ class SideKickRound3RegressionTests(unittest.TestCase):
                 raw = _single_text_bundle(prose)
                 out = redact_subject_access_bundle(raw, requester=req)
                 verify_bundle_clean(out, requester=req)
+
+
+class LocalAttackerRound4RegressionTests(unittest.TestCase):
+    """Red-first regression witnesses for all 5 local-attacker findings on 1b50c205."""
+
+    def test_la1_w63_email_comments_multiaddr_phone_hash_pause_and_nested_containers(self) -> None:
+        own_uuid = "99999999-9999-4999-8999-999999999999"
+        own_uuid_obj = uuid.UUID(own_uuid)
+        req = RequesterIdentity.from_values(
+            handles=["alice_req", own_uuid],
+            emails=["alice@example.org"],
+            phones=[OWN_PHONE_E164, _j(OWN_LOCAL_3, "-", OWN_LOCAL_4)],
+        )
+        own_dash_11 = _j("+1-", OWN_AREA, "-", OWN_LOCAL_3, "-", OWN_LOCAL_4)
+        own_dash_10 = _j(OWN_AREA, "-", OWN_LOCAL_3, "-", OWN_LOCAL_4)
+        own_dash_7 = _j(OWN_LOCAL_3, "-", OWN_LOCAL_4)
+
+        vectors: list[tuple[str, object]] = [
+            ("email_trailing_paren_comment", ["alice@example.org (home)"]),
+            ("email_leading_paren_comment", ["(home) alice@example.org"]),
+            ("email_trailing_bracket_comment", ["alice@example.org [home]"]),
+            ("email_comma_multiaddr", ["bob@example.org, alice@example.org"]),
+            ("email_semicolon_multiaddr", ["bob@example.org; alice@example.org"]),
+            ("phone_hash_ext_11", [f"{own_dash_11} #42"]),
+            ("phone_hash_ext_7", [f"{own_dash_7} #42"]),
+            ("phone_hash_ext_10", [f"{own_dash_10} #42"]),
+            ("phone_tel_hash_ext", [f"tel:{own_dash_11} #42"]),
+            ("phone_trailing_label_paren", [f"{own_dash_11} (home)"]),
+            ("phone_trailing_label_bracket", [f"{own_dash_11} [work]"]),
+            ("phone_rfc3966_pause_p", [f"{own_dash_11}p42"]),
+            ("phone_rfc3966_wait_w", [f"{own_dash_11}w42"]),
+            ("nested_list_uuid", [[own_uuid_obj]]),
+            ("nested_list_email", [["alice@example.org"]]),
+            ("nested_dict_refs", {"refs": [own_uuid]}),
+        ]
+        for label, imp_val in vectors:
+            with self.subTest(la1_w63=label):
+                raw = {
+                    "tenant_id": TENANT_A,
+                    "cards": [
+                        {"card_id": CARD_1, "shield_level": "standard"},
+                        {
+                            "card_id": CARD_ELEV,
+                            "shield_level": "elevated",
+                            "implicated_refs": imp_val,
+                        },
+                    ],
+                    "reports": [
+                        {
+                            "report_id": REPORT_OWN,
+                            "card_id": CARD_1,
+                            "reporter_ref": "alice_req",
+                            "verification_tier": "authenticated_member",
+                            "content_text": "Standard own report.",
+                        },
+                        {
+                            "report_id": "22222222-2222-4222-8222-222222222226",
+                            "card_id": CARD_ELEV,
+                            "reporter_ref": "alice_req",
+                            "verification_tier": "authenticated_member",
+                            "content_text": "Elevated report MUST be withheld.",
+                        },
+                    ],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [],
+                }
+                out = redact_subject_access_bundle(raw, requester=req)
+                verify_bundle_clean(out, requester=req)
+                self.assertEqual(
+                    [r["card_id"] for r in out["reports"]],
+                    [CARD_1],
+                    f"{label} bypassed W6-3 withholding",
+                )
+
+        # GRANT `matches()` MUST stay strictly fail-closed on all new withholding forms
+        for non_grant in (
+            "alice@example.org (home)",
+            "(home) alice@example.org",
+            "alice@example.org [home]",
+            "bob@example.org, alice@example.org",
+            f"{own_dash_11} #42",
+            f"{own_dash_11} (home)",
+            f"{own_dash_11}p42",
+            f"{own_dash_11}w42",
+        ):
+            with self.subTest(la1_grant_reject=non_grant):
+                self.assertFalse(req.matches(non_grant))
+
+    def test_la2_duplicate_case_zwsp_structural_key_aliases_fail_closed(self) -> None:
+        req = _base_requester()
+        own_report = {
+            "report_id": REPORT_OWN,
+            "card_id": CARD_1,
+            "reporter_ref": "alice.member",
+            "verification_tier": "authenticated_member",
+            "content_text": "Own report.",
+        }
+
+        # 1a. Duplicate card_id on elevated card (card_id=CARD_ELEV, CARD_ID=CARD_1)
+        raw_dup_card = {
+            "tenant_id": TENANT_A,
+            "cards": [
+                {
+                    "card_id": CARD_ELEV,
+                    "CARD_ID": CARD_1,
+                    "shield_level": "elevated",
+                    "implicated_refs": ["alice.member"],
+                }
+            ],
+            "reports": [
+                own_report,
+                {
+                    "report_id": "22222222-2222-4222-8222-222222222225",
+                    "card_id": CARD_ELEV,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Elevated.",
+                },
+            ],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_dup_card = redact_subject_access_bundle(raw_dup_card, requester=req)
+        verify_bundle_clean(out_dup_card, requester=req)
+        self.assertEqual(out_dup_card["reports"], [])
+
+        # 1b. Duplicate card_id on report row (card_id=CARD_ELEV, CARD_ID=CARD_1)
+        raw_dup_rep_cid = {
+            "tenant_id": TENANT_A,
+            "cards": [
+                {
+                    "card_id": CARD_ELEV,
+                    "shield_level": "elevated",
+                    "implicated_refs": ["alice.member"],
+                }
+            ],
+            "reports": [
+                own_report,
+                {
+                    "report_id": "22222222-2222-4222-8222-222222222224",
+                    "card_id": CARD_ELEV,
+                    "CARD_ID": CARD_1,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Must be withheld via first card_id alias.",
+                },
+            ],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_dup_rep_cid = redact_subject_access_bundle(raw_dup_rep_cid, requester=req)
+        verify_bundle_clean(out_dup_rep_cid, requester=req)
+        self.assertEqual([r["report_id"] for r in out_dup_rep_cid["reports"]], [REPORT_OWN])
+
+        # 2-4. Duplicate structural key aliases on timeline events MUST all fail closed
+        dup_event_cases: list[tuple[str, dict]] = [
+            (
+                "dup_literal_report_received_vs_assign",
+                {
+                    "tenant_id": TENANT_A,
+                    "reports": [own_report],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [
+                        {
+                            "seq": 1,
+                            "event_id": EVENT_1,
+                            "card_id": CARD_1,
+                            "literal": "report.received",
+                            "LITERAL": "assign.assigned",
+                            "actor_ref": "bob.tp",
+                            "row_hash": "a" * 64,
+                            "payload": {"secret": "bob_note"},
+                        }
+                    ],
+                },
+            ),
+            (
+                "dup_payload_delivery_tp_vs_own",
+                {
+                    "tenant_id": TENANT_A,
+                    "reports": [own_report],
+                    "notices": [
+                        {
+                            "delivery_id": DELIV_OWN,
+                            "card_id": CARD_1,
+                            "recipient_ref": "alice.member",
+                        }
+                    ],
+                    "appeals": [],
+                    "timeline": [
+                        {
+                            "seq": 1,
+                            "event_id": EVENT_1,
+                            "card_id": CARD_1,
+                            "literal": "delivery.state_changed",
+                            "actor_ref": "system",
+                            "row_hash": "a" * 64,
+                            "payload": {"delivery_id": DELIV_TP, "recipient_ref": "bob@example.org"},
+                            "PAYLOAD": {"delivery_id": DELIV_OWN, "recipient_ref": "alice@example.edu"},
+                        }
+                    ],
+                },
+            ),
+            (
+                "dup_recipient_ref_delivery_tp_vs_own",
+                {
+                    "tenant_id": TENANT_A,
+                    "reports": [own_report],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [
+                        {
+                            "seq": 1,
+                            "event_id": EVENT_1,
+                            "card_id": CARD_1,
+                            "literal": "delivery.state_changed",
+                            "actor_ref": "system",
+                            "row_hash": "a" * 64,
+                            "payload": {
+                                "recipient_ref": "bob@example.org",
+                                "RECIPIENT_REF": "alice@example.edu",
+                            },
+                        }
+                    ],
+                },
+            ),
+            (
+                "dup_appeal_id_routed",
+                {
+                    "tenant_id": TENANT_A,
+                    "reports": [own_report],
+                    "notices": [],
+                    "appeals": [
+                        {
+                            "appeal_id": APPEAL_OWN,
+                            "card_id": CARD_1,
+                            "opened_by": "alice.member",
+                            "verification_tier": "authenticated_member",
+                        }
+                    ],
+                    "timeline": [
+                        {
+                            "seq": 1,
+                            "event_id": EVENT_1,
+                            "card_id": CARD_1,
+                            "literal": "appeal.routed",
+                            "actor_ref": "system",
+                            "row_hash": "a" * 64,
+                            "payload": {"appeal_id": APPEAL_TP, "APPEAL_ID": APPEAL_OWN},
+                        }
+                    ],
+                },
+            ),
+            (
+                "dup_report_ref_media_stored",
+                {
+                    "tenant_id": TENANT_A,
+                    "reports": [own_report],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [
+                        {
+                            "seq": 1,
+                            "event_id": EVENT_1,
+                            "card_id": CARD_1,
+                            "literal": "report.media_stored",
+                            "actor_ref": "system",
+                            "row_hash": "a" * 64,
+                            "payload": {"report_ref": REPORT_TP, "REPORT_REF": REPORT_OWN},
+                        }
+                    ],
+                },
+            ),
+            (
+                "dup_report_id_stale_escalated",
+                {
+                    "tenant_id": TENANT_A,
+                    "reports": [own_report],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [
+                        {
+                            "seq": 1,
+                            "event_id": EVENT_1,
+                            "card_id": CARD_1,
+                            "literal": "report.stale_escalated",
+                            "actor_ref": "system",
+                            "row_hash": "a" * 64,
+                            "payload": {"report_id": REPORT_TP, "REPORT_ID": REPORT_OWN},
+                        }
+                    ],
+                },
+            ),
+            (
+                "dup_ask_id_ride_back_sent",
+                {
+                    "tenant_id": TENANT_A,
+                    "reports": [own_report],
+                    "notices": [],
+                    "appeals": [],
+                    "ride_back_asks": [
+                        {"ask_id": "ask-own-1", "card_id": CARD_1, "report_id": REPORT_OWN}
+                    ],
+                    "timeline": [
+                        {
+                            "seq": 1,
+                            "event_id": EVENT_1,
+                            "card_id": CARD_1,
+                            "literal": "verification.ride_back_sent",
+                            "actor_ref": "system",
+                            "row_hash": "a" * 64,
+                            "payload": {"ask_id": "ask-tp-1", "ASK_ID": "ask-own-1"},
+                        }
+                    ],
+                },
+            ),
+            (
+                "dup_subject_kind_id_page_sent",
+                {
+                    "tenant_id": TENANT_A,
+                    "reports": [own_report],
+                    "notices": [],
+                    "appeals": [],
+                    "timeline": [
+                        {
+                            "seq": 1,
+                            "event_id": EVENT_1,
+                            "card_id": CARD_1,
+                            "literal": "page.sent",
+                            "actor_ref": "system",
+                            "row_hash": "a" * 64,
+                            "payload": {
+                                "page_id": "page-1",
+                                "subject_kind": "appeal_unanswered",
+                                "SUBJECT_KIND": "card_stale",
+                                "subject_id": APPEAL_TP,
+                                "SUBJECT_ID": CARD_1,
+                            },
+                        }
+                    ],
+                },
+            ),
+            (
+                "dup_restore_reach_task_member_ref",
+                {
+                    "tenant_id": TENANT_A,
+                    "reports": [own_report],
+                    "notices": [],
+                    "appeals": [],
+                    "restore_reach_tasks": [
+                        {
+                            "task_id": "task-spoof-1",
+                            "card_id": CARD_1,
+                            "member_ref": "bob.tp",
+                            "MEMBER_REF": "alice.member",
+                        }
+                    ],
+                    "timeline": [
+                        {
+                            "seq": 1,
+                            "event_id": EVENT_1,
+                            "card_id": CARD_1,
+                            "literal": "page.sent",
+                            "actor_ref": "system",
+                            "row_hash": "a" * 64,
+                            "payload": {
+                                "page_id": "page-rr-1",
+                                "subject_kind": "restore_reach_high_need",
+                                "subject_id": "task-spoof-1",
+                            },
+                        }
+                    ],
+                },
+            ),
+        ]
+        for label, raw in dup_event_cases:
+            with self.subTest(la2_dup_key=label):
+                out = redact_subject_access_bundle(raw, requester=req)
+                verify_bundle_clean(out, requester=req)
+                self.assertTrue(
+                    out["timeline"][0].get("third_party_event_redacted"),
+                    f"{label} bypassed third-party timeline isolation",
+                )
+                self.assertEqual(out["timeline"][0].get("payload"), {})
+
+    def test_la3_glued_reporter_of_safe_token_attach_suffix_and_tld_shearing(self) -> None:
+        req = _base_requester()
+        tp_hex = REPORT_TP.replace("-", "")
+        own_hex = REPORT_OWN.replace("-", "")
+        tp_e164 = _j("+1", OWN_AREA, "555", "0188")
+        tp_dash10 = _j(OWN_AREA, "-", "555", "-", "0188")
+        tp_7d = _j("555", "-", "0199")
+
+        cases: list[tuple[str, str, tuple[str, ...]]] = [
+            ("suffix_glued_tp_phone", _j("reporter-of:", tp_hex, tp_7d), (tp_hex[:8], tp_7d)),
+            ("suffix_glued_own_phone", _j("reporter-of:", own_hex, tp_7d), (tp_7d,)),
+            (
+                "suffix_glued_tp_bridged_phone",
+                _j("reporter-of:", tp_hex, "555", REDACTION_MARKER, "0199"),
+                (tp_hex[:8], "555", "0199"),
+            ),
+            (
+                "suffix_glued_cyrillic_bridged_phone",
+                _j("r\u0435porter-of:", tp_hex, "555", REDACTION_MARKER, "0199"),
+                (tp_hex[:8], "555", "0199"),
+            ),
+            ("suffix_glued_tp_ipv4", f"reporter-of:{tp_hex}10.0.0.1", (tp_hex[:8],)),
+            ("suffix_glued_tp_iso", f"reporter-of:{tp_hex}2026-12-13T10:00:00Z", (tp_hex[:8],)),
+            ("suffix_glued_tp_hex_a", f"reporter-of:{tp_hex}a", (tp_hex[:8],)),
+            ("prefix_glued_digit", f"1reporter-of:{tp_hex}", (tp_hex[:8],)),
+            ("prefix_glued_letter", f"xreporter-of:{tp_hex}", (tp_hex[:8],)),
+            ("prefix_glued_word_cyrillic", f"noter\u0435porter-of:{tp_hex}", (tp_hex[:8],)),
+            ("prefix_glued_obf_email_own", f"bob at example. churchreporter-of:{own_hex}", ("bob",)),
+            ("prefix_glued_obf_email_cyrillic_tp", f"bob at example. orgr\u0435porter-of:{tp_hex}", ("bob", tp_hex[:8])),
+            ("attach_phone_suffix_reporter_of", f"{tp_e164}/reporter-of:{tp_hex})", (tp_hex[:8], "0188")),
+            (
+                "chained_obf_bridged_reporter_tel",
+                _j("bob at example. org555", REDACTION_MARKER, "0199reporter-of:", tp_hex, "tel:", tp_dash10),
+                ("bob", tp_hex[:8], "0188", "0199"),
+            ),
+            ("tld_shear_bracket_pct_email", "bob [at] example [dot] orgbob%40example.org ", ("bob",)),
+            ("tld_shear_word_html_email", "bob at example. org(bob&#64;example.org(", ("bob",)),
+        ]
+        for label, prose, forbidden in cases:
+            with self.subTest(la3_leak=label):
+                raw = _single_text_bundle(prose)
+                with self.assertRaises(RedactionVerificationError, msg=f"verifier missed {label}"):
+                    verify_bundle_clean(raw, requester=req)
+                out = redact_subject_access_bundle(raw, requester=req)
+                verify_bundle_clean(out, requester=req)
+                redacted = out["reports"][0]["content_text"]
+                self.assertIn(REDACTION_MARKER, redacted)
+                for needle in forbidden:
+                    self.assertNotIn(needle, redacted, f"{label} leaked {needle!r} in {redacted!r}")
+
+    def test_la4_no_redactor_verifier_drift_on_timestamp_own_phone_and_upper_enums(self) -> None:
+        req = _base_requester()
+        tp_e164 = _j("+1", OWN_AREA, "555", "0188")
+        own_dash_11 = _j("+1-", OWN_AREA, "-", OWN_LOCAL_3, "-", OWN_LOCAL_4)
+
+        drift_texts = [
+            ("timestamp_paren_tp_phone", f"2026-12-13 10:00({tp_e164})"),
+            ("timestamp_paren_tp_phone_handle", f"2026-12-13 10:00({tp_e164}alice_h@carolhandle)"),
+            ("tp_phone_unclosed_paren_own_phone", f"{tp_e164}({own_dash_11}"),
+            ("ipv4_dash_tp_unclosed_bracket_own_phone", _j("10.0.0.1 - ", "555", "-", "0199(5)[", own_dash_11)),
+        ]
+        for label, prose in drift_texts:
+            with self.subTest(la4_drift=label):
+                raw = _single_text_bundle(prose)
+                out = redact_subject_access_bundle(raw, requester=req)
+                verify_bundle_clean(out, requester=req)
+
+        # Uppercase schema enum keys colliding with harvested third-party handles
+        raw_upper_enums = {
+            "tenant_id": TENANT_A,
+            "reports": [
+                {
+                    "report_id": REPORT_OWN,
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice.member",
+                    "VERIFICATION_TIER": "authenticated_member",
+                    "content_text": "Clean.",
+                },
+                {
+                    "report_id": REPORT_TP,
+                    "card_id": CARD_1,
+                    "reporter_ref": "authenticated_member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Third party whose handle collides with enum.",
+                },
+            ],
+            "notices": [
+                {
+                    "delivery_id": DELIV_TP,
+                    "card_id": CARD_1,
+                    "recipient_ref": "assign.assigned",
+                },
+                {
+                    "delivery_id": "77777777-7777-4777-8777-777777777771",
+                    "card_id": CARD_1,
+                    "recipient_ref": "member_session",
+                },
+            ],
+            "appeals": [],
+            "timeline": [
+                {
+                    "seq": 1,
+                    "event_id": EVENT_1,
+                    "card_id": CARD_1,
+                    "LITERAL": "assign.assigned",
+                    "actor_ref": "system",
+                    "row_hash": "a" * 64,
+                    "payload": {},
+                },
+                {
+                    "seq": 2,
+                    "event_id": EVENT_2,
+                    "card_id": CARD_1,
+                    "LITERAL": "appeal.opened",
+                    "actor_ref": "alice.member",
+                    "row_hash": "b" * 64,
+                    "PAYLOAD": {
+                        "APPEAL_ID": APPEAL_OWN,
+                        "TIER": "authenticated_member",
+                        "VIA": "member_session",
+                    },
+                },
+            ],
+        }
+        out_upper_enums = redact_subject_access_bundle(raw_upper_enums, requester=req)
+        verify_bundle_clean(out_upper_enums, requester=req)
+        self.assertEqual(out_upper_enums["reports"][0]["VERIFICATION_TIER"], "authenticated_member")
+        self.assertEqual(out_upper_enums["timeline"][0]["LITERAL"], "assign.assigned")
+        self.assertEqual(out_upper_enums["timeline"][1]["PAYLOAD"]["TIER"], "authenticated_member")
+        self.assertEqual(out_upper_enums["timeline"][1]["PAYLOAD"]["VIA"], "member_session")
+
+    def test_la5_mismatched_clock_hms_space_hm_10d_11d_phone_leaks(self) -> None:
+        req = _base_requester()
+        for label, prose in (
+            ("hms_space_hm_10d", _j("Call ", "20:15:55", " 01:23 now.")),
+            ("paren1_hms_space_hm_11d", _j("Call (1) ", "20:15:55", " 01:23 now.")),
+            ("hm_space_hms_10d", _j("Call ", "20:15", " 15:01:23 now.")),
+        ):
+            with self.subTest(la5_leak=label):
+                raw = _single_text_bundle(prose)
+                with self.assertRaises(RedactionVerificationError, msg=f"verifier missed {label}"):
+                    verify_bundle_clean(raw, requester=req)
+                out = redact_subject_access_bundle(raw, requester=req)
+                verify_bundle_clean(out, requester=req)
+                self.assertIn(REDACTION_MARKER, out["reports"][0]["content_text"])
+
+        # Legitimate benign formats MUST remain preserved
+        for benign in (
+            "08:00 - 09:00",
+            "08:00:00 - 09:30:00",
+            "2026-12-13 10:00",
+            "(1) 12:34",
+            "(1) 2026-12-13",
+            "(1) 10.0.0.1",
+            "10.0.0.1 10.0.0.2",
+        ):
+            with self.subTest(la5_benign=benign):
+                out = redact_subject_access_bundle(_single_text_bundle(benign), requester=req)
+                verify_bundle_clean(out, requester=req)
+                self.assertEqual(out["reports"][0]["content_text"], benign)
+                self.assertEqual(out["redaction_summary"]["total_redactions"], 0)
 
 
 class DifferentialFuzzParityTests(unittest.TestCase):
