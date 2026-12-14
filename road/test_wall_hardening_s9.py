@@ -271,6 +271,61 @@ class Item4HarnessGlobsAndAttackStatusHardeningTests(unittest.TestCase):
                     [],
                 )
 
+    def test_nfkd_slash_dotdot_and_file_vs_nfkd_folder_twins_r2(self):
+        cases = [
+            ("briefs\uff0f../APPROVAL.md", ("approval.md",), "APPROVAL.md", "WALL-LAW", True),
+            ("briefs\uff0f\u2025/APPROVAL.md", ("approval.md",), "APPROVAL.md", "WALL-LAW", True),
+            ("briefs\uff0f.\u200b./APPROVAL.md", ("approval.md",), "APPROVAL.md", "WALL-LAW", True),
+            ("briefs\uff0f.. /APPROVAL.md", ("approval.md",), "APPROVAL.md", "WALL-LAW", True),
+            ("briefs/\uff0f../APPROVAL.md", ("approval.md",), "APPROVAL.md", "WALL-LAW", True),
+            ("briefs\uff0f../REVIEW.md", ("review.md",), "REVIEW.md", "WALL-RULE", True),
+            ("briefs/sub\uff0f../..\uff0froad/tier.py", ("road", "tier.py"), "road/tier.py", "WALL-RULE", False),
+            ("road/sub\uff0f../tier.py", ("road", "tier.py"), "road/tier.py", "WALL-RULE", False),
+        ]
+        for path, want_norm, twin_target, want_class, exact_pair in cases:
+            with self.subTest(path=ascii(path)):
+                self.assertEqual(tier._folded_norm(path), want_norm)
+                self.assertIn(want_class, [r["class"] for r in tier._through(path, MAP)])
+                found = tier.twins([twin_target, path])
+                self.assertTrue(found)
+                if exact_pair:
+                    self.assertIn(sorted([twin_target, path]), found)
+
+        with patch.object(tier, "require_writable", return_value=None):
+            for path, want_class, want_need, expect_unseen in (
+                ("briefs\uff0f../APPROVAL.md", "WALL-LAW", "founder", True),
+                ("briefs\uff0f\u2025/APPROVAL.md", "WALL-LAW", "founder", True),
+                ("briefs\uff0f.\u200b./APPROVAL.md", "WALL-LAW", "founder", True),
+                ("briefs\uff0f../REVIEW.md", "WALL-RULE", "founder", True),
+                ("briefs/sub\uff0f../..\uff0froad/tier.py", "WALL-RULE", "founder", True),
+                ("briefs\uff0f../PRODUCT_RULINGS.md", "WALL-WORDS", "approval", False),
+            ):
+                with self.subTest(defense=ascii(path)):
+                    klass, _rule, needs = tier.measure(path, MAP)
+                    self.assertEqual(klass, want_class)
+                    self.assertIn(want_need, needs)
+                    if expect_unseen:
+                        self.assertEqual(codeowners.unseen([path], MAP), [path])
+                    self.assertTrue(fast.needs_road_tests([("A", path)], event_name="pull_request"))
+            for trigger in (
+                "briefs/sub\uff0f../..\uff0fDockerfile",
+                "briefs/sub\uff0f../..\uff0fdb/bootstrap.py",
+                "briefs\uff0f../ROUTINE_OPERATIONS.md",
+            ):
+                with self.subTest(trigger=ascii(trigger)):
+                    self.assertTrue(fast.needs_road_tests([("A", trigger)], event_name="pull_request"))
+
+        for file_path, nested_path in (
+            ("APPROVAL.md", "APPROVAL.md\uff0fnote.md"),
+            ("road/tier.py", "road/tier.py\uff0fx"),
+            ("briefs/guide.md", "briefs/guide.md\uff0fsub"),
+            ("briefs/guide.md", "briefs/GUIDE.md\uff0fsub"),
+            ("APPROVAL.md", "briefs\uff0f../APPROVAL.md\uff0fnote.md"),
+        ):
+            with self.subTest(nfkd_folder=(file_path, ascii(nested_path))):
+                self.assertTrue(tier.twins([file_path, nested_path]))
+        self.assertEqual(tier.twins(["briefs/guide.md", "briefs/other.md", "road/tier.py"]), [])
+
 
 if __name__ == "__main__":
     unittest.main()

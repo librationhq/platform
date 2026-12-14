@@ -281,6 +281,12 @@ _IGNORABLE = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180
                         "\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]")
 
 
+def _fold_raw(seg):
+    s = "".join(c for c in unicodedata.normalize("NFKD", seg)
+                if not _IGNORABLE.match(c) and unicodedata.category(c) != "Cf")
+    return unicodedata.normalize("NFKD", s.casefold())
+
+
 def fold(path):
     """Return the road's comparison key for supported names, segment by segment.
 
@@ -291,9 +297,7 @@ def fold(path):
     require_portable_name(path)
 
     def one(seg):
-        s = "".join(c for c in unicodedata.normalize("NFKD", seg)
-                    if not _IGNORABLE.match(c) and unicodedata.category(c) != "Cf")
-        s = unicodedata.normalize("NFKD", s.casefold())
+        s = _fold_raw(seg)
         return s.rstrip(". ") or s
     return "/".join(one(seg) for seg in path.split("/"))
 
@@ -320,10 +324,11 @@ def _folders(m):
 
 
 def _folded_parts(p):
-    """Split `p` into folded segments, splitting any NFKD-introduced `/` and stripping trailing `. ` per piece."""
+    """Split `p` into folded segments, splitting any NFKD-introduced `/` before stripping trailing `. ` per piece."""
+    require_portable_name(p)
     parts = []
     for seg in p.split("/"):
-        for piece in fold(seg).split("/"):
+        for piece in _fold_raw(seg).split("/"):
             parts.append(piece.rstrip(". ") or piece)
     return parts
 
@@ -444,6 +449,11 @@ def twins(paths):
     folders = {"/".join(p.split("/")[:i]) for p in files for i in range(1, p.count("/") + 1)}
     for n in files | folders:
         groups.setdefault(_folded_norm(n), set()).add(n)
+    implied_folders = {}
+    for p in files:
+        norm = _folded_norm(p)
+        for i in range(1, len(norm)):
+            implied_folders.setdefault(norm[:i], set()).add(p)
     colliding_folders = {k for k, g in groups.items() if k and len(g) > 1}
     out = []
     for key, g in groups.items():
@@ -461,6 +471,12 @@ def twins(paths):
                     out.append(sorted(sub))
         else:
             out.append(sorted(g))
+    for f in files:
+        key = _folded_norm(f)
+        if f not in folders and len(groups.get(key, ())) == 1:
+            others = implied_folders.get(key, set()) - {f}
+            if others:
+                out.append(sorted({f} | others))
     return sorted(out + [[n, n + "/"] for n in files & folders])
 
 
