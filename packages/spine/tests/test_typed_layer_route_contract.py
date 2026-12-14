@@ -333,6 +333,8 @@ def _is_console_assets_mount(route: Any, console_dist: Path | None) -> bool:
     sub = getattr(route, "app", None)
     if type(sub) is not StaticFiles or sub.directory is None:
         return False
+    if sub.html or sub.follow_symlink:
+        return False
     return Path(sub.directory).resolve() == (console_dist / "assets").resolve()
 
 
@@ -1058,8 +1060,8 @@ def _audit_openapi_schema_node(
 
     merged_defs = dict(local_defs or {})
     if isinstance(node.get("$defs"), dict):
+        merged_defs.update(node["$defs"])
         for dname, dschema in node["$defs"].items():
-            merged_defs[dname] = dschema
             _audit_openapi_schema_node(dschema, components, f"{where}.$defs.{dname}", violations, seen_refs, merged_defs)
 
     if not (_OPENAPI_CONSTRAINT_KEYS & node.keys()):
@@ -1150,9 +1152,19 @@ def _audit_openapi_schema_node(
     for idx, pitem in enumerate(node.get("prefixItems") or ()):
         _audit_openapi_schema_node(pitem, components, f"{where}.prefixItems[{idx}]", violations, seen_refs, merged_defs)
 
+    if "enum" in node and not (isinstance(node["enum"], list) and len(node["enum"]) > 0):
+        violations.append(f"{where}: OpenAPI enum must be a non-empty list")
+
     for combiner in ("anyOf", "oneOf", "allOf"):
-        for idx, branch in enumerate(node.get(combiner) or ()):
-            _audit_openapi_schema_node(branch, components, f"{where}.{combiner}[{idx}]", violations, seen_refs, merged_defs)
+        if combiner in node:
+            branches = node[combiner]
+            if not isinstance(branches, list) or len(branches) == 0:
+                violations.append(f"{where}: OpenAPI {combiner} must be a non-empty list")
+            else:
+                for idx, branch in enumerate(branches):
+                    _audit_openapi_schema_node(
+                        branch, components, f"{where}.{combiner}[{idx}]", violations, seen_refs, merged_defs
+                    )
 
 
 def _is_typed_api_route(route: Any) -> bool:
@@ -2057,6 +2069,16 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
             self.assertIn("MOUNT /assets: non-APIRoute", wrong_schema)
             self.assertIn("GET /{spa_path:path}: unallowlisted include_in_schema=False", wrong_schema)
 
+            # StaticFiles with html=True or follow_symlink=True must be rejected.
+            self.assertFalse(_is_console_assets_mount(
+                Mount("/assets", app=StaticFiles(directory=dist / "assets", html=True, check_dir=False), name="console-assets"),
+                dist,
+            ))
+            self.assertFalse(_is_console_assets_mount(
+                Mount("/assets", app=StaticFiles(directory=dist / "assets", follow_symlink=True, check_dir=False), name="console-assets"),
+                dist,
+            ))
+
     def test_catches_openapi_31_untyped_shapes_openapi_extra_and_stubbed_openapi(self) -> None:
         strict_components = {
             "Strict": {
@@ -2096,6 +2118,14 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
             {"allOf": [{"$ref": "#/components/schemas/Strict"}], "properties": {"sneaky": {}}},
             strict_components, "allof_props", oa_v, set(),
         )
+        _audit_openapi_schema_node({"allOf": []}, strict_components, "empty_allof", oa_v, set())
+        _audit_openapi_schema_node({"anyOf": []}, strict_components, "empty_anyof", oa_v, set())
+        _audit_openapi_schema_node({"oneOf": []}, strict_components, "empty_oneof", oa_v, set())
+        _audit_openapi_schema_node({"enum": []}, strict_components, "empty_enum", oa_v, set())
+        _audit_openapi_schema_node(
+            {"$ref": "#/$defs/A", "$defs": {"A": {"$ref": "#/$defs/B"}, "B": {"type": "string"}}},
+            strict_components, "forward_sibling_defs", oa_v, set(),
+        )
 
         oa_joined = "\n".join(oa_v)
         self.assertIn("bool_true: boolean 'true' OpenAPI schema", oa_joined)
@@ -2111,6 +2141,11 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
         self.assertNotIn("prefix_closed", oa_joined)
         self.assertIn("allof_props: OpenAPI schema with properties must set additionalProperties=false", oa_joined)
         self.assertIn("allof_props.properties.sneaky: untyped OpenAPI schema", oa_joined)
+        self.assertIn("empty_allof: OpenAPI allOf must be a non-empty list", oa_joined)
+        self.assertIn("empty_anyof: OpenAPI anyOf must be a non-empty list", oa_joined)
+        self.assertIn("empty_oneof: OpenAPI oneOf must be a non-empty list", oa_joined)
+        self.assertIn("empty_enum: OpenAPI enum must be a non-empty list", oa_joined)
+        self.assertNotIn("forward_sibling_defs", oa_joined)
 
         # openapi_extra injecting untyped requestBody.
         mini_extra = _mini_app()
