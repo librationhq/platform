@@ -281,6 +281,12 @@ function world(who: typeof SHIELD = SHIELD) {
         first_break: null, at: AT, checked: ['canonical', 'chain'],
         unchecked: ['merkle', 'timestamp', 'coverage'] } }))
     }
+    if (url.endsWith('/send-posture/serious-event')) {
+      return Promise.resolve(json({
+        active: false, campus_wide_active: false, automation_suspended: false,
+        episodes: [],
+      }))
+    }
     if (url.endsWith('/send-posture')) {
       return Promise.resolve(json({ sends_open: true, frozen_for_campus: false, thrown_by: null,
         reason: null, at: null, last_beat_at: null }))
@@ -382,6 +388,7 @@ const kickerIs = (el: Element, words: string) => {
 /** THE NAMED EXEMPTIONS: single controls that stay as on main. */
 const EXEMPT: Array<[string, (el: Element) => boolean]> = [
   ['the freeze switch', (el) => el.closest('.freezebox') !== null],
+  ['the serious-event activate control', (el) => el.closest('.sebox') !== null && el.closest('.seep') === null],
   ['the assign form', (el) => el.closest('section.dispatch') !== null && el.closest('.esc') === null
     && el.closest('.card') !== null
     && el.closest('.card')!.querySelector('[id="assign-card"]') !== null],

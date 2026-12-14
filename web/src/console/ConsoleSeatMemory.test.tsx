@@ -251,6 +251,12 @@ function world(initialHolds: CardHolds) {
         },
       }))
     }
+    if (url.endsWith('/send-posture/serious-event')) {
+      return Promise.resolve(json({
+        active: false, campus_wide_active: false, automation_suspended: false,
+        episodes: [],
+      }))
+    }
     if (url.endsWith('/send-posture')) return Promise.resolve(json(w.posture))
     return Promise.resolve(json({ detail: `this world serves no ${url}` }, 404))
   })

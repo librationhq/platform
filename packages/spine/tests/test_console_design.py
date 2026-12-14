@@ -83,6 +83,10 @@ ACT_PANELS = frozenset({
     # appeal and taking an appeal over both collect a typed reason via
     # `useDraft` and commit through the house's hold ceremony on `HOLD_MS`
     "Appeals.tsx",
+    # (2026-12-14, Phase 3B PR-2) bounded serious-event mode panel: activate,
+    # renew, and stand-down each require a visible reason and the house's hold
+    # ceremony on `HOLD_MS`
+    "SeriousEvent.tsx",
 })
 
 #: THE HOUSE'S OWN MARKER for a panel that collects an operator's typed

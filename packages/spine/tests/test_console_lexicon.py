@@ -1298,6 +1298,7 @@ class NoReaderRendersARawDetail(unittest.TestCase):
         ("console/Quarantine.tsx",
          "the re-admission was refused (${r.status})"),
         ("console/Quarantine.tsx", "the read failed (${r.status})"),
+        ("console/SeriousEvent.tsx", "${fallback} (${r.status})"),
         ("console/Storm.tsx", "the read failed (${r.status})"),
     ])
 

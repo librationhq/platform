@@ -77,11 +77,18 @@ async function at(path: string) {
  *  the rail (send-posture). `session: null` => whoami answers the guard's flat
  *  401, i.e. signed out. A single canned body would conflate them — whoami
  *  would receive a posture and the masthead would render nonsense. */
+const CALM_SERIOUS_EVENT = {
+  active: false, campus_wide_active: false, automation_suspended: false,
+  episodes: [],
+}
+
 function mockConsole({
   posture,
+  seriousEvent = CALM_SERIOUS_EVENT,
   session = OPERATOR as Record<string, unknown> | null,
 }: {
   posture: unknown
+  seriousEvent?: unknown
   session?: Record<string, unknown> | null
 }) {
   vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
@@ -122,6 +129,9 @@ function mockConsole({
                    oldest_enqueued_at: null, waiting_deferred: 0 },
       }))
     }
+    if (url.endsWith('/send-posture/serious-event')) {
+      return Promise.resolve(jsonResponse(seriousEvent))
+    }
     // the send-posture read (the rail); login is driven directly in its own test
     return Promise.resolve(jsonResponse(posture))
   })
@@ -129,6 +139,7 @@ function mockConsole({
 
 async function mount(opts: {
   posture: unknown
+  seriousEvent?: unknown
   session?: Record<string, unknown> | null
 }) {
   mockConsole(opts)
@@ -496,6 +507,32 @@ describe("§5.5 — the rail's `This seat` reads the send posture live", () => {
     expect(screen.queryByText('AI spend')).toBeNull()
   })
 
+  it('keeps Chain absent even when a renewed serious-event episode is active inside ThisSeat', async () => {
+    await mount({
+      posture: { sends_open: true, thrown_by: null, reason: null },
+      seriousEvent: {
+        active: true,
+        campus_wide_active: false,
+        automation_suspended: false,
+        episodes: [
+          {
+            mode_id: '11111111-2222-4333-8444-555555555531',
+            activated_by: 'dean-rivera',
+            reason: 'Steam line isolation near Cadwell Commons',
+            scope_zone: 'cadwell-commons',
+            activated_at: '2026-12-14T10:00:00.000Z',
+            ttl_minutes: 60,
+            expires_at: '2026-12-14T11:00:00.000Z',
+            supersedes_mode_id: '11111111-2222-4333-8444-555555555530',
+          },
+        ],
+      },
+    })
+    await waitFor(() => expect(sendsValue()).toBeTruthy())
+    expect(await screen.findByText('Supersedes')).toBeTruthy()
+    expect(screen.queryByText('Chain')).toBeNull()
+  })
+
   // §11-A38 — THE HONEST MIDDLE, ruled C3-4 (THE THIRD COUNCIL 2026-08-13).
   // The one row on this card §5.5 never drew, and the reason it is lawful
   // where the four above are not: it has a real read behind it
@@ -653,6 +690,9 @@ async function withFreeze({
         backlog: { waiting: 0, waiting_tripwire: 0,
                    oldest_enqueued_at: null, waiting_deferred: 0 },
       }))
+    }
+    if (url.endsWith('/send-posture/serious-event')) {
+      return Promise.resolve(jsonResponse(CALM_SERIOUS_EVENT))
     }
     if (url.includes('/send-posture/freeze')) {
       return Promise.resolve(jsonResponse(answer[0], answer[1]))
@@ -998,6 +1038,7 @@ function openReadBody(url: string) {
   if (url.endsWith('/queue')) return { rows: [], total: 0, assist_banner: null,
     backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 } }
   if (url.endsWith('/notices')) return { card_id: READ_CARD, notices: [] }
+  if (url.endsWith('/send-posture/serious-event')) return CALM_SERIOUS_EVENT
   return OPEN_POSTURE
 }
 
@@ -1433,6 +1474,12 @@ describe('a refused read is never shown as its panel\'s empty state', () => {
       }
       if (leaf === 'send-posture') {
         await waitFor(() => expect(sendsValue()?.textContent).toBe('could not read'))
+      }
+      if (leaf === 'serious-event') {
+        await waitFor(() => {
+          const seRow = screen.getByText('Serious-event mode').closest('.kv')
+          expect(seRow?.querySelector('.v')?.textContent).toBe('could not read')
+        })
       }
       cleanup()
       vi.restoreAllMocks()
