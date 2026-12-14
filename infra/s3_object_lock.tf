@@ -30,6 +30,10 @@ resource "aws_s3_bucket_versioning" "worm" {
 resource "aws_s3_bucket_object_lock_configuration" "worm" {
   bucket = aws_s3_bucket.worm.id
 
+  # Explicit ordering: AWS rejects Object Lock configuration if versioning is
+  # not yet active on the bucket.
+  depends_on = [aws_s3_bucket_versioning.worm]
+
   rule {
     default_retention {
       # COMPLIANCE, not GOVERNANCE — because GOVERNANCE is bypassable by a
@@ -61,4 +65,34 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "worm" {
     }
     bucket_key_enabled = true
   }
+}
+
+# Enforce TLS in transit on every request to the WORM bucket and its objects.
+data "aws_iam_policy_document" "worm_tls_only" {
+  statement {
+    sid     = "DenyInsecureTransport"
+    effect  = "Deny"
+    actions = ["s3:*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    resources = [
+      aws_s3_bucket.worm.arn,
+      "${aws_s3_bucket.worm.arn}/*",
+    ]
+
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "worm" {
+  bucket = aws_s3_bucket.worm.id
+  policy = data.aws_iam_policy_document.worm_tls_only.json
 }

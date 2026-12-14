@@ -74,7 +74,8 @@ def tree(directory: Path) -> dict:
 def psql_proxy() -> int:
     """Transport the actual runner's psql invocation, with named test faults."""
     args = sys.argv[2:]
-    assert args[-2:] == ['-f', '-'], args
+    assert args == ['-X', '-w', '-v', 'ON_ERROR_STOP=1', '-qtA', '-f', '-'], args
+    assert 'SPINE_MIGRATE_DATABASE_URL' not in os.environ
     payload = sys.stdin.buffer.read()
     label = os.environ['RELEASE_TEST_LABEL']
     container = os.environ['RELEASE_TEST_CONTAINER']
@@ -113,8 +114,11 @@ def psql_proxy() -> int:
         payload = payload.replace(marker, pause + marker if fault == 'bridge_before' else pause)
     else:
         assert not fault, fault
+    pg_flags = []
+    for key in sorted(k for k in os.environ if k.startswith('PG')):
+        pg_flags.extend(['-e', f'{key}={os.environ[key]}'])
     command = [os.environ['RELEASE_TEST_DOCKER'], 'exec', '-i',
-               '-e', 'PGCLIENTENCODING=' + os.environ.get('PGCLIENTENCODING', ''),
+               *pg_flags,
                container, 'sh', '-c',
                'echo $$ > "$1"; shift; exec psql "$@"', 'release-psql',
                f'/tmp/{label}.client', *args]

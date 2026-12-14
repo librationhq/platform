@@ -58,6 +58,12 @@ class PageLane(unittest.TestCase):
                 "INSERT INTO spine.oncall_contacts (tenant_id, "
                 "contact_ref) VALUES (%s,%s) ON CONFLICT DO NOTHING",
                 (TENANT, ONCALL))
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES "
+                "(%s,%s,'Night Warden Imani',crypt('meridian-sandbox',"
+                "gen_salt('bf'))) ON CONFLICT DO NOTHING",
+                (TENANT, ONCALL))
 
     @classmethod
     def tearDownClass(cls):

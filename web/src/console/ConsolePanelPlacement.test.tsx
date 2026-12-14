@@ -152,6 +152,7 @@ const CONSOLE_READS = [
   answer(DISPATCH_READ, { pages: [], assignments: [], follow_ups: [] }),
   answer('/api/console/record-requests', { requests: [], floods: [], second_seat: true,
     reference_is: 'Fixture request reference' }),
+  answer('/api/console/appeals', { appeals: [] }),
 ]
 
 async function mountConsoleRoute(location: string, ...overrides: ReturnType<typeof answer>[]) {

@@ -596,6 +596,7 @@ function mockJourneyBWire(
         reference_is: 'a reference for finding the request, never proof of identity',
       })
     }
+    if (url === '/api/console/appeals') return json({ appeals: [] })
     if (url === `/api/console/cards/${CARD_ID}/notices`) return json(state.notices)
     if (url === `/api/console/cards/${CARD_ID}/holds`) return json(cleanHolds())
     if (url === `/api/console/cards/${CARD_ID}/late-disposition`) return json(cleanLateDisposition())
