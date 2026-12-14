@@ -5,10 +5,12 @@
 // useDraft/useAct lifecycle, 403/404/409/422 refusal rendering, F5 DRAFT mark,
 // issue 1090 row disambiguation, and WCAG 2.2 AA axe checks. Fictional data only.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import axe from 'axe-core'
 import { useLayoutEffect, useRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { router } from '../router'
 import { Appeals, HOLD_MS, type OpenAppeal } from './Appeals'
 import { Drafts, SessionEnds, useSeatMemory } from './session'
 
@@ -1174,5 +1176,246 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     direct.rerender(<DirectSwitchSpy seat={SEAT} />)
     expect(leakedOnSeatA).toEqual([])
     direct.unmount()
+  })
+
+  it('integrates Appeals with SeatMemoryScope across route unmount/remount and isolates Seat A from Seat B on seat switch (PROBE-4)', async () => {
+    const WHO_A = {
+      operator_id: '00000000-0000-4000-8000-0000000000a1',
+      handle: SEAT.handle,
+      display_name: SEAT.display_name,
+      tenant_id: '00000000-0000-4000-8000-000000000001',
+      seat: 'Meridian Ridge University (synthetic) · Walk Second Look',
+    }
+    const WHO_B = {
+      operator_id: '00000000-0000-4000-8000-0000000000b2',
+      handle: 'ops-lead',
+      display_name: 'Ops Lead',
+      tenant_id: '00000000-0000-4000-8000-000000000001',
+      seat: 'Meridian Ridge University (synthetic) · Ops Lead',
+    }
+
+    let currentWho = WHO_A
+    let sessionEnded = false
+    let currentAppeals: OpenAppeal[] = [anchoredHeldByMe()]
+    const pendingPosts: Array<{ url: string; resolve: (r: Response) => void }> = []
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (url.endsWith('/session/login')) {
+        sessionEnded = false
+        return Promise.resolve(json(currentWho))
+      }
+      if (url.endsWith('/session/whoami')) {
+        return Promise.resolve(sessionEnded ? json({ detail: 'sign in required' }, 401) : json(currentWho))
+      }
+      if (init?.method === 'POST') {
+        return new Promise<Response>((resolve) => {
+          pendingPosts.push({ url, resolve })
+        })
+      }
+      if (url.endsWith('/api/console/appeals')) {
+        return Promise.resolve(json({ appeals: currentAppeals }))
+      }
+      if (url.endsWith('/escalations')) return Promise.resolve(json({ escalations: [] }))
+      if (url.endsWith('/quarantine')) return Promise.resolve(json({ quarantined: [] }))
+      if (url.endsWith('/dispatch')) return Promise.resolve(json({ pages: [], assignments: [], follow_ups: [] }))
+      if (url.endsWith('/record-requests')) return Promise.resolve(json({ detail: 'not a shield seat' }, 403))
+      if (url.endsWith('/queue')) {
+        return Promise.resolve(json({
+          rows: [], total: 0, assist_banner: null,
+          backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 },
+        }))
+      }
+      if (url.endsWith('/send-posture')) {
+        return Promise.resolve(json({
+          sends_open: true, frozen_for_campus: false, thrown_by: null,
+          reason: null, at: null, last_beat_at: null, campus_episode: 'ep-1',
+        }))
+      }
+      return Promise.resolve(json({ detail: `unhandled ${url}` }, 404))
+    })
+
+    window.history.replaceState({}, '', '/console')
+    router.update({ history: createMemoryHistory({ initialEntries: ['/console'] }) })
+    const view = render(<RouterProvider router={router} />)
+
+    const appealsSection = async () => screen.findByRole('region', { name: 'Open appeals' })
+    const leaveAndReturn = async () => {
+      await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+      await waitFor(() => expect(view.container.querySelector('main[data-emergency-help]')).toBeTruthy())
+      expect(view.container.querySelector('.console')).toBeNull()
+      await act(async () => { router.history.back() })
+      await waitFor(() => expect(view.container.querySelector('.console')).toBeTruthy())
+    }
+
+    // 1. Seat A types draft & selects outcome, leaves /console -> /emergency-help -> Back: draft survives!
+    let section = await appealsSection()
+    let row = await within(section).findByRole('article')
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'Seat A draft across route unmount.' } })
+
+    await leaveAndReturn()
+    section = await appealsSection()
+    row = await within(section).findByRole('article')
+    expect((within(row).getByRole('combobox') as HTMLSelectElement).value).toBe('covered')
+    expect((within(row).getByRole('textbox') as HTMLInputElement).value).toBe('Seat A draft across route unmount.')
+
+    // 2. Seat A submits answer, unmounts -> remounts while pending -> stays disarmed;
+    //    when Mount #2's POST settles with 503 refusal, Mount #3 displays the refusal and keeps the draft!
+    fireEvent.click(within(row).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect(pendingPosts).toHaveLength(1))
+
+    await leaveAndReturn()
+    section = await appealsSection()
+    row = await within(section).findByRole('article')
+    expect((within(row).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement).disabled).toBe(true)
+
+    await act(async () => {
+      pendingPosts[0].resolve(json({ detail: { code: 'card_busy', message: 'Card held by another transaction.' } }, 503))
+    })
+    await waitFor(() => {
+      expect(row.querySelector('p.refused[role="status"]')?.textContent).toBe('Card held by another transaction.')
+    })
+    expect((within(row).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement).disabled).toBe(false)
+    expect((within(row).getByRole('textbox') as HTMLInputElement).value).toBe('Seat A draft across route unmount.')
+
+    // Editing clears the seat-memory refusal cleanly
+    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'Seat A updated draft.' } })
+    await waitFor(() => expect(row.querySelector('p.refused[role="status"]')).toBeNull())
+
+    // 3. Seat A submits again, unmounts -> remounts while pending -> settles 200 OK:
+    //    live Mount #4 refreshes /api/console/appeals, clears row to calm, empties draft, announces status!
+    fireEvent.click(within(row).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect(pendingPosts).toHaveLength(2))
+
+    await leaveAndReturn()
+    section = await appealsSection()
+    row = await within(section).findByRole('article')
+    expect((within(row).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement).disabled).toBe(true)
+
+    currentAppeals = []
+    await act(async () => {
+      pendingPosts[1].resolve(json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: WHO_A.handle }))
+    })
+    await waitFor(() => expect(within(section).queryByText('No open appeals.')).toBeTruthy())
+    expect(section.querySelectorAll('article.esc')).toHaveLength(0)
+    const topStatus = section.querySelector('section.holds > p[role="status"]')
+    expect(topStatus?.textContent).toContain(`Answer recorded for appeal ${APPEAL_1}.`)
+
+    // 4. Seat A leaves a draft + refusal + in-flight POST on APPEAL_1 -> unmounts -> switches to Seat B -> mounts:
+    //    NONE of Seat A's outcome selection, typed draft, refusal, listing, or late-settling POST may leak to Seat B!
+    currentAppeals = [anchoredHeldByMe({ held_by: WHO_A.handle })]
+    await leaveAndReturn()
+    section = await appealsSection()
+    row = await within(section).findByRole('article')
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'should_have_been' } })
+    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'Seat A private words must never leak.' } })
+    fireEvent.click(within(row).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect(pendingPosts).toHaveLength(3))
+
+    // Unmount console while Seat A's POST #3 is still in flight, then switch active cookie to Seat B
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(view.container.querySelector('main[data-emergency-help]')).toBeTruthy())
+    currentWho = WHO_B
+    currentAppeals = [
+      anchoredHeldByMe({
+        held_by: WHO_B.handle,
+        concerns: { report_id: REPORT_1, description: 'Seat B fresh view of APPEAL_1.' },
+      }),
+    ]
+
+    await act(async () => { router.history.back() })
+    await waitFor(() => expect(view.container.querySelector('.console .mast .meta')?.textContent).toContain('Ops Lead'))
+    section = await appealsSection()
+    row = await within(section).findByRole('article')
+
+    // Seat B sees Seat B's listing, empty selection, empty draft, no refusal, and armed/disarmed solely from Seat B
+    expect(row.textContent).toContain('Seat B fresh view of APPEAL_1.')
+    expect(row.textContent).not.toContain('Aspen west door opener')
+    expect((within(row).getByRole('combobox') as HTMLSelectElement).value).toBe('')
+    expect((within(row).getByRole('textbox') as HTMLInputElement).value).toBe('')
+    expect(row.querySelector('p.refused[role="status"]')).toBeNull()
+    expect(section.querySelector('section.holds > p[role="status"]')?.textContent).toBe('')
+
+    // Seat A's stale POST #3 settles late with 401/409 refusal -> MUST NOT poison Seat B's UI or end Seat B's session!
+    await act(async () => {
+      pendingPosts[2].resolve(json({ detail: 'Seat A stale refusal must be dropped.' }, 401))
+    })
+    await act(async () => { await Promise.resolve() })
+    expect(view.container.querySelector('.console .mast .meta')?.textContent).toContain('Ops Lead')
+    expect(row.querySelector('p.refused[role="status"]')).toBeNull()
+    expect(section.querySelector('section.holds > p[role="status"]')?.textContent).toBe('')
+    expect((within(row).getByRole('textbox') as HTMLInputElement).value).toBe('')
+
+    // 5. Same-seat 401 across unmount -> remount invokes live Mount's seam check (Ruling 213) and keeps Seat B's draft!
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'handling_stands' } })
+    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'Seat B draft before session expiry.' } })
+    fireEvent.click(within(row).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect(pendingPosts).toHaveLength(4))
+
+    await leaveAndReturn()
+    section = await appealsSection()
+    row = await within(section).findByRole('article')
+    expect((within(row).getByRole('button', { name: /Hold to record this answer/ }) as HTMLButtonElement).disabled).toBe(true)
+
+    sessionEnded = true
+    await act(async () => {
+      pendingPosts[3].resolve(json({ detail: 'session expired' }, 401))
+    })
+    await waitFor(() => {
+      expect(view.container.querySelector('.signin p.refused[role="alert"]')).toBeTruthy()
+    })
+    // Seat B signs back in -> Seat B's draft returns cleanly!
+    fireEvent.change(view.container.querySelector('#op-handle')!, { target: { value: WHO_B.handle } })
+    fireEvent.change(view.container.querySelector('#op-password')!, { target: { value: 'fictional-pass' } })
+    fireEvent.submit(view.container.querySelector('.signin form')!)
+    section = await appealsSection()
+    row = await within(section).findByRole('article')
+    expect((within(row).getByRole('combobox') as HTMLSelectElement).value).toBe('handling_stands')
+    expect((within(row).getByRole('textbox') as HTMLInputElement).value).toBe('Seat B draft before session expiry.')
+    expect(row.querySelector('p.refused[role="status"]')).toBeNull()
+
+    // 6. Transient 401 on AnswerAct while /whoami confirms Seat B (200 OK) clears ONLY the 401 refusal
+    //    (verifying tagAuthError / authEpochOf), while a concurrent 503 refusal on TakeOverAct survives unmount/remount!
+    currentAppeals = [
+      anchoredHeldByMe({ held_by: WHO_B.handle }),
+      unheldAppeal(),
+    ]
+    await leaveAndReturn()
+    section = await appealsSection()
+    await waitFor(() => expect(within(section).getAllByRole('article')).toHaveLength(2))
+    let [ansRow, takeRow] = within(section).getAllByRole('article')
+
+    fireEvent.change(within(takeRow).getByRole('textbox'), { target: { value: 'Take-over draft for Seat B.' } })
+    fireEvent.click(within(takeRow).getByRole('button', { name: /Hold to take over/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect(pendingPosts).toHaveLength(5))
+
+    fireEvent.click(within(ansRow).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect(pendingPosts).toHaveLength(6))
+
+    await leaveAndReturn()
+    section = await appealsSection()
+    await waitFor(() => expect(within(section).getAllByRole('article')).toHaveLength(2))
+    ;[ansRow, takeRow] = within(section).getAllByRole('article')
+
+    // Settle TakeOverAct with 503 (non-401) AND AnswerAct with transient 401 while /whoami stays 200 OK
+    await act(async () => {
+      pendingPosts[4].resolve(json({ detail: { code: 'card_busy', message: 'Take-over card busy.' } }, 503))
+      pendingPosts[5].resolve(json({ detail: 'transient auth hiccup' }, 401))
+    })
+    await waitFor(() => {
+      expect(takeRow.querySelector('p.refused[role="status"]')?.textContent).toBe('Take-over card busy.')
+    })
+    // Transient 401 refusal is wiped by /whoami 200 OK confirmation; TakeOverAct 503 refusal survives!
+    await waitFor(() => {
+      expect(ansRow.querySelector('p.refused[role="status"]')).toBeNull()
+    })
+    expect(takeRow.querySelector('p.refused[role="status"]')?.textContent).toBe('Take-over card busy.')
   })
 })

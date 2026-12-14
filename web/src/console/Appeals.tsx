@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import { hasVisibleCharacter } from './reason'
-import { useAct, useConsoleRead, useDraft, useInFlight } from './session'
+import {
+  authEpochOf, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
+  useInFlight, useRefusal,
+} from './session'
 
 // Issue 652 (Founder Ruling F3 Phase 3B PR-1): the operator console's open
 // appeals panel. Lists every unanswered appeal on this campus from
@@ -130,15 +133,20 @@ async function post(
   if (!r.ok) {
     onStatus?.(r.status)
     const parsed = await r.json().catch(() => null)
-    const detail = typeof parsed?.detail === 'string'
-      ? parsed.detail
-      : parsed?.detail !== null
-        && typeof parsed?.detail === 'object'
-        && !Array.isArray(parsed.detail)
-        && typeof (parsed.detail as { message?: unknown }).message === 'string'
-        ? (parsed.detail as { message: string }).message
-        : null
-    throw new Error(detail || `${fallback} (${r.status})`)
+    try {
+      const detail = typeof parsed?.detail === 'string'
+        ? parsed.detail
+        : parsed?.detail !== null
+          && typeof parsed?.detail === 'object'
+          && !Array.isArray(parsed.detail)
+          && typeof (parsed.detail as { message?: unknown }).message === 'string'
+          ? (parsed.detail as { message: string }).message
+          : null
+      throw new Error(detail || `${fallback} (${r.status})`)
+    } catch (err) {
+      tagAuthError(err, r)
+      throw err
+    }
   }
 }
 
@@ -405,21 +413,24 @@ function AnswerAct({
   seat,
   onActed,
   onStale,
+  onEdit,
 }: {
   a: OpenAppeal
   seat: Seat
   onActed: (said: string) => void
-  onStale: (said: string) => void
+  onStale: (said: string, authAtEpoch?: number) => void
+  onEdit: () => void
 }) {
   const anchored = typeof a.concerns.report_id === 'string'
   const outcomes = anchored ? ALL_OUTCOMES : COVERAGE_OUTCOMES
+  const route = `/api/console/appeals/${a.appeal_id}/answer`
   const [outcome, setOutcome] = useDraft(`appeal:answer:outcome:${a.appeal_id}`)
   const [policy, setPolicy] = useDraft(`appeal:answer:policy:${a.appeal_id}`)
   const [cards, setCards] = useDraft(`appeal:answer:cards:${a.appeal_id}`)
   const [reason, setReason] = useDraft(`appeal:answer:reason:${a.appeal_id}`)
   const answer = useAct(setReason, setOutcome, setPolicy, setCards)
-  const [sending, once] = useInFlight(`/api/console/appeals/${a.appeal_id}/answer`)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [sending, once] = useInFlight(route)
+  const [refused, setRefused] = useRefusal(route)
   const ids = appealIds(a.appeal_id)
   const needsPolicy = outcome === 'record_expired'
   const needsCards = !anchored && !needsPolicy
@@ -429,6 +440,7 @@ function AnswerAct({
 
   async function submit() {
     setRefused(null)
+    onEdit()
     let status = 0
     const body: Record<string, unknown> = { outcome, reason }
     if (needsPolicy) {
@@ -438,7 +450,7 @@ function AnswerAct({
     }
     try {
       await post(
-        `/api/console/appeals/${a.appeal_id}/answer`,
+        route,
         body,
         'the appeal answer was refused',
         answer,
@@ -447,8 +459,9 @@ function AnswerAct({
       onActed(`Answer recorded for appeal ${a.appeal_id}.`)
     } catch (err) {
       const msg = (err as Error).message
-      setRefused(msg)
-      if (status === 403 || status === 409) onStale(msg)
+      const authEpoch = authEpochOf(err)
+      setRefused(msg, authEpoch)
+      if (status === 403 || status === 409) onStale(msg, authEpoch)
     }
   }
 
@@ -471,7 +484,7 @@ function AnswerAct({
         disabled={sending}
         aria-labelledby={`${ids.who} ${outcomeLabelId}`}
         aria-describedby={ids.meta}
-        onChange={(ev) => setOutcome(ev.target.value)}
+        onChange={(ev) => { setRefused(null); onEdit(); setOutcome(ev.target.value) }}
       >
         <option value="">Choose an outcome</option>
         {outcomes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -490,7 +503,7 @@ function AnswerAct({
             disabled={sending}
             aria-labelledby={`${ids.who} ${policyLabelId}`}
             aria-describedby={ids.meta}
-            onChange={(ev) => setPolicy(ev.target.value)}
+            onChange={(ev) => { setRefused(null); onEdit(); setPolicy(ev.target.value) }}
           />
         </>
       )}
@@ -507,7 +520,7 @@ function AnswerAct({
             disabled={sending}
             aria-labelledby={`${ids.who} ${cardsLabelId}`}
             aria-describedby={ids.meta}
-            onChange={(ev) => setCards(ev.target.value)}
+            onChange={(ev) => { setRefused(null); onEdit(); setCards(ev.target.value) }}
           />
         </>
       )}
@@ -522,7 +535,7 @@ function AnswerAct({
         disabled={sending}
         aria-labelledby={`${ids.who} ${reasonLabelId}`}
         aria-describedby={ids.meta}
-        onChange={(ev) => setReason(ev.target.value)}
+        onChange={(ev) => { setRefused(null); onEdit(); setReason(ev.target.value) }}
       />
 
       <HoldToSign
@@ -547,25 +560,29 @@ function TakeOverAct({
   seat,
   onActed,
   onStale,
+  onEdit,
 }: {
   a: OpenAppeal
   seat: Seat
   onActed: (said: string) => void
-  onStale: (said: string) => void
+  onStale: (said: string, authAtEpoch?: number) => void
+  onEdit: () => void
 }) {
+  const route = `/api/console/appeals/${a.appeal_id}/take-over`
   const [reason, setReason] = useDraft(`appeal:take-over:reason:${a.appeal_id}`)
   const answer = useAct(setReason)
-  const [sending, once] = useInFlight(`/api/console/appeals/${a.appeal_id}/take-over`)
-  const [refused, setRefused] = useState<string | null>(null)
+  const [sending, once] = useInFlight(route)
+  const [refused, setRefused] = useRefusal(route)
   const ids = appealIds(a.appeal_id)
   const ready = hasVisibleCharacter(reason)
 
   async function submit() {
     setRefused(null)
+    onEdit()
     let status = 0
     try {
       await post(
-        `/api/console/appeals/${a.appeal_id}/take-over`,
+        route,
         { reason },
         'taking this appeal over was refused',
         answer,
@@ -574,8 +591,9 @@ function TakeOverAct({
       onActed(`Took over appeal ${a.appeal_id}.`)
     } catch (err) {
       const msg = (err as Error).message
-      setRefused(msg)
-      if (status === 403 || status === 409) onStale(msg)
+      const authEpoch = authEpochOf(err)
+      setRefused(msg, authEpoch)
+      if (status === 403 || status === 409) onStale(msg, authEpoch)
     }
   }
 
@@ -592,7 +610,7 @@ function TakeOverAct({
         disabled={sending}
         aria-labelledby={`${ids.who} ${reasonLabelId}`}
         aria-describedby={ids.meta}
-        onChange={(ev) => setReason(ev.target.value)}
+        onChange={(ev) => { setRefused(null); onEdit(); setReason(ev.target.value) }}
       />
 
       <HoldToSign
@@ -617,12 +635,14 @@ function AppealRow({
   now,
   onActed,
   onStale,
+  onEdit,
 }: {
   a: OpenAppeal
   seat: Seat
   now: () => number
   onActed: (said: string) => void
-  onStale: (said: string) => void
+  onStale: (said: string, authAtEpoch?: number) => void
+  onEdit: () => void
 }) {
   const ids = appealIds(a.appeal_id)
   const loud = LIVE_OVERLAYS.has(a.overlay) || Boolean(a.emergency)
@@ -694,8 +714,8 @@ function AppealRow({
       {!mayAnswer && !mayTakeOver && seatMessage && (
         <p className="unsigned">{seatMessage}</p>
       )}
-      {mayAnswer && <AnswerAct a={a} seat={seat} onActed={onActed} onStale={onStale} />}
-      {!mayAnswer && mayTakeOver && <TakeOverAct a={a} seat={seat} onActed={onActed} onStale={onStale} />}
+      {mayAnswer && <AnswerAct a={a} seat={seat} onActed={onActed} onStale={onStale} onEdit={onEdit} />}
+      {!mayAnswer && mayTakeOver && <TakeOverAct a={a} seat={seat} onActed={onActed} onStale={onStale} onEdit={onEdit} />}
     </article>
   )
 }
@@ -708,7 +728,8 @@ export function Appeals({
   now?: () => number
 }) {
   const [listing, setListing] = useState<{ seat: string; data: Listing | 'failed' } | null>(null)
-  const [said, setSaid] = useState('')
+  const [said, setSaid] = useRefusal('appeals:said')
+  const [acted, markActed] = useActed('appeals')
   const status = useRef<HTMLParagraphElement | null>(null)
   const landAfterSuccess = useRef(false)
   const reqSeq = useRef(0)
@@ -741,13 +762,17 @@ export function Appeals({
   }, [read])
 
   const seatHandle = seat ? seat.handle : null
+  const prevSeat = useRef<string | null>(seatHandle)
   useEffect(() => {
-    reqSeq.current += 1
-    setListing(null)
-    setSaid('')
+    if (prevSeat.current !== seatHandle) {
+      prevSeat.current = seatHandle
+      reqSeq.current += 1
+      setListing(null)
+      setSaid(null)
+    }
     if (!seatHandle) return
     return load(seatHandle)
-  }, [seatHandle, load])
+  }, [seatHandle, acted, load, setSaid])
 
   useEffect(() => {
     if (!landAfterSuccess.current) return
@@ -756,17 +781,19 @@ export function Appeals({
     if (!at || at === document.body) status.current?.focus()
   }, [listing])
 
+  const clearSaid = useCallback(() => setSaid(null), [setSaid])
+
   const handleActed = useCallback((message: string) => {
     setSaid(message)
     landAfterSuccess.current = true
-    if (seatHandle) load(seatHandle)
-  }, [load, seatHandle])
+    markActed()
+  }, [setSaid, markActed])
 
-  const handleStale = useCallback((message: string) => {
-    setSaid(message)
+  const handleStale = useCallback((message: string, authAtEpoch?: number) => {
+    setSaid(message, authAtEpoch)
     landAfterSuccess.current = true
-    if (seatHandle) load(seatHandle)
-  }, [load, seatHandle])
+    markActed()
+  }, [setSaid, markActed])
 
   if (!seat || !seatHandle || listing === null || listing.seat !== seatHandle) return null
   const data = listing.data
@@ -774,7 +801,7 @@ export function Appeals({
   return (
     <section className="holds" aria-label="Open appeals">
       <p className="exportnote">DRAFT, not locked</p>
-      <p role="status" aria-live="polite" tabIndex={-1} ref={status}>{said}</p>
+      <p role="status" aria-live="polite" tabIndex={-1} ref={status}>{said || ''}</p>
       {data === 'failed' && (
         <p className="escrefused" role="status">
           Open appeals could not be read from this seat.
@@ -789,7 +816,15 @@ export function Appeals({
             {`${data.appeals.length} open ${data.appeals.length === 1 ? 'appeal' : 'appeals'}`}
           </div>
           {data.appeals.map((a) => (
-            <AppealRow key={a.appeal_id} a={a} seat={seat} now={now} onActed={handleActed} onStale={handleStale} />
+            <AppealRow
+              key={a.appeal_id}
+              a={a}
+              seat={seat}
+              now={now}
+              onActed={handleActed}
+              onStale={handleStale}
+              onEdit={clearSaid}
+            />
           ))}
         </div>
       )}
