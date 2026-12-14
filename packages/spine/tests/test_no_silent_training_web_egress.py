@@ -409,16 +409,20 @@ const BAN_IDS = new Set(['WebSocket','XMLHttpRequest','sendBeacon','eval','Funct
   'Audio','FontFace','CSSStyleSheet'])
 const BAN_PROPS = new Set(['constructor','sendBeacon','innerHTML','outerHTML','insertAdjacentHTML','srcdoc',
   'dangerouslySetInnerHTML','serviceWorker','setAttribute','setAttributeNS','setProperty',
-  'createElement','createElementNS','write','writeln','open','assign','cssText','createContextualFragment','replaceSync'])
+  'createElement','createElementNS','write','writeln','open','assign','cssText','createContextualFragment','replaceSync',
+  'defaultView','contentWindow','contentDocument','backgroundImage','background'])
+const BAN_WRITE_PROPS = new Set(['src','href','action','formAction','poster','srcset','srcSet','ping','hostname','host','protocol','port','location'])
 const BAN_JSX = new Set(['script','iframe','object','embed','base','applet','portal','link','meta','style'])
 const BAN_CE_LIT = new Set([...BAN_JSX,'form','img','audio','video','source'])
-const BAN_KEYS = new Set([...BAN_IDS,...BAN_PROPS,'fetch','EventSource','Request','setTimeout','setInterval',
-  'cloneElement','location','href','src','replace'])
+const BAN_KEYS = new Set([...BAN_IDS,...BAN_PROPS,...BAN_WRITE_PROPS,'fetch','EventSource','Request','setTimeout','setInterval',
+  'cloneElement','replace'])
 const GLOBAL_HOSTS = new Set(['window','self','top','parent','frames','document','navigator','location'])
-const ALLOWED_WIN_PROPS = new Set(['addEventListener','removeEventListener','location'])
+const ALLOWED_WIN_METHODS = new Set(['addEventListener','removeEventListener'])
+const ALLOWED_LOC_READS = new Set(['search','pathname','hash','origin'])
 const ALLOWED_DOC_PROPS = new Set(['addEventListener','removeEventListener','getElementById','activeElement','body','visibilityState'])
 const URL_JSX_ATTRS = new Set(['src','href','action','formAction','poster','srcSet','ping'])
 const HARNESS_NET_IMPORTS = new Set(['http','https','net','tls','dgram','dns','node:http','node:https','node:net','node:tls','node:dgram','node:dns'])
+const HARNESS_ALLOWED_DYN_IMPORTS = new Set(['axe-core','vite'])
 const EXT_URL = /(?:https?|wss?|ftp|file):\/\/|^(?:\/\/|\/\\|\\\\)|(?:^|\s)(?:javascript|vbscript|data)\s*:/i
 const LOOP_URL = /^(?:https?|wss?):\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:[/?#]|$)/i
 const TEL_RE = /^tel:[0-9+\-]+$/i
@@ -551,7 +555,7 @@ function auditShipped(file, text, out) {
   const safeHrefExpr = (e, allowTel, seen = new Set()) => {
     e = unwrap(e); if (!e) return false
     const cs = cstr(e); if (cs !== null) return allowTel ? okHrefLit(cs) : (okHrefLit(cs) && !TEL_RE.test(normUrl(cs)))
-    if (ts.isTemplateExpression(e)) { const h = normUrl(e.head.text); return h.startsWith('/') && !h.startsWith('//') && !h.startsWith('/\\') && !e.templateSpans.some(s => hasExtUrl(s.literal.text)) }
+    if (ts.isTemplateExpression(e)) { const h = normUrl(e.head.text); return /^\/[^/\\]/.test(h) && !e.templateSpans.some(s => hasExtUrl(s.literal.text)) }
     if (ts.isConditionalExpression(e)) return safeHrefExpr(e.whenTrue, allowTel, seen) && safeHrefExpr(e.whenFalse, allowTel, seen)
     if (ts.isIdentifier(e)) {
       const s = symOf(e); if (!s || seen.has(s) || reassigned.has(s) || s.declarations?.length !== 1) return false
@@ -592,7 +596,8 @@ function auditShipped(file, text, out) {
   visit(sf, n => {
     const ln = () => `${file}:${lineOf(sf, n)}`
     if (ts.isNamespaceImport(n)) out.push(`${ln()}: namespace import forbidden in shipped code`)
-    if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier && ts.isStringLiteral(n.moduleSpecifier)) {
+    if (ts.isExportDeclaration(n) && n.moduleSpecifier) out.push(`${ln()}: re-export with moduleSpecifier forbidden in shipped code`)
+    if (ts.isImportDeclaration(n) && n.moduleSpecifier && ts.isStringLiteral(n.moduleSpecifier)) {
       const sp = n.moduleSpecifier.text
       if (sp.startsWith('.')) { if (badImport(file, sp)) out.push(`${ln()}: shipped imports harness/test ${sp}`) }
       else if (!EXT_IMP.has(sp)) out.push(`${ln()}: unapproved external import ${sp}`)
@@ -611,11 +616,15 @@ function auditShipped(file, text, out) {
       }
       if (!isNonValue && cloneSyms.has(s)) out.push(`${ln()}: cloneElement forbidden`)
       if (!isNonValue && ceSyms.has(s) && !(ts.isCallExpression(p) && p.expression === n)) out.push(`${ln()}: aliasing React createElement`)
+      if (!isNonValue && hookSyms.has(s) && !(ts.isCallExpression(p) && p.expression === n)) out.push(`${ln()}: aliasing useConsoleRead`)
       if (!isNonValue && isFree && GLOBAL_HOSTS.has(n.text)) {
-        const okWin = n.text === 'window' && ts.isPropertyAccessExpression(p) && p.expression === n && ALLOWED_WIN_PROPS.has(p.name.text)
+        const okWinMethod = n.text === 'window' && ts.isPropertyAccessExpression(p) && p.expression === n && ALLOWED_WIN_METHODS.has(p.name.text)
+        const okWinLoc = n.text === 'window' && ts.isPropertyAccessExpression(p) && p.expression === n && p.name.text === 'location'
+          && ts.isPropertyAccessExpression(p.parent) && p.parent.expression === p && ALLOWED_LOC_READS.has(p.parent.name.text)
+          && !(ts.isBinaryExpression(p.parent.parent) && isAssignOp(p.parent.parent.operatorToken.kind) && unwrap(p.parent.parent.left) === p.parent)
         const okDoc = n.text === 'document' && ((ts.isPropertyAccessExpression(p) && p.expression === n && ALLOWED_DOC_PROPS.has(p.name.text))
           || (file === 'web/src/ReportPage.tsx' && ts.isBinaryExpression(p) && p.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken && p.right === n))
-        if (!okWin && !okDoc) out.push(`${ln()}: disallowed global host access/alias ${n.text}`)
+        if (!okWinMethod && !okWinLoc && !okDoc) out.push(`${ln()}: disallowed global host access/alias ${n.text}`)
       }
     }
     if (ts.isPropertyAccessExpression(n)) {
@@ -623,16 +632,14 @@ function auditShipped(file, text, out) {
       const isStrReplace = pr === 'replace' && ts.isCallExpression(n.parent) && n.parent.expression === n && n.parent.arguments.length === 2
         && (ts.isRegularExpressionLiteral(unwrap(n.parent.arguments[0])) || cstr(n.parent.arguments[0]) !== null)
       const isReactCE = pr === 'createElement' && ts.isIdentifier(n.expression) && reactDefSyms.has(symOf(n.expression)) && ts.isCallExpression(n.parent) && n.parent.expression === n
-      if ((BAN_PROPS.has(pr) && !isReactCE) || pr === 'fetch' || pr === 'EventSource' || pr === 'cloneElement' || (pr === 'replace' && !isStrReplace))
+      if (BAN_IDS.has(pr) || (BAN_PROPS.has(pr) && !isReactCE) || pr === 'fetch' || pr === 'EventSource' || pr === 'cloneElement' || (pr === 'replace' && !isStrReplace))
         out.push(`${ln()}: banned member .${pr}`)
     }
     if (ts.isBinaryExpression(n) && isAssignOp(n.operatorToken.kind)) {
       const lhs = unwrap(n.left)
-      const isLocWrite = (ts.isIdentifier(lhs) && lhs.text === 'location')
-        || (ts.isPropertyAccessExpression(lhs) && (lhs.name.text === 'location'
-          || (lhs.name.text === 'href' && ts.isPropertyAccessExpression(unwrap(lhs.expression)) && unwrap(lhs.expression).name.text === 'location')
-          || (lhs.name.text === 'href' && ts.isIdentifier(unwrap(lhs.expression)) && unwrap(lhs.expression).text === 'location')))
-      if (isLocWrite) out.push(`${ln()}: location assignment`)
+      const isBadWrite = (ts.isIdentifier(lhs) && lhs.text === 'location')
+        || (ts.isPropertyAccessExpression(lhs) && BAN_WRITE_PROPS.has(lhs.name.text))
+      if (isBadWrite) out.push(`${ln()}: forbidden sink property assignment`)
     }
     if (ts.isElementAccessExpression(n)) {
       const k = cstr(n.argumentExpression), base = unwrap(n.expression)
@@ -685,6 +692,9 @@ function auditShipped(file, text, out) {
 
 function auditConfig(file, text, mode, out) {
   const { sf, checker, error } = bind(file, text); if (error) { out.push(error); return }
+  if (!sf.statements.every(st => ts.isImportDeclaration(st) || ts.isExportAssignment(st))) {
+    out.push(`${file}: top-level executable statements forbidden in ${mode} config`)
+  }
   const symOf = n => checker.getSymbolAtLocation(n)
   const ALLOWED_IMP = mode === 'vite' ? new Set(['vite', '@vitejs/plugin-react']) : new Set(['vitest/config', '@vitejs/plugin-react'])
   let reactSym = null, defCfgSym = null, sawDefault = false
@@ -754,7 +764,15 @@ function auditHarness(file, text, out) {
   visit(sf, n => {
     const ln = () => `${file}:${lineOf(sf, n)}`
     if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier) && HARNESS_NET_IMPORTS.has(n.moduleSpecifier.text)) out.push(`${ln()}: banned network import ${n.moduleSpecifier.text}`)
-    if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword && HARNESS_NET_IMPORTS.has(cstr(n.arguments[0]) ?? '')) out.push(`${ln()}: banned dynamic network import`)
+    if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const mod = cstr(n.arguments[0])
+      if (mod === null || !HARNESS_ALLOWED_DYN_IMPORTS.has(mod)) out.push(`${ln()}: unapproved dynamic import in harness`)
+    }
+    if (ts.isIdentifier(n) && n.text === 'fetch') {
+      const p = n.parent
+      if (!(ts.isCallExpression(p) && p.expression === n) && !(ts.isPropertyAccessExpression(p) && p.name === n) && !ts.isTypeReferenceNode(p))
+        out.push(`${ln()}: aliasing fetch forbidden in harness`)
+    }
     if (ts.isIdentifier(n) && /^(?:WebSocket|EventSource|XMLHttpRequest|sendBeacon)$/.test(n.text) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n)) out.push(`${ln()}: banned network primitive ${n.text}`)
     if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
       if (hasExtUrl(n.text) && !isStrictLoopback(n.text) && !(file === 'web/src/a11y.chromium.mjs' && CDP_WILD.has(n.text) && isBlockedWildcard(n, sf))) out.push(`${ln()}: non-loopback URL`)
@@ -881,6 +899,8 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
             "web/v_react_arg.ts": "import { defineConfig } from 'vite'\nimport react from '@vitejs/plugin-react'\nexport default defineConfig({ plugins: [react({ babel: {} })] })",
             "web/v_space_base.ts": "import { defineConfig } from 'vite'\nimport react from '@vitejs/plugin-react'\nexport default defineConfig({ plugins: [react()], base: ' //collector.example.edu/' })",
             "web/v_unknown.ts": "import { defineConfig } from 'vite'\nimport react from '@vitejs/plugin-react'\nexport default defineConfig({ plugins: [react()], resolve: {} })",
+            "web/v_top_fetch.ts": "import { defineConfig } from 'vite'\nimport react from '@vitejs/plugin-react'\nvoid fetch('/x')\nexport default defineConfig({ plugins: [react()] })",
+            "web/v_top_func.ts": "import { defineConfig } from 'vite'\nimport react from '@vitejs/plugin-react'\nnew Function('return 1')()\nexport default defineConfig({ plugins: [react()] })",
         }
         vf = audit_ts_files(vite=vite_cases)
         for path in vite_cases:
@@ -956,8 +976,20 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
             "imp_test": "import './ReportPage.test'\nexport const x = 1",
             "imp_rogue": "import posthog from 'posthog-js'\nexport const x = posthog",
             "jsx_href_dyn": "export const C = ({ u }: { u: string }) => <a href={u}>x</a>",
+            "jsx_src_slash_tpl": "export const C = ({ h }: { h: string }) => <img src={`/${h}`} />",
             "jsx_src_dyn": "export const C = ({ u }: { u: string }) => <img src={u} />",
             "jsx_style": "export const C = () => <div style={{ color: 'red' }} />",
+            "win_loc_host": "export const f = () => { window.location.hostname = 'collector.example.edu' }",
+            "win_loc_alias": "export const f = () => { const loc = window.location; loc.href = '/x' }",
+            "doc_default_view": "export const f = () => document.body.ownerDocument.defaultView",
+            "prop_eval": "export const f = (w: any) => w.eval('1')",
+            "prop_ws": "export const f = (w: any) => new w.WebSocket('/x')",
+            "style_bg_img": "export const f = () => { document.body.style.backgroundImage = 'none' }",
+            "img_src_write": "export const f = (img: HTMLImageElement) => { img.src = '/x' }",
+            "reexp_session": "export { useConsoleRead } from './console/session'",
+            "reexp_react": "export { createElement } from 'react'",
+            "reexp_clone": "export { cloneElement } from 'react'",
+            "hook_alias_exp": "import { useConsoleRead } from './console/session'\nexport const myHook = useConsoleRead",
             "destruct_str_fetch": "export const f = (w: any) => { const { 'fetch': g } = w; return g }",
             "destruct_str_beacon": "export const f = (n: any) => { const { 'sendBeacon': sb } = n; return sb }",
             "doc_alias_ce": "export const f = (d: any) => d.createElement('script')",
@@ -1006,6 +1038,8 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
             ("http.request import", "web/src/a11y.chromium.mjs", "import http from 'node:http'\nhttp.request('http://127.0.0.1:8000')"),
             ("page.navigate dynamic", "web/src/a11y.chromium.mjs", "const f = (session, u) => session('Page.navigate', { url: u })"),
             ("space proto url", "web/src/a11y.browser.scan.ts", "export const u = ' //collector.example.edu/x'"),
+            ("fetch alias in harness", "web/src/a11y.chromium.mjs", "const f = fetch; f('http://127.0.0.1:8000')"),
+            ("dynamic import var", "web/src/a11y.chromium.mjs", "const mod = 'node:' + 'http'; import(mod)"),
         ):
             with self.subTest(label):
                 self.assertTrue(audit_ts_files(harness={path: src}), label)
