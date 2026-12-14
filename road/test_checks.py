@@ -463,7 +463,7 @@ class Suite(Tmp):
 
     def test_every_module_is_in_exactly_one_process_of_exactly_one_job(self):
         modules, weights = suite.discover(ROOT), suite.read_weights()
-        for n, workers in ((8, 4), (8, 2), (8, 1), (3, 4)):
+        for n, workers in ((8, 2), (8, 1), (3, 4)):
             jobs = [suite.job_groups(modules, weights, k, n, workers, tree=ROOT) for k in range(1, n + 1)]
             selections = [m for job in jobs for group in job for m in group]
             if suite.LADDER in selections:
@@ -499,146 +499,6 @@ class Suite(Tmp):
             put(tree, "evals/run_evals.py", oracle.format(cmd=cmd, mod=mod))
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(suite.cmd_fixed(tree), want, (cmd, mod))
-
-    def test_needs_web_deps_walks_transitive_imports_and_fails_closed(self):
-        tree = self.make(
-            web_marks="import shutil\ndef check():\n    return shutil.which('node')\n",
-            helper_ts="TS = 'web/node_modules/typescript'\n",
-            plain_helper="X = 1\n",
-            bad_helper="def broken(:\n",
-            test_direct_nm="P = 'web/node_modules/vitest'\n",
-            test_direct_ts="S = 'require(\"typescript\")'\n",
-            test_direct_node="import subprocess\ndef f(): subprocess.run(['node', '-e', '1'])\n",
-            test_direct_axe="import subprocess\ndef f(): subprocess.run(['axe', 'http://localhost'])\n",
-            test_direct_pkg="F = 'web/package.json'\n",
-            test_via_web_marks="from packages.spine.tests import web_marks\n",
-            test_via_helper="from packages.spine.tests import helper_ts\n",
-            test_clean=(
-                "'''docstring mentions vitest and node_modules only'''\n"
-                "import os\nfrom packages.spine.tests import plain_helper\n"
-                "WORDS = 'taxes relaxed axes'\n"
-            ),
-            test_loop_a="from packages.spine.tests import test_loop_b\n",
-            test_loop_b="from packages.spine.tests import test_loop_a\n",
-            test_syntax_err="def broken(:\n",
-            test_via_bad_helper="from packages.spine.tests import bad_helper\n",
-        )
-        for mod in ("test_direct_nm", "test_direct_ts", "test_direct_node", "test_direct_axe",
-                    "test_direct_pkg", "test_via_web_marks", "test_via_helper"):
-            self.assertTrue(suite.needs_web_deps(tree, [mod]), mod)
-        for mod in ("test_clean", "test_loop_a", "test_loop_b"):
-            self.assertFalse(suite.needs_web_deps(tree, [mod]), mod)
-        # Fail closed on syntax errors (direct or transitive) and unreadable/missing files
-        for mod in ("test_syntax_err", "test_via_bad_helper", "test_missing_file"):
-            self.assertTrue(suite.needs_web_deps(tree, [mod]), mod)
-        # CLI & $GITHUB_OUTPUT on a 2-shard tree: shard 1 has web deps, shard 2 is pure Python
-        sub = os.path.join(self.dir, "shards")
-        put(sub, f"{suite.TESTS}/test_web.py", "P = 'web/node_modules/typescript'\n")
-        put(sub, f"{suite.TESTS}/test_py.py", "X = 42\n")
-        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w_web.tsv", "test_web\t10.0\ntest_py\t5.0\n")
-        self.addCleanup(setattr, suite, "WEIGHTS", real)
-        gh_out = os.path.join(self.dir, "gh_output.txt")
-        with patch.dict(os.environ, {"GITHUB_OUTPUT": gh_out}):
-            with contextlib.redirect_stdout(io.StringIO()) as out1:
-                self.assertEqual(suite.main(["needs-web-deps", "--tree", sub, "--job", "1/2", "--workers", "1"]), 0)
-            with contextlib.redirect_stdout(io.StringIO()) as out2:
-                self.assertEqual(suite.main(["needs-web-deps", "--tree", sub, "--job", "2/2", "--workers", "1"]), 0)
-        self.assertEqual(out1.getvalue(), "true\n")
-        self.assertEqual(out2.getvalue(), "false\n")
-        with open(gh_out, encoding="utf-8") as fh:
-            self.assertEqual(fh.read().splitlines(), ["needed=true", "needed=false"])
-
-    def test_needs_web_deps_maps_split_ladder_and_remainder_via_selection_module(self):
-        fixture = (
-            f"import unittest\n"
-            f"class {suite.LADDER_CLASS}(unittest.TestCase):\n"
-            f"    def {suite.LADDER_METHOD}(self): pass\n"
-            f"    def test_other(self): pass\n"
-        )
-        tree = self.make(**{suite.HANDOFF: fixture}, test_a="X = 1\n", test_b="Y = 2\n", test_c="Z = 3\n")
-        real, suite.WEIGHTS = suite.WEIGHTS, put(
-            self.dir, "w_split.tsv", f"{suite.HANDOFF}\t360.0\ntest_a\t250.0\ntest_b\t210.0\ntest_c\t200.0\n",
-        )
-        self.addCleanup(setattr, suite, "WEIGHTS", real)
-        digest = hashlib.sha256(fixture.encode()).hexdigest()
-        with patch.object(suite, "HANDOFF_SHA256", digest):
-            dealt = [m for k in (1, 2)
-                     for g in suite.job_groups(suite.discover(tree), suite.read_weights(), k, 2, 2, tree=tree)
-                     for m in g]
-            self.assertIn(suite.LADDER, dealt)
-            self.assertIn(suite.REMAINDER, dealt)
-            self.assertFalse(suite.needs_web_deps(tree, [suite.LADDER]))
-            self.assertFalse(suite.needs_web_deps(tree, [suite.REMAINDER]))
-            for job in ("1/2", "2/2"):
-                with contextlib.redirect_stdout(io.StringIO()) as out:
-                    self.assertEqual(suite.main(["needs-web-deps", "--tree", tree, "--job", job, "--workers", "2"]), 0)
-                self.assertEqual(out.getvalue(), "false\n", job)
-        # When the qualified split module itself references web deps, both LADDER and REMAINDER jobs see true
-        web_fixture = fixture + "TS = 'web/node_modules/typescript'\n"
-        self.make(**{suite.HANDOFF: web_fixture})
-        web_digest = hashlib.sha256(web_fixture.encode()).hexdigest()
-        with patch.object(suite, "HANDOFF_SHA256", web_digest):
-            self.assertTrue(suite.needs_web_deps(tree, [suite.LADDER]))
-            self.assertTrue(suite.needs_web_deps(tree, [suite.REMAINDER]))
-            for job in ("1/2", "2/2"):
-                with contextlib.redirect_stdout(io.StringIO()) as out:
-                    self.assertEqual(suite.main(["needs-web-deps", "--tree", tree, "--job", job, "--workers", "2"]), 0)
-                self.assertEqual(out.getvalue(), "true\n", job)
-
-    def test_needs_web_deps_attack_witnesses_and_external_helpers(self):
-        tree = self.make(
-            db_util="IMAGE = 'pgvector/pgvector:pg18'\n",
-            test_tuple_argv="import subprocess\nCMD = ('node', '-e', '1')\nsubprocess.run(CMD)\n",
-            test_tuple_mjs="import subprocess\nCMD = ('node', 'tools/browser_check.mjs')\nsubprocess.run(CMD)\n",
-            test_var_bin="import subprocess\nBIN = 'node'\nsubprocess.run([BIN, '-e', '1'])\n",
-            test_env_node="import subprocess\nCMD = ['/usr/bin/env', 'node', 'script.js']\nsubprocess.run(CMD)\n",
-            test_which_kw="import shutil\nshutil.which(cmd='node')\n",
-            test_which_kw_var="import shutil\nBIN = 'node'\nshutil.which(cmd=BIN)\n",
-            test_async_exec="import asyncio\nasync def f(): await asyncio.create_subprocess_exec('node', '-e', '1')\n",
-            test_async_shell="import asyncio\nasync def f(): await asyncio.create_subprocess_shell('node -e 1')\n",
-            test_tsc="import subprocess\nsubprocess.run(['tsc', '--noEmit'])\n",
-            test_tsx="import subprocess\nsubprocess.run(['tsx', 'web/src/check.ts'])\n",
-            test_os_join="import os\nP = os.path.join('web', 'package.json')\n",
-            test_path_pkg="from pathlib import Path\nP = Path('web') / 'package.json'\n",
-            test_path_nm="from pathlib import Path\nP = Path('web') / 'node_modules'\n",
-            test_path_var="from pathlib import Path\nd = Path('web')\nP = d / 'package.json'\n",
-            test_ext_tools="from tools import web_helper\n",
-            test_ext_spine="from packages.spine import web_bridge\n",
-            test_dyn_import="import importlib\nimportlib.import_module('tools.web_helper')\n",
-            test_subproc_py="import subprocess, sys\nsubprocess.run([sys.executable, 'tools/web_helper.py'])\n",
-            test_subproc_path_var="from pathlib import Path\nimport subprocess, sys\nSCRIPT = Path('tools') / 'web_helper.py'\nsubprocess.run([sys.executable, str(SCRIPT)])\n",
-            test_joinpath_pkg="from pathlib import Path\nP = Path('web').joinpath('package.json')\n",
-            test_joinpath_nm="from pathlib import Path\nP = (Path('repo') / 'web').joinpath('node_modules')\n",
-            test_dyn_rel_2dot="import importlib\nimportlib.import_module('..web_bridge', package='packages.spine.tests')\n",
-            test_symlink_escape="from tools import escaped_helper\n",
-            # Negative controls
-            test_plain_db="from packages.spine.tests import db_util\nX = db_util.IMAGE\n",
-            test_app_log_msg="from packages.spine.api import fake_app\nX = fake_app.MSG\n",
-            test_vendor_skip="_VENDOR = frozenset({'node_modules', 'dist'})\n",
-            test_git_and_graphql="import subprocess\nsubprocess.run(['git', 'status'])\nROW = ('node', {'id': '1'})\n",
-        )
-        put(tree, "tools/__init__.py", "")
-        put(tree, "tools/web_helper.py", "import subprocess\ndef run(): subprocess.run(['node', '-e', '1'])\n")
-        put(tree, "packages/spine/__init__.py", "")
-        put(tree, "packages/spine/web_bridge.py", "P = 'web/node_modules/typescript'\n")
-        put(tree, "packages/spine/api/__init__.py", "")
-        put(tree, "packages/spine/api/fake_app.py", "MSG = 'run `npm run build` in web/ first'\n")
-        outside_dir = tempfile.TemporaryDirectory()
-        self.addCleanup(outside_dir.cleanup)
-        outside = put(os.path.realpath(outside_dir.name), "escaped.py", "X = 1\n")
-        os.symlink(outside, os.path.join(tree, "tools", "escaped_helper.py"))
-
-        for mod in (
-            "test_tuple_argv", "test_tuple_mjs", "test_var_bin", "test_env_node",
-            "test_which_kw", "test_which_kw_var", "test_async_exec", "test_async_shell",
-            "test_tsc", "test_tsx", "test_os_join", "test_path_pkg", "test_path_nm",
-            "test_path_var", "test_ext_tools", "test_ext_spine", "test_dyn_import",
-            "test_subproc_py", "test_subproc_path_var", "test_joinpath_pkg",
-            "test_joinpath_nm", "test_dyn_rel_2dot", "test_symlink_escape",
-        ):
-            self.assertTrue(suite.needs_web_deps(tree, [mod]), mod)
-        for mod in ("test_plain_db", "test_app_log_msg", "test_vendor_skip", "test_git_and_graphql"):
-            self.assertFalse(suite.needs_web_deps(tree, [mod]), mod)
 
 
 class Scan(Tmp):
@@ -3719,7 +3579,7 @@ class Workflows(Tmp):
     def test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none(self):
         expected = {
             "road.yml": 10 if road_has_merge_group() else 7,
-            "checks.yml": 15,
+            "checks.yml": 14,
         }
         for name, scripts in expected.items():
             text = workflow(name)
@@ -3939,24 +3799,21 @@ class Workflows(Tmp):
         self.assertEqual(len(checks_job_checkouts), 1)
         self.assertEqual(block(checks_job_checkouts[0], "sparse-checkout"), ["/road/"] + WALLS_OUT)
 
-    def test_suite_job_uses_four_workers_and_gates_npm_ci_without_cache(self):
+    def test_suite_job_uses_two_workers_and_unconditional_npm_ci_without_cache(self):
         text = workflow("checks.yml")
         self.assertNotIn("actions/cache", text)
         self.assertIn("no cache.", text)
-        self.assertIn("four processes each", text)
+        self.assertIn("two processes each", text)
         suite_lines = jobs_of(text)["suite"]
         self.assertIn("        group: [1, 2, 3, 4, 5, 6, 7, 8]", suite_lines)
         suite_steps = {step[0].split("name:", 1)[-1].strip(): step for step in steps("\n".join(suite_lines))}
-        gate = suite_steps["Does this job need the console syntax toolchain?"]
-        self.assertIn("        id: web_deps", gate)
-        self.assertIn("          GROUP: ${{ matrix.group }}/${{ strategy.job-total }}", gate)
-        self.assertEqual(run_of(gate), 'python3 road/suite.py needs-web-deps --tree . --job "$GROUP" --workers 4')
+        self.assertNotIn("Does this job need the console syntax toolchain?", suite_steps)
         npm_step = suite_steps["Install the console syntax toolchain"]
-        self.assertIn("        if: steps.web_deps.outputs.needed == 'true'", npm_step)
+        self.assertFalse(any(line.strip().startswith("if:") for line in npm_step), npm_step)
         self.assertEqual(run_of(npm_step), "npm ci")
         run_step = suite_steps["One job of the suite"]
-        self.assertEqual(run_of(run_step), 'python3 road/suite.py run --tree . --job "$GROUP" --workers 4')
-        self.assertIn("Four processes in each job", "\n".join(suite_lines))
+        self.assertEqual(run_of(run_step), 'python3 road/suite.py run --tree . --job "$GROUP" --workers 2')
+        self.assertIn("Two processes in each job", "\n".join(suite_lines))
 
     def test_the_fast_job_checks_out_only_eligible_test_sources_at_its_exact_base(self):
         named = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("checks.yml"))}
@@ -4095,9 +3952,7 @@ class Workflows(Tmp):
         self.assertIn("        working-directory: tree", fast_install)  # the fast job's tree is in a folder of that name
         for name in ("road.yml", "checks.yml"):
             self.assertNotIn("==", "\n".join(l for l in workflow(name).split("\n")
-                                               if "github.event_name ==" not in l
-                                               and "outputs.run_" not in l
-                                               and "steps.web_deps.outputs.needed ==" not in l), name)
+                                               if "github.event_name ==" not in l and "outputs.run_" not in l), name)
             self.assertNotIn("pip install", workflow("road.yml"))
 
 
