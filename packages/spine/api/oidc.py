@@ -232,6 +232,48 @@ def _assert_reachable(url: str) -> None:
         f"{parts.scheme}://{parts.hostname}")
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Fail-closed `object_pairs_hook` refusing duplicate JSON object keys at any depth."""
+    obj: dict[str, object] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError("duplicate JSON object key")
+        obj[key] = value
+    return obj
+
+
+def _reject_non_finite_constant(_constant: str) -> object:
+    """Fail-closed `parse_constant` refusing `NaN`, `Infinity`, and `-Infinity`."""
+    raise ValueError("non-RFC-8259 JSON constant")
+
+
+def _parse_finite_float(token: str) -> float:
+    """Fail-closed `parse_float` refusing floating-point overflow to non-finite values."""
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError("non-finite JSON number")
+    return value
+
+
+def _loads_strict_json(raw: bytes | str) -> object:
+    """Decode one RFC 8259 JSON value, refusing duplicate keys and non-finite numbers.
+
+    RFC 7515 §4 and RFC 7519 §4 forbid duplicate member names in JOSE headers
+    and JWT claim sets; RFC 8259 §4/§6 forbids `NaN`, `Infinity`, and
+    `-Infinity`. Python's bare `json.loads` silently accepts duplicate keys
+    (last-key-wins) and non-RFC-8259 constants, enabling parser split-brain and
+    non-finite numeric claims across JWTs and provider metadata.
+    """
+    if isinstance(raw, (bytes, bytearray)):
+        raw = raw.decode("utf-8")
+    return json.loads(
+        raw,
+        object_pairs_hook=_reject_duplicate_keys,
+        parse_constant=_reject_non_finite_constant,
+        parse_float=_parse_finite_float,
+    )
+
+
 def _fetch(url: str, *, data: bytes | None = None,
            headers: dict[str, str] | None = None) -> dict:
     """One request, one JSON document, bounded and un-redirected.
@@ -265,7 +307,7 @@ def _fetch(url: str, *, data: bytes | None = None,
     if len(body) > MAX_DOCUMENT_BYTES:
         raise ValueError(f"the provider's document exceeds "
                          f"{MAX_DOCUMENT_BYTES} bytes")
-    doc = json.loads(body)
+    doc = _loads_strict_json(body)
     if not isinstance(doc, dict):
         raise ValueError("the provider answered with something that is not a "
                          "JSON object")
@@ -427,8 +469,8 @@ def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
     if len(parts) != 3:
         return None
     try:
-        header = json.loads(_b64d(parts[0]))
-        claims = json.loads(_b64d(parts[1]))
+        header = _loads_strict_json(_b64d(parts[0]))
+        claims = _loads_strict_json(_b64d(parts[1]))
         signature = _b64d(parts[2])
     except (ValueError, TypeError):
         return None
