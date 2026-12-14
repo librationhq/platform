@@ -389,6 +389,31 @@ class OidcJwtStrictJsonTest(unittest.TestCase):
                     )
                 )
 
+    def test_deeply_nested_json_in_jwt_header_and_payload_returns_none(self) -> None:
+        header_json = _valid_header_json()
+        valid_payload = "{" + _valid_claims_fields() + "}"
+        deep_array = "[" * 10_000 + "]" * 10_000
+        deep_object = '{"a":' * 10_000 + "1" + "}" * 10_000
+
+        cases = {
+            "header_deep_array": (deep_array, valid_payload),
+            "header_deep_object": (deep_object, valid_payload),
+            "header_wrapped_deep_array": (
+                f'{{"alg":"RS256","typ":"JWT","kid":"{_KID}","x":{deep_array}}}',
+                valid_payload,
+            ),
+            "payload_deep_array": (header_json, deep_array),
+            "payload_deep_object": (header_json, deep_object),
+            "payload_wrapped_deep_object": (
+                header_json,
+                f'{{{_valid_claims_fields()},"x":{deep_object}}}',
+            ),
+        }
+        for case, (hdr, pay) in cases.items():
+            with self.subTest(case=case):
+                token = _mint_raw_token(hdr, pay)
+                self.assertIsNone(self._assert_signed_and_validate(token))
+
 
 class OidcProviderDocumentStrictJsonTest(unittest.TestCase):
     """Strict JSON enforcement in `_fetch`, `discover`, `exchange_code`, `fetch_jwks`, and routes."""
@@ -659,6 +684,67 @@ class OidcProviderDocumentStrictJsonTest(unittest.TestCase):
         split_token = _mint_raw_token(_valid_header_json(), split_brain_payload)
         self.transport.default_id_token = split_token
         self._call_oidc_callback()
+        self._assert_all_answers_closed()
+
+    def test_deeply_nested_provider_documents_raise_value_error_and_close(self) -> None:
+        iss = _ISSUER
+        doc = self._valid_discovery_doc()
+        deep_payloads = {
+            "deep_array": ("[" * 10_000 + "]" * 10_000).encode("utf-8"),
+            "deep_object": ('{"a":' * 10_000 + "1" + "}" * 10_000).encode("utf-8"),
+        }
+        for name, raw in deep_payloads.items():
+            self.assertLess(len(raw), oidc.MAX_DOCUMENT_BYTES)
+
+            with self.subTest(doc="discovery", shape=name):
+                self.transport.raw_overrides["/.well-known/openid-configuration"] = raw
+                with self.assertRaises(ValueError) as ctx:
+                    oidc.discover(iss)
+                self.assertNotIsInstance(ctx.exception, oidc.IssuerMismatch)
+                self.transport.raw_overrides.pop(
+                    "/.well-known/openid-configuration", None
+                )
+
+            with self.subTest(doc="token_response", shape=name):
+                self.transport.raw_overrides["/token"] = raw
+                with self.assertRaises(ValueError):
+                    oidc.exchange_code(
+                        doc,
+                        self.prov,
+                        code="fictional-code",
+                        redirect_uri="https://console.example.edu/api/console/session/oidc/callback",
+                    )
+                self.transport.raw_overrides.pop("/token", None)
+
+            with self.subTest(doc="jwks", shape=name):
+                self.transport.raw_overrides["/jwks"] = raw
+                with self.assertRaises(ValueError):
+                    oidc.fetch_jwks(doc)
+                self.transport.raw_overrides.pop("/jwks", None)
+        self._assert_all_answers_closed()
+
+    def test_oidc_callback_refuses_deeply_nested_id_token_before_db(self) -> None:
+        deep_array = "[" * 10_000 + "]" * 10_000
+        deep_object = '{"a":' * 10_000 + "1" + "}" * 10_000
+        valid_payload = "{" + _valid_claims_fields(issuer=_ISSUER, nonce=_NONCE) + "}"
+        tokens = {
+            "deep_array_header": _mint_raw_token(deep_array, valid_payload),
+            "deep_array_payload": _mint_raw_token(_valid_header_json(), deep_array),
+            "deep_object_payload": _mint_raw_token(_valid_header_json(), deep_object),
+        }
+        for case, token in tokens.items():
+            with self.subTest(case=case):
+                token_body = json.dumps(
+                    {
+                        "access_token": "fictional-access-token",
+                        "token_type": "Bearer",
+                        "id_token": token,
+                    }
+                ).encode("utf-8")
+                self.assertLess(len(token_body), oidc.MAX_DOCUMENT_BYTES)
+                self.transport.raw_overrides["/token"] = token_body
+                self._call_oidc_callback()
+                self.transport.raw_overrides.pop("/token", None)
         self._assert_all_answers_closed()
 
 

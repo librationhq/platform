@@ -256,22 +256,28 @@ def _parse_finite_float(token: str) -> float:
 
 
 def _loads_strict_json(raw: bytes | str) -> object:
-    """Decode one RFC 8259 JSON value, refusing duplicate keys and non-finite numbers.
+    """Decode one RFC 8259 JSON value, refusing duplicate keys, non-finite numbers,
+    and excessive nesting depth.
 
     RFC 7515 §4 and RFC 7519 §4 forbid duplicate member names in JOSE headers
     and JWT claim sets; RFC 8259 §4/§6 forbids `NaN`, `Infinity`, and
     `-Infinity`. Python's bare `json.loads` silently accepts duplicate keys
     (last-key-wins) and non-RFC-8259 constants, enabling parser split-brain and
-    non-finite numeric claims across JWTs and provider metadata.
+    non-finite numeric claims across JWTs and provider metadata; deeply nested
+    JSON inside `MAX_DOCUMENT_BYTES` also raises `RecursionError`, which is
+    converted here to `ValueError` so callers fail closed without crashing.
     """
     if isinstance(raw, (bytes, bytearray)):
         raw = raw.decode("utf-8")
-    return json.loads(
-        raw,
-        object_pairs_hook=_reject_duplicate_keys,
-        parse_constant=_reject_non_finite_constant,
-        parse_float=_parse_finite_float,
-    )
+    try:
+        return json.loads(
+            raw,
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_non_finite_constant,
+            parse_float=_parse_finite_float,
+        )
+    except RecursionError:
+        raise ValueError("JSON nesting depth exceeded") from None
 
 
 def _fetch(url: str, *, data: bytes | None = None,
