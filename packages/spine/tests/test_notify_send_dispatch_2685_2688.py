@@ -49,7 +49,7 @@ Failure modes enumerated and proven red-first:
        while ordinary notices in an UNRELATED zone (zoned episode elsewhere ->
        `mode=None`) are not spuriously throttled.
 
-Fictional data only (`example.edu`, `+120155501xx` register).
+Fictional data only (`example.edu`, `555-01xx` register).
 """
 from __future__ import annotations
 
@@ -178,6 +178,8 @@ class _SendStore:
             if traces_override is not None
             else [{"reason_refs": [MEMBER_REF_1]}]
         )
+        self.approval_cleared = False
+        self.on_claimed = None
         self.members = ["m-2685-1"]
         self.contacts = [
             ("m-2685-1", "sms", PHONE_1, False),
@@ -252,6 +254,8 @@ class _SendStore:
                 self.outbox_state = "claimed"
                 self.outbox_claimant = args[0]
                 self.rowcount = 1
+                if self.on_claimed is not None:
+                    self.on_claimed()
         elif sql.startswith("UPDATE spine.outbox o SET state = 'executed'"):
             if self.outbox_state == "claimed" and self.outbox_claimant == args["c"]:
                 self.outbox_state = "executed"
@@ -264,9 +268,12 @@ class _SendStore:
         elif sql.startswith("SELECT payload_ref FROM spine.outbox"):
             self.rows = [({"notice_id": NOTICE},)]
         elif sql.startswith("SELECT n.card_id, s.inclusion_traces, n.urgency"):
-            self.rows = [
-                (CARD, self.traces, self.urgency, self.safety_adjacent, self.harm_correction)
-            ]
+            if self.approval_cleared:
+                self.rows = []
+            else:
+                self.rows = [
+                    (CARD, self.traces, self.urgency, self.safety_adjacent, self.harm_correction)
+                ]
         elif sql.startswith("SELECT DISTINCT member_ref FROM spine.memberships"):
             self.rows = [(m,) for m in self.members]
         elif sql.startswith("SELECT policy_key, value FROM spine.send_policy"):
@@ -714,6 +721,56 @@ class Issue2685SendTimezoneAndStrandingTest(unittest.TestCase):
         self.assertIsNone(store.outbox_claimant)
         self.assertEqual(store.notice_state, "approved")
         self.assertEqual(store.deliveries, {})
+
+    def test_post_claim_reassessment_raises_typed_epoch_stale_and_releases_outbox(self):
+        """[P2-1]: if reassessment clears `notices.approval_id = NULL` between
+        `claim_for_send()` and `_mint()` on `fictional_only=False`, `run_send()`
+        must raise typed `EpochStale` (never raw `ValueError` from the approval
+        JOIN) and durably release `outbox.state` back to `'pending'`."""
+        store = _SendStore(
+            tenant_tz="America/New_York",
+            urgency="urgent",
+        )
+        def reassess_after_claim():
+            # Fires strictly AFTER claim_for_send() commits outbox='claimed'
+            # and BEFORE _mint() starts.
+            store.approval_cleared = True
+            store.notice_state = "pending_approval"
+
+        store.on_claimed = reassess_after_claim
+        epoch_calls = 0
+
+        def epoch_then_reassessed(*_a, **_kw):
+            nonlocal epoch_calls
+            epoch_calls += 1
+            if epoch_calls == 1:
+                return store.outbox_epoch
+            raise dispatch_mod.EpochStale(
+                f"notice {NOTICE!r} is 'pending_approval' with approval None"
+            )
+
+        sms = _WireAdapter(fictional_only=False)
+        email = _WireAdapter(fictional_only=False)
+        with (
+            patch.object(dispatch_mod, "current_epoch", side_effect=epoch_then_reassessed),
+            patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=_allow_agg_cap),
+            patch.object(se, "_active_mode_for_notice_on_cursor", return_value=None),
+        ):
+            with self.assertRaises(dispatch_mod.EpochStale):
+                run_send(
+                    store,
+                    tenant_id=T,
+                    outbox_id=OUTBOX,
+                    claimant="w-2685-reassess",
+                    adapter=sms,
+                    email_adapter=email,
+                    send_clock=QUIET_NOW,
+                )
+        self.assertEqual(store.outbox_state, "pending")
+        self.assertIsNone(store.outbox_claimant)
+        self.assertEqual(store.deliveries, {})
+        self.assertEqual(sms.sent, [])
+        self.assertEqual(email.sent, [])
 
 
 class Issue2688DispatchEvaluatePostureTest(unittest.TestCase):

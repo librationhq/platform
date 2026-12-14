@@ -781,6 +781,20 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                    fictional_only=fictional_only)
 
     def _mint() -> tuple[str, str, list, list, list]:
+        # #2299 + #2685: validate the authorization epoch at the top of
+        # `_mint()` (before reading `notices JOIN approvals` or planning
+        # channels) so post-claim reassessment/revocation/freeze raises typed
+        # `EpochStale` rather than `ValueError`, while keeping `outbox.state`
+        # at `'claimed'` until `proceed_to_wire_in_tx()` commits atomically
+        # with `notices -> dispatching` and delivery mints below.
+        pinned_approval_id = None
+        _, pinned_epoch = prepare_proceed_to_wire(
+            conn, tenant_id=tenant_id, outbox_id=outbox_id,
+            claimant=claimant, fictional_only=fictional_only)
+        if (isinstance(pinned_epoch, dict)
+                and isinstance(pinned_epoch.get("approval"), dict)):
+            pinned_approval_id = pinned_epoch["approval"].get("approval_id")
+
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             cur.execute("SELECT payload_ref FROM spine.outbox WHERE "
@@ -942,19 +956,6 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                                                if pl.deferred_until else None),
                             "reason": pl.reason, "people": 0})
                         entry["people"] += 1
-
-        pinned_approval_id = None
-        # #2299 + #2685: validate epoch right before opening the ONE atomic
-        # mint+fence transaction so `outbox.state = 'executed'` NEVER commits
-        # before channel planning, `notices -> dispatching`, and delivery
-        # minting (prevents permanent 0097 stranding on both live and
-        # fictional_only wires).
-        _, pinned_epoch = prepare_proceed_to_wire(
-            conn, tenant_id=tenant_id, outbox_id=outbox_id,
-            claimant=claimant, fictional_only=fictional_only)
-        if (isinstance(pinned_epoch, dict)
-                and isinstance(pinned_epoch.get("approval"), dict)):
-            pinned_approval_id = pinned_epoch["approval"].get("approval_id")
 
         # ② the lawful fence + notice move + its seal + delivery mints, one transaction.
         cap_refusal = None
