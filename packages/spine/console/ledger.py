@@ -259,6 +259,69 @@ FROM spine.operators
 WHERE tenant_id = %(t)s
 """
 
+_INTRANS_LEDGER_SNAPSHOT = """
+WITH reader_gucs AS (
+    SELECT current_setting('app.reader_seat', true) AS g1,
+           current_setting('app.operator_ref', true) AS g2,
+           current_setting('app.reader_operator_id', true) AS g3,
+           current_setting('app.operator_id', true) AS g4
+),
+elevated_implicated AS (
+    SELECT c.implicated_refs
+    FROM spine.cards c
+    WHERE c.tenant_id = %(t)s
+      AND c.card_id = %(card_id)s
+      AND c.implicated_refs IS NOT NULL
+      AND cardinality(c.implicated_refs) > 0
+      AND EXISTS (
+          SELECT 1
+          FROM spine.reports r
+          WHERE r.tenant_id = %(t)s
+            AND r.card_id = c.card_id
+            AND r.shield_level = 'elevated'
+      )
+),
+tenant_operators AS (
+    SELECT COALESCE(
+        jsonb_agg(jsonb_build_array(operator_id::text, handle)),
+        '[]'::jsonb
+    ) AS operators
+    FROM spine.operators
+    WHERE tenant_id = %(t)s
+      AND EXISTS (SELECT 1 FROM elevated_implicated)
+)
+SELECT 0 AS row_kind,
+       ARRAY[g.g1, g.g2, g.g3, g.g4] AS reader_gucs,
+       (SELECT implicated_refs FROM elevated_implicated LIMIT 1) AS implicated_refs,
+       o.operators AS operators,
+       NULL::timestamptz AS observed_at,
+       NULL::uuid AS event_id,
+       NULL::uuid AS tenant_id,
+       NULL::bigint AS seq,
+       NULL::uuid AS card_id,
+       NULL::text AS literal,
+       NULL::text AS actor_type,
+       NULL::text AS actor_ref,
+       NULL::jsonb AS payload,
+       NULL::bytea AS canonical_bytes,
+       NULL::bytea AS prev_hash,
+       NULL::bytea AS row_hash,
+       NULL::timestamptz AS recorded_at
+FROM reader_gucs g
+CROSS JOIN tenant_operators o
+UNION ALL
+SELECT 1 AS row_kind,
+       NULL::text[] AS reader_gucs,
+       NULL::text[] AS implicated_refs,
+       NULL::jsonb AS operators,
+       statement_timestamp() AS observed_at,
+       event_id, tenant_id, seq, card_id, literal, actor_type, actor_ref,
+       payload, canonical_bytes, prev_hash, row_hash, recorded_at
+FROM spine.events
+WHERE tenant_id = %(t)s
+ORDER BY row_kind, seq
+"""
+
 _MAX_UNWRAP_DEPTH = 16
 _STRICT_UUID_RE = re.compile(
     r"^(?:[0-9a-f]{32}|"
@@ -266,22 +329,42 @@ _STRICT_UUID_RE = re.compile(
 )
 
 
+def _is_stripped_seat_char(ch: str) -> bool:
+    """True for code points stripped before and after NFKC in W6-3 seat
+    canonicalization: all Unicode C* (Cc, Cf, Cs, Co, Cn), all Z* (Zs, Zl,
+    Zp), all Python `str.isspace()` whitespace, and all non-Cf Unicode
+    `Default_Ignorable_Code_Point` ranges."""
+    if ch.isspace():
+        return True
+    if unicodedata.category(ch)[0] in ("C", "Z"):
+        return True
+    cp = ord(ch)
+    return (
+        cp in (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFFA0)
+        or 0x180B <= cp <= 0x180F
+        or 0xFE00 <= cp <= 0xFE0F
+        or 0xE0100 <= cp <= 0xE01EF
+    )
+
+
 def _canonical_seat_ref(raw: object) -> str | None:
     """Canonicalize a seat handle or UUID ref for W6-3 comparison.
 
-    Strips all Unicode `Cf` format chars before NFKC normalization, strips all
-    Python `str.isspace()` whitespace chars, applies `.casefold()`, and does a
-    bounded recursive unwrap of `{...}` and `urn:uuid:` / `uuid:` / `urn:`
-    wrappers. Normalizes to lowercase dashed UUID ONLY when the unwrapped core
-    is a strict 32-hex or 8-4-4-4-12 UUID; non-UUID handles stay intact.
+    Strips all Unicode `C*` (Cc, Cf, Cs, Co, Cn), `Z*` (Zs, Zl, Zp), Python
+    `str.isspace()` whitespace, and non-`Cf` `Default_Ignorable_Code_Point`
+    characters BOTH before and after NFKC normalization, applies `.casefold()`,
+    and does a bounded recursive unwrap of `{...}` and `urn:uuid:` / `uuid:` /
+    `urn:` wrappers. Normalizes to lowercase dashed UUID ONLY when the
+    unwrapped core is a strict 32-hex or 8-4-4-4-12 UUID; non-UUID handles
+    stay intact.
     """
     if isinstance(raw, uuid.UUID):
         return str(raw).lower()
     if not isinstance(raw, str):
         return None
-    s = "".join(ch for ch in raw if unicodedata.category(ch) != "Cf")
+    s = "".join(ch for ch in raw if not _is_stripped_seat_char(ch))
     s = unicodedata.normalize("NFKC", s)
-    s = "".join(ch for ch in s if not ch.isspace())
+    s = "".join(ch for ch in s if not _is_stripped_seat_char(ch))
     s = s.casefold()
     if not s:
         return None
@@ -306,8 +389,16 @@ def _canonical_seat_ref(raw: object) -> str | None:
 
 @contextmanager
 def _read_snapshot(conn):
-    """Run all ledger queries inside ONE REPEATABLE READ READ ONLY snapshot
-    when the connection is idle, or join an already-open caller transaction."""
+    """Run all ledger queries inside ONE atomic MVCC snapshot.
+
+    - `IDLE`: enters a `REPEATABLE READ READ ONLY` transaction and yields
+      `(cur, True)` (transaction-wide single snapshot).
+    - `INTRANS`: joins the caller's open transaction and yields `(cur, False)`
+      so callers fold W6-3 and `spine.events` into ONE CTE SQL statement
+      (single MVCC snapshot even under `READ COMMITTED`).
+    - Any other status (`INERROR`, `UNKNOWN`, `ACTIVE`, or missing): fails
+      closed with `RuntimeError`.
+    """
     info = getattr(conn, "info", None)
     tx_status = getattr(info, "transaction_status", None)
     if tx_status == psycopg.pq.TransactionStatus.IDLE:
@@ -316,10 +407,51 @@ def _read_snapshot(conn):
                 cur.execute(
                     "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
                 )
-                yield cur
-    else:
+                yield cur, True
+    elif tx_status == psycopg.pq.TransactionStatus.INTRANS:
         with conn.cursor() as cur:
-            yield cur
+            yield cur, False
+    else:
+        raise RuntimeError(
+            f"ledger read refused: connection transaction_status is "
+            f"{tx_status!r} (expected IDLE or INTRANS)"
+        )
+
+
+def _check_implicated_claims(
+    *,
+    raw_card_id: str,
+    caller_claims: set[str],
+    implicated_refs,
+    operators_iter,
+) -> None:
+    if not caller_claims or not implicated_refs:
+        return
+    implicated_claims = {
+        canon
+        for ref in implicated_refs
+        if (canon := _canonical_seat_ref(ref)) is not None
+    }
+    if not implicated_claims:
+        return
+    if caller_claims & implicated_claims:
+        raise LookupError(raw_card_id)
+    expanded_caller = set(caller_claims)
+    expanded_implicated = set(implicated_claims)
+    for op_id, op_handle in operators_iter():
+        aliases = {
+            canon
+            for raw in (op_id, op_handle)
+            if (canon := _canonical_seat_ref(raw)) is not None
+        }
+        if not aliases:
+            continue
+        if aliases & caller_claims:
+            expanded_caller.update(aliases)
+        if aliases & implicated_claims:
+            expanded_implicated.update(aliases)
+    if expanded_caller & expanded_implicated:
+        raise LookupError(raw_card_id)
 
 
 def _assert_not_implicated_elevated(
@@ -354,32 +486,54 @@ def _assert_not_implicated_elevated(
     row = cur.fetchone()
     if row is None or not row[0]:
         return
-    implicated_claims = {
+
+    def _fetch_ops():
+        cur.execute(_TENANT_OPERATORS, {"t": tenant_id})
+        return cur.fetchall()
+
+    _check_implicated_claims(
+        raw_card_id=raw_card_id,
+        caller_claims=caller_claims,
+        implicated_refs=row[0],
+        operators_iter=_fetch_ops,
+    )
+
+
+def _fetch_intrans_atomic_snapshot(
+    cur,
+    *,
+    tenant_id: str,
+    card_id: uuid.UUID,
+    raw_card_id: str,
+    reader_seat: str | None,
+    operator_id: str | None,
+) -> list[dict]:
+    """Execute W6-3 check + `spine.events` read in ONE single CTE statement so
+    even an `INTRANS` `READ COMMITTED` caller evaluates both against ONE MVCC
+    snapshot (#2531)."""
+    cur.execute(
+        _INTRANS_LEDGER_SNAPSHOT, {"t": tenant_id, "card_id": str(card_id)}
+    )
+    cols = [d.name for d in cur.description]
+    raw_rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+    if not raw_rows or raw_rows[0].get("row_kind") != 0:
+        raise RuntimeError(
+            "ledger read refused: atomic snapshot returned no guard row"
+        )
+    guard = raw_rows[0]
+    guc_vals = guard.get("reader_gucs") or ()
+    caller_claims = {
         canon
-        for ref in row[0]
-        if (canon := _canonical_seat_ref(ref)) is not None
+        for raw in (reader_seat, operator_id, *guc_vals)
+        if (canon := _canonical_seat_ref(raw)) is not None
     }
-    if not implicated_claims:
-        return
-    if caller_claims & implicated_claims:
-        raise LookupError(raw_card_id)
-    cur.execute(_TENANT_OPERATORS, {"t": tenant_id})
-    expanded_caller = set(caller_claims)
-    expanded_implicated = set(implicated_claims)
-    for op_id, op_handle in cur.fetchall():
-        aliases = {
-            canon
-            for raw in (op_id, op_handle)
-            if (canon := _canonical_seat_ref(raw)) is not None
-        }
-        if not aliases:
-            continue
-        if aliases & caller_claims:
-            expanded_caller.update(aliases)
-        if aliases & implicated_claims:
-            expanded_implicated.update(aliases)
-    if expanded_caller & expanded_implicated:
-        raise LookupError(raw_card_id)
+    _check_implicated_claims(
+        raw_card_id=raw_card_id,
+        caller_claims=caller_claims,
+        implicated_refs=guard.get("implicated_refs"),
+        operators_iter=lambda: (guard.get("operators") or ()),
+    )
+    return [r for r in raw_rows[1:] if r.get("row_kind") == 1]
 # ponytail: the whole tenant chain, in memory, per ledger read. That is the
 # genesis-rooting law's price and it is the honest one at T0 (a campus has
 # hundreds of events, not millions). The upgrade path is the one
@@ -531,7 +685,7 @@ def read_ledger(conn, *, tenant_id: str, card_id: str,
         wanted = uuid.UUID(str(card_id))
     except (ValueError, AttributeError, TypeError):
         raise LookupError(card_id) from None
-    with _read_snapshot(conn) as cur:
+    with _read_snapshot(conn) as (cur, single_tx_snapshot):
         # A SET from spine.events, a FORCE-RLS table. ~~"with the GUC unset
         # RLS returns EMPTY"~~ — RETIRED 2026-08-21 (the re-door's quarantine
         # F-2, whose class this is): the app connects as `postgres`
@@ -544,12 +698,17 @@ def read_ledger(conn, *, tenant_id: str, card_id: str,
         # SESSION may see that tenant at all, and refuses loudly (naming
         # app.tenant_id) rather than reading empty.
         assert_session_tenant(cur, tenant_id)
-        _assert_not_implicated_elevated(
-            cur, tenant_id=tenant_id, card_id=wanted, raw_card_id=card_id,
-            reader_seat=reader_seat, operator_id=operator_id)
-        cur.execute(_EVENTS, {"t": tenant_id})
-        cols = [d.name for d in cur.description]
-        rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+        if single_tx_snapshot:
+            _assert_not_implicated_elevated(
+                cur, tenant_id=tenant_id, card_id=wanted, raw_card_id=card_id,
+                reader_seat=reader_seat, operator_id=operator_id)
+            cur.execute(_EVENTS, {"t": tenant_id})
+            cols = [d.name for d in cur.description]
+            rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+        else:
+            rows = _fetch_intrans_atomic_snapshot(
+                cur, tenant_id=tenant_id, card_id=wanted, raw_card_id=card_id,
+                reader_seat=reader_seat, operator_id=operator_id)
     mine = [r for r in rows if r["card_id"] == wanted]
     if not mine:
         raise LookupError(card_id)
@@ -620,16 +779,21 @@ def read_ledger_as_recorded(conn, *, tenant_id: str, card_id: str,
         wanted = uuid.UUID(str(card_id))
     except (ValueError, AttributeError, TypeError):
         raise LookupError(card_id) from None
-    with _read_snapshot(conn) as cur:
+    with _read_snapshot(conn) as (cur, single_tx_snapshot):
         assert_session_tenant(cur, tenant_id)
-        _assert_not_implicated_elevated(
-            cur, tenant_id=tenant_id, card_id=wanted, raw_card_id=card_id,
-            reader_seat=reader_seat, operator_id=operator_id)
-        # One SELECT supplies presence, selection, chain and observation clock.
-        # No second read can mix a newer committed tail into the same answer.
-        cur.execute(_AS_RECORDED_EVENTS, {"t": tenant_id})
-        cols = [d.name for d in cur.description]
-        rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+        if single_tx_snapshot:
+            _assert_not_implicated_elevated(
+                cur, tenant_id=tenant_id, card_id=wanted, raw_card_id=card_id,
+                reader_seat=reader_seat, operator_id=operator_id)
+            # One SELECT supplies presence, selection, chain and observation clock.
+            # No second read can mix a newer committed tail into the same answer.
+            cur.execute(_AS_RECORDED_EVENTS, {"t": tenant_id})
+            cols = [d.name for d in cur.description]
+            rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+        else:
+            rows = _fetch_intrans_atomic_snapshot(
+                cur, tenant_id=tenant_id, card_id=wanted, raw_card_id=card_id,
+                reader_seat=reader_seat, operator_id=operator_id)
     mine = [r for r in rows if r["card_id"] == wanted]
     if not mine:
         raise LookupError(card_id)
