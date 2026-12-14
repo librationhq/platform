@@ -1010,8 +1010,8 @@ class StaleFlagFollowsOpenClocks(la._Campus, unittest.TestCase):
         finally:
             client.close()
         self.assertEqual((r.status_code, r.json()),
-                         (session._UNWITNESSED.status_code,
-                          {"detail": session._UNWITNESSED.detail}))
+                         (session._unwitnessed().status_code,
+                          {"detail": session._unwitnessed().detail}))
         self.assertEqual(self._answered(task), (False, None, None))
         self.assertEqual(self._open_kinds(card), ["notice_draft"])
         self.assertTrue(self._flag(card))

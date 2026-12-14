@@ -39,7 +39,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.api.session import (  # noqa: E402
-    SESSION_COOKIE, _UNWITNESSED, mint_token)
+    SESSION_COOKIE, _unwitnessed, mint_token)
 from packages.spine.console.notice_read import read_notices  # noqa: E402
 from packages.spine.console.posture import read_send_posture  # noqa: E402
 from packages.spine.console.queue import read_evidence, read_queue  # noqa: E402
@@ -64,7 +64,7 @@ READS = ("GET /api/console/queue",
          "GET /api/console/cards/{card_id}/notices")
 
 #: The seam's one refusal, as the wire carries it.
-REFUSED = {"detail": _UNWITNESSED.detail}
+REFUSED = {"detail": _unwitnessed().detail}
 
 
 class EveryConsoleReadNeedsASeat(unittest.TestCase):

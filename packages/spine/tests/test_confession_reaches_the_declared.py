@@ -748,7 +748,7 @@ class ConfessionReachesTheDeclared(unittest.TestCase):
 
     def test_the_doors_refuse_as_on_main_and_write_nothing(self):
         self.assertEqual(self.doors["no_session"],
-                         (401, {"detail": console_session._UNWITNESSED.detail}))
+                         (401, {"detail": console_session._unwitnessed().detail}))
         for extra in ("approver_ref", "reason"):
             status, body = self.doors[extra]
             self.assertEqual(status, 422, body)

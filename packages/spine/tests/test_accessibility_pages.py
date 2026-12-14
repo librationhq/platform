@@ -805,7 +805,7 @@ class ServerAccessibilityPages(unittest.TestCase):
               patch.object(session, "_session_is_open", return_value=True)):
             retired = client.post(f"{prefix}/login", json={"handle": "fictional", "password": "fictional"})
             self.assertEqual((retired.status_code, retired.json()),
-                             (410, {"detail": session._PASSWORD_RETIRED.detail}))
+                             (410, {"detail": session._password_retired().detail}))
             start = client.get(f"{prefix}/oidc/start")
             self.assertEqual(start.status_code, 307)
             target = urlsplit(start.headers["location"])
@@ -816,7 +816,7 @@ class ServerAccessibilityPages(unittest.TestCase):
 
             missing = client.get(f"{prefix}/oidc/callback", params={"state": query["state"][0]})
             self.assertEqual((missing.status_code, missing.json()),
-                             (401, {"detail": session._OIDC_REFUSED.detail}))
+                             (401, {"detail": session._oidc_refused().detail}))
             exchange.assert_not_called()
 
             returned = client.get(f"{prefix}/oidc/callback", params={
@@ -835,15 +835,15 @@ class ServerAccessibilityPages(unittest.TestCase):
             discover.side_effect = session.oidc.IssuerMismatch("fictional mismatch")
             mismatch = client.get(f"{prefix}/oidc/start")
             self.assertEqual((mismatch.status_code, mismatch.json()),
-                             (503, {"detail": session._IDP_ISSUER_MISMATCH.detail}))
+                             (503, {"detail": session._idp_issuer_mismatch().detail}))
             discover.side_effect = OSError("fictional provider unavailable")
             inaccessible = client.get(f"{prefix}/oidc/start")
             self.assertEqual((inaccessible.status_code, inaccessible.json()),
-                             (503, {"detail": session._IDP_UNREACHABLE.detail}))
+                             (503, {"detail": session._idp_unreachable().detail}))
 
             configured.return_value = None
-            for required_flag, detail in ((False, session._NO_IDP.detail),
-                                          (True, session._OIDC_MISCONFIGURED.detail)):
+            for required_flag, detail in ((False, session._no_idp().detail),
+                                          (True, session._oidc_misconfigured().detail)):
                 required.return_value = required_flag
                 for endpoint in ("start", "callback"):
                     refusal = client.get(f"{prefix}/oidc/{endpoint}")

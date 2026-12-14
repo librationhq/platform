@@ -334,7 +334,7 @@ class SessionTokenContractTest(_BaseAuthContractTest):
                     with self.assertRaises(HTTPException) as ctx:
                         session.require_operator(session=cookie_val)
                     self.assertEqual(ctx.exception.status_code, 401)
-                    self.assertEqual(ctx.exception.detail, session._UNWITNESSED.detail)
+                    self.assertEqual(ctx.exception.detail, session._unwitnessed().detail)
 
                     flow_req = _make_request(
                         path="/api/console/session/oidc/callback",
@@ -352,7 +352,7 @@ class SessionTokenContractTest(_BaseAuthContractTest):
                                 flow=flow_val,
                             )
                     self.assertEqual(flow_ctx.exception.status_code, 401)
-                    self.assertEqual(flow_ctx.exception.detail, session._OIDC_REFUSED.detail)
+                    self.assertEqual(flow_ctx.exception.detail, session._oidc_refused().detail)
 
                     # logout clears cookie safely before reading tenant or opening DB.
                     os.environ.pop("SPINE_TENANT_ID", None)
@@ -369,7 +369,7 @@ class SessionTokenContractTest(_BaseAuthContractTest):
                         with self.assertRaises(HTTPException) as ctx:
                             session.require_operator(session=crafted)
                         self.assertEqual(ctx.exception.status_code, 401)
-                        self.assertEqual(ctx.exception.detail, session._UNWITNESSED.detail)
+                        self.assertEqual(ctx.exception.detail, session._unwitnessed().detail)
 
                         self.assertIsNone(session._read_flow(crafted))
                         with self.assertLogs(session._LOG, level="WARNING"):
@@ -382,7 +382,7 @@ class SessionTokenContractTest(_BaseAuthContractTest):
                                 )
                         self.assertEqual(flow_ctx.exception.status_code, 401)
                         self.assertEqual(
-                            flow_ctx.exception.detail, session._OIDC_REFUSED.detail
+                            flow_ctx.exception.detail, session._oidc_refused().detail
                         )
 
                         resp = Response()
@@ -476,7 +476,7 @@ class SessionFlowIsolationContractTest(_BaseAuthContractTest):
             with self.assertRaises(HTTPException) as ctx:
                 session.require_operator(session=flow_token)
             self.assertEqual(ctx.exception.status_code, 401)
-            self.assertEqual(ctx.exception.detail, session._UNWITNESSED.detail)
+            self.assertEqual(ctx.exception.detail, session._unwitnessed().detail)
 
     def test_read_flow_refuses_absent_expired_tampered_and_malformed_claims(self) -> None:
         flow_token = session._mint_flow("fictional-state", _NONCE, now=_FIXED_NOW)
@@ -939,7 +939,7 @@ class PreDbFailClosedGatesAndCookieContractTest(_BaseAuthContractTest):
                     with self.assertRaises(HTTPException) as ctx:
                         session.require_operator(session=raw)
                     self.assertEqual(ctx.exception.status_code, 401)
-                    self.assertEqual(ctx.exception.detail, session._UNWITNESSED.detail)
+                    self.assertEqual(ctx.exception.detail, session._unwitnessed().detail)
 
             with mock.patch.object(session.time, "time", return_value=_FIXED_NOW):
                 # Signed token missing sid -> refused before DB.
@@ -969,7 +969,7 @@ class PreDbFailClosedGatesAndCookieContractTest(_BaseAuthContractTest):
                             session.require_operator(session=tok)
                         self.assertEqual(ctx.exception.status_code, 401)
                         self.assertEqual(
-                            ctx.exception.detail, session._UNWITNESSED.detail
+                            ctx.exception.detail, session._unwitnessed().detail
                         )
 
     def test_login_posture_gates_fail_closed_before_db(self) -> None:
@@ -985,7 +985,7 @@ class PreDbFailClosedGatesAndCookieContractTest(_BaseAuthContractTest):
                 session.login(body, req, Response())
             self.assertEqual(retired_ctx.exception.status_code, 410)
             self.assertEqual(
-                retired_ctx.exception.detail, session._PASSWORD_RETIRED.detail
+                retired_ctx.exception.detail, session._password_retired().detail
             )
 
             # Configured IdP + SPINE_OIDC_REQUIRED=1 -> still 410 _PASSWORD_RETIRED
@@ -995,7 +995,7 @@ class PreDbFailClosedGatesAndCookieContractTest(_BaseAuthContractTest):
                 session.login(body, req, Response())
             self.assertEqual(retired_req_ctx.exception.status_code, 410)
             self.assertEqual(
-                retired_req_ctx.exception.detail, session._PASSWORD_RETIRED.detail
+                retired_req_ctx.exception.detail, session._password_retired().detail
             )
 
             # Required + partial/missing IdP -> 503 _OIDC_MISCONFIGURED (never falls back).
@@ -1005,7 +1005,7 @@ class PreDbFailClosedGatesAndCookieContractTest(_BaseAuthContractTest):
                 session.login(body, req, Response())
             self.assertEqual(mis_ctx.exception.status_code, 503)
             self.assertEqual(
-                mis_ctx.exception.detail, session._OIDC_MISCONFIGURED.detail
+                mis_ctx.exception.detail, session._oidc_misconfigured().detail
             )
             conn_mock.assert_not_called()
 
@@ -1051,12 +1051,12 @@ class PreDbFailClosedGatesAndCookieContractTest(_BaseAuthContractTest):
             with self.assertRaises(HTTPException) as start_no_idp:
                 session.oidc_start(start_req)
             self.assertEqual(start_no_idp.exception.status_code, 503)
-            self.assertEqual(start_no_idp.exception.detail, session._NO_IDP.detail)
+            self.assertEqual(start_no_idp.exception.detail, session._no_idp().detail)
 
             with self.assertRaises(HTTPException) as cb_no_idp:
                 session.oidc_callback(cb_req, code="c", state="s", flow=None)
             self.assertEqual(cb_no_idp.exception.status_code, 503)
-            self.assertEqual(cb_no_idp.exception.detail, session._NO_IDP.detail)
+            self.assertEqual(cb_no_idp.exception.detail, session._no_idp().detail)
 
             # Unconfigured/partial + required -> 503 _OIDC_MISCONFIGURED.
             os.environ["SPINE_OIDC_ISSUER"] = _ISSUER
@@ -1065,13 +1065,13 @@ class PreDbFailClosedGatesAndCookieContractTest(_BaseAuthContractTest):
                 session.oidc_start(start_req)
             self.assertEqual(start_mis.exception.status_code, 503)
             self.assertEqual(
-                start_mis.exception.detail, session._OIDC_MISCONFIGURED.detail
+                start_mis.exception.detail, session._oidc_misconfigured().detail
             )
 
             with self.assertRaises(HTTPException) as cb_mis:
                 session.oidc_callback(cb_req, code="c", state="s", flow=None)
             self.assertEqual(cb_mis.exception.status_code, 503)
-            self.assertEqual(cb_mis.exception.detail, session._OIDC_MISCONFIGURED.detail)
+            self.assertEqual(cb_mis.exception.detail, session._oidc_misconfigured().detail)
 
             # Configured IdP: callback refuses missing/bad flow, mismatched state, or missing code
             # BEFORE contacting oidc.discover.
@@ -1096,7 +1096,7 @@ class PreDbFailClosedGatesAndCookieContractTest(_BaseAuthContractTest):
                                 )
                         self.assertEqual(ref_ctx.exception.status_code, 401)
                         self.assertEqual(
-                            ref_ctx.exception.detail, session._OIDC_REFUSED.detail
+                            ref_ctx.exception.detail, session._oidc_refused().detail
                         )
             conn_mock.assert_not_called()
             discover_mock.assert_not_called()
@@ -1111,7 +1111,7 @@ class PreDbFailClosedGatesAndCookieContractTest(_BaseAuthContractTest):
                     session.oidc_start(start_req)
             self.assertEqual(mism_ctx.exception.status_code, 503)
             self.assertEqual(
-                mism_ctx.exception.detail, session._IDP_ISSUER_MISMATCH.detail
+                mism_ctx.exception.detail, session._idp_issuer_mismatch().detail
             )
 
         with mock.patch.object(oidc, "discover", side_effect=OSError("provider down")):
@@ -1120,7 +1120,7 @@ class PreDbFailClosedGatesAndCookieContractTest(_BaseAuthContractTest):
                     session.oidc_start(start_req)
             self.assertEqual(down_ctx.exception.status_code, 503)
             self.assertEqual(
-                down_ctx.exception.detail, session._IDP_UNREACHABLE.detail
+                down_ctx.exception.detail, session._idp_unreachable().detail
             )
 
     def test_set_session_cookie_attributes_follow_scheme(self) -> None:

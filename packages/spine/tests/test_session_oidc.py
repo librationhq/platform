@@ -474,8 +474,8 @@ class OidcCrossingTest(unittest.TestCase):
 
     @staticmethod
     def _refusal():
-        from packages.spine.api.session import _OIDC_REFUSED
-        return _OIDC_REFUSED.detail
+        from packages.spine.api.session import _oidc_refused
+        return _oidc_refused().detail
 
     def test_a_TAMPERED_signature_is_refused(self):
         self._assert_flat_401(self._cross(tamper=True))
@@ -1224,11 +1224,11 @@ class TheConsoleSaysTheDoorsOwnRefusalTest(unittest.TestCase):
 
     def test_the_console_table_carries_the_doors_own_sentences(self):
         from packages.spine.api import session
-        self.assertEqual(session._OIDC_MISCONFIGURED.status_code, 503)
-        self.assertEqual(session._OIDC_MISCONFIGURED.detail,
+        self.assertEqual(session._oidc_misconfigured().status_code, 503)
+        self.assertEqual(session._oidc_misconfigured().detail,
                          self._literal("LATCH_REFUSAL"))
-        self.assertEqual(session._PASSWORD_RETIRED.status_code, 410)
-        self.assertEqual(session._PASSWORD_RETIRED.detail,
+        self.assertEqual(session._password_retired().status_code, 410)
+        self.assertEqual(session._password_retired().detail,
                          self._literal("RETIREMENT"))
 
     def _refused(self, status: int, detail: str) -> None:
@@ -1251,7 +1251,7 @@ class TheConsoleSaysTheDoorsOwnRefusalTest(unittest.TestCase):
                 os.environ["SPINE_OIDC_REQUIRED"] = "1"
                 for name in kept:
                     os.environ[name] = self.SETTINGS[name]
-                self._refused(503, session._OIDC_MISCONFIGURED.detail)
+                self._refused(503, session._oidc_misconfigured().detail)
 
     def test_under_the_crossing_the_door_answers_410_with_its_own_sentence(self):
         from packages.spine.api import session
@@ -1262,7 +1262,7 @@ class TheConsoleSaysTheDoorsOwnRefusalTest(unittest.TestCase):
                 os.environ.update(self.SETTINGS)
                 if required:
                     os.environ["SPINE_OIDC_REQUIRED"] = required
-                self._refused(410, session._PASSWORD_RETIRED.detail)
+                self._refused(410, session._password_retired().detail)
 
 
 class IdTokenVerifierTest(unittest.TestCase):

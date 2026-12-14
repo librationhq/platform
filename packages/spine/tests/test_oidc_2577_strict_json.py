@@ -582,7 +582,7 @@ class OidcProviderDocumentStrictJsonTest(unittest.TestCase):
                 req, code="fictional-code", state=_STATE, flow=flow
             )
         self.assertEqual(ctx.exception.status_code, 401)
-        self.assertEqual(ctx.exception.detail, session._OIDC_REFUSED.detail)
+        self.assertEqual(ctx.exception.detail, session._oidc_refused().detail)
         conn_mock.assert_not_called()
 
     def _assert_all_answers_closed(self) -> None:
@@ -659,7 +659,7 @@ class OidcProviderDocumentStrictJsonTest(unittest.TestCase):
                     session.oidc_start(req)
                 self.assertEqual(route_ctx.exception.status_code, 503)
                 self.assertEqual(
-                    route_ctx.exception.detail, session._IDP_UNREACHABLE.detail
+                    route_ctx.exception.detail, session._idp_unreachable().detail
                 )
         self._assert_all_answers_closed()
 

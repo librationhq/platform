@@ -443,11 +443,15 @@ class WitnessedOperator(BaseModel):
 #: spoken. The status is 401 (not 403): there is no session, so the ask is to
 #: establish one — and 401 without a `WWW-Authenticate` challenge is the honest
 #: shape for a cookie-session console (there is no scheme to name).
-_UNWITNESSED = HTTPException(
-    status_code=401,
-    detail="this seat has no witnessed session — an operator must sign in. "
-           "This refusal does not say whether a session was absent, expired, "
-           "or forged, deliberately.")
+def _unwitnessed() -> HTTPException:
+    """Fresh HTTP 401 refusal per call (never a module-level singleton that
+    retains `__traceback__`, `f_locals`, or `__context__`)."""
+    return HTTPException(
+        status_code=401,
+        detail="this seat has no witnessed session — an operator must sign in. "
+               "This refusal does not say whether a session was absent, expired, "
+               "or forged, deliberately.")
+
 
 #: THE CROSSING'S ONE REFUSAL. A missing or replayed flow cookie, a state that
 #: does not round-trip, a code the provider will not exchange, a token that
@@ -456,20 +460,28 @@ _UNWITNESSED = HTTPException(
 #: flatness matters most: a refusal that said *"we know who you are, you just
 #: have no seat"* would confirm to anyone with a campus account whether a given
 #: person is an operator here, which is a directory of the people who can act.
-_OIDC_REFUSED = HTTPException(
-    status_code=401,
-    detail="sign-in refused — this identity does not hold a seat on this "
-           "campus, or the sign-in could not be completed. This refusal does "
-           "not say which, deliberately.")
+def _oidc_refused() -> HTTPException:
+    """Fresh HTTP 401 OIDC refusal per call (never a module-level singleton
+    that retains `__traceback__`, `f_locals`, or `__context__`)."""
+    return HTTPException(
+        status_code=401,
+        detail="sign-in refused — this identity does not hold a seat on this "
+               "campus, or the sign-in could not be completed. This refusal does "
+               "not say which, deliberately.")
+
 
 #: The honest unconfigured posture. Not a 404 (the route exists), not a 401
 #: (nobody was refused) — the crossing is simply not wired here yet, and
 #: saying so is the whole of it.
-_NO_IDP = HTTPException(
-    status_code=503,
-    detail="no identity provider is configured for this deployment — the "
-           "campus sign-in crossing is not wired here. This is a statement "
-           "about this deployment, not about you.")
+def _no_idp() -> HTTPException:
+    """Fresh HTTP 503 unconfigured-IdP refusal per call (never a module-level
+    singleton that retains `__traceback__`, `f_locals`, or `__context__`)."""
+    return HTTPException(
+        status_code=503,
+        detail="no identity provider is configured for this deployment — the "
+               "campus sign-in crossing is not wired here. This is a statement "
+               "about this deployment, not about you.")
+
 
 #: **A DIFFERENT FACT, AND IT GETS ITS OWN SENTENCE.** A configured provider
 #: that cannot be reached is not an unconfigured deployment, and answering
@@ -479,44 +491,60 @@ _NO_IDP = HTTPException(
 #: not theirs. (The CALLBACK deliberately does NOT distinguish this: there, an
 #: exchange that failed could be a dead provider or a forged code, and saying
 #: which would be an oracle.)
-_IDP_UNREACHABLE = HTTPException(
-    status_code=503,
-    detail="the campus identity provider could not be reached — sign-in "
-           "cannot start right now. This is a statement about the provider, "
-           "not about you; nothing here is wrong with your account.")
+def _idp_unreachable() -> HTTPException:
+    """Fresh HTTP 503 unreachable-IdP refusal per call (never a module-level
+    singleton that retains `__traceback__`, `f_locals`, or `__context__`)."""
+    return HTTPException(
+        status_code=503,
+        detail="the campus identity provider could not be reached — sign-in "
+               "cannot start right now. This is a statement about the provider, "
+               "not about you; nothing here is wrong with your account.")
+
 
 #: **THE ISSUER-MISMATCH FACT, TOLD APART FROM AN OUTAGE (R4).** The provider
 #: WAS reached and named itself differently than configured — the likeliest
 #: landing-day fault (a wrong `SPINE_OIDC_ISSUER`), and reporting it as "could
 #: not be reached" would send an admin chasing a network problem that isn't
 #: there. Safe to say plainly: nobody has identified themselves yet.
-_IDP_ISSUER_MISMATCH = HTTPException(
-    status_code=503,
-    detail="the campus identity provider was reached but identifies itself "
-           "differently than this deployment expects — sign-in cannot proceed "
-           "until the configured issuer matches it. This is a configuration "
-           "fault to fix, not a problem with your account.")
+def _idp_issuer_mismatch() -> HTTPException:
+    """Fresh HTTP 503 issuer-mismatch refusal per call (never a module-level
+    singleton that retains `__traceback__`, `f_locals`, or `__context__`)."""
+    return HTTPException(
+        status_code=503,
+        detail="the campus identity provider was reached but identifies itself "
+               "differently than this deployment expects — sign-in cannot proceed "
+               "until the configured issuer matches it. This is a configuration "
+               "fault to fix, not a problem with your account.")
+
 
 #: **THE LATCH'S REFUSAL (B2).** SSO was DECLARED required (`SPINE_OIDC_REQUIRED`)
 #: but the config is missing or partial. Fail CLOSED — the published sandbox
 #: seats must NOT sign back in on a lost secret. 503, because the deployment is
 #: incompletely configured; an administrator must finish it, and there is no
 #: password fallback while SSO is required, deliberately.
-_OIDC_MISCONFIGURED = HTTPException(
-    status_code=503,
-    detail="this deployment requires campus single sign-on, but its identity "
-           "provider is not fully configured — sign-in is unavailable until an "
-           "administrator completes it. No password fallback is offered while "
-           "single sign-on is required, deliberately.")
+def _oidc_misconfigured() -> HTTPException:
+    """Fresh HTTP 503 required-but-misconfigured refusal per call (never a
+    module-level singleton that retains `__traceback__`, `f_locals`, or
+    `__context__`)."""
+    return HTTPException(
+        status_code=503,
+        detail="this deployment requires campus single sign-on, but its identity "
+               "provider is not fully configured — sign-in is unavailable until an "
+               "administrator completes it. No password fallback is offered while "
+               "single sign-on is required, deliberately.")
+
 
 #: THE RETIREMENT, in one sentence that names the ruling, the door that
 #: replaced this one, and the one thing that did NOT change: the seat.
-_PASSWORD_RETIRED = HTTPException(
-    status_code=410,
-    detail="the sandbox password retired when this campus crossed to its "
-           "identity provider (T1, founder ruling C3-1c, 2026-08-13). Sign in "
-           "at /api/console/session/oidc/start — the seat is the same; only "
-           "the proof of who you are moved.")
+def _password_retired() -> HTTPException:
+    """Fresh HTTP 410 password-retired refusal per call (never a module-level
+    singleton that retains `__traceback__`, `f_locals`, or `__context__`)."""
+    return HTTPException(
+        status_code=410,
+        detail="the sandbox password retired when this campus crossed to its "
+               "identity provider (T1, founder ruling C3-1c, 2026-08-13). Sign in "
+               "at /api/console/session/oidc/start — the seat is the same; only "
+               "the proof of who you are moved.")
 
 
 #: ONE seat read, three ways in. The session guard looks a seat up by its id,
@@ -616,10 +644,10 @@ def require_operator(
     behavioural half (a body naming another operator is ignored).
     """
     if not session:
-        raise _UNWITNESSED
+        raise _unwitnessed()
     payload = _verify_token(session)
     if payload is None:
-        raise _UNWITNESSED
+        raise _unwitnessed()
     # A token with no well-formed session id cannot be signed out of, so it
     # is refused before any read: that is every token minted before issue
     # #602 (everyone signed in at the deploy signs in once more), and a
@@ -627,13 +655,13 @@ def require_operator(
     # column below.
     session_id = _session_id(payload)
     if session_id is None:
-        raise _UNWITNESSED
+        raise _unwitnessed()
     operator = _resolve_operator(str(payload.get("op", "")),
                                  str(payload.get("tid", "")))
     if operator is None:
-        raise _UNWITNESSED
+        raise _unwitnessed()
     if not _session_is_open(session_id):
-        raise _UNWITNESSED
+        raise _unwitnessed()
     return operator
 
 
@@ -754,11 +782,11 @@ def login(body: LoginIn, request: Request, response: Response) -> WhoAmI:
     founder's declaration that turns that fallback into a fail-closed 503.
     """
     if oidc.provider() is not None:
-        raise _PASSWORD_RETIRED
+        raise _password_retired()
     if oidc.required():
         # SSO declared binding, config missing/partial → fail CLOSED, never
         # fall back to the published sandbox password (auth panel B2).
-        raise _OIDC_MISCONFIGURED
+        raise _oidc_misconfigured()
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -833,7 +861,8 @@ def oidc_start(request: Request) -> RedirectResponse:
     if prov is None:
         # Required-but-partial fails CLOSED (misconfigured); otherwise this
         # deployment simply has no crossing wired (the honest T0 posture).
-        raise _OIDC_MISCONFIGURED if oidc.required() else _NO_IDP
+        raise (_oidc_misconfigured() if oidc.required() else _no_idp())
+    refusal = None
     try:
         doc = oidc.discover(prov.issuer)
         state, nonce = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
@@ -855,13 +884,15 @@ def oidc_start(request: Request) -> RedirectResponse:
         # misconfiguration, not an outage, and told apart from one (R4).
         _LOG.warning("the identity provider names a different issuer than "
                      "SPINE_OIDC_ISSUER — a deployment misconfiguration")
-        raise _IDP_ISSUER_MISMATCH
+        refusal = _idp_issuer_mismatch
     except Exception:
         # The provider is unreachable or answering nonsense. That is not a
         # refusal of this person and it is not "unconfigured" either — it is
         # its own fact, said in its own words and logged in full.
         _LOG.exception("the identity provider's discovery could not be read")
-        raise _IDP_UNREACHABLE
+        refusal = _idp_unreachable
+    if refusal is not None:
+        raise refusal() from None
     return response
 
 
@@ -888,7 +919,7 @@ def oidc_callback(
       5. **the subject is looked up in the directory**, which is the only step
          that decides anything: a seat, or the flat refusal.
 
-    Every failure above raises the SAME `_OIDC_REFUSED`, and the cause is
+    Every failure above raises a fresh `_oidc_refused()`, and the cause is
     logged rather than spoken. **The subject is deliberately absent from that
     log**: it is the provider's name for a real person, and an operations log
     is not a place to accumulate identities. The seat that could not be found
@@ -903,16 +934,17 @@ def oidc_callback(
     """
     prov = oidc.provider()
     if prov is None:
-        raise _OIDC_MISCONFIGURED if oidc.required() else _NO_IDP
+        raise (_oidc_misconfigured() if oidc.required() else _no_idp())
     payload = _read_flow(flow)
     if payload is None or not state or not oidc.ct_eq(payload["st"], state):
         _LOG.warning("an OIDC callback arrived with no matching flow cookie")
-        raise _OIDC_REFUSED
+        raise _oidc_refused()
     if not code:
         # The provider refused, or the person cancelled (`?error=...`). Their
         # reason is theirs; ours is one flat refusal.
         _LOG.warning("an OIDC callback arrived without an authorization code")
-        raise _OIDC_REFUSED
+        raise _oidc_refused()
+    exchange_failed = False
     try:
         doc = oidc.discover(prov.issuer)
         raw = oidc.exchange_code(doc, prov, code=code,
@@ -920,24 +952,29 @@ def oidc_callback(
         keys = oidc.fetch_jwks(doc)
     except Exception:
         _LOG.exception("the OIDC code exchange failed")
-        raise _OIDC_REFUSED
+        exchange_failed = True
+    if exchange_failed:
+        raise _oidc_refused() from None
     subject = oidc.validate_id_token(raw, prov=prov, keys=keys,
                                      nonce=payload["no"])
     if subject is None:
         _LOG.warning("an OIDC id_token failed validation and was refused")
-        raise _OIDC_REFUSED
+        raise _oidc_refused()
+    subject_invalid = False
     try:
         if not isinstance(subject, str) or not is_visible_single_line(subject):
             raise ValueError("invalid subject")
         storable_text(subject)
     except ValueError:
         _LOG.warning("an OIDC id_token carried an unstorable subject and was refused")
-        raise _OIDC_REFUSED
+        subject_invalid = True
+    if subject_invalid:
+        raise _oidc_refused() from None
     operator = _resolve_by_subject(subject)
     if operator is None:
         _LOG.warning("an authenticated identity holds no seat on this campus "
                      "— refused, and NOTHING was provisioned")
-        raise _OIDC_REFUSED
+        raise _oidc_refused()
     response = RedirectResponse(OIDC_LANDING, status_code=303)
     _set_session_cookie(request, response, operator, operator.tenant_id)
     response.delete_cookie(OIDC_FLOW_COOKIE, path="/api/console/session/oidc")

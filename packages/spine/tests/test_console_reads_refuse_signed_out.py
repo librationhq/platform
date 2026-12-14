@@ -41,12 +41,12 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from packages.spine.api.app import app  # noqa: E402
 from packages.spine.api.session import (  # noqa: E402
-    _UNWITNESSED, require_operator)
+    _unwitnessed, require_operator)
 from packages.spine.tests.test_console_route_guard import (  # noqa: E402
     CONSOLE_PREFIXES, console_routes)
 
 #: The seam's one refusal, as the wire carries it.
-REFUSED = {"detail": _UNWITNESSED.detail}
+REFUSED = {"detail": _unwitnessed().detail}
 #: The read #534's closing named as held by the census alone.
 ANCHOR = "GET /api/console/pages/manual-required"
 _PARAM = re.compile(r"\{[^}]+\}")
@@ -137,7 +137,7 @@ class ConsoleReadsRefuseSignedOut(unittest.TestCase):
             "a 401 that is not JSON, with the campus's words": (
                 401, lambda: "html"),
             "the seam's words under 403": (403, _raising(HTTPException(
-                403, detail=_UNWITNESSED.detail))),
+                403, detail=_unwitnessed().detail))),
             # Onto a gated read, whose own answer is the seam's 401.
             "a redirect with the campus's words": (307, _raising(
                 HTTPException(307, detail={
