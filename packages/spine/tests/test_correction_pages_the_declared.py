@@ -393,14 +393,15 @@ class CorrectionPagesTheDeclared(unittest.TestCase):
 
     def test_the_confession_keeps_its_lineage_and_its_borrowed_context(self):
         sealed = {n: rest for n, *rest in self._sql(
-            "SELECT n.notice_id::text, s.seeds IS NULL, s.harm_correction, "
+            "SELECT n.notice_id::text, s.seeds, s.harm_correction, "
             "  s.threshold_versions FROM spine.notices n JOIN spine.approvals"
             " a ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id"
             " JOIN spine.impact_snapshots s ON s.tenant_id = n.tenant_id AND "
             "s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
             "WHERE n.notice_id = ANY(%s::uuid[])", ([self.n1, self.correction],))}
-        self.assertEqual(sealed[self.correction][:2], [True, True],
-                         "the confession sealed seeds or left its lineage")
+        self.assertEqual(sealed[self.correction][:2],
+                         [sealed[self.n1][0], True],
+                         "the confession dropped originating seeds or left its lineage")
         self.assertEqual(sealed[self.correction][2], sealed[self.n1][2],
                          "the borrowed threshold context moved")
 

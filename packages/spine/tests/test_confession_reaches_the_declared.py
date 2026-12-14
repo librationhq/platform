@@ -526,7 +526,9 @@ class ConfessionReachesTheDeclared(unittest.TestCase):
             [self._client()])
         cls.wait_after = self._counts()
         # a correction of the declaration-only person's confession, naming
-        # her: that confession sealed no seeds
+        # her: since #2646 the confession carries forward the originating seeds
+        # (and legacy seeds=NULL rows walk the ancestor lineage), so confessing
+        # against a confession resolves her declaration instead of deadlocking.
         cls.confession = {
             row: n for row in cls.event for (n,) in self._sql(
                 "SELECT notice_id::text FROM spine.notices WHERE tenant_id = "
@@ -729,10 +731,18 @@ class ConfessionReachesTheDeclared(unittest.TestCase):
     def test_beside_a_ghost_the_refusal_counts_ONE(self):  # unresolved set
         self._assert_refused(self.answer["beside_a_ghost"], n=1)
 
-    def test_a_correction_of_a_confession_refuses_a_limit(self):  # seeds NULL
+    def test_a_correction_of_a_confession_resolves_her_declaration(self):  # #2646
         self.assertIn("of_a_confession", self.answer,
                       "her own confession was refused: nothing to correct")
-        self._assert_refused(self.answer["of_a_confession"])
+        status, body, _, _ = self.answer["of_a_confession"]
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["state"], "approved")
+        self.assertEqual(body["approved_by"], loop.SEAT)
+        self.assertEqual(body["authorized_by"], loop.OTHER_SEAT)
+        self.assertEqual(
+            self._traces(body["notice_id"]),
+            {DEC: self._declared_trace(DEC, [])},
+        )
         self.assertEqual(self.wire.sent.count(EP[DEC]), 1)
 
     def test_the_refusals_come_in_this_order(self):
