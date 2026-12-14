@@ -215,18 +215,20 @@ function endAllNow() { // the last resort, on process exit: synchronous
 
 /** Writes and never throws: a reader that went away must not stop the cleanup. */
 function say(stream, text) { try { stream.write(text) } catch { /* the reader is gone */ } }
-process.stdout.on('error', () => {})
-process.stderr.on('error', () => {})
 
 let stopping = null
 function stopWith(code, message) {
   if (!stopping) { say(process.stderr, message); stopping = endAll().finally(() => process.exit(code)) }
   return stopping
 }
-process.on('exit', endAllNow)
-for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => stopWith(130, `\ninterrupted (${signal}): ending the engine and removing its profile\n`))
-process.on('uncaughtException', e => stopWith(1, `browser_check stopped: ${e?.stack || e}\n`))
-process.on('unhandledRejection', e => stopWith(1, `browser_check stopped: ${e?.stack || e}\n`))
+function installProcessHandlers() {
+  process.stdout.on('error', () => {})
+  process.stderr.on('error', () => {})
+  process.on('exit', endAllNow)
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => stopWith(130, `\ninterrupted (${signal}): ending the engine and removing its profile\n`))
+  process.on('uncaughtException', e => stopWith(1, `browser_check stopped: ${e?.stack || e}\n`))
+  process.on('unhandledRejection', e => stopWith(1, `browser_check stopped: ${e?.stack || e}\n`))
+}
 
 // ---------------------------------------------------------------- finding the engine and the axe source
 
@@ -714,8 +716,20 @@ function inPage(task, arg) {
     const root = el.getRootNode ? el.getRootNode() : document
     return (root && typeof root.elementFromPoint === 'function' ? root : document).elementFromPoint(x, y)
   }
+  function elementLabels(el) {
+    const labels = el.labels
+    if (!labels || typeof labels !== 'object' || typeof labels[Symbol.iterator] !== 'function') return []
+    const out = []
+    for (const l of labels) if (l && l.localName === 'label') out.push(l)
+    return out
+  }
   function hitOwns(el, hit) {
-    return !!hit && (hit === el || el.contains(hit) || (!!el.labels && [...el.labels].some(l => l === hit || l.contains(hit))))
+    if (!hit) return false
+    if (hit === el || el.contains(hit)) return true
+    for (const l of elementLabels(el)) {
+      if (l === hit || (typeof l.contains === 'function' && l.contains(hit))) return true
+    }
+    return false
   }
   const modal = () => document.querySelector(':modal')
   const inertHere = el => !!el.closest('[inert]') || (modal() && !modal().contains(el))
@@ -769,7 +783,7 @@ function inPage(task, arg) {
   function face(el) {
     const r = el.getBoundingClientRect()
     if (r.width > 2 && r.height > 2) return [el]
-    const labels = [...(el.labels || [])].filter(l => visible(l))
+    const labels = elementLabels(el).filter(l => visible(l))
     return labels.length ? labels : [el]
   }
   const union = els => { const rs = els.map(e => e.getBoundingClientRect()); const left = Math.min(...rs.map(r => r.left)), top = Math.min(...rs.map(r => r.top)), right = Math.max(...rs.map(r => r.right)), bottom = Math.max(...rs.map(r => r.bottom)); return { left, top, right, bottom, width: right - left, height: bottom - top } }
@@ -2090,5 +2104,6 @@ const isDirectRun = (() => {
 })()
 
 if (isDirectRun) {
+  installProcessHandlers()
   main().then(code => { if (!stopping) process.exitCode = code }, e => stopWith(1, `browser_check stopped: ${e?.stack || e?.message || e}\n`))
 }

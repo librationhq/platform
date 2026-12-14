@@ -533,3 +533,129 @@ test('CLI targets flags 14x14 input overlaid by its own <label for> as target-si
     `expected target-size failure on #chk-small, got ${JSON.stringify(failures)}`,
   )
 })
+
+// ---------------------------------------------------------------- DOM-clobbering & RadioNodeList on el.labels
+
+test('hitOwns handles DOM-clobbered el.labels (single input, string, plain object, and RadioNodeList of inputs)', () => {
+  const { doc, makeEl } = createDomEnv({
+    elementFromPoint: (x, y) => {
+      if (y < 40) return overlay1
+      if (y < 80) return overlay2
+      if (y < 120) return overlay3
+      return radioOverlayA
+    },
+  })
+
+  // (a) <form onclick><input name="labels"></form> -> form.labels is a single non-iterable Element
+  const hiddenInput = makeEl('input', { id: 'hidden-lbl', type: 'hidden', rect: makeRect(0, 0, 0, 0), visible: false })
+  const overlay1 = makeEl('div', { id: 'ov-1', rect: makeRect(10, 10, 28, 28) })
+  const formSingle = makeEl('form', {
+    id: 'form-single',
+    onclick: 'void 0',
+    rect: makeRect(10, 10, 28, 28),
+    labels: hiddenInput,
+  })
+  formSingle.append(hiddenInput)
+
+  // (b1) el.labels = "hello" (iterable string of primitives, not Elements)
+  const overlay2 = makeEl('div', { id: 'ov-2', rect: makeRect(10, 50, 28, 28) })
+  const customStr = makeEl('div', {
+    id: 'custom-str',
+    onclick: 'void 0',
+    rect: makeRect(10, 50, 28, 28),
+    labels: 'hello',
+  })
+
+  // (b2) el.labels = { a: 1 } (non-iterable plain object)
+  const overlay3 = makeEl('div', { id: 'ov-3', rect: makeRect(10, 90, 28, 28) })
+  const customObj = makeEl('div', {
+    id: 'custom-obj',
+    onclick: 'void 0',
+    rect: makeRect(10, 90, 28, 28),
+    labels: { a: 1 },
+  })
+
+  // (c) <form onclick> with RadioNodeList of two external <input form="..." name="labels"> where one overlays the form
+  const radioOverlayA = makeEl('input', { id: 'rad-a', type: 'checkbox', rect: makeRect(10, 130, 28, 28) })
+  const radioOverlayB = makeEl('input', { id: 'rad-b', type: 'checkbox', rect: makeRect(50, 130, 28, 28) })
+  const formRadio = makeEl('form', {
+    id: 'form-radio',
+    onclick: 'void 0',
+    rect: makeRect(10, 130, 28, 28),
+    labels: [radioOverlayA, radioOverlayB],
+  })
+
+  doc.body.append(formSingle, overlay1, customStr, overlay2, customObj, overlay3, formRadio, radioOverlayA, radioOverlayB)
+
+  const res = withBrowserGlobals(doc, () => inPage('unreached'))
+  const coveredSelectors = res.covered.map(x => x.selector)
+  const pointerSelectors = res.pointerOnly.map(x => x.selector)
+
+  for (const sel of ['#form-single', '#custom-str', '#custom-obj', '#form-radio']) {
+    assert.ok(coveredSelectors.includes(sel), `expected ${sel} to be classified as covered, got covered=${JSON.stringify(coveredSelectors)} pointerOnly=${JSON.stringify(pointerSelectors)}`)
+    assert.ok(!pointerSelectors.includes(sel), `expected ${sel} NOT to be classified as pointerOnly, got pointerOnly=${JSON.stringify(pointerSelectors)}`)
+  }
+})
+
+test('CLI keys handles DOM-clobbered form.labels (single input and RadioNodeList) without throwing or false-matching', { skip: !HAS_BROWSER_ENGINE && 'no browser engine installed' }, () => {
+  const htmlSingle = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Clobbered single labels</title>
+  <style>body{font:16px/1.5 sans-serif;margin:0;padding:16px;background:#fff;color:#1a1a1a}
+  .wrap{position:relative;display:inline-block;width:40px;height:40px}
+  #f{position:absolute;inset:0;width:40px;height:40px}
+  .ov{position:absolute;inset:0;background:#fff}</style></head>
+  <body><main><h1>Clobbered single labels</h1>
+  <p><a href="#top" style="display:inline-block;padding:8px 12px">Top</a></p>
+  <div class="wrap"><form id="f" onclick="void 0"><input name="labels" type="hidden" value="a"></form><div class="ov"></div></div>
+  </main></body></html>`
+
+  const resSingle = runBrowserCheckCli('keys', htmlSingle)
+  assert.equal(resSingle.status, 0, `expected exit 0 (covered clobbered form, no TypeError), got ${resSingle.status}\nstdout:\n${resSingle.stdout}\nstderr:\n${resSingle.stderr}`)
+  assert.ok(
+    resSingle.report.results.every(r => r.ran && r.failures.length === 0),
+    `expected clean run with 0 failures, got ${JSON.stringify(resSingle.report.results)}`,
+  )
+
+  const htmlRadio = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Clobbered RadioNodeList labels</title>
+  <style>body{font:16px/1.5 sans-serif;margin:0;padding:16px;background:#fff;color:#1a1a1a}
+  .wrap{position:relative;display:inline-block;width:40px;height:40px}
+  #f{position:absolute;inset:0;width:40px;height:40px}
+  #r1{position:absolute;inset:0;width:40px;height:40px;margin:0;padding:0;appearance:none;background:#0645ad;border:2px solid #000}
+  #r1:focus,#r2:focus{outline:3px solid #0645ad;outline-offset:2px}</style></head>
+  <body><main><h1>Clobbered RadioNodeList labels</h1>
+  <p><a href="#top" style="display:inline-block;padding:8px 12px">Top</a></p>
+  <div class="wrap"><form id="f" onclick="void 0"></form><input id="r1" form="f" name="labels" type="checkbox" aria-label="First"></div>
+  <p><input id="r2" form="f" name="labels" type="checkbox" aria-label="Second" style="width:28px;height:28px"></p>
+  </main></body></html>`
+
+  const resRadio = runBrowserCheckCli('keys', htmlRadio)
+  assert.equal(resRadio.status, 0, `expected exit 0 (form covered by RadioNodeList input must not be pointer-only), got ${resRadio.status}\nstdout:\n${resRadio.stdout}\nstderr:\n${resRadio.stderr}`)
+  const radioFailures = resRadio.report.results.flatMap(r => r.failures)
+  assert.equal(radioFailures.length, 0, `expected 0 failures, got ${JSON.stringify(radioFailures)}`)
+})
+
+// ---------------------------------------------------------------- Import side-effects: process handlers
+
+test('importing { inPage } does not attach global process or stdio listeners', () => {
+  const script = `
+    import { pathToFileURL } from 'node:url'
+    const events = ['uncaughtException', 'unhandledRejection', 'SIGINT', 'SIGTERM', 'SIGHUP', 'exit']
+    const snap = () => ({
+      process: Object.fromEntries(events.map(e => [e, process.listenerCount(e)])),
+      stdoutError: process.stdout.listenerCount('error'),
+      stderrError: process.stderr.listenerCount('error'),
+    })
+    const before = snap()
+    const mod = await import(pathToFileURL(process.env.LBC_TOOL).href)
+    if (typeof mod.inPage !== 'function') throw new Error('inPage not exported')
+    const after = snap()
+    console.log(JSON.stringify({ before, after }))
+  `
+  const proc = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    encoding: 'utf8',
+    timeout: 10000,
+    env: { ...process.env, LBC_TOOL: TOOL },
+  })
+  assert.equal(proc.status, 0, `child import check failed: status=${proc.status}\nstderr=${proc.stderr}`)
+  const { before, after } = JSON.parse(proc.stdout)
+  assert.deepEqual(after, before, `importing browser_check.mjs added process/stdio listeners:\nbefore=${JSON.stringify(before)}\nafter=${JSON.stringify(after)}`)
+})
