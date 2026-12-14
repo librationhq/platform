@@ -6,10 +6,12 @@ Uses ``db_util.start_db()``, non-superuser ``spine_app`` connections under
 and ``fold_staging`` to prove:
 
 1. (#2954-1) ``reply_thread.thread`` refuses ``channel='email'`` (including an
-   in-window email row at ``state = 'dispatched'``) and ``channel='voice'`` as
-   well as blank/invisible endpoints with ``ValueError`` before executing SQL,
-   and SMS threading never returns an email ``'dispatched'`` row even when the
-   same endpoint string appears on both channels.
+   in-window email row at ``state = 'dispatched'``), ``channel='voice'``, and
+   non-``str`` endpoints with ``ValueError`` before executing SQL; short-circuits
+   blank/invisible/control/bidi ``str`` endpoints to ``[]`` without touching the
+   DB so ``POST /webhooks/sms/inbound`` never blocks or HTTP-500s on an untrusted
+   sender; and SMS threading never returns an email ``'dispatched'`` row even
+   when the same endpoint string appears on both channels.
 2. (#2954-2) Future-dated ``accepted_at`` rows (e.g. ``clock_timestamp() +
    interval '1 hour'``) are excluded from ``reply_thread.thread`` under
    ``spine_app`` + ``FORCE RLS`` and omitted from sealed ``report.received``
@@ -291,10 +293,13 @@ class ReplyThread2954PgTest(unittest.TestCase):
             self._thread_as_spine_app(email_addr, channel="email")
         with self.assertRaises(ValueError):
             self._thread_as_spine_app(sms_phone, channel="voice")
-        for bad_ep in ("", "   ", "\u200b"):
-            with self.subTest(endpoint=repr(bad_ep)):
+        for non_str_ep in (None, 12015550151, b"+12015550151"):
+            with self.subTest(non_str_endpoint=repr(non_str_ep)):
                 with self.assertRaises(ValueError):
-                    self._thread_as_spine_app(bad_ep, channel="sms")
+                    self._thread_as_spine_app(non_str_ep, channel="sms")  # type: ignore[arg-type]
+        for bad_str_ep in ("", "   ", "\u200b", f"{sms_phone}\n", f"\u202a{sms_phone}\u202c"):
+            with self.subTest(invalid_str_endpoint=repr(bad_str_ep)):
+                self.assertEqual(self._thread_as_spine_app(bad_str_ep, channel="sms"), [])
 
         # SMS query on sms_phone returns ONLY the SMS delivery, never the email row.
         got = self._thread_as_spine_app(sms_phone, channel="sms")

@@ -8,8 +8,11 @@ Drives ``reply_thread.thread``, ``reply_thread.provenance``, and
 Failure modes witnessed:
   - FM-1 (#2954-1): ``thread()`` accepted non-``'sms'`` channels (such as
     ``'email'`` at ``state = 'dispatched'`` before MX SMTP 250 or bounce per
-    §5.6a / ``0089``) and blank/invisible/non-``str`` endpoints instead of
-    refusing loudly with ``ValueError`` before touching the database.
+    §5.6a / ``0089``) and non-``str`` endpoints instead of refusing loudly with
+    ``ValueError`` before touching the database; and ran SQL on blank/invisible/
+    multiline/control/bidi ``str`` endpoints instead of short-circuiting to
+    ``[]`` with zero DB calls and zero PII in logs (``THREADING NEVER BLOCKS A
+    REPORT``).
   - FM-2 (#2954-2): ``_THREAD_SQL`` filtered only ``d.accepted_at > now() - %s``
     with no upper bound ``AND d.accepted_at <= clock_timestamp()`` and used
     transaction-start ``now()``, admitting future-dated rows indefinitely and
@@ -17,17 +20,28 @@ Failure modes witnessed:
   - FM-3 (#2954-3): ``provenance()`` accepted non-``'sms'`` channels, arbitrary
     non-UUID / PII strings in ``delivery_id``, and arbitrary ``match`` values
     without validation or lowercase dashed UUID canonicalization.
+  - FM-4 (#2954 P0 life-safety): ``POST /webhooks/sms/inbound`` passes
+    untrusted ``body.from_number`` into ``reply_thread.thread()``; invalid
+    single-line/visible/bidi/control ``from_number`` strings accepted by
+    ``SmsInboundIn`` must return HTTP 200, call ``submit_report()``, omit
+    ``notice_thread``, and log zero PII with zero edits to ``api/app.py``.
 
 All fixtures use fictional data only (``555-01xx``, ``example.edu``).
 """
 from __future__ import annotations
 
+import logging
+import os
 import unittest
 import uuid
 from contextlib import nullcontext
 from datetime import timedelta
+from unittest import mock
+
+from fastapi.testclient import TestClient
 
 from packages.spine import reply_thread
+from packages.spine.api import app as api_app
 
 TENANT_ID = "00000000-0000-4000-8000-000000002954"
 DELIVERY_ID_LOWER = "11111111-1111-4111-8111-111111112954"
@@ -117,8 +131,34 @@ class ReplyThread2954ChannelAndEndpointTest(unittest.TestCase):
                 )
                 self.assertNotIn(EMAIL_FICTIONAL, str(ctx.exception))
 
-    def test_thread_refuses_blank_invisible_control_or_non_str_endpoints_zero_db(self):
-        bad_endpoints = (
+    def test_thread_refuses_non_str_endpoints_with_value_error_zero_db(self):
+        non_str_endpoints = (
+            None,
+            12015550151,
+            True,
+            b"+12015550151",
+            _SubStr(PHONE_SMS),
+        )
+        for bad in non_str_endpoints:
+            with self.subTest(endpoint=repr(bad)):
+                cur = _RecordingCursor(rows=[(DELIVERY_ID_LOWER, NOTICE_ID, CARD_ID)])
+                with self.assertRaises(ValueError) as ctx:
+                    reply_thread.thread(
+                        cur,
+                        tenant_id=TENANT_ID,
+                        endpoint=bad,  # type: ignore[arg-type]
+                        channel="sms",
+                    )
+                self.assertEqual(cur.executed, [], "must execute zero SQL on non-str endpoint")
+                self.assertEqual(
+                    cur.connection.transactions,
+                    0,
+                    "must open zero DB transactions on non-str endpoint",
+                )
+                self.assertNotIn(PHONE_SMS, str(ctx.exception))
+
+    def test_thread_skips_invalid_str_endpoints_with_empty_list_zero_db_and_zero_pii(self):
+        invalid_str_endpoints = (
             "",
             "   ",
             "\t\n\r",
@@ -131,31 +171,49 @@ class ReplyThread2954ChannelAndEndpointTest(unittest.TestCase):
             f"{PHONE_SMS}\n",
             f"{PHONE_SMS}\r",
             f"{PHONE_SMS}\t",
+            f"{PHONE_SMS}\x1b",
+            f"{PHONE_SMS}\u2028",
+            f"{PHONE_SMS}\u2029",
             f"{PHONE_SMS}\ud800",
+            f"\u202a{PHONE_SMS}\u202c",
+            f"\u2066{PHONE_SMS}\u2069",
             f"{PHONE_SMS}\u202e",
-            None,
-            12015550151,
-            True,
-            b"+12015550151",
-            _SubStr(PHONE_SMS),
         )
-        for bad in bad_endpoints:
+        for bad in invalid_str_endpoints:
             with self.subTest(endpoint=repr(bad)):
                 cur = _RecordingCursor(rows=[(DELIVERY_ID_LOWER, NOTICE_ID, CARD_ID)])
-                with self.assertRaises(ValueError) as ctx:
-                    reply_thread.thread(
+                records: list[logging.LogRecord] = []
+                handler = logging.Handler(logging.DEBUG)
+                handler.emit = records.append
+                logger = logging.getLogger("packages.spine.reply_thread")
+                logger.addHandler(handler)
+                old_level = logger.level
+                logger.setLevel(logging.DEBUG)
+                try:
+                    got = reply_thread.thread(
                         cur,
                         tenant_id=TENANT_ID,
-                        endpoint=bad,  # type: ignore[arg-type]
+                        endpoint=bad,
                         channel="sms",
                     )
-                self.assertEqual(cur.executed, [], "must execute zero SQL on bad endpoint")
+                finally:
+                    logger.removeHandler(handler)
+                    logger.setLevel(old_level)
+
+                self.assertEqual(got, [])
+                self.assertEqual(cur.executed, [], "must execute zero SQL on invalid endpoint")
                 self.assertEqual(
                     cur.connection.transactions,
                     0,
-                    "must open zero DB transactions on bad endpoint",
+                    "must open zero DB transactions on invalid endpoint",
                 )
-                self.assertNotIn(PHONE_SMS, str(ctx.exception))
+                self.assertEqual(len(records), 1)
+                msg = records[0].getMessage()
+                self.assertEqual(msg, "reply thread skipped: invalid_endpoint")
+                self.assertNotIn(PHONE_SMS, msg)
+                self.assertNotIn(PHONE_SMS[-7:], msg)
+                if any(ch.isdigit() for ch in bad):
+                    self.assertNotIn(bad, msg)
 
     def test_thread_accepts_sms_and_valid_endpoint_including_w5_hostile_ascii(self):
         hostile = ("+1555'\"\\--0183" + "x" * 32)[:32]
@@ -360,6 +418,159 @@ class ReplyThread2954ProvenanceValidationTest(unittest.TestCase):
                         channel="sms",
                     )
                 self.assertNotIn(EMAIL_FICTIONAL, str(ctx.exception))
+
+
+class SmsInbound2954NonBlockingThreadTest(unittest.TestCase):
+    """#2954 P0 life-safety: invalid untrusted from_number values accepted by
+    SmsInboundIn must never HTTP-500 or drop an inbound SMS report."""
+
+    def _run_inbound(self, *, sender: str, text: str, thread_rows=()):
+        submitted: list[dict] = []
+
+        class _StubCursor:
+            def __init__(self, conn):
+                self.connection = conn
+                self._last = ""
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+            def execute(self, sql, params=None):
+                self._last = sql
+
+            def fetchone(self):
+                if "spine.current_tenant()" in self._last:
+                    return (TENANT_ID,)
+                if "EXISTS(SELECT 1 FROM spine.member_contacts" in self._last:
+                    return (False,)
+                return (None,)
+
+            def fetchall(self):
+                return list(thread_rows)
+
+        class _StubConn:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+            def transaction(self):
+                return nullcontext()
+
+            def cursor(self):
+                return _StubCursor(self)
+
+        def _fake_submit(conn, **kwargs):
+            submitted.append(kwargs)
+            return {"disposition": "admitted", "card_id": CARD_ID}
+
+        records: list[logging.LogRecord] = []
+        handler = logging.Handler(logging.DEBUG)
+        handler.emit = records.append
+        root = logging.getLogger()
+        old_level = root.level
+        root.addHandler(handler)
+        root.setLevel(logging.DEBUG)
+        try:
+            with (
+                mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}),
+                mock.patch.object(api_app, "_conn", return_value=_StubConn()),
+                mock.patch.object(api_app, "submit_report", side_effect=_fake_submit),
+                mock.patch.object(api_app, "_safety_line_elevated", return_value=False),
+                TestClient(api_app.app, raise_server_exceptions=False) as client,
+            ):
+                resp = client.post(
+                    "/webhooks/sms/inbound",
+                    json={"from_number": sender, "body": text},
+                )
+        finally:
+            root.removeHandler(handler)
+            root.setLevel(old_level)
+        return resp, submitted, records
+
+    def test_inbound_sms_survives_all_14_adversarial_from_numbers_plus_normal_control(self):
+        emergency_text = "911 fire in dorm"
+        adversarial_from_numbers = (
+            "     ",
+            "\u200b\u200b\u200b\u200b\u200b",
+            "\ufeff\ufeff\ufeff\ufeff\ufeff",
+            "\u00a0\u00a0\u00a0\u00a0\u00a0",
+            "\u3000\u3000\u3000\u3000\u3000",
+            f"{PHONE_SMS}\n",
+            f"{PHONE_SMS}\r",
+            f"{PHONE_SMS}\t",
+            f"{PHONE_SMS}\x1b",
+            f"{PHONE_SMS}\u2028",
+            f"{PHONE_SMS}\u2029",
+            f"\u202a{PHONE_SMS}\u202c",
+            f"\u2066{PHONE_SMS}\u2069",
+            f"\u202e{PHONE_SMS}",
+        )
+        self.assertEqual(len(adversarial_from_numbers), 14)
+
+        for sender in adversarial_from_numbers:
+            with self.subTest(from_number=repr(sender)):
+                resp, submitted, records = self._run_inbound(
+                    sender=sender,
+                    text=emergency_text,
+                    thread_rows=[(DELIVERY_ID_LOWER, NOTICE_ID, CARD_ID)],
+                )
+                self.assertEqual(resp.status_code, 200, resp.text)
+                self.assertIs(resp.json()["emergency_redirect"], True)
+                self.assertEqual(len(submitted), 1, "submit_report must be called")
+                self.assertEqual(submitted[0]["content_text"], emergency_text)
+                self.assertEqual(submitted[0]["reporter_ref"], sender)
+                self.assertNotIn("notice_thread", submitted[0]["provenance"])
+
+                rt_warnings = [
+                    r for r in records
+                    if r.name == "packages.spine.reply_thread" and r.levelno == logging.WARNING
+                ]
+                self.assertEqual(
+                    len(rt_warnings),
+                    1,
+                    [r.getMessage() for r in rt_warnings],
+                )
+                self.assertEqual(
+                    rt_warnings[0].getMessage(),
+                    "reply thread skipped: invalid_endpoint",
+                )
+
+                secrets = (PHONE_SMS, PHONE_SMS[-7:], emergency_text, "fire in dorm")
+                for rec in records:
+                    rendered = rec.getMessage() + repr(rec.args)
+                    for secret in secrets:
+                        self.assertNotIn(secret, rendered)
+                    if any(ch.isdigit() for ch in sender):
+                        self.assertNotIn(sender, rendered)
+
+        # Normal control: valid SMS sender threads cleanly with zero warnings.
+        resp, submitted, records = self._run_inbound(
+            sender=PHONE_SMS,
+            text=emergency_text,
+            thread_rows=[(DELIVERY_ID_LOWER, NOTICE_ID, CARD_ID)],
+        )
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertIs(resp.json()["emergency_redirect"], True)
+        self.assertEqual(len(submitted), 1)
+        self.assertEqual(
+            submitted[0]["provenance"].get("notice_thread"),
+            {
+                "channel": "sms",
+                "deliveries": [DELIVERY_ID_LOWER],
+                "matches": ["exact"],
+                "sender_verified": False,
+            },
+        )
+        rt_warnings = [
+            r for r in records
+            if r.name == "packages.spine.reply_thread" and r.levelno == logging.WARNING
+        ]
+        self.assertEqual(rt_warnings, [])
 
 
 if __name__ == "__main__":

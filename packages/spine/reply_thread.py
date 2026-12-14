@@ -123,15 +123,6 @@ def _require_sms_channel(channel: object) -> str:
     return channel
 
 
-def _require_endpoint(endpoint: object) -> str:
-    """Require a non-empty single-line visible `str` endpoint (#2954)."""
-    if not is_visible_single_line(endpoint):
-        raise ValueError(
-            "reply_thread endpoint must be a non-empty visible single-line string"
-        )
-    return endpoint
-
-
 def _require_canonical_delivery_id(value: object) -> str:
     """Validate `delivery_id` as a strict UUID and return canonical lowercase
     hyphenated text (#2954); never echo the rejected value."""
@@ -153,10 +144,15 @@ def thread(cur, *, tenant_id: str, endpoint: str, channel: str) -> list[dict]:
     """The non-elevated, active/delivered SMS deliveries accepted to
     `endpoint` inside `WINDOW` (and not future-dated), each
     `{"delivery_id", "notice_id", "card_id", "match"}`; `[]` on any DB
-    failure (logged by class only). Refuses non-`'sms'` channels and
-    blank/non-string endpoints loudly with `ValueError` before touching the DB."""
+    failure or non-visible/control `str` endpoint (logged without PII).
+    Refuses non-`'sms'` channels and non-`str` endpoints loudly with
+    `ValueError` before touching the DB."""
     _require_sms_channel(channel)
-    _require_endpoint(endpoint)
+    if type(endpoint) is not str:
+        raise ValueError("reply_thread endpoint must be a string")
+    if not is_visible_single_line(endpoint):
+        log.warning("reply thread skipped: invalid_endpoint")
+        return []
     try:
         with cur.connection.transaction():
             assert_session_tenant(cur, tenant_id)
