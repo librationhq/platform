@@ -1,26 +1,36 @@
 """Fail-closed RFC-8259 strict JSON request validation (issue #2625).
 
-FastAPI parses `application/json` request bodies with bare `json.loads()`,
-silently accepting RFC-8259-forbidden duplicate object keys (last-key-wins)
-and non-finite constants (`NaN`, `Infinity`, `-Infinity`). Duplicate keys
-silently flip safety-critical fields and create first-key vs last-key parser
+FastAPI parses `application/json` (and `application/*+json`, including bare
+`application/+json`) request bodies with bare `json.loads()`, silently
+accepting RFC-8259-forbidden duplicate object keys (last-key-wins) and
+non-finite constants (`NaN`, `Infinity`, `-Infinity`). Duplicate keys silently
+flip safety-critical fields and create first-key vs last-key parser
 differentials with proxies, WAFs, and loggers.
 
 This module provides:
   * `loads_strict_json(raw)`: decodes one UTF-8 RFC-8259 JSON value, refusing
     duplicate object keys at any depth, `NaN`/`Infinity`/`-Infinity`,
-    floating-point overflow to non-finite values, and excessive nesting depth
-    (deterministic ceiling before `json.loads` allocates, matching `oidc.py`).
+    floating-point overflow to non-finite values, and nesting deeper than
+    `MAX_JSON_DEPTH` (checked before its own `json.loads` call, matching
+    `api/oidc.py`).
   * `require_strict_json(req)`: FastAPI dependency reusable on individual JSON
     endpoints and routers (`app.py`, `record_requests_api.py`, and console
-    routers). Raises `RequestValidationError` with a static error detail that
-    never reflects untrusted keys or values, so route-level handlers keep
-    their exact refusal shapes (`400` on `/webhooks/sms/inbound`, `422`
-    `"Invalid report input."` on `/api/reports`, static `422` elsewhere) and
-    upstream auth/signature dependencies still execute first.
+    routers). Running as a route dependency AFTER auth/webhook-signature
+    dependencies (and keeping stock `APIRoute` required by the route census)
+    preserves `401`/`403`/`503` auth precedence on duplicate-key payloads
+    while raising `RequestValidationError` with a static detail that never
+    reflects untrusted keys or values (`400` on `/webhooks/sms/inbound`, `422`
+    `"Invalid report input."` on `/api/reports`, static `422` elsewhere).
+    Note: FastAPI calls `await request.json()` (bounded by
+    `RequestBodyLimitMiddleware`'s 256 KiB cap) before solving dependencies,
+    so syntactically invalid JSON or CPython-limit overflows fail earlier
+    inside FastAPI, whereas duplicate keys, non-finite constants/floats, and
+    depth > `MAX_JSON_DEPTH` payloads that bare `json.loads()` accepts are
+    rejected here before the endpoint handler executes.
 """
 from __future__ import annotations
 
+import email.message
 import json
 import math
 
@@ -30,7 +40,7 @@ from fastapi.exceptions import RequestValidationError
 STRICT_JSON_ERROR_DETAIL = "Invalid strict JSON body."
 
 #: Deterministic ceiling on JSON container nesting depth (`{`/`[`) enforced
-#: before `json.loads` allocates any objects, matching `api/oidc.py`.
+#: by `loads_strict_json` before its `json.loads` call, matching `api/oidc.py`.
 MAX_JSON_DEPTH = 64
 
 
@@ -101,18 +111,18 @@ def loads_strict_json(raw: bytes | bytearray | str) -> object:
 
 
 def is_json_content_type(content_type: str | None) -> bool:
-    """Return True when `content_type` carries an `application/json` or
-    `application/*+json` media type (case-insensitive, ignoring parameters)."""
+    """Return True when FastAPI's `get_request_handler` would parse
+    `content_type` as JSON (`maintype == "application"` and
+    `subtype == "json" or subtype.endswith("+json")`, including bare
+    `application/+json`). Uses `email.message.Message` for exact parity."""
     if not content_type:
         return False
-    media = content_type.split(";", 1)[0].strip().lower()
-    if media == "application/json":
-        return True
-    return (
-        media.startswith("application/")
-        and media.endswith("+json")
-        and len(media) > len("application/+json")
-    )
+    msg = email.message.Message()
+    msg["content-type"] = content_type
+    if msg.get_content_maintype() != "application":
+        return False
+    subtype = msg.get_content_subtype()
+    return subtype == "json" or subtype.endswith("+json")
 
 
 _CONTENT_TYPE_HEADER = b"content-type"

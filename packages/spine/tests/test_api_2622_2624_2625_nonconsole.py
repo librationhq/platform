@@ -23,6 +23,7 @@ Scope (PR 1/2 — strictly non-console API routes):
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import contextlib
 import hashlib
 import hmac
@@ -390,6 +391,178 @@ class TenancyViolationFailClosed2622Tests(unittest.TestCase):
             self.assertEqual(resp_unknown.status_code, 200, resp_unknown.text)
             self.assertEqual(resp_unknown.json(), {"disposition": "accepted"})
 
+    def test_transient_db_error_wrapped_by_assert_session_tenant_handled_safely(self):
+        """Transient psycopg errors (OperationalError, QueryCanceled) wrapped by
+        `assert_session_tenant()` must:
+          - return 503 unavailable_page() with 911 line in `_contest_from_page`;
+          - keep HTTP 200 + 911 line in `GET /n/{token}` (`_record_fetch`);
+          - still fail closed 500 (never 422/200) in `_appeal` and `email_events`."""
+        report_id = str(uuid.uuid4())
+        delivery_id = str(uuid.uuid4())
+        card_id = str(uuid.uuid4())
+        token = uuid.uuid4()
+        now = datetime.now(timezone.utc)
+        expiry = now + timedelta(days=2)
+
+        def _wrapped_transient(exc_cls):
+            conn = _StubConn(
+                session_tenant_id=TENANT_A,
+                current_tenant_exc=exc_cls("fictional transient db timeout"),
+            )
+            with conn.cursor() as cur:
+                try:
+                    assert_session_tenant(cur, TENANT_A)
+                except ValueError as wrapped:
+                    return wrapped
+            raise AssertionError("assert_session_tenant did not raise")
+
+        with _clean_env():
+            receipt = receipt_door.token(TENANT_A, report_id)
+            for exc_cls in (psycopg.OperationalError, psycopg.errors.QueryCanceled):
+                wrapped = _wrapped_transient(exc_cls)
+                with self.subTest(route="contest_from_page", exc=exc_cls.__name__):
+                    stub = _StubConn(session_tenant_id=TENANT_A, honor_set_config=True)
+
+                    @contextlib.contextmanager
+                    def _fake_conn():
+                        yield stub
+
+                    with (
+                        mock.patch.object(api, "_conn", _fake_conn),
+                        mock.patch.object(appeal, "submit_appeal", side_effect=wrapped),
+                    ):
+                        resp = self.client.post(
+                            f"/r/{receipt}",
+                            data={"why": "This missed the north wing report."},
+                        )
+                    self.assertEqual(resp.status_code, 503, resp.text)
+                    self.assertEqual(resp.text, receipt_door.unavailable_page())
+                    self.assertIn("911", resp.text)
+
+                with self.subTest(route="appeal", exc=exc_cls.__name__):
+                    stub = _StubConn(session_tenant_id=TENANT_A, honor_set_config=True)
+
+                    @contextlib.contextmanager
+                    def _fake_conn():
+                        yield stub
+
+                    with (
+                        mock.patch.object(api, "_conn", _fake_conn),
+                        mock.patch.object(appeal, "submit_appeal", side_effect=wrapped),
+                    ):
+                        resp = self.client.post(
+                            "/api/reports",
+                            json={
+                                "content_text": "Missed Loop Hall report.",
+                                "reporter_ref": "member@example.edu",
+                                "appeal": {"where": "Loop Hall"},
+                            },
+                        )
+                    self.assertEqual(resp.status_code, 500, resp.text)
+                    self.assertEqual(resp.text, "Internal Server Error")
+
+                with self.subTest(route="email_events", exc=exc_cls.__name__):
+                    stub = _StubConn(session_tenant_id=TENANT_A, honor_set_config=True)
+
+                    @contextlib.contextmanager
+                    def _fake_conn():
+                        yield stub
+
+                    with (
+                        mock.patch.object(api, "_conn", _fake_conn),
+                        mock.patch.object(api, "record_dlr", side_effect=wrapped),
+                    ):
+                        resp = self.client.post(
+                            "/webhooks/email/events",
+                            json={"provider_ref": "ses-transient-2622", "event": "bounce"},
+                        )
+                    self.assertEqual(resp.status_code, 500, resp.text)
+                    self.assertEqual(resp.text, "Internal Server Error")
+
+                # GET /n/{token}: transient DB outage inside `_record_fetch`'s
+                # `assert_session_tenant` must keep HTTP 200 emergency notice page + 911 line.
+                with self.subTest(route="notice_page_record_fetch", exc=exc_cls.__name__):
+                    calls = {"n": 0}
+
+                    class _NoticeConn(_StubConn):
+                        def cursor(self):
+                            base = super().cursor()
+                            orig_exec = base.execute
+
+                            def _exec(query, params=None):
+                                sql = " ".join(str(query).split())
+                                if sql == "SELECT spine.current_tenant()":
+                                    calls["n"] += 1
+                                    if calls["n"] >= 2:
+                                        raise exc_cls("fictional fetch timeout")
+                                return orig_exec(query, params)
+
+                            base.execute = _exec
+                            return base
+
+                    nconn = _NoticeConn(
+                        session_tenant_id=TENANT_A,
+                        honor_set_config=True,
+                        responses=[
+                            (
+                                "FROM spine.delivery_projections",
+                                (delivery_id, "Campus Ops", expiry, "notice_active", "Dean Rivera", now, card_id),
+                            ),
+                            ("FROM spine.tenants", (True,)),
+                        ],
+                    )
+
+                    @contextlib.contextmanager
+                    def _fake_nconn():
+                        yield nconn
+
+                    with (
+                        mock.patch.object(api, "_conn", _fake_nconn),
+                        mock.patch.object(
+                            api, "_notice_words", return_value=api._Said(words="Evacuate Hall C.", fictional=True)
+                        ),
+                    ):
+                        # First SELECT spine.current_tenant() is _record_fetch itself when _notice_words is stubbed.
+                        calls["n"] = 1
+                        resp = self.client.get(f"/n/{token}")
+                    self.assertEqual(resp.status_code, 200, resp.text)
+                    self.assertIn("911", resp.text)
+                    self.assertIn("Evacuate Hall C.", resp.text)
+
+            # Genuine tenancy violation (InvalidTextRepresentation / unset / mismatch) in
+            # `_record_fetch` during GET /n/{token} MUST still fail closed HTTP 500.
+            for label, bad_tid, bad_exc in (
+                ("unset_guc", None, None),
+                ("mismatched_guc", TENANT_B, None),
+                ("malformed_uuid", TENANT_A, psycopg.errors.InvalidTextRepresentation("bad uuid")),
+            ):
+                with self.subTest(route="notice_page_record_fetch_fail_closed", case=label):
+                    nconn = _StubConn(
+                        session_tenant_id=bad_tid,
+                        honor_set_config=False,
+                        current_tenant_exc=bad_exc,
+                        responses=[
+                            (
+                                "FROM spine.delivery_projections",
+                                (delivery_id, "Campus Ops", expiry, "notice_active", "Dean Rivera", now, card_id),
+                            ),
+                        ],
+                    )
+
+                    @contextlib.contextmanager
+                    def _fake_bad_nconn():
+                        yield nconn
+
+                    with (
+                        mock.patch.object(api, "_conn", _fake_bad_nconn),
+                        mock.patch.object(
+                            api, "_notice_words", return_value=api._Said(words="Evacuate Hall C.", fictional=True)
+                        ),
+                    ):
+                        resp = self.client.get(f"/n/{token}")
+                    self.assertEqual(resp.status_code, 500, f"{label}: got {resp.status_code} {resp.text}")
+                    self.assertEqual(resp.text, "Internal Server Error")
+
 
 class DirectCursorTenancyGuard2624Tests(unittest.TestCase):
     """Issue #2624: direct tenant-scoped SQL cursors in `app.py` and `ask_door.py`
@@ -646,6 +819,8 @@ class StrictJsonBoundary2625Tests(unittest.TestCase):
                     "application/json; charset=utf-8",
                     "APPLICATION/JSON",
                     "application/problem+json",
+                    "application/+json",
+                    "APPLICATION/+JSON; charset=utf-8",
                 ):
                     with self.subTest(case=label, content_type=ct):
                         with mock.patch.object(api, "_conn") as opened:
@@ -820,6 +995,67 @@ class StrictJsonBoundary2625Tests(unittest.TestCase):
                 self.assertEqual(resp.status_code, 422, resp.text)
                 self.assertNotIn(canary, resp.text)
                 opened.assert_not_called()
+
+    def test_application_plus_json_bare_subtype_rejected_across_all_seven_routes(self):
+        """FastAPI treats `Content-Type: application/+json` as JSON via
+        `subtype.endswith('+json')`; `require_strict_json` must reject duplicate
+        keys under `application/+json` and `APPLICATION/+JSON; charset=utf-8`
+        on every single JSON POST route in `app.py` and `record_requests_api.py`."""
+        tok_a = "A" * 43
+        tok_b = "B" * 43
+        route_cases = [
+            ("/api/reports", b'{"content_text":"calm","content_text":"gas leak"}', 422),
+            (
+                f"/api/reports/{FICTIONAL_ID}/deflection-rendered",
+                f'{{"render_token":"{tok_a}","render_token":"{tok_b}"}}'.encode("utf-8"),
+                422,
+            ),
+            (
+                "/webhooks/sms/inbound",
+                f'{{"from_number":"{FICTIONAL_PHONE}","body":"STOP","body":"hi"}}'.encode("utf-8"),
+                400,
+            ),
+            (
+                "/webhooks/email/events",
+                b'{"provider_ref":"ses-ref-2","event":"bounce","event":"delivery"}',
+                422,
+            ),
+            (
+                f"/api/console/record-requests/{FICTIONAL_ID}/answer",
+                b'{"answer_class":"proofing_needed","answer_class":"not_a_record_request"}',
+                422,
+            ),
+            (
+                f"/api/console/record-requests/{FICTIONAL_ID}/pass",
+                b'{"reason":"may_concern_me","reason":"conflict_of_interest"}',
+                422,
+            ),
+            (
+                f"/api/console/record-requests/floods/{FICTIONAL_ID}/end",
+                b'{"answer_all_not_a_record_request":false,"answer_all_not_a_record_request":true}',
+                422,
+            ),
+        ]
+        with _clean_env(), _with_operator(api.app):
+            for ct in ("application/+json", "APPLICATION/+JSON; charset=utf-8"):
+                for path, raw, expected_status in route_cases:
+                    with self.subTest(content_type=ct, path=path):
+                        with (
+                            mock.patch.object(api, "_conn") as api_conn,
+                            mock.patch.object(api, "_sms_consent") as sms_consent,
+                            mock.patch.object(api, "_seal_deflection") as seal,
+                            mock.patch.object(record_requests_api, "_conn") as rr_conn,
+                        ):
+                            resp = self.client.post(
+                                path,
+                                content=raw,
+                                headers={"content-type": ct},
+                            )
+                        self.assertEqual(resp.status_code, expected_status, f"{ct} {path}: {resp.text}")
+                        api_conn.assert_not_called()
+                        sms_consent.assert_not_called()
+                        seal.assert_not_called()
+                        rr_conn.assert_not_called()
 
     def test_valid_json_with_braces_in_strings_and_body_limit_and_openapi_stay_intact(self):
         # String values containing JSON-like duplicate keys, NaN, and deep braces are VALID JSON.

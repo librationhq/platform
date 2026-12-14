@@ -71,15 +71,31 @@ _TENANCY_VIOLATION_PREFIXES = (
 )
 
 
+def _transient_db_cause(exc: BaseException) -> psycopg.Error | None:
+    """Return the underlying `psycopg.Error` when `assert_session_tenant()`
+    wrapped a transient DB outage/timeout (anything other than a malformed
+    `app.tenant_id` UUID `InvalidTextRepresentation`), else `None`."""
+    cause = exc.__cause__
+    if (
+        isinstance(cause, psycopg.Error)
+        and not isinstance(cause, psycopg.errors.InvalidTextRepresentation)
+    ):
+        return cause
+    return None
+
+
 def _is_tenancy_violation(exc: BaseException) -> bool:
     """Return True when `exc` is a fail-closed tenancy violation raised by
     `packages.spine.tenancy` (`assert_session_tenant` or `session_tenant`)
-    rather than a domain validation `ValueError` (issue #2622).
+    rather than a domain validation `ValueError` or wrapped transient DB
+    outage (issue #2622).
 
     Matches exact prefixes from `tenancy.py` so attacker-controlled strings
     quoted inside domain errors (such as an unknown `provider_ref`) can never
     forge a tenancy violation."""
     if not isinstance(exc, ValueError):
+        return False
+    if _transient_db_cause(exc) is not None:
         return False
     msg = str(exc)
     if msg.startswith(_TENANCY_VIOLATION_PREFIXES):
@@ -976,6 +992,9 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                 except appeal.NotYours:
                     return refused
                 except ValueError as exc:   # the damper's `_validate`
+                    db_err = _transient_db_cause(exc)
+                    if db_err is not None:
+                        raise db_err from None
                     if _is_tenancy_violation(exc):
                         raise
                     body = None
@@ -1308,6 +1327,9 @@ def _appeal(body: ReportIn) -> ReportOut:
             return HTMLResponse(receipt_door.refused_page(), status_code=404,
                                 headers=dict(_PAGE_HEADERS))
         except ValueError as exc:
+            db_err = _transient_db_cause(exc)
+            if db_err is not None:
+                raise db_err from None
             if _is_tenancy_violation(exc):
                 raise
             # the damper's `_validate` (door 5050's B1): the route's one
@@ -1717,6 +1739,9 @@ def email_events(
                        provider_ref=body.provider_ref, status=status,
                        channel="email")
         except (ValueError, EpochStale) as exc:
+            db_err = _transient_db_cause(exc)
+            if db_err is not None:
+                raise db_err from None
             if _is_tenancy_violation(exc):
                 raise
             # EpochStale rides here since the email-ladder door's F1:
@@ -2196,7 +2221,13 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
     # chain never learned, and made "was not added" false after the count
     # committed (the door's P2-5, the fourth way the sentence could lie).
     with conn.transaction(), conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
+        try:
+            assert_session_tenant(cur, tenant_id)
+        except ValueError as exc:
+            db_err = _transient_db_cause(exc)
+            if db_err is not None:
+                raise db_err from None
+            raise
         cur.execute(
             "UPDATE spine.delivery_projections d SET "
             "first_fetched_at = COALESCE(d.first_fetched_at, now()), "
