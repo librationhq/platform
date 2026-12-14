@@ -79,7 +79,21 @@ class _SneakyStr(str):
 
 def _bad_tokens(live_token: str) -> list[tuple[str, object]]:
     """Adversarial non-UUID and PostgreSQL-accepted non-canonical tokens."""
-    return [
+    hex_idx = next(
+        (i for i, ch in enumerate(live_token) if "a" <= ch <= "f"),
+        None,
+    )
+    if hex_idx is None:
+        raise ValueError(
+            "live_token must contain at least one lowercase hex letter [a-f] "
+            "so uppercase/mixed_case cases are deterministic"
+        )
+    mixed_case = (
+        live_token[:hex_idx]
+        + live_token[hex_idx].upper()
+        + live_token[hex_idx + 1:]
+    )
+    cases: list[tuple[str, object]] = [
         ("none", None),
         ("int", 12345),
         ("bytes", live_token.encode("ascii")),
@@ -99,7 +113,7 @@ def _bad_tokens(live_token: str) -> list[tuple[str, object]]:
         ("nul_byte", f"{live_token}\x00"),
         ("braced", f"{{{live_token}}}"),
         ("uppercase", live_token.upper()),
-        ("mixed_case", live_token[:-1] + live_token[-1].upper()),
+        ("mixed_case", mixed_case),
         ("compact_32_hex", live_token.replace("-", "")),
         ("urn_uuid", f"urn:uuid:{live_token}"),
         ("attr_injection", f"{live_token}' onclick='alert(1)"),
@@ -109,6 +123,12 @@ def _bad_tokens(live_token: str) -> list[tuple[str, object]]:
         ("token_with_surrogate", f"{live_token[:-1]}\ud800"),
         ("fullwidth_digit", "\uff10" + live_token[1:]),
     ]
+    for label, bad in cases:
+        if type(bad) is str and bad == live_token:
+            raise AssertionError(
+                f"_bad_tokens({label!r}) produced live_token unchanged"
+            )
+    return cases
 
 
 class _CapturingSmsAdapter:
@@ -414,11 +434,23 @@ class RideBack2582OfflineTest(unittest.TestCase):
 
     def test_page_rejects_invalid_and_non_canonical_tokens_before_sql(self):
         conn = _NoSqlAllowedConn()
-        for label, bad in _bad_tokens(TOKEN_A):
-            with self.subTest(case=label):
-                self.assertIsNone(
-                    ride_back.page(conn, tenant_id=TENANT, token=bad)
-                )
+        for live in (TOKEN_A, "00000000-0000-4000-8000-00000000ab59"):
+            for label, bad in _bad_tokens(live):
+                with self.subTest(live=live, case=label):
+                    self.assertIsNone(
+                        ride_back.page(conn, tenant_id=TENANT, token=bad)
+                    )
+
+    def test_bad_tokens_is_deterministic_even_when_uuid_ends_with_digit(self):
+        digit_ending = "00000000-0000-4000-8000-00000000ab59"
+        cases = dict(_bad_tokens(digit_ending))
+        self.assertEqual(
+            cases["mixed_case"], "00000000-0000-4000-8000-00000000Ab59"
+        )
+        self.assertNotEqual(cases["mixed_case"], digit_ending)
+        self.assertNotEqual(cases["mixed_case"], cases["uppercase"])
+        with self.assertRaises(ValueError):
+            _bad_tokens("00000000-0000-4000-8000-000000000059")
 
     def test_answer_rejects_invalid_and_non_canonical_tokens_before_sql(self):
         conn = _NoSqlAllowedConn()
@@ -817,16 +849,23 @@ class RideBack2582PgTest(unittest.TestCase):
             card_a, report_a = self._seed_ride_back_card(conn, phone=PHONE_E)
             words_a = ride_back.words(conn, tenant_id=T1, card_id=card_a)
             approval_a = self._insert_approval(conn, card_id=card_a, text=words_a)
+            # Deterministic [a-f] presence (plus 80 random bits for uniqueness)
+            # so uppercase and mixed_case mutations are 100% deterministic.
+            seeded_token = (
+                f"{uuid.uuid4().hex[:8]}-ab12-4c3d-8e5f-{uuid.uuid4().hex[:12]}"
+            )
             with conn.cursor() as cur:
                 cur.execute(
                     "INSERT INTO spine.ride_back_asks (tenant_id, card_id, "
-                    "report_id, approval_id, leaf, channel, state, wire, "
-                    "window_ends_at) VALUES (%s, %s, %s, %s, "
-                    "'access.entrance', 'sms', 'sent', 'fictional_sms_2582', "
+                    "report_id, approval_id, leaf, channel, page_token, state, "
+                    "wire, window_ends_at) VALUES (%s, %s, %s, %s, "
+                    "'access.entrance', 'sms', %s, 'sent', 'fictional_sms_2582', "
                     "now() + interval '72 hours') RETURNING page_token::text",
-                    (T1, card_a, report_a, approval_a),
+                    (T1, card_a, report_a, approval_a, seeded_token),
                 )
                 live_token = cur.fetchone()[0]
+            self.assertEqual(live_token, seeded_token)
+            self.assertTrue(any("a" <= ch <= "f" for ch in live_token))
 
             # Every non-UUID and PostgreSQL-accepted non-canonical representation
             # of the LIVE token must return None / False without raising.
