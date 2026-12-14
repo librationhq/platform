@@ -40,6 +40,8 @@ handle, and never a shield seat.)
 """
 from __future__ import annotations
 
+import re
+
 from packages.spine.tenancy import assert_session_tenant
 
 #: 0137's `operator_roles_role_is_known`, the same four words: a role outside
@@ -95,13 +97,17 @@ class ShieldSeatRefused(PermissionError):
         return {"code": self.code, "message": self.message}
 
 
+#: 0092's `operators_handle_is_a_name` (`CHECK (handle ~ '^[!-~]{1,64}$')`):
+#: bounded printable non-whitespace ASCII only (rejects leading/trailing
+#: whitespace, embedded spaces, control chars, and non-ASCII invisibles such as
+#: U+034F, U+2800, U+3164 pre-DB).
+_CANONICAL_HANDLE_RE = re.compile(r"^[!-~]{1,64}$")
+
+
 def is_canonical_operator_handle(handle: str | None) -> bool:
-    """True when `handle` is a non-empty canonical handle with no leading,
-    trailing, embedded whitespace, invisible, or control characters."""
-    return (isinstance(handle, str)
-            and bool(handle)
-            and handle == handle.strip()
-            and all(c.isprintable() and not c.isspace() for c in handle))
+    """True when `handle` satisfies 0092's `operators_handle_is_a_name`
+    constraint (`^[!-~]{1,64}$`): bounded printable non-whitespace ASCII."""
+    return isinstance(handle, str) and _CANONICAL_HANDLE_RE.fullmatch(handle) is not None
 
 
 def is_shield_seat(cur, tenant_id: str, handle: str) -> bool:

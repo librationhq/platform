@@ -315,8 +315,6 @@ def revoke_artifact(conn, *, tenant_id, operator, artifact_id, body):
     request = _request({**body, "artifact_id": artifact_id}, tenant_id, operator, "revoke")
     with conn.transaction(), conn.cursor() as cur:
         _start(cur, tenant_id, operator)
-        if is_shield_seat(cur, tenant_id, body["owner_handle"]):
-            _fail("shield_seat", SHIELD_SEAT_MESSAGE, 403)
         cur.execute("LOCK TABLE spine.emergency_handoff_heads IN ROW EXCLUSIVE MODE")
         cur.execute("LOCK TABLE spine.emergency_handoff_revocations IN ROW EXCLUSIVE MODE")
         cur.execute("SELECT tenant_id FROM spine.tenants WHERE tenant_id=%s FOR UPDATE",

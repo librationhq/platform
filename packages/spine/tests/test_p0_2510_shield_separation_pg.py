@@ -47,7 +47,7 @@ import pathlib
 import sys
 import threading
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 from uuid import uuid4
 
@@ -70,6 +70,8 @@ from packages.spine.verification import attest_verification  # noqa: E402
 T1 = db_util.TENANT
 PW = "meridian-sandbox"
 NOW = datetime(2026, 8, 4, 4, 0, tzinfo=timezone.utc)
+MIRROR_AT = datetime(2026, 1, 15, 12, 0, tzinfo=timezone.utc)
+GRAPH_RELEASE = "meridian-ridge-graph/v0"
 VALID_CODE = "effect_requires_instrumented_or_regulated_test"
 EVIDENCE = "regulated functional check passed at aspen west door (fictional FS-0142)"
 
@@ -171,24 +173,44 @@ class ShieldSeparationPgTest(unittest.TestCase):
         return card_id
 
     def _seed_ride_back_card(self, conn) -> str:
-        """Create an askable SMS ride-back card at ('active', 'work_done', 'protect_complete')."""
+        """Create an askable SMS ride-back card at ('active', 'work_done', 'protect_complete')
+        using the real schema (spine.memberships, spine.member_contacts,
+        spine.impact_snapshots, claim.ratified, and route_card on a seeded
+        NAMEABLE entrance node)."""
+        member_ref = f"rb-p0-{uuid4().hex[:8]}"
         phone = "+12015550194"
-        email = f"reporter.{uuid4().hex[:8]}@example.edu"
+        entrance = "entr-aspen-west"
         with conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO spine.members (tenant_id, external_ref, display_name) "
-                "VALUES (%s, %s, 'Fictional RideBack Member') RETURNING member_id::text",
-                (T1, email),
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, mirrored_at) "
+                "VALUES (%s, %s, %s, 'role', %s, 'sis.roles', %s, %s) "
+                "RETURNING membership_id::text",
+                (
+                    T1,
+                    member_ref,
+                    entrance,
+                    MIRROR_AT - timedelta(days=30),
+                    MIRROR_AT - timedelta(hours=1),
+                    MIRROR_AT,
+                ),
             )
-            member_id = cur.fetchone()[0]
+            membership_id = cur.fetchone()[0]
             cur.execute(
-                "INSERT INTO spine.member_endpoints (tenant_id, member_id, channel, address, verified) "
-                "VALUES (%s, %s, 'sms', %s, true)",
-                (T1, member_id, phone),
+                "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
+                "channel, endpoint, source, as_of, mirrored_at) "
+                "VALUES (%s, %s, 'sms', %s, 'sis.contacts', %s, %s)",
+                (
+                    T1,
+                    member_ref,
+                    phone,
+                    MIRROR_AT - timedelta(hours=1),
+                    MIRROR_AT,
+                ),
             )
             cur.execute(
-                "INSERT INTO spine.cards (tenant_id, base, resolve, protect) "
-                "VALUES (%s, 'triaged', 'open', 'protect_complete') RETURNING card_id::text",
+                "INSERT INTO spine.cards (tenant_id, base) "
+                "VALUES (%s, 'triaged') RETURNING card_id::text",
                 (T1,),
             )
             card_id = cur.fetchone()[0]
@@ -205,12 +227,44 @@ class ShieldSeparationPgTest(unittest.TestCase):
             tenant_id=T1,
             card_id=card_id,
             issue_class="access.entrance",
-            entities=["asset-opener-aspen-w"],
+            entities=[entrance],
             urgency="routine",
             calendar_window="business_hours",
             now=NOW,
         )
         with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                "VALUES (%s, %s, 'claim.ratified', %s)",
+                (
+                    T1,
+                    card_id,
+                    json.dumps(
+                        {
+                            "issue_class": "access.entrance",
+                            "entities": [entrance],
+                            "urgency": "routine",
+                            "safety_adjacent": False,
+                            "ratification_reason": "fictional ride-back verification fixture",
+                            "_actor": {"type": "human", "ref": "dean-rivera"},
+                        }
+                    ),
+                ),
+            )
+            cur.execute(
+                "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
+                "criteria_version, graph_release_ref, memberships_digest, "
+                "threshold_versions, recipient_count, inclusion_traces, "
+                "harm_correction) VALUES (%s, %s, 'criteria/v1', %s, %s, '{}', "
+                "1, %s, false)",
+                (
+                    T1,
+                    card_id,
+                    GRAPH_RELEASE,
+                    b"\x00" * 32,
+                    json.dumps([{"reason_refs": [membership_id]}]),
+                ),
+            )
             cur.execute(
                 "UPDATE spine.cards SET base = 'active', resolve = 'work_done', "
                 "protect = 'protect_complete' WHERE tenant_id = %s AND card_id = %s",

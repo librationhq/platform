@@ -286,6 +286,10 @@ class VerificationShieldSeparationZeroDbTest(unittest.TestCase):
             "dean rivera",
             "dean-rivera\u200b",
             "\ufeffdean-rivera",
+            "dean-rivera\u034f",
+            "dean-rivera\u2800",
+            "dean-rivera\u3164",
+            "a" * 65,
             "dean\x07rivera",
             "dean\x00rivera",
         )
@@ -767,6 +771,47 @@ class HandoffShieldSeparationZeroDbTest(unittest.TestCase):
                 self.assertEqual(caught.exception.code, "shield_seat")
                 self.assertEqual(caught.exception.status, 403)
                 self.assertEqual(conn.state["writes"], [])
+
+    def test_revoke_artifact_admits_active_non_shield_caller_store_and_http(self):
+        """Control: active non-shield operator revokes standing authority via both
+        direct store call and HTTP POST /emergency-handoff/artifacts/{id}/revoke."""
+        row = self._persisted_artifact_row(
+            ratifier_id=OP_DEAN_ID, ratified_by="dean-rivera",
+            owner_id=OP_DEAN_ID, owner_handle="dean-rivera",
+        )
+        conn = self._make_handoff_conn(artifact_row=row)
+        out = handoff.revoke_artifact(
+            conn,
+            tenant_id=TENANT_ID,
+            operator=_witnessed("dean-rivera", OP_DEAN_ID),
+            artifact_id=ARTIFACT_ID,
+            body={"request_id": REQUEST_ID, "reason": "Fictional exercise complete."},
+        )
+        self.assertEqual(out["artifact_id"], ARTIFACT_ID)
+        self.assertEqual(out["revoked_by"], "dean-rivera")
+        self.assertIs(out["already_recorded"], False)
+
+        http_conn = self._make_handoff_conn(artifact_row=row)
+
+        @contextmanager
+        def fake_conn():
+            yield http_conn
+
+        app_mod.app.dependency_overrides[require_operator] = (
+            lambda: _witnessed("dean-rivera", OP_DEAN_ID)
+        )
+        try:
+            with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
+                    mock.patch.object(console_api, "_conn", fake_conn):
+                client = TestClient(app_mod.app)
+                resp = client.post(
+                    f"/api/console/emergency-handoff/artifacts/{ARTIFACT_ID}/revoke",
+                    json={"request_id": REQUEST_ID, "reason": "Fictional exercise complete."},
+                )
+        finally:
+            app_mod.app.dependency_overrides.pop(require_operator, None)
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertEqual(resp.json()["revoked_by"], "dean-rivera")
 
     def test_load_authority_refuses_shield_ratifier_or_shield_owner(self):
         """Defect 3: load_authority must refuse to mint HandoffAuthority when
