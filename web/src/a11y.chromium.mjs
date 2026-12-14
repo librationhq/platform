@@ -952,6 +952,24 @@ export async function browserDocument() {
   return stdout
 }
 
+async function auditSpa(env = process.env) {
+  const browser = await findChromium(env)
+  if ('error' in browser) {
+    if (browser.required) throw new Error(browser.error)
+    return { unavailable: browser.error }
+  }
+  const html = await compileBrowserDocument()
+  const runs = []
+  for (const [width, theme] of [[1280, 'light'], [640, 'light'], [320, 'light'], [1280, 'dark']]) {
+    const report = await runChromium(browser.command, html, width, theme === 'dark', { commandTimeoutMs: 60000 })
+    if (report && typeof report === 'object' && 'error' in report) {
+      throw new Error(`${width} CSS px (${theme}): ${report.error}`)
+    }
+    runs.push({ width, theme, report })
+  }
+  return { version: browser.version, runs }
+}
+
 function isMainModule() {
   if (!process.argv[1]) return false
   try {
@@ -979,6 +997,8 @@ if (isMainModule()) {
     }
   } else if (process.argv[2] === '--browser-document') {
     process.stdout.write(await compileBrowserDocument())
+  } else if (process.argv[2] === '--spa') {
+    process.stdout.write(JSON.stringify(await auditSpa()))
   } else {
     process.stderr.write('Usage: a11y.chromium.mjs --server [--member-report]\n')
     process.exitCode = 2
