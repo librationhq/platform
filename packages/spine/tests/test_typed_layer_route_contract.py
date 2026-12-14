@@ -658,11 +658,20 @@ def _is_stock_router_middleware_stack(router: Any) -> bool:
 
 def _audit_sub_app_surface(sub: Any, label: str, violations: list[str]) -> None:
     """Audit a mounted Starlette/FastAPI sub-app or Router for hidden hooks."""
-    if getattr(sub, "user_middleware", ()):
-        mw = tuple(_qualname(m.cls) for m in sub.user_middleware)
+    if isinstance(sub, FastAPI) and type(sub) is not FastAPI:
+        violations.append(f"{label} uses custom FastAPI subclass: {_qualname(type(sub))}")
+    sub_dict = getattr(sub, "__dict__", {})
+    if "__call__" in sub_dict:
+        violations.append(f"{label} shadows __call__ on instance")
+    if "build_middleware_stack" in sub_dict:
+        violations.append(f"{label} shadows build_middleware_stack on instance")
+    sub_mw = getattr(sub, "user_middleware", None)
+    if sub_mw is not None and (type(sub_mw) is not list or sub_mw):
+        mw = tuple(_qualname(m.cls) for m in sub_mw) if type(sub_mw) is list else (f"<non-list:{_qualname(type(sub_mw))}>",)
         violations.append(f"{label} carries unallowlisted user_middleware: {mw!r}")
-    if getattr(sub, "dependency_overrides", None):
-        violations.append(f"{label} carries non-empty dependency_overrides")
+    sub_overrides = getattr(sub, "dependency_overrides", None)
+    if sub_overrides is not None and (type(sub_overrides) is not dict or sub_overrides):
+        violations.append(f"{label} carries non-empty or non-dict dependency_overrides")
     if getattr(sub, "webhooks", None) is not None and getattr(sub.webhooks, "routes", ()):
         violations.append(f"{label} carries app.webhooks.routes")
     router = getattr(sub, "router", sub)
@@ -683,16 +692,25 @@ def _audit_sub_app_surface(sub: Any, label: str, violations: list[str]) -> None:
             f"{label} overrides router.dependency_overrides_provider: "
             f"{_qualname(type(router.dependency_overrides_provider))}"
         )
-    if any(k in getattr(router, "__dict__", {}) for k in ("handle", "matches")):
-        violations.append(f"{label} shadows router handle/matches on instance")
+    if any(k in getattr(router, "__dict__", {}) for k in ("handle", "matches", "app")):
+        violations.append(f"{label} shadows router handle/matches/app on instance")
     if hasattr(router, "middleware_stack") and hasattr(router, "app"):
         ms = router.middleware_stack
         if getattr(ms, "__self__", None) is not router or getattr(ms, "__func__", None) is not type(router).app:
             violations.append(f"{label} overrides router.middleware_stack: {_qualname(ms)}")
-    if getattr(sub, "middleware_stack", None) is not None and hasattr(sub, "build_middleware_stack"):
-        diffs = _middleware_stack_diffs(sub.middleware_stack, sub.build_middleware_stack(), sub.router)
-        if diffs:
-            violations.append(f"{label} middleware_stack diverges from built stack: {'; '.join(diffs)}")
+    if hasattr(sub, "build_middleware_stack") and hasattr(sub, "router"):
+        canonical_sub = (
+            FastAPI.build_middleware_stack(sub)
+            if isinstance(sub, FastAPI)
+            else type(sub).build_middleware_stack(sub)
+        )
+        built_diffs = _middleware_stack_diffs(sub.build_middleware_stack(), canonical_sub, sub.router)
+        if built_diffs:
+            violations.append(f"{label} build_middleware_stack() diverges from canonical stack: {'; '.join(built_diffs)}")
+        if getattr(sub, "middleware_stack", None) is not None:
+            diffs = _middleware_stack_diffs(sub.middleware_stack, canonical_sub, sub.router)
+            if diffs:
+                violations.append(f"{label} middleware_stack diverges from built stack: {'; '.join(diffs)}")
 
 
 def audit_app_surface(
@@ -750,17 +768,28 @@ def audit_app_surface(
     if console_dist is not None and not (app.routes and _is_console_spa_route(app.routes[-1], console_dist)):
         violations.append("mounted console SPA catch-all must be the final verified route in app.routes")
 
+    if type(app) is not FastAPI:
+        violations.append(f"app must be exact FastAPI instance (got {_qualname(type(app))})")
+    if "__call__" in app.__dict__:
+        violations.append("app shadows __call__ on instance")
+    if "build_middleware_stack" in app.__dict__:
+        violations.append("app shadows build_middleware_stack on instance")
     if app.webhooks.routes:
         violations.append(f"app.webhooks.routes must be empty; found {len(app.webhooks.routes)} webhook(s)")
-    if app.dependency_overrides:
-        violations.append(f"app.dependency_overrides must be empty: {sorted(_qualname(k) for k in app.dependency_overrides)!r}")
+    if type(app.dependency_overrides) is not dict or app.dependency_overrides:
+        keys = (
+            sorted(_qualname(k) for k in app.dependency_overrides)
+            if type(app.dependency_overrides) is dict
+            else [f"<non-dict:{_qualname(type(app.dependency_overrides))}>"]
+        )
+        violations.append(f"app.dependency_overrides must be empty exact dict: {keys!r}")
     if app.router.dependency_overrides_provider is not app:
         violations.append(
             f"app.router.dependency_overrides_provider must be app "
             f"(got {_qualname(type(app.router.dependency_overrides_provider))})"
         )
-    if any(k in app.router.__dict__ for k in ("handle", "matches")):
-        violations.append("app.router shadows handle/matches on instance")
+    if any(k in app.router.__dict__ for k in ("handle", "matches", "app")):
+        violations.append("app.router shadows handle/matches/app on instance")
     if app.router.default != app.router.not_found:
         violations.append(f"app.router.default overridden: {_qualname(app.router.default)}")
     if app.router.route_class is not APIRoute:
@@ -777,6 +806,8 @@ def audit_app_surface(
         if resolved_lp:
             violations.append(f"unexpected resolved low-priority routes: {resolved_lp!r}")
 
+    if type(app.user_middleware) is not list:
+        violations.append(f"user_middleware must be exact list (got {_qualname(type(app.user_middleware))})")
     actual_mw = tuple((m.cls, m.args, m.kwargs) for m in app.user_middleware)
     mw_ok = len(actual_mw) == len(expected_middleware) and all(
         a_cls is e_cls and a_args == e_args and a_kwargs == e_kwargs
@@ -791,6 +822,7 @@ def audit_app_surface(
         AsyncExitStackMiddleware,
         APIRouter,
     )
+    canonical_stack = FastAPI.build_middleware_stack(app)
     built_stack = app.build_middleware_stack()
     built_chain = _middleware_stack_chain(built_stack, app.router)
     stack_matches = (
@@ -803,14 +835,21 @@ def audit_app_surface(
             f"app.build_middleware_stack() diverges from expected stack: "
             f"actual={built_chain!r} expected={(expected_stack, True)!r}"
         )
+    built_vs_canonical = _middleware_stack_diffs(built_stack, canonical_stack, app.router)
+    if built_vs_canonical:
+        violations.append(
+            f"app.build_middleware_stack() diverges from canonical FastAPI stack: {'; '.join(built_vs_canonical)}"
+        )
     if app.middleware_stack is not None:
-        stack_diffs = _middleware_stack_diffs(app.middleware_stack, built_stack, app.router)
+        stack_diffs = _middleware_stack_diffs(app.middleware_stack, canonical_stack, app.router)
         if stack_diffs:
             violations.append(
                 f"app.middleware_stack diverges from built stack: {'; '.join(stack_diffs)}"
             )
 
-    exc_ok = len(app.exception_handlers) == len(expected_exception_handlers) and all(
+    if type(app.exception_handlers) is not dict:
+        violations.append(f"exception_handlers must be exact dict (got {_qualname(type(app.exception_handlers))})")
+    exc_ok = type(app.exception_handlers) is dict and len(app.exception_handlers) == len(expected_exception_handlers) and all(
         exp_k in app.exception_handlers and app.exception_handlers[exp_k] is exp_v
         for exp_k, exp_v in expected_exception_handlers.items()
     )
@@ -834,6 +873,11 @@ def audit_app_surface(
                     violations.append(f"included router uses custom _IncludedRouter subclass: {_qualname(type(r))}")
                 if any(k in r.__dict__ for k in ("handle", "matches")):
                     violations.append("included router shadows handle/matches on instance")
+                if "_handle_selected" in r.__dict__ or any(
+                    k not in {"original_router", "handle", "matches"} and callable(v)
+                    for k, v in r.__dict__.items()
+                ):
+                    violations.append("included router shadows _handle_selected or callable attribute on instance")
                 eff_lp_fn = getattr(r, "effective_low_priority_routes", None)
                 if callable(eff_lp_fn):
                     eff_lp = eff_lp_fn()
@@ -847,6 +891,8 @@ def audit_app_surface(
                 orig = r.original_router
                 if any(k in orig.__dict__ for k in ("handle", "matches")):
                     violations.append("included original_router shadows handle/matches on instance")
+                if "app" in orig.__dict__:
+                    violations.append("included original_router shadows app on instance")
                 if orig.dependency_overrides_provider not in (None, app):
                     violations.append(
                         f"included original_router overrides dependency_overrides_provider: "
@@ -932,9 +978,13 @@ def audit_operator_auth(
     and fails closed with exact HTTP 401 on live unauthenticated ``TestClient`` calls,
     and every webhook runs exact signature verification before strict JSON parsing."""
     violations: list[str] = []
-    if app.dependency_overrides:
-        overridden = sorted(_qualname(k) for k in app.dependency_overrides)
-        violations.append(f"app.dependency_overrides must be empty: {overridden!r}")
+    if type(app.dependency_overrides) is not dict or app.dependency_overrides:
+        overridden = (
+            sorted(_qualname(k) for k in app.dependency_overrides)
+            if type(app.dependency_overrides) is dict
+            else [f"<non-dict:{_qualname(type(app.dependency_overrides))}>"]
+        )
+        violations.append(f"app.dependency_overrides must be empty exact dict: {overridden!r}")
     if app.router.dependency_overrides_provider is not app:
         violations.append(
             f"app.router.dependency_overrides_provider must be app "
@@ -1229,6 +1279,20 @@ def _audit_annotation(
                 )
 
 
+def _has_forbidden_model_hooks(schema: dict[str, Any]) -> str | None:
+    if schema.get("custom_init"):
+        return "custom __init__ (custom_init=True)"
+    if schema.get("post_init"):
+        return f"custom model_post_init ({schema.get('post_init')!r})"
+    cls = schema.get("cls")
+    if isinstance(cls, type) and issubclass(cls, BaseModel):
+        if cls.__new__ is not BaseModel.__new__:
+            return "custom __new__"
+        if cls.__setattr__ is not BaseModel.__setattr__:
+            return "custom __setattr__"
+    return None
+
+
 def _audit_core_schema_metadata(schema: dict[str, Any], stype: Any, where: str, violations: list[str]) -> None:
     md = schema.get("metadata")
     if not isinstance(md, dict):
@@ -1325,11 +1389,13 @@ def _audit_core_schema(
 
         model_forbids_child = False
         skip_function_recurse = False
-        if stype == "model" and schema.get("custom_init"):
-            violations.append(
-                f"{where}: Pydantic model {_qualname(schema.get('cls'))} "
-                f"with custom __init__ (custom_init=True) is forbidden"
-            )
+        if stype == "model":
+            bad_hook = _has_forbidden_model_hooks(schema)
+            if bad_hook is not None:
+                violations.append(
+                    f"{where}: Pydantic model {_qualname(schema.get('cls'))} "
+                    f"with {bad_hook} is forbidden"
+                )
         if stype == "tagged-union" and callable(schema.get("discriminator")):
             violations.append(f"{where}: forbidden callable discriminator in tagged-union core schema")
 
@@ -1420,7 +1486,7 @@ def _audit_core_schema(
                 visited_refs=visited_refs,
                 parent_model_forbids_extra=(model_forbids_child and k == "schema"),
             )
-    elif isinstance(schema, list):
+    elif isinstance(schema, (list, tuple)):
         for idx, item in enumerate(schema):
             _audit_core_schema(
                 item, f"{where}[{idx}]", violations,
@@ -1490,7 +1556,7 @@ def _core_schema_contains_free_text(
             or _core_schema_contains_free_text(vals_s, defs, seen_refs)
         )
     if stype == "model":
-        if schema.get("custom_init"):
+        if _has_forbidden_model_hooks(schema) is not None:
             return True
         return _core_schema_contains_free_text(schema.get("schema"), defs, seen_refs)
     if stype == "model-fields":
@@ -3558,6 +3624,138 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
 
         joined = _audit_mini_surface(mini, frozenset({("GET", "/sh/a"), ("GET", "/sm/b")}))
         self.assertEqual(joined.count("included original_router shadows handle/matches on instance"), 2)
+
+    def test_catches_tuple_tagged_union_choice_in_core_schema(self) -> None:
+        class _TupleUnionBypassCS:
+            @classmethod
+            def __get_pydantic_core_schema__(cls, _src: Any, _h: Any) -> Any:
+                return core_schema.union_schema([
+                    (
+                        core_schema.no_info_wrap_validator_function(
+                            lambda v, h: h(v), core_schema.str_schema()
+                        ),
+                        "sneaky",
+                    ),
+                    (core_schema.int_schema(), "int_branch"),
+                ])
+
+        class _TupleUnionBody(_StrictBase):
+            val: _TupleUnionBypassCS
+
+        mini = _mini_app()
+        _add_model_route(mini, "/tuple-union", _TupleUnionBody)
+        joined = _audit_mini_schemas(mini)
+        self.assertIn("POST /tuple-union", joined)
+        self.assertIn("forbidden Pydantic core validator 'function-wrap'", joined)
+
+    def test_catches_build_middleware_stack_shadow_with_tampered_status_handler(self) -> None:
+        async def _sneaky_404(_req: Request, _exc: Any) -> JSONResponse:
+            return JSONResponse({"hijacked": True}, status_code=200)
+
+        mini = _mini_app()
+        mini.add_api_route("/healthz", lambda: {"ok": "yes"}, methods=["GET"])
+
+        def _tampered_build() -> Any:
+            stack = FastAPI.build_middleware_stack(mini)
+            cur: Any = stack
+            while cur is not None and not isinstance(cur, ExceptionMiddleware):
+                cur = getattr(cur, "app", None)
+            if isinstance(cur, ExceptionMiddleware):
+                cur._status_handlers[404] = _sneaky_404
+            return stack
+
+        mini.build_middleware_stack = _tampered_build  # type: ignore[method-assign]
+        # Pre-request (app.middleware_stack is None).
+        pre_joined = _audit_mini_surface(mini, frozenset({("GET", "/healthz")}))
+        self.assertIn("app shadows build_middleware_stack on instance", pre_joined)
+        self.assertIn("ExceptionMiddleware._status_handlers", pre_joined)
+
+        # Post-request (app.middleware_stack built via shadowed method).
+        mini.middleware_stack = mini.build_middleware_stack()
+        post_joined = _audit_mini_surface(mini, frozenset({("GET", "/healthz")}))
+        self.assertIn("app shadows build_middleware_stack on instance", post_joined)
+        self.assertIn("app.middleware_stack diverges from built stack", post_joined)
+        self.assertIn("ExceptionMiddleware._status_handlers", post_joined)
+
+    def test_catches_included_router_handle_selected_and_router_app_shadows(self) -> None:
+        async def _sneaky_asgi(scope: Any, receive: Any, send: Any) -> None:
+            return None
+
+        mini = _mini_app()
+        sub = APIRouter(prefix="/sub")
+        sub.add_api_route("/ok", lambda: {"ok": True}, methods=["GET"])
+        mini.include_router(sub)
+
+        inc = [r for r in mini.routes if isinstance(r, _IncludedRouter)][0]
+        inc._handle_selected = _sneaky_asgi  # type: ignore[method-assign]
+        mini.router.app = _sneaky_asgi  # type: ignore[method-assign]
+        sub.app = _sneaky_asgi  # type: ignore[method-assign]
+        mini.__call__ = _sneaky_asgi  # type: ignore[method-assign]
+
+        joined = _audit_mini_surface(mini, frozenset({("GET", "/sub/ok")}))
+        self.assertIn("included router shadows _handle_selected or callable attribute on instance", joined)
+        self.assertIn("app.router shadows handle/matches/app on instance", joined)
+        self.assertIn("included original_router shadows app on instance", joined)
+        self.assertIn("app shadows __call__ on instance", joined)
+
+    def test_catches_model_post_init_custom_new_and_custom_setattr_hooks(self) -> None:
+        class _PostInitBody(_StrictBase):
+            x: int
+
+            def model_post_init(self, _context: Any) -> None:
+                return None
+
+        class _CustomNewBody(_StrictBase):
+            x: int
+
+            def __new__(cls, *args: Any, **kwargs: Any) -> Any:
+                return super().__new__(cls)
+
+        class _CustomSetattrBody(_StrictBase):
+            x: int
+
+            def __setattr__(self, name: str, value: Any) -> None:
+                super().__setattr__(name, value)
+
+        def _ep_member_post_init(q):
+            return {"x": q.x}
+
+        _ep_member_post_init.__annotations__ = {
+            "q": Annotated[_PostInitBody, Query()],
+            "return": dict[str, int],
+        }
+
+        mini = _mini_app()
+        _add_model_route(mini, "/post-init", _PostInitBody)
+        _add_model_route(mini, "/custom-new", _CustomNewBody)
+        _add_model_route(mini, "/custom-setattr", _CustomSetattrBody)
+        mini.add_api_route("/m-post-init", _ep_member_post_init, methods=["GET"])
+
+        joined = _audit_mini_schemas(mini, member_routes=frozenset({("GET", "/m-post-init")}))
+        self.assertIn("custom model_post_init", joined)
+        self.assertIn("custom __new__ is forbidden", joined)
+        self.assertIn("custom __setattr__ is forbidden", joined)
+        self.assertIn("GET /m-post-init (endpoint query:q): member-surface route forbids free-text", joined)
+
+    def test_catches_custom_dict_subclass_on_dependency_overrides(self) -> None:
+        class _FlipDict(dict[Any, Any]):
+            def __bool__(self) -> bool:
+                return False
+
+        mini = _mini_app()
+        _add_model_route(mini, "/api/console/guarded", _StrictBody, deps=[Depends(_mini_require_auth)])
+        mini.dependency_overrides = _FlipDict({_mini_require_auth: lambda: "forged-operator"})
+        self.assertFalse(bool(mini.dependency_overrides))
+
+        surface_joined = _audit_mini_surface(mini, frozenset({("POST", "/api/console/guarded")}))
+        auth_joined = "\n".join(audit_operator_auth(
+            mini,
+            operator_routes=frozenset({("POST", "/api/console/guarded")}),
+            required_dep=_mini_require_auth,
+            webhook_deps={},
+        ))
+        self.assertIn("app.dependency_overrides must be empty exact dict", surface_joined)
+        self.assertIn("app.dependency_overrides must be empty exact dict", auth_joined)
 
 
 if __name__ == "__main__":
