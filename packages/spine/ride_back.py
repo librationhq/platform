@@ -161,6 +161,16 @@ _ASK = ("SELECT a.ask_id, a.card_id, a.report_id, a.approval_id, a.leaf, "
         "a.state, a.answer, a.why, a.created_at, a.window_ends_at, a.wire, "
         "a.page_token FROM spine.ride_back_asks a WHERE a.tenant_id = %s "
         "AND ")
+#: Cross-card binding predicate for `spine.ride_back_asks a`: both the
+#: approval and the report must belong to `(a.tenant_id, a.card_id)`.
+_BOUND_ASK = (
+    "EXISTS (SELECT 1 FROM spine.approvals ap "
+    "WHERE ap.tenant_id = a.tenant_id AND ap.card_id = a.card_id "
+    "AND ap.approval_id = a.approval_id) "
+    "AND EXISTS (SELECT 1 FROM spine.reports ar "
+    "WHERE ar.tenant_id = a.tenant_id AND ar.card_id = a.card_id "
+    "AND ar.report_id = a.report_id)"
+)
 _ACTOR = {"type": "system_job", "ref": "worker.ride_back"}
 
 
@@ -178,9 +188,33 @@ def _row(row) -> dict | None:
 
 
 # ── READS ────────────────────────────────────────────────────────────────
+def _binding_mismatch(cur, tenant_id: str, ask: dict) -> str | None:
+    """Return `'approval_card_mismatch'` or `'report_card_mismatch'` when
+    `ask`'s `approval_id` or `report_id` does not belong to `ask['card_id']`,
+    else `None`."""
+    cur.execute(
+        "SELECT EXISTS (SELECT 1 FROM spine.approvals ap "
+        "WHERE ap.tenant_id = %s AND ap.card_id = %s "
+        "AND ap.approval_id = %s), "
+        "EXISTS (SELECT 1 FROM spine.reports ar "
+        "WHERE ar.tenant_id = %s AND ar.card_id = %s "
+        "AND ar.report_id = %s)",
+        (tenant_id, ask["card_id"], ask["approval_id"],
+         tenant_id, ask["card_id"], ask["report_id"]))
+    appr_ok, rep_ok = cur.fetchone()
+    if not appr_ok:
+        return "approval_card_mismatch"
+    if not rep_ok:
+        return "report_card_mismatch"
+    return None
+
+
 def newest_ask(cur, tenant_id: str, card_id: str) -> dict | None:
-    """The card's newest ask (`_NEWEST_ASK`), or `None`."""
-    cur.execute(_ASK + "a.card_id = %s" + _NEWEST_ASK, (tenant_id, card_id))
+    """The card's newest card-bound ask (`_NEWEST_ASK`), or `None`."""
+    cur.execute(
+        _ASK + "a.card_id = %s AND " + _BOUND_ASK + _NEWEST_ASK,
+        (tenant_id, card_id),
+    )
     return _row(cur.fetchone())
 
 
@@ -544,8 +578,9 @@ def terminal_close_candidates(cur, tenant_id: str) -> dict[str, str] | None:
     cur.execute(
         "SELECT c.card_id::text, n.ask_id::text FROM spine.cards c "
         "JOIN LATERAL (SELECT a.ask_id, a.state FROM spine.ride_back_asks a "
-        "WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id"
-        + _NEWEST_ASK + ") n ON true WHERE c.tenant_id = %s "
+        "WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
+        "AND " + _BOUND_ASK + _NEWEST_ASK + ") n ON true "
+        "WHERE c.tenant_id = %s "
         "AND c.base = 'active' AND c.resolve = 'work_done' "
         "AND c.protect = 'protect_complete' AND n.state = 'lapsed' "
         "ORDER BY c.created_at, c.card_id", (tenant_id,))
@@ -786,12 +821,14 @@ def _send_open(conn, tenant_id: str, ask_id: str, adapter, claimant: str,
 
 def housekeep(conn, *, tenant_id: str) -> dict:
     """THE HOUSEKEEPING — first in the lifecycle organ (PR-135 A1), every
-    pass in its own catch and every ask in its own transaction. Passes, in
-    the errata's order: NOT_SENT, RECOVER, LAPSE, WITHDRAW (4a unsent, 4b
-    sent), COUNT. Returns counts only when non-zero, and error entries."""
+    pass in its own catch and every ask in its own transaction. Passes:
+    NOT_SENT, RECOVER, WITHDRAW (4a unsent, 4b sent), LAPSE, COUNT.
+    WITHDRAW runs before LAPSE so mismatched live asks are withdrawn rather
+    than lapsing past WITHDRAW. Returns counts only when non-zero, and
+    error entries."""
     report: dict = {}
     for code, step in (("not_sent", _not_sent), ("recover", _recover),
-                       ("lapse", _lapse), ("withdraw", _withdraw),
+                       ("withdraw", _withdraw), ("lapse", _lapse),
                        ("count", _count_answered_no)):
         try:
             step(conn, tenant_id, report)
@@ -834,7 +871,9 @@ def _not_sent(conn, tenant_id: str, report: dict) -> None:
         if (ask["state"] != "approved"
                 or _unsent_until(ask["created_at"], now, tz, quiet) > now):
             return None
-        _end(cur, tenant_id, ask["ask_id"], "withdrawn", "not_sent")
+        mismatch = _binding_mismatch(cur, tenant_id, ask)
+        _end(cur, tenant_id, ask["ask_id"], "withdrawn",
+             mismatch or "not_sent")
         return "withdrawn"
     _each(conn, tenant_id, report, "not_sent",
           _asks_in(conn, tenant_id, ("approved",)), decide)
@@ -842,6 +881,23 @@ def _not_sent(conn, tenant_id: str, report: dict) -> None:
 
 def _recover(conn, tenant_id: str, report: dict) -> None:
     def decide(cur, ask):
+        if ask["state"] != "sending":
+            return None
+        mismatch = _binding_mismatch(cur, tenant_id, ask)
+        if mismatch is not None:
+            # `spine.ride_back_ask_moves` admits sending -> outcome_ambiguous
+            # -> withdrawn (never sending -> withdrawn directly). End the
+            # mismatched row atomically here without staging
+            # `verification.ride_back_sent`.
+            cur.execute(
+                "UPDATE spine.ride_back_asks SET state = 'outcome_ambiguous', "
+                "window_ends_at = COALESCE(window_ends_at, now()) "
+                "WHERE tenant_id = %s AND ask_id = %s AND state = 'sending'",
+                (tenant_id, ask["ask_id"]))
+            if cur.rowcount == 0:
+                return None
+            _end(cur, tenant_id, ask["ask_id"], "withdrawn", mismatch)
+            return "withdrawn"
         cur.execute(
             "UPDATE spine.ride_back_asks SET state = 'outcome_ambiguous', "
             "window_ends_at = now() + make_interval(hours => %s) "
@@ -862,6 +918,12 @@ def _recover(conn, tenant_id: str, report: dict) -> None:
 
 def _lapse(conn, tenant_id: str, report: dict) -> None:
     def decide(cur, ask):
+        if ask["state"] not in LIVE:
+            return None
+        mismatch = _binding_mismatch(cur, tenant_id, ask)
+        if mismatch is not None:
+            _end(cur, tenant_id, ask["ask_id"], "withdrawn", mismatch)
+            return "withdrawn"
         cur.execute("UPDATE spine.ride_back_asks SET state = 'lapsed' "
                     "WHERE tenant_id = %s AND ask_id = %s AND state = ANY(%s) "
                     "AND window_ends_at <= now()",
@@ -877,24 +939,17 @@ def _withdraw(conn, tenant_id: str, report: dict) -> None:
         if ask["state"] == "approved":  # 4a: never the consent term
             ok, term = askable(cur, tenant_id, ask["card_id"], at="withdraw")
             if ok:
-                cur.execute(
-                    "SELECT EXISTS (SELECT 1 FROM spine.approvals ap "
-                    "WHERE ap.tenant_id = %s AND ap.card_id = %s "
-                    "AND ap.approval_id = %s), "
-                    "EXISTS (SELECT 1 FROM spine.reports ar "
-                    "WHERE ar.tenant_id = %s AND ar.card_id = %s "
-                    "AND ar.report_id = %s)",
-                    (tenant_id, ask["card_id"], ask["approval_id"],
-                     tenant_id, ask["card_id"], ask["report_id"]))
-                appr_ok, rep_ok = cur.fetchone()
-                if not appr_ok:
-                    ok, term = False, "approval_card_mismatch"
-                elif not rep_ok:
-                    ok, term = False, "report_card_mismatch"
+                mismatch = _binding_mismatch(cur, tenant_id, ask)
+                if mismatch is not None:
+                    ok, term = False, mismatch
             why = None if ok else _why(term)
         elif ask["state"] in LIVE:  # 4b: only what ends a No too
-            ok, term = receivable(cur, tenant_id, ask["ask_id"])
-            why = None if ok or term == "not_live" else _why(term)
+            mismatch = _binding_mismatch(cur, tenant_id, ask)
+            if mismatch is not None:
+                why = mismatch
+            else:
+                ok, term = receivable(cur, tenant_id, ask["ask_id"])
+                why = None if ok or term == "not_live" else _why(term)
         else:
             why = None
         if why is None:
@@ -906,7 +961,7 @@ def _withdraw(conn, tenant_id: str, report: dict) -> None:
 
 
 def _count_answered_no(conn, tenant_id: str, report: dict) -> None:
-    """COUNT: active cards whose newest ask is a No, of any `resolve`."""
+    """COUNT: active cards whose newest card-bound ask is a No, of any `resolve`."""
     # ponytail: a correlated newest-ask read per active card, every beat;
     # a LATERAL over an index on (tenant_id, card_id, created_at DESC) when
     # a campus's active cards make the beat slow.
@@ -916,8 +971,8 @@ def _count_answered_no(conn, tenant_id: str, report: dict) -> None:
             "SELECT count(*) FROM spine.cards c WHERE c.tenant_id = %s "
             "AND c.base = 'active' AND (SELECT a.state = 'answered' "
             "AND a.answer = 'no' FROM spine.ride_back_asks a "
-            "WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id"
-            + _NEWEST_ASK + ")", (tenant_id,))
+            "WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
+            "AND " + _BOUND_ASK + _NEWEST_ASK + ")", (tenant_id,))
         n = cur.fetchone()[0]
     if n:
         report["answered_no"] = n
@@ -954,12 +1009,7 @@ _LIVE_TOKEN = (
     "WHERE a.tenant_id = %s AND a.page_token = %s "
     "AND a.state IN ('sent', 'outcome_ambiguous') "
     "AND a.window_ends_at > now() AND t.synthetic "
-    "AND EXISTS (SELECT 1 FROM spine.approvals ap "
-    "WHERE ap.tenant_id = a.tenant_id AND ap.card_id = a.card_id "
-    "AND ap.approval_id = a.approval_id) "
-    "AND EXISTS (SELECT 1 FROM spine.reports ar "
-    "WHERE ar.tenant_id = a.tenant_id AND ar.card_id = a.card_id "
-    "AND ar.report_id = a.report_id)")
+    "AND " + _BOUND_ASK)
 
 
 def _html(title: str, *parts: str) -> str:
@@ -1077,9 +1127,10 @@ def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
                 if word == "no":
                     action = "resolve_reopen"
                     cur.execute(
-                        "SELECT count(*) FROM spine.ride_back_asks WHERE "
-                        "tenant_id = %s AND card_id = %s AND "
-                        "state = 'answered' AND answer = 'no'",
+                        "SELECT count(*) FROM spine.ride_back_asks a WHERE "
+                        "a.tenant_id = %s AND a.card_id = %s AND "
+                        "a.state = 'answered' AND a.answer = 'no' AND "
+                        + _BOUND_ASK,
                         (tenant_id, card_id))
                     payload["negatives"] = n = 1 + cur.fetchone()[0]
                     if n >= RIDE_BACK_NEGATIVES_BEFORE_ESCALATION:
