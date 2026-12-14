@@ -232,6 +232,87 @@ def _assert_reachable(url: str) -> None:
         f"{parts.scheme}://{parts.hostname}")
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Fail-closed `object_pairs_hook` refusing duplicate JSON object keys at any depth."""
+    obj: dict[str, object] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError("duplicate JSON object key")
+        obj[key] = value
+    return obj
+
+
+def _reject_non_finite_constant(_constant: str) -> object:
+    """Fail-closed `parse_constant` refusing `NaN`, `Infinity`, and `-Infinity`."""
+    raise ValueError("non-RFC-8259 JSON constant")
+
+
+def _parse_finite_float(token: str) -> float:
+    """Fail-closed `parse_float` refusing floating-point overflow to non-finite values."""
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError("non-finite JSON number")
+    return value
+
+
+#: Deterministic ceiling on JSON container nesting depth (`{`/`[`) enforced
+#: before `json.loads` allocates any objects. Real OIDC discovery documents,
+#: JWKS responses, and ID tokens are shallow (<= 5 levels); enforcing a fixed
+#: ceiling keeps behavior identical across Python versions (CPython 3.14 parses
+#: much deeper nesting without raising `RecursionError`).
+_MAX_JSON_DEPTH = 64
+
+
+def _check_json_depth(text: str, max_depth: int = _MAX_JSON_DEPTH) -> None:
+    """Reject JSON nested deeper than `max_depth` in one O(N) pass before decoding."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for ch in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        elif ch == '"':
+            in_string = True
+        elif ch == "{" or ch == "[":
+            depth += 1
+            if depth > max_depth:
+                raise ValueError("JSON nesting depth exceeded")
+        elif ch == "}" or ch == "]":
+            if depth > 0:
+                depth -= 1
+
+
+def _loads_strict_json(raw: bytes | str) -> object:
+    """Decode one RFC 8259 JSON value, refusing duplicate keys, non-finite numbers,
+    and excessive nesting depth.
+
+    RFC 7515 §4 and RFC 7519 §4 forbid duplicate member names in JOSE headers
+    and JWT claim sets; RFC 8259 §4/§6 forbids `NaN`, `Infinity`, and
+    `-Infinity`. Python's bare `json.loads` silently accepts duplicate keys
+    (last-key-wins) and non-RFC-8259 constants, enabling parser split-brain and
+    non-finite numeric claims across JWTs and provider metadata; deeply nested
+    JSON inside `MAX_DOCUMENT_BYTES` is refused deterministically before
+    `json.loads` allocates, with `RecursionError` also caught as defense in depth.
+    """
+    if isinstance(raw, (bytes, bytearray)):
+        raw = raw.decode("utf-8")
+    _check_json_depth(raw)
+    try:
+        return json.loads(
+            raw,
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_non_finite_constant,
+            parse_float=_parse_finite_float,
+        )
+    except RecursionError:
+        raise ValueError("JSON nesting depth exceeded") from None
+
+
 def _fetch(url: str, *, data: bytes | None = None,
            headers: dict[str, str] | None = None) -> dict:
     """One request, one JSON document, bounded and un-redirected.
@@ -265,7 +346,7 @@ def _fetch(url: str, *, data: bytes | None = None,
     if len(body) > MAX_DOCUMENT_BYTES:
         raise ValueError(f"the provider's document exceeds "
                          f"{MAX_DOCUMENT_BYTES} bytes")
-    doc = json.loads(body)
+    doc = _loads_strict_json(body)
     if not isinstance(doc, dict):
         raise ValueError("the provider answered with something that is not a "
                          "JSON object")
@@ -427,8 +508,8 @@ def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
     if len(parts) != 3:
         return None
     try:
-        header = json.loads(_b64d(parts[0]))
-        claims = json.loads(_b64d(parts[1]))
+        header = _loads_strict_json(_b64d(parts[0]))
+        claims = _loads_strict_json(_b64d(parts[1]))
         signature = _b64d(parts[2])
     except (ValueError, TypeError):
         return None
