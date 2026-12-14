@@ -510,12 +510,22 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         export = json.loads(Path(path).read_text(encoding="utf-8"))
         if too_deep(export):  # before any layer reads it (door 4624's A1)
             return None, TOO_DEEP
+        if not isinstance(export, dict):
+            raise TypeError("export must be a JSON object")
         # the version (2026-10-31): none is version 1, judged as before; 2
         # widens COVERAGE by the tenant checkpoint; anything else is unread
-        v2 = isinstance(export, dict) and "format_version" in export
+        v2 = "format_version" in export
         if v2 and not (type(export["format_version"]) is int
                        and export["format_version"] == FORMAT_VERSION):
             return None, UNKNOWN_VERSION
+        for key in ("events", "card_merkle", "checkpoints"):
+            if key not in export:
+                raise KeyError(key)
+            if not isinstance(export[key], list):
+                raise TypeError(f"{key!r} must be a JSON array")
+        for e in export["events"]:
+            if not isinstance(e, dict):
+                raise TypeError("events entry must be a JSON object")
         events = sorted(export["events"], key=lambda e: e["seq"])
         for e in events:
             e["canonical_bytes"] = b64(e["canonical_bytes"])
@@ -523,6 +533,8 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
             e["row_hash"] = b64(e["row_hash"])
         merkle = export["card_merkle"]
         for m in merkle:
+            if not isinstance(m, dict):
+                raise TypeError("card_merkle entry must be a JSON object")
             m["leaf_hash"] = b64(m["leaf_hash"])
         # each checkpoint ROW is read on its own (P-1b): a malformed one is
         # NAMED and the next is read; one with a readable root stays in the

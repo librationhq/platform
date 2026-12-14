@@ -517,18 +517,50 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     unpinned, because a self-contained bundle cannot prove its own head."""
     if _too_deep(export):  # before any layer reads it (door 4624's A1)
         return _fail("unusable", _TOO_DEEP)
+    if not isinstance(export, dict):
+        return _fail("unusable", "the bundle cannot be read "
+                     "(TypeError: export must be a JSON object)")
     # the version (2026-10-31): none is version 1, judged exactly as before;
     # 2 widens (e) by the tenant checkpoint; anything else is never read
-    v2 = isinstance(export, dict) and "format_version" in export
+    v2 = "format_version" in export
     if v2 and not (type(export["format_version"]) is int
                    and export["format_version"] == FORMAT_VERSION):
         return _fail("unusable", _UNKNOWN_VERSION)
+    for key in ("events", "card_merkle", "checkpoints"):
+        if key not in export:
+            return _fail("unusable", "the bundle cannot be read "
+                         f"(KeyError: {key!r})")
+        if not isinstance(export[key], list):
+            return _fail("unusable", "the bundle cannot be read "
+                         f"(TypeError: {key!r} must be a JSON array)")
+    for e in export["events"]:
+        if not isinstance(e, dict):
+            return _fail("unusable", "the bundle cannot be read "
+                         "(TypeError: events entry must be a JSON object)")
     try:  # a seq the sort cannot order is the CLI's UNUSABLE (door 4624's
         # A4): it raised here
         events = sorted(export["events"], key=lambda e: e["seq"])
     except (KeyError, TypeError) as e:
         return _fail("unusable", "the bundle cannot be read "
                      f"({type(e).__name__}: {e})")
+    for e in events:
+        for k in ("canonical_bytes", "prev_hash", "row_hash"):
+            if k not in e:
+                return _fail("unusable", "the bundle cannot be read "
+                             f"(KeyError: {k!r})")
+            if e[k] is not None and not isinstance(e[k], bytes):
+                return _fail("unusable", "the bundle cannot be read "
+                             f"(TypeError: event {k!r} must be bytes or None)")
+    for m in export["card_merkle"]:
+        if not isinstance(m, dict):
+            return _fail("unusable", "the bundle cannot be read "
+                         "(TypeError: card_merkle entry must be a JSON object)")
+        if "leaf_hash" not in m:
+            return _fail("unusable", "the bundle cannot be read "
+                         "(KeyError: 'leaf_hash')")
+        if m["leaf_hash"] is not None and not isinstance(m["leaf_hash"], bytes):
+            return _fail("unusable", "the bundle cannot be read "
+                         "(TypeError: card_merkle 'leaf_hash' must be bytes or None)")
     # every checkpoint ROW read on its own (P-1b): (name, row, defect) for
     # each one whose root reads; the malformed ones named
     rows, malformed = [], []
