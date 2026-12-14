@@ -3,7 +3,9 @@
 
 import argparse
 from datetime import datetime, timedelta
+import errno
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -198,42 +200,66 @@ def diagnostic(policy, evidence, run_id, attempt, evaluated_at):
     return f"No runner had taken the suite at the observation after at least ten minutes, and {state}."
 
 
-def _is_darwin_root_compat_symlink(ancestor):
-    if sys.platform != "darwin":
-        return False
-    if ancestor.parent != Path("/") or ancestor.name not in {"var", "tmp", "etc"}:
-        return False
-    try:
-        target = os.readlink(ancestor)
-    except OSError:
-        return False
-    return target == f"private/{ancestor.name}"
+_SYMLINK_OPEN_ERRNOS = frozenset({
+    errno.ELOOP,
+    errno.ENOTDIR,
+    getattr(errno, "EMLINK", errno.ELOOP),
+})
 
 
-def _reject_symlinks(path):
+def _open_parent_dir_fd(path):
     raw_str = os.fspath(path)
     require(bool(raw_str), "empty evidence path")
     raw = Path(raw_str)
-    full = raw if raw.is_absolute() else Path(os.getcwd()) / raw
-    parts = full.parts
+    is_abs = raw.is_absolute()
+    parts = list(raw.parts[1:] if is_abs else raw.parts)
     require(bool(parts), "empty evidence path")
-    cur = Path(parts[0])
-    last_idx = len(parts) - 1
-    for idx in range(1, len(parts)):
-        part = parts[idx]
-        if part == ".":
-            continue
-        if part == "..":
-            require(cur.is_dir(), "invalid parent traversal in evidence path")
-            cur = cur.parent
-            continue
-        cur = cur / part
-        if cur.is_symlink():
-            if idx < last_idx and _is_darwin_root_compat_symlink(cur):
-                cur = Path("/") / "private" / part
+    basename = parts[-1]
+    require(basename not in ("", ".", ".."), "evidence path must name a file")
+    parent_parts = parts[:-1]
+
+    dir_access = getattr(os, "O_SEARCH", getattr(os, "O_PATH", os.O_RDONLY))
+    dir_flags = dir_access | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    cur_fd = os.open("/" if is_abs else ".", dir_access | getattr(os, "O_DIRECTORY", 0))
+    try:
+        for idx, part in enumerate(parent_parts):
+            if part == ".":
                 continue
-            raise ValueError("symlinked evidence path is not allowed")
-    return cur
+            try:
+                next_fd = os.open(part, dir_flags, dir_fd=cur_fd)
+            except OSError as exc:
+                if (
+                    exc.errno in _SYMLINK_OPEN_ERRNOS
+                    and sys.platform == "darwin"
+                    and is_abs
+                    and idx == 0
+                    and part in {"var", "tmp", "etc"}
+                ):
+                    try:
+                        link_target = os.readlink(part, dir_fd=cur_fd)
+                    except OSError:
+                        link_target = ""
+                    if link_target == f"private/{part}":
+                        priv_fd = os.open("private", dir_flags, dir_fd=cur_fd)
+                        try:
+                            next_fd = os.open(part, dir_flags, dir_fd=priv_fd)
+                        finally:
+                            os.close(priv_fd)
+                    else:
+                        raise ValueError("symlinked evidence path is not allowed") from exc
+                elif exc.errno in _SYMLINK_OPEN_ERRNOS:
+                    raise ValueError("symlinked evidence path is not allowed") from exc
+                else:
+                    raise
+            if not stat.S_ISDIR(os.fstat(next_fd).st_mode):
+                os.close(next_fd)
+                raise ValueError("symlinked evidence path is not allowed")
+            os.close(cur_fd)
+            cur_fd = next_fd
+        return cur_fd, basename
+    except BaseException:
+        os.close(cur_fd)
+        raise
 
 
 def read_json(path):
@@ -245,19 +271,41 @@ def read_json(path):
     def reject_constant(token):
         raise ValueError(f"non-standard JSON constant: {token}")
 
-    safe_path = _reject_symlinks(Path(path))
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-    fd = os.open(safe_path, flags)
+    def parse_finite_float(token):
+        value = float(token)
+        require(math.isfinite(value), f"non-finite JSON float: {token}")
+        return value
+
+    parent_fd, basename = _open_parent_dir_fd(Path(path))
     try:
-        require(stat.S_ISREG(os.fstat(fd).st_mode), "screened record must be a regular file")
-        with os.fdopen(fd, "r", encoding="utf-8") as stream:
-            fd = -1
-            raw = stream.read(65_537)
+        flags = (
+            os.O_RDONLY
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_NONBLOCK", 0)
+        )
+        try:
+            fd = os.open(basename, flags, dir_fd=parent_fd)
+        except OSError as exc:
+            if exc.errno in _SYMLINK_OPEN_ERRNOS:
+                raise ValueError("symlinked evidence path is not allowed") from exc
+            raise
+        try:
+            require(stat.S_ISREG(os.fstat(fd).st_mode), "screened record must be a regular file")
+            with os.fdopen(fd, "r", encoding="utf-8") as stream:
+                fd = -1
+                raw = stream.read(65_537)
+        finally:
+            if fd >= 0:
+                os.close(fd)
     finally:
-        if fd >= 0:
-            os.close(fd)
+        os.close(parent_fd)
     require(len(raw) <= 65_536, "screened record is too large")
-    return json.loads(raw, object_pairs_hook=unique_fields, parse_constant=reject_constant)
+    return json.loads(
+        raw,
+        object_pairs_hook=unique_fields,
+        parse_constant=reject_constant,
+        parse_float=parse_finite_float,
+    )
 
 
 def main():
