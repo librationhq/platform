@@ -372,6 +372,8 @@ def _open_parent_dir_fd(path: Path, *, create_parents: bool = False) -> tuple[in
     if basename in ("", ".", ".."):
         raise ValueError(f"Refusing non-file path target: {path}")
     parent_parts = parts[:-1]
+    if create_parents and ".." in parent_parts:
+        raise ValueError(f"Refusing parent traversal ('..') when creating directories: {path}")
 
     dir_access = getattr(os, "O_SEARCH", getattr(os, "O_PATH", os.O_RDONLY))
     dir_flags = dir_access | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
