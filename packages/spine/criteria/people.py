@@ -1057,9 +1057,29 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     #    none, so a verifier on a differently-configured session would
     #    conclude a truthful audience had been tampered with. Normalized
     #    to UTC, which no session setting can move.
+    # ③ `notify/token.py::snapshot_commitment()` intentionally omits
+    #    `inclusion_traces` and commits to `memberships_digest` instead.
+    #    Every safety- and audit-critical field on `Recipient` —
+    #    `membership_ref`, `high_need`, `under_doubt`, `stale`, and the
+    #    ordered `entity_path` — rides in the canonical sorted tuple so
+    #    downgrading `high_need`, swapping the `membership_ref` resolved by
+    #    `_signed_audience`, flipping doubt/staleness flags, or altering
+    #    the graph trace breaks the digest while tie-breaking remains
+    #    deterministic across input orderings (#2528).
     material = sorted(
-        (r.member_ref, r.entity_ref, r.relation, r.source, str(r.declared),
-         _as_of_utc(r))
+        (
+            r.member_ref,
+            r.entity_ref,
+            r.relation,
+            r.source,
+            bool(r.declared),
+            _as_of_utc(r),
+            r.membership_ref,
+            bool(r.high_need),
+            bool(r.under_doubt),
+            bool(r.stale),
+            tuple(tuple(edge) for edge in r.entity_path),
+        )
         for r in audience.recipients)
     digest = hashlib.sha256(
         json.dumps(material, separators=(",", ":")).encode()).digest()
