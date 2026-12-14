@@ -169,7 +169,7 @@ class ConfessionApprovalPayload(unittest.TestCase):
         cur = conn.cursor.return_value.__enter__.return_value
         cur.fetchone.side_effect = [
             (CARD, 0, "draft", harm, None), ("snapshot",),
-            ("open",), (APPROVAL,),
+            ("open",), (APPROVAL,), (NOTICE,),
         ]
         cur.rowcount = 1
         locked = SimpleNamespace(card_id=CARD, audience_idx=0,
