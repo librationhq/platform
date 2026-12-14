@@ -332,6 +332,74 @@ def subjects_of(served) -> dict[str, list[str]]:
     return {k: sorted(v) for k, v in sorted(found.items())}
 
 
+_MAX_SCAN_DEPTH = 32
+_MAX_SCAN_NODES = 50_000
+_EXIT = object()
+
+
+def _scan_for_pii(*roots) -> None:
+    """Walk every decoded key and value in `roots` directly (never through
+    `json.dumps`, whose default `ensure_ascii=True` turns non-ASCII
+    punctuation and `\\x08`/`\\x0c` into hex-ending escapes that defeat
+    `pii.PHONE`'s hex lookbehind). Fails closed with `Refused` on PII,
+    cycles, excessive nesting/width, or unsupported value/key types."""
+    stack: list[tuple[object, int]] = [(root, 0) for root in roots]
+    active: set[int] = set()
+    nodes = 0
+    while stack:
+        node, depth = stack.pop()
+        if node is _EXIT:
+            active.remove(depth)
+            continue
+        nodes += 1
+        if nodes > _MAX_SCAN_NODES:
+            raise Refused("the seal payload exceeds the scan node budget")
+        if node is None or isinstance(node, bool):
+            continue
+        if isinstance(node, str):
+            if non_fictional_pii(node):
+                raise Refused("the seal carries non-fictional person-data")
+            continue
+        if isinstance(node, (int, float)):
+            if non_fictional_pii(str(node)):
+                raise Refused("the seal carries non-fictional person-data")
+            continue
+        if isinstance(node, (dict, list, tuple)):
+            if depth >= _MAX_SCAN_DEPTH:
+                raise Refused(
+                    "the seal payload exceeds the maximum nesting depth")
+            oid = id(node)
+            if oid in active:
+                raise Refused("the seal payload contains a cycle")
+            active.add(oid)
+            stack.append((_EXIT, oid))
+            next_depth = depth + 1
+            if isinstance(node, dict):
+                for key, value in node.items():
+                    if not (key is None
+                            or isinstance(key, (str, int, float, bool))):
+                        raise Refused(
+                            "the seal payload carries an unsupported key type")
+                    stack.append((value, next_depth))
+                    stack.append((key, next_depth))
+            else:
+                for item in node:
+                    stack.append((item, next_depth))
+            continue
+        raise Refused("the seal payload carries an unsupported value type")
+
+
+def _canonical_uuid(value) -> str:
+    """Parse `value` as a strict UUID string (normalizing letter case,
+    refusing non-str, whitespace-padded, or malformed values)."""
+    if not isinstance(value, str):
+        raise Refused("witnessed seat belongs to another tenant")
+    try:
+        return str(UUID(value))
+    except ValueError:
+        raise Refused("witnessed seat belongs to another tenant") from None
+
+
 def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
           payload: dict, actor: dict) -> None:
     """Validate, then stage exactly one access row on `cur` (the house form,
@@ -340,6 +408,8 @@ def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
         raise Refused("not a registered access literal this writer seals")
     if (card_id is None) != (literal == MEMBER_VIEW):
         raise Refused("only access.member_view is card-free, and it always is")
+    if not isinstance(payload, dict) or not isinstance(actor, dict):
+        raise Refused("an access seal requires dict payload and actor")
     if not (isinstance(payload.get("scope"), str) and payload["scope"]):
         raise Refused("an access seal names its scope")
     if set(payload) != _COMMON | _EXTRA[literal]:
@@ -353,6 +423,8 @@ def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
             _KINDS.values()):
         raise Refused("subjects are ids filed by a known kind")
     for ids in subjects.values():
+        if not isinstance(ids, (list, tuple)):
+            raise Refused("subjects are ids filed by a known kind")
         for value in ids:
             if not (isinstance(value, str) and _ID.fullmatch(value)):
                 raise Refused("a subject is not id-shaped")
@@ -365,11 +437,10 @@ def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
         {k: v for k, v in actor.items() if k != "ref"}
         if (isinstance(seat, str)
             and actor.get("type") == "human"
+            and isinstance(actor.get("ref"), str)
             and actor.get("ref") == seat)
         else actor)
-    if non_fictional_pii(json.dumps({**non_seat_payload,
-                                     "_actor": non_seat_actor})):
-        raise Refused("the seal carries non-fictional person-data")
+    _scan_for_pii(non_seat_payload, non_seat_actor)
     if isinstance(seat, str) and "email" in non_fictional_pii(seat):
         raise Refused("the seal carries non-fictional person-data")
     body = json.dumps({**payload, "_actor": actor})
@@ -392,12 +463,26 @@ def seal(cur, route: str, *, tenant_id: str, seat, served=None,
     if ROUTES.get(route) != PERSON_DATA:
         raise Refused("that route is not classified as a person-data read")
     literal, scope, purpose = _SEAL[route]
+    if seat is not None:
+        seat_tenant = getattr(seat, "tenant_id", None)
+        if _canonical_uuid(seat_tenant) != _canonical_uuid(tenant_id):
+            raise Refused("witnessed seat belongs to another tenant")
+        handle = getattr(seat, "handle", None)
+        if literal == EXPORT and not handle:
+            raise Refused("an export seal requires the witnessed seat")
+        if not isinstance(handle, str):
+            raise Refused(
+                "an access seal seat must be a valid operator handle")
+    else:
+        handle = None
+        if literal == EXPORT:
+            raise Refused("an export seal requires the witnessed seat")
+    if extra is not None and (not isinstance(extra, dict)
+                              or (set(extra) & _COMMON)):
+        raise Refused("extra keys may not override common seal fields")
     found = subjects_of(served)
     for kind, ids in (subjects or {}).items():
         found[kind] = sorted(set(found.get(kind, ())) | set(ids))
-    handle = seat.handle if seat is not None else None
-    if literal == EXPORT and not handle:
-        raise Refused("an export seal requires the witnessed seat")
     actor = ({"type": "human", "ref": handle} if handle is not None
              else {"type": "system_job", "ref": scope})
     stage(cur, tenant_id=tenant_id, literal=literal, card_id=card_id,

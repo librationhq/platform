@@ -321,7 +321,7 @@ class AccessLogging(unittest.TestCase):
     def test_W1_a_staged_seal_FOLDS_with_its_literal_actor_and_keys(self):
         card = self._report()["card_id"]
         before = self._access_ids()
-        seat = mock.Mock(handle=SEAT)
+        seat = mock.Mock(handle=SEAT, tenant_id=T1)
         with self.conn.cursor() as cur:
             access.seal(cur, "GET /api/console/cards/{card_id}/ledger",
                         tenant_id=T1, seat=seat, subjects={"card": [card]})
