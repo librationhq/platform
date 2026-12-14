@@ -93,6 +93,26 @@ import {
 /** The wire contract, mirroring `console/dispatch_read.py`'s models — typed
  *  so a field the read renames breaks this file rather than blanking the
  *  surface (the siblings' fixture-honesty rule). */
+export const ATTEMPT_SLOTS = ['primary', 'backup'] as const
+export type AttemptSlot = (typeof ATTEMPT_SLOTS)[number]
+
+export const ATTEMPT_STATES = [
+  'submitting', 'accepted', 'refused', 'unknown',
+] as const
+export type AttemptState = (typeof ATTEMPT_STATES)[number]
+
+/** One recorded delivery try (`console/dispatch_read.py::DispatchAttempt`).
+ *  An `accepted` attempt means only that the wire took the message
+ *  (dispatched), never that a human was reached. */
+export type DispatchAttempt = {
+  slot: AttemptSlot
+  try_no: 1 | 2
+  state: AttemptState
+  seat_ref: string
+  created_at: string
+  observed_at: string | null
+}
+
 export type DispatchPage = {
   page_id: string
   subject_kind: string
@@ -104,6 +124,7 @@ export type DispatchPage = {
   ack_deadline: string
   stale_sealed_at: string | null
   manual_required_at: string | null
+  attempts?: DispatchAttempt[]
 }
 export type DispatchAssignment = {
   assignment_id: string
@@ -146,6 +167,53 @@ export type FollowUpState = (typeof FOLLOW_UP_STATES)[number]
 
 const isText = (v: unknown): v is string => typeof v === 'string'
 const isTextOrNull = (v: unknown) => v === null || typeof v === 'string'
+
+/** Validate one `DispatchAttempt` against `dispatch_read.py`'s closed CHECKs:
+ *  any value outside the documented sets is refused whole rather than guessed. */
+export function isDispatchAttempt(a: unknown): a is DispatchAttempt {
+  if (typeof a !== 'object' || a === null) return false
+  const x = a as Record<string, unknown>
+  if (x.slot !== 'primary' && x.slot !== 'backup') return false
+  if (x.try_no !== 1 && x.try_no !== 2) return false
+  if (x.state !== 'submitting' && x.state !== 'accepted' &&
+      x.state !== 'refused' && x.state !== 'unknown') return false
+  return isText(x.seat_ref) && isText(x.created_at) &&
+    isTextOrNull(x.observed_at)
+}
+
+function attemptStateLabel(state: AttemptState): string {
+  switch (state) {
+    case 'submitting':
+      return 'submitting'
+    case 'accepted':
+      return 'wire accepted (dispatched, not proof of reach)'
+    case 'refused':
+      return 'wire refused'
+    case 'unknown':
+      return 'wire unknown'
+  }
+}
+
+const SEAT_REF_MAX_DIGITS = 4
+const SEAT_REF_URI = /\b(?:tel|sms|mailto|callto|sip|https?):/i
+
+/** Seat-handle screen mirroring `oncall_roster.py::RosterIn._ref` and
+ *  `_ref_reaches_no_one` (`pii.addresses_a_person` + <= 4 ASCII digits):
+ *  a reached reference names a seat handle, never an email address, phone
+ *  number, dialling/network URI, whitespace, or >4 ASCII digits. */
+export function isValidSeatRef(ref: string): boolean {
+  if (!/^[!-~]{1,64}$/.test(ref) || !hasVisibleCharacter(ref)) return false
+  if (ref.includes('@') || SEAT_REF_URI.test(ref)) return false
+  let digits = 0
+  for (let i = 0; i < ref.length; i++) {
+    const code = ref.charCodeAt(i)
+    if (code >= 48 && code <= 57) {
+      digits += 1
+      if (digits > SEAT_REF_MAX_DIGITS) return false
+    }
+  }
+  return true
+}
 
 /** Which declared state a served row is in, or null for none. Reads only
  *  the declared fields, so a field a newer read adds changes nothing. */
@@ -417,8 +485,11 @@ function ManualFallbackAct(
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useRefusal(url)
+  const reachedRefValid = isValidSeatRef(reachedRef)
+  const reachedRefInvalid = outcome === 'reached' && reachedRef !== '' &&
+    !reachedRefValid
   const ready = outcome !== '' && !sending &&
-    (outcome !== 'reached' || /^[!-~]{1,64}$/.test(reachedRef))
+    (outcome !== 'reached' || reachedRefValid)
   // issue 1090: each box and the hold are named by this page's row
   const row = pageNamed(p.page_id, `manual-hold-${p.page_id}`)
 
@@ -483,6 +554,7 @@ function ManualFallbackAct(
                 id={`manual-reached-${p.page_id}`}
                 aria-labelledby={`${row.name} manual-reached-label-${p.page_id}`}
                 aria-describedby={row.description}
+                aria-invalid={reachedRefInvalid ? true : undefined}
                 type="text"
                 maxLength={64}
                 autoComplete="off"
@@ -490,6 +562,17 @@ function ManualFallbackAct(
                 disabled={sending}
                 onChange={(ev) => { setRefused(null); setReachedRef(ev.target.value) }}
               />
+              <p className="escmeta" id={`manual-reached-hint-${p.page_id}`}>
+                Seat handle only (1-64 visible ASCII characters, no spaces,
+                email addresses, phone numbers, URIs, or more than 4 digits).
+              </p>
+              {reachedRefInvalid && (
+                <p className="refused" id={`manual-reached-err-${p.page_id}`}
+                   role="status">
+                  Use a seat handle, not an email address, phone number, URI,
+                  or more than 4 digits.
+                </p>
+              )}
             </>
           )}
           <HoldToSign
@@ -905,6 +988,24 @@ function PageRow(
         {' · '}
         {ackState(p.ack_deadline)}
       </div>
+      {p.attempts !== undefined && (
+        p.attempts.length === 0 ? (
+          <div className="escmeta">delivery attempts: none recorded</div>
+        ) : (
+          p.attempts.map((a, i) => {
+            const at = age(a.observed_at !== null ? a.observed_at : a.created_at)
+            return (
+              <div className="escmeta"
+                   key={`${a.slot}-${a.try_no}-${a.created_at}-${i}`}>
+                {`${a.slot} try ${a.try_no} → `}
+                <span className="mono">{a.seat_ref}</span>
+                {` · ${attemptStateLabel(a.state)}`}
+                {at && <> {'·'} <span className="mono">{at}</span></>}
+              </div>
+            )
+          })
+        )
+      )}
       <AckPageAct p={p} seat={seat} onActed={onActed} />
       {typeof p.manual_required_at === 'string' &&
         <ManualFallbackAct p={p} seat={seat} onActed={onActed} />}
@@ -1044,7 +1145,9 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
         const pagesCarryManualState = o && Array.isArray(o.pages) &&
           o.pages.every((p) => p &&
             (p.manual_required_at === null ||
-             typeof p.manual_required_at === 'string'))
+             typeof p.manual_required_at === 'string') &&
+            (p.attempts === undefined ||
+             (Array.isArray(p.attempts) && p.attempts.every(isDispatchAttempt))))
         if (pagesCarryManualState && Array.isArray(o.assignments) &&
             Array.isArray(o.follow_ups) &&
             o.follow_ups.every((f) => followUpState(f) !== null)) {
