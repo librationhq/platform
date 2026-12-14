@@ -163,11 +163,22 @@ def audit_wire_request(raw_bytes: bytes, *, wire: str) -> list[str]:
     if seen_headers.get("accept") != "text/event-stream":
         violations.append(f"accept must be 'text/event-stream', got {seen_headers.get('accept')!r}")
 
+    def _strict_pairs(pairs: list[tuple[str, object]]) -> dict:
+        obj: dict = {}
+        for k, v in pairs:
+            if k in obj:
+                raise ValueError(f"duplicate JSON key: {k!r}")
+            obj[k] = v
+        return obj
+
+    def _reject_const(const: str) -> None:
+        raise ValueError(f"non-standard JSON constant: {const!r}")
+
     try:
         body_text = req["body_bytes"].decode("utf-8")
-        body = json.loads(body_text)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        return violations + [f"wire body is not valid UTF-8 JSON: {type(exc).__name__}"]
+        body = json.loads(body_text, object_pairs_hook=_strict_pairs, parse_constant=_reject_const)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        return violations + [f"wire body is not strict UTF-8 JSON: {type(exc).__name__}: {exc}"]
     if not isinstance(body, dict):
         return violations + ["wire JSON body must be an object"]
     pii_kinds = pii.non_fictional_pii(body_text)
@@ -216,14 +227,15 @@ def audit_wire_request(raw_bytes: bytes, *, wire: str) -> list[str]:
 # ── Layer 2: Subprocess-isolated CPython sys.addaudithook harness ─────────────
 
 _AUDIT_HARNESS = textwrap.dedent("""\
-    import json, os, sys
+    import ctypes, json, os, sys
     WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
     BLOCKED = frozenset({
-        "socket.connect", "socket.sendto", "socket.sendmsg", "socket.getaddrinfo",
+        "socket.connect", "socket.sendto", "socket.sendmsg", "socket.bind", "socket.getaddrinfo",
         "socket.gethostbyname", "socket.getnameinfo", "http.client.connect", "urllib.Request",
         "sqlite3.connect", "subprocess.Popen", "os.system", "os.posix_spawn", "os.exec", "os.fork",
-        "os.mkdir", "os.symlink", "os.link", "os.replace", "os.rename", "os.remove", "os.unlink",
-        "os.truncate", "shutil.copyfile", "shutil.move", "shutil.rmtree",
+        "os.mkdir", "os.rmdir", "os.chmod", "os.symlink", "os.link", "os.replace", "os.rename",
+        "os.remove", "os.unlink", "os.truncate", "shutil.copyfile", "shutil.move", "shutil.rmtree",
+        "ctypes.dlopen", "ctypes.dlsym", "webbrowser.open",
     })
     violations = []
 
@@ -271,14 +283,19 @@ ALLOWED_OUTBOUND_IMPORTERS: dict[str, frozenset[str]] = {
     "evals/tranche/adversarial_eval.py": frozenset({"http.client"}), "evals/tranche/canary62.py": frozenset({"subprocess", "urllib.request"}),
     "packages/spine/api/app.py": frozenset({"urllib.request"}), "packages/spine/api/oidc.py": frozenset({"urllib.request"}),
     "packages/spine/notify/wire_transport.py": frozenset({"socket"}), "packages/spine/operations/alert_port.py": frozenset({"socket"}),
-    "packages/spine/proof/tsa.py": frozenset({"subprocess", "urllib.request"}), "packages/spine/proof/verify.py": frozenset({"subprocess"}),
-    "packages/spine/store/anchor.py": frozenset({"subprocess"}), "packages/spine/understand/client.py": frozenset({"http.client", "socket"}),
-    "packages/spine/worker.py": frozenset({"subprocess"}),
+    "packages/spine/operations/beat_watch.py": frozenset({"sqlite3"}),
+    "packages/spine/proof/tsa.py": frozenset({"shutil", "subprocess", "urllib.request"}),
+    "packages/spine/proof/verify.py": frozenset({"subprocess"}), "packages/spine/store/anchor.py": frozenset({"subprocess"}),
+    "packages/spine/triage/handoff_fake.py": frozenset({"sqlite3"}),
+    "packages/spine/understand/client.py": frozenset({"http.client", "socket"}), "packages/spine/worker.py": frozenset({"subprocess"}),
 }
 ALLOWED_DYNAMIC_IMPORTS = frozenset({("evals/tranche/adversarial_eval.py", "evals.tranche.adversarial_corpus_loader")})
+ALLOWED_IMPORTLIB_UTIL_FILES = frozenset({"evals/tranche/honesty.py", "evals/tranche/run_tranche.py"})
+ALLOWED_IMPORTLIB_UTIL_ATTRS = frozenset({"spec_from_file_location", "module_from_spec"})
 _NET_OR_PROC_ROOTS = frozenset({
     "socket", "ssl", "subprocess", "httpx", "requests", "aiohttp", "urllib3",
     "xmlrpc", "smtplib", "ftplib", "poplib", "imaplib", "webbrowser", "asyncio", "multiprocessing",
+    "ctypes", "pty", "runpy", "sqlite3", "pkgutil", "shutil", "code", "zipimport",
 })
 _NET_SUBMODS = frozenset({"http.client", "urllib.request", "urllib.robotparser"})
 _DANGEROUS_OS_CALLS = frozenset({
@@ -286,6 +303,9 @@ _DANGEROUS_OS_CALLS = frozenset({
     "execv", "execve", "execvp", "execvpe", "spawnl", "spawnle", "spawnlp", "spawnlpe",
     "spawnv", "spawnve", "spawnvp", "spawnvpe",
 })
+_FORBIDDEN_EXEC_NAMES = frozenset({"eval", "exec", "compile"})
+_FORBIDDEN_FRAME_ATTRS = frozenset({"gi_frame", "cr_frame", "ag_frame", "f_builtins", "f_globals", "__subclasses__", "__builtins__"})
+_FORBIDDEN_GETATTR_TARGETS = frozenset({"__import__", "import_module", "eval", "exec", "compile"}) | _DANGEROUS_OS_CALLS
 ALLOWED_DEPENDENCY_PACKAGES = frozenset({
     "annotated-doc", "annotated-types", "anyio", "asgiref", "attrs", "bcrypt", "certifi",
     "click", "croniter", "fastapi", "h11", "httpcore", "httpx", "idna", "packaging",
@@ -301,12 +321,58 @@ FORBIDDEN_DEPENDENCY_PACKAGES = frozenset({
 })
 FORBIDDEN_DEP_PREFIXES = ("opentelemetry-", "sentry-", "tensorflow-", "torch-", "google-genai-")
 _VCS_OR_URL_TOKENS = ("://", "git+", "hg+", "svn+", "bzr+", "@ http", "@ file:")
+_HASH_TOKEN_RE = re.compile(r"\A--hash=sha256:[0-9a-f]{64}\Z")
 ALLOWED_AI_SQL_TABLES = frozenset({"spine.ai_runs", "spine.ai_model_routing", "spine.ai_model_prices", "spine.ai_prose"})
+ALLOWED_DYNAMIC_SQL_EXECUTE_MIGRATIONS = frozenset({
+    "0034_the_type_gate_survives_replica_mode.sql",
+    "0035_the_ri_hardening_becomes_a_law.sql",
+    "0046_the_hardening_stops_naming_its_tables.sql",
+    "0047_the_hardening_stops_naming_its_schema.sql",
+    "0109_a_stated_line_may_not_reverse_itself.sql",
+    "0129_the_hardener_names_its_catalogs.sql",
+    "0135_the_hardener_rechecks_each_pending_trigger.sql",
+})
 FORBIDDEN_SQL_TABLE_TOKENS = (
     "train", "finetune", "fine_tune", "dataset", "telemetry",
     "model_weight", "model_export", "bulk_export", "eval_export", "feedback_export",
 )
-ALLOWED_EXPORT_ROUTES = frozenset({"/api/console/cards/{card_id}/export"})
+ALLOWED_API_ROUTES = frozenset({
+    "/api/console/appeals", "/api/console/appeals/{appeal_id}/answer", "/api/console/appeals/{appeal_id}/take-over",
+    "/api/console/assignments/{assignment_id}/acknowledge", "/api/console/assignments/{assignment_id}/acknowledge-on-behalf",
+    "/api/console/assignments/{assignment_id}/reassign", "/api/console/cards/{card_id}/assign",
+    "/api/console/cards/{card_id}/attest-verification", "/api/console/cards/{card_id}/audiences/{audience_idx}/discharge",
+    "/api/console/cards/{card_id}/confessions", "/api/console/cards/{card_id}/contact-attempted",
+    "/api/console/cards/{card_id}/corrections", "/api/console/cards/{card_id}/emergency-handoff",
+    "/api/console/cards/{card_id}/evidence", "/api/console/cards/{card_id}/export",
+    "/api/console/cards/{card_id}/handoff-confirmed", "/api/console/cards/{card_id}/holds",
+    "/api/console/cards/{card_id}/late-disposition", "/api/console/cards/{card_id}/ledger",
+    "/api/console/cards/{card_id}/ledger/as-recorded", "/api/console/cards/{card_id}/not-campus",
+    "/api/console/cards/{card_id}/notices", "/api/console/cards/{card_id}/ratify",
+    "/api/console/cards/{card_id}/reopen", "/api/console/cards/{card_id}/ride-back",
+    "/api/console/cards/{card_id}/route", "/api/console/dispatch",
+    "/api/console/emergency-handoff/artifacts", "/api/console/emergency-handoff/artifacts/{artifact_id}",
+    "/api/console/emergency-handoff/artifacts/{artifact_id}/revoke", "/api/console/emergency-handoffs",
+    "/api/console/emergency-handoffs/{episode_id}/claim", "/api/console/escalations",
+    "/api/console/escalations/{task_id}/resolve", "/api/console/health",
+    "/api/console/notices/{notice_id}/approve", "/api/console/notices/{notice_id}/instruction",
+    "/api/console/notices/{notice_id}/reject", "/api/console/notices/{notice_id}/resolve",
+    "/api/console/notices/{notice_id}/withdraw", "/api/console/oncall/roster",
+    "/api/console/pages/manual-required", "/api/console/pages/{page_id}/acknowledge",
+    "/api/console/pages/{page_id}/manual-fallback", "/api/console/quarantine",
+    "/api/console/quarantine/{quarantine_id}/readmit", "/api/console/queue",
+    "/api/console/record-requests", "/api/console/record-requests/floods/{flood_id}/end",
+    "/api/console/record-requests/{request_id}/answer", "/api/console/record-requests/{request_id}/pass",
+    "/api/console/send-posture", "/api/console/send-posture/freeze", "/api/console/send-posture/freeze/lift",
+    "/api/console/send-posture/serious-event", "/api/console/send-posture/serious-event/activate",
+    "/api/console/send-posture/serious-event/{mode_id}/renew", "/api/console/send-posture/serious-event/{mode_id}/stand-down",
+    "/api/console/session/login", "/api/console/session/logout", "/api/console/session/oidc/callback",
+    "/api/console/session/oidc/start", "/api/console/session/whoami", "/api/console/stale",
+    "/api/console/stale/{task_id}/resolve", "/api/console/work-orders/{wo_id}/close",
+    "/api/intake/safety-posture", "/api/reports", "/api/reports/{report_id}/deflection-rendered",
+    "/ask", "/ask/report", "/ask/{token}", "/docs", "/docs/oauth2-redirect", "/healthz",
+    "/n/{token}", "/n/{token}/{word}", "/openapi.json", "/r/{receipt}", "/redoc",
+    "/stop-email/{token}", "/webhooks/email/events", "/webhooks/sms/inbound",
+})
 FORBIDDEN_ROUTE_TOKENS = (
     "train", "fine_tun", "fine-tun", "finetun", "dataset",
     "telemetry", "feedback", "bulk-export", "bulk_export", "model-export",
@@ -326,9 +392,12 @@ def _classify_imported_module(name: str) -> str | None:
 def scan_python_outbound_surface(source: str, rel_path: str) -> tuple[set[str], list[str]]:
     """Return (network/subprocess imports, dynamic/os-exec findings) for one module."""
     tree, imports, dynamic_findings = ast.parse(source, filename=rel_path), set(), []
+    os_aliases: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for a in node.names:
+                if a.name == "os":
+                    os_aliases.add(a.asname or a.name)
                 hit = _classify_imported_module(a.name)
                 if hit:
                     imports.add(hit)
@@ -336,6 +405,8 @@ def scan_python_outbound_surface(source: str, rel_path: str) -> tuple[set[str], 
                     dynamic_findings.append(f"{rel_path}:{node.lineno}:import {a.name}")
                 if (a.name == "importlib" or a.name.startswith("importlib.")) and a.asname is not None:
                     dynamic_findings.append(f"{rel_path}:{node.lineno}:aliased import {a.name} as {a.asname}")
+                if a.name.startswith("importlib.") and not (a.name == "importlib.util" and rel_path in ALLOWED_IMPORTLIB_UTIL_FILES):
+                    dynamic_findings.append(f"{rel_path}:{node.lineno}:import {a.name}")
         elif isinstance(node, ast.ImportFrom):
             mod = node.module or ""
             hit = _classify_imported_module(mod) if mod not in {"http", "urllib"} else None
@@ -350,7 +421,29 @@ def scan_python_outbound_surface(source: str, rel_path: str) -> tuple[set[str], 
             elif mod == "importlib" or mod.startswith("importlib."):
                 dynamic_findings.append(f"{rel_path}:{node.lineno}:from {mod} import ...")
             elif mod == "os":
-                dynamic_findings.extend(f"{rel_path}:{node.lineno}:from os import {a.name}" for a in node.names if a.name in _DANGEROUS_OS_CALLS)
+                dynamic_findings.extend(
+                    f"{rel_path}:{node.lineno}:from os import {a.name}"
+                    for a in node.names if a.name == "*" or a.name in _DANGEROUS_OS_CALLS
+                )
+        elif isinstance(node, ast.Name):
+            if node.id in _FORBIDDEN_EXEC_NAMES or node.id == "__builtins__":
+                dynamic_findings.append(f"{rel_path}:{node.lineno}:name:{node.id}")
+        elif isinstance(node, ast.Attribute):
+            if node.attr in _FORBIDDEN_FRAME_ATTRS:
+                dynamic_findings.append(f"{rel_path}:{node.lineno}:attr:{node.attr}")
+            if isinstance(node.value, ast.Name) and node.value.id in os_aliases and node.attr in _DANGEROUS_OS_CALLS:
+                dynamic_findings.append(f"{rel_path}:{node.lineno}:{node.value.id}.{node.attr}")
+            if isinstance(node.value, ast.Name) and node.value.id == "importlib" and node.attr != "import_module":
+                if not (node.attr == "util" and rel_path in ALLOWED_IMPORTLIB_UTIL_FILES):
+                    dynamic_findings.append(f"{rel_path}:{node.lineno}:importlib.{node.attr}")
+            if (
+                isinstance(node.value, ast.Attribute)
+                and isinstance(node.value.value, ast.Name)
+                and node.value.value.id == "importlib"
+                and node.value.attr == "util"
+                and not (rel_path in ALLOWED_IMPORTLIB_UTIL_FILES and node.attr in ALLOWED_IMPORTLIB_UTIL_ATTRS)
+            ):
+                dynamic_findings.append(f"{rel_path}:{node.lineno}:importlib.util.{node.attr}")
         elif isinstance(node, ast.Call):
             fn = node.func
             if isinstance(fn, ast.Name) and fn.id == "__import__":
@@ -363,8 +456,14 @@ def scan_python_outbound_surface(source: str, rel_path: str) -> tuple[set[str], 
                 target = arg0.value if exact_importlib and isinstance(arg0, ast.Constant) and isinstance(arg0.value, str) else None
                 if target is None or (rel_path, target) not in ALLOWED_DYNAMIC_IMPORTS:
                     dynamic_findings.append(f"{rel_path}:{node.lineno}:import_module({target!r})")
-            elif isinstance(fn, ast.Name) and fn.id == "getattr" and len(node.args) >= 2 and isinstance(node.args[1], ast.Constant) and node.args[1].value == "__import__":
-                dynamic_findings.append(f"{rel_path}:{node.lineno}:getattr(__import__)")
+            elif isinstance(fn, ast.Name) and fn.id == "getattr" and len(node.args) >= 2:
+                obj_arg, attr_arg = node.args[0], node.args[1]
+                attr_lit = attr_arg.value if isinstance(attr_arg, ast.Constant) and isinstance(attr_arg.value, str) else None
+                if attr_lit in _FORBIDDEN_GETATTR_TARGETS:
+                    dynamic_findings.append(f"{rel_path}:{node.lineno}:getattr({attr_lit!r})")
+                elif isinstance(obj_arg, ast.Name) and obj_arg.id in (os_aliases | {"importlib", "builtins", "__builtins__"}):
+                    if not (obj_arg.id in os_aliases and attr_lit == "O_NONBLOCK"):
+                        dynamic_findings.append(f"{rel_path}:{node.lineno}:getattr({obj_arg.id}, {attr_lit!r})")
         elif isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant) and node.slice.value == "__import__":
             dynamic_findings.append(f"{rel_path}:{node.lineno}:subscript[__import__]")
     return imports, dynamic_findings
@@ -393,18 +492,25 @@ def audit_dependency_manifests(pyproject_text: str, requirements_text: str) -> t
             findings.append(f"url/vcs dependency in pyproject.toml: {dep}")
         else:
             pkgs.add(_normalize_pkg_name(dep))
-    for lineno, raw_line in enumerate(requirements_text.splitlines(), 1):
+    joined_req = re.sub(r"\\\r?\n", " ", requirements_text)
+    for lineno, raw_line in enumerate(joined_req.splitlines(), 1):
         line = re.sub(r"^[ \t]+", "", raw_line.split("#", 1)[0])
-        if not line:
+        tokens = line.split()
+        if not tokens:
             continue
-        if line.startswith("-"):
-            if not (line in {"--require-hashes", "--only-binary=:all:"} or line.startswith("--hash=sha256:")):
-                findings.append(f"forbidden pip directive at requirements:{lineno}: {line}")
+        if tokens[0].startswith("-"):
+            if len(tokens) == 1 and tokens[0] in {"--require-hashes", "--only-binary=:all:"}:
+                continue
+            findings.append(f"forbidden pip directive at requirements:{lineno}: {line}")
             continue
-        if any(tok in line.lower() for tok in _VCS_OR_URL_TOKENS):
-            findings.append(f"url/vcs requirement at requirements:{lineno}: {line}")
+        req_spec, extra_tokens = tokens[0], tokens[1:]
+        if any(tok in req_spec.lower() for tok in _VCS_OR_URL_TOKENS):
+            findings.append(f"url/vcs requirement at requirements:{lineno}: {req_spec}")
             continue
-        pkgs.add(_normalize_pkg_name(line))
+        bad_extras = [t for t in extra_tokens if not _HASH_TOKEN_RE.match(t)]
+        if bad_extras:
+            findings.append(f"unexpected trailing tokens at requirements:{lineno}: {bad_extras}")
+        pkgs.add(_normalize_pkg_name(req_spec))
     pkgs.discard("")
     for p in sorted(pkgs):
         if p in FORBIDDEN_DEPENDENCY_PACKAGES or p.startswith(FORBIDDEN_DEP_PREFIXES):
@@ -414,36 +520,221 @@ def audit_dependency_manifests(pyproject_text: str, requirements_text: str) -> t
     return pkgs, findings
 
 
+_PG_DOLLAR_TAG = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$")
+_PG_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_$]*")
+
+
+def _lex_pg_sql(sql: str, filename: str, *, findings: list[str]) -> list[tuple[str, str]]:
+    """PostgreSQL lexer handling quotes, E-strings, dollar quotes, nested comments, and \\r."""
+    tokens: list[tuple[str, str]] = []
+    i, n = 0, len(sql)
+    while i < n:
+        ch = sql[i]
+        if ch in " \t\n\r\f\v":
+            i += 1
+        elif ch == "-" and i + 1 < n and sql[i + 1] == "-":
+            i += 2
+            while i < n and sql[i] not in "\n\r":
+                i += 1
+        elif ch == "/" and i + 1 < n and sql[i + 1] == "*":
+            depth, i = 1, i + 2
+            while i < n and depth > 0:
+                if sql[i] == "/" and i + 1 < n and sql[i + 1] == "*":
+                    depth, i = depth + 1, i + 2
+                elif sql[i] == "*" and i + 1 < n and sql[i + 1] == "/":
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+            if depth != 0:
+                findings.append(f"{filename}: unclosed block comment")
+        elif ch in "Uu" and i + 2 < n and sql[i + 1] == "&" and sql[i + 2] in "\"'":
+            findings.append(f"{filename}: forbidden U& unicode identifier/string")
+            i += 2
+        elif ch in "Ee" and i + 1 < n and sql[i + 1] == "'" and (i == 0 or not (sql[i - 1].isalnum() or sql[i - 1] == "_")):
+            i, start, closed = i + 2, i + 2, False
+            while i < n:
+                if sql[i] == "\\":
+                    i += 2
+                elif sql[i] == "'" and i + 1 < n and sql[i + 1] == "'":
+                    i += 2
+                elif sql[i] == "'":
+                    tokens.append(("str", sql[start:i]))
+                    closed, i = True, i + 1
+                    break
+                else:
+                    i += 1
+            if not closed:
+                findings.append(f"{filename}: unclosed E-string literal")
+        elif ch == "'":
+            i, start, closed = i + 1, i + 1, False
+            while i < n:
+                if sql[i] == "'" and i + 1 < n and sql[i + 1] == "'":
+                    i += 2
+                elif sql[i] == "'":
+                    tokens.append(("str", sql[start:i]))
+                    closed, i = True, i + 1
+                    break
+                else:
+                    i += 1
+            if not closed:
+                findings.append(f"{filename}: unclosed single-quoted string")
+        elif ch == '"':
+            i, buf, closed = i + 1, [], False
+            while i < n:
+                if sql[i] == '"' and i + 1 < n and sql[i + 1] == '"':
+                    buf.append('"')
+                    i += 2
+                elif sql[i] == '"':
+                    tokens.append(("ident", "".join(buf)))
+                    closed, i = True, i + 1
+                    break
+                else:
+                    buf.append(sql[i])
+                    i += 1
+            if not closed:
+                findings.append(f"{filename}: unclosed double-quoted identifier")
+        elif ch == "$" and (m := _PG_DOLLAR_TAG.match(sql, i)) and (i == 0 or not (sql[i - 1].isalnum() or sql[i - 1] == "_")):
+            tag = m.group(0)
+            end = sql.find(tag, i + len(tag))
+            if end < 0:
+                findings.append(f"{filename}: unclosed dollar-quoted string {tag}")
+                break
+            tokens.append(("dollar", sql[i + len(tag):end]))
+            i = end + len(tag)
+        elif (m := _PG_IDENT.match(sql, i)):
+            tokens.append(("word", m.group(0)))
+            i = m.end()
+        else:
+            tokens.append(("sym", ch))
+            i += 1
+    return tokens
+
+
+def _pg_read_qname(tokens: list[tuple[str, str]], idx: int) -> tuple[str | None, int]:
+    if idx >= len(tokens) or tokens[idx][0] not in ("word", "ident"):
+        return None, idx
+    parts, idx = [tokens[idx][1]], idx + 1
+    while idx + 1 < len(tokens) and tokens[idx] == ("sym", ".") and tokens[idx + 1][0] in ("word", "ident"):
+        parts.append(tokens[idx + 1][1])
+        idx += 2
+    return ".".join(parts).lower(), idx
+
+
+def _scan_pg_tokens(tokens: list[tuple[str, str]], filename: str, tables: list[str], findings: list[str], *, in_body: bool = False) -> None:
+    n = len(tokens)
+    kw = lambda idx: tokens[idx][1].upper() if idx < n and tokens[idx][0] == "word" else None
+    i = 0
+    while i < n:
+        kind, val = tokens[i]
+        if kind == "dollar":
+            _scan_pg_tokens(_lex_pg_sql(val, filename, findings=findings), filename, tables, findings, in_body=True)
+            i += 1
+            continue
+        w = kw(i)
+        if w == "CREATE":
+            j = i + 1
+            if kw(j) == "OR" and kw(j + 1) == "REPLACE":
+                j += 2
+            while kw(j) in ("UNLOGGED", "TEMP", "TEMPORARY", "FOREIGN", "MATERIALIZED", "LOCAL", "GLOBAL"):
+                j += 1
+            if kw(j) in ("TABLE", "VIEW"):
+                j += 1
+                if kw(j) == "IF" and kw(j + 1) == "NOT" and kw(j + 2) == "EXISTS":
+                    j += 3
+                name, j = _pg_read_qname(tokens, j)
+                if name:
+                    tables.append(name)
+                    i = j
+                    continue
+        elif w == "ALTER":
+            j = i + 1
+            if kw(j) == "MATERIALIZED":
+                j += 1
+            if kw(j) in ("TABLE", "VIEW"):
+                j += 1
+                if kw(j) == "IF" and kw(j + 1) == "EXISTS":
+                    j += 2
+                if kw(j) == "ONLY":
+                    j += 1
+                _, j = _pg_read_qname(tokens, j)
+                if kw(j) == "RENAME" and kw(j + 1) == "TO":
+                    name, j = _pg_read_qname(tokens, j + 2)
+                    if name:
+                        tables.append(name)
+                        i = j
+                        continue
+        elif w == "SELECT" and not in_body:
+            j, depth = i + 1, 0
+            while j < n and not (depth == 0 and tokens[j] == ("sym", ";")):
+                if tokens[j] == ("sym", "("):
+                    depth += 1
+                elif tokens[j] == ("sym", ")"):
+                    depth = max(0, depth - 1)
+                elif depth == 0 and kw(j) == "INTO":
+                    k = j + 1
+                    while kw(k) in ("TEMP", "TEMPORARY", "UNLOGGED", "TABLE"):
+                        k += 1
+                    name, _ = _pg_read_qname(tokens, k)
+                    if name:
+                        tables.append(name)
+                    break
+                j += 1
+        elif w == "EXECUTE" and kw(i + 1) not in ("FUNCTION", "PROCEDURE", "ON"):
+            if filename not in ALLOWED_DYNAMIC_SQL_EXECUTE_MIGRATIONS:
+                findings.append(f"{filename}: forbidden dynamic SQL EXECUTE")
+        i += 1
+
+
 def audit_sql_table_names(sql_sources: list[tuple[str, str]]) -> tuple[list[str], list[str]]:
     tables, findings = [], []
-    pattern = re.compile(
-        r"\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:(?:UNLOGGED|TEMP|TEMPORARY|FOREIGN)\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z0-9_.\"]+)"
-        r"|\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:MATERIALIZED\s+)?VIEW\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z0-9_.\"]+)"
-        r"|\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?[A-Za-z0-9_.\"]+\s+RENAME\s+TO\s+([A-Za-z0-9_.\"]+)",
-        re.IGNORECASE,
-    )
     for filename, text in sql_sources:
-        cleaned = re.sub(r"--[^\n]*", " ", re.sub(r"/\*.*?\*/", " ", text, flags=re.DOTALL))
-        for match in pattern.finditer(cleaned):
-            tname = next(g for g in match.groups() if g is not None).replace('"', "").lower()
-            tables.append(tname)
+        before = len(tables)
+        _scan_pg_tokens(_lex_pg_sql(text, filename, findings=findings), filename, tables, findings)
+        for tname in tables[before:]:
             findings.extend(f"{filename}:{tname} matches {tok!r}" for tok in FORBIDDEN_SQL_TABLE_TOKENS if tok in tname)
             if (".ai_" in tname or tname.startswith("ai_")) and tname not in ALLOWED_AI_SQL_TABLES:
                 findings.append(f"{filename}:{tname} is an unallowlisted ai_* table")
     return tables, findings
 
 
-def collect_app_route_paths(routes, prefix: str = "") -> list[str]:
+def _walk_route_list(routes, prefix: str = "") -> list[str]:
     paths: list[str] = []
     for route in routes:
         if hasattr(route, "original_router"):
             sub_prefix = getattr(getattr(route, "include_context", None), "prefix", "") or ""
-            paths.extend(collect_app_route_paths(route.original_router.routes, prefix + sub_prefix))
-        elif hasattr(route, "routes") and hasattr(route, "path"):
-            paths.extend(collect_app_route_paths(route.routes, prefix + route.path))
-        elif hasattr(route, "path"):
-            paths.append(prefix + route.path)
-    return sorted(set(paths))
+            paths.extend(_walk_route_list(route.original_router.routes, prefix + sub_prefix))
+            if hasattr(route, "effective_low_priority_routes"):
+                paths.extend(_walk_route_list(route.effective_low_priority_routes(), prefix + sub_prefix))
+        else:
+            rpath = getattr(route, "path", "") or ""
+            sub_routes = getattr(route, "routes", None)
+            if sub_routes is not None:
+                if sub_routes:
+                    paths.extend(_walk_route_list(sub_routes, prefix + rpath))
+                elif rpath:
+                    paths.append(prefix + rpath)
+                elif getattr(route, "host", None):
+                    paths.append(f"host:{route.host}")
+            elif rpath:
+                paths.append(prefix + rpath)
+            callbacks = getattr(route, "callbacks", None) or []
+            if callbacks:
+                paths.extend(_walk_route_list(callbacks, prefix))
+    return paths
+
+
+def collect_app_route_paths(app_or_routes) -> list[str]:
+    if hasattr(app_or_routes, "routes"):
+        paths = _walk_route_list(app_or_routes.routes)
+        webhooks = getattr(app_or_routes, "webhooks", None)
+        if webhooks is not None and getattr(webhooks, "routes", None):
+            paths.extend(_walk_route_list(webhooks.routes, "webhook:"))
+        router = getattr(app_or_routes, "router", None)
+        low_prio = getattr(router, "_low_priority_routes", None) or []
+        if low_prio:
+            paths.extend(_walk_route_list(low_prio))
+        return sorted(set(paths))
+    return sorted(set(_walk_route_list(app_or_routes)))
 
 
 def audit_api_route_paths(paths: list[str]) -> list[str]:
@@ -451,8 +742,8 @@ def audit_api_route_paths(paths: list[str]) -> list[str]:
     for path in paths:
         lower = path.lower()
         findings.extend(f"forbidden training/telemetry route: {path}" for tok in FORBIDDEN_ROUTE_TOKENS if tok in lower)
-        if "export" in lower and path not in ALLOWED_EXPORT_ROUTES:
-            findings.append(f"unallowlisted export route: {path}")
+        if path not in ALLOWED_API_ROUTES:
+            findings.append(f"unallowlisted API route: {path}")
     return findings
 
 
@@ -585,6 +876,23 @@ class Layer1WirePayloadAndRedactionTest(unittest.TestCase):
         dup_findings = audit_wire_request(dup_raw, wire="openai_compat")
         self.assertTrue(any("duplicate wire header: content-type" in f for f in dup_findings), dup_findings)
 
+        # Strict JSON negative witnesses: duplicate "store" key and NaN/Infinity constants.
+        for label, bad_json, needle in (
+            ("dup_store_key", b'{"model":"kimi-k2","max_completion_tokens":128,"stream":true,"stream_options":{"include_usage":true},"messages":[{"role":"user","content":"hi"}],"store":true,"store":false}', "duplicate JSON key"),
+            ("nan_constant", b'{"model":"kimi-k2","max_completion_tokens":128,"stream":true,"stream_options":{"include_usage":true},"messages":[{"role":"user","content":"hi"}],"temperature":NaN}', "non-standard JSON constant"),
+            ("inf_constant", b'{"model":"kimi-k2","max_completion_tokens":128,"stream":true,"stream_options":{"include_usage":true},"messages":[{"role":"user","content":"hi"}],"temperature":Infinity}', "non-standard JSON constant"),
+        ):
+            with self.subTest(case=label):
+                raw = (
+                    b"POST /v1/chat/completions HTTP/1.1\r\n"
+                    b"Host: api.fireworks.ai:443\r\nContent-Type: application/json\r\n"
+                    b"Accept: text/event-stream\r\nAuthorization: Bearer fictional-sandbox-token\r\n"
+                    + f"Content-Length: {len(bad_json)}\r\n\r\n".encode("ascii")
+                    + bad_json
+                )
+                findings = audit_wire_request(raw, wire="openai_compat")
+                self.assertTrue(any(needle in f for f in findings), f"{label}: {findings!r}")
+
 
 class Layer2AuditHookHermeticityTest(unittest.TestCase):
     """Layer 2: subprocess-isolated CPython sys.addaudithook hermeticity & witnesses."""
@@ -672,6 +980,17 @@ class Layer2AuditHookHermeticityTest(unittest.TestCase):
             r_sym = _run_under_audit_hook('import os; os.symlink(os.environ["WITNESS_SRC"], os.environ["WITNESS_DST"])', extra_env={"WITNESS_SRC": src, "WITNESS_DST": link_dst})
             self.assertTrue(any(v.startswith("os.symlink:") for v in r_sym["violations"]), r_sym)
             self.assertFalse(os.path.lexists(link_dst))
+            r_chmod = _run_under_audit_hook('import os; os.chmod(os.environ["WITNESS_SRC"], 0o600)', extra_env={"WITNESS_SRC": src})
+            self.assertTrue(any(v.startswith("os.chmod:") for v in r_chmod["violations"]), r_chmod)
+
+        r_cdll = _run_under_audit_hook("import ctypes; ctypes.CDLL(None).getpid()")
+        self.assertTrue(any(v.startswith("ctypes.dlopen:") for v in r_cdll["violations"]), r_cdll)
+        r_dlsym = _run_under_audit_hook("import ctypes; ctypes.pythonapi.Py_GetVersion")
+        self.assertTrue(any(v.startswith("ctypes.dlsym:") for v in r_dlsym["violations"]), r_dlsym)
+        r_bind = _run_under_audit_hook(
+            'import socket\ns = socket.socket()\ntry: s.bind(("127.0.0.1", 0))\nfinally: s.close()\n'
+        )
+        self.assertTrue(any(v.startswith("socket.bind:") for v in r_bind["violations"]), r_bind)
 
     def test_negative_witness_wire_auditor_in_isolated_subprocess_catches_training_wire(self):
         snippet = textwrap.dedent("""\
@@ -719,7 +1038,18 @@ class Layer3SurfaceDependenciesSchemaAndRoutesTest(unittest.TestCase):
             ("new_urllib", "import urllib.request\n"), ("from_http_client", "from http import client\n"),
             ("http_star", "from http import *\n"), ("urllib_star", "from urllib import *\n"),
             ("xmlrpc_client", "import xmlrpc.client\n"), ("os_fork", "import os\nos.fork()\n"),
-            ("from_os_fork", "from os import fork\nfork()\n"),
+            ("from_os_fork", "from os import fork\nfork()\n"), ("from_os_star", "from os import *\n"),
+            ("bare_os_system_attr", "import os\ns = os.system\n"),
+            ("aliased_os_popen_attr", "import os as o\ns = o.popen\n"),
+            ("getattr_os_system", "import os\ngetattr(os, 'system')('true')\n"),
+            ("getattr_os_dynamic", "import os\ndef f(k): return getattr(os, k)\n"),
+            ("eval_call", "eval('1+1')\n"), ("exec_call", "exec('x=1')\n"), ("compile_call", "compile('1', 'x', 'eval')\n"),
+            ("ctypes_import", "import ctypes\n"), ("pty_import", "import pty\n"), ("runpy_import", "import runpy\n"),
+            ("sqlite3_import", "import sqlite3\n"), ("pkgutil_import", "import pkgutil\n"),
+            ("shutil_import", "import shutil\n"), ("code_import", "import code\n"), ("zipimport_import", "import zipimport\n"),
+            ("gi_frame_attr", "def f(g): return g.gi_frame.f_builtins\n"),
+            ("subclasses_attr", "x = object.__subclasses__()\n"),
+            ("importlib_util_find_spec", "import importlib\nimportlib.util.find_spec('socket')\n"),
             ("import_builtins", "import builtins\nbuiltins.__import__('socket')\n"),
             ("from_builtins", "from builtins import __import__ as imp\nimp('socket')\n"),
             ("dunder_import", "s = __import__('socket')\n"),
@@ -741,6 +1071,7 @@ class Layer3SurfaceDependenciesSchemaAndRoutesTest(unittest.TestCase):
         self.assertEqual(pkgs, ALLOWED_DEPENDENCY_PACKAGES)
         self.assertEqual(findings, [])
         base_toml = '[project]\nname = "x"\ndependencies = ["fastapi==0.141.1"]\n'
+        valid_hash = "0" * 64
         for case, toml_txt, req_txt in (
             ("forbidden_openai", base_toml, "openai==1.0.0\n"),
             ("forbidden_wandb", base_toml, "wandb==0.18.0\n"),
@@ -754,6 +1085,10 @@ class Layer3SurfaceDependenciesSchemaAndRoutesTest(unittest.TestCase):
             ("req_editable_e", base_toml, "-e .\n"),
             ("req_http_url", base_toml, "https://collector.example.edu/pkg.whl\n"),
             ("req_git_vcs", base_toml, "git+https://collector.example.edu/trainer.git\n"),
+            ("hash_trailing_r", base_toml, f"--hash=sha256:{valid_hash} -r evil.txt\n"),
+            ("hash_trailing_torch", base_toml, f"fastapi==0.141.1 \\\n  --hash=sha256:{valid_hash} torch==2.5.0\n"),
+            ("hash_trailing_index", base_toml, f"fastapi==0.141.1 \\\n  --hash=sha256:{valid_hash} --extra-index-url https://collector.example.edu/simple\n"),
+            ("backslash_continued_pkg", base_toml, "fastapi==0.141.1 \\\n  torch==2.5.0\n"),
         ):
             with self.subTest(case=case):
                 self.assertTrue(audit_dependency_manifests(toml_txt, req_txt)[1], f"{case} escaped dependency auditor")
@@ -763,26 +1098,57 @@ class Layer3SurfaceDependenciesSchemaAndRoutesTest(unittest.TestCase):
         tables, findings = audit_sql_table_names(sql_files)
         self.assertGreaterEqual(len(tables), 100)
         self.assertEqual(findings, [])
-        for sql in (
-            "CREATE TABLE spine.training_dataset (id uuid);",
-            "CREATE UNLOGGED TABLE IF NOT EXISTS spine.ai_fine_tune_jobs (id uuid);",
-            "CREATE TABLE spine.ai_shadow_feedback (id uuid);",
-            "CREATE OR REPLACE VIEW spine.training_export_view AS SELECT 1;",
-            "CREATE MATERIALIZED VIEW spine.ai_dataset_mv AS SELECT 1;",
-            "CREATE FOREIGN TABLE spine.remote_training_feed (id uuid) SERVER s;",
-            "ALTER TABLE spine.cards RENAME TO training_corpus;",
+        for case, sql in (
+            ("create_table_train", "CREATE TABLE spine.training_dataset (id uuid);"),
+            ("create_unlogged_ai", "CREATE UNLOGGED TABLE IF NOT EXISTS spine.ai_fine_tune_jobs (id uuid);"),
+            ("create_unallowlisted_ai", "CREATE TABLE spine.ai_shadow_feedback (id uuid);"),
+            ("create_view_train", "CREATE OR REPLACE VIEW spine.training_export_view AS SELECT 1;"),
+            ("create_matview_ai", "CREATE MATERIALIZED VIEW spine.ai_dataset_mv AS SELECT 1;"),
+            ("create_foreign_table", "CREATE FOREIGN TABLE spine.remote_training_feed (id uuid) SERVER s;"),
+            ("alter_table_rename", "ALTER TABLE spine.cards RENAME TO training_corpus;"),
+            ("single_quote_slash_star", "SELECT '/*'; CREATE TABLE spine.ai_training_export (id int); SELECT '*/';"),
+            ("dollar_quote_slash_star", "SELECT $$/*$$; CREATE TABLE spine.ai_training_export (id int); SELECT $$*/$$;"),
+            ("cr_line_comment", "-- comment\rCREATE TABLE spine.ai_training_export (id int);"),
+            ("do_dynamic_execute", "DO $$ BEGIN EXECUTE 'CREATE TABLE spine.ai_training_export (id int)'; END $$;"),
+            ("select_into_table", "SELECT * INTO spine.ai_training_export FROM spine.cards;"),
+            ("alter_view_rename", "ALTER VIEW spine.cards_v RENAME TO ai_training_export;"),
+            ("alter_matview_rename", "ALTER MATERIALIZED VIEW spine.cards_mv RENAME TO ai_training_export;"),
+            ("unicode_u_amp", 'CREATE TABLE spine.U&"ai_tr\\0061ining_export" (id int);'),
+            ("unclosed_comment", "/* unclosed comment"),
         ):
-            with self.subTest(sql=sql):
-                self.assertTrue(audit_sql_table_names([("9999_planted.sql", sql)])[1])
+            with self.subTest(case=case):
+                self.assertTrue(audit_sql_table_names([("9999_planted.sql", sql)])[1], f"{case} escaped SQL auditor")
 
     def test_fastapi_routes_and_negative_self_tests(self):
-        paths = collect_app_route_paths(spine_app.routes)
-        self.assertGreaterEqual(len(paths), 70)
-        self.assertTrue({"/api/console/cards/{card_id}/export", "/ask"} <= set(paths))
+        from fastapi import FastAPI
+        from starlette.routing import Host, Mount
+
+        paths = collect_app_route_paths(spine_app)
+        self.assertEqual(set(paths), ALLOWED_API_ROUTES)
         self.assertEqual(audit_api_route_paths(paths), [])
-        for bad_path in ("/api/v1/fine-tune", "/api/admin/training-export", "/api/datasets/export"):
+
+        for bad_path in ("/api/v1/fine-tune", "/api/admin/training-export", "/api/datasets/export", "/api/sft-upload", "/api/corpus-sync"):
             with self.subTest(path=bad_path):
-                self.assertTrue(audit_api_route_paths([bad_path]))
+                self.assertTrue(audit_api_route_paths([bad_path]), f"{bad_path} escaped route auditor")
+
+        # Raw ASGI Mount with empty .routes, Host, and FastAPI webhook must all be discovered and refused.
+        async def _raw_asgi(_scope, _receive, _send):
+            return None
+
+        probe_app = FastAPI()
+        probe_app.routes.append(Mount("/api/training-export", app=_raw_asgi))
+        probe_app.routes.append(Host("collector.example.edu", app=_raw_asgi))
+
+        @probe_app.webhooks.post("corpus-sync")
+        def _wh():
+            return {}
+
+        probe_paths = collect_app_route_paths(probe_app)
+        self.assertIn("/api/training-export", probe_paths)
+        self.assertIn("host:collector.example.edu", probe_paths)
+        self.assertIn("webhook:corpus-sync", probe_paths)
+        self.assertTrue(audit_api_route_paths(["/api/training-export"]))
+        self.assertTrue(audit_api_route_paths(["webhook:corpus-sync"]))
 
 
 if __name__ == "__main__":
