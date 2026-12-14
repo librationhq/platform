@@ -23,7 +23,6 @@ const MAX_REASON_LENGTH = 512
 export type Seat = {
   handle: string
   display_name?: string
-  roles?: readonly string[]
 }
 
 export type SeriousEventEpisode = {
@@ -48,7 +47,6 @@ const ZONE_NAME_RE = /^[!-~]{1,64}$/
 const CONTROL_OR_BREAK_RE = /[\x00-\x1f\x7f-\x9f\u2028\u2029]/
 const BIDI_RE = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/
 const VISIBLE_GLYPH_CHAR = /[^\p{C}\p{Z}\s]/u
-const EXCLUDED_ROLES = new Set(['shield_officer', 'shield_backup'])
 
 function isExtraNonVisible(cp: number): boolean {
   return (
@@ -126,7 +124,7 @@ function isIsoDate(v: unknown): v is string {
 function isValidEpisode(v: unknown): v is SeriousEventEpisode {
   if (v === null || typeof v !== 'object' || Array.isArray(v)) return false
   const o = v as Record<string, unknown>
-  if (typeof o.mode_id !== 'string' || o.mode_id.length === 0) return false
+  if (typeof o.mode_id !== 'string' || o.mode_id.trim().length === 0) return false
   if (typeof o.activated_by !== 'string' || o.activated_by.length === 0) return false
   if (typeof o.reason !== 'string' || o.reason.length === 0) return false
   if (
@@ -162,10 +160,16 @@ function isValidPosture(v: unknown): v is SeriousEventPosture {
     return false
   }
   if (!o.episodes.every(isValidEpisode)) return false
+  const seenIds = new Set<string>()
+  for (const ep of o.episodes) {
+    if (seenIds.has(ep.mode_id)) return false
+    seenIds.add(ep.mode_id)
+  }
   const hasEpisodes = o.episodes.length > 0
   if (o.active !== hasEpisodes) return false
   const hasCampusWide = o.episodes.some((ep) => ep.scope_zone === null)
   if (o.campus_wide_active !== hasCampusWide) return false
+  if (o.automation_suspended !== hasCampusWide) return false
   return true
 }
 
@@ -183,15 +187,6 @@ function formatUtcClock(iso: string): string {
 
 function signerName(seat: Seat): string {
   return seat.display_name || seat.handle
-}
-
-function seatPermission(seat: Seat | null): 'no-seat' | 'unauthorized' | 'allowed' {
-  if (!seat) return 'no-seat'
-  if (seat.roles) {
-    if (seat.roles.some((role) => EXCLUDED_ROLES.has(role))) return 'unauthorized'
-    if (!seat.roles.includes('approver')) return 'unauthorized'
-  }
-  return 'allowed'
 }
 
 async function postSeriousEvent(
@@ -585,6 +580,7 @@ function RenewForm(
   const ttlLabelId = `${baseId}-ttl-label`
   const reasonErrId = `${baseId}-reason-err`
   const ttlErrId = `${baseId}-ttl-err`
+  const closeLabelId = `${baseId}-close-label`
 
   const [reason, setReason] = useDraft(`serious-event:renew:${episode.mode_id}`)
   const [ttlDraft, setTtlDraft] = useDraft(`serious-event:renew:${episode.mode_id}:ttl`)
@@ -692,9 +688,10 @@ function RenewForm(
         type="button"
         className="ghost freezecover"
         disabled={sending}
+        aria-labelledby={`${episodeNameIds} ${closeLabelId}`}
         onClick={onClose}
       >
-        Close form
+        <span id={closeLabelId}>Close form</span>
       </button>
     </div>
   )
@@ -719,6 +716,7 @@ function StandDownForm(
   const reasonId = `${baseId}-reason`
   const reasonLabelId = `${baseId}-reason-label`
   const reasonErrId = `${baseId}-reason-err`
+  const closeLabelId = `${baseId}-close-label`
 
   const [reason, setReason] = useDraft(`serious-event:stand-down:${episode.mode_id}`)
   const answer = useAct(setReason)
@@ -797,9 +795,10 @@ function StandDownForm(
         type="button"
         className="ghost freezecover"
         disabled={sending}
+        aria-labelledby={`${episodeNameIds} ${closeLabelId}`}
         onClick={onClose}
       >
-        Close form
+        <span id={closeLabelId}>Close form</span>
       </button>
     </div>
   )
@@ -861,7 +860,7 @@ function EpisodeItem(
       </div>
       {episode.supersedes_mode_id && (
         <div className="kv">
-          <span className="k">Chain</span>
+          <span className="k">Supersedes</span>
           <span className="v mono">renews {episode.supersedes_mode_id}</span>
         </div>
       )}
@@ -941,6 +940,7 @@ export function SeriousEvent(
   const [activateRefused, setActivateRefused] = useRefusal(activateRoute)
 
   const handleUpdated = useCallback((next: SeriousEventPosture | null) => {
+    setActivateRefused(null)
     if (next !== null) {
       setPosture(next)
       setUnread(false)
@@ -949,7 +949,7 @@ export function SeriousEvent(
       setUnread(false)
       markActed()
     }
-  }, [markActed])
+  }, [markActed, setActivateRefused])
 
   useEffect(() => {
     if (!reading) return
@@ -975,8 +975,6 @@ export function SeriousEvent(
   }, [reading, read, acted])
 
   if (!reading) return null
-
-  const perm = seatPermission(seat)
 
   return (
     <div className="sebox">
@@ -1012,26 +1010,20 @@ export function SeriousEvent(
               key={ep.mode_id}
               episode={ep}
               seat={seat}
-              canAct={perm === 'allowed'}
+              canAct={seat !== null}
               now={now}
               onUpdated={handleUpdated}
               onSettled={markActed}
             />
           ))}
 
-          {perm === 'no-seat' && (
+          {seat === null && (
             <p className="unsigned">
               Asking is free; acting signs your name. Sign in to change
               serious-event mode.
             </p>
           )}
-          {perm === 'unauthorized' && (
-            <p className="unsigned">
-              Approver seats only — shield seats cannot change serious-event
-              mode.
-            </p>
-          )}
-          {perm === 'allowed' && seat && !activating && (
+          {seat !== null && !activating && (
             <button
               type="button"
               className="ghost freezecover"
@@ -1041,7 +1033,7 @@ export function SeriousEvent(
               Activate serious-event mode
             </button>
           )}
-          {perm === 'allowed' && seat && activating && (
+          {seat !== null && activating && (
             <ActivateForm
               seat={seat}
               route={activateRoute}

@@ -493,7 +493,8 @@ main.console {
    in any of the three would be a second contract to keep in sync. */
 .console .theact .refused,
 .console .escact .refused,
-.console .freezebox .refused {
+.console .freezebox .refused,
+.console .sebox .refused {
   color: var(--warn-text);
   font-size: var(--fs-caption);
   margin: 12px 0 0;

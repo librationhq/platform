@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+import consoleShellCss from './console-shell.css?raw'
 import './console-tokens.css'
 import './console-shell.css'
 
@@ -151,6 +153,8 @@ describe('SeriousEvent — standing posture readout', () => {
     expect(screen.getByText('north-quad')).toBeTruthy()
     expect(screen.getByText('cadwell-commons')).toBeTruthy()
     expect(screen.getByText(/20m left/)).toBeTruthy()
+    expect(screen.getByText('Supersedes')).toBeTruthy()
+    expect(screen.queryByText('Chain')).toBeNull()
     expect(screen.getByText(/renews 11111111-2222-4333-8444-555555555500/i)).toBeTruthy()
 
     // Open both renew forms and verify no duplicate IDs in the DOM
@@ -171,6 +175,16 @@ describe('SeriousEvent — fail-closed read handling', () => {
     ['active false with non-empty episodes', jsonResponse({ ...ACTIVE_CAMPUS_POSTURE, active: false })],
     ['malformed episode ttl', jsonResponse({ ...ACTIVE_CAMPUS_POSTURE, episodes: [{ ...ACTIVE_CAMPUS_POSTURE.episodes[0], ttl_minutes: 999 }] })],
     ['unparseable timestamp', jsonResponse({ ...ACTIVE_CAMPUS_POSTURE, episodes: [{ ...ACTIVE_CAMPUS_POSTURE.episodes[0], expires_at: 'not-a-date' }] })],
+    ['automation_suspended false on campus-wide episode', jsonResponse({ ...ACTIVE_CAMPUS_POSTURE, automation_suspended: false })],
+    ['automation_suspended true on zoned-only episodes', jsonResponse({ ...ACTIVE_ZONED_POSTURE, automation_suspended: true })],
+    ['whitespace-only mode_id', jsonResponse({ ...ACTIVE_CAMPUS_POSTURE, episodes: [{ ...ACTIVE_CAMPUS_POSTURE.episodes[0], mode_id: '   ' }] })],
+    ['duplicate mode_id across episodes', jsonResponse({
+      ...ACTIVE_ZONED_POSTURE,
+      episodes: [
+        ACTIVE_ZONED_POSTURE.episodes[0],
+        { ...ACTIVE_ZONED_POSTURE.episodes[1], mode_id: ACTIVE_ZONED_POSTURE.episodes[0].mode_id },
+      ],
+    })],
     ['500 non-JSON', new Response('upstream error', { status: 500 })],
     ['422 FastAPI list detail', jsonResponse({ detail: [{ loc: ['query'], msg: 'bad' }] }, 422)],
   ])('fails closed on %s without fabricating inactive or active state', async (_label, reply) => {
@@ -480,9 +494,18 @@ describe('SeriousEvent — 403/409/422 refusals & seat gating', () => {
     expect(document.body.textContent).not.toContain('[object Object]')
   })
 
-  it('withholds controls when seat is null or holds non-approver / shield roles', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(INACTIVE_POSTURE))
-    const { rerender } = render(
+  it('withholds controls when seat is null and surfaces server-enforced 403 refusals for signed-in non-approver / shield seats', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/console/send-posture/serious-event' && !init?.method) {
+        return jsonResponse(INACTIVE_POSTURE)
+      }
+      if (url === '/api/console/send-posture/serious-event/activate' && init?.method === 'POST') {
+        return jsonResponse({ detail: 'shield seats cannot activate serious-event mode (Ruling 140)' }, 403)
+      }
+      throw new Error(`unexpected fetch: ${init?.method || 'GET'} ${url}`)
+    })
+    const { rerender, container } = render(
       <main className="console">
         <SeriousEvent seat={null} reading now={FIXED_NOW} />
       </main>,
@@ -490,29 +513,31 @@ describe('SeriousEvent — 403/409/422 refusals & seat gating', () => {
     expect(await screen.findByText(/asking is free; acting signs your name/i)).toBeTruthy()
     expect(screen.queryByRole('button', { name: /activate serious-event mode/i })).toBeNull()
 
+    // Real /api/console/session/whoami carries handle + display_name (no roles field):
+    // server enforces approver/shield exclusion and panel surfaces the 403 in .sebox .refused.
     rerender(
       <main className="console">
         <SeriousEvent
-          seat={{ handle: 'shield-officer', display_name: 'Shield Officer', roles: ['approver', 'shield_officer'] }}
+          seat={{ handle: 'shield-officer', display_name: 'Shield Officer' }}
           reading
           now={FIXED_NOW}
         />
       </main>,
     )
-    expect(await screen.findByText(/approver seats only/i)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /activate serious-event mode/i })).toBeNull()
-
-    rerender(
-      <main className="console">
-        <SeriousEvent
-          seat={{ handle: 'dispatcher-one', display_name: 'Dispatcher One', roles: ['dispatcher'] }}
-          reading
-          now={FIXED_NOW}
-        />
-      </main>,
+    fireEvent.click(await screen.findByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Checking shield seat server refusal' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /hold to activate serious-event mode/i }))
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i }))
+    expect(await screen.findByText('shield seats cannot activate serious-event mode (Ruling 140)')).toBeTruthy()
+    expect(container.querySelector('.sebox .refused')?.textContent).toBe(
+      'shield seats cannot activate serious-event mode (Ruling 140)',
     )
-    expect(screen.getByText(/approver seats only/i)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /activate serious-event mode/i })).toBeNull()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/console/send-posture/serious-event/activate',
+      expect.objectContaining({ method: 'POST' }),
+    )
   })
 })
 
@@ -844,6 +869,14 @@ describe('SeriousEvent — Finding 3: distinct episode-scoped accessible names (
       name: new RegExp(`cadwell-commons.*${ep2Id}.*confirm: stand down serious-event mode`, 'i'),
     })).toBeTruthy()
 
+    const renewClose = screen.getByRole('button', {
+      name: new RegExp(`north-quad.*${ep1Id}.*close form`, 'i'),
+    })
+    const standDownClose = screen.getByRole('button', {
+      name: new RegExp(`cadwell-commons.*${ep2Id}.*close form`, 'i'),
+    })
+    expect(renewClose).not.toBe(standDownClose)
+
     const ids = [...container.querySelectorAll('[id]')].map((el) => el.id)
     expect(new Set(ids).size).toBe(ids.length)
     expect((await axe.run(container)).violations).toEqual([])
@@ -1052,5 +1085,56 @@ describe('SeriousEvent — Finding 5: HoldToSign Space-hold click & ready=false 
 
     // Only the initial GET was called — no POST fired
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('SeriousEvent — Side-Kick Round 1 regressions (CSS refusal voice & stale activate refusal clear)', () => {
+  it('wires .console .sebox .refused into the shared amber refusal rule in console-shell.css', () => {
+    const match = consoleShellCss.match(/\.console\s+\.sebox\s+\.refused\s*\{([^}]*)\}/s)
+    expect(match).toBeTruthy()
+    const body = match![1]
+    expect(body).toContain('color: var(--warn-text)')
+    expect(body).toContain('var(--fs-caption)')
+  })
+
+  it('clears a standing activate refusal once an active episode is stood down', async () => {
+    const modeId = ACTIVE_CAMPUS_POSTURE.episodes[0].mode_id
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/console/send-posture/serious-event' && !init?.method) {
+        return jsonResponse(ACTIVE_CAMPUS_POSTURE)
+      }
+      if (url === '/api/console/send-posture/serious-event/activate' && init?.method === 'POST') {
+        return jsonResponse({ detail: 'campus already has an active campus-wide episode' }, 409)
+      }
+      if (url === `/api/console/send-posture/serious-event/${modeId}/stand-down` && init?.method === 'POST') {
+        return jsonResponse(INACTIVE_POSTURE)
+      }
+      throw new Error(`unexpected fetch: ${init?.method || 'GET'} ${url}`)
+    })
+
+    render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Duplicate campus-wide activation attempt' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /hold to activate serious-event mode/i }))
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i }))
+    expect(await screen.findByText('campus already has an active campus-wide episode')).toBeTruthy()
+
+    // Now stand down the active episode — stale activate refusal must clear immediately
+    fireEvent.click(screen.getByRole('button', { name: /stand down$/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode can stand down/i), {
+      target: { value: 'Fire department cleared Halvorsen Hall' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /hold to stand down serious-event mode/i }))
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i }))
+
+    await screen.findByText('inactive')
+    expect(screen.queryByText('campus already has an active campus-wide episode')).toBeNull()
   })
 })
