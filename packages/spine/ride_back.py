@@ -72,6 +72,8 @@ from packages.spine.notify.templates import PersonDataInNotice, _place
 from packages.spine.notify.token import commit_fields
 from packages.spine.pii import non_fictional_pii
 from packages.spine.reasons import has_visible_character
+from packages.spine.roles import (is_canonical_operator_handle,
+                                  require_active_non_shield_operator)
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
@@ -536,12 +538,23 @@ def terminal_close_candidates(cur, tenant_id: str) -> dict[str, str] | None:
 def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
             reason: str) -> dict:
     """A NAMED OPERATOR approves ONE ask (ruling 136) — one transaction.
-    Raises `LookupError` for a card this campus cannot read, `ValueError`
-    naming the refusing term, and the index's `UniqueViolation` when an ask
-    is already open on the card (the one fence, the errata's A3)."""
+    Raises `LookupError` for a card this campus cannot read, `ShieldSeatRefused`
+    (`PermissionError`) for a shield seat (ruling 140), `ValueError` naming
+    the refusing term or invalid/inactive operator, and the index's
+    `UniqueViolation` when an ask is already open on the card (the one fence,
+    the errata's A3)."""
+    if not isinstance(approver_ref, str) or not has_visible_character(approver_ref):
+        raise ValueError(
+            "a ride-back approval is a HUMAN act and carries an active "
+            "operator's handle")
+    if not is_canonical_operator_handle(approver_ref):
+        raise ValueError(
+            "a ride-back approver handle must not contain leading, trailing, "
+            "whitespace, invisible, or control characters")
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            require_active_non_shield_operator(cur, tenant_id, approver_ref)
             # THE ENCLOSURE, before any other read.
             if not _fictional(cur, tenant_id):
                 raise ValueError(_refusal("not_fictional"))

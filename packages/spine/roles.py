@@ -72,6 +72,91 @@ SHIELD_SEATS = (
     "SELECT r.handle FROM spine.operator_roles r WHERE r.tenant_id = %(t)s "
     "AND r.role IN ('shield_officer', 'shield_backup')")
 
+#: Ruling 140 / AC-16: routine refusal message when a shield seat attempts an
+#: operational act outside the shield domain.
+SHIELD_SEAT_MESSAGE = (
+    "A shield seat stands outside the dispatch and approval chain (ruling 140), "
+    "so it cannot perform this operational act: another active seat must. "
+    "Nothing was written."
+)
+
+
+class ShieldSeatRefused(PermissionError):
+    """Raised when a shield seat (`shield_officer` or `shield_backup`) attempts
+    an operational act outside the shield domain (ruling 140)."""
+
+    def __init__(self, message: str = SHIELD_SEAT_MESSAGE, *,
+                 code: str = "shield_seat"):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+    def detail(self) -> dict:
+        return {"code": self.code, "message": self.message}
+
+
+def is_canonical_operator_handle(handle: str | None) -> bool:
+    """True when `handle` is a non-empty canonical handle with no leading,
+    trailing, embedded whitespace, invisible, or control characters."""
+    return (isinstance(handle, str)
+            and bool(handle)
+            and handle == handle.strip()
+            and all(c.isprintable() and not c.isspace() for c in handle))
+
+
+def is_shield_seat(cur, tenant_id: str, handle: str) -> bool:
+    """True when `handle` holds `shield_officer` or `shield_backup` on
+    `tenant_id` (reads `SHIELD_SEATS` on the caller's cursor)."""
+    cur.execute(
+        "SELECT EXISTS (SELECT 1 FROM (" + SHIELD_SEATS
+        + ") s WHERE s.handle = %(h)s)",
+        {"t": tenant_id, "h": handle},
+    )
+    return bool(cur.fetchone()[0])
+
+
+def require_active_non_shield_operator(cur, tenant_id: str, handle: str, *,
+                                       lock_row: bool = True,
+                                       lock_roles: bool = True) -> None:
+    """Enforce under the caller's open transaction that `handle` is:
+    1. A canonical handle (no leading/trailing/embedded whitespace or
+       invisible/control characters).
+    2. An existing, active row in `spine.operators` (locked `FOR SHARE` when
+       `lock_row=True` so concurrent deactivation serializes).
+    3. NOT a shield seat (`SHIELD_SEATS`, ruling 140), serialized against
+       concurrent shield-role grants via `LOCK TABLE spine.operator_roles
+       IN SHARE MODE` when `lock_roles=True`.
+
+    Lock order: `spine.operators` (FOR SHARE) before `spine.operator_roles`
+    (SHARE) — compatible with `operator_roles` FK (`FOR KEY SHARE` on
+    `operators`) and matching `triage/handoff.py`.
+    """
+    if not is_canonical_operator_handle(handle):
+        raise ValueError(
+            "an operational actor handle must be a canonical non-empty handle "
+            "with no leading, trailing, whitespace, invisible, or control "
+            "characters")
+    assert_session_tenant(cur, tenant_id)
+    lock_sql = " FOR SHARE" if lock_row else ""
+    cur.execute(
+        "SELECT o.active FROM spine.operators o "
+        "WHERE o.tenant_id = %(t)s AND o.handle = %(h)s" + lock_sql,
+        {"t": tenant_id, "h": handle},
+    )
+    row = cur.fetchone()
+    if lock_roles:
+        cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
+    if row is None:
+        raise ValueError(
+            f"operator handle {handle!r} is not a witnessed seat in this "
+            "campus's directory (spine.operators)")
+    if is_shield_seat(cur, tenant_id, handle):
+        raise ShieldSeatRefused()
+    if not row[0]:
+        raise ValueError(
+            f"operator handle {handle!r} is no longer active in this "
+            "campus's directory (spine.operators)")
+
 
 def _known(role: str) -> None:
     if role not in _ROLES:

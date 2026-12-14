@@ -29,6 +29,8 @@ from packages.spine.api.session import WitnessedOperator
 # byte-identical (E-5); paging never imports this module (PR-125 R2).
 from packages.spine.paging import _ack_minutes, _page
 from packages.spine.reasons import has_visible_character
+from packages.spine.roles import (SHIELD_SEAT_MESSAGE, SHIELD_SEATS,
+                                  is_shield_seat)
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.release import UNRENDERED_MINUTES
 
@@ -214,12 +216,14 @@ def _start(cur, tenant_id, operator=None):
     cur.execute("SET LOCAL statement_timeout = '2000ms'")
     # All writers take table locks in the contract's order, before row locks.
     for table in ("emergency_handoff_settings", "send_policy", "tenant_send_freeze",
-                  "releases", "graph_releases", "operators", "tenants"):
+                  "releases", "graph_releases", "operators", "operator_roles", "tenants"):
         cur.execute("LOCK TABLE spine." + table + " IN SHARE MODE")
     _fictional(cur, tenant_id)
     if operator is not None:
         if not isinstance(operator, WitnessedOperator) or str(operator.tenant_id) != tenant_id:
             _fail("store_refused", "This act requires its witnessed tenant operator.")
+        if is_shield_seat(cur, tenant_id, operator.handle):
+            _fail("shield_seat", SHIELD_SEAT_MESSAGE, 403)
         cur.execute("SELECT handle FROM spine.operators WHERE tenant_id=%s "
                     "AND operator_id=%s AND active", (tenant_id, operator.operator_id))
         row = cur.fetchone()
@@ -272,6 +276,8 @@ def ratify_artifact(conn, *, tenant_id, operator, body):
     request = _request(body, tenant_id, operator, "ratify")
     with conn.transaction(), conn.cursor() as cur:
         _start(cur, tenant_id, operator)
+        if is_shield_seat(cur, tenant_id, body["owner_handle"]):
+            _fail("shield_seat", SHIELD_SEAT_MESSAGE, 403)
         cur.execute("LOCK TABLE spine.emergency_handoff_heads IN ROW EXCLUSIVE MODE")
         cur.execute("LOCK TABLE spine.emergency_handoff_revocations IN ROW EXCLUSIVE MODE")
         # Serialize first-head creation too. This row lock grants no authority.
@@ -309,6 +315,8 @@ def revoke_artifact(conn, *, tenant_id, operator, artifact_id, body):
     request = _request({**body, "artifact_id": artifact_id}, tenant_id, operator, "revoke")
     with conn.transaction(), conn.cursor() as cur:
         _start(cur, tenant_id, operator)
+        if is_shield_seat(cur, tenant_id, body["owner_handle"]):
+            _fail("shield_seat", SHIELD_SEAT_MESSAGE, 403)
         cur.execute("LOCK TABLE spine.emergency_handoff_heads IN ROW EXCLUSIVE MODE")
         cur.execute("LOCK TABLE spine.emergency_handoff_revocations IN ROW EXCLUSIVE MODE")
         cur.execute("SELECT tenant_id FROM spine.tenants WHERE tenant_id=%s FOR UPDATE",
@@ -535,11 +543,16 @@ def load_authority(conn, *, tenant_id, artifact_id):
         if not graph or graph[0] != row["graph_release_ref"]:
             _fail("invalid_transition", "The tenant graph changed; named re-ratification is required.")
         for key, handle in (("ratifier_operator_id", "ratified_by"), ("owner_operator_id", "owner_handle")):
-            cur.execute("SELECT handle FROM spine.operators WHERE tenant_id=%s AND operator_id=%s AND active",
-                        (tenant_id, row[key]))
+            cur.execute(
+                "SELECT o.handle FROM spine.operators o "
+                "WHERE o.tenant_id = %(t)s AND o.operator_id = %(oid)s AND o.active "
+                "AND o.handle NOT IN (" + SHIELD_SEATS + ")",
+                {"t": tenant_id, "oid": row[key]},
+            )
             actor = cur.fetchone()
             if not actor or actor[0] != row[handle]:
-                _fail("owner_unavailable", "The artifact's named directory actor is unavailable.")
+                _fail("owner_unavailable",
+                      "The artifact's named directory actor is unavailable or holds a shield seat.")
         proof_status = _proof_status(cur, tenant_id, row)
         if proof_status != "sealed":
             _fail("artifact_proof_" + ("pending" if proof_status == "pending" else "refused"),
@@ -777,12 +790,18 @@ def claim_handoff(conn, *, tenant_id, operator, episode_id, body):
         cur.execute("SET LOCAL lock_timeout='250ms'")
         cur.execute("SET LOCAL statement_timeout='2000ms'")
         cur.execute("LOCK TABLE spine.operators IN SHARE MODE")
+        cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
         cur.execute("LOCK TABLE spine.tenants IN SHARE MODE")
         if not isinstance(operator, WitnessedOperator) or operator.tenant_id != tenant_id:
             _fail("store_refused", "A witnessed tenant operator must claim the task.")
-        cur.execute("SELECT 1 FROM spine.operators o JOIN spine.tenants t ON t.tenant_id=o.tenant_id "
-                    "WHERE o.tenant_id=%s AND o.operator_id=%s AND o.handle=%s AND o.active AND t.synthetic",
-                    (tenant_id, operator.operator_id, operator.handle))
+        if is_shield_seat(cur, tenant_id, operator.handle):
+            _fail("shield_seat", SHIELD_SEAT_MESSAGE, 403)
+        cur.execute(
+            "SELECT 1 FROM spine.operators o JOIN spine.tenants t ON t.tenant_id = o.tenant_id "
+            "WHERE o.tenant_id = %(t)s AND o.operator_id = %(oid)s AND o.handle = %(h)s "
+            "AND o.active AND t.synthetic AND o.handle NOT IN (" + SHIELD_SEATS + ")",
+            {"t": tenant_id, "oid": operator.operator_id, "h": operator.handle},
+        )
         if not cur.fetchone():
             _fail("owner_unavailable", "The witnessed fictional operator is unavailable.")
         cur.execute("SELECT card_id FROM spine.emergency_handoffs WHERE tenant_id=%s AND episode_id=%s",

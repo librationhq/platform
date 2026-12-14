@@ -232,7 +232,8 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
-from packages.spine import access, ride_back
+from packages.spine import access, ride_back, roles
+from packages.spine.roles import ShieldSeatRefused
 from packages.spine.appeal import (
     RETRY_CLEARS, SETTLE_SECONDS, CardBusy, NotThisSeat, answer_appeal,
     open_appeals, take_over_appeal)
@@ -3740,6 +3741,22 @@ class AttestIn(BaseModel):
         return v if v is None else _a_reason_is_one_plain_line(v)
 
 
+def _forbid_shield_seat(conn, tenant_id: str,
+                        operator: WitnessedOperator) -> None:
+    """Ruling 140: a shield seat (`shield_officer`, `shield_backup`) stands
+    outside the operational verification, ride-back, and emergency-handoff
+    chain and is refused 403 at the route boundary (defense-in-depth alongside
+    each store's own locked transaction guard)."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        if roles.is_shield_seat(cur, tenant_id, operator.handle):
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "shield_seat",
+                        "message": roles.SHIELD_SEAT_MESSAGE},
+            )
+
+
 @router.post("/cards/{card_id}/attest-verification")
 def console_attest_verification(
     card_id: uuid.UUID, body: AttestIn,
@@ -3805,12 +3822,15 @@ def console_attest_verification(
                     "read — it is the record of why a person-facing class "
                     "was weakened to the floor"))
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return attest_verification(
                 conn, tenant_id=tenant_id, card_id=str(card_id),
                 actor_ref=operator.handle, reason_code=body.reason_code,
                 evidence=body.evidence,
                 override_reason=body.override_reason)
+        except ShieldSeatRefused as e:
+            raise HTTPException(status_code=403, detail=e.detail()) from None
         except LookupError:
             raise HTTPException(status_code=404,
                                 detail=_FLAT_MISS) from None
@@ -3856,10 +3876,13 @@ def console_approve_ride_back(
             detail="an approval carries its reason — why the reporter is "
                    "the one to ask")
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return ride_back.approve(
                 conn, tenant_id=tenant_id, card_id=str(card_id),
                 approver_ref=operator.handle, reason=body.reason)
+        except ShieldSeatRefused as e:
+            raise HTTPException(status_code=403, detail=e.detail()) from None
         except LookupError:
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
         except psycopg.errors.UniqueViolation:
@@ -4000,6 +4023,7 @@ async def console_handoff_ratify(req: Request, response: Response,
     try:
         body = governed_handoff.parse_body(await req.body())
         with _handoff_conn() as conn:
+            _forbid_shield_seat(conn, operator.tenant_id, operator)
             status, result = governed_handoff.ratify_artifact(
                 conn, tenant_id=operator.tenant_id, operator=operator, body=body)
         response.status_code = status
@@ -4025,6 +4049,7 @@ async def console_handoff_revoke(artifact_id: uuid.UUID, req: Request,
     try:
         body = governed_handoff.parse_body(await req.body())
         with _handoff_conn() as conn:
+            _forbid_shield_seat(conn, operator.tenant_id, operator)
             return governed_handoff.revoke_artifact(
                 conn, tenant_id=operator.tenant_id, operator=operator,
                 artifact_id=str(artifact_id), body=body)
@@ -4063,6 +4088,7 @@ async def console_handoff_claim(episode_id: uuid.UUID, req: Request,
     try:
         body = governed_handoff.parse_body(await req.body())
         with _handoff_conn() as conn:
+            _forbid_shield_seat(conn, operator.tenant_id, operator)
             return governed_handoff.claim_handoff(
                 conn, tenant_id=operator.tenant_id, operator=operator,
                 episode_id=str(episode_id), body=body)
