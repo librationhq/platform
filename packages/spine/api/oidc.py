@@ -255,6 +255,38 @@ def _parse_finite_float(token: str) -> float:
     return value
 
 
+#: Deterministic ceiling on JSON container nesting depth (`{`/`[`) enforced
+#: before `json.loads` allocates any objects. Real OIDC discovery documents,
+#: JWKS responses, and ID tokens are shallow (<= 5 levels); enforcing a fixed
+#: ceiling keeps behavior identical across Python versions (CPython 3.14 parses
+#: much deeper nesting without raising `RecursionError`).
+_MAX_JSON_DEPTH = 64
+
+
+def _check_json_depth(text: str, max_depth: int = _MAX_JSON_DEPTH) -> None:
+    """Reject JSON nested deeper than `max_depth` in one O(N) pass before decoding."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for ch in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        elif ch == '"':
+            in_string = True
+        elif ch == "{" or ch == "[":
+            depth += 1
+            if depth > max_depth:
+                raise ValueError("JSON nesting depth exceeded")
+        elif ch == "}" or ch == "]":
+            if depth > 0:
+                depth -= 1
+
+
 def _loads_strict_json(raw: bytes | str) -> object:
     """Decode one RFC 8259 JSON value, refusing duplicate keys, non-finite numbers,
     and excessive nesting depth.
@@ -264,11 +296,12 @@ def _loads_strict_json(raw: bytes | str) -> object:
     `-Infinity`. Python's bare `json.loads` silently accepts duplicate keys
     (last-key-wins) and non-RFC-8259 constants, enabling parser split-brain and
     non-finite numeric claims across JWTs and provider metadata; deeply nested
-    JSON inside `MAX_DOCUMENT_BYTES` also raises `RecursionError`, which is
-    converted here to `ValueError` so callers fail closed without crashing.
+    JSON inside `MAX_DOCUMENT_BYTES` is refused deterministically before
+    `json.loads` allocates, with `RecursionError` also caught as defense in depth.
     """
     if isinstance(raw, (bytes, bytearray)):
         raw = raw.decode("utf-8")
+    _check_json_depth(raw)
     try:
         return json.loads(
             raw,

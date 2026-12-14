@@ -414,6 +414,102 @@ class OidcJwtStrictJsonTest(unittest.TestCase):
                 token = _mint_raw_token(hdr, pay)
                 self.assertIsNone(self._assert_signed_and_validate(token))
 
+    def test_json_nesting_depth_boundary_and_string_delimiters_in_jwt(self) -> None:
+        max_depth = oidc._MAX_JSON_DEPTH
+        header_json = _valid_header_json()
+        valid_payload = "{" + _valid_claims_fields() + "}"
+
+        # Exact boundary: outer object is depth 1, inner nesting adds (max_depth - 1).
+        inner_ok_array = "[" * (max_depth - 1) + "]" * (max_depth - 1)
+        inner_ok_obj = '{"a":' * (max_depth - 1) + "1" + "}" * (max_depth - 1)
+        inner_over_array = "[" * max_depth + "]" * max_depth
+        inner_over_obj = '{"a":' * max_depth + "1" + "}" * max_depth
+
+        # Control: depth == _MAX_JSON_DEPTH is accepted in header and payload.
+        for case, hdr, pay in (
+            (
+                "header_at_limit_array",
+                f'{{"alg":"RS256","typ":"JWT","kid":"{_KID}","x":{inner_ok_array}}}',
+                valid_payload,
+            ),
+            (
+                "payload_at_limit_array",
+                header_json,
+                f'{{{_valid_claims_fields()},"x":{inner_ok_array}}}',
+            ),
+            (
+                "payload_at_limit_object",
+                header_json,
+                f'{{{_valid_claims_fields()},"x":{inner_ok_obj}}}',
+            ),
+        ):
+            with self.subTest(control=case):
+                self.assertEqual(
+                    self._assert_signed_and_validate(_mint_raw_token(hdr, pay)),
+                    _SUBJECT,
+                )
+
+        # Control: braces/brackets and escaped quotes inside JSON strings do NOT trip depth check.
+        string_delimiters_payload = json.dumps(
+            {
+                "iss": _ISSUER,
+                "aud": _CLIENT_ID,
+                "sub": _SUBJECT,
+                "nonce": _NONCE,
+                "iat": _FIXED_NOW,
+                "exp": _FUTURE_EXP,
+                "braces": "{" * 200 + "[" * 200,
+                "escaped_quotes": '"{' * 200 + '"[' * 200,
+                "trailing_backslash": "\\" + "{" * 200,
+            },
+            separators=(",", ":"),
+        )
+        string_delimiters_header = json.dumps(
+            {
+                "alg": "RS256",
+                "typ": "JWT",
+                "kid": _KID,
+                "note": '"{[' * 200 + "\\",
+            },
+            separators=(",", ":"),
+        )
+        self.assertEqual(
+            self._assert_signed_and_validate(
+                _mint_raw_token(string_delimiters_header, string_delimiters_payload)
+            ),
+            _SUBJECT,
+        )
+
+        # Over limit: depth == _MAX_JSON_DEPTH + 1 is refused in header and payload,
+        # including right after a string ending in an escaped backslash (`\\"`).
+        over_cases = {
+            "header_over_limit_array": (
+                f'{{"alg":"RS256","typ":"JWT","kid":"{_KID}","x":{inner_over_array}}}',
+                valid_payload,
+            ),
+            "header_over_limit_object": (
+                f'{{"alg":"RS256","typ":"JWT","kid":"{_KID}","x":{inner_over_obj}}}',
+                valid_payload,
+            ),
+            "payload_over_limit_array": (
+                header_json,
+                f'{{{_valid_claims_fields()},"x":{inner_over_array}}}',
+            ),
+            "payload_over_limit_object": (
+                header_json,
+                f'{{{_valid_claims_fields()},"x":{inner_over_obj}}}',
+            ),
+            "payload_after_escaped_backslash_over_limit": (
+                header_json,
+                f'{{{_valid_claims_fields()},"s":"\\\\","x":{inner_over_array}}}',
+            ),
+        }
+        for case, (hdr, pay) in over_cases.items():
+            with self.subTest(refusal=case):
+                self.assertIsNone(
+                    self._assert_signed_and_validate(_mint_raw_token(hdr, pay))
+                )
+
 
 class OidcProviderDocumentStrictJsonTest(unittest.TestCase):
     """Strict JSON enforcement in `_fetch`, `discover`, `exchange_code`, `fetch_jwks`, and routes."""
@@ -745,6 +841,68 @@ class OidcProviderDocumentStrictJsonTest(unittest.TestCase):
                 self.transport.raw_overrides["/token"] = token_body
                 self._call_oidc_callback()
                 self.transport.raw_overrides.pop("/token", None)
+        self._assert_all_answers_closed()
+
+    def test_provider_document_nesting_depth_boundary_and_string_delimiters(
+        self,
+    ) -> None:
+        max_depth = oidc._MAX_JSON_DEPTH
+        iss = _ISSUER
+        doc = self._valid_discovery_doc()
+        inner_ok = "[" * (max_depth - 1) + "]" * (max_depth - 1)
+        inner_over = "[" * max_depth + "]" * max_depth
+
+        # Control: depth == _MAX_JSON_DEPTH and string values packed with delimiters pass.
+        ok_disc = (
+            f'{{"issuer":"{iss}",'
+            f'"authorization_endpoint":"{iss}/authorize",'
+            f'"token_endpoint":"{iss}/token",'
+            f'"jwks_uri":"{iss}/jwks",'
+            f'"note":"' + '{\\"[' * 100 + '\\\\",'
+            f'"nested":{inner_ok}}}'
+        ).encode("utf-8")
+        self.transport.raw_overrides["/.well-known/openid-configuration"] = ok_disc
+        parsed = oidc.discover(iss)
+        self.assertEqual(parsed["issuer"], iss)
+        self.transport.raw_overrides.pop("/.well-known/openid-configuration", None)
+
+        # Over limit (depth == _MAX_JSON_DEPTH + 1) across discovery, token, and JWKS.
+        over_disc = (
+            f'{{"issuer":"{iss}",'
+            f'"authorization_endpoint":"{iss}/authorize",'
+            f'"token_endpoint":"{iss}/token",'
+            f'"jwks_uri":"{iss}/jwks",'
+            f'"s":"\\\\","nested":{inner_over}}}'
+        ).encode("utf-8")
+        self.transport.raw_overrides["/.well-known/openid-configuration"] = over_disc
+        with self.assertRaises(ValueError) as ctx:
+            oidc.discover(iss)
+        self.assertNotIsInstance(ctx.exception, oidc.IssuerMismatch)
+        self.transport.raw_overrides.pop("/.well-known/openid-configuration", None)
+
+        over_tok = (
+            f'{{"id_token":"{self.valid_token}","token_type":"Bearer",'
+            f'"s":"\\\\","nested":{inner_over}}}'
+        ).encode("utf-8")
+        self.transport.raw_overrides["/token"] = over_tok
+        with self.assertRaises(ValueError):
+            oidc.exchange_code(
+                doc,
+                self.prov,
+                code="fictional-code",
+                redirect_uri="https://console.example.edu/api/console/session/oidc/callback",
+            )
+        self._call_oidc_callback()
+        self.transport.raw_overrides.pop("/token", None)
+
+        over_jwks = (
+            f'{{"keys":[],"s":"\\\\","nested":{inner_over}}}'
+        ).encode("utf-8")
+        self.transport.raw_overrides["/jwks"] = over_jwks
+        with self.assertRaises(ValueError):
+            oidc.fetch_jwks(doc)
+        self._call_oidc_callback()
+        self.transport.raw_overrides.pop("/jwks", None)
         self._assert_all_answers_closed()
 
 
