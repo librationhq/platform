@@ -2674,21 +2674,53 @@ class Fast(Tmp):
             self.assertEqual((verdict, words), ("FAIL", "changed file evidence unavailable"))
             self.assertNotIn(canary, words)
             self.assertNotIn(bad_name, words)
-        # Canary in a filename that also collides with an existing case-twin fails on twin canary before scan/name_conflicts.
+        # A metadata collision stops at inspect_names (positions only, no candidate reads) before twin canary or scan.
         put(tree, canary.upper() + ".txt", "ok\n")
         git(tree, "add", canary.upper() + ".txt")
         git(tree, "commit", "-qm", "baseline upper")
         git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
         with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}):
             fake_found = ("HEAD", [("A", canary + ".txt")], [])
-            with patch.object(fast, "change", return_value=fake_found), contextlib.redirect_stdout(io.StringIO()) as out:
+            forbidden = AssertionError("candidate read after metadata refusal")
+            with patch.object(fast, "change", return_value=fake_found), \
+                    patch.object(fast.tier, "load_map", side_effect=forbidden) as load_map, \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
                 code = fast.main(["--tree", tree])
             output = out.getvalue()
             self.assertEqual(code, 1)
-            self.assertIn("twin canary: configured canary found in a changed file name", output)
-            self.assertNotIn("scan:", output)
+            load_map.assert_not_called()
+            self.assertIn("two names in the tree that are one", output)
+            self.assertIn("changed path 1 of 1", output)
+            self.assertNotIn("twin canary:", output)
             for hidden in (canary, canary.upper(), fingerprint):
                 self.assertNotIn(hidden, output)
+
+    def test_the_fast_canary_watch_strips_digest_from_candidate_subprocesses(self):
+        tree = self.made_tree()
+        canary = "01234567-4567-4000-8abc-0123456789ab"
+        fingerprint = hashlib.sha256(canary.encode()).hexdigest()
+        probes = {name: os.path.join(self.dir, f"{name}_canary_env.txt") for name in ("tests", "road", "pii")}
+        put(tree, f"{suite.TESTS}/test_plain.py",
+            f"import os, unittest\nclass T(unittest.TestCase):\n    def test_ok(self):\n"
+            f"        open({probes['tests']!r}, 'w').write(os.environ.get('TWIN_CANARY_SHA256', '<ABSENT>'))\n")
+        put(tree, "road/test_road.py",
+            f"import os\nopen({probes['road']!r}, 'w').write(os.environ.get('TWIN_CANARY_SHA256', '<ABSENT>'))\n")
+        put(tree, f"{suite.TESTS}/test_register.py",
+            f"import os, unittest\nclass T(unittest.TestCase):\n    def test_ok(self):\n"
+            f"        val = os.environ.get('TWIN_CANARY_SHA256', '<ABSENT>')\n"
+            f"        open({probes['pii']!r}, 'w').write(val)\n"
+            f"        self.fail('ENV=' + val)\n")
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = fast.main(["--tree", tree])
+            self.assertEqual(os.environ.get("TWIN_CANARY_SHA256"), fingerprint)
+        output = out.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn("twin canary: no match in inspected changed names and bytes", output)
+        self.assertNotIn(fingerprint, output)
+        for label, probe in probes.items():
+            with open(probe, encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), "<ABSENT>", f"{label} received TWIN_CANARY_SHA256")
 
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
