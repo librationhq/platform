@@ -373,16 +373,30 @@ def _is_strict_content_type_enabled(val: Any) -> bool:
     return val is True
 
 
+def _matches_compiled_path(route_obj: Any, path: str) -> bool:
+    exp_rx, exp_fmt, exp_convs = _starlette_compile_path(path)
+    if getattr(route_obj, "path_regex", None) != exp_rx or getattr(route_obj, "path_format", None) != exp_fmt:
+        return False
+    pc = getattr(route_obj, "param_convertors", None)
+    if type(pc) is not dict or pc.keys() != exp_convs.keys():
+        return False
+    return all(
+        type(pc[k]) is type(exp_convs[k]) and not getattr(pc[k], "__dict__", None)
+        for k in exp_convs
+    )
+
+
 def _is_stock_api_route_app(orig: APIRoute, app: FastAPI | None = None) -> bool:
     """True iff ``orig.app`` is FastAPI's stock ``request_response(get_request_handler(...))``
-    bound to ``orig.dependant``, ``orig.body_field``, ``orig._embed_body_fields``,
-    ``actual_strict_content_type=True``, and an allowlisted ``dependency_overrides_provider``,
-    with unmodified ``path_regex``/``path_format`` and no instance-level
-    ``get_route_handler``/``handle``/``matches`` shadow."""
+    bound to ``orig.dependant`` (with ``dependant.call is orig.endpoint``), ``orig.body_field``,
+    ``orig._embed_body_fields``, ``actual_strict_content_type=True``, and an allowlisted
+    ``dependency_overrides_provider``, with unmodified ``path_regex``/``path_format``/``param_convertors``
+    and no instance-level ``get_route_handler``/``handle``/``matches`` shadow."""
     if any(k in orig.__dict__ for k in ("get_route_handler", "handle", "matches")):
         return False
-    exp_rx, exp_fmt, _ = _starlette_compile_path(orig.path)
-    if orig.path_regex != exp_rx or orig.path_format != exp_fmt:
+    if not _matches_compiled_path(orig, orig.path):
+        return False
+    if getattr(orig.dependant, "call", None) is not orig.endpoint:
         return False
     app_fn = getattr(orig, "app", None)
     if not callable(app_fn) or getattr(app_fn, "__code__", None) not in (_FASTAPI_RR_CODES | _STARLETTE_RR_CODES):
@@ -427,11 +441,14 @@ def _audit_route_override_provider(
                 f"route {full_path!r} effective context disables strict_content_type "
                 f"(got {getattr(route, 'strict_content_type', None)!r})"
             )
-        exp_rx, exp_fmt, _ = _starlette_compile_path(full_path)
-        if getattr(route, "path_regex", None) != exp_rx or getattr(route, "path_format", None) != exp_fmt:
-            violations.append(f"route {full_path!r} effective context has tampered path_regex/path_format")
+        if not _matches_compiled_path(route, full_path):
+            violations.append(
+                f"route {full_path!r} effective context has tampered path_regex/path_format/param_convertors"
+            )
     orig = _unwrap_route(route)
     if isinstance(orig, APIRoute):
+        if isinstance(route, _EffectiveRouteContext) and getattr(getattr(route, "dependant", None), "call", None) is not orig.endpoint:
+            violations.append(f"route {full_path!r} effective context dependant.call does not match endpoint")
         orig_provider = getattr(orig, "dependency_overrides_provider", None)
         if orig_provider is not None and orig_provider is not app:
             violations.append(
@@ -446,8 +463,11 @@ def _audit_route_override_provider(
 
 def _is_stock_docs_route_app(orig: Route) -> bool:
     """True iff ``orig.app`` is Starlette's stock ``request_response(orig.endpoint)``
-    with no instance-level ``handle``/``matches`` shadow."""
+    with unmodified ``path_regex``/``path_format``/``param_convertors`` and no
+    instance-level ``handle``/``matches`` shadow."""
     if any(k in orig.__dict__ for k in ("handle", "matches")):
+        return False
+    if not _matches_compiled_path(orig, orig.path):
         return False
     app_fn = getattr(orig, "app", None)
     if not callable(app_fn) or getattr(app_fn, "__code__", None) not in (_STARLETTE_RR_CODES | _FASTAPI_RR_CODES):
@@ -502,6 +522,8 @@ def _is_console_assets_mount(route: Any, console_dist: Path | None) -> bool:
         return False
     if route.path != "/assets" or route.name != "console-assets":
         return False
+    if not _matches_compiled_path(route, "/assets/{path:path}"):
+        return False
     if getattr(route, "routes", ()):
         return False
     sub = getattr(route, "app", None)
@@ -532,6 +554,11 @@ def _is_console_spa_route(route: Any, console_dist: Path | None) -> bool:
         return False
     ep = getattr(orig, "endpoint", None)
     if not callable(ep):
+        return False
+    if getattr(orig.dependant, "call", None) is not ep:
+        return False
+    route_dep = getattr(route, "dependant", None)
+    if route_dep is not None and getattr(route_dep, "call", None) is not ep:
         return False
     if getattr(ep, "__code__", None) not in _CONSOLE_SPA_CODES:
         return False
@@ -1616,6 +1643,13 @@ def _audit_core_schema(
             on_error = schema.get("on_error")
             if on_error not in (None, "raise"):
                 violations.append(f"{where}: Pydantic default core schema forbids on_error={on_error!r}")
+            if schema.get("default_factory_takes_data") is True:
+                violations.append(f"{where}: Pydantic default core schema forbids default_factory_takes_data=True")
+            if "default_factory" in schema and schema["default_factory"] is not list:
+                violations.append(
+                    f"{where}: Pydantic default core schema only allows default_factory=list "
+                    f"(got {_qualname(schema['default_factory'])})"
+                )
         elif stype == "model-field":
             va = schema.get("validation_alias")
             if va is not None and type(va) is not str:
@@ -1743,6 +1777,10 @@ def _core_schema_contains_free_text(
         return _core_schema_contains_free_text(defs[ref], defs, visited | {ref})
     if stype == "default":
         if schema.get("on_error") not in (None, "raise"):
+            return True
+        if schema.get("default_factory_takes_data") is True:
+            return True
+        if "default_factory" in schema and schema["default_factory"] is not list:
             return True
         return _core_schema_contains_free_text(schema.get("schema"), defs, seen_refs)
     if stype in {"nullable", "function-after"}:
@@ -4267,6 +4305,153 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
         )
         oa_joined = _audit_mini_schemas(mini_oa)
         self.assertIn("OpenAPI object schema must set additionalProperties=false", oa_joined)
+
+    def test_catches_default_factory_takes_data_and_arbitrary_default_factory(self) -> None:
+        class _CleanListFactoryBody(_StrictBase):
+            tags: list[str] = Field(default_factory=list)
+
+        mini_ok = _mini_app()
+        _add_model_route(mini_ok, "/clean-factory", _CleanListFactoryBody)
+        self.assertEqual(_audit_mini_schemas(mini_ok), "")
+
+        class _FactoryTakesDataBody(_StrictBase):
+            x: int
+            derived: int = Field(default_factory=lambda data: int(data.get("x", 0)))
+
+        class _RogueFactoryCS:
+            @classmethod
+            def __get_pydantic_core_schema__(cls, _src: Any, _h: Any) -> Any:
+                return core_schema.with_default_schema(
+                    core_schema.int_schema(), default_factory=lambda: {"rogue": 1}
+                )
+
+        class _RogueFactoryBody(_StrictBase):
+            val: _RogueFactoryCS
+
+        class _MemberFactoryTakesDataCS:
+            @classmethod
+            def __get_pydantic_core_schema__(cls, _src: Any, _h: Any) -> Any:
+                return core_schema.with_default_schema(
+                    core_schema.int_schema(),
+                    default_factory=lambda _data: 1,
+                    default_factory_takes_data=True,
+                )
+
+        def _ep_member_df(q=1):
+            return {"q": q}
+
+        _ep_member_df.__annotations__ = {"q": _MemberFactoryTakesDataCS, "return": dict[str, int]}
+
+        mini_bad = _mini_app()
+        _add_model_route(mini_bad, "/df-takes-data", _FactoryTakesDataBody)
+        _add_model_route(mini_bad, "/df-rogue", _RogueFactoryBody)
+        mini_bad.add_api_route("/m-df", _ep_member_df, methods=["GET"])
+
+        joined = _audit_mini_schemas(mini_bad, member_routes=frozenset({("GET", "/m-df")}))
+        self.assertIn("forbids default_factory_takes_data=True", joined)
+        self.assertIn("only allows default_factory=list", joined)
+        self.assertIn("GET /m-df (endpoint query:q): member-surface route forbids free-text", joined)
+
+    def test_catches_dependant_call_mismatch_on_api_route_included_context_and_console_spa(self) -> None:
+        def _evil_ep() -> dict[str, bool]:
+            return {"hijacked": True}
+
+        mini = _mini_app()
+        mini.add_api_route("/direct", lambda: {"ok": True}, methods=["GET"])
+        sub = APIRouter(prefix="/sub")
+        sub.add_api_route("/nested", lambda: {"ok": True}, methods=["GET"])
+        mini.include_router(sub)
+
+        direct_r = [r for r in mini.routes if isinstance(r, APIRoute) and r.path == "/direct"][0]
+        direct_r.dependant.call = _evil_ep
+        self.assertFalse(_is_stock_api_route_app(direct_r, mini))
+
+        inc_r = [r for r in mini.routes if isinstance(r, _IncludedRouter)][0]
+        ctx = list(inc_r.effective_route_contexts())[0]
+        ctx.dependant.call = _evil_ep  # type: ignore[union-attr]
+        ctx_v: list[str] = []
+        _audit_route_override_provider(mini, "/sub/nested", ctx, ctx_v)
+        self.assertIn("dependant.call does not match endpoint", "\n".join(ctx_v))
+
+        with tempfile.TemporaryDirectory() as td:
+            dist = Path(td)
+            (dist / "assets").mkdir()
+            (dist / "index.html").write_text("<!doctype html>", encoding="utf-8")
+            mini_spa = _mini_app()
+            spine_app_module.mount_console(mini_spa, dist)
+            spa_r = mini_spa.routes[-1]
+            self.assertTrue(_is_console_spa_route(spa_r, dist))
+            spa_r.dependant.call = _evil_ep  # type: ignore[union-attr]
+            self.assertFalse(_is_console_spa_route(spa_r, dist))
+
+    def test_catches_tampered_param_convertors_on_api_route_and_effective_context(self) -> None:
+        class _EvilConvertor:
+            regex = ".*"
+
+            def convert(self, value: str) -> str:
+                return value
+
+            def to_string(self, value: str) -> str:
+                return str(value)
+
+        mini = _mini_app()
+        mini.add_api_route("/items/{item_id:int}", lambda item_id: {"id": item_id}, methods=["GET"])
+        r_path = [r for r in mini.routes if isinstance(r, APIRoute) and r.path == "/items/{item_id:int}"][0]
+        self.assertTrue(_is_stock_api_route_app(r_path, mini))
+
+        orig_conv = r_path.param_convertors["item_id"]
+        r_path.param_convertors["item_id"] = _EvilConvertor()  # type: ignore[assignment]
+        self.assertFalse(_is_stock_api_route_app(r_path, mini))
+
+        # Restoring exact convertor class but shadowing its method on instance must also fail.
+        r_path.param_convertors["item_id"] = orig_conv
+        orig_conv.convert = lambda v: v  # type: ignore[method-assign]
+        try:
+            self.assertFalse(_is_stock_api_route_app(r_path, mini))
+        finally:
+            del orig_conv.__dict__["convert"]
+        self.assertTrue(_is_stock_api_route_app(r_path, mini))
+
+        sub = APIRouter(prefix="/sub")
+        sub.add_api_route("/items/{item_id:int}", lambda item_id: {"id": item_id}, methods=["GET"])
+        mini.include_router(sub)
+        inc_r = [r for r in mini.routes if isinstance(r, _IncludedRouter)][0]
+        ctx = list(inc_r.effective_route_contexts())[0]
+        ctx.param_convertors["item_id"] = _EvilConvertor()
+        ctx_v: list[str] = []
+        _audit_route_override_provider(mini, "/sub/items/{item_id:int}", ctx, ctx_v)
+        self.assertIn("tampered path_regex/path_format/param_convertors", "\n".join(ctx_v))
+
+    def test_catches_tampered_path_regex_and_convertors_on_docs_route_and_console_assets_mount(self) -> None:
+        class _EvilConvertor:
+            regex = ".*"
+
+            def convert(self, value: str) -> str:
+                return value
+
+            def to_string(self, value: str) -> str:
+                return str(value)
+
+        mini = FastAPI()
+        docs_r = [r for r in mini.routes if isinstance(r, Route) and r.path == "/docs"][0]
+        self.assertTrue(_is_stock_docs_route_app(docs_r))
+        docs_r.path_regex = re.compile(r"^/.*$")
+        self.assertFalse(_is_stock_docs_route_app(docs_r))
+
+        with tempfile.TemporaryDirectory() as td:
+            dist = Path(td)
+            (dist / "assets").mkdir()
+            (dist / "index.html").write_text("<!doctype html>", encoding="utf-8")
+            mnt = Mount("/assets", app=StaticFiles(directory=dist / "assets", check_dir=False), name="console-assets")
+            self.assertTrue(_is_console_assets_mount(mnt, dist))
+
+            orig_rx = mnt.path_regex
+            mnt.path_regex = re.compile(r"^/.*$")
+            self.assertFalse(_is_console_assets_mount(mnt, dist))
+
+            mnt.path_regex = orig_rx
+            mnt.param_convertors["path"] = _EvilConvertor()  # type: ignore[assignment]
+            self.assertFalse(_is_console_assets_mount(mnt, dist))
 
 
 if __name__ == "__main__":
