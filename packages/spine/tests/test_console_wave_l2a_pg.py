@@ -377,6 +377,28 @@ class ConsoleWaveL2aLivePg18Test(unittest.TestCase):
                 r = self.client.get(ok_path)
                 self.assertEqual(r.status_code, 200, f"{ok_path}: {r.text}")
 
+        # [P2-1] Malformed UUIDs on the 5 newly-guarded UUID GET routes return
+        # 403 shield_seat for shield seats and 422 for operational seats.
+        malformed_uuid_paths = (
+            "/api/console/cards/not-a-uuid/ledger",
+            "/api/console/cards/not-a-uuid/notices",
+            "/api/console/cards/not-a-uuid/late-disposition",
+            "/api/console/emergency-handoff/artifacts/not-a-uuid",
+            "/api/console/cards/not-a-uuid/emergency-handoff",
+        )
+        for shield in ("shield-officer", "shield-backup"):
+            self._login(shield)
+            for path in malformed_uuid_paths:
+                with self.subTest(malformed_shield=shield, path=path):
+                    r = self.client.get(path)
+                    self.assertEqual(r.status_code, 403, f"{shield} on {path}: {r.text}")
+                    self.assertEqual(r.json()["detail"]["code"], "shield_seat")
+        self._login("dean-rivera")
+        for path in malformed_uuid_paths:
+            with self.subTest(malformed_control=path):
+                r = self.client.get(path)
+                self.assertEqual(r.status_code, 422, f"dean-rivera on {path}: {r.text}")
+
     def test_2696_and_2683_boundary_clock_skew_and_check_violation_under_spine_app(self):
         self._stand_down_all_live()
         try:
@@ -530,6 +552,74 @@ class ConsoleWaveL2aLivePg18Test(unittest.TestCase):
             self.assertEqual(r_cv_409.status_code, 409, r_cv_409.text)
             self.assertNotIn("serious_event_modes_end_is_causal", r_cv_409.text)
             self.assertNotIn(ep_cv.mode_id, r_cv_409.text)
+
+            # 7. [P1-2] Deactivated non-shield operational seat (ops-lead) mid-flight on
+            # activate/renew/stand-down must return 403 _SERIOUS_EVENT_FORBIDDEN, NEVER shield_seat!
+            self._stand_down_all_live()
+            ep_north = se.activate_serious_event_mode(
+                self.app_conn,
+                tenant_id=T1,
+                actor_ref="ops-lead",
+                reason="Mid-flight deactivation fixture on zone-north",
+                now=self._db_now() - timedelta(minutes=1),
+                ttl_minutes=30,
+                scope_zone="zone-north",
+            )
+            self._login("ops-lead")
+            orig_activate_fn = console_api.activate_serious_event_mode
+            orig_renew_fn = console_api.renew_serious_event_mode
+            orig_sd_fn = console_api.stand_down_serious_event_mode
+
+            def _deactivate_ops_and_call(real_fn):
+                def _wrapped(conn, **kwargs):
+                    with self.su_conn.cursor() as cur:
+                        cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                        cur.execute(
+                            "UPDATE spine.operators SET active = false "
+                            "WHERE tenant_id = %s AND handle = 'ops-lead'",
+                            (T1,),
+                        )
+                    return real_fn(conn, **kwargs)
+                return _wrapped
+
+            for action, fn_name, real_fn, url, payload in (
+                (
+                    "activate",
+                    "activate_serious_event_mode",
+                    orig_activate_fn,
+                    "/api/console/send-posture/serious-event/activate",
+                    {"reason": "Mid-flight deactivated activate", "ttl_minutes": 30, "scope_zone": "bldg-aspen"},
+                ),
+                (
+                    "renew",
+                    "renew_serious_event_mode",
+                    orig_renew_fn,
+                    f"/api/console/send-posture/serious-event/{ep_north.mode_id}/renew",
+                    {"reason": "Mid-flight deactivated renew", "ttl_minutes": 30},
+                ),
+                (
+                    "stand-down",
+                    "stand_down_serious_event_mode",
+                    orig_sd_fn,
+                    f"/api/console/send-posture/serious-event/{ep_north.mode_id}/stand-down",
+                    {"reason": "Mid-flight deactivated stand-down"},
+                ),
+            ):
+                with self.subTest(deactivated_ops_lead=action):
+                    try:
+                        with mock.patch.object(console_api, fn_name, side_effect=_deactivate_ops_and_call(real_fn)):
+                            r_deact = self.client.post(url, json=payload)
+                    finally:
+                        with self.su_conn.cursor() as cur:
+                            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                            cur.execute(
+                                "UPDATE spine.operators SET active = true "
+                                "WHERE tenant_id = %s AND handle = 'ops-lead'",
+                                (T1,),
+                            )
+                    self.assertEqual(r_deact.status_code, 403, r_deact.text)
+                    self.assertEqual(r_deact.json()["detail"], console_api._SERIOUS_EVENT_FORBIDDEN)
+                    self.assertNotIn("shield_seat", r_deact.text)
         finally:
             self._stand_down_all_live()
 

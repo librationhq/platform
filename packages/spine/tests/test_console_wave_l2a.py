@@ -594,23 +594,131 @@ class WaveL2aOperationalGetShieldExclusion2697Tests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200, resp.text)
         self.assertEqual(resp.json(), {"appeals": []})
 
-    def test_health_db_outage_still_returns_db_reachable_false(self):
+    def test_health_db_outage_fails_closed_before_shield_check_and_reports_unreachable_after(self):
+        """[P1-1] Pre-shield DB outage (_conn() or _forbid_shield_seat failure)
+        must fail closed with HTTP 503 for BOTH shield and operational seats
+        (never 200 db_reachable=False); post-shield DB outage returns 200
+        db_reachable=False."""
         @contextmanager
         def broken_conn():
-            raise psycopg.OperationalError("simulated outage")
+            raise psycopg.OperationalError("simulated pre-shield outage")
             yield  # pragma: no cover
 
-        op = _witnessed("dean-rivera", OP_DEAN_ID)
-        app_mod.app.dependency_overrides[require_operator] = lambda: op
+        for seat, op_id in (
+            ("shield-officer", OP_SHIELD_ID),
+            ("shield-backup", OP_BACKUP_ID),
+            ("dean-rivera", OP_DEAN_ID),
+        ):
+            with self.subTest(phase="conn_error", seat=seat):
+                op = _witnessed(seat, op_id)
+                app_mod.app.dependency_overrides[require_operator] = lambda _op=op: _op
+                try:
+                    with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
+                            mock.patch.object(console_api, "_conn", broken_conn):
+                        client = TestClient(app_mod.app)
+                        resp = client.get("/api/console/health")
+                finally:
+                    app_mod.app.dependency_overrides.pop(require_operator, None)
+                self.assertEqual(resp.status_code, 503, resp.text)
+                self.assertNotIn("db_reachable", resp.text)
+
+            with self.subTest(phase="shield_check_canceled", seat=seat):
+                conn = _FakeConn()
+
+                @contextmanager
+                def ok_conn():
+                    yield conn
+
+                op = _witnessed(seat, op_id)
+                app_mod.app.dependency_overrides[require_operator] = lambda _op=op: _op
+                try:
+                    with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
+                            mock.patch.object(console_api, "_conn", ok_conn), \
+                            mock.patch.object(
+                                console_api, "_forbid_shield_seat",
+                                side_effect=psycopg.errors.QueryCanceled("simulated timeout"),
+                            ):
+                        client = TestClient(app_mod.app)
+                        resp = client.get("/api/console/health")
+                finally:
+                    app_mod.app.dependency_overrides.pop(require_operator, None)
+                self.assertEqual(resp.status_code, 503, resp.text)
+                self.assertNotIn("db_reachable", resp.text)
+
+        # Post-shield outage for cleared operational seat -> 200 db_reachable=False.
+        conn_post = _FakeConn()
+
+        @contextmanager
+        def post_conn():
+            yield conn_post
+
+        op_dean = _witnessed("dean-rivera", OP_DEAN_ID)
+        app_mod.app.dependency_overrides[require_operator] = lambda: op_dean
         try:
             with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
-                    mock.patch.object(console_api, "_conn", broken_conn):
+                    mock.patch.object(console_api, "_conn", post_conn), \
+                    mock.patch.object(
+                        console_api, "health_provider",
+                        side_effect=psycopg.OperationalError("simulated post-shield outage"),
+                    ):
                 client = TestClient(app_mod.app)
                 resp = client.get("/api/console/health")
         finally:
             app_mod.app.dependency_overrides.pop(require_operator, None)
         self.assertEqual(resp.status_code, 200, resp.text)
         self.assertFalse(resp.json()["db_reachable"])
+
+    def test_malformed_uuid_on_five_guarded_get_routes_returns_403_for_shield_seats(self):
+        """[P2-1] Shield seats hitting the 5 newly-guarded UUID GET routes with
+        a malformed UUID must receive 403 shield_seat before path 422
+        validation, while operational seats still receive 422."""
+        malformed_paths = (
+            "/api/console/cards/not-a-uuid/ledger",
+            "/api/console/cards/not-a-uuid/notices",
+            "/api/console/cards/not-a-uuid/late-disposition",
+            "/api/console/emergency-handoff/artifacts/not-a-uuid",
+            "/api/console/cards/not-a-uuid/emergency-handoff",
+        )
+        for seat, op_id in (("shield-officer", OP_SHIELD_ID), ("shield-backup", OP_BACKUP_ID)):
+            op = _witnessed(seat, op_id)
+            for path in malformed_paths:
+                with self.subTest(seat=seat, path=path):
+                    conn = _FakeConn()
+
+                    @contextmanager
+                    def fake_conn():
+                        yield conn
+
+                    app_mod.app.dependency_overrides[require_operator] = lambda _op=op: _op
+                    try:
+                        with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
+                                mock.patch.object(console_api, "_conn", fake_conn):
+                            client = TestClient(app_mod.app)
+                            resp = client.get(path)
+                    finally:
+                        app_mod.app.dependency_overrides.pop(require_operator, None)
+                    self.assertEqual(resp.status_code, 403, f"{seat} on {path}: {resp.text}")
+                    self.assertEqual(resp.json()["detail"]["code"], "shield_seat")
+
+        # Control: non-shield operational seat still gets 422 on malformed UUIDs.
+        op_dean = _witnessed("dean-rivera", OP_DEAN_ID)
+        for path in malformed_paths:
+            with self.subTest(seat="dean-rivera", path=path):
+                conn = _FakeConn()
+
+                @contextmanager
+                def fake_conn():
+                    yield conn
+
+                app_mod.app.dependency_overrides[require_operator] = lambda: op_dean
+                try:
+                    with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
+                            mock.patch.object(console_api, "_conn", fake_conn):
+                        client = TestClient(app_mod.app)
+                        resp = client.get(path)
+                finally:
+                    app_mod.app.dependency_overrides.pop(require_operator, None)
+                self.assertEqual(resp.status_code, 422, f"dean-rivera on {path}: {resp.text}")
 
 
 class WaveL2aSeriousEventBoundaryAndCheckViolationTests(unittest.TestCase):
@@ -972,6 +1080,85 @@ class WaveL2aSeriousEventBoundaryAndCheckViolationTests(unittest.TestCase):
                         self.assertEqual(resp.json()["detail"]["code"], "shield_seat")
                     for raw_pg in ("serious_event_modes_end_is_causal", "new row for relation", "frozen forever"):
                         self.assertNotIn(raw_pg, resp.text)
+
+    def test_non_shield_unauthorized_error_never_misclassified_as_shield_seat(self):
+        """[P1-2] SeriousEventUnauthorized raised by _require_any_serious_event_role()
+        ('... shield seats excluded by Ruling 140') or require_serious_event_authority()
+        for a revoked/deactivated/non-approver operational seat must translate to
+        403 _SERIOUS_EVENT_FORBIDDEN, NEVER 403 shield_seat."""
+        op_ops = _witnessed("ops-lead", OP_OPS_ID)
+        non_shield_msg = (
+            "seat 'ops-lead' does not hold active serious-event authority "
+            "(approver; shield seats excluded by Ruling 140)"
+        )
+        scope_msg = (
+            "seat 'ops-lead' does not hold active authority (approver) for zone 'zone-north'"
+        )
+        shield_msg = (
+            "seat 'shield-officer' holds a shield role (shield_officer, shield_backup) "
+            "and is excluded from serious-event mode authority by Ruling 140"
+        )
+        cases = (
+            (
+                "activate-non-shield",
+                "activate_serious_event_mode",
+                "/api/console/send-posture/serious-event/activate",
+                {"reason": "Mid-flight revocation probe", "ttl_minutes": 30, "scope_zone": "zone-north"},
+                scope_msg,
+                False,
+            ),
+            (
+                "renew-non-shield-any-role",
+                "renew_serious_event_mode",
+                f"/api/console/send-posture/serious-event/{MODE_NORTH_ID}/renew",
+                {"reason": "Mid-flight deactivation probe", "ttl_minutes": 30},
+                non_shield_msg,
+                False,
+            ),
+            (
+                "stand-down-non-shield-any-role",
+                "stand_down_serious_event_mode",
+                f"/api/console/send-posture/serious-event/{MODE_NORTH_ID}/stand-down",
+                {"reason": "Mid-flight deactivation probe"},
+                non_shield_msg,
+                False,
+            ),
+            (
+                "activate-shield-race",
+                "activate_serious_event_mode",
+                "/api/console/send-posture/serious-event/activate",
+                {"reason": "Concurrent shield promotion probe", "ttl_minutes": 30, "scope_zone": "zone-north"},
+                shield_msg,
+                True,
+            ),
+        )
+        for label, fn_name, url, payload, msg, expect_shield in cases:
+            with self.subTest(case=label):
+                conn = _FakeConn()
+
+                @contextmanager
+                def fake_conn():
+                    yield conn
+
+                app_mod.app.dependency_overrides[require_operator] = lambda: op_ops
+                try:
+                    with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_ID}), \
+                            mock.patch.object(console_api, "_conn", fake_conn), \
+                            mock.patch.object(
+                                console_api,
+                                fn_name,
+                                side_effect=se.SeriousEventUnauthorized(msg),
+                            ):
+                        client = TestClient(app_mod.app)
+                        resp = client.post(url, json=payload)
+                finally:
+                    app_mod.app.dependency_overrides.pop(require_operator, None)
+                self.assertEqual(resp.status_code, 403, resp.text)
+                if expect_shield:
+                    self.assertEqual(resp.json()["detail"]["code"], "shield_seat")
+                else:
+                    self.assertEqual(resp.json()["detail"], console_api._SERIOUS_EVENT_FORBIDDEN)
+                    self.assertNotIn("shield_seat", resp.text)
 
 
 class WaveL2aAttestAndRideBackOrdering2719Tests(unittest.TestCase):

@@ -442,6 +442,36 @@ def _conn():
         conn.close()
 
 
+def _forbid_shield_seat(conn, tenant_id: str,
+                        operator: WitnessedOperator) -> None:
+    """Ruling 140: a shield seat (`shield_officer`, `shield_backup`) stands
+    outside the operational verification, ride-back, escalation resolution,
+    and emergency-handoff chain and is refused 403 at the route boundary
+    (defense-in-depth alongside each store's own locked transaction guard)."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        if roles.is_shield_seat(cur, tenant_id, operator.handle):
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "shield_seat",
+                        "message": roles.SHIELD_SEAT_MESSAGE},
+            )
+
+
+def _require_non_shield_operator(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> WitnessedOperator:
+    """Pre-validation Ruling-140 shield-seat exclusion dependency (#2719,
+    #2697): runs inside FastAPI dependency resolution BEFORE Pydantic
+    path/body 422 validation so shield seats unconditionally receive HTTP 403
+    `{"code": "shield_seat"}` even on malformed UUIDs or empty/control-char
+    payloads, while keeping `require_operator` in the dependant tree."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
+    return operator
+
+
 @router.get("/send-posture", response_model=SendPosture)
 def console_send_posture(
     operator: WitnessedOperator = Depends(require_operator),
@@ -641,9 +671,11 @@ def console_health(
                 os.environ.get(PROVIDERS[HEALTH_PROVIDER].key_env, ""))
             else "unconfigured")
     tenant_id = os.environ["SPINE_TENANT_ID"]
+    shield_checked = False
     try:
         with _conn() as conn:
             _forbid_shield_seat(conn, tenant_id, operator)
+            shield_checked = True
             mind = ("configured"
                     if has_visible_character(os.environ.get(
                         PROVIDERS[health_provider(conn)].key_env, ""))
@@ -672,6 +704,11 @@ def console_health(
                 lambda: psycopg.connect(_dsn(), autocommit=True),
                 provider=health_provider(conn)).is_open
     except psycopg.Error:
+        if not shield_checked:
+            raise HTTPException(
+                status_code=503,
+                detail="Console health is unavailable while operator authorization cannot be verified.",
+            ) from None
         return ConsoleHealth(db_reachable=False, mind=mind)
     age = (None if beat is None
            else (datetime.now(timezone.utc) - beat).total_seconds())
@@ -964,7 +1001,7 @@ def console_readmit_quarantined(
 @router.get("/cards/{card_id}/ledger", response_model=CardLedger)
 def console_card_ledger(
     card_id: uuid.UUID,
-    operator: WitnessedOperator = Depends(require_operator),
+    operator: WitnessedOperator = Depends(_require_non_shield_operator),
 ) -> CardLedger:
     """One card's sealed entries, and the condition of the chain beneath them
     (DESIGN.md §5.7 — the ledger's header states entries AND breaks).
@@ -1054,7 +1091,7 @@ def console_card_ledger_as_recorded(
 @router.get("/cards/{card_id}/notices", response_model=CardNotices)
 def console_card_notices(
     card_id: uuid.UUID,
-    operator: WitnessedOperator = Depends(require_operator),
+    operator: WitnessedOperator = Depends(_require_non_shield_operator),
 ) -> CardNotices:
     """One card's notices — §5.6's case-room read: each notice's triad
     (owner · the named approver + reason + time · expiry), its per-channel
@@ -1591,7 +1628,7 @@ class DischargeIn(BaseModel):
 @router.get("/cards/{card_id}/late-disposition", response_model=DispositionFacts)
 def console_late_disposition(
     card_id: uuid.UUID,
-    operator: WitnessedOperator = Depends(require_operator),
+    operator: WitnessedOperator = Depends(_require_non_shield_operator),
 ) -> DispositionFacts:
     """Gated historical facts only; no preparation or terminal authorization."""
     tenant_id = os.environ["SPINE_TENANT_ID"]
@@ -2807,7 +2844,10 @@ def _db_clock_utc(conn) -> datetime:
 
 def _serious_event_unauthorized_http(exc: SeriousEventUnauthorized) -> HTTPException:
     msg = str(exc).lower()
-    if "shield" in msg or "ruling 140" in msg:
+    if (
+        "holds a shield role" in msg
+        or "shield seats (shield_officer, shield_backup) are excluded" in msg
+    ):
         return HTTPException(
             status_code=403,
             detail={"code": "shield_seat", "message": roles.SHIELD_SEAT_MESSAGE},
@@ -2824,7 +2864,11 @@ def _serious_event_check_violation_http(
     diag = getattr(exc, "diag", None)
     msg = (getattr(diag, "message_primary", None) or str(exc) or "").lower()
     cname = (getattr(diag, "constraint_name", None) or "").lower()
-    if "shield" in msg or "shield" in cname or "ruling 140" in msg:
+    if (
+        "holds a shield role" in msg
+        or "shield seats (shield_officer, shield_backup) are excluded" in msg
+        or "shield" in cname
+    ):
         return HTTPException(
             status_code=403,
             detail={"code": "shield_seat", "message": roles.SHIELD_SEAT_MESSAGE},
@@ -4111,36 +4155,6 @@ class AttestIn(BaseModel):
         return v if v is None else _a_reason_is_one_plain_line(v)
 
 
-def _forbid_shield_seat(conn, tenant_id: str,
-                        operator: WitnessedOperator) -> None:
-    """Ruling 140: a shield seat (`shield_officer`, `shield_backup`) stands
-    outside the operational verification, ride-back, escalation resolution,
-    and emergency-handoff chain and is refused 403 at the route boundary
-    (defense-in-depth alongside each store's own locked transaction guard)."""
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        if roles.is_shield_seat(cur, tenant_id, operator.handle):
-            raise HTTPException(
-                status_code=403,
-                detail={"code": "shield_seat",
-                        "message": roles.SHIELD_SEAT_MESSAGE},
-            )
-
-
-def _require_non_shield_operator(
-    operator: WitnessedOperator = Depends(require_operator),
-) -> WitnessedOperator:
-    """Pre-validation Ruling-140 shield-seat exclusion dependency (#2719):
-    runs inside FastAPI dependency resolution BEFORE Pydantic body/path 422
-    validation so shield seats unconditionally receive HTTP 403
-    `{"code": "shield_seat"}` even on empty or control-character payloads,
-    while keeping `require_operator` in the dependant tree."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
-    with _conn() as conn:
-        _forbid_shield_seat(conn, tenant_id, operator)
-    return operator
-
-
 @router.post("/cards/{card_id}/attest-verification")
 def console_attest_verification(
     card_id: uuid.UUID, body: AttestIn,
@@ -4401,6 +4415,16 @@ def _handoff_conn():
         raise
 
 
+def _require_non_shield_handoff_operator(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> WitnessedOperator:
+    """Pre-validation Ruling-140 shield-seat exclusion for governed handoff
+    UUID routes, preserving `_handoff_conn()` transient 503 translation."""
+    with _handoff_conn() as conn:
+        _forbid_shield_seat(conn, operator.tenant_id, operator)
+    return operator
+
+
 @router.post("/emergency-handoff/artifacts")
 async def console_handoff_ratify(req: Request, response: Response,
                                  operator: WitnessedOperator = Depends(require_operator)):
@@ -4418,8 +4442,10 @@ async def console_handoff_ratify(req: Request, response: Response,
 
 
 @router.get("/emergency-handoff/artifacts/{artifact_id}")
-def console_handoff_artifact(artifact_id: uuid.UUID,
-                             operator: WitnessedOperator = Depends(require_operator)):
+def console_handoff_artifact(
+    artifact_id: uuid.UUID,
+    operator: WitnessedOperator = Depends(_require_non_shield_handoff_operator),
+):
     try:
         with _handoff_conn() as conn:
             _forbid_shield_seat(conn, operator.tenant_id, operator)
@@ -4460,8 +4486,10 @@ def console_handoff_list(scope: str = "open", limit: str = "50", cursor: str | N
 
 
 @router.get("/cards/{card_id}/emergency-handoff")
-def console_card_handoff(card_id: uuid.UUID,
-                          operator: WitnessedOperator = Depends(require_operator)):
+def console_card_handoff(
+    card_id: uuid.UUID,
+    operator: WitnessedOperator = Depends(_require_non_shield_handoff_operator),
+):
     try:
         with _handoff_conn() as conn:
             _forbid_shield_seat(conn, operator.tenant_id, operator)
