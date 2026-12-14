@@ -189,8 +189,15 @@ FORBIDDEN_LEXER_GUCS: frozenset[str] = frozenset({
     "allow_system_table_mods",
     "local_preload_libraries",
     "session_preload_libraries",
+    "shared_preload_libraries",
     "dynamic_library_path",
 })
+
+#: Substrings forbidden inside `shared_preload_libraries` session config.
+_FORBIDDEN_PRELOAD_LIB_RE = re.compile(
+    r"(?:postgis|earthdistance|cube|h3|geo|spatial|ip4r|pg_sphere|mobilitydb|location)",
+    re.IGNORECASE,
+)
 
 #: Closed-positive ASCII identifier policy for all user-schema catalog objects.
 _ASCII_USER_IDENT_RE = re.compile(r"^[a-z0-9_]+$")
@@ -327,7 +334,7 @@ FORBIDDEN_COMPOUND_RE = re.compile(
     r"pg_stat_get_wal_senders|pg_stat_get_backend_client_port|"
     r"standard_conforming_strings|backslash_quote|escape_string_warning|"
     r"allow_system_table_mods|"
-    r"local_preload_libraries|session_preload_libraries|dynamic_library_path)(?:_|$)"
+    r"local_preload_libraries|session_preload_libraries|shared_preload_libraries|dynamic_library_path)(?:_|$)"
     r")",
     re.IGNORECASE,
 )
@@ -343,7 +350,6 @@ _HEX8_RE = re.compile(r"[0-9A-Fa-f]{8}")
 _OCT13_RE = re.compile(r"[0-7]{1,3}")
 _TRAILING_DIGITS_RE = re.compile(r"[0-9]+$")
 _EDGE_WS_RE = re.compile(r"^\s+|\s+$")
-_EDGE_WS_QUOTE_RE = re.compile(r'^[\s"]+|[\s"]+$')
 _TOKEN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
 
 
@@ -960,11 +966,16 @@ _SQL_NON_DECL_PREV_KW: frozenset[str] = frozenset({
 })
 
 
-def _find_sql_forbidden_type_refs(sql: str) -> list[str]:
-    """Detect SQL type casts (`::point`), `CAST(... AS box)`, constructors
-    (`point(...)`), typed literals (`point '(0,0)'`), and PL/pgSQL variable
-    declarations (`p point;`) referencing spatial types whose bare English
-    words (`point`, `box`, `line`, `path`) are not blanket-banned."""
+def _find_sql_forbidden_type_refs(
+    sql: str,
+    forbidden_procs: frozenset[str] = frozenset(),
+) -> list[str]:
+    """Detect SQL type casts (`::point`), `CAST(... AS box [ARRAY])`,
+    constructors (`point(...)`), typed literals (`point '(0,0)'`,
+    `point[] '{(0,0)}'`), PL/pgSQL variable / table column declarations
+    (`p point;`, `p point ARRAY;`, `CREATE TEMP TABLE t (x point, y text)`),
+    and calls to built-in `pg_catalog` spatial/network functions (`box_in(...)`,
+    `box_contain_pt(...)`, `inet_in(...)`, `network_sub(...)`)."""
     items: list[tuple[str, str]] = []
     i, n = 0, len(sql)
     while i < n:
@@ -1002,15 +1013,31 @@ def _find_sql_forbidden_type_refs(sql: str) -> list[str]:
         if not prev_id and sql[i:i + 2] in ("U&", "u&") and i + 2 < n and sql[i + 2] in ("'", '"'):
             q = sql[i + 2]
             j = i + 3
-            while j < n:
-                if sql[j] == q:
-                    if j + 1 < n and sql[j + 1] == q:
-                        j += 2
-                        continue
+            chars: list[str] = []
+            while True:
+                while j < n:
+                    if sql[j] == q:
+                        if j + 1 < n and sql[j + 1] == q:
+                            chars.append(q)
+                            j += 2
+                            continue
+                        j += 1
+                        break
+                    chars.append(sql[j])
                     j += 1
-                    break
-                j += 1
-            items.append(("string" if q == "'" else "ident", ""))
+                if q == "'":
+                    nxt_u, saw_nl = _skip_ws_and_comments(sql, j)
+                    if saw_nl and nxt_u < n and sql[nxt_u] == "'":
+                        j = nxt_u + 1
+                        continue
+                break
+            esc, end_u, is_invalid = _match_uescape(sql, j)
+            if esc is not None or is_invalid:
+                j = end_u
+            if q == '"':
+                items.append(("ident", _decode_u_escape("".join(chars), esc or "\\")))
+            else:
+                items.append(("string", ""))
             i = j
             continue
         if ch == "'":
@@ -1020,7 +1047,7 @@ def _find_sql_forbidden_type_refs(sql: str) -> list[str]:
             continue
         if ch == '"':
             j = i + 1
-            chars: list[str] = []
+            chars = []
             while j < n:
                 if sql[j] == '"':
                     if j + 1 < n and sql[j + 1] == '"':
@@ -1050,8 +1077,16 @@ def _find_sql_forbidden_type_refs(sql: str) -> list[str]:
         if kind != "ident" or not raw_val:
             continue
         low = _normalize_identifier_text(raw_val).casefold()
+        next_tok = items[idx + 1] if idx + 1 < total else None
+
+        # Built-in pg_catalog spatial/network function call (`box_contain_pt(...)`, `box_in(...)`, etc.)
+        if low in forbidden_procs and next_tok == ("punct", "("):
+            hits.add(f"sql-proc:{low}")
+            continue
+
         if low not in _SQL_AMBIGUOUS_SPATIAL_TYPES:
             continue
+
         # Walk past optional `pg_catalog.` qualifier before the type name
         prev_idx = idx - 1
         if prev_idx >= 1 and items[prev_idx] == ("punct", ".") and items[prev_idx - 1][0] == "ident":
@@ -1059,62 +1094,109 @@ def _find_sql_forbidden_type_refs(sql: str) -> list[str]:
             if qual_ns == "pg_catalog":
                 prev_idx -= 2
         prev_tok = items[prev_idx] if prev_idx >= 0 else None
-        next_tok = items[idx + 1] if idx + 1 < total else None
 
-        # 1. `::point` / `::pg_catalog.box`
+        # Walk past optional array suffix (`[]`, `[N]`, `ARRAY`, `ARRAY[N]`) after type name
+        after_arr_idx = idx + 1
+        while after_arr_idx < total:
+            tok = items[after_arr_idx]
+            if tok == ("punct", "["):
+                close_idx = after_arr_idx + 1
+                while close_idx < total and items[close_idx] != ("punct", "]"):
+                    close_idx += 1
+                if close_idx < total:
+                    after_arr_idx = close_idx + 1
+                    continue
+                break
+            if tok[0] == "ident" and _normalize_identifier_text(tok[1]).casefold() == "array":
+                after_arr_idx += 1
+                continue
+            break
+        after_arr_tok = items[after_arr_idx] if after_arr_idx < total else None
+
+        # 1. `::point` / `::pg_catalog.box` / `::U&"p\006fint"`
         if prev_tok == ("punct", "::"):
             hits.add(f"sql-type:{low}")
             continue
-        # 2. `CAST(... AS point)` / `CAST(... AS point[])`
+        # 2. `CAST(... AS point)` / `CAST(... AS point[])` / `CAST(... AS point ARRAY)`
         if (
             prev_tok is not None
             and prev_tok[0] == "ident"
-            and prev_tok[1].casefold() == "as"
-            and next_tok in (("punct", ")"), ("punct", "["))
+            and _normalize_identifier_text(prev_tok[1]).casefold() == "as"
+            and (
+                next_tok in (("punct", ")"), ("punct", "["))
+                or after_arr_tok == ("punct", ")")
+                or (next_tok is not None and next_tok[0] == "ident" and _normalize_identifier_text(next_tok[1]).casefold() == "array")
+            )
         ):
             hits.add(f"sql-type:{low}")
             continue
-        # 3. Constructor call `point(...)` / `box(...)` or typed literal `point '(0,0)'`
-        if next_tok == ("punct", "(") or (next_tok is not None and next_tok[0] == "string"):
+        # 3. Constructor call `point(...)` / `box(...)` or typed (array) literal `point '(0,0)'` / `point[] '{(0,0)}'`
+        if (
+            next_tok == ("punct", "(")
+            or (next_tok is not None and next_tok[0] == "string")
+            or (after_arr_tok is not None and after_arr_tok[0] == "string")
+        ):
             hits.add(f"sql-type:{low}")
             continue
-        # 4. PL/pgSQL variable declaration `<var> [CONSTANT] [pg_catalog.]point (;|:=|=|[|DEFAULT|NOT)`
+        # 4. PL/pgSQL variable or table/function column declaration:
+        #    `<var> [CONSTANT] [pg_catalog.]point [[]|ARRAY] (;|:=|=|,|)|EOF|DEFAULT|NOT|NULL|...)`
         decl_prev = prev_tok
-        if decl_prev is not None and decl_prev[0] == "ident" and decl_prev[1].casefold() == "constant":
+        if decl_prev is not None and decl_prev[0] == "ident" and _normalize_identifier_text(decl_prev[1]).casefold() == "constant":
             decl_prev = items[prev_idx - 1] if prev_idx - 1 >= 0 else None
         if (
             decl_prev is not None
             and decl_prev[0] == "ident"
             and _normalize_identifier_text(decl_prev[1]).casefold() not in _SQL_NON_DECL_PREV_KW
-            and next_tok is not None
             and (
-                next_tok in (("punct", ";"), ("punct", ":="), ("punct", "="), ("punct", "["))
-                or (next_tok[0] == "ident" and next_tok[1].casefold() in ("default", "not"))
+                after_arr_tok is None
+                or after_arr_tok in (("punct", ";"), ("punct", ":="), ("punct", "="), ("punct", ","), ("punct", ")"))
+                or (
+                    after_arr_tok[0] == "ident"
+                    and _normalize_identifier_text(after_arr_tok[1]).casefold() in (
+                        "default", "not", "null", "primary", "unique", "check", "references", "generated", "collate",
+                    )
+                )
             )
         ):
             hits.add(f"sql-type:{low}")
     return sorted(hits)
 
 
-def _check_phrase(phrase: str, label: str, hits: set[str]) -> None:
-    segs = split_identifier_segments(phrase)
+def _match_segments(segs: list[str]) -> bool:
     if not segs:
-        return
+        return False
     base_segs = [_TRAILING_DIGITS_RE.sub("", seg) for seg in segs]
     if any(s in FORBIDDEN_SINGLE_SEGMENTS for s in segs) or any(
         b in FORBIDDEN_SINGLE_SEGMENTS for b in base_segs
     ):
-        hits.add(label)
-        return
+        return True
     joined = "_".join(segs)
     base_joined = "_".join(b for b in base_segs if b)
-    if (joined and FORBIDDEN_COMPOUND_RE.search(joined)) or (
-        base_joined and FORBIDDEN_COMPOUND_RE.search(base_joined)
-    ):
+    return bool(
+        (joined and FORBIDDEN_COMPOUND_RE.search(joined))
+        or (base_joined and FORBIDDEN_COMPOUND_RE.search(base_joined))
+    )
+
+
+def _check_phrase(phrase: str, label: str, hits: set[str]) -> None:
+    if _match_segments(split_identifier_segments(phrase)):
+        hits.add(label)
+        return
+    # Also evaluate without camelCase splitting (pure casefolded normalization)
+    # so random mixed-case SQL identifiers (`clIent_addr`, `inEt`, `lＡtitude`)
+    # and mixed-case compound phrases (`clIent ip`, `st_mAkePoint`) cannot
+    # split forbidden words apart.
+    folded_phrase = _normalize_identifier_text(phrase).casefold()
+    if _match_segments(split_identifier_segments(folded_phrase)):
         hits.add(label)
 
 
-def find_forbidden_location_terms(text: str, *, is_sql: bool = False) -> list[str]:
+def find_forbidden_location_terms(
+    text: str,
+    *,
+    is_sql: bool = False,
+    forbidden_procs: frozenset[str] = frozenset(),
+) -> list[str]:
     """Return sorted forbidden location/tracking terms found in an identifier
     or SQL expression/body. Decodes JSON/JSONPath `\\uXXXX` and `\\u{X}` escapes
     and fails CLOSED (`<dynamic-sql-depth-exceeded>` / `<invalid-uescape>`) if
@@ -1132,7 +1214,7 @@ def find_forbidden_location_terms(text: str, *, is_sql: bool = False) -> list[st
     seen: set[str] = {text}
     while worklist:
         current, depth = worklist.pop()
-        hits.update(_find_sql_forbidden_type_refs(current))
+        hits.update(_find_sql_forbidden_type_refs(current, forbidden_procs=forbidden_procs))
         for kind, val in tokenize_pg_sql(current):
             if kind == "invalid_uescape":
                 hits.add(val)
@@ -1234,12 +1316,76 @@ SQL_NON_SYSTEM_SCHEMAS = (
     f"WHERE {_NON_SYSTEM_NS_PRED} ORDER BY n.nspname"
 )
 
-SQL_STANDARD_CONFORMING_STRINGS = (
-    "SELECT pg_catalog.current_setting('standard_conforming_strings')"
+SQL_SESSION_GUCS = (
+    "SELECT g.name, pg_catalog.current_setting(g.name) "
+    "FROM (VALUES "
+    "('standard_conforming_strings'), "
+    "('allow_system_table_mods'), "
+    "('backslash_quote'), "
+    "('escape_string_warning'), "
+    "('local_preload_libraries'), "
+    "('session_preload_libraries'), "
+    "('dynamic_library_path'), "
+    "('shared_preload_libraries')"
+    ") AS g(name) "
+    "ORDER BY g.name"
 )
 
-SQL_ALLOW_SYSTEM_TABLE_MODS = (
-    "SELECT pg_catalog.current_setting('allow_system_table_mods')"
+SQL_TOAST_TABLE_ANOMALIES = (
+    "SELECT 'toast_name' AS kind, c.relname, c.relkind::text "
+    "FROM pg_catalog.pg_class c "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+    "WHERE n.nspname = 'pg_toast' AND c.relkind = 't' "
+    "AND c.relname !~ '^pg_toast_[0-9]+$' "
+    "UNION ALL "
+    "SELECT 'toast_column', c.relname, "
+    "a.attname || ' (' || pg_catalog.format_type(a.atttypid, a.atttypmod) || ')' "
+    "FROM pg_catalog.pg_class c "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+    "JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped "
+    "WHERE n.nspname = 'pg_toast' AND c.relkind = 't' "
+    "AND (a.attnum, a.attname, a.atttypid) NOT IN ("
+    "(1, 'chunk_id', 'pg_catalog.oid'::regtype), "
+    "(2, 'chunk_seq', 'pg_catalog.int4'::regtype), "
+    "(3, 'chunk_data', 'pg_catalog.bytea'::regtype)) "
+    "UNION ALL "
+    "SELECT 'toast_col_count', c.relname, count(a.attnum)::text "
+    "FROM pg_catalog.pg_class c "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+    "LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped "
+    "WHERE n.nspname = 'pg_toast' AND c.relkind = 't' "
+    "GROUP BY c.oid, c.relname "
+    "HAVING count(a.attnum) <> 3 "
+    "UNION ALL "
+    "SELECT 'toast_index', c.relname, idx.relname "
+    "FROM pg_catalog.pg_index i "
+    "JOIN pg_catalog.pg_class idx ON idx.oid = i.indexrelid "
+    "JOIN pg_catalog.pg_class c ON c.oid = i.indrelid "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+    "WHERE n.nspname = 'pg_toast' AND c.relkind = 't' "
+    "AND NOT ("
+    "idx.relname = c.relname || '_index' "
+    "AND i.indisprimary AND i.indisunique "
+    "AND i.indnatts = 2 AND i.indnkeyatts = 2 "
+    "AND i.indexprs IS NULL AND i.indpred IS NULL "
+    "AND i.indkey::text = '1 2') "
+    "UNION ALL "
+    "SELECT 'toast_index_count', c.relname, count(i.indexrelid)::text "
+    "FROM pg_catalog.pg_class c "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+    "LEFT JOIN pg_catalog.pg_index i ON i.indrelid = c.oid "
+    "WHERE n.nspname = 'pg_toast' AND c.relkind = 't' "
+    "GROUP BY c.oid, c.relname "
+    "HAVING count(i.indexrelid) <> 1 "
+    "ORDER BY 1, 2, 3"
+)
+
+SQL_BUILTIN_FORBIDDEN_TYPE_PROCS = (
+    "SELECT p.proname, p.prorettype, COALESCE(p.proallargtypes, p.proargtypes::oid[]) "
+    "FROM pg_catalog.pg_proc p "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
+    "WHERE n.nspname = 'pg_catalog' "
+    "ORDER BY p.proname, p.oid"
 )
 
 SQL_DB_ROLE_SETTINGS = (
@@ -1267,10 +1413,15 @@ SQL_SYSTEM_SCHEMA_USER_OBJECTS = (
     "SELECT 'class' AS kind, n.nspname, c.relname FROM pg_catalog.pg_class c "
     "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
     "WHERE n.nspname IN ('pg_catalog', 'information_schema', 'pg_toast') AND c.oid >= 16384 "
-    "AND NOT (n.nspname = 'pg_toast' AND c.relkind = 't') "
+    "AND NOT (n.nspname = 'pg_toast' AND c.relkind = 't' AND c.relname ~ '^pg_toast_[0-9]+$') "
     "AND NOT (n.nspname = 'pg_toast' AND c.relkind = 'i' AND EXISTS ("
     "SELECT 1 FROM pg_catalog.pg_index i JOIN pg_catalog.pg_class t ON t.oid = i.indrelid "
-    "WHERE i.indexrelid = c.oid AND t.relkind = 't')) "
+    "WHERE i.indexrelid = c.oid AND t.relkind = 't' "
+    "AND c.relname = t.relname || '_index' "
+    "AND i.indisprimary AND i.indisunique "
+    "AND i.indnatts = 2 AND i.indnkeyatts = 2 "
+    "AND i.indexprs IS NULL AND i.indpred IS NULL "
+    "AND i.indkey::text = '1 2')) "
     "UNION ALL "
     "SELECT 'type', n.nspname, t.typname FROM pg_catalog.pg_type t "
     "JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace "
@@ -1591,7 +1742,8 @@ SQL_INDEX_COLUMNS = (
     "SELECT tn.nspname, tbl.relname, idx.relname, idx.relkind::text, "
     "a.attnum, a.attname, a.atttypid, "
     "pg_catalog.format_type(a.atttypid, a.atttypmod), "
-    "COALESCE(ta.attname, '') "
+    "COALESCE(ta.attname, ''), "
+    "COALESCE(oc.opcintype, 0) "
     "FROM pg_catalog.pg_index i "
     "JOIN pg_catalog.pg_class idx ON idx.oid = i.indexrelid "
     "JOIN pg_catalog.pg_class tbl ON tbl.oid = i.indrelid "
@@ -1601,6 +1753,9 @@ SQL_INDEX_COLUMNS = (
     "ON k.ord = a.attnum "
     "LEFT JOIN pg_catalog.pg_attribute ta ON ta.attrelid = tbl.oid "
     "AND ta.attnum = k.tbl_attnum AND k.tbl_attnum > 0 AND NOT ta.attisdropped "
+    "LEFT JOIN LATERAL pg_catalog.unnest(i.indclass::oid[]) WITH ORDINALITY AS oc_id(opclass_oid, ord) "
+    "ON oc_id.ord = a.attnum "
+    "LEFT JOIN pg_catalog.pg_opclass oc ON oc.oid = oc_id.opclass_oid "
     f"WHERE idx.relkind IN ('i', 'I') AND tbl.relkind <> 't' AND {_AUDITED_DDL_NS_PRED.replace('n.nspname', 'tn.nspname')} "
     "ORDER BY tn.nspname, tbl.relname, idx.relname, a.attnum"
 )
@@ -1805,11 +1960,42 @@ def live_json_columns(conn) -> set[tuple[str, str, str]]:
     return found
 
 
-def _audit_guc_config(raw_cfg: object, context: str) -> list[str]:
+def _parse_search_path_parts(dv: str) -> tuple[list[str], list[str]]:
+    """Parse comma-separated `search_path` schemas without stripping inner
+    spaces inside quoted identifiers. Returns `(schemas, parse_errors)`."""
+    if not _EDGE_WS_RE.sub("", dv):
+        return [], []
+    schemas: list[str] = []
+    errors: list[str] = []
+    for raw_part in dv.split(","):
+        trimmed = _EDGE_WS_RE.sub("", raw_part)
+        if not trimmed:
+            errors.append(f"empty search_path entry in {dv!r}")
+            continue
+        if trimmed[0] == '"':
+            if len(trimmed) < 2 or trimmed[-1] != '"':
+                errors.append(f"malformed quoted search_path entry {trimmed!r}")
+                continue
+            inner = trimmed[1:-1].replace('""', '"')
+            if not inner:
+                errors.append(f"empty quoted search_path entry {trimmed!r}")
+                continue
+            schemas.append(inner)
+        else:
+            schemas.append(trimmed.casefold())
+    return schemas, errors
+
+
+def _audit_guc_config(
+    raw_cfg: object,
+    context: str,
+    forbidden_procs: frozenset[str] = frozenset(),
+) -> list[str]:
     """Audit `pg_proc.proconfig` or `pg_db_role_setting.setconfig` entries:
     enforce closed-positive `ALLOWED_CATALOG_GUCS` allowlist, block all
-    `FORBIDDEN_LEXER_GUCS`, pin `search_path` schemas, and decode JSON/JSONPath/
-    E-string/U-escape sequences on GUC values before forbidden-term matching."""
+    `FORBIDDEN_LEXER_GUCS`, pin `search_path` schemas & `pg_temp` ordering,
+    and decode JSON/JSONPath/E-string/U-escape sequences on GUC values before
+    forbidden-term matching."""
     entries: list[str]
     if not raw_cfg:
         return []
@@ -1833,16 +2019,24 @@ def _audit_guc_config(raw_cfg: object, context: str) -> list[str]:
             issues.append(f"unallowlisted GUC setting ({key_norm}={val!r}) on {context}")
         elif key_norm == "search_path":
             for dv in sorted(decoded_vals):
-                for raw_part in dv.split(","):
-                    part = _EDGE_WS_QUOTE_RE.sub("", raw_part)
-                    if not part:
-                        continue
+                schemas, parse_errors = _parse_search_path_parts(dv)
+                for err in parse_errors:
+                    issues.append(f"invalid search_path ({err}) on {context}")
+                for part in schemas:
                     if part not in ALLOWED_SEARCH_PATH_SCHEMAS:
                         issues.append(f"unallowlisted search_path schema {part!r} on {context}")
+                for idx, part in enumerate(schemas):
+                    if part == "pg_temp":
+                        if idx != len(schemas) - 1 or "pg_catalog" not in schemas[:idx]:
+                            issues.append(
+                                f"unsafe search_path pg_temp ordering ({dv!r}) on {context}"
+                            )
         bad_guc_set: set[str] = set()
         for candidate in (entry, *sorted(decoded_vals)):
             bad_guc_set.update(find_forbidden_location_terms(candidate, is_sql=False))
-            bad_guc_set.update(find_forbidden_location_terms(candidate, is_sql=True))
+            bad_guc_set.update(
+                find_forbidden_location_terms(candidate, is_sql=True, forbidden_procs=forbidden_procs)
+            )
         if bad_guc_set:
             issues.append(f"forbidden GUC term on {context}: {entry!r} matched {sorted(bad_guc_set)}")
     return issues
@@ -1864,16 +2058,45 @@ def audit_live_catalog(conn) -> list[str]:
     violations: list[str] = []
 
     # ── Invariant 1: Zero unallowlisted indirection primitives & sys tampering ─
-    scs_rows = _fetch(conn, SQL_STANDARD_CONFORMING_STRINGS)
-    scs_val = str(scs_rows[0][0]).casefold() if scs_rows else ""
-    if scs_val != "on":
-        violations.append(f"unsafe session setting: standard_conforming_strings={scs_val!r} (must be 'on')")
-    astm_rows = _fetch(conn, SQL_ALLOW_SYSTEM_TABLE_MODS)
-    astm_val = str(astm_rows[0][0]).casefold() if astm_rows else ""
-    if astm_val != "off":
-        violations.append(f"unsafe session setting: allow_system_table_mods={astm_val!r} (must be 'off')")
-    for datname, rolname, setconfig in _fetch(conn, SQL_DB_ROLE_SETTINGS):
-        violations.extend(_audit_guc_config(setconfig, f"db_role_setting ({datname}/{rolname})"))
+    session_gucs: dict[str, str] = {
+        str(name).casefold(): str(val)
+        for name, val in _fetch(conn, SQL_SESSION_GUCS)
+    }
+    if session_gucs.get("standard_conforming_strings", "").casefold() != "on":
+        violations.append(
+            f"unsafe session setting: standard_conforming_strings={session_gucs.get('standard_conforming_strings', '')!r} (must be 'on')"
+        )
+    if session_gucs.get("allow_system_table_mods", "").casefold() != "off":
+        violations.append(
+            f"unsafe session setting: allow_system_table_mods={session_gucs.get('allow_system_table_mods', '')!r} (must be 'off')"
+        )
+    if session_gucs.get("backslash_quote", "").casefold() not in ("safe_encoding", "off"):
+        violations.append(
+            f"unsafe session setting: backslash_quote={session_gucs.get('backslash_quote', '')!r} (must be 'safe_encoding' or 'off')"
+        )
+    if session_gucs.get("escape_string_warning", "").casefold() != "on":
+        violations.append(
+            f"unsafe session setting: escape_string_warning={session_gucs.get('escape_string_warning', '')!r} (must be 'on')"
+        )
+    if _EDGE_WS_RE.sub("", session_gucs.get("local_preload_libraries", "")):
+        violations.append(
+            f"unsafe session setting: local_preload_libraries={session_gucs.get('local_preload_libraries', '')!r} (must be empty)"
+        )
+    if _EDGE_WS_RE.sub("", session_gucs.get("session_preload_libraries", "")):
+        violations.append(
+            f"unsafe session setting: session_preload_libraries={session_gucs.get('session_preload_libraries', '')!r} (must be empty)"
+        )
+    if _EDGE_WS_RE.sub("", session_gucs.get("dynamic_library_path", "")) != "$libdir":
+        violations.append(
+            f"unsafe session setting: dynamic_library_path={session_gucs.get('dynamic_library_path', '')!r} (must be '$libdir')"
+        )
+    shared_preload = session_gucs.get("shared_preload_libraries", "")
+    if _FORBIDDEN_PRELOAD_LIB_RE.search(shared_preload) or find_forbidden_location_terms(shared_preload):
+        violations.append(
+            f"unsafe session setting: shared_preload_libraries={shared_preload!r} contains forbidden library"
+        )
+    for kind, toast_rel, detail in _fetch(conn, SQL_TOAST_TABLE_ANOMALIES):
+        violations.append(f"tampered pg_toast table ({kind}): pg_toast.{toast_rel} -> {detail}")
     for kind, ns, name in _fetch(conn, SQL_SYSTEM_SCHEMA_USER_OBJECTS):
         violations.append(f"unallowlisted system-schema object ({kind}): {ns}.{name}")
     for ns, oprname, left_t, right_t, opcode in _fetch(conn, SQL_CUSTOM_OPERATORS):
@@ -1916,6 +2139,33 @@ def audit_live_catalog(conn) -> list[str]:
         bad_oid_types = sorted({tname for _tns, tname in unwrapped_oid if tname in FORBIDDEN_COLUMN_TYPES})
         if bad_oid_types:
             forbidden_type_oids[oid] = bad_oid_types
+
+    # Live catalog derivation of built-in `pg_catalog` functions whose EVERY
+    # overload touches a forbidden spatial/network type (`box_contain_pt`,
+    # `box_in`, `point_in`, `inet_in`, `cidr_in`, `network_sub`, etc.), closing
+    # PostgreSQL's pinned-OID omission from `pg_depend` without flagging
+    # generic/polymorphic overloads like `max`, `min`, `length`, `text`, `trunc`.
+    proc_has_forbidden: dict[str, bool] = {}
+    proc_has_clean: dict[str, bool] = {}
+    for proname, ret_oid, arg_oids in _fetch(conn, SQL_BUILTIN_FORBIDDEN_TYPE_PROCS):
+        oids = [o for o in (ret_oid, *(arg_oids or ())) if o]
+        low_name = proname.casefold()
+        if any(o in forbidden_type_oids for o in oids):
+            proc_has_forbidden[low_name] = True
+        else:
+            proc_has_clean[low_name] = True
+    builtin_forbidden_procs: frozenset[str] = frozenset(
+        name for name in proc_has_forbidden if not proc_has_clean.get(name, False)
+    )
+
+    for datname, rolname, setconfig in _fetch(conn, SQL_DB_ROLE_SETTINGS):
+        violations.extend(
+            _audit_guc_config(
+                setconfig,
+                f"db_role_setting ({datname}/{rolname})",
+                forbidden_procs=builtin_forbidden_procs,
+            )
+        )
 
     # Unconditional `information_schema` base-table pin (no `oid >= 16384` exemption)
     info_schema_cols: dict[str, set[str]] = {}
@@ -1963,7 +2213,7 @@ def audit_live_catalog(conn) -> list[str]:
         bad_name = find_forbidden_location_terms(typname)
         if bad_name:
             violations.append(f"forbidden type name ({typtype}): {ns}.{typname} matched {bad_name}")
-        bad_def = find_forbidden_location_terms(typdefault or "", is_sql=True)
+        bad_def = find_forbidden_location_terms(typdefault or "", is_sql=True, forbidden_procs=builtin_forbidden_procs)
         if bad_def:
             violations.append(f"forbidden domain default: {ns}.{typname} matched {bad_def}")
         unwrapped = unwrap_underlying_types(typoid, type_map, composite_attrs)
@@ -1979,7 +2229,10 @@ def audit_live_catalog(conn) -> list[str]:
 
     for ns, typname, conname, condef in _fetch(conn, SQL_DOMAIN_CONSTRAINTS):
         _check_user_ascii_ident(ns, "domain_constraint", conname, f"{ns}.{typname}.{conname}", violations)
-        bad = sorted(set(find_forbidden_location_terms(conname) + find_forbidden_location_terms(condef, is_sql=True)))
+        bad = sorted(set(
+            find_forbidden_location_terms(conname)
+            + find_forbidden_location_terms(condef, is_sql=True, forbidden_procs=builtin_forbidden_procs)
+        ))
         if bad:
             violations.append(f"forbidden domain constraint: {ns}.{typname}.{conname} matched {bad}")
 
@@ -2024,43 +2277,59 @@ def audit_live_catalog(conn) -> list[str]:
                 violations.append(f"unallowlisted json/jsonb column ({relkind}): {ns}.{relname}.{attname} ({fmt_type})")
 
     for ns, relname, attname, attgenerated, expr in _fetch(conn, SQL_ATTRDEFS):
-        bad = find_forbidden_location_terms(expr or "", is_sql=True)
+        bad = find_forbidden_location_terms(expr or "", is_sql=True, forbidden_procs=builtin_forbidden_procs)
         if bad:
             kind = "generated" if attgenerated else "default"
             violations.append(f"forbidden column {kind} expr: {ns}.{relname}.{attname} matched {bad}")
 
     for ns, relname, conname, contype, condef in _fetch(conn, SQL_TABLE_CONSTRAINTS):
         _check_user_ascii_ident(ns, f"constraint/{contype}", conname, f"{ns}.{relname}.{conname}", violations)
-        bad = sorted(set(find_forbidden_location_terms(conname) + find_forbidden_location_terms(condef or "", is_sql=True)))
+        bad = sorted(set(
+            find_forbidden_location_terms(conname)
+            + find_forbidden_location_terms(condef or "", is_sql=True, forbidden_procs=builtin_forbidden_procs)
+        ))
         if bad:
             violations.append(f"forbidden table constraint ({contype}): {ns}.{relname}.{conname} matched {bad}")
 
     for ns, tblname, idxname, idxdef in _fetch(conn, SQL_INDEXES):
         _check_user_ascii_ident(ns, "index", idxname, f"{ns}.{tblname}.{idxname}", violations)
-        bad = sorted(set(find_forbidden_location_terms(idxname) + find_forbidden_location_terms(idxdef or "", is_sql=True)))
+        bad = sorted(set(
+            find_forbidden_location_terms(idxname)
+            + find_forbidden_location_terms(idxdef or "", is_sql=True, forbidden_procs=builtin_forbidden_procs)
+        ))
         if bad:
             violations.append(f"forbidden index: {ns}.{tblname}.{idxname} matched {bad}")
 
-    for tn, tblname, idxname, relkind, attnum, attname, atttypid, fmt_type, tbl_attname in _fetch(conn, SQL_INDEX_COLUMNS):
-        unwrapped_idx = unwrap_underlying_types(atttypid, type_map, composite_attrs)
-        unresolved_idx = sorted(tname for tns, tname in unwrapped_idx if tns == _UNRESOLVED_NS)
+    for row in _fetch(conn, SQL_INDEX_COLUMNS):
+        if len(row) == 10:
+            tn, tblname, idxname, relkind, attnum, attname, atttypid, fmt_type, tbl_attname, opcintype = row
+        else:
+            tn, tblname, idxname, relkind, attnum, attname, atttypid, fmt_type, tbl_attname = row
+            opcintype = 0
+        unwrapped_att = unwrap_underlying_types(atttypid, type_map, composite_attrs)
+        unwrapped_opc = unwrap_underlying_types(opcintype, type_map, composite_attrs) if opcintype else set()
+        unwrapped_all = unwrapped_att | unwrapped_opc
+        unresolved_idx = sorted(tname for tns, tname in unwrapped_all if tns == _UNRESOLVED_NS)
         if unresolved_idx:
             violations.append(
                 f"unresolved type oid on index {tn}.{tblname}.{idxname}[{attnum}] ({attname}): {unresolved_idx}"
             )
-        bad_idx_types = sorted({tname for _tns, tname in unwrapped_idx if tname in FORBIDDEN_COLUMN_TYPES})
+        bad_idx_types = sorted({tname for _tns, tname in unwrapped_all if tname in FORBIDDEN_COLUMN_TYPES})
         if bad_idx_types:
             violations.append(
                 f"forbidden index column type ({relkind}): {tn}.{tblname}.{idxname}[{attnum}] "
                 f"({fmt_type}) unwraps to {bad_idx_types}"
             )
-        bad_idx_pseudo = sorted({tname for _tns, tname in unwrapped_idx if tname in pseudo_type_names})
+        bad_idx_pseudo = sorted(
+            {tname for _tns, tname in unwrapped_att if tname in pseudo_type_names}
+            | {tname for _tns, tname in unwrapped_opc if tname in ("record", "_record")}
+        )
         if bad_idx_pseudo:
             violations.append(
                 f"forbidden pseudo-type index column ({relkind}): {tn}.{tblname}.{idxname}[{attnum}] "
                 f"({fmt_type}) unwraps to {bad_idx_pseudo}"
             )
-        if any(tname in _JSON_LEAF_TYPES for _tns, tname in unwrapped_idx):
+        if any(tname in _JSON_LEAF_TYPES for _tns, tname in unwrapped_all):
             if not tbl_attname or (tn, tblname, tbl_attname) not in ALLOWED_JSON_COLUMNS:
                 violations.append(
                     f"unallowlisted json/jsonb index column ({relkind}): {tn}.{tblname}.{idxname}[{attnum}] ({fmt_type})"
@@ -2080,13 +2349,16 @@ def audit_live_catalog(conn) -> list[str]:
             )
 
     for kind, ns, relname, expr in _fetch(conn, SQL_PARTITIONS):
-        bad = find_forbidden_location_terms(expr or "", is_sql=True)
+        bad = find_forbidden_location_terms(expr or "", is_sql=True, forbidden_procs=builtin_forbidden_procs)
         if bad:
             violations.append(f"forbidden partition {kind}: {ns}.{relname} matched {bad}")
 
     for ns, tblname, stxname, stxdef in _fetch(conn, SQL_STATISTICS_EXT):
         _check_user_ascii_ident(ns, "statistics", stxname, f"{ns}.{tblname}.{stxname}", violations)
-        bad = sorted(set(find_forbidden_location_terms(stxname) + find_forbidden_location_terms(stxdef or "", is_sql=True)))
+        bad = sorted(set(
+            find_forbidden_location_terms(stxname)
+            + find_forbidden_location_terms(stxdef or "", is_sql=True, forbidden_procs=builtin_forbidden_procs)
+        ))
         if bad:
             violations.append(f"forbidden statistics: {ns}.{tblname}.{stxname} matched {bad}")
 
@@ -2097,7 +2369,7 @@ def audit_live_catalog(conn) -> list[str]:
             else frozenset()
         )
         bad = [
-            t for t in find_forbidden_location_terms(viewdef or "", is_sql=True)
+            t for t in find_forbidden_location_terms(viewdef or "", is_sql=True, forbidden_procs=builtin_forbidden_procs)
             if t not in allowed_view_terms
         ]
         if bad:
@@ -2108,8 +2380,8 @@ def audit_live_catalog(conn) -> list[str]:
         _check_user_ascii_ident(ns, "policy", polname, f"{ns}.{relname}.{polname}", violations)
         bad = sorted(set(
             find_forbidden_location_terms(polname)
-            + find_forbidden_location_terms(polqual or "", is_sql=True)
-            + find_forbidden_location_terms(polwithcheck or "", is_sql=True)
+            + find_forbidden_location_terms(polqual or "", is_sql=True, forbidden_procs=builtin_forbidden_procs)
+            + find_forbidden_location_terms(polwithcheck or "", is_sql=True, forbidden_procs=builtin_forbidden_procs)
         ))
         if bad:
             violations.append(f"forbidden RLS policy: {ns}.{relname}.{polname} matched {bad}")
@@ -2121,12 +2393,14 @@ def audit_live_catalog(conn) -> list[str]:
             ns, proname, prokind, lanname, args, ret, cfg, body = row
             ret_oid, arg_oids, id_args = 0, (), args or ""
         _check_user_ascii_ident(ns, f"function/{prokind}", proname, f"{ns}.{proname}", violations)
-        violations.extend(_audit_guc_config(cfg, f"function {ns}.{proname}({args})"))
+        violations.extend(
+            _audit_guc_config(cfg, f"function {ns}.{proname}({args})", forbidden_procs=builtin_forbidden_procs)
+        )
         bad = sorted(set(
             find_forbidden_location_terms(proname)
-            + find_forbidden_location_terms(args or "", is_sql=True)
-            + find_forbidden_location_terms(ret or "", is_sql=True)
-            + find_forbidden_location_terms(body or "", is_sql=True)
+            + find_forbidden_location_terms(args or "", is_sql=True, forbidden_procs=builtin_forbidden_procs)
+            + find_forbidden_location_terms(ret or "", is_sql=True, forbidden_procs=builtin_forbidden_procs)
+            + find_forbidden_location_terms(body or "", is_sql=True, forbidden_procs=builtin_forbidden_procs)
         ))
         if bad:
             violations.append(f"forbidden function ({prokind}/{lanname}): {ns}.{proname}({args}) matched {bad}")
@@ -2162,7 +2436,10 @@ def audit_live_catalog(conn) -> list[str]:
 
     for ns, relname, tgname, tgdef in _fetch(conn, SQL_TRIGGERS):
         _check_user_ascii_ident(ns, "trigger", tgname, f"{ns}.{relname}.{tgname}", violations)
-        bad = sorted(set(find_forbidden_location_terms(tgname) + find_forbidden_location_terms(tgdef or "", is_sql=True)))
+        bad = sorted(set(
+            find_forbidden_location_terms(tgname)
+            + find_forbidden_location_terms(tgdef or "", is_sql=True, forbidden_procs=builtin_forbidden_procs)
+        ))
         if bad:
             violations.append(f"forbidden trigger: {ns}.{relname}.{tgname} matched {bad}")
 
@@ -2191,12 +2468,24 @@ class _FakeCursor:
         return list(self._rows)
 
 
+_DEFAULT_SESSION_GUCS: list[tuple[str, str]] = [
+    ("allow_system_table_mods", "off"),
+    ("backslash_quote", "safe_encoding"),
+    ("dynamic_library_path", "$libdir"),
+    ("escape_string_warning", "on"),
+    ("local_preload_libraries", ""),
+    ("session_preload_libraries", ""),
+    ("shared_preload_libraries", ""),
+    ("standard_conforming_strings", "on"),
+]
+
+
 class _FakeConn:
     def __init__(self, overrides: dict[str, list[tuple]] | None = None) -> None:
         self._responses: dict[str, list[tuple]] = {
             SQL_NON_SYSTEM_SCHEMAS: [(s,) for s in sorted(ALLOWED_SCHEMAS)],
-            SQL_STANDARD_CONFORMING_STRINGS: [("on",)],
-            SQL_ALLOW_SYSTEM_TABLE_MODS: [("off",)],
+            SQL_SESSION_GUCS: list(_DEFAULT_SESSION_GUCS),
+            SQL_TOAST_TABLE_ANOMALIES: [],
             SQL_DB_ROLE_SETTINGS: [],
             SQL_INFO_SCHEMA_TABLE_COLUMNS: [
                 (tbl, "r", col, 25, "text")
@@ -2219,14 +2508,35 @@ class _FakeConn:
                 (23, "pg_catalog", "int4", "b", 0, 0, 0, 0),
                 (25, "pg_catalog", "text", "b", 0, 0, 0, 0),
                 (600, "pg_catalog", "point", "b", 0, 0, 0, 0),
+                (602, "pg_catalog", "path", "b", 0, 0, 0, 0),
+                (603, "pg_catalog", "box", "b", 0, 0, 0, 0),
+                (650, "pg_catalog", "cidr", "b", 0, 0, 0, 0),
+                (701, "pg_catalog", "float8", "b", 0, 0, 0, 0),
+                (718, "pg_catalog", "circle", "b", 0, 0, 0, 0),
                 (1017, "pg_catalog", "_point", "b", 600, 0, 0, 0),
                 (869, "pg_catalog", "inet", "b", 0, 0, 0, 0),
                 (2249, "pg_catalog", "record", "p", 0, 0, 0, 0),
+                (2275, "pg_catalog", "cstring", "p", 0, 0, 0, 0),
+                (2277, "pg_catalog", "anyarray", "p", 0, 0, 0, 0),
                 (2287, "pg_catalog", "_record", "b", 2249, 0, 0, 0),
+                (3500, "pg_catalog", "anyenum", "p", 0, 0, 0, 0),
                 (3802, "pg_catalog", "jsonb", "b", 0, 0, 0, 0),
                 (3807, "pg_catalog", "_jsonb", "b", 3802, 0, 0, 0),
                 (12000, "spine", "intake_overflow", "c", 0, 0, 1002, 0),
                 (12001, "pg_catalog", "pg_stat_activity", "c", 0, 0, 1003, 0),
+            ],
+            SQL_BUILTIN_FORBIDDEN_TYPE_PROCS: [
+                ("box_contain_pt", 16, [603, 600]),
+                ("box_in", 603, [2275]),
+                ("point_in", 600, [2275]),
+                ("inet_in", 869, [2275]),
+                ("cidr_in", 650, [2275]),
+                ("network_sub", 16, [869, 869]),
+                # Overloaded benign + spatial procs must NOT false-positive
+                ("max", 869, [869]),
+                ("max", 23, [23]),
+                ("length", 701, [602]),
+                ("length", 23, [25]),
             ],
             SQL_COMPOSITE_ATTRS: [
                 (1001, 25),
@@ -2374,9 +2684,28 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
         )
         self.assertIn(("pgp_armor_headers", "text, OUT key text, OUT value text"), ALLOWED_PGCRYPTO_C_PROCS)
 
-        # Round 3 P0: standard_conforming_strings session/role/db/proc GUC guards
-        v_scs_sess = audit_live_catalog(_FakeConn({SQL_STANDARD_CONFORMING_STRINGS: [("off",)]}))
+        # Round 3 P0 & v4 P2-1: full session-level GUC guards
+        def _gucs_with(k: str, v: str) -> list[tuple[str, str]]:
+            return [(gk, v if gk == k else gv) for gk, gv in _DEFAULT_SESSION_GUCS]
+
+        v_scs_sess = audit_live_catalog(_FakeConn({SQL_SESSION_GUCS: _gucs_with("standard_conforming_strings", "off")}))
         self.assertTrue(any("unsafe session setting: standard_conforming_strings" in v for v in v_scs_sess), v_scs_sess)
+        for bad_k, bad_v, needle in (
+            ("allow_system_table_mods", "on", "unsafe session setting: allow_system_table_mods"),
+            ("backslash_quote", "on", "unsafe session setting: backslash_quote"),
+            ("escape_string_warning", "off", "unsafe session setting: escape_string_warning"),
+            ("local_preload_libraries", "evil_lib", "unsafe session setting: local_preload_libraries"),
+            ("session_preload_libraries", "evil_lib", "unsafe session setting: session_preload_libraries"),
+            ("dynamic_library_path", "/tmp:$libdir", "unsafe session setting: dynamic_library_path"),
+            ("shared_preload_libraries", "postgis-3", "unsafe session setting: shared_preload_libraries"),
+        ):
+            v_sess = audit_live_catalog(_FakeConn({SQL_SESSION_GUCS: _gucs_with(bad_k, bad_v)}))
+            self.assertTrue(any(needle in v for v in v_sess), f"expected {needle!r} in {v_sess!r}")
+        # Benign shared_preload_libraries (e.g. pg_stat_statements) passes
+        self.assertEqual(
+            audit_live_catalog(_FakeConn({SQL_SESSION_GUCS: _gucs_with("shared_preload_libraries", "pg_stat_statements")})),
+            [],
+        )
         v_scs_role = audit_live_catalog(_FakeConn({
             SQL_DB_ROLE_SETTINGS: [("postgres", "<all>", ["standard_conforming_strings=off"])],
         }))
@@ -2385,10 +2714,23 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
             SQL_FUNCTIONS: [("spine", "f", "f", "sql", "", "text", ["search_path=pg_catalog, stealth_aux"], "SELECT 'ok'", 25, [], "")],
         }))
         self.assertTrue(any("unallowlisted search_path schema 'stealth_aux'" in v for v in v_bad_sp), v_bad_sp)
-        v_good_sp = audit_live_catalog(_FakeConn({
-            SQL_FUNCTIONS: [("spine", "f", "f", "sql", "", "text", ["search_path=pg_catalog, spine"], "SELECT 'ok'", 25, [], "")],
-        }))
-        self.assertEqual(v_good_sp, [])
+        # v4 P1-1: search_path pg_temp ordering & quoted inner spaces
+        for bad_sp, needle in (
+            ('search_path="  spine  "', "unallowlisted search_path schema '  spine  '"),
+            ("search_path=pg_temp, pg_catalog", "unsafe search_path pg_temp ordering"),
+            ("search_path=pg_temp", "unsafe search_path pg_temp ordering"),
+            ("search_path=spine, pg_temp", "unsafe search_path pg_temp ordering"),
+            ("search_path=pg_catalog, pg_temp, spine", "unsafe search_path pg_temp ordering"),
+        ):
+            v_sp = audit_live_catalog(_FakeConn({
+                SQL_FUNCTIONS: [("spine", "f", "f", "sql", "", "text", [bad_sp], "SELECT 'ok'", 25, [], "")],
+            }))
+            self.assertTrue(any(needle in v for v in v_sp), f"expected {needle!r} for {bad_sp!r} in {v_sp!r}")
+        for good_sp in ("search_path=pg_catalog", "search_path=pg_catalog, spine", "search_path=pg_catalog, pg_temp"):
+            v_good_sp = audit_live_catalog(_FakeConn({
+                SQL_FUNCTIONS: [("spine", "f", "f", "sql", "", "text", [good_sp], "SELECT 'ok'", 25, [], "")],
+            }))
+            self.assertEqual(v_good_sp, [], f"unexpected violation on {good_sp!r}: {v_good_sp!r}")
 
         # Round 3 P1: function arg/return type unwrapping & record pseudo-type allowlist
         v_fn_types = audit_live_catalog(_FakeConn({
@@ -2422,21 +2764,32 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
         }))
         self.assertTrue(any("non-ascii/non-canonical user identifier (column/r)" in v for v in v_non_ascii), v_non_ascii)
 
-        # v4 Side-Kick R3 P0-1: physical index column types (`i`/`I`), jsonb expr index vs allowlisted col, & pg_depend
+        # v4 Side-Kick R3 P0-1 & P0-2: physical index column types (`i`/`I`) + `oc.opcintype` (GIN/HASH jsonb),
+        # polymorphic opclasses (`anyarray`/`anyenum`) allowed, & pg_depend
         v_idx_cols = audit_live_catalog(_FakeConn({
             SQL_INDEX_COLUMNS: [
-                ("spine", "cards", "idx_pt", "i", 1, "point", 600, "point", ""),
-                ("spine", "cards", "idx_inet", "i", 1, "expr", 869, "inet", ""),
-                ("spine", "cards", "idx_jsonb_expr", "i", 1, "expr", 3802, "jsonb", ""),
-                ("spine", "cards", "idx_jsonb_unlisted", "i", 1, "raw", 3802, "jsonb", "raw"),
-                ("spine", "intake_overflow", "idx_jsonb_ok", "i", 1, "payload", 3802, "jsonb", "payload"),
+                ("spine", "cards", "idx_pt", "i", 1, "point", 600, "point", "", 600),
+                ("spine", "cards", "idx_inet", "i", 1, "expr", 869, "inet", "", 869),
+                ("spine", "cards", "idx_jsonb_expr", "i", 1, "expr", 3802, "jsonb", "", 3802),
+                ("spine", "cards", "idx_gin_jpath", "i", 1, "expr", 23, "integer", "", 3802),
+                ("spine", "cards", "idx_gin_jops", "i", 1, "expr", 25, "text", "", 3802),
+                ("spine", "cards", "idx_hash_jsonb", "i", 1, "expr", 23, "integer", "", 3802),
+                ("spine", "cards", "idx_jsonb_unlisted", "i", 1, "raw", 3802, "jsonb", "raw", 3802),
+                ("spine", "intake_overflow", "idx_jsonb_ok", "i", 1, "payload", 23, "integer", "payload", 3802),
+                ("spine", "cards", "idx_arr_ok", "i", 1, "tags", 25, "text", "tags", 2277),
+                ("spine", "cards", "idx_enum_ok", "i", 1, "state", 25, "text", "state", 3500),
             ],
         }))
         self.assertTrue(any("forbidden index column type (i): spine.cards.idx_pt[1]" in v for v in v_idx_cols), v_idx_cols)
         self.assertTrue(any("forbidden index column type (i): spine.cards.idx_inet[1]" in v for v in v_idx_cols), v_idx_cols)
         self.assertTrue(any("unallowlisted json/jsonb index column (i): spine.cards.idx_jsonb_expr[1]" in v for v in v_idx_cols), v_idx_cols)
+        self.assertTrue(any("unallowlisted json/jsonb index column (i): spine.cards.idx_gin_jpath[1]" in v for v in v_idx_cols), v_idx_cols)
+        self.assertTrue(any("unallowlisted json/jsonb index column (i): spine.cards.idx_gin_jops[1]" in v for v in v_idx_cols), v_idx_cols)
+        self.assertTrue(any("unallowlisted json/jsonb index column (i): spine.cards.idx_hash_jsonb[1]" in v for v in v_idx_cols), v_idx_cols)
         self.assertTrue(any("unallowlisted json/jsonb index column (i): spine.cards.idx_jsonb_unlisted[1]" in v for v in v_idx_cols), v_idx_cols)
         self.assertFalse(any("idx_jsonb_ok" in v for v in v_idx_cols), v_idx_cols)
+        self.assertFalse(any("idx_arr_ok" in v for v in v_idx_cols), v_idx_cols)
+        self.assertFalse(any("idx_enum_ok" in v for v in v_idx_cols), v_idx_cols)
 
         v_deps = audit_live_catalog(_FakeConn({
             SQL_FORBIDDEN_TYPE_DEPENDENTS: [
@@ -2467,9 +2820,7 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
         self.assertTrue(any("unallowlisted GUC setting (app.secret=" in v for v in v_role_guc), v_role_guc)
         self.assertTrue(any("forbidden GUC term on db_role_setting" in v for v in v_role_guc), v_role_guc)
 
-        # v4 Side-Kick R3 P2: allow_system_table_mods & pg_toast / pg_temp_* schemas
-        v_astm = audit_live_catalog(_FakeConn({SQL_ALLOW_SYSTEM_TABLE_MODS: [("on",)]}))
-        self.assertTrue(any("unsafe session setting: allow_system_table_mods" in v for v in v_astm), v_astm)
+        # v4 Side-Kick R3 P2 & P2-2: allow_system_table_mods, pg_toast pin, & pg_temp_* schemas
         v_astm_guc = audit_live_catalog(_FakeConn({
             SQL_DB_ROLE_SETTINGS: [("postgres", "<all>", ["allow_system_table_mods=on"])],
         }))
@@ -2478,6 +2829,17 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
             SQL_SYSTEM_SCHEMA_USER_OBJECTS: [("class", "pg_toast", "stealth_tbl")],
         }))
         self.assertTrue(any("unallowlisted system-schema object (class): pg_toast.stealth_tbl" in v for v in v_toast), v_toast)
+        for t_row, needle in (
+            (("toast_column", "pg_toast_16384", "latitude (text)"), "tampered pg_toast table (toast_column): pg_toast.pg_toast_16384"),
+            (("toast_col_count", "pg_toast_16384", "4"), "tampered pg_toast table (toast_col_count): pg_toast.pg_toast_16384"),
+            (("toast_index", "pg_toast_16384", "pg_toast_16384_extra"), "tampered pg_toast table (toast_index): pg_toast.pg_toast_16384"),
+            (("toast_index_count", "pg_toast_16384", "2"), "tampered pg_toast table (toast_index_count): pg_toast.pg_toast_16384"),
+            (("toast_name", "stealth_toast", "t"), "tampered pg_toast table (toast_name): pg_toast.stealth_toast"),
+        ):
+            v_ta = audit_live_catalog(_FakeConn({SQL_TOAST_TABLE_ANOMALIES: [t_row]}))
+            self.assertTrue(any(needle in v for v in v_ta), f"expected {needle!r} in {v_ta!r}")
+        for tok in ("chunk_id", "chunk_seq", "chunk_data", "indisprimary", "indisunique", "i.indkey::text = '1 2'"):
+            self.assertIn(tok, SQL_TOAST_TABLE_ANOMALIES)
         v_fake_temp_ns = audit_live_catalog(_FakeConn({
             SQL_NON_SYSTEM_SCHEMAS: [(s,) for s in sorted(ALLOWED_SCHEMAS)] + [("pg_temp_stealth",), ("pg_toast_stealth",)],
         }))
@@ -2596,7 +2958,7 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
             (SQL_COLUMNS, [(1001, "spine", "cards", "r", "r\u00dfi", 25, "text")], "forbidden column name"),
             (SQL_COLUMNS, [(1001, "spine", "cards", "r", "ip_addre\u00df", 25, "text")], "forbidden column name"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", [], "SELECT j ->> 'b\u00dfid'", 25, [3802], "jsonb")], "forbidden function"),
-            # v4 Side-Kick R3 P0-1: prosrc spatial/network type casts & declarations
+            # v4 Side-Kick R3 P0-1: prosrc spatial/network type casts, declarations & built-in spatial/network procs
             (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "v text", "boolean", [], "DECLARE x inet; BEGIN RETURN true; END;", 16, [25], "text")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "v text", "boolean", [], "DECLARE x cidr; BEGIN RETURN true; END;", 16, [25], "text")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "v text", "boolean", [], "DECLARE x polygon; BEGIN RETURN true; END;", 16, [25], "text")], "forbidden function"),
@@ -2605,6 +2967,25 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
             (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "v text", "boolean", [], "DECLARE p point; BEGIN RETURN true; END;", 16, [25], "text")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "v text", "boolean", [], "SELECT v::box IS NOT NULL", 16, [25], "text")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "v text", "boolean", [], "SELECT CAST(v AS point) IS NOT NULL", 16, [25], "text")], "forbidden function"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v", "v", "SELECT pg_catalog.box_contain_pt(pg_catalog.box_in('(1,1),(0,0)'), pg_catalog.point_in('(0.5,0.5)')) AS ok")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v", "v", "SELECT pg_catalog.network_sub(pg_catalog.inet_in('10.0.0.1'), pg_catalog.cidr_in('10.0.0.0/8')) AS ok")], "forbidden view definition"),
+            # v4 P0-3: mixed-case SQL identifiers & mixed-case spaced compound strings
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v", "v", "SELECT clIent_addr::text FROM pg_catalog.pg_stAt_activity")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v", "v", "SELECT inEt_clIent_addr()")], "forbidden view definition"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "text", [], "BEGIN SET LOCAL standArd_conforming_strings = off; RETURN 'ok'; END;", 25, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "text", [], "BEGIN SET LOCAL allOw_system_table_mods = on; RETURN 'ok'; END;", 25, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "boolean", [], "DECLARE x cIdr; y inEt; BEGIN RETURN true; END;", 16, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "text", [], "SELECT st_mAkePoint(0, 0)", 25, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", [], "SELECT j ->> 'l\uff21titude'", 25, [3802], "jsonb")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", [], "SELECT j ->> 'clIent ip'", 25, [3802], "jsonb")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", [], "SELECT j ->> 'strEet address'", 25, [3802], "jsonb")], "forbidden function"),
+            # v4 P0-4: U&"..." decoded in _find_sql_forbidden_type_refs, CAST(... AS point ARRAY), point[] '...', CREATE TEMP TABLE t (x point)
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "v text", "boolean", [], r'SELECT v::U&"p\006fint" IS NOT NULL', 16, [25], "text")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "boolean", [], r"""SELECT U&"p!006fint" UESCAPE '!' (0, 0) IS NOT NULL""", 16, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "v text", "boolean", [], "SELECT CAST(v AS point ARRAY) IS NOT NULL", 16, [25], "text")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "boolean", [], "SELECT point[] '{(0,0)}' IS NOT NULL", 16, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], "BEGIN CREATE TEMP TABLE probe_t (x point, y text); END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "boolean", [], "DECLARE p point ARRAY; BEGIN RETURN true; END;", 16, [], "")], "forbidden function"),
             # v4 Side-Kick R3 P2: allow_system_table_mods in SQL body
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "text", [], "SELECT pg_catalog.current_setting('allow_system_table_mods')", 25, [], "")], "forbidden function"),
             # Round 3 P1: full PG Sconst UESCAPE forms & fail-closed invalid UESCAPE
@@ -2703,6 +3084,17 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
             "END;"
         )
         self.assertEqual(find_forbidden_location_terms(prosrc_with_comments, is_sql=True), [])
+
+        # Overloaded built-in pg_catalog procs that have non-spatial overloads
+        # (`max(int4)`, `length(text)`) must NEVER false-positive.
+        self.assertEqual(
+            audit_live_catalog(_FakeConn({
+                SQL_VIEWS_AND_MATVIEWS: [
+                    ("spine", "v_ok", "v", "SELECT max(1) AS m, length('abc') AS l"),
+                ],
+            })),
+            [],
+        )
 
 
 # ── Live PG18 integration tests & negative witnesses ─────────────────────────
@@ -3501,7 +3893,7 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
         )
 
     def test_live_witness_rejects_v4_indexes_pg_depend_gucs_surrogates_sharps_and_toast(self) -> None:
-        # v4 P0-1: physical spatial/network/jsonb expression indexes & pg_depend
+        # v4 P0-1 & P0-2: physical spatial/network/jsonb expression indexes (including GIN jsonb_path_ops/jsonb_ops & HASH)
         self._assert_ddl_caught(
             ["CREATE INDEX probe_gist_pt ON spine.cards USING gist ((point(0, 0)))"],
             "forbidden index column type (i): spine.cards.probe_gist_pt[1]",
@@ -3515,32 +3907,67 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
             "unallowlisted json/jsonb index column (i): spine.cards.probe_jsonb_expr[1]",
         )
         self._assert_ddl_caught(
+            ["CREATE INDEX probe_gin_jpath ON spine.cards USING gin ((('{}'::jsonb)) jsonb_path_ops)"],
+            "unallowlisted json/jsonb index column (i): spine.cards.probe_gin_jpath[1]",
+        )
+        self._assert_ddl_caught(
+            ["CREATE INDEX probe_gin_jops ON spine.cards USING gin ((('{}'::jsonb)))"],
+            "unallowlisted json/jsonb index column (i): spine.cards.probe_gin_jops[1]",
+        )
+        self._assert_ddl_caught(
+            ["CREATE INDEX probe_hash_jsonb ON spine.cards USING hash ((('{}'::jsonb)))"],
+            "unallowlisted json/jsonb index column (i): spine.cards.probe_hash_jsonb[1]",
+        )
+        # v4 P0-1: pinned pg_catalog spatial/network procs & expressions + unpinned pg_depend
+        self._assert_ddl_caught(
             [
                 "CREATE VIEW spine.probe_geofence_view AS "
                 "SELECT (point(0, 0) <@ circle(point(0, 0), 1)) AS in_zone",
             ],
-            "forbidden type dependency (view/rule): spine.probe_geofence_view._RETURN",
+            "forbidden view definition: spine.probe_geofence_view",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE VIEW spine.probe_box_contain AS "
+                "SELECT pg_catalog.box_contain_pt(pg_catalog.box_in('(1,1),(0,0)'), pg_catalog.point_in('(0.5,0.5)')) AS ok",
+            ],
+            "forbidden view definition: spine.probe_box_contain",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE VIEW spine.probe_net_sub AS "
+                "SELECT pg_catalog.network_sub(pg_catalog.inet_in('10.0.0.1'), pg_catalog.inet_in('10.0.0.0/8')) AS ok",
+            ],
+            "forbidden view definition: spine.probe_net_sub",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE DOMAIN spine.probe_dom_pt AS point",
+                "CREATE VIEW spine.probe_dom_dep AS "
+                "SELECT '(0,0)'::spine.probe_dom_pt IS NOT NULL AS ok",
+            ],
+            "forbidden type dependency (view/rule): spine.probe_dom_dep._RETURN",
         )
         self._assert_ddl_caught(
             [
                 "ALTER TABLE spine.cards ADD COLUMN benign_in_cidr boolean "
                 "GENERATED ALWAYS AS (inet '10.0.0.1' <<= cidr '10.0.0.0/8') STORED",
             ],
-            "forbidden type dependency (attrdef): spine.cards.benign_in_cidr",
+            "forbidden column generated expr: spine.cards.benign_in_cidr",
         )
         self._assert_ddl_caught(
             [
                 "CREATE TABLE spine.probe_excl ("
                 "id int, CONSTRAINT probe_excl_box EXCLUDE USING gist ((box(point(0, 0), point(1, 1))) WITH &&))",
             ],
-            "forbidden type dependency (constraint): spine.probe_excl_box",
+            "forbidden table constraint (x): spine.probe_excl.probe_excl_box",
         )
         self._assert_ddl_caught(
             [
                 "CREATE TABLE spine.probe_inet_part (tag text) "
                 "PARTITION BY LIST ((CASE WHEN tag = '' THEN inet '127.0.0.1' ELSE inet '127.0.0.2' END))",
             ],
-            "forbidden type dependency (class): spine.probe_inet_part",
+            "forbidden partition partkey: spine.probe_inet_part",
         )
         self._assert_ddl_caught(
             [
@@ -3555,6 +3982,120 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                 "LANGUAGE plpgsql IMMUTABLE AS $$ DECLARE p point; BEGIN RETURN true; END $$",
             ],
             "forbidden function",
+        )
+        # v4 P0-3: mixed-case SQL identifiers & mixed-case spaced compound strings
+        self._assert_ddl_caught(
+            [
+                "CREATE VIEW spine.probe_mc_stat AS "
+                "SELECT clIent_addr::text AS c FROM pg_catalog.pg_stAt_activity",
+            ],
+            "forbidden view definition: spine.probe_mc_stat",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_mc_fn() RETURNS text LANGUAGE sql STABLE "
+                "AS $$ SELECT inEt_clIent_addr()::text $$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_mc_guc() RETURNS text LANGUAGE plpgsql VOLATILE "
+                "AS $$ BEGIN SET LOCAL standArd_conforming_strings = off; RETURN 'ok'; END $$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_mc_str(j jsonb) RETURNS text LANGUAGE sql IMMUTABLE "
+                "AS $$ SELECT j ->> 'clIent ip' $$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_mc_fw(j jsonb) RETURNS text LANGUAGE sql IMMUTABLE "
+                "AS $$ SELECT j ->> 'l\uff21titude' $$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_mc_cidr() RETURNS boolean LANGUAGE plpgsql IMMUTABLE "
+                "AS $$ DECLARE x cIdr; BEGIN RETURN true; END $$",
+            ],
+            "forbidden function",
+        )
+        # v4 P0-4: U&"..." type cast, CAST(... AS point ARRAY), CREATE TEMP TABLE (x point), DECLARE p point ARRAY
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_u_ident_pt() RETURNS boolean LANGUAGE sql IMMUTABLE "
+                r"""AS $$ SELECT '(0,0)'::U&"p\006fint" IS NOT NULL $$""",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_cast_pt_arr() RETURNS boolean LANGUAGE sql IMMUTABLE "
+                "AS $$ SELECT CAST('{(0,0)}' AS point ARRAY) IS NOT NULL $$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_temp_tbl_pt() RETURNS void LANGUAGE plpgsql VOLATILE "
+                "AS $$ BEGIN CREATE TEMP TABLE probe_t (x point, y text); END $$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_decl_pt_arr() RETURNS boolean LANGUAGE plpgsql IMMUTABLE "
+                "AS $$ DECLARE p point ARRAY; BEGIN RETURN true; END $$",
+            ],
+            "forbidden function",
+        )
+        # v4 P1-1: search_path pg_temp ordering & quoted inner spaces
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_sp_temp_first() RETURNS text LANGUAGE sql IMMUTABLE "
+                "SET search_path = pg_temp, pg_catalog AS $$ SELECT 'ok' $$",
+            ],
+            "unsafe search_path pg_temp ordering",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_sp_temp_only() RETURNS text LANGUAGE sql IMMUTABLE "
+                "SET search_path = pg_temp AS $$ SELECT 'ok' $$",
+            ],
+            "unsafe search_path pg_temp ordering",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_sp_temp_spine() RETURNS text LANGUAGE sql IMMUTABLE "
+                "SET search_path = spine, pg_temp AS $$ SELECT 'ok' $$",
+            ],
+            "unsafe search_path pg_temp ordering",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_sp_quoted_ws() RETURNS text LANGUAGE sql IMMUTABLE "
+                'SET search_path = pg_catalog, "  spine  " AS $$ SELECT \'ok\' $$',
+            ],
+            "unallowlisted search_path schema '  spine  '",
+        )
+        # v4 P2-1: live session GUC tampering inside rolled-back transaction
+        self._assert_ddl_caught(
+            ["SET LOCAL standard_conforming_strings = off"],
+            "unsafe session setting: standard_conforming_strings",
+        )
+        self._assert_ddl_caught(
+            ["SET LOCAL backslash_quote = on"],
+            "unsafe session setting: backslash_quote",
+        )
+        self._assert_ddl_caught(
+            ["SET LOCAL escape_string_warning = off"],
+            "unsafe session setting: escape_string_warning",
         )
         # v4 P0-2: GUC JSONPath/JSON escape smuggling & closed-positive GUC allowlist
         self._assert_ddl_caught(
