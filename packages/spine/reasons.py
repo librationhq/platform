@@ -109,6 +109,14 @@ SQL_INVISIBLE_CHARS_REGEX = (
     r"\U000F0000-\U000FFFFD\U00100000-\U0010FFFD]"
 )
 
+#: Store half (0107 clause (2), as replaced by 0109): C0 + DEL + C1 +
+#: LINE/PARAGRAPH SEPARATOR + the nine bidi embedding/override/isolate controls
+#: (`U+202A-U+202E`, `U+2066-U+2069`). Shared between `console_api._CONTROL`,
+#: `require_visible_single_line`, and `spine.is_visible_text` clause (2).
+SINGLE_LINE_CONTROL_RE = re.compile(
+    r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
+)
+
 #: Store half (0109 clause (2)) plus lone UTF-16 surrogates (`\ud800-\udfff`,
 #: category `Cs`, unencodable in UTF-8/PostgreSQL): C0 controls (`\x00-\x1f`),
 #: DEL + C1 controls (`\x7f-\x9f`), LINE/PARAGRAPH SEPARATOR (`\u2028-\u2029`),
@@ -119,7 +127,7 @@ SQL_INVISIBLE_CHARS_REGEX = (
 #: surrogates before any database write. Bidi MARKS (`\u200E`, `\u200F`,
 #: `\u061C`) are intentionally excluded because they reorder no run.
 FORBIDDEN_SINGLE_LINE_CHARS_RE = re.compile(
-    r"[\x00-\x1f\x7f-\x9f\u2028-\u2029\u202a-\u202e\u2066-\u2069\ud800-\udfff]"
+    r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069\ud800-\udfff]"
 )
 
 #: PostgreSQL-accepted UUID input forms: standard hyphenated, unhyphenated
@@ -147,33 +155,54 @@ def has_visible_character(reason: str | None) -> bool:
 
 def is_visible_single_line(text: str | None) -> bool:
     """True when `text` satisfies 0107 clause (1) AND 0109 clause (2):
-    contains at least one visible character (`has_visible_character`) and
-    carries no control character, line/paragraph separator, Unicode bidi
-    override/embedding/isolate control, or lone UTF-16 surrogate. The value
-    itself is never rewritten.
+    exact `str` containing at least one visible character
+    (`has_visible_character`) and carrying no control character,
+    line/paragraph separator, Unicode bidi override/embedding/isolate
+    control, or lone UTF-16 surrogate. The value itself is never rewritten.
     """
-    if not isinstance(text, str):
+    if type(text) is not str:
         return False
     return (has_visible_character(text)
             and FORBIDDEN_SINGLE_LINE_CHARS_RE.search(text) is None)
 
 
-def require_visible_single_line(text: str | None, *,
-                                empty_message: str,
-                                field: str = "stated line") -> str:
+def require_visible_single_line(
+    text: str | None,
+    *,
+    empty_message: str | None = None,
+    field: str | None = None,
+    field_name: str | None = None,
+) -> str:
     """Enforce 0107 clause (1) + 0109 clause (2) on a single-line operator
-    field before any database write.
+    field before any database write:
+    1. Exact ``str`` (refuses ``None``, ``int``, ``list``, ``bytes``, ``str``
+       subclasses);
+    2. Contains at least one visible character (``has_visible_character``);
+    3. Contains no C0/C1/DEL controls (including NUL, ``\\t``, ``\\n``, ``\\r``,
+       ANSI ``\\x1b``), Unicode line/paragraph separators (``U+2028-U+2029``),
+       0109 bidi controls (``U+202A-U+202E``, ``U+2066-U+2069``), or lone
+       UTF-16 surrogates (``U+D800-U+DFFF``).
 
     Raises `ValueError(empty_message)` when blank/invisible (preserving each
     call site's covenant refusal sentence) and raises `ValueError` naming
-    `field` when any control, line/paragraph separator, bidi-override
-    character, or lone UTF-16 surrogate is present. Returns `text` unchanged.
+    `field`/`field_name` when forbidden characters are present. Returns `text`
+    unchanged — never silently mutates the caller's words.
     """
-    if not isinstance(text, str) or not has_visible_character(text):
-        raise ValueError(empty_message)
+    label = (
+        field if field is not None
+        else (field_name if field_name is not None else "stated line")
+    )
+    if type(text) is not str:
+        raise ValueError(
+            empty_message
+            or f"{label} must be a non-empty plain-text string")
+    if not has_visible_character(text):
+        raise ValueError(
+            empty_message
+            or f"{label} must contain at least one visible character")
     if FORBIDDEN_SINGLE_LINE_CHARS_RE.search(text) is not None:
         raise ValueError(
-            f"{field} must be one line of plain text — control characters, "
+            f"{label} must be one line of plain text — control characters, "
             "line/paragraph separators, bidi overrides, and lone surrogates "
             "are refused (0107/0109)")
     return text

@@ -54,7 +54,9 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from psycopg import pq
+from packages.spine.route.apply import _intake_distress_engaged
 from packages.spine.statespec.model import Base, Overlay, TERMINALS
+from packages.spine.tenancy import _canonical as _canonical_tenant_id
 
 from packages.spine.understand.client import (
     ABORT_CAUSES, CallAborted, CallResult, ProviderStreamError,
@@ -2142,34 +2144,9 @@ def _engage_native_refusal(conn, tenant_id, card_id) -> bool:
 #: means something else has taken the card and the pipeline must not
 #: quietly write over it.
 _MAY_START = ("received", "understanding", "triage_review")
-_EMERGENCY_OVERLAYS = frozenset(
-    o.value for o in Overlay if o is not Overlay.NONE
-)
-
-
-def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
-                             *, lock: bool = False) -> bool:
-    """True iff the card carries any §5.1a emergency overlay (`overlay != 'none'`,
-    i.e. `engaged`, `contact_attempted`, or `handoff_confirmed` — a confirmed
-    emergency handoff is never a false alarm) OR any report attached to it
-    tripped the deterministic intake floor (`intake_priority =
-    'tripwire_lexicon'`). Both reads are explicitly tenant-scoped (#2471)."""
-    suffix = " FOR UPDATE" if lock else ""
-    cur.execute(
-        "SELECT overlay FROM spine.cards "
-        "WHERE tenant_id = %s AND card_id = %s" + suffix,
-        (tenant_id, card_id),
-    )
-    row = cur.fetchone()
-    if row is not None and row[0] in _EMERGENCY_OVERLAYS:
-        return True
-    cur.execute(
-        "SELECT 1 FROM spine.reports "
-        "WHERE tenant_id = %s AND card_id = %s "
-        "AND intake_priority = 'tripwire_lexicon' LIMIT 1",
-        (tenant_id, card_id),
-    )
-    return cur.fetchone() is not None
+# `_intake_distress_engaged` is imported from `packages.spine.route.apply`
+# above so understand, route, worker, and notify share one canonical §5.1a
+# distress check including waiting `spine.intake_overflow` alarms (#2581).
 
 
 def enter_understanding(conn, *, tenant_id: str, card_id: str) -> bool:
@@ -2234,6 +2211,7 @@ def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
     # move that did not happen is a record of something that is not so.
     # Both are worse than neither.
     seal_distress = False
+    tenant_id = _canonical_tenant_id(tenant_id)
     with conn.transaction():
         with conn.cursor() as cur:
             # Re-verify §5.1a intake distress under the card lock so a

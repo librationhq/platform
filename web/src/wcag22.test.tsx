@@ -961,6 +961,29 @@ const CONSOLE_POPULATED_READS: Record<string, unknown> = {
     second_seat: true,
     reference_is: 'a reference for finding the request, never proof of identity',
   },
+  '/api/console/appeals': {
+    appeals: [
+      {
+        appeal_id: '11111111-0000-4000-8000-00000000c652',
+        card_id: 'eeeeeeee-0000-4000-8000-00000000c652',
+        state: 'routed',
+        held_by: 'dean-rivera',
+        concerns: {
+          report_id: 'ffffffff-0000-4000-8000-00000000c652',
+          description: 'Fictional appeal for WCAG 2.2 AA verification.',
+        },
+        opened_at: '2026-10-31T12:00:00Z',
+        overlay: 'none',
+        emergency: false,
+        this_seat: {
+          may_answer: true,
+          may_take_over: false,
+          code: null,
+          message: null,
+        },
+      },
+    ],
+  },
 }
 
 const REAL_CONTROLS: ControlSubject[] = [

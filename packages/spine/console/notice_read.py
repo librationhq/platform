@@ -93,17 +93,25 @@ unauthenticated caller (§6's SSO still owed).
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from packages.spine.notify.aggregate_cap import (
+    _OUTBOX_NOTICE_UUID,
+    _SNAPSHOT_UUID,
+    _TIMESTAMPTZ_RE,
+    is_two_human_approval,
+)
 from packages.spine.notify.compose import NEWEST_SNAPSHOT, OFF_SPAN
 from packages.spine.notify.send import (NO_SIGNED_WORDS, Unsendable,
                                         check_sendable, signed_words)
 from packages.spine.notify.templates import render_body
 from packages.spine.notify.withheld import Why, withheld_why
-from packages.spine.statespec.model import Aud, Base, Protect
+from packages.spine.statespec.model import (
+    Aud, Base, NOTICE_IN_FLIGHT, Protect,
+)
 from packages.spine.tenancy import assert_session_tenant
 
 #: The one delivery state that IS a read. The 0006 CHECK guarantees it can
@@ -124,6 +132,11 @@ _STILL_SENDING = frozenset({"draft", "pending_approval", "approved",
 
 #: The notice states `compose.record_approval()` will move from.
 _APPROVABLE_STATES = frozenset({"draft", "pending_approval"})
+
+#: The notice states where a Gate-6 rolling-window aggregate-cap hold can be
+#: live (`approved` pre-dispatch, or `dispatching`/`notice_active` during a
+#: quiet-hours thaw). Derived from the statespec's own `NOTICE_IN_FLIGHT`.
+_IN_FLIGHT_STATES = frozenset(n.value for n in NOTICE_IN_FLIGHT)
 
 UnapprovableReason = Literal[
     "not_draft",
@@ -331,6 +344,141 @@ class NoticeWords(BaseModel):
     instruction: str | None
 
 
+class AggregateCapHold(BaseModel):
+    """Active Gate-6 rolling-window aggregate-cap hold on this notice (#2645).
+
+    Non-PII counts, policy bounds, timestamp, and server-composed summary read
+    from `spine.outbox` (`side_effect_type = 'notice.dispatch'`), covering both
+    `approved` pre-dispatch holds and quiet-hours `notice_active`/`dispatching`
+    thaw holds, and cleared when a lawful two-human approval is recorded
+    (`aggregate_cap.is_two_human_approval`).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    held: bool = True
+    held_at: datetime | None = None
+    cap: int | None = None
+    combined_count: int | None = None
+    window_seconds: int | None = None
+    queued_count: int = 0
+    reason: str
+
+
+def _parse_nonneg_int(value) -> int | None:
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    return None
+
+
+def _parse_pos_int(value) -> int | None:
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return value
+    return None
+
+
+def _parse_utc_timestamp(value) -> datetime | None:
+    if not isinstance(value, str) or not _TIMESTAMPTZ_RE.fullmatch(value):
+        return None
+    try:
+        iso = value[:-1] + "+00:00" if value[-1] in ("Z", "z") else value
+        dt = datetime.fromisoformat(iso)
+        if dt.tzinfo is None or dt.utcoffset() is None:
+            return None
+        return dt.astimezone(timezone.utc)
+    except ValueError:
+        return None
+
+
+def _format_window(window_seconds: int) -> str:
+    if window_seconds % 3600 == 0:
+        return f"{window_seconds // 3600}h"
+    return f"{window_seconds}s"
+
+
+def parse_aggregate_cap_hold(
+    raw,
+    *,
+    approver_ref,
+    artifact,
+    notice_state: str,
+    outbox_state: str | None = None,
+    queued_count: int = 0,
+    verified_harm_correction: bool = False,
+) -> AggregateCapHold | None:
+    """Validate and project a PII-free `AggregateCapHold` from an outbox
+    `aggregate_cap_hold` JSONB marker, or return `None` when no active hold
+    stands (non-in-flight notice, dead-lettered outbox, non-boolean `held`,
+    cleared by a lawful two-human approval, or verified §5.6 confession)."""
+    if notice_state not in _IN_FLIGHT_STATES:
+        return None
+    if outbox_state == "dead_letter":
+        return None
+    if not isinstance(raw, dict) or raw.get("held") is not True:
+        return None
+    if verified_harm_correction is True:
+        return None
+    if is_two_human_approval(approver_ref, artifact):
+        return None
+
+    safe_queued = queued_count if (
+        isinstance(queued_count, int) and not isinstance(queued_count, bool)
+        and queued_count >= 0
+    ) else 0
+    # A `notice_active` notice is only actively thaw-held by the rolling-window
+    # cap while at least one sendable `queued` delivery remains; once all
+    # deliveries complete or are suppressed (e.g. sibling cancellation after
+    # SMS DLR confirmation), zero rows are held from thawing. `dispatching`
+    # stays visible even at `queued_count == 0` because `resume_send ->
+    # verify_hold_epoch` still blocks activation on a standing `prior_hold`.
+    if notice_state == "notice_active" and safe_queued <= 0:
+        return None
+
+    held_at = _parse_utc_timestamp(raw.get("held_at"))
+    cap = _parse_nonneg_int(raw.get("cap"))
+    combined_count = _parse_nonneg_int(raw.get("combined_distinct"))
+    window_seconds = _parse_pos_int(raw.get("window_seconds"))
+
+    bounds = (
+        f" ({combined_count} distinct people > cap {cap} "
+        f"in {_format_window(window_seconds)})"
+        if (
+            combined_count is not None
+            and cap is not None
+            and combined_count > cap
+            and window_seconds is not None
+        )
+        else ""
+    )
+    if notice_state in ("notice_active", "dispatching") and safe_queued > 0:
+        reason = (
+            f"Queued deliveries ({safe_queued}) held by rolling-window "
+            f"send cap{bounds} — cannot thaw without a second distinct "
+            "human approval or a fresh notice."
+        )
+    elif notice_state == "dispatching":
+        reason = (
+            f"Dispatch held by rolling-window send cap{bounds} — "
+            "activation cannot proceed without a second distinct human "
+            "approval or a fresh notice."
+        )
+    else:
+        reason = (
+            f"Held by rolling-window send cap{bounds} — signed, not "
+            "dispatched; a second distinct human approval or a fresh notice "
+            "is required."
+        )
+    return AggregateCapHold(
+        held=True,
+        held_at=held_at,
+        cap=cap,
+        combined_count=combined_count,
+        window_seconds=window_seconds,
+        queued_count=safe_queued,
+        reason=reason,
+    )
+
+
 class CardNotice(BaseModel):
     """One notice on a card, as the case-room reads it (§5.6)."""
 
@@ -381,6 +529,9 @@ class CardNotice(BaseModel):
     #: Closed reason code when `approvable` is False; `None` iff `approvable`
     #: is True.
     unapprovable_reason: UnapprovableReason | None = None
+    #: Issue #2645: active Gate-6 rolling-window aggregate-cap hold read from
+    #: `spine.outbox` (`None` when not held or cleared by two-human approval).
+    aggregate_cap_hold: AggregateCapHold | None = None
 
 
 class CardNotices(BaseModel):
@@ -390,13 +541,39 @@ class CardNotices(BaseModel):
     notices: list[CardNotice]
 
 
-_NOTICES = """
+#: Shared `LEFT JOIN LATERAL` reading an active Gate-6 `aggregate_cap_hold`
+#: marker from `spine.outbox` (`side_effect_type = 'notice.dispatch'`,
+#: excluding `dead_letter`, covering both `pending`/`claimed` rows for
+#: `approved` notices and `executed`/`acknowledged` rows for quiet-hours
+#: `notice_active`/`dispatching` thaw holds). Strictly scoped by
+#: `o.tenant_id = n.tenant_id` and using `aggregate_cap._OUTBOX_NOTICE_UUID`
+#: for canonical UUID matching.
+OUTBOX_CAP_HOLD_LATERAL = f"""
+LEFT JOIN LATERAL (
+       SELECT o.payload_ref->'aggregate_cap_hold' AS aggregate_cap_hold_raw,
+              o.state AS outbox_state
+       FROM spine.outbox o
+       WHERE o.tenant_id = n.tenant_id
+         AND o.side_effect_type = 'notice.dispatch'
+         AND {_OUTBOX_NOTICE_UUID} = n.notice_id
+         AND o.state <> 'dead_letter'
+         AND jsonb_typeof(o.payload_ref->'aggregate_cap_hold') = 'object'
+         AND (o.payload_ref->'aggregate_cap_hold'->'held') = 'true'::jsonb
+       ORDER BY o.created_at DESC, o.outbox_id DESC
+       LIMIT 1
+) ob ON TRUE
+"""
+
+_NOTICES = f"""
 SELECT n.notice_id, n.state, n.owner_ref, n.urgency, n.harm_correction,
        n.expiry, n.correction_event_id, n.instruction,
        a.approver_ref, a.reason, a.approved_at, a.artifact,
        ce.literal AS corrected_literal, ce.recorded_at AS corrected_at,
        c.base AS card_base, c.protect AS card_protect,
-       aud.status AS audience_status
+       aud.status AS audience_status,
+       COALESCE(n.harm_correction AND s.harm_correction, FALSE)
+           AS verified_harm_correction,
+       ob.aggregate_cap_hold_raw, ob.outbox_state
 FROM spine.notices n
 JOIN spine.cards c
        ON c.tenant_id = n.tenant_id AND c.card_id = n.card_id
@@ -405,8 +582,12 @@ JOIN spine.audiences aud
       AND aud.audience_idx = n.audience_idx
 LEFT JOIN spine.approvals a
        ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id
+LEFT JOIN spine.impact_snapshots s
+       ON s.tenant_id = n.tenant_id AND s.card_id = n.card_id
+      AND s.snapshot_id = {_SNAPSHOT_UUID}
 LEFT JOIN spine.events ce
        ON ce.tenant_id = n.tenant_id AND ce.event_id = n.correction_event_id
+{OUTBOX_CAP_HOLD_LATERAL}
 WHERE n.tenant_id = %(t)s AND n.card_id = %(c)s
 ORDER BY n.created_at, n.notice_id
 """
@@ -561,15 +742,19 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
             refusals[nid] = refused.kind
 
     by_notice: dict[str, list[DeliveryRung]] = {}
+    queued_by_notice: dict[str, int] = {}
     for d in drows:
+        dnid = str(d["notice_id"])
         honesty, claims_read = _classify(d["state"])
-        refused = (refusals.get(str(d["notice_id"]))
+        refused = (refusals.get(dnid)
                    if d["state"] == "queued"
                    or (d["state"] == "endpoint_suppressed"
-                       and str(d["notice_id"]) in ended) else None)
+                       and dnid in ended) else None)
         if refused is not None:
             honesty = "did_not_go"
-        by_notice.setdefault(str(d["notice_id"]), []).append(DeliveryRung(
+        elif d["state"] == "queued":
+            queued_by_notice[dnid] = queued_by_notice.get(dnid, 0) + d["n"]
+        by_notice.setdefault(dnid, []).append(DeliveryRung(
             channel=d["channel"], state=d["state"], count=d["n"],
             honesty=honesty, claims_read=claims_read, refused=refused, why=d["why"]))
 
@@ -605,6 +790,15 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
             words_body=words.body,
             has_prior_approval=approval is not None,
         )
+        aggregate_cap_hold = parse_aggregate_cap_hold(
+            r.get("aggregate_cap_hold_raw"),
+            approver_ref=r["approver_ref"],
+            artifact=r["artifact"],
+            notice_state=r["state"],
+            outbox_state=r.get("outbox_state"),
+            queued_count=queued_by_notice.get(nid, 0),
+            verified_harm_correction=bool(r.get("verified_harm_correction")),
+        )
         notices.append(CardNotice(
             notice_id=nid, state=r["state"], owner_ref=r["owner_ref"],
             urgency=r["urgency"], harm_correction=r["harm_correction"],
@@ -613,7 +807,8 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
             deliveries=by_notice.get(nid, []), confession=confession,
             words=words,
             approvable=approvable,
-            unapprovable_reason=unapprovable_reason))
+            unapprovable_reason=unapprovable_reason,
+            aggregate_cap_hold=aggregate_cap_hold))
 
     # THE CANONICAL FORM, not the caller's spelling — the same reason
     # `ledger.py` echoes the normalised id: the surface builds links from it.

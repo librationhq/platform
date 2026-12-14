@@ -88,6 +88,15 @@ export type NoticeWords = {
   refusal: string | null
   instruction: string | null
 }
+export type AggregateCapHold = {
+  held: boolean
+  held_at: string | null
+  cap: number | null
+  combined_count: number | null
+  window_seconds: number | null
+  queued_count: number
+  reason: string
+}
 export type CardNotice = {
   notice_id: string
   state: string
@@ -109,6 +118,10 @@ export type CardNotice = {
    *  the console approve route refuses 409). Optional for legacy fixtures. */
   approvable?: boolean
   unapprovable_reason?: string | null
+  /** Issue 2645: active Gate-6 rolling-window aggregate-cap hold read from
+   *  `spine.outbox` (covering both `approved` pre-dispatch holds and
+   *  quiet-hours `notice_active` thaw holds). Optional for legacy fixtures. */
+  aggregate_cap_hold?: AggregateCapHold | null
 }
 export type CardNotices = { card_id: string; notices: CardNotice[] }
 
@@ -145,8 +158,15 @@ function clock(iso: string | null): string {
  *  raw wire word: the register is earned by the state, and a sentence must
  *  never be able to move it. */
 function Kicker({ n }: { n: CardNotice }) {
+  const capHeld = Boolean(
+    n.aggregate_cap_hold
+    && n.aggregate_cap_hold.held === true
+    && typeof n.aggregate_cap_hold.reason === 'string'
+    && n.aggregate_cap_hold.reason.length > 0,
+  )
   const attn = n.harm_correction
     || n.urgency === 'urgent' || n.urgency === 'critical'
+    || capHeld
   const parts = [sentence(`notice_state:${n.state}`) ?? n.state]
   if (n.urgency) parts.push(sentence(`urgency:${n.urgency}`) ?? n.urgency)
   if (n.harm_correction) parts.push('harm correction')
@@ -252,6 +272,12 @@ function foldFates(fates: DeliveryRung[]): DeliveryRung[] {
 function Delivery({ n }: { n: CardNotice }) {
   const rungs = n.deliveries.filter((d) => d.honesty !== 'did_not_go')
   const fates = foldFates(n.deliveries.filter((d) => d.honesty === 'did_not_go'))
+  const capHold = n.aggregate_cap_hold
+    && n.aggregate_cap_hold.held === true
+    && typeof n.aggregate_cap_hold.reason === 'string'
+    && n.aggregate_cap_hold.reason.length > 0
+    ? n.aggregate_cap_hold
+    : null
   return (
     <div className="deliverypanel">
       {/* **THE DRAWN WORD IS BACK** (A44 row 12, `A44-RAT 2026-08-16`). This
@@ -268,6 +294,15 @@ function Delivery({ n }: { n: CardNotice }) {
           sends, a statement of what the wire did and did not prove.
           A44 delivery:kicker · L399 · A44-RAT 2026-08-16 */}
       <div className="kicker">Delivery honesty</div>
+      {capHold && (
+        // Issue 2645: active Gate-6 rolling-window aggregate-cap hold, carried
+        // in the server's own PII-free sentence (the `.terms b.warn` atom
+        // already used for `n.words.refusal` below). Never alarm; attention
+        // earned by state.
+        <p className="terms cap-hold" role="status">
+          <b className="warn">{capHold.reason}</b>
+        </p>
+      )}
       {n.deliveries.length === 0 && (
         // §7.1 — nothing dispatched is a calm sentence, not a zero-state card.
         // A44 delivery:none · A44-RAT 2026-08-16

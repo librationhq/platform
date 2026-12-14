@@ -4,6 +4,7 @@ import {
 
 import './console-tokens.css'
 import './console-shell.css'
+import { Appeals } from './Appeals'
 import { CaseRoom } from './CaseRoom'
 import { Dispatch } from './Dispatch'
 import { Escalations } from './Escalations'
@@ -1311,6 +1312,11 @@ export function ConsoleShell() {
               read answers 403 and the panel renders nothing. */}
           {reading && <SessionRead session={seat}>
             <RecordRequests seat={who} />
+          </SessionRead>}
+          {/* Issue 652: open appeals on this campus, each showing only what
+              this seat may do (answer, take over, or why neither). */}
+          {reading && <SessionRead session={seat}>
+            <Appeals seat={who} />
           </SessionRead>}
           {seat.at === 'out' && <SignIn onSignedIn={onSignedIn} ended={seat.ended} />}
           {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names

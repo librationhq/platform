@@ -62,7 +62,14 @@ import json
 import re
 from datetime import datetime, timezone
 
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import (
+    has_visible_character,
+    require_visible_single_line,
+)
+from packages.spine.roles import (
+    is_canonical_operator_handle,
+    require_active_non_shield_operator,
+)
 from packages.spine.tenancy import assert_session_tenant
 
 #: The waiting classes this sweep clocks, and the literal each seals.
@@ -526,18 +533,27 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
     seat answering the card's ONLY open `ride_back_negatives` clock can
     still deadlock, as it could before (issue #1126).
     """
-    if not has_visible_character(actor_ref):
+    if type(actor_ref) is not str or not has_visible_character(actor_ref):
         raise ValueError(
             "answering an escalation needs a named human — an unnamed "
             "resolution is the anonymous gravity the console refuses")
-    if not has_visible_character(reason):
+    if not is_canonical_operator_handle(actor_ref):
         raise ValueError(
+            "an escalation resolver handle must be a canonical non-empty "
+            "handle with no leading, trailing, whitespace, invisible, or "
+            "control characters")
+    require_visible_single_line(
+        reason,
+        field_name="reason",
+        empty_message=(
             "answering an escalation needs a recorded reason: the clock "
             "noticed silence, and 'handled' with no sentence behind it is "
-            "how silence wins twice")
+            "how silence wins twice"),
+    )
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            require_active_non_shield_operator(cur, tenant_id, actor_ref)
             cur.execute(
                 "UPDATE spine.escalation_tasks SET resolved_at = now(), "
                 "resolved_by = %s, resolution_note = %s "

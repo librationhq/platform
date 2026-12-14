@@ -657,6 +657,7 @@ REFUSALS = {"test_15_a_stranger_cannot_reach_her_report",
 #: itself; ("none", act, route fragment, owner): an act no screen offers.
 RECEIPT_PAGE = ("page", "her receipt page (served by the API)",
                 "GET /r/{}")
+APPEALS = "web/src/console/Appeals.tsx"
 CASE_ROOM = "web/src/console/CaseRoom.tsx"
 DISPATCH = "web/src/console/Dispatch.tsx"
 HOLDS = "web/src/console/Holds.tsx"
@@ -715,7 +716,7 @@ SCREENS = {
         RECEIPT_PAGE],
     "test_40_she_contests_through_her_receipt_page": [
         RECEIPT_PAGE,
-        ("none", "the list of open appeals", "GET /api/console/appeals", "#652")],
+        ("web", "the appeals panel", APPEALS, ["GET /api/console/appeals"])],
     "test_60_the_assignee_never_answers_and_the_work_is_handed_on": [
         ("web", "the dispatch lane", DISPATCH,
          ["POST /api/console/cards/{}/assign",
@@ -742,17 +743,20 @@ SCREENS = {
     "test_86_only_a_seat_with_the_approval_right_approves": [
         ("web", "the case room", CASE_ROOM, ["POST /api/console/notices/{}/approve"])],
     "test_87_the_answer_to_her_contest_is_true_of_what_she_contested": [
-        ("none", "answering an appeal", "POST /api/console/appeals/{}/answer", "#652"), RECEIPT_PAGE],
+        ("web", "the appeals panel", APPEALS,
+         ["POST /api/console/appeals/{}/answer"]), RECEIPT_PAGE],
     "test_88_a_second_contest_is_filed_and_listed": [
         RECEIPT_PAGE,
-        ("none", "the list of open appeals", "GET /api/console/appeals", "#652")],
+        ("web", "the appeals panel", APPEALS, ["GET /api/console/appeals"])],
     "test_89_the_holder_is_not_the_contested_seat_and_only_it_answers": [
-        ("none", "answering an appeal", "POST /api/console/appeals/{}/answer", "#652"),
-        ("none", "taking an appeal over", "POST /api/console/appeals/{}/take-over", "#652"),
-        ("none", "the list of open appeals", "GET /api/console/appeals", "#652"),
+        ("web", "the appeals panel", APPEALS,
+         ["POST /api/console/appeals/{}/answer",
+          "POST /api/console/appeals/{}/take-over",
+          "GET /api/console/appeals"]),
         RECEIPT_PAGE],
     "test_89b_the_seat_that_holds_it_answers_and_her_page_shows_it": [
-        ("none", "answering an appeal", "POST /api/console/appeals/{}/answer", "#652"),
+        ("web", "the appeals panel", APPEALS,
+         ["POST /api/console/appeals/{}/answer"]),
         RECEIPT_PAGE],
     "test_90_the_apology_is_in_flight_when_its_expiry_passes": [
         ("none", "a correction", "POST /api/console/cards/{}/corrections", "#638"),
