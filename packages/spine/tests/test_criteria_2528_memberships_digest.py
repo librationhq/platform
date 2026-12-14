@@ -452,6 +452,90 @@ class CriteriaMembershipsDigest2528Test(unittest.TestCase):
         self.assertEqual(d_mix_a, d_mix_b)
         self.assertNotEqual(d_mix_a, _seal(conn, (tuple_rec, tuple_rec))[0])
 
+    def test_none_membership_ref_sorts_deterministically_and_stays_distinct(self):
+        """Records tied on the original 6 fields where one has membership_ref=None
+        and another has '' or 'ref-1' must sort deterministically in both input
+        orderings without TypeError, and None vs '' vs 'null' must stay distinct."""
+        conn = _SealConn()
+        base = _recipient()
+        r_none = dataclasses.replace(base, membership_ref=None)
+        r_empty = dataclasses.replace(base, membership_ref="")
+        r_str = dataclasses.replace(base, membership_ref="ref-1")
+        r_null_str = dataclasses.replace(base, membership_ref="null")
+
+        for label, pair in (
+            ("none_vs_empty", (r_none, r_empty)),
+            ("none_vs_str", (r_none, r_str)),
+        ):
+            with self.subTest(pair=label):
+                a, b = pair
+                d_ab, c_ab, _ = _seal(conn, (a, b))
+                d_ba, c_ba, _ = _seal(conn, (b, a))
+                d_aa, _, _ = _seal(conn, (a, a))
+                d_bb, _, _ = _seal(conn, (b, b))
+                self.assertEqual(d_ab, d_ba)
+                self.assertEqual(c_ab, c_ba)
+                self.assertNotEqual(d_ab, d_aa)
+                self.assertNotEqual(d_ab, d_bb)
+
+        # None (JSON null), "" (JSON ""), and "null" (JSON "null") must all produce
+        # cryptographically distinct digests and snapshot commitments.
+        singles = {
+            "none": _seal(conn, (r_none,)),
+            "empty": _seal(conn, (r_empty,)),
+            "null_str": _seal(conn, (r_null_str,)),
+        }
+        self.assertEqual(len({v[0] for v in singles.values()}), 3)
+        self.assertEqual(len({v[1] for v in singles.values()}), 3)
+
+    def test_none_in_entity_path_edge_sorts_deterministically_beside_str(self):
+        """Records tied on the first 10 fields where one entity_path edge contains
+        None beside a str must sort deterministically in both input orderings
+        without TypeError, and None vs '' vs 'null' edge elements stay distinct."""
+        conn = _SealConn()
+        base = _recipient()
+        r_ep_str = dataclasses.replace(
+            base,
+            entity_path=(("space-2528-seed", "contains", "space-2528-a"),),
+        )
+        r_ep_none_src = dataclasses.replace(
+            base,
+            entity_path=((None, "contains", "space-2528-a"),),
+        )
+        r_ep_none_dst = dataclasses.replace(
+            base,
+            entity_path=(("space-2528-seed", "contains", None),),
+        )
+        r_ep_empty_src = dataclasses.replace(
+            base,
+            entity_path=(("", "contains", "space-2528-a"),),
+        )
+        r_ep_null_str_src = dataclasses.replace(
+            base,
+            entity_path=(("null", "contains", "space-2528-a"),),
+        )
+
+        for label, pair in (
+            ("str_vs_none_src", (r_ep_str, r_ep_none_src)),
+            ("str_vs_none_dst", (r_ep_str, r_ep_none_dst)),
+        ):
+            with self.subTest(pair=label):
+                a, b = pair
+                d_ab, c_ab, _ = _seal(conn, (a, b))
+                d_ba, c_ba, _ = _seal(conn, (b, a))
+                d_aa, _, _ = _seal(conn, (a, a))
+                self.assertEqual(d_ab, d_ba)
+                self.assertEqual(c_ab, c_ba)
+                self.assertNotEqual(d_ab, d_aa)
+
+        singles = {
+            "none": _seal(conn, (r_ep_none_src,)),
+            "empty": _seal(conn, (r_ep_empty_src,)),
+            "null_str": _seal(conn, (r_ep_null_str_src,)),
+        }
+        self.assertEqual(len({v[0] for v in singles.values()}), 3)
+        self.assertEqual(len({v[1] for v in singles.values()}), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

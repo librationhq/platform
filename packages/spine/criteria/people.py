@@ -1068,19 +1068,23 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     #    deterministic across input orderings (#2528).
     material = sorted(
         (
-            r.member_ref,
-            r.entity_ref,
-            r.relation,
-            r.source,
-            bool(r.declared),
-            _as_of_utc(r),
-            r.membership_ref,
-            bool(r.high_need),
-            bool(r.under_doubt),
-            bool(r.stale),
-            tuple(tuple(edge) for edge in r.entity_path),
-        )
-        for r in audience.recipients)
+            (
+                r.member_ref,
+                r.entity_ref,
+                r.relation,
+                r.source,
+                bool(r.declared),
+                _as_of_utc(r),
+                r.membership_ref,
+                bool(r.high_need),
+                bool(r.under_doubt),
+                bool(r.stale),
+                tuple(tuple(edge) for edge in r.entity_path),
+            )
+            for r in audience.recipients
+        ),
+        key=lambda row: json.dumps(row, separators=(",", ":")),
+    )
     digest = hashlib.sha256(
         json.dumps(material, separators=(",", ":")).encode()).digest()
 
