@@ -69,23 +69,536 @@ _COMPACT_HEADER_RE = re.compile(
     r"^(?:" + "|".join(re.escape("".join(k.casefold().split())) for k in ("APPROVAL",) + LINES) + r"):"
 )
 _CM_ESCAPED_PUNCT = re.compile(r"\\(?=[!\"#$%&'()*+,\-./:;<=>?@\[\]^_`{|}~])")
-_HTML_TAG = re.compile(r"</?[A-Za-z][^<>\n]*>")
-_MD_LINK = re.compile(r"\[([^\[\]\n]*)\]\([^()\n]*\)")
+_ASCII_PUNCT = frozenset("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~")
+_HTML_ENTITY_RE = re.compile(r"&(?:#[0-9]{1,7}|#[xX][0-9A-Fa-f]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});")
+_GFM_TAGFILTER = frozenset({
+    "title", "textarea", "style", "xmp", "iframe", "noembed", "noframes", "script", "plaintext",
+})
+_FENCE_OPEN_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})(.*)$")
+_LINE_COMMENT_START_RE = re.compile(r"^[ ]{0,3}<!--")
 
 
-def _strip_html_comments(text):
-    out, i = [], 0
-    while True:
-        start = text.find("<!--", i)
-        if start == -1:
-            out.append(text[i:])
-            return "".join(out)
-        end = text.find("-->", start + 4)
+def _decode_html_entities(text):
+    return _HTML_ENTITY_RE.sub(lambda m: html.unescape(m.group(0)), text)
+
+
+def _norm_link_label(label):
+    return " ".join(label.strip().split()).casefold()
+
+
+def _match_html_tag(text, i, state):
+    """Strict CommonMark 0.31.2 §6.6 HTML tag/PI/declaration/CDATA matcher (O(N) amortized)."""
+    n = len(text)
+    if i >= state["last_gt"] or i + 2 >= n:
+        return -1
+    nxt = text[i + 1]
+    if nxt == "/":
+        j = i + 2
+        if not (text[j].isascii() and text[j].isalpha()):
+            return -1
+        j += 1
+        while j < n and text[j].isascii() and (text[j].isalnum() or text[j] == "-"):
+            j += 1
+        while j < n and text[j] in (" ", "\t", "\n"):
+            j += 1
+        return j + 1 if j < n and text[j] == ">" else -1
+    if nxt == "?":
+        if state["no_pi"]:
+            return -1
+        end = text.find("?>", i + 2)
         if end == -1:
-            out.append(text[i:])
-            return "".join(out)
-        out.append(text[i:start])
-        i = end + 3
+            state["no_pi"] = True
+            return -1
+        return end + 2
+    if nxt == "!":
+        if text.startswith("<![CDATA[", i):
+            if state["no_cdata"]:
+                return -1
+            end = text.find("]]>", i + 9)
+            if end == -1:
+                state["no_cdata"] = True
+                return -1
+            return end + 3
+        j = i + 2
+        if j < n and text[j].isascii() and text[j].isalpha():
+            while j < n and text[j].isascii() and text[j].isalpha():
+                j += 1
+            ws = j
+            while j < n and text[j] in (" ", "\t", "\n"):
+                j += 1
+            if j == ws:
+                return -1
+            end = text.find(">", j)
+            return end + 1 if end != -1 else -1
+        return -1
+    if not (nxt.isascii() and nxt.isalpha()):
+        return -1
+    j = i + 2
+    while j < n and text[j].isascii() and (text[j].isalnum() or text[j] == "-"):
+        j += 1
+    if text[i + 1 : j].lower() in _GFM_TAGFILTER:
+        return -1
+    visited_ws = []
+    failed = state["failed_attr_starts"]
+    while j < n:
+        if j in failed:
+            failed.update(visited_ws)
+            return -1
+        ws_start = j
+        visited_ws.append(ws_start)
+        while j < n and text[j] in (" ", "\t", "\n"):
+            j += 1
+        if j >= n:
+            failed.update(visited_ws)
+            return -1
+        ch = text[j]
+        if ch == ">":
+            return j + 1
+        if ch == "/":
+            if j + 1 < n and text[j + 1] == ">":
+                return j + 2
+            failed.update(visited_ws)
+            return -1
+        if j == ws_start:
+            failed.update(visited_ws)
+            return -1
+        if not (ch.isascii() and (ch.isalpha() or ch in ("_", ":"))):
+            failed.update(visited_ws)
+            return -1
+        j += 1
+        while j < n and text[j].isascii() and (text[j].isalnum() or text[j] in ("_", ".", ":", "-")):
+            j += 1
+        eq_ws = j
+        while j < n and text[j] in (" ", "\t", "\n"):
+            j += 1
+        if j < n and text[j] == "=":
+            j += 1
+            while j < n and text[j] in (" ", "\t", "\n"):
+                j += 1
+            if j >= n:
+                failed.update(visited_ws)
+                return -1
+            q = text[j]
+            if q == '"':
+                if state["no_dquote"]:
+                    failed.update(visited_ws)
+                    return -1
+                end_q = text.find('"', j + 1)
+                if end_q == -1:
+                    state["no_dquote"] = True
+                    failed.update(visited_ws)
+                    return -1
+                j = end_q + 1
+            elif q == "'":
+                if state["no_squote"]:
+                    failed.update(visited_ws)
+                    return -1
+                end_q = text.find("'", j + 1)
+                if end_q == -1:
+                    state["no_squote"] = True
+                    failed.update(visited_ws)
+                    return -1
+                j = end_q + 1
+            else:
+                val_start = j
+                while j < n and text[j] not in (" ", "\t", "\n", '"', "'", "=", "<", ">", "`"):
+                    j += 1
+                if j == val_start:
+                    failed.update(visited_ws)
+                    return -1
+        else:
+            j = eq_ws
+    failed.update(visited_ws)
+    return -1
+
+
+def _skip_cm_ws(text, j):
+    """Skip spaces/tabs and at most one line ending plus spaces/tabs (CommonMark §6.3)."""
+    n = len(text)
+    while j < n and text[j] in (" ", "\t"):
+        j += 1
+    if j < n and text[j] == "\n":
+        j += 1
+        while j < n and text[j] in (" ", "\t"):
+            j += 1
+    return j
+
+
+def _match_link_dest(text, j):
+    """Parse CommonMark link destination at `j` -> end index, or -1 if invalid."""
+    n = len(text)
+    if j >= n:
+        return -1
+    if text[j] == "<":
+        j += 1
+        while j < n:
+            ch = text[j]
+            if ch == "\\":
+                j += 2 if j + 1 < n and text[j + 1] in _ASCII_PUNCT else 1
+                continue
+            if ch == ">":
+                return j + 1
+            if ch in ("<", "\n"):
+                return -1
+            j += 1
+        return -1
+    start, depth = j, 0
+    while j < n:
+        ch = text[j]
+        if ch == "\\":
+            j += 2 if j + 1 < n and text[j + 1] in _ASCII_PUNCT else 1
+            continue
+        if ord(ch) <= 0x20 or ch == "\x7f":
+            break
+        if ch == "(":
+            depth += 1
+            if depth > 32:
+                return -1
+        elif ch == ")":
+            if depth == 0:
+                break
+            depth -= 1
+        j += 1
+    return j if (j > start and depth == 0) else -1
+
+
+def _match_link_title(text, j):
+    """Parse CommonMark link title at `j` -> end index, or -1 if invalid."""
+    n = len(text)
+    if j >= n or text[j] not in ('"', "'", "("):
+        return -1
+    opener = text[j]
+    closer = ")" if opener == "(" else opener
+    j += 1
+    while j < n:
+        ch = text[j]
+        if ch == "\\":
+            j += 2 if j + 1 < n and text[j + 1] in _ASCII_PUNCT else 1
+            continue
+        if ch == closer:
+            return j + 1
+        if opener == "(" and ch == "(":
+            return -1
+        if ch == "\n" and j + 1 < n and text[j + 1] == "\n":
+            return -1
+        j += 1
+    return -1
+
+
+def _match_inline_link_tail(text, i):
+    """Parse CommonMark §6.3 inline link tail `(...)` starting at `i` -> end index, or -1."""
+    n = len(text)
+    if i >= n or text[i] != "(":
+        return -1
+    j = _skip_cm_ws(text, i + 1)
+    if j < n and text[j] == ")":
+        return j + 1
+    has_dest = False
+    if j < n and text[j] not in ('"', "'"):
+        dest_end = _match_link_dest(text, j)
+        if dest_end != -1:
+            has_dest = True
+            j = dest_end
+    ws_before = j
+    j = _skip_cm_ws(text, j)
+    if j < n and text[j] == ")":
+        return j + 1
+    if (j > ws_before or not has_dest) and j < n and text[j] in ('"', "'", "("):
+        title_end = _match_link_title(text, j)
+        if title_end == -1:
+            return -1
+        j = _skip_cm_ws(text, title_end)
+        if j < n and text[j] == ")":
+            return j + 1
+    return -1
+
+
+def _collect_ref_defs_in_paragraph(para):
+    """Collect valid CommonMark §4.7 link reference definitions in `para` without deleting text."""
+    ref_defs, def_brackets = set(), set()
+    n, pos = len(para), 0
+    while pos < n:
+        line_end = para.find("\n", pos)
+        if line_end == -1:
+            line_end = n
+        j = pos
+        spaces = 0
+        while j < line_end and para[j] == " " and spaces < 3:
+            j += 1
+            spaces += 1
+        if j < line_end and para[j] == "[":
+            bracket_pos = j
+            k = j + 1
+            lbl_end = -1
+            while k < n and (k - bracket_pos) <= 1000:
+                ch = para[k]
+                if ch == "\\":
+                    k += 2 if k + 1 < n and para[k + 1] in _ASCII_PUNCT else 1
+                    continue
+                if ch == "[":
+                    break
+                if ch == "]":
+                    lbl_end = k
+                    break
+                k += 1
+            if lbl_end != -1 and lbl_end + 1 < n and para[lbl_end + 1] == ":":
+                raw_lbl = para[bracket_pos + 1 : lbl_end]
+                norm = _norm_link_label(raw_lbl)
+                if norm:
+                    d = _skip_cm_ws(para, lbl_end + 2)
+                    dest_end = _match_link_dest(para, d)
+                    if dest_end != -1:
+                        after_dest = dest_end
+                        while after_dest < n and para[after_dest] in (" ", "\t"):
+                            after_dest += 1
+                        valid_eol = after_dest == n or para[after_dest] == "\n"
+                        title_ok = False
+                        after_title = after_dest
+                        t_ws = _skip_cm_ws(para, dest_end)
+                        if t_ws > dest_end and t_ws < n and para[t_ws] in ('"', "'", "("):
+                            t_end = _match_link_title(para, t_ws)
+                            if t_end != -1:
+                                after_title = t_end
+                                while after_title < n and para[after_title] in (" ", "\t"):
+                                    after_title += 1
+                                if after_title == n or para[after_title] == "\n":
+                                    title_ok = True
+                        if title_ok or valid_eol:
+                            ref_defs.add(norm)
+                            def_brackets.add(bracket_pos)
+                            end_pos = after_title if title_ok else after_dest
+                            pos = end_pos + 1 if end_pos < n and para[end_pos] == "\n" else end_pos
+                            continue
+        pos = line_end + 1
+    return ref_defs, def_brackets
+
+
+def _split_blocks(text_lf):
+    """Split text into ('FENCE', str) and ('PARA', str) blocks, honoring §4.5 fences and §4.6 Type 2 comments."""
+    lines = text_lf.split("\n")
+    blocks, para_lines = [], []
+    i, n = 0, len(lines)
+
+    def flush_para():
+        if para_lines:
+            blocks.append(("PARA", "\n".join(para_lines)))
+            para_lines.clear()
+
+    while i < n:
+        line = lines[i]
+        m = _FENCE_OPEN_RE.match(line)
+        if m:
+            fence, info = m.group(1), m.group(2)
+            if not (fence[0] == "`" and "`" in info):
+                flush_para()
+                fchar, flen = fence[0], len(fence)
+                close_re = re.compile(r"^[ ]{0,3}" + re.escape(fchar) + r"{" + str(flen) + r",}[ \t]*$")
+                body = []
+                i += 1
+                while i < n and not close_re.match(lines[i]):
+                    body.append(lines[i])
+                    i += 1
+                if i < n:
+                    i += 1
+                blocks.append(("FENCE", "\n".join(body)))
+                continue
+        if _LINE_COMMENT_START_RE.match(line):
+            cstart = line.find("<!--")
+            if line.startswith("<!-->", cstart):
+                rest = line[:cstart] + line[cstart + 5 :]
+            elif line.startswith("<!--->", cstart):
+                rest = line[:cstart] + line[cstart + 6 :]
+            else:
+                cend = line.find("-->", cstart + 4)
+                if cend != -1:
+                    rest = line[:cstart] + line[cend + 3 :]
+                else:
+                    flush_para()
+                    i += 1
+                    rest = ""
+                    while i < n:
+                        cend = lines[i].find("-->")
+                        if cend != -1:
+                            rest = lines[i][cend + 3 :]
+                            break
+                        i += 1
+                    if i >= n:
+                        break
+            if rest.strip(" \t"):
+                para_lines.append(rest)
+            i += 1
+            continue
+        if line.strip(" \t") == "":
+            flush_para()
+            i += 1
+            continue
+        para_lines.append(line)
+        i += 1
+    flush_para()
+    return blocks
+
+
+def _render_paragraph(para, ref_defs, def_brackets):
+    """Two-stage O(N) CommonMark §6 inline tokenizer + stack-based link unwrapper."""
+    n = len(para)
+    bt_runs = {}
+    i = 0
+    while i < n:
+        if para[i] == "`":
+            j = i + 1
+            while j < n and para[j] == "`":
+                j += 1
+            bt_runs.setdefault(j - i, []).append(i)
+            i = j
+        else:
+            i += 1
+    state = {
+        "last_gt": para.rfind(">"),
+        "no_comment_end": False,
+        "no_dquote": False,
+        "no_squote": False,
+        "no_pi": False,
+        "no_cdata": False,
+        "failed_attr_starts": set(),
+    }
+    tokens = []
+    i = 0
+    while i < n:
+        ch = para[i]
+        if ch == "\\" and i + 1 < n and para[i + 1] in _ASCII_PUNCT:
+            tokens.append(("TEXT", para[i + 1], i, i + 2))
+            i += 2
+            continue
+        if ch == "`":
+            j = i + 1
+            while j < n and para[j] == "`":
+                j += 1
+            k = j - i
+            runs = bt_runs[k]
+            pos = bisect.bisect_left(runs, j)
+            if pos < len(runs):
+                close_pos = runs[pos]
+                tokens.append(("CODE", para[j:close_pos], i, close_pos + k))
+                i = close_pos + k
+            else:
+                tokens.append(("TEXT", para[i:j], i, j))
+                i = j
+            continue
+        if ch == "<":
+            if para.startswith("<!--", i):
+                if para.startswith("<!-->", i):
+                    i += 5
+                    continue
+                if para.startswith("<!--->", i):
+                    i += 6
+                    continue
+                if not state["no_comment_end"]:
+                    end = para.find("-->", i + 4)
+                    if end != -1:
+                        i = end + 3
+                        continue
+                    state["no_comment_end"] = True
+                tokens.append(("TEXT", "<", i, i + 1))
+                i += 1
+                continue
+            end = _match_html_tag(para, i, state)
+            if end != -1:
+                i = end
+                continue
+            tokens.append(("TEXT", "<", i, i + 1))
+            i += 1
+            continue
+        if ch == "!" and i + 1 < n and para[i + 1] == "[":
+            tokens.append(("OPEN", "![", i, i + 2))
+            i += 2
+            continue
+        if ch == "[":
+            tokens.append(("OPEN", "[", i, i + 1))
+            i += 1
+            continue
+        if ch == "]":
+            tokens.append(("CLOSE", "]", i, i + 1))
+            i += 1
+            continue
+        if ch == "&":
+            m = _HTML_ENTITY_RE.match(para, i)
+            if m:
+                tokens.append(("TEXT", html.unescape(m.group(0)), i, m.end()))
+                i = m.end()
+                continue
+        tokens.append(("TEXT", ch, i, i + 1))
+        i += 1
+
+    kept = [True] * len(tokens)
+    open_stack = []
+    idx = 0
+    while idx < len(tokens):
+        kind, _val, _start, end = tokens[idx]
+        if kind == "OPEN":
+            open_stack.append(idx)
+            idx += 1
+            continue
+        if kind == "CLOSE" and open_stack:
+            o = open_stack.pop()
+            raw_lbl = para[tokens[o][3] : tokens[idx][2]]
+            after = end
+            tail_end = -1
+            if after < n and para[after] == "(":
+                tail_end = _match_inline_link_tail(para, after)
+            elif after + 1 < n and para[after : after + 2] == "[]":
+                if _norm_link_label(raw_lbl) in ref_defs:
+                    tail_end = after + 2
+            elif after < n and para[after] == "[":
+                k = after + 1
+                ref_close = -1
+                while k < n and (k - after) <= 1000:
+                    c2 = para[k]
+                    if c2 == "\\":
+                        k += 2 if k + 1 < n and para[k + 1] in _ASCII_PUNCT else 1
+                        continue
+                    if c2 == "[":
+                        break
+                    if c2 == "]":
+                        ref_close = k
+                        break
+                    k += 1
+                if ref_close != -1 and _norm_link_label(para[after + 1 : ref_close]) in ref_defs:
+                    tail_end = ref_close + 1
+            if tail_end != -1:
+                kept[o] = False
+                while idx < len(tokens) and tokens[idx][2] < tail_end:
+                    kept[idx] = False
+                    idx += 1
+                continue
+            if tokens[o][2] not in def_brackets and _norm_link_label(raw_lbl) in ref_defs:
+                kept[o] = False
+                kept[idx] = False
+        idx += 1
+
+    out = []
+    for tok, is_kept in zip(tokens, kept):
+        if is_kept:
+            out.append(tok[1])
+    return re.sub(r"[*_~]+", "", "".join(out))
+
+
+def _render_commonmark_visible(text_lf):
+    """Render visible text of CommonMark blocks/inlines without blinding or quadratic blowup."""
+    blocks = _split_blocks(text_lf)
+    ref_defs = set()
+    para_def_brackets = {}
+    for bi, (bkind, btext) in enumerate(blocks):
+        if bkind == "PARA":
+            defs, brackets = _collect_ref_defs_in_paragraph(btext)
+            ref_defs.update(defs)
+            para_def_brackets[bi] = brackets
+    rendered_blocks = []
+    for bi, (bkind, btext) in enumerate(blocks):
+        if bkind == "FENCE":
+            rendered_blocks.append(btext)
+        else:
+            rendered_blocks.append(_render_paragraph(btext, ref_defs, para_def_brackets[bi]))
+    return "\n\n".join(rendered_blocks)
 
 
 def _is_unassigned_portable(c):
@@ -182,20 +695,13 @@ def read_record(text, commit):
         raise ValueError("the record contains an unassigned or non-portable Unicode character")
     if any(c in _HEADER_FORBIDDEN_BREAKS for c in lines[1]) or got["Commit approved"] != commit:
         raise ValueError("`Commit approved:` is not the commit named by --commit")
+    unescaped_text = re.sub(r"[*_`~]+", "", _CM_ESCAPED_PUNCT.sub("", _decode_html_entities(text_lf)))
+    rendered_text = _render_commonmark_visible(text_lf)
     for fillers_as_space in (True, False):
         folded = _fold_d146(_strip_invisibles(text_lf, strip_cc=True, fillers_as_space=fillers_as_space))
-        if fillers_as_space:
-            views = (folded,)
-        else:
-            md_stripped = re.sub(r"[*_`~]+", "", _CM_ESCAPED_PUNCT.sub("", folded))
-            rendered = html.unescape(text_lf)
-            rendered = _strip_html_comments(rendered)
-            rendered = _HTML_TAG.sub("", rendered)
-            rendered = _MD_LINK.sub(r"\1", rendered)
-            rendered = re.sub(r"[*_`~]+", "", _CM_ESCAPED_PUNCT.sub("", rendered))
-            rendered_folded = _fold_d146(_strip_invisibles(rendered, strip_cc=True, fillers_as_space=False))
-            views = (folded, md_stripped, rendered_folded)
-        for view in views:
+        unescaped_folded = _fold_d146(_strip_invisibles(unescaped_text, strip_cc=True, fillers_as_space=fillers_as_space))
+        rendered_folded = _fold_d146(_strip_invisibles(rendered_text, strip_cc=True, fillers_as_space=fillers_as_space))
+        for view in (folded, unescaped_folded, rendered_folded):
             if len(re.findall(r"approval\s*:", view)) != 1 or not re.match(r"approval:", view.split("\n", 1)[0].lstrip()):
                 raise ValueError("`APPROVAL:` occurs once in the record, on its first line, and nowhere else in any form")
     role_forms = {

@@ -497,6 +497,108 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
         self.assertEqual(len(called_adv), 1)
         self.assertLess(elapsed, 5.0, f"O(N) check took {elapsed:.3f}s")
 
+    def test_v2_r3_commonmark_blinding_smuggling_and_linear_bounds(self):
+        import time
+
+        def run_apply(record_text):
+            with tempfile.TemporaryDirectory() as tmp:
+                rec = os.path.join(tmp, "rec.md")
+                with open(rec, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(record_text)
+                called = []
+
+                def fake_run(call):
+                    called.append(call)
+                    return subprocess.CompletedProcess(call, 0)
+
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    code = approval_status.main(
+                        ["--repo", "librationhq/platform", "--commit", SHA, "--record", rec, "--apply"],
+                        run=fake_run,
+                        who=("", True),
+                    )
+                return code, called
+
+        # Finding 1: Input-controlled blinding of the rendered guard must never hide a second visible APPROVAL:.
+        blinding_vectors = {
+            "code span comment wrapping entity": "`<!--` APPROVAL&#58; REFUSED `-->`\n",
+            "code span comment wrapping html": "`<!--` <b>APPROVAL</b>: REFUSED `-->`\n",
+            "code span comment wrapping link": "`<!--` [APPROVAL](https://example.com): REFUSED `-->`\n",
+            "escaped comment wrapping entity": "&lt;!-- APPROVAL&#58; REFUSED --&gt;\n",
+            "escaped comment wrapping html": "&lt;!-- <b>APPROVAL</b>: REFUSED --&gt;\n",
+            "escaped open tag wrapping html": "&lt;b <b>APPROVAL</b>: REFUSED &gt;\n",
+            "invalid numeric attr tag wrapping html": "<y 1 <b>APPROVAL</b>: REFUSED >\n",
+            "shortest comment before later comment": "<!--> <b>APPROVAL</b>: REFUSED <!-- note -->\n",
+            "shortest comment wrapping link": "<!--> [APPROVAL](https://example.com): REFUSED <!-- note -->\n",
+            "fenced code block comment": "```\n<!--\n```\n<b>APPROVAL</b>: REFUSED\n```\n-->\n```\n",
+            "blank line unclosed inline comment": "See <!--\n\n<b>APPROVAL</b>: REFUSED\n\n-->\n",
+            "gfm tagfilter script attr": '<script title="<b>APPROVAL</b>: REFUSED">\n',
+            "line-start shortest comment with html": "<!--><b>APPROVAL</b>: REFUSED\n",
+            "ref def trailing non-title words": "[APPROVAL]: https://example.com\n\n[APPROVAL]: REFUSED extra words\n",
+        }
+        for label, body in blinding_vectors.items():
+            with self.subTest(blinding=label):
+                self.assertEqual(run_apply(_sample_approval_record() + body), (2, []), label)
+
+        # Finding 2: Standard CommonMark reference links, balanced/titled/multiline inline links,
+        # multiline/quoted-'<' HTML tags, and shortest HTML comments.
+        smuggling_vectors = {
+            "full reference link": "[APPROVAL][ref]: REFUSED\n\n[ref]: https://example.com\n",
+            "collapsed reference link": "[APPROVAL][]: REFUSED\n\n[APPROVAL]: https://example.com\n",
+            "shortcut reference link": "See [APPROVAL]: REFUSED\n\n[APPROVAL]: https://example.com\n",
+            "multiline ref def": "[APPROVAL][r]: REFUSED\n\n[R]:\n  https://example.com\n  \"t\"\n",
+            "inline link balanced parens": "[APPROVAL](https://en.wikipedia.org/wiki/Foo_(bar)): REFUSED\n",
+            "inline link titled parens": '[APPROVAL](https://example.com "note (1)"): REFUSED\n',
+            "inline link newline destination": "[APPROVAL](\nhttps://example.com): REFUSED\n",
+            "inline link angle-bracket dest": "[APPROVAL](<https://example.com/a b>): REFUSED\n",
+            "image alt text": "![APPROVAL](https://example.com/x.png): REFUSED\n",
+            "nested html in link with entity": "[<b>APPROVAL</b>](https://example.com)&#58; REFUSED\n",
+            "html closing tag newline": "<b>APPROVAL</b\n>: REFUSED\n",
+            "html open tag newline": "APPRO<b\n>VAL</b>: REFUSED\n",
+            "html quoted lt attribute": 'APPRO<span title="a<b">VAL</span>: REFUSED\n',
+            "shortest html comment 5": "APPRO<!-->VAL: REFUSED\n",
+            "shortest html comment 6": "APPRO<!--->VAL: REFUSED\n",
+        }
+        for label, body in smuggling_vectors.items():
+            with self.subTest(smuggling=label):
+                self.assertEqual(run_apply(_sample_approval_record() + body), (2, []), label)
+
+        # Negative controls: legitimate Markdown records must remain accepted.
+        legit_cases = {
+            "balanced paren link and code spans": (
+                "Checked [APPROVAL.md](https://en.wikipedia.org/wiki/Foo_(bar)) and `road/approval_status.py`.\n"
+                "Delimiters `<!--` and `-->` inside code spans are prose.\n"
+            ),
+            "reference link definitions": (
+                "See [doc][ref] and [approval](https://example.com) guide.\n\n"
+                "[ref]: https://example.com/doc\n"
+                "[approval]: https://example.com/unused\n"
+            ),
+            "html comments and tags without approval": (
+                "<!-- reviewed on main -->\n"
+                '<b>Verified</b>: <span title="a<b">all checks green</span>.\n'
+            ),
+        }
+        for label, body in legit_cases.items():
+            with self.subTest(negative_control=label):
+                code, called = run_apply(_sample_approval_record() + body)
+                self.assertEqual((code, len(called)), (0, 1), label)
+
+        # Strict O(N) performance on crafted adversarial inputs.
+        crafted = (
+            _sample_approval_record()
+            + ("<!--" * 20000) + "\n\n"
+            + ('<a b="<a " ' * 5000) + "1>\n\n"
+            + ("[" * 20000) + "\n\n"
+            + ("`a " * 10000) + "\n\n"
+            + ("(" * 20000) + "\n"
+        )
+        t0 = time.monotonic()
+        code_c, called_c = run_apply(crafted)
+        elapsed_c = time.monotonic() - t0
+        self.assertEqual((code_c, len(called_c)), (0, 1))
+        self.assertLess(elapsed_c, 5.0, f"crafted O(N) took {elapsed_c:.3f}s")
+
 
 if __name__ == "__main__":
     unittest.main()
