@@ -75,7 +75,9 @@ _PY_ENTRY_RE = re.compile(
 )
 _WEB_ENTRY_RE = re.compile(r"^([A-Za-z0-9_./-]+\.test\.(?:tsx|ts|jsx|js))(?:\s+(.*))?$")
 _FILE_TOKEN_RE = re.compile(r"^[A-Za-z0-9_./-]+\.(?:py|test\.(?:tsx|ts|jsx|js))$")
-_SYMBOL_TOKEN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:(?:::|\.)[A-Za-z_][A-Za-z0-9_]*)+$")
+_SYMBOL_TOKEN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:(?:::|\.)[A-Za-z_][A-Za-z0-9_]*)*$")
+_FENCE_OPEN_RE = re.compile(r"^(`{3,}|~{3,})")
+_CONNECTOR_SPLIT_RE = re.compile(r"\s*(?:,|&|\||\band\b)\s*")
 _PY_TEST_PATH_RE = re.compile(
     r"^(?:packages/[^/]+/tests/(?:.+/)?test[^/]*\.py|road/test[^/]*\.py)$"
 )
@@ -124,7 +126,8 @@ def flatten_cases(suite):
 
 def inspect_suite(suite, loader_errors):
     errors = list(loader_errors)
-    total = runnable = 0
+    total = 0
+    runnable_ids = set()
     for case in flatten_cases(suite):
         if type(case).__module__ == "unittest.loader":
             errors.append(f"unittest loader failure placeholder: {case.id()}")
@@ -139,28 +142,29 @@ def inspect_suite(suite, loader_errors):
         xfail = bool(getattr(case.__class__, "__unittest_expecting_failure__", False)
                      or getattr(method, "__unittest_expecting_failure__", False))
         if not skipped and not xfail:
-            runnable += 1
-    return errors, total, runnable
+            runnable_ids.add(case.id())
+    return errors, total, runnable_ids
 
 def load_target(dotted_name):
     loader = unittest.TestLoader()
     try:
         suite = loader.loadTestsFromName(dotted_name)
     except BaseException as exc:
-        return [f"{type(exc).__name__}: {exc}"], 0, 0
+        return [f"{type(exc).__name__}: {exc}"], 0, set()
     return inspect_suite(suite, loader.errors)
 
-module_counts, failures = {}, []
+module_counts, module_runnable_ids, failures = {}, {}, []
 for rel in payload["modules"]:
-    errors, total, runnable = load_target(path_to_module(rel))
+    errors, total, runnable_ids = load_target(path_to_module(rel))
     if errors:
         failures.append(f"{rel}: unittest.TestLoader failed: {tail_msg(errors[0])}")
     elif total == 0:
         failures.append(f"{rel}: unittest.TestLoader collected 0 tests")
-    elif runnable == 0:
+    elif not runnable_ids:
         failures.append(f"{rel}: all {total} collected test(s) are skipped or expectedFailure (0 runnable tests)")
     else:
-        module_counts[rel] = runnable
+        module_counts[rel] = len(runnable_ids)
+        module_runnable_ids[rel] = runnable_ids
 
 checked_symbols = 0
 for entry in payload["symbols"]:
@@ -195,20 +199,23 @@ for entry in payload["symbols"]:
     if missing:
         failures.append(f"line {lineno}: {cited_file} {symbol}: symbol not found in {target_file}")
         continue
+    mod_ids = module_runnable_ids.get(target_file, set())
     is_tc_class = isinstance(obj, type) and issubclass(obj, unittest.TestCase)
     if is_tc_class or parts[-1].startswith("test_"):
-        errors, total, runnable = load_target(f"{mod_name}.{dotted}")
+        errors, total, sym_ids = load_target(f"{mod_name}.{dotted}")
         if errors:
             failures.append(f"line {lineno}: {cited_file} {symbol}: unittest.TestLoader failed: {tail_msg(errors[0])}")
         elif total == 0:
             failures.append(f"line {lineno}: {cited_file} {symbol}: unittest.TestLoader collected 0 tests")
-        elif runnable == 0:
+        elif not sym_ids:
             failures.append(f"line {lineno}: {cited_file} {symbol}: all {total} collected test(s) are skipped or expectedFailure (0 runnable tests)")
+        elif not (sym_ids & mod_ids):
+            failures.append(f"line {lineno}: {cited_file} {symbol}: excluded from module collection (e.g. by load_tests) in {target_file}")
     elif isinstance(parent, type) and issubclass(parent, unittest.TestCase):
         parent_name = ".".join(parts[:-1])
-        errors, _total, runnable = load_target(f"{mod_name}.{parent_name}")
-        if errors or runnable == 0:
-            failures.append(f"line {lineno}: {cited_file} {symbol}: enclosing TestCase {parent_name} collected 0 runnable tests")
+        errors, _total, parent_ids = load_target(f"{mod_name}.{parent_name}")
+        if errors or not (parent_ids & mod_ids):
+            failures.append(f"line {lineno}: {cited_file} {symbol}: enclosing TestCase {parent_name} has 0 runnable tests in module collection (load_tests)")
 
 real_stdout.write(json.dumps({
     "module_counts": module_counts,
@@ -230,70 +237,161 @@ def _git_tracked_files(repo_root: pathlib.Path) -> tuple[set[str], dict[str, lis
     return tracked, by_basename
 
 
+def _split_semicolons_outside_backticks(text: str) -> list[str]:
+    clauses: list[str] = []
+    buf: list[str] = []
+    in_tick = False
+    for ch in text:
+        if ch == "`":
+            in_tick = not in_tick
+            buf.append(ch)
+        elif ch == ";" and not in_tick:
+            clauses.append("".join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+    clauses.append("".join(buf))
+    return clauses
+
+
+def _parse_plain_entry(lineno: int, piece: str) -> tuple[Citation | None, str | None]:
+    py_match = _PY_ENTRY_RE.match(piece)
+    if py_match:
+        return Citation(lineno, py_match.group(1), symbol=py_match.group(2)), None
+    web_match = _WEB_ENTRY_RE.match(piece)
+    if web_match:
+        rest = (web_match.group(2) or "").strip()
+        title = None if (not has_visible_character(rest) or _MODULE_TEXT_RE.match(rest)) else rest
+        return Citation(lineno, web_match.group(1), web_title=title), None
+    return None, f"line {lineno}: unrecognized kept-by entry: {piece!r}"
+
+
+def _parse_backtick_clause(lineno: int, clause: str) -> tuple[list[Citation], list[str]]:
+    if clause.count("`") % 2 != 0:
+        return [], [f"line {lineno}: unclosed backtick in kept-by clause: {clause!r}"]
+    citations: list[Citation] = []
+    errors: list[str] = []
+    owner_files: list[str] = []
+    owner_used = False
+    bare_pending: list[str] = []
+    bare_attached: set[str] = set()
+
+    for idx, raw_seg in enumerate(re.split(r"`([^`]*)`", clause)):
+        if idx % 2 == 0:
+            cleaned = raw_seg.strip()
+            cleaned = cleaned.rstrip(".").strip()
+            if not has_visible_character(cleaned):
+                continue
+            for piece in _CONNECTOR_SPLIT_RE.split(cleaned):
+                piece = _READING_NOTE_RE.sub("", _MORE_NOTE_RE.sub("", piece.strip()).strip()).strip()
+                piece = piece.rstrip(".").strip()
+                if not has_visible_character(piece) or _MODULE_TEXT_RE.match(piece):
+                    continue
+                cit, err = _parse_plain_entry(lineno, piece)
+                if err is not None:
+                    errors.append(err)
+                elif cit is not None:
+                    citations.append(cit)
+                    if cit.symbol is None and cit.web_title is None and cit.file_token.endswith(".py"):
+                        owner_files = [cit.file_token] if owner_used else [*owner_files, cit.file_token]
+                        owner_used = False
+                    elif cit.symbol is not None:
+                        owner_files = [cit.file_token]
+                        owner_used = True
+            continue
+
+        tok = raw_seg.strip()
+        if not has_visible_character(tok):
+            errors.append(f"line {lineno}: empty backtick token in kept-by line")
+            continue
+        py_m = _PY_ENTRY_RE.match(tok)
+        if py_m and py_m.group(2) is not None:
+            citations.append(Citation(lineno, py_m.group(1), symbol=py_m.group(2)))
+            owner_files = [py_m.group(1)]
+            owner_used = True
+            continue
+        if _FILE_TOKEN_RE.match(tok):
+            bare_pending.append(tok)
+            if tok.endswith(".py"):
+                owner_files = [tok] if owner_used else [*owner_files, tok]
+                owner_used = False
+            continue
+        web_m = _WEB_ENTRY_RE.match(tok)
+        if web_m:
+            rest = (web_m.group(2) or "").strip()
+            title = None if (not has_visible_character(rest) or _MODULE_TEXT_RE.match(rest)) else rest
+            citations.append(Citation(lineno, web_m.group(1), web_title=title))
+            continue
+        if _SYMBOL_TOKEN_RE.match(tok):
+            if len(owner_files) == 1:
+                citations.append(Citation(lineno, owner_files[0], symbol=tok))
+                bare_attached.add(owner_files[0])
+                owner_used = True
+            elif not owner_files:
+                errors.append(f"line {lineno}: backticked symbol {tok!r} has no preceding test file")
+            else:
+                errors.append(
+                    f"line {lineno}: backticked symbol {tok!r} is ambiguous across multiple cited files {owner_files}"
+                )
+            continue
+        errors.append(f"line {lineno}: unrecognized backtick token in kept-by line: {tok!r}")
+
+    for bare in bare_pending:
+        if bare not in bare_attached:
+            citations.append(Citation(lineno, bare))
+    return citations, errors
+
+
 def _extract_kept_by_citations(text: str) -> tuple[list[Citation], list[str]]:
     citations: list[Citation] = []
     errors: list[str] = []
-    in_fence = in_html_comment = False
+    fence_marker: str | None = None
+    in_html_comment = False
 
     for lineno, raw_line in enumerate(text.splitlines(), 1):
         stripped = raw_line.strip()
+        if fence_marker is not None:
+            if stripped.startswith(fence_marker[0] * len(fence_marker)) and not has_visible_character(
+                stripped.lstrip(fence_marker[0])
+            ):
+                fence_marker = None
+            continue
         if in_html_comment:
             in_html_comment = "-->" not in raw_line
             continue
+        fence_open = _FENCE_OPEN_RE.match(stripped)
+        if fence_open:
+            fence_marker = fence_open.group(1)
+            continue
         if stripped.startswith("<!--"):
             in_html_comment = "-->" not in raw_line
-            continue
-        if stripped.startswith(("```", "~~~")):
-            in_fence = not in_fence
-            continue
-        if in_fence:
             continue
 
         match = _KEPT_BY_RE.match(raw_line)
         if not match:
             continue
         body = _MORE_NOTE_RE.sub("", _BRACKET_NOTE_RE.sub("", match.group(1)).strip()).strip()
-
-        if "`" in body:
-            ticks = [t.strip() for t in re.findall(r"`([^`]+)`", body)]
-            file_tokens, symbol_tokens, direct = [], [], []
-            for tok in ticks:
-                py_m = _PY_ENTRY_RE.match(tok)
-                if py_m and py_m.group(2) is not None:
-                    direct.append(Citation(lineno, py_m.group(1), symbol=py_m.group(2)))
-                elif _FILE_TOKEN_RE.match(tok):
-                    file_tokens.append(tok)
-                elif _SYMBOL_TOKEN_RE.match(tok):
-                    symbol_tokens.append(tok)
-            if direct:
-                citations.extend(direct)
-            elif not file_tokens:
-                errors.append(f"line {lineno}: kept-by line has no recognizable test file")
-            elif len(file_tokens) == 1 and symbol_tokens:
-                citations.extend(Citation(lineno, file_tokens[0], symbol=s) for s in symbol_tokens)
-            else:
-                citations.extend(Citation(lineno, ft) for ft in file_tokens)
-            continue
-
         found_on_line = False
-        for raw_part in body.split(";"):
+        had_error_on_line = False
+        for raw_part in _split_semicolons_outside_backticks(body):
             part = _READING_NOTE_RE.sub("", _MORE_NOTE_RE.sub("", raw_part.strip()).strip()).strip()
             if not has_visible_character(part):
                 continue
-            py_match = _PY_ENTRY_RE.match(part)
-            if py_match:
-                citations.append(Citation(lineno, py_match.group(1), symbol=py_match.group(2)))
-                found_on_line = True
+            if "`" in part:
+                cits, errs = _parse_backtick_clause(lineno, part)
+                citations.extend(cits)
+                errors.extend(errs)
+                found_on_line = found_on_line or bool(cits)
+                had_error_on_line = had_error_on_line or bool(errs)
                 continue
-            web_match = _WEB_ENTRY_RE.match(part)
-            if web_match:
-                rest = (web_match.group(2) or "").strip()
-                title = None if (not has_visible_character(rest) or _MODULE_TEXT_RE.match(rest)) else rest
-                citations.append(Citation(lineno, web_match.group(1), web_title=title))
+            cit, err = _parse_plain_entry(lineno, part)
+            if err is not None:
+                errors.append(err)
+                had_error_on_line = True
+            elif cit is not None:
+                citations.append(cit)
                 found_on_line = True
-                continue
-            errors.append(f"line {lineno}: unrecognized kept-by entry: {part!r}")
-        if not found_on_line:
+        if not found_on_line and not had_error_on_line:
             errors.append(f"line {lineno}: kept-by line yielded no test citations")
     return citations, errors
 
@@ -319,6 +417,24 @@ def _run_python_collection(
         {str(k): int(v) for k, v in data["module_counts"].items()},
         int(data["checked_symbols"]),
         [str(item) for item in data["failures"]],
+    )
+
+
+def _web_title_matches(cited_prefix: str, full_name: str) -> bool:
+    """Match `cited_prefix` against the leaf test title (or full `describe > it`
+    path only when `cited_prefix` itself contains `" > "`) as a word-boundary prefix."""
+    if not cited_prefix:
+        return False
+    target = full_name if " > " in cited_prefix else full_name.rsplit(" > ", 1)[-1]
+    if not target.startswith(cited_prefix):
+        return False
+    if len(target) == len(cited_prefix):
+        return True
+    last_char = cited_prefix[-1]
+    next_char = target[len(cited_prefix)]
+    return not (
+        (last_char.isalnum() or last_char == "_")
+        and (next_char.isalnum() or next_char == "_")
     )
 
 
@@ -377,7 +493,7 @@ def _run_web_collection(
     for lineno, rel, title_prefix in web_titles:
         checked_titles += 1
         names = by_resolved.get((repo_root / rel).resolve(), [])
-        if not any(title_prefix in name for name in names):
+        if not any(_web_title_matches(title_prefix, name) for name in names):
             failures.append(
                 f"line {lineno}: {rel}: cited web test title not found in vitest collection: {title_prefix!r}"
             )
@@ -656,6 +772,71 @@ class PythonRunnerSelfTest(unittest.TestCase):
         self.assertIn("test_untracked.py", joined)
         self.assertIn("test_nonexistent.py", joined)
 
+    def test_backtick_kept_by_parser_never_drops_mixed_multi_single_or_unknown_tokens(self):
+        base = {
+            "packages/spine/tests/__init__.py": "",
+            "packages/spine/tests/test_ok.py": _VALID_PY,
+            "packages/spine/tests/test_ok2.py": _VALID_PY,
+        }
+        cases = {
+            "mixed file::sym and bare missing file": (
+                "kept by: `test_ok.py::FictionalRulingTest::test_fictional_campus_rule_holds`, `test_missing.py`\n",
+                "test_missing.py",
+            ),
+            "backticked and unbackticked token on same line": (
+                "kept by: `test_ok.py`, test_unbackticked_missing.py\n",
+                "test_unbackticked_missing.py",
+            ),
+            "multi-file with standalone symbol": (
+                "kept by: `test_ok.py`, `test_ok2.py`, `FictionalRulingTest.test_missing`\n",
+                "FictionalRulingTest.test_missing",
+            ),
+            "single-identifier backticked symbol": (
+                "kept by: `test_ok.py`, `MissingTestClass`\n",
+                "MissingTestClass",
+            ),
+            "unrecognized backtick token": (
+                "kept by: `test_ok.py`, `not a valid token!`\n",
+                "not a valid token!",
+            ),
+        }
+        for label, (rulings, needle) in cases.items():
+            with self.subTest(case=label):
+                report = _verify_synthetic({**base, "PRODUCT_RULINGS.md": rulings})
+                joined = "\n".join(report.failures)
+                self.assertTrue(report.failures, f"{label}: expected failure, got none")
+                self.assertIn(needle, joined)
+
+    def test_html_comment_inside_fenced_code_block_does_not_swallow_kept_by(self):
+        report = _verify_synthetic({
+            "PRODUCT_RULINGS.md": (
+                "```html\n"
+                "<!-- unclosed comment inside a fenced code example\n"
+                "```\n"
+                "kept by: test_after_fence_missing.py (module text)\n"
+            ),
+            "packages/spine/tests/__init__.py": "",
+        })
+        joined = "\n".join(report.failures)
+        self.assertIn("test_after_fence_missing.py", joined)
+
+    def test_python_symbol_excluded_by_load_tests_fails_loudly(self):
+        report = self._run_py(
+            "test_load_tests.py FictionalRulingTest::test_excluded_by_hook",
+            "packages/spine/tests/test_load_tests.py",
+            """\
+                import unittest
+                class FictionalRulingTest(unittest.TestCase):
+                    def test_kept_by_hook(self): self.assertTrue(True)
+                    def test_excluded_by_hook(self): self.assertTrue(True)
+                def load_tests(loader, tests, pattern):
+                    return unittest.TestSuite([FictionalRulingTest("test_kept_by_hook")])
+            """,
+        )
+        joined = "\n".join(report.failures)
+        self.assertIn("test_excluded_by_hook", joined)
+        self.assertIn("load_tests", joined)
+
 
 class WebRunnerSelfTest(unittest.TestCase):
     """Prove the real local Vitest runner fails loudly on nonexistent, absent,
@@ -716,6 +897,27 @@ class WebRunnerSelfTest(unittest.TestCase):
             "it('completely different test title', () => { expect(true).toBe(true) })\n",
         )
         self.assertIn("old ruling title that vanished", "\n".join(report.failures))
+
+    def test_web_title_requires_word_boundary_prefix_on_leaf_not_substring(self):
+        source = (
+            "describe('fictional suite', () => {\n"
+            "  it('renders the catalog warning', () => { expect(1).toBe(1) })\n"
+            "})\n"
+        )
+        for label, bad_title in (
+            ("mid-string leaf substring", "catalog warning"),
+            ("describe title without separator", "fictional suite"),
+            ("mid-word leaf prefix", "renders the cat"),
+        ):
+            with self.subTest(case=label):
+                report = self._run_web(f"PrefixPanel.test.ts {bad_title}", "web/src/PrefixPanel.test.ts", source)
+                self.assertIn(bad_title, "\n".join(report.failures))
+        ok_report = self._run_web(
+            "PrefixPanel.test.ts fictional suite > renders the catalog",
+            "web/src/PrefixPanel.test.ts",
+            source,
+        )
+        self.assertEqual(ok_report.failures, ())
 
     def test_missing_vitest_binary_fails_closed(self):
         with tempfile.TemporaryDirectory(prefix="no-vitest-") as empty_dir:
