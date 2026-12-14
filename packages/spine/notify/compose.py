@@ -89,8 +89,15 @@ from packages.spine.reasons import (
     require_canonical_uuid,
     require_visible_single_line,
 )
+from packages.spine.route.apply import (
+    _an_alarm_waits,
+    _intake_distress_engaged,
+)
 from packages.spine.statespec.model import Aud, Base, Protect, TERMINALS
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import (
+    _canonical as _canonical_tenant_id,
+    assert_session_tenant,
+)
 
 #: **RATIFIED, NOT INVENTED.** GROUNDWORK §7d row 21 — *"k-threshold
 #: (audience samples / trace survival) | **k = 5** | §5.6/B-11"* — one
@@ -511,6 +518,7 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
     canonical_card_id = require_canonical_uuid(card_id, field="card_id")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        tenant_id = _canonical_tenant_id(tenant_id)
         # **THE `snapshot_id` PARAMETER IS GONE, AND ITS COMMENT HAD
         # OUTLIVED ITS OWN CAUSE.** It said the check existed because
         # "a notice composed against another card's audience would seal
@@ -544,6 +552,22 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
                 f"lineage: a notice drafted now could never lawfully be "
                 f"approved, because §5.6 binds the approval to a recipient "
                 f"SET and there is none of this notice's kind")
+        # §5.1a deterministic intake distress floor (#2581, #842): for ordinary
+        # notices, lock `spine.cards FOR SHARE` and check card/report distress
+        # first, then run read-only `select_and_fill()` BEFORE probing the
+        # shared `member_web` door lock via `_an_alarm_waits()` immediately
+        # before `INSERT INTO spine.notices`. Only if that pre-insert probe
+        # flips distress from False to True (waiting alarm or busy door) do we
+        # re-select the critical template before inserting. Lawful
+        # `harm_correction=True` confessions remain governed by `URGENCY_FLOOR`.
+        intake_distress = False
+        if not harm_correction:
+            intake_distress = _intake_distress_engaged(
+                cur, tenant_id, canonical_card_id,
+                lock=True, lock_mode="FOR SHARE", check_door=False)
+            if intake_distress:
+                urgency = "critical"
+                safety_adjacent = True
         # **THE WORDS ARE CHOSEN BEFORE THE ROW EXISTS, INSIDE THE SAME
         # TRANSACTION, so a notice the machine cannot lawfully word is a
         # notice that never persisted.** A `NoLawfulTemplate` here rolls
@@ -560,6 +584,16 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
         selection = select_and_fill(
             conn, tenant_id=tenant_id, entities=entities, urgency=urgency,
             harm_correction=bool(harm_correction))
+        if not harm_correction and not intake_distress:
+            waits = _an_alarm_waits(cur, tenant_id, canonical_card_id)
+            if waits is None or waits:
+                intake_distress = True
+                if urgency != "critical":
+                    urgency = "critical"
+                    selection = select_and_fill(
+                        conn, tenant_id=tenant_id, entities=entities,
+                        urgency=urgency, harm_correction=False)
+                safety_adjacent = True
         cur.execute(
             "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
             "state, owner_ref, urgency, safety_adjacent, harm_correction, "

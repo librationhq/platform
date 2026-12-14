@@ -129,8 +129,18 @@ per-crossing go (§IV-C).
 
 ## What is deliberately NOT here
 
-- **Secret values** — five NAMES exist in `secrets.tf`; every value is his
-  hand (§II.3). No `aws_secretsmanager_secret_version` may ever be added.
+- **Secret values** — five runtime secret NAMES (`local.spine_env_secrets`)
+  plus the separate migration-owner secret NAME (`SPINE_MIGRATE_DATABASE_URL`,
+  never exposed to runtimes) exist in `secrets.tf`; every value is his hand
+  (§II.3). No `aws_secretsmanager_secret_version` may ever be added.
+- **GitHub OIDC subject customization** — `infra/iam.tf` binds the deploy
+  role's `token.actions.githubusercontent.com:sub` trust condition to
+  `repo`, `ref` (`refs/heads/main`), `job_workflow_ref`
+  (`deploy-gate-a.yml@refs/heads/main`), and `event_name`
+  (`workflow_dispatch`) because AWS STS only evaluates standard OIDC claims
+  (`sub`, `aud`, `oaud`, `amr`). Before the first `deploy-gate-a.yml`
+  dispatch at §IV-A, run the one-time repository OIDC subject template API
+  call documented in `infra/iam.tf`.
 - **The TSA names** — his §II.5. Q7 rules the COUNT (two, independent
   roots); the candidate pair is PROPOSED in `GATE_A_REVIEW_SHEET.md` for his
   ratification and wired into NOTHING.
@@ -214,6 +224,22 @@ Before an authorized release act, the host needs:
   do not put secret values in this document or release logs. The runner uses
   `psql -w` (never prompt for a password) and `-X` (ignore psqlrc), so required
   connection/authentication settings cannot depend on a prompt or psqlrc.
+  `infra/migrate.py` validates the DSN and passes only supported libpq `PG*`
+  environment variables to `psql` (`host`, `hostaddr`, `port`, `dbname`,
+  `user`, `password`, `passfile`, `require_auth`, `channel_binding`, `service`,
+  `options`, `application_name`, `ssl*`, `gss*`, `krbsrvname`, `requirepeer`,
+  `connect_timeout`, `client_encoding`, `target_session_attrs`,
+  `load_balance_hosts`), never placing credentials in `psql` `argv`. Libpq
+  parameters with no `PG*` environment variable (for example TCP keepalive
+  options such as `keepalives*` or `tcp_user_timeout`) are intentionally
+  refused rather than silently dropped. Before `execvp`, all ambient `PG*`
+  variables are scrubbed fail-closed except strictly TLS-strengthening ambient
+  settings (`PGSSLMODE` in `{require, verify-ca, verify-full}`, valid non-empty
+  `PGSSLROOTCERT`, `PGCHANNELBINDING=require`, comma-separated `PGREQUIREAUTH`
+  whose methods are all in `{scram-sha-256, gss, sspi}`, and
+  `PGSSLMINPROTOCOLVERSION` in `{TLSv1.2, TLSv1.3}`) when omitted from the DSN;
+  malformed or unrecognized ambient values on those five TLS variables fail
+  closed before connecting.
 - **The explicit release gate:** only for the authorized act, the runner
   requires `RUN_GATED_MIGRATE=I-AM-THE-GATED-RELEASE-STEP`. It is a separate
   release step, never an app or worker boot step; the word does not replace
