@@ -109,10 +109,10 @@ _JSON_RETURNING_FUNCS: frozenset[str] = frozenset({
 })
 _TABLE_COLUMNS_FUNCS: frozenset[str] = frozenset({"json_table", "xmltable"})
 _NON_ALIAS_CLAUSE_KWS: frozenset[str] = frozenset({
-    "and", "as", "check", "delete", "except", "filter", "from", "group",
-    "having", "in", "insert", "intersect", "into", "join", "limit", "offset",
-    "on", "or", "order", "over", "returning", "returns", "select", "set",
-    "table", "union", "update", "using", "values", "where", "with", "within",
+    "and", "as", "check", "except", "from", "group",
+    "having", "in", "intersect", "into", "join", "limit", "offset",
+    "on", "or", "order", "returning", "returns", "select",
+    "table", "union", "using", "where", "with", "within",
 })
 ALLOWED_MIGRATION_EXECUTE_SITES: dict[str, int] = {
     "0034_the_type_gate_survives_replica_mode.sql": 1,
@@ -173,6 +173,7 @@ FORBIDDEN_STAT_IDENTIFIERS: frozenset[str] = frozenset({
 FORBIDDEN_DYNAMIC_SQL_FUNCTIONS: frozenset[str] = frozenset({
     "cursor_to_xml", "cursor_to_xmlschema",
     "database_to_xml", "database_to_xml_and_xmlschema", "database_to_xmlschema",
+    "lo_export", "lo_import",
     "pg_execute_server_program",
     "query_to_xml", "query_to_xml_and_xmlschema", "query_to_xmlschema",
     "schema_to_xml", "schema_to_xml_and_xmlschema", "schema_to_xmlschema",
@@ -763,6 +764,9 @@ def _check_ddl_type(
     if _check_quoted_type_name(state, line, qtype, context, was_quoted):
         return
     schema = qtype.split(".", 1)[0] if "." in qtype else ""
+    if schema == "" and qtype.startswith("_"):
+        state.add(line, "unallowlisted-type", f"{qtype} in {context}")
+        return
     if schema not in ("", "pg_catalog"):
         if allow_fn_types and qtype in ALLOWED_FUNCTION_SPINE_ROWTYPES:
             return
@@ -777,7 +781,7 @@ def _check_ddl_type(
 
 def _check_reserved_type_shadow(state: _AuditState, line: int, target: str, context: str) -> None:
     unqual = target.split(".")[-1] if target else ""
-    if unqual in RESERVED_SQL_TYPE_NAMES:
+    if unqual.removeprefix("_") in RESERVED_SQL_TYPE_NAMES:
         state.add(line, "reserved-type-shadow", f"{context} {target} shadows built-in type {unqual!r}")
 
 
@@ -877,7 +881,7 @@ def _audit_create_clause(state: _AuditState, stmt: list[Token], start: int) -> N
 
     target, j = _read_qname(stmt, _skip_words(stmt, j, ("if", "not", "exists")))
     _check_target_schema(state, line, target, f"CREATE {obj.upper()}")
-    if obj in ("table", "view", "type", "domain"):
+    if obj in ("table", "view", "type", "domain", "sequence"):
         _check_reserved_type_shadow(state, line, target, f"CREATE {obj.upper()}")
 
     if obj == "table":
@@ -1047,7 +1051,7 @@ def _audit_alter_clause(state: _AuditState, stmt: list[Token], start: int) -> No
         obj, j = _ident_low(stmt[j]), j + 1
     target, j = _read_qname(stmt, _skip_words(stmt, _skip_words(stmt, j, ("if", "exists")), ("only",)))
     _check_target_schema(state, line, target, f"ALTER {obj.upper()}")
-    if obj in ("table", "view", "type", "domain"):
+    if obj in ("table", "view", "type", "domain", "sequence"):
         rdepth = 0
         for idx in range(j, len(stmt) - 2):
             if stmt[idx].kind == "OP" and stmt[idx].value in ("(", ")"):
@@ -1241,16 +1245,68 @@ def _audit_guc_set(
             state.add(ln, "unallowlisted-schema", f"SET search_path = {name}")
 
 
-def _audit_record_coldefs(state: _AuditState, items: list[list[Token]], context: str) -> None:
+def _audit_record_coldefs(
+    state: _AuditState,
+    items: list[list[Token]],
+    context: str,
+    *,
+    skip_query_starters: bool = False,
+) -> None:
     for item in items:
         if len(item) < 2 or item[0].kind not in ("IDENT", "QIDENT") or item[1].kind not in ("IDENT", "QIDENT"):
             continue
-        if item[0].kind == "IDENT" and item[0].value in ("select", "values", "with", "insert", "update", "delete", "table", "nested"):
+        if skip_query_starters and item[0].kind == "IDENT" and item[0].value in ("select", "values", "with", "insert", "update", "delete", "table"):
+            continue
+        if item[0].kind == "IDENT" and item[0].value == "nested" and (_is_kw(item[1], "path") or item[1].kind == "STRING"):
             continue
         if _is_kw(item[1], "for"):
             continue
         qtype, _, was_q = _read_qname_ex(item, 1)
         _check_ddl_type(state, item[1].line, qtype, f"{context} {item[0].value}", was_quoted=was_q)
+
+
+def _is_insert_values_clause(stmt: list[Token], idx: int) -> bool:
+    """True only for INSERT INTO <qname> [AS <alias>] (<cols>) VALUES (...)."""
+    if idx < 4 or not _is_kw(stmt[idx], "values") or stmt[idx - 1].kind != "OP" or stmt[idx - 1].value != ")":
+        return False
+    depth, open_p = 0, -1
+    for p in range(idx - 1, -1, -1):
+        if stmt[p].kind == "OP" and stmt[p].value == ")":
+            depth += 1
+        elif stmt[p].kind == "OP" and stmt[p].value == "(":
+            depth -= 1
+            if depth == 0:
+                open_p = p
+                break
+    if open_p < 3:
+        return False
+    k = open_p - 1
+    if k >= 2 and stmt[k].kind in ("IDENT", "QIDENT") and _is_kw(stmt[k - 1], "as"):
+        k -= 2
+    if k >= 2 and stmt[k].kind in ("IDENT", "QIDENT") and stmt[k - 1].kind == "OP" and stmt[k - 1].value == ".":
+        k -= 2
+    return k >= 2 and stmt[k].kind in ("IDENT", "QIDENT") and _is_kw(stmt[k - 1], "into") and _is_kw(stmt[k - 2], "insert")
+
+
+def _audit_rows_from_coldefs(state: _AuditState, stmt: list[Token], open_idx: int) -> None:
+    for item in _split_paren_items(stmt, open_idx)[0]:
+        depth = 0
+        for k, tok in enumerate(item):
+            if tok.kind == "OP" and tok.value == "(":
+                depth += 1
+            elif tok.kind == "OP" and tok.value == ")":
+                depth = max(0, depth - 1)
+            elif (
+                depth == 0
+                and k > 0
+                and item[k - 1].kind == "OP"
+                and item[k - 1].value == ")"
+                and _is_kw(tok, "as")
+                and k + 1 < len(item)
+                and item[k + 1].kind == "OP"
+                and item[k + 1].value == "("
+            ):
+                _audit_record_coldefs(state, _split_paren_items(item, k + 1)[0], "ROWS FROM column")
 
 
 def _audit_table_columns_func(state: _AuditState, stmt: list[Token], open_idx: int, fn: str) -> None:
@@ -1340,14 +1396,33 @@ def _audit_statement(
                             _check_ddl_type(state, flat[k].line, qtype, f"{fn.upper()} RETURNING", was_quoted=was_q)
                 elif fn in _TABLE_COLUMNS_FUNCS:
                     _audit_table_columns_func(state, stmt, idx + 1, fn)
-                elif idx > 0 and stmt[idx - 1].kind == "OP" and stmt[idx - 1].value == ")" and fn not in _NON_ALIAS_CLAUSE_KWS:
-                    _audit_record_coldefs(state, _split_paren_items(stmt, idx + 1)[0], f"record alias {fn}")
+                elif idx > 0 and stmt[idx - 1].kind == "OP" and stmt[idx - 1].value == ")":
+                    is_clause_kw = (tok.kind == "IDENT" and fn in _NON_ALIAS_CLAUSE_KWS) or _is_insert_values_clause(stmt, idx)
+                    items = _split_paren_items(stmt, idx + 1)[0]
+                    first = items[0][0] if (items and items[0]) else None
+                    if not is_clause_kw and tok.kind == "IDENT" and fn == "filter":
+                        is_clause_kw = first is not None and _is_kw(first, "where")
+                    elif not is_clause_kw and tok.kind == "IDENT" and fn == "over":
+                        is_clause_kw = first is None or (
+                            first.kind == "IDENT" and first.value in ("partition", "order", "range", "rows", "groups")
+                        )
+                    if not is_clause_kw:
+                        _audit_record_coldefs(state, items, f"record alias {fn}")
+
+            if (
+                _is_kw(tok, "rows")
+                and idx + 2 < len(stmt)
+                and _is_kw(stmt[idx + 1], "from")
+                and stmt[idx + 2].kind == "OP"
+                and stmt[idx + 2].value == "("
+            ):
+                _audit_rows_from_coldefs(state, stmt, idx + 2)
 
             if _is_kw(tok, "as"):
                 if idx + 2 < len(stmt) and stmt[idx + 1].kind in ("IDENT", "QIDENT") and stmt[idx + 2].kind == "OP" and stmt[idx + 2].value == "(":
                     _audit_record_coldefs(state, _split_paren_items(stmt, idx + 2)[0], f"record alias {stmt[idx + 1].value}")
                 elif idx > 0 and stmt[idx - 1].kind == "OP" and stmt[idx - 1].value == ")" and idx + 1 < len(stmt) and stmt[idx + 1].kind == "OP" and stmt[idx + 1].value == "(":
-                    _audit_record_coldefs(state, _split_paren_items(stmt, idx + 1)[0], "ROWS FROM column")
+                    _audit_record_coldefs(state, _split_paren_items(stmt, idx + 1)[0], "ROWS FROM column", skip_query_starters=True)
 
             if tok.kind == "IDENT" and tok.value == "execute":
                 nxt = stmt[idx + 1] if idx + 1 < len(stmt) else None
@@ -1365,8 +1440,17 @@ def _audit_statement(
 
             if is_sql_context and not is_priv_stmt and tok.kind == "IDENT":
                 cur_dml = active_dml[-1]
-                prev_is_as = idx > 0 and _is_kw(stmt[idx - 1], "as")
-                if tok.value in ("insert", "merge") and not prev_is_as and cur_dml == "":
+                if (
+                    tok.value in ("insert", "merge")
+                    and cur_dml == ""
+                    and idx + 1 < len(stmt)
+                    and _is_kw(stmt[idx + 1], "into")
+                    and (
+                        idx == 0
+                        or _is_stmt_or_block_start(stmt, idx)
+                        or (stmt[idx - 1].kind == "OP" and stmt[idx - 1].value in ("(", ")"))
+                    )
+                ):
                     active_dml[-1] = tok.value
                 elif tok.value == "select" and cur_dml == "":
                     active_dml[-1] = "select"
@@ -1376,7 +1460,9 @@ def _audit_statement(
                         and idx > 0
                         and _is_kw(stmt[idx - 1], cur_dml)
                     )
-                    if not is_legit_dml_into:
+                    if is_legit_dml_into:
+                        active_dml[-1] = "done"
+                    else:
                         state.add(tok.line, "forbidden-ddl", "SELECT INTO")
 
             if pdepth == 0 and not is_priv_stmt and tok.kind == "IDENT":
@@ -1405,7 +1491,10 @@ def _audit_statement(
             low_id = tok.value.lower().removeprefix("_")
             if is_code_stream and (low_id in FORBIDDEN_STAT_IDENTIFIERS or low_id.startswith("pg_stat_")):
                 state.add(tok.line, "forbidden-stat-ref", f"{tok.kind} {tok.value!r}")
-            if is_code_stream and (low_id in FORBIDDEN_DYNAMIC_SQL_FUNCTIONS or low_id.startswith("dblink")):
+            if is_code_stream and (
+                low_id in FORBIDDEN_DYNAMIC_SQL_FUNCTIONS
+                or low_id.startswith(("dblink", "pg_read_", "pg_ls_"))
+            ):
                 state.add(tok.line, "forbidden-dynamic-sql", f"{tok.kind} {tok.value!r}")
             hits = _check_location_text(tok.value)
             if hits:
@@ -1874,6 +1963,52 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
         self._assert_caught(cur_sql, "forbidden-type", "point")
         self._assert_caught(cur_sql, "forbidden-type", "inet")
         self._assert_caught("CREATE FUNCTION spine.fn_shadow(double day) RETURNS void LANGUAGE sql AS $$ SELECT 1 $$;", "unallowlisted-type", "day")
+
+    def test_catches_prepush_v4_cte_dml_underscore_shadow_alias_and_fs_io_bypasses(self) -> None:
+        # 1. [P0] WITH insert/merge AS (...) SELECT ... 1 insert/merge INTO & second INTO after INSERT INTO.
+        for sql in [
+            "WITH insert AS (SELECT 1) SELECT 1 insert INTO spine.sneaky;",
+            "WITH merge AS (SELECT 1) SELECT 1 merge INTO spine.sneaky;",
+            "INSERT INTO spine.t SELECT 1 insert INTO spine.sneaky;",
+        ]:
+            with self.subTest(cte_dml_sql=sql):
+                self._assert_caught(sql, "forbidden-ddl", "SELECT INTO")
+
+        # 2. [P0] Underscore-prefixed type shadowing, SEQUENCE shadowing & unqualified _-prefixed array types.
+        self._assert_caught("CREATE VIEW spine._int4 AS SELECT '{}'::jsonb AS bag;", "reserved-type-shadow", "_int4")
+        self._assert_caught("ALTER VIEW spine.v RENAME TO _int4;", "reserved-type-shadow", "_int4")
+        self._assert_caught("CREATE SEQUENCE spine.int4;", "reserved-type-shadow", "int4")
+        self._assert_caught("ALTER SEQUENCE spine.s RENAME TO _text;", "reserved-type-shadow", "_text")
+        self._assert_caught("CREATE TABLE spine.stealth (blob _int4);", "unallowlisted-type", "_int4")
+
+        # 3. [P0] Unreserved-keyword column names & aliases in record-returning / JSON_TABLE / XMLTABLE / ROWS FROM.
+        self._assert_caught("SELECT * FROM jsonb_to_record('{}'::jsonb) AS x(nested point, insert inet);", "forbidden-type", "point")
+        self._assert_caught("SELECT * FROM jsonb_to_record('{}'::jsonb) AS x(nested point, insert inet);", "forbidden-type", "inet")
+        self._assert_caught("SELECT * FROM JSON_TABLE(payload, '$' COLUMNS (nested point));", "forbidden-type", "point")
+        self._assert_caught("SELECT * FROM XMLTABLE('/r' PASSING '<r/>'::xml COLUMNS nested point);", "forbidden-type", "point")
+        self._assert_caught("SELECT * FROM ROWS FROM (jsonb_to_record('{}'::jsonb) AS (insert point));", "forbidden-type", "point")
+        for alias_sql in [
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) filter(p point);",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) over(p point);",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) set(p point);",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) values(p point);",
+            "INSERT INTO spine.t SELECT * FROM jsonb_to_record('{}'::jsonb) values(p point);",
+            'SELECT * FROM jsonb_to_record(\'{}\'::jsonb) "select"(p point);',
+            'SELECT * FROM jsonb_to_record(\'{}\'::jsonb) "table"(p point);',
+        ]:
+            with self.subTest(alias_sql=alias_sql):
+                self._assert_caught(alias_sql, "forbidden-type", "point")
+
+        # 4. [P1] Server filesystem & large-object I/O functions.
+        for io_sql, fn_name in [
+            ("SELECT pg_read_file('/etc/passwd');", "pg_read_file"),
+            ("SELECT pg_read_binary_file('postgresql.conf');", "pg_read_binary_file"),
+            ("SELECT pg_ls_dir('.');", "pg_ls_dir"),
+            ("SELECT lo_import('/etc/hosts');", "lo_import"),
+            ("SELECT lo_export(1234, '/tmp/out');", "lo_export"),
+        ]:
+            with self.subTest(fn_name=fn_name):
+                self._assert_caught(io_sql, "forbidden-dynamic-sql", fn_name)
 
     def test_allows_nested_block_comments_and_benign_plpgsql_variable_names(self) -> None:
         benign = (
