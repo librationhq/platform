@@ -252,6 +252,94 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertEqual(len(called), 1)
 
+    def test_r2_c0_c1_controls_mixed_fillers_extended_blanks_d146_and_headers(self):
+        def assert_apply_refused(record_text, label):
+            with tempfile.TemporaryDirectory() as tmp:
+                rec = os.path.join(tmp, "rec.md")
+                with open(rec, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(record_text)
+                called = []
+
+                def fake_run(call):
+                    called.append(call)
+                    return subprocess.CompletedProcess(call, 0)
+
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    code = approval_status.main(
+                        ["--repo", "o/r", "--commit", SHA, "--record", rec, "--apply"],
+                        run=fake_run,
+                        who=("", True),
+                    )
+                self.assertEqual(code, 2, f"expected refusal for {label}")
+                self.assertEqual(called, [], f"must not invoke gh for {label}")
+
+        # [P0-1] All 8 C0/C1 whitespace controls mid-word in roles, APPROVAL:, and duplicate headers.
+        for ctrl in ("\x0b", "\x0c", "\r", "\x1c", "\x1d", "\x1e", "\x1f", "\x85"):
+            with self.subTest(p0_1_ctrl=ascii(ctrl)):
+                assert_apply_refused(
+                    _sample_approval_record(made_by="Buildout", approved_by=f"Build{ctrl}out"),
+                    f"single-word role {ascii(ctrl)}",
+                )
+                assert_apply_refused(
+                    _sample_approval_record(made_by="Maker Session", approved_by=f"Mak{ctrl}er Session"),
+                    f"multi-word role {ascii(ctrl)}",
+                )
+                assert_apply_refused(
+                    _sample_approval_record() + f"APPRO{ctrl}VAL: REFUSED\n",
+                    f"body APPROVAL {ascii(ctrl)}",
+                )
+                assert_apply_refused(
+                    _sample_approval_record() + f"Ma{ctrl}de by: Forged\n",
+                    f"body Made by {ascii(ctrl)}",
+                )
+
+        # [P0-2] Mixed blank fillers (mid-word + between-words) defeating global True/False toggles.
+        for label, record in {
+            "mixed braille vs maker": _sample_approval_record(approved_by="Mak\u2800er\u2800Session"),
+            "mixed hangul+braille vs maker": _sample_approval_record(approved_by="Mak\u115fer\u2800Session"),
+            "mixed filler vs orchestrator": _sample_approval_record(approved_by="Orch\u115festrator\u2800Session"),
+            "mixed filler vs attacker": _sample_approval_record(approved_by="Rev\u115fiewer\u2800Session"),
+            "mixed body Made by": _sample_approval_record() + "Ma\u115fde\u2800by: Forged\n",
+            "mixed body Approved by": _sample_approval_record() + "Ap\u115fproved\u2800by: Forged\n",
+            "mixed body Commit approved": _sample_approval_record() + f"Com\u115fmit\u2800approved: {SHA}\n",
+            "mixed body Attacked by": _sample_approval_record() + "At\u115ftacked\u2800by: Forged\n",
+            "mixed body Orchestrated by": _sample_approval_record() + "Orch\u115festrated\u2800by: Forged\n",
+        }.items():
+            with self.subTest(p0_2=label):
+                assert_apply_refused(record, label)
+
+        # [P1-1] Extended Unicode blank fillers & invisible selectors.
+        for ch in ("\U00013440", "\U00013441", "\U00013442", "\U00016fe4", "\U0001bc9d", "\U0001d159", "\ufffc"):
+            with self.subTest(p1_1_ch=ascii(ch)):
+                assert_apply_refused(_sample_approval_record(approved_by=f"{ch} (Model B)"), f"empty approver {ascii(ch)}")
+                assert_apply_refused(_sample_approval_record(integration=ch), f"empty integration {ascii(ch)}")
+                assert_apply_refused(_sample_approval_record(approved_by=f"Mak{ch}er Session"), f"self-approval {ascii(ch)}")
+                assert_apply_refused(_sample_approval_record() + f"APPRO{ch}VAL: REFUSED\n", f"body APPROVAL {ascii(ch)}")
+
+        # [P1-2] Unicode §3.13 D146 compatibility caseless matching (NFKD before casefold).
+        for made, approved in (
+            ("Session \u1fb7", "Session \u0391\u0342\u0345"),
+            ("Session \u1fb7", "Session \u1fbc\u0342"),
+            ("Session \u1fc7", "Session \u0397\u0342\u0345"),
+            ("Session \u1ff7", "Session \u03a9\u0342\u0345"),
+        ):
+            with self.subTest(p1_2=(ascii(made), ascii(approved))):
+                self.assertEqual(approval_status.name_of(made), approval_status.name_of(approved))
+                assert_apply_refused(_sample_approval_record(made_by=made, approved_by=approved), f"D146 {ascii(approved)}")
+
+        # [P2-1] Embedded line-breaks/controls in headers 0..6 and U+1C89 Python 3.12/3.14 parity.
+        for label, record in {
+            "cr in Commit approved": _sample_approval_record(commit=f"\r{SHA}"),
+            "us before APPROVAL header": _sample_approval_record(header="\x1fAPPROVAL: GRANTED"),
+            "cr in Approved by": _sample_approval_record(approved_by="Fake\rApprover Session"),
+            "u2028 in Integration": _sample_approval_record(integration=f"main {MAIN_SHA}\u2028second line"),
+            "u2029 in Integration": _sample_approval_record(integration=f"main {MAIN_SHA}\u2029second line"),
+            "u1c89 only approver (3.12/3.14 parity)": _sample_approval_record(approved_by="\u1c89 (Model B)"),
+            "u1c89 self-approval (3.12/3.14 parity)": _sample_approval_record(approved_by="Mak\u1c89er Session"),
+        }.items():
+            with self.subTest(p2_1=label):
+                assert_apply_refused(record, label)
+
 
 if __name__ == "__main__":
     unittest.main()
