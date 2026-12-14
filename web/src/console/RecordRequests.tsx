@@ -233,8 +233,10 @@ function HoldToSign(
         if (!next) {
           // Disabling the Confirm button while the act is in flight fires a
           // synthetic blur with `relatedTarget === null`: keep the step open
-          // so a 409 refusal still returns focus to the hold control.
-          if (inFlight.current) return
+          // so a 409 refusal still returns focus to the hold control, while
+          // blurring an enabled control (e.g. Cancel) to non-focusable
+          // background still closes the step.
+          if (inFlight.current && ev.target instanceof HTMLButtonElement && ev.target.disabled) return
           close(false)
           return
         }
