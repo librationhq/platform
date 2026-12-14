@@ -1227,6 +1227,143 @@ class WaveL1aRound2AttackerCuresTest(unittest.TestCase):
                 recipient_count=5,
             )
 
+    def test_r2_attacker_active_mode_excludes_reserved_scopes_and_renew_refuses_legacy_reserved(self):
+        """Local Attacker R2:
+        1) _active_mode_for_notice_on_cursor() MUST exclude RESERVED_SCOPE_ZONES
+           from zoned matching (matching order_pending_outbox_items).
+        2) renew_serious_event_mode() MUST check authority first (D9 zero-oracle)
+           and then refuse renewing legacy reserved-scope episodes with
+           SeriousEventRefused while still admitting renewal of legacy blank-filler
+           reason rows on valid scopes."""
+        # 1) SQL + params check on _active_mode_for_notice_on_cursor
+        cur_am = mock.MagicMock()
+        cur_am.fetchone.return_value = None
+        nid = "00000000-0000-4000-8000-000000009601"
+        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+            se._active_mode_for_notice_on_cursor(
+                cur_am, tenant_id=T_A, notice_id=nid, now_utc=QUIET_NOW
+            )
+        sql_am = " ".join(cur_am.execute.call_args[0][0].split())
+        params_am = cur_am.execute.call_args[0][1]
+        self.assertIn("lower(btrim(m.scope_zone)) <> ALL(%(reserved)s::text[])", sql_am)
+        self.assertEqual(params_am["reserved"], sorted(se.RESERVED_SCOPE_ZONES))
+
+        # 2) Hydrated legacy reserved-scope mode passed to is_mode_active_for_notice returns False cleanly
+        act = QUIET_NOW - timedelta(minutes=20)
+        exp = act + timedelta(minutes=60)
+        legacy_campus_row = (
+            T_A,
+            "00000000-0000-4000-8000-000000009602",
+            "dean-rivera",
+            "Legacy campus scope",
+            "campus",
+            act,
+            60,
+            exp,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        legacy_ep = se._row_to_episode(legacy_campus_row)
+        self.assertFalse(
+            se.is_mode_active_for_notice(
+                legacy_ep, tenant_id=T_A, now=QUIET_NOW, notice_zone=None
+            )
+        )
+        self.assertFalse(
+            se.is_mode_active_for_notice(
+                legacy_ep, tenant_id=T_A, now=QUIET_NOW, notice_zone="bldg-aspen"
+            )
+        )
+
+        # 3) renew_serious_event_mode on legacy scope_zone='intake.damper' -> SeriousEventRefused
+        legacy_damper_row = (
+            T_A,
+            "00000000-0000-4000-8000-000000009603",
+            "dean-rivera",
+            "Legacy damper scope",
+            "intake.damper",
+            act,
+            60,
+            exp,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        cur_ren = _StrictAuthorityCursor(episode_row=legacy_damper_row)
+        conn_ren = _StrictAuthorityConn(cur_ren)
+        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"), \
+             mock.patch("packages.spine.roles.assert_session_tenant"):
+            with self.assertRaisesRegex(se.SeriousEventRefused, "stand it down"):
+                se.renew_serious_event_mode(
+                    conn_ren,
+                    tenant_id=T_A,
+                    mode_id=legacy_damper_row[1],
+                    actor_ref="dean-rivera",
+                    reason="Cannot renew legacy reserved scope",
+                    now=QUIET_NOW,
+                    ttl_minutes=30,
+                )
+
+        # 4) renew_serious_event_mode on legacy blank-filler reason with valid scope succeeds
+        legacy_filler_row = (
+            T_A,
+            "00000000-0000-4000-8000-000000009604",
+            "dean-rivera",
+            "\U00016fe4",
+            "bldg-aspen",
+            act,
+            60,
+            exp,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        renewed_row = (
+            T_A,
+            "00000000-0000-4000-8000-000000009605",
+            "dean-rivera",
+            "Fresh valid renewal reason",
+            "bldg-aspen",
+            QUIET_NOW,
+            30,
+            QUIET_NOW + timedelta(minutes=30),
+            None,
+            None,
+            None,
+            None,
+            legacy_filler_row[1],
+        )
+        cur_ok = _StrictAuthorityCursor(episode_row=legacy_filler_row)
+        orig_exec = cur_ok.execute
+
+        def _ren_ok_exec(sql, params=None):
+            orig_exec(sql, params)
+            if str(sql).startswith("INSERT INTO spine.serious_event_modes"):
+                cur_ok._one = renewed_row
+
+        cur_ok.execute = _ren_ok_exec
+        conn_ok = _StrictAuthorityConn(cur_ok)
+        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"), \
+             mock.patch("packages.spine.roles.assert_session_tenant"):
+            renewed = se.renew_serious_event_mode(
+                conn_ok,
+                tenant_id=T_A,
+                mode_id=legacy_filler_row[1],
+                actor_ref="dean-rivera",
+                reason="Fresh valid renewal reason",
+                now=QUIET_NOW,
+                ttl_minutes=30,
+            )
+        self.assertEqual(renewed.mode_id, renewed_row[1])
+        self.assertEqual(renewed.supersedes_mode_id, legacy_filler_row[1])
+
 
 if __name__ == "__main__":
     unittest.main()

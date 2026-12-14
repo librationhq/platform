@@ -797,8 +797,11 @@ def is_mode_active_for_notice(
         return False
     if not mode.is_live_at(now_utc):
         return False
-    if mode.scope_zone is not None and zone != mode.scope_zone:
-        return False
+    if mode.scope_zone is not None:
+        if mode.scope_zone.strip().casefold() in RESERVED_SCOPE_ZONES:
+            return False
+        if zone != mode.scope_zone:
+            return False
     return True
 
 
@@ -1739,6 +1742,16 @@ def renew_serious_event_mode(
                     )
             except SeriousEventUnauthorized:
                 raise SeriousEventNotFound(_FLAT_MISS_SERIOUS_EVENT) from None
+            if (
+                existing.scope_zone is not None
+                and existing.scope_zone.strip().casefold() in RESERVED_SCOPE_ZONES
+            ):
+                raise SeriousEventRefused(
+                    f"serious-event mode {mid!r} carries legacy reserved scope_zone "
+                    f"{existing.scope_zone!r} and cannot be renewed — stand it down "
+                    "and activate a fresh episode with scope_zone=None (campus-wide) "
+                    "or a valid non-reserved zone"
+                )
             if existing.ended_at is not None:
                 raise SeriousEventRefused(
                     f"serious-event mode {mid!r} already ended ({existing.ended_reason}) "
@@ -2147,14 +2160,25 @@ def _active_mode_for_notice_on_cursor(
         "  AND m.ended_at IS NULL "
         "  AND m.activated_at <= %(now)s "
         "  AND m.expires_at > %(now)s "
-        "  AND (m.scope_zone IS NULL OR mz.node_id IS NOT NULL) "
+        "  AND ("
+        "    m.scope_zone IS NULL "
+        "    OR ("
+        "      mz.node_id IS NOT NULL "
+        "      AND lower(btrim(m.scope_zone)) <> ALL(%(reserved)s::text[])"
+        "    )"
+        "  ) "
         "ORDER BY (m.scope_zone IS NOT NULL) ASC, "
         "         COALESCE(mz.depth, 0) ASC, "
         "         m.scope_zone ASC NULLS FIRST, "
         "         m.activated_at DESC, "
         "         m.mode_id DESC "
         "LIMIT 1",
-        {"t": tenant_id, "nid": notice_id, "now": now_utc},
+        {
+            "t": tenant_id,
+            "nid": notice_id,
+            "now": now_utc,
+            "reserved": sorted(RESERVED_SCOPE_ZONES),
+        },
     )
     row = cur.fetchone()
     return _row_to_episode(row) if row is not None else None

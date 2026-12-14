@@ -880,6 +880,55 @@ class WaveL1aSeriousEventHardeningPGTest(unittest.TestCase):
         batch = se.order_pending_outbox_items(conn, tenant_id=T1, now=now)
         self.assertIsNotNone(batch)
 
+        # Even when a graph node literally named 'campus' is an ancestor of a notice's
+        # seed, _active_mode_for_notice_on_cursor() excludes legacy reserved scope_zone='campus'
+        # so evaluate_notice_dispatch_posture() succeeds cleanly without crashing!
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance) VALUES "
+                "(%s, %s, %s, 'campus', 'building', 'Campus Root (L1a)', 'asserted_fact', "
+                "'{\"source_document\":\"plan.pdf\"}') ON CONFLICT DO NOTHING",
+                (T1, RELEASE, self.ontology),
+            )
+            cur.execute(
+                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                "ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance, attrs) VALUES "
+                "(%s, %s, %s, 'contains', 'campus', 'bldg-l1a-alpha', 'asserted_fact', "
+                "'{\"source_document\":\"plan.pdf\"}', '{}'::jsonb) "
+                "ON CONFLICT DO NOTHING",
+                (T1, RELEASE, self.ontology),
+            )
+        legacy_posture_nid, _ = self._create_approved_notice(
+            space="space-l1a-a1",
+            urgency="urgent",
+            safety_adjacent=True,
+            member_prefix="legacy-campus-node",
+            phone_index=8,
+            now=now,
+        )
+        posture_with_legacy = se.evaluate_notice_dispatch_posture(
+            conn, tenant_id=T1, notice_id=legacy_posture_nid, now=now + timedelta(seconds=5)
+        )
+        self.assertFalse(posture_with_legacy.mode_applied)
+        self.assertIsNone(posture_with_legacy.serious_event_mode_id)
+
+        # Renewing a legacy reserved-scope row ('intake.damper') is refused with
+        # SeriousEventRefused directing stand-down + fresh activation
+        with self.assertRaisesRegex(se.SeriousEventRefused, "stand it down"):
+            se.renew_serious_event_mode(
+                conn,
+                tenant_id=T1,
+                mode_id=mid_damper,
+                actor_ref="dean-rivera",
+                reason="Must not renew legacy reserved scope",
+                now=now,
+                ttl_minutes=30,
+            )
+
         # Stand-down of legacy scope_zone='intake.damper' succeeds
         ended_damper = se.stand_down_serious_event_mode(
             conn,
