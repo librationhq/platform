@@ -167,13 +167,13 @@ _PREFIX_CTX_WINDOW = 32
 _SUFFIX_CTX_WINDOW = 16
 _PHONE_PREFIX_EXT_RE = re.compile(
     rb"(?:"
-    rb"(?:\A|[^\d])(?:00|011)[ -]+\d{1,3}[ -]+(?:\(0\)[ -]+)?"
-    rb"|(?:\A|[^\d])1[ -]+1[ -]+"
-    rb"|\+\d{1,4}[ -]+(?:\(0\)[ -]+)?"
+    rb"(?:\A|[^\d])(?:00|011)(?:[ .-]+(?:\(\d{1,3}\)|\d{1,4})){1,3}[ .-]+"
+    rb"|(?:\A|[^\d])1[ .-]+1[ .-]+"
+    rb"|\+\d{1,4}(?:[ .-]+(?:\(\d{1,3}\)|\d{1,4})){0,2}[ .-]+"
     rb"|(?:\A|[^\d])\d{4,}[ -]+"
     rb")\Z"
 )
-_PHONE_DOUBLE_ONE_PREFIX_RE = re.compile(rb"(?:\A|[^\d])1[ -]+\Z")
+_PHONE_DOUBLE_ONE_PREFIX_RE = re.compile(rb"(?:\A|[^\d])1[ .-]+\Z")
 _PHONE_SUFFIX_EXT_RE = re.compile(rb"\A[ ]+\d+")
 
 

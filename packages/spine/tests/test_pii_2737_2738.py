@@ -419,8 +419,19 @@ class Pii2737PhoneBoundaryAndAllowlistTest(unittest.TestCase):
             ("exit_011_44_spaced", _asm("011 44 ", "212 ", "555 ", "0142")),
             ("exit_011_44_dashed", _asm("011 44 ", "212-", "555-", "0142")),
             ("exit_00_44_spaced", _asm("00 44 ", "212 ", "555 ", "0142")),
+            ("exit_011_44_20_spaced", _asm("011 44 20 ", "212 ", "555 ", "0142")),
+            ("exit_00_44_20_spaced", _asm("00 44 20 ", "212 ", "555 ", "0142")),
+            ("exit_011_44_0_spaced", _asm("011 44 0 ", "212 ", "555 ", "0142")),
+            ("exit_00_44_0_spaced", _asm("00 44 0 ", "212 ", "555 ", "0142")),
+            ("exit_011_44_trunk_20", _asm("011 44 (0) 20 ", "212 ", "555 ", "0142")),
+            ("exit_011_44_20_parens", _asm("011 44 20 ", "(212) ", "555-", "0142")),
+            ("exit_011_44_20_bare", _asm("011 44 20 ", "212", "555", "0142")),
+            ("exit_011_dot_44", _asm("011.44 ", "212 ", "555 ", "0142")),
+            ("exit_00_dot_44", _asm("00.44 ", "212 ", "555 ", "0142")),
             ("four_digit_space_prefix", _asm("9999 ", "212-", "555-", "0142")),
             ("double_one_spaced", _asm("1 1 ", "212 ", "555 ", "0142")),
+            ("double_one_dot_compact", _asm("1.1 ", "212 ", "555 ", "0142")),
+            ("double_one_dot_spaced", _asm("1. 1 ", "212 ", "555 ", "0142")),
         )
         for label, sample in cases:
             with self.subTest(label=label):
@@ -428,6 +439,15 @@ class Pii2737PhoneBoundaryAndAllowlistTest(unittest.TestCase):
                 self.assertTrue(pii.addresses_a_person(sample))
                 with self.assertRaises(pii.PersonalDataInPrompt):
                     pii.assert_no_person_data({"u2": f"reach {sample}"}, [])
+
+        # Numbered lists / sentence-ending years before a fictional number stay clean.
+        for label, clean in (
+            ("numbered_step_fictional", f"Step 1. {_asm('201-', '555-', '0142')}"),
+            ("numbered_item_parens", f"1. {_asm('(201) ', '555-', '0142')}"),
+            ("year_period_fictional", f"Updated 2026. {_asm('212-', '555-', '0142')}"),
+        ):
+            with self.subTest(clean=label):
+                self.assertEqual(pii.non_fictional_pii(clean), [])
 
 
 if __name__ == "__main__":
