@@ -47,6 +47,9 @@ from packages.spine.notify.send import (  # noqa: E402
     release_deferred,
     run_send,
 )
+from packages.spine.notify.serious_event import (  # noqa: E402
+    order_pending_outbox_items,
+)
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -1012,6 +1015,113 @@ class Gate6NotifyCorePGTest(unittest.TestCase):
             self.assertIn(n_good, by_nid)
             self.assertEqual(by_nid[n_good].get("accepted"), 1)
             self.assertEqual(len(sms.sent), 1)
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+    def test_2645_pg_order_pending_outbox_items_schedules_verified_confession_and_drops_forged(self):
+        """#2645 Part 1 scheduler parity (P1): `order_pending_outbox_items()`
+        MUST schedule a verified `harm_correction=True` (`n.harm_correction AND
+        s.harm_correction` on `n.card_id`) pending outbox row even when it
+        carries a pre-existing `aggregate_cap_hold`, while STILL dropping a
+        forged `n.harm_correction=True` whose immutable snapshot has
+        `s.harm_correction=False`."""
+        tid = self._fresh_tenant("2645-scheduler-parity")
+        now_db = self._now_db()
+        old_ts = now_db - timedelta(hours=30)
+
+        n0_members = [f"g2645s-n0-{i:03d}" for i in range(5)]
+        card0, n0, o0 = self._create_notice(
+            tenant_id=tid, tag="2645s-n0", members=n0_members, urgent=True
+        )
+        _, n_forged, o_forged = self._create_notice(
+            tenant_id=tid,
+            tag="2645s-forged",
+            members=[f"g2645s-f-{i:03d}" for i in range(5)],
+            urgent=False,
+        )
+
+        hold_stamp = {
+            "held": True,
+            "cap": 150,
+            "window_seconds": 86400,
+            "prior_distinct": 150,
+            "candidate_distinct": 5,
+            "combined_distinct": 155,
+        }
+
+        try:
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+            # Dispatch N0 first so mint_correction_audience can target it.
+            run_send(
+                self.conn,
+                tenant_id=tid,
+                outbox_id=o0,
+                claimant="w-2645s-n0",
+                adapter=_FakeSmsAdapter(),
+                send_clock=old_ts,
+            )
+
+            # Create verified confession N_conf (both n.harm_correction and
+            # impact_snapshots.harm_correction are True on card0) with a
+            # pre-existing aggregate_cap_hold stamp on its pending outbox row.
+            conf_snap = mint_correction_audience(
+                self.conn,
+                tenant_id=tid,
+                card_id=card0,
+                corrected_notice_id=n0,
+                harmed_recipients=n0_members,
+            )
+            n_conf = compose_and_approve_confession(
+                self.conn,
+                tenant_id=tid,
+                card_id=card0,
+                confession_snapshot_id=conf_snap,
+                approver_ref=APPROVER,
+                reason="fictional scheduler parity confession",
+                authorizer=AUTHORIZER,
+                expiry=now_db + timedelta(days=2),
+            )
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
+                cur.execute(
+                    "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+                    "payload_ref) VALUES (%s, 'notice.dispatch', %s) "
+                    "RETURNING outbox_id",
+                    (
+                        tid,
+                        json.dumps({
+                            "notice_id": n_conf,
+                            "aggregate_cap_hold": hold_stamp,
+                        }),
+                    ),
+                )
+                o_conf = str(cur.fetchone()[0])
+
+                # Forge mutable notices.harm_correction = true on n_forged
+                # (whose immutable impact_snapshots.harm_correction is false)
+                # and stamp aggregate_cap_hold on its pending outbox row.
+                cur.execute(
+                    "UPDATE spine.notices SET harm_correction = true "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (tid, n_forged),
+                )
+                cur.execute(
+                    "UPDATE spine.outbox "
+                    "SET payload_ref = payload_ref || jsonb_build_object('aggregate_cap_hold', %s::jsonb) "
+                    "WHERE tenant_id = %s AND outbox_id = %s",
+                    (json.dumps(hold_stamp), tid, o_forged),
+                )
+
+            batch = order_pending_outbox_items(
+                self.conn,
+                tenant_id=tid,
+                now=now_db,
+            )
+            scheduled_outbox_ids = [it.outbox_id for it in batch.scheduled]
+            self.assertIn(o_conf, scheduled_outbox_ids)
+            self.assertNotIn(o_forged, scheduled_outbox_ids)
         finally:
             with self.conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))

@@ -12,6 +12,7 @@ import json
 import pathlib
 import sys
 import types
+import unicodedata
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -21,6 +22,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 from packages.spine.notify import aggregate_cap as agg_mod  # noqa: E402
 from packages.spine.notify import dispatch as dispatch_mod  # noqa: E402
 from packages.spine.notify import send as send_mod  # noqa: E402
+from packages.spine.notify import serious_event as se_mod  # noqa: E402
 from packages.spine.notify.aggregate_cap import (  # noqa: E402
     AggregateCapDecision,
     AggregateCapExceeded,
@@ -1917,6 +1919,408 @@ class TestHarmCorrectionExemption2645(unittest.TestCase):
                 )
                 self.assertFalse(dec_spoof.allowed)
                 self.assertTrue(dec_spoof.held_prior)
+
+
+class _CollidingStr(str):
+    """Malicious str subclass whose __hash__/__eq__ collapse distinct people."""
+
+    def __hash__(self):
+        return 42
+
+    def __eq__(self, other):
+        return isinstance(other, _CollidingStr)
+
+
+class TestRound2SideKickCures(unittest.TestCase):
+    """Round 2 Side-Kick cures for #2616, #2645 scheduler parity, #2620, #2618,
+    and hygiene items."""
+
+    def test_r2_p1_2616_greek_iota_subscript_d145_d146_closure_and_idempotency(self):
+        # Greek iota-subscript code points U+1FB7, U+1FC7, U+1FF7 diverge under
+        # `NFKC -> casefold -> NFKC` vs `.title()` / decomposed forms, allowing
+        # self-countersign bypass unless closed via
+        # `NFKD -> casefold -> NFKD -> casefold -> NFKC`.
+        for cp in (0x1FB7, 0x1FC7, 0x1FF7):
+            ch = chr(cp)
+            base = f"dean-{ch}"
+            titled = base.title()
+            forms = [
+                base,
+                titled,
+                base.upper(),
+                base.lower(),
+                base.casefold(),
+            ]
+            for f in ("NFC", "NFD", "NFKC", "NFKD"):
+                forms.append(unicodedata.normalize(f, base))
+                forms.append(unicodedata.normalize(f, titled))
+
+            expected_norm = agg_mod._normalize_approver_ref(base)
+            self.assertIsNotNone(expected_norm)
+            for variant in forms:
+                with self.subTest(cp=f"U+{cp:04X}", variant=repr(variant)):
+                    self.assertEqual(
+                        agg_mod._normalize_approver_ref(variant),
+                        expected_norm,
+                    )
+                    self.assertFalse(
+                        is_two_human_approval(
+                            base,
+                            {"second_approval": {"approver_ref": variant}},
+                        )
+                    )
+                    self.assertFalse(
+                        is_two_human_approval(
+                            variant,
+                            {"second_approval": {"approver_ref": base}},
+                        )
+                    )
+                    self.assertFalse(
+                        is_two_human_approval(
+                            base,
+                            {"second_approver_ref": variant},
+                        )
+                    )
+
+        # Idempotency & normalization-form invariance across all Unicode
+        # scalars whose NFKD or casefold transforms them.
+        for cp in range(0x110000):
+            if 0xD800 <= cp <= 0xDFFF:
+                continue
+            ch = chr(cp)
+            if unicodedata.normalize("NFKD", ch) == ch and ch.casefold() == ch:
+                continue
+            norm = agg_mod._nfkc_casefold(ch)
+            self.assertEqual(
+                agg_mod._nfkc_casefold(norm),
+                norm,
+                f"non-idempotent on U+{cp:04X}",
+            )
+            for form in ("NFC", "NFD", "NFKC", "NFKD"):
+                self.assertEqual(
+                    agg_mod._nfkc_casefold(unicodedata.normalize(form, ch)),
+                    norm,
+                    f"form {form} mismatch on U+{cp:04X}",
+                )
+
+    def test_r2_p1_2645_order_pending_outbox_items_schedules_verified_confession_only(self):
+        # order_pending_outbox_items() MUST join spine.impact_snapshots on
+        # s.tenant_id = n.tenant_id AND s.card_id = n.card_id AND s.snapshot_id
+        # and exempt verified harm_correction (n.harm_correction AND s.harm_correction)
+        # from the aggregate_cap_hold drop, while STILL dropping forged
+        # n.harm_correction=True when s.harm_correction=False or non-bool!
+        o_verified = "00000000-0000-4000-8000-000000008101"
+        o_forged = "00000000-0000-4000-8000-000000008102"
+        o_ord_held = "00000000-0000-4000-8000-000000008103"
+        o_spoof_str = "00000000-0000-4000-8000-000000008104"
+        n_verified = "00000000-0000-4000-8000-000000008201"
+        n_forged = "00000000-0000-4000-8000-000000008202"
+        n_ord_held = "00000000-0000-4000-8000-000000008203"
+        n_spoof_str = "00000000-0000-4000-8000-000000008204"
+
+        captured_sql: list[str] = []
+
+        class _OrderCursor:
+            def __init__(self):
+                self._rows: list[tuple] = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+            def execute(self, sql, params=None):
+                s = " ".join(str(sql).split())
+                if s.startswith("SET TRANSACTION ISOLATION LEVEL"):
+                    self._rows = []
+                elif s.startswith("SELECT o.outbox_id, o.created_at, n.notice_id"):
+                    captured_sql.append(s)
+                    has_verified_col = (
+                        "spine.impact_snapshots s" in s and "s.harm_correction" in s
+                    )
+                    base_rows = [
+                        (
+                            o_verified, NOW - timedelta(minutes=4), n_verified,
+                            "routine", False, True, True, "dean-rivera", {}, True,
+                        ),
+                        (
+                            o_forged, NOW - timedelta(minutes=3), n_forged,
+                            "routine", False, True, True, "dean-rivera", {}, False,
+                        ),
+                        (
+                            o_ord_held, NOW - timedelta(minutes=2), n_ord_held,
+                            "routine", False, False, True, "dean-rivera", {}, False,
+                        ),
+                        (
+                            o_spoof_str, NOW - timedelta(minutes=1), n_spoof_str,
+                            "routine", False, True, True, "dean-rivera", {}, "true",
+                        ),
+                    ]
+                    self._rows = [
+                        r if has_verified_col else r[:9] for r in base_rows
+                    ]
+                elif "FROM spine.serious_event_modes" in s:
+                    self._rows = []
+                else:
+                    raise AssertionError(f"unexpected SQL: {s}")
+
+            def fetchall(self):
+                return list(self._rows)
+
+        class _Tx:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        class _Conn:
+            def transaction(self):
+                return _Tx()
+
+            def cursor(self):
+                return _OrderCursor()
+
+        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+            batch = se_mod.order_pending_outbox_items(
+                _Conn(),
+                tenant_id=T_CAMPUS_A,
+                now=NOW,
+            )
+
+        self.assertEqual(len(captured_sql), 1)
+        self.assertIn("LEFT JOIN spine.impact_snapshots s", captured_sql[0])
+        self.assertIn("s.card_id = n.card_id", captured_sql[0])
+        self.assertIn("s.harm_correction", captured_sql[0])
+        self.assertIn("n.harm_correction", captured_sql[0])
+        scheduled_ids = [it.outbox_id for it in batch.scheduled]
+        self.assertEqual(scheduled_ids, [o_verified])
+        self.assertNotIn(o_forged, scheduled_ids)
+        self.assertNotIn(o_ord_held, scheduled_ids)
+        self.assertNotIn(o_spoof_str, scheduled_ids)
+
+    def test_r2_p2_2620_collect_members_and_stamp_notice_thaw_reject_str_subclasses_and_bad_entries(self):
+        # 200 str-subclass recipients with colliding __hash__/__eq__ MUST raise
+        # ValueError instead of collapsing to candidate_distinct=1.
+        colliding = [_CollidingStr(f"student-{i:03d}") for i in range(200)]
+        with self.assertRaises(ValueError):
+            evaluate_windowed_aggregate_cap(
+                tenant_id=T_CAMPUS_A,
+                cap=150,
+                window_seconds=WINDOW_SECONDS,
+                now=NOW,
+                candidate_members=colliding,
+                prior_dispatches=(),
+            )
+        with self.assertRaises(ValueError):
+            evaluate_windowed_aggregate_cap(
+                tenant_id=T_CAMPUS_A,
+                cap=150,
+                window_seconds=WINDOW_SECONDS,
+                now=NOW,
+                candidate_members=("person-001",),
+                prior_dispatches=(
+                    PriorDispatch(
+                        tenant_id=T_CAMPUS_A,
+                        notice_id=NID_A,
+                        dispatched_at=NOW - timedelta(minutes=5),
+                        recipients=tuple(colliding[:5]),
+                    ),
+                ),
+            )
+        with self.assertRaises(ValueError):
+            evaluate_windowed_aggregate_cap(
+                tenant_id=T_CAMPUS_A,
+                cap=150,
+                window_seconds=WINDOW_SECONDS,
+                now=NOW,
+                candidate_members=("person-001",),
+                prior_dispatches=(),
+                in_flight_dispatches=(
+                    InFlightDispatch(
+                        tenant_id=T_CAMPUS_A,
+                        notice_id=NID_B,
+                        recipients=tuple(colliding[:5]),
+                    ),
+                ),
+            )
+
+        # Non-str / empty / whitespace-only entries MUST fail closed, never drop silently.
+        for bad_entry in (123, None, "", "   ", "\t", _SpoofStr("person-001")):
+            with self.subTest(bad_member=bad_entry):
+                with self.assertRaises(ValueError):
+                    evaluate_windowed_aggregate_cap(
+                        tenant_id=T_CAMPUS_A,
+                        cap=150,
+                        window_seconds=WINDOW_SECONDS,
+                        now=NOW,
+                        candidate_members=["person-001", bad_entry],
+                        prior_dispatches=(),
+                    )
+
+        class NeverUseCur:
+            def execute(self, *args, **kwargs):
+                raise AssertionError("SQL must not run before validating vetted_delivery_ids")
+
+        # stamp_notice_thaw MUST reject invalid vetted_delivery_ids fail-closed
+        # before SQL (never silently dropping to []).
+        for bad_vetted in (
+            [123, None, ""],
+            [DELIV_1, None],
+            [""],
+            ["   "],
+            [_SpoofStr(DELIV_1)],
+            [_CollidingStr(DELIV_1)],
+            ["not-a-uuid"],
+        ):
+            with self.subTest(vetted_delivery_ids=bad_vetted):
+                with self.assertRaises(ValueError):
+                    stamp_notice_thaw(
+                        NeverUseCur(),
+                        tenant_id=T_CAMPUS_A,
+                        notice_id=NID_A,
+                        thawed_at=NOW,
+                        vetted_delivery_ids=bad_vetted,
+                    )
+
+    def test_r2_p2_2618_prepare_proceed_to_wire_releases_claim_on_epoch_stale_in_locked_recheck(self):
+        # When current_epoch raises AggregateCapExceeded and the locked recheck
+        # subsequently raises EpochStale (e.g. from check_windowed_aggregate_cap
+        # or stamp_aggregate_cap_hold), prepare_proceed_to_wire MUST call
+        # _release(conn, tenant_id, outbox_id, claimant) before re-raising!
+        pinned = {
+            "approval": {"approval_id": AID_A},
+            "freeze_state": {},
+            "policy_cap": {"cap": 150},
+            "graph_release": "rel-1",
+        }
+
+        class _RecheckCur:
+            def __init__(self):
+                self._sql = ""
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+            def execute(self, sql, params=None):
+                self._sql = sql
+
+            def fetchone(self):
+                if "FROM spine.outbox" in self._sql:
+                    return (
+                        {"notice_id": NID_A},
+                        pinned,
+                        "claimed",
+                        "worker-r2",
+                    )
+                if "SELECT state, approval_id FROM spine.notices" in self._sql:
+                    return ("approved", AID_A)
+                return (T_CAMPUS_A,)
+
+        class _Tx:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        class _Conn:
+            autocommit = True
+
+            def transaction(self):
+                return _Tx()
+
+            def cursor(self):
+                return _RecheckCur()
+
+        conn = _Conn()
+        with (
+            mock.patch.object(dispatch_mod, "_assert_connection_contract"),
+            mock.patch.object(dispatch_mod, "assert_session_tenant"),
+            mock.patch.object(dispatch_mod, "lock_tenant_aggregate_cap"),
+            mock.patch.object(
+                dispatch_mod,
+                "current_epoch",
+                side_effect=AggregateCapExceeded("stale cap exceed"),
+            ),
+            mock.patch.object(
+                dispatch_mod,
+                "read_cap_policy",
+                return_value=(150, WINDOW_SECONDS, 1),
+            ),
+            mock.patch.object(
+                dispatch_mod,
+                "check_windowed_aggregate_cap",
+                side_effect=EpochStale("notice vanished during locked recheck"),
+            ),
+            mock.patch.object(dispatch_mod, "_release") as m_release,
+        ):
+            with self.assertRaises(EpochStale) as ctx:
+                dispatch_mod.prepare_proceed_to_wire(
+                    conn,
+                    tenant_id=T_CAMPUS_A,
+                    outbox_id=OID_A,
+                    claimant="worker-r2",
+                    window_clock=NOW,
+                )
+            self.assertIn("notice vanished during locked recheck", str(ctx.exception))
+            m_release.assert_called_once_with(conn, T_CAMPUS_A, OID_A, "worker-r2")
+
+    def test_r2_p2_hygiene_no_dead_drivable_call_lease_blank_fillers_and_routable_channels_type(self):
+        # (a) _validate_lease_id / thaw helpers refuse invisible blank fillers
+        # U+2800, U+3164, U+16FE4 (standalone and embedded).
+        class NeverUseCur:
+            def execute(self, *args, **kwargs):
+                raise AssertionError("SQL must not run on invalid lease_id")
+
+        for ch in ("\u2800", "\u3164", "\U00016FE4"):
+            for bad_lease in (ch, f"lease-{ch}-1"):
+                with self.subTest(bad_lease=repr(bad_lease)):
+                    with self.assertRaises(ValueError):
+                        stamp_notice_thaw(
+                            NeverUseCur(),
+                            tenant_id=T_CAMPUS_A,
+                            notice_id=NID_A,
+                            thawed_at=NOW,
+                            lease_id=bad_lease,
+                        )
+                    with self.assertRaises(ValueError):
+                        renew_notice_thaw_cur(
+                            NeverUseCur(),
+                            tenant_id=T_CAMPUS_A,
+                            notice_id=NID_A,
+                            lease_id=bad_lease,
+                            window_clock=NOW,
+                        )
+                    with self.assertRaises(ValueError):
+                        clear_notice_thaw(
+                            NeverUseCur(),
+                            tenant_id=T_CAMPUS_A,
+                            notice_id=NID_A,
+                            lease_id=bad_lease,
+                        )
+
+        # (b) verify_hold_epoch rejects non-iterable / wrong-type routable_channels
+        # with typed ValueError (never TypeError).
+        for bad_channels in (123, True, object(), [123], [""], ["  "], [_SpoofStr("sms")]):
+            with self.subTest(routable_channels=bad_channels):
+                with self.assertRaises(ValueError):
+                    dispatch_mod.verify_hold_epoch(
+                        object(),
+                        tenant_id=T_CAMPUS_A,
+                        notice_id=NID_A,
+                        routable_channels=bad_channels,
+                    )
+
+        # (c) resume_send and release_deferred MUST NOT invoke dead
+        # _has_drivable_due_rows(); drivable-row evaluation happens atomically
+        # inside verify_hold_epoch().
+        self.assertNotIn("_has_drivable_due_rows", inspect.getsource(send_mod.resume_send))
+        self.assertNotIn("_has_drivable_due_rows", inspect.getsource(send_mod.release_deferred))
 
 
 if __name__ == "__main__":

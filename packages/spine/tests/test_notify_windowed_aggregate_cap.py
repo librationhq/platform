@@ -1850,18 +1850,22 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         self.assertFalse(should_stamp_aggregate_cap_hold(corr_60))
 
     def test_r2_d4a_release_deferred_gates_thaw_lease_on_drivable_due_rows(self):
-        # R2-D4(a) (P2): verify_hold_epoch accepts stamp_thaw=False, and
-        # release_deferred/resume_send gate stamp_thaw on _has_drivable_due_rows
-        # so unroutable/over-budget notices never burn even a 1ms thaw lease.
+        # R2-D4(a) (P2) + #2619: verify_hold_epoch accepts stamp_thaw=False and
+        # atomically gates thaw lease stamping on routable_channels, due_clock,
+        # and budget_available under lock_tenant_aggregate_cap so unroutable or
+        # over-budget notices never burn even a 1ms thaw lease.
         import inspect
         from packages.spine.notify import send as send_mod
 
         sig = inspect.signature(dispatch_mod.verify_hold_epoch)
         self.assertIn("stamp_thaw", sig.parameters)
         self.assertTrue(sig.parameters["stamp_thaw"].default)
-        self.assertIn("_has_drivable_due_rows", inspect.getsource(send_mod.release_deferred))
-        self.assertIn("stamp_thaw=", inspect.getsource(send_mod.release_deferred))
-        self.assertIn("_has_drivable_due_rows", inspect.getsource(send_mod.resume_send))
+        for fn in (send_mod.release_deferred, send_mod.resume_send):
+            src = inspect.getsource(fn)
+            self.assertIn("stamp_thaw=", src)
+            self.assertIn("routable_channels=", src)
+            self.assertIn("due_clock=", src)
+            self.assertIn("budget_available=", src)
 
     def test_r2_d4b_held_notice_unsent_queued_rows_excluded_from_source1_and_source2(self):
         # R2-D4(b) (P2): Unsent `queued` rows on an aggregate_cap_hold-held

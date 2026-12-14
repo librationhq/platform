@@ -1856,13 +1856,10 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     # whose fence ran long ago — same hold, same gap, same law.** A
     # single-notice operator act refuses LOUDLY rather than in a return
     # value; the rows stay queued and recoverable.
-    # #2619: `_has_drivable_due_rows` is advisory only; `verify_hold_epoch`
-    # evaluates `routable_channels` + `due_clock` atomically under
-    # `lock_tenant_aggregate_cap` so concurrent `reconcile_ambiguous()` cannot
-    # race a non-exempt thaw into driving rows with `thaw_lease_id=None`.
-    _has_drivable_due_rows(
-        conn, tenant_id=tenant_id, notice_id=notice_id,
-        adapters=adapters, send_clock=send_clock, budget=budget)
+    # #2619: `verify_hold_epoch` evaluates `routable_channels`, `due_clock`,
+    # and `budget_available` atomically under `lock_tenant_aggregate_cap` so
+    # concurrent `reconcile_ambiguous()` cannot race a non-exempt thaw into
+    # driving rows with `thaw_lease_id=None`.
     routable_channels = tuple(ch for ch, seam in adapters.items()
                               if seam is not None)
     budget_ok = budget is None or not budget.spent()
@@ -1997,12 +1994,9 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         # epoch refusal is recoverable, never an ending.
         thaw_lease_id = None
         try:
-            # #2619: `_has_drivable_due_rows` is advisory only; `verify_hold_epoch`
-            # checks `routable_channels` + `due_clock` atomically under
+            # #2619: `verify_hold_epoch` checks `routable_channels`,
+            # `due_clock`, and `budget_available` atomically under
             # `lock_tenant_aggregate_cap`.
-            _has_drivable_due_rows(
-                conn, tenant_id=tenant_id, notice_id=str(notice_id),
-                adapters=adapters, send_clock=send_clock, budget=budget)
             routable_channels = tuple(ch for ch, seam in adapters.items()
                                       if seam is not None)
             budget_ok = budget is None or not budget.spent()

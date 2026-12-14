@@ -328,8 +328,8 @@ def _require_aware_utc(clock: datetime, *, label: str = "clock") -> datetime:
 def _canonical_uuid(value, *, label: str) -> str:
     """Normalize a UUID string to canonical lowercase hyphenated form using
     the exact same grammar as SQL (`btrim(...) ~* _UUID_REGEX` + `::uuid`)."""
-    if not isinstance(value, str):
-        raise ValueError(f"{label} must be a UUID string (got {value!r})")
+    if type(value) is not str:
+        raise ValueError(f"{label} must be an exact UUID string (got {value!r})")
     trimmed = value.strip(" ")
     if not _UUID_RE.fullmatch(trimmed):
         raise ValueError(f"malformed {label} {value!r}")
@@ -395,12 +395,7 @@ def _validate_lease_id(lease_id, *, allow_none: bool = False) -> str | None:
         type(lease_id) is not str
         or not lease_id
         or not has_visible_character(lease_id)
-        or any(
-            not ch.isprintable()
-            or unicodedata.category(ch)[0] == "C"
-            or unicodedata.category(ch) in ("Zl", "Zp")
-            for ch in lease_id
-        )
+        or any(_is_forbidden_approver_char(ch) for ch in lease_id)
     ):
         raise ValueError(f"invalid lease_id {lease_id!r}")
     return lease_id
@@ -421,8 +416,12 @@ def _collect_members(members, *, label: str) -> set[str]:
         ) from exc
     out: set[str] = set()
     for m in iterator:
-        if isinstance(m, str) and m:
-            out.add(m)
+        if type(m) is not str or not has_visible_character(m):
+            raise ValueError(
+                f"{label} entries must be non-empty exact strings "
+                f"(got {type(m).__name__}: {m!r})"
+            )
+        out.add(m)
     return out
 
 
@@ -467,19 +466,27 @@ def _is_forbidden_approver_char(ch: str) -> bool:
     return False
 
 
+def _nfkc_casefold(value: str) -> str:
+    """Return Unicode §3.13 D145/D146 compatibility caseless closure
+    (`NFKD -> casefold -> NFKD -> casefold -> NFKC`), closing Greek
+    iota-subscript scalars (`U+1FB7`, `U+1FC7`, `U+1FF7`) identically across
+    all case and normalization forms."""
+    folded = unicodedata.normalize("NFKD", value).casefold()
+    folded = unicodedata.normalize("NFKD", folded).casefold()
+    return unicodedata.normalize("NFKC", folded)
+
+
 def _normalize_approver_ref(ref) -> str | None:
-    """Return Unicode §3.13 `toNFKC_Casefold`-closed approver ref (`NFKC ->
-    casefold -> NFKC`), or None if not an exact `str`, invisible, or carrying
-    any forbidden control/format/separator/default-ignorable/blank character.
-    Uses `has_visible_character` (never `.strip()` truthiness)."""
+    """Return Unicode §3.13 D145/D146 `toNFKC_Casefold`-closed approver ref
+    (`NFKD -> casefold -> NFKD -> casefold -> NFKC`), or None if not an exact
+    `str`, invisible, or carrying any forbidden control/format/separator/
+    default-ignorable/blank character. Uses `has_visible_character` (never
+    `.strip()` truthiness)."""
     if type(ref) is not str or not has_visible_character(ref):
         return None
     if any(_is_forbidden_approver_char(ch) for ch in ref):
         return None
-    normalized = unicodedata.normalize(
-        "NFKC",
-        unicodedata.normalize("NFKC", ref).casefold(),
-    ).strip()
+    normalized = _nfkc_casefold(ref).strip()
     if not has_visible_character(normalized):
         return None
     if any(_is_forbidden_approver_char(ch) for ch in normalized):
@@ -559,10 +566,7 @@ def is_two_human_approval(approver_ref, artifact) -> bool:
                 return False
             if any(_is_forbidden_approver_char(ch) for ch in status):
                 return False
-            norm_status = unicodedata.normalize(
-                "NFKC",
-                unicodedata.normalize("NFKC", status).casefold(),
-            ).strip(" ")
+            norm_status = _nfkc_casefold(status).strip()
             if norm_status not in _VALID_SECOND_APPROVAL_STATUSES:
                 return False
         second_from_obj = _normalize_approver_ref(second_obj.get("approver_ref"))
@@ -1593,9 +1597,9 @@ def stamp_notice_thaw(
         raw_vetted = _collect_members(
             vetted_delivery_ids, label="vetted_delivery_ids"
         )
-        vetted_ids_list = sorted(
+        vetted_ids_list = sorted({
             _canonical_uuid(did, label="delivery_id") for did in raw_vetted
-        )
+        })
     assert_session_tenant(cur, tenant_id)
 
     cur.execute(
@@ -1619,7 +1623,7 @@ def stamp_notice_thaw(
         vetted_ids_list = sorted({
             _canonical_uuid(did, label="delivery_id")
             for did in prow[2]
-            if isinstance(did, str) and did
+            if type(did) is str and did
         })
     lease_token = validated_lease if validated_lease is not None else str(uuid.uuid4())
     thaw_lease_seconds = min(window_seconds, THAW_LEASE_SECONDS)

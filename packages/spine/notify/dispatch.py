@@ -147,9 +147,9 @@ from packages.spine.notify.aggregate_cap import (
     AggregateCapExceeded,
     EpochStale,
     ThawGrant,
-    _FORBIDDEN_MEMBER_CONTAINERS,
     _SNAPSHOT_UUID,
     _canonical_uuid,
+    _collect_members,
     _require_aware_utc,
     _require_exact_bool,
     _validate_lease_id,
@@ -714,12 +714,9 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
     )
     channels_list: list[str] | None = None
     if routable_channels is not None:
-        if isinstance(routable_channels, _FORBIDDEN_MEMBER_CONTAINERS):
-            raise ValueError(
-                "routable_channels must be an iterable of channel strings, "
-                f"not {type(routable_channels).__name__}"
-            )
-        channels_list = [ch for ch in routable_channels if type(ch) is str and ch]
+        channels_list = sorted(
+            _collect_members(routable_channels, label="routable_channels")
+        )
     _assert_connection_contract(conn)
     try:
         notice_id = canonical_notice_id(notice_id)
@@ -1388,7 +1385,7 @@ def prepare_proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
                                 or "rolling-window aggregate cap exceeded",
                                 decision=fresh_dec,
                             )
-        except NotFictional:
+        except (EpochStale, NotFictional):
             _release(conn, tenant_id, outbox_id, claimant)
             raise
         if fresh_refusal is not None:
