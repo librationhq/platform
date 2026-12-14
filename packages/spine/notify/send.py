@@ -131,11 +131,12 @@ import secrets
 import sys
 import uuid
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from psycopg.errors import CheckViolation, RaiseException
 
 from packages.spine.notify.aggregate_cap import ThawGrant, _canonical_uuid
-from packages.spine.notify.cascade import plan_channels
+from packages.spine.notify.cascade import OVERRIDES_QUIET, _UNPLACED, plan_channels
 # **THE SEAL'S OWN ARITHMETIC, reused, never re-spelled**: the send
 # recomputes `artifact_hash` over the stored artifact and holds it to
 # `approvals.rendering_hash` — a second spelling of the hash here would be
@@ -143,10 +144,9 @@ from packages.spine.notify.cascade import plan_channels
 from packages.spine.notify.compose import artifact_hash
 from packages.spine.notify.dispatch import (
     NOTICE_IN_FORCE, NOTICE_OPEN_FOR_HANDOFF, NOTICE_UNEXPIRED, EpochStale,
-    NotFictional, _NOT_FICTIONAL, _planning_timezone_for_notice, _release,
-    _require_fictional, claim_for_send, clear_notice_thaw,
-    prepare_proceed_to_wire, proceed_to_wire_in_tx, renew_notice_thaw,
-    verify_hold_epoch)
+    NotFictional, _NOT_FICTIONAL, _release, _require_fictional, claim_for_send,
+    clear_notice_thaw, prepare_proceed_to_wire, proceed_to_wire_in_tx,
+    renew_notice_thaw, verify_hold_epoch)
 from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.notify.provider import SendNotAttempted, opened
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
@@ -741,6 +741,42 @@ def _enclosure(conn, *, tenant_id, adapters) -> None:
         return
     with conn.cursor() as cur:
         _require_fictional(cur, tenant_id=tenant_id, lock=False)
+
+
+def _planning_timezone_for_notice(
+    tenant_tz: str | None,
+    *,
+    urgency: str | None,
+    safety_adjacent: bool,
+    harm_correction: bool,
+) -> str | None:
+    """Normalize PG-0075-accepted non-IANA campus timezones (e.g. 'EDT',
+    'PST', '-05') to `None` ONLY for non-held notice classes whose delivery
+    never consults quiet hours (`urgent`, `critical`, `safety_adjacent`,
+    `harm_correction`, `elevated`, or unclassified `urgency=None`).
+
+    Held classes (`routine` without `safety_adjacent` or `harm_correction`)
+    ALWAYS receive `tenant_tz` verbatim so quiet-hours evaluation never
+    silently bypasses or guesses a campus clock (Q-31; #2685).
+    """
+    if tenant_tz is None:
+        return None
+    overrides = (
+        bool(harm_correction)
+        or bool(safety_adjacent)
+        or urgency in OVERRIDES_QUIET
+    )
+    unplaced = None if overrides else _UNPLACED.get(urgency, "") or None
+    held_class = not overrides and unplaced is None
+    if held_class:
+        return tenant_tz
+    if isinstance(tenant_tz, str):
+        try:
+            ZoneInfo(tenant_tz)
+            return tenant_tz
+        except (ZoneInfoNotFoundError, KeyError, ValueError):
+            return None
+    return None
 
 
 def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,

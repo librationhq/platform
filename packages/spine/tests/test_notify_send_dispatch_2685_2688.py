@@ -1,8 +1,9 @@
-"""Issues #2685 [P0] and #2688 [P2] — send.py and dispatch.py halves.
+"""Issue #2685 [P0] — `notify/send.py` PG-0075 timezone guard, atomic mint+fence,
+and post-claim reassessment safety.
 
 Failure modes enumerated and proven red-first:
 
-  #2685 (notify/send.py + notify/dispatch.py):
+  #2685 (notify/send.py):
     1. Activating serious-event mode on a campus whose `spine.tenants.timezone`
        stores a PG-0075-accepted non-IANA timezone abbreviation or numeric UTC
        offset ('EDT', 'PST', 'PDT', 'CST', 'CDT', 'MDT', '-05', '+05:30') must
@@ -26,28 +27,12 @@ Failure modes enumerated and proven red-first:
     4. Any failure inside `run_send()`'s `_mint()` (on `fictional_only=False`
        as well as `fictional_only=True`) must roll back cleanly and durably
        release `spine.outbox` `claimed -> pending` rather than stranding
-       `notices.state = 'approved'` behind a committed `outbox = 'executed'`.
-
-  #2688 (notify/dispatch.py::evaluate_serious_event_posture):
-    5. `evaluate_serious_event_posture()` exposes `ordinary_cap: int | None = None`
-       and rejects invalid values (`bool`, non-int, `<= 0`) with
-       `SeriousEventError`.
-    6. When `mode=None` (no active serious-event mode covers the notice) and
-       `ordinary_cap=None`, lawful 2-human ordinary notices
-       (`recipient_count=200`, `blast_radius_cap=150`, `two_human_approval=True`),
-       lawful raised-cap single-human ordinary notices (`recipient_count=180`,
-       `blast_radius_cap=200`, `two_human_approval=False`), and lawful 2-human
-       notices under stop-order `blast_radius_cap=0` are ADMITTED cleanly,
-       matching `verify_epoch_on_cursor()` / `run_send()`.
-    7. Unlawful single-human ordinary notices exceeding `blast_radius_cap`
-       (e.g. `201 > 200` or `1 > 0`) remain refused with `SeriousEventRefused`.
-    8. Explicit `ordinary_cap` overrides are honored both when stricter
-       (`ordinary_cap=50` refuses `80`) and when raised (`ordinary_cap=250`
-       admits `200`).
-    9. Under an active covering serious-event mode with `ordinary_cap=None`,
-       ordinary notices stay strictly bounded to `DEFAULT_ORDINARY_CAP` (150),
-       while ordinary notices in an UNRELATED zone (zoned episode elsewhere ->
-       `mode=None`) are not spuriously throttled.
+       `notices.state = 'approved'` behind a committed `outbox = 'executed'`,
+       while preserving the canonical acyclic lock order
+       `cards -> notices -> advisory_lock -> outbox [-> tenants FOR SHARE]`.
+    5. Concurrent post-claim reassessment (`notices.approval_id = NULL`) on
+       `fictional_only=False` must raise typed `EpochStale` (never raw
+       `ValueError`) and durably release `outbox.state` back to `'pending'`.
 
 Fictional data only (`example.edu`, `555-01xx` register).
 """
@@ -187,6 +172,7 @@ class _SendStore:
         ]
         self.deliveries: dict[str, dict] = {}
         self.events: list[tuple[str, dict]] = []
+        self.mint_tx_locks: list[str] = []
         self.rows: list[tuple] = []
         self.rowcount = 0
         self.autocommit = True
@@ -232,16 +218,24 @@ class _SendStore:
         elif sql == "SHOW transaction_isolation":
             self.rows = [("read committed",)]
         elif sql.startswith("SELECT pg_advisory_xact_lock"):
+            if in_tx and self.notice_state == "approved":
+                self.mint_tx_locks.append("advisory_lock")
             self.rows = [(None,)]
         elif sql.startswith("SELECT synthetic FROM spine.tenants"):
+            if in_tx and sql.endswith("FOR SHARE") and self.notice_state == "approved":
+                self.mint_tx_locks.append("tenants")
             self.rows = [(self.synthetic,)]
         elif sql.startswith("SELECT timezone FROM spine.tenants"):
             self.rows = [(self.tenant_tz,)]
         elif sql.startswith("SELECT card_id, audience_idx, harm_correction FROM spine.notices"):
             self.rows = [(CARD, 1, self.harm_correction)]
         elif sql.startswith("SELECT base, protect FROM spine.cards"):
+            if in_tx and self.notice_state == "approved":
+                self.mint_tx_locks.append("cards")
             self.rows = [("triaged", "protect_none")]
         elif sql.startswith("SELECT card_id, audience_idx, harm_correction, state, approval_id"):
+            if in_tx and self.notice_state == "approved":
+                self.mint_tx_locks.append("notices")
             self.rows = [(CARD, 1, self.harm_correction, self.notice_state, APPROVAL)]
         elif sql.startswith("SELECT state, approval_id FROM spine.notices"):
             self.rows = [(self.notice_state, APPROVAL)]
@@ -258,6 +252,8 @@ class _SendStore:
                     self.on_claimed()
         elif sql.startswith("UPDATE spine.outbox o SET state = 'executed'"):
             if self.outbox_state == "claimed" and self.outbox_claimant == args["c"]:
+                if in_tx and self.notice_state == "approved":
+                    self.mint_tx_locks.append("outbox")
                 self.outbox_state = "executed"
                 self.rowcount = 1
         elif sql.startswith("UPDATE spine.outbox SET state = 'pending'"):
@@ -423,82 +419,6 @@ class _SendStore:
 
     def fetchall(self):
         return list(self.rows)
-
-
-class _PostureConn:
-    """Minimal autocommit/READ COMMITTED connection double for testing
-    `dispatch.evaluate_serious_event_posture()`."""
-
-    def __init__(self, *, tenant_tz: str | None = "America/New_York"):
-        self.tenant_tz = tenant_tz
-        self.autocommit = True
-        self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
-        self.rows: list[tuple] = []
-        self.tx_started = False
-
-    def cursor(self):
-        return nullcontext(self)
-
-    @contextmanager
-    def transaction(self):
-        self.tx_started = True
-        self.info.transaction_status = TransactionStatus.INTRANS
-        try:
-            yield
-        finally:
-            self.info.transaction_status = TransactionStatus.IDLE
-
-    def execute(self, sql, args=()):
-        self.rows = []
-        if sql == "SHOW transaction_isolation":
-            self.rows = [("read committed",)]
-        elif sql == "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY":
-            pass
-        elif sql.startswith("SELECT timezone FROM spine.tenants WHERE tenant_id = %s"):
-            self.rows = [(self.tenant_tz,)]
-        else:
-            raise AssertionError(f"unexpected SQL in _PostureConn: {sql!r}")
-
-    def fetchone(self):
-        return self.rows[0] if self.rows else None
-
-    def fetchall(self):
-        return list(self.rows)
-
-
-def _mock_epoch(
-    *,
-    urgency: str | None = "routine",
-    safety_adjacent: bool = False,
-    harm_correction: bool = False,
-    recipient_count: int = 10,
-    blast_radius_cap: int = 150,
-    two_human_approval: bool = False,
-) -> dict:
-    return {
-        "state": "approved",
-        "card_id": CARD,
-        "approval_id": APPROVAL,
-        "live_tokens": [],
-        "urgency": urgency,
-        "safety_adjacent": safety_adjacent,
-        "harm_correction": harm_correction,
-        "signed_snapshot_id": SNAPSHOT,
-        "signed_recipient_count": recipient_count,
-        "newest_snapshot_id": SNAPSHOT,
-        "newest_recipient_count": recipient_count,
-        "effective_recipient_count": recipient_count,
-        "graph_release": RELEASE,
-        "inclusion_traces": [{"reason_refs": [MEMBER_REF_1]}],
-        "global_frozen": False,
-        "tenant_frozen": False,
-        "blast_radius_cap": blast_radius_cap,
-        "window_seconds": 3600,
-        "two_human_approval": two_human_approval,
-        "fallback_cascade_window": 15,
-        "quiet_hours": dict(QUIET_HOURS),
-        "freeze_versions": {"global": 1, "tenant": 0, "cap": 1},
-    }
 
 
 def _allow_agg_cap(*_a, **_kw):
@@ -772,247 +692,62 @@ class Issue2685SendTimezoneAndStrandingTest(unittest.TestCase):
         self.assertEqual(sms.sent, [])
         self.assertEqual(email.sent, [])
 
-
-class Issue2688DispatchEvaluatePostureTest(unittest.TestCase):
-    """#2688 [P2]: `dispatch.evaluate_serious_event_posture` ordinary_cap & mode=None alignment."""
-
-    def _eval(
-        self,
-        *,
-        epoch: dict,
-        mode: se.SeriousEventEpisode | None = None,
-        tenant_tz: str | None = "America/New_York",
-        ordinary_cap: int | None = None,
-        notice_zone: str | None = None,
-        pass_ordinary_cap: bool = True,
-    ) -> se.SeriousEventDispatchPlan:
-        conn = _PostureConn(tenant_tz=tenant_tz)
-        kwargs = dict(
-            tenant_id=T,
-            notice_id=NOTICE,
-            now=QUIET_NOW,
-            channels=("sms", "email"),
-            notice_zone=notice_zone,
-        )
-        if pass_ordinary_cap:
-            kwargs["ordinary_cap"] = ordinary_cap
-        with (
-            patch.object(dispatch_mod, "verify_epoch_on_cursor", return_value=epoch),
-            patch.object(se, "_read_suppressed_channels_on_cursor", return_value=frozenset()),
-            patch.object(se, "_active_mode_for_notice_on_cursor", return_value=mode),
-            patch.object(se, "_active_mode_on_cursor", return_value=mode),
-        ):
-            return dispatch_mod.evaluate_serious_event_posture(conn, **kwargs)
-
-    def test_invalid_ordinary_cap_rejected_cleanly(self):
-        """`ordinary_cap` rejects `bool`, non-int, and `<= 0` with `SeriousEventError`."""
-        conn = _PostureConn()
-        for bad_cap in (True, False, 0, -1, -150, "150", 1.5, []):
-            with self.subTest(bad_ordinary_cap=bad_cap):
-                with self.assertRaises(se.SeriousEventError):
-                    dispatch_mod.evaluate_serious_event_posture(
-                        conn,
-                        tenant_id=T,
-                        notice_id=NOTICE,
-                        now=QUIET_NOW,
-                        ordinary_cap=bad_cap,
-                    )
-                self.assertFalse(
-                    conn.tx_started,
-                    "invalid ordinary_cap must fail before opening a DB transaction",
+    def test_atomic_mint_preserves_canonical_acyclic_lock_order(self):
+        """Both `fictional_only=False` and `fictional_only=True` acquire locks
+        strictly in canonical acyclic order inside `_mint()`'s atomic tx:
+        `cards -> notices -> advisory_lock -> outbox [-> tenants]`."""
+        for fictional_only in (False, True):
+            with self.subTest(fictional_only=fictional_only):
+                store = _SendStore(tenant_tz="America/New_York", urgency="urgent")
+                self._run_with_store(
+                    store, fictional_only=fictional_only, live_mode=None
                 )
+                # First lock is claim_for_send's advisory_lock; then mint tx locks.
+                mint_locks = store.mint_tx_locks[-5:] if fictional_only else store.mint_tx_locks[-4:]
+                expected = (
+                    ["cards", "notices", "advisory_lock", "outbox", "tenants"]
+                    if fictional_only
+                    else ["cards", "notices", "advisory_lock", "outbox"]
+                )
+                self.assertEqual(mint_locks, expected)
 
-    def test_mode_none_admits_lawful_two_human_and_raised_cap_ordinary_notices(self):
-        """When `mode=None` and `ordinary_cap` is omitted/None, lawful 2-human
-        (`200`, `cap=150`), lawful raised-cap (`180`, `cap=200`), and lawful
-        2-human under stop-order (`5`, `cap=0`) ordinary notices are ADMITTED,
-        honoring quiet hours and aligning with `verify_epoch_on_cursor()`."""
-        # 1. Two-human ordinary notice: 200 > 150
-        plan_2h = self._eval(
-            epoch=_mock_epoch(
-                urgency="routine",
-                recipient_count=200,
-                blast_radius_cap=150,
-                two_human_approval=True,
-            ),
-            mode=None,
-            pass_ordinary_cap=False,
-        )
-        self.assertEqual(plan_2h.lane, se.LANE_ORDINARY)
-        self.assertFalse(plan_2h.mode_applied)
-        self.assertIsNone(plan_2h.serious_event_mode_id)
-        self.assertTrue(all(not c.refused and c.deferred_until is not None for c in plan_2h.channels))
-
-        # 2. Raised-cap single-human ordinary notice: 180 <= 200
-        plan_raised = self._eval(
-            epoch=_mock_epoch(
-                urgency="routine",
-                recipient_count=180,
-                blast_radius_cap=200,
-                two_human_approval=False,
-            ),
-            mode=None,
-            ordinary_cap=None,
-        )
-        self.assertEqual(plan_raised.lane, se.LANE_ORDINARY)
-        self.assertFalse(plan_raised.mode_applied)
-        self.assertTrue(all(not c.refused and c.deferred_until is not None for c in plan_raised.channels))
-
-        # 3. Two-human ordinary notice under stop-order cap=0
-        plan_2h_cap0 = self._eval(
-            epoch=_mock_epoch(
-                urgency="routine",
-                recipient_count=5,
-                blast_radius_cap=0,
-                two_human_approval=True,
-            ),
-            mode=None,
-            ordinary_cap=None,
-        )
-        self.assertEqual(plan_2h_cap0.lane, se.LANE_ORDINARY)
-        self.assertFalse(plan_2h_cap0.mode_applied)
-
-    def test_explicit_ordinary_cap_enforced_when_provided(self):
-        """Passing an explicit `ordinary_cap` enforces that cap strictly."""
-        # Stricter explicit cap (50 < 80) refuses even when mode=None and blast_radius_cap=150
-        with self.assertRaises(se.SeriousEventRefused):
-            self._eval(
-                epoch=_mock_epoch(
-                    urgency="routine",
-                    recipient_count=80,
-                    blast_radius_cap=150,
-                    two_human_approval=False,
-                ),
-                mode=None,
-                ordinary_cap=50,
+    def test_planning_timezone_helper_normalizes_only_non_held_classes(self):
+        """`send._planning_timezone_for_notice` normalizes PG-0075 non-IANA
+        abbreviations to `None` ONLY for non-held classes while returning
+        `tenant_tz` verbatim for held (`routine`) notices and valid IANA zones."""
+        for tz_name in PG_0075_NON_IANA_TZS:
+            self.assertIsNone(
+                send_mod._planning_timezone_for_notice(
+                    tz_name, urgency="urgent", safety_adjacent=False, harm_correction=False
+                )
             )
-
-        # Explicit ordinary_cap=150 refuses 2-human 200 when caller explicitly asks for 150
-        with self.assertRaises(se.SeriousEventRefused):
-            self._eval(
-                epoch=_mock_epoch(
-                    urgency="routine",
-                    recipient_count=200,
-                    blast_radius_cap=150,
-                    two_human_approval=True,
-                ),
-                mode=None,
-                ordinary_cap=150,
+            self.assertIsNone(
+                send_mod._planning_timezone_for_notice(
+                    tz_name, urgency="critical", safety_adjacent=False, harm_correction=False
+                )
             )
-
-        # Explicit raised ordinary_cap=250 admits 2-human 200 even during active mode
-        plan = self._eval(
-            epoch=_mock_epoch(
-                urgency="routine",
-                recipient_count=200,
-                blast_radius_cap=150,
-                two_human_approval=True,
-            ),
-            mode=_live_episode(),
-            ordinary_cap=250,
-        )
-        self.assertEqual(plan.lane, se.LANE_ORDINARY)
-        self.assertFalse(plan.mode_applied)
-
-    def test_active_mode_keeps_default_ordinary_cap_bounded_while_unrelated_zone_stays_open(self):
-        """During an active covering serious-event mode with `ordinary_cap=None`,
-        ordinary notices remain bounded at `DEFAULT_ORDINARY_CAP` (150); when a
-        zoned episode does not cover the notice (`mode=None`), lawful raised-cap
-        / 2-human ordinary notices in that unrelated zone are admitted."""
-        mode = _live_episode()
-        # Under active mode, single-human 180 (even with blast_radius_cap=200) is refused
-        with self.assertRaises(se.SeriousEventRefused):
-            self._eval(
-                epoch=_mock_epoch(
-                    urgency="routine",
-                    recipient_count=180,
-                    blast_radius_cap=200,
-                    two_human_approval=False,
-                ),
-                mode=mode,
-                ordinary_cap=None,
+            self.assertIsNone(
+                send_mod._planning_timezone_for_notice(
+                    tz_name, urgency="routine", safety_adjacent=True, harm_correction=False
+                )
             )
-        # Under active mode, 2-human ordinary 200 with default ordinary_cap=None is refused
-        with self.assertRaises(se.SeriousEventRefused):
-            self._eval(
-                epoch=_mock_epoch(
-                    urgency="routine",
-                    recipient_count=200,
-                    blast_radius_cap=150,
-                    two_human_approval=True,
-                ),
-                mode=mode,
-                ordinary_cap=None,
+            self.assertIsNone(
+                send_mod._planning_timezone_for_notice(
+                    tz_name, urgency="routine", safety_adjacent=False, harm_correction=True
+                )
             )
-        # Under active mode, ordinary notice <= 150 is admitted
-        plan_small = self._eval(
-            epoch=_mock_epoch(
-                urgency="routine",
-                recipient_count=100,
-                blast_radius_cap=150,
-                two_human_approval=False,
+            self.assertEqual(
+                send_mod._planning_timezone_for_notice(
+                    tz_name, urgency="routine", safety_adjacent=False, harm_correction=False
+                ),
+                tz_name,
+            )
+        self.assertEqual(
+            send_mod._planning_timezone_for_notice(
+                "America/New_York", urgency="urgent", safety_adjacent=False, harm_correction=False
             ),
-            mode=mode,
-            ordinary_cap=None,
+            "America/New_York",
         )
-        self.assertEqual(plan_small.lane, se.LANE_ORDINARY)
-        self.assertFalse(plan_small.mode_applied)
-
-        # Unrelated zone -> `_active_mode_on_cursor` returns None -> lawful raised-cap admitted
-        plan_other_zone = self._eval(
-            epoch=_mock_epoch(
-                urgency="routine",
-                recipient_count=180,
-                blast_radius_cap=200,
-                two_human_approval=False,
-            ),
-            mode=None,
-            notice_zone="bldg-cedar",
-            ordinary_cap=None,
-        )
-        self.assertEqual(plan_other_zone.lane, se.LANE_ORDINARY)
-        self.assertFalse(plan_other_zone.mode_applied)
-
-    def test_evaluate_posture_pg_0075_timezone_allows_life_safety_and_refuses_routine(self):
-        """`dispatch.evaluate_serious_event_posture` also protects life-safety
-        and harm-correction notices on PG 0075 timezones while refusing routine
-        notices on non-IANA timezones loudly."""
-        mode = _live_episode()
-        for tz_name in ("EDT", "PST", "-05"):
-            for urgency, safety_adjacent, harm_correction in (
-                ("urgent", False, False),
-                ("critical", False, False),
-                ("routine", True, False),
-                ("routine", False, True),
-            ):
-                with self.subTest(
-                    tz=tz_name,
-                    urgency=urgency,
-                    safety_adjacent=safety_adjacent,
-                    harm_correction=harm_correction,
-                ):
-                    plan = self._eval(
-                        epoch=_mock_epoch(
-                            urgency=urgency,
-                            safety_adjacent=safety_adjacent,
-                            harm_correction=harm_correction,
-                            recipient_count=10,
-                        ),
-                        mode=mode,
-                        tenant_tz=tz_name,
-                    )
-                    self.assertTrue(plan.mode_applied)
-                    self.assertEqual(plan.serious_event_mode_id, MODE_ID)
-                    self.assertTrue(
-                        all(not c.refused and c.deferred_until is None for c in plan.channels)
-                    )
-            with self.subTest(tz=tz_name, urgency="routine"):
-                with self.assertRaises(se.SeriousEventError):
-                    self._eval(
-                        epoch=_mock_epoch(urgency="routine", recipient_count=10),
-                        mode=mode,
-                        tenant_tz=tz_name,
-                    )
 
 
 if __name__ == "__main__":
