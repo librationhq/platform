@@ -160,7 +160,7 @@ def _validate_ca_pem(ca_pem: object) -> bytes:
             "pinned CA must be bytes or bytearray containing PEM X.509 certificate(s)"
         )
     pem_bytes = bytes(ca_pem)
-    if not pem_bytes or not pem_bytes.strip():
+    if not pem_bytes or all(b in b" \t\r\n\v\f" for b in pem_bytes):
         raise ValueError("pinned CA must not be empty")
     if len(pem_bytes) > _MAX_CA_PEM_BYTES:
         raise ValueError(f"pinned CA exceeds {_MAX_CA_PEM_BYTES} bytes")
