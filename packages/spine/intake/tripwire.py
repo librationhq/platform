@@ -679,18 +679,20 @@ _EXTRA_INVISIBLE = frozenset({
 
 
 def _is_invisible(c: str) -> bool:
-    """True for Unicode Cf format characters, variation selectors, and
-    default-ignorable invisible fillers (WIRE_GATE_CHECKLIST 4e)."""
+    """True for Unicode Cf format characters, nonspacing/enclosing marks
+    (Mn, Me — #2853), variation selectors, and default-ignorable invisible
+    fillers (WIRE_GATE_CHECKLIST 4e)."""
     o = ord(c)
-    return (unicodedata.category(c) == "Cf"
+    return (unicodedata.category(c) in ("Cf", "Mn", "Me")
             or c in _EXTRA_INVISIBLE
             or 0xFE00 <= o <= 0xFE0F
             or 0xE0100 <= o <= 0xE01EF)
 
 
 def _drop_format(text: str) -> str:
-    """Every Unicode format character (Cf) and invisible filler/selector
-    removed (issue 1068, WIRE_GATE_CHECKLIST 4e)."""
+    """Every Unicode format character (Cf), nonspacing/enclosing mark
+    (Mn, Me — #2853), and invisible filler/selector removed (issue 1068,
+    WIRE_GATE_CHECKLIST 4e)."""
     if text.isascii():
         return text
     return "".join(c for c in text if not _is_invisible(c))
@@ -1128,8 +1130,9 @@ def _which(m) -> int:
 
 def _stretched(word: str) -> tuple:
     """The word, and when its last letter runs three or more times, that
-    run read as one, two or none of the letter. A scan from the end, never
-    a backtracking search."""
+    run read as one, two or none of the letter (none omitted when the whole
+    word is one letter, #2851). A scan from the end, never a backtracking
+    search."""
     end = len(word)
     k = end - 1
     while k > 0 and word[k - 1] == word[end - 1]:
@@ -1137,6 +1140,8 @@ def _stretched(word: str) -> tuple:
     if end - k < 3:
         return (word,)
     c = word[end - 1]
+    if k == 0:
+        return (word, c, c + c)
     return (word, word[:k] + c, word[:k] + c + c, word[:k])
 
 
@@ -1276,7 +1281,7 @@ def _threats(content_text: str):
             if any(among(j, _THREAT_SENDER_EN) for j in after) and not (
                     form in _THREAT_E1_FORMS_EN and i > 0
                     and not barrier[i]
-                    and among(i - 1, _THREAT_E1_BE_EN)
+                    and any(v in _THREAT_E1_BE_EN for v in variants[i - 1][:3])
                     and not person_before[i]):
                 yield ("sender_after", act, "en")
             if any(among(j, _THREAT_FORWARDED_EN) for j in after):
@@ -1286,7 +1291,7 @@ def _threats(content_text: str):
                 for j in span(i, -1, 3, "en")):
             for j in span(i, 1, _THREAT_WINDOW["en"], "en"):
                 p = en_one(j)
-                if p and (p[1].endswith(("ed", "en"))
+                if p and ((p[1].endswith(("ed", "en")) and p[1] != p[0])
                           or p[1] in _THREAT_BARE_PARTICIPLES_EN):
                     yield ("passive", p[0], "en")
                     break
