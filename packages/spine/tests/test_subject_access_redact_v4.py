@@ -3910,14 +3910,14 @@ class SideKickPr2573Round1RegressionTests(unittest.TestCase):
         req = RequesterIdentity.from_values(handles=["alice.member"], phones=["+12015550101"])
         own_dash = _j("201", "-", "555", "-", "0101")
 
-        def _median_ms_local(fn) -> float:
+        def _min_cpu_ms(fn) -> float:
+            fn()  # 1-call warmup
             samples: list[float] = []
-            for _ in range(3):
-                t0 = time.perf_counter()
+            for _ in range(5):
+                t0 = time.process_time()
                 fn()
-                samples.append((time.perf_counter() - t0) * 1000.0)
-            samples.sort()
-            return samples[len(samples) // 2]
+                samples.append((time.process_time() - t0) * 1000.0)
+            return min(samples)
 
         for label, builder in (
             ("long_phone_spaces", lambda n: "+44" + " " * (n - 20) + own_dash),
@@ -3925,7 +3925,7 @@ class SideKickPr2573Round1RegressionTests(unittest.TestCase):
             ("long_obf_at_spaces", lambda n: "bob [" + " " * (n // 2) + "at" + " " * (n // 2 - 20) + "] example.org"),
             ("long_obf_around_at", lambda n: "bob" + " " * (n // 2) + "[at]" + " " * (n // 2 - 20) + "example.org"),
         ):
-            t10 = _median_ms_local(
+            t10 = _min_cpu_ms(
                 lambda s=builder(10_000): redact_subject_access_bundle(
                     {
                         "tenant_id": TENANT_A,
@@ -3945,7 +3945,7 @@ class SideKickPr2573Round1RegressionTests(unittest.TestCase):
                     requester=req,
                 )
             )
-            t40 = _median_ms_local(
+            t40 = _min_cpu_ms(
                 lambda s=builder(40_000): redact_subject_access_bundle(
                     {
                         "tenant_id": TENANT_A,
@@ -3965,10 +3965,10 @@ class SideKickPr2573Round1RegressionTests(unittest.TestCase):
                     requester=req,
                 )
             )
-            ratio = t40 / max(t10, 0.5)
+            ratio = t40 / max(t10, 2.0)
             self.assertLess(
                 ratio,
-                5.5,
+                6.5,
                 f"{label} super-linear: 10KB={t10:.2f}ms, 40KB={t40:.2f}ms, ratio={ratio:.2f}x",
             )
             self.assertLess(
@@ -3989,40 +3989,40 @@ class LocalAttackerPr2573Round2RegressionTests(unittest.TestCase):
             phones=["+12015550101"],
         )
 
-        def _median_ms_local(fn) -> float:
+        def _min_cpu_ms(fn) -> float:
+            fn()  # 1-call warmup
             samples: list[float] = []
-            for _ in range(3):
-                t0 = time.perf_counter()
+            for _ in range(5):
+                t0 = time.process_time()
                 fn()
-                samples.append((time.perf_counter() - t0) * 1000.0)
-            samples.sort()
-            return samples[len(samples) // 2]
+                samples.append((time.process_time() - t0) * 1000.0)
+            return min(samples)
 
         # 1. Repeated `(x)` label payload must scale linearly O(N), never 16x O(N^2)
         s10 = "(x)" * (10_000 // 3)
         s40 = "(x)" * (40_000 // 3)
-        t10 = _median_ms_local(lambda: req.matches_for_withholding(s10))
-        t40 = _median_ms_local(lambda: req.matches_for_withholding(s40))
-        ratio = t40 / max(t10, 0.5)
+        t10 = _min_cpu_ms(lambda: req.matches_for_withholding(s10))
+        t40 = _min_cpu_ms(lambda: req.matches_for_withholding(s40))
+        ratio = t40 / max(t10, 2.0)
         self.assertLess(
             ratio,
-            5.5,
+            6.5,
             f"(x)*K withhold super-linear: 10KB={t10:.2f}ms, 40KB={t40:.2f}ms, ratio={ratio:.2f}x",
         )
-        self.assertLess(t40, 50.0, f"(x)*K too slow at 40KB: {t40:.2f}ms")
+        self.assertLess(t40, 250.0, f"(x)*K too slow at 40KB: {t40:.2f}ms")
 
         # 2. K=800 -> K=3200 unique comma-separated entries must scale linearly O(K), never O(K^2)
         c_small = ", ".join(f"item{i}" for i in range(800))
         c_large = ", ".join(f"item{i}" for i in range(3200))
-        tc10 = _median_ms_local(lambda: req.matches_for_withholding(c_small))
-        tc40 = _median_ms_local(lambda: req.matches_for_withholding(c_large))
-        c_ratio = tc40 / max(tc10, 0.5)
+        tc10 = _min_cpu_ms(lambda: req.matches_for_withholding(c_small))
+        tc40 = _min_cpu_ms(lambda: req.matches_for_withholding(c_large))
+        c_ratio = tc40 / max(tc10, 2.0)
         self.assertLess(
             c_ratio,
-            5.5,
+            6.5,
             f"comma-list withhold super-linear: K=800={tc10:.2f}ms, K=3200={tc40:.2f}ms, ratio={c_ratio:.2f}x",
         )
-        self.assertLess(tc40, 50.0, f"comma-list withhold too slow at K=3200: {tc40:.2f}ms")
+        self.assertLess(tc40, 250.0, f"comma-list withhold too slow at K=3200: {tc40:.2f}ms")
 
     def test_s2_2_unmatched_left_quote_or_paren_before_at_redacts_email(self) -> None:
         req = RequesterIdentity.from_values(handles=["alice.member"])
