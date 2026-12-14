@@ -315,16 +315,33 @@ class DepthVisitCycleAndDagTest(unittest.TestCase):
             validate_json_value(dag, max_visits=5000)
 
     def test_cumulative_total_bytes_blocks_shared_ref_and_diamond_dag_amplification(self):
-        # Exact boundary counting both dict keys and string values (2 + 3 = 5)
-        validate_json_value({"ab": "cde"}, max_total_bytes=5)
+        # Exact serialized JSON byte invariant across all JSON types
+        sample = {
+            "ab": "cde",
+            "utf8": "café",
+            "esc": "a\x00\nb",
+            "neg_i": -12345,
+            "f": -0.0,
+            "flags": [True, False, None, [], {}],
+        }
+        exact_len = len(canonical_bundle_bytes(sample))
+        validate_json_value(sample, max_total_bytes=exact_len)
+        self.assertEqual(
+            len(canonical_bundle_bytes(sample, max_total_bytes=exact_len)),
+            exact_len,
+        )
         with self.assertRaises(SubjectAccessValidationError):
-            validate_json_value({"ab": "cde"}, max_total_bytes=4)
+            validate_json_value(sample, max_total_bytes=exact_len - 1)
+        with self.assertRaises(SubjectAccessValidationError):
+            canonical_bundle_bytes(sample, max_total_bytes=exact_len - 1)
 
         # Shared dict key references charged on every visited edge
         shared_dict = {"k" * 1000: 1}
-        validate_json_value([shared_dict] * 20, max_total_bytes=20_000)
+        shared_dicts = [shared_dict] * 20
+        exact_shared = len(canonical_bundle_bytes(shared_dicts))
+        validate_json_value(shared_dicts, max_total_bytes=exact_shared)
         with self.assertRaises(SubjectAccessValidationError):
-            validate_json_value([shared_dict] * 20, max_total_bytes=19_999)
+            validate_json_value(shared_dicts, max_total_bytes=exact_shared - 1)
 
         # Finding 1 reproducer A: 10 shared copies of a 2 MiB string (> 16 MiB)
         big = "a" * (2 * 1024 * 1024)
@@ -347,6 +364,31 @@ class DepthVisitCycleAndDagTest(unittest.TestCase):
             validate_json_value(dag)
         with self.assertRaises(SubjectAccessValidationError):
             canonical_bundle_bytes(dag)
+
+    def test_total_bytes_blocks_bigint_and_c0_json_escape_amplification(self):
+        # Side-Kick R1 [P1] reproducer 1: unbudgeted bigint list (~205 MiB JSON)
+        big_int = 10**4299
+        bigint_list = [big_int] * 49_999
+        with self.assertRaises(SubjectAccessValidationError):
+            validate_json_value(bigint_list)
+        with self.assertRaises(SubjectAccessValidationError):
+            canonical_bundle_bytes(bigint_list)
+
+        # Side-Kick R1 [P1] reproducer 2: 14-level bigint DAG (~67.2 MiB JSON)
+        bigint_dag: object = big_int
+        for _ in range(14):
+            bigint_dag = [bigint_dag, bigint_dag]
+        with self.assertRaises(SubjectAccessValidationError):
+            validate_json_value(bigint_dag)
+        with self.assertRaises(SubjectAccessValidationError):
+            canonical_bundle_bytes(bigint_dag)
+
+        # Side-Kick R1 [P1] reproducer 3: C0 escape 6x amplification (~91.6 MiB JSON)
+        c0_list = ["\x00" * 1_000_000] * 16
+        with self.assertRaises(SubjectAccessValidationError):
+            validate_json_value(c0_list)
+        with self.assertRaises(SubjectAccessValidationError):
+            canonical_bundle_bytes(c0_list)
 
     def test_walk_json_preorder_yields_exact_paths_in_preorder(self):
         doc = {"a": [10, {"x": True}], "b": "end"}
@@ -394,6 +436,16 @@ class CanonicalNormalizationTest(unittest.TestCase):
             ),
             "reporter-of:550e8400-e29b-41d4-a716-446655440000",
         )
+        # Side-Kick R1 [P2]: bare UUID spellings canonicalize identically
+        expected_uuid = "550e8400-e29b-41d4-a716-446655440000"
+        for spelling in (
+            "550E8400-E29B-41D4-A716-446655440000",
+            "550E8400E29B41D4A716446655440000",
+            "{550E8400-E29B-41D4-A716-446655440000}",
+            "urn:uuid:550E8400-E29B-41D4-A716-446655440000",
+        ):
+            with self.subTest(uuid_spelling=spelling):
+                self.assertEqual(canonical_identity(spelling), expected_uuid)
         # Idempotence
         norm = canonical_identity("  Bob\u202e+tag@Example.ORG ")
         self.assertEqual(norm, "bob+tag@example.org")

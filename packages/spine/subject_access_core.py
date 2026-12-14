@@ -140,12 +140,20 @@ def walk_json_preorder(
         visits = 1
         total_bytes = 0
         str_byte_cache: dict[int, tuple[str, int]] = {}
+        int_byte_cache: dict[int, tuple[int, int]] = {}
         ancestors: set[int] = set()
         cur_path: list[str | int] = []
         stack: list[tuple[Any, ...]] = [(_VISIT, None, value, 0, False)]
 
-        def _charge_str(text: object, label: str) -> None:
+        def _charge_bytes(delta: int) -> None:
             nonlocal total_bytes
+            total_bytes += delta
+            if total_bytes > total_bytes_cap:
+                raise SubjectAccessValidationError(
+                    "serialized JSON byte budget exceeded "
+                    f"(max_total_bytes={total_bytes_cap})")
+
+        def _charge_str(text: object, label: str) -> None:
             if type(text) is not str:
                 raise SubjectAccessValidationError(
                     f"{label} must be exact str, got {type(text).__name__}")
@@ -154,18 +162,27 @@ def walk_json_preorder(
             if cached is not None and cached[0] is text:
                 byte_len = cached[1]
             else:
-                if total_bytes + len(text) > total_bytes_cap:
+                if total_bytes + len(text) + 2 > total_bytes_cap:
                     raise SubjectAccessValidationError(
-                        "cumulative string bytes exceeded "
+                        "serialized JSON byte budget exceeded "
                         f"(max_total_bytes={total_bytes_cap})")
-                _, byte_len = _validate_str_bytes(
+                _, raw_utf8_len = _validate_str_bytes(
                     text, max_string_bytes=str_cap, label=label)
+                escaped_len = len(json.dumps(text, ensure_ascii=False))
+                byte_len = raw_utf8_len + (escaped_len - len(text))
                 str_byte_cache[sid] = (text, byte_len)
-            total_bytes += byte_len
-            if total_bytes > total_bytes_cap:
-                raise SubjectAccessValidationError(
-                    "cumulative string bytes exceeded "
-                    f"(max_total_bytes={total_bytes_cap})")
+            _charge_bytes(byte_len)
+
+        def _charge_int(num: int) -> None:
+            nid = id(num)
+            cached = int_byte_cache.get(nid)
+            if cached is not None and cached[0] is num:
+                byte_len = cached[1]
+            else:
+                _validate_int(num, limit_bits=limit_bits, limit_abs=limit_abs)
+                byte_len = len(str(num))
+                int_byte_cache[nid] = (num, byte_len)
+            _charge_bytes(byte_len)
 
         while stack:
             frame = stack.pop()
@@ -177,14 +194,17 @@ def walk_json_preorder(
 
             _, seg, node, depth, has_seg = frame
             node_type = type(node)
-            if node is None or node_type is bool:
-                pass
+            if node is None:
+                _charge_bytes(4)
+            elif node_type is bool:
+                _charge_bytes(4 if node else 5)
             elif node_type is int:
-                _validate_int(node, limit_bits=limit_bits, limit_abs=limit_abs)
+                _charge_int(node)
             elif node_type is float:
                 if not math.isfinite(node):
                     raise SubjectAccessValidationError(
                         "non-finite float is not valid JSON")
+                _charge_bytes(3 if node == 0.0 else len(repr(node)))
             elif node_type is str:
                 _charge_str(node, "string")
             elif node_type is list or node_type is dict:
@@ -201,6 +221,9 @@ def walk_json_preorder(
                     if next_depth > depth_cap:
                         raise SubjectAccessValidationError(
                             f"nesting depth exceeded (max_depth={depth_cap})")
+                    _charge_bytes(
+                        child_count + 1 if node_type is list
+                        else 2 * child_count + 1)
                     visits += child_count
                     ancestors.add(obj_id)
                     if has_seg:
@@ -222,6 +245,7 @@ def walk_json_preorder(
                         stack.append((_VISIT, child_seg, child, next_depth, True))
                     yield (path_tuple, node)
                     continue
+                _charge_bytes(2)
             else:
                 raise SubjectAccessValidationError(
                     f"unsupported JSON value type: {node_type.__name__}")
@@ -336,7 +360,7 @@ def canonical_identity(
             raise SubjectAccessValidationError(
                 "reporter-of identity must carry a non-empty non-redacted id")
         return f"{prefix}{_maybe_canonical_uuid(suffix)}"
-    return normalized
+    return _maybe_canonical_uuid(normalized)
 
 
 def canonical_report_id(
