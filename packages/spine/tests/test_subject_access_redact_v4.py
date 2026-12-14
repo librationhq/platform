@@ -3050,6 +3050,24 @@ class LocalAttackerRound5RegressionTests(unittest.TestCase):
                     f"GRANT matches() must reject {label}",
                 )
 
+    def test_r3a_obfuscated_email_before_marker_bridged_token_not_tld_sheared(self) -> None:
+        req = _base_requester()
+        cases = [
+            ("obf_email_before_marker_handle", f"bob [at] example [dot] org{REDACTION_MARKER}@carolhandle"),
+            ("obf_email_before_paren_bridged_email", f"bob [at] example [dot] org)bob@{REDACTION_MARKER}example.org"),
+        ]
+        for label, prose in cases:
+            with self.subTest(r3a_case=label):
+                raw = _single_text_bundle(prose)
+                with self.assertRaises(RedactionVerificationError, msg=f"verifier missed {label}"):
+                    verify_bundle_clean(raw, requester=req)
+                out = redact_subject_access_bundle(raw, requester=req)
+                verify_bundle_clean(out, requester=req)
+                redacted = out["reports"][0]["content_text"]
+                self.assertNotIn("bob", redacted, f"{label} leaked bob in {redacted!r}")
+                self.assertNotIn("[at]", redacted, f"{label} leaked [at] in {redacted!r}")
+                self.assertNotIn("[dot]", redacted, f"{label} leaked [dot] in {redacted!r}")
+
 
 class DifferentialFuzzParityTests(unittest.TestCase):
     """Deterministic-seed 5,000-trial randomized differential fuzzer for redactor <-> verifier <-> pii parity."""

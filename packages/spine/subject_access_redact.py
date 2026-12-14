@@ -4677,16 +4677,10 @@ def _redact_text_segment(
     """Core bounded fixed-point redaction pass over a segment with own
     `reporter-of:<uuid>` tokens already isolated."""
     for _round in range(4):
-        bridged_checked_for: str | None = None
-        if _round == 0 and (REDACTION_MARKER in out or "&" in out or "%" in out or not out.isascii()):
-            out = _redact_marker_bridged_layer(
-                out, requester=requester, known_refs=known_refs, counts=counts
-            )
-            bridged_checked_for = out
-
-        # Redact third-party `reporter-of:<uuid>` BEFORE phone / URI / suffix passes
-        # so glued forms (`+12015550188/reporter-of:<TP_HEX>)`, `reporter-of:<TP_HEX>555-0199`,
-        # `bob at example. orgr\u0435porter-of:<TP_HEX>`) can never be sheared or swallowed.
+        # Redact third-party `reporter-of:<uuid>` BEFORE obfuscated-email / bridged /
+        # phone / URI / suffix passes so glued forms (`+12015550188/reporter-of:<TP_HEX>)`,
+        # `reporter-of:<TP_HEX>555-0199`, `bob at example. orgr\u0435porter-of:<TP_HEX>`)
+        # can never be sheared or swallowed.
         if ":" in out and len(out) >= 40:
             out = _redact_reporter_of_refs_on_text(
                 out,
@@ -4694,10 +4688,11 @@ def _redact_text_segment(
                 counts=counts,
             )
 
-        # Run obfuscated-email redaction BEFORE dialling-URI and percent-encoded-email
-        # passes (skipping `mailto:`/`tel:`/`sms:`/`callto:`-prefixed tokens so dialling
-        # URIs retain their dedicated pass/counter) so `_whole_token_span` on glued
-        # `%40`/`&#64;`/`tel:` suffixes never shears the TLD off a preceding obfuscated email.
+        # Run obfuscated-email redaction BEFORE `_redact_marker_bridged_layer` (at
+        # `_round == 0`), dialling-URI, and percent-encoded-email passes (skipping
+        # whitespace-free `mailto:` tokens so pure `mailto:` URIs retain their
+        # dedicated pass/counter) so `_whole_token_span` on glued bridged/URI/`%40`
+        # suffixes never shears the TLD off a preceding complete obfuscated email.
         if _may_contain_obfuscated_email(out):
             out = _apply_whole_token_redaction(
                 out,
@@ -4709,6 +4704,25 @@ def _redact_text_segment(
                 canonicalizer=_canonicalize_obfuscated_email,
                 skip_dialling_prefix=True,
             )
+
+        bridged_checked_for: str | None = None
+        if _round == 0 and (REDACTION_MARKER in out or "&" in out or "%" in out or not out.isascii()):
+            before_r0_bridge = out
+            out = _redact_marker_bridged_layer(
+                out, requester=requester, known_refs=known_refs, counts=counts
+            )
+            bridged_checked_for = out
+            if out != before_r0_bridge and _may_contain_obfuscated_email(out):
+                out = _apply_whole_token_redaction(
+                    out,
+                    _OBFUSCATED_EMAIL_RE,
+                    requester=requester,
+                    match_kind="email",
+                    count_key="emails_redacted",
+                    counts=counts,
+                    canonicalizer=_canonicalize_obfuscated_email,
+                    skip_dialling_prefix=True,
+                )
 
         if ":" in out:
             out = _apply_whole_token_redaction(
