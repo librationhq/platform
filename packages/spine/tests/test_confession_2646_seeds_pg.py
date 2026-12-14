@@ -528,6 +528,7 @@ class ConfessionSeeds2646PG(unittest.TestCase):
         t2_snap = "00000000-0000-4000-8000-000000005202"
         t2_appr = "00000000-0000-4000-8000-00000000a202"
         t2_notice = "00000000-0000-4000-8000-00000000f202"
+        self._sql("SELECT set_config('app.tenant_id', %s, false)", (T2,))
         self._sql(
             "INSERT INTO spine.cards (tenant_id, card_id, base, resolve, protect) "
             "VALUES (%s, %s, 'active', 'in_progress', 'guiding')",
@@ -569,6 +570,7 @@ class ConfessionSeeds2646PG(unittest.TestCase):
             "VALUES (%s, %s, %s, 0, 'approved', %s, %s, 'urgent', true, false)",
             (T2, t2_notice, t2_card, loop.SEAT, t2_appr),
         )
+        self._sql("SELECT set_config('app.tenant_id', %s, false)", (T1,))
         # Stage and fold a correction.issued event in T1 pointing at T2's notice.
         self._sql(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
