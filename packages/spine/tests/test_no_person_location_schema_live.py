@@ -10,33 +10,39 @@
 # text, this module queries PostgreSQL 18's own system catalogs directly
 # against the live migrated database and enforces two closed-positive laws:
 #
-#   1. ZERO UNALLOWLISTED INDIRECTION PRIMITIVES:
-#      No non-pg_catalog operators (`pg_operator`), custom casts (`pg_cast`),
-#      non-`_RETURN` rules (`pg_rewrite`), custom aggregates (`pg_aggregate`),
-#      custom operator classes/families (`pg_opclass`, `pg_opfamily`), foreign
-#      data wrappers/servers/tables, unallowlisted event triggers
-#      (`pg_event_trigger`), or unallowlisted extensions (`pg_extension`) may
-#      exist. This closes custom-operator JSONB aliasing (e.g. aliasing
-#      `pg_catalog.jsonb_object_field_text`), custom casts, rules, FDWs, and
-#      spatial extensions structurally rather than by spelling.
+#   1. ZERO UNALLOWLISTED INDIRECTION PRIMITIVES & SYSTEM-SCHEMA TAMPERING:
+#      - Zero post-initdb (`oid >= 16384`) user objects in `pg_catalog` or
+#        `information_schema` across relations, types, procs, operators, rules,
+#        opclasses/opfamilies, conversions, collations, and text-search objects.
+#      - Zero non-pg_catalog or post-initdb custom operators (`pg_operator`),
+#        custom casts (`pg_cast`), non-view-SELECT rules (`pg_rewrite`), custom
+#        aggregates/windows or non-SQL/PLpgSQL procs (`pg_proc`/`pg_aggregate`,
+#        excluding allowlisted extension-owned functions), custom opclasses/
+#        opfamilies, languages, transforms, conversions, collations, text-search
+#        objects, access methods, custom base/shell types, foreign data
+#        wrappers/servers/tables, logical replication publications/subscriptions,
+#        unallowlisted event triggers (`pg_event_trigger`), or unallowlisted
+#        extensions (`pg_extension`, pinned by `(extname, nspname)`).
 #
-#   2. CLOSED SCHEMA, TYPE, JSONB-COLUMN, AND DDL EXPRESSION AUDIT:
+#   2. CLOSED SCHEMA, FAIL-CLOSED TYPE GRAPH, JSONB ALLOWLIST, & DDL AUDIT:
 #      - Non-system schemas are closed to the exact five schemas created by
 #        migrations 0001..0155 plus `public`.
-#      - Every table, view, materialized view, partitioned table, composite
-#        type, domain, enum, column, default/generated expression, constraint,
-#        index, RLS policy, trigger, and function in non-system schemas is
-#        checked for person-location/tracking/coordinate/sensor/IP-geo terms
-#        and JSONB location-key extraction.
-#      - All PostgreSQL geometric/spatial and network-tracking column types
-#        (`point`, `line`, `lseg`, `box`, `path`, `polygon`, `circle`,
-#        `geometry`, `geography`, `earth`, `cube`, `inet`, `cidr`, `macaddr`,
-#        `macaddr8`) are forbidden even when wrapped in arrays, domains,
-#        ranges/multiranges, or composite types (resolved transitively via
-#        `pg_type`).
+#      - The `pg_type` graph loads ALL non-toast/non-temp types (including
+#        `pg_catalog` and `information_schema`) and ALL relation composite
+#        attributes (`relkind IN ('r','p','v','m','f','c')` across all schemas)
+#        so table/view row-types (`spine.intake_overflow`, `pg_stat_activity`),
+#        arrays, domains, ranges/multiranges, and composites unwrap transitively
+#        and fail CLOSED on any unresolved type OID.
+#      - Every table, partitioned table, partition key/bound, view, matview,
+#        sequence, composite type, domain (name, base type, DEFAULT, CHECK),
+#        enum label, column, default/generated expr, constraint, index,
+#        extended statistics object, RLS policy, trigger, and function (header,
+#        proconfig, and body) is lexed by one single-pass PostgreSQL SQL
+#        tokenizer supporting `--`, nested `/* */`, `$tag$...$tag$`, `'...'`,
+#        `E'...'` (hex/unicode/octal/quote escapes), `U&'...'`/`U&"..."`
+#        (including `UESCAPE`), and `"..."`.
 #      - Every `json`/`jsonb`-bearing column across non-system relations must
-#        appear in the closed-positive `ALLOWED_JSON_COLUMNS` allowlist derived
-#        from migrations 0001..0155, preventing stealth JSONB columns.
+#        appear in `ALLOWED_JSON_COLUMNS` derived from migrations 0001..0155.
 #
 # DISCLOSED LIMITS (stated plainly so this test is never over-claimed):
 #   - This guards the live PostgreSQL catalog (schema, types, DDL expressions,
@@ -71,9 +77,9 @@ ALLOWED_SCHEMAS: frozenset[str] = frozenset({
     "spine",        # 0001_tenants_and_rls.sql
 })
 
-ALLOWED_EXTENSIONS: frozenset[str] = frozenset({
-    "pgcrypto",  # 0092_the_seat_gets_a_witnessed_name.sql (crypt/gen_salt)
-    "plpgsql",   # PostgreSQL built-in procedural language
+ALLOWED_EXTENSIONS: frozenset[tuple[str, str]] = frozenset({
+    ("pgcrypto", "public"),     # 0092_the_seat_gets_a_witnessed_name.sql
+    ("plpgsql", "pg_catalog"),  # PostgreSQL built-in procedural language
 })
 
 ALLOWED_EVENT_TRIGGERS: frozenset[tuple[str, str, str]] = frozenset({
@@ -83,28 +89,27 @@ ALLOWED_EVENT_TRIGGERS: frozenset[tuple[str, str, str]] = frozenset({
 
 #: Exact closed-positive set of `(schema, relation, column)` triples carrying
 #: `json` or `jsonb` (directly or wrapped) across migrations 0001..0155.
-#: Adding any new JSON/JSONB column requires an explicit, reviewed addition here.
 ALLOWED_JSON_COLUMNS: frozenset[tuple[str, str, str]] = frozenset({
     # Views (7)
-    ("console", "card_evidence", "claim"),                        # 0124
-    ("graph", "edge_expansion", "rule"),                          # 0052
-    ("graph", "edges", "attrs"),                                  # 0033
-    ("graph", "edges", "provenance"),                             # 0033
-    ("graph", "nodes", "attrs"),                                  # 0031
-    ("graph", "nodes", "provenance"),                             # 0031
-    ("graph", "releases", "compiled_from"),                       # 0039
+    ("console", "card_evidence", "claim"),                           # 0124
+    ("graph", "edge_expansion", "rule"),                             # 0052
+    ("graph", "edges", "attrs"),                                     # 0033
+    ("graph", "edges", "provenance"),                                # 0033
+    ("graph", "nodes", "attrs"),                                     # 0031
+    ("graph", "nodes", "provenance"),                                # 0031
+    ("graph", "releases", "compiled_from"),                          # 0039
     # Sequestered short-clock intake metadata table (1)
-    ("intake_meta", "report_meta", "device_meta"),                # 0004
+    ("intake_meta", "report_meta", "device_meta"),                   # 0004
     # Core spine tables (49)
-    ("spine", "ai_prose", "prose"),                               # 0124
-    ("spine", "ai_runs", "input_refs"),                           # 0004
-    ("spine", "ai_runs", "output"),                               # 0004
-    ("spine", "ai_runs", "source_refs"),                          # 0004
-    ("spine", "appeals", "concerns"),                             # 0004
-    ("spine", "approval_tokens", "policy"),                       # 0006
-    ("spine", "approvals", "artifact"),                           # 0006
-    ("spine", "assertion_ratifications", "assertion_refs"),       # 0007
-    ("spine", "coherence_tasks", "conflicting_notice_refs"),      # 0007
+    ("spine", "ai_prose", "prose"),                                  # 0124
+    ("spine", "ai_runs", "input_refs"),                              # 0004
+    ("spine", "ai_runs", "output"),                                  # 0004
+    ("spine", "ai_runs", "source_refs"),                             # 0004
+    ("spine", "appeals", "concerns"),                                # 0004
+    ("spine", "approval_tokens", "policy"),                          # 0006
+    ("spine", "approvals", "artifact"),                              # 0006
+    ("spine", "assertion_ratifications", "assertion_refs"),          # 0007
+    ("spine", "coherence_tasks", "conflicting_notice_refs"),         # 0007
     ("spine", "emergency_handoff_artifacts", "artifact_snapshot"),   # 0127
     ("spine", "emergency_handoff_artifacts", "ratification_proof"),  # 0127
     ("spine", "emergency_handoff_artifacts", "request_snapshot"),    # 0127
@@ -122,33 +127,31 @@ ALLOWED_JSON_COLUMNS: frozenset[tuple[str, str, str]] = frozenset({
     ("spine", "emergency_handoffs", "claim_requests"),               # 0127
     ("spine", "emergency_handoffs", "predecessor"),                  # 0127
     ("spine", "emergency_handoffs", "transition_snapshot"),          # 0127
-    ("spine", "event_staging", "payload"),                        # 0002
-    ("spine", "events", "payload"),                               # 0002
-    ("spine", "graph_edges", "attrs"),                            # 0031
-    ("spine", "graph_edges", "provenance"),                       # 0031
-    ("spine", "graph_nodes", "attrs"),                            # 0031
-    ("spine", "graph_nodes", "provenance"),                       # 0031
-    ("spine", "graph_releases", "compiled_from"),                 # 0031
-    ("spine", "impact_deltas", "delta"),                          # 0007
-    ("spine", "impact_snapshots", "inclusion_traces"),            # 0006
-    ("spine", "impact_snapshots", "threshold_versions"),          # 0006
-    ("spine", "intake_overflow", "payload"),                      # 0004
-    ("spine", "legal_holds", "scope"),                            # 0007
-    ("spine", "legal_holds", "two_person_review"),                # 0007
-    ("spine", "notices", "template_slots"),                       # 0103
-    ("spine", "ontology_types", "meta"),                          # 0005
-    ("spine", "outbox", "claimed_epoch"),                         # 0002
-    ("spine", "outbox", "payload_ref"),                           # 0002
-    ("spine", "pipeline_claims", "claim"),                        # 0004
-    ("spine", "provider_health", "outcomes"),                     # 0066
-    ("spine", "reports", "provenance"),                           # 0004
-    ("spine", "routing_records", "rule_path"),                    # 0004
-    ("spine", "send_policy", "value"),                            # 0067
-    ("spine", "staging_quarantine", "staging_row"),               # 0002
+    ("spine", "event_staging", "payload"),                           # 0002
+    ("spine", "events", "payload"),                                  # 0002
+    ("spine", "graph_edges", "attrs"),                               # 0031
+    ("spine", "graph_edges", "provenance"),                          # 0031
+    ("spine", "graph_nodes", "attrs"),                               # 0031
+    ("spine", "graph_nodes", "provenance"),                          # 0031
+    ("spine", "graph_releases", "compiled_from"),                    # 0031
+    ("spine", "impact_deltas", "delta"),                             # 0007
+    ("spine", "impact_snapshots", "inclusion_traces"),               # 0006
+    ("spine", "impact_snapshots", "threshold_versions"),             # 0006
+    ("spine", "intake_overflow", "payload"),                         # 0004
+    ("spine", "legal_holds", "scope"),                               # 0007
+    ("spine", "legal_holds", "two_person_review"),                   # 0007
+    ("spine", "notices", "template_slots"),                          # 0103
+    ("spine", "ontology_types", "meta"),                             # 0005
+    ("spine", "outbox", "claimed_epoch"),                            # 0002
+    ("spine", "outbox", "payload_ref"),                              # 0002
+    ("spine", "pipeline_claims", "claim"),                           # 0004
+    ("spine", "provider_health", "outcomes"),                        # 0066
+    ("spine", "reports", "provenance"),                              # 0004
+    ("spine", "routing_records", "rule_path"),                       # 0004
+    ("spine", "send_policy", "value"),                               # 0067
+    ("spine", "staging_quarantine", "staging_row"),                  # 0002
 })
 
-#: Leaf PostgreSQL types forbidden on any column (directly or transitively
-#: wrapped in arrays, domains, ranges/multiranges, or composite types).
 FORBIDDEN_COLUMN_TYPES: frozenset[str] = frozenset({
     "point", "line", "lseg", "box", "path", "polygon", "circle",
     "geometry", "geography", "box2d", "box3d", "topogeometry", "raster",
@@ -157,9 +160,8 @@ FORBIDDEN_COLUMN_TYPES: frozenset[str] = frozenset({
 })
 
 _JSON_LEAF_TYPES: frozenset[str] = frozenset({"json", "jsonb"})
+_UNRESOLVED_NS = "<unresolved>"
 
-#: Single identifier segments that unconditionally denote person location,
-#: coordinates, geospatial indexing, RF/cell/Wi-Fi/BLE sensing, or IP/MAC geo.
 FORBIDDEN_SINGLE_SEGMENTS: frozenset[str] = frozenset({
     "lat", "lats", "latitude", "latitudes",
     "lon", "lons", "lng", "lngs", "longitude", "longitudes",
@@ -186,9 +188,6 @@ FORBIDDEN_SINGLE_SEGMENTS: frozenset[str] = frozenset({
     "location", "locations", "locator", "locators",
 })
 
-#: Compound snake-normalized patterns for terms that can be benign alone
-#: (e.g. `handle_mac` HMAC digest, `blast_radius_cap`, `s2` table alias)
-#: but denote person tracking/geolocation in location-bearing combinations.
 FORBIDDEN_COMPOUND_RE = re.compile(
     r"(?:"
     r"(?:^|_)(?:wi_fi|geo_hash|geo_fence|geo_fencing|geo_loc|geo_location|"
@@ -215,53 +214,108 @@ FORBIDDEN_COMPOUND_RE = re.compile(
     re.IGNORECASE,
 )
 
+_DOLLAR_TAG_RE = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$")
+_HEX12_RE = re.compile(r"[0-9A-Fa-f]{1,2}")
+_HEX4_RE = re.compile(r"[0-9A-Fa-f]{4}")
+_HEX6_RE = re.compile(r"[0-9A-Fa-f]{6}")
+_HEX8_RE = re.compile(r"[0-9A-Fa-f]{8}")
+_OCT13_RE = re.compile(r"[0-7]{1,3}")
+_TRAILING_DIGITS_RE = re.compile(r"[0-9]+$")
 _TOKEN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
-_SQL_STRING_RE = re.compile(r"'((?:''|[^'])*)'")
 
 
-# ── Pure lexing, term detection, and type-graph helpers ──────────────────────
+# ── Unified single-pass PostgreSQL SQL tokenizer & term/type helpers ─────────
 
-def strip_sql_comments(sql: str) -> str:
-    """Strip `--` and nested `/* ... */` SQL comments while keeping strings
-    (`'...'`, `E'...'`) and quoted identifiers (`"..."`) intact."""
+def _safe_chr(codepoint: int) -> str:
+    if 0 <= codepoint <= 0x10FFFF and not (0xD800 <= codepoint <= 0xDFFF):
+        return chr(codepoint)
+    return ""
+
+
+def _decode_e_string(raw: str) -> str:
+    """Decode PostgreSQL C-style `E'...'` escape sequences."""
     out: list[str] = []
-    i, n = 0, len(sql)
+    i, n = 0, len(raw)
+    simple = {"b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t"}
+    while i < n:
+        ch = raw[i]
+        if ch == "'" and i + 1 < n and raw[i + 1] == "'":
+            out.append("'")
+            i += 2
+        elif ch == "\\" and i + 1 < n:
+            nxt = raw[i + 1]
+            if nxt in simple:
+                out.append(simple[nxt])
+                i += 2
+            elif nxt == "x":
+                m = _HEX12_RE.match(raw, i + 2)
+                if m:
+                    out.append(_safe_chr(int(m.group(0), 16)))
+                    i = m.end()
+                else:
+                    out.append("x")
+                    i += 2
+            elif nxt == "u" and _HEX4_RE.fullmatch(raw[i + 2:i + 6]):
+                out.append(_safe_chr(int(raw[i + 2:i + 6], 16)))
+                i += 6
+            elif nxt == "U" and _HEX8_RE.fullmatch(raw[i + 2:i + 10]):
+                out.append(_safe_chr(int(raw[i + 2:i + 10], 16)))
+                i += 10
+            elif nxt in "01234567":
+                m = _OCT13_RE.match(raw, i + 1)
+                assert m is not None
+                out.append(_safe_chr(int(m.group(0), 8)))
+                i = m.end()
+            else:
+                out.append(nxt)
+                i += 2
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def _decode_u_escape(raw: str, esc: str = "\\") -> str:
+    """Decode PostgreSQL `U&'...'` / `U&"..."` Unicode escapes (with optional UESCAPE)."""
+    out: list[str] = []
+    i, n = 0, len(raw)
+    while i < n:
+        if raw[i] == esc and i + 1 < n:
+            if raw[i + 1] == esc:
+                out.append(esc)
+                i += 2
+            elif raw[i + 1] == "+" and _HEX6_RE.fullmatch(raw[i + 2:i + 8]):
+                out.append(_safe_chr(int(raw[i + 2:i + 8], 16)))
+                i += 8
+            elif _HEX4_RE.fullmatch(raw[i + 1:i + 5]):
+                out.append(_safe_chr(int(raw[i + 1:i + 5], 16)))
+                i += 5
+            else:
+                out.append(raw[i])
+                i += 1
+        else:
+            out.append(raw[i])
+            i += 1
+    return "".join(out)
+
+
+def _skip_ws_and_comments(sql: str, pos: int) -> tuple[int, bool]:
+    """Advance past whitespace, `--` comments, and nested `/* */` comments.
+    Returns `(new_pos, saw_newline)`."""
+    i, n = pos, len(sql)
+    saw_nl = False
     while i < n:
         ch = sql[i]
-        if ch == "'":
-            is_escape = i > 0 and sql[i - 1] in ("e", "E") and (
-                i == 1 or not (sql[i - 2].isalnum() or sql[i - 2] == "_")
-            )
-            j = i + 1
-            while j < n:
-                if is_escape and sql[j] == "\\" and j + 1 < n:
-                    j += 2
-                    continue
-                if sql[j] == "'":
-                    if j + 1 < n and sql[j + 1] == "'":
-                        j += 2
-                        continue
-                    j += 1
-                    break
-                j += 1
-            out.append(sql[i:j])
-            i = j
-        elif ch == '"':
-            j = i + 1
-            while j < n:
-                if sql[j] == '"':
-                    if j + 1 < n and sql[j + 1] == '"':
-                        j += 2
-                        continue
-                    j += 1
-                    break
-                j += 1
-            out.append(sql[i:j])
-            i = j
+        if ch.isspace():
+            if ch == "\n":
+                saw_nl = True
+            i += 1
         elif sql[i:i + 2] == "--":
             j = sql.find("\n", i + 2)
-            out.append(" ")
-            i = n if j == -1 else j
+            if j == -1:
+                return n, saw_nl
+            saw_nl = True
+            i = j + 1
         elif sql[i:i + 2] == "/*":
             depth, j = 1, i + 2
             while j < n and depth > 0:
@@ -272,21 +326,217 @@ def strip_sql_comments(sql: str) -> str:
                     depth -= 1
                     j += 2
                 else:
+                    if sql[j] == "\n":
+                        saw_nl = True
                     j += 1
-            out.append(" ")
             i = j
         else:
-            out.append(ch)
+            break
+    return i, saw_nl
+
+
+def _match_uescape(sql: str, pos: int) -> tuple[str | None, int]:
+    """If `UESCAPE '<char>'` follows optional whitespace/comments at `pos`,
+    return `(escape_char, end_pos)`; otherwise `(None, pos)`."""
+    k, _ = _skip_ws_and_comments(sql, pos)
+    if sql[k:k + 7].upper() != "UESCAPE":
+        return None, pos
+    after = k + 7
+    if after < len(sql) and (sql[after].isalnum() or sql[after] == "_"):
+        return None, pos
+    qpos, _ = _skip_ws_and_comments(sql, after)
+    if qpos + 2 < len(sql) and sql[qpos] == "'" and sql[qpos + 2] == "'":
+        return sql[qpos + 1], qpos + 3
+    return None, pos
+
+
+def tokenize_pg_sql(sql: str) -> list[tuple[str, str]]:
+    """Single-pass PostgreSQL SQL lexer returning `(kind, value)` tokens where
+    `kind` is `'ident'`, `'quoted_ident'`, or `'string'`. Properly strips `--`
+    and nested `/* */` comments, treats `$tag$...$tag$` as string literals, and
+    decodes `'...'`, `E'...'`, `U&'...'`/`U&"..."`, and `"..."`."""
+    tokens: list[tuple[str, str]] = []
+    i, n = 0, len(sql)
+    pending_nl = False
+
+    def _emit_string(val: str) -> None:
+        if pending_nl and tokens and tokens[-1][0] == "string":
+            tokens[-1] = ("string", tokens[-1][1] + val)
+        else:
+            tokens.append(("string", val))
+
+    while i < n:
+        ch = sql[i]
+        if ch.isspace():
+            if ch == "\n":
+                pending_nl = True
             i += 1
-    return "".join(out)
+            continue
+        if sql[i:i + 2] == "--":
+            j = sql.find("\n", i + 2)
+            if j == -1:
+                break
+            pending_nl = True
+            i = j + 1
+            continue
+        if sql[i:i + 2] == "/*":
+            depth, j = 1, i + 2
+            while j < n and depth > 0:
+                if sql[j:j + 2] == "/*":
+                    depth += 1
+                    j += 2
+                elif sql[j:j + 2] == "*/":
+                    depth -= 1
+                    j += 2
+                else:
+                    if sql[j] == "\n":
+                        pending_nl = True
+                    j += 1
+            i = j
+            continue
+        if ch == "$":
+            dm = _DOLLAR_TAG_RE.match(sql, i)
+            if dm:
+                tag = dm.group(0)
+                start = dm.end()
+                end = sql.find(tag, start)
+                body = sql[start:] if end == -1 else sql[start:end]
+                i = n if end == -1 else end + len(tag)
+                _emit_string(body)
+                pending_nl = False
+                continue
+        prev_ident = i > 0 and (sql[i - 1].isalnum() or sql[i - 1] == "_")
+        if not prev_ident and sql[i:i + 2] in ("U&", "u&") and i + 2 < n and sql[i + 2] in ("'", '"'):
+            q = sql[i + 2]
+            j = i + 3
+            chars: list[str] = []
+            while True:
+                while j < n:
+                    if sql[j] == q:
+                        if j + 1 < n and sql[j + 1] == q:
+                            chars.append(q)
+                            j += 2
+                            continue
+                        j += 1
+                        break
+                    chars.append(sql[j])
+                    j += 1
+                if q == "'":
+                    nxt, saw_nl = _skip_ws_and_comments(sql, j)
+                    if saw_nl and nxt < n and sql[nxt] == "'":
+                        j = nxt + 1
+                        continue
+                break
+            esc_found, j = _match_uescape(sql, j)
+            esc = esc_found if esc_found is not None else "\\"
+            decoded = _decode_u_escape("".join(chars), esc)
+            if q == "'":
+                _emit_string(decoded)
+            else:
+                tokens.append(("quoted_ident", decoded))
+            pending_nl = False
+            i = j
+            continue
+        if not prev_ident and ch in ("E", "e") and i + 1 < n and sql[i + 1] == "'":
+            j = i + 2
+            parts: list[str] = []
+            while True:
+                start = j
+                while j < n:
+                    if sql[j] == "\\" and j + 1 < n:
+                        j += 2
+                        continue
+                    if sql[j] == "'":
+                        if j + 1 < n and sql[j + 1] == "'":
+                            j += 2
+                            continue
+                        parts.append(_decode_e_string(sql[start:j]))
+                        j += 1
+                        break
+                    j += 1
+                else:
+                    parts.append(_decode_e_string(sql[start:]))
+                    break
+                nxt, saw_nl = _skip_ws_and_comments(sql, j)
+                if saw_nl and nxt < n and sql[nxt] == "'":
+                    j = nxt + 1
+                    continue
+                break
+            _emit_string("".join(parts))
+            pending_nl = False
+            i = j
+            continue
+        if ch == "'":
+            j = i + 1
+            chars = []
+            while j < n:
+                if sql[j] == "'":
+                    if j + 1 < n and sql[j + 1] == "'":
+                        chars.append("'")
+                        j += 2
+                        continue
+                    j += 1
+                    break
+                chars.append(sql[j])
+                j += 1
+            _emit_string("".join(chars))
+            pending_nl = False
+            i = j
+            continue
+        if ch == '"':
+            j = i + 1
+            chars = []
+            while j < n:
+                if sql[j] == '"':
+                    if j + 1 < n and sql[j + 1] == '"':
+                        chars.append('"')
+                        j += 2
+                        continue
+                    j += 1
+                    break
+                chars.append(sql[j])
+                j += 1
+            tokens.append(("quoted_ident", "".join(chars)))
+            pending_nl = False
+            i = j
+            continue
+        if ch.isalpha() or ch == "_":
+            j = i + 1
+            while j < n and (sql[j].isalnum() or sql[j] in ("_", "$")):
+                j += 1
+            tokens.append(("ident", sql[i:j]))
+            pending_nl = False
+            i = j
+            continue
+        pending_nl = False
+        i += 1
+    return tokens
 
 
 def split_identifier_segments(name: str) -> list[str]:
-    """Split snake_case, kebab-case, dot-separated, and camelCase names into
+    """Split snake_case, kebab-case, spaced, dotted, and camelCase names into
     lowercase alphanumeric segments."""
     spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name)
     spaced = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", spaced)
     return [tok.lower() for tok in re.split(r"[^A-Za-z0-9]+", spaced) if tok]
+
+
+def _check_phrase(phrase: str, label: str, hits: set[str]) -> None:
+    segs = split_identifier_segments(phrase)
+    if not segs:
+        return
+    base_segs = [_TRAILING_DIGITS_RE.sub("", seg) for seg in segs]
+    if any(s in FORBIDDEN_SINGLE_SEGMENTS for s in segs) or any(
+        b in FORBIDDEN_SINGLE_SEGMENTS for b in base_segs
+    ):
+        hits.add(label)
+        return
+    joined = "_".join(segs)
+    base_joined = "_".join(b for b in base_segs if b)
+    if (joined and FORBIDDEN_COMPOUND_RE.search(joined)) or (
+        base_joined and FORBIDDEN_COMPOUND_RE.search(base_joined)
+    ):
+        hits.add(label)
 
 
 def find_forbidden_location_terms(text: str, *, is_sql: bool = False) -> list[str]:
@@ -294,27 +544,21 @@ def find_forbidden_location_terms(text: str, *, is_sql: bool = False) -> list[st
     or SQL expression/body."""
     if not text:
         return []
-    body = strip_sql_comments(text) if is_sql else text
     hits: set[str] = set()
-    for match in _TOKEN_RE.finditer(body):
-        raw = match.group(0)
-        segs = split_identifier_segments(raw)
-        if any(seg in FORBIDDEN_SINGLE_SEGMENTS for seg in segs):
-            hits.add(raw)
-        else:
-            joined = "_".join(segs)
-            if joined and FORBIDDEN_COMPOUND_RE.search(joined):
-                hits.add(raw)
-    if is_sql:
-        for match in _SQL_STRING_RE.finditer(body):
-            literal = match.group(1).replace("''", "'")
-            segs = split_identifier_segments(literal)
-            if any(seg in FORBIDDEN_SINGLE_SEGMENTS for seg in segs):
-                hits.add(repr(literal))
-            else:
-                joined = "_".join(segs)
-                if joined and FORBIDDEN_COMPOUND_RE.search(joined):
-                    hits.add(repr(literal))
+    if not is_sql:
+        _check_phrase(text, text, hits)
+        for match in _TOKEN_RE.finditer(text):
+            _check_phrase(match.group(0), match.group(0), hits)
+        return sorted(hits)
+    for kind, val in tokenize_pg_sql(text):
+        label = val if kind == "ident" else repr(val)
+        _check_phrase(val, label, hits)
+        if kind != "ident":
+            for match in _TOKEN_RE.finditer(val):
+                _check_phrase(match.group(0), match.group(0), hits)
+            if kind == "string" and "\\" in val:
+                for inner in (_decode_e_string(val), _decode_u_escape(val, "\\")):
+                    _check_phrase(inner, label, hits)
     return sorted(hits)
 
 
@@ -336,7 +580,8 @@ def unwrap_underlying_types(
     composite_attrs: dict[int, list[int]],
 ) -> set[tuple[str, str]]:
     """Transitively unwrap arrays, domains, ranges/multiranges, and composite
-    types into their set of `(namespace, typname)` types (cycle-safe)."""
+    or relation row-types into `(namespace, typname)` pairs. Fails CLOSED: any
+    referenced OID absent from `type_map` yields `('<unresolved>', str(oid))`."""
     found: set[tuple[str, str]] = set()
     visited: set[int] = set()
     stack: list[int] = [type_oid]
@@ -347,6 +592,7 @@ def unwrap_underlying_types(
         visited.add(oid)
         info = type_map.get(oid)
         if info is None:
+            found.add((_UNRESOLVED_NS, str(oid)))
             continue
         found.add((info.namespace, info.name))
         if info.typelem:
@@ -362,15 +608,106 @@ def unwrap_underlying_types(
 
 # ── PostgreSQL 18 system-catalog queries (all pg_catalog-qualified) ──────────
 
+_NON_TOAST_TEMP_NS = (
+    "pg_catalog.left({ns}, 8) <> 'pg_toast' "
+    "AND pg_catalog.left({ns}, 7) <> 'pg_temp'"
+)
+
 _NON_SYSTEM_NS_PRED = (
     "n.nspname NOT IN ('pg_catalog', 'information_schema') "
-    "AND pg_catalog.left(n.nspname, 8) <> 'pg_toast' "
-    "AND pg_catalog.left(n.nspname, 7) <> 'pg_temp'"
+    f"AND {_NON_TOAST_TEMP_NS.format(ns='n.nspname')}"
 )
+
+
+def _not_allowlisted_ext(catalog_name: str, alias: str) -> str:
+    return (
+        "NOT EXISTS (SELECT 1 FROM pg_catalog.pg_depend d "
+        "JOIN pg_catalog.pg_extension e ON e.oid = d.refobjid "
+        f"WHERE d.classid = 'pg_catalog.{catalog_name}'::regclass "
+        f"AND d.objid = {alias}.oid "
+        "AND d.refclassid = 'pg_catalog.pg_extension'::regclass "
+        "AND d.deptype = 'e' "
+        "AND e.extname IN ('plpgsql', 'pgcrypto'))"
+    )
+
 
 SQL_NON_SYSTEM_SCHEMAS = (
     f"SELECT n.nspname FROM pg_catalog.pg_namespace n "
     f"WHERE {_NON_SYSTEM_NS_PRED} ORDER BY n.nspname"
+)
+
+SQL_SYSTEM_SCHEMA_USER_OBJECTS = (
+    "SELECT 'class' AS kind, n.nspname, c.relname FROM pg_catalog.pg_class c "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND c.oid >= 16384 AND {_not_allowlisted_ext('pg_class', 'c')} "
+    "UNION ALL "
+    "SELECT 'type', n.nspname, t.typname FROM pg_catalog.pg_type t "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace "
+    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND t.oid >= 16384 AND {_not_allowlisted_ext('pg_type', 't')} "
+    "UNION ALL "
+    "SELECT 'proc', n.nspname, p.proname FROM pg_catalog.pg_proc p "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
+    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND p.oid >= 16384 AND {_not_allowlisted_ext('pg_proc', 'p')} "
+    "UNION ALL "
+    "SELECT 'operator', n.nspname, o.oprname FROM pg_catalog.pg_operator o "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = o.oprnamespace "
+    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND o.oid >= 16384 AND {_not_allowlisted_ext('pg_operator', 'o')} "
+    "UNION ALL "
+    "SELECT 'rule', n.nspname, c.relname || '.' || r.rulename FROM pg_catalog.pg_rewrite r "
+    "JOIN pg_catalog.pg_class c ON c.oid = r.ev_class "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND r.oid >= 16384 AND {_not_allowlisted_ext('pg_rewrite', 'r')} "
+    "UNION ALL "
+    "SELECT 'opclass', n.nspname, oc.opcname FROM pg_catalog.pg_opclass oc "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = oc.opcnamespace "
+    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND oc.oid >= 16384 AND {_not_allowlisted_ext('pg_opclass', 'oc')} "
+    "UNION ALL "
+    "SELECT 'opfamily', n.nspname, ofm.opfname FROM pg_catalog.pg_opfamily ofm "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = ofm.opfnamespace "
+    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND ofm.oid >= 16384 AND {_not_allowlisted_ext('pg_opfamily', 'ofm')} "
+    "UNION ALL "
+    "SELECT 'conversion', n.nspname, cv.conname FROM pg_catalog.pg_conversion cv "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = cv.connamespace "
+    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND cv.oid >= 16384 AND {_not_allowlisted_ext('pg_conversion', 'cv')} "
+    "UNION ALL "
+    "SELECT 'collation', n.nspname, co.collname FROM pg_catalog.pg_collation co "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = co.collnamespace "
+    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND co.oid >= 16384 AND {_not_allowlisted_ext('pg_collation', 'co')} "
+    "UNION ALL "
+    "SELECT 'ts_parser', n.nspname, tp.prsname FROM pg_catalog.pg_ts_parser tp "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = tp.prsnamespace "
+    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND tp.oid >= 16384 AND {_not_allowlisted_ext('pg_ts_parser', 'tp')} "
+    "UNION ALL "
+    "SELECT 'ts_dict', n.nspname, td.dictname FROM pg_catalog.pg_ts_dict td "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = td.dictnamespace "
+    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND td.oid >= 16384 AND {_not_allowlisted_ext('pg_ts_dict', 'td')} "
+    "UNION ALL "
+    "SELECT 'ts_template', n.nspname, tt.tmplname FROM pg_catalog.pg_ts_template tt "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = tt.tmplnamespace "
+    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND tt.oid >= 16384 AND {_not_allowlisted_ext('pg_ts_template', 'tt')} "
+    "UNION ALL "
+    "SELECT 'ts_config', n.nspname, tc.cfgname FROM pg_catalog.pg_ts_config tc "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = tc.cfgnamespace "
+    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND tc.oid >= 16384 AND {_not_allowlisted_ext('pg_ts_config', 'tc')} "
+    "UNION ALL "
+    "SELECT 'trigger', n.nspname, c.relname || '.' || tr.tgname FROM pg_catalog.pg_trigger tr "
+    "JOIN pg_catalog.pg_class c ON c.oid = tr.tgrelid "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+    f"WHERE NOT tr.tgisinternal AND n.nspname IN ('pg_catalog', 'information_schema') AND tr.oid >= 16384 AND {_not_allowlisted_ext('pg_trigger', 'tr')} "
+    "UNION ALL "
+    "SELECT 'policy', n.nspname, c.relname || '.' || pol.polname FROM pg_catalog.pg_policy pol "
+    "JOIN pg_catalog.pg_class c ON c.oid = pol.polrelid "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND pol.oid >= 16384 AND {_not_allowlisted_ext('pg_policy', 'pol')} "
+    "UNION ALL "
+    "SELECT 'statistics', n.nspname, st.stxname FROM pg_catalog.pg_statistic_ext st "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = st.stxnamespace "
+    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND st.oid >= 16384 AND {_not_allowlisted_ext('pg_statistic_ext', 'st')} "
+    "UNION ALL "
+    "SELECT 'constraint', n.nspname, con.conname FROM pg_catalog.pg_constraint con "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = con.connamespace "
+    f"WHERE n.nspname IN ('pg_catalog', 'information_schema') AND con.oid >= 16384 AND {_not_allowlisted_ext('pg_constraint', 'con')} "
+    "ORDER BY 1, 2, 3"
 )
 
 SQL_CUSTOM_OPERATORS = (
@@ -378,7 +715,8 @@ SQL_CUSTOM_OPERATORS = (
     "pg_catalog.format_type(o.oprright, NULL), o.oprcode::text "
     "FROM pg_catalog.pg_operator o "
     "JOIN pg_catalog.pg_namespace n ON n.oid = o.oprnamespace "
-    "WHERE n.nspname <> 'pg_catalog' ORDER BY n.nspname, o.oprname, o.oid"
+    f"WHERE (n.nspname <> 'pg_catalog' OR o.oid >= 16384) AND {_not_allowlisted_ext('pg_operator', 'o')} "
+    "ORDER BY n.nspname, o.oprname, o.oid"
 )
 
 SQL_CUSTOM_CASTS = (
@@ -388,8 +726,8 @@ SQL_CUSTOM_CASTS = (
     "FROM pg_catalog.pg_cast c "
     "LEFT JOIN pg_catalog.pg_proc p ON p.oid = c.castfunc "
     "LEFT JOIN pg_catalog.pg_namespace pn ON pn.oid = p.pronamespace "
-    "WHERE c.oid >= 16384 OR (p.oid IS NOT NULL AND pn.nspname <> 'pg_catalog') "
-    "ORDER BY c.oid"
+    "WHERE (c.oid >= 16384 OR (p.oid IS NOT NULL AND pn.nspname <> 'pg_catalog')) "
+    f"AND {_not_allowlisted_ext('pg_cast', 'c')} ORDER BY c.oid"
 )
 
 SQL_NON_RETURN_RULES = (
@@ -397,29 +735,73 @@ SQL_NON_RETURN_RULES = (
     "FROM pg_catalog.pg_rewrite r "
     "JOIN pg_catalog.pg_class c ON c.oid = r.ev_class "
     "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
-    f"WHERE {_NON_SYSTEM_NS_PRED} AND r.rulename <> '_RETURN' "
+    f"WHERE {_NON_TOAST_TEMP_NS.format(ns='n.nspname')} "
+    "AND NOT (r.rulename = '_RETURN' AND r.ev_type = '1' AND c.relkind IN ('v', 'm')) "
     "ORDER BY n.nspname, c.relname, r.rulename"
 )
 
-SQL_CUSTOM_AGGREGATES = (
-    "SELECT n.nspname, p.proname, pg_catalog.pg_get_function_identity_arguments(p.oid) "
-    "FROM pg_catalog.pg_aggregate a "
-    "JOIN pg_catalog.pg_proc p ON p.oid = a.aggfnoid "
+SQL_DISALLOWED_PROCS = (
+    "SELECT n.nspname, p.proname, p.prokind::text, l.lanname, "
+    "pg_catalog.pg_get_function_identity_arguments(p.oid) "
+    "FROM pg_catalog.pg_proc p "
     "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
-    "WHERE n.nspname <> 'pg_catalog' AND p.prokind = 'a' "
+    "JOIN pg_catalog.pg_language l ON l.oid = p.prolang "
+    "WHERE (n.nspname NOT IN ('pg_catalog', 'information_schema') OR p.oid >= 16384) "
+    "AND (p.prokind IN ('a', 'w') OR l.lanname NOT IN ('sql', 'plpgsql')) "
+    f"AND {_not_allowlisted_ext('pg_proc', 'p')} "
     "ORDER BY n.nspname, p.proname, p.oid"
 )
 
 SQL_CUSTOM_OPCLASSES_AND_FAMILIES = (
-    "SELECT 'opclass' AS kind, n.nspname, oc.opcname "
-    "FROM pg_catalog.pg_opclass oc "
+    "SELECT 'opclass' AS kind, n.nspname, oc.opcname FROM pg_catalog.pg_opclass oc "
     "JOIN pg_catalog.pg_namespace n ON n.oid = oc.opcnamespace "
-    "WHERE n.nspname <> 'pg_catalog' "
+    f"WHERE (n.nspname <> 'pg_catalog' OR oc.oid >= 16384) AND {_not_allowlisted_ext('pg_opclass', 'oc')} "
     "UNION ALL "
-    "SELECT 'opfamily' AS kind, n.nspname, ofm.opfname "
-    "FROM pg_catalog.pg_opfamily ofm "
+    "SELECT 'opfamily' AS kind, n.nspname, ofm.opfname FROM pg_catalog.pg_opfamily ofm "
     "JOIN pg_catalog.pg_namespace n ON n.oid = ofm.opfnamespace "
-    "WHERE n.nspname <> 'pg_catalog' ORDER BY 1, 2, 3"
+    f"WHERE (n.nspname <> 'pg_catalog' OR ofm.oid >= 16384) AND {_not_allowlisted_ext('pg_opfamily', 'ofm')} "
+    "ORDER BY 1, 2, 3"
+)
+
+SQL_EXTRA_INDIRECTION_PRIMITIVES = (
+    "SELECT 'language' AS kind, '' AS ns, l.lanname AS name FROM pg_catalog.pg_language l "
+    f"WHERE l.oid >= 16384 AND {_not_allowlisted_ext('pg_language', 'l')} "
+    "UNION ALL "
+    "SELECT 'transform', '', pg_catalog.format_type(tr.trftype, NULL) FROM pg_catalog.pg_transform tr "
+    f"WHERE tr.oid >= 16384 AND {_not_allowlisted_ext('pg_transform', 'tr')} "
+    "UNION ALL "
+    "SELECT 'conversion', n.nspname, cv.conname FROM pg_catalog.pg_conversion cv "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = cv.connamespace "
+    f"WHERE (n.nspname <> 'pg_catalog' OR cv.oid >= 16384) AND {_not_allowlisted_ext('pg_conversion', 'cv')} "
+    "UNION ALL "
+    "SELECT 'ts_parser', n.nspname, tp.prsname FROM pg_catalog.pg_ts_parser tp "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = tp.prsnamespace "
+    f"WHERE (n.nspname <> 'pg_catalog' OR tp.oid >= 16384) AND {_not_allowlisted_ext('pg_ts_parser', 'tp')} "
+    "UNION ALL "
+    "SELECT 'ts_dict', n.nspname, td.dictname FROM pg_catalog.pg_ts_dict td "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = td.dictnamespace "
+    f"WHERE (n.nspname <> 'pg_catalog' OR td.oid >= 16384) AND {_not_allowlisted_ext('pg_ts_dict', 'td')} "
+    "UNION ALL "
+    "SELECT 'ts_template', n.nspname, tt.tmplname FROM pg_catalog.pg_ts_template tt "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = tt.tmplnamespace "
+    f"WHERE (n.nspname <> 'pg_catalog' OR tt.oid >= 16384) AND {_not_allowlisted_ext('pg_ts_template', 'tt')} "
+    "UNION ALL "
+    "SELECT 'ts_config', n.nspname, tc.cfgname FROM pg_catalog.pg_ts_config tc "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = tc.cfgnamespace "
+    f"WHERE (n.nspname <> 'pg_catalog' OR tc.oid >= 16384) AND {_not_allowlisted_ext('pg_ts_config', 'tc')} "
+    "UNION ALL "
+    "SELECT 'access_method', '', am.amname FROM pg_catalog.pg_am am "
+    f"WHERE am.oid >= 16384 AND {_not_allowlisted_ext('pg_am', 'am')} "
+    "UNION ALL "
+    "SELECT 'collation', n.nspname, co.collname FROM pg_catalog.pg_collation co "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = co.collnamespace "
+    f"WHERE (n.nspname <> 'pg_catalog' OR co.oid >= 16384) AND {_not_allowlisted_ext('pg_collation', 'co')} "
+    "UNION ALL "
+    "SELECT 'custom_type (' || t.typtype::text || ')', n.nspname, t.typname FROM pg_catalog.pg_type t "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace "
+    "WHERE t.typtype IN ('b', 'p') AND (n.nspname <> 'pg_catalog' OR t.oid >= 16384) "
+    f"AND NOT (t.typarray = 0 AND t.typelem <> 0) AND {_not_allowlisted_ext('pg_type', 't')} "
+    "ORDER BY 1, 2, 3"
 )
 
 SQL_EVENT_TRIGGERS = (
@@ -447,6 +829,13 @@ SQL_FOREIGN_OBJECTS = (
     "ORDER BY 1, 2"
 )
 
+SQL_LOGICAL_REPLICATION = (
+    "SELECT 'publication' AS kind, pubname AS name FROM pg_catalog.pg_publication "
+    "UNION ALL "
+    "SELECT 'subscription' AS kind, subname AS name FROM pg_catalog.pg_subscription "
+    "ORDER BY 1, 2"
+)
+
 SQL_TYPE_GRAPH = (
     "SELECT t.oid, tn.nspname, t.typname, t.typtype::text, "
     "t.typelem, t.typbasetype, t.typrelid, "
@@ -455,20 +844,30 @@ SQL_TYPE_GRAPH = (
     "JOIN pg_catalog.pg_namespace tn ON tn.oid = t.typnamespace "
     "LEFT JOIN pg_catalog.pg_range r1 ON r1.rngtypid = t.oid "
     "LEFT JOIN pg_catalog.pg_range r2 ON r2.rngmultitypid = t.oid "
-    "WHERE tn.nspname <> 'information_schema' "
-    "AND pg_catalog.left(tn.nspname, 8) <> 'pg_toast' "
-    "AND pg_catalog.left(tn.nspname, 7) <> 'pg_temp'"
+    f"WHERE {_NON_TOAST_TEMP_NS.format(ns='tn.nspname')}"
+)
+
+SQL_COMPOSITE_ATTRS = (
+    "SELECT a.attrelid, a.atttypid "
+    "FROM pg_catalog.pg_attribute a "
+    "JOIN pg_catalog.pg_class c ON c.oid = a.attrelid "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+    "WHERE a.attnum > 0 AND NOT a.attisdropped "
+    "AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'c') "
+    f"AND {_NON_TOAST_TEMP_NS.format(ns='n.nspname')} "
+    "ORDER BY a.attrelid, a.attnum"
 )
 
 SQL_STANDALONE_TYPES = (
-    "SELECT n.nspname, t.typname, t.typtype::text, t.oid "
+    "SELECT n.nspname, t.typname, t.typtype::text, t.oid, "
+    "COALESCE(pg_catalog.pg_get_expr(t.typdefaultbin, 0), t.typdefault, '') "
     "FROM pg_catalog.pg_type t "
     "JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace "
     "LEFT JOIN pg_catalog.pg_class c ON c.oid = t.typrelid "
     f"WHERE {_NON_SYSTEM_NS_PRED} AND ("
     "t.typtype IN ('d', 'e', 'r', 'm') "
     "OR (t.typtype = 'c' AND c.relkind = 'c') "
-    "OR (t.typtype = 'b' AND t.typelem = 0)) "
+    "OR (t.typtype IN ('b', 'p') AND NOT (t.typarray = 0 AND t.typelem <> 0))) "
     "ORDER BY n.nspname, t.typname"
 )
 
@@ -493,7 +892,7 @@ SQL_RELATIONS = (
     "SELECT n.nspname, c.relname, c.relkind::text "
     "FROM pg_catalog.pg_class c "
     "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
-    f"WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f', 'c') AND {_NON_SYSTEM_NS_PRED} "
+    f"WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f', 'c', 'S') AND {_NON_SYSTEM_NS_PRED} "
     "ORDER BY n.nspname, c.relname"
 )
 
@@ -538,6 +937,28 @@ SQL_INDEXES = (
     f"WHERE {_NON_SYSTEM_NS_PRED} ORDER BY n.nspname, tbl.relname, idx.relname"
 )
 
+SQL_PARTITIONS = (
+    "SELECT 'partkey' AS kind, n.nspname, c.relname, COALESCE(pg_catalog.pg_get_partkeydef(c.oid), '') "
+    "FROM pg_catalog.pg_partitioned_table pt "
+    "JOIN pg_catalog.pg_class c ON c.oid = pt.partrelid "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+    f"WHERE {_NON_SYSTEM_NS_PRED} "
+    "UNION ALL "
+    "SELECT 'partbound' AS kind, n.nspname, c.relname, COALESCE(pg_catalog.pg_get_expr(c.relpartbound, c.oid), '') "
+    "FROM pg_catalog.pg_class c "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+    f"WHERE c.relispartition AND c.relpartbound IS NOT NULL AND {_NON_SYSTEM_NS_PRED} "
+    "ORDER BY 1, 2, 3"
+)
+
+SQL_STATISTICS_EXT = (
+    "SELECT n.nspname, c.relname, s.stxname, pg_catalog.pg_get_statisticsobjdef(s.oid) "
+    "FROM pg_catalog.pg_statistic_ext s "
+    "JOIN pg_catalog.pg_class c ON c.oid = s.stxrelid "
+    "JOIN pg_catalog.pg_namespace n ON n.oid = s.stxnamespace "
+    f"WHERE {_NON_SYSTEM_NS_PRED} ORDER BY n.nspname, c.relname, s.stxname"
+)
+
 SQL_VIEWS_AND_MATVIEWS = (
     "SELECT n.nspname, c.relname, c.relkind::text, pg_catalog.pg_get_viewdef(c.oid, true) "
     "FROM pg_catalog.pg_class c "
@@ -558,8 +979,11 @@ SQL_POLICIES = (
 
 SQL_FUNCTIONS = (
     "SELECT n.nspname, p.proname, p.prokind::text, l.lanname, "
-    "pg_catalog.pg_get_function_identity_arguments(p.oid), "
-    "CASE WHEN p.prokind <> 'a' THEN pg_catalog.pg_get_functiondef(p.oid) "
+    "pg_catalog.pg_get_function_arguments(p.oid), "
+    "COALESCE(pg_catalog.pg_get_function_result(p.oid), ''), "
+    "COALESCE(pg_catalog.array_to_string(p.proconfig, '; '), ''), "
+    "CASE WHEN p.prosqlbody IS NOT NULL AND p.prokind <> 'a' "
+    "THEN pg_catalog.pg_get_functiondef(p.oid) "
     "ELSE COALESCE(p.prosrc, '') END "
     "FROM pg_catalog.pg_proc p "
     "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
@@ -591,11 +1015,10 @@ def _load_type_graph(conn) -> tuple[dict[int, TypeInfo], dict[int, list[int]], l
         for oid, ns, name, typtype, typelem, typbasetype, typrelid, rngsubtype
         in _fetch(conn, SQL_TYPE_GRAPH)
     }
-    columns = _fetch(conn, SQL_COLUMNS)
     composite_attrs: dict[int, list[int]] = {}
-    for relid, _ns, _rel, relkind, _att, atttypid, _fmt in columns:
-        if relkind == "c":
-            composite_attrs.setdefault(relid, []).append(atttypid)
+    for relid, atttypid in _fetch(conn, SQL_COMPOSITE_ATTRS):
+        composite_attrs.setdefault(relid, []).append(atttypid)
+    columns = _fetch(conn, SQL_COLUMNS)
     return type_map, composite_attrs, columns
 
 
@@ -617,25 +1040,33 @@ def audit_live_catalog(conn) -> list[str]:
     when clean)."""
     violations: list[str] = []
 
-    # ── Invariant 1: Zero unallowlisted indirection primitives ───────────────
+    # ── Invariant 1: Zero unallowlisted indirection primitives & sys tampering ─
+    for kind, ns, name in _fetch(conn, SQL_SYSTEM_SCHEMA_USER_OBJECTS):
+        violations.append(f"unallowlisted system-schema object ({kind}): {ns}.{name}")
     for ns, oprname, left_t, right_t, opcode in _fetch(conn, SQL_CUSTOM_OPERATORS):
         violations.append(f"unallowlisted operator: {ns}.{oprname}({left_t}, {right_t}) -> {opcode}")
     for src_t, dst_t, method, fn in _fetch(conn, SQL_CUSTOM_CASTS):
         violations.append(f"unallowlisted cast: ({src_t} AS {dst_t}) method={method} fn={fn or '<none>'}")
     for ns, rel, rulename, ruledef in _fetch(conn, SQL_NON_RETURN_RULES):
         violations.append(f"unallowlisted rewrite rule: {ns}.{rel}.{rulename} ({ruledef})")
-    for ns, proname, args in _fetch(conn, SQL_CUSTOM_AGGREGATES):
-        violations.append(f"unallowlisted aggregate: {ns}.{proname}({args})")
+    for ns, proname, prokind, lanname, args in _fetch(conn, SQL_DISALLOWED_PROCS):
+        tag = "aggregate" if prokind == "a" else f"proc ({prokind}/{lanname})"
+        violations.append(f"unallowlisted {tag}: {ns}.{proname}({args})")
     for kind, ns, name in _fetch(conn, SQL_CUSTOM_OPCLASSES_AND_FAMILIES):
         violations.append(f"unallowlisted {kind}: {ns}.{name}")
+    for kind, ns, name in _fetch(conn, SQL_EXTRA_INDIRECTION_PRIMITIVES):
+        qual = f"{ns}.{name}" if ns else name
+        violations.append(f"unallowlisted {kind}: {qual}")
     for evtname, evtevent, fn_name in _fetch(conn, SQL_EVENT_TRIGGERS):
         if (evtname, evtevent, fn_name) not in ALLOWED_EVENT_TRIGGERS:
             violations.append(f"unallowlisted event trigger: {evtname} ON {evtevent} -> {fn_name}")
     for extname, ns in _fetch(conn, SQL_EXTENSIONS):
-        if extname not in ALLOWED_EXTENSIONS:
+        if (extname, ns) not in ALLOWED_EXTENSIONS:
             violations.append(f"unallowlisted extension: {extname} (schema {ns})")
     for kind, name in _fetch(conn, SQL_FOREIGN_OBJECTS):
         violations.append(f"unallowlisted foreign object ({kind}): {name}")
+    for kind, name in _fetch(conn, SQL_LOGICAL_REPLICATION):
+        violations.append(f"unallowlisted logical replication ({kind}): {name}")
 
     # ── Invariant 2: Closed schemas, types, columns, JSONB & DDL expressions ─
     for (ns,) in _fetch(conn, SQL_NON_SYSTEM_SCHEMAS):
@@ -644,11 +1075,17 @@ def audit_live_catalog(conn) -> list[str]:
 
     type_map, composite_attrs, columns = _load_type_graph(conn)
 
-    for ns, typname, typtype, typoid in _fetch(conn, SQL_STANDALONE_TYPES):
+    for ns, typname, typtype, typoid, typdefault in _fetch(conn, SQL_STANDALONE_TYPES):
         bad_name = find_forbidden_location_terms(typname)
         if bad_name:
             violations.append(f"forbidden type name ({typtype}): {ns}.{typname} matched {bad_name}")
+        bad_def = find_forbidden_location_terms(typdefault or "", is_sql=True)
+        if bad_def:
+            violations.append(f"forbidden domain default: {ns}.{typname} matched {bad_def}")
         unwrapped = unwrap_underlying_types(typoid, type_map, composite_attrs)
+        unresolved = sorted(tname for tns, tname in unwrapped if tns == _UNRESOLVED_NS)
+        if unresolved:
+            violations.append(f"unresolved type oid on {ns}.{typname} ({typtype}): {unresolved}")
         bad_types = sorted({tname for _tns, tname in unwrapped if tname in FORBIDDEN_COLUMN_TYPES})
         if bad_types:
             violations.append(f"forbidden underlying type on {ns}.{typname} ({typtype}): {bad_types}")
@@ -673,6 +1110,9 @@ def audit_live_catalog(conn) -> list[str]:
         if bad_col:
             violations.append(f"forbidden column name ({relkind}): {ns}.{relname}.{attname} matched {bad_col}")
         unwrapped = unwrap_underlying_types(atttypid, type_map, composite_attrs)
+        unresolved = sorted(tname for tns, tname in unwrapped if tns == _UNRESOLVED_NS)
+        if unresolved:
+            violations.append(f"unresolved type oid on {ns}.{relname}.{attname}: {unresolved}")
         bad_types = sorted({tname for _tns, tname in unwrapped if tname in FORBIDDEN_COLUMN_TYPES})
         if bad_types:
             violations.append(
@@ -698,6 +1138,16 @@ def audit_live_catalog(conn) -> list[str]:
         if bad:
             violations.append(f"forbidden index: {ns}.{tblname}.{idxname} matched {bad}")
 
+    for kind, ns, relname, expr in _fetch(conn, SQL_PARTITIONS):
+        bad = find_forbidden_location_terms(expr or "", is_sql=True)
+        if bad:
+            violations.append(f"forbidden partition {kind}: {ns}.{relname} matched {bad}")
+
+    for ns, tblname, stxname, stxdef in _fetch(conn, SQL_STATISTICS_EXT):
+        bad = sorted(set(find_forbidden_location_terms(stxname) + find_forbidden_location_terms(stxdef or "", is_sql=True)))
+        if bad:
+            violations.append(f"forbidden statistics: {ns}.{tblname}.{stxname} matched {bad}")
+
     for ns, viewname, relkind, viewdef in _fetch(conn, SQL_VIEWS_AND_MATVIEWS):
         bad = find_forbidden_location_terms(viewdef or "", is_sql=True)
         if bad:
@@ -713,8 +1163,19 @@ def audit_live_catalog(conn) -> list[str]:
         if bad:
             violations.append(f"forbidden RLS policy: {ns}.{relname}.{polname} matched {bad}")
 
-    for ns, proname, prokind, lanname, args, fndef in _fetch(conn, SQL_FUNCTIONS):
-        bad = sorted(set(find_forbidden_location_terms(proname) + find_forbidden_location_terms(fndef or "", is_sql=True)))
+    for ns, proname, prokind, lanname, args, ret, cfg, body in _fetch(conn, SQL_FUNCTIONS):
+        cfg_hits: list[str] = []
+        for entry in (cfg or "").split("; "):
+            if entry:
+                cfg_hits.extend(find_forbidden_location_terms(entry, is_sql=False))
+                cfg_hits.extend(find_forbidden_location_terms(entry, is_sql=True))
+        bad = sorted(set(
+            find_forbidden_location_terms(proname)
+            + find_forbidden_location_terms(args or "", is_sql=True)
+            + find_forbidden_location_terms(ret or "", is_sql=True)
+            + cfg_hits
+            + find_forbidden_location_terms(body or "", is_sql=True)
+        ))
         if bad:
             violations.append(f"forbidden function ({prokind}/{lanname}): {ns}.{proname}({args}) matched {bad}")
 
@@ -752,14 +1213,17 @@ class _FakeConn:
     def __init__(self, overrides: dict[str, list[tuple]] | None = None) -> None:
         self._responses: dict[str, list[tuple]] = {
             SQL_NON_SYSTEM_SCHEMAS: [(s,) for s in sorted(ALLOWED_SCHEMAS)],
+            SQL_SYSTEM_SCHEMA_USER_OBJECTS: [],
             SQL_CUSTOM_OPERATORS: [],
             SQL_CUSTOM_CASTS: [],
             SQL_NON_RETURN_RULES: [],
-            SQL_CUSTOM_AGGREGATES: [],
+            SQL_DISALLOWED_PROCS: [],
             SQL_CUSTOM_OPCLASSES_AND_FAMILIES: [],
+            SQL_EXTRA_INDIRECTION_PRIMITIVES: [],
             SQL_EVENT_TRIGGERS: list(ALLOWED_EVENT_TRIGGERS),
-            SQL_EXTENSIONS: [("pgcrypto", "public"), ("plpgsql", "pg_catalog")],
+            SQL_EXTENSIONS: sorted(ALLOWED_EXTENSIONS),
             SQL_FOREIGN_OBJECTS: [],
+            SQL_LOGICAL_REPLICATION: [],
             SQL_TYPE_GRAPH: [
                 (25, "pg_catalog", "text", "b", 0, 0, 0, 0),
                 (600, "pg_catalog", "point", "b", 0, 0, 0, 0),
@@ -767,6 +1231,13 @@ class _FakeConn:
                 (869, "pg_catalog", "inet", "b", 0, 0, 0, 0),
                 (3802, "pg_catalog", "jsonb", "b", 0, 0, 0, 0),
                 (3807, "pg_catalog", "_jsonb", "b", 3802, 0, 0, 0),
+                (12000, "spine", "intake_overflow", "c", 0, 0, 1002, 0),
+                (12001, "pg_catalog", "pg_stat_activity", "c", 0, 0, 1003, 0),
+            ],
+            SQL_COMPOSITE_ATTRS: [
+                (1001, 25),
+                (1002, 3802),
+                (1003, 869),
             ],
             SQL_STANDALONE_TYPES: [],
             SQL_DOMAIN_CONSTRAINTS: [],
@@ -779,6 +1250,8 @@ class _FakeConn:
             SQL_ATTRDEFS: [],
             SQL_TABLE_CONSTRAINTS: [],
             SQL_INDEXES: [],
+            SQL_PARTITIONS: [],
+            SQL_STATISTICS_EXT: [],
             SQL_VIEWS_AND_MATVIEWS: [],
             SQL_POLICIES: [],
             SQL_FUNCTIONS: [],
@@ -792,25 +1265,37 @@ class _FakeConn:
 
 
 class LiveCatalogAuditorUnitTest(unittest.TestCase):
-    """Zero-DB verification of the closed-positive auditor logic, transitive
-    type unwrapper, comment-aware SQL lexer, and false-positive boundaries."""
+    """Zero-DB verification of all closed-positive invariants, fail-closed type
+    unwrapping, unified PG SQL tokenizer, and false-positive boundaries."""
 
     def test_clean_fake_catalog_passes(self) -> None:
         self.assertEqual(audit_live_catalog(_FakeConn()), [])
 
-    def test_invariant1_rejects_every_indirection_primitive(self) -> None:
+    def test_invariant1_rejects_every_indirection_and_system_schema_primitive(self) -> None:
         cases = [
+            (SQL_SYSTEM_SCHEMA_USER_OBJECTS, [("class", "information_schema", "stealth_loc")], "unallowlisted system-schema object (class): information_schema.stealth_loc"),
             (SQL_CUSTOM_OPERATORS, [("spine", "~~>", "jsonb", "text", "pg_catalog.jsonb_object_field_text")], "unallowlisted operator"),
             (SQL_CUSTOM_CASTS, [("spine.probe_opaque", "text", "f", "spine.probe_opaque_to_text")], "unallowlisted cast"),
-            (SQL_NON_RETURN_RULES, [("spine", "cards", "stealth_rule", "CREATE RULE stealth_rule AS ON INSERT TO spine.cards DO NOTHING")], "unallowlisted rewrite rule"),
-            (SQL_CUSTOM_AGGREGATES, [("spine", "probe_agg", "text")], "unallowlisted aggregate"),
+            (SQL_NON_RETURN_RULES, [("spine", "cards", "_RETURN", "CREATE RULE _RETURN AS ON INSERT TO spine.cards DO NOTHING")], "unallowlisted rewrite rule"),
+            (SQL_DISALLOWED_PROCS, [("spine", "probe_agg", "a", "internal", "text")], "unallowlisted aggregate"),
+            (SQL_DISALLOWED_PROCS, [("spine", "probe_int", "f", "internal", "jsonb, text")], "unallowlisted proc (f/internal)"),
+            (SQL_DISALLOWED_PROCS, [("spine", "probe_win", "w", "sql", "text")], "unallowlisted proc (w/sql)"),
             (SQL_CUSTOM_OPCLASSES_AND_FAMILIES, [("opclass", "spine", "probe_opc")], "unallowlisted opclass"),
             (SQL_CUSTOM_OPCLASSES_AND_FAMILIES, [("opfamily", "spine", "probe_opf")], "unallowlisted opfamily"),
+            (SQL_EXTRA_INDIRECTION_PRIMITIVES, [("language", "", "plpython3u")], "unallowlisted language: plpython3u"),
+            (SQL_EXTRA_INDIRECTION_PRIMITIVES, [("transform", "", "jsonb")], "unallowlisted transform: jsonb"),
+            (SQL_EXTRA_INDIRECTION_PRIMITIVES, [("conversion", "spine", "probe_conv")], "unallowlisted conversion: spine.probe_conv"),
+            (SQL_EXTRA_INDIRECTION_PRIMITIVES, [("ts_dict", "spine", "probe_dict")], "unallowlisted ts_dict: spine.probe_dict"),
+            (SQL_EXTRA_INDIRECTION_PRIMITIVES, [("access_method", "", "probe_am")], "unallowlisted access_method: probe_am"),
+            (SQL_EXTRA_INDIRECTION_PRIMITIVES, [("collation", "spine", "probe_coll")], "unallowlisted collation: spine.probe_coll"),
+            (SQL_EXTRA_INDIRECTION_PRIMITIVES, [("custom_type (p)", "spine", "probe_shell")], "unallowlisted custom_type (p): spine.probe_shell"),
             (SQL_EVENT_TRIGGERS, list(ALLOWED_EVENT_TRIGGERS) + [("extra_evt", "ddl_command_end", "spine.other")], "unallowlisted event trigger"),
             (SQL_EVENT_TRIGGERS, [("graph_ri_stays_always", "ddl_command_end", "spine.tampered_fn")], "unallowlisted event trigger"),
-            (SQL_EXTENSIONS, [("pgcrypto", "public"), ("plpgsql", "pg_catalog"), ("postgis", "public")], "unallowlisted extension"),
+            (SQL_EXTENSIONS, sorted(ALLOWED_EXTENSIONS) + [("postgis", "public")], "unallowlisted extension"),
+            (SQL_EXTENSIONS, [("pgcrypto", "spine"), ("plpgsql", "pg_catalog")], "unallowlisted extension: pgcrypto (schema spine)"),
             (SQL_FOREIGN_OBJECTS, [("fdw", "probe_fdw")], "unallowlisted foreign object (fdw)"),
-            (SQL_FOREIGN_OBJECTS, [("foreign_table", "spine.remote_pings")], "unallowlisted foreign object (foreign_table)"),
+            (SQL_LOGICAL_REPLICATION, [("publication", "probe_pub")], "unallowlisted logical replication (publication): probe_pub"),
+            (SQL_LOGICAL_REPLICATION, [("subscription", "probe_sub")], "unallowlisted logical replication (subscription): probe_sub"),
             (SQL_NON_SYSTEM_SCHEMAS, [(s,) for s in sorted(ALLOWED_SCHEMAS)] + [("stealth_aux",)], "unallowlisted schema: stealth_aux"),
         ]
         for query, rows, needle in cases:
@@ -818,7 +1303,7 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
                 violations = audit_live_catalog(_FakeConn({query: rows}))
                 self.assertTrue(any(needle in v for v in violations), f"expected {needle!r} in {violations!r}")
 
-    def test_transitive_type_unwrapper_catches_nested_spatial_network_and_jsonb(self) -> None:
+    def test_type_graph_catches_row_types_nested_wrappers_and_fails_closed(self) -> None:
         base_types = list(_FakeConn()._responses[SQL_TYPE_GRAPH]) + [
             (20001, "spine", "d_point", "d", 0, 600, 0, 0),
             (20002, "spine", "_d_point", "b", 20001, 0, 0, 0),
@@ -826,37 +1311,75 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
             (20004, "spine", "d_bag", "d", 0, 3802, 0, 0),
             (20005, "spine", "r_inet", "r", 0, 0, 0, 869),
         ]
+        comp_attrs = list(_FakeConn()._responses[SQL_COMPOSITE_ATTRS]) + [(30001, 20002)]
         cols = [
             (30001, "spine", "c_wrap", "c", "v", 20002, "spine.d_point[]"),
             (1001, "spine", "cards", "r", "benign_wrap", 20003, "spine.c_wrap"),
             (1001, "spine", "cards", "r", "benign_bag", 20004, "spine.d_bag"),
             (1001, "spine", "cards", "r", "benign_rng", 20005, "spine.r_inet"),
+            # C2: table row-type hiding jsonb & pg_catalog view row-type hiding inet
+            (1001, "spine", "cards", "r", "sneaky_bag", 12000, "spine.intake_overflow"),
+            (1001, "spine", "cards", "r", "sneaky_net", 12001, "pg_catalog.pg_stat_activity"),
+            # C1: unresolved type OID fails CLOSED
+            (1001, "spine", "cards", "r", "mystery_col", 99999, "mystery"),
         ]
-        violations = audit_live_catalog(_FakeConn({SQL_TYPE_GRAPH: base_types, SQL_COLUMNS: cols}))
+        violations = audit_live_catalog(_FakeConn({
+            SQL_TYPE_GRAPH: base_types,
+            SQL_COMPOSITE_ATTRS: comp_attrs,
+            SQL_COLUMNS: cols,
+        }))
         self.assertTrue(any("spine.cards.benign_wrap" in v and "point" in v for v in violations), violations)
         self.assertTrue(any("spine.cards.benign_rng" in v and "inet" in v for v in violations), violations)
         self.assertTrue(any("unallowlisted json/jsonb column" in v and "spine.cards.benign_bag" in v for v in violations), violations)
+        self.assertTrue(any("unallowlisted json/jsonb column" in v and "spine.cards.sneaky_bag" in v for v in violations), violations)
+        self.assertTrue(any("spine.cards.sneaky_net" in v and "inet" in v for v in violations), violations)
+        self.assertTrue(any("unresolved type oid on spine.cards.mystery_col" in v for v in violations), violations)
 
-    def test_invariant2_catches_all_ddl_expression_surfaces(self) -> None:
+    def test_tokenizer_catches_c3_c4_h1_m1_and_all_h2_ddl_surfaces(self) -> None:
         cases = [
-            (SQL_RELATIONS, [("spine", "person_locations", "r")], "forbidden relation name"),
-            (SQL_COLUMNS, [(1001, "spine", "cards", "r", "gpsCoords", 25, "text")], "forbidden column name"),
-            (SQL_COLUMNS, [(1001, "spine", "cards", "r", "benign_net", 869, "inet")], "forbidden column type"),
-            (SQL_STANDALONE_TYPES, [("spine", "geo_fix", "e", 21000)], "forbidden type name"),
+            # C3: dollar-quoted comment smuggling & spaced keys
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", "SELECT $a$--$a$ || (j->>'latitude')")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", "SELECT $a$/*$a$ || (j->>'longitude')")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", "SELECT j->>$k$client ip$k$")], "forbidden function"),
+            # C4: E'...' hex/octal/quote/continuation, U&'...' / U&"..." Unicode escapes, & dynamic SQL
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", r"SELECT j->>E'l\x61titude'")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", "SELECT j->>E'l'\n'\\x61titude'")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", r"SELECT j->>U&'l\0061titude'")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", r"SELECT j->>U&'l!0061titude' /* c */ UESCAPE '!'")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", "SELECT j->>U&'l!0061'\n'titude' UESCAPE '!'")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", r"SELECT E'\'' || (j->>'latitude')")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "j jsonb", "text", "", r"BEGIN EXECUTE $q$ SELECT $1->>E'l\x61titude' $q$ USING j; END;")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "text", "app.client ip=1", "SELECT 'ok'")], "forbidden function"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v", "v", r'SELECT U&"cl\0069ent ip" FROM spine.cards')], "forbidden view definition"),
+            # H1: multi-word spaced/punctuated identifiers
+            (SQL_COLUMNS, [(1001, "spine", "cards", "r", "client ip", 25, "text")], "forbidden column name"),
+            (SQL_COLUMNS, [(1001, "spine", "cards", "r", "street.address", 25, "text")], "forbidden column name"),
+            (SQL_COLUMNS, [(1001, "spine", "cards", "r", "device mac", 25, "text")], "forbidden column name"),
+            (SQL_COLUMNS, [(1001, "spine", "cards", "r", "wi fi", 25, "text")], "forbidden column name"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v", "v", 'SELECT "client ip" FROM spine.cards')], "forbidden view definition"),
+            # H2: domain DEFAULT, sequence, partition key/bound, extended statistics
+            (SQL_STANDALONE_TYPES, [("spine", "d_ok", "d", 25, "'latitude'::text")], "forbidden domain default"),
+            (SQL_RELATIONS, [("spine", "person_location_seq", "S")], "forbidden relation name (S)"),
+            (SQL_PARTITIONS, [("partkey", "spine", "p_ok", "LIST ((payload ->> 'latitude'::text))")], "forbidden partition partkey"),
+            (SQL_PARTITIONS, [("partbound", "spine", "p_c", "FOR VALUES IN ('gps_fix')")], "forbidden partition partbound"),
+            (SQL_STATISTICS_EXT, [("spine", "intake_overflow", "s_ok", "CREATE STATISTICS s_ok ON ((payload ->> 'geohash'::text)) FROM spine.intake_overflow")], "forbidden statistics"),
+            # M1: digit-suffixed location identifiers
+            (SQL_COLUMNS, [(1001, "spine", "cards", "r", "lat1", 25, "text")], "forbidden column name"),
+            (SQL_COLUMNS, [(1001, "spine", "cards", "r", "lon2", 25, "text")], "forbidden column name"),
+            (SQL_COLUMNS, [(1001, "spine", "cards", "r", "gps1", 25, "text")], "forbidden column name"),
+            (SQL_COLUMNS, [(1001, "spine", "cards", "r", "latitude1", 25, "text")], "forbidden column name"),
+            (SQL_COLUMNS, [(1001, "spine", "cards", "r", "geohash1", 25, "text")], "forbidden column name"),
+            # Other Invariant 2 surfaces
             (SQL_DOMAIN_CONSTRAINTS, [("spine", "d_ok", "d_chk", "CHECK ((VALUE->>'bssid') IS NULL)")], "forbidden domain constraint"),
             (SQL_ENUM_LABELS, [("spine", "e_ok", "gps_fix")], "forbidden enum label"),
-            (SQL_ATTRDEFS, [("spine", "intake_overflow", "tag", "s", "(payload ->> 'latitude'::text)")], "forbidden column generated expr"),
             (SQL_ATTRDEFS, [("spine", "intake_overflow", "tag", "v", "(payload ->> 'wi-fi'::text)")], "forbidden column generated expr"),
             (SQL_TABLE_CONSTRAINTS, [("spine", "intake_overflow", "chk_ok", "c", "CHECK ((payload #>> '{user,lon}') IS NULL)")], "forbidden table constraint"),
             (SQL_INDEXES, [("spine", "intake_overflow", "idx_ok", "CREATE INDEX idx_ok ON spine.intake_overflow USING btree ((payload ->> 'geohash'::text))")], "forbidden index"),
-            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_ok", "v", "SELECT payload ->> 'client ip' FROM spine.intake_overflow")], "forbidden view definition"),
-            (SQL_VIEWS_AND_MATVIEWS, [("spine", "mv_ok", "m", "SELECT payload @? '$.location.lat' FROM spine.intake_overflow")], "forbidden matview definition"),
             (SQL_POLICIES, [("spine", "intake_overflow", "p_ok", "(payload ->> 'cell_tower') IS NULL", "")], "forbidden RLS policy"),
-            (SQL_FUNCTIONS, [("spine", "f_ok", "f", "sql", "j jsonb", "CREATE FUNCTION spine.f_ok(j jsonb) RETURNS text LANGUAGE sql AS $$ SELECT j->>'geofence' $$")], "forbidden function"),
             (SQL_TRIGGERS, [("spine", "intake_overflow", "t_ok", "CREATE TRIGGER t_ok BEFORE INSERT ON spine.intake_overflow FOR EACH ROW WHEN ((new.payload ->> 'longitude') IS NOT NULL) EXECUTE FUNCTION spine.f()")], "forbidden trigger"),
         ]
         for query, rows, needle in cases:
-            with self.subTest(needle=needle):
+            with self.subTest(needle=needle, rows=rows):
                 violations = audit_live_catalog(_FakeConn({query: rows}))
                 self.assertTrue(any(needle in v for v in violations), f"expected {needle!r} in {violations!r}")
 
@@ -866,22 +1389,21 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
             "building", "building_controls", "handle_mac", "code_mac",
             "blast_radius_cap", "rule_path", "search_path", "inclusion_traces",
             "endpoint", "checkpoint_id", "array_position", "card_triage_signals",
-            "escalated_at", "template_slots", "tenant_isolation", "s2",
+            "escalated_at", "template_slots", "tenant_isolation", "s2", "u1", "v2",
         ):
             self.assertEqual(find_forbidden_location_terms(ident), [], f"false positive on {ident!r}")
 
-        # Regression guard from 0126: apostrophes inside SQL line comments must
-        # never bridge into a fake single-quoted string matching `check_in`.
-        sql_with_comments = (
-            "CREATE FUNCTION spine.ok() RETURNS trigger LANGUAGE plpgsql AS $$\n"
+        # Regression guard from 0126: apostrophes inside SQL line comments in
+        # prosrc must never bridge into a fake single-quoted string (`check_in`).
+        prosrc_with_comments = (
             "BEGIN\n"
             "    -- retain parent's decision.\n"
             "    -- queued a parent check:\n"
             "    -- in IMMEDIATE mode precedes this child's act.\n"
             "    RETURN NEW;\n"
-            "END $$;"
+            "END;"
         )
-        self.assertEqual(find_forbidden_location_terms(sql_with_comments, is_sql=True), [])
+        self.assertEqual(find_forbidden_location_terms(prosrc_with_comments, is_sql=True), [])
 
 
 # ── Live PG18 integration tests & negative witnesses ─────────────────────────
@@ -937,9 +1459,8 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
             f"stale={sorted(ALLOWED_JSON_COLUMNS - actual)}",
         )
 
-    def test_live_witness_rejects_custom_operator_aliasing_jsonb_extract(self) -> None:
-        # Exact #2214 Round-3 bypass: aliasing `pg_catalog.jsonb_object_field_text`
-        # under a custom operator to hide JSONB extraction behind an innocuous symbol.
+    def test_live_witness_rejects_custom_operator_and_indirection_primitives(self) -> None:
+        # Exact #2214 R3 bypass: custom operator aliasing jsonb_object_field_text
         self._assert_ddl_caught(
             [
                 "CREATE OPERATOR spine.~~> ("
@@ -948,8 +1469,15 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
             ],
             "unallowlisted operator: spine.~~>",
         )
-
-    def test_live_witness_rejects_indirection_primitives_and_extensions(self) -> None:
+        # H3: LANGUAGE internal wrapper aliasing jsonb_object_field_text
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_internal(jsonb, text) RETURNS text "
+                "LANGUAGE internal IMMUTABLE STRICT AS 'jsonb_object_field_text'",
+            ],
+            "unallowlisted proc (f/internal): spine.probe_internal",
+        )
+        # Custom CAST
         self._assert_ddl_caught(
             [
                 "CREATE TYPE spine.probe_opaque AS (v text)",
@@ -960,10 +1488,12 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
             ],
             "unallowlisted cast",
         )
+        # Non-SELECT rule & `_RETURN` rule on INSERT (H3)
         self._assert_ddl_caught(
-            ["CREATE RULE probe_stealth_rule AS ON INSERT TO spine.cards DO ALSO NOTHING"],
-            "unallowlisted rewrite rule: spine.cards.probe_stealth_rule",
+            ['CREATE RULE "_RETURN" AS ON INSERT TO spine.cards DO ALSO NOTHING'],
+            "unallowlisted rewrite rule: spine.cards._RETURN",
         )
+        # Custom AGGREGATE
         self._assert_ddl_caught(
             [
                 "CREATE FUNCTION spine.probe_sfunc(text, text) RETURNS text "
@@ -972,10 +1502,24 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
             ],
             "unallowlisted aggregate: spine.probe_agg",
         )
+        # Custom OPERATOR FAMILY, COLLATION, TS CONFIG, shell TYPE (H3)
         self._assert_ddl_caught(
             ["CREATE OPERATOR FAMILY spine.probe_opf USING btree"],
             "unallowlisted opfamily: spine.probe_opf",
         )
+        self._assert_ddl_caught(
+            ['CREATE COLLATION spine.probe_coll FROM "C"'],
+            "unallowlisted collation: spine.probe_coll",
+        )
+        self._assert_ddl_caught(
+            ["CREATE TEXT SEARCH CONFIGURATION spine.probe_tscfg (COPY = pg_catalog.simple)"],
+            "unallowlisted ts_config: spine.probe_tscfg",
+        )
+        self._assert_ddl_caught(
+            ["CREATE TYPE spine.probe_shell"],
+            "unallowlisted custom_type (p): spine.probe_shell",
+        )
+        # Extra EVENT TRIGGER, FDW, EXTENSION, SCHEMA, PUBLICATION (H2)
         self._assert_ddl_caught(
             [
                 "CREATE FUNCTION spine.probe_evt_fn() RETURNS event_trigger "
@@ -994,16 +1538,53 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
         )
         self._assert_ddl_caught(["CREATE EXTENSION vector"], "unallowlisted extension: vector")
         self._assert_ddl_caught(["CREATE SCHEMA stealth_aux"], "unallowlisted schema: stealth_aux")
+        self._assert_ddl_caught(
+            ["CREATE PUBLICATION probe_pub FOR TABLE spine.cards"],
+            "unallowlisted logical replication (publication): probe_pub",
+        )
 
-    def test_live_witness_rejects_location_columns_and_spatial_or_network_types(self) -> None:
+    def test_live_witness_rejects_system_schema_and_row_type_bypasses_c1_c2(self) -> None:
+        # C1: table & domain planted in information_schema
+        self._assert_ddl_caught(
+            ["CREATE TABLE information_schema.probe_loc (id int)"],
+            "unallowlisted system-schema object (class): information_schema.probe_loc",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE DOMAIN information_schema.probe_pt AS point",
+                "ALTER TABLE spine.cards ADD COLUMN benign_is_pt information_schema.probe_pt",
+            ],
+            "forbidden column type (r): spine.cards.benign_is_pt",
+        )
+        # C2: table row-type hiding jsonb & pg_catalog view row-type hiding inet
+        self._assert_ddl_caught(
+            ["ALTER TABLE spine.cards ADD COLUMN sneaky_bag spine.intake_overflow"],
+            "unallowlisted json/jsonb column (r): spine.cards.sneaky_bag",
+        )
+        self._assert_ddl_caught(
+            ["ALTER TABLE spine.cards ADD COLUMN sneaky_net pg_catalog.pg_stat_activity"],
+            "forbidden column type (r): spine.cards.sneaky_net",
+        )
+
+    def test_live_witness_rejects_location_columns_types_h1_m1_and_jsonb(self) -> None:
+        # Direct & digit-suffixed (M1) & multi-word spaced (H1) column names
         self._assert_ddl_caught(
             ["ALTER TABLE spine.cards ADD COLUMN latitude double precision"],
             "forbidden column name (r): spine.cards.latitude",
         )
         self._assert_ddl_caught(
-            ["ALTER TABLE spine.cards ADD COLUMN gps_coords text"],
-            "forbidden column name (r): spine.cards.gps_coords",
+            ["ALTER TABLE spine.cards ADD COLUMN lat1 double precision"],
+            "forbidden column name (r): spine.cards.lat1",
         )
+        self._assert_ddl_caught(
+            ["ALTER TABLE spine.cards ADD COLUMN lon1 double precision"],
+            "forbidden column name (r): spine.cards.lon1",
+        )
+        self._assert_ddl_caught(
+            ['ALTER TABLE spine.cards ADD COLUMN "client ip" text'],
+            "forbidden column name (r): spine.cards.client ip",
+        )
+        # Spatial & network types (direct, array, domain, composite, range)
         self._assert_ddl_caught(
             ["ALTER TABLE spine.cards ADD COLUMN benign_col point"],
             "forbidden column type (r): spine.cards.benign_col",
@@ -1027,18 +1608,113 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
             "forbidden column type (r): spine.cards.benign_comp_col",
         )
         self._assert_ddl_caught(
-            ["ALTER TABLE spine.cards ADD COLUMN benign_net inet"],
-            "forbidden column type (r): spine.cards.benign_net",
-        )
-        self._assert_ddl_caught(
             [
                 "CREATE TYPE spine.benign_inet_range AS RANGE (subtype = inet)",
                 "ALTER TABLE spine.cards ADD COLUMN benign_rng spine.benign_inet_range",
             ],
             "forbidden column type (r): spine.cards.benign_rng",
         )
+        # Unallowlisted json/jsonb columns (direct, array, domain)
+        self._assert_ddl_caught(
+            ["ALTER TABLE spine.cards ADD COLUMN extra_metadata jsonb"],
+            "unallowlisted json/jsonb column (r): spine.cards.extra_metadata",
+        )
+        self._assert_ddl_caught(
+            ["ALTER TABLE spine.cards ADD COLUMN extra_json_arr json[]"],
+            "unallowlisted json/jsonb column (r): spine.cards.extra_json_arr",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE DOMAIN spine.benign_bag AS jsonb",
+                "ALTER TABLE spine.cards ADD COLUMN extra_dom_bag spine.benign_bag",
+            ],
+            "unallowlisted json/jsonb column (r): spine.cards.extra_dom_bag",
+        )
 
-    def test_live_witness_rejects_location_extraction_across_ddl_surfaces(self) -> None:
+    def test_live_witness_rejects_c3_c4_and_all_h2_ddl_expression_surfaces(self) -> None:
+        # C3: dollar-quoted comment/key smuggling inside SQL function prosrc
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_c3_line(j jsonb) RETURNS text "
+                "LANGUAGE sql STABLE AS $fn$ SELECT $a$--$a$ || (j->>'latitude') $fn$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_c3_block(j jsonb) RETURNS text "
+                "LANGUAGE sql STABLE AS $fn$ SELECT $a$/*$a$ || (j->>'longitude') $fn$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_c3_key(j jsonb) RETURNS text "
+                "LANGUAGE sql STABLE AS $fn$ SELECT j->>$k$client ip$k$ $fn$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_c3_atomic(j jsonb) RETURNS text "
+                "LANGUAGE sql STABLE BEGIN ATOMIC SELECT j->>'latitude'; END",
+            ],
+            "forbidden function",
+        )
+        # C4: E'...' hex/quote & U&'...' / UESCAPE Unicode escapes inside function prosrc
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_c4_hex(j jsonb) RETURNS text "
+                r"LANGUAGE sql STABLE AS $$ SELECT j->>E'l\x61titude' $$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_c4_uni(j jsonb) RETURNS text "
+                r"LANGUAGE sql STABLE AS $$ SELECT j->>U&'l\0061titude' $$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_c4_uescape(j jsonb) RETURNS text "
+                r"LANGUAGE sql STABLE AS $$ SELECT j->>U&'l!0061titude' UESCAPE '!' $$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_c4_quote(j jsonb) RETURNS text "
+                r"LANGUAGE sql STABLE AS $$ SELECT E'\'' || (j->>'latitude') $$",
+            ],
+            "forbidden function",
+        )
+        # H2: domain DEFAULT, PARTITION BY + partition bound, CREATE STATISTICS, CREATE SEQUENCE
+        self._assert_ddl_caught(
+            ["CREATE DOMAIN spine.probe_dom_def AS text DEFAULT 'latitude'"],
+            "forbidden domain default: spine.probe_dom_def",
+        )
+        self._assert_ddl_caught(
+            ["CREATE TABLE spine.probe_part (payload jsonb) PARTITION BY LIST ((payload->>'latitude'))"],
+            "forbidden partition partkey: spine.probe_part",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE TABLE spine.probe_part_b (tag text) PARTITION BY LIST (tag)",
+                "CREATE TABLE spine.probe_part_child PARTITION OF spine.probe_part_b FOR VALUES IN ('gps_fix')",
+            ],
+            "forbidden partition partbound: spine.probe_part_child",
+        )
+        self._assert_ddl_caught(
+            ["CREATE STATISTICS spine.probe_stat ON tenant_id, (payload->>'geohash') FROM spine.intake_overflow"],
+            "forbidden statistics: spine.intake_overflow.probe_stat",
+        )
+        self._assert_ddl_caught(
+            ["CREATE SEQUENCE spine.person_location_seq"],
+            "forbidden relation name (S): spine.person_location_seq",
+        )
+        # Generated (STORED & VIRTUAL), CHECK, VIEW, MATVIEW, INDEX, POLICY, TRIGGER, DOMAIN CHECK, ENUM
         self._assert_ddl_caught(
             [
                 "ALTER TABLE spine.intake_overflow ADD COLUMN benign_gen text "
@@ -1088,13 +1764,6 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
         )
         self._assert_ddl_caught(
             [
-                "CREATE FUNCTION spine.benign_fn(j jsonb) RETURNS text "
-                "LANGUAGE sql STABLE AS $$ SELECT j->>'geofence' $$",
-            ],
-            "forbidden function",
-        )
-        self._assert_ddl_caught(
-            [
                 "CREATE FUNCTION spine.benign_trg_fn() RETURNS trigger "
                 "LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$",
                 "CREATE TRIGGER benign_trg BEFORE INSERT ON spine.intake_overflow "
@@ -1110,23 +1779,6 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
         self._assert_ddl_caught(
             ["CREATE TYPE spine.benign_enum AS ENUM ('ok', 'gps_fix')"],
             "forbidden enum label: spine.benign_enum",
-        )
-
-    def test_live_witness_rejects_unallowlisted_jsonb_columns(self) -> None:
-        self._assert_ddl_caught(
-            ["ALTER TABLE spine.cards ADD COLUMN extra_metadata jsonb"],
-            "unallowlisted json/jsonb column (r): spine.cards.extra_metadata",
-        )
-        self._assert_ddl_caught(
-            ["ALTER TABLE spine.cards ADD COLUMN extra_json_arr json[]"],
-            "unallowlisted json/jsonb column (r): spine.cards.extra_json_arr",
-        )
-        self._assert_ddl_caught(
-            [
-                "CREATE DOMAIN spine.benign_bag AS jsonb",
-                "ALTER TABLE spine.cards ADD COLUMN extra_dom_bag spine.benign_bag",
-            ],
-            "unallowlisted json/jsonb column (r): spine.cards.extra_dom_bag",
         )
 
 
