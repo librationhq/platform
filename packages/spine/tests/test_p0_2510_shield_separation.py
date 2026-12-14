@@ -753,7 +753,7 @@ class HandoffShieldSeparationZeroDbTest(unittest.TestCase):
     def _make_handoff_conn(self, directory=None, *, artifact_row=None,
                            episode_owner_id=None, isolation: str = "read committed",
                            isolation_level=None, intent_row=None, enter_actors=None,
-                           enter_row=None, runtime_reason=None):
+                           enter_row=None, restore_row=None, runtime_reason=None):
         directory = directory or _default_directory()
         episode_state = {"owner_operator_id": episode_owner_id}
 
@@ -796,6 +796,8 @@ class HandoffShieldSeparationZeroDbTest(unittest.TestCase):
                 return (1,)
             if compact.startswith("SELECT 1 FROM spine.emergency_handoff_outbox"):
                 return ("__rows__", [])
+            if compact.startswith("SELECT a.attempt_id,a.status,a.outcome,a.expected_store_uuid"):
+                return restore_row
             if compact.startswith("SELECT h.phase,h.contact_index,h.artifact_id,spine.eh_invalid_reason(h)"):
                 return intent_row
             if compact.startswith("SELECT h.owner_operator_id, x.ratifier_operator_id, x.owner_operator_id"):
@@ -1194,6 +1196,54 @@ class HandoffShieldSeparationZeroDbTest(unittest.TestCase):
             res_ok = handoff.read_artifact(conn_ok, tenant_id=TENANT_ID, artifact_id=ARTIFACT_ID)
         self.assertEqual(res_ok["effective_status"], "valid")
         self.assertIsNone(res_ok["runtime_reason"])
+
+    def test_restore_refuses_shield_actors_before_lookup_or_phase_clear(self):
+        """Local-Attacker [P1] life-safety: _restore() (Pass 3 arm 3) must refuse
+        with owner_unavailable BEFORE fake.lookup() and BEFORE clearing
+        phase='manual_required' / manual_reason=NULL when ratifier, artifact owner,
+        or episode owner holds a shield seat."""
+        store_uuid = "99999999-9999-4999-8999-999999999999"
+
+        class _NeverCallFake:
+            def __init__(self):
+                self.store_uuid = store_uuid
+
+            def lookup(self, **_kw):
+                raise AssertionError("fake.lookup must not be called for shield-held restore")
+
+        cases = (
+            ("promoted_ratifier_no_attempt", None, OP_SHIELD_ID, OP_DEAN_ID, OP_DEAN_ID),
+            ("promoted_artifact_owner_pending", "99999999-9999-4999-8999-999999999991", OP_DEAN_ID, OP_SHIELD_ID, OP_DEAN_ID),
+            ("promoted_episode_owner_pending", "99999999-9999-4999-8999-999999999991", OP_DEAN_ID, OP_DEAN_ID, OP_BACKUP_ID),
+        )
+        for label, att_id, rat_oid, art_oid, ep_oid in cases:
+            with self.subTest(case=label):
+                restore_row = (
+                    att_id, "prepared" if att_id else None, None, store_uuid if att_id else None,
+                    "0" * 64 if att_id else None, "pending" if att_id else None, False,
+                    rat_oid, art_oid, ep_oid,
+                )
+                conn = self._make_handoff_conn(restore_row=restore_row)
+                out = {"restored": 0, "manual": {}, "held": {"drift": 0, "cap": 0},
+                       "contention": 0, "failures": []}
+                with self.assertRaises(handoff.HandoffRefused) as caught:
+                    handoff._restore(conn, TENANT_ID, EPISODE_ID, _NeverCallFake(), out)
+                self.assertEqual(caught.exception.code, "owner_unavailable")
+                self.assertEqual(out["restored"], 0)
+                self.assertEqual(conn.state["writes"], [])
+
+                # Via _isolated(), routes cleanly to _drift() with restored=0
+                def fake_drift(_c, _t, _ep, o):
+                    o["held"]["drift"] += 1
+
+                with mock.patch.object(handoff, "_drift", side_effect=fake_drift):
+                    handoff._isolated(
+                        conn, TENANT_ID, EPISODE_ID, out,
+                        lambda: handoff._restore(conn, TENANT_ID, EPISODE_ID, _NeverCallFake(), out),
+                    )
+                self.assertEqual(out["held"]["drift"], 1)
+                self.assertEqual(out["restored"], 0)
+                self.assertEqual(conn.state["writes"], [])
 
     def test_http_three_console_handoff_acting_routes_refuse_shield_seats_403(self):
         """Defect 3 HTTP boundary: all 3 acting handoff routes refuse shield

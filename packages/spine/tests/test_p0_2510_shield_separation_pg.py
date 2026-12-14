@@ -1116,6 +1116,64 @@ class ShieldSeparationPgTest(unittest.TestCase):
             t4_conn.close()
             self.su_conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
 
+    def test_sidekick_r2_restore_refuses_shield_actor_and_preserves_manual_required(self):
+        """Local-Attacker [P1] life-safety: on a seam-manual episode
+        (manual_reason='adapter_missing') whose actor is promoted to a shield
+        seat before the seam returns, _restore() and sweep() must refuse with
+        owner_unavailable (restored=0, 0 fake.lookup calls) and keep
+        phase='manual_required' / manual_reason='adapter_missing' intact."""
+        fake = self._make_fake_seam()
+        t5, t5_conn, _t5_oids, _t5_aid, _t5_card, t5_ep = self._seed_isolated_handoff_tenant(
+            suffix="restore"
+        )
+        try:
+            # First sweep with fake=None moves the episode cleanly to
+            # phase='manual_required', manual_reason='adapter_missing'.
+            missing_out = handoff.sweep(t5_conn, tenant_id=t5, fake=None, claimant="claimant-r2")
+            self.assertEqual(missing_out["manual"].get("adapter_missing"), 1, missing_out)
+            row_before = t5_conn.execute(
+                "SELECT phase, manual_reason FROM spine.emergency_handoffs "
+                "WHERE tenant_id = %s AND episode_id = %s",
+                (t5, t5_ep),
+            ).fetchone()
+            self.assertEqual(tuple(row_before), ("manual_required", "adapter_missing"))
+
+            # Promote artifact owner to shield_backup before the seam returns.
+            self.su_conn.execute("SELECT set_config('app.tenant_id', %s, false)", (t5,))
+            self.su_conn.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
+                "VALUES (%s, 'fictional-art-owner', 'shield_backup', NULL, 'p0-2510-restore')",
+                (t5,),
+            )
+
+            class _NeverCallFake:
+                store_uuid = fake.store_uuid
+
+                def lookup(self, **_kw):
+                    raise AssertionError("fake.lookup must not run during shield-held _restore")
+
+            out_direct = {"restored": 0, "held": {"drift": 0, "cap": 0}, "failures": []}
+            with self.assertRaises(handoff.HandoffRefused) as res_err:
+                handoff._restore(t5_conn, t5, t5_ep, _NeverCallFake(), out_direct)
+            self.assertEqual(res_err.exception.code, "owner_unavailable")
+            self.assertEqual(out_direct["restored"], 0)
+
+            # Full sweep with the live fake seam must NOT clear manual_required.
+            sweep_out = handoff.sweep(t5_conn, tenant_id=t5, fake=fake, claimant="claimant-r2")
+            self.assertEqual(sweep_out["restored"], 0, sweep_out)
+            self.assertEqual(sweep_out["claimed"], 0, sweep_out)
+            self.assertEqual(sweep_out["accepted"], 0, sweep_out)
+            self.assertGreaterEqual(sweep_out["held"]["drift"], 1, sweep_out)
+            row_after = t5_conn.execute(
+                "SELECT phase, manual_reason FROM spine.emergency_handoffs "
+                "WHERE tenant_id = %s AND episode_id = %s",
+                (t5, t5_ep),
+            ).fetchone()
+            self.assertEqual(tuple(row_after), ("manual_required", "adapter_missing"))
+        finally:
+            t5_conn.close()
+            self.su_conn.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
 
 if __name__ == "__main__":
     unittest.main()

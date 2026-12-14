@@ -1351,7 +1351,10 @@ def _restore(conn, t, ep, fake, out):
         _rows(cur, t, ep)
         row = cur.execute(
             "SELECT a.attempt_id,a.status,a.outcome,a.expected_store_uuid,a.request_sha256,o.state,"
-            "clock_timestamp()<h.last_observed_at FROM spine.emergency_handoffs h LEFT JOIN spine.emergency_handoff_attempts a"
+            "clock_timestamp()<h.last_observed_at,x.ratifier_operator_id,x.owner_operator_id,"
+            "h.owner_operator_id FROM spine.emergency_handoffs h"
+            " LEFT JOIN spine.emergency_handoff_artifacts x ON (x.tenant_id,x.artifact_id)=(h.tenant_id,h.artifact_id)"
+            " LEFT JOIN spine.emergency_handoff_attempts a"
             " ON (a.tenant_id,a.episode_id,a.contact_index)=(h.tenant_id,h.episode_id,h.contact_index)"
             " LEFT JOIN spine.emergency_handoff_outbox o ON (o.tenant_id,o.attempt_id)=(a.tenant_id,a.attempt_id)"
             " WHERE h.tenant_id=%s AND h.episode_id=%s AND h.phase='manual_required'"
@@ -1360,9 +1363,13 @@ def _restore(conn, t, ep, fake, out):
             " AND y.episode_id=h.episode_id AND y.outcome='accepted')", (t, ep)).fetchone()
         if row is None:
             return None
-        attempt, status, outcome, store, digest, state, regressed = row
+        (attempt, status, outcome, store, digest, state, regressed,
+         ratifier_oid, art_owner_oid, ep_owner_oid) = row
         if regressed:
             return "regressed"
+        if _has_shield_actor(cur, t, ratifier_oid, art_owner_oid, ep_owner_oid):
+            _fail("owner_unavailable",
+                  "The handoff's named actor or episode owner holds a shield seat.")
         phase = "queued"
         if attempt is not None:
             if status == "observed":
