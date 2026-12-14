@@ -30,7 +30,7 @@ real ``POST /webhooks/sms/inbound`` requests, and ``fold_staging`` to prove:
    with write-once ``accepted_at``), ``endpoint_suppressed``, ``sending``, and
    ``queued`` never thread.
 
-All fixtures use fictional data only (``+120155501xx``, fixed UTC timestamps).
+All fixtures use fictional data only (``555-01xx``, fixed UTC timestamps).
 """
 from __future__ import annotations
 

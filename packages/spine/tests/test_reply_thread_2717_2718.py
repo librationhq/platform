@@ -21,7 +21,7 @@ Failure modes witnessed:
     without leaking sender endpoints, tenant ids, or delivery ids in logs,
     and keep ``test_reply_thread.py`` W5's ``d.accepted_at`` patch hook valid.
 
-All fixtures use fictional data only (``+120155501xx``).
+All fixtures use fictional data only (``555-01xx``).
 """
 from __future__ import annotations
 
