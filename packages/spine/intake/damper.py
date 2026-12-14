@@ -210,13 +210,165 @@ ACTIVE = "drained_at IS NULL"
 #     floor is 6 words because below that a stopword ratio is noise,
 #     not signal. Closing that gap needs the content-key store (leg 1)
 #     or the model (§5.1), and it is docketed, not pretended away.
-_COMMON_EN = {
-    "the", "a", "an", "is", "in", "on", "and", "to", "of", "it",
-    "there", "not", "at", "my", "we", "for", "with", "this", "that",
-    "has", "was", "are", "be", "from", "by", "about", "out", "up",
-    "if", "can", "will", "please", "help", "i", "he", "she", "they",
+# Issue #2470: four disjoint closed-class word sets for model-free W5-P2
+# queue ordering (never language identification; §5.1 runs post-intake).
+#
+# 1. `_EN_STRONG`: unambiguous English function words, contractions
+#    (normalized via `_TYPOGRAPHIC`), and strictly English-only 2-letter
+#    function words (`it`, `if`, `up`).
+_EN_STRONG = frozenset({
+    "it", "if", "up",
+    "the", "and", "there", "for", "with", "this", "that",
+    "from", "about", "out", "can", "please", "help", "she", "they",
     "you", "were", "been", "near", "under", "over", "into",
-}
+    "have", "had", "does", "did", "but", "all", "any", "some",
+    "our", "your", "their", "his", "her", "its", "him", "them",
+    "who", "what", "when", "where", "which", "why", "how",
+    "because", "could", "would", "should", "just", "now", "here",
+    "very", "after", "before", "between", "through", "around",
+    "down", "off", "only", "other", "being", "cannot",
+    "something", "someone", "somebody", "somewhere", "everyone",
+    "everything", "nothing", "anyone", "anything", "anywhere", "nobody",
+    "behind", "outside", "inside", "along", "across", "above", "below",
+    "toward", "towards", "without", "within", "against", "during",
+    "until", "since", "while", "although", "though", "whether",
+    "again", "then", "than", "these", "those", "such", "much",
+    "more", "many", "few", "both", "each", "every", "another",
+    "either", "neither", "own", "too", "really", "always", "never",
+    "already", "almost", "enough", "ever", "often", "away", "back", "else",
+    "can't", "don't", "won't", "isn't", "aren't", "wasn't", "weren't",
+    "doesn't", "didn't", "haven't", "hasn't", "couldn't", "wouldn't",
+    "shouldn't", "i'm", "i'll", "i've", "i'd", "we're", "we've", "we'll",
+    "we'd", "they're", "they've", "they'll", "you're", "you've", "you'll",
+    "it's", "that's", "there's", "what's", "let's", "he's", "she's",
+    "who's", "where's",
+    "dont", "cant", "wont", "isnt", "arent", "wasnt", "werent", "doesnt",
+    "didnt", "havent", "hasnt", "couldnt", "wouldnt", "shouldnt",
+})
+
+# 2. `_EN_WEAK` + `_LANG_HOMOGRAPHS`: English function words that also occur
+#    as high-frequency words in other Latin-script languages. A matched subset
+#    contained in any single language's `_LANG_HOMOGRAPHS` entry is never
+#    credited as English on its own without `_EN_STRONG` corroboration.
+_EN_WEAK = frozenset({
+    "a", "an", "am", "at", "be", "by", "he", "i", "in", "is",
+    "my", "of", "on", "to", "we",
+    "not", "has", "was", "will", "are", "same", "most", "even",
+})
+
+_LANG_HOMOGRAPHS = (
+    frozenset({"a", "an", "on"}),                                          # FR
+    frozenset({"a", "i", "in"}),                                           # IT
+    frozenset({"a", "he", "has"}),                                         # ES
+    frozenset({"a"}),                                                      # PT
+    frozenset({"am", "an", "in", "was", "will", "not"}),                   # DE
+    frozenset({"a", "by", "i", "most", "my", "on", "same", "to", "was"}),  # PL
+    frozenset({"even", "in", "is", "of", "was", "we"}),                    # NL
+    frozenset({"a", "am", "an", "are", "in"}),                             # RO
+    frozenset({"at"}),                                                     # TL
+    frozenset({"at", "by", "i"}),                                          # NO/DA
+)
+# Hungarian homographs `{a, be, is}`: vetoed whenever `"be"` is present
+# (covering `{a, be}`, `{be, is}`, and `{a, be, is}`) without vetoing
+# ordinary English `{a, is}`.
+_HU_HOMOGRAPHS = frozenset({"a", "be", "is"})
+
+# 3. `_NON_EN_STRONG`: strictly 3+ char unambiguous closed-class non-English
+#    function words (Spanish, French, Italian, Portuguese, German, Polish,
+#    Dutch, Romanian), audited disjoint from `_EN_STRONG`, `_EN_WEAK`,
+#    `_NON_EN_SHORT`, and ordinary English words.
+_NON_EN_STRONG = frozenset({
+    # Spanish (unaccented)
+    "que", "por", "pero", "esta", "este", "esto", "estos", "estas",
+    "muy", "una", "unos", "unas", "donde", "cuando", "porque", "quien",
+    "quienes", "nadie", "algo", "todos", "toda", "todas",
+    "puedo", "puede", "pueden", "podemos", "tiene", "tienen", "tengo",
+    "estoy", "estan", "estamos", "viene", "vienen", "venir", "hacer",
+    "aqui", "alli", "ahora", "hoy", "ayer", "desde", "hasta", "entre",
+    "sobre", "tambien", "ayuda",
+    # French (unaccented)
+    "dans", "avec", "mais", "qui", "quoi", "sont", "nous", "vous",
+    "elles", "tous", "toute", "toutes", "rien", "personne",
+    "peux", "peut", "pouvons", "pouvez", "peuvent", "besoin", "faire",
+    "etre", "avoir", "chez", "depuis", "alors", "aussi", "ici", "tres",
+    "trop", "aucun", "aucune", "notre", "votre", "leur", "leurs",
+    "cette", "c'est", "n'est", "j'ai", "qu'il", "s'il",
+    # Italian (unaccented)
+    "che", "gli", "degli", "delle", "della", "dello", "nella", "nello",
+    "nelle", "negli", "sulla", "dalla", "alla", "allo", "alle", "agli",
+    "quando", "perche", "nessuno", "niente", "nulla", "tutto", "tutti",
+    "posso", "puo", "possiamo", "possono", "sono", "siamo", "siete",
+    "abbiamo", "hanno", "stato", "stata", "questo", "questa", "questi",
+    "queste", "quello", "quella", "anche", "ancora", "molto", "poco",
+    "oggi", "bene", "senza", "sopra", "sotto", "dopo", "mio", "miei",
+    "tuo", "tua", "nostro", "nostra", "vostro", "loro",
+    # Portuguese (unaccented)
+    "nao", "umas", "pelo", "pela", "pelos", "pelas", "onde", "ninguem",
+    "tudo", "tenho", "temos", "estou", "estao", "fazer", "agora", "hoje",
+    "ontem", "muito", "menos", "tambem", "meu", "minha", "meus", "minhas",
+    "seu", "sua", "seus", "suas", "nosso", "nossa", "isso", "isto",
+    "esse", "essa", "consigo", "consegue", "preciso", "precisa", "ajuda",
+    # German (unaccented)
+    "der", "das", "und", "ist", "sind", "nicht", "ein", "eine", "einem",
+    "einen", "einer", "eines", "dem", "auf", "bei", "vom", "zum",
+    "zur", "fuer", "unter", "nach", "seit", "ohne", "durch", "gegen",
+    "aber", "oder", "weil", "dass", "wenn", "wann", "wie", "wer", "ich",
+    "wir", "ihr", "sie", "uns", "euch", "mein", "meine", "dein", "sein",
+    "seine", "unser", "unsere", "kann", "kannst", "konnen", "muss",
+    "mussen", "darf", "soll", "wird", "werden", "habe", "haben", "hatte",
+    "gibt", "geben", "hier", "dort", "jetzt", "heute", "gestern", "immer",
+    "noch", "schon", "sehr", "mehr", "keine", "kein", "keinen", "alles",
+    "nichts", "niemand", "etwas", "bitte", "hilfe",
+    # Polish (unaccented)
+    "jest", "nie", "czy", "dla", "bez", "przed", "przez", "przy",
+    "oraz", "albo", "lub", "kto", "kogo", "czego", "gdzie", "kiedy",
+    "dlaczego", "ktory", "ktora", "ktore", "tego", "tym", "tych",
+    "taki", "taka", "takie", "moj", "moja", "moje", "moim", "nasz",
+    "nasza", "nasze", "wasz", "mnie", "jemu", "niego", "moge", "moze",
+    "mozemy", "moga", "masz", "mamy", "macie", "maja", "byl", "byla",
+    "bylo", "byli", "bedzie", "bede", "tutaj", "teraz", "dzis", "dzisiaj",
+    "wczoraj", "bardzo", "juz", "jeszcze", "tylko", "zawsze", "nigdy",
+    "nikt", "wszystko", "prosze", "pomoc", "tez", "byc",
+    # Dutch (unaccented)
+    "het", "een", "niet", "voor", "maar", "ook", "zijn", "heeft", "hebben",
+    "deze", "naar", "waar", "wanneer", "waarom", "geen", "iemand", "daar",
+    "vandaag", "gisteren", "altijd", "nooit", "mijn", "jouw", "onze",
+    "jullie", "kunnen", "moet", "moeten", "zou", "zouden", "wordt", "worden",
+    # Romanian (unaccented)
+    "lui", "pentru", "este", "sunt", "fost", "cand", "unde", "daca",
+    "nici", "nimeni", "nimic", "acum", "astazi", "ieri", "aici", "acolo",
+    "foarte", "mult", "fara", "peste", "dupa", "catre", "despre",
+    "acest", "aceasta", "aceste", "nostru", "noastra", "vostru",
+    "poate", "putem", "puteti", "avea", "trebuie", "ajutor",
+    # Tagalog (unaccented)
+    "ang", "mga", "hindi", "dito", "doon", "wala", "kasi",
+    # Norwegian / Danish (unaccented)
+    "ikke", "eller", "skal", "hvordan", "ingen",
+    # Hungarian (unaccented)
+    "nem", "hogy", "egy", "vagy", "mert", "csak", "nincs", "tudok",
+})
+
+# 4. `_NON_EN_SHORT`: strictly 2-char closed-class non-English function words.
+#    Never triggers LEP on a single hit alone (preserving English phrases like
+#    `en route`, `de facto`, `La Mesa`); vetoes single-language `_EN_WEAK`
+#    rescue and corroborates `_NON_EN_STRONG` or a second short particle when
+#    no `_EN_STRONG` word is present.
+_NON_EN_SHORT = frozenset({
+    "de", "la", "le", "du", "au", "un", "el", "en", "al", "il", "lo",
+    "di", "da", "si", "se", "su", "na", "za", "od", "po", "ze", "sa",
+    "ma", "zu", "er", "es", "op", "te", "cu", "pe", "nu", "ca", "im",
+})
+
+# Explicit Latin-letter range (0x0041..0x024F, excluding U+00D7/U+00F7 math
+# symbols) so word tokenization after `_script_evidence` drops punctuation,
+# brackets, underscores, emoji, and pure-digit padding without reading
+# CPython's `\w` Unicode table. Alphanumeric runs stay intact so hex tags or
+# room identifiers like `304B` never fragment into spurious letter tokens.
+_LEP_LETTER_CLASS = "A-Za-z\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f"
+_LEP_WORD_RE = re.compile(
+    rf"[{_LEP_LETTER_CLASS}0-9]+(?:'[{_LEP_LETTER_CLASS}0-9]+)*"
+)
+_LEP_HAS_LETTER_RE = re.compile(rf"[{_LEP_LETTER_CLASS}]")
 
 
 # Door F7: an iOS smart apostrophe, an em dash or an emoji is NOT
@@ -472,18 +624,48 @@ def _script_evidence(text: str) -> bool:
 def _looks_lep_or_low_confidence(text: str) -> bool:
     if _script_evidence(text):
         return True  # non-Latin-1 script or genuinely accented text
-    words = [w.strip(".,;:!?¿¡\"'").lower() for w in text.split()]
+    normalized = text.translate(_TYPOGRAPHIC).lower()
+    all_tokens = _LEP_WORD_RE.findall(normalized)
+    words = [w for w in all_tokens if _LEP_HAS_LETTER_RE.search(w)]
     if not words:
-        return True
-    # A short sentence carries too few function words to judge: "An
-    # ordinary report about a door" is plain English with one hit. Below
-    # the floor, only script evidence decides — guessing from ratio here
-    # would mis-order the queue on sentence length, which is not a
-    # language signal at all.
-    if len(words) < 6:
         return False
-    hits = sum(1 for w in words if w in _COMMON_EN)
-    return (hits / len(words)) < 0.15
+    unique_tokens = set(all_tokens)
+    unique_words = set(words)
+    en_strong = len(unique_words & _EN_STRONG)
+    weak_matched = unique_words & _EN_WEAK
+    non_en_strong = len(unique_words & _NON_EN_STRONG)
+    non_en_short = len(unique_words & _NON_EN_SHORT)
+    if non_en_strong >= 2 and non_en_strong > en_strong:
+        return True
+    if (
+        non_en_strong >= 1
+        and (non_en_strong + non_en_short) >= 2
+        and en_strong == 0
+    ):
+        return True
+    # Strict alphabetic + single-digit-cap floor: require at least 5 distinct
+    # alphabetic words and at most +1 credit for numeric room/floor tokens so
+    # multi-digit spam ("x 1 2 3 4 5", "Aspen Hall 1 2 3 4") stays `normal`
+    # while 5-word + 1-number campus LEP reports still reach the ratio check.
+    digit_bonus = min(1, len(unique_tokens) - len(unique_words))
+    if len(unique_words) < 5 or (len(unique_words) + digit_bonus) < 6:
+        return False
+    if non_en_strong >= 1 and non_en_strong >= en_strong:
+        return True
+    if (non_en_strong + non_en_short) >= 2 and en_strong == 0:
+        return True
+    en_hits = en_strong
+    if non_en_strong == 0 and weak_matched:
+        cross_lang_weak = (
+            len(weak_matched) >= 2
+            and not any(weak_matched <= lang for lang in _LANG_HOMOGRAPHS)
+            and not (weak_matched <= _HU_HOMOGRAPHS and "be" in weak_matched)
+        )
+        if (non_en_short == 0 and (en_strong >= 1 or cross_lang_weak)) or (
+            non_en_short == 1 and en_strong >= 1 and cross_lang_weak
+        ):
+            en_hits += len(weak_matched)
+    return (en_hits / len(unique_words)) < 0.15
 
 
 def priority_of(content_text: str, *,
