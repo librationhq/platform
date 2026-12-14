@@ -3978,5 +3978,151 @@ class SideKickPr2573Round1RegressionTests(unittest.TestCase):
             )
 
 
+class LocalAttackerPr2573Round2RegressionTests(unittest.TestCase):
+    """Red-first witnesses for all 5 Local-Attacker Round 2 findings (`S2-1`..`S2-5`)
+    on PR #2573 (`a99fc7d2`)."""
+
+    def test_s2_1_withhold_helpers_linear_scaling_on_labels_and_comma_lists(self) -> None:
+        req = RequesterIdentity.from_values(
+            handles=["alice_req"],
+            emails=["alice@example.org"],
+            phones=["+12015550101"],
+        )
+
+        def _median_ms_local(fn) -> float:
+            samples: list[float] = []
+            for _ in range(3):
+                t0 = time.perf_counter()
+                fn()
+                samples.append((time.perf_counter() - t0) * 1000.0)
+            samples.sort()
+            return samples[len(samples) // 2]
+
+        # 1. Repeated `(x)` label payload must scale linearly O(N), never 16x O(N^2)
+        s10 = "(x)" * (10_000 // 3)
+        s40 = "(x)" * (40_000 // 3)
+        t10 = _median_ms_local(lambda: req.matches_for_withholding(s10))
+        t40 = _median_ms_local(lambda: req.matches_for_withholding(s40))
+        ratio = t40 / max(t10, 0.5)
+        self.assertLess(
+            ratio,
+            5.5,
+            f"(x)*K withhold super-linear: 10KB={t10:.2f}ms, 40KB={t40:.2f}ms, ratio={ratio:.2f}x",
+        )
+        self.assertLess(t40, 50.0, f"(x)*K too slow at 40KB: {t40:.2f}ms")
+
+        # 2. K=800 -> K=3200 unique comma-separated entries must scale linearly O(K), never O(K^2)
+        c_small = ", ".join(f"item{i}" for i in range(800))
+        c_large = ", ".join(f"item{i}" for i in range(3200))
+        tc10 = _median_ms_local(lambda: req.matches_for_withholding(c_small))
+        tc40 = _median_ms_local(lambda: req.matches_for_withholding(c_large))
+        c_ratio = tc40 / max(tc10, 0.5)
+        self.assertLess(
+            c_ratio,
+            5.5,
+            f"comma-list withhold super-linear: K=800={tc10:.2f}ms, K=3200={tc40:.2f}ms, ratio={c_ratio:.2f}x",
+        )
+        self.assertLess(tc40, 50.0, f"comma-list withhold too slow at K=3200: {tc40:.2f}ms")
+
+    def test_s2_2_unmatched_left_quote_or_paren_before_at_redacts_email(self) -> None:
+        req = RequesterIdentity.from_values(handles=["alice.member"])
+        vectors = [
+            'bob" [at] example.org',
+            "bob' [at] example.org",
+            "bob) [at] example.org",
+            "bob] [at] example.org",
+            "bob} [at] example.org",
+            'Say "hi bob" [at] example.org',
+            "(Note: bob) [at] example.org",
+        ]
+        for vec in vectors:
+            raw = _single_text_bundle(vec)
+            out = redact_subject_access_bundle(raw, requester=req)
+            verify_bundle_clean(out, requester=req)
+            txt = out["reports"][0]["content_text"]
+            self.assertNotIn("bob", txt.lower(), f"leaked bob on {vec!r}: {txt!r}")
+            self.assertNotIn("example.org", txt.lower(), f"leaked domain on {vec!r}: {txt!r}")
+            self.assertIn(REDACTION_MARKER, txt, f"missing marker on {vec!r}: {txt!r}")
+
+    def test_s2_3_glued_obfuscated_emails_do_not_crash_or_leak(self) -> None:
+        req = RequesterIdentity.from_values(handles=["alice.member"])
+        vectors = [
+            "bob [at] example [dot] orgbob [at] example [dot] org",
+            "bob [\u1d00t] example [dot] orgbob [\u1d00t] example [dot] org}-",
+            f"{REDACTION_MARKER} [at] example [dot] org",
+        ]
+        for vec in vectors:
+            raw = _single_text_bundle(vec)
+            out = redact_subject_access_bundle(raw, requester=req)
+            verify_bundle_clean(out, requester=req)
+            txt = out["reports"][0]["content_text"]
+            self.assertNotIn("bob", txt.lower(), f"leaked bob on {vec!r}: {txt!r}")
+            if not vec.startswith(REDACTION_MARKER):
+                self.assertNotIn("example", txt.lower(), f"leaked second domain on {vec!r}: {txt!r}")
+
+    def test_s2_4_non_uuid_report_id_with_pii_syncs_timeline_actor_ref(self) -> None:
+        req = RequesterIdentity.from_values(handles=["alice.member"])
+        pii_rid = _j("rep-", "555", "-", "0199")
+        raw = {
+            "tenant_id": TENANT_A,
+            "reports": [
+                {
+                    "report_id": pii_rid,
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Clean report.",
+                }
+            ],
+            "notices": [],
+            "appeals": [],
+            "timeline": [
+                {
+                    "seq": 1,
+                    "event_id": EVENT_1,
+                    "card_id": CARD_1,
+                    "literal": "report.received",
+                    "actor_ref": f"reporter-of:{pii_rid}",
+                    "row_hash": "a" * 64,
+                    "payload": {"tier": "authenticated_member"},
+                }
+            ],
+        }
+        out = redact_subject_access_bundle(raw, requester=req)
+        verify_bundle_clean(out, requester=req)
+        self.assertNotIn("0199", out["reports"][0]["report_id"])
+        self.assertNotIn("0199", out["timeline"][0]["actor_ref"])
+        self.assertEqual(
+            out["timeline"][0]["actor_ref"],
+            f"reporter-of:{out['reports'][0]['report_id']}",
+        )
+
+    def test_s2_5_w6_3_tight_star_codes_and_trunk_zero_variants(self) -> None:
+        uk_intl = _j("+", "44", "20", "7946", "0101")
+        req = RequesterIdentity.from_values(
+            handles=["alice_req"],
+            phones=["+12015550101", uk_intl],
+        )
+        own_plus_dash = _j("+", "1", "-", "201", "-", "555", "-", "0101")
+        own_10_dash = _j("201", "-", "555", "-", "0101")
+        vectors = [
+            f"*67{own_plus_dash}",
+            f"*67-{own_10_dash}",
+            f"#31#{own_plus_dash}",
+            _j("+", "44", " {0} ", "20", " ", "7946", " ", "0101"),
+            _j("(+", "44", ") (0) ", "20", " ", "7946", " ", "0101"),
+            _j("00", "44", " (0) ", "20", " ", "7946", " ", "0101"),
+        ]
+        for vec in vectors:
+            self.assertTrue(
+                req.matches_for_withholding(vec),
+                f"matches_for_withholding missed {vec!r}",
+            )
+            self.assertFalse(
+                req.matches(vec),
+                f"GRANT matches() unexpectedly accepted {vec!r}",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

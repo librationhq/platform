@@ -1743,8 +1743,22 @@ def _scan_obf_email_anchors(
         # ── Left scan: local-part ────────────────────────────────────────
         lp = _skip_obf_ws_left(text, at_s, left_floor)
         left_ws = at_s - lp
+        # Never treat `REDACTION_MARKER` (`[REDACTED_THIRD_PARTY]`) as a
+        # bracketed email local-part (prevents verifier drift when a preceding
+        # email was redacted right before a literal `[at]`).
+        if (
+            lp >= len(REDACTION_MARKER)
+            and text[lp - 1] == "]"
+            and text[lp - len(REDACTION_MARKER) : lp] == REDACTION_MARKER
+        ):
+            continue
         left_quote_open: str | None = None
-        if is_explicit_at and lp > left_floor and text[lp - 1] in "\"')]}":
+        if (
+            is_explicit_at
+            and (text[at_s:at_e] != "@" or left_ws > 0)
+            and lp > left_floor
+            and text[lp - 1] in "\"')]}"
+        ):
             _l_close = text[lp - 1]
             left_quote_open = {'"': '"', "'": "'", ")": "(", "]": "[", "}": "{"}[_l_close]
             lp -= 1
@@ -1778,14 +1792,17 @@ def _scan_obf_email_anchors(
             q_lp = _skip_obf_ws_left(text, local_start, left_floor)
             if q_lp > left_floor and text[q_lp - 1] == left_quote_open:
                 local_start = q_lp - 1
-            else:
-                continue
 
         # ── Right scan: domain labels + TLD ──────────────────────────────
         rp = _skip_obf_ws_right(text, at_e, right_ceil)
         right_ws = rp - at_e
         right_quote_close: str | None = None
-        if is_explicit_at and rp < right_ceil and text[rp] in "\"'([{":
+        if (
+            is_explicit_at
+            and (text[at_s:at_e] != "@" or right_ws > 0)
+            and rp < right_ceil
+            and text[rp] in "\"'([{"
+        ):
             _r_open = text[rp]
             right_quote_close = {'"': '"', "'": "'", "(": ")", "[": "]", "{": "}"}[_r_open]
             rp += 1
@@ -1898,6 +1915,21 @@ def _scan_obf_email_anchors(
                     if not has_more_domain:
                         lbl_e = lbl_s + split_idx
                         next_lbl = tld_prefix
+            elif (
+                idx + 1 < len(anchors)
+                and len(next_lbl) >= 4
+                and _skip_obf_ws_right(text, lbl_e, right_ceil) == right_ceil
+            ):
+                # Two glued obfuscated emails (e.g. `bob [at] example [dot] orgbob [at] example [dot] org`):
+                # `next_lbl` (`orgbob`) sits immediately before the next `[at]` anchor;
+                # split off the known TLD prefix (`org`) so the glued local-part (`bob`)
+                # stays intact for the following anchor instead of stranding its domain.
+                low_lbl = next_lbl.lower()
+                for tld_len in range(min(6, len(next_lbl) - 1), 1, -1):
+                    if low_lbl[:tld_len] in _WORD_AT_COMMON_TLDS:
+                        lbl_e = lbl_s + tld_len
+                        next_lbl = next_lbl[:tld_len]
+                        break
             commit_this_label = True
 
             if step_plain_trail_ws:
@@ -3221,14 +3253,11 @@ def _canonicalize_reporter_of_handle(candidate: Any) -> str | None:
 _WITHHOLD_REPORTER_OF_RE = re.compile(
     r"\Areporter\s*(?:[-_]\s*)?of\s*:\s*(.+)\Z", re.IGNORECASE
 )
-_WITHHOLD_PHONE_ALLOWED_CHARS = frozenset("0123456789+()[] ._:/-")
+_WITHHOLD_PHONE_ALLOWED_CHARS = frozenset("0123456789+()[]{} ._:/-")
 _WITHHOLD_ANGLE_RE = re.compile(r"<([^<>]+)>")
 _WITHHOLD_PAREN_RE = re.compile(r"\(([^()]+)\)")
 _WITHHOLD_BRACKET_RE = re.compile(r"\[([^\[\]]+)\]")
 _WITHHOLD_COMMENT_STRIP_RE = re.compile(r"\([^()]*\)|\[[^\[\]]*\]")
-_WITHHOLD_PHONE_TRAILING_LABEL_RE = re.compile(
-    r"(?:\s*[\(\[][^()\[\]]*[A-Za-z][^()\[\]]*[\)\]])+\Z"
-)
 _WITHHOLD_PHONE_LEADING_LABEL_RE = re.compile(
     r"\A(?:[\(\[][^()\[\]]*[A-Za-z][^()\[\]]*[\)\]]\s*)+"
 )
@@ -3236,13 +3265,10 @@ _WITHHOLD_PHONE_LEADING_PREFIX_RE = re.compile(
     r"\A[A-Za-z][A-Za-z0-9 _.-]{0,31}\s*:\s*"
 )
 _WITHHOLD_PHONE_LEADING_STAR_CODE_RE = re.compile(
-    r"\A[*#][0-9]{1,3}#?\s+"
-)
-_WITHHOLD_PHONE_TRAILING_HASH_STAR_RE = re.compile(
-    r"(?<=\d)\s*[*#].*\Z"
+    r"\A(?:[*#][0-9]{1,3}#[\s\-]*|[*#][0-9]{1,3}(?:[\s\-]+|(?=[+(\[])))"
 )
 _WITHHOLD_PHONE_TRUNK_ZERO_RE = re.compile(
-    r"\A(\+\s*[1-9]\d{0,2})\s*[\(\[]\s*0\s*[\)\]]\s*"
+    r"\A([(\[{]?\s*(?:\+|00)\s*[1-9]\d{0,2}\s*[)\]}]?)[\s.\-]*[(\[{]\s*0\s*[)\]}][\s.\-]*"
 )
 _WITHHOLD_EMAIL_LEADING_LABEL_RE = re.compile(
     r"\A(?!(?:mailto)\s*:)[A-Za-z][A-Za-z0-9 _.-]{0,31}\s*:\s*",
@@ -3306,24 +3332,87 @@ def _unwrap_withhold_wrappers(raw: str) -> str:
     return s
 
 
+def _strip_trailing_withhold_phone_labels(s: str) -> str:
+    """Single-pass O(len(s)) backward stripper for trailing `(...)` / `[...]`
+    alphabetic labels (e.g. `(home)`, `[work]`), avoiding quadratic regex
+    backtracking on repeated `(x)(x)...` inputs."""
+    end = len(s)
+    while end > 0:
+        p = end
+        while p > 0 and s[p - 1].isspace():
+            p -= 1
+        if p == 0 or s[p - 1] not in (")", "]"):
+            break
+        open_ch = "(" if s[p - 1] == ")" else "["
+        q = p - 1
+        has_alpha = False
+        valid = False
+        while q > 0:
+            q -= 1
+            ch = s[q]
+            if ch == open_ch:
+                valid = has_alpha
+                break
+            if ch in "()[]":
+                break
+            if ch.isascii() and ch.isalpha():
+                has_alpha = True
+        if not valid:
+            break
+        end = q
+    while end > 0 and s[end - 1].isspace():
+        end -= 1
+    return s if end == len(s) else s[:end]
+
+
+def _strip_trailing_withhold_hash_star(s: str) -> str:
+    """Single-pass O(len(s)) stripper for trailing `#...` / `*...` extensions
+    appearing after at least one digit (never stripping leading `*67`/`#31#`)."""
+    if "#" not in s and "*" not in s:
+        return s
+    saw_digit = False
+    for idx, ch in enumerate(s):
+        if "0" <= ch <= "9":
+            saw_digit = True
+        elif saw_digit and ch in ("#", "*"):
+            return s[:idx].rstrip()
+    return s
+
+
+def _strip_trailing_withhold_phone_ext(s: str) -> str:
+    """Bounded O(1)-window stripper for trailing `ext`/`x`/`p`/`w` phone
+    extension/pause suffixes (at most 64 trailing chars inspected)."""
+    if not s or not (s[-1] == ")" or ("0" <= s[-1] <= "9")):
+        return s
+    tail_start = max(0, len(s) - 64)
+    tail = s[tail_start:]
+    new_tail = _WITHHOLD_PHONE_EXT_RE.sub("", tail)
+    if new_tail == tail:
+        return s
+    return (s[:tail_start] + new_tail).strip()
+
+
 def _withhold_email_candidates(raw: str) -> list[str]:
     """Extract unwrapped email candidates from display-name, angle-bracket,
     nested parenthesized/bracketed comment, quoted, `<mailto:...>`, label-prefixed,
     RFC 5322 quoted local-part, embedded prose, or comma/semicolon-separated
     multi-address strings (W6-3 DENY only)."""
     cands: list[str] = []
+    seen: set[str] = set()
+
+    def _emit(val: str) -> None:
+        if val not in seen:
+            seen.add(val)
+            cands.append(val)
 
     def _add(val: str) -> None:
         v = val.strip()
         if not v:
             return
-        if v not in cands:
-            cands.append(v)
+        _emit(v)
         qm = _WITHHOLD_QUOTED_EMAIL_LOCAL_RE.match(v)
         if qm is not None:
-            unquoted = f"{qm.group(1)}@{qm.group(2)}"
-            if unquoted not in cands:
-                cands.append(unquoted)
+            _emit(f"{qm.group(1)}@{qm.group(2)}")
 
     def _push(val: str) -> None:
         v = val.strip()
@@ -3394,33 +3483,36 @@ def _withhold_handle_candidates(raw: str) -> list[str]:
     comments (`ALICE_REQ (primary)`), display names (`Alice <ALICE_REQ>`), and
     leading labels (`Member: ALICE_REQ`) strictly for W6-3 DENY withholding."""
     cands: list[str] = []
+    seen: set[str] = set()
+
+    def _emit(val: str) -> None:
+        if val not in seen:
+            seen.add(val)
+            cands.append(val)
 
     def _push(val: str) -> None:
         v = val.strip()
         if not v:
             return
-        if v not in cands:
-            cands.append(v)
+        _emit(v)
         unwrapped = _unwrap_withhold_wrappers(v)
-        if unwrapped and unwrapped not in cands:
-            cands.append(unwrapped)
+        if unwrapped:
+            _emit(unwrapped)
         comment_stripped = _strip_nested_withhold_comments(v).strip()
         if comment_stripped and comment_stripped != v:
-            if comment_stripped not in cands:
-                cands.append(comment_stripped)
+            _emit(comment_stripped)
             cs_u = _unwrap_withhold_wrappers(comment_stripped)
-            if cs_u and cs_u not in cands:
-                cands.append(cs_u)
+            if cs_u:
+                _emit(cs_u)
         for item in (v, unwrapped, comment_stripped):
             if not item:
                 continue
             no_lbl = _WITHHOLD_HANDLE_LEADING_LABEL_RE.sub("", item).strip()
             if no_lbl and no_lbl != item:
-                if no_lbl not in cands:
-                    cands.append(no_lbl)
+                _emit(no_lbl)
                 nl_u = _unwrap_withhold_wrappers(no_lbl)
-                if nl_u and nl_u not in cands:
-                    cands.append(nl_u)
+                if nl_u:
+                    _emit(nl_u)
 
     def _scan_part(part: str) -> None:
         _push(part)
@@ -3444,11 +3536,11 @@ def _withhold_handle_candidates(raw: str) -> list[str]:
 
 def _strip_withhold_phone_suffix(raw: str) -> list[str]:
     """Return phone candidates across comma/semicolon/slash-separated items with
-    outer wrappers, schemes, leading vertical service codes (`*67 `, `#1 `),
+    outer wrappers, schemes, leading vertical service codes (`*67`, `#31#`, `#1`),
     leading/trailing text labels (`(home)`, `[work]`, `Mobile:`), trunk-zero
-    (`+44 (0) 20 ...` -> `+44 20 ...`), and trailing extension/pause suffixes
-    (`ext. 42`, `x42`, `ext:42`, `ext 42`, `#42`, `*42`, `,123`, `;ext=42`,
-    `p42`, `w42`) stripped (strictly W6-3 DENY only)."""
+    (`+44 (0) 20 ...`, `+44 {0} 20 ...`, `(+44) (0) 20 ...`, `0044 (0) 20 ...`),
+    and trailing extension/pause suffixes (`ext. 42`, `x42`, `ext:42`, `ext 42`,
+    `#42`, `*42`, `,123`, `;ext=42`, `p42`, `w42`) stripped in O(N) (W6-3 DENY only)."""
     raw_items: list[str] = [raw]
     if "<" in raw and ">" in raw:
         for m in _WITHHOLD_ANGLE_RE.finditer(raw):
@@ -3461,6 +3553,7 @@ def _strip_withhold_phone_suffix(raw: str) -> list[str]:
                 if has_visible_character(seg):
                     expanded_items.append(seg)
     out: list[str] = []
+    seen: set[str] = set()
     for item in expanded_items:
         pv = _unwrap_withhold_wrappers(item)
         for _ in range(3):
@@ -3474,20 +3567,22 @@ def _strip_withhold_phone_suffix(raw: str) -> list[str]:
         for delim in (";", ","):
             if delim in pv:
                 pv = pv.split(delim, 1)[0].strip()
-        pv = _WITHHOLD_PHONE_TRAILING_HASH_STAR_RE.sub("", pv).strip()
+        pv = _strip_trailing_withhold_hash_star(pv)
         for _ in range(3):
-            nxt = _WITHHOLD_PHONE_EXT_RE.sub("", pv).strip()
-            nxt = _WITHHOLD_PHONE_TRAILING_LABEL_RE.sub("", nxt).strip()
+            nxt = _strip_trailing_withhold_phone_ext(pv)
+            nxt = _strip_trailing_withhold_phone_labels(nxt)
             nxt = _WITHHOLD_PHONE_LEADING_LABEL_RE.sub("", nxt).strip()
-            nxt = _WITHHOLD_PHONE_TRAILING_HASH_STAR_RE.sub("", nxt).strip()
+            nxt = _strip_trailing_withhold_hash_star(nxt)
             if nxt == pv:
                 break
             pv = nxt
         pv = _unwrap_withhold_wrappers(pv)
-        if pv and pv not in out:
+        if pv and pv not in seen:
+            seen.add(pv)
             out.append(pv)
         trunk_folded = _WITHHOLD_PHONE_TRUNK_ZERO_RE.sub(r"\1 ", pv).strip()
-        if trunk_folded and trunk_folded != pv and trunk_folded not in out:
+        if trunk_folded and trunk_folded != pv and trunk_folded not in seen:
+            seen.add(trunk_folded)
             out.append(trunk_folded)
     return out
 
@@ -4399,12 +4494,21 @@ def _apply_whole_token_redaction(
         own_obf_spans = _own_obfuscated_email_spans(part, requester) if skip_own_obf_emails else ()
         spans: list[tuple[int, int]] = []
         last_end = 0
-        for m in pattern.finditer(part):
+        raw_matches = list(pattern.finditer(part)) if pattern is _OBFUSCATED_EMAIL_RE else None
+        match_iter = raw_matches if raw_matches is not None else pattern.finditer(part)
+        for m_idx, m in enumerate(match_iter):
             if m.end() <= last_end:
                 continue
             if skip_own_obf_emails and _is_inside_safe_token(own_obf_spans, m.start(), m.end()):
                 continue
             s, e = _whole_token_span(part, m.start(), m.end(), requester=requester)
+            if raw_matches is not None and m_idx + 1 < len(raw_matches):
+                next_ms = raw_matches[m_idx + 1].start()
+                if m.end() <= next_ms < e:
+                    # Do not let `_whole_token_span` on a preceding obfuscated email
+                    # consume the glued local-part of an immediately following obfuscated
+                    # email (`bob [at] example [dot] orgbob [at] example [dot] org`).
+                    e = next_ms
             if (
                 pattern is _OBFUSCATED_EMAIL_RE
                 and part_idx + 1 < n_parts
@@ -5861,13 +5965,23 @@ def _bind_own_reporter_handles(
     withheld_cards: set[str] | frozenset[str] = frozenset(),
     require_explicit_tier: bool = False,
 ) -> RequesterIdentity:
-    own_rids = _collect_own_report_ids(
-        reports,
-        requester,
-        withheld_cards=withheld_cards,
-        require_explicit_tier=require_explicit_tier,
-    )
-    return requester.with_extra_handles(f"reporter-of:{rid}" for rid in sorted(own_rids))
+    extra_handles: set[str] = set()
+    for report in reports:
+        if not _is_verified_own_report(
+            report, requester, require_explicit_tier=require_explicit_tier
+        ):
+            continue
+        if _row_is_withheld(report, withheld_cards):
+            continue
+        for raw_rid in _norm_values(report, "report_id"):
+            norm_rid = _norm_id(raw_rid)
+            if norm_rid is not None:
+                extra_handles.add(f"reporter-of:{norm_rid}")
+            if isinstance(raw_rid, str) and not _has_forbidden_identity_char(raw_rid):
+                cleaned_rid = raw_rid.strip()
+                if cleaned_rid and cleaned_rid != norm_rid:
+                    extra_handles.add(f"reporter-of:{cleaned_rid}")
+    return requester.with_extra_handles(sorted(extra_handles))
 
 
 def _harvest_third_party_refs(
@@ -7608,16 +7722,36 @@ def redact_subject_access_bundle(
                     counts["third_party_fields_redacted"] += 1
                 continue
             if safe_ev_k_low == "actor_ref" and isinstance(v, str):
-                redacted_ev[safe_ev_k] = (
-                    v
-                    if effective_requester.matches(v)
-                    else _redact_text(
+                if requester.matches(v):
+                    redacted_ev[safe_ev_k] = v
+                elif effective_requester.matches(v):
+                    # Matched via report-bound `reporter-of:<own_report_id>`: if the
+                    # report_id is a non-UUID carrying embedded PII (e.g. `rep-555-0199`),
+                    # redact its tail symmetrically with `reports[*].report_id` so no
+                    # PII leaks and external `verify_bundle_clean` stays in sync.
+                    if ":" in v:
+                        rep_prefix, rep_tail = v.split(":", 1)
+                        if rep_prefix.lower() == "reporter-of" and not _UUID_RE.fullmatch(
+                            _norm_id(rep_tail) or ""
+                        ):
+                            safe_tail = _redact_text(
+                                rep_tail,
+                                requester=effective_requester,
+                                known_refs=known_refs,
+                                counts=counts,
+                            )
+                            redacted_ev[safe_ev_k] = f"{rep_prefix}:{safe_tail}"
+                        else:
+                            redacted_ev[safe_ev_k] = v
+                    else:
+                        redacted_ev[safe_ev_k] = v
+                else:
+                    redacted_ev[safe_ev_k] = _redact_text(
                         v,
                         requester=effective_requester,
                         known_refs=known_refs,
                         counts=counts,
                     )
-                )
             else:
                 seg = _safe_error_segment(safe_ev_k, k_idx)
                 if safe_ev_k in _PERSON_FIELD_KEYS:
