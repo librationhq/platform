@@ -533,7 +533,7 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
     seat answering the card's ONLY open `ride_back_negatives` clock can
     still deadlock, as it could before (issue #1126).
     """
-    if not isinstance(actor_ref, str) or not has_visible_character(actor_ref):
+    if type(actor_ref) is not str or not has_visible_character(actor_ref):
         raise ValueError(
             "answering an escalation needs a named human — an unnamed "
             "resolution is the anonymous gravity the console refuses")

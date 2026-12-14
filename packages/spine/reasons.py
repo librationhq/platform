@@ -140,7 +140,7 @@ def require_visible_single_line(value: str, *, field_name: str = "reason",
 
     Refuses or accepts — never silently mutates the caller's words.
     """
-    if not isinstance(value, str):
+    if type(value) is not str:
         raise ValueError(
             empty_message
             or f"{field_name} must be a non-empty plain-text string")

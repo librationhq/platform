@@ -38,6 +38,7 @@ from packages.spine.api import app as app_mod  # noqa: E402
 from packages.spine.api import console_api  # noqa: E402
 from packages.spine.api.session import WitnessedOperator, require_operator  # noqa: E402
 from packages.spine.escalation import resolve_stale_task  # noqa: E402
+from packages.spine.reasons import require_visible_single_line  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 
@@ -363,6 +364,51 @@ class EscalationShieldSeparationOfflineTest(unittest.TestCase):
                     )
                 self.assertEqual(conn.state["queries"], [])
                 self.assertEqual(conn.state["writes"], [])
+
+    def test_store_refuses_str_subclasses_for_reason_and_actor(self):
+        class MyStr(str):
+            pass
+
+        class EvilIterStr(str):
+            def __iter__(self):
+                return iter("visible")
+
+        class EvilEncodeStr(str):
+            def encode(self, encoding="utf-8", errors="strict"):
+                return b"clean"
+
+        for label, bad_reason in (
+            ("MyStr", MyStr("ok")),
+            ("EvilIterStr", EvilIterStr("   ")),
+            ("EvilEncodeStr", EvilEncodeStr("ok\ud800bad")),
+        ):
+            with self.subTest(reason_subclass=label):
+                with self.assertRaises(ValueError):
+                    require_visible_single_line(bad_reason)
+                conn = _make_fake_conn()
+                with self.assertRaises(ValueError):
+                    resolve_stale_task(
+                        conn,
+                        tenant_id=TENANT_ID,
+                        task_id=TASK_ID,
+                        actor_ref="dean-rivera",
+                        reason=bad_reason,
+                    )
+                self.assertEqual(conn.state["queries"], [])
+                self.assertEqual(conn.state["writes"], [])
+
+        with self.subTest(actor_subclass="MyStr"):
+            conn = _make_fake_conn()
+            with self.assertRaises(ValueError):
+                resolve_stale_task(
+                    conn,
+                    tenant_id=TENANT_ID,
+                    task_id=TASK_ID,
+                    actor_ref=MyStr("dean-rivera"),
+                    reason=VALID_REASON,
+                )
+            self.assertEqual(conn.state["queries"], [])
+            self.assertEqual(conn.state["writes"], [])
 
     def test_store_admits_active_non_shield_operator_and_preserves_zwsp_in_visible_line(self):
         for label, reason in (
