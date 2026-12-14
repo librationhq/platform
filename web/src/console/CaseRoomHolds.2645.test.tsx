@@ -161,6 +161,39 @@ describe('CaseRoom issue 2645 — aggregate_cap_hold visibility', () => {
     expect(result.violations).toEqual([])
   })
 
+  it('ignores non-boolean held or empty reason strings (Finding 3 wire guard)', async () => {
+    const malformedCases = [
+      {
+        held: 'true' as unknown as boolean,
+        held_at: HELD_AT,
+        cap: 150,
+        combined_count: 160,
+        window_seconds: 86400,
+        queued_count: 0,
+        reason: 'Held by rolling-window send cap.',
+      },
+      {
+        held: true,
+        held_at: HELD_AT,
+        cap: 150,
+        combined_count: 160,
+        window_seconds: 86400,
+        queued_count: 0,
+        reason: '',
+      },
+    ]
+    for (const badHold of malformedCases) {
+      const { container, unmount } = await mountCaseRoom(
+        noticeFixture({ aggregate_cap_hold: badHold }),
+      )
+      expect(container.querySelector('.cap-hold')).toBeNull()
+      expect(container.querySelector('.casenote > .notekick')!.className)
+        .not.toContain('attn')
+      unmount()
+      vi.restoreAllMocks()
+    }
+  })
+
   it('renders no cap-hold status when aggregate_cap_hold is null or omitted', async () => {
     for (const extra of [{}, { aggregate_cap_hold: null }]) {
       const { container, unmount } = await mountCaseRoom(noticeFixture(extra))
@@ -223,6 +256,25 @@ describe('Holds issue 2645 — aggregate_cap_holds visibility', () => {
 
     const result = await axe.run(container, { resultTypes: ['violations'] })
     expect(result.violations).toEqual([])
+  })
+
+  it('omits false greater-than or zero-hour window on malformed bounds (Finding 3)', async () => {
+    const { container } = await mountHolds(holdsFixture({
+      aggregate_cap_holds: [{
+        notice_id: N1,
+        audience_idx: 0,
+        state: 'approved',
+        held_at: HELD_AT,
+        cap: 150,
+        combined_count: 40,
+        window_seconds: 0,
+      }],
+    }))
+    const card = container.querySelector('.cap-hold-card')!
+    expect(card).toBeTruthy()
+    expect(card.textContent).not.toContain('40 distinct people > cap 150')
+    expect(card.textContent).not.toContain('0h')
+    expect(card.textContent).not.toContain('NaN')
   })
 
   it('preserves calm state when aggregate_cap_holds is empty or omitted', async () => {

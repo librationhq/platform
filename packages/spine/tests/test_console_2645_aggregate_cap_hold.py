@@ -21,7 +21,7 @@ from pydantic import ValidationError  # noqa: E402
 from packages.spine.console.holds import (  # noqa: E402
     AggregateCapHoldRow,
     CardHolds,
-    _CAP_HOLDS_SQL,
+    _IN_FLIGHT_SQL,
     read_holds,
 )
 from packages.spine.console.notice_read import (  # noqa: E402
@@ -32,6 +32,7 @@ from packages.spine.console.notice_read import (  # noqa: E402
     parse_aggregate_cap_hold,
     read_notices,
 )
+from packages.spine.notify.send import BrokenSeal  # noqa: E402
 from packages.spine.tests import test_journey_1_member_reports  # noqa: E402
 
 TENANT = "00000000-0000-4000-8000-000000002645"
@@ -83,6 +84,7 @@ class _NoticeReadFakeCursor:
                 "instruction", "approver_ref", "reason", "approved_at",
                 "artifact", "corrected_literal", "corrected_at",
                 "card_base", "card_protect", "audience_status",
+                "verified_harm_correction",
                 "aggregate_cap_hold_raw", "outbox_state",
             ]
             self.description = [SimpleNamespace(name=c) for c in cols]
@@ -104,14 +106,8 @@ class _NoticeReadFakeCursor:
 
 
 class _HoldsFakeCursor:
-    def __init__(
-        self,
-        *,
-        in_flight: list[tuple[str, int, str]],
-        cap_hold_rows: list[tuple] | None = None,
-    ):
-        self._in_flight = in_flight
-        self._cap_hold_rows = cap_hold_rows or []
+    def __init__(self, *, in_flight_rows: list[tuple]):
+        self._in_flight_rows = in_flight_rows
         self._next = None
         self.queries: list[tuple[str, object]] = []
 
@@ -128,10 +124,8 @@ class _HoldsFakeCursor:
             self._next = ("none", "active")
         elif "FROM spine.audiences" in q:
             self._next = []
-        elif "aggregate_cap_hold" in q and "FROM spine.notices" in q:
-            self._next = list(self._cap_hold_rows)
         elif "FROM spine.notices" in q:
-            self._next = list(self._in_flight)
+            self._next = list(self._in_flight_rows)
         elif "FROM spine.escalation_tasks" in q:
             self._next = []
         elif "SELECT EXISTS" in q:
@@ -340,6 +334,62 @@ class AggregateCapHoldParserTest(unittest.TestCase):
         self.assertNotIn("PERSON-SECRET-LEAK", blob)
         self.assertNotIn("SECRET-PII-VALUE", blob)
 
+    def test_verified_harm_correction_clears_hold_while_forged_flag_stays_held(self):
+        # Finding 1 [P1]: verified §5.6 confession clears pre-existing cap hold.
+        self.assertIsNone(parse_aggregate_cap_hold(
+            _sample_hold_json(),
+            approver_ref="dean-okonkwo",
+            artifact={"rendered_body": "Confession notice."},
+            notice_state="approved",
+            outbox_state="pending",
+            verified_harm_correction=True,
+        ))
+        self.assertIsNone(parse_aggregate_cap_hold(
+            _sample_hold_json(),
+            approver_ref="dean-okonkwo",
+            artifact={"rendered_body": "Confession notice."},
+            notice_state="notice_active",
+            outbox_state="executed",
+            queued_count=5,
+            verified_harm_correction=True,
+        ))
+        # Unverified / forged (verified_harm_correction=False or non-bool) stays held.
+        for bad_flag in (False, "true", 1, None):
+            with self.subTest(bad_flag=bad_flag):
+                self.assertIsNotNone(parse_aggregate_cap_hold(
+                    _sample_hold_json(),
+                    approver_ref="dean-okonkwo",
+                    artifact={"rendered_body": "Ordinary notice."},
+                    notice_state="approved",
+                    outbox_state="pending",
+                    verified_harm_correction=bad_flag,  # type: ignore[arg-type]
+                ))
+
+    def test_malformed_non_exceeding_counts_omit_false_greater_than_comparison(self):
+        # Finding 3 [P2]: combined_distinct <= cap must never format "40 distinct people > cap 150".
+        got = parse_aggregate_cap_hold(
+            _sample_hold_json(combined_distinct=40, cap=150, window_seconds=86400),
+            approver_ref="dean-okonkwo",
+            artifact={"rendered_body": "Campus notice."},
+            notice_state="approved",
+            outbox_state="pending",
+        )
+        self.assertIsNotNone(got)
+        assert got is not None
+        self.assertNotIn(">", got.reason)
+        self.assertNotIn("40 distinct people", got.reason)
+
+        equal_cap = parse_aggregate_cap_hold(
+            _sample_hold_json(combined_distinct=150, cap=150, window_seconds=86400),
+            approver_ref="dean-okonkwo",
+            artifact={"rendered_body": "Campus notice."},
+            notice_state="approved",
+            outbox_state="pending",
+        )
+        self.assertIsNotNone(equal_cap)
+        assert equal_cap is not None
+        self.assertNotIn(">", equal_cap.reason)
+
 
 class NoticeReadAndHoldsContractUnitTest(unittest.TestCase):
     def test_notices_sql_joins_outbox_with_tenant_and_btrim_uuid_guard(self):
@@ -350,6 +400,11 @@ class NoticeReadAndHoldsContractUnitTest(unittest.TestCase):
         self.assertIn("btrim(o.payload_ref->>'notice_id')", sql)
         self.assertIn("o.state <> 'dead_letter'", sql)
         self.assertIn("aggregate_cap_hold", sql)
+        # Finding 1 [P1]: verified harm_correction joined on (tenant_id, card_id, snapshot_id).
+        self.assertIn("left join spine.impact_snapshots s", sql)
+        self.assertIn("s.tenant_id = n.tenant_id", sql)
+        self.assertIn("s.card_id = n.card_id", sql)
+        self.assertIn("verified_harm_correction", sql)
 
     def test_read_notices_surfaces_approved_and_quiet_hours_thaw_holds(self):
         rows = [
@@ -434,17 +489,32 @@ class NoticeReadAndHoldsContractUnitTest(unittest.TestCase):
         self.assertFalse(rung.claims_read)
         self.assertIsNone(rung.refused)
 
-    def test_post_dispatch_thaw_hold_clears_when_queued_count_reaches_zero(self):
-        for st in ("notice_active", "dispatching"):
-            with self.subTest(state=st):
-                self.assertIsNone(parse_aggregate_cap_hold(
-                    _sample_hold_json(),
-                    approver_ref="dean-okonkwo",
-                    artifact={"rendered_body": "Campus notice."},
-                    notice_state=st,
-                    outbox_state="executed",
-                    queued_count=0,
-                ))
+    def test_post_dispatch_thaw_hold_clears_notice_active_only_and_keeps_dispatching(self):
+        # Finding 2 [P2]: `notice_active` clears at queued_count == 0, while
+        # `dispatching` stays held because `resume_send -> verify_hold_epoch`
+        # still blocks activation on `prior_hold`.
+        self.assertIsNone(parse_aggregate_cap_hold(
+            _sample_hold_json(),
+            approver_ref="dean-okonkwo",
+            artifact={"rendered_body": "Campus notice."},
+            notice_state="notice_active",
+            outbox_state="executed",
+            queued_count=0,
+        ))
+        disp_hold = parse_aggregate_cap_hold(
+            _sample_hold_json(),
+            approver_ref="dean-okonkwo",
+            artifact={"rendered_body": "Campus notice."},
+            notice_state="dispatching",
+            outbox_state="executed",
+            queued_count=0,
+        )
+        self.assertIsNotNone(disp_hold)
+        assert disp_hold is not None
+        self.assertEqual(disp_hold.queued_count, 0)
+        self.assertNotIn("Queued deliveries", disp_hold.reason)
+        self.assertIn("activation", disp_hold.reason.lower())
+
         # Pre-dispatch `approved` has no projections yet and MUST remain held at queued_count=0.
         approved_hold = parse_aggregate_cap_hold(
             _sample_hold_json(),
@@ -476,6 +546,7 @@ class NoticeReadAndHoldsContractUnitTest(unittest.TestCase):
             "card_base": "active",
             "card_protect": "guiding",
             "audience_status": "unserved",
+            "verified_harm_correction": False,
             "aggregate_cap_hold_raw": _sample_hold_json(combined_distinct=180),
             "outbox_state": "executed",
         }]
@@ -491,22 +562,33 @@ class NoticeReadAndHoldsContractUnitTest(unittest.TestCase):
             out = read_notices(_FakeConn(cur_n), tenant_id=TENANT, card_id=CARD)
         self.assertIsNone(out.notices[0].aggregate_cap_hold)
 
-        # End-to-end read_holds: _CAP_HOLDS_SQL counts queued deliveries (zero PII)
-        # and clears notice_active when queued_count == 0.
-        sql = " ".join(_CAP_HOLDS_SQL.lower().split())
+        # Finding 5 [P2]: single merged _IN_FLIGHT_SQL reads notices, impact_snapshots,
+        # outbox cap holds, and PII-free queued_count atomically.
+        sql = " ".join(_IN_FLIGHT_SQL.lower().split())
         self.assertIn("from spine.delivery_projections d", sql)
         self.assertIn("d.tenant_id = n.tenant_id", sql)
         self.assertIn("d.state = 'queued'", sql)
+        self.assertIn("left join spine.impact_snapshots s", sql)
+        self.assertIn("s.card_id = n.card_id", sql)
+        self.assertIn("verified_harm_correction", sql)
         self.assertNotIn("recipient_ref", sql)
         self.assertNotIn("endpoint", sql)
 
         cur_h = _HoldsFakeCursor(
-            in_flight=[(NOTICE_B, 0, "notice_active")],
-            cap_hold_rows=[(
-                NOTICE_B, 0, "notice_active", "dean-okonkwo",
-                {"rendered_body": "B"}, _sample_hold_json(combined_distinct=180),
-                "executed", 0,
-            )],
+            in_flight_rows=[
+                (
+                    NOTICE_B, 0, "notice_active", "dean-okonkwo",
+                    {"rendered_body": "B"}, False,
+                    _sample_hold_json(combined_distinct=180),
+                    "executed", 0,
+                ),
+                (
+                    NOTICE_A, 1, "dispatching", "dean-okonkwo",
+                    {"rendered_body": "A"}, False,
+                    _sample_hold_json(combined_distinct=170),
+                    "executed", 0,
+                ),
+            ],
         )
         with (
             mock.patch("packages.spine.console.holds.assert_session_tenant"),
@@ -518,20 +600,64 @@ class NoticeReadAndHoldsContractUnitTest(unittest.TestCase):
             mock.patch("packages.spine.console.holds.waiting_alarm_holds", return_value=False),
         ):
             got = read_holds(_FakeConn(cur_h), tenant_id=TENANT, card_id=CARD)
-        self.assertEqual(got.aggregate_cap_holds, [])
+        # Single atomic notices query (no two-query autocommit skew).
+        notices_queries = [q for q, _ in cur_h.queries if "FROM spine.notices" in q]
+        self.assertEqual(len(notices_queries), 1)
+        # notice_active with 0 queued clears; dispatching with 0 queued remains held.
+        self.assertEqual([r.notice_id for r in got.aggregate_cap_holds], [NOTICE_A])
+        self.assertEqual(got.aggregate_cap_holds[0].state, "dispatching")
 
-    def test_read_holds_surfaces_cap_holds_and_clears_two_human(self):
+    def test_unsendable_refused_queued_rows_do_not_inflate_queued_count(self):
+        # Finding 4 [P2]: #873 Unsendable queued rows are did_not_go and must not
+        # keep a notice_active thaw cap hold alive.
+        rows = [{
+            "notice_id": NOTICE_B,
+            "state": "notice_active",
+            "owner_ref": "ops-lead",
+            "urgency": "routine",
+            "harm_correction": False,
+            "expiry": datetime(2026, 8, 15, 14, 0, tzinfo=timezone.utc),
+            "correction_event_id": None,
+            "instruction": None,
+            "approver_ref": "dean-okonkwo",
+            "reason": "Tampered seal",
+            "approved_at": APPROVED_AT,
+            "artifact": {"rendered_body": "Campus notice B."},
+            "corrected_literal": None,
+            "corrected_at": None,
+            "card_base": "active",
+            "card_protect": "guiding",
+            "audience_status": "unserved",
+            "verified_harm_correction": False,
+            "aggregate_cap_hold_raw": _sample_hold_json(combined_distinct=180),
+            "outbox_state": "executed",
+        }]
+        deliveries = [
+            {"notice_id": NOTICE_B, "channel": "sms", "state": "queued", "detail": None, "n": 5},
+        ]
+        cur = _NoticeReadFakeCursor(rows, deliveries)
+        with (
+            mock.patch("packages.spine.console.notice_read.assert_session_tenant"),
+            mock.patch(
+                "packages.spine.console.notice_read.check_sendable",
+                side_effect=BrokenSeal("rendering_hash mismatch"),
+            ),
+        ):
+            out = read_notices(_FakeConn(cur), tenant_id=TENANT, card_id=CARD)
+        n = out.notices[0]
+        self.assertEqual(n.deliveries[0].honesty, "did_not_go")
+        self.assertEqual(n.deliveries[0].refused, "seal")
+        self.assertIsNone(n.aggregate_cap_hold)
+
+    def test_read_holds_surfaces_cap_holds_and_clears_two_human_and_verified_confession(self):
         notice_c = "cccccccc-0000-4000-8000-000000002645"
+        notice_d = "dddddddd-0000-4000-8000-000000002645"
         cur = _HoldsFakeCursor(
-            in_flight=[
-                (NOTICE_A, 0, "approved"),
-                (NOTICE_B, 1, "notice_active"),
-                (notice_c, 2, "notice_active"),
-            ],
-            cap_hold_rows=[
+            in_flight_rows=[
                 (
                     NOTICE_A, 0, "approved", "dean-okonkwo",
-                    {"rendered_body": "A"}, _sample_hold_json(), "pending", 0,
+                    {"rendered_body": "A"}, False,
+                    _sample_hold_json(), "pending", 0,
                 ),
                 (
                     NOTICE_B, 1, "notice_active", "dean-okonkwo",
@@ -542,16 +668,24 @@ class NoticeReadAndHoldsContractUnitTest(unittest.TestCase):
                             "approved": True,
                         },
                     },
+                    False,
                     _sample_hold_json(combined_distinct=180),
                     "executed",
                     4,
                 ),
                 (
                     notice_c, 2, "notice_active", "dean-okonkwo",
-                    {"rendered_body": "C"},
+                    {"rendered_body": "C"}, False,
                     _sample_hold_json(combined_distinct=175),
                     "executed",
                     4,
+                ),
+                (
+                    notice_d, 3, "approved", "dean-okonkwo",
+                    {"rendered_body": "Confession D"}, True,
+                    _sample_hold_json(combined_distinct=190),
+                    "pending",
+                    0,
                 ),
             ],
         )
@@ -567,6 +701,7 @@ class NoticeReadAndHoldsContractUnitTest(unittest.TestCase):
         ):
             got = read_holds(conn, tenant_id=TENANT, card_id=CARD)
 
+        self.assertEqual(len(got.in_flight), 4)
         self.assertEqual(len(got.aggregate_cap_holds), 2)
         row_a, row_c = got.aggregate_cap_holds
         self.assertEqual(row_a.notice_id, NOTICE_A)

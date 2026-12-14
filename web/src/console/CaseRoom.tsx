@@ -158,7 +158,12 @@ function clock(iso: string | null): string {
  *  raw wire word: the register is earned by the state, and a sentence must
  *  never be able to move it. */
 function Kicker({ n }: { n: CardNotice }) {
-  const capHeld = Boolean(n.aggregate_cap_hold && n.aggregate_cap_hold.held)
+  const capHeld = Boolean(
+    n.aggregate_cap_hold
+    && n.aggregate_cap_hold.held === true
+    && typeof n.aggregate_cap_hold.reason === 'string'
+    && n.aggregate_cap_hold.reason.length > 0,
+  )
   const attn = n.harm_correction
     || n.urgency === 'urgent' || n.urgency === 'critical'
     || capHeld
@@ -267,7 +272,10 @@ function foldFates(fates: DeliveryRung[]): DeliveryRung[] {
 function Delivery({ n }: { n: CardNotice }) {
   const rungs = n.deliveries.filter((d) => d.honesty !== 'did_not_go')
   const fates = foldFates(n.deliveries.filter((d) => d.honesty === 'did_not_go'))
-  const capHold = n.aggregate_cap_hold && n.aggregate_cap_hold.held
+  const capHold = n.aggregate_cap_hold
+    && n.aggregate_cap_hold.held === true
+    && typeof n.aggregate_cap_hold.reason === 'string'
+    && n.aggregate_cap_hold.reason.length > 0
     ? n.aggregate_cap_hold
     : null
   return (

@@ -100,6 +100,7 @@ from pydantic import BaseModel, ConfigDict
 
 from packages.spine.notify.aggregate_cap import (
     _OUTBOX_NOTICE_UUID,
+    _SNAPSHOT_UUID,
     _TIMESTAMPTZ_RE,
     is_two_human_approval,
 )
@@ -403,16 +404,19 @@ def parse_aggregate_cap_hold(
     notice_state: str,
     outbox_state: str | None = None,
     queued_count: int = 0,
+    verified_harm_correction: bool = False,
 ) -> AggregateCapHold | None:
     """Validate and project a PII-free `AggregateCapHold` from an outbox
     `aggregate_cap_hold` JSONB marker, or return `None` when no active hold
-    stands (non-in-flight notice, dead-lettered outbox, non-boolean `held`, or
-    cleared by a lawful two-human approval)."""
+    stands (non-in-flight notice, dead-lettered outbox, non-boolean `held`,
+    cleared by a lawful two-human approval, or verified §5.6 confession)."""
     if notice_state not in _IN_FLIGHT_STATES:
         return None
     if outbox_state == "dead_letter":
         return None
     if not isinstance(raw, dict) or raw.get("held") is not True:
+        return None
+    if verified_harm_correction is True:
         return None
     if is_two_human_approval(approver_ref, artifact):
         return None
@@ -421,11 +425,13 @@ def parse_aggregate_cap_hold(
         isinstance(queued_count, int) and not isinstance(queued_count, bool)
         and queued_count >= 0
     ) else 0
-    # Post-dispatch notices (`notice_active` / `dispatching`) are only actively
-    # thaw-held by the rolling-window cap while at least one `queued` delivery
-    # remains; once all deliveries complete or are suppressed (e.g. sibling
-    # cancellation after SMS DLR confirmation), zero rows are held from thawing.
-    if notice_state in ("notice_active", "dispatching") and safe_queued <= 0:
+    # A `notice_active` notice is only actively thaw-held by the rolling-window
+    # cap while at least one sendable `queued` delivery remains; once all
+    # deliveries complete or are suppressed (e.g. sibling cancellation after
+    # SMS DLR confirmation), zero rows are held from thawing. `dispatching`
+    # stays visible even at `queued_count == 0` because `resume_send ->
+    # verify_hold_epoch` still blocks activation on a standing `prior_hold`.
+    if notice_state == "notice_active" and safe_queued <= 0:
         return None
 
     held_at = _parse_utc_timestamp(raw.get("held_at"))
@@ -439,15 +445,22 @@ def parse_aggregate_cap_hold(
         if (
             combined_count is not None
             and cap is not None
+            and combined_count > cap
             and window_seconds is not None
         )
         else ""
     )
-    if notice_state in ("notice_active", "dispatching"):
+    if notice_state in ("notice_active", "dispatching") and safe_queued > 0:
         reason = (
             f"Queued deliveries ({safe_queued}) held by rolling-window "
             f"send cap{bounds} — cannot thaw without a second distinct "
             "human approval or a fresh notice."
+        )
+    elif notice_state == "dispatching":
+        reason = (
+            f"Dispatch held by rolling-window send cap{bounds} — "
+            "activation cannot proceed without a second distinct human "
+            "approval or a fresh notice."
         )
     else:
         reason = (
@@ -558,6 +571,8 @@ SELECT n.notice_id, n.state, n.owner_ref, n.urgency, n.harm_correction,
        ce.literal AS corrected_literal, ce.recorded_at AS corrected_at,
        c.base AS card_base, c.protect AS card_protect,
        aud.status AS audience_status,
+       COALESCE(n.harm_correction AND s.harm_correction, FALSE)
+           AS verified_harm_correction,
        ob.aggregate_cap_hold_raw, ob.outbox_state
 FROM spine.notices n
 JOIN spine.cards c
@@ -567,6 +582,9 @@ JOIN spine.audiences aud
       AND aud.audience_idx = n.audience_idx
 LEFT JOIN spine.approvals a
        ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id
+LEFT JOIN spine.impact_snapshots s
+       ON s.tenant_id = n.tenant_id AND s.card_id = n.card_id
+      AND s.snapshot_id = {_SNAPSHOT_UUID}
 LEFT JOIN spine.events ce
        ON ce.tenant_id = n.tenant_id AND ce.event_id = n.correction_event_id
 {OUTBOX_CAP_HOLD_LATERAL}
@@ -727,8 +745,6 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
     queued_by_notice: dict[str, int] = {}
     for d in drows:
         dnid = str(d["notice_id"])
-        if d["state"] == "queued":
-            queued_by_notice[dnid] = queued_by_notice.get(dnid, 0) + d["n"]
         honesty, claims_read = _classify(d["state"])
         refused = (refusals.get(dnid)
                    if d["state"] == "queued"
@@ -736,6 +752,8 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
                        and dnid in ended) else None)
         if refused is not None:
             honesty = "did_not_go"
+        elif d["state"] == "queued":
+            queued_by_notice[dnid] = queued_by_notice.get(dnid, 0) + d["n"]
         by_notice.setdefault(dnid, []).append(DeliveryRung(
             channel=d["channel"], state=d["state"], count=d["n"],
             honesty=honesty, claims_read=claims_read, refused=refused, why=d["why"]))
@@ -779,6 +797,7 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
             notice_state=r["state"],
             outbox_state=r.get("outbox_state"),
             queued_count=queued_by_notice.get(nid, 0),
+            verified_harm_correction=bool(r.get("verified_harm_correction")),
         )
         notices.append(CardNotice(
             notice_id=nid, state=r["state"], owner_ref=r["owner_ref"],

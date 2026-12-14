@@ -779,6 +779,7 @@ function AudienceRow(
 }
 
 function formatCapWindow(windowSeconds: number): string {
+  if (!Number.isInteger(windowSeconds) || windowSeconds <= 0) return ''
   if (windowSeconds % 3600 === 0) return `${windowSeconds / 3600}h`
   return `${windowSeconds}s`
 }
@@ -840,16 +841,22 @@ function NoticeRow(
  *  quiet-hours `notice_active`/`dispatching` thaw holds). Amber attention
  *  (`.esc.high`), never alarm; counts and ids only, zero person-data. */
 function AggregateCapHoldItem({ h }: { h: AggregateCapHoldRow }) {
-  const isThaw = h.state === 'notice_active' || h.state === 'dispatching'
+  const isNoticeActive = h.state === 'notice_active'
+  const isDispatching = h.state === 'dispatching'
   const heldAge = h.held_at ? age(h.held_at) : ''
-  const hasCounts = h.combined_count !== null && h.cap !== null
-  const windowLabel = h.window_seconds !== null
-    ? ` in ${formatCapWindow(h.window_seconds)}`
+  const hasCounts = Number.isInteger(h.combined_count)
+    && Number.isInteger(h.cap)
+    && (h.cap as number) >= 0
+    && (h.combined_count as number) > (h.cap as number)
+  const formattedWindow = Number.isInteger(h.window_seconds)
+    && (h.window_seconds as number) > 0
+    ? formatCapWindow(h.window_seconds as number)
     : ''
+  const windowLabel = formattedWindow ? ` in ${formattedWindow}` : ''
   return (
     <div className="esc high">
       <div className="esckick">
-        {isThaw
+        {isNoticeActive
           ? 'rolling-window send cap · queued deliveries held'
           : 'rolling-window send cap · dispatch held'}
       </div>
@@ -867,11 +874,14 @@ function AggregateCapHoldItem({ h }: { h: AggregateCapHoldRow }) {
             <span className="mono">{heldAge}</span>
           </>
         ) : null}
-        {isThaw
+        {isNoticeActive
           ? ' · remaining queued deliveries cannot thaw automatically; '
             + 'a second distinct human approval or a fresh notice is required'
-          : ' · signed, not dispatched; a second distinct human approval '
-            + 'or a fresh notice is required'}
+          : isDispatching
+            ? ' · dispatch cannot complete automatically; a second distinct '
+              + 'human approval or a fresh notice is required'
+            : ' · signed, not dispatched; a second distinct human approval '
+              + 'or a fresh notice is required'}
       </div>
     </div>
   )

@@ -97,6 +97,7 @@ from packages.spine.console.notice_read import (
     OUTBOX_CAP_HOLD_LATERAL,
     parse_aggregate_cap_hold,
 )
+from packages.spine.notify.aggregate_cap import _SNAPSHOT_UUID
 from packages.spine.notify.correction import RETURN_HOLDS, correction_holds
 from packages.spine.notify.lifecycle import REST_HOLDS, rest_holds
 from packages.spine.ride_back import holds_rows
@@ -347,9 +348,15 @@ class CardHolds(BaseModel):
     aggregate_cap_holds: list[AggregateCapHoldRow] = Field(default_factory=list)
 
 
-_CAP_HOLDS_SQL = f"""
+# Single atomic query for in-flight notices and any active Gate-6 aggregate-cap
+# hold markers (`spine.outbox`), verified §5.6 confession linkage
+# (`spine.impact_snapshots`), and PII-free `queued` row count
+# (`spine.delivery_projections`, count(*) only — zero recipient columns).
+_IN_FLIGHT_SQL = f"""
 SELECT n.notice_id, n.audience_idx, n.state,
        a.approver_ref, a.artifact,
+       COALESCE(n.harm_correction AND s.harm_correction, FALSE)
+           AS verified_harm_correction,
        ob.aggregate_cap_hold_raw, ob.outbox_state,
        COALESCE((
            SELECT count(*) FROM spine.delivery_projections d
@@ -360,10 +367,12 @@ SELECT n.notice_id, n.audience_idx, n.state,
 FROM spine.notices n
 LEFT JOIN spine.approvals a
        ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id
+LEFT JOIN spine.impact_snapshots s
+       ON s.tenant_id = n.tenant_id AND s.card_id = n.card_id
+      AND s.snapshot_id = {_SNAPSHOT_UUID}
 {OUTBOX_CAP_HOLD_LATERAL}
 WHERE n.tenant_id = %(t)s AND n.card_id = %(c)s
   AND n.state = ANY(%(states)s)
-  AND ob.aggregate_cap_hold_raw IS NOT NULL
 ORDER BY n.created_at, n.notice_id
 """
 
@@ -400,20 +409,17 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
         unserved = [AudienceHold(audience_idx=i, status=s)
                     for i, s in cur.fetchall()]
         cur.execute(
-            "SELECT notice_id, audience_idx, state FROM spine.notices "
-            "WHERE tenant_id = %s AND card_id = %s AND state = ANY(%s) "
-            "ORDER BY created_at, notice_id",
-            (tenant_id, wanted, _IN_FLIGHT))
-        in_flight = [NoticeHold(notice_id=str(n), audience_idx=i, state=s)
-                     for n, i, s in cur.fetchall()]
+            _IN_FLIGHT_SQL,
+            {"t": tenant_id, "c": wanted, "states": _IN_FLIGHT},
+        )
+        in_flight: list[NoticeHold] = []
         cap_holds: list[AggregateCapHoldRow] = []
-        if in_flight:
-            cur.execute(
-                _CAP_HOLDS_SQL,
-                {"t": tenant_id, "c": wanted, "states": _IN_FLIGHT},
-            )
-            for (nid, aud_idx, nstate, approver_ref, artifact,
-                 raw_hold, outbox_state, queued_count) in cur.fetchall():
+        for (nid, aud_idx, nstate, approver_ref, artifact,
+             verified_harm_correction, raw_hold, outbox_state,
+             queued_count) in cur.fetchall():
+            in_flight.append(NoticeHold(
+                notice_id=str(nid), audience_idx=aud_idx, state=nstate))
+            if raw_hold is not None:
                 parsed = parse_aggregate_cap_hold(
                     raw_hold,
                     approver_ref=approver_ref,
@@ -421,6 +427,7 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
                     notice_state=nstate,
                     outbox_state=outbox_state,
                     queued_count=int(queued_count or 0),
+                    verified_harm_correction=bool(verified_harm_correction),
                 )
                 if parsed is not None:
                     cap_holds.append(AggregateCapHoldRow(

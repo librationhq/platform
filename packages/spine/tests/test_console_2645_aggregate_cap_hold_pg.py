@@ -390,6 +390,146 @@ class Console2645AggregateCapHoldPgTest(unittest.TestCase):
         self.assertEqual(rh.status_code, 200, rh.text)
         self.assertEqual(rh.json()["aggregate_cap_holds"], [])
 
+        # Finding 2 [P2]: `dispatching` with 0 queued rows stays held (resume_send
+        # still blocks activation on prior_hold).
+        card_disp, notice_disp = self._approved_notice()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            cur.execute(
+                "UPDATE spine.notices SET state = 'dispatching', expiry = %s "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (NOW + timedelta(days=2), T1, notice_disp),
+            )
+            cur.execute(
+                "UPDATE spine.outbox SET state = 'executed', "
+                "payload_ref = payload_ref || jsonb_build_object("
+                "  'aggregate_cap_hold', %s::jsonb"
+                ") "
+                "WHERE tenant_id = %s AND side_effect_type = 'notice.dispatch' "
+                "AND payload_ref->>'notice_id' = %s",
+                (
+                    json.dumps({
+                        "held": True,
+                        "cap": 150,
+                        "window_seconds": 86400,
+                        "combined_distinct": 170,
+                        "held_at": HELD_AT.isoformat(),
+                    }),
+                    T1,
+                    notice_disp,
+                ),
+            )
+            self.assertEqual(cur.rowcount, 1)
+        n_disp = read_notices(app_conn, tenant_id=T1, card_id=card_disp).notices[0]
+        self.assertIsNotNone(n_disp.aggregate_cap_hold)
+        assert n_disp.aggregate_cap_hold is not None
+        self.assertEqual(n_disp.aggregate_cap_hold.queued_count, 0)
+        self.assertIn("activation", n_disp.aggregate_cap_hold.reason.lower())
+        h_disp = read_holds(app_conn, tenant_id=T1, card_id=card_disp)
+        self.assertEqual([r.notice_id for r in h_disp.aggregate_cap_holds], [notice_disp])
+
+    def test_verified_harm_correction_clears_hold_while_forged_flag_stays_held(self):
+        # Finding 1 [P1]: verified §5.6 confession (n.harm_correction AND s.harm_correction
+        # on same tenant_id & card_id) clears pre-existing outbox aggregate_cap_hold,
+        # while a forged n.harm_correction=True over an ordinary s.harm_correction=False
+        # snapshot stays held on both read_notices and read_holds.
+        card_id, ordinary_nid = self._approved_notice()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            # Fetch the ordinary snapshot bound by ordinary_nid's approval.
+            cur.execute(
+                "SELECT a.approval_id, a.artifact->>'snapshot_id', "
+                "       a.rendering_hash, a.artifact "
+                "FROM spine.notices n "
+                "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+                "  AND a.approval_id = n.approval_id "
+                "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                (T1, ordinary_nid),
+            )
+            ord_aid, ord_snap_id, ord_hash, ord_artifact = cur.fetchone()
+
+            # 1. Forged notice: n.harm_correction = TRUE but bound to ordinary snapshot
+            #    (s.harm_correction = FALSE). Must REMAIN HELD.
+            cur.execute(
+                "UPDATE spine.notices SET harm_correction = true "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (T1, ordinary_nid),
+            )
+            stamp_aggregate_cap_hold(
+                cur,
+                tenant_id=T1,
+                notice_id=ordinary_nid,
+                decision=_decision(cap=150, prior=130, cand=30, combined=160),
+                held_at=HELD_AT,
+                expected_state="pending",
+            )
+
+            # 2. Verified confession: mint a harm_correction=TRUE snapshot on the
+            #    same (tenant_id, card_id), bind a new approval + notice with
+            #    n.harm_correction=TRUE, and attach a pre-existing cap hold marker.
+            cur.execute(
+                "INSERT INTO spine.impact_snapshots "
+                "(tenant_id, card_id, criteria_version, graph_release_ref, "
+                " memberships_digest, threshold_versions, recipient_count, "
+                " inclusion_traces, harm_correction) "
+                "SELECT tenant_id, card_id, criteria_version, graph_release_ref, "
+                "       memberships_digest, threshold_versions, recipient_count, "
+                "       inclusion_traces, true "
+                "FROM spine.impact_snapshots "
+                "WHERE tenant_id = %s AND snapshot_id = %s::uuid "
+                "RETURNING snapshot_id",
+                (T1, ord_snap_id),
+            )
+            conf_snap_id = str(cur.fetchone()[0])
+            conf_artifact = dict(ord_artifact)
+            conf_artifact["snapshot_id"] = conf_snap_id
+            cur.execute(
+                "INSERT INTO spine.approvals "
+                "(tenant_id, card_id, approver_ref, reason, rendering_hash, artifact) "
+                "VALUES (%s,%s,%s,'confession re-notify',%s,%s::jsonb) "
+                "RETURNING approval_id",
+                (T1, card_id, APPROVER, ord_hash, json.dumps(conf_artifact)),
+            )
+            conf_aid = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.notices "
+                "(tenant_id, card_id, audience_idx, state, owner_ref, "
+                " approval_id, harm_correction) "
+                "VALUES (%s,%s,0,'approved','ops-lead',%s,true) RETURNING notice_id",
+                (T1, card_id, conf_aid),
+            )
+            verified_conf_nid = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.outbox "
+                "(tenant_id, side_effect_type, payload_ref, state) "
+                "VALUES (%s, 'notice.dispatch', %s::jsonb, 'pending')",
+                (
+                    T1,
+                    json.dumps({
+                        "notice_id": verified_conf_nid,
+                        "aggregate_cap_hold": {
+                            "held": True,
+                            "cap": 150,
+                            "window_seconds": 86400,
+                            "combined_distinct": 175,
+                            "held_at": HELD_AT.isoformat(),
+                        },
+                    }),
+                ),
+            )
+
+        app_conn = self._app_conn(T1)
+        ns = {
+            n.notice_id: n
+            for n in read_notices(app_conn, tenant_id=T1, card_id=card_id).notices
+        }
+        # Verified confession clears; forged n.harm_correction over ordinary snapshot stays held.
+        self.assertIsNone(ns[verified_conf_nid].aggregate_cap_hold)
+        self.assertIsNotNone(ns[ordinary_nid].aggregate_cap_hold)
+
+        hs = read_holds(app_conn, tenant_id=T1, card_id=card_id)
+        self.assertEqual([r.notice_id for r in hs.aggregate_cap_holds], [ordinary_nid])
+
     def test_uppercase_padded_outbox_notice_id_still_matches(self):
         card_id, notice_id = self._approved_notice()
         with self.conn.cursor() as cur:
