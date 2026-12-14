@@ -37,7 +37,10 @@ from packages.spine.statespec.model import (
     NoticeObj, OVERLAY_LIVE, Overlay, Protect, Resolve, REFINEMENT,
     TERMINALS, actions, live_notice, obligations_met)
 from packages.spine.store.fold import HUMAN_ACT_LITERALS
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import (
+    _canonical as _canonical_tenant_id,
+    assert_session_tenant,
+)
 
 _HUMAN_ACTOR = "human"
 _ACTOR_TYPES = frozenset({_HUMAN_ACTOR, "ai_run", "system_job"})
@@ -67,6 +70,7 @@ def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
         suffix = " " + lock_mode
     else:
         suffix = ""
+    tenant_id = _canonical_tenant_id(tenant_id)
     cur.execute(
         "SELECT overlay FROM spine.cards "
         "WHERE tenant_id = %s AND card_id = %s" + suffix,
@@ -320,6 +324,7 @@ def _an_alarm_waits(cur, tenant_id, card_id) -> bool | None:
     """Under the card's lock, inside the act's transaction: whether an alarm
     for a report on this card waits in the web door's queue. None when the
     door's channel lock cannot be had at once (a door is writing now)."""
+    tenant_id = _canonical_tenant_id(tenant_id)
     cur.execute("SELECT pg_try_advisory_xact_lock_shared(hashtext(%s))",
                 (f"{tenant_id}:member_web",))
     if not cur.fetchone()[0]:
@@ -883,6 +888,7 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            tenant_id = _canonical_tenant_id(tenant_id)
             intake_distress = _intake_distress_engaged(
                 cur, tenant_id, card_id, lock=True)
             effective_urgency = "critical" if intake_distress else urgency

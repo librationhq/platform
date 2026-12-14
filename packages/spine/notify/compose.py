@@ -91,7 +91,10 @@ from packages.spine.reasons import (
 )
 from packages.spine.route.apply import _intake_distress_engaged
 from packages.spine.statespec.model import Aud, Base, Protect, TERMINALS
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import (
+    _canonical as _canonical_tenant_id,
+    assert_session_tenant,
+)
 
 #: **RATIFIED, NOT INVENTED.** GROUNDWORK §7d row 21 — *"k-threshold
 #: (audience samples / trace survival) | **k = 5** | §5.6/B-11"* — one
@@ -512,6 +515,7 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
     canonical_card_id = require_canonical_uuid(card_id, field="card_id")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        tenant_id = _canonical_tenant_id(tenant_id)
         # **THE `snapshot_id` PARAMETER IS GONE, AND ITS COMMENT HAD
         # OUTLIVED ITS OWN CAUSE.** It said the check existed because
         # "a notice composed against another card's audience would seal

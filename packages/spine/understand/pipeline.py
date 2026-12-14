@@ -56,6 +56,7 @@ from typing import Any, Callable
 from psycopg import pq
 from packages.spine.route.apply import _intake_distress_engaged
 from packages.spine.statespec.model import Base, Overlay, TERMINALS
+from packages.spine.tenancy import _canonical as _canonical_tenant_id
 
 from packages.spine.understand.client import (
     ABORT_CAUSES, CallAborted, CallResult, ProviderStreamError,
@@ -2210,6 +2211,7 @@ def _seal_pipeline(conn, tenant_id, card_id, literal, degraded, causes,
     # move that did not happen is a record of something that is not so.
     # Both are worse than neither.
     seal_distress = False
+    tenant_id = _canonical_tenant_id(tenant_id)
     with conn.transaction():
         with conn.cursor() as cur:
             # Re-verify §5.1a intake distress under the card lock so a

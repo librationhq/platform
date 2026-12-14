@@ -38,7 +38,10 @@ from packages.spine.notify.compose import OFF_SPAN, compose_notice
 from packages.spine.route.apply import _intake_distress_engaged
 from packages.spine.route.resolve import _release_in_force
 from packages.spine.statespec.model import Base, CardState, Protect, actions
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import (
+    _canonical as _canonical_tenant_id,
+    assert_session_tenant,
+)
 
 #: §7d row 10 (D-048), RATIFIED: *"Dependency-edge depth bound | 4 hops
 #: (truncation sealed + clocked)"*. Not invented — quoted.
@@ -89,6 +92,7 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
             f"urgency {urgency!r} is not one of canon U4's classes "
             f"{URGENCY_CLASSES} — a notice's class is a ratified "
             "vocabulary, not free text")
+    tenant_id = _canonical_tenant_id(tenant_id)
     assessed = _assess(conn, tenant_id=tenant_id, card_id=card_id,
                        entities=entities, now=now)
     snapshot_id = assessed["snapshot_id"]

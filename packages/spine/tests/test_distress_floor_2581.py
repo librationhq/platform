@@ -78,6 +78,7 @@ from packages.spine.understand import pipeline as P  # noqa: E402
 
 TENANT_A = "00000000-0000-4000-8000-000000000001"
 TENANT_B = "00000000-0000-4000-8000-000000000002"
+TENANT_HEX = "00000000-0000-4000-8000-00000000a1b2"
 CARD_1 = "00000000-0000-4000-8000-000000000101"
 CARD_2 = "00000000-0000-4000-8000-000000000102"
 REPORT_1 = "00000000-0000-4000-8000-000000000201"
@@ -89,6 +90,14 @@ FIXED_NOW = datetime(2026, 9, 16, 14, 0, tzinfo=timezone.utc)
 
 def _norm_sql(sql: str) -> str:
     return " ".join(sql.split())
+
+
+def _canon_uuid(value: str) -> str:
+    from uuid import UUID
+    try:
+        return str(UUID(str(value)))
+    except (ValueError, AttributeError, TypeError):
+        return str(value)
 
 
 class _FakeCursor:
@@ -117,18 +126,20 @@ class _FakeCursor:
             return
 
         if low.startswith("select pg_try_advisory_xact_lock_shared(hashtext(%s))"):
-            self._rows = [(not self._conn.door_busy,)]
+            lock_key = params[0]
+            busy = self._conn.door_busy or (lock_key in self._conn.locked_door_keys)
+            self._rows = [(not busy,)]
             return
 
         if "from spine.intake_overflow o" in low and "join spine.reports r" in low:
-            tenant_id, card_id = params
+            tenant_id, card_id = _canon_uuid(params[0]), params[1]
             report_ids_for_card = {
                 r["report_id"]
                 for r in self._conn.reports
-                if r["tenant_id"] == tenant_id and r["card_id"] == card_id
+                if _canon_uuid(r["tenant_id"]) == tenant_id and r["card_id"] == card_id
             }
             matched = any(
-                o["tenant_id"] == tenant_id
+                _canon_uuid(o["tenant_id"]) == tenant_id
                 and o.get("drained_at") is None
                 and o.get("priority") == "tripwire_lexicon"
                 and isinstance(o.get("payload"), dict)
@@ -154,7 +165,7 @@ class _FakeCursor:
             return
 
         if low.startswith("update spine.cards set base = 'understanding'"):
-            tenant_id, card_id = params
+            tenant_id, card_id = _canon_uuid(params[0]), params[1]
             card = self._conn.cards.get((tenant_id, card_id))
             if card is not None and card["base"] == "received":
                 card["base"] = "understanding"
@@ -162,7 +173,7 @@ class _FakeCursor:
             return
 
         if low.startswith("update spine.cards set base = 'triage_review'"):
-            tenant_id, card_id = params
+            tenant_id, card_id = _canon_uuid(params[0]), params[1]
             card = self._conn.cards.get((tenant_id, card_id))
             if card is not None and card["base"] == "understanding":
                 card["base"] = "triage_review"
@@ -171,6 +182,7 @@ class _FakeCursor:
 
         if low.startswith("update spine.cards set base = %s, resolve = %s, protect = %s"):
             base, _resolve, _protect, tenant_id, card_id = params
+            tenant_id = _canon_uuid(tenant_id)
             card = self._conn.cards.get((tenant_id, card_id))
             if card is not None and card["base"] == "understanding":
                 card["base"] = base
@@ -179,6 +191,7 @@ class _FakeCursor:
 
         if low.startswith("update spine.cards set protect = %s"):
             protect, tenant_id, card_id, expect_base, expect_protect = params
+            tenant_id = _canon_uuid(tenant_id)
             card = self._conn.cards.get((tenant_id, card_id))
             if (
                 card is not None
@@ -190,14 +203,14 @@ class _FakeCursor:
             return
 
         if low.startswith("select base, protect from spine.cards where"):
-            tenant_id, card_id = params
+            tenant_id, card_id = _canon_uuid(params[0]), params[1]
             card = self._conn.cards.get((tenant_id, card_id))
             if card is not None:
                 self._rows = [(card["base"], card.get("protect", "impact_assessing"))]
             return
 
         if low.startswith("select base from spine.cards where"):
-            tenant_id, card_id = params
+            tenant_id, card_id = _canon_uuid(params[0]), params[1]
             card = self._conn.cards.get((tenant_id, card_id))
             self._rows = [(card["base"],)] if card is not None else []
             return
@@ -205,15 +218,15 @@ class _FakeCursor:
         if low.startswith("select overlay from spine.cards where") or low.startswith(
             "select c.overlay from spine.cards c where"
         ):
-            tenant_id, card_id = params
+            tenant_id, card_id = _canon_uuid(params[0]), params[1]
             card = self._conn.cards.get((tenant_id, card_id))
             self._rows = [(card["overlay"],)] if card is not None else []
             return
 
         if "from spine.reports" in low and "intake_priority = 'tripwire_lexicon'" in low:
-            tenant_id, card_id = params
+            tenant_id, card_id = _canon_uuid(params[0]), params[1]
             matched = any(
-                r["tenant_id"] == tenant_id
+                _canon_uuid(r["tenant_id"]) == tenant_id
                 and r["card_id"] == card_id
                 and r["intake_priority"] == "tripwire_lexicon"
                 for r in self._conn.reports
@@ -222,21 +235,21 @@ class _FakeCursor:
             return
 
         if low.startswith("select status from spine.audiences where"):
-            tenant_id, card_id = params
+            tenant_id, card_id = _canon_uuid(params[0]), params[1]
             slot = self._conn.audiences.get((tenant_id, card_id, 0))
             self._rows = [(slot,)] if slot is not None else []
             return
 
         if low.startswith("insert into spine.audiences"):
-            tenant_id, card_id = params
+            tenant_id, card_id = _canon_uuid(params[0]), params[1]
             self._conn.audiences.setdefault((tenant_id, card_id, 0), "unserved")
             self.rowcount = 1
             return
 
         if low.startswith("select 1 from spine.impact_snapshots where"):
-            tenant_id, card_id, harm_correction = params
+            tenant_id, card_id, harm_correction = _canon_uuid(params[0]), params[1], params[2]
             matched = any(
-                s["tenant_id"] == tenant_id
+                _canon_uuid(s["tenant_id"]) == tenant_id
                 and s["card_id"] == card_id
                 and bool(s["harm_correction"]) == bool(harm_correction)
                 for s in self._conn.snapshots
@@ -315,6 +328,7 @@ class _FakeConn:
         snapshots: list[dict] | None = None,
         audiences: dict[tuple[str, str, int], str] | None = None,
         door_busy: bool = False,
+        locked_door_keys: set[str] | None = None,
         on_commit=None,
         session_tenant: str = TENANT_A,
     ):
@@ -324,6 +338,7 @@ class _FakeConn:
         self.snapshots = list(snapshots or [])
         self.audiences = dict(audiences or {})
         self.door_busy = door_busy
+        self.locked_door_keys = set(locked_door_keys or ())
         self.notices: list[dict] = []
         self.staged: list[dict] = []
         self.executed: list[tuple[str, tuple]] = []
@@ -886,6 +901,176 @@ class DistressFloor2581Contract(unittest.TestCase):
             elif isinstance(node, ast.ImportFrom) and node.module:
                 imported.update(node.module.split("."))
         self.assertNotIn("understand", imported)
+
+    def test_non_canonical_tenant_id_hashes_canonical_member_web_lock_key(self):
+        """Attacker P1 finding: uppercase, braced `{...}`, and `urn:uuid:...`
+        tenant_id spellings MUST hash the canonical lowercase `{tid}:member_web`
+        advisory lock key in `_an_alarm_waits()`, failing tight when the web
+        door holds the canonical lock across `compose_notice`, `assess_and_draft`,
+        `route_card`, and `_seal_pipeline`."""
+        self.assertNotEqual(TENANT_HEX.upper(), TENANT_HEX)
+        canonical_lock = f"{TENANT_HEX}:member_web"
+        spellings = (
+            ("uppercase", TENANT_HEX.upper()),
+            ("braced", f"{{{TENANT_HEX}}}"),
+            ("urn_uuid", f"urn:uuid:{TENANT_HEX}"),
+        )
+
+        for label, spelling in spellings:
+            # (a) compose_notice
+            with self.subTest(entry="compose_notice", spelling=label):
+                conn = _FakeConn(
+                    cards={(TENANT_HEX, CARD_1): {"base": "active", "overlay": "none"}},
+                    reports=[
+                        {
+                            "tenant_id": TENANT_HEX,
+                            "card_id": CARD_1,
+                            "report_id": REPORT_1,
+                            "intake_priority": "normal",
+                        }
+                    ],
+                    snapshots=[{"tenant_id": TENANT_HEX, "card_id": CARD_1, "harm_correction": False}],
+                    locked_door_keys={canonical_lock},
+                    session_tenant=TENANT_HEX,
+                )
+                with patch.object(notify_compose, "select_and_fill", side_effect=_fake_select_and_fill):
+                    notify_compose.compose_notice(
+                        conn,
+                        tenant_id=spelling,
+                        card_id=CARD_1,
+                        audience_idx=0,
+                        owner_ref="seat-aspen-ops",
+                        entities=["bldg-aspen"],
+                        urgency="routine",
+                        safety_adjacent=False,
+                    )
+                self.assertEqual(conn.notices[0]["urgency"], "critical")
+                self.assertIs(conn.notices[0]["safety_adjacent"], True)
+                self.assertEqual(conn.notices[0]["template_id"], "ordinary.critical")
+
+            # (b) assess_and_draft
+            with self.subTest(entry="assess_and_draft", spelling=label):
+                conn = _FakeConn(
+                    cards={
+                        (TENANT_HEX, CARD_1): {
+                            "base": "active",
+                            "protect": "impact_assessing",
+                            "overlay": "none",
+                        }
+                    },
+                    reports=[
+                        {
+                            "tenant_id": TENANT_HEX,
+                            "card_id": CARD_1,
+                            "report_id": REPORT_1,
+                            "intake_priority": "normal",
+                        }
+                    ],
+                    snapshots=[{"tenant_id": TENANT_HEX, "card_id": CARD_1, "harm_correction": False}],
+                    locked_door_keys={canonical_lock},
+                    session_tenant=TENANT_HEX,
+                )
+                fake_assess_out = {
+                    "snapshot_id": SNAPSHOT_1,
+                    "audience": None,
+                    "margin_expanded": False,
+                    "recipient_count": 2,
+                }
+                with ExitStack() as stack:
+                    stack.enter_context(patch.object(notify_draft, "_assess", return_value=fake_assess_out))
+                    stack.enter_context(
+                        patch.object(notify_compose, "select_and_fill", side_effect=_fake_select_and_fill)
+                    )
+                    notify_draft.assess_and_draft(
+                        conn,
+                        tenant_id=spelling,
+                        card_id=CARD_1,
+                        entities=["bldg-aspen"],
+                        owner_ref="seat-aspen-ops",
+                        now=FIXED_NOW,
+                        urgency="routine",
+                        safety_adjacent=False,
+                    )
+                self.assertEqual(conn.notices[0]["urgency"], "critical")
+                self.assertIs(conn.notices[0]["safety_adjacent"], True)
+
+            # (c) route_card
+            with self.subTest(entry="route_card", spelling=label):
+                conn = _FakeConn(
+                    cards={(TENANT_HEX, CARD_1): {"base": "triaged", "overlay": "none"}},
+                    reports=[
+                        {
+                            "tenant_id": TENANT_HEX,
+                            "card_id": CARD_1,
+                            "report_id": REPORT_1,
+                            "intake_priority": "normal",
+                        }
+                    ],
+                    locked_door_keys={canonical_lock},
+                    session_tenant=TENANT_HEX,
+                )
+                seen_urgency = []
+                distress_cb = []
+                commit_spy = MagicMock()
+                with ExitStack() as stack:
+                    stack.enter_context(
+                        patch.object(
+                            route_apply,
+                            "resolve",
+                            side_effect=lambda cur, *, urgency, **kw: (
+                                seen_urgency.append(urgency) or _fake_assignment()
+                            ),
+                        )
+                    )
+                    stack.enter_context(
+                        patch.object(route_apply, "_card_is_elevated", return_value=False)
+                    )
+                    stack.enter_context(patch.object(route_apply, "commit_action", commit_spy))
+                    route_apply.route_card(
+                        conn,
+                        tenant_id=spelling,
+                        card_id=CARD_1,
+                        issue_class="access.entrance",
+                        entities=["bldg-aspen"],
+                        urgency="routine",
+                        calendar_window="business_hours",
+                        now=FIXED_NOW,
+                        on_distress=lambda: distress_cb.append(True),
+                    )
+                self.assertEqual(seen_urgency, ["critical"])
+                self.assertEqual(distress_cb, [True])
+                self.assertIs(commit_spy.call_args.args[4].get("intake_distress"), True)
+
+            # (d) _seal_pipeline
+            with self.subTest(entry="_seal_pipeline", spelling=label):
+                conn = _FakeConn(
+                    cards={(TENANT_HEX, CARD_1): {"base": "understanding", "overlay": "none"}},
+                    reports=[
+                        {
+                            "tenant_id": TENANT_HEX,
+                            "card_id": CARD_1,
+                            "report_id": REPORT_1,
+                            "intake_priority": "normal",
+                        }
+                    ],
+                    locked_door_keys={canonical_lock},
+                    session_tenant=TENANT_HEX,
+                )
+                sealed_distress = P._seal_pipeline(
+                    conn,
+                    spelling,
+                    CARD_1,
+                    "understand.pipeline_completed",
+                    [],
+                    [],
+                    gated=False,
+                    route="continue",
+                    clarify_responder_only=False,
+                    has_drafted_question=True,
+                )
+                self.assertIs(sealed_distress, True)
+                self.assertEqual(len(conn.staged), 1)
+                self.assertIs(conn.staged[0]["payload"].get("clarify_responder_only"), True)
 
 
 if __name__ == "__main__":

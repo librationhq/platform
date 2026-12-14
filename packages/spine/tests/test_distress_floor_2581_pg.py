@@ -81,6 +81,7 @@ from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand import pipeline as P  # noqa: E402
 
 T1 = db_util.TENANT
+T_HEX = "00000000-0000-4000-8000-00000000a1b2"
 RELEASE = "meridian-ridge-graph/v0"
 ONTOLOGY = "synthetic-campus-ontology/v0"
 FIXED_NOW = datetime(2026, 9, 16, 15, 0, tzinfo=timezone.utc)
@@ -157,11 +158,11 @@ class DistressFloor2581LivePg(unittest.TestCase):
                 (T1,),
             )
 
-    def _app_conn(self):
+    def _app_conn(self, tenant_id: str = T1):
         c = psycopg.connect(self.app_dsn, autocommit=True)
         self.addCleanup(c.close)
         with c.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
         return c
 
     def _q(self, sql: str, *params):
@@ -712,6 +713,229 @@ class DistressFloor2581LivePg(unittest.TestCase):
         self.assertEqual(ou, "routine")
         self.assertIs(osa, False)
         self.assertEqual(otid, "ordinary.routine")
+
+    def test_non_canonical_tenant_id_matches_canonical_door_lock_on_pg18(self):
+        """Attacker P1 finding (live PG18 + spine_app + FORCE RLS): uppercase,
+        braced `{...}`, and `urn:uuid:...` tenant_id spellings hash the SAME
+        canonical `{tid}:member_web` advisory lock key that `appeal.submit_appeal()`
+        and `damper.submit_report()` hold, failing tight across `compose_notice`,
+        `assess_and_draft`, `route_card`, and `_seal_pipeline`."""
+        self.assertNotEqual(T_HEX.upper(), T_HEX)
+        d0 = self._deadlocks()
+
+        # Seed synthetic hex-letter tenant + graph copy on admin conn (fixture setup).
+        with psycopg.connect(db_util.DSN, autocommit=True) as admin:
+            admin.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
+                "VALUES (%s, 'hex-distress-2581', 'Hex Distress College (synthetic)', true) "
+                "ON CONFLICT (tenant_id) DO NOTHING",
+                (T_HEX,),
+            )
+            admin.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, ontology_release, compiled_from) "
+                "SELECT %s, release_id, ontology_release, compiled_from "
+                "FROM spine.graph_releases WHERE tenant_id = %s ON CONFLICT DO NOTHING",
+                (T_HEX, T1),
+            )
+            admin.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, ontology_release, "
+                "node_id, node_type, label, epistemic_class, provenance, attrs) "
+                "SELECT %s, release_id, ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance, attrs "
+                "FROM spine.graph_nodes WHERE tenant_id = %s ON CONFLICT DO NOTHING",
+                (T_HEX, T1),
+            )
+            admin.execute(
+                "INSERT INTO spine.graph_edges (tenant_id, release_id, ontology_release, "
+                "edge_type, src_node, dst_node, epistemic_class, provenance, attrs) "
+                "SELECT %s, release_id, ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance, attrs "
+                "FROM spine.graph_edges WHERE tenant_id = %s ON CONFLICT DO NOTHING",
+                (T_HEX, T1),
+            )
+
+        hex_conn = self._app_conn(T_HEX)
+        door = self._app_conn(T_HEX)
+        with hex_conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.memberships "
+                "(tenant_id, member_ref, entity_ref, relation, valid_from, "
+                "source, as_of, mirrored_at) "
+                "VALUES (%s, %s, 'entr-aspen-west', 'residence', %s, 'sis.housing', %s, %s)",
+                (
+                    T_HEX,
+                    "hex-member-01@example.edu",
+                    FIXED_NOW - timedelta(days=30),
+                    FIXED_NOW - timedelta(hours=1),
+                    FIXED_NOW,
+                ),
+            )
+
+        def new_hex_card(base: str, *, resolve: str = "none", protect: str = "none") -> str:
+            got = intake_report(
+                hex_conn,
+                tenant_id=T_HEX,
+                source_channel="member_web",
+                verification_tier="authenticated_member",
+                content_text="Aspen Hall west entrance latch check.",
+                reporter_ref=REPORTER,
+                provenance={"source": "member_web", "chain": "direct", "time": FIXED_NOW.isoformat()},
+                intake_priority="normal",
+            )
+            cid = got["card_id"]
+            with hex_conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.cards SET base = %s, resolve = %s, protect = %s "
+                    "WHERE tenant_id = %s AND card_id = %s",
+                    (base, resolve, protect, T_HEX, cid),
+                )
+            return cid
+
+        spellings = (
+            ("uppercase", T_HEX.upper()),
+            ("braced", f"{{{T_HEX}}}"),
+            ("urn_uuid", f"urn:uuid:{T_HEX}"),
+        )
+        for label, spelling in spellings:
+            # Prepare four fresh cards BEFORE taking the canonical web-door lock.
+            c_compose = new_hex_card("active", resolve="owner_assigned", protect="guiding")
+            with hex_conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx) "
+                    "VALUES (%s, %s, 0)",
+                    (T_HEX, c_compose),
+                )
+            recipients = (
+                Recipient(
+                    member_ref=f"hex-comp-{label}-01",
+                    entity_ref="entr-aspen-west",
+                    entity_path=(("entr-aspen-west", "contains", "entr-aspen-west"),),
+                    relation="residence",
+                    source="sis.housing",
+                    as_of=FIXED_NOW - timedelta(hours=1),
+                    membership_ref=hashlib.blake2b(
+                        f"hex-comp/{label}".encode(), digest_size=8
+                    ).hexdigest(),
+                ),
+            )
+            seal_assessment(
+                hex_conn,
+                audience=dedupe(
+                    Audience(
+                        recipients=recipients,
+                        tenant_id=T_HEX,
+                        card_id=c_compose,
+                        release_id=RELEASE,
+                        ontology_release=ONTOLOGY,
+                        freshness_threshold_seconds=172800,
+                        thresholds={
+                            "depth_bound": 3,
+                            "doubt_expansion": {"doubt": False, "relations": None},
+                        },
+                    )
+                ),
+                criteria_version="criteria/v1",
+                registry_thresholds={
+                    "magnitude_seeds": NO_MAGNITUDE_SEEDS,
+                    "doubt_expansion_ceiling": NO_DOUBT_EXPANSION_CEILING,
+                },
+                harm_correction=False,
+            )
+            c_draft = new_hex_card("active", resolve="owner_assigned", protect="impact_assessing")
+            c_route = new_hex_card("triaged")
+            c_seal = new_hex_card("understanding")
+
+            with self.subTest(spelling=label):
+                with door.transaction():
+                    door.execute(
+                        "SELECT pg_advisory_xact_lock(hashtext(%s))",
+                        (f"{T_HEX}:member_web",),
+                    )
+                    # 1. compose_notice
+                    nid = notify_compose.compose_notice(
+                        hex_conn,
+                        tenant_id=spelling,
+                        card_id=c_compose,
+                        audience_idx=0,
+                        owner_ref="seat-aspen-ops",
+                        entities=["entr-aspen-west"],
+                        urgency="routine",
+                        safety_adjacent=False,
+                    )
+                    # 2. assess_and_draft
+                    drafted = notify_draft.assess_and_draft(
+                        hex_conn,
+                        tenant_id=spelling,
+                        card_id=c_draft,
+                        entities=["entr-aspen-west"],
+                        owner_ref="seat-aspen-ops",
+                        now=FIXED_NOW,
+                        urgency="routine",
+                        safety_adjacent=False,
+                    )
+                    # 3. route_card
+                    cb = []
+                    routed = route_card(
+                        hex_conn,
+                        tenant_id=spelling,
+                        card_id=c_route,
+                        issue_class="access.entrance",
+                        entities=["entr-aspen-west"],
+                        urgency="routine",
+                        calendar_window="business_hours",
+                        now=FIXED_NOW,
+                        on_distress=lambda: cb.append(True),
+                    )
+                    # 4. _seal_pipeline
+                    sealed_distress = P._seal_pipeline(
+                        hex_conn,
+                        spelling,
+                        c_seal,
+                        "understand.pipeline_completed",
+                        [],
+                        [],
+                        gated=False,
+                        route="continue",
+                        clarify_responder_only=False,
+                        has_drafted_question=True,
+                    )
+
+                with hex_conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT urgency, safety_adjacent, template_id FROM spine.notices "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T_HEX, nid),
+                    )
+                    u_c, sa_c, tid_c = cur.fetchone()
+                    cur.execute(
+                        "SELECT urgency, safety_adjacent, template_id FROM spine.notices "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T_HEX, drafted["notice_id"]),
+                    )
+                    u_d, sa_d, tid_d = cur.fetchone()
+                    cur.execute(
+                        "SELECT payload FROM spine.event_staging "
+                        "WHERE tenant_id = %s AND card_id = %s AND literal = 'route.resolved'",
+                        (T_HEX, c_route),
+                    )
+                    route_payload = cur.fetchone()[0]
+                    cur.execute(
+                        "SELECT payload FROM spine.event_staging "
+                        "WHERE tenant_id = %s AND card_id = %s AND literal = 'understand.pipeline_completed'",
+                        (T_HEX, c_seal),
+                    )
+                    seal_payload = cur.fetchone()[0]
+
+                self.assertEqual((u_c, sa_c, tid_c), ("critical", True, "ordinary.critical"))
+                self.assertEqual((u_d, sa_d, tid_d), ("critical", True, "ordinary.critical"))
+                self.assertIsInstance(routed, Assignment)
+                self.assertEqual(cb, [True])
+                self.assertIs(route_payload.get("intake_distress"), True)
+                self.assertIs(sealed_distress, True)
+                self.assertIs(seal_payload.get("clarify_responder_only"), True)
+                self.assertEqual(self._advisory_locks_held(hex_conn), 0)
+
+        self.assertEqual(self._deadlocks(), d0)
 
 
 if __name__ == "__main__":
