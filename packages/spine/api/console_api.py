@@ -284,7 +284,8 @@ from packages.spine.triage.ratify import (
 from packages.spine.pii import non_fictional_pii
 from packages.spine.protect import discharge_audience
 from packages.spine.proof.export import export_card
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import (SINGLE_LINE_CONTROL_RE,
+                                    has_visible_character)
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
@@ -1494,6 +1495,7 @@ class StaleResolveIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=512)
     _text = field_validator("reason")(storable_text)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
 @router.get("/stale")
@@ -1527,12 +1529,27 @@ def console_resolve_stale(
     INTERNAL: no table literal. The card's `stale_pending` clears only
     when its LAST open task closes."""
     tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        raise HTTPException(
+            status_code=422,
+            detail="answering an escalation needs a recorded reason: the "
+                   "clock noticed silence, and 'handled' with no sentence "
+                   "behind it is how silence wins twice")
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             resolve_stale_task(conn, tenant_id=tenant_id,
                                task_id=str(task_id),
                                actor_ref=operator.handle,
                                reason=body.reason)
+        except ShieldSeatRefused as e:
+            raise HTTPException(status_code=403, detail=e.detail()) from None
+        except PermissionError as e:
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "shield_seat",
+                        "message": str(e) or roles.SHIELD_SEAT_MESSAGE},
+            ) from None
         except (ValueError, psycopg.errors.IntegrityError) as exc:
             raise HTTPException(status_code=409,
                                 detail=_a_refusal(exc)) from None
@@ -2460,8 +2477,7 @@ def console_resolve_escalation(
 #: Store half: migration 0109 replaces `spine.is_visible_text`'s clause (2)
 #: with the same class, so the two layers move together — which is the one
 #: thing 0107's own header says they must never fail to do.
-_CONTROL = re.compile(
-    r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
+_CONTROL = SINGLE_LINE_CONTROL_RE
 
 
 class FreezeIn(BaseModel):
@@ -3896,9 +3912,9 @@ class AttestIn(BaseModel):
 def _forbid_shield_seat(conn, tenant_id: str,
                         operator: WitnessedOperator) -> None:
     """Ruling 140: a shield seat (`shield_officer`, `shield_backup`) stands
-    outside the operational verification, ride-back, and emergency-handoff
-    chain and is refused 403 at the route boundary (defense-in-depth alongside
-    each store's own locked transaction guard)."""
+    outside the operational verification, ride-back, escalation resolution,
+    and emergency-handoff chain and is refused 403 at the route boundary
+    (defense-in-depth alongside each store's own locked transaction guard)."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         if roles.is_shield_seat(cur, tenant_id, operator.handle):
