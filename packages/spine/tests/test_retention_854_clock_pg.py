@@ -2653,7 +2653,8 @@ class Retention854LivePgWitness(unittest.TestCase):
                     provenance=prov_at_30s,
                     receipt=tok_5a,
                 )
-                self.assertEqual(out_5a, {"disposition": "queued"})
+                self.assertEqual(out_5a.get("disposition"), "queued")
+                self.assertTrue(out_5a.get("overflow_id"))
                 res_5a = retention.sweep_retention(c_worker_a, tenant_id=t_upper_a, now=due)
                 self.assertEqual(res_5a.get("shredded", 0), 0)
                 self.assertEqual(res_5a.get("skipped_locked"), 1)
@@ -2793,7 +2794,8 @@ class Retention854LivePgWitness(unittest.TestCase):
                     provenance=prov_at_30s,
                     receipt=tok_mw,
                 )
-                self.assertEqual(out_mw, {"disposition": "queued"})
+                self.assertEqual(out_mw.get("disposition"), "queued")
+                self.assertTrue(out_mw.get("overflow_id"))
                 res_mw = retention.sweep_retention(c_worker_mw, tenant_id=t_mixed_web, now=due)
                 self.assertEqual(res_mw.get("shredded", 0), 0)
                 self.assertEqual(res_mw.get("skipped_locked"), 1)

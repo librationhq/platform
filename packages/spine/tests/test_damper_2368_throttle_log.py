@@ -240,7 +240,15 @@ class _FakeCursor:
                 "intake_priority": intake_priority,
                 "received_at": self.store.now,
             })
-            self._rows = [(rid,)]
+            self._rows = (
+                [(rid, self.store.now)]
+                if "returning report_id, received_at" in ql
+                else [(rid,)]
+            )
+            return
+
+        if "from spine.retention_policies" in ql:
+            self._rows = []
             return
 
         if ql.startswith("insert into spine.intake_overflow"):
