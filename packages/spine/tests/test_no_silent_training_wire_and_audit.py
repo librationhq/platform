@@ -609,7 +609,10 @@ def _lex_pg_sql(sql: str, filename: str, *, findings: list[str]) -> list[tuple[s
                     buf.append("'")
                     i += 2
                 elif sql[i] == "'":
-                    tokens.append(("str", "".join(buf)))
+                    str_val = "".join(buf)
+                    if "standard_conforming_strings" in str_val.lower():
+                        findings.append(f"{filename}: forbidden standard_conforming_strings setting")
+                    tokens.append(("str", str_val))
                     closed, i = True, i + 1
                     break
                 else:
@@ -624,7 +627,10 @@ def _lex_pg_sql(sql: str, filename: str, *, findings: list[str]) -> list[tuple[s
                     buf.append("'")
                     i += 2
                 elif sql[i] == "'":
-                    tokens.append(("str", "".join(buf)))
+                    str_val = "".join(buf)
+                    if "standard_conforming_strings" in str_val.lower():
+                        findings.append(f"{filename}: forbidden standard_conforming_strings setting")
+                    tokens.append(("str", str_val))
                     closed, i = True, i + 1
                     break
                 else:
@@ -640,8 +646,8 @@ def _lex_pg_sql(sql: str, filename: str, *, findings: list[str]) -> list[tuple[s
                     i += 2
                 elif sql[i] == '"':
                     ident_val = "".join(buf)
-                    if ident_val.lower() == "standard_conforming_strings":
-                        findings.append(f"{filename}: forbidden standard_conforming_strings setting")
+                    if ident_val.lower() in {"standard_conforming_strings", "set_config"}:
+                        findings.append(f"{filename}: forbidden {ident_val.lower()} setting")
                     tokens.append(("ident", ident_val))
                     closed, i = True, i + 1
                     break
@@ -660,8 +666,8 @@ def _lex_pg_sql(sql: str, filename: str, *, findings: list[str]) -> list[tuple[s
             i = end + len(tag)
         elif (m := _PG_IDENT.match(sql, i)):
             word = m.group(0)
-            if word.lower() == "standard_conforming_strings":
-                findings.append(f"{filename}: forbidden standard_conforming_strings setting")
+            if word.lower() in {"standard_conforming_strings", "set_config"}:
+                findings.append(f"{filename}: forbidden {word.lower()} setting")
             tokens.append(("word", word))
             i = m.end()
         else:
@@ -1234,6 +1240,7 @@ class Layer3SurfaceDependenciesSchemaAndRoutesTest(unittest.TestCase):
             ("unicode_u_amp", 'CREATE TABLE spine.U&"ai_tr\\0061ining_export" (id int);'),
             ("unclosed_comment", "/* unclosed comment"),
             ("std_conforming_strings_off", "SET standard_conforming_strings = off; SELECT '\\' /*'; CREATE TABLE spine.ai_training_export (id int); -- */"),
+            ("set_config_std_conforming_strings", "SELECT set_config('standard_conforming_strings', 'off', false); SELECT '\\'' || '/*'; CREATE TABLE spine.ai_training_export (id int); SELECT '*/' || '\\'';"),
             ("fn_single_quoted_body", "CREATE FUNCTION spine.f() RETURNS void LANGUAGE plpgsql AS 'BEGIN CREATE TABLE spine.ai_training_export (id int); END;';"),
             ("do_single_quoted_exec", "DO 'BEGIN EXECUTE ''CREATE TABLE spine.ai_training_export (id int)''; END;';"),
             ("fn_language_sql_select_into", "CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql AS $$ SELECT * INTO spine.ai_training_export FROM spine.cards; $$;"),
