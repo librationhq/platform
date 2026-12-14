@@ -3332,6 +3332,109 @@ class NoPersonLocationInLiveSchema(unittest.TestCase):
                 ),
                 "[D-intake-meta-operator]",
             ),
+            # ── Round 2b Local Attacker residual [P0-1..3] live PG18 witnesses ──
+            (
+                "r2b_p0_1_quoted_set_config_intake_meta",
+                (
+                    "CREATE FUNCTION spine.peek_q_cfg() RETURNS jsonb "
+                    "LANGUAGE plpgsql AS $$ DECLARE d jsonb; BEGIN "
+                    'PERFORM pg_catalog."set_config"('
+                    "chr(115) || 'earch_path', chr(105) || 'ntake_meta', true); "
+                    "SELECT device_meta INTO d FROM report_meta "
+                    "WHERE tenant_id = spine.current_tenant() LIMIT 1; "
+                    "RETURN d; END $$",
+                ),
+                "[D-intake-meta-func]",
+            ),
+            (
+                "r2b_p0_1_quoted_set_config_join",
+                (
+                    "CREATE FUNCTION public.fetch_q_cfg_join() RETURNS TABLE(a uuid, b text) "
+                    "LANGUAGE plpgsql AS $$ BEGIN "
+                    'PERFORM pg_catalog."set_config"(\'search_path\', \'spine\', true); '
+                    "RETURN QUERY SELECT o.operator_id, n.node_id "
+                    "FROM operators o JOIN graph_nodes n ON o.tenant_id = n.tenant_id; "
+                    "END $$",
+                ),
+                "[C-person-place-func]",
+            ),
+            (
+                "r2b_p0_2_instead_of_view_chained_trigger",
+                (
+                    "CREATE TABLE spine.v_sink (a uuid, b text)",
+                    "CREATE VIEW spine.v_bus AS SELECT NULL::uuid AS a, NULL::text AS b",
+                    "CREATE FUNCTION spine.trg_v1_fn() RETURNS trigger "
+                    "LANGUAGE plpgsql AS $$ BEGIN "
+                    "INSERT INTO spine.v_bus VALUES (NEW.operator_id, ''); "
+                    "RETURN NEW; END $$",
+                    "CREATE TRIGGER trg_v1 AFTER INSERT ON spine.operators "
+                    "FOR EACH ROW EXECUTE FUNCTION spine.trg_v1_fn()",
+                    "CREATE FUNCTION spine.trg_v2_fn() RETURNS trigger "
+                    "LANGUAGE plpgsql AS $$ BEGIN "
+                    "INSERT INTO spine.v_sink SELECT NEW.a, n.node_id "
+                    "FROM spine.graph_nodes n LIMIT 1; RETURN NEW; END $$",
+                    "CREATE TRIGGER trg_v2 INSTEAD OF INSERT ON spine.v_bus "
+                    "FOR EACH ROW EXECUTE FUNCTION spine.trg_v2_fn()",
+                ),
+                "[C-person-place-trigger]",
+            ),
+            (
+                "r2b_p0_3a_subscript_rpad_check",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT ck_sub_rpad "
+                    "CHECK (provenance[rpad('lati', 8, 'tude')] IS NOT NULL)",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r2b_p0_3b_extract_path_rpad_check",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT ck_ep_rpad "
+                    "CHECK (jsonb_extract_path_text(provenance, rpad('lati', 8, 'tude')) IS NOT NULL)",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r2b_p0_3c_func_body_rpad_rhs",
+                (
+                    "CREATE FUNCTION spine.get_rpad(doc jsonb) RETURNS text "
+                    "LANGUAGE sql IMMUTABLE AS $$ SELECT doc->>rpad('lati', 8, 'tude') $$",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r2b_p0_3d_path_vars_build_object_dynamic_val",
+                (
+                    "CREATE FUNCTION spine.jp_vars_dyn(doc jsonb, k text) RETURNS boolean "
+                    "LANGUAGE sql IMMUTABLE AS $$ "
+                    "SELECT jsonb_path_exists(doc, '$.keyvalue() ? (@.key == $k)', "
+                    "jsonb_build_object('k', k)) $$",
+                    "ALTER TABLE spine.reports ADD CONSTRAINT ck_jp_vdyn "
+                    "CHECK (spine.jp_vars_dyn(provenance, 'latitude'))",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r2b_p0_3e_json_objectagg_dynamic_key",
+                (
+                    "CREATE FUNCTION spine.jagg_dyn(k text, v text) RETURNS jsonb "
+                    "LANGUAGE sql IMMUTABLE AS $$ "
+                    "SELECT JSON_OBJECTAGG(k: v RETURNING jsonb) $$",
+                    "CREATE VIEW spine.v_jagg_dyn AS "
+                    "SELECT spine.jagg_dyn('longitude', '0') AS d FROM spine.reports",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "r2b_p0_3f_accessor_wrapper_rpad_arg",
+                (
+                    "CREATE FUNCTION spine.get_f_rpad(doc jsonb, k text) RETURNS text "
+                    "LANGUAGE sql IMMUTABLE AS $$ SELECT doc->>k $$",
+                    "ALTER TABLE spine.reports ADD CONSTRAINT ck_wrap_rpad "
+                    "CHECK (spine.get_f_rpad(provenance, rpad('lati', 8, 'tude')) IS NOT NULL)",
+                ),
+                "[B-jsonb-ddl]",
+            ),
         )
         try:
             with self.conn.cursor() as cur:

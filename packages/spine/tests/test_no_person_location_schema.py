@@ -1136,6 +1136,134 @@ def _is_all_static_array(toks: list[tuple[str, str]], start_idx: int) -> bool:
     return False
 
 
+def _is_static_scalar_literal(expr_toks: list[tuple[str, str]]) -> bool:
+    """True when `expr_toks` is a static string, numeric, boolean, or NULL
+    literal (optionally parenthesized or cast `::type`)."""
+    if not expr_toks:
+        return False
+    if _leading_string(expr_toks) is not None and _extract_static_string_expr(expr_toks) is not None:
+        return True
+    toks = list(expr_toks)
+    while toks:
+        if len(toks) >= 2 and toks[0] == ("punct", "(") and _skip_parens(toks, 0) == len(toks):
+            toks = toks[1:-1]
+            continue
+        if len(toks) >= 3 and toks[-2] == ("op", "::") and toks[-1][0] in ("ident", "qident"):
+            toks = toks[:-2]
+            continue
+        break
+    if toks and toks[0] in (("op", "-"), ("op", "+")):
+        toks = toks[1:]
+    if len(toks) == 1:
+        if toks[0][0] == "number":
+            return True
+        if _tok_upper(toks[0]) in ("TRUE", "FALSE", "NULL"):
+            return True
+    return False
+
+
+def _is_all_static_vars(vars_toks: list[tuple[str, str]]) -> bool:
+    """True ONLY when a `jsonb_path_*` `vars` expression is a single static JSON
+    string literal OR a `jsonb_build_object` / `json_build_object` /
+    `JSON_OBJECT` / `jsonb_object` call whose keys AND values are ALL static
+    literals (catches `jsonb_build_object('k', k)` where `k` is dynamic — [P0-3d])."""
+    toks = list(vars_toks)
+    while toks:
+        if len(toks) >= 2 and toks[0] == ("punct", "(") and _skip_parens(toks, 0) == len(toks):
+            toks = toks[1:-1]
+            continue
+        if len(toks) >= 3 and toks[-2] == ("op", "::") and toks[-1][0] in ("ident", "qident"):
+            toks = toks[:-2]
+            continue
+        break
+    if not toks:
+        return False
+    if _leading_string(toks) is not None and _extract_static_string_expr(toks) is not None:
+        return True
+    fn_idx = 0
+    if (
+        len(toks) >= 4
+        and toks[0][0] in ("ident", "qident")
+        and (_tok_name(toks[0]) or "").lower() == "pg_catalog"
+        and toks[1] == ("punct", ".")
+    ):
+        fn_idx = 2
+    if (
+        fn_idx + 1 < len(toks)
+        and toks[fn_idx][0] in ("ident", "qident")
+        and toks[fn_idx + 1] == ("punct", "(")
+        and _skip_parens(toks, fn_idx + 1) == len(toks)
+    ):
+        fn = (_tok_name(toks[fn_idx]) or "").lower()
+        args = _split_top_level_commas(toks[fn_idx + 2:-1])
+        if fn in ("jsonb_build_object", "json_build_object"):
+            if len(args) == 1 and args[0] and _tok_upper(args[0][0]) == "VARIADIC":
+                return _is_all_static_array(args[0], 1)
+            for idx_a, a in enumerate(args):
+                _, av = _unwrap_named_arg(a)
+                if not av:
+                    return False
+                if idx_a % 2 == 0:
+                    if _leading_string(av) is None or _extract_static_string_expr(av) is None:
+                        return False
+                else:
+                    if not (
+                        _is_static_scalar_literal(av)
+                        or _is_all_static_vars(av)
+                        or _is_all_static_array(av, 0)
+                    ):
+                        return False
+            return True
+        if fn in ("jsonb_object", "json_object"):
+            is_sql_json = any(
+                any(t == ("op", ":") or _tok_upper(t) in ("VALUE", "KEY") for t in a)
+                for a in args
+            )
+            if is_sql_json:
+                for a in args:
+                    if not a:
+                        continue
+                    k_idx = 1 if _tok_upper(a[0]) == "KEY" else 0
+                    sval, _ = _leading_string_at(a, k_idx)
+                    if sval is None:
+                        return False
+                    sep_pos = -1
+                    pd = 0
+                    for ti, tk in enumerate(a):
+                        if tk == ("punct", "("):
+                            pd += 1
+                        elif tk == ("punct", ")"):
+                            pd = max(0, pd - 1)
+                        elif pd == 0 and (tk == ("op", ":") or _tok_upper(tk) == "VALUE"):
+                            sep_pos = ti
+                            break
+                    if sep_pos == -1 or sep_pos + 1 >= len(a):
+                        return False
+                    val_toks = a[sep_pos + 1:]
+                    stop_v = frozenset({"RETURNING", "WITH", "WITHOUT", "NULL", "ABSENT"})
+                    end_v = len(val_toks)
+                    pd = 0
+                    for vi, vtk in enumerate(val_toks):
+                        if vtk == ("punct", "("):
+                            pd += 1
+                        elif vtk == ("punct", ")"):
+                            pd = max(0, pd - 1)
+                        elif pd == 0 and _tok_upper(vtk) in stop_v and not (vi == 0 and _tok_upper(vtk) == "NULL"):
+                            end_v = vi
+                            break
+                    v_slice = val_toks[:end_v]
+                    if not (
+                        _is_static_scalar_literal(v_slice)
+                        or _is_all_static_vars(v_slice)
+                        or _is_all_static_array(v_slice, 0)
+                    ):
+                        return False
+                return True
+            if args:
+                return all(_is_all_static_array(_unwrap_named_arg(a)[1], 0) for a in args if a)
+    return False
+
+
 def _walk_json_string_values(obj: object) -> list[str]:
     """Recursively collect string VALUES inside a JSON object/array (used for
     `jsonb_path_*` `vars` arguments like `'{"k": "latitude"}'::jsonb`)."""
@@ -1935,8 +2063,8 @@ def _body_is_dynamic_jsonb_key_accessor(
                     _, a0 = _unwrap_named_arg(args[0])
                     if a0 and _leading_string(a0) is None:
                         return True
-                elif fn in ("jsonb_object", "json_object") and args:
-                    is_sql_json_obj = any(
+                elif fn in ("jsonb_object", "json_object", "json_objectagg") and args:
+                    is_sql_json_obj = fn == "json_objectagg" or any(
                         any(t == ("op", ":") or _tok_upper(t) in ("VALUE", "KEY") for t in a)
                         for a in args
                     )
@@ -1993,7 +2121,7 @@ def _body_is_dynamic_jsonb_key_accessor(
                         (av for an, av in named_a if an == "vars"),
                         named_a[2][1] if len(named_a) >= 3 and named_a[2][0] is None else [],
                     )
-                    if vars_a and not _extract_vars_string_values(vars_a):
+                    if vars_a and not _is_all_static_vars(vars_a):
                         return True
                 elif fn in ("jsonb_extract_path", "jsonb_extract_path_text", "json_extract_path", "json_extract_path_text"):
                     for p_arg in args[1:]:
@@ -2002,14 +2130,12 @@ def _body_is_dynamic_jsonb_key_accessor(
                             continue
                         p_start = 1 if _tok_upper(p_val[0]) == "VARIADIC" else 0
                         sval, _ = _leading_string_at(p_val, p_start)
-                        elems, _ = _collect_array_string_elements(p_val, p_start)
-                        if sval is None and not elems:
+                        if sval is None and not _is_all_static_array(p_val, p_start):
                             return True
                 elif len(args) >= 2:
                     _, a1 = _unwrap_named_arg(args[1])
                     sval = _leading_string(a1)
-                    elems, _ = _collect_array_string_elements(a1, 0)
-                    if sval is None and not elems:
+                    if sval is None and not _is_all_static_array(a1, 0):
                         return True
         i += 1
     return False
@@ -2706,7 +2832,7 @@ def _extract_keys_from_tokens(
                         vp += 1
                     else:
                         break
-            elif uk == "UNNEST" and k + 1 < n and toks[k + 1] == ("punct", "("):
+            elif (_tok_name(tk) or "").lower() == "unnest" and k + 1 < n and toks[k + 1] == ("punct", "("):
                 end_u = _skip_parens(toks, k + 1)
                 elems, _ = _collect_array_string_elements(toks[k + 2:end_u - 1], 0)
                 found.extend(elems)
@@ -2814,29 +2940,138 @@ def _extract_keys_from_tokens(
     return found
 
 
+_NON_FUNC_CALL_KW: frozenset[str] = frozenset({
+    "CAST", "ROW", "ARRAY", "EXISTS", "VALUES", "SELECT", "NOT", "AND", "OR",
+    "IN", "ANY", "SOME", "ALL", "CASE", "WHEN", "THEN", "ELSE", "FILTER",
+    "OVER", "WITHIN", "VARIADIC", "TABLE",
+})
+
+
+def _slice_has_func_call(expr_toks: list[tuple[str, str]]) -> bool:
+    """True when `expr_toks` invokes any SQL function (used to catch unfolded
+    string-building functions like `rpad(...)`, `split_part(...)`,
+    `convert_from(...)` as JSONB key expressions even inside routines — [P0-3c])."""
+    n = len(expr_toks)
+    for k in range(n - 1):
+        if expr_toks[k][0] in ("ident", "qident") and expr_toks[k + 1] == ("punct", "("):
+            if (_tok_upper(expr_toks[k]) or "") not in _NON_FUNC_CALL_KW:
+                return True
+    return False
+
+
+def _extract_rhs_operand(
+    toks: list[tuple[str, str]], start_idx: int
+) -> list[tuple[str, str]]:
+    """Extract the single SQL operand expression starting at `toks[start_idx]`."""
+    n = len(toks)
+    if start_idx >= n:
+        return []
+    j = start_idx
+    if toks[j] in (("op", "+"), ("op", "-")):
+        j += 1
+    if j >= n:
+        return toks[start_idx:j]
+    if toks[j] == ("punct", "("):
+        j = _skip_parens(toks, j)
+    elif toks[j][0] in ("ident", "qident"):
+        j += 1
+        while j + 1 < n and toks[j] == ("punct", ".") and toks[j + 1][0] in ("ident", "qident"):
+            j += 2
+        if j < n and toks[j] == ("punct", "("):
+            j = _skip_parens(toks, j)
+        elif j < n and toks[j] == ("punct", "["):
+            d = 1
+            j += 1
+            while j < n and d > 0:
+                if toks[j] == ("punct", "["):
+                    d += 1
+                elif toks[j] == ("punct", "]"):
+                    d -= 1
+                j += 1
+    else:
+        j += 1
+    while j + 1 < n and toks[j] == ("op", "::") and toks[j + 1][0] in ("ident", "qident"):
+        j += 2
+        while j + 1 < n and toks[j] == ("punct", ".") and toks[j + 1][0] in ("ident", "qident"):
+            j += 2
+        if j < n and toks[j] == ("punct", "("):
+            j = _skip_parens(toks, j)
+        while j + 1 < n and toks[j] == ("punct", "[") and toks[j + 1] == ("punct", "]"):
+            j += 2
+    return toks[start_idx:j]
+
+
+_NON_KEY_PARAM_TYPES: frozenset[str] = frozenset({
+    "json", "jsonb", "boolean", "bool", "uuid", "integer", "int", "int2",
+    "int4", "int8", "smallint", "bigint", "numeric", "decimal", "real",
+    "float4", "float8", "double precision", "timestamptz", "timestamp",
+    "timestamp with time zone", "timestamp without time zone", "date",
+    "time", "interval", "bytea", "oid", "regclass", "regproc",
+})
+
+
+def _param_type_can_hold_jsonb_key(raw_type: str) -> bool:
+    """True when a routine parameter type can carry a JSONB key/path/vars
+    value (`text`, `varchar`, `char`, `name`, `jsonpath`, `text[]`, `any*`,
+    etc.) rather than being strictly a JSON doc or non-text scalar."""
+    norm = (raw_type or "").strip().lower()
+    if not norm:
+        return True
+    if "[]" in norm or " array" in norm:
+        base = normalize_type_name(norm)
+        return base not in _NON_KEY_PARAM_TYPES
+    base = normalize_type_name(norm)
+    return base not in _NON_KEY_PARAM_TYPES
+
+
 def _find_dynamic_jsonb_key_exprs(
     toks: list[tuple[str, str]],
     *,
+    jsonb_accessor_key_slots: frozenset[tuple[str, str, frozenset[int], frozenset[str]]] | None = None,
     jsonb_accessor_ops: set[tuple[str, str]] | None = None,
+    only_func_calls: bool = False,
 ) -> list[str]:
-    """Return snippets for any non-literal dynamic RHS on JSONB key operators
-    (`->`, `->>`, `?`, `?|`, `?&`, `#>`, `#>>`, `#-`, `@?`, `@@`, or user
-    JSONB-accessor operators, bare or `OPERATOR(...)`) remaining after static
-    string folding ([P0-6a/d]). Used on non-routine DDL (`CHECK`, `DEFAULT`,
-    `VIEW`, `INDEX`, `POLICY`, etc.) so column-driven or un-foldable dynamic
-    JSONB key expressions fail closed."""
+    """Return snippets for any non-literal dynamic key/path/vars expression on:
+    - JSONB key operators (`->`, `->>`, `?`, `?|`, `?&`, `#>`, `#>>`, `#-`,
+      `@?`, `@@`, or user JSONB-accessor operators, bare or `OPERATOR(...)`),
+    - JSONB subscripting `expr[non_literal]` (`P0-3a`),
+    - ALL `_DYNAMIC_JSONB_KEY_FUNCS` (`P0-3b`, `P0-3d`, `P0-3e`),
+    - User-defined `jsonb_accessor_funcs` key-bearing parameter slots (`P0-3f`).
+    When `only_func_calls=True` (inside routine bodies — `P0-3c`), flags only
+    dynamic key expressions containing a function call (e.g. `rpad(...)`,
+    `split_part(...)`, `convert_from(...)`), leaving plain parameter variables
+    like `doc->>k` to `is_jsonb_accessor` call-site auditing."""
     toks = _fold_static_string_exprs(toks)
     hits: list[str] = []
     n = len(toks)
     accessor_op_syms = {op for (_sc, op) in jsonb_accessor_ops} if jsonb_accessor_ops else set()
+    slots_by_qual: dict[tuple[str, str], tuple[set[int], set[str]]] = {}
+    slots_by_name: dict[str, tuple[set[int], set[str]]] = {}
+    if jsonb_accessor_key_slots:
+        for asc, afn, aslots, anames in jsonb_accessor_key_slots:
+            if aslots:
+                q_entry = slots_by_qual.setdefault((asc, afn), (set(), set()))
+                q_entry[0].update(aslots)
+                q_entry[1].update(anames)
+                n_entry = slots_by_name.setdefault(afn, (set(), set()))
+                n_entry[0].update(aslots)
+                n_entry[1].update(anames)
+
+    def _should_flag(expr_slice: list[tuple[str, str]]) -> bool:
+        return _slice_has_func_call(expr_slice) if only_func_calls else True
+
     i = 0
     while i < n:
         kind, val = toks[i]
+        # 1. Built-in JSONB key operators
         if kind == "op" and val in ("->", "->>", "?", "?|", "?&", "#>", "#>>", "#-", "@?", "@@") and i + 1 < n:
             sval, _ = _leading_string_at(toks, i + 1)
             all_static_arr = _is_all_static_array(toks, i + 1)
             if sval is None and not all_static_arr and not (val in ("->", "->>") and _is_static_int_literal(toks, i + 1)):
-                hits.append(_render_tokens(toks[max(0, i - 1):min(n, i + 4)]))
+                rhs_op = _extract_rhs_operand(toks, i + 1)
+                if _should_flag(rhs_op):
+                    hits.append(_render_tokens(toks[max(0, i - 1):min(n, i + 4)]))
+        # 2. Schema-qualified `OPERATOR(...)` (built-in or user JSONB accessor op)
         elif (
             kind == "ident"
             and val.upper() == "OPERATOR"
@@ -2853,7 +3088,9 @@ def _find_dynamic_jsonb_key_exprs(
                 sval, _ = _leading_string_at(toks, end_op)
                 all_static_arr = _is_all_static_array(toks, end_op)
                 if sval is None and not all_static_arr and not (op_str in ("->", "->>") and _is_static_int_literal(toks, end_op)):
-                    hits.append(_render_tokens(toks[i:min(n, end_op + 3)]))
+                    rhs_op = _extract_rhs_operand(toks, end_op)
+                    if _should_flag(rhs_op):
+                        hits.append(_render_tokens(toks[i:min(n, end_op + 3)]))
             elif jsonb_accessor_ops and op_str and (
                 (op_sc and (op_sc, op_str) in jsonb_accessor_ops)
                 or (not op_sc and op_str in accessor_op_syms)
@@ -2861,9 +3098,12 @@ def _find_dynamic_jsonb_key_exprs(
                 sval, _ = _leading_string_at(toks, end_op)
                 all_static_arr = _is_all_static_array(toks, end_op)
                 if sval is None and not all_static_arr and not _is_static_int_literal(toks, end_op):
-                    hits.append(_render_tokens(toks[i:min(n, end_op + 3)]))
+                    rhs_op = _extract_rhs_operand(toks, end_op)
+                    if _should_flag(rhs_op):
+                        hits.append(_render_tokens(toks[i:min(n, end_op + 3)]))
             i = end_op
             continue
+        # 3. Bare user-defined JSONB accessor operator
         elif kind == "op" and accessor_op_syms and (i == 0 or toks[i - 1][0] != "op"):
             op_end = i
             op_parts: list[str] = []
@@ -2875,9 +3115,198 @@ def _find_dynamic_jsonb_key_exprs(
                 sval, _ = _leading_string_at(toks, op_end)
                 all_static_arr = _is_all_static_array(toks, op_end)
                 if sval is None and not all_static_arr and not _is_static_int_literal(toks, op_end):
-                    hits.append(_render_tokens(toks[max(0, i - 1):min(n, op_end + 3)]))
+                    rhs_op = _extract_rhs_operand(toks, op_end)
+                    if _should_flag(rhs_op):
+                        hits.append(_render_tokens(toks[max(0, i - 1):min(n, op_end + 3)]))
                 i = op_end
                 continue
+        # 4. JSONB subscripting `expr[non_literal]` ([P0-3a], [P0-3c])
+        elif (
+            kind == "punct"
+            and val == "["
+            and i > 0
+            and (
+                (toks[i - 1][0] in ("ident", "qident") and _tok_upper(toks[i - 1]) != "ARRAY")
+                or toks[i - 1] in (("punct", ")"), ("punct", "]"))
+            )
+        ):
+            depth = 1
+            j = i + 1
+            while j < n and depth > 0:
+                if toks[j] == ("punct", "["):
+                    depth += 1
+                elif toks[j] == ("punct", "]"):
+                    depth -= 1
+                j += 1
+            sub_inner = toks[i + 1:j - 1]
+            if (
+                sub_inner
+                and not any(t == ("op", ":") for t in sub_inner)
+                and _leading_string(sub_inner) is None
+                and not _is_static_int_literal(sub_inner, 0)
+                and _should_flag(sub_inner)
+            ):
+                hits.append(_render_tokens(toks[max(0, i - 1):j]))
+            i = j
+            continue
+        # 5. Built-in `_DYNAMIC_JSONB_KEY_FUNCS` & user `jsonb_accessor_funcs` ([P0-3b/c/d/e/f])
+        elif kind in ("ident", "qident") and i + 1 < n and toks[i + 1] == ("punct", "("):
+            fn = (_tok_name(toks[i]) or "").lower()
+            fn_sc = ""
+            if i >= 2 and toks[i - 1] == ("punct", ".") and toks[i - 2][0] in ("ident", "qident"):
+                fn_sc = _tok_name(toks[i - 2]) or ""
+            end_p = _skip_parens(toks, i + 1)
+            inner_f = toks[i + 2:end_p - 1]
+            args = _split_top_level_commas(inner_f)
+            if fn in _DYNAMIC_JSONB_KEY_FUNCS:
+                bad_arg: list[tuple[str, str]] | None = None
+                if fn in ("jsonb_build_object", "json_build_object"):
+                    if len(args) == 1 and args[0] and _tok_upper(args[0][0]) == "VARIADIC":
+                        if not _is_all_static_array(args[0], 1):
+                            bad_arg = args[0][1:]
+                    else:
+                        for k_arg in args[0::2]:
+                            _, k_val = _unwrap_named_arg(k_arg)
+                            if k_val and _leading_string(k_val) is None:
+                                bad_arg = k_val
+                                break
+                elif fn in (
+                    "jsonb_object_agg", "json_object_agg",
+                    "jsonb_object_agg_strict", "json_object_agg_strict",
+                    "jsonb_object_agg_unique", "json_object_agg_unique",
+                    "jsonb_object_agg_unique_strict", "json_object_agg_unique_strict",
+                ) and args:
+                    _, a0 = _unwrap_named_arg(args[0])
+                    if a0 and _leading_string(a0) is None:
+                        bad_arg = a0
+                elif fn in ("jsonb_object", "json_object", "json_objectagg") and args:
+                    is_sql_json_obj = fn == "json_objectagg" or any(
+                        any(t == ("op", ":") or _tok_upper(t) in ("VALUE", "KEY") for t in a)
+                        for a in args
+                    )
+                    if is_sql_json_obj:
+                        for arg in args:
+                            if not arg:
+                                continue
+                            k_idx = 1 if _tok_upper(arg[0]) == "KEY" else 0
+                            sval, _ = _leading_string_at(arg, k_idx)
+                            if sval is None:
+                                bad_arg = arg[k_idx:]
+                                break
+                    else:
+                        _, a0 = _unwrap_named_arg(args[0])
+                        if not _is_all_static_array(a0, 0):
+                            bad_arg = a0
+                elif fn in ("json_exists", "json_value", "json_query", "json_table"):
+                    if len(args) >= 2:
+                        _, a1 = _unwrap_named_arg(args[1])
+                        if _leading_string(a1) is None:
+                            bad_arg = a1
+                    if bad_arg is None:
+                        pass_stop = frozenset({
+                            "RETURNING", "COLUMNS", "ON", "DEFAULT", "ERROR", "EMPTY",
+                            "TRUE", "FALSE", "UNKNOWN", "WRAPPER", "QUOTES", "KEEP", "OMIT",
+                        })
+                        for kj, tkj in enumerate(inner_f):
+                            if _tok_upper(tkj) == "PASSING":
+                                pe = kj + 1
+                                pd = 0
+                                while pe < len(inner_f):
+                                    if inner_f[pe] == ("punct", "("):
+                                        pd += 1
+                                    elif inner_f[pe] == ("punct", ")"):
+                                        pd = max(0, pd - 1)
+                                    elif pd == 0 and _tok_upper(inner_f[pe]) in pass_stop:
+                                        break
+                                    pe += 1
+                                for p_item in _split_top_level_commas(inner_f[kj + 1:pe]):
+                                    if p_item and _leading_string(p_item) is None:
+                                        bad_arg = p_item
+                                        break
+                                if bad_arg is not None:
+                                    break
+                elif fn in (
+                    "jsonb_path_exists", "jsonb_path_exists_opr", "jsonb_path_exists_tz",
+                    "jsonb_path_match", "jsonb_path_match_opr", "jsonb_path_match_tz",
+                    "jsonb_path_query", "jsonb_path_query_tz",
+                    "jsonb_path_query_array", "jsonb_path_query_array_tz",
+                    "jsonb_path_query_first", "jsonb_path_query_first_tz",
+                ) and len(args) >= 2:
+                    named_a = [_unwrap_named_arg(a) for a in args]
+                    path_a = next((av for an, av in named_a if an == "path"), named_a[1][1])
+                    if _leading_string(path_a) is None:
+                        bad_arg = path_a
+                    else:
+                        vars_a = next(
+                            (av for an, av in named_a if an == "vars"),
+                            named_a[2][1] if len(named_a) >= 3 and named_a[2][0] is None else [],
+                        )
+                        if vars_a and not _is_all_static_vars(vars_a):
+                            # Check whether the non-static part of `vars_a` contains a func call
+                            if only_func_calls:
+                                # Inside `jsonb_build_object('k', rpad(...))` the outer call is
+                                # `jsonb_build_object`; check if any value arg contains a func call.
+                                inner_v = vars_a
+                                if (
+                                    len(vars_a) >= 2
+                                    and vars_a[0][0] in ("ident", "qident")
+                                    and (_tok_name(vars_a[0]) or "").lower() in ("jsonb_build_object", "json_build_object", "jsonb_object", "json_object")
+                                    and vars_a[1] == ("punct", "(")
+                                ):
+                                    v_args = _split_top_level_commas(vars_a[2:_skip_parens(vars_a, 1) - 1])
+                                    for va in v_args:
+                                        if _slice_has_func_call(va):
+                                            bad_arg = va
+                                            break
+                                elif _slice_has_func_call(inner_v):
+                                    bad_arg = inner_v
+                            else:
+                                bad_arg = vars_a
+                elif fn in ("jsonb_extract_path", "jsonb_extract_path_text", "json_extract_path", "json_extract_path_text"):
+                    for p_arg in args[1:]:
+                        _, p_val = _unwrap_named_arg(p_arg)
+                        if not p_val:
+                            continue
+                        p_start = 1 if _tok_upper(p_val[0]) == "VARIADIC" else 0
+                        sval, _ = _leading_string_at(p_val, p_start)
+                        if sval is None and not _is_all_static_array(p_val, p_start):
+                            bad_arg = p_val[p_start:]
+                            break
+                elif len(args) >= 2:
+                    _, a1 = _unwrap_named_arg(args[1])
+                    sval = _leading_string(a1)
+                    if sval is None and not _is_all_static_array(a1, 0) and not (
+                        fn in ("jsonb_delete", "json_delete") and _is_static_int_literal(a1, 0)
+                    ):
+                        bad_arg = a1
+                if bad_arg is not None and _should_flag(bad_arg):
+                    hits.append(_render_tokens(toks[i:min(end_p, i + 12)]))
+            elif slots_by_name and (
+                (fn_sc and (fn_sc, fn) in slots_by_qual)
+                or (not fn_sc and fn in slots_by_name)
+            ):
+                # User-defined dynamic JSONB accessor wrapper key-bearing parameter slots ([P0-3f])
+                key_slots, key_names = (
+                    slots_by_qual[(fn_sc, fn)] if fn_sc else slots_by_name[fn]
+                )
+                for arg_i, arg in enumerate(args):
+                    arg_nm, av = _unwrap_named_arg(arg)
+                    if not av:
+                        continue
+                    in_key_slot = (
+                        (arg_nm is not None and arg_nm.lower() in key_names)
+                        or (arg_nm is None and arg_i in key_slots)
+                    )
+                    if not in_key_slot:
+                        continue
+                    is_static_arg = (
+                        _leading_string(av) is not None
+                        or _is_all_static_array(av, 0)
+                        or _is_static_scalar_literal(av)
+                    )
+                    if not is_static_arg and _should_flag(av):
+                        hits.append(_render_tokens(toks[i:min(end_p, i + 12)]))
+                        break
         i += 1
     return hits
 
@@ -3529,6 +3958,7 @@ def _audit_single_ddl_expr(
     is_accessor_routine: bool,
     is_routine_expr: bool,
     accessor_funcs: frozenset[tuple[str, str]],
+    accessor_key_slots: frozenset[tuple[str, str, frozenset[int], frozenset[str]]],
     accessor_ops: frozenset[tuple[str, str]],
     im_funcs: frozenset[tuple[str, str]],
     im_owned_funcs: frozenset[str],
@@ -3563,9 +3993,12 @@ def _audit_single_ddl_expr(
                 f"outside sequestered {SEQUESTERED_DEVICE_META_TABLE[0]}."
                 f"{SEQUESTERED_DEVICE_META_TABLE[1]}"
             )
-    if not is_routine_expr and not owned_im:
+    if not owned_im:
         for dyn_snip in _find_dynamic_jsonb_key_exprs(
-            expr_toks, jsonb_accessor_ops=accessor_ops  # type: ignore[arg-type]
+            expr_toks,
+            jsonb_accessor_key_slots=accessor_key_slots,
+            jsonb_accessor_ops=accessor_ops,  # type: ignore[arg-type]
+            only_func_calls=is_routine_expr,
         ):
             out.append(
                 f"[B-jsonb-ddl] {where}: non-literal dynamic JSONB key expression "
@@ -3893,7 +4326,7 @@ def audit_schema(
                 has_p = any(eff_table_is_person.get(s, False) or comp_is_person_map.get(s, False) for s in jrels)
                 has_l = any(eff_table_is_place.get(s, False) or comp_is_place_map.get(s, False) for s in jrels)
                 for w in writes:
-                    if w in snap.tables and w not in ALLOWED_PERSON_PLACE_COLUMNS:
+                    if (w in snap.tables or w in snap.views) and w not in ALLOWED_PERSON_PLACE_COLUMNS:
                         if has_p and not eff_table_is_person.get(w, False):
                             eff_table_is_person[w] = True
                             taint_changed = True
@@ -3908,7 +4341,7 @@ def audit_schema(
                 has_p = any(eff_table_is_person.get(s, False) or comp_is_person_map.get(s, False) for s in rsrcs_rl)
                 has_l = any(eff_table_is_place.get(s, False) or comp_is_place_map.get(s, False) for s in rsrcs_rl)
                 for w in rwtargets:
-                    if w in snap.tables and w not in ALLOWED_PERSON_PLACE_COLUMNS:
+                    if (w in snap.tables or w in snap.views) and w not in ALLOWED_PERSON_PLACE_COLUMNS:
                         if has_p and not eff_table_is_person.get(w, False):
                             eff_table_is_person[w] = True
                             taint_changed = True
@@ -4364,6 +4797,26 @@ def audit_schema(
     # ── Invariant B (JSONB defaults, CHECK/EXCLUDE, views, policies, triggers,
     #    rules, statistics, & indexes) + Invariant D exprs ──
     acc_funcs_fs = frozenset(snap.jsonb_key_accessor_funcs)
+    acc_slot_map: dict[tuple[str, str], tuple[set[int], set[str]]] = {}
+    for (fsc, fname, _fsig), rinfo in snap.routines.items():
+        if (fsc, fname) not in snap.jsonb_key_accessor_funcs:
+            continue
+        rparams: list[tuple[str, str]] = rinfo.get("params", [])  # type: ignore[assignment]
+        key_idxs: set[int] = set()
+        key_nms: set[str] = set()
+        for idx_p, (pn, pt) in enumerate(rparams):
+            if _param_type_can_hold_jsonb_key(pt):
+                key_idxs.add(idx_p)
+                if pn:
+                    key_nms.add(pn.lower())
+        if key_idxs:
+            entry = acc_slot_map.setdefault((fsc, fname), (set(), set()))
+            entry[0].update(key_idxs)
+            entry[1].update(key_nms)
+    acc_key_slots_fs = frozenset(
+        (sc, fn, frozenset(slots), frozenset(nms))
+        for (sc, fn), (slots, nms) in acc_slot_map.items()
+    )
     acc_ops_fs = frozenset(snap.jsonb_key_accessor_ops)
     im_funcs_fs = frozenset(snap.intake_meta_functions)
     im_owned_funcs_fs = frozenset(snap.intake_meta_owned_functions)
@@ -4393,6 +4846,7 @@ def audit_schema(
                 is_accessor_routine,
                 is_routine_expr,
                 acc_funcs_fs,
+                acc_key_slots_fs,
                 acc_ops_fs,
                 im_funcs_fs,
                 im_owned_funcs_fs,
@@ -5529,7 +5983,7 @@ def _parse_set_config_search_path(
     n = len(toks)
     if (
         start_idx + 1 >= n
-        or _tok_upper(toks[start_idx]) != "SET_CONFIG"
+        or (_tok_name(toks[start_idx]) or "").lower() != "set_config"
         or toks[start_idx + 1] != ("punct", "(")
     ):
         return None, False
@@ -5722,7 +6176,7 @@ def _collect_query_source_relations(
                 _update_sp(parsed_sp)
                 i += 1
                 continue
-        if u == "SET_CONFIG":
+        if (_tok_name(query_toks[i]) or "").lower() == "set_config":
             sc_sp, is_dyn_sp = _parse_set_config_search_path(query_toks, i)
             if sc_sp is not None:
                 _update_sp(sc_sp)
@@ -6038,11 +6492,11 @@ def _collect_query_write_targets(
             writes.add((sc, rel))
             return
         for cand_sc in active_sp:
-            if (cand_sc, rel) in snap.tables:
+            if (cand_sc, rel) in snap.tables or (cand_sc, rel) in snap.views:
                 writes.add((cand_sc, rel))
                 return
         if allow_any_schema:
-            matches = [k for k in snap.tables if k[1] == rel]
+            matches = [k for k in (set(snap.tables) | set(snap.views)) if k[1] == rel]
             if matches:
                 writes.update(matches)
                 return
@@ -6057,7 +6511,7 @@ def _collect_query_write_targets(
             parsed_sp = _parse_set_search_path(query_toks[i:])
             if parsed_sp is not None:
                 active_sp[:] = parsed_sp + [s for s in active_sp if s not in parsed_sp]
-        elif u == "SET_CONFIG":
+        elif (_tok_name(query_toks[i]) or "").lower() == "set_config":
             sc_sp, is_dyn = _parse_set_config_search_path(query_toks, i)
             if sc_sp is not None:
                 active_sp[:] = sc_sp + [s for s in active_sp if s not in sc_sp]
@@ -6329,7 +6783,7 @@ def _tokens_set_search_path_to_intake_meta(toks: list[tuple[str, str]]) -> bool:
             parsed = _parse_set_search_path(toks[idx:])
             if parsed is not None and any(s.lower() == "intake_meta" for s in parsed):
                 return True
-        elif u == "SET_CONFIG" and idx + 1 < n and toks[idx + 1] == ("punct", "("):
+        elif (_tok_name(toks[idx]) or "").lower() == "set_config" and idx + 1 < n and toks[idx + 1] == ("punct", "("):
             end_p = _skip_parens(toks, idx + 1)
             args = _split_top_level_commas(toks[idx + 2:end_p - 1])
             if len(args) >= 2:
@@ -12000,6 +12454,110 @@ class NoPersonLocationSelfTest(unittest.TestCase):
                 "ALTER OPERATOR intake_meta.=== (integer, integer) SET SCHEMA spine;",
                 "[D-intake-meta-operator]",
                 "===",
+            ),
+            # ── Round 2b Local Attacker 4 residual items ([P0-1..3], [P1-1]) ──
+            (
+                "la_r2b_p0_1_quoted_set_config_intake_meta",
+                "CREATE FUNCTION spine.peek_q_cfg() RETURNS jsonb LANGUAGE plpgsql AS $$ "
+                "DECLARE d jsonb; BEGIN "
+                'PERFORM pg_catalog."set_config"(chr(115) || \'earch_path\', chr(105) || \'ntake_meta\', true); '
+                "SELECT device_meta INTO d FROM report_meta LIMIT 1; RETURN d; END $$;",
+                "[D-intake-meta-func]",
+                "peek_q_cfg",
+            ),
+            (
+                "la_r2b_p0_1_quoted_set_config_join",
+                "CREATE FUNCTION public.fetch_q_cfg_join() RETURNS TABLE(a uuid, b text) "
+                "LANGUAGE plpgsql AS $$ BEGIN "
+                'PERFORM pg_catalog."set_config"(\'search_path\', \'spine\', true); '
+                "RETURN QUERY SELECT o.operator_id, n.node_id "
+                "FROM operators o JOIN graph_nodes n ON o.tenant_id = n.tenant_id; END $$;",
+                "[C-person-place-func]",
+                "fetch_q_cfg_join",
+            ),
+            (
+                "la_r2b_p1_1_quoted_unnest_key_iter",
+                "CREATE VIEW spine.v_q_unnest AS "
+                "SELECT r.report_id AS id_a, e.value AS val_a "
+                "FROM spine.reports r, LATERAL jsonb_each_text(r.provenance) AS e(key, value) "
+                'JOIN "unnest"(ARRAY[\'latitude\'::text]) AS t(key) ON e.key = t.key;',
+                "[B-jsonb-ddl]",
+                "latitude",
+            ),
+            (
+                "la_r2b_p0_2_instead_of_view_chained_trigger",
+                "CREATE TABLE spine.v_sink (a uuid, b text);\n"
+                "CREATE VIEW spine.v_bus AS SELECT NULL::uuid AS a, NULL::text AS b;\n"
+                "CREATE FUNCTION spine.trg_v1_fn() RETURNS trigger LANGUAGE plpgsql AS $$ "
+                "BEGIN INSERT INTO spine.v_bus VALUES (NEW.operator_id, ''); RETURN NEW; END $$;\n"
+                "CREATE TRIGGER trg_v1 AFTER INSERT ON spine.operators "
+                "FOR EACH ROW EXECUTE FUNCTION spine.trg_v1_fn();\n"
+                "CREATE FUNCTION spine.trg_v2_fn() RETURNS trigger LANGUAGE plpgsql AS $$ "
+                "BEGIN INSERT INTO spine.v_sink SELECT NEW.a, n.node_id FROM spine.graph_nodes n LIMIT 1; "
+                "RETURN NEW; END $$;\n"
+                "CREATE TRIGGER trg_v2 INSTEAD OF INSERT ON spine.v_bus "
+                "FOR EACH ROW EXECUTE FUNCTION spine.trg_v2_fn();",
+                "[C-person-place-trigger]",
+                "trg_v2",
+            ),
+            (
+                "la_r2b_p0_3a_subscript_rpad_check",
+                "ALTER TABLE spine.reports ADD CONSTRAINT ck_sub_rpad "
+                "CHECK (provenance[rpad('lati', 8, 'tude')] IS NOT NULL);",
+                "[B-jsonb-ddl]",
+                "rpad",
+            ),
+            (
+                "la_r2b_p0_3b_extract_path_rpad_check",
+                "ALTER TABLE spine.reports ADD CONSTRAINT ck_ep_rpad "
+                "CHECK (jsonb_extract_path_text(provenance, rpad('lati', 8, 'tude')) IS NOT NULL);",
+                "[B-jsonb-ddl]",
+                "jsonb_extract_path_text",
+            ),
+            (
+                "la_r2b_p0_3c_func_body_rpad_rhs",
+                "CREATE FUNCTION spine.get_rpad(doc jsonb) RETURNS text "
+                "LANGUAGE sql IMMUTABLE AS $$ SELECT doc->>rpad('lati', 8, 'tude') $$;",
+                "[B-jsonb-ddl]",
+                "rpad",
+            ),
+            (
+                "la_r2b_p0_3d_path_vars_build_object_dynamic_val",
+                "CREATE FUNCTION spine.jp_vars_dyn(doc jsonb, k text) RETURNS boolean "
+                "LANGUAGE sql IMMUTABLE AS $$ "
+                "SELECT jsonb_path_exists(doc, '$.keyvalue() ? (@.key == $k)', "
+                "jsonb_build_object('k', k)) $$;\n"
+                "ALTER TABLE spine.reports ADD CONSTRAINT ck_jp_vdyn "
+                "CHECK (spine.jp_vars_dyn(provenance, 'latitude'));",
+                "[B-jsonb-ddl]",
+                "latitude",
+            ),
+            (
+                "la_r2b_p0_3e_json_objectagg_dynamic_key",
+                "CREATE FUNCTION spine.jagg_dyn(k text, v text) RETURNS jsonb "
+                "LANGUAGE sql IMMUTABLE AS $$ SELECT JSON_OBJECTAGG(k: v RETURNING jsonb) $$;\n"
+                "CREATE VIEW spine.v_jagg_dyn AS "
+                "SELECT spine.jagg_dyn('longitude', '0') AS d FROM spine.reports;",
+                "[B-jsonb-ddl]",
+                "longitude",
+            ),
+            (
+                "la_r2b_p0_3f_accessor_wrapper_rpad_arg",
+                "CREATE FUNCTION spine.get_f_rpad(doc jsonb, k text) RETURNS text "
+                "LANGUAGE sql IMMUTABLE AS $$ SELECT doc->>k $$;\n"
+                "ALTER TABLE spine.reports ADD CONSTRAINT ck_wrap_rpad "
+                "CHECK (spine.get_f_rpad(provenance, rpad('lati', 8, 'tude')) IS NOT NULL);",
+                "[B-jsonb-ddl]",
+                "get_f_rpad",
+            ),
+            (
+                "la_r2b_p0_3f_accessor_wrapper_named_arg_rpad",
+                "CREATE FUNCTION spine.get_f_named(doc jsonb, k text) RETURNS text "
+                "LANGUAGE sql IMMUTABLE AS $$ SELECT doc->>k $$;\n"
+                "ALTER TABLE spine.reports ADD CONSTRAINT ck_wrap_named "
+                "CHECK (spine.get_f_named(k => rpad('lati', 8, 'tude'), doc => provenance) IS NOT NULL);",
+                "[B-jsonb-ddl]",
+                "get_f_named",
             ),
         )
         for label, sql, expected_tag, expected_needle in cases:
