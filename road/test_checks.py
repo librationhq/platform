@@ -509,7 +509,7 @@ class Suite(Tmp):
             test_direct_nm="P = 'web/node_modules/vitest'\n",
             test_direct_ts="S = 'require(\"typescript\")'\n",
             test_direct_node="import subprocess\ndef f(): subprocess.run(['node', '-e', '1'])\n",
-            test_direct_axe="PKG = 'axe-core'\n",
+            test_direct_axe="import subprocess\ndef f(): subprocess.run(['axe', 'http://localhost'])\n",
             test_direct_pkg="F = 'web/package.json'\n",
             test_via_web_marks="from packages.spine.tests import web_marks\n",
             test_via_helper="from packages.spine.tests import helper_ts\n",
@@ -584,6 +584,61 @@ class Suite(Tmp):
                 with contextlib.redirect_stdout(io.StringIO()) as out:
                     self.assertEqual(suite.main(["needs-web-deps", "--tree", tree, "--job", job, "--workers", "2"]), 0)
                 self.assertEqual(out.getvalue(), "true\n", job)
+
+    def test_needs_web_deps_attack_witnesses_and_external_helpers(self):
+        tree = self.make(
+            db_util="IMAGE = 'pgvector/pgvector:pg18'\n",
+            test_tuple_argv="import subprocess\nCMD = ('node', '-e', '1')\nsubprocess.run(CMD)\n",
+            test_tuple_mjs="import subprocess\nCMD = ('node', 'tools/browser_check.mjs')\nsubprocess.run(CMD)\n",
+            test_var_bin="import subprocess\nBIN = 'node'\nsubprocess.run([BIN, '-e', '1'])\n",
+            test_env_node="import subprocess\nCMD = ['/usr/bin/env', 'node', 'script.js']\nsubprocess.run(CMD)\n",
+            test_which_kw="import shutil\nshutil.which(cmd='node')\n",
+            test_which_kw_var="import shutil\nBIN = 'node'\nshutil.which(cmd=BIN)\n",
+            test_async_exec="import asyncio\nasync def f(): await asyncio.create_subprocess_exec('node', '-e', '1')\n",
+            test_async_shell="import asyncio\nasync def f(): await asyncio.create_subprocess_shell('node -e 1')\n",
+            test_tsc="import subprocess\nsubprocess.run(['tsc', '--noEmit'])\n",
+            test_tsx="import subprocess\nsubprocess.run(['tsx', 'web/src/check.ts'])\n",
+            test_os_join="import os\nP = os.path.join('web', 'package.json')\n",
+            test_path_pkg="from pathlib import Path\nP = Path('web') / 'package.json'\n",
+            test_path_nm="from pathlib import Path\nP = Path('web') / 'node_modules'\n",
+            test_path_var="from pathlib import Path\nd = Path('web')\nP = d / 'package.json'\n",
+            test_ext_tools="from tools import web_helper\n",
+            test_ext_spine="from packages.spine import web_bridge\n",
+            test_dyn_import="import importlib\nimportlib.import_module('tools.web_helper')\n",
+            test_subproc_py="import subprocess, sys\nsubprocess.run([sys.executable, 'tools/web_helper.py'])\n",
+            test_subproc_path_var="from pathlib import Path\nimport subprocess, sys\nSCRIPT = Path('tools') / 'web_helper.py'\nsubprocess.run([sys.executable, str(SCRIPT)])\n",
+            test_joinpath_pkg="from pathlib import Path\nP = Path('web').joinpath('package.json')\n",
+            test_joinpath_nm="from pathlib import Path\nP = (Path('repo') / 'web').joinpath('node_modules')\n",
+            test_dyn_rel_2dot="import importlib\nimportlib.import_module('..web_bridge', package='packages.spine.tests')\n",
+            test_symlink_escape="from tools import escaped_helper\n",
+            # Negative controls
+            test_plain_db="from packages.spine.tests import db_util\nX = db_util.IMAGE\n",
+            test_app_log_msg="from packages.spine.api import fake_app\nX = fake_app.MSG\n",
+            test_vendor_skip="_VENDOR = frozenset({'node_modules', 'dist'})\n",
+            test_git_and_graphql="import subprocess\nsubprocess.run(['git', 'status'])\nROW = ('node', {'id': '1'})\n",
+        )
+        put(tree, "tools/__init__.py", "")
+        put(tree, "tools/web_helper.py", "import subprocess\ndef run(): subprocess.run(['node', '-e', '1'])\n")
+        put(tree, "packages/spine/__init__.py", "")
+        put(tree, "packages/spine/web_bridge.py", "P = 'web/node_modules/typescript'\n")
+        put(tree, "packages/spine/api/__init__.py", "")
+        put(tree, "packages/spine/api/fake_app.py", "MSG = 'run `npm run build` in web/ first'\n")
+        outside_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(outside_dir.cleanup)
+        outside = put(os.path.realpath(outside_dir.name), "escaped.py", "X = 1\n")
+        os.symlink(outside, os.path.join(tree, "tools", "escaped_helper.py"))
+
+        for mod in (
+            "test_tuple_argv", "test_tuple_mjs", "test_var_bin", "test_env_node",
+            "test_which_kw", "test_which_kw_var", "test_async_exec", "test_async_shell",
+            "test_tsc", "test_tsx", "test_os_join", "test_path_pkg", "test_path_nm",
+            "test_path_var", "test_ext_tools", "test_ext_spine", "test_dyn_import",
+            "test_subproc_py", "test_subproc_path_var", "test_joinpath_pkg",
+            "test_joinpath_nm", "test_dyn_rel_2dot", "test_symlink_escape",
+        ):
+            self.assertTrue(suite.needs_web_deps(tree, [mod]), mod)
+        for mod in ("test_plain_db", "test_app_log_msg", "test_vendor_skip", "test_git_and_graphql"):
+            self.assertFalse(suite.needs_web_deps(tree, [mod]), mod)
 
 
 class Scan(Tmp):
