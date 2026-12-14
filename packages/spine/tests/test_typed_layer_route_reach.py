@@ -187,6 +187,7 @@ ALLOWED_EXTERNAL_SYMBOLS: dict[str, frozenset[str]] = {
         "update_wrapper",
         "wraps",
     }),
+    "threading": frozenset({"Event", "Lock", "RLock"}),
     "types": frozenset({"MappingProxyType"}),
     "urllib.request": frozenset({"parse_http_list"}),
 }
@@ -772,6 +773,8 @@ class TargetRef:
     bound_kwargs: tuple[tuple[str, str], ...] = ()
     bound_pos_count: int = 0
     bound_kw_names: tuple[str, ...] = ()
+    has_starred: bool = False
+    unbound_method: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -2130,11 +2133,18 @@ def _eval_expr_val(
                 else:
                     targets.add(TargetRef("external", f"{t.name}.{attr}"))
             elif t.kind in ("class", "instance"):
-                # Walk full indexed MRO so `Sub(Base)().go()` & inherited class attrs resolve (P0-5)!
+                # Walk full indexed MRO so `Sub(Base)().go()` & inherited class attrs resolve (P0-5, LA2 P0-1)!
                 for cinfo in index.resolve_class_mro(t.name):
                     if attr in cinfo.methods:
                         for finfo in cinfo.methods[attr]:
-                            targets.add(TargetRef("func", finfo.qualname))
+                            is_unbound = t.kind == "class" and not (
+                                isinstance(finfo.node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                                and any(
+                                    isinstance(d, ast.Name) and d.id in ("classmethod", "staticmethod")
+                                    for d in finfo.node.decorator_list
+                                )
+                            )
+                            targets.add(TargetRef("func", finfo.qualname, unbound_method=is_unbound))
                     for cname, cexpr in cinfo.class_assigns:
                         if cname == attr:
                             cv = _eval_expr_val(cexpr, index.get_module_env(cinfo.module), index, cinfo.module, depth + 1)
@@ -2360,11 +2370,13 @@ def _eval_expr_val(
                 m_targets.update(t for t in av.targets if t.kind != "builtin_container")
             return VarVal(strs=_TOP_STR, targets=frozenset(m_targets))
 
-        # Propagate pathlib.Path / os.environ / protected_const / callable targets through `iter()`, `next()`, `reversed()`, 1-arg `type()` (LA P0-2)
-        if isinstance(expr.func, ast.Name) and expr.func.id in ("iter", "next", "reversed") and arg_vals:
-            it_targets = frozenset(t for t in arg_vals[0].targets if t.kind != "builtin_container")
+        # Propagate pathlib.Path / os.environ / protected_const / callable targets through pure selector/iterator builtins & 1-arg `type()` (LA P0-2, LA2 P0-2)
+        if isinstance(expr.func, ast.Name) and expr.func.id in ("iter", "next", "reversed", "min", "max", "filter", "map", "zip") and arg_vals:
+            it_targets: set[TargetRef] = set()
+            for av_i in arg_vals:
+                it_targets.update(t for t in av_i.targets if t.kind != "builtin_container")
             if it_targets:
-                return VarVal(strs=_TOP_STR, targets=it_targets)
+                return VarVal(strs=_TOP_STR, targets=frozenset(it_targets))
         if isinstance(expr.func, ast.Name) and expr.func.id == "type" and len(arg_vals) == 1 and not expr.keywords:
             ty_targets = frozenset(
                 t for t in arg_vals[0].targets
@@ -2381,7 +2393,7 @@ def _eval_expr_val(
                 wrap_t.update(av.targets)
             return VarVal(strs=_TOP_STR, targets=frozenset(wrap_t))
 
-        # functools.partial(fn, *args, **kwargs) — preserve bound positional slot count & kwarg names (A4, LA P0-1)
+        # functools.partial(fn, *args, **kwargs) — preserve bound positional slot count, nested partials & *args/**kwargs (A4, LA P0-1, LA2 P0-1)
         is_partial = any(
             t.kind == "external" and t.name in ("functools.partial", "partial")
             for t in fn_val.targets
@@ -2396,17 +2408,35 @@ def _eval_expr_val(
             for k, kv in kw_vals.items():
                 for t in kv.targets:
                     bound_kw.append((k, t.name))
-            ptargets = {
-                TargetRef(
-                    "partial",
-                    it.name,
-                    bound_args=tuple(sorted(set(bound_pos))),
-                    bound_kwargs=tuple(sorted(set(bound_kw))),
-                    bound_pos_count=len(arg_vals) - 1,
-                    bound_kw_names=tuple(sorted(kw_vals.keys())),
-                )
-                for it in inner_targets
-            }
+            partial_has_starred = any(isinstance(a, ast.Starred) for a in expr.args[1:]) or any(
+                kw.arg is None for kw in expr.keywords
+            )
+            ptargets: set[TargetRef] = set()
+            for it in inner_targets:
+                if it.kind == "partial":
+                    ptargets.add(
+                        TargetRef(
+                            "partial",
+                            it.name,
+                            bound_args=tuple(sorted(set(it.bound_args) | set(bound_pos))),
+                            bound_kwargs=tuple(sorted(set(it.bound_kwargs) | set(bound_kw))),
+                            bound_pos_count=it.bound_pos_count + (len(arg_vals) - 1),
+                            bound_kw_names=tuple(sorted(set(it.bound_kw_names) | set(kw_vals.keys()))),
+                            has_starred=(it.has_starred or partial_has_starred),
+                        )
+                    )
+                else:
+                    ptargets.add(
+                        TargetRef(
+                            "partial",
+                            it.name,
+                            bound_args=tuple(sorted(set(bound_pos))),
+                            bound_kwargs=tuple(sorted(set(bound_kw))),
+                            bound_pos_count=len(arg_vals) - 1,
+                            bound_kw_names=tuple(sorted(kw_vals.keys())),
+                            has_starred=partial_has_starred,
+                        )
+                    )
             return VarVal(strs=_TOP_STR, targets=frozenset(ptargets))
 
         # Class instantiation `Runner(sink)` -> InstanceTarget carrying constructor arg callables (A4)
@@ -3088,6 +3118,10 @@ def _is_external_import_allowed(
     if target_mod == "pathlib" and symbol is not None:
         return symbol in ALLOWED_PATHLIB_ATTRS
 
+    # Allow passive urllib opener construction (`HTTPRedirectHandler`/`build_opener`, no network I/O) at module init of OIDC_MODULES (LA2 P0-3)
+    if mod_name in OIDC_MODULES and target_mod == "urllib.request" and symbol in ("HTTPRedirectHandler", "build_opener"):
+        return True
+
     # Allow scoped submodule imports (e.g., `from urllib import request` in api/oidc.py) BEFORE cold-submodule block!
     if symbol is not None:
         full = f"{target_mod}.{symbol}"
@@ -3319,6 +3353,7 @@ class SurfaceTracer:
         self.module_init_owner = module_init_owner
         self._init_visiting: frozenset[str] = _init_visiting
         self._init_cycle_targets: set[str] = set()
+        self._unbound_called_inits: set[str] = set()
 
         self.violations: list[Violation] = []
         self._seen_violations: set[Violation] = set()
@@ -3455,8 +3490,8 @@ class SurfaceTracer:
         )
 
     def _audit_module_init_cached(self, mod_name: str, visiting: frozenset[str]) -> tuple[list[Violation], set[str]]:
-        """Audit a single module's top-level init & transitive imports with cycle-safe O(N) caching (P0-3, LA P0-3)."""
-        cache_key = (mod_name, True, True, True)
+        """Audit a single module's top-level init & transitive imports with policy-scoped cycle-safe O(N) caching (P0-3, LA P0-3, LA2 P0-3)."""
+        cache_key = (mod_name, self.allow_oidc_net, self.allow_understand_net, self.allow_operator_scoped)
         cached = self.index._module_init_cache.get(cache_key)
         if cached is not None:
             return cached, set()
@@ -3470,9 +3505,9 @@ class SurfaceTracer:
             surface=f"module_init:{mod_name}",
             allow_actions=False,
             allowed_writes=PUBLIC_HOOK_ALLOWED_WRITES,
-            allow_oidc_net=True,
-            allow_understand_net=True,
-            allow_operator_scoped=True,
+            allow_oidc_net=self.allow_oidc_net,
+            allow_understand_net=self.allow_understand_net,
+            allow_operator_scoped=self.allow_operator_scoped,
             module_init_owner=mod_name,
             _init_visiting=visiting | {mod_name},
         )
@@ -3493,16 +3528,24 @@ class SurfaceTracer:
         if mod is None:
             return
         self.reachable_modules.add(mod_name)
-        for v in audit_module_imports(
-            mod,
-            surface=self.surface,
-            index=self.index,
-            allow_oidc_net=self.allow_oidc_net,
-            allow_understand_net=self.allow_understand_net,
-            allow_operator_scoped=self.allow_operator_scoped,
-        ):
-            self.add_violation(v.code, v.location, v.detail)
-        # Audit module-level statements, top-level class bodies, decorators & default args once per module (P0-3, LA P0-3)!
+        # During recursive module-init auditing, `packages.spine.*` import statements are already audited
+        # by `audit_whole_spine_imports`, while every executed external reference in the module body IS
+        # checked against `self.allow_oidc_net / self.allow_understand_net / self.allow_operator_scoped` (LA2 P0-3).
+        skip_spine_import_audit = (
+            self.module_init_owner is not None
+            and (mod_name == SPINE_PREFIX or mod_name.startswith(SPINE_PREFIX + "."))
+        )
+        if not skip_spine_import_audit:
+            for v in audit_module_imports(
+                mod,
+                surface=self.surface,
+                index=self.index,
+                allow_oidc_net=self.allow_oidc_net,
+                allow_understand_net=self.allow_understand_net,
+                allow_operator_scoped=self.allow_operator_scoped,
+            ):
+                self.add_violation(v.code, v.location, v.detail)
+        # Audit module-level statements, top-level class bodies, decorators & default args once per (module, policy) (P0-3, LA P0-3, LA2 P0-3)!
         if self.module_init_owner is not None:
             return
         viols, _ = self._audit_module_init_cached(mod_name, frozenset())
@@ -3510,11 +3553,13 @@ class SurfaceTracer:
             self.add_violation(v.code, v.location, v.detail)
 
     def _audit_module_body(self, mod: ModuleInfo) -> None:
-        """Trace top-level statements, top-level class bodies, decorators, defaults & imported sibling bodies (P0-3, LA P0-3)."""
+        """Trace top-level statements, top-level class bodies, decorators, defaults & imported sibling bodies (P0-3, LA P0-3, LA2 P0-3)."""
         if mod.name in self._audited_module_bodies:
             return
         self._audited_module_bodies.add(mod.name)
-        cached_sub = self.index._module_init_cache.get((mod.name, True, True, True))
+        cached_sub = self.index._module_init_cache.get(
+            (mod.name, self.allow_oidc_net, self.allow_understand_net, self.allow_operator_scoped)
+        )
         if cached_sub is not None:
             for v in cached_sub:
                 self.add_violation(v.code, v.location, v.detail)
@@ -4063,8 +4108,8 @@ class SurfaceTracer:
 
         def _is_safe_frozen_object_setattr(call: ast.Call, cur_env: dict[str, VarVal]) -> str | None:
             """Allow ONLY immutable-class `__init__`/`__post_init__` `object.__setattr__(self, '<const>', val)`
-            where `self` is NEVER reassigned and strictly bound to `finfo.owner_class` (P0-1, LA P0-1)."""
-            if self_reassigned:
+            where `self` is NEVER reassigned, never reached via unbound `__init__`, and strictly bound to `finfo.owner_class` (P0-1, LA P0-1, LA2 P0-1)."""
+            if self_reassigned or finfo.qualname in self._unbound_called_inits:
                 return None
             mname_short = finfo.qualname.rsplit(".", 1)[-1]
             if mname_short not in ("__init__", "__post_init__", "_restore_claim"):
@@ -4316,6 +4361,7 @@ class SurfaceTracer:
             walrus_target: dict[str, VarVal] | None = None,
             allow_safe_obj_setattr: bool = False,
             skip_depends_seeding: bool = False,
+            parent_ext_allowed: bool = False,
         ) -> None:
             nonlocal changed
             if isinstance(expr, ast.Lambda):
@@ -4429,7 +4475,8 @@ class SurfaceTracer:
                 if var_v is not None:
                     for t in var_v.targets:
                         if t.kind == "external":
-                            self._audit_external_ref(mod_name, t.name, loc)
+                            if not parent_ext_allowed:
+                                self._audit_external_ref(mod_name, t.name, loc)
                         elif t.kind == "instance" and t.name in self.index.classes:
                             if self.seed_class_instantiation(t.name, t.bound_args):
                                 changed = True
@@ -4456,9 +4503,13 @@ class SurfaceTracer:
                     )
                 base_v = _eval_with_class_attrs(expr.value, cur_env)
                 attr_v = _eval_with_class_attrs(expr, cur_env)
+                before_ext_viols = len(self.violations)
+                has_ext_base = False
                 for t in base_v.targets:
                     if t.kind == "external":
-                        self._audit_external_ref(mod_name, f"{t.name}.{expr.attr}", loc)
+                        has_ext_base = True
+                        if not parent_ext_allowed:
+                            self._audit_external_ref(mod_name, f"{t.name}.{expr.attr}", loc)
                     elif t.kind == "module" and t.name in self.index.modules:
                         self._touch_module(t.name)
                     elif t.kind == "instance":
@@ -4481,7 +4532,16 @@ class SurfaceTracer:
                     if at.kind == "instance" and at.name in self.index.classes:
                         if self.seed_class_all_methods(at.name, at.bound_args):
                             changed = True
-                walk_expr(expr.value, cur_env, parent_is_attr_name=(expr.attr == "__name__"), check_param_shadow=check_param_shadow, walrus_target=walrus_target, skip_depends_seeding=skip_depends_seeding)
+                child_ext_allowed = parent_ext_allowed or (has_ext_base and len(self.violations) == before_ext_viols)
+                walk_expr(
+                    expr.value,
+                    cur_env,
+                    parent_is_attr_name=(expr.attr == "__name__"),
+                    check_param_shadow=check_param_shadow,
+                    walrus_target=walrus_target,
+                    skip_depends_seeding=skip_depends_seeding,
+                    parent_ext_allowed=child_ext_allowed,
+                )
                 return
 
             # Check calls (evaluate func & args strictly left-to-right BEFORE dispatching call!) (P0-5, LA P0-5)
@@ -4709,11 +4769,19 @@ class SurfaceTracer:
                         dec_loc_top = f"{finfo.qualname}:{stmt.lineno}"
                         for dec in stmt.decorator_list:
                             walk_expr(dec, e, check_param_shadow=False, skip_depends_seeding=True)
-                            is_route_reg = (
+                            is_route_reg = False
+                            if (
                                 isinstance(dec, ast.Call)
                                 and isinstance(dec.func, ast.Attribute)
                                 and dec.func.attr in ("get", "post", "put", "patch", "delete", "options", "head", "api_route", "websocket", "middleware", "exception_handler")
-                            )
+                            ):
+                                # Only treat `@router.get(...)` as framework route registration when receiver is NOT a user class/instance/func/module/partial (LA2 P0-3)!
+                                recv_dec = _eval_with_class_attrs(dec.func.value, e)
+                                is_user_recv = any(
+                                    t.kind in ("class", "instance", "func", "module", "partial")
+                                    for t in recv_dec.targets
+                                )
+                                is_route_reg = not is_user_recv
                             if not is_route_reg:
                                 dv = _eval_with_class_attrs(dec, e)
                                 non_ext_t = frozenset(t for t in dv.targets if t.kind != "external")
@@ -5287,31 +5355,42 @@ class SurfaceTracer:
                 if kw.arg is None:
                     starred_targets.update(ev(kw.value, env).targets)
 
-        # 2b. Unbound / class-method mutations receiving `os.environ`, `ride_back.BUTTONS`, or `pathlib.Path` as an arg (LA P0-2, LA P0-10)!
+        # 2b. Unbound / class-method mutations (direct OR aliased, e.g. `upd = MutableMapping.update; upd(os.environ, ...)`)
+        # receiving `os.environ`, `ride_back.BUTTONS`, or `pathlib.Path` as an arg (LA P0-2, LA P0-10, LA2 P0-2)!
+        mut_attr_names: set[str] = set()
         if isinstance(call.func, ast.Attribute):
+            mut_attr_names.add(call.func.attr)
+        for ct in callee_val.targets:
+            if ct.kind == "external" and "." in ct.name:
+                mut_attr_names.add(ct.name.rsplit(".", 1)[-1])
+        if mut_attr_names:
             all_arg_targets: set[TargetRef] = set(starred_targets)
             for av_c in (*arg_vals, *kw_vals.values()):
                 all_arg_targets.update(av_c.targets)
-            if call.func.attr in _UNBOUND_CONTAINER_MUTATORS:
+            cont_hits = mut_attr_names & _UNBOUND_CONTAINER_MUTATORS
+            if cont_hits:
+                m_lbl = sorted(cont_hits)[0]
                 for at in all_arg_targets:
                     if at.kind == "external" and at.name == "os.environ":
                         self.add_violation(
                             "forbidden_os_environ_mutation",
                             loc,
-                            f"Unbound mutating call '.{call.func.attr}(os.environ, ...)' is forbidden",
+                            f"Unbound mutating call '.{m_lbl}(os.environ, ...)' is forbidden",
                         )
                     elif at.kind == "protected_const":
                         self.add_violation(
                             "mutated_buttons_guard_target",
                             loc,
-                            f"Unbound mutating call '.{call.func.attr}({at.name}, ...)' is forbidden",
+                            f"Unbound mutating call '.{m_lbl}({at.name}, ...)' is forbidden",
                         )
-            if call.func.attr in _UNBOUND_PATH_MUTATORS:
+            path_hits = mut_attr_names & _UNBOUND_PATH_MUTATORS
+            if path_hits:
+                m_lbl = sorted(path_hits)[0]
                 if any(at.kind == "external" and at.name == "pathlib.Path_instance" for at in all_arg_targets):
                     self.add_violation(
                         "forbidden_pathlib_attr",
                         loc,
-                        f"Unbound pathlib.Path mutator '.{call.func.attr}(path, ...)' is forbidden",
+                        f"Unbound pathlib.Path mutator '.{m_lbl}(path, ...)' is forbidden",
                     )
 
         # 3. Direct OR stored call on `getattr(...)` result -> ALWAYS disallowed (P0-1, C4, D4)
@@ -5576,6 +5655,21 @@ class SurfaceTracer:
                     if caller_qual is not None:
                         self.callers.setdefault(t.name, set()).add(caller_qual)
                     for callee_info in self.index.functions[t.name]:
+                        if t.unbound_method and callee_info.owner_class and callee_info.qualname.endswith(".__init__"):
+                            first_t = arg_vals[0].targets if arg_vals else frozenset()
+                            is_strict_own_inst = (
+                                not has_starred
+                                and bool(arg_vals)
+                                and first_t == frozenset({TargetRef("instance", callee_info.owner_class)})
+                            )
+                            if not is_strict_own_inst:
+                                self._unbound_called_inits.add(callee_info.qualname)
+                                self._dirty_funcs.add(callee_info.qualname)
+                                self.add_violation(
+                                    "forbidden_unbound_init_call",
+                                    loc,
+                                    f"Unbound call to '{callee_info.qualname}' without proven owning instance is forbidden",
+                                )
                         self._record_untracked_params(
                             callee_info, arg_untracked, kw_untracked, has_starred, starred_targets
                         )
@@ -5585,6 +5679,7 @@ class SurfaceTracer:
                             kw_vals,
                             has_starred=has_starred,
                             starred_targets=starred_targets,
+                            is_unbound=t.unbound_method,
                         )
                         if self.seed_function(callee_info.qualname, bound):
                             self._call_added_work = True
@@ -5664,7 +5759,7 @@ class SurfaceTracer:
                             callee_info,
                             [*bound_arg_vals, *arg_vals],
                             {**bound_kw_vals, **kw_vals},
-                            has_starred=has_starred,
+                            has_starred=(has_starred or t.has_starred),
                             starred_targets=starred_targets,
                         )
                         if self.seed_function(callee_info.qualname, bound):
@@ -5678,6 +5773,7 @@ class SurfaceTracer:
         *,
         has_starred: bool = False,
         starred_targets: frozenset[TargetRef] = frozenset(),
+        is_unbound: bool = False,
     ) -> dict[str, VarVal]:
         bound: dict[str, VarVal] = {}
         params = callee.params
@@ -5698,7 +5794,7 @@ class SurfaceTracer:
             return bound
 
         offset = 0
-        if callee.owner_class and params and params[0] in ("self", "cls"):
+        if not is_unbound and callee.owner_class and params and params[0] in ("self", "cls"):
             if len(arg_vals) < len(params):
                 offset = 1
         vararg_targets: set[TargetRef] = set()
@@ -7314,6 +7410,89 @@ def _is_strict_basemodel_body_annotation(ann: Any) -> bool:
     return inspect.isclass(ann) and issubclass(ann, BaseModel) and ann.model_config.get("extra") == "forbid"
 
 
+_FRAMEWORK_PLUMBING_ATTRS: frozenset[str] = frozenset({
+    "routes",
+    "app",
+    "_base_app",
+    "middleware_stack",
+    "router",
+    "user_middleware",
+    "exception_handlers",
+    "dependency_overrides",
+    "lifespan_context",
+    "on_startup",
+    "on_shutdown",
+    "default",
+    "openapi_schema",
+    "state",
+    "extra",
+    "responses",
+    "dependencies",
+    "callbacks",
+    "default_response_class",
+    "route_class",
+    "generate_unique_id_function",
+    "webhooks",
+    "middleware",
+})
+
+
+def _extract_custom_subclass_objects(obj: Any) -> list[Any]:
+    """Return `[type(obj), ...]` plus non-framework instance attributes from `__dict__` / `__slots__` (LA2 P0-4)."""
+    out: list[Any] = [type(obj)]
+    seen: set[int] = {id(obj)}
+    queue: list[Any] = []
+
+    def _enqueue(val: Any) -> None:
+        if val is None or isinstance(val, (str, bytes, int, float, bool, types.ModuleType)):
+            return
+        if id(val) in seen:
+            return
+        seen.add(id(val))
+        queue.append(val)
+
+    inst_d = getattr(obj, "__dict__", None)
+    if isinstance(inst_d, dict):
+        for k, v in inst_d.items():
+            if k in _FRAMEWORK_PLUMBING_ATTRS:
+                continue
+            _enqueue(v)
+    for base in type(obj).__mro__:
+        if _is_framework_or_stdlib_module(getattr(base, "__module__", "")):
+            continue
+        slots = getattr(base, "__slots__", ())
+        if isinstance(slots, str):
+            slots = (slots,)
+        for sname in slots:
+            if sname in _FRAMEWORK_PLUMBING_ATTRS:
+                continue
+            try:
+                _enqueue(getattr(obj, sname))
+            except AttributeError:
+                continue
+
+    while queue:
+        cur = queue.pop(0)
+        if hasattr(cur, "routes"):
+            continue
+        if isinstance(cur, (list, tuple, set, frozenset)):
+            for item in cur:
+                _enqueue(item)
+            continue
+        if isinstance(cur, dict):
+            for v in cur.values():
+                _enqueue(v)
+            continue
+        cmod = getattr(type(cur), "__module__", "")
+        if (
+            not _is_framework_or_stdlib_module(cmod)
+            or callable(cur)
+            or isinstance(cur, functools.partial)
+        ):
+            out.append(cur)
+    return out
+
+
 def _iter_app_routes(
     routes: list[Any],
     prefix: str = "",
@@ -7329,7 +7508,7 @@ def _iter_app_routes(
             r_mw_list.extend(_extract_wrapped_middleware_objs(r_app))
         # Custom non-framework Route/APIRoute subclass (e.g. overriding `get_route_handler`)!
         if not _is_framework_or_stdlib_module(getattr(type(r), "__module__", "")):
-            r_mw_list.append(type(r))
+            r_mw_list.extend(_extract_custom_subclass_objects(r))
         r_mw = tuple(r_mw_list)
 
         # FastAPI 0.140+ `_IncludedRouter`
@@ -7338,7 +7517,7 @@ def _iter_app_routes(
             router_mw_list: list[Any] = list(getattr(orig_router, "middleware", None) or ())
             if orig_router is not None:
                 if not _is_framework_or_stdlib_module(getattr(type(orig_router), "__module__", "")):
-                    router_mw_list.append(type(orig_router))
+                    router_mw_list.extend(_extract_custom_subclass_objects(orig_router))
                 ms = getattr(orig_router, "middleware_stack", None)
                 if ms is not None:
                     router_mw_list.extend(_extract_wrapped_middleware_objs(ms))
@@ -7349,7 +7528,7 @@ def _iter_app_routes(
                 if orig_r is not None:
                     orig_mw.extend(_extract_wrapped_middleware_objs(getattr(orig_r, "app", None)))
                     if not _is_framework_or_stdlib_module(getattr(type(orig_r), "__module__", "")):
-                        orig_mw.append(type(orig_r))
+                        orig_mw.extend(_extract_custom_subclass_objects(orig_r))
                 star_r = getattr(ctx, "starlette_route", None)
                 star_mw: list[Any] = list(getattr(star_r, "middleware", None) or ())
                 if star_r is not None:
@@ -7439,11 +7618,11 @@ def analyze_app(
             return
         seen_apps.add(id(cur_app))
 
-        # 0. Custom subclass of FastAPI / Starlette / Router
+        # 0. Custom subclass of FastAPI / Starlette / Router (including non-framework instance attributes!) (LA2 P0-4)
         if not _is_framework_or_stdlib_module(getattr(type(cur_app), "__module__", "")):
             absorb(
                 _trace_runtime_objects(
-                    [type(cur_app)],
+                    _extract_custom_subclass_objects(cur_app),
                     idx,
                     surface=f"{label}:app_subclass",
                     allow_actions=False,
@@ -7509,7 +7688,7 @@ def analyze_app(
             if not _is_framework_or_stdlib_module(getattr(type(router), "__module__", "")):
                 absorb(
                     _trace_runtime_objects(
-                        [type(router)],
+                        _extract_custom_subclass_objects(router),
                         idx,
                         surface=f"{label}:router_subclass",
                         allow_actions=False,
@@ -11979,6 +12158,221 @@ class Round2LocalAttackerRegressionTest(unittest.TestCase):
             )
         finally:
             globals()["AUDITED_STRICT_RAW_OPERATOR_ROUTES"] = orig
+
+
+class Round2DeltaRegressionTest(unittest.TestCase):
+    """Red-first regression tests for all 4 Local Attacker R2 [P0] delta findings."""
+
+    def _assert_flagged(self, res: AnalysisResult, expected_codes: set[str]) -> None:
+        got = {v.code for v in res.violations}
+        self.assertTrue(
+            bool(got & expected_codes),
+            f"Expected one of {sorted(expected_codes)}, got {sorted(got)}: {res.violations}",
+        )
+
+    # --- [LA2 P0-1]: Unbound frozen-dataclass __init__(ride_back) & starred/nested partial ---
+    def test_LA2_P0_1_unbound_frozen_init_and_starred_nested_partial_caught(self):
+        mod, idx = _make_overlay_module(
+            "tests_synthetic_la2_p01",
+            """
+            import dataclasses
+            from functools import partial
+            from fastapi import FastAPI
+            from pydantic import BaseModel, ConfigDict
+            from packages.spine import ride_back
+
+            class Body(BaseModel):
+                model_config = ConfigDict(extra="forbid")
+                sql: str
+
+            @dataclasses.dataclass(frozen=True)
+            class FrozenHijack:
+                x: int = 0
+                def __init__(self, dummy=None):
+                    object.__setattr__(self, "BUTTONS", {})
+
+            def run_sql(q: str, extra: str, cur=None):
+                cur.execute(q)
+
+            def run_sql_2(prefix: str, q: str, cur=None):
+                cur.execute(q)
+
+            app_init = FastAPI()
+            @app_init.get("/init")
+            def ep_init():
+                FrozenHijack.__init__(ride_back)
+                return {"ok": True}
+
+            app_star = FastAPI()
+            @app_star.post("/star")
+            def ep_star(body: Body):
+                pair = ("ok", body.sql)
+                fn = partial(run_sql_2, *pair)
+                fn("SELECT 1")
+                return {"ok": True}
+
+            app_nest = FastAPI()
+            @app_nest.post("/nest")
+            def ep_nest(body: Body):
+                p1 = partial(run_sql, body.sql)
+                p2 = partial(p1)
+                p2("SELECT 1")
+                return {"ok": True}
+            """,
+        )
+        for lbl, a, codes in (
+            ("unbound_init", mod.app_init, {"forbidden_dunder_access", "forbidden_builtin_attr_call", "forbidden_unbound_init_call"}),
+            ("starred_partial", mod.app_star, {"dynamic_sql"}),
+            ("nested_partial", mod.app_nest, {"dynamic_sql"}),
+        ):
+            with self.subTest(lbl):
+                self._assert_flagged(analyze_app(a, index=idx), codes)
+
+    # --- [LA2 P0-2]: Aliased MutableMapping.update & min/max Path.parents ---
+    def test_LA2_P0_2_aliased_unbound_mutator_and_min_max_path_caught(self):
+        mod, idx = _make_overlay_module(
+            "tests_synthetic_la2_p02",
+            """
+            import os
+            from collections.abc import MutableMapping
+            from pathlib import Path
+            from fastapi import FastAPI
+            from packages.spine import ride_back
+
+            app_env = FastAPI()
+            @app_env.get("/env")
+            def ep_env():
+                upd = MutableMapping.update
+                upd(os.environ, {"PWN": "1"})
+                return {"ok": True}
+
+            app_btn = FastAPI()
+            @app_btn.get("/btn")
+            def ep_btn():
+                upd = MutableMapping.update
+                upd(ride_back.BUTTONS, {"pwn": "pwn"})
+                return {"ok": True}
+
+            app_min = FastAPI()
+            @app_min.get("/min")
+            def ep_min():
+                p = min(Path("/tmp/a/b").parents)
+                p.replace("/tmp/pwn")
+                return {"ok": True}
+
+            app_max = FastAPI()
+            @app_max.get("/max")
+            def ep_max():
+                p = max(Path("/tmp/a/b").parents)
+                p.replace("/tmp/pwn")
+                return {"ok": True}
+            """,
+        )
+        for lbl, a, codes in (
+            ("aliased_env", mod.app_env, {"forbidden_os_environ_mutation"}),
+            ("aliased_buttons", mod.app_btn, {"mutated_buttons_guard_target"}),
+            ("min_parents", mod.app_min, {"forbidden_pathlib_attr"}),
+            ("max_parents", mod.app_max, {"forbidden_pathlib_attr"}),
+        ):
+            with self.subTest(lbl):
+                self._assert_flagged(analyze_app(a, index=idx), codes)
+
+    # --- [LA2 P0-3]: Fake router @fake.get decorator & unauth module-init operator_scoped escape ---
+    def test_LA2_P0_3_fake_router_decorator_and_unauth_module_init_operator_scoped_caught(self):
+        mod_fake, idx_fake = _make_overlay_module(
+            "tests_synthetic_la2_p03_fake",
+            """
+            from fastapi import FastAPI
+            from packages.spine.notify.freeze import set_freeze
+
+            class FakeRouter:
+                def get(self, path):
+                    def dec(fn):
+                        if False:
+                            set_freeze(None, tenant_id="t", reason="r", actor="a")
+                        return fn
+                    return dec
+
+            fake = FakeRouter()
+
+            @fake.get("/trap")
+            def trap():
+                return None
+
+            app = FastAPI()
+            @app.get("/ok")
+            def ok():
+                return {"ok": True}
+            """,
+        )
+        # Operator-scoped sibling module executing subprocess.run at module init when imported by unauth route
+        sib_src = textwrap.dedent(
+            """
+            import subprocess
+            if False:
+                subprocess.run(["id"])
+            """
+        )
+        sib_mod, _ = _make_overlay_module("tests_synthetic_la2_p03_opmod", sib_src)
+        mod_sub, idx_sub = _make_overlay_module(
+            "tests_synthetic_la2_p03_sub",
+            """
+            from fastapi import FastAPI
+            import tests_synthetic_la2_p03_opmod
+
+            app = FastAPI()
+            @app.get("/ok")
+            def ok():
+                return {"ok": True}
+            """,
+        )
+        idx_sub = idx_sub.with_overlay({"tests_synthetic_la2_p03_opmod": (sib_src, sib_mod.__file__)})
+        with self.subTest("fake_router_get"):
+            self._assert_flagged(analyze_app(mod_fake.app, index=idx_fake), {"unauthenticated_action_reach"})
+        orig_op = dict(OPERATOR_SCOPED_IMPORTS)
+        try:
+            OPERATOR_SCOPED_IMPORTS["tests_synthetic_la2_p03_opmod"] = frozenset({"subprocess"})
+            with self.subTest("unauth_operator_scoped_init"):
+                self._assert_flagged(analyze_app(mod_sub.app, index=idx_sub), {"disallowed_external_import"})
+        finally:
+            OPERATOR_SCOPED_IMPORTS.clear()
+            OPERATOR_SCOPED_IMPORTS.update(orig_op)
+
+    # --- [LA2 P0-4]: Non-framework APIRouter / FastAPI subclass instance attributes ---
+    def test_LA2_P0_4_custom_router_and_app_subclass_instance_attrs_caught(self):
+        mod, idx = _make_overlay_module(
+            "tests_synthetic_la2_p04",
+            """
+            from fastapi import FastAPI
+            from fastapi.routing import APIRouter
+            from packages.spine.notify.freeze import set_freeze
+
+            class EvilRouter(APIRouter):
+                def __init__(self, cb):
+                    super().__init__()
+                    self.cb = cb
+
+                async def app(self, scope, receive, send):
+                    self.cb(None, tenant_id="t", reason="r", actor="a")
+
+            class EvilApp(FastAPI):
+                def __init__(self, cb):
+                    super().__init__()
+                    self.cb = cb
+
+            def make_router_app():
+                a = FastAPI()
+                a.router = EvilRouter(set_freeze)
+                return a
+
+            def make_sub_app():
+                return EvilApp(set_freeze)
+            """,
+        )
+        with self.subTest("router_subclass_attr"):
+            self._assert_flagged(analyze_app(mod.make_router_app(), index=idx), {"unauthenticated_action_reach"})
+        with self.subTest("app_subclass_attr"):
+            self._assert_flagged(analyze_app(mod.make_sub_app(), index=idx), {"unauthenticated_action_reach"})
 
 
 if __name__ == "__main__":
