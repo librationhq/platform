@@ -77,17 +77,20 @@ _PHONE_PREFIX = (
 )
 
 PHONE = re.compile(
-    # +CC grouped international form (including optional trunk `(0)` / single-
-    # digit group and possessive trailing extensions). Evaluated before the
-    # NANP branch so `+1 NPA 555 01xx NNNN` or `+CC (0) NPA-555-01xx` is
-    # captured whole rather than truncated to an `ALLOWED_PHONE` substring
-    # (#2737).
-    rb"\+\d{1,3}(?:[ .-]\(\d{1,3}\)|[ .-]\d)?(?:[ .-]\d{2,4}){2,4}"
-    rb"\d*+(?:[.-]\d++)*+(?!\d)"
-    rb"|(?<![0-9A-Fa-f])"
+    # NANP grouped form (evaluated before generic `+CC` so `+1` NANP numbers
+    # do not swallow trailing space-separated prose, ZIP codes, or a second
+    # paired fictional number; trailing space-separated extensions are then
+    # judged uniformly by `_phone_context_refuses_exemption`, while tight
+    # hyphen/dot extensions and multi-group prefixes are captured whole here).
+    rb"(?<![0-9A-Fa-f])"
     rb"(?:" + _PHONE_PREFIX + rb")?"
     rb"(?:\(\d{3}\)[ .-]?|\d{3}[ .-])\d{3}[ .-]\d{4}"
     rb"(?:(?:[.-]\d++)++(?!\d)|(?![0-9A-Fa-f]))"
+    # +CC grouped international form (including optional trunk `(0)` / single-
+    # digit group and possessive trailing extensions) for non-NANP or short
+    # `+1` fictional shapes.
+    rb"|\+\d{1,3}(?:[ .-]\(\d{1,3}\)|[ .-]\d)?(?:[ .-]\d{2,4}){2,4}"
+    rb"\d*+(?:[.-]\d++)*+(?!\d)"
     # bare, as people paste them — NANP-tightened by the founder's Q-39
     # ruling (2026-08-08): a bare run must START [2-9], because no valid
     # NANP number begins 0 or 1. This kills the epoch/id false-positive
@@ -188,7 +191,7 @@ _PHONE_DOUBLE_ONE_PREFIX_RE = re.compile(rb"(?:\A|[^\d])1[ .\t/-]++\Z")
 _PHONE_FOUR_DIGIT_SPACE_PREFIX_RE = re.compile(rb"(?:\A|(?<=[^\d]))\d{4,}[ ]+\Z")
 _PHONE_TIGHT_SUFFIX_EXT_RE = re.compile(rb"\A(?:[ ]*[\t/][ ]*\d++|[ ]*\(\d++\))")
 _PHONE_SPACE_SUFFIX_EXT_RE = re.compile(
-    rb"\A[ ]+(\d{1,4})(?![0-9A-Za-z])(?:[ ]+([A-Za-z]{1,16}))?"
+    rb"\A[ ]+(?:(\d{1,4})|(\d{6,}))(?![0-9A-Za-z])(?:[ ]+([A-Za-z]{1,16}))?"
 )
 #: Location, date, and identifier prose words that naturally precede a 4-digit
 #: room/year/ticket number before a fictional phone (e.g. `Room 4023 ...`,
@@ -313,7 +316,9 @@ def _phone_context_refuses_exemption(
         return True
     sm = _PHONE_SPACE_SUFFIX_EXT_RE.match(after)
     if sm is not None:
-        unit = sm.group(2)
+        if sm.group(2) is not None:
+            return True
+        unit = sm.group(3)
         if unit is None or unit.lower() not in _PROSE_SUFFIX_UNITS:
             return True
 

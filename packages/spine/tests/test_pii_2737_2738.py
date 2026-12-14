@@ -526,6 +526,11 @@ class Pii2737PhoneBoundaryAndAllowlistTest(unittest.TestCase):
             ("deep_plus44_20_1_2_3", _asm("+44 20 1 2 3 ", "201-", "555-", "0142")),
             ("ogham_plus44", _asm("+44\u1680", "201-", "555-", "0142")),
             ("ogham_9999_suffix", _asm("201-", "555-", "0142", "\u16809999")),
+            ("six_digit_space_ext_dashed", _asm("201-", "555-", "0142", " 123456")),
+            ("seven_digit_space_ext_dashed", _asm("201-", "555-", "0142", " 1234567")),
+            ("six_digit_space_ext_e164", _asm("+1201", "555", "0142", " 999999")),
+            ("six_digit_space_ext_parens", _asm("(201) ", "555-", "0142", " 123456")),
+            ("six_digit_space_ext_one_dashed", _asm("1-201-", "555-", "0142", " 123456")),
         )
         for label, sample in cases:
             with self.subTest(label=label):
@@ -542,12 +547,18 @@ class Pii2737PhoneBoundaryAndAllowlistTest(unittest.TestCase):
             ("paired_dashed", f"{_asm('201-', '555-', '0140')} {_asm('201-', '555-', '0141')}"),
             ("paired_e164", f"{_asm('+1201', '555', '0140')} {_asm('+1201', '555', '0141')}"),
             ("paired_parens", f"{_asm('(201) ', '555-', '0140')} {_asm('(201) ', '555-', '0141')}"),
+            ("paired_plus1_dashed", f"{_asm('+1-201-', '555-', '0140')} {_asm('201-', '555-', '0141')}"),
+            ("paired_plus1_spaced", f"{_asm('+1 201 ', '555 ', '0140')} {_asm('201-', '555-', '0141')}"),
+            ("paired_plus1_parens", f"{_asm('+1 (201) ', '555-', '0140')} {_asm('201-', '555-', '0141')}"),
             ("prose_24_hours", f"Call {_asm('201-', '555-', '0142')} 24 hours a day."),
+            ("prose_plus1_24_hours", f"Call {_asm('+1-201-', '555-', '0142')} 24 hours a day."),
+            ("prose_plus1_parens_24_hours", f"Call {_asm('+1 (201) ', '555-', '0142')} 24 hours a day."),
             ("prose_2_times", f"Call {_asm('201-', '555-', '0142')} 2 times if urgent."),
             ("prose_9am_5pm", f"Dial {_asm('201-', '555-', '0142')} 9am-5pm."),
             ("prose_room_4023", f"Room 4023 {_asm('201-', '555-', '0142')} desk."),
             ("prose_in_2026", f"In 2026 {_asm('201-', '555-', '0142')} was tested."),
             ("prose_hall_zip", f"Hall {_asm('201-', '555-', '0142')} 02138"),
+            ("prose_plus1_hall_zip", f"Hall {_asm('+1-201-', '555-', '0142')} 02138"),
         )
         for label, text in controls:
             with self.subTest(control=label):
