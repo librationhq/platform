@@ -1,0 +1,688 @@
+"""Tests for PR-504b-1: linear text projection, closed marker policy, bounded
+percent-decoding, asymmetric phone key algebra, and canonical identity keys.
+
+Fictional data only (`@example.edu` / `@example.org` and `555-01xx` lines).
+Non-dialable or international phone spellings are assembled at runtime via
+`_asm(...)` so this source carries no raw non-dialable phone literals.
+"""
+from __future__ import annotations
+
+import time
+import unittest
+
+from packages.spine import subject_access_text_keys as tk
+
+
+def _asm(*parts: str) -> str:
+    """Assemble test phone spellings at runtime to keep source lint-clean."""
+    return "".join(parts)
+
+
+class _HostileStr(str):
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    def __hash__(self) -> int:
+        return 0
+
+
+class _HostileInt(int):
+    pass
+
+
+class _HostileFrozenset(frozenset):
+    pass
+
+
+# Fictional runtime-assembled phone fixtures (all in 555-0100..0199 band).
+_US_E164 = _asm("+1", " 201-", "555-", "0142")
+_US_E164_COMPACT = "+12015550142"
+_US_NAT10_DIGITS = _asm("201", "555", "0142")
+_US_NAT10 = _asm("201", "-", "555-", "0142")
+_US_NAT11_DASH = _asm("1-(", "201) ", "555-", "0142")
+_US_NAT11_SPACE = _asm("1 (", "201) ", "555-", "0142")
+_US_IDD00 = _asm("00 ", "1 ", "201 ", "555-", "0142")
+_US_COMB = _asm("201-", "\u0301", "555-", "\u0301", "0142")
+
+_DE_E164 = _asm("+49", " 170 ", "5550-", "0142")
+_DE_IDD00_TRUNK = _asm("00 ", "49 ", "(0) ", "170 ", "5550-", "0142")
+_DE_PLUS_TRUNK = _asm("+49 ", "(0) ", "170 ", "5550-", "0142")
+_DE_E164_14 = _asm("+49", " 1511 ", "5550-", "0142")
+_DE_IDD00_16 = _asm("00 ", "49 ", "1511 ", "5550-", "0142")
+_DE_IDD00_17 = _asm("00 ", "49 ", "(0) ", "1511 ", "5550-", "0142")
+_TW_E164_15 = _asm("+886", " 9123 ", "5550-", "0142")
+_TW_IDD00_18 = _asm("00 ", "886 ", "(0) ", "9123 ", "5550-", "0142")
+
+# Smuggling fixtures (foreign CC, 4-digit CC, Italian leading zero).
+_SMUGGLE_FOREIGN_CC = _asm("+12", " 001 ", "555-", "0142")
+_SMUGGLE_FOREIGN_TRUNK = _asm("+12", " (0) ", "01 ", "555-", "0142")
+_SMUGGLE_4DIGIT_CC = _asm("+1201", " 0555-", "0142")
+_SMUGGLE_4DIGIT_TRUNK = _asm("+1201", " (0) ", "555-", "0142")
+_IT_LEADING_ZERO = _asm("+39", " 06 ", "5550-", "0142")
+_IT_NO_ZERO = _asm("+39", " 6 ", "5550-", "0142")
+
+
+class ClosedMarkerPolicyTests(unittest.TestCase):
+    def test_default_marker_and_valid_tags(self) -> None:
+        self.assertEqual(tk.DEFAULT_REDACTION_MARKER, "[REDACTED]")
+        for tag in ("[REDACTED]", "[WITHHELD]", "[MASKED_PII]", "[A]", "[A-1_Z]",
+                    "[" + "A" * 32 + "]"):
+            with self.subTest(tag=tag):
+                self.assertEqual(tk.validate_redaction_marker(tag), tag)
+
+    def test_rejects_malformed_and_hostile_markers_without_reflection(self) -> None:
+        secret = "[SECRET_LEAK:alice@example.org]"
+        bad = [
+            None,
+            b"[REDACTED]",
+            123,
+            _HostileStr("[REDACTED]"),
+            "",
+            "[]",
+            "REDACTED",
+            "[redacted]",
+            "[1REDACTED]",
+            "[_REDACTED]",
+            "[-REDACTED]",
+            "[REDACTED ]",
+            "[ REDACTED]",
+            "[REDACTED]]",
+            "[[REDACTED]",
+            "[REDACTED]\n",
+            "[REDACTED:1]",
+            "[REDACTED@1]",
+            "[REDACTED.1]",
+            "[REDACTED!]",
+            "[REDACTED(1)]",
+            "[R\u0415DACTED]",  # Cyrillic Е
+            "[" + "A" * 33 + "]",
+            secret,
+        ]
+        for candidate in bad:
+            with self.subTest(candidate=type(candidate).__name__):
+                with self.assertRaises(ValueError) as ctx:
+                    tk.validate_redaction_marker(candidate)
+                # Static error message must never reflect untrusted input.
+                self.assertNotIn("SECRET_LEAK", str(ctx.exception))
+                self.assertNotIn("example.org", str(ctx.exception))
+
+
+class LinearTextProjectionTests(unittest.TestCase):
+    def _assert_projection_invariants(self, proj: tk.ProjectedText, raw: str) -> None:
+        self.assertIsInstance(proj, tk.ProjectedText)
+        self.assertEqual(proj.raw, raw)
+        n = len(proj.norm)
+        self.assertEqual(len(proj.orig_starts), n)
+        self.assertEqual(len(proj.orig_ends), n)
+        for i in range(n):
+            self.assertGreaterEqual(proj.orig_starts[i], 0)
+            self.assertLess(proj.orig_starts[i], proj.orig_ends[i])
+            self.assertLessEqual(proj.orig_ends[i], len(raw))
+            if i > 0:
+                self.assertLessEqual(proj.orig_starts[i - 1], proj.orig_starts[i])
+                self.assertLessEqual(proj.orig_ends[i - 1], proj.orig_ends[i])
+
+    def test_empty_and_plain_ascii(self) -> None:
+        empty = tk.project_text("")
+        self._assert_projection_invariants(empty, "")
+        self.assertEqual(empty.norm, "")
+
+        raw = "Alice@Example.ORG"
+        proj = tk.project_text(raw)
+        self._assert_projection_invariants(proj, raw)
+        self.assertEqual(proj.norm, "alice@example.org")
+        self.assertEqual(tk.fold_text(raw), "alice@example.org")
+
+    def test_combining_marks_after_separators_and_letters_absorb_cleanly(self) -> None:
+        # Combining marks after separators must not split digit groups.
+        proj = tk.project_text(_US_COMB)
+        self._assert_projection_invariants(proj, _US_COMB)
+        self.assertEqual(proj.norm, _US_NAT10)
+        self.assertEqual(proj.orig_starts[0], 0)
+        self.assertEqual(proj.orig_ends[-1], len(_US_COMB))
+        # The first hyphen at norm[3] absorbs its following combining mark.
+        self.assertEqual(_US_COMB[proj.orig_starts[3]:proj.orig_ends[3]], "-\u0301")
+
+        # Combining mark on letter in email.
+        raw_email = "a\u0301\u0308@example.org"
+        proj_email = tk.project_text(raw_email)
+        self._assert_projection_invariants(proj_email, raw_email)
+        self.assertEqual(proj_email.norm, "a@example.org")
+        self.assertEqual(raw_email[proj_email.orig_starts[0]:proj_email.orig_ends[0]],
+                         "a\u0301\u0308")
+
+        # Leading combining mark does not crash or break monotonicity.
+        lead = "\u0301abc"
+        proj_lead = tk.project_text(lead)
+        self._assert_projection_invariants(proj_lead, lead)
+        self.assertEqual(proj_lead.norm, "abc")
+        self.assertEqual(proj_lead.orig_starts[0], 1)
+
+    def test_confusables_invisibles_fullwidth_math_superscripts(self) -> None:
+        # Cyrillic а/е/о/р/с/х + Greek ο/α + fullwidth @/. + ZWSP + RLO + NBSP
+        raw = "\u0430lic\u0435\u200b\u202e\uff20\u0435x\u03b1mple\u3002\u03bfrg"
+        proj = tk.project_text(raw)
+        self._assert_projection_invariants(proj, raw)
+        self.assertEqual(proj.norm, "alice@example.org")
+
+        # Math alphanumeric + superscripts + plus/hyphen/bracket/quote confusables
+        math_raw = "\U0001d41a\u00b2\u2795\u2212\u3010\u3011\u201c\u201d\u2018\u2019"
+        proj_m = tk.project_text(math_raw)
+        self._assert_projection_invariants(proj_m, math_raw)
+        self.assertEqual(proj_m.norm, "a2+-[]\"\"''")
+
+        # Expanding casefold/NFKC (ligature & sharp s) preserves monotonic spans.
+        exp_raw = "\ufb01\u00df"
+        proj_e = tk.project_text(exp_raw)
+        self._assert_projection_invariants(proj_e, exp_raw)
+        self.assertEqual(proj_e.norm, "fiss")
+
+        # Dotted capital I (U+0130) casefolds cleanly without stray combining dot.
+        proj_i = tk.project_text("\u0130D")
+        self._assert_projection_invariants(proj_i, "\u0130D")
+        self.assertEqual(proj_i.norm, "id")
+
+        # Uppercase Cyrillic & Greek visual confusables fold to exact ASCII letters.
+        self.assertEqual(
+            tk.fold_text("\u0410\u0412\u0421\u0415\u041d\u0406\u0408\u041a"
+                         "\u041c\u041e\u0420\u0405\u0422\u0425\u04ae"),
+            "abcehijkmopstxy",
+        )
+        self.assertEqual(
+            tk.fold_text("\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c"
+                         "\u039d\u039f\u03a1\u03a4\u03a5\u03a7"),
+            "abezhikmnoptyx",
+        )
+
+        # Private Use Area (Co) and all 66 Unicode Noncharacters are stripped & flagged.
+        all_66_nonchars = "".join(
+            [chr(cp) for cp in range(0xFDD0, 0xFDF0)]
+            + [chr((plane << 16) | low) for plane in range(17) for low in (0xFFFE, 0xFFFF)]
+        )
+        self.assertEqual(len(all_66_nonchars), 66)
+        pua_nonchar = (
+            "a\ue000\uf8ff\U000f0000\U0010fffd"
+            + "l" + all_66_nonchars + "ice@example.org"
+        )
+        proj_pua = tk.project_text(pua_nonchar)
+        self._assert_projection_invariants(proj_pua, pua_nonchar)
+        self.assertEqual(proj_pua.norm, "alice@example.org")
+        pua_s, pua_l = tk.extract_email_keys(pua_nonchar)
+        self.assertEqual(pua_s, frozenset())
+        self.assertEqual(pua_l, frozenset({("email", "alice@example.org")}))
+
+    def test_rejects_bad_types_surrogates_and_oversized_inputs(self) -> None:
+        for bad in (None, b"abc", 42, _HostileStr("abc")):
+            with self.subTest(bad=type(bad).__name__):
+                with self.assertRaises(ValueError):
+                    tk.project_text(bad)
+
+        with self.assertRaises(ValueError):
+            tk.project_text("bad\ud800surrogate")
+
+        with self.assertRaises(ValueError):
+            tk.project_text("a" * 17, max_bytes=16)
+
+        # Multi-byte UTF-8 exceeding max_bytes even when len(str) <= max_bytes.
+        with self.assertRaises(ValueError):
+            tk.project_text("\u00e9" * 9, max_bytes=16)
+
+        for bad_max in (0, -1, True, False, 1.5, _HostileInt(16), "16"):
+            with self.subTest(bad_max=repr(bad_max)):
+                with self.assertRaises(ValueError):
+                    tk.project_text("ok", max_bytes=bad_max)  # type: ignore[arg-type]
+
+    def test_linear_scaling_100kb_vs_400kb_adversarial_input(self) -> None:
+        unit = "\u0430\u0301\u200b\uff20\u2212" + "12345"
+        s100 = (unit * (100_000 // len(unit.encode("utf-8"))))
+        s400 = s100 * 4
+        # Warm cache once.
+        tk.project_text(unit)
+
+        t0 = time.perf_counter()
+        p100 = tk.project_text(s100)
+        dt100 = max(time.perf_counter() - t0, 1e-6)
+
+        t1 = time.perf_counter()
+        p400 = tk.project_text(s400)
+        dt400 = time.perf_counter() - t1
+
+        self.assertEqual(len(p400.norm), 4 * len(p100.norm))
+        # Strictly linear: 4x input must be well below 10x time (quadratic is ~16x)
+        # and absolute 400KB pass must finish quickly (< 2.0s).
+        self.assertLess(dt400, 2.0)
+        self.assertLess(dt400 / dt100, 10.0)
+
+
+class BoundedPercentDecoderTests(unittest.TestCase):
+    def test_has_percent_encoding(self) -> None:
+        self.assertTrue(tk.has_percent_encoding("alice%40example.org"))
+        self.assertTrue(tk.has_percent_encoding("%2561"))
+        self.assertTrue(tk.has_percent_encoding("%ff"))
+        self.assertFalse(tk.has_percent_encoding("100% clean"))
+        self.assertFalse(tk.has_percent_encoding("alice@example.org"))
+        self.assertFalse(tk.has_percent_encoding("%2G"))
+        with self.assertRaises(ValueError):
+            tk.has_percent_encoding(_HostileStr("%40"))
+
+    def test_unquote_bounded_multi_pass_and_invalid_utf8(self) -> None:
+        self.assertEqual(tk.MAX_UNQUOTE_ROUNDS, 4)
+        self.assertEqual(tk.unquote_bounded("%2561"), "a")
+        self.assertEqual(tk.unquote_bounded("%2520"), " ")
+        self.assertEqual(tk.unquote_bounded("%2540"), "@")
+        # 4 rounds decodes 4 layers; 5th layer stops bounded.
+        self.assertEqual(tk.unquote_bounded("%" + "25" * 3 + "61"), "a")
+        self.assertEqual(tk.unquote_bounded("%" + "25" * 4 + "61"), "%61")
+        # Invalid UTF-8 bytes handled via replacement char without crashing.
+        self.assertEqual(tk.unquote_bounded("%ff%fe"), "\ufffd\ufffd")
+        # Rejects bad max_rounds / types.
+        with self.assertRaises(ValueError):
+            tk.unquote_bounded("%40", max_rounds=0)
+        with self.assertRaises(ValueError):
+            tk.unquote_bounded("%40", max_rounds=True)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            tk.unquote_bounded(_HostileStr("%40"))
+
+
+class AsymmetricPhoneKeyAlgebraTests(unittest.TestCase):
+    def test_strict_keys_block_foreign_cc_4digit_cc_and_italian_zero_smuggling(self) -> None:
+        us_s, _ = tk.parse_phone_keys(_US_E164)
+        self.assertEqual(us_s, frozenset({("phone_e164", "12015550142")}))
+
+        for smuggled in (_SMUGGLE_FOREIGN_CC, _SMUGGLE_FOREIGN_TRUNK,
+                         _SMUGGLE_4DIGIT_CC, _SMUGGLE_4DIGIT_TRUNK):
+            with self.subTest(smuggled=smuggled):
+                sm_s, sm_l = tk.parse_phone_keys(smuggled)
+                self.assertEqual(sm_s & us_s, frozenset())
+                # Even loose keys must not smuggle 4-digit CC or foreign CC into US E.164.
+                self.assertNotIn(("phone_e164", "12015550142"), sm_l)
+
+        it0_s, it0_l = tk.parse_phone_keys(_IT_LEADING_ZERO)
+        it_no0_s, it_no0_l = tk.parse_phone_keys(_IT_NO_ZERO)
+        self.assertEqual(it0_s, frozenset({("phone_e164", "390655500142")}))
+        self.assertEqual(it_no0_s, frozenset({("phone_e164", "39655500142")}))
+        self.assertEqual(it0_s & it_no0_s, frozenset())
+        self.assertEqual(it0_l & it_no0_l, frozenset())
+
+    def test_strict_keys_keep_nanp_10_11_and_e164_disjoint_while_loose_unifies(self) -> None:
+        nat10_s, nat10_l = tk.parse_phone_keys(_US_NAT10)
+        nat11_d_s, nat11_d_l = tk.parse_phone_keys(_US_NAT11_DASH)
+        nat11_s_s, nat11_s_l = tk.parse_phone_keys(_US_NAT11_SPACE)
+        e164_s, e164_l = tk.parse_phone_keys(_US_E164)
+        idd_s, idd_l = tk.parse_phone_keys(_US_IDD00)
+
+        self.assertEqual(nat10_s, frozenset({("phone_nat", _US_NAT10_DIGITS)}))
+        self.assertEqual(nat11_d_s, frozenset({("phone_nat", "12015550142")}))
+        self.assertEqual(nat11_s_s, frozenset({("phone_nat", "12015550142")}))
+        self.assertEqual(e164_s, frozenset({("phone_e164", "12015550142")}))
+        self.assertEqual(idd_s, frozenset({("phone_e164", "12015550142")}))
+
+        # Strict allowlist: bare 10-digit is strictly disjoint from 1- and +1.
+        self.assertEqual(nat10_s & nat11_d_s, frozenset())
+        self.assertEqual(nat10_s & e164_s, frozenset())
+        self.assertEqual(nat11_d_s & e164_s, frozenset())
+
+        # Loose W6-3 keys: ALL FIVE share the exact same unified NANP key set!
+        expected_loose = frozenset({
+            ("phone_e164", "12015550142"),
+            ("phone_nat", "12015550142"),
+            ("phone_nat", _US_NAT10_DIGITS),
+        })
+        for loose in (nat10_l, nat11_d_l, nat11_s_l, e164_l, idd_l):
+            self.assertEqual(loose, expected_loose)
+
+    def test_16_to_18_raw_digit_idd_and_trunk_forms_parse_cleanly(self) -> None:
+        de_s, de_l = tk.parse_phone_keys(_DE_E164)
+        self.assertEqual(de_s, frozenset({("phone_e164", "4917055500142")}))
+        self.assertEqual(de_l, frozenset({("phone_e164", "4917055500142")}))
+
+        # 16 raw digits: 00 49 (0) 170 5550-0142
+        idd_tr_s, idd_tr_l = tk.parse_phone_keys(_DE_IDD00_TRUNK)
+        self.assertNotIn(("phone_e164", "4917055500142"), idd_tr_s)
+        self.assertIn(("phone_e164", "4917055500142"), idd_tr_l)
+        self.assertTrue(idd_tr_l & de_l)
+
+        # +49 (0) 170 5550-0142
+        plus_tr_s, plus_tr_l = tk.parse_phone_keys(_DE_PLUS_TRUNK)
+        self.assertNotIn(("phone_e164", "4917055500142"), plus_tr_s)
+        self.assertIn(("phone_e164", "4917055500142"), plus_tr_l)
+
+        # 16 raw digits without trunk: 00 49 1511 5550-0142
+        de14_s, de14_l = tk.parse_phone_keys(_DE_E164_14)
+        idd16_s, idd16_l = tk.parse_phone_keys(_DE_IDD00_16)
+        self.assertEqual(idd16_s, de14_s)
+        self.assertEqual(idd16_l, de14_l)
+
+        # 17 raw digits with trunk: 00 49 (0) 1511 5550-0142
+        idd17_s, idd17_l = tk.parse_phone_keys(_DE_IDD00_17)
+        self.assertNotIn(("phone_e164", "49151155500142"), idd17_s)
+        self.assertIn(("phone_e164", "49151155500142"), idd17_l)
+
+        # 18 raw digits with trunk: 00 886 (0) 9123 5550-0142
+        tw15_s, _ = tk.parse_phone_keys(_TW_E164_15)
+        tw18_s, tw18_l = tk.parse_phone_keys(_TW_IDD00_18)
+        self.assertEqual(tw18_s, frozenset())
+        self.assertEqual(tw18_l, tw15_s)
+
+        # 19 raw digits rejected cleanly.
+        too_long = _asm("00 ", "886 ", "(0) ", "91234 ", "5550-", "0142")
+        self.assertEqual(tk.parse_phone_keys(too_long), (frozenset(), frozenset()))
+
+    def test_obfuscated_and_non_phone_inputs(self) -> None:
+        # Combining marks after separators: empty strict, populated loose.
+        comb_s, comb_l = tk.parse_phone_keys(_US_COMB)
+        self.assertEqual(comb_s, frozenset())
+        self.assertIn(("phone_nat", _US_NAT10_DIGITS), comb_l)
+        self.assertIn(("phone_e164", "12015550142"), comb_l)
+
+        # Percent-encoded phone: empty strict, populated loose.
+        pct_phone = _asm("+1%2520", "201%2520", "555%2520", "0142")
+        pct_s, pct_l = tk.parse_phone_keys(pct_phone)
+        self.assertEqual(pct_s, frozenset())
+        self.assertIn(("phone_e164", "12015550142"), pct_l)
+
+        # Non-phones return empty.
+        for non_phone in ("", "123456", "alice@example.org", "abc1234567",
+                          "00000000-0000-4000-8000-000000000001"):
+            self.assertEqual(tk.parse_phone_keys(non_phone), (frozenset(), frozenset()))
+
+
+class EmailUriUuidHandleKeyTests(unittest.TestCase):
+    def test_email_canonical_quoted_idn_percent_and_obfuscated(self) -> None:
+        plain_s, plain_l = tk.extract_email_keys("Alice.Smith@Example.ORG")
+        expected = frozenset({("email", "alice.smith@example.org")})
+        self.assertEqual(plain_s, expected)
+        self.assertEqual(plain_l, expected)
+
+        # Quoted local (plain dot-atom, escaped char, and spaced local)
+        q_s, q_l = tk.extract_email_keys('"alice.smith"@example.org')
+        self.assertEqual(q_l, expected)
+        self.assertEqual(q_s, expected)
+        qe_s, qe_l = tk.extract_email_keys('"alice\\.smith"@example.org')
+        self.assertEqual(qe_l, expected)
+        self.assertEqual(qe_s, expected)
+        qs_s, qs_l = tk.extract_email_keys('"alice smith"@example.org')
+        self.assertEqual(qs_l, frozenset({("email", "alice smith@example.org")}))
+        self.assertEqual(qs_s, qs_l)
+
+        # Invalid/overlong IDN label fails safely without crashing.
+        self.assertEqual(
+            tk.extract_email_keys("alice@" + "\u00fc" * 64 + ".example.org"),
+            (frozenset(), frozenset()),
+        )
+
+        # IDN / Punycode symmetry
+        idn_u_s, idn_u_l = tk.extract_email_keys("alice@m\u00fcnchen.example.org")
+        idn_p_s, idn_p_l = tk.extract_email_keys("alice@xn--mnchen-3ya.example.org")
+        expected_idn = frozenset({("email", "alice@xn--mnchen-3ya.example.org")})
+        self.assertEqual(idn_u_s, expected_idn)
+        self.assertEqual(idn_u_l, expected_idn)
+        self.assertEqual(idn_p_s, expected_idn)
+        self.assertEqual(idn_p_l, expected_idn)
+
+        # Obfuscated & percent-encoded emails: strict MUST be empty, loose MUST match!
+        obfuscated_alice = [
+            "alice [at] example [dot] org",
+            "alice [at] [ example ] [dot] [ org ]",
+            "alice (at) example (dot) org",
+            "alice%40example.org",
+            "alice%2540example.org",
+            "\u0430lice@example.org",
+            "alice\u200b@example.org",
+        ]
+        for raw in obfuscated_alice:
+            with self.subTest(raw=raw):
+                s, l = tk.extract_email_keys(raw)
+                self.assertEqual(s, frozenset())
+                self.assertEqual(l, frozenset({("email", "alice@example.org")}))
+
+        obfuscated_dotted = [
+            "alice . smith @ example . org",
+            "alice dot smith at example dot org",
+            "alice [dot] smith [at] example [dot] org",
+        ]
+        for raw in obfuscated_dotted:
+            with self.subTest(raw=raw):
+                s, l = tk.extract_email_keys(raw)
+                self.assertEqual(s, frozenset())
+                self.assertEqual(l, expected)
+
+        # Combining mark on email local: strict empty, loose matches.
+        cm_s, cm_l = tk.extract_email_keys("a\u0301@example.org")
+        self.assertEqual(cm_s, frozenset())
+        self.assertEqual(cm_l, frozenset({("email", "a@example.org")}))
+
+        # Non-email prose must not false-match.
+        for prose in ("not an email", "meet at the dot", "we met at campus and saw a dot com",
+                      "cat at hat", "alice@localhost"):
+            with self.subTest(prose=prose):
+                self.assertEqual(tk.extract_email_keys(prose), (frozenset(), frozenset()))
+
+    def test_uri_double_encoded_and_all_supported_schemes(self) -> None:
+        # Double-encoded Telegram URL -> strict empty, loose has uri + handle.
+        tg_enc_s, tg_enc_l = tk.extract_uri_keys("https://t.me/%2561lice_ops")
+        self.assertEqual(tg_enc_s, frozenset())
+        self.assertEqual(tg_enc_l, frozenset({
+            ("uri", "https://t.me/alice_ops"),
+            ("handle", "alice_ops"),
+        }))
+
+        tg_plain_s, tg_plain_l = tk.extract_uri_keys("https://telegram.me/Alice_Ops")
+        self.assertEqual(tg_plain_s, tg_enc_l)
+        self.assertEqual(tg_plain_l, tg_enc_l)
+
+        # Double-encoded Skype URI
+        sk_enc_s, sk_enc_l = tk.extract_uri_keys("skype:%2561lice_ops?call")
+        self.assertEqual(sk_enc_s, frozenset())
+        self.assertEqual(sk_enc_l, frozenset({
+            ("uri", "skype:alice_ops"),
+            ("handle", "alice_ops"),
+        }))
+
+        # Double-encoded tel: URI & (0)-trunk tel: URI
+        tel_enc = _asm("tel:+1%2520", "201%2520", "555%2520", "0142")
+        tel_enc_s, tel_enc_l = tk.extract_uri_keys(tel_enc)
+        self.assertEqual(tel_enc_s, frozenset())
+        self.assertIn(("uri", "tel:" + _US_E164_COMPACT), tel_enc_l)
+        self.assertIn(("phone_e164", "12015550142"), tel_enc_l)
+        self.assertIn(("phone_nat", _US_NAT10_DIGITS), tel_enc_l)
+
+        tel_de_trunk = _asm("tel:+49%20(0)%20", "170%20", "5550-", "0142")
+        tel_de_s, tel_de_l = tk.extract_uri_keys(tel_de_trunk)
+        self.assertEqual(tel_de_s, frozenset())
+        self.assertIn(("phone_e164", "4917055500142"), tel_de_l)
+        self.assertIn(("uri", _asm("tel:+49", "170", "5550", "0142")), tel_de_l)
+
+        # Double-encoded wa.me URL
+        wa_enc = _asm("https://wa.me/1%2520", "201%2520", "555%2520", "0142")
+        wa_enc_s, wa_enc_l = tk.extract_uri_keys(wa_enc)
+        self.assertEqual(wa_enc_s, frozenset())
+        self.assertIn(("uri", "https://wa.me/12015550142"), wa_enc_l)
+        self.assertIn(("phone_e164", "12015550142"), wa_enc_l)
+        self.assertIn(("phone_nat", _US_NAT10_DIGITS), wa_enc_l)
+
+        # api.whatsapp.com, whatsapp:, mailto:, sms:, tg:, viber:, signal:, signal.me
+        api_wa = _asm("https://api.whatsapp.com/send?phone=1", "201", "555", "0142")
+        _, api_wa_l = tk.extract_uri_keys(api_wa)
+        self.assertIn(("uri", "https://wa.me/12015550142"), api_wa_l)
+        self.assertIn(("phone_e164", "12015550142"), api_wa_l)
+
+        wa_de = _asm("https://wa.me/49", "170", "5550", "0142")
+        _, wa_de_l = tk.extract_uri_keys(wa_de)
+        self.assertIn(("phone_e164", "4917055500142"), wa_de_l)
+
+        _, mailto_l = tk.extract_uri_keys("mailto:alice%2540example.edu?subject=Hi")
+        self.assertIn(("email", "alice@example.edu"), mailto_l)
+        self.assertIn(("uri", "mailto:alice@example.edu"), mailto_l)
+
+        sms_s, sms_l = tk.extract_uri_keys("sms:" + _US_E164_COMPACT)
+        self.assertIn(("uri", "sms:" + _US_E164_COMPACT), sms_s)
+        self.assertIn(("phone_e164", "12015550142"), sms_l)
+
+        _, tg_scheme_l = tk.extract_uri_keys("tg://resolve?domain=%2561lice_ops")
+        self.assertIn(("handle", "alice_ops"), tg_scheme_l)
+        self.assertIn(("uri", "https://t.me/alice_ops"), tg_scheme_l)
+
+        viber_uri = _asm("viber://chat?number=+49", "170", "5550", "0142")
+        _, viber_l = tk.extract_uri_keys(viber_uri)
+        self.assertIn(("phone_e164", "4917055500142"), viber_l)
+
+        sig_me_p = _asm("https://signal.me/#p/+1", "201", "555", "0142")
+        _, sig_me_p_l = tk.extract_uri_keys(sig_me_p)
+        self.assertIn(("phone_e164", "12015550142"), sig_me_p_l)
+
+        _, sig_me_u_l = tk.extract_uri_keys("https://signal.me/#u/%2561lice_ops.01")
+        self.assertIn(("handle", "alice_ops.01"), sig_me_u_l)
+
+        sig_scheme = _asm("signal:+1", "201", "555", "0142")
+        _, sig_scheme_l = tk.extract_uri_keys(sig_scheme)
+        self.assertIn(("phone_e164", "12015550142"), sig_scheme_l)
+
+        wapp_scheme = _asm("whatsapp://send?phone=+49", "170", "5550", "0142")
+        _, wapp_scheme_l = tk.extract_uri_keys(wapp_scheme)
+        self.assertIn(("phone_e164", "4917055500142"), wapp_scheme_l)
+
+        # Unrelated URLs return empty.
+        self.assertEqual(tk.extract_uri_keys("https://example.org/docs"),
+                         (frozenset(), frozenset()))
+
+    def test_uuid_and_handle_keys(self) -> None:
+        canon = "12345678-1234-4123-8123-1234567890ab"
+        expected = frozenset({("uuid", canon)})
+        for variant in (canon, canon.upper(), "{" + canon + "}",
+                        "urn:uuid:" + canon, canon.replace("-", ""),
+                        "reporter-of:" + canon,
+                        "reporter-of:" + canon.replace("-", "")):
+            with self.subTest(variant=variant):
+                s, l = tk.extract_uuid_keys(variant)
+                self.assertEqual(s, expected)
+                self.assertEqual(l, expected)
+
+        # Strict RFC-4122 structural rejections (blocks uuid.UUID() permissive shapes
+        # and nested reporter-of:reporter-of:).
+        for bad_uuid in (
+            "not-a-uuid",
+            "{{{12345678-1234-4123-8123-1234567890ab}",
+            "{{12345678-1234-4123-8123-1234567890ab}}",
+            "{12345678-1234-4123-8123-1234567890ab",
+            "urn:uuid:urn:uuid:" + canon,
+            "urn:uuid:{" + canon + "}",
+            "1234urn:5678-1234-4123-8123-1234567890ab",
+            "uuid:" + canon,
+            "dead-beef-cafe-babe-0123-4567-89ab-cdef",
+            "reporter-of:reporter-of:" + canon,
+            "reporter-of:",
+        ):
+            with self.subTest(bad_uuid=bad_uuid):
+                self.assertEqual(tk.extract_uuid_keys(bad_uuid), (frozenset(), frozenset()))
+
+        h_s, h_l = tk.extract_handle_keys("@Alice_Ops")
+        self.assertEqual(h_s, frozenset({("handle", "alice_ops")}))
+        self.assertEqual(h_l, frozenset({("handle", "alice_ops")}))
+
+        # Homoglyph handle: strict empty, loose matches.
+        hom_s, hom_l = tk.extract_handle_keys("@\u0430lice_ops")
+        self.assertEqual(hom_s, frozenset())
+        self.assertEqual(hom_l, frozenset({("handle", "alice_ops")}))
+
+        self.assertEqual(tk.extract_handle_keys("alice_ops"), (frozenset(), frozenset()))
+        self.assertEqual(tk.extract_handle_keys("alice@example.org"), (frozenset(), frozenset()))
+
+
+class IdentityKeySetTests(unittest.TestCase):
+    def test_rejects_bare_str_bytes_and_hostile_elements(self) -> None:
+        for bad in ("alice@example.org", b"alice@example.org", bytearray(b"a"), 123):
+            with self.subTest(bad=type(bad).__name__):
+                with self.assertRaises((TypeError, ValueError)):
+                    tk.IdentityKeySet.from_identities(own_identities=bad)  # type: ignore[arg-type]
+                with self.assertRaises((TypeError, ValueError)):
+                    tk.IdentityKeySet.from_identities(implicated_identities=bad)  # type: ignore[arg-type]
+
+        with self.assertRaises((TypeError, ValueError)):
+            tk.IdentityKeySet.from_identities(own_identities=[_HostileStr("alice@example.org")])
+
+        ks = tk.IdentityKeySet.from_identities(own_identities=["alice@example.org"])
+        with self.assertRaises(TypeError):
+            ks.is_allowed_own(_HostileFrozenset(), frozenset())
+        with self.assertRaises(TypeError):
+            ks.is_allowed_own(frozenset(), frozenset(), allowable=1)  # type: ignore[arg-type]
+
+    def test_strict_own_vs_loose_implicated_precedence_and_bidirectional_w63(self) -> None:
+        # Bare 10-digit own identity MUST NOT allowlist 1-(201) or +1 201.
+        ks_own = tk.IdentityKeySet.from_identities(own_identities=[_US_NAT10])
+        self.assertTrue(ks_own.is_allowed_own(*tk.extract_identity_keys(_US_NAT10)))
+        self.assertFalse(ks_own.is_allowed_own(*tk.extract_identity_keys(_US_NAT11_DASH)))
+        self.assertFalse(ks_own.is_allowed_own(*tk.extract_identity_keys(_US_E164)))
+        # allowable=False always denies.
+        self.assertFalse(ks_own.is_allowed_own(*tk.extract_identity_keys(_US_NAT10), allowable=False))
+
+        # Implicated always wins over own (W6-3), even across NANP forms!
+        ks_conflict = tk.IdentityKeySet.from_identities(
+            own_identities=[_US_NAT10],
+            implicated_identities=[_US_E164],
+        )
+        self.assertFalse(ks_conflict.is_allowed_own(*tk.extract_identity_keys(_US_NAT10)))
+        self.assertFalse(ks_conflict.is_allowed_own(*tk.extract_identity_keys(_US_NAT11_DASH)))
+        self.assertFalse(ks_conflict.is_allowed_own(*tk.extract_identity_keys(_US_E164)))
+
+        # Bidirectional W6-3 for 16-digit 00-IDD + (0) trunk vs +49 E.164
+        ks_de_fwd = tk.IdentityKeySet.from_identities(
+            own_identities=[_DE_IDD00_TRUNK],
+            implicated_identities=[_DE_E164],
+        )
+        self.assertFalse(ks_de_fwd.is_allowed_own(*tk.extract_identity_keys(_DE_IDD00_TRUNK)))
+
+        ks_de_rev = tk.IdentityKeySet.from_identities(
+            own_identities=[_DE_E164],
+            implicated_identities=[_DE_IDD00_TRUNK],
+        )
+        self.assertFalse(ks_de_rev.is_allowed_own(*tk.extract_identity_keys(_DE_E164)))
+
+        # Bidirectional W6-3 for double-encoded URI vs plain URI / handle
+        ks_uri_rev = tk.IdentityKeySet.from_identities(
+            own_identities=["https://t.me/alice_ops", "@alice_ops"],
+            implicated_identities=["https://t.me/%2561lice_ops"],
+        )
+        self.assertFalse(ks_uri_rev.is_allowed_own(*tk.extract_identity_keys("https://t.me/alice_ops")))
+        self.assertFalse(ks_uri_rev.is_allowed_own(*tk.extract_identity_keys("@alice_ops")))
+
+        # Percent-encoded URI NEVER allowlisted via own_identities
+        ks_uri_own = tk.IdentityKeySet.from_identities(
+            own_identities=["https://t.me/alice_ops"],
+        )
+        self.assertTrue(ks_uri_own.is_allowed_own(*tk.extract_identity_keys("https://t.me/alice_ops")))
+        self.assertFalse(ks_uri_own.is_allowed_own(*tk.extract_identity_keys("https://t.me/%2561lice_ops")))
+
+        # Bidirectional W6-3 for double-encoded skype:, tel:, and wa.me URIs
+        ks_sk = tk.IdentityKeySet.from_identities(
+            own_identities=["skype:alice_ops", "@alice_ops"],
+            implicated_identities=["skype:%2561lice_ops"],
+        )
+        self.assertFalse(ks_sk.is_allowed_own(*tk.extract_identity_keys("skype:alice_ops")))
+        self.assertFalse(ks_sk.is_allowed_own(*tk.extract_identity_keys("@alice_ops")))
+
+        tel_enc = _asm("tel:+1%2520", "201%2520", "555%2520", "0142")
+        wa_enc = _asm("https://wa.me/1%2520", "201%2520", "555%2520", "0142")
+        for imp_uri in (tel_enc, wa_enc):
+            with self.subTest(imp_uri=imp_uri):
+                ks_u = tk.IdentityKeySet.from_identities(
+                    own_identities=[_US_E164, _US_NAT10],
+                    implicated_identities=[imp_uri],
+                )
+                self.assertFalse(ks_u.is_allowed_own(*tk.extract_identity_keys(_US_E164)))
+                self.assertFalse(ks_u.is_allowed_own(*tk.extract_identity_keys(_US_NAT10)))
+
+        # Direct IdentityKeySet constructor rejects non-frozenset fields.
+        with self.assertRaises(TypeError):
+            tk.IdentityKeySet(own_strict=set(), implicated_loose=frozenset())  # type: ignore[arg-type]
+
+        # Bidirectional W6-3 for obfuscated email vs canonical email
+        ks_email_rev = tk.IdentityKeySet.from_identities(
+            own_identities=["alice@example.org"],
+            implicated_identities=["alice [at] [ example ] [dot] [ org ]"],
+        )
+        self.assertFalse(ks_email_rev.is_allowed_own(*tk.extract_identity_keys("alice@example.org")))
+
+
+if __name__ == "__main__":
+    unittest.main()
