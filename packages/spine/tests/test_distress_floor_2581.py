@@ -125,6 +125,40 @@ class _FakeCursor:
             self._rows = [(self._conn.session_tenant,)]
             return
 
+        if low.startswith("select (exists (select 1 from spine.cards"):
+            # Combined single-statement unlocked distress check (#2581 P2):
+            # (tenant_id, card_id, overlays, tenant_id, card_id, [tenant_id, card_id])
+            c_tid, c_cid, overlays = _canon_uuid(params[0]), params[1], set(params[2])
+            r_tid, r_cid = _canon_uuid(params[3]), params[4]
+            card = self._conn.cards.get((c_tid, c_cid))
+            card_hit = card is not None and card["overlay"] in overlays
+            report_hit = any(
+                _canon_uuid(r["tenant_id"]) == r_tid
+                and r["card_id"] == r_cid
+                and r["intake_priority"] == "tripwire_lexicon"
+                for r in self._conn.reports
+            )
+            overflow_hit = False
+            if len(params) == 7:
+                o_tid, o_cid = _canon_uuid(params[5]), params[6]
+                report_ids_for_card = {
+                    r["report_id"]
+                    for r in self._conn.reports
+                    if _canon_uuid(r["tenant_id"]) == o_tid and r["card_id"] == o_cid
+                }
+                overflow_hit = any(
+                    _canon_uuid(o["tenant_id"]) == o_tid
+                    and o.get("drained_at") is None
+                    and o.get("priority") == "tripwire_lexicon"
+                    and isinstance(o.get("payload"), dict)
+                    and "appeal" in o["payload"]
+                    and isinstance(o["payload"].get("appeal"), dict)
+                    and o["payload"]["appeal"].get("report_id") in report_ids_for_card
+                    for o in self._conn.overflow
+                )
+            self._rows = [(card_hit or report_hit or overflow_hit,)]
+            return
+
         if low.startswith("select pg_try_advisory_xact_lock_shared(hashtext(%s))"):
             lock_key = params[0]
             busy = self._conn.door_busy or (lock_key in self._conn.locked_door_keys)
@@ -555,7 +589,7 @@ class DistressFloor2581Contract(unittest.TestCase):
                     )
 
                 self.assertIsInstance(out, Assignment)
-                self.assertEqual(seen_urgency, ["critical"])
+                self.assertEqual(seen_urgency[-1], "critical")
                 self.assertEqual(distress_hook, [True])
                 commit_spy.assert_called_once()
                 self.assertIs(commit_spy.call_args.args[4].get("intake_distress"), True)
@@ -678,7 +712,7 @@ class DistressFloor2581Contract(unittest.TestCase):
                         )
 
                     self.assertEqual(notice_id, NOTICE_1)
-                    self.assertEqual(seen_template_urgencies, ["critical"])
+                    self.assertEqual(seen_template_urgencies[-1], "critical")
                     self.assertEqual(len(conn.notices), 1)
                     row = conn.notices[0]
                     self.assertEqual(row["urgency"], "critical")
@@ -1037,7 +1071,7 @@ class DistressFloor2581Contract(unittest.TestCase):
                         now=FIXED_NOW,
                         on_distress=lambda: distress_cb.append(True),
                     )
-                self.assertEqual(seen_urgency, ["critical"])
+                self.assertEqual(seen_urgency[-1], "critical")
                 self.assertEqual(distress_cb, [True])
                 self.assertIs(commit_spy.call_args.args[4].get("intake_distress"), True)
 
@@ -1071,6 +1105,322 @@ class DistressFloor2581Contract(unittest.TestCase):
                 self.assertIs(sealed_distress, True)
                 self.assertEqual(len(conn.staged), 1)
                 self.assertIs(conn.staged[0]["payload"].get("clarify_responder_only"), True)
+
+    def test_route_card_runs_resolve_and_elevated_before_member_web_door_lock(self):
+        """Side-Kick P1 (#842): on a calm card, `route_card()` runs `resolve()`
+        and `_card_is_elevated()` BEFORE acquiring `pg_try_advisory_xact_lock_shared`
+        on `member_web`; when a waiting alarm or busy door flips distress on the
+        pre-commit check, it re-runs `resolve()` with `urgency='critical'` before
+        committing."""
+        # (a) Calm card: resolve + _card_is_elevated strictly precede member_web try-lock
+        with self.subTest(case="calm_order"):
+            conn = _FakeConn(
+                cards={(TENANT_A, CARD_1): {"base": "triaged", "overlay": "none"}},
+                reports=[
+                    {
+                        "tenant_id": TENANT_A,
+                        "card_id": CARD_1,
+                        "report_id": REPORT_1,
+                        "intake_priority": "normal",
+                    }
+                ],
+            )
+            events: list[str] = []
+
+            def spy_resolve(cur, *, urgency, **kw):
+                self.assertFalse(
+                    any("pg_try_advisory_xact_lock_shared" in s.lower() for s, _p in conn.executed),
+                    "resolve() ran while member_web advisory lock was already acquired (#842)",
+                )
+                events.append(f"resolve:{urgency}")
+                return _fake_assignment()
+
+            def spy_elevated(c, tid, cid):
+                self.assertFalse(
+                    any("pg_try_advisory_xact_lock_shared" in s.lower() for s, _p in conn.executed),
+                    "_card_is_elevated() ran while member_web advisory lock was already acquired (#842)",
+                )
+                events.append("elevated")
+                return False
+
+            def spy_commit(*args, **kw):
+                self.assertTrue(
+                    any("pg_try_advisory_xact_lock_shared" in s.lower() for s, _p in conn.executed),
+                    "commit_action() must run AFTER member_web advisory try-lock",
+                )
+                events.append("commit")
+
+            with ExitStack() as stack:
+                stack.enter_context(patch.object(route_apply, "resolve", side_effect=spy_resolve))
+                stack.enter_context(patch.object(route_apply, "_card_is_elevated", side_effect=spy_elevated))
+                stack.enter_context(patch.object(route_apply, "commit_action", side_effect=spy_commit))
+                route_apply.route_card(
+                    conn,
+                    tenant_id=TENANT_A,
+                    card_id=CARD_1,
+                    issue_class="access.entrance",
+                    entities=["bldg-aspen"],
+                    urgency="routine",
+                    calendar_window="business_hours",
+                    now=FIXED_NOW,
+                )
+            self.assertEqual(events, ["resolve:routine", "elevated", "commit"])
+
+        # (b) Waiting alarm or busy door flips distress at pre-commit check -> re-resolves critical
+        for mode in ("waiting_alarm", "door_busy"):
+            with self.subTest(case=f"pre_commit_flip_{mode}"):
+                conn = _FakeConn(
+                    cards={(TENANT_A, CARD_1): {"base": "triaged", "overlay": "none"}},
+                    reports=[
+                        {
+                            "tenant_id": TENANT_A,
+                            "card_id": CARD_1,
+                            "report_id": REPORT_1,
+                            "intake_priority": "normal",
+                        }
+                    ],
+                    overflow=[_overflow_alarm()] if mode == "waiting_alarm" else [],
+                    door_busy=(mode == "door_busy"),
+                )
+                resolve_calls: list[tuple[str, bool]] = []
+                commit_spy = MagicMock()
+                distress_cb = []
+
+                def spy_resolve(cur, *, urgency, **kw):
+                    door_probed = any(
+                        "pg_try_advisory_xact_lock_shared" in s.lower()
+                        for s, _p in conn.executed
+                    )
+                    resolve_calls.append((urgency, door_probed))
+                    return _fake_assignment()
+
+                with ExitStack() as stack:
+                    stack.enter_context(patch.object(route_apply, "resolve", side_effect=spy_resolve))
+                    stack.enter_context(
+                        patch.object(route_apply, "_card_is_elevated", return_value=False)
+                    )
+                    stack.enter_context(patch.object(route_apply, "commit_action", commit_spy))
+                    route_apply.route_card(
+                        conn,
+                        tenant_id=TENANT_A,
+                        card_id=CARD_1,
+                        issue_class="access.entrance",
+                        entities=["bldg-aspen"],
+                        urgency="routine",
+                        calendar_window="business_hours",
+                        now=FIXED_NOW,
+                        on_distress=lambda: distress_cb.append(True),
+                    )
+                # First resolve ran BEFORE door lock with 'routine'; second ran AFTER with 'critical'
+                self.assertEqual(resolve_calls, [("routine", False), ("critical", True)])
+                self.assertEqual(distress_cb, [True])
+                self.assertIs(commit_spy.call_args.args[4].get("intake_distress"), True)
+
+    def test_compose_notice_runs_select_and_fill_before_member_web_door_lock(self):
+        """Side-Kick P1 (#842): on a calm card, `compose_notice()` runs
+        `select_and_fill()` BEFORE acquiring `pg_try_advisory_xact_lock_shared`
+        on `member_web`; when a waiting alarm or busy door flips distress on the
+        pre-insert check, it re-selects `ordinary.critical` before INSERT."""
+        # (a) Calm card: select_and_fill strictly precedes member_web try-lock
+        with self.subTest(case="calm_order"):
+            conn = _FakeConn(
+                cards={(TENANT_A, CARD_1): {"base": "active", "overlay": "none"}},
+                reports=[
+                    {
+                        "tenant_id": TENANT_A,
+                        "card_id": CARD_1,
+                        "report_id": REPORT_1,
+                        "intake_priority": "normal",
+                    }
+                ],
+                snapshots=[{"tenant_id": TENANT_A, "card_id": CARD_1, "harm_correction": False}],
+            )
+            calls: list[tuple[str | None, bool]] = []
+
+            def spy_select(c, *, tenant_id, entities, urgency, harm_correction):
+                door_probed = any(
+                    "pg_try_advisory_xact_lock_shared" in s.lower() for s, _p in conn.executed
+                )
+                calls.append((urgency, door_probed))
+                return _fake_select_and_fill(
+                    c,
+                    tenant_id=tenant_id,
+                    entities=entities,
+                    urgency=urgency,
+                    harm_correction=harm_correction,
+                )
+
+            with patch.object(notify_compose, "select_and_fill", side_effect=spy_select):
+                notify_compose.compose_notice(
+                    conn,
+                    tenant_id=TENANT_A,
+                    card_id=CARD_1,
+                    audience_idx=0,
+                    owner_ref="seat-aspen-ops",
+                    entities=["bldg-aspen"],
+                    urgency="routine",
+                    safety_adjacent=False,
+                )
+            self.assertEqual(calls, [("routine", False)])
+            self.assertTrue(
+                any("pg_try_advisory_xact_lock_shared" in s.lower() for s, _p in conn.executed)
+            )
+            self.assertEqual(conn.notices[0]["urgency"], "routine")
+            self.assertIs(conn.notices[0]["safety_adjacent"], False)
+
+        # (b) Waiting alarm or busy door flips distress at pre-insert check -> re-selects critical
+        for mode in ("waiting_alarm", "door_busy"):
+            with self.subTest(case=f"pre_insert_flip_{mode}"):
+                conn = _FakeConn(
+                    cards={(TENANT_A, CARD_1): {"base": "active", "overlay": "none"}},
+                    reports=[
+                        {
+                            "tenant_id": TENANT_A,
+                            "card_id": CARD_1,
+                            "report_id": REPORT_1,
+                            "intake_priority": "normal",
+                        }
+                    ],
+                    overflow=[_overflow_alarm()] if mode == "waiting_alarm" else [],
+                    snapshots=[{"tenant_id": TENANT_A, "card_id": CARD_1, "harm_correction": False}],
+                    door_busy=(mode == "door_busy"),
+                )
+                calls: list[tuple[str | None, bool]] = []
+
+                def spy_select(c, *, tenant_id, entities, urgency, harm_correction):
+                    door_probed = any(
+                        "pg_try_advisory_xact_lock_shared" in s.lower()
+                        for s, _p in conn.executed
+                    )
+                    calls.append((urgency, door_probed))
+                    return _fake_select_and_fill(
+                        c,
+                        tenant_id=tenant_id,
+                        entities=entities,
+                        urgency=urgency,
+                        harm_correction=harm_correction,
+                    )
+
+                with patch.object(notify_compose, "select_and_fill", side_effect=spy_select):
+                    notify_compose.compose_notice(
+                        conn,
+                        tenant_id=TENANT_A,
+                        card_id=CARD_1,
+                        audience_idx=0,
+                        owner_ref="seat-aspen-ops",
+                        entities=["bldg-aspen"],
+                        urgency="routine",
+                        safety_adjacent=False,
+                    )
+                self.assertEqual(calls, [("routine", False), ("critical", True)])
+                self.assertEqual(conn.notices[0]["urgency"], "critical")
+                self.assertIs(conn.notices[0]["safety_adjacent"], True)
+                self.assertEqual(conn.notices[0]["template_id"], "ordinary.critical")
+
+    def test_assess_and_draft_probes_member_web_door_lock_at_most_once(self):
+        """Side-Kick P1 (#842): `assess_and_draft()` MUST NOT acquire `member_web`
+        SHARED back-to-back in both Tx 2 (slot seating) and Tx 3 (`compose_notice`)."""
+        cases = (
+            ("calm", "none", "normal", [], False, 1, "routine", False),
+            ("waiting_alarm", "none", "normal", [_overflow_alarm()], False, 1, "critical", True),
+            ("door_busy", "none", "normal", [], True, 1, "critical", True),
+            ("overlay_engaged", "engaged", "normal", [], False, 0, "critical", True),
+        )
+        for label, overlay, prio, overflow, busy, max_probes, exp_u, exp_sa in cases:
+            with self.subTest(case=label):
+                conn = _FakeConn(
+                    cards={
+                        (TENANT_A, CARD_1): {
+                            "base": "active",
+                            "protect": "impact_assessing",
+                            "overlay": overlay,
+                        }
+                    },
+                    reports=[
+                        {
+                            "tenant_id": TENANT_A,
+                            "card_id": CARD_1,
+                            "report_id": REPORT_1,
+                            "intake_priority": prio,
+                        }
+                    ],
+                    overflow=list(overflow),
+                    snapshots=[{"tenant_id": TENANT_A, "card_id": CARD_1, "harm_correction": False}],
+                    door_busy=busy,
+                )
+                fake_assess_out = {
+                    "snapshot_id": SNAPSHOT_1,
+                    "audience": None,
+                    "margin_expanded": False,
+                    "recipient_count": 2,
+                }
+                with ExitStack() as stack:
+                    stack.enter_context(patch.object(notify_draft, "_assess", return_value=fake_assess_out))
+                    stack.enter_context(
+                        patch.object(notify_compose, "select_and_fill", side_effect=_fake_select_and_fill)
+                    )
+                    notify_draft.assess_and_draft(
+                        conn,
+                        tenant_id=TENANT_A,
+                        card_id=CARD_1,
+                        entities=["bldg-aspen"],
+                        owner_ref="seat-aspen-ops",
+                        now=FIXED_NOW,
+                        urgency="routine",
+                        safety_adjacent=False,
+                    )
+                door_probes = [
+                    sql
+                    for sql, _p in conn.executed
+                    if "pg_try_advisory_xact_lock_shared" in sql.lower()
+                ]
+                self.assertEqual(
+                    len(door_probes),
+                    max_probes,
+                    f"{label}: expected exactly {max_probes} member_web probe(s), got {len(door_probes)}",
+                )
+                self.assertEqual(conn.notices[0]["urgency"], exp_u)
+                self.assertIs(conn.notices[0]["safety_adjacent"], exp_sa)
+
+    def test_unlocked_intake_distress_is_single_atomic_sql_statement(self):
+        """Side-Kick P2: unlocked `_intake_distress_engaged(..., lock=False)`
+        executes ONE single atomic SQL statement (one PostgreSQL MVCC snapshot
+        across cards, reports, and intake_overflow) to prevent a 3-statement
+        READ COMMITTED tear during an atomic overflow drain."""
+        cases = (
+            ("ordinary", "none", "normal", [], False),
+            ("engaged_overlay", "engaged", "normal", [], True),
+            ("tripwire_report", "none", "tripwire_lexicon", [], True),
+            ("waiting_overflow", "none", "normal", [_overflow_alarm()], True),
+            ("calm_overflow", "none", "normal", [_overflow_alarm(priority="normal")], False),
+        )
+        for label, overlay, prio, overflow, expected in cases:
+            with self.subTest(case=label):
+                conn = _FakeConn(
+                    cards={(TENANT_A, CARD_1): {"base": "received", "overlay": overlay}},
+                    reports=[
+                        {
+                            "tenant_id": TENANT_A,
+                            "card_id": CARD_1,
+                            "report_id": REPORT_1,
+                            "intake_priority": prio,
+                        }
+                    ],
+                    overflow=list(overflow),
+                )
+                with conn.cursor() as cur:
+                    got = route_apply._intake_distress_engaged(cur, TENANT_A, CARD_1, lock=False)
+                self.assertIs(got, expected)
+                self.assertEqual(
+                    len(conn.executed),
+                    1,
+                    f"{label}: unlocked distress check executed {len(conn.executed)} statements "
+                    f"(multi-statement READ COMMITTED tear hazard): {conn.executed!r}",
+                )
+                sql_low = conn.executed[0][0].lower()
+                self.assertIn("spine.cards", sql_low)
+                self.assertIn("spine.reports", sql_low)
+                self.assertIn("spine.intake_overflow", sql_low)
 
 
 if __name__ == "__main__":

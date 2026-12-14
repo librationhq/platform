@@ -100,6 +100,20 @@ class _FakeCursor:
             self._rows = [(self._conn.session_tenant,)]
             return
 
+        if low.startswith("select (exists (select 1 from spine.cards"):
+            c_tid, c_cid, overlays = params[0], params[1], set(params[2])
+            r_tid, r_cid = params[3], params[4]
+            card = self._conn.cards.get((c_tid, c_cid))
+            card_hit = card is not None and card["overlay"] in overlays
+            report_hit = any(
+                r["tenant_id"] == r_tid
+                and r["card_id"] == r_cid
+                and r["intake_priority"] == "tripwire_lexicon"
+                for r in self._conn.reports
+            )
+            self._rows = [(card_hit or report_hit,)]
+            return
+
         if low.startswith("select pg_try_advisory_xact_lock_shared(hashtext(%s))"):
             self._rows = [(True,)]
             return
