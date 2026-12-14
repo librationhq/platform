@@ -79,6 +79,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import math
 from collections import namedtuple
 import socket
 import threading
@@ -119,8 +120,41 @@ MAX_FRAME_BYTES = 4 * 1024 * 1024
 MAX_STREAM_BYTES = 8 * 1024 * 1024
 
 
+def _require_finite_number(name: str, value: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a finite number, got {value!r}")
+    try:
+        num = float(value)
+    except OverflowError:
+        raise ValueError(
+            f"{name} must be a finite number, got {value!r}"
+        ) from None
+    if not math.isfinite(num):
+        raise ValueError(f"{name} must be a finite number, got {value!r}")
+    return num
+
+
+def _require_positive_timeout(name: str, value: float) -> float:
+    num = _require_finite_number(name, value)
+    if num <= 0:
+        raise ValueError(
+            f"{name} must be a finite positive number, got {value!r}"
+        )
+    return num
+
+
 def _socket_timeout(first_progress: float, hard_timeout: float) -> float:
-    return max(0.05, min(first_progress, hard_timeout))
+    first = _require_finite_number("first_progress", first_progress)
+    hard = _require_finite_number("hard_timeout", hard_timeout)
+    if first < 0:
+        raise ValueError(
+            f"first_progress must be a finite non-negative number, got {first_progress!r}"
+        )
+    if hard < 0:
+        raise ValueError(
+            f"hard_timeout must be a finite non-negative number, got {hard_timeout!r}"
+        )
+    return max(0.05, min(first, hard))
 
 
 #: What a client may hand back. ONE definition; `pipeline.py` imports
@@ -198,14 +232,18 @@ class _Watchdog:
 
     def __init__(self, sock, first_progress: float, hard_timeout: float,
                  clock=time.monotonic, started: float | None = None):
+        first = _require_positive_timeout("first_progress", first_progress)
+        hard = _require_positive_timeout("hard_timeout", hard_timeout)
+        raw_started = clock() if started is None else started
+        started_at = _require_finite_number("started", raw_started)
         self._sock = sock
         self._clock = clock
         # `started` is passed in so the budget COVERS THE CONNECT. Taking
         # it here started the clock after the handshake, which is the
         # window a door measured running unguarded.
-        self._started = clock() if started is None else started
-        self._first_progress = first_progress
-        self._hard_timeout = hard_timeout
+        self._started = started_at
+        self._first_progress = first
+        self._hard_timeout = hard
         self._progressed = False
         self._last_progress = self._started
         self._lock = threading.Lock()
@@ -229,9 +267,10 @@ class _Watchdog:
         still dies at the budget; a legitimately slow answer that keeps
         emitting documented frames does not.
         """
+        now = _require_finite_number("clock()", self._clock())
         with self._lock:
             self._progressed = True
-            self._last_progress = self._clock()
+            self._last_progress = now
 
     def _deadline(self) -> tuple[float, str]:
         with self._lock:
@@ -247,7 +286,7 @@ class _Watchdog:
         while not self._stop.is_set():
             deadline, cause = self._deadline()
             remaining = deadline - self._clock()
-            if remaining <= 0:
+            if not math.isfinite(remaining) or remaining <= 0:
                 self.cause = cause
                 # SHUTDOWN, not close: this is what makes the blocked
                 # recv in the calling thread RAISE. Closing alone can
@@ -518,6 +557,12 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
     what makes §5.1's first-progress budget a statement about the
     PROVIDER rather than about total latency.
     """
+    first_progress_seconds = _require_positive_timeout(
+        "first_progress_seconds", first_progress_seconds
+    )
+    hard_timeout_seconds = _require_positive_timeout(
+        "hard_timeout_seconds", hard_timeout_seconds
+    )
     cls = http.client.HTTPSConnection if tls else http.client.HTTPConnection
     started = time.monotonic()
     conn = cls(host, port,

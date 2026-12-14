@@ -35,10 +35,13 @@ call and reads ONE route in force.
 """
 from __future__ import annotations
 
+from decimal import Decimal
+import math
 import os
 from collections import namedtuple
 from typing import Callable
 
+from packages.spine.understand.client import _require_positive_timeout
 from packages.spine.understand.provider import (make_anthropic_call,
                                                 make_openai_compat_call)
 
@@ -127,6 +130,35 @@ def route_in_force(conn, step: str | None) -> Route:
     return route
 
 
+def _require_non_negative_finite_price(
+    name: str, value, *, provider: str, model_id: str
+) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        raise ValueError(
+            f"ratified price {name} for ({provider!r}, {model_id!r}) must be "
+            f"a finite non-negative number, got {value!r}"
+        )
+    if isinstance(value, Decimal):
+        if not value.is_finite() or value < 0:
+            raise ValueError(
+                f"ratified price {name} for ({provider!r}, {model_id!r}) must "
+                f"be a finite non-negative number, got {value!r}"
+            )
+    try:
+        num = float(value)
+    except (OverflowError, ValueError):
+        raise ValueError(
+            f"ratified price {name} for ({provider!r}, {model_id!r}) must be "
+            f"a finite non-negative number, got {value!r}"
+        ) from None
+    if not math.isfinite(num) or num < 0:
+        raise ValueError(
+            f"ratified price {name} for ({provider!r}, {model_id!r}) must be "
+            f"a finite non-negative number, got {value!r}"
+        )
+    return 0.0 if num == 0.0 else num
+
+
 def price_in_force(conn, provider: str,
                    model_id: str) -> tuple[float, float, float]:
     """`(usd_per_mtok_in, usd_per_mtok_cached_in, usd_per_mtok_out)` — the
@@ -156,7 +188,19 @@ def price_in_force(conn, provider: str,
         raise UnpricedPair(
             f"no FOUNDER_RATIFIED price is in force for ({provider!r}, "
             f"{model_id!r}) — his number is awaited, never invented")
-    return (float(row[0]), float(row[1]), float(row[2]))
+    usd_in, usd_cached_in, usd_out = row
+    return (
+        _require_non_negative_finite_price(
+            "usd_per_mtok_in", usd_in, provider=provider, model_id=model_id
+        ),
+        _require_non_negative_finite_price(
+            "usd_per_mtok_cached_in", usd_cached_in,
+            provider=provider, model_id=model_id
+        ),
+        _require_non_negative_finite_price(
+            "usd_per_mtok_out", usd_out, provider=provider, model_id=model_id
+        ),
+    )
 
 
 def build_call(*, provider: str, model: str, first_progress_seconds: float,
@@ -184,6 +228,16 @@ def build_call(*, provider: str, model: str, first_progress_seconds: float,
             "build_call's host override is FOR WITNESSES ONLY (loopback) — "
             "the registry is the egress allowlist, and a non-loopback "
             "override would carry this provider's key off it")
+    first_progress_seconds = _require_positive_timeout(
+        "first_progress_seconds", first_progress_seconds
+    )
+    hard_timeout_seconds = _require_positive_timeout(
+        "hard_timeout_seconds", hard_timeout_seconds
+    )
+    if type(max_tokens) is not int or max_tokens <= 0:
+        raise ValueError(
+            f"max_tokens must be a positive int, got {max_tokens!r}"
+        )
     # .strip(): a trailing newline in an env var otherwise reaches the
     # stdlib header check, which raises with THE KEY VERBATIM in the
     # exception string — and the likelier failure is a silent 401.
