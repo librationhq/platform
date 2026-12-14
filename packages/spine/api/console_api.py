@@ -236,6 +236,8 @@ from packages.spine import access, ride_back
 from packages.spine.appeal import (
     RETRY_CLEARS, SETTLE_SECONDS, CardBusy, NotThisSeat, answer_appeal,
     open_appeals, take_over_appeal)
+from packages.spine.api.body_limit import (HANDOFF_MAX_BODY_BYTES,
+                                            read_bounded_body)
 from packages.spine.api.session import (WitnessedOperator, require_operator,
                                         storable_text)
 from packages.spine.assign.store import (
@@ -3998,7 +4000,8 @@ def _handoff_conn():
 async def console_handoff_ratify(req: Request, response: Response,
                                  operator: WitnessedOperator = Depends(require_operator)):
     try:
-        body = governed_handoff.parse_body(await req.body())
+        raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
+        body = governed_handoff.parse_body(raw)
         with _handoff_conn() as conn:
             status, result = governed_handoff.ratify_artifact(
                 conn, tenant_id=operator.tenant_id, operator=operator, body=body)
@@ -4023,7 +4026,8 @@ def console_handoff_artifact(artifact_id: uuid.UUID,
 async def console_handoff_revoke(artifact_id: uuid.UUID, req: Request,
                                  operator: WitnessedOperator = Depends(require_operator)):
     try:
-        body = governed_handoff.parse_body(await req.body())
+        raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
+        body = governed_handoff.parse_body(raw)
         with _handoff_conn() as conn:
             return governed_handoff.revoke_artifact(
                 conn, tenant_id=operator.tenant_id, operator=operator,
@@ -4061,7 +4065,8 @@ def console_card_handoff(card_id: uuid.UUID,
 async def console_handoff_claim(episode_id: uuid.UUID, req: Request,
                                 operator: WitnessedOperator = Depends(require_operator)):
     try:
-        body = governed_handoff.parse_body(await req.body())
+        raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
+        body = governed_handoff.parse_body(raw)
         with _handoff_conn() as conn:
             return governed_handoff.claim_handoff(
                 conn, tenant_id=operator.tenant_id, operator=operator,
