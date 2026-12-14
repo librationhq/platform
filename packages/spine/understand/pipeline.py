@@ -54,7 +54,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from psycopg import pq
-from packages.spine.statespec.model import Base, OVERLAY_LIVE, Overlay, TERMINALS
+from packages.spine.statespec.model import Base, Overlay, TERMINALS
 
 from packages.spine.understand.client import (
     ABORT_CAUSES, CallAborted, CallResult, ProviderStreamError,
@@ -1491,7 +1491,11 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
     A U6 draft is observed only if the answer supplied the field.
     """
     with _card_lease(conn, tenant_id, card_id):
-        pass_state = {"intake_distress": False, "landed": False}
+        pass_state: dict[str, Any] = {
+            "intake_distress": False,
+            "landed": False,
+            "claims": {},
+        }
         try:
             result = _run_pass(conn, tenant_id=tenant_id, card_id=card_id,
                                call=call, prompts=prompts,
@@ -1503,7 +1507,8 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
             _land_for_a_human(
                 conn, tenant_id, card_id, type(exc).__name__,
                 intake_distress=pass_state["intake_distress"],
-                landed=bool(pass_state.get("landed")))
+                landed=bool(pass_state.get("landed")),
+                claims=pass_state["claims"])
             raise
     # Sealed, routed and released. The annotation changes no field, no JSON
     # and no comparison; it lets a copy of this result say what a compact
@@ -1523,7 +1528,8 @@ def run_pipeline(conn, *, tenant_id: str, card_id: str, call,
 
 def _land_for_a_human(conn, tenant_id, card_id, why: str,
                       *, intake_distress: bool = False,
-                      landed: bool = False) -> dict:
+                      landed: bool = False,
+                      claims: dict[str, Any] | None = None) -> dict:
     """**A PASS THAT DIED MID-FLIGHT MUST NOT LEAVE THE CARD STRANDED.**
 
     F-11, and the third door's P2-1 with it — ONE guard, because both are
@@ -1579,20 +1585,28 @@ def _land_for_a_human(conn, tenant_id, card_id, why: str,
     design precisely because the rest are not.
     """
     distress = bool(intake_distress)
+    sealed_claims = claims or {}
+    has_drafted_question = bool(
+        getattr(sealed_claims.get("u6"), "drafted_question", None)
+    )
+    clarify_responder_only = (
+        _no_question_when_they_may_be_in_danger(sealed_claims)
+        or (distress and has_drafted_question)
+    )
     with contextlib.suppress(Exception):
-        # Fail-safe under §5.1a (#2471): when a pass dies mid-flight (e.g.
-        # U6 already sealed a drafted question before sibling U7/U8 raised),
-        # `_seal_pipeline` re-checks `_intake_distress_engaged` under
-        # `spine.cards FOR UPDATE` and seals `clarify_responder_only: true`
-        # whenever intake distress is engaged.
+        # Fail-safe under §5.1a (#2471) and A46-RAT: when a pass dies
+        # mid-flight after U6 already sealed a drafted question, honor both
+        # model-flagged danger (U1/U4) and deterministic intake distress
+        # (re-checked under `spine.cards FOR UPDATE` inside `_seal_pipeline`),
+        # while never sealing `clarify_responder_only` if U6 drafted nothing.
         sealed_distress = _seal_pipeline(
             conn, tenant_id, card_id,
             "understand.pipeline_degraded", [], [],
             gated=False, route="triage_review",
-            clarify_responder_only=distress,
+            clarify_responder_only=clarify_responder_only,
             build_failed=why,
             landed=landed,
-            has_drafted_question=True)
+            has_drafted_question=has_drafted_question)
         if sealed_distress is True:
             distress = True
     return {"intake_distress": distress}
@@ -1650,7 +1664,11 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     would have buried a mutual-exclusion law inside a hundred-line
     re-indent."""
     health = health or ProviderHealth()
-    claims: dict[str, Any] = {}
+    claims: dict[str, Any] = (
+        _pass_state["claims"]
+        if _pass_state is not None and "claims" in _pass_state
+        else {}
+    )
     #: The `spine.ai_runs` row id each step sealed, BY STEP — the same
     #: keys `claims` carries, so a reader who has `claims["u2"]` has
     #: `runs["u2"]` beside it. `_seal` always had this value and threw it
@@ -2124,15 +2142,18 @@ def _engage_native_refusal(conn, tenant_id, card_id) -> bool:
 #: means something else has taken the card and the pipeline must not
 #: quietly write over it.
 _MAY_START = ("received", "understanding", "triage_review")
-_LIVE_OVERLAYS = frozenset(o.value for o in OVERLAY_LIVE)
+_EMERGENCY_OVERLAYS = frozenset(
+    o.value for o in Overlay if o is not Overlay.NONE
+)
 
 
 def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
                              *, lock: bool = False) -> bool:
-    """True iff the card carries a live §5.1a emergency overlay (`engaged` or
-    `contact_attempted`) OR any report attached to it tripped the deterministic
-    intake floor (`intake_priority = 'tripwire_lexicon'`). Both reads are
-    explicitly tenant-scoped (#2471)."""
+    """True iff the card carries any §5.1a emergency overlay (`overlay != 'none'`,
+    i.e. `engaged`, `contact_attempted`, or `handoff_confirmed` — a confirmed
+    emergency handoff is never a false alarm) OR any report attached to it
+    tripped the deterministic intake floor (`intake_priority =
+    'tripwire_lexicon'`). Both reads are explicitly tenant-scoped (#2471)."""
     suffix = " FOR UPDATE" if lock else ""
     cur.execute(
         "SELECT overlay FROM spine.cards "
@@ -2140,7 +2161,7 @@ def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
         (tenant_id, card_id),
     )
     row = cur.fetchone()
-    if row is not None and row[0] in _LIVE_OVERLAYS:
+    if row is not None and row[0] in _EMERGENCY_OVERLAYS:
         return True
     cur.execute(
         "SELECT 1 FROM spine.reports "

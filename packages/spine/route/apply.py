@@ -40,15 +40,19 @@ from packages.spine.tenancy import assert_session_tenant
 
 _HUMAN_ACTOR = "human"
 _ACTOR_TYPES = frozenset({_HUMAN_ACTOR, "ai_run", "system_job"})
-_LIVE_OVERLAYS = frozenset(o.value for o in OVERLAY_LIVE)
+_EMERGENCY_OVERLAYS = frozenset(
+    o.value for o in Overlay if o is not Overlay.NONE
+)
 
 
 def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
                              *, lock: bool = False) -> bool:
-    """True iff the card carries a live §5.1a emergency overlay (`engaged` or
-    `contact_attempted`) OR any report attached to it tripped the deterministic
-    intake floor (`intake_priority = 'tripwire_lexicon'`). Kept local to
-    `route/apply.py` so routing never imports `understand` (§5.2) (#2471)."""
+    """True iff the card carries any §5.1a emergency overlay (`overlay != 'none'`,
+    i.e. `engaged`, `contact_attempted`, or `handoff_confirmed` — a confirmed
+    emergency handoff is never a false alarm) OR any report attached to it
+    tripped the deterministic intake floor (`intake_priority =
+    'tripwire_lexicon'`). Kept local to `route/apply.py` so routing never
+    imports `understand` (§5.2) (#2471)."""
     suffix = " FOR UPDATE" if lock else ""
     cur.execute(
         "SELECT overlay FROM spine.cards "
@@ -56,7 +60,7 @@ def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
         (tenant_id, card_id),
     )
     row = cur.fetchone()
-    if row is not None and row[0] in _LIVE_OVERLAYS:
+    if row is not None and row[0] in _EMERGENCY_OVERLAYS:
         return True
     cur.execute(
         "SELECT 1 FROM spine.reports "
@@ -741,11 +745,17 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
     model act; this is the `spine.ai_runs` row id whose U2 claim the leaf
     came from, so a reader can prove the sealed class against the
     immutable row that produced it. `None` is LAWFUL and means the leaf
-    came from somewhere other than a run of this pass — `worker.py::
-    _route_ratified` routes on a leaf a NAMED HUMAN ratified, whose proof
-    is the `claim.ratified` seal already on the card's chain. It is never
-    back-filled with a guess, the discipline `ai_runs.provider` already
-    has.
+    came from somewhere other than a run of this pass —
+    `worker.py::_route_ratified` routes on a leaf a NAMED HUMAN ratified,
+    whose proof is the `claim.ratified` seal already on the card's chain.
+    It is never back-filled with a guess, the discipline `ai_runs.provider`
+    already has.
+
+    **`on_distress`** (when provided) runs strictly after `route_card()`'s
+    `with conn.transaction():` block exits cleanly — never if the routing
+    transaction/savepoint raises and rolls back. Callers running inside an
+    outer transaction that rolls back after `route_card()` returns are
+    responsible for discarding their own local callback flag.
     """
     # `resolve` reads through the routing views and takes a CURSOR; this
     # takes a connection because it must own a transaction for §5.7's

@@ -5,20 +5,19 @@ Drives real `intake_report()` (lexicon hit, SMS reserved word, normal report)
 prompt-injected routine model claims (`u1.emergency_like=False`,
 `u4.urgency='routine'`, `u4.safety_adjacent=False`, drafted U6 question),
 proving:
-  1. Intake-engaged emergency cards (`overlay in ('engaged',
-     'contact_attempted')` or `intake_priority='tripwire_lexicon'`) seal
-     `clarify_responder_only=True` into `understand.pipeline_completed`
-     (Council 6 Ruling 1 `A46-RAT`) and report `intake_distress=True`, while
-     preserving `route='continue'` when U2/U3 are confident per
-     `ARCHITECTURE.md:258, 1505`.
+  1. Intake-engaged emergency cards (`overlay != 'none'`, i.e. `engaged`,
+     `contact_attempted`, or `handoff_confirmed`, OR `intake_priority=
+     'tripwire_lexicon'`) seal `clarify_responder_only=True` into
+     `understand.pipeline_completed` (Council 6 Ruling 1 `A46-RAT`) and report
+     `intake_distress=True`, while preserving `route='continue'` when U2/U3
+     are confident per `ARCHITECTURE.md:258, 1505`.
   2. `walk.understand_and_route()` deterministically floors routing and
      downstream drafting inputs to `urgency='critical'` and
      `safety_adjacent=True` (never `'routine'` or `'elevated'`), sealing
      the critical routing record into `spine.routing_records`.
-  3. Releasing the overlay to `handoff_confirmed` while `intake_priority=
-     'tripwire_lexicon'` still enforces the floor; a live overlay
-     (`contact_attempted` / `engaged`) with `intake_priority='normal'` still
-     enforces the floor.
+  3. Confirming handoff (`overlay='handoff_confirmed'`) keeps the floor
+     engaged regardless of `intake_priority` (`'tripwire_lexicon'` OR
+     `'normal'`), just as `contact_attempted` / `engaged` do.
   4. A distressed card with `drafted_question=None` omits
      `clarify_responder_only` while still flooring `urgency='critical'` and
      `safety_adjacent=True`.
@@ -251,6 +250,32 @@ class IntakeDistressFloorLivePg(unittest.TestCase):
         self.assertIs(w2.get("intake_distress"), True)
         self.assertIs(p2.get("clarify_responder_only"), True)
 
+        # 3. overlay='handoff_confirmed' with intake_priority='normal'
+        # (e.g. native refusal, repeat alarm, or bare appeal after confirmed
+        # responder handoff — NEVER a false alarm).
+        confirmed = intake_report(
+            self.conn,
+            tenant_id=T1,
+            source_channel="member_web",
+            verification_tier="authenticated_member",
+            content_text="The Aspen Hall west door latch sticks slightly.",
+            reporter_ref=REPORTER,
+            provenance={"source": "member_web", "chain": "direct", "time": FIXED_NOW.isoformat()},
+            intake_priority="normal",
+        )
+        c3, r3 = confirmed["card_id"], confirmed["report_id"]
+        self._q(
+            "UPDATE spine.cards SET overlay = 'handoff_confirmed' WHERE tenant_id = %s AND card_id = %s",
+            T1,
+            c3,
+        )
+        w3 = self._walk(c3, r3)
+        p3 = self._pipeline_payload(c3)
+        self.assertEqual(w3["urgency"], "critical")
+        self.assertIs(w3["safety_adjacent"], True)
+        self.assertIs(w3.get("intake_distress"), True)
+        self.assertIs(p3.get("clarify_responder_only"), True)
+
     def test_engaged_card_without_drafted_question_omits_clarify_responder_only_but_floors_walk(self):
         held = intake_report(
             self.conn,
@@ -325,6 +350,43 @@ class IntakeDistressFloorLivePg(unittest.TestCase):
         self.assertEqual(payload["build_failed"], "RuntimeError")
         self.assertTrue(payload["needs_operator"])
         self.assertIs(payload.get("clarify_responder_only"), True)
+
+        # Conversely, when a crash occurs before U6 ever seals a drafted
+        # question on an engaged card, `clarify_responder_only` MUST be omitted.
+        held_early = intake_report(
+            self.conn,
+            tenant_id=T1,
+            source_channel="member_web",
+            verification_tier="authenticated_member",
+            content_text="Smoke pouring into Aspen Hall west stairwell.",
+            reporter_ref=REPORTER,
+            provenance={"source": "member_web", "chain": "direct", "time": FIXED_NOW.isoformat()},
+            intake_priority="tripwire_lexicon",
+        )
+        c_early, r_early = held_early["card_id"], held_early["report_id"]
+
+        def fail_on_u1(conn, *, step, **kwargs):
+            if step == "u1":
+                raise RuntimeError("fictional pg u1 failure")
+            return real_record_step(conn, step=step, **kwargs)
+
+        with patch.object(P, "record_step", side_effect=fail_on_u1):
+            with self.assertRaisesRegex(RuntimeError, "fictional pg u1 failure"):
+                P.run_pipeline(
+                    self.conn,
+                    tenant_id=T1,
+                    card_id=c_early,
+                    call=_injected_routine_call(),
+                    prompts={step: "Fictional report text." for step in C.CLAIM_TYPES},
+                    input_refs=[f"report:{r_early}"],
+                    model_for=lambda step: ("fictional-model", "v1"),
+                    taxonomy_release="issue-taxonomy/v0",
+                    health=P.ProviderHealth(),
+                )
+        early_payload = self._pipeline_payload(c_early)
+        self.assertEqual(early_payload["build_failed"], "RuntimeError")
+        self.assertTrue(early_payload["needs_operator"])
+        self.assertNotIn("clarify_responder_only", early_payload)
 
     def test_direct_route_card_and_worker_route_ratified_floor_stale_routine_claims(self):
         # 1. Direct route_card() on a triaged tripwire card with routine urgency

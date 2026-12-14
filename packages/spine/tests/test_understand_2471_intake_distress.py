@@ -420,7 +420,7 @@ class IntakeDistressFloorContract(unittest.TestCase):
 
     def test_live_overlays_engage_regardless_of_intake_priority_or_report_absence(self):
         priorities = (None, "normal", "lep_low_confidence", "standard", "threat_rule", "reserved_word")
-        for overlay in ("engaged", "contact_attempted"):
+        for overlay in ("engaged", "contact_attempted", "handoff_confirmed"):
             for priority in priorities:
                 with self.subTest(overlay=overlay, intake_priority=priority):
                     reports = (
@@ -554,7 +554,6 @@ class IntakeDistressFloorContract(unittest.TestCase):
             ("none", "normal"),
             ("none", "standard"),
             ("none", "lep_low_confidence"),
-            ("handoff_confirmed", "normal"),
         ):
             with self.subTest(overlay=overlay, intake_priority=priority):
                 conn = _FakeConn(
@@ -671,14 +670,141 @@ class IntakeDistressFloorContract(unittest.TestCase):
                 else:
                     self.assertIs(payload.get("clarify_responder_only"), True)
 
-        # Direct `_land_for_a_human` return dict carries intake_distress=True when engaged
+        # Direct `_land_for_a_human`: seals clarify_responder_only ONLY when U6 drafted
         conn_direct = _FakeConn(
             cards={(TENANT_A, CARD_1): {"base": "understanding", "overlay": "engaged"}},
             reports=[{"tenant_id": TENANT_A, "card_id": CARD_1, "intake_priority": "tripwire_lexicon"}],
         )
-        landed_out = P._land_for_a_human(conn_direct, TENANT_A, CARD_1, "RuntimeError")
+        u6_draft = C.U6MissingInfo(
+            rationale="Fictional draft.",
+            confidence=0.95,
+            missing=["floor"],
+            drafted_question="Which floor are you on?",
+        )
+        landed_out = P._land_for_a_human(
+            conn_direct, TENANT_A, CARD_1, "RuntimeError", claims={"u6": u6_draft}
+        )
         self.assertEqual(landed_out, {"intake_distress": True})
         self.assertIs(_pipeline_event(conn_direct).get("clarify_responder_only"), True)
+
+        # Direct `_land_for_a_human` with NO U6 draft must NOT seal clarify_responder_only
+        conn_no_u6 = _FakeConn(
+            cards={(TENANT_A, CARD_1): {"base": "understanding", "overlay": "engaged"}},
+            reports=[{"tenant_id": TENANT_A, "card_id": CARD_1, "intake_priority": "tripwire_lexicon"}],
+        )
+        landed_no_u6 = P._land_for_a_human(conn_no_u6, TENANT_A, CARD_1, "RuntimeError")
+        self.assertEqual(landed_no_u6, {"intake_distress": True})
+        self.assertNotIn("clarify_responder_only", _pipeline_event(conn_no_u6))
+
+    def test_land_for_a_human_respects_model_danger_and_omits_when_u6_absent_or_empty(self):
+        """Round 2 Finding #2 (P1):
+        (a) Model-flagged danger (U1.emergency_like or U4.urgency='urgent') +
+            U6 drafted question + U7 crash seals clarify_responder_only=True
+            even when overlay='none' and intake_priority='normal'.
+        (b) When U6 never ran (Round 2 crash) or U6 drafted None / '', crash
+            MUST NOT seal clarify_responder_only=True even on an engaged card.
+        """
+        # (a) Model-flagged danger + U6 drafted + U7 crash -> seals clarify_responder_only=True
+        for danger_kind in ("u1_emergency", "u4_urgent"):
+            with self.subTest(case="model_danger_crash", danger_kind=danger_kind):
+                conn = _FakeConn(
+                    cards={(TENANT_A, CARD_1): {"base": "received", "overlay": "none"}},
+                    reports=[{"tenant_id": TENANT_A, "card_id": CARD_1, "intake_priority": "normal"}],
+                )
+                base_call = _prompt_injected_call(
+                    urgency="urgent" if danger_kind == "u4_urgent" else "routine",
+                    safety_adjacent=False,
+                    drafted_question="Which floor are you on?",
+                )
+
+                def call_with_danger(step, prompt, on_progress, _bc=base_call, _dk=danger_kind):
+                    ans = _bc(step, prompt, on_progress)
+                    if step == "u1" and _dk == "u1_emergency":
+                        ans["emergency_like"] = True
+                    return ans
+
+                def record_step_u7_raises(c, *, step, response, leaves, **kwargs):
+                    if step == "u7":
+                        raise RuntimeError("fictional u7 model-danger crash")
+                    return f"fictional-run-{step}", P.parse_response(step, response, leaves)
+
+                with ExitStack() as stack:
+                    stack.enter_context(patch.object(P, "_card_lease", return_value=nullcontext()))
+                    stack.enter_context(
+                        patch.object(P, "load_release", return_value={"access.entrance": True})
+                    )
+                    stack.enter_context(
+                        patch.object(P, "campus_list", return_value=[("bldg-aspen", "Aspen Hall")])
+                    )
+                    stack.enter_context(patch.object(P, "spend_ceiling_reached", return_value=False))
+                    stack.enter_context(
+                        patch.object(P, "record_step", side_effect=record_step_u7_raises)
+                    )
+                    with self.assertRaisesRegex(RuntimeError, "fictional u7 model-danger crash"):
+                        P.run_pipeline(
+                            conn,
+                            tenant_id=TENANT_A,
+                            card_id=CARD_1,
+                            call=call_with_danger,
+                            prompts={step: "Fictional report text." for step in C.CLAIM_TYPES},
+                            input_refs=["report:fictional-1"],
+                            model_for=lambda step: ("fictional-model", "v1"),
+                            taxonomy_release="issue-taxonomy/v0",
+                            graph_release="meridian-ridge-graph/v0",
+                        )
+
+                payload = _pipeline_event(conn)
+                self.assertEqual(payload["build_failed"], "RuntimeError")
+                self.assertIs(payload.get("clarify_responder_only"), True)
+
+        # (b) Engaged card where U6 never ran or drafted None / "" -> OMIT clarify_responder_only
+        for crash_case in ("u6_never_ran", "u6_draft_none", "u6_draft_empty"):
+            with self.subTest(case=crash_case):
+                conn = _FakeConn(
+                    cards={(TENANT_A, CARD_1): {"base": "received", "overlay": "engaged"}},
+                    reports=[{"tenant_id": TENANT_A, "card_id": CARD_1, "intake_priority": "tripwire_lexicon"}],
+                )
+                draft = None if crash_case != "u6_draft_empty" else ""
+
+                def record_step_crash(c, *, step, response, leaves, _cc=crash_case, **kwargs):
+                    if _cc == "u6_never_ran" and step == "u2":
+                        raise RuntimeError("fictional round-2 crash")
+                    if _cc != "u6_never_ran" and step == "u7":
+                        raise RuntimeError("fictional round-3 crash")
+                    return f"fictional-run-{step}", P.parse_response(step, response, leaves)
+
+                with ExitStack() as stack:
+                    stack.enter_context(patch.object(P, "_card_lease", return_value=nullcontext()))
+                    stack.enter_context(
+                        patch.object(P, "load_release", return_value={"access.entrance": True})
+                    )
+                    stack.enter_context(
+                        patch.object(P, "campus_list", return_value=[("bldg-aspen", "Aspen Hall")])
+                    )
+                    stack.enter_context(patch.object(P, "spend_ceiling_reached", return_value=False))
+                    stack.enter_context(
+                        patch.object(P, "record_step", side_effect=record_step_crash)
+                    )
+                    with self.assertRaises(RuntimeError):
+                        P.run_pipeline(
+                            conn,
+                            tenant_id=TENANT_A,
+                            card_id=CARD_1,
+                            call=_prompt_injected_call(drafted_question=draft),
+                            prompts={step: "Fictional report text." for step in C.CLAIM_TYPES},
+                            input_refs=["report:fictional-1"],
+                            model_for=lambda step: ("fictional-model", "v1"),
+                            taxonomy_release="issue-taxonomy/v0",
+                            graph_release="meridian-ridge-graph/v0",
+                        )
+
+                payload = _pipeline_event(conn)
+                self.assertEqual(payload["build_failed"], "RuntimeError")
+                self.assertNotIn(
+                    "clarify_responder_only",
+                    payload,
+                    f"{crash_case} sealed clarify_responder_only with no drafted question",
+                )
 
     def test_route_card_floors_urgency_to_critical_under_row_lock_on_direct_call(self):
         """Finding #3a (P1): `route_card()` checks intake distress under
@@ -699,6 +825,7 @@ class IntakeDistressFloorContract(unittest.TestCase):
         cases = (
             ("engaged", "normal", "critical", True),
             ("contact_attempted", "normal", "critical", True),
+            ("handoff_confirmed", "normal", "critical", True),
             ("none", "tripwire_lexicon", "critical", True),
             ("none", "normal", "routine", False),
         )
@@ -777,6 +904,7 @@ class IntakeDistressFloorContract(unittest.TestCase):
 
         cases = (
             ("engaged", "normal", False, "critical", "critical", True),
+            ("handoff_confirmed", "normal", False, "critical", "critical", True),
             ("none", "tripwire_lexicon", False, "critical", "critical", True),
             ("none", "normal", True, "routine", "critical", True),
             ("none", "normal", False, "routine", "routine", False),
@@ -958,12 +1086,13 @@ class IntakeDistressFloorContract(unittest.TestCase):
             real_route_card = route_apply.route_card
             seen_resolve_urgency = []
 
-            def engage_then_route_then_confirm(c, **kw):
+            def engage_then_route_then_clear(c, **kw):
                 # Engage right before route_card acquires FOR UPDATE
                 c.cards[(TENANT_A, CARD_1)]["overlay"] = "engaged"
                 out = real_route_card(c, **kw)
-                # Responder confirms handoff BEFORE assess_and_draft runs
-                c.cards[(TENANT_A, CARD_1)]["overlay"] = "handoff_confirmed"
+                # Simulate overlay cleared before assess_and_draft runs so
+                # on_distress stickiness alone (not a post-route re-read) is proved.
+                c.cards[(TENANT_A, CARD_1)]["overlay"] = "none"
                 return out
 
             def fake_resolve(cur, *, urgency, **kw):
@@ -976,7 +1105,7 @@ class IntakeDistressFloorContract(unittest.TestCase):
                     patch.object(worker, "_ratified_claims", return_value=stale_claims)
                 )
                 stack.enter_context(
-                    patch.object(worker, "route_card", side_effect=engage_then_route_then_confirm)
+                    patch.object(worker, "route_card", side_effect=engage_then_route_then_clear)
                 )
                 stack.enter_context(
                     patch.object(route_apply, "resolve", side_effect=fake_resolve)
