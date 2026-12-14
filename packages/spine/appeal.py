@@ -2101,22 +2101,25 @@ def open_appeals(conn, *, tenant_id: str, seat: str | None = None
         # verdict, read from the act's retained staging row (0131).)
         cur.execute(
             "SELECT a.appeal_id::text, a.card_id::text, a.state, "
-            + _HOLDER_SQL + ", a.concerns, a.created_at, c.overlay, "
+            + _HOLDER_SQL + ", a.concerns, a.created_at, "
+            "COALESCE(c.overlay, 'none'), "
             "a.concerns ? 'report_id' AND EXISTS (SELECT 1 FROM ("
             + _contested_sql("a.card_id", "a.created_at",
                              _opened_seq_sql("a.appeal_id::text"))
             + ") k WHERE k.handle = %(seat)s), "
             "EXISTS (SELECT 1 FROM (" + SHIELD_SEATS
             + ") z WHERE z.handle = %(seat)s), e.hit "
-            "FROM spine.appeals a JOIN spine.cards c "
+            "FROM spine.appeals a LEFT JOIN spine.cards c "
             "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
             "CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 "
             "  FROM spine.event_staging o WHERE o.tenant_id = a.tenant_id "
-            "  AND o.card_id = a.card_id AND o.literal = 'appeal.opened' "
+            "  AND o.card_id IS NOT DISTINCT FROM a.card_id "
+            "  AND o.literal = 'appeal.opened' "
             "  AND o.payload->>'appeal_id' = a.appeal_id::text "
             "  AND o.payload->'tripwire'->'hit' = 'true'::jsonb) AS hit) e "
             "WHERE a.tenant_id = %(t)s AND a.state <> 'answered' "
-            "ORDER BY c.overlay NOT IN ('engaged', 'contact_attempted'), "
+            "ORDER BY COALESCE(c.overlay, 'none') NOT IN "
+            "('engaged', 'contact_attempted'), "
             "NOT e.hit, a.created_at, a.appeal_id",
             {"t": tenant_id, "seat": seat,
              "non_contested": _NON_CONTESTED_ACTS})
@@ -2124,7 +2127,7 @@ def open_appeals(conn, *, tenant_id: str, seat: str | None = None
     out = []
     for a, c, s, h, k, t, o, contested, shield, hit in rows:
         item = {"appeal_id": a, "card_id": c, "state": s, "held_by": h,
-                "concerns": k, "opened_at": t, "overlay": o,
+                "concerns": k, "opened_at": t, "overlay": o or "none",
                 "emergency": hit}
         if seat is not None:
             item["this_seat"] = _this_seat(seat, h, contested, shield)
