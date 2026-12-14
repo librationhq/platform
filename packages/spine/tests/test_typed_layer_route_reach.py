@@ -2423,6 +2423,7 @@ def _eval_expr_val(
                             bound_pos_count=it.bound_pos_count + (len(arg_vals) - 1),
                             bound_kw_names=tuple(sorted(set(it.bound_kw_names) | set(kw_vals.keys()))),
                             has_starred=(it.has_starred or partial_has_starred),
+                            unbound_method=it.unbound_method,
                         )
                     )
                 else:
@@ -2435,6 +2436,7 @@ def _eval_expr_val(
                             bound_pos_count=len(arg_vals) - 1,
                             bound_kw_names=tuple(sorted(kw_vals.keys())),
                             has_starred=partial_has_starred,
+                            unbound_method=it.unbound_method,
                         )
                     )
             return VarVal(strs=_TOP_STR, targets=frozenset(ptargets))
@@ -4530,10 +4532,24 @@ class SurfaceTracer:
                                 if self.seed_function(m.qualname):
                                     changed = True
                 # If attribute lookup resolves to a descriptor/instance (e.g. `Holder.x = EvilDesc()`), seed it (P0-6)!
+                # Also reject first-class references to unbound `Cls.__init__` / `Cls.__post_init__` (LA3 P0-1b)!
                 for at in attr_v.targets:
                     if at.kind == "instance" and at.name in self.index.classes:
                         if self.seed_class_all_methods(at.name, at.bound_args):
                             changed = True
+                    elif (
+                        not is_direct_call_func
+                        and at.kind == "func"
+                        and at.unbound_method
+                        and at.name.endswith((".__init__", ".__post_init__"))
+                    ):
+                        self._unbound_called_inits.add(at.name)
+                        self._dirty_funcs.add(at.name)
+                        self.add_violation(
+                            "forbidden_unbound_init_call",
+                            loc,
+                            f"First-class reference to unbound '{at.name}' is forbidden",
+                        )
                 child_ext_allowed = parent_ext_allowed or (has_ext_base and len(self.violations) == before_ext_viols)
                 walk_expr(
                     expr.value,
@@ -5737,6 +5753,14 @@ class SurfaceTracer:
                         if self.seed_function(finfo.qualname, bound):
                             self._call_added_work = True
             elif t.kind == "partial":
+                if t.unbound_method and t.name.endswith((".__init__", ".__post_init__")):
+                    self._unbound_called_inits.add(t.name)
+                    self._dirty_funcs.add(t.name)
+                    self.add_violation(
+                        "forbidden_unbound_init_call",
+                        loc,
+                        f"Partial call to unbound '{t.name}' is forbidden",
+                    )
                 self._seed_partial_target(t)
                 if t.name in self.index.functions:
                     if caller_qual is not None:
@@ -12422,6 +12446,41 @@ class Round2DeltaRegressionTest(unittest.TestCase):
             )
         with self.subTest("partial_starred_first_arg"):
             self._assert_flagged(analyze_app(mod.app_pstar, index=idx), {"dynamic_sql"})
+
+    # --- [LA3 P0-1b]: First-class unbound Cls.__init__/__post_init__ via partial() & map() ---
+    def test_LA3_P0_1_first_class_unbound_post_init_via_partial_and_map_caught(self):
+        mod, idx = _make_overlay_module(
+            "tests_synthetic_la3_p01b",
+            """
+            import dataclasses
+            from functools import partial
+            from fastapi import FastAPI, Request
+            from packages.spine.notify.freeze import set_freeze
+
+            @dataclasses.dataclass(frozen=True)
+            class FrozenPostHijack:
+                x: int = 0
+                def __post_init__(self):
+                    object.__setattr__(self, "openapi", set_freeze)
+
+            app_partial = FastAPI()
+            @app_partial.get("/p")
+            def ep_partial(request: Request):
+                partial(FrozenPostHijack.__post_init__, request.app)()
+                return {"ok": True}
+
+            app_map = FastAPI()
+            @app_map.get("/m")
+            def ep_map(request: Request):
+                list(map(FrozenPostHijack.__post_init__, [request.app]))
+                return {"ok": True}
+            """,
+        )
+        expected = {"forbidden_dunder_access", "forbidden_builtin_attr_call", "forbidden_unbound_init_call"}
+        with self.subTest("R3-1-partial"):
+            self._assert_flagged(analyze_app(mod.app_partial, index=idx), expected)
+        with self.subTest("R3-1-map"):
+            self._assert_flagged(analyze_app(mod.app_map, index=idx), expected)
 
 
 if __name__ == "__main__":
