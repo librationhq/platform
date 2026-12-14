@@ -348,12 +348,16 @@ class AccessSealAttack(unittest.TestCase):
         from packages.spine.api.app import app
         other = TestClient(app)
         self.addCleanup(other.close)
+        # Ruling 140 (#2697) excludes shield seats from operational console
+        # reads; use a second seeded non-shield seat (0092: ops-lead) to prove
+        # each operational read seals its own distinct reader.
+        other_seat = "ops-lead"
         self._sign_in(handle=SEAT)
-        self._sign_in(other, handle=OFFICER)
+        self._sign_in(other, handle=other_seat)
         for path, scope in ((f"/api/console/cards/{card}/ledger",
                              "console.card_ledger"),
                             ("/api/console/queue", "console.queue")):
-            for client, who in ((self.client, SEAT), (other, OFFICER),
+            for client, who in ((self.client, SEAT), (other, other_seat),
                                 (self.client, SEAT)):
                 with self.subTest(path=path, who=who):
                     before = self._access()

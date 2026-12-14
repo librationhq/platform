@@ -212,6 +212,10 @@ class _FakeCursor:
             else:
                 self._rows = []
             return
+        if "FROM spine.operator_roles" in norm:
+            self.description = [_FakeCol("exists")]
+            self._rows = [(False,)]
+            return
         if "FROM spine.operators" in norm:
             self.description = [_FakeCol("operator_id"), _FakeCol("handle")]
             tid = str(params["t"])
@@ -579,6 +583,7 @@ class ConsoleLedgerW63ContractTest(unittest.TestCase):
         with (
             mock.patch.dict(os.environ, {"SPINE_TENANT_ID": T1}),
             mock.patch.object(console_api, "_conn", fake_conn),
+            mock.patch.object(console_api, "_shield_conn", fake_conn),
             mock.patch.object(console_api.access, "seal") as seal_mock,
         ):
             # Implicated by handle on elevated card vs absent card: byte-identical 404.
