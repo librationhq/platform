@@ -86,9 +86,13 @@ def _sqlite_directory_conn(db: sqlite3.Connection, executed: list[str]):
     return conn
 
 
+def _memory_sqlite() -> sqlite3.Connection:
+    return sqlite3.connect(":memory:")
+
+
 class Ac5Collector2635Contracts(unittest.TestCase):
     def _build_fictional_directory(self) -> sqlite3.Connection:
-        db = sqlite3.connect(":memory:")
+        db = _memory_sqlite()
         self.addCleanup(db.close)
         db.execute(
             "CREATE TABLE operators ("
