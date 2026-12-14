@@ -754,6 +754,26 @@ class TestLinearTimeScaling(unittest.TestCase):
                 ('"x' * 200) + "a [at] example.org" + ('"@' + ("a" * 60) + ".org") * 200,
                 DEFAULT_REDACTION_MARKER,
             ),
+            "nested_quoted_obf_multiline_bracket_at_default_marker": (
+                ('"x' * 50) + "a@example.org" + ('"\n[at] ' + ("a" * 60) + ".org") * 50,
+                ('"x' * 200) + "a@example.org" + ('"\n[at] ' + ("a" * 60) + ".org") * 200,
+                DEFAULT_REDACTION_MARKER,
+            ),
+            "nested_quoted_obf_multiline_spaced_at_default_marker": (
+                ('"x' * 50) + "a@example.org" + ('"\n@ ' + ("a" * 60) + ".org") * 50,
+                ('"x' * 200) + "a@example.org" + ('"\n@ ' + ("a" * 60) + ".org") * 200,
+                DEFAULT_REDACTION_MARKER,
+            ),
+            "nested_quoted_obf_multiline_pct40_default_marker": (
+                ('"x' * 50) + "a@example.org" + ('"\n%40 ' + ("a" * 60) + ".org") * 50,
+                ('"x' * 200) + "a@example.org" + ('"\n%40 ' + ("a" * 60) + ".org") * 200,
+                DEFAULT_REDACTION_MARKER,
+            ),
+            "nested_quoted_obf_blank_line_flood_default_marker": (
+                ('"x' * 50) + "a@example.org" + ('"\n' * 200) + ('"\n[at] ' + ("a" * 60) + ".org"),
+                ('"x' * 200) + "a@example.org" + ('"\n' * 800) + ('"\n[at] ' + ("a" * 60) + ".org"),
+                DEFAULT_REDACTION_MARKER,
+            ),
             "escaped_quote_flood_emails": (
                 ('"\\"' * n_small) + "@example.org",
                 ('"\\"' * n_large) + "@example.org",

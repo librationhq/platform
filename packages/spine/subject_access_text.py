@@ -2039,6 +2039,22 @@ def _scan_obfuscated_emails(proj: _ProjectedText, norm_marker: str) -> list[_Raw
     out: list[_RawSpan] = []
     floor_tok = 0
     last_emitted_tok = 0
+    ws_nl_cache: dict[int, tuple[int, bool]] = {}
+
+    def _skip_ws_nl_cached(start_t: int) -> tuple[int, bool]:
+        cached = ws_nl_cache.get(start_t)
+        if cached is not None:
+            return cached
+        k = start_t
+        saw_nl = False
+        while k < tlen and tokens[k][0] in (_TK_SPACE, _TK_NL):
+            if tokens[k][0] == _TK_NL:
+                saw_nl = True
+            k += 1
+        res = (k, saw_nl)
+        ws_nl_cache[start_t] = res
+        return res
+
     i = 0
 
     while i < tlen:
@@ -2157,7 +2173,7 @@ def _scan_obfuscated_emails(proj: _ProjectedText, norm_marker: str) -> list[_Raw
                         continue
                     rc = s[r_pos]
                     if rc not in seen_q:
-                        at_tok = _skip_ws(tokens, r_tok + 1, allow_nl=False)
+                        at_tok, had_nl_after_q = _skip_ws_nl_cached(r_tok + 1)
                         nxt_at_end = -1
                         nxt_allow_nl = False
                         if at_tok < tlen:
@@ -2172,7 +2188,11 @@ def _scan_obfuscated_emails(proj: _ProjectedText, norm_marker: str) -> list[_Raw
                                 if nxt_ws or nxt_is_pct or at_tok == r_tok + 1:
                                     nxt_at_end = at_tok + 1
                                     nxt_allow_nl = nxt_ws or nxt_is_pct
-                            elif tk_at == _TK_WORD and s[tokens[at_tok][1]:tokens[at_tok][2]] == "at":
+                            elif (
+                                not had_nl_after_q
+                                and tk_at == _TK_WORD
+                                and s[tokens[at_tok][1]:tokens[at_tok][2]] == "at"
+                            ):
                                 if (
                                     at_tok + 1 < tlen
                                     and tokens[at_tok + 1][0] in (_TK_SPACE, _TK_OPEN, _TK_QUOTE)
