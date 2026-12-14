@@ -88,7 +88,7 @@ from datetime import datetime, timezone
 from packages.spine.escalation import APPEAL_KIND, appeal_unanswered_sql
 from packages.spine.record_requests import (
     FLOOD_KIND, UNANSWERED_KIND as RECORD_KIND, anyone_can_read, page_subject)
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import require_visible_single_line
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -743,10 +743,13 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
     acknowledgment is the anonymous gravity the console refuses, and a
     page that is already answered (or never existed) refuses loudly
     rather than double-sealing."""
-    if not has_visible_character(actor_ref):
-        raise ValueError(
+    require_visible_single_line(
+        actor_ref,
+        empty_message=(
             "acknowledging a page needs a named human — an unnamed "
-            "acknowledgment is the anonymous gravity the console refuses")
+            "acknowledgment is the anonymous gravity the console refuses"),
+        field="actor_ref",
+    )
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
