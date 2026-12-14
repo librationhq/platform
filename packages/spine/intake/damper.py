@@ -218,11 +218,11 @@ ACTIVE = "drained_at IS NULL"
 #    function words (`it`, `if`, `up`).
 _EN_STRONG = frozenset({
     "it", "if", "up",
-    "the", "and", "there", "for", "with", "this", "that",
+    "the", "and", "there", "with", "this", "that",
     "from", "about", "out", "can", "please", "help", "she", "they",
-    "you", "were", "been", "near", "under", "over", "into",
+    "you", "were", "been", "near", "into",
     "have", "had", "does", "did", "but", "all", "any", "some",
-    "our", "your", "their", "his", "her", "its", "him", "them",
+    "our", "your", "their", "his", "its", "him", "them",
     "who", "what", "when", "where", "which", "why", "how",
     "because", "could", "would", "should", "just", "now", "here",
     "very", "after", "before", "between", "through", "around",
@@ -253,6 +253,7 @@ _EN_STRONG = frozenset({
 _EN_WEAK = frozenset({
     "a", "an", "am", "at", "be", "by", "he", "i", "in", "is",
     "my", "of", "on", "to", "we",
+    "for", "her", "over", "under",
     "not", "has", "was", "will", "are", "same", "most", "even",
 })
 
@@ -261,12 +262,14 @@ _LANG_HOMOGRAPHS = (
     frozenset({"a", "i", "in"}),                                           # IT
     frozenset({"a", "he", "has"}),                                         # ES
     frozenset({"a"}),                                                      # PT
-    frozenset({"am", "an", "in", "was", "will", "not"}),                   # DE
+    frozenset({"am", "an", "her", "in", "was", "will", "not"}),            # DE
     frozenset({"a", "by", "i", "most", "my", "on", "same", "to", "was"}),  # PL
-    frozenset({"even", "in", "is", "of", "was", "we"}),                    # NL
+    frozenset({"even", "in", "is", "of", "over", "was", "we"}),            # NL
     frozenset({"a", "am", "an", "are", "in"}),                             # RO
     frozenset({"at"}),                                                     # TL
-    frozenset({"at", "by", "i"}),                                          # NO/DA
+    frozenset({"at", "by", "for", "her", "i", "over", "under"}),           # NO/DA
+    frozenset({"for", "i", "in", "over", "under"}),                        # SV
+    frozenset({"her"}),                                                    # TR
 )
 # Hungarian homographs `{a, be, is}`: vetoed whenever `"be"` is present
 # (covering `{a, be}`, `{be, is}`, and `{a, be, is}`) without vetoing
