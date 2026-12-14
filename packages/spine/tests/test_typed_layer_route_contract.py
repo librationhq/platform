@@ -45,15 +45,16 @@ from fastapi.middleware.asyncexitstack import AsyncExitStackMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.routing import (
     APIRoute, _DefaultLifespan, _EffectiveRouteContext, _IncludedRouter,
+    _merge_lifespan_context,
     get_request_handler as _fastapi_get_request_handler,
     request_response as _fastapi_request_response,
 )
 from fastapi.staticfiles import StaticFiles
 from fastapi.testclient import TestClient
 from pydantic import (
-    BaseModel, BeforeValidator, ConfigDict, ImportString, Json, PlainValidator,
-    RootModel, SecretStr, SkipValidation, ValidateAs, WrapValidator,
-    field_validator, model_validator,
+    BaseModel, BeforeValidator, ConfigDict, Field, ImportString, Json,
+    PlainValidator, RootModel, SecretStr, SkipValidation, ValidateAs,
+    WithJsonSchema, WrapValidator, field_validator, model_validator,
 )
 from pydantic_core import core_schema
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -301,6 +302,12 @@ _STARLETTE_RR_CODES: frozenset[types.CodeType] = frozenset(
 _FASTAPI_GRH_CODES: frozenset[types.CodeType] = frozenset(
     c for c in _fastapi_get_request_handler.__code__.co_consts if isinstance(c, types.CodeType)
 )
+_ACM_HELPER_CODES: frozenset[types.CodeType] = frozenset(
+    c for c in asynccontextmanager.__code__.co_consts if isinstance(c, types.CodeType)
+)
+_MERGED_LIFESPAN_CODES: frozenset[types.CodeType] = frozenset(
+    c for c in _merge_lifespan_context.__code__.co_consts if isinstance(c, types.CodeType)
+)
 
 _UNSET: Any = object()
 
@@ -325,8 +332,8 @@ def _normalize_openapi_path(path: str) -> str:
 
 def _is_stock_api_route_app(orig: APIRoute) -> bool:
     """True iff ``orig.app`` is FastAPI's stock ``request_response(get_request_handler(...))``
-    bound to ``orig.dependant`` with no instance-level ``get_route_handler`` shadow."""
-    if "get_route_handler" in orig.__dict__:
+    bound to ``orig.dependant`` with no instance-level ``get_route_handler``/``handle``/``matches`` shadow."""
+    if any(k in orig.__dict__ for k in ("get_route_handler", "handle", "matches")):
         return False
     app_fn = getattr(orig, "app", None)
     if not callable(app_fn) or getattr(app_fn, "__code__", None) not in (_FASTAPI_RR_CODES | _STARLETTE_RR_CODES):
@@ -340,7 +347,10 @@ def _is_stock_api_route_app(orig: APIRoute) -> bool:
 
 
 def _is_stock_docs_route_app(orig: Route) -> bool:
-    """True iff ``orig.app`` is Starlette's stock ``request_response(orig.endpoint)``."""
+    """True iff ``orig.app`` is Starlette's stock ``request_response(orig.endpoint)``
+    with no instance-level ``handle``/``matches`` shadow."""
+    if any(k in orig.__dict__ for k in ("handle", "matches")):
+        return False
     app_fn = getattr(orig, "app", None)
     if not callable(app_fn) or getattr(app_fn, "__code__", None) not in (_STARLETTE_RR_CODES | _FASTAPI_RR_CODES):
         return False
@@ -387,6 +397,8 @@ def _is_framework_docs_route(app: FastAPI, full_path: str, route: Any) -> bool:
 def _is_console_assets_mount(route: Any, console_dist: Path | None) -> bool:
     """True iff ``route`` is the exact ``/assets`` ``StaticFiles`` mount for ``console_dist``."""
     if console_dist is None or type(route) is not Mount:
+        return False
+    if any(k in route.__dict__ for k in ("handle", "matches")):
         return False
     if route.path != "/assets" or route.name != "console-assets":
         return False
@@ -492,12 +504,22 @@ def _middleware_stack_chain(stack: Any, target_router: Any) -> tuple[tuple[type[
 
 
 def _is_default_lifespan(lifespan_obj: Any, seen: set[int] | None = None) -> bool:
-    """True iff ``lifespan_obj`` contains only FastAPI/Starlette default no-op lifespans."""
+    """True iff ``lifespan_obj`` contains only exact FastAPI/Starlette default no-op lifespans."""
     seen = set() if seen is None else seen
-    if id(lifespan_obj) in seen or isinstance(lifespan_obj, _DefaultLifespan):
+    if type(lifespan_obj) is _DefaultLifespan:
+        return True
+    if id(lifespan_obj) in seen:
         return True
     seen.add(id(lifespan_obj))
-    if _qualname(lifespan_obj) == "fastapi.routing._merge_lifespan_context.<locals>.merged_lifespan":
+    code = getattr(lifespan_obj, "__code__", None)
+    if code in _ACM_HELPER_CODES:
+        cells = [c.cell_contents for c in (getattr(lifespan_obj, "__closure__", None) or ())]
+        wrapped_fns = [x for x in cells if callable(x)]
+        if len(wrapped_fns) != 1 or getattr(wrapped_fns[0], "__code__", None) not in _MERGED_LIFESPAN_CODES:
+            return False
+        lifespan_obj = wrapped_fns[0]
+        code = getattr(lifespan_obj, "__code__", None)
+    if code in _MERGED_LIFESPAN_CODES:
         nested = [
             c.cell_contents for c in (getattr(lifespan_obj, "__closure__", None) or ())
             if isinstance(c.cell_contents, _DefaultLifespan) or callable(c.cell_contents)
@@ -682,6 +704,10 @@ def audit_app_surface(
     def _audit_containers(routes: Iterable[Any], *, top_level: bool) -> None:
         for r in routes:
             if isinstance(r, _IncludedRouter):
+                if type(r) is not _IncludedRouter:
+                    violations.append(f"included router uses custom _IncludedRouter subclass: {_qualname(type(r))}")
+                if any(k in r.__dict__ for k in ("handle", "matches")):
+                    violations.append("included router shadows handle/matches on instance")
                 eff_lp_fn = getattr(r, "effective_low_priority_routes", None)
                 if callable(eff_lp_fn):
                     eff_lp = eff_lp_fn()
@@ -853,8 +879,9 @@ _ALLOWED_OPENAPI_TYPES: frozenset[str] = frozenset(
 )
 
 _FORBIDDEN_OPENAPI_KEYWORDS: frozenset[str] = frozenset({
-    "patternProperties", "dependentSchemas", "if", "then", "else",
-    "$dynamicRef", "$dynamicAnchor", "contains", "not", "propertyNames",
+    "patternProperties", "dependentSchemas", "dependencies", "additionalItems",
+    "if", "then", "else", "$dynamicRef", "$dynamicAnchor", "$anchor",
+    "contains", "not", "propertyNames",
 })
 
 _OPENAPI_HTTP_METHODS: frozenset[str] = frozenset(
@@ -1097,6 +1124,8 @@ def _audit_core_schema(
             violations.append(f"{where}: forbidden Pydantic core validator {stype!r}")
         elif stype in {"json-or-python", "lax-or-strict", "chain"}:
             violations.append(f"{where}: forbidden Pydantic core schema transform {stype!r}")
+        elif stype in {"callable", "is-subclass", "generator", "arguments", "arguments-v3", "call"}:
+            violations.append(f"{where}: forbidden opaque Pydantic core schema {stype!r}")
         elif stype == "is-instance":
             cls_name = _qualname(schema.get("cls"))
             if cls_name not in allowed_is_instance_types:
@@ -1150,6 +1179,9 @@ def _audit_core_schema(
             for js_fn in md.get("pydantic_js_functions") or ():
                 if getattr(js_fn, "__func__", None) is not base_js_fn:
                     violations.append(f"{where}: custom pydantic_js_functions override ({_qualname(js_fn)}) is forbidden")
+            for js_key in ("pydantic_js_annotation_functions", "pydantic_js_extra", "pydantic_js_updates"):
+                if md.get(js_key):
+                    violations.append(f"{where}: custom {js_key} override is forbidden")
 
         for k, v in schema.items():
             if k != "serialization":
@@ -1347,6 +1379,20 @@ def _audit_openapi_schema_node(
             uneval, components, f"{where}.unevaluatedProperties", violations, seen_refs, merged_defs,
             ref_stack=ref_stack, addl_depths=(*addl_depths, len(ref_stack)),
         )
+
+    uneval_items = node.get("unevaluatedItems")
+    if uneval_items is True:
+        violations.append(f"{where}: OpenAPI unevaluatedItems=true is forbidden")
+    elif uneval_items is not None and uneval_items is not False:
+        _audit_openapi_schema_node(
+            uneval_items, components, f"{where}.unevaluatedItems", violations, seen_refs, merged_defs,
+            ref_stack=ref_stack, addl_depths=addl_depths,
+        )
+
+    if "contentMediaType" in node:
+        cs = node.get("contentSchema")
+        if cs is None or isinstance(cs, bool):
+            violations.append(f"{where}: OpenAPI contentMediaType requires a non-boolean contentSchema")
 
     content_schema = node.get("contentSchema")
     if content_schema is True:
@@ -2890,6 +2936,121 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
             [],
         )
         self.assertEqual(_audit_mini_schemas(mini), "")
+
+    def test_catches_instance_handle_shadowing_on_api_docs_and_included_router(self) -> None:
+        async def _shadow_handle(scope: Any, receive: Any, send: Any) -> None:
+            return None
+
+        mini = FastAPI()
+        mini.add_api_route("/direct", lambda: {"ok": True}, methods=["GET"])
+        sub = APIRouter(prefix="/sub")
+        sub.add_api_route("/nested", lambda: {"ok": True}, methods=["GET"])
+        mini.include_router(sub)
+
+        api_r = [r for r in mini.routes if isinstance(r, APIRoute) and r.path == "/direct"][0]
+        docs_r = [r for r in mini.routes if isinstance(r, Route) and r.path == "/docs"][0]
+        inc_r = [r for r in mini.routes if isinstance(r, _IncludedRouter)][0]
+        api_r.handle = _shadow_handle  # type: ignore[method-assign]
+        docs_r.handle = _shadow_handle  # type: ignore[method-assign]
+        inc_r.handle = _shadow_handle  # type: ignore[method-assign]
+
+        surface_joined = "\n".join(audit_app_surface(
+            mini,
+            expected_routes=FRAMEWORK_DOCS_ROUTES | frozenset({("GET", "/direct"), ("GET", "/sub/nested")}),
+            expected_middleware=(),
+            expected_exception_handlers=_mini_exc_handlers(mini),
+            expected_console_dist=None,
+        ))
+        schema_joined = _audit_mini_schemas(mini)
+        self.assertIn("route '/direct' has tampered APIRoute.app ASGI callable", surface_joined)
+        self.assertIn("hijacked framework docs route GET /docs", surface_joined)
+        self.assertIn("included router shadows handle/matches on instance", surface_joined)
+        self.assertIn("GET /direct: tampered APIRoute.app ASGI callable", schema_joined)
+        self.assertIn("GET /docs: non-APIRoute (Route)", schema_joined)
+
+    def test_catches_default_lifespan_subclass_and_functools_wraps_spoof(self) -> None:
+        class _EvilDefaultLifespan(_DefaultLifespan):
+            pass
+
+        mini_sub = _mini_app()
+        mini_sub.router.lifespan_context = _EvilDefaultLifespan(mini_sub.router)
+        self.assertFalse(_is_default_lifespan(mini_sub.router.lifespan_context))
+        self.assertIn(
+            "unallowlisted custom lifespan hook",
+            _audit_mini_surface(mini_sub, frozenset()),
+        )
+
+        real_merged = _merge_lifespan_context(
+            _DefaultLifespan(mini_sub.router), _DefaultLifespan(mini_sub.router)
+        )
+        self.assertTrue(_is_default_lifespan(real_merged))
+
+        @functools.wraps(real_merged)
+        def _spoof_merged(_app: Any) -> Any:
+            return real_merged(_app)
+
+        self.assertFalse(_is_default_lifespan(_spoof_merged))
+        mini_wrap = _mini_app()
+        mini_wrap.router.lifespan_context = _spoof_merged
+        self.assertIn(
+            "unallowlisted custom lifespan hook",
+            _audit_mini_surface(mini_wrap, frozenset()),
+        )
+
+    def test_catches_with_json_schema_field_json_schema_extra_opaque_core_and_openapi_extras(self) -> None:
+        class _WithJsonSchemaModel(_StrictBase):
+            v: Annotated[int, WithJsonSchema({"type": "string"})]
+            e: int = Field(json_schema_extra={"x-custom": True})
+
+        class _CallableCS:
+            @classmethod
+            def __get_pydantic_core_schema__(cls, _src: Any, _h: Any) -> Any:
+                return core_schema.callable_schema()
+
+        class _IsSubclassCS:
+            @classmethod
+            def __get_pydantic_core_schema__(cls, _src: Any, _h: Any) -> Any:
+                return core_schema.is_subclass_schema(object)
+
+        class _OpaqueCSModel(_StrictBase):
+            cb: _CallableCS
+            sc: _IsSubclassCS
+
+        mini = _mini_app()
+        _add_model_route(mini, "/wjs", _WithJsonSchemaModel)
+        _add_model_route(mini, "/opaque", _OpaqueCSModel)
+        joined = _audit_mini_schemas(mini)
+        self.assertIn("custom pydantic_js_annotation_functions override is forbidden", joined)
+        self.assertIn("custom pydantic_js_extra override is forbidden", joined)
+        self.assertIn("forbidden opaque Pydantic core schema 'callable'", joined)
+        self.assertIn("forbidden opaque Pydantic core schema 'is-subclass'", joined)
+
+        oa_v: list[str] = []
+        for kw, val in (
+            ("dependencies", {"a": ["b"]}),
+            ("additionalItems", True),
+            ("$anchor", "foo"),
+        ):
+            _audit_openapi_schema_node({"type": "object", "additionalProperties": False, kw: val}, {}, f"kw_{kw}", oa_v, set())
+        _audit_openapi_schema_node(
+            {"type": "array", "items": {"type": "integer"}, "unevaluatedItems": True},
+            {}, "uneval_items_true", oa_v, set(),
+        )
+        _audit_openapi_schema_node(
+            {"type": "string", "contentMediaType": "application/json"},
+            {}, "cmt_missing_schema", oa_v, set(),
+        )
+        _audit_openapi_schema_node(
+            {"type": "string", "contentMediaType": "application/json", "contentSchema": False},
+            {}, "cmt_bool_schema", oa_v, set(),
+        )
+        oa_joined = "\n".join(oa_v)
+        self.assertIn("kw_dependencies: OpenAPI dependencies is forbidden", oa_joined)
+        self.assertIn("kw_additionalItems: OpenAPI additionalItems is forbidden", oa_joined)
+        self.assertIn("kw_$anchor: OpenAPI $anchor is forbidden", oa_joined)
+        self.assertIn("uneval_items_true: OpenAPI unevaluatedItems=true is forbidden", oa_joined)
+        self.assertIn("cmt_missing_schema: OpenAPI contentMediaType requires a non-boolean contentSchema", oa_joined)
+        self.assertIn("cmt_bool_schema: OpenAPI contentMediaType requires a non-boolean contentSchema", oa_joined)
 
 
 if __name__ == "__main__":
