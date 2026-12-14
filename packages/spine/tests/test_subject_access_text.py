@@ -699,6 +699,36 @@ class TestLinearTimeScaling(unittest.TestCase):
                 ("skype:[x." * n_large) + phone + ("] [at] example.org" * n_large),
                 "REDACTED",
             ),
+            "handle_short_prefix_dash_custom_marker": (
+                ("@a-" * 200) + "b",
+                ("@a-" * 800) + "b",
+                "REDACTED",
+            ),
+            "handle_short_prefix_dot_custom_marker": (
+                ("@a." * 200) + "b",
+                ("@a." * 800) + "b",
+                "REDACTED",
+            ),
+            "handle_short_prefix_underscore_custom_marker": (
+                ("@a_" * 200) + "b",
+                ("@a_" * 800) + "b",
+                "REDACTED",
+            ),
+            "handle_short_prefix_glued_custom_marker": (
+                ("@a" * 200) + "b",
+                ("@a" * 800) + "b",
+                "REDACTED",
+            ),
+            "handle_short_prefix_emdash_custom_marker": (
+                ("@a" * 200) + "b",
+                ("@a" * 800) + "b",
+                "\u2014REDACTED\u2014",
+            ),
+            "escaped_quote_flood_emails": (
+                ('"\\"' * n_small) + "@example.org",
+                ('"\\"' * n_large) + "@example.org",
+                DEFAULT_REDACTION_MARKER,
+            ),
         }
         for name, (small, large, marker) in custom_workloads.items():
             with self.subTest(workload=name):
@@ -1376,6 +1406,234 @@ class TestSideKickRound2Regressions(unittest.TestCase):
                 self.assertEqual(out, DEFAULT_REDACTION_MARKER)
                 self.assertNotIn("]]", out)
                 self.assertEqual(find_residual_leaks(out), ())
+
+
+class TestRound5LocalAttackerRegressions(unittest.TestCase):
+    """Red-first regressions for all 8 Round 5 local attacker findings (pre-push R3)."""
+
+    def test_finding1_p1_spaced_timestamps_cidr_and_ipv4_port_preserved(self):
+        safe_cases = [
+            "2024-05-01 10:30",
+            "2024-05-01 10:30:45 UTC",
+            "05/01/2024 10:30",
+            "01.05.2024 14:25",
+            "2024-2025 10",
+            "10.0.0.1/24",
+            "192.168.1.1 8080",
+        ]
+        for text in safe_cases:
+            with self.subTest(safe=text):
+                self.assertEqual(scan_text_spans(text), [])
+                self.assertEqual(redact_text(text), text)
+                self.assertEqual(find_residual_leaks(text), ())
+
+        # Real phone immediately after a date or IPv4 MUST still be redacted
+        phone = _j("201-", "555-", "0142")
+        for prefix in ("2024-05-01 ", "10.0.0.1 "):
+            text = prefix + phone
+            with self.subTest(text=text):
+                out = redact_text(text)
+                self.assertEqual(out, prefix + DEFAULT_REDACTION_MARKER)
+                self.assertEqual(find_residual_leaks(out), ())
+
+    def test_finding2_p1_glued_literal_at_with_obfuscated_dot_and_implicated_parity(self):
+        cases = [
+            "reach bob@example [dot] org today",
+            "reach bob@example (dot) org today",
+            "reach bob@example dot org today",
+            "reach bob@example . org today",
+        ]
+        for text in cases:
+            with self.subTest(text=text):
+                out = redact_text(text)
+                self.assertEqual(out, f"reach {DEFAULT_REDACTION_MARKER} today")
+                self.assertEqual(find_residual_leaks(out), ())
+
+        # Implicated obfuscated glued-@ email must canonicalize and override own plain email
+        out_imp = redact_text(
+            "Contact bob@example.org today",
+            own_identities=("bob@example.org",),
+            implicated_identities=("bob@example [dot] org",),
+        )
+        self.assertEqual(out_imp, f"Contact {DEFAULT_REDACTION_MARKER} today")
+        self.assertEqual(
+            find_residual_leaks(
+                out_imp,
+                own_identities=("bob@example.org",),
+                implicated_identities=("bob@example [dot] org",),
+            ),
+            (),
+        )
+
+        # Own plain email MUST remain preserved (never treated as obfuscated)
+        own_text = "Contact alice@example.org today"
+        self.assertEqual(redact_text(own_text, own_identities=("alice@example.org",)), own_text)
+        self.assertEqual(find_residual_leaks(own_text, own_identities=("alice@example.org",)), ())
+
+        # Normal handle mention `word @handle.foo` must still redact ONLY `@handle.foo`, not `word`
+        handle_text = "word @handle.foo ok"
+        self.assertEqual(redact_text(handle_text), f"word {DEFAULT_REDACTION_MARKER} ok")
+
+    def test_finding3_p1_multi_group_paren_spaced_unmatched_rparen_and_pct252b(self):
+        cases = [
+            _j("(+1 ", "201) ", "555", "0178"),
+            _j("(+44 ", "20) ", "555", "017"),
+            _j("(+1 ", "201) ", "555-", "0178"),
+            _j("(+1-", "201) ", "555-", "0178"),
+            _j("(00 ", "44) ", "20 ", "5550 ", "0178"),
+            _j("201 ) ", "555-", "0178"),
+            _j("201 ) ", "555", "0178"),
+            _j("%252b1 ", "201 ", "555 ", "0178"),
+            _j("%252b44 ", "20 ", "555", "017"),
+        ]
+        for phone in cases:
+            text = f"Call {phone} now."
+            with self.subTest(phone=phone):
+                out = redact_text(text)
+                self.assertEqual(out, f"Call {DEFAULT_REDACTION_MARKER} now.")
+                self.assertNotIn("201", out)
+                self.assertNotIn("44", out)
+                self.assertNotIn("555", out)
+                self.assertEqual(find_residual_leaks(out), ())
+
+        # Implicated parity for %252b and (+1 201) shapes against own E.164
+        own_e164 = _j("+1", "201", "555", "0178")
+        for imp in (_j("%252b1 ", "201 ", "555 ", "0178"), _j("(+1 ", "201) ", "555-", "0178")):
+            with self.subTest(imp=imp):
+                out = redact_text(
+                    f"Call {own_e164}",
+                    own_identities=(own_e164,),
+                    implicated_identities=(imp,),
+                )
+                self.assertEqual(out, f"Call {DEFAULT_REDACTION_MARKER}")
+                self.assertEqual(
+                    find_residual_leaks(out, own_identities=(own_e164,), implicated_identities=(imp,)),
+                    (),
+                )
+
+    def test_finding4_p1_punycode_idn_tlds_and_obf_email_trailing_hyphen_suffix(self):
+        puny_email = _j("bob@", "xn--e1afmkfd", ".xn--p1ai")
+        out1 = redact_text(f"mail {puny_email} today")
+        self.assertEqual(out1, f"mail {DEFAULT_REDACTION_MARKER} today")
+        self.assertEqual(find_residual_leaks(out1), ())
+
+        out2 = redact_text(f"mail {puny_email}.123 today")
+        self.assertEqual(out2, f"mail {DEFAULT_REDACTION_MARKER}.123 today")
+        self.assertEqual(find_residual_leaks(out2), ())
+
+        out3 = redact_text("mail bob [at] example.org-notes today")
+        self.assertEqual(out3, f"mail {DEFAULT_REDACTION_MARKER}-notes today")
+        self.assertEqual(find_residual_leaks(out3), ())
+
+        out4 = redact_text("mail bob [at] \u043f\u0440\u0438\u043c\u0435\u0440.\u0440\u0444-notes today")
+        self.assertEqual(out4, f"mail {DEFAULT_REDACTION_MARKER}-notes today")
+        self.assertEqual(find_residual_leaks(out4), ())
+
+        # Hyphenated interior subdomain must NOT be prematurely truncated
+        out5 = redact_text("mail bob [at] my.sub-domain.example.org today")
+        self.assertEqual(out5, f"mail {DEFAULT_REDACTION_MARKER} today")
+        self.assertEqual(find_residual_leaks(out5), ())
+
+    def test_finding5_p1_w63_nanp_11_vs_10_and_pct_encoded_local_implicated_precedence(self):
+        nanp11 = _j("1-", "201-", "555-", "0142")
+        for imp_phone in (
+            _j("201-", "555-", "0142"),
+            _j("(201) ", "555-", "0142"),
+            _j("201", "555", "0142"),
+        ):
+            with self.subTest(imp_phone=imp_phone):
+                out = redact_text(
+                    nanp11,
+                    own_identities=(nanp11,),
+                    implicated_identities=(imp_phone,),
+                )
+                self.assertEqual(out, DEFAULT_REDACTION_MARKER)
+                self.assertEqual(
+                    find_residual_leaks(out, own_identities=(nanp11,), implicated_identities=(imp_phone,)),
+                    (),
+                )
+
+        # Own allowlist MUST stay strictly non-folding (10-digit own does NOT allow 11-digit text)
+        nanp10 = _j("201-", "555-", "0142")
+        self.assertEqual(redact_text(nanp11, own_identities=(nanp10,)), DEFAULT_REDACTION_MARKER)
+        self.assertEqual(redact_text(nanp10, own_identities=(nanp11,)), DEFAULT_REDACTION_MARKER)
+
+        # Percent-encoded local part in implicated_identities overrides own plain email
+        for imp_email in (
+            "%61lice@example.org",
+            "al%2569ce@example.org",
+            "%61lice [at] example.org",
+        ):
+            with self.subTest(imp_email=imp_email):
+                out = redact_text(
+                    "alice@example.org",
+                    own_identities=("alice@example.org",),
+                    implicated_identities=(imp_email,),
+                )
+                self.assertEqual(out, DEFAULT_REDACTION_MARKER)
+                self.assertEqual(
+                    find_residual_leaks(
+                        out,
+                        own_identities=("alice@example.org",),
+                        implicated_identities=(imp_email,),
+                    ),
+                    (),
+                )
+
+        # Percent-encoded local part in text must NOT be allowlisted via own_identities
+        self.assertEqual(
+            redact_text("%61lice@example.org", own_identities=("%61lice@example.org",)),
+            DEFAULT_REDACTION_MARKER,
+        )
+
+    def test_finding6_p1_handle_short_prefix_custom_marker_preserves_real_handles(self):
+        # Short 1-char prefix before custom marker converges in 1 pass without peeling
+        out_short = redact_text("@a-@a-@a-b", redaction_marker="REDACTED")
+        self.assertEqual(out_short, "@a-@a-REDACTED")
+        self.assertEqual(find_residual_leaks(out_short, redaction_marker="REDACTED"), ())
+
+        # Real >=2-char handle before custom marker MUST still be redacted
+        for smuggled in ("@alice-REDACTED", "@alice.REDACTED", "@alice_REDACTED", "@aliceREDACTED"):
+            with self.subTest(smuggled=smuggled):
+                out = redact_text(smuggled, redaction_marker="REDACTED")
+                self.assertEqual(out, "REDACTED")
+                self.assertEqual(find_residual_leaks(out, redaction_marker="REDACTED"), ())
+
+    def test_finding7_p2_quoted_obf_emails_and_quoted_local_with_at_or_escaped_quote(self):
+        cases = [
+            '"alice[REDACTED]" @ example.org',
+            '"alice[REDACTED]" [at] example.org',
+            '"alice@inner"@example.org',
+            '"alice\\"bob"@example.org',
+            '"alice@inner" [at] example.org',
+            '"alice\\"bob" [at] example.org',
+        ]
+        for text in cases:
+            with self.subTest(text=text):
+                out = redact_text(f"Mail {text} now.")
+                self.assertEqual(out, f"Mail {DEFAULT_REDACTION_MARKER} now.")
+                self.assertNotIn("alice", out)
+                self.assertNotIn("bob", out)
+                self.assertNotIn("inner", out)
+                self.assertEqual(find_residual_leaks(out), ())
+
+    def test_finding8_p2_own_email_followed_by_at_domain_and_non_ascii_marker_confusable(self):
+        text = "Contact alice@example.org at example.org"
+        out = redact_text(text, own_identities=("alice@example.org",))
+        self.assertEqual(out, text)
+        self.assertEqual(find_residual_leaks(out, own_identities=("alice@example.org",)), ())
+
+        # Non-ASCII confusable marker (em-dash) must NOT corrupt `@<marker>`
+        marker = "\u2014REDACTED\u2014"
+        marker_text = f"@{marker}"
+        out_m = redact_text(marker_text, redaction_marker=marker)
+        self.assertEqual(out_m, marker_text)
+        self.assertEqual(find_residual_leaks(out_m, redaction_marker=marker), ())
+
+        # Real handle with em-dash marker still redacts cleanly
+        out_real = redact_text("@alice", redaction_marker=marker)
+        self.assertEqual(out_real, marker)
+        self.assertEqual(find_residual_leaks(out_real, redaction_marker=marker), ())
 
 
 if __name__ == "__main__":

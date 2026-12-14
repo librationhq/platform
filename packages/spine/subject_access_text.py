@@ -570,8 +570,8 @@ def _phone_canonical_keys(
         if ext:
             loose.append(f"+{stripped};ext={ext}")
 
-    # NANP +1XXXXXXXXXX -> XXXXXXXXXX ONLY for implicated matching (never own allowlist!)
-    if has_plus and len(digits) == 11 and digits.startswith("1"):
+    # NANP 1XXXXXXXXXX / +1XXXXXXXXXX -> XXXXXXXXXX ONLY for implicated matching (never own allowlist!)
+    if len(digits) == 11 and digits.startswith("1"):
         loose.append(digits[1:])
 
     # IDD 00<cc> <-> +<cc> bridge ONLY for implicated matching (never own allowlist!)
@@ -620,13 +620,29 @@ def _parse_phone_shape(raw: str) -> tuple[bool, str, tuple[str, ...], int] | Non
     pv = proj.phone_view.strip()
     if not pv:
         return None
-    has_plus = pv.startswith("+")
-    if not has_plus and pv.startswith("("):
+    has_plus = False
+    if pv.startswith("+"):
+        has_plus = True
+        pv = pv[1:].lstrip(" ")
+    elif pv.startswith("%252b"):
+        has_plus = True
+        pv = pv[5:].lstrip(" ")
+    elif pv.startswith("%2b"):
+        has_plus = True
+        pv = pv[3:].lstrip(" ")
+    elif pv.startswith("("):
         k = 1
         while k < len(pv) and pv[k] == " ":
             k += 1
         if k < len(pv) and pv[k] == "+":
             has_plus = True
+            pv = "(" + pv[k + 1:].lstrip(" ")
+        elif pv.startswith("%252b", k):
+            has_plus = True
+            pv = "(" + pv[k + 5:].lstrip(" ")
+        elif pv.startswith("%2b", k):
+            has_plus = True
+            pv = "(" + pv[k + 3:].lstrip(" ")
     groups: list[str] = []
     cur: list[str] = []
     trunk_idx = -1
@@ -1009,6 +1025,7 @@ def _scan_uris(
                             pv[target_start] in _ASCII_DIGITS
                             or pv[target_start] in ("+", "(")
                             or s.startswith("%2b", target_start)
+                            or s.startswith("%252b", target_start)
                         ):
                             break
                         url_end = _consume_phone_uri_body(pv, s, target_start, n)
@@ -1081,9 +1098,16 @@ def _is_valid_domain_label(lbl: str) -> bool:
 
 
 def _is_valid_tld(tld: str) -> bool:
-    """True if tld is a valid 2..24 letter ASCII or Unicode/combining-mark TLD."""
+    """True if tld is a valid 2..24 letter ASCII/Unicode TLD or RFC 5890 Punycode TLD."""
     if not tld:
         return False
+    if tld.startswith("xn--"):
+        return (
+            6 <= len(tld) <= 63
+            and tld[-1] != "-"
+            and all(c in _ALNUM or c == "-" for c in tld[4:])
+            and any(c in _ALNUM for c in tld[4:])
+        )
     if all(c in _ASCII_LETTERS for c in tld):
         return 2 <= len(tld) <= 24
     base_letters = 0
@@ -1095,6 +1119,13 @@ def _is_valid_tld(tld: str) -> bool:
         else:
             return False
     return 2 <= base_letters <= 24
+
+
+def _unquote_email_local(local: str) -> str:
+    """Decode single or double percent-encoding in an email local part (implicated/extra_keys only)."""
+    if "%" not in local:
+        return local
+    return _ascii_lower(unquote(unquote(local)))
 
 
 def _is_valid_dotted_domain(dom: str) -> bool:
@@ -1224,6 +1255,7 @@ def _scan_plain_emails(proj: _ProjectedText, norm_marker: str = "") -> list[_Raw
     n = len(s)
     out: list[_RawSpan] = []
     floor = 0
+    last_emitted_end = 0
     pos = 0
 
     while pos < n:
@@ -1242,17 +1274,32 @@ def _scan_plain_emails(proj: _ProjectedText, norm_marker: str = "") -> list[_Raw
 
         is_pct = at_len > 1
         is_quoted_local = False
-        # Scan left bounded by floor (pairwise disjoint -> strict O(N))
+        # Scan left bounded by floor (or last_emitted_end for quoted locals, O(1)-capped to 66 chars)
         l_start = pos
-        if pos > floor and s[pos - 1] in ('"', "'"):
-            # Quoted local part e.g. "bob"@example.org, 'bob'@example.org, "alice[REDACTED]"@example.org
+        if pos > last_emitted_end and s[pos - 1] in ('"', "'"):
+            # Quoted local part e.g. "bob"@example.org, "alice@inner"@example.org, "alice\"bob"@example.org
             qch = s[pos - 1]
             q_idx = pos - 2
-            limit = max(floor, pos - 66)
-            while q_idx >= limit and s[q_idx] not in (qch, "\n"):
+            limit = max(last_emitted_end, pos - 66)
+            found_q = -1
+            while q_idx >= limit:
+                qc = s[q_idx]
+                if qc == "\n":
+                    break
+                if qc == qch:
+                    bs = 0
+                    bp = q_idx - 1
+                    while bp >= limit and s[bp] == "\\":
+                        bs += 1
+                        bp -= 1
+                    if bs % 2 == 0:
+                        found_q = q_idx
+                        break
+                    q_idx = bp
+                    continue
                 q_idx -= 1
-            if q_idx >= limit and s[q_idx] == qch and q_idx + 1 < pos - 1:
-                l_start = q_idx
+            if found_q >= 0 and found_q + 1 < pos - 1:
+                l_start = found_q
                 is_quoted_local = True
         if not is_quoted_local:
             while l_start > floor and _is_email_local_char(s[l_start - 1]):
@@ -1316,6 +1363,7 @@ def _scan_plain_emails(proj: _ProjectedText, norm_marker: str = "") -> list[_Raw
                         allowable=False,
                     )
                 )
+            last_emitted_end = chain_end
             floor = chain_end
             pos = chain_end
             continue
@@ -1324,7 +1372,7 @@ def _scan_plain_emails(proj: _ProjectedText, norm_marker: str = "") -> list[_Raw
             # Absorb enclosing nested quoted-email shells (e.g. '"x'*N + 'a@example.org' + '"%40example.org'*N)
             # in ONE strict-O(N) sweep so convergence never peels one layer per pass!
             expanded_nested = False
-            while l_start > floor and trim_end < n:
+            while l_start > last_emitted_end and trim_end < n:
                 r_limit = min(n, trim_end + 66)
                 seen_q: set[str] = set()
                 expanded_step = False
@@ -1343,16 +1391,31 @@ def _scan_plain_emails(proj: _ProjectedText, norm_marker: str = "") -> list[_Raw
                                 elif s.startswith("%2540", nxt_pos):
                                     nxt_at_len = 5
                         if nxt_at_len > 0:
-                            q_lim = max(floor, l_start - 66)
+                            q_lim = max(last_emitted_end, l_start - 66)
                             ql = l_start - 1
-                            while ql >= q_lim and s[ql] not in (rc, "\n"):
+                            found_ql = -1
+                            while ql >= q_lim:
+                                qc = s[ql]
+                                if qc == "\n":
+                                    break
+                                if qc == rc:
+                                    bs = 0
+                                    bp = ql - 1
+                                    while bp >= q_lim and s[bp] == "\\":
+                                        bs += 1
+                                        bp -= 1
+                                    if bs % 2 == 0:
+                                        found_ql = ql
+                                        break
+                                    ql = bp
+                                    continue
                                 ql -= 1
-                            if ql >= q_lim and s[ql] == rc:
+                            if found_ql >= 0:
                                 _, nxt_trim, _, _, nxt_valid = _parse_plain_email_domain(
                                     s, nxt_pos + nxt_at_len, n, nxt_at_len > 1
                                 )
                                 if nxt_valid:
-                                    l_start = ql
+                                    l_start = found_ql
                                     trim_end = nxt_trim
                                     is_quoted_local = True
                                     expanded_nested = True
@@ -1377,9 +1440,16 @@ def _scan_plain_emails(proj: _ProjectedText, norm_marker: str = "") -> list[_Raw
                 raw_slice = s[l_start:trim_end]
                 if raw_slice != canon:
                     extra_list.append(raw_slice)
+                has_pct_local = False
+                if "%" in canon_local:
+                    dec_local = _unquote_email_local(canon_local)
+                    if dec_local != canon_local:
+                        has_pct_local = True
+                        extra_list.append(f"{dec_local}@{dom}")
                 allowable = (
                     not is_pct
                     and not has_pct_dom
+                    and not has_pct_local
                     and not is_quoted_local
                     and not proj.is_stealth(l_start, trim_end)
                 )
@@ -1393,6 +1463,7 @@ def _scan_plain_emails(proj: _ProjectedText, norm_marker: str = "") -> list[_Raw
                     extra_keys=tuple(extra_list),
                 )
             )
+            last_emitted_end = trim_end
             floor = trim_end
             pos = trim_end
         else:
@@ -1612,10 +1683,10 @@ def _parse_obf_domain(
     start_idx: int,
     norm_marker: str,
     allow_nl: bool,
-) -> tuple[list[str], int, int, bool, bool] | None:
+) -> tuple[list[str], int, int, bool, bool, bool] | None:
     """Parse an obfuscated domain starting at start_idx.
 
-    Returns (labels, end_tok_idx, end_char_offset, has_explicit_dot, domain_wrapped) or None.
+    Returns (labels, end_tok_idx, end_char_offset, has_explicit_dot, domain_wrapped, has_spaced_dot) or None.
     """
     tlen = len(tokens)
     cur = _skip_ws(tokens, start_idx, allow_nl=allow_nl)
@@ -1624,6 +1695,7 @@ def _parse_obf_domain(
 
     # Wrapped whole domain: (example.org), <example.org>, [example.org], {example.org}, "example.org"
     wrapped = False
+    label_wrapped = False
     wrap_start_char = tokens[cur][1]
     wrap_close_ch = ""
     wrap_close_tk = -1
@@ -1651,14 +1723,17 @@ def _parse_obf_domain(
             wrap_close_tk = _TK_QUOTE
             cur += 1
 
+    if not wrapped and tokens[cur][0] in (_TK_OPEN, _TK_QUOTE):
+        label_wrapped = True
     first = _parse_obf_domain_label(s, tokens, cur, norm_marker)
     if first is None:
         return None
     labels = [first[0]]
     cur = first[1]
     has_explicit_dot = False
-    # best_valid: (label_list, end_tok_idx, end_char_offset, has_explicit_dot)
-    best_valid: tuple[list[str], int, int, bool] | None = None
+    has_spaced_dot = False
+    # best_valid: (label_list, end_tok_idx, end_char_offset, has_explicit_dot, has_spaced_dot)
+    best_valid: tuple[list[str], int, int, bool, bool] | None = None
 
     while cur < tlen and len(labels) < 127:
         saved = cur
@@ -1671,6 +1746,7 @@ def _parse_obf_domain(
 
         sep_ok = False
         sep_explicit = False
+        sep_spaced_dot = False
         skip_ws_after = False
         ws_after_allow_nl = True
         if tokens[cur][0] == _TK_DOT:
@@ -1686,12 +1762,14 @@ def _parse_obf_domain(
             elif allow_nl:
                 sep_ok = True
                 sep_explicit = True
+                sep_spaced_dot = True
                 skip_ws_after = True
                 cur += 1
             else:
-                # Bare lowercase `at` with same-line spaced dot (`example . org`):
-                # allow skipping same-line spaces without disabling the stopword/common-TLD guard.
+                # Bare lowercase `at` or glued `@` with same-line spaced dot (`example . org`):
+                # allow skipping same-line spaces without disabling the bare-`at` stopword/common-TLD guard.
                 sep_ok = True
+                sep_spaced_dot = True
                 skip_ws_after = True
                 ws_after_allow_nl = False
                 cur += 1
@@ -1720,16 +1798,20 @@ def _parse_obf_domain(
 
         if skip_ws_after:
             cur = _skip_ws(tokens, cur, allow_nl=ws_after_allow_nl)
+        if not wrapped and cur < tlen and tokens[cur][0] in (_TK_OPEN, _TK_QUOTE):
+            label_wrapped = True
         nxt = _parse_obf_domain_label(s, tokens, cur, norm_marker)
         if nxt is None:
             cur = saved
             break
         nxt_lbl, nxt_tok, nxt_end_char = nxt
-        # Remember start char of nxt label in case we trim glued trailing phone digits
+        # Remember start char of nxt label in case we trim glued trailing phone digits or -suffix
         nxt_tok_start_char = tokens[cur][1]
         labels.append(nxt_lbl)
         if sep_explicit:
             has_explicit_dot = True
+        if sep_spaced_dot:
+            has_spaced_dot = True
         cur = nxt_tok
 
         if _is_valid_tld(nxt_lbl):
@@ -1740,18 +1822,32 @@ def _parse_obf_domain(
                 or nxt_lbl in _COMMON_EMAIL_TLDS
                 or best_valid[0][-1] not in _COMMON_EMAIL_TLDS
             ):
-                best_valid = (list(labels), cur, nxt_end_char, has_explicit_dot)
+                best_valid = (list(labels), cur, nxt_end_char, has_explicit_dot, has_spaced_dot)
         elif not wrapped and tokens[cur - 1][0] == _TK_WORD:
-            # Handle trailing phone digits glued to TLD (e.g. bob[at]example.org2015550142)
+            # Handle trailing hyphenated suffix or phone digits glued to TLD
+            # (e.g. bob[at]example.org-notes, bob[at]пример.рф-notes, bob[at]example.org2015550142)
             k = 0
             while k < len(nxt_lbl) and _is_tld_letter_or_mark(nxt_lbl[k]):
                 k += 1
-            if k < len(nxt_lbl) and _is_valid_tld(nxt_lbl[:k]) and nxt_lbl[k] in _ASCII_DIGITS:
+            if k < len(nxt_lbl) and _is_valid_tld(nxt_lbl[:k]):
+                sep_ch = nxt_lbl[k]
                 tld_cand = nxt_lbl[:k]
-                if tld_cand in _COMMON_EMAIL_TLDS or (len(nxt_lbl) - k) >= 7:
+                if sep_ch == "-" or (
+                    sep_ch in _ASCII_DIGITS and (tld_cand in _COMMON_EMAIL_TLDS or (len(nxt_lbl) - k) >= 7)
+                ):
+                    raw_tok_len = nxt_end_char - nxt_tok_start_char
+                    trim_end = nxt_tok_start_char + k if raw_tok_len == len(nxt_lbl) else nxt_end_char
                     trimmed_labels = labels[:-1] + [tld_cand]
-                    best_valid = (trimmed_labels, cur, nxt_tok_start_char + k, has_explicit_dot)
-                    break
+                    if (
+                        best_valid is None
+                        or allow_nl
+                        or has_explicit_dot
+                        or tld_cand in _COMMON_EMAIL_TLDS
+                        or best_valid[0][-1] not in _COMMON_EMAIL_TLDS
+                    ):
+                        best_valid = (trimmed_labels, cur, trim_end, has_explicit_dot, has_spaced_dot)
+                    if sep_ch in _ASCII_DIGITS:
+                        break
 
     if wrapped:
         cur = _skip_ws(tokens, cur, allow_nl=False)
@@ -1766,12 +1862,12 @@ def _parse_obf_domain(
         tld = labels[-1]
         if not _is_valid_tld(tld):
             return None
-        return labels, cur, end_char, has_explicit_dot, True
+        return labels, cur, end_char, has_explicit_dot, True, has_spaced_dot
 
     if best_valid is None:
         return None
-    b_labels, b_tok, b_end_char, b_exp = best_valid
-    return b_labels, b_tok, b_end_char, b_exp, False
+    b_labels, b_tok, b_end_char, b_exp, b_sp = best_valid
+    return b_labels, b_tok, b_end_char, b_exp, label_wrapped, b_sp
 
 
 def _match_bracketed_dot_left(
@@ -1808,12 +1904,16 @@ def _parse_obf_local_left(
     floor_tok: int,
     norm_marker: str,
     allow_nl: bool,
+    *,
+    last_emitted_tok: int = 0,
+    allow_quoted_arbitrary: bool = False,
+    is_bare_at: bool = False,
 ) -> tuple[str, int, bool] | None:
     """Parse obfuscated email local part immediately left of at_idx (>= floor_tok).
 
     Supports bare locals (`bob`, `bob.smith`, `bob+tag`, `bob [dot] smith`),
-    quoted locals (`"bob"`, `"bob.smith"`), and bracket-wrapped locals
-    (`(bob)`, `[bob]`, `<bob>`, `{bob}`), excluding `norm_marker`.
+    quoted locals (`"bob"`, `"bob.smith"`, `"alice[REDACTED]"`, `"alice@inner"`),
+    and bracket-wrapped locals (`(bob)`, `[bob]`, `<bob>`, `{bob}`), excluding `norm_marker`.
     """
     cur = _skip_ws_left(tokens, at_idx - 1, floor_tok, allow_nl=allow_nl)
     if cur < floor_tok:
@@ -1823,7 +1923,41 @@ def _parse_obf_local_left(
     if tokens[cur][0] in (_TK_CLOSE, _TK_QUOTE):
         close_tk = tokens[cur][0]
         close_ch = s[tokens[cur][1]]
+        close_pos = tokens[cur][1]
         close_end_char = tokens[cur][2]
+
+        if close_tk == _TK_QUOTE and allow_quoted_arbitrary:
+            j = cur - 1
+            char_limit = max(tokens[last_emitted_tok][1], close_pos - 65)
+            open_tok = -1
+            while j >= last_emitted_tok and tokens[j][1] >= char_limit:
+                tk_j = tokens[j][0]
+                if tk_j == _TK_NL:
+                    break
+                if tk_j == _TK_QUOTE and s[tokens[j][1]] == close_ch:
+                    bs = 0
+                    bp = tokens[j][1] - 1
+                    while bp >= char_limit and s[bp] == "\\":
+                        bs += 1
+                        bp -= 1
+                    if bs % 2 == 0:
+                        open_tok = j
+                        break
+                j -= 1
+            if open_tok < 0 or open_tok + 1 >= cur:
+                return None
+            if is_bare_at and open_tok > 0 and tokens[open_tok - 1][0] == _TK_AT:
+                return None
+            inner = s[tokens[open_tok][2]:close_pos]
+            if not any(c in _ALNUM or (ord(c) >= 128 and c.isalpha()) for c in inner):
+                return None
+            if norm_marker and (
+                s[tokens[open_tok][1]:close_end_char] == norm_marker
+                or inner == norm_marker
+            ):
+                return None
+            return inner, open_tok, True
+
         j = _skip_ws_left(tokens, cur - 1, floor_tok, allow_nl=False)
         parts: list[str] = []
         while j >= floor_tok and len(parts) < 16:
@@ -1849,6 +1983,8 @@ def _parse_obf_local_left(
         )
         if not matched_open:
             return None
+        if is_bare_at and j > 0 and tokens[j - 1][0] == _TK_AT:
+            return None
         local_val = "".join(reversed(parts))
         if norm_marker and (
             s[tokens[j][1]:close_end_char] == norm_marker
@@ -1863,6 +1999,7 @@ def _parse_obf_local_left(
         return None
     parts = [s[tokens[cur][1]:tokens[cur][2]]]
     start_tok = cur
+    local_has_obf_dot = False
     j = cur - 1
     while j >= floor_tok and len(parts) < 15:
         if tokens[j][0] in (_TK_DOT, _TK_PLUS) and j - 1 >= floor_tok and tokens[j - 1][0] == _TK_WORD:
@@ -1880,15 +2017,18 @@ def _parse_obf_local_left(
                 parts.append(".")
                 parts.append(s[tokens[prev_word][1]:tokens[prev_word][2]])
                 start_tok = prev_word
+                local_has_obf_dot = True
                 j = prev_word - 1
                 continue
         break
+    if is_bare_at and start_tok > 0 and tokens[start_tok - 1][0] == _TK_AT:
+        return None
     local = "".join(reversed(parts))
     if norm_marker and (local == norm_marker or any(p == norm_marker for p in parts)):
         return None
     if not any(c in _ALNUM or (ord(c) >= 128 and c.isalpha()) for c in local):
         return None
-    return local, start_tok, False
+    return local, start_tok, local_has_obf_dot
 
 
 def _scan_obfuscated_emails(proj: _ProjectedText, norm_marker: str) -> list[_RawSpan]:
@@ -1898,11 +2038,14 @@ def _scan_obfuscated_emails(proj: _ProjectedText, norm_marker: str) -> list[_Raw
     tlen = len(tokens)
     out: list[_RawSpan] = []
     floor_tok = 0
+    last_emitted_tok = 0
     i = 0
 
     while i < tlen:
         at_end = -1
         is_explicit_at = False
+        is_glued_literal_at = False
+        is_bare_at = False
         is_upper_at = False
 
         if tokens[i][0] in (_TK_OPEN, _TK_QUOTE):
@@ -1910,19 +2053,22 @@ def _scan_obfuscated_emails(proj: _ProjectedText, norm_marker: str) -> list[_Raw
             if at_end >= 0:
                 is_explicit_at = True
         elif tokens[i][0] == _TK_AT:
-            # Spaced `@`: require space/newline AFTER literal `@` (e.g. `bob @ example.org`),
-            # never `word @handle.foo` which is a normal handle mention!
-            # Percent-encoded `%40` / `%2540` is always an explicit email `@` separator.
+            # Spaced `@` (`bob @ example.org`), `%40`/`%2540`, or glued literal `@` with obfuscated domain
+            # (`bob@example [dot] org`), never `word @handle.foo` which is a normal handle mention!
             is_pct_at = (tokens[i][2] - tokens[i][1]) > 1
             next_ws = i + 1 < tlen and tokens[i + 1][0] in (_TK_SPACE, _TK_NL)
             if next_ws or is_pct_at:
                 at_end = i + 1
                 is_explicit_at = True
+            elif i > 0 and tokens[i - 1][0] not in (_TK_SPACE, _TK_NL):
+                at_end = i + 1
+                is_glued_literal_at = True
         elif tokens[i][0] == _TK_WORD and s[tokens[i][1]:tokens[i][2]] == "at":
             prev_ok = i > 0 and tokens[i - 1][0] in (_TK_SPACE, _TK_CLOSE, _TK_QUOTE)
             next_ok = i + 1 < tlen and tokens[i + 1][0] in (_TK_SPACE, _TK_OPEN, _TK_QUOTE)
             if prev_ok and next_ok:
                 at_end = i + 1
+                is_bare_at = True
                 os_, oe_ = proj.orig_span(tokens[i][1], tokens[i][2])
                 is_upper_at = orig[os_:oe_] == "AT"
 
@@ -1930,7 +2076,17 @@ def _scan_obfuscated_emails(proj: _ProjectedText, norm_marker: str) -> list[_Raw
             i += 1
             continue
 
-        loc = _parse_obf_local_left(s, tokens, i, floor_tok, norm_marker, allow_nl=is_explicit_at)
+        loc = _parse_obf_local_left(
+            s,
+            tokens,
+            i,
+            floor_tok,
+            norm_marker,
+            allow_nl=is_explicit_at,
+            last_emitted_tok=last_emitted_tok,
+            allow_quoted_arbitrary=(is_explicit_at or is_glued_literal_at),
+            is_bare_at=is_bare_at,
+        )
         if loc is None:
             floor_tok = at_end
             i = at_end
@@ -1943,16 +2099,19 @@ def _scan_obfuscated_emails(proj: _ProjectedText, norm_marker: str) -> list[_Raw
             i = at_end
             continue
 
-        labels, dom_end_tok, dom_end_char, has_explicit_dot, dom_wrapped = dom
+        labels, dom_end_tok, dom_end_char, has_explicit_dot, dom_wrapped, has_spaced_dot = dom
         tld = labels[-1]
-        accepted = (
-            is_explicit_at
-            or has_explicit_dot
-            or local_wrapped
-            or dom_wrapped
-            or is_upper_at
-            or (local_str not in _AT_STOPWORDS and tld in _COMMON_EMAIL_TLDS)
-        )
+        if is_glued_literal_at:
+            accepted = has_explicit_dot or has_spaced_dot or dom_wrapped or local_wrapped
+        else:
+            accepted = (
+                is_explicit_at
+                or has_explicit_dot
+                or local_wrapped
+                or dom_wrapped
+                or is_upper_at
+                or (local_str not in _AT_STOPWORDS and tld in _COMMON_EMAIL_TLDS)
+            )
         if not accepted:
             floor_tok = at_end
             i = at_end
@@ -1975,15 +2134,24 @@ def _scan_obfuscated_emails(proj: _ProjectedText, norm_marker: str) -> list[_Raw
                     break
 
         span_start = tokens[loc_start_tok][1]
+        obf_dom = ".".join(labels)
+        obf_canon = f"{local_str}@{obf_dom}"
+        obf_extra: list[str] = []
+        if "%" in local_str:
+            dec_local = _unquote_email_local(local_str)
+            if dec_local != local_str:
+                obf_extra.append(f"{dec_local}@{obf_dom}")
         out.append(
             _RawSpan(
                 norm_start=span_start,
                 norm_end=span_end,
                 kind="email",
-                canonical=f"{local_str}@{'.'.join(labels)}",
+                canonical=obf_canon,
                 allowable=False,
+                extra_keys=tuple(obf_extra),
             )
         )
+        last_emitted_tok = end_tok
         floor_tok = end_tok
         i = end_tok
 
@@ -2113,7 +2281,13 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
             continue
 
         ch = pv[pos]
-        is_pct_plus = ch == "%" and norm.startswith("%2b", pos)
+        pct_plus_len = 0
+        if ch == "%":
+            if norm.startswith("%2b", pos):
+                pct_plus_len = 3
+            elif norm.startswith("%252b", pos):
+                pct_plus_len = 5
+        is_pct_plus = pct_plus_len > 0
         if not is_pct_plus and ch not in _ASCII_DIGITS and ch not in ("+", "("):
             pos += 1
             continue
@@ -2143,7 +2317,7 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
         has_plus = False
         if is_pct_plus:
             has_plus = True
-            cur += 3
+            cur += pct_plus_len
             while cur < n and pv[cur] == " ":
                 cur += 1
             if cur >= n or (pv[cur] not in _ASCII_DIGITS and pv[cur] != "("):
@@ -2183,13 +2357,21 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
                             cur += 1
                             while cur < n and pv[cur] == " ":
                                 cur += 1
-                        elif pv[cur] == "%" and norm.startswith("%2b", cur):
-                            has_plus = True
-                            paren_plus = True
-                            is_pct_plus = True
-                            cur += 3
-                            while cur < n and pv[cur] == " ":
-                                cur += 1
+                        elif pv[cur] == "%":
+                            if norm.startswith("%2b", cur):
+                                has_plus = True
+                                paren_plus = True
+                                is_pct_plus = True
+                                cur += 3
+                                while cur < n and pv[cur] == " ":
+                                    cur += 1
+                            elif norm.startswith("%252b", cur):
+                                has_plus = True
+                                paren_plus = True
+                                is_pct_plus = True
+                                cur += 5
+                                while cur < n and pv[cur] == " ":
+                                    cur += 1
                 else:
                     break
 
@@ -2212,6 +2394,45 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
             if opened:
                 while cur < n and pv[cur] == " ":
                     cur += 1
+                # Allow strictly O(1) bounded 2-group leading paren: (+CC AA), (+CC-AA), (00 CC)
+                if (
+                    len(groups) == 0
+                    and (paren_plus or d_str == "00")
+                    and 1 <= d_len <= 4
+                    and cur < n
+                    and pv[cur] != ")"
+                ):
+                    p_sep = ""
+                    p_cur = cur
+                    if pv[p_cur] in ("-", " "):
+                        p_sep = pv[p_cur]
+                        p_cur += 1
+                        while p_cur < n and pv[p_cur] == " ":
+                            p_cur += 1
+                    elif cur > 0 and pv[cur - 1] == " ":
+                        p_sep = " "
+                    if p_sep and p_cur < n and pv[p_cur] in _ASCII_DIGITS:
+                        d2_chars: list[str] = []
+                        while p_cur < n and len(d2_chars) <= 4:
+                            if pv[p_cur] in _ASCII_DIGITS:
+                                d2_chars.append(pv[p_cur])
+                                p_cur += 1
+                            elif d2_chars and _is_combining_mark(pv[p_cur]):
+                                has_combining_digit = True
+                                p_cur += 1
+                            else:
+                                break
+                        d2_len = len(d2_chars)
+                        if 1 <= d2_len <= 4 and (d_len + d2_len) <= 6:
+                            while p_cur < n and pv[p_cur] == " ":
+                                p_cur += 1
+                            if p_cur < n and pv[p_cur] == ")":
+                                groups.append(d_str)
+                                seps.append(p_sep)
+                                total_digits += d_len
+                                d_str = "".join(d2_chars)
+                                d_len = d2_len
+                                cur = p_cur
                 min_paren_digits = 2 if (len(groups) == 0 and not paren_plus and not has_plus) else 1
                 if not (min_paren_digits <= d_len <= 5 and cur < n and pv[cur] == ")"):
                     break
@@ -2220,10 +2441,24 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
                 just_closed_paren = True
                 if has_plus and len(groups) == 1 and d_str[0] == "0":
                     trunk_zero_idx = 1
-            elif len(groups) == 0 and not has_plus and 2 <= d_len <= 5 and cur < n and pv[cur] == ")":
-                cur += 1
-                has_unmatched_rparen = True
-                just_closed_paren = True
+            elif len(groups) == 0 and not has_plus and 2 <= d_len <= 5 and cur < n:
+                rp = cur
+                while rp < n and pv[rp] == " ":
+                    rp += 1
+                if rp < n and pv[rp] == ")":
+                    if rp == cur:
+                        cur += 1
+                        has_unmatched_rparen = True
+                        just_closed_paren = True
+                    else:
+                        # Spaced unmatched ')': only consume when followed by another digit group
+                        after_rp = rp + 1
+                        while after_rp < n and pv[after_rp] == " ":
+                            after_rp += 1
+                        if after_rp < n and pv[after_rp] in _ASCII_DIGITS:
+                            cur = rp + 1
+                            has_unmatched_rparen = True
+                            just_closed_paren = True
 
             if groups and total_digits + d_len > 15:
                 break
@@ -2247,6 +2482,15 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
                 and pv[cur] == " "
             ):
                 break
+
+            # Stop after a complete date/year-range before space, or IPv4 before space or '/'
+            # so timestamps ("2024-05-01 10:30"), CIDR ("10.0.0.1/24"), and IPv4+port ("192.168.1.1 8080")
+            # are never merged into phone candidates, while trailing real phones are scanned next!
+            if not has_plus and not has_paren and not has_unmatched_rparen and cur < n:
+                if pv[cur] == " " and _is_date_or_year_range(groups, seps):
+                    break
+                if pv[cur] in (" ", "/") and _is_ipv4(groups, seps):
+                    break
 
             # Stop after >=10 digits using punctuation separators before a space (unless space-hyphen)
             if (
@@ -2447,11 +2691,31 @@ def _scan_handles(
                 break
 
         body = s[idx + 1:cur]
-        if norm_marker and body == norm_marker:
-            pos = cur
+        if norm_marker and (
+            body == norm_marker
+            or (s.startswith(norm_marker, idx + 1) and cur <= idx + 1 + len(norm_marker))
+        ):
+            pos = max(cur, idx + 1 + len(norm_marker))
             continue
-        base_len = sum(1 for c in body if not _is_combining_mark(c))
-        has_letter = any(c in _ASCII_LETTERS or (ord(c) >= 128 and c.isalpha()) for c in body)
+        effective_body = body
+        if norm_marker:
+            if effective_body.endswith(norm_marker):
+                effective_body = effective_body[:-len(norm_marker)]
+                if effective_body and effective_body[-1] in ("-", ".", "_"):
+                    effective_body = effective_body[:-1]
+            else:
+                marker_tail = norm_marker.rstrip(".-")
+                if (
+                    marker_tail
+                    and len(marker_tail) < len(norm_marker)
+                    and effective_body.endswith(marker_tail)
+                    and s.startswith(norm_marker, idx + 1 + len(effective_body) - len(marker_tail))
+                ):
+                    effective_body = effective_body[:-len(marker_tail)]
+                    if effective_body and effective_body[-1] in ("-", ".", "_"):
+                        effective_body = effective_body[:-1]
+        base_len = sum(1 for c in effective_body if not _is_combining_mark(c))
+        has_letter = any(c in _ASCII_LETTERS or (ord(c) >= 128 and c.isalpha()) for c in effective_body)
         if base_len >= 2 and has_letter:
             out.append(
                 _RawSpan(
@@ -2459,7 +2723,7 @@ def _scan_handles(
                     norm_end=cur,
                     kind="handle",
                     canonical=f"@{body}",
-                    allowable=not proj.is_stealth(idx, cur),
+                    allowable=(effective_body == body) and not proj.is_stealth(idx, cur),
                 )
             )
             prev_handle_end = cur
@@ -2684,17 +2948,20 @@ def _validate_str_collection(items: object, name: str) -> tuple[str, ...]:
     return tuple(_validate_exact_str(item, f"{name} element") for item in it)
 
 
-def _scan_raw_all(proj: _ProjectedText, norm_marker: str) -> list[_RawSpan]:
-    plain_emails = _scan_plain_emails(proj, norm_marker)
-    obf_emails = _scan_obfuscated_emails(proj, norm_marker)
+def _scan_raw_all(
+    proj: _ProjectedText, norm_marker: str, conf_marker: str | None = None
+) -> list[_RawSpan]:
+    cm = norm_marker if conf_marker is None else conf_marker
+    plain_emails = _scan_plain_emails(proj, cm)
+    obf_emails = _scan_obfuscated_emails(proj, cm)
     email_ends = frozenset(sp.norm_end for sp in (*plain_emails, *obf_emails))
 
     phones = _scan_phones(proj, email_ends)
     mid_ends = email_ends | frozenset(sp.norm_end for sp in phones)
 
-    uris = _scan_uris(proj, mid_ends, norm_marker)
+    uris = _scan_uris(proj, mid_ends, cm)
     handle_ends = mid_ends | frozenset(sp.norm_end for sp in uris)
-    handles = _scan_handles(proj, plain_emails, handle_ends, norm_marker)
+    handles = _scan_handles(proj, plain_emails, handle_ends, cm)
 
     span_end_by_start: dict[int, int] = {}
     for sp in (*plain_emails, *obf_emails, *phones, *uris, *handles):
@@ -2901,9 +3168,11 @@ def scan_text_spans(
     if not text:
         return []
 
-    norm_marker = _ascii_lower(marker.strip())
+    marker_proj = _ProjectedText(marker)
+    norm_marker = marker_proj.norm.strip()
+    conf_marker = marker_proj.confusable.strip()
     proj = _ProjectedText(text)
-    raw_spans = _scan_raw_all(proj, norm_marker)
+    raw_spans = _scan_raw_all(proj, norm_marker, conf_marker)
     if not raw_spans:
         return []
 
