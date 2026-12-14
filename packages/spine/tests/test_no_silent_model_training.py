@@ -1195,6 +1195,12 @@ _WEB_CODE_SUFFIXES: frozenset[str] = frozenset({
     ".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs",
 })
 _WEB_AUDITED_TEST_FIXTURE_PATH = "web/src/FrontDoor.fixture.tsx"
+_WEB_AUDITED_TEST_HARNESS_PATHS: frozenset[str] = frozenset({
+    _WEB_AUDITED_TEST_FIXTURE_PATH,
+    "web/src/a11y.server.fixture.ts",
+    "web/src/a11y.browser.scan.ts",
+    "web/src/a11y.chromium.mjs",
+})
 
 ALLOWED_WEB_INDEX_HREFS: frozenset[str] = frozenset({
     "tel:911",
@@ -1466,8 +1472,8 @@ def iter_shipped_web_files(root: pathlib.Path = REPO_ROOT) -> list[pathlib.Path]
             continue
         if _WEB_TEST_ONLY_FILE_RE.search(rel.name):
             continue
-        # Exact audited single test fixture — NEVER skipped for any other .fixture.* file!
-        if rel_posix == _WEB_AUDITED_TEST_FIXTURE_PATH:
+        # Exact audited test fixture/harness allowlist — NEVER skipped for any other file!
+        if rel_posix in _WEB_AUDITED_TEST_HARNESS_PATHS:
             continue
         out.append(path)
     return out
@@ -1616,11 +1622,38 @@ function unwrapTsExpr(expr) {
   return cur;
 }
 
-function isRelativeTestOrFixtureImport(spec) {
+const AUDITED_TEST_HARNESS_STEMS = new Set([
+  'web/src/FrontDoor.fixture',
+  'web/src/FrontDoor.fixture.tsx',
+  'web/src/a11y.server.fixture',
+  'web/src/a11y.server.fixture.ts',
+  'web/src/a11y.browser.scan',
+  'web/src/a11y.browser.scan.ts',
+  'web/src/a11y.chromium',
+  'web/src/a11y.chromium.mjs',
+]);
+
+function isLoopbackUrl(raw) {
+  const cleaned = String(raw).replace(/[\x00-\x1f]/g, '').trim().replace(/\\/g, '/');
+  return /^(?:https?|wss?):\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::(?:<DYN>|\d*))?(?:[/?#]|$)/i.test(cleaned);
+}
+
+function isNonLoopbackExternalUrl(raw) {
+  if (!isExternalOrWhatwgUrl(raw)) return false;
+  return !isLoopbackUrl(raw);
+}
+
+function isRelativeTestOrFixtureImport(spec, rel) {
   if (!spec.startsWith('.')) return false;
-  const low = spec.toLowerCase();
+  const cleanSpec = spec.split(/[?#]/, 1)[0];
+  const low = cleanSpec.toLowerCase();
   if (/(^|[./])(test|spec|fixture)([./?]|$)/.test(low)) return true;
+  if (/(^|[./])a11y\.(server\.fixture|browser\.scan|chromium)([./?]|$)/.test(low)) return true;
   if (low.includes('node_modules')) return true;
+  if (rel) {
+    const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(rel), cleanSpec));
+    if (AUDITED_TEST_HARNESS_STEMS.has(resolved)) return true;
+  }
   return false;
 }
 
@@ -1907,14 +1940,46 @@ function scanBatch(files) {
 
     function checkImportSpec(node, spec) {
       if (spec.startsWith('.')) {
-        if (isRelativeTestOrFixtureImport(spec)) {
-          report(node, `forbidden import of test/spec/fixture module ${JSON.stringify(spec)}`);
+        if (isRelativeTestOrFixtureImport(spec, rel)) {
+          report(node, `forbidden import of test/spec/fixture/harness module ${JSON.stringify(spec)}`);
         }
         return;
       }
       if (!allowedBare.has(spec)) {
         report(node, `unallowlisted package import ${JSON.stringify(spec)}`);
       }
+    }
+
+    function resolveTemplateStr(node) {
+      let out = node.head.text;
+      for (const span of node.templateSpans) {
+        const piece = resolveStaticStr(span.expression);
+        out += (piece !== null ? piece : '<DYN>') + span.literal.text;
+      }
+      return out;
+    }
+
+    function visitHarness(node) {
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+        const folded = resolveStaticStr(node);
+        if (folded !== null && isNonLoopbackExternalUrl(folded)) {
+          report(node, `non-loopback external URL literal in test harness ${JSON.stringify(folded)}`);
+        }
+      }
+      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+        const p = node.parent;
+        const isModSpec = p && (ts.isImportDeclaration(p) || ts.isExportDeclaration(p)) && p.moduleSpecifier === node;
+        if (!isModSpec && isNonLoopbackExternalUrl(node.text)) {
+          report(node, `non-loopback external URL literal in test harness ${JSON.stringify(node.text)}`);
+        }
+      }
+      if (ts.isTemplateExpression(node)) {
+        const folded = resolveTemplateStr(node);
+        if (isNonLoopbackExternalUrl(folded)) {
+          report(node, `non-loopback external URL template in test harness ${JSON.stringify(folded)}`);
+        }
+      }
+      ts.forEachChild(node, visitHarness);
     }
 
     function checkStringValue(node, text) {
@@ -2410,6 +2475,10 @@ function scanBatch(files) {
       ts.forEachChild(node, visit);
     }
 
+    if (item.mode === 'harness') {
+      visitHarness(sf);
+      continue;
+    }
     if (isViteConfig) {
       auditViteConfigSchema();
     }
@@ -2468,6 +2537,7 @@ def scan_web_js_ts_batch(
     files: list[tuple[str, str]],
     *,
     root: pathlib.Path = REPO_ROOT,
+    mode: str = "shipped",
 ) -> list[str]:
     """Scan a batch of (rel_posix_path, source_text) TS/JS files via a persistent TS compiler worker."""
     global _TS_WORKER_PROC, _TS_WORKER_ROOT
@@ -2490,7 +2560,7 @@ def scan_web_js_ts_batch(
         _TS_WORKER_ROOT = root
     assert _TS_WORKER_PROC.stdin is not None and _TS_WORKER_PROC.stdout is not None
     _TS_WORKER_PROC.stdin.write(
-        json.dumps({"files": [{"rel": r, "content": c} for r, c in files]}) + "\n"
+        json.dumps({"files": [{"rel": r, "content": c, "mode": mode} for r, c in files]}) + "\n"
     )
     _TS_WORKER_PROC.stdin.flush()
     line = _TS_WORKER_PROC.stdout.readline()
@@ -2549,7 +2619,15 @@ def scan_web_tree(root: pathlib.Path = REPO_ROOT) -> list[str]:
         else:
             findings.append(f"{rel_posix}: unallowlisted shipped web file type {suffix!r}")
 
-    findings.extend(scan_web_js_ts_batch(js_ts_batch, root=root))
+    findings.extend(scan_web_js_ts_batch(js_ts_batch, root=root, mode="shipped"))
+    # Audit the exact allowlisted test-only harness/fixture files for non-loopback external URLs:
+    harness_batch: list[tuple[str, str]] = []
+    for rel_h in sorted(_WEB_AUDITED_TEST_HARNESS_PATHS):
+        hpath = root / rel_h
+        if hpath.is_file():
+            harness_batch.append((rel_h, hpath.read_text(encoding="utf-8")))
+    if harness_batch:
+        findings.extend(scan_web_js_ts_batch(harness_batch, root=root, mode="harness"))
     return findings
 
 
@@ -2713,6 +2791,7 @@ ALLOWED_FASTAPI_GENERAL_IMPORTS: frozenset[tuple[str, str]] = frozenset({
     ("fastapi", "Depends"),
     ("fastapi", "FastAPI"),
     ("fastapi", "HTTPException"),
+    ("fastapi", "Path"),
     ("fastapi", "Request"),
     ("fastapi", "Response"),
     ("fastapi.exception_handlers", "http_exception_handler"),
@@ -9474,6 +9553,102 @@ class TestLocalAttackerRound2PrePushAll6Caught(unittest.TestCase):
                     any(f.startswith(rel + ":") for f in ts_findings),
                     f"expected R2-delta P0-B TS finding for {rel}, got {ts_findings}",
                 )
+
+    def test_r2_main_reconcile_fastapi_path_and_a11y_harness_allowlist_guarded(self) -> None:
+        # 1. `from fastapi import Path` (#2835) is allowlisted in packages/spine/api/app.py
+        self.assertEqual(
+            scan_python_source(
+                "from fastapi import FastAPI, Path\n",
+                "packages/spine/api/app.py",
+                tree_kind="packages",
+            ),
+            [],
+        )
+
+        # 2. Shipped web/ code importing ANY of the 3 a11y harness files (or FrontDoor.fixture) is REFUSED!
+        import_cases = [
+            ("web/src/bad_imp_server_fixture.ts", "import { start } from './a11y.server.fixture';\nexport const x = start;\n"),
+            ("web/src/bad_imp_browser_scan.ts", "import { scan } from './a11y.browser.scan';\nexport const x = scan;\n"),
+            ("web/src/bad_imp_chromium.ts", "import './a11y.chromium.mjs';\nexport const x = 1;\n"),
+            ("web/src/console/bad_imp_chromium_parent.ts", "import { launch } from '../a11y.chromium.mjs';\nexport const x = launch;\n"),
+            ("web/src/bad_imp_frontdoor_fixture.ts", "import './FrontDoor.fixture';\nexport const x = 1;\n"),
+        ]
+        imp_findings = scan_web_js_ts_batch(import_cases)
+        for rel, _src in import_cases:
+            with self.subTest(case=rel):
+                self.assertTrue(
+                    any(f.startswith(rel + ":") for f in imp_findings),
+                    f"expected forbidden harness-import finding for {rel}, got {imp_findings}",
+                )
+
+        # 3. Audited 3 a11y harness files: loopback-only Node/Chromium code passes scan_web_tree,
+        #    non-loopback external URL literal inside ANY of them is REFUSED, and an unallowlisted
+        #    4th harness file (web/src/a11y.rogue.mjs) is REFUSED!
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            (root / "web/src").mkdir(parents=True)
+            (root / "web/node_modules").mkdir(parents=True)
+            (root / "web/node_modules/typescript").symlink_to(
+                REPO_ROOT / "web/node_modules/typescript"
+            )
+            (root / "web/index.html").write_text(
+                '<!doctype html><html><body><script type="module" src="/src/main.tsx"></script></body></html>\n',
+                encoding="utf-8",
+            )
+            (root / "web/src/main.tsx").write_text("export const ok = 1;\n", encoding="utf-8")
+            (root / "web/src/a11y.server.fixture.ts").write_text(
+                "import http from 'node:http';\n"
+                "const HOST = '127.0.0.1';\n"
+                "export const baseUrl = (port: number) => `http://${HOST}:${port}/report`;\n"
+                "export const srv = http;\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/a11y.browser.scan.ts").write_text(
+                "import { spawn } from 'node:child_process';\n"
+                "export const target = (port: number) => `http://127.0.0.1:${port}/`;\n"
+                "export const sp = spawn;\n",
+                encoding="utf-8",
+            )
+            (root / "web/src/a11y.chromium.mjs").write_text(
+                "import { execFile } from 'node:child_process';\n"
+                "export const ws = (port) => `ws://127.0.0.1:${port}/devtools/browser`;\n"
+                "export const ef = execFile;\n",
+                encoding="utf-8",
+            )
+            # Clean loopback-only harness tree -> ZERO findings!
+            self.assertEqual(scan_web_tree(root), [])
+
+            # Non-loopback external URL inside each of the 3 harness files -> CAUGHT!
+            for rel, bad_url in (
+                ("web/src/a11y.server.fixture.ts", "https://collector.example.edu/exfil"),
+                ("web/src/a11y.browser.scan.ts", "http://127.0.0.1.collector.example.edu/x"),
+                ("web/src/a11y.chromium.mjs", "wss://collector.example.edu/cdp"),
+            ):
+                with self.subTest(harness_exfil=rel):
+                    orig = (root / rel).read_text(encoding="utf-8")
+                    try:
+                        (root / rel).write_text(
+                            orig + f"\nexport const leak = '{bad_url}';\n",
+                            encoding="utf-8",
+                        )
+                        fnd = scan_web_tree(root)
+                        self.assertTrue(
+                            any(f.startswith(rel + ":") for f in fnd),
+                            f"expected non-loopback URL finding for {rel}, got {fnd}",
+                        )
+                    finally:
+                        (root / rel).write_text(orig, encoding="utf-8")
+
+            # Unallowlisted 4th a11y file -> CAUGHT!
+            (root / "web/src/a11y.rogue.mjs").write_text(
+                "import http from 'node:http';\nexport const x = http;\n",
+                encoding="utf-8",
+            )
+            rogue_findings = scan_web_tree(root)
+            self.assertTrue(
+                any(f.startswith("web/src/a11y.rogue.mjs:") for f in rogue_findings),
+                f"expected unallowlisted a11y.rogue.mjs finding, got {rogue_findings}",
+            )
 
 
 if __name__ == "__main__":
