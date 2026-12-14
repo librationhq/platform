@@ -2,12 +2,15 @@
 
 Standard library only; runs on Python 3.12 and Python 3.14.
 """
+import contextlib
 import importlib.machinery
 import importlib.util
+import io
 import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -363,6 +366,8 @@ class Item2DockerfileDependencyHardeningTests(unittest.TestCase):
         for bad_onbuild in (
             "ONBUILD COPY --from=alpine:3.20 /bin/sh /tmp/sh\n",
             "ONBUILD RUN --mount=type=bind,from=alpine:3.20,target=/mnt ls\n",
+            "ONBUILD COPY --from=console /web/dist ./web/dist\n",
+            "ONBUILD RUN --mount=type=bind,from=console,target=/mnt ls\n",
             'RUN --mount="type=bind",from="alpine:3.20" ls\n',
             'RUN --mount=type=bind,"from"=alpine:3.20,target=/mnt ls\n',
         ):
@@ -372,13 +377,114 @@ class Item2DockerfileDependencyHardeningTests(unittest.TestCase):
 
         for good_p2_1 in (
             'RUN --mount="type=bind",from="console" ls\n',
-            "ONBUILD COPY --from=console /web/dist ./web/dist\n",
+            f"ONBUILD COPY --from={ALPINE_PINNED} /web/dist ./web/dist\n",
             f"ONBUILD RUN --mount=type=bind,from={ALPINE_PINNED},target=/mnt ls\n",
             'RUN --mount=type=cache,target="/tmp/a b" --mount=type=bind,from=console,target=/mnt ls\n',
         ):
             with self.subTest(p2_1_good=good_p2_1):
                 tree = self._write_lock_tree(base + good_p2_1)
                 self.assertEqual(dependencies.check_locks(tree)[0], "ok")
+
+    def test_round3_directives_unicode_onbuild_and_linear_options(self):
+        base = f"FROM {NODE_PINNED} AS console\nFROM {PYTHON_PINNED}\n"
+
+        # Unknown, empty-value, or repeated directive prefixes before known directives must fail closed.
+        for prefix in (
+            "# foo=bar\n",
+            "# custom=1\n",
+            "# custom1=true\n",
+            "# experimental=true\n",
+            "# foo=\n",
+            "# foo=1\n# foo=2\n",
+            "# check=\n",
+        ):
+            with self.subTest(ambiguous_prefix=ascii(prefix)):
+                bad_syntax = prefix + "# syntax=alpine:3.20\n" + base
+                self.assertEqual(dependencies.check_locks(self._write_lock_tree(bad_syntax))[0], "FAIL")
+                bad_escape_copy = (
+                    prefix
+                    + "# escape=`\n"
+                    + base
+                    + "COPY \\\n  --from=alpine:3.20 /bin/sh /tmp/sh\n"
+                )
+                self.assertEqual(dependencies.check_locks(self._write_lock_tree(bad_escape_copy))[0], "FAIL")
+                ambiguous_escape = (
+                    prefix
+                    + "# escape=`\n"
+                    + base
+                    + "COPY `\n  --from=console /web/dist ./web/dist\n"
+                )
+                self.assertEqual(dependencies.check_locks(self._write_lock_tree(ambiguous_escape))[0], "FAIL")
+
+        # Negative control: benign `# owner=team` comment at top with no known directive after it stays ok.
+        benign_header = "# owner=team\n" + base
+        self.assertEqual(dependencies.check_locks(self._write_lock_tree(benign_header))[0], "ok")
+
+        # Indented parser directives, non-[ \t\f] directive whitespace, and trailing vertical whitespace after escape.
+        for bad_directive_df in (
+            " # escape=`\n" + base + "COPY \\\n  --from=alpine:3.20 /bin/sh /tmp/sh\n",
+            "\t# escape=`\n" + base + "RUN \\\n  --mount=type=bind,from=alpine:3.20,target=/mnt ls\n",
+            "\x0c# escape=`\n" + base + "COPY \\\n  --from=alpine:3.20 /bin/sh /tmp/sh\n",
+            "\u00a0# syntax=alpine:3.20\n" + base,
+            "\u3000# syntax=alpine:3.20\n" + base,
+            "#\u00a0syntax=alpine:3.20\n" + base,
+            f"#\u00a0syntax=docker/dockerfile:1@sha256:{DIGEST_C}\n# escape=`\n" + base,
+            "# syntax\u00a0=alpine:3.20\n" + base,
+            "#\u00a0escape=`\n" + f"FR\\\nOM {PYTHON_PINNED}\n",
+            "# escape\u3000=`\n" + base,
+            "#\x0bescape=`\n" + base,
+            "#\x1cescape=`\n" + base,
+            "#\x0bfoo=bar\n# escape=`\n" + base,
+            "#\u00a0foo=bar\n# escape=`\n" + base + "COPY \\\n  --from=alpine:3.20 /bin/sh /tmp/sh\n",
+            base + "RUN echo hi \\\x0c\nFROM alpine:3.20\n",
+            base + "RUN echo hi \\\x0b\nCOPY --from=alpine:3.20 /bin/sh /tmp/sh\n",
+        ):
+            with self.subTest(bad_directive=ascii(bad_directive_df[:36])):
+                self.assertEqual(dependencies.check_locks(self._write_lock_tree(bad_directive_df))[0], "FAIL")
+
+        # Unicode re.I lookalikes (U+017F long s, U+212A Kelvin K) are NOT parser directives or instructions.
+        for lookalike_directive in (
+            "# e\u017fcape=`\n" + base + "COPY \\\n  --from=alpine:3.20 /bin/sh /tmp/sh\n",
+            "# e\u017fcape=`\n" + base + "RUN \\\n  --mount=type=bind,from=alpine:3.20,target=/mnt ls\n",
+        ):
+            with self.subTest(lookalike_escape=ascii(lookalike_directive[:36])):
+                # Escape stays '\', so '\'-continued unpinned COPY/RUN is still caught!
+                self.assertEqual(dependencies.check_locks(self._write_lock_tree(lookalike_directive))[0], "FAIL")
+
+        # Ordinary comment with U+017F / U+212A does not match syntax/check and breaks directive loop cleanly.
+        for benign_lookalike in (
+            "# \u017fyntax=not-a-directive\n" + base,
+            "# chec\u212a=not-a-directive\n" + base,
+        ):
+            with self.subTest(benign_lookalike=ascii(benign_lookalike[:36])):
+                self.assertEqual(dependencies.check_locks(self._write_lock_tree(benign_lookalike))[0], "ok")
+
+        # Non-ASCII Kelvin/long-s lookalikes on FROM/COPY/RUN cannot match ASCII instructions.
+        self.assertEqual(
+            dependencies.external_images(base + "f\u017fom alpine:3.20\ncopy\u017f --from=alpine:3.20 /a /b\n"),
+            [NODE_PINNED, PYTHON_PINNED],
+        )
+
+        # ONBUILD COPY/RUN must NOT exempt local stage names (even `FROM scratch AS alpine`).
+        onbuild_stage_base = f"FROM scratch AS alpine\nFROM {PYTHON_PINNED}\n"
+        for bad_onbuild_stage in (
+            "ONBUILD COPY --from=alpine /bin/sh /tmp/sh\n",
+            "ONBUILD RUN --mount=type=bind,from=alpine,target=/mnt ls\n",
+            "ONBUILD ONBUILD COPY --from=alpine /bin/sh /tmp/sh\n",
+        ):
+            with self.subTest(onbuild_stage=bad_onbuild_stage):
+                self.assertEqual(
+                    dependencies.check_locks(self._write_lock_tree(onbuild_stage_base + bad_onbuild_stage))[0],
+                    "FAIL",
+                )
+
+        # Deterministic O(N) scaling in _leading_options() on long quoted horizontal-whitespace runs.
+        long_opt = '--flag="' + (" " * 8000) + 'x" arg'
+        started = time.monotonic()
+        parsed = dependencies._leading_options(long_opt)
+        elapsed = time.monotonic() - started
+        self.assertEqual(parsed, ['--flag="' + (" " * 8000) + 'x"'])
+        self.assertLess(elapsed, 0.5)
 
 
 class Item3CheckFastTriggerAndDiscoveryTests(unittest.TestCase):
@@ -553,6 +659,61 @@ class Item4HarnessGlobsAndStatusHardeningTests(unittest.TestCase):
         )
         self.assertEqual(answer, "GRANTED")
         self.assertEqual(display, "Approver\x1b[0m Session")
+
+    def test_round3_approval_whitespace_controls_nonchars_and_header_injection(self):
+        # All 8 Cc whitespace controls + blank fillers fold to single space in name_of() and trigger self-approval refusal.
+        ws_controls = ("\x0b", "\x0c", "\r", "\x1c", "\x1d", "\x1e", "\x1f", "\x85", "\u2800", "\u3164")
+        for ch in ws_controls:
+            with self.subTest(ws_control=ascii(ch)):
+                self.assertEqual(approval_status.name_of(f"Maker{ch}Session"), "maker session")
+                with self.assertRaisesRegex(ValueError, "made the change"):
+                    approval_status.read_record(_sample_approval_record(approved_by=f"Maker{ch}Session"), SHA)
+
+        # CLI approval_status.main() rejects whitespace-control self-approval (including bare \r) with exit 2.
+        with tempfile.TemporaryDirectory() as tmp:
+            for ch in ("\x0b", "\x0c", "\r", "\x85", "\u2800"):
+                with self.subTest(cli_ws=ascii(ch)):
+                    rec = os.path.join(tmp, f"rec_{ord(ch):x}.md")
+                    with open(rec, "w", encoding="utf-8", newline="") as fh:
+                        fh.write(_sample_approval_record(approved_by=f"Maker{ch}Session"))
+                    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                        code = approval_status.main(["--repo", "o/r", "--commit", SHA, "--record", rec])
+                    self.assertEqual(code, 2)
+                    self.assertIn("made the change", err.getvalue())
+
+        # Noncharacter U+FDD0 stripped from name_of(), read_record(), and APPROVAL: guard.
+        self.assertEqual(approval_status.name_of("Maker\ufdd0 Session"), "maker session")
+        for label, record in {
+            "nonchar self-approval": _sample_approval_record(approved_by="Maker\ufdd0 Session"),
+            "nonchar in body APPROVAL": _sample_approval_record() + "APPROVAL\ufdd0: REFUSED\n",
+            "tab before colon APPROVAL": _sample_approval_record() + "APPROVAL\t: REFUSED\n",
+            "hair space before colon APPROVAL": _sample_approval_record() + "APPROVAL\u200a: REFUSED\n",
+            "braille blank before colon APPROVAL": _sample_approval_record() + "APPROVAL\u2800: REFUSED\n",
+            "newline before colon APPROVAL": _sample_approval_record() + "APPROVAL\n: REFUSED\n",
+            "cr injected duplicate Made by in body": _sample_approval_record() + "note\rMade by: Other\n",
+            "u2028 injected duplicate Made by in body": _sample_approval_record() + "note\u2028Made by: Other\n",
+            "u2029 injected duplicate Made by in body": _sample_approval_record() + "note\u2029Made by: Other\n",
+            "cr injected duplicate Made by in header": _sample_approval_record(
+                approved_by="Approver Session\rMade by: Other"
+            ),
+            "u2028 injected duplicate Made by in header": _sample_approval_record(
+                integration=f"main {MAIN_SHA}\u2028Made by: Other"
+            ),
+        }.items():
+            with self.subTest(label=label):
+                with self.assertRaises(ValueError):
+                    approval_status.read_record(record, SHA)
+
+        # Negative control: CRLF approval record continues to pass both read_record() and CLI main().
+        crlf_record = _sample_approval_record().replace("\n", "\r\n")
+        self.assertEqual(approval_status.read_record(crlf_record, SHA), ("GRANTED", "Approver Session"))
+        with tempfile.TemporaryDirectory() as tmp:
+            rec = os.path.join(tmp, "crlf.md")
+            with open(rec, "w", encoding="utf-8", newline="") as fh:
+                fh.write(crlf_record)
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                code = approval_status.main(["--repo", "o/r", "--commit", SHA, "--record", rec])
+            self.assertEqual(code, 0)
 
 
 if __name__ == "__main__":

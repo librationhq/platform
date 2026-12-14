@@ -55,14 +55,27 @@ def identity(path=None):
     return attack_status.identity(path or os.path.join(HERE, "approval_identity.toml"))
 
 
+_BLANK_FILLERS = frozenset({"\u2800", "\u3164", "\u115f", "\u1160", "\uffa0"})
+
+
 def _strip_invisibles(text, *, strip_cc=False):
     text = unicodedata.normalize("NFKC", text)
     out = []
     for c in text:
-        cat = unicodedata.category(c)
-        if cat == "Cf" or _IGNORABLE.match(c) or c == "\u2800":
+        if c == "\n":
+            out.append(c)
             continue
-        if strip_cc and cat == "Cc" and c not in ("\n", "\t"):
+        if c in _BLANK_FILLERS:
+            if strip_cc:
+                out.append(" ")
+            continue
+        if c.isspace():
+            out.append(" " if strip_cc else c)
+            continue
+        cat = unicodedata.category(c)
+        if cat == "Cf" or _IGNORABLE.match(c):
+            continue
+        if strip_cc and cat in ("Cc", "Cn", "Co", "Cs"):
             continue
         out.append(c)
     return "".join(out)
@@ -77,7 +90,8 @@ def name_of(words):
 
 def read_record(text, commit):
     """-> (answer, the approver's name as written); ValueError when the record is not exactly what the header says."""
-    lines = text.split("\n")
+    text_lf = text.replace("\r\n", "\n")
+    lines = text_lf.split("\n")
     first = lines[0].strip()
     if not first.startswith("APPROVAL: ") or first[10:] not in ANSWERS:
         raise ValueError("the first line must be `APPROVAL: GRANTED` or `APPROVAL: REFUSED`")
@@ -88,13 +102,17 @@ def read_record(text, commit):
         got[key] = line[len(key) + 1:].strip()
     if len(got) != len(LINES):
         raise ValueError(f"the record must begin with seven lines: APPROVAL, {', '.join(LINES)}")
-    later = [line.lstrip(" \t>") for line in lines[1 + len(LINES):]]
-    if [line for line in later if line.startswith(tuple(k + ":" for k in ("APPROVAL",) + LINES))]:
+    header_prefixes = tuple(k + ":" for k in ("APPROVAL",) + LINES)
+    candidates = "\n".join(lines[1 + len(LINES):]).splitlines()
+    for line in lines[:1 + len(LINES)]:
+        candidates.extend(line.splitlines()[1:])
+    later = [_strip_invisibles(line, strip_cc=True).lstrip(" \t>") for line in candidates]
+    if [line for line in later if line.startswith(header_prefixes)]:
         raise ValueError("a line the tool reads is given twice (an `APPROVAL:` line anywhere, indented or quoted)")
     if got["Commit approved"] != commit:
         raise ValueError("`Commit approved:` is not the commit named by --commit")
-    folded = _strip_invisibles(text, strip_cc=True).casefold()
-    if folded.count("approval:") != 1 or not folded.split("\n", 1)[0].lstrip().startswith("approval:"):
+    folded = _strip_invisibles(text_lf, strip_cc=True).casefold()
+    if len(re.findall(r"approval\s*:", folded)) != 1 or not re.match(r"approval:", folded.split("\n", 1)[0].lstrip()):
         raise ValueError("`APPROVAL:` occurs once in the record, on its first line, and nowhere else in any form")
     approver, orchestrator, attacker, maker = (name_of(got[k]) for k in ("Approved by", "Orchestrated by", "Attacked by",
                                                                           "Made by"))
@@ -125,7 +143,7 @@ def main(argv=None, run=None, who=None):
     try:
         if not re.fullmatch(r"[0-9a-f]{40}", a.commit) or not re.fullmatch(r"[\w.-]+/[\w.-]+", a.repo):
             raise ValueError("--commit is 40 hex digits and --repo is OWNER/NAME")
-        with open(a.record, encoding="utf-8") as fh:
+        with open(a.record, encoding="utf-8", newline="") as fh:
             answer, approver = read_record(fh.read(), a.commit)
         who = identity() if who is None else who
     except (OSError, ValueError) as e:

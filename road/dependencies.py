@@ -82,7 +82,7 @@ def _leading_options(rest):
                     j += 1
                 if rest.startswith("--", j):
                     raise ValueError("Dockerfile dependency checks cannot read an ambiguous quoted instruction option")
-                i += 1
+                i = j
             else:
                 i += 1
         if in_dquote:
@@ -125,38 +125,51 @@ def external_images(dockerfile):
     escape = "\\"
     images = []
     seen_directives = set()
+    ambiguous_prefix = False
     for line in lines:
-        directive = re.fullmatch(
-            rf"{_HWS_CLASS}*#{_HWS_CLASS}*(syntax|escape|check){_HWS_CLASS}*={_HWS_CLASS}*(.*?){_HWS_CLASS}*",
-            line,
-            re.I,
-        )
+        directive = re.fullmatch(r"(\s*)#(\s*)([A-Za-z][A-Za-z0-9]*)(\s*)=(\s*)(.*?)(\s*)", line)
         if not directive:
             break
-        kind = directive[1].lower()
-        if kind in seen_directives:
-            raise ValueError(f"Dockerfile repeats the #{kind} parser directive")
-        seen_directives.add(kind)
-        if kind == "escape":
-            if directive[2] not in ("\\", "`"):
-                raise ValueError("Dockerfile escape directive must be \\ or `")
-            escape = directive[2]
-        elif kind == "syntax":
-            if not directive[2]:
-                raise ValueError("Dockerfile syntax directive needs a pinned image reference")
-            images.append(directive[2])
+        if directive[1]:
+            raise ValueError("Dockerfile parser directive cannot have leading whitespace")
+        ws = directive[2] + directive[4] + directive[5] + directive[7]
+        if any(ch not in " \t\f" for ch in ws):
+            raise ValueError("Dockerfile parser directive whitespace must be space, tab, or form feed")
+        kind = directive[3].lower()
+        value = directive[6]
+        if kind in ("syntax", "escape", "check"):
+            if ambiguous_prefix:
+                raise ValueError(f"Dockerfile #{kind} directive cannot follow an unknown or empty parser directive")
+            if kind in seen_directives:
+                raise ValueError(f"Dockerfile repeats the #{kind} parser directive")
+            seen_directives.add(kind)
+            if kind == "escape":
+                if not line.isascii() or value not in ("\\", "`"):
+                    raise ValueError("Dockerfile escape directive must be \\ or `")
+                escape = value
+            elif kind == "syntax":
+                if not value:
+                    raise ValueError("Dockerfile syntax directive needs a pinned image reference")
+                images.append(value)
+            elif not value:
+                raise ValueError("Dockerfile check directive requires a value")
+        else:
+            ambiguous_prefix = True
+            seen_directives.add(kind)
     # Docker drops full-line comments and blank continuations, then joins without an added space.
     instructions = "\n".join(line for line in lines if line.strip(_HWS) and not line.lstrip(_HWS).startswith("#"))
     token = re.escape(escape)
     if re.search(rf"{token}{{2,}}{_HWS_CLASS}*(?:\n|\Z)", instructions):
         raise ValueError("Dockerfile dependency checks cannot read a repeated escape at the end of a line")
-    logical = re.sub(rf"{token}{_HWS_CLASS}*\n", "", instructions)
+    if re.search(rf"{token}{_HWS_CLASS}*[\v\f]{_HWS_CLASS}*(?:\n|\Z)", instructions):
+        raise ValueError("Dockerfile dependency checks cannot read vertical whitespace after a line-continuation escape")
+    logical = re.sub(rf"{token}[ \t]*\n", "", instructions)
     if "<<" in logical:
         raise ValueError("Dockerfile dependency checks require instructions without here-documents or << tokens")
     logical_lines = logical.split("\n")
     declarations = []
     for line in logical_lines:
-        from_match = re.fullmatch(rf"{_HWS_CLASS}*FROM{_HWS_CLASS}+(.*)", line, re.I)
+        from_match = re.fullmatch(rf"{_HWS_CLASS}*FROM{_HWS_CLASS}+(.*)", line, re.I | re.ASCII)
         if from_match:
             declarations.append(from_match[1])
     if not declarations:
@@ -185,10 +198,14 @@ def external_images(dockerfile):
         return bool(_STAGE_INDEX.fullmatch(ref)) and int(ref) < stage_count
 
     for line in logical_lines:
-        match = re.fullmatch(rf"{_HWS_CLASS}*(?:ONBUILD{_HWS_CLASS}+)?(COPY|RUN){_HWS_CLASS}+(.*)", line, re.I)
+        match = re.fullmatch(
+            rf"{_HWS_CLASS}*((?:ONBUILD{_HWS_CLASS}+)+)?(COPY|RUN){_HWS_CLASS}+(.*)",
+            line,
+            re.I | re.ASCII,
+        )
         if not match:
             continue
-        verb, rest = match[1].upper(), match[2]
+        is_onbuild, verb, rest = bool(match[1]), match[2].upper(), match[3]
         for option in _leading_options(rest):
             opt_name, sep, opt_value = option.partition("=")
             opt_lower = opt_name.lower()
@@ -196,13 +213,13 @@ def external_images(dockerfile):
                 ref = _unquote(opt_value.strip(_HWS))
                 if not sep or not ref:
                     raise ValueError("Dockerfile COPY --from requires an image or stage reference")
-                if not _is_defined_stage(ref):
+                if is_onbuild or not _is_defined_stage(ref):
                     images.append(ref)
             elif verb == "RUN" and opt_lower == "--mount":
                 if not sep:
                     raise ValueError("Dockerfile RUN --mount requires mount options")
                 for ref in _mount_from_refs(opt_value):
-                    if not _is_defined_stage(ref):
+                    if is_onbuild or not _is_defined_stage(ref):
                         images.append(ref)
     return images
 
