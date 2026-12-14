@@ -153,8 +153,8 @@ class Appeal2568And2569PgTest(unittest.TestCase):
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
             cur.execute(
                 "INSERT INTO spine.operators (tenant_id, handle, display_name, "
-                "role, active) VALUES (%s, %s, %s, 'operator', true)",
-                (tid, HOLDER, "Fictional Ops Lead"),
+                "password_hash) VALUES (%s, %s, %s, crypt(%s, gen_salt('bf')))",
+                (tid, HOLDER, "Fictional Ops Lead", "meridian-sandbox"),
             )
             cur.execute(
                 "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
@@ -278,20 +278,24 @@ class Appeal2568And2569PgTest(unittest.TestCase):
 
         t1 = threading.Thread(target=run_answer, daemon=True)
         t1.start()
+        t2 = None
         try:
             self.assertTrue(
                 before_commit.wait(BOUND),
                 f"fixture: answer_appeal never reached commit barrier: {ans_box}",
             )
+            app_pid = self.app.info.backend_pid
             t2 = threading.Thread(target=run_open, daemon=True)
             t2.start()
-            self._wait_until_pid_blocked_on_lock(self.app.info.backend_pid, t2_done)
+            self._wait_until_pid_blocked_on_lock(app_pid, t2_done)
         finally:
             release.set()
 
         t1.join(BOUND)
-        t2.join(BOUND)
+        if t2 is not None:
+            t2.join(BOUND)
         self.assertFalse(t1.is_alive(), "answer_appeal thread hung")
+        self.assertIsNotNone(t2)
         self.assertFalse(t2.is_alive(), "open_appeal thread hung")
         if rollback:
             self.assertIsInstance(ans_box.get("error"), _SimulatedRollback)
