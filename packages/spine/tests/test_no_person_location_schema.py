@@ -42,6 +42,8 @@ CEILINGS, STATED HONESTLY:
 """
 from __future__ import annotations
 
+import copy
+import functools
 import hashlib
 import json
 import pathlib
@@ -752,6 +754,23 @@ ALLOWED_PLACE_GOVERNANCE_FKS: dict[tuple[str, str, str, str, str], tuple[frozens
     ),
 }
 
+#: Exact landed ontology governance tables whose ONLY person-like column is a
+#: governance ratification stamp (`ratified_by`), never a person record. Used
+#: solely so transitive FK reachability from place tables (`graph_nodes` ->
+#: `releases`, `graph_edges` -> `graph_nodes` -> `releases`/`derivation_rules`)
+#: does not false-positive while STILL failing closed if any real person column
+#: (e.g. `member_ref`) is ever added to those tables.
+ALLOWED_GOVERNANCE_STAMP_TABLES: dict[tuple[str, str], tuple[frozenset[str], str]] = {
+    ("spine", "derivation_rules"): (
+        frozenset({"ratified_by"}),
+        "Ontology derivation-rule governance table (`ratified_by` is a ratification stamp, not a person record).",
+    ),
+    ("spine", "releases"): (
+        frozenset({"ratified_by"}),
+        "Ontology release governance table (`ratified_by` is a ratification stamp, not a person record).",
+    ),
+}
+
 
 #: Exact landed migrations permitted to use dynamic `EXECUTE` inside a `DO`
 #: block (all other dynamic `EXECUTE` statements fail closed in static analysis
@@ -799,6 +818,7 @@ ALLOWED_DYNAMIC_EXECUTE_STATIC_PINS: dict[tuple[str, str, str, str, str], str] =
 }
 
 
+@functools.lru_cache(maxsize=8192)
 def split_ident_tokens(name: str) -> tuple[str, ...]:
     """Split a snake_case or camelCase/PascalCase SQL identifier into lowercase
     word tokens so `Last_Seen_Location`, `clientIp`, and `gps_coords` are all
@@ -851,6 +871,7 @@ def normalize_type_name(raw_type: str) -> str:
     return s
 
 
+@functools.lru_cache(maxsize=8192)
 def check_forbidden_name(name: str) -> str | None:
     """Return a human-readable violation reason if `name` carries a forbidden
     location/GPS/GIS/tracking/IP/MAC/RFID/telemetry token or phrase, else None."""
@@ -869,6 +890,7 @@ def check_forbidden_name(name: str) -> str | None:
     return None
 
 
+@functools.lru_cache(maxsize=8192)
 def is_device_meta_name(name: str) -> bool:
     """True when a column, composite attribute, or JSONB key names `device_meta`
     (including prefixed/suffixed/concatenated forms like `raw_device_meta`,
@@ -1068,6 +1090,52 @@ def _collect_array_string_elements(
     return [], start_idx
 
 
+def _is_all_static_array(toks: list[tuple[str, str]], start_idx: int) -> bool:
+    """True iff `toks[start_idx:]` starts with a text-array literal OR an
+    `ARRAY[...]` whose EVERY element is a static string literal (or nested
+    all-static `ARRAY[...]`). Returns False for mixed arrays like
+    `ARRAY[k, 'val']` or `ARRAY['safe', k]` so dynamic keys never hide behind
+    a sibling static literal ([P0-6b/d])."""
+    n = len(toks)
+    idx = start_idx
+    while idx < n:
+        if toks[idx] == ("punct", "("):
+            idx += 1
+        elif (
+            _tok_upper(toks[idx]) == "CAST"
+            and idx + 1 < n
+            and toks[idx + 1] == ("punct", "(")
+        ):
+            idx += 2
+        else:
+            break
+    if idx >= n:
+        return False
+    if toks[idx][0] in ("string", "dollar_str"):
+        return bool(_parse_pg_text_array_literal(toks[idx][1]))
+    if (
+        _tok_upper(toks[idx]) == "ARRAY"
+        and idx + 1 < n
+        and toks[idx + 1] == ("punct", "[")
+    ):
+        depth = 1
+        j = idx + 2
+        while j < n and depth > 0:
+            if toks[j] == ("punct", "["):
+                depth += 1
+            elif toks[j] == ("punct", "]"):
+                depth -= 1
+            j += 1
+        parts = [p for p in _split_top_level_commas(toks[idx + 2:j - 1]) if p]
+        if not parts:
+            return False
+        for part in parts:
+            if _leading_string(part) is None and not _is_all_static_array(part, 0):
+                return False
+        return True
+    return False
+
+
 def _walk_json_string_values(obj: object) -> list[str]:
     """Recursively collect string VALUES inside a JSON object/array (used for
     `jsonb_path_*` `vars` arguments like `'{"k": "latitude"}'::jsonb`)."""
@@ -1191,7 +1259,7 @@ def _extract_jsonpath_keys(path_str: str) -> list[str]:
     kv_lhs = r'\(*\s*@\s*\.\s*(?:"key"|key)\s*\)*'
     kv_val = r'(?:"([^"\\]*(?:\\.[^"\\]*)*)"|\'([^\']*)\')'
     for m in re.finditer(
-        rf'{kv_lhs}\s*(?:==|!=|<>|like_regex|starts\s+with)\s*\(*\s*{kv_val}',
+        rf'{kv_lhs}\s*(?:==|!=|<>|>=|<=|>|<|like_regex|starts\s+with)\s*\(*\s*{kv_val}',
         path_str,
         flags=re.IGNORECASE,
     ):
@@ -1199,7 +1267,7 @@ def _extract_jsonpath_keys(path_str: str) -> list[str]:
         if key:
             keys.append(_decode_jsonpath_escapes(key))
     for m in re.finditer(
-        rf'{kv_val}\s*\)*\s*(?:==|!=|<>)\s*{kv_lhs}',
+        rf'{kv_val}\s*\)*\s*(?:==|!=|<>|>=|<=|>|<)\s*{kv_lhs}',
         path_str,
         flags=re.IGNORECASE,
     ):
@@ -1299,81 +1367,352 @@ def _consume_static_text_chunk(
     return s0, k
 
 
+def _extract_static_int_expr(expr_toks: list[tuple[str, str]]) -> int | None:
+    """If `expr_toks` is a static integer literal (optionally signed,
+    parenthesized, or cast `::int`/`::integer`), return its int value."""
+    toks = list(expr_toks)
+    while toks:
+        if len(toks) >= 2 and toks[0] == ("punct", "(") and _skip_parens(toks, 0) == len(toks):
+            toks = toks[1:-1]
+            continue
+        if len(toks) >= 3 and toks[-2] == ("op", "::") and toks[-1][0] in ("ident", "qident"):
+            toks = toks[:-2]
+            continue
+        break
+    sign = 1
+    if toks and toks[0] == ("op", "-"):
+        sign = -1
+        toks = toks[1:]
+    elif toks and toks[0] == ("op", "+"):
+        toks = toks[1:]
+    if len(toks) == 1 and toks[0][0] == "number" and toks[0][1].isdigit():
+        return sign * int(toks[0][1])
+    return None
+
+
+def _eval_pg_format(fmt: str, args: list[str]) -> str | None:
+    """Evaluate PostgreSQL `format(fmt, args...)` for static string args."""
+    out: list[str] = []
+    i = 0
+    n = len(fmt)
+    next_arg = 0
+    while i < n:
+        if fmt[i] != "%":
+            out.append(fmt[i])
+            i += 1
+            continue
+        if i + 1 < n and fmt[i + 1] == "%":
+            out.append("%")
+            i += 2
+            continue
+        m = re.match(r"%(?:(\d+)\$)?(-?\d*)([sIL])", fmt[i:])
+        if not m:
+            return None
+        pos_s, _width, conv = m.groups()
+        if pos_s is not None:
+            idx = int(pos_s) - 1
+        else:
+            idx = next_arg
+            next_arg += 1
+        if idx < 0 or idx >= len(args):
+            return None
+        val = args[idx]
+        if conv == "s":
+            out.append(val)
+        elif conv == "I":
+            out.append(val)
+        elif conv == "L":
+            out.append("'" + val.replace("'", "''") + "'")
+        i += m.end()
+    return "".join(out)
+
+
+_FOLDABLE_STRING_FUNCS: frozenset[str] = frozenset({
+    "chr",
+    "concat",
+    "concat_ws",
+    "lower",
+    "upper",
+    "initcap",
+    "reverse",
+    "btrim",
+    "ltrim",
+    "rtrim",
+    "trim",
+    "replace",
+    "substr",
+    "substring",
+    "left",
+    "right",
+    "repeat",
+    "translate",
+    "format",
+    "overlay",
+})
+
+
 def _fold_static_string_exprs(toks: list[tuple[str, str]]) -> list[tuple[str, str]]:
     """Fold static SQL string-building expressions (`'la' || 'titude'`,
     `'la'::text || 'titude'::text`, `(('la'::text || 'ti'::text) || 'tude'::text)`,
-    `chr(108)`, `concat('la', 'titude')`, `concat_ws('_', 'client', 'ip')`) to
-    single `('string', ...)` tokens for JSONB key extraction without merging
-    distinct JSON object/array literals."""
+    `chr(108)`, `concat(...)`, `concat_ws(...)`, and standard immutable string
+    functions `lower`, `upper`, `initcap`, `reverse`, `btrim`/`ltrim`/`rtrim`/
+    `trim`, `replace`, `substr`/`substring`, `left`, `right`, `repeat`,
+    `translate`, `format`, `overlay`) to single `('string', ...)` tokens."""
+    has_concat = False
+    has_fold_fn = False
+    for tk in toks:
+        k_t, v_t = tk
+        if k_t == "op" and v_t == "||":
+            has_concat = True
+            break
+        if k_t == "ident" and v_t.lower() in _FOLDABLE_STRING_FUNCS:
+            has_fold_fn = True
+            break
+        if k_t == "qident" and (_tok_name(tk) or "").lower() in _FOLDABLE_STRING_FUNCS:
+            has_fold_fn = True
+            break
+    if not has_concat and not has_fold_fn:
+        return toks
     cur = list(toks)
-    for _ in range(8):
+    for _ in range(10):
         out: list[tuple[str, str]] = []
         i = 0
         n = len(cur)
         changed = False
         while i < n:
-            # 1. `chr(<int>)`
+            # 1. Optional `pg_catalog.` prefix before a foldable string function
+            fn_idx = i
             if (
                 cur[i][0] in ("ident", "qident")
-                and (_tok_name(cur[i]) or "").lower() == "chr"
+                and (_tok_name(cur[i]) or "").lower() == "pg_catalog"
                 and i + 3 < n
-                and cur[i + 1] == ("punct", "(")
-                and cur[i + 2][0] == "number"
-                and cur[i + 2][1].isdigit()
-                and cur[i + 3] == ("punct", ")")
+                and cur[i + 1] == ("punct", ".")
+                and cur[i + 2][0] in ("ident", "qident")
+                and cur[i + 3] == ("punct", "(")
+                and (_tok_name(cur[i + 2]) or "").lower() in _FOLDABLE_STRING_FUNCS
             ):
-                cp = int(cur[i + 2][1])
-                if 0 <= cp <= 0x10FFFF and not (0xD800 <= cp <= 0xDFFF):
-                    out.append(("string", chr(cp)))
-                    i += 4
-                    changed = True
-                    continue
-            # 2. `concat(...)` / `concat_ws(sep, ...)` with all static string args
+                fn_idx = i + 2
+
             if (
-                cur[i][0] in ("ident", "qident")
-                and (_tok_name(cur[i]) or "").lower() in ("concat", "concat_ws")
-                and i + 1 < n
-                and cur[i + 1] == ("punct", "(")
+                cur[fn_idx][0] in ("ident", "qident")
+                and (_tok_name(cur[fn_idx]) or "").lower() in _FOLDABLE_STRING_FUNCS
+                and fn_idx + 1 < n
+                and cur[fn_idx + 1] == ("punct", "(")
             ):
-                fn = (_tok_name(cur[i]) or "").lower()
-                end_p = _skip_parens(cur, i + 1)
-                args = _split_top_level_commas(cur[i + 2:end_p - 1])
-                folded_args: list[str] = []
-                all_static = bool(args)
-                for arg in args:
-                    fa = _fold_static_string_exprs(arg)
-                    s_val = _extract_static_string_expr(fa)
-                    if s_val is None:
-                        all_static = False
-                        break
-                    folded_args.append(s_val)
-                if all_static:
-                    if fn == "concat":
-                        out.append(("string", "".join(folded_args)))
-                        i = end_p
-                        changed = True
-                        continue
-                    if fn == "concat_ws" and len(folded_args) >= 1:
-                        out.append(("string", folded_args[0].join(folded_args[1:])))
-                        i = end_p
-                        changed = True
-                        continue
-            # 3. Chained `<chunk> || <chunk> ...` (including parenthesized & `::text` chunks)
-            s0, k = _consume_static_text_chunk(cur, i)
-            if s0 is not None and k < n and cur[k] == ("op", "||"):
-                s1, j = _consume_static_text_chunk(cur, k + 1)
-                if s1 is not None:
-                    acc = s0 + s1
-                    while j < n and cur[j] == ("op", "||"):
-                        sn, j_next = _consume_static_text_chunk(cur, j + 1)
-                        if sn is None:
+                fn = (_tok_name(cur[fn_idx]) or "").lower()
+                end_p = _skip_parens(cur, fn_idx + 1)
+                inner = cur[fn_idx + 2:end_p - 1]
+                args = _split_top_level_commas(inner)
+                folded_str: str | None = None
+
+                if fn == "chr" and len(args) == 1:
+                    cp = _extract_static_int_expr(args[0])
+                    if cp is not None and 0 <= cp <= 0x10FFFF and not (0xD800 <= cp <= 0xDFFF):
+                        folded_str = chr(cp)
+                elif fn in ("concat", "concat_ws") and args:
+                    s_args: list[str] = []
+                    ok = True
+                    for arg in args:
+                        s_val = _extract_static_string_expr(_fold_static_string_exprs(arg))
+                        if s_val is None:
+                            ok = False
                             break
-                        acc += sn
-                        j = j_next
-                    out.append(("string", acc))
-                    i = j
+                        s_args.append(s_val)
+                    if ok:
+                        folded_str = "".join(s_args) if fn == "concat" else s_args[0].join(s_args[1:])
+                elif fn in ("lower", "upper", "initcap", "reverse") and len(args) == 1:
+                    s0 = _extract_static_string_expr(_fold_static_string_exprs(args[0]))
+                    if s0 is not None:
+                        if fn == "lower":
+                            folded_str = s0.lower()
+                        elif fn == "upper":
+                            folded_str = s0.upper()
+                        elif fn == "initcap":
+                            folded_str = s0.title()
+                        else:
+                            folded_str = s0[::-1]
+                elif fn in ("btrim", "ltrim", "rtrim") and len(args) in (1, 2):
+                    s0 = _extract_static_string_expr(_fold_static_string_exprs(args[0]))
+                    s1 = (
+                        _extract_static_string_expr(_fold_static_string_exprs(args[1]))
+                        if len(args) == 2
+                        else " "
+                    )
+                    if s0 is not None and s1 is not None:
+                        if fn == "btrim":
+                            folded_str = s0.strip(s1)
+                        elif fn == "ltrim":
+                            folded_str = s0.lstrip(s1)
+                        else:
+                            folded_str = s0.rstrip(s1)
+                elif fn == "trim" and inner:
+                    # Handle `trim([LEADING|TRAILING|BOTH] [chars] FROM s)` or `trim(s[, chars])`
+                    from_pos = -1
+                    pd = 0
+                    for tk_i, tk in enumerate(inner):
+                        if tk == ("punct", "("):
+                            pd += 1
+                        elif tk == ("punct", ")"):
+                            pd = max(0, pd - 1)
+                        elif pd == 0 and _tok_upper(tk) == "FROM":
+                            from_pos = tk_i
+                            break
+                    if from_pos != -1:
+                        mode = "BOTH"
+                        pre = inner[:from_pos]
+                        if pre and _tok_upper(pre[0]) in ("LEADING", "TRAILING", "BOTH"):
+                            mode = _tok_upper(pre[0]) or "BOTH"
+                            pre = pre[1:]
+                        chars = (
+                            _extract_static_string_expr(_fold_static_string_exprs(pre))
+                            if pre
+                            else " "
+                        )
+                        src_s = _extract_static_string_expr(_fold_static_string_exprs(inner[from_pos + 1:]))
+                        if src_s is not None and chars is not None:
+                            if mode == "LEADING":
+                                folded_str = src_s.lstrip(chars)
+                            elif mode == "TRAILING":
+                                folded_str = src_s.rstrip(chars)
+                            else:
+                                folded_str = src_s.strip(chars)
+                    elif len(args) in (1, 2):
+                        s0 = _extract_static_string_expr(_fold_static_string_exprs(args[0]))
+                        s1 = (
+                            _extract_static_string_expr(_fold_static_string_exprs(args[1]))
+                            if len(args) == 2
+                            else " "
+                        )
+                        if s0 is not None and s1 is not None:
+                            folded_str = s0.strip(s1)
+                elif fn == "replace" and len(args) == 3:
+                    s0 = _extract_static_string_expr(_fold_static_string_exprs(args[0]))
+                    s1 = _extract_static_string_expr(_fold_static_string_exprs(args[1]))
+                    s2 = _extract_static_string_expr(_fold_static_string_exprs(args[2]))
+                    if s0 is not None and s1 is not None and s2 is not None:
+                        folded_str = s0.replace(s1, s2)
+                elif fn in ("substr", "substring"):
+                    # Handle `substr(s, start[, count])` AND `substring(s FROM start [FOR count])`
+                    from_pos = -1
+                    for_pos = -1
+                    pd = 0
+                    for tk_i, tk in enumerate(inner):
+                        if tk == ("punct", "("):
+                            pd += 1
+                        elif tk == ("punct", ")"):
+                            pd = max(0, pd - 1)
+                        elif pd == 0:
+                            utk = _tok_upper(tk)
+                            if utk == "FROM" and from_pos == -1:
+                                from_pos = tk_i
+                            elif utk == "FOR" and for_pos == -1:
+                                for_pos = tk_i
+                    if from_pos != -1:
+                        s0 = _extract_static_string_expr(_fold_static_string_exprs(inner[:from_pos]))
+                        start_slice = inner[from_pos + 1:for_pos] if for_pos != -1 else inner[from_pos + 1:]
+                        st_i = _extract_static_int_expr(start_slice)
+                        cnt_i = _extract_static_int_expr(inner[for_pos + 1:]) if for_pos != -1 else None
+                        if s0 is not None and st_i is not None and (for_pos == -1 or cnt_i is not None):
+                            p0 = max(0, st_i - 1)
+                            folded_str = s0[p0:p0 + max(0, cnt_i)] if cnt_i is not None else s0[p0:]
+                    elif len(args) in (2, 3):
+                        s0 = _extract_static_string_expr(_fold_static_string_exprs(args[0]))
+                        st_i = _extract_static_int_expr(args[1])
+                        cnt_i = _extract_static_int_expr(args[2]) if len(args) == 3 else None
+                        if s0 is not None and st_i is not None and (len(args) == 2 or cnt_i is not None):
+                            p0 = max(0, st_i - 1)
+                            folded_str = s0[p0:p0 + max(0, cnt_i)] if cnt_i is not None else s0[p0:]
+                elif fn in ("left", "right") and len(args) == 2:
+                    s0 = _extract_static_string_expr(_fold_static_string_exprs(args[0]))
+                    cnt = _extract_static_int_expr(args[1])
+                    if s0 is not None and cnt is not None:
+                        if fn == "left":
+                            folded_str = s0[:cnt] if cnt >= 0 else s0[:max(0, len(s0) + cnt)]
+                        else:
+                            folded_str = (s0[-cnt:] if cnt > 0 else "") if cnt >= 0 else s0[min(len(s0), -cnt):]
+                elif fn == "repeat" and len(args) == 2:
+                    s0 = _extract_static_string_expr(_fold_static_string_exprs(args[0]))
+                    cnt = _extract_static_int_expr(args[1])
+                    if s0 is not None and cnt is not None and 0 <= cnt <= 256:
+                        folded_str = s0 * cnt
+                elif fn == "translate" and len(args) == 3:
+                    s0 = _extract_static_string_expr(_fold_static_string_exprs(args[0]))
+                    s1 = _extract_static_string_expr(_fold_static_string_exprs(args[1]))
+                    s2 = _extract_static_string_expr(_fold_static_string_exprs(args[2]))
+                    if s0 is not None and s1 is not None and s2 is not None:
+                        trans_map = {
+                            c: (s2[idx_c] if idx_c < len(s2) else "")
+                            for idx_c, c in enumerate(s1)
+                        }
+                        folded_str = "".join(trans_map.get(ch, ch) for ch in s0)
+                elif fn == "format" and len(args) >= 1:
+                    fmt_s = _extract_static_string_expr(_fold_static_string_exprs(args[0]))
+                    if fmt_s is not None:
+                        f_args: list[str] = []
+                        ok = True
+                        for a in args[1:]:
+                            sa = _extract_static_string_expr(_fold_static_string_exprs(a))
+                            if sa is None:
+                                ia = _extract_static_int_expr(a)
+                                if ia is not None:
+                                    sa = str(ia)
+                            if sa is None:
+                                ok = False
+                                break
+                            f_args.append(sa)
+                        if ok:
+                            folded_str = _eval_pg_format(fmt_s, f_args)
+                elif fn == "overlay" and inner:
+                    pl_pos = fr_pos = fo_pos = -1
+                    pd = 0
+                    for tk_i, tk in enumerate(inner):
+                        if tk == ("punct", "("):
+                            pd += 1
+                        elif tk == ("punct", ")"):
+                            pd = max(0, pd - 1)
+                        elif pd == 0:
+                            utk = _tok_upper(tk)
+                            if utk == "PLACING" and pl_pos == -1:
+                                pl_pos = tk_i
+                            elif utk == "FROM" and fr_pos == -1:
+                                fr_pos = tk_i
+                            elif utk == "FOR" and fo_pos == -1:
+                                fo_pos = tk_i
+                    if pl_pos != -1 and fr_pos != -1:
+                        s0 = _extract_static_string_expr(_fold_static_string_exprs(inner[:pl_pos]))
+                        s1 = _extract_static_string_expr(_fold_static_string_exprs(inner[pl_pos + 1:fr_pos]))
+                        st_i = _extract_static_int_expr(inner[fr_pos + 1:fo_pos] if fo_pos != -1 else inner[fr_pos + 1:])
+                        cnt_i = _extract_static_int_expr(inner[fo_pos + 1:]) if fo_pos != -1 else (len(s1) if s1 is not None else None)
+                        if s0 is not None and s1 is not None and st_i is not None and cnt_i is not None:
+                            p0 = max(0, st_i - 1)
+                            folded_str = s0[:p0] + s1 + s0[p0 + max(0, cnt_i):]
+
+                if folded_str is not None:
+                    out.append(("string", folded_str))
+                    i = end_p
                     changed = True
                     continue
+
+            # 2. Chained `<chunk> || <chunk> ...` (including parenthesized & `::text` chunks)
+            tk_i = cur[i]
+            if tk_i[0] in ("string", "dollar_str") or tk_i == ("punct", "(") or (
+                tk_i[0] == "ident" and tk_i[1].upper() == "CAST"
+            ):
+                s0, k = _consume_static_text_chunk(cur, i)
+                if s0 is not None and k < n and cur[k] == ("op", "||"):
+                    s1, j = _consume_static_text_chunk(cur, k + 1)
+                    if s1 is not None:
+                        acc = s0 + s1
+                        while j < n and cur[j] == ("op", "||"):
+                            sn, j_next = _consume_static_text_chunk(cur, j + 1)
+                            if sn is None:
+                                break
+                            acc += sn
+                            j = j_next
+                        out.append(("string", acc))
+                        i = j
+                        changed = True
+                        continue
             out.append(cur[i])
             i += 1
         cur = out
@@ -1502,10 +1841,22 @@ def _body_is_dynamic_jsonb_key_accessor(
     while i < n:
         kind, val = toks[i]
         # 1. Dynamic key operators: ->, ->>, ?, ?|, ?&, #>, #>>, #-, @?, @@
-        if kind == "op" and val in ("->", "->>", "?", "?|", "?&", "#>", "#>>", "#-", "@?", "@@") and i + 1 < n:
+        #    plus binary `-` when the routine accepts a JSON/hstore param (`doc - k`).
+        if kind == "op" and (
+            val in ("->", "->>", "?", "?|", "?&", "#>", "#>>", "#-", "@?", "@@")
+            or (
+                has_json_param
+                and val == "-"
+                and i > 0
+                and (
+                    toks[i - 1][0] in ("ident", "qident", "number")
+                    or toks[i - 1] in (("punct", ")"), ("punct", "]"))
+                )
+            )
+        ) and i + 1 < n:
             sval, _ = _leading_string_at(toks, i + 1)
-            elems, _ = _collect_array_string_elements(toks, i + 1)
-            if sval is None and not elems and not (val in ("->", "->>") and _is_static_int_literal(toks, i + 1)):
+            all_static_arr = _is_all_static_array(toks, i + 1)
+            if sval is None and not all_static_arr and not (val in ("->", "->>", "-") and _is_static_int_literal(toks, i + 1)):
                 return True
         # 1b. Schema-qualified `OPERATOR(pg_catalog.->>)` etc. with dynamic RHS
         if (
@@ -1519,10 +1870,13 @@ def _body_is_dynamic_jsonb_key_accessor(
             dot_pos = max((k for k, tk in enumerate(op_inner) if tk == ("punct", ".")), default=-1)
             op_slice = op_inner[dot_pos + 1:] if dot_pos != -1 else op_inner
             op_str = "".join(tk[1] for tk in op_slice if tk[0] == "op")
-            if op_str in ("->", "->>", "?", "?|", "?&", "#>", "#>>", "#-", "@?", "@@") and end_op < n:
+            if (
+                op_str in ("->", "->>", "?", "?|", "?&", "#>", "#>>", "#-", "@?", "@@")
+                or (has_json_param and op_str == "-")
+            ) and end_op < n:
                 sval, _ = _leading_string_at(toks, end_op)
-                elems, _ = _collect_array_string_elements(toks, end_op)
-                if sval is None and not elems and not (op_str in ("->", "->>") and _is_static_int_literal(toks, end_op)):
+                all_static_arr = _is_all_static_array(toks, end_op)
+                if sval is None and not all_static_arr and not (op_str in ("->", "->>", "-") and _is_static_int_literal(toks, end_op)):
                     return True
             i = end_op
             continue
@@ -1565,8 +1919,7 @@ def _body_is_dynamic_jsonb_key_accessor(
                 args = _split_top_level_commas(toks[i + 2:end_p - 1])
                 if fn in ("jsonb_build_object", "json_build_object"):
                     if len(args) == 1 and args[0] and _tok_upper(args[0][0]) == "VARIADIC":
-                        elems, _ = _collect_array_string_elements(args[0], 1)
-                        if not elems:
+                        if not _is_all_static_array(args[0], 1):
                             return True
                     else:
                         for k_arg in args[0::2]:
@@ -1581,6 +1934,66 @@ def _body_is_dynamic_jsonb_key_accessor(
                 ) and args:
                     _, a0 = _unwrap_named_arg(args[0])
                     if a0 and _leading_string(a0) is None:
+                        return True
+                elif fn in ("jsonb_object", "json_object") and args:
+                    is_sql_json_obj = any(
+                        any(t == ("op", ":") or _tok_upper(t) in ("VALUE", "KEY") for t in a)
+                        for a in args
+                    )
+                    if is_sql_json_obj:
+                        for arg in args:
+                            if not arg:
+                                continue
+                            k_idx = 1 if _tok_upper(arg[0]) == "KEY" else 0
+                            sval, _ = _leading_string_at(arg, k_idx)
+                            if sval is None:
+                                return True
+                    else:
+                        _, a0 = _unwrap_named_arg(args[0])
+                        if not _is_all_static_array(a0, 0):
+                            return True
+                elif fn in ("json_exists", "json_value", "json_query", "json_table"):
+                    # Dynamic path OR dynamic PASSING expression (`PASSING k AS k`)
+                    if len(args) >= 2:
+                        _, a1 = _unwrap_named_arg(args[1])
+                        if _leading_string(a1) is None:
+                            return True
+                    inner_j = toks[i + 2:end_p - 1]
+                    pass_stop = frozenset({
+                        "RETURNING", "COLUMNS", "ON", "DEFAULT", "ERROR", "EMPTY",
+                        "TRUE", "FALSE", "UNKNOWN", "WRAPPER", "QUOTES", "KEEP", "OMIT",
+                    })
+                    for kj, tkj in enumerate(inner_j):
+                        if _tok_upper(tkj) == "PASSING":
+                            pe = kj + 1
+                            pd = 0
+                            while pe < len(inner_j):
+                                if inner_j[pe] == ("punct", "("):
+                                    pd += 1
+                                elif inner_j[pe] == ("punct", ")"):
+                                    pd = max(0, pd - 1)
+                                elif pd == 0 and _tok_upper(inner_j[pe]) in pass_stop:
+                                    break
+                                pe += 1
+                            for p_item in _split_top_level_commas(inner_j[kj + 1:pe]):
+                                if p_item and _leading_string(p_item) is None:
+                                    return True
+                elif fn in (
+                    "jsonb_path_exists", "jsonb_path_exists_opr", "jsonb_path_exists_tz",
+                    "jsonb_path_match", "jsonb_path_match_opr", "jsonb_path_match_tz",
+                    "jsonb_path_query", "jsonb_path_query_tz",
+                    "jsonb_path_query_array", "jsonb_path_query_array_tz",
+                    "jsonb_path_query_first", "jsonb_path_query_first_tz",
+                ) and len(args) >= 2:
+                    named_a = [_unwrap_named_arg(a) for a in args]
+                    path_a = next((av for an, av in named_a if an == "path"), named_a[1][1])
+                    if _leading_string(path_a) is None:
+                        return True
+                    vars_a = next(
+                        (av for an, av in named_a if an == "vars"),
+                        named_a[2][1] if len(named_a) >= 3 and named_a[2][0] is None else [],
+                    )
+                    if vars_a and not _extract_vars_string_values(vars_a):
                         return True
                 elif fn in ("jsonb_extract_path", "jsonb_extract_path_text", "json_extract_path", "json_extract_path_text"):
                     for p_arg in args[1:]:
@@ -1638,6 +2051,7 @@ def _extract_keys_from_tokens(
     toks: list[tuple[str, str]],
     *,
     jsonb_accessor_funcs: set[tuple[str, str]] | None = None,
+    jsonb_accessor_ops: set[tuple[str, str]] | None = None,
 ) -> list[str]:
     """Token-based JSONB key extractor covering JSON object & array literals
     (single-quoted and dollar-quoted), `->`/`->>`/`?`/`?|`/`?&`/`#>`/`#>>`/
@@ -1647,8 +2061,9 @@ def _extract_keys_from_tokens(
     `JSON_EXISTS`, `JSON_VALUE`, `JSON_QUERY`, `JSON_TABLE`), `jsonb_extract_path*`,
     `jsonb_exists*`, `jsonb_set*`/`jsonb_insert`/`jsonb_delete_path`, SQL/JSON
     path functions (positional & named args, Unicode escapes, `::jsonpath`),
-    concat-folded string keys, `CASE <each.key> WHEN`, `VALUES (...)` joins,
-    and user-defined dynamic JSONB key-accessor wrappers recursively."""
+    concat & immutable string-function folding, `CASE <each.key> WHEN`,
+    `VALUES (...)` / `SELECT` / `INTERSECT` / range comparisons on key iterators,
+    and user-defined dynamic JSONB key-accessor functions & operators recursively."""
     toks = _fold_static_string_exprs(toks)
     found: list[str] = []
     i = 0
@@ -1656,6 +2071,56 @@ def _extract_keys_from_tokens(
     accessor_names: set[str] = (
         {fn for (_sc, fn) in jsonb_accessor_funcs} if jsonb_accessor_funcs else set()
     )
+    accessor_op_syms: set[str] = (
+        {op for (_sc, op) in jsonb_accessor_ops} if jsonb_accessor_ops else set()
+    )
+
+    def _trailing_string_before(idx: int) -> str | None:
+        """Walk backward from `toks[idx]` past grouping `)` and `:: <type>` /
+        `CAST(... AS <type>)` casts to extract a LHS string literal."""
+        j = idx
+        grouping_prev_kw = frozenset({
+            "WHERE", "AND", "OR", "NOT", "ON", "HAVING", "WHEN", "THEN",
+            "ELSE", "CASE", "SELECT", "CHECK", "USING", "VALUES", "IN",
+        })
+        while j >= 0:
+            if toks[j] == ("punct", ")"):
+                d = 1
+                m = j - 1
+                while m >= 0 and d > 0:
+                    if toks[m] == ("punct", ")"):
+                        d += 1
+                    elif toks[m] == ("punct", "("):
+                        d -= 1
+                    m -= 1
+                if d != 0:
+                    return None
+                if m < 0 or toks[m][0] not in ("ident", "qident") or _tok_upper(toks[m]) in grouping_prev_kw or _tok_upper(toks[m]) == "CAST":
+                    j -= 1
+                    continue
+                return None
+            if toks[j][0] in ("ident", "qident") or toks[j] in (("punct", "]"), ("punct", "[")):
+                m = j
+                while m >= 0 and (
+                    toks[m][0] in ("ident", "qident")
+                    or toks[m] in (("punct", "."), ("punct", "["), ("punct", "]"))
+                ):
+                    m -= 1
+                if m >= 0 and (toks[m] == ("op", "::") or _tok_upper(toks[m]) == "AS"):
+                    j = m - 1
+                    continue
+                return None
+            if toks[j][0] in ("string", "dollar_str"):
+                return toks[j][1]
+            return None
+        return None
+
+    def _append_candidate_key(sval: str) -> None:
+        found.append(sval)
+        if sval.lstrip().startswith("$") or "$." in sval or "@." in sval:
+            found.extend(_extract_jsonpath_keys(sval))
+        if sval.strip().startswith("{") and sval.strip().endswith("}"):
+            found.extend(_parse_pg_text_array_literal(sval))
     while i < n:
         kind, val = toks[i]
 
@@ -1698,11 +2163,17 @@ def _extract_keys_from_tokens(
             sub_key = _leading_string(sub_inner)
             if sub_key is not None:
                 found.append(sub_key)
-            found.extend(_extract_keys_from_tokens(sub_inner, jsonb_accessor_funcs=jsonb_accessor_funcs))
+            found.extend(
+                _extract_keys_from_tokens(
+                    sub_inner,
+                    jsonb_accessor_funcs=jsonb_accessor_funcs,
+                    jsonb_accessor_ops=jsonb_accessor_ops,
+                )
+            )
             i = j
             continue
 
-        # 1c. Schema-qualified `OPERATOR(pg_catalog.->>)` etc. ([P1-1.13])
+        # 1c. Schema-qualified `OPERATOR(pg_catalog.->>)` or user JSONB accessor operator ([P0-6a])
         if (
             kind == "ident"
             and val.upper() == "OPERATOR"
@@ -1711,11 +2182,12 @@ def _extract_keys_from_tokens(
         ):
             end_op = _skip_parens(toks, i + 1)
             op_inner = toks[i + 2:end_op - 1]
-            # Extract trailing operator token(s) after optional `schema.`
+            # Extract optional schema and trailing operator token(s) after optional `schema.`
             dot_pos = -1
             for k_idx, tk in enumerate(op_inner):
                 if tk == ("punct", "."):
                     dot_pos = k_idx
+            op_sc = _tok_name(op_inner[dot_pos - 1]) if dot_pos >= 1 else ""
             op_slice = op_inner[dot_pos + 1:] if dot_pos != -1 else op_inner
             op_str = "".join(tk[1] for tk in op_slice if tk[0] == "op")
             if op_str in ("->", "->>", "?", "-") and end_op < n:
@@ -1732,8 +2204,42 @@ def _extract_keys_from_tokens(
             elif op_str in ("?|", "?&", "#>", "#>>", "#-") and end_op < n:
                 elems, _ = _collect_array_string_elements(toks, end_op)
                 found.extend(elems)
+            elif jsonb_accessor_ops and op_str and (
+                (op_sc and (op_sc, op_str) in jsonb_accessor_ops)
+                or (not op_sc and op_str in accessor_op_syms)
+            ):
+                if end_op < n:
+                    sval, _ = _leading_string_at(toks, end_op)
+                    if sval is not None:
+                        _append_candidate_key(sval)
+                    elems, _ = _collect_array_string_elements(toks, end_op)
+                    found.extend(elems)
+                lhs_s = _trailing_string_before(i - 1)
+                if lhs_s is not None:
+                    _append_candidate_key(lhs_s)
             i = end_op
             continue
+
+        # 1d. Bare user-defined JSONB key-accessor operator (`provenance >>> 'latitude'`) ([P0-6a])
+        if kind == "op" and accessor_op_syms and (i == 0 or toks[i - 1][0] != "op"):
+            op_end = i
+            op_parts: list[str] = []
+            while op_end < n and toks[op_end][0] == "op":
+                op_parts.append(toks[op_end][1])
+                op_end += 1
+            op_full = "".join(op_parts)
+            if op_full in accessor_op_syms:
+                if op_end < n:
+                    sval, _ = _leading_string_at(toks, op_end)
+                    if sval is not None:
+                        _append_candidate_key(sval)
+                    elems, _ = _collect_array_string_elements(toks, op_end)
+                    found.extend(elems)
+                lhs_s = _trailing_string_before(i - 1)
+                if lhs_s is not None:
+                    _append_candidate_key(lhs_s)
+                i = op_end
+                continue
 
         # 2. Single-key operators: ->, ->>, ?, and JSONB minus key `-`
         if kind == "op" and val in ("->", "->>", "?", "-") and i + 1 < n:
@@ -2043,7 +2549,13 @@ def _extract_keys_from_tokens(
                                 found.append(_tok_name(part[0]) or "")
                 # Recurse into all arguments so nested calls are inspected too
                 for arg in arg_vals:
-                    found.extend(_extract_keys_from_tokens(arg, jsonb_accessor_funcs=jsonb_accessor_funcs))
+                    found.extend(
+                        _extract_keys_from_tokens(
+                            arg,
+                            jsonb_accessor_funcs=jsonb_accessor_funcs,
+                            jsonb_accessor_ops=jsonb_accessor_ops,
+                        )
+                    )
                 i = j
                 continue
             # 4b. User-defined dynamic JSONB key-accessor wrappers ([P0-7a])
@@ -2059,14 +2571,16 @@ def _extract_keys_from_tokens(
                         continue
                     sval = _leading_string(av)
                     if sval is not None:
-                        found.append(sval)
-                        if sval.lstrip().startswith("$") or "$." in sval or "@." in sval:
-                            found.extend(_extract_jsonpath_keys(sval))
-                        if sval.strip().startswith("{") and sval.strip().endswith("}"):
-                            found.extend(_parse_pg_text_array_literal(sval))
+                        _append_candidate_key(sval)
                     elems, _ = _collect_array_string_elements(av, 0)
                     found.extend(elems)
-                    found.extend(_extract_keys_from_tokens(av, jsonb_accessor_funcs=jsonb_accessor_funcs))
+                    found.extend(
+                        _extract_keys_from_tokens(
+                            av,
+                            jsonb_accessor_funcs=jsonb_accessor_funcs,
+                            jsonb_accessor_ops=jsonb_accessor_ops,
+                        )
+                    )
                 i = j
                 continue
 
@@ -2074,50 +2588,9 @@ def _extract_keys_from_tokens(
 
     # 5. If expression invokes `jsonb_each[_text]` / `json_each[_text]` /
     #    `jsonb_object_keys` / `json_object_keys`, extract string literals
-    #    compared via `=` / `!=` / `<>` / `LIKE` / `[NOT] IN (...)` / `ANY(...)` /
-    #    `CASE <expr> WHEN '...'` / `VALUES (...)` joins / `unnest(...)`.
-    def _trailing_string_before(idx: int) -> str | None:
-        """Walk backward from `toks[idx]` past grouping `)` and `:: <type>` /
-        `CAST(... AS <type>)` casts to extract a LHS string literal."""
-        j = idx
-        grouping_prev_kw = frozenset({
-            "WHERE", "AND", "OR", "NOT", "ON", "HAVING", "WHEN", "THEN",
-            "ELSE", "CASE", "SELECT", "CHECK", "USING", "VALUES", "IN",
-        })
-        while j >= 0:
-            if toks[j] == ("punct", ")"):
-                # Locate matching `(`; only step inside grouping parens or `CAST(...)`
-                d = 1
-                m = j - 1
-                while m >= 0 and d > 0:
-                    if toks[m] == ("punct", ")"):
-                        d += 1
-                    elif toks[m] == ("punct", "("):
-                        d -= 1
-                    m -= 1
-                if d != 0:
-                    return None
-                # `m` is the token immediately preceding the matching `(` (or -1)
-                if m < 0 or toks[m][0] not in ("ident", "qident") or _tok_upper(toks[m]) in grouping_prev_kw or _tok_upper(toks[m]) == "CAST":
-                    j -= 1
-                    continue
-                return None
-            if toks[j][0] in ("ident", "qident") or toks[j] in (("punct", "]"), ("punct", "[")):
-                m = j
-                while m >= 0 and (
-                    toks[m][0] in ("ident", "qident")
-                    or toks[m] in (("punct", "."), ("punct", "["), ("punct", "]"))
-                ):
-                    m -= 1
-                if m >= 0 and (toks[m] == ("op", "::") or _tok_upper(toks[m]) == "AS"):
-                    j = m - 1
-                    continue
-                return None
-            if toks[j][0] in ("string", "dollar_str"):
-                return toks[j][1]
-            return None
-        return None
-
+    #    compared via `=` / `!=` / `<>` / `>=` / `<=` / `>` / `<` / `BETWEEN` /
+    #    `LIKE` / `[NOT] IN (...)` / `ANY(...)` / `CASE <expr> WHEN '...'` /
+    #    `VALUES (...)` / `SELECT` / `INTERSECT` / `unnest(...)`.
     has_key_iter = any(
         toks[idx][0] in ("ident", "qident")
         and idx + 1 < n
@@ -2137,7 +2610,7 @@ def _extract_keys_from_tokens(
         while k < n:
             tk = toks[k]
             uk = _tok_upper(tk)
-            if (tk[0] == "op" and tk[1] in ("=", "!=", "<>", "~", "~*")) or uk in ("LIKE", "ILIKE"):
+            if (tk[0] == "op" and tk[1] in ("=", "!=", "<>", ">=", "<=", ">", "<", "~", "~*")) or uk in ("LIKE", "ILIKE"):
                 if k + 1 < n:
                     sval, _ = _leading_string_at(toks, k + 1)
                     if sval is not None:
@@ -2145,6 +2618,44 @@ def _extract_keys_from_tokens(
                 lhs_s = _trailing_string_before(k - 1)
                 if lhs_s is not None:
                     found.append(lhs_s)
+            elif uk == "BETWEEN":
+                # `e.key BETWEEN 'latitude' AND 'latitude'`
+                if k + 1 < n:
+                    s1, nxt1 = _leading_string_at(toks, k + 1)
+                    if s1 is not None:
+                        found.append(s1)
+                    if nxt1 < n and _tok_upper(toks[nxt1]) == "AND" and nxt1 + 1 < n:
+                        s2, _ = _leading_string_at(toks, nxt1 + 1)
+                        if s2 is not None:
+                            found.append(s2)
+            elif uk == "SELECT":
+                # Any `SELECT 'latitude'::text ...` inside JOIN/INTERSECT/UNION/CTE ([P0-6e])
+                sp = k + 1
+                if sp < n and _tok_upper(toks[sp]) == "DISTINCT":
+                    sp += 1
+                    if sp < n and _tok_upper(toks[sp]) == "ON":
+                        sp += 1
+                        if sp < n and toks[sp] == ("punct", "("):
+                            sp = _skip_parens(toks, sp)
+                proj_start = sp
+                pd = 0
+                while sp < n:
+                    if toks[sp] == ("punct", "("):
+                        pd += 1
+                    elif toks[sp] == ("punct", ")"):
+                        if pd == 0:
+                            break
+                        pd -= 1
+                    elif pd == 0 and _tok_upper(toks[sp]) in (
+                        "FROM", "WHERE", "GROUP", "HAVING", "ORDER",
+                        "LIMIT", "UNION", "INTERSECT", "EXCEPT",
+                    ):
+                        break
+                    sp += 1
+                for part in _split_top_level_commas(toks[proj_start:sp]):
+                    sval = _leading_string(part)
+                    if sval is not None:
+                        found.append(sval)
             elif uk == "DISTINCT" and k + 1 < n and _tok_upper(toks[k + 1]) == "FROM":
                 # `[IS [NOT]] DISTINCT FROM <expr>`
                 if k + 2 < n:
@@ -2303,6 +2814,74 @@ def _extract_keys_from_tokens(
     return found
 
 
+def _find_dynamic_jsonb_key_exprs(
+    toks: list[tuple[str, str]],
+    *,
+    jsonb_accessor_ops: set[tuple[str, str]] | None = None,
+) -> list[str]:
+    """Return snippets for any non-literal dynamic RHS on JSONB key operators
+    (`->`, `->>`, `?`, `?|`, `?&`, `#>`, `#>>`, `#-`, `@?`, `@@`, or user
+    JSONB-accessor operators, bare or `OPERATOR(...)`) remaining after static
+    string folding ([P0-6a/d]). Used on non-routine DDL (`CHECK`, `DEFAULT`,
+    `VIEW`, `INDEX`, `POLICY`, etc.) so column-driven or un-foldable dynamic
+    JSONB key expressions fail closed."""
+    toks = _fold_static_string_exprs(toks)
+    hits: list[str] = []
+    n = len(toks)
+    accessor_op_syms = {op for (_sc, op) in jsonb_accessor_ops} if jsonb_accessor_ops else set()
+    i = 0
+    while i < n:
+        kind, val = toks[i]
+        if kind == "op" and val in ("->", "->>", "?", "?|", "?&", "#>", "#>>", "#-", "@?", "@@") and i + 1 < n:
+            sval, _ = _leading_string_at(toks, i + 1)
+            all_static_arr = _is_all_static_array(toks, i + 1)
+            if sval is None and not all_static_arr and not (val in ("->", "->>") and _is_static_int_literal(toks, i + 1)):
+                hits.append(_render_tokens(toks[max(0, i - 1):min(n, i + 4)]))
+        elif (
+            kind == "ident"
+            and val.upper() == "OPERATOR"
+            and i + 1 < n
+            and toks[i + 1] == ("punct", "(")
+        ):
+            end_op = _skip_parens(toks, i + 1)
+            op_inner = toks[i + 2:end_op - 1]
+            dot_pos = max((k for k, tk in enumerate(op_inner) if tk == ("punct", ".")), default=-1)
+            op_sc = _tok_name(op_inner[dot_pos - 1]) if dot_pos >= 1 else ""
+            op_slice = op_inner[dot_pos + 1:] if dot_pos != -1 else op_inner
+            op_str = "".join(tk[1] for tk in op_slice if tk[0] == "op")
+            if op_str in ("->", "->>", "?", "?|", "?&", "#>", "#>>", "#-", "@?", "@@") and end_op < n:
+                sval, _ = _leading_string_at(toks, end_op)
+                all_static_arr = _is_all_static_array(toks, end_op)
+                if sval is None and not all_static_arr and not (op_str in ("->", "->>") and _is_static_int_literal(toks, end_op)):
+                    hits.append(_render_tokens(toks[i:min(n, end_op + 3)]))
+            elif jsonb_accessor_ops and op_str and (
+                (op_sc and (op_sc, op_str) in jsonb_accessor_ops)
+                or (not op_sc and op_str in accessor_op_syms)
+            ) and end_op < n:
+                sval, _ = _leading_string_at(toks, end_op)
+                all_static_arr = _is_all_static_array(toks, end_op)
+                if sval is None and not all_static_arr and not _is_static_int_literal(toks, end_op):
+                    hits.append(_render_tokens(toks[i:min(n, end_op + 3)]))
+            i = end_op
+            continue
+        elif kind == "op" and accessor_op_syms and (i == 0 or toks[i - 1][0] != "op"):
+            op_end = i
+            op_parts: list[str] = []
+            while op_end < n and toks[op_end][0] == "op":
+                op_parts.append(toks[op_end][1])
+                op_end += 1
+            op_full = "".join(op_parts)
+            if op_full in accessor_op_syms and op_end < n:
+                sval, _ = _leading_string_at(toks, op_end)
+                all_static_arr = _is_all_static_array(toks, op_end)
+                if sval is None and not all_static_arr and not _is_static_int_literal(toks, op_end):
+                    hits.append(_render_tokens(toks[max(0, i - 1):min(n, op_end + 3)]))
+                i = op_end
+                continue
+        i += 1
+    return hits
+
+
 def extract_jsonb_keys_from_expr(expr: str) -> list[str]:
     """Extract JSON object keys from SQL JSONB literals, operators, and
     function calls inside DDL DEFAULT and CHECK clauses."""
@@ -2372,6 +2951,14 @@ class SchemaSnapshot:
     intake_meta_opclasses: set[tuple[str, str]] = field(default_factory=set)
     # (schema, func_name) user-defined routines performing dynamic JSONB key access ([P0-7a])
     jsonb_key_accessor_funcs: set[tuple[str, str]] = field(default_factory=set)
+    # (schema, op_sym) user-defined operators backed by dynamic JSONB key accessors ([P0-6a])
+    jsonb_key_accessor_ops: set[tuple[str, str]] = field(default_factory=set)
+    # (op_schema, op_sym) -> {(fn_schema, fn_name)} backing functions ([P0-5b], [P0-6a])
+    operator_funcs: dict[tuple[str, str], set[tuple[str, str]]] = field(default_factory=dict)
+    # User cast entries: ((src_sc_or_empty, src_nm), (dst_sc_or_empty, dst_nm), (fn_sc, fn_nm), is_implicit) ([P1 L1-3])
+    cast_funcs: set[tuple[tuple[str, str], tuple[str, str], tuple[str, str], bool]] = field(
+        default_factory=set
+    )
     # (schema, table, trigger_name) crossing the `intake_meta` wall
     intake_meta_triggers: set[tuple[str, str, str]] = field(default_factory=set)
     # (schema, table, rule_name) crossing the `intake_meta` wall
@@ -2405,6 +2992,8 @@ class SchemaSnapshot:
     ddl_exprs: list[tuple[str, str]] = field(default_factory=list)
     # Exact owner schema per `ddl_exprs` index (unspoofable by quoted names — [P1-1])
     ddl_expr_owners: dict[int, str] = field(default_factory=dict)
+    # Exact owning routine `(schema, func_name)` per `ddl_exprs` index ([P0-6c])
+    ddl_expr_routines: dict[int, tuple[str, str]] = field(default_factory=dict)
     # Static-parser registries for multi-pass closure (overloads, forward calls,
     # ALTER FUNCTION SET search_path, INHERITS/PARTITION OF propagation)
     _func_registry: dict[tuple[str, str, str], dict[str, object]] = field(
@@ -2419,11 +3008,20 @@ class SchemaSnapshot:
     # (schema, func_name) -> return type (for static `_infer_expr_type` UDF projection)
     _func_return_types: dict[tuple[str, str], str] = field(default_factory=dict)
 
-    def add_ddl_expr(self, where: str, expr: str, owner_schema: str) -> None:
+    def add_ddl_expr(
+        self,
+        where: str,
+        expr: str,
+        owner_schema: str,
+        *,
+        routine: tuple[str, str] | None = None,
+    ) -> None:
         """Append a DDL expression together with its exact unspoofable owner schema."""
         idx = len(self.ddl_exprs)
         self.ddl_exprs.append((where, expr))
         self.ddl_expr_owners[idx] = owner_schema
+        if routine is not None:
+            self.ddl_expr_routines[idx] = routine
 
 
 def _parse_type_ref(raw_type: str) -> tuple[str | None, str]:
@@ -2720,19 +3318,41 @@ def finalize_snapshot(snap: SchemaSnapshot) -> None:
             ):
                 snap.view_intake_meta_refs.add((vsc, vname))
 
-    # 4. Flag any non-`intake_meta` table inheriting/partitioning an `intake_meta` parent
+    # 4. Flag ANY inheritance/partition edge crossing the `intake_meta` wall in
+    #    EITHER direction (`spine` child of `intake_meta` OR `intake_meta` child
+    #    of `spine` — [P0-3]).
     for (csc, ctbl), parents in snap._table_parents.items():
-        if csc == "intake_meta" or (csc, ctbl) not in snap.tables:
+        if (csc, ctbl) not in snap.tables:
             continue
         for psc, ptbl in parents:
-            if psc == "intake_meta":
+            if (csc == "intake_meta") != (psc == "intake_meta"):
                 snap.intake_meta_table_types.add(
                     (csc, ctbl, f"INHERITS/PARTITION OF {psc}.{ptbl}")
                 )
 
+    # 4b. Resolve user-defined operator & cast backing routines into registered
+    #     views and routines ([P0-5b], [P1 L1-3]).
+    if snap.operator_funcs or snap.cast_funcs:
+        for (vsc, vname), (qtoks, vsp) in snap._view_registry.items():
+            if (vsc, vname) in snap.views:
+                snap.view_called_routines.setdefault((vsc, vname), set()).update(
+                    _collect_operator_and_cast_routines(qtoks, snap, _default_schema(vsp))
+                )
+        for (fsc, fname, fsig), info in snap._func_registry.items():
+            rinfo = snap.routines.get((fsc, fname, fsig))
+            if rinfo is None:
+                continue
+            rcalls: set[tuple[str, str]] = rinfo.setdefault("called_routines", set())  # type: ignore[assignment]
+            fn_sp: list[str] = info.get("fn_sp", [fsc, "public"])  # type: ignore[assignment]
+            for btoks in info.get("body_toks", []):  # type: ignore[union-attr]
+                rcalls.update(
+                    _collect_operator_and_cast_routines(btoks, snap, _default_schema(fn_sp))
+                )
+
     # 5. Transitive closure over routines, views, CTAS tables, and rules:
-    #    routine -> routine/view -> relation, view/CTAS/rule -> routine/view -> relation,
-    #    plus transitive dynamic JSONB key-accessor wrappers ([P0-7a]).
+    #    routine -> routine/view -> relation & write_targets, view/CTAS/rule ->
+    #    routine/view -> relation, plus transitive dynamic JSONB key-accessor
+    #    wrappers & operators ([P0-7a], [P0-5b/c], [P0-6a]).
     def _resolve_called_routine_sources(
         callee: tuple[str, str],
         caller_sc: str,
@@ -2762,17 +3382,22 @@ def finalize_snapshot(snap: SchemaSnapshot) -> None:
         changed = True
         while changed:
             changed = False
-            # Aggregate routine source relations by (schema, func_name) across overloads
+            # Aggregate routine source relations & write targets by (schema, func_name)
             routine_by_name: dict[tuple[str, str], set[tuple[str, str]]] = {}
+            routine_writes_by_name: dict[tuple[str, str], set[tuple[str, str]]] = {}
             for (fsc, fname, _sig), rinfo in snap.routines.items():
                 rsrcs: set[tuple[str, str]] = rinfo.setdefault("source_relations", set())  # type: ignore[assignment]
+                rwrites: set[tuple[str, str]] = rinfo.setdefault("write_targets", set())  # type: ignore[assignment]
                 routine_by_name.setdefault((fsc, fname), set()).update(rsrcs)
+                routine_writes_by_name.setdefault((fsc, fname), set()).update(rwrites)
 
             # 5a. Routine -> view and routine -> routine propagation
             for (fsc, fname, _sig), rinfo in snap.routines.items():
                 rsrcs = rinfo.setdefault("source_relations", set())  # type: ignore[assignment]
+                rwrites = rinfo.setdefault("write_targets", set())  # type: ignore[assignment]
                 rcalls: set[tuple[str, str]] = rinfo.get("called_routines", set())  # type: ignore[assignment]
                 added_r: set[tuple[str, str]] = set()
+                added_w: set[tuple[str, str]] = set()
                 for skey in list(rsrcs):
                     if skey in snap.view_source_relations:
                         for tkey in snap.view_source_relations[skey]:
@@ -2782,9 +3407,16 @@ def finalize_snapshot(snap: SchemaSnapshot) -> None:
                     for tkey in _resolve_called_routine_sources(callee, fsc, routine_by_name):
                         if tkey not in rsrcs:
                             added_r.add(tkey)
+                    for wkey in _resolve_called_routine_sources(callee, fsc, routine_writes_by_name):
+                        if wkey not in rwrites:
+                            added_w.add(wkey)
                 if added_r:
                     rsrcs.update(added_r)
                     routine_by_name.setdefault((fsc, fname), set()).update(added_r)
+                    changed = True
+                if added_w:
+                    rwrites.update(added_w)
+                    routine_writes_by_name.setdefault((fsc, fname), set()).update(added_w)
                     changed = True
 
             # 5b. View -> routine propagation
@@ -2835,8 +3467,10 @@ def finalize_snapshot(snap: SchemaSnapshot) -> None:
             # 5e. Non-`_RETURN` rules -> view/routine propagation ([P0-5c])
             for (rsc, rtbl, _rname), rinfo in snap.rules.items():
                 rsrcs = rinfo.setdefault("source_relations", set())  # type: ignore[assignment]
+                rwtargets: set[tuple[str, str]] = rinfo.setdefault("write_targets", set())  # type: ignore[assignment]
                 rcalls = rinfo.get("called_routines", set())  # type: ignore[assignment]
                 added_rl: set[tuple[str, str]] = set()
+                added_rw: set[tuple[str, str]] = set()
                 for skey in list(rsrcs):
                     if skey in snap.view_source_relations:
                         for vt in snap.view_source_relations[skey]:
@@ -2846,11 +3480,17 @@ def finalize_snapshot(snap: SchemaSnapshot) -> None:
                     for rt in _resolve_called_routine_sources(callee, rsc, routine_by_name):
                         if rt not in rsrcs:
                             added_rl.add(rt)
+                    for wt in _resolve_called_routine_sources(callee, rsc, routine_writes_by_name):
+                        if wt not in rwtargets:
+                            added_rw.add(wt)
                 if added_rl:
                     rsrcs.update(added_rl)
                     changed = True
+                if added_rw:
+                    rwtargets.update(added_rw)
+                    changed = True
 
-    # 6. Transitive closure of dynamic JSONB key-accessor user routines ([P0-7a])
+    # 6. Transitive closure of dynamic JSONB key-accessor user routines & operators ([P0-7a], [P0-6a])
     if snap.routines:
         for (fsc, fname, _sig), rinfo in snap.routines.items():
             if rinfo.get("is_jsonb_accessor"):
@@ -2870,6 +3510,80 @@ def finalize_snapshot(snap: SchemaSnapshot) -> None:
                 ):
                     snap.jsonb_key_accessor_funcs.add((fsc, fname))
                     changed = True
+    if snap.operator_funcs and snap.jsonb_key_accessor_funcs:
+        accessor_names = {fn for (_s, fn) in snap.jsonb_key_accessor_funcs}
+        for (osc, osym), ofns in snap.operator_funcs.items():
+            if any(
+                (fsc, fnm) in snap.jsonb_key_accessor_funcs
+                or (not fsc and fnm in accessor_names)
+                for (fsc, fnm) in ofns
+            ):
+                snap.jsonb_key_accessor_ops.add((osc, osym))
+
+
+@functools.lru_cache(maxsize=8192)
+def _audit_single_ddl_expr(
+    where: str,
+    expr: str,
+    owned_im: bool,
+    is_accessor_routine: bool,
+    is_routine_expr: bool,
+    accessor_funcs: frozenset[tuple[str, str]],
+    accessor_ops: frozenset[tuple[str, str]],
+    im_funcs: frozenset[tuple[str, str]],
+    im_owned_funcs: frozenset[str],
+    im_owned_ops: frozenset[str],
+    im_owned_opclasses: frozenset[str],
+    im_opclasses: frozenset[tuple[str, str]],
+) -> tuple[str, ...]:
+    """Pure memoized single-DDL-expression audit (exact same rules as inline
+    loop; avoids re-auditing identical baseline expressions across mutation
+    self-tests)."""
+    out: list[str] = []
+    expr_toks = _fold_static_string_exprs(tokenize_sql(expr))
+    extracted_keys = _extract_keys_from_tokens(
+        expr_toks,
+        jsonb_accessor_funcs=accessor_funcs,  # type: ignore[arg-type]
+        jsonb_accessor_ops=accessor_ops,  # type: ignore[arg-type]
+    )
+    if is_accessor_routine:
+        for tk_kind, tk_val in expr_toks:
+            if tk_kind in ("string", "dollar_str") and tk_val:
+                extracted_keys.append(tk_val)
+                if tk_val.lstrip().startswith("$") or "$." in tk_val or "@." in tk_val:
+                    extracted_keys.extend(_extract_jsonpath_keys(tk_val))
+                if tk_val.strip().startswith("{") and tk_val.strip().endswith("}"):
+                    extracted_keys.extend(_parse_pg_text_array_literal(tk_val))
+    for key in extracted_keys:
+        if reason := check_forbidden_name(key):
+            out.append(f"[B-jsonb-ddl] {where}: JSONB key {key!r}: {reason}")
+        elif is_device_meta_name(key) and not owned_im:
+            out.append(
+                f"[B-jsonb-ddl] {where}: JSONB key {key!r} exposes device_meta "
+                f"outside sequestered {SEQUESTERED_DEVICE_META_TABLE[0]}."
+                f"{SEQUESTERED_DEVICE_META_TABLE[1]}"
+            )
+    if not is_routine_expr and not owned_im:
+        for dyn_snip in _find_dynamic_jsonb_key_exprs(
+            expr_toks, jsonb_accessor_ops=accessor_ops  # type: ignore[arg-type]
+        ):
+            out.append(
+                f"[B-jsonb-ddl] {where}: non-literal dynamic JSONB key expression "
+                f"{dyn_snip!r} bypasses static key audit"
+            )
+    if not owned_im and _statement_references_intake_meta(
+        expr_toks,
+        intake_meta_functions=im_funcs,  # type: ignore[arg-type]
+        intake_meta_owned_functions=im_owned_funcs,  # type: ignore[arg-type]
+        intake_meta_owned_operators=im_owned_ops,  # type: ignore[arg-type]
+        intake_meta_owned_opclasses=im_owned_opclasses,  # type: ignore[arg-type]
+        intake_meta_opclasses=im_opclasses,  # type: ignore[arg-type]
+    ):
+        out.append(
+            f"[D-intake-meta-expr] {where}: DDL expression references "
+            "sequestered schema `intake_meta`"
+        )
+    return tuple(out)
 
 
 def audit_schema(
@@ -3110,16 +3824,108 @@ def audit_schema(
     def _is_intake_meta_rel(rel: tuple[str, str]) -> bool:
         return rel[0] == "intake_meta" or table_is_intake_meta.get(rel, False)
 
+    # Pre-index routine sources & DML write-targets so chained trigger/rule
+    # write-target taint propagates transitively before auditing views/CTAS/
+    # routines/rules/triggers ([P0-5c]).
+    routine_sources_by_name: dict[tuple[str, str], set[tuple[str, str]]] = {}
+    routine_writes_by_name: dict[tuple[str, str], set[tuple[str, str]]] = {}
+    routine_mutates_new_by_name: dict[tuple[str, str], bool] = {}
+    for (fsc, fname, _fsig), rinfo in snap.routines.items():
+        routine_sources_by_name.setdefault((fsc, fname), set()).update(
+            rinfo.get("source_relations", set())  # type: ignore[arg-type]
+        )
+        routine_writes_by_name.setdefault((fsc, fname), set()).update(
+            rinfo.get("write_targets", set())  # type: ignore[arg-type]
+        )
+        if rinfo.get("mutates_new"):
+            routine_mutates_new_by_name[(fsc, fname)] = True
+
+    eff_table_is_person: dict[tuple[str, str], bool] = dict(table_is_person)
+    eff_table_is_place: dict[tuple[str, str], bool] = dict(table_is_place)
+
+    def _trigger_joint_rels_and_writes(
+        tsc: str, ttbl: str, tinfo: dict[str, object]
+    ) -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
+        fn_pair: tuple[str, str] = tinfo.get("func", ("", ""))  # type: ignore[assignment]
+        when_rels: set[tuple[str, str]] = tinfo.get("when_relations", set())  # type: ignore[assignment]
+        when_routines: set[tuple[str, str]] = tinfo.get("when_routines", set())  # type: ignore[assignment]
+        jrels: set[tuple[str, str]] = {(tsc, ttbl)} | set(when_rels)
+        writes: set[tuple[str, str]] = set()
+        if fn_pair[1]:
+            if fn_pair in routine_sources_by_name:
+                jrels.update(routine_sources_by_name[fn_pair])
+                writes.update(routine_writes_by_name.get(fn_pair, set()))
+                if routine_mutates_new_by_name.get(fn_pair):
+                    writes.add((tsc, ttbl))
+            elif not fn_pair[0]:
+                for cand_sc in (tsc, "public"):
+                    if (cand_sc, fn_pair[1]) in routine_sources_by_name:
+                        jrels.update(routine_sources_by_name[(cand_sc, fn_pair[1])])
+                        writes.update(routine_writes_by_name.get((cand_sc, fn_pair[1]), set()))
+                        if routine_mutates_new_by_name.get((cand_sc, fn_pair[1])):
+                            writes.add((tsc, ttbl))
+        for wc_sc, wc_fn in when_routines:
+            if wc_sc and (wc_sc, wc_fn) in routine_sources_by_name:
+                jrels.update(routine_sources_by_name[(wc_sc, wc_fn)])
+            elif not wc_sc:
+                for cand_sc in (tsc, "public"):
+                    if (cand_sc, wc_fn) in routine_sources_by_name:
+                        jrels.update(routine_sources_by_name[(cand_sc, wc_fn)])
+        for skey in list(jrels):
+            if skey in snap.view_source_relations:
+                jrels.update(snap.view_source_relations[skey])
+        return jrels, writes
+
+    if snap.triggers or snap.rules:
+        taint_changed = True
+        while taint_changed:
+            taint_changed = False
+            for (tsc, ttbl, _tgname), tinfo in snap.triggers.items():
+                fn_pair = tinfo.get("func", ("", ""))  # type: ignore[assignment]
+                jrels, writes = _trigger_joint_rels_and_writes(tsc, ttbl, tinfo)
+                if not writes:
+                    continue
+                if jrels == {(tsc, ttbl)} and (tsc, ttbl) in ALLOWED_PERSON_PLACE_COLUMNS:
+                    continue
+                auth_pin = ALLOWED_AUTHORITY_TRIGGER_ROUTINES.get(fn_pair)  # type: ignore[arg-type]
+                if auth_pin is not None and (tsc, ttbl) == auth_pin[1] and jrels <= auth_pin[2]:
+                    continue
+                has_p = any(eff_table_is_person.get(s, False) or comp_is_person_map.get(s, False) for s in jrels)
+                has_l = any(eff_table_is_place.get(s, False) or comp_is_place_map.get(s, False) for s in jrels)
+                for w in writes:
+                    if w in snap.tables and w not in ALLOWED_PERSON_PLACE_COLUMNS:
+                        if has_p and not eff_table_is_person.get(w, False):
+                            eff_table_is_person[w] = True
+                            taint_changed = True
+                        if has_l and not eff_table_is_place.get(w, False):
+                            eff_table_is_place[w] = True
+                            taint_changed = True
+            for (rsc, rtbl, _rname), rinfo in snap.rules.items():
+                rsrcs_rl: set[tuple[str, str]] = rinfo.get("source_relations", set())  # type: ignore[assignment]
+                rwtargets: set[tuple[str, str]] = rinfo.get("write_targets", set())  # type: ignore[assignment]
+                if not rwtargets:
+                    continue
+                has_p = any(eff_table_is_person.get(s, False) or comp_is_person_map.get(s, False) for s in rsrcs_rl)
+                has_l = any(eff_table_is_place.get(s, False) or comp_is_place_map.get(s, False) for s in rsrcs_rl)
+                for w in rwtargets:
+                    if w in snap.tables and w not in ALLOWED_PERSON_PLACE_COLUMNS:
+                        if has_p and not eff_table_is_person.get(w, False):
+                            eff_table_is_person[w] = True
+                            taint_changed = True
+                        if has_l and not eff_table_is_place.get(w, False):
+                            eff_table_is_place[w] = True
+                            taint_changed = True
+
     # ── Invariant C: Views / matviews joining person + place tables/rowtypes under any aliases ──
     # No single-table allowlist waiver ([P0-5b]): 0 landed views touch allowlisted person+place tables.
     for (vsc, vname), srcs in sorted(snap.view_source_relations.items()):
         if (vsc, vname) not in snap.views:
             continue
         person_srcs = sorted(
-            s for s in srcs if table_is_person.get(s, False) or comp_is_person_map.get(s, False)
+            s for s in srcs if eff_table_is_person.get(s, False) or comp_is_person_map.get(s, False)
         )
         place_srcs = sorted(
-            s for s in srcs if table_is_place.get(s, False) or comp_is_place_map.get(s, False)
+            s for s in srcs if eff_table_is_place.get(s, False) or comp_is_place_map.get(s, False)
         )
         im_srcs = sorted(s for s in srcs if _is_intake_meta_rel(s))
         if person_srcs and place_srcs:
@@ -3142,10 +3948,10 @@ def audit_schema(
         if (tsc, tname) not in snap.tables:
             continue
         person_srcs = sorted(
-            s for s in srcs if table_is_person.get(s, False) or comp_is_person_map.get(s, False)
+            s for s in srcs if eff_table_is_person.get(s, False) or comp_is_person_map.get(s, False)
         )
         place_srcs = sorted(
-            s for s in srcs if table_is_place.get(s, False) or comp_is_place_map.get(s, False)
+            s for s in srcs if eff_table_is_place.get(s, False) or comp_is_place_map.get(s, False)
         )
         im_srcs = sorted(s for s in srcs if _is_intake_meta_rel(s))
         if person_srcs and place_srcs:
@@ -3164,10 +3970,11 @@ def audit_schema(
             )
 
     # ── Cross-table Foreign Key audit (Invariant C & Invariant D) ────────────
-    fks_by_src: dict[tuple[str, str], list[tuple[str, str, str, str, str, tuple[str, ...]]]] = {}
+    fk_inh_adj: dict[tuple[str, str], set[tuple[str, str]]] = {}
     for fk in sorted(snap.foreign_keys):
         src_sc, src_tbl, conname, dst_sc, dst_tbl, src_cols = fk
-        fks_by_src.setdefault((src_sc, src_tbl), []).append(fk)
+        if (src_sc, src_tbl) != (dst_sc, dst_tbl):
+            fk_inh_adj.setdefault((src_sc, src_tbl), set()).add((dst_sc, dst_tbl))
         # [D-intake-meta-fk]: no FK may cross the `intake_meta` boundary
         if (src_sc == "intake_meta") != (dst_sc == "intake_meta"):
             violations.append(
@@ -3203,35 +4010,60 @@ def audit_schema(
                     f"{src_sc}.{src_tbl} to person table {dst_sc}.{dst_tbl}"
                 )
 
-    # [P0-2]: Two-FK movement-history junction tables holding FKs to BOTH a
-    # person-bearing table AND a place-bearing table (even with neutral column names).
-    for (src_sc, src_tbl), fk_list in sorted(fks_by_src.items()):
-        p_targets: set[str] = set()
-        l_targets: set[str] = set()
-        for _ssc, _stbl, conname, dst_sc, dst_tbl, _scols in fk_list:
-            if (dst_sc, dst_tbl) == (src_sc, src_tbl):
+    for child_key, parents in snap._table_parents.items():
+        for pkey in parents:
+            if pkey != child_key:
+                fk_inh_adj.setdefault(child_key, set()).add(pkey)
+
+    def _is_pure_governance_stamp_table(tkey: tuple[str, str]) -> bool:
+        entry = ALLOWED_GOVERNANCE_STAMP_TABLES.get(tkey)
+        return entry is not None and table_person_cols.get(tkey, set()) <= entry[0]
+
+    # [P0-2] + [P0-4]: Transitive FK + INHERITS reachability catches 1-hop AND
+    # multi-hop movement-history chains (`activity_log2 -> op_alias -> operators`
+    # + `graph_nodes`) AND split-FK inheritance junctions (`child_log INHERITS base_log`).
+    for src_key in sorted(fk_inh_adj):
+        src_sc, src_tbl = src_key
+        if src_key in ALLOWED_PERSON_PLACE_COLUMNS:
+            continue
+        reachable: set[tuple[str, str]] = set()
+        queue = list(fk_inh_adj[src_key])
+        while queue:
+            nxt = queue.pop()
+            if nxt in reachable or nxt == src_key:
                 continue
-            if table_is_person.get((dst_sc, dst_tbl), False):
-                gov_fk = ALLOWED_PLACE_GOVERNANCE_FKS.get(
-                    (src_sc, src_tbl, conname, dst_sc, dst_tbl)
-                )
-                gov_ok = (
-                    gov_fk is not None
-                    and table_person_cols.get((dst_sc, dst_tbl), set()) <= gov_fk[0]
-                )
-                if not gov_ok:
-                    p_targets.add(f"{dst_sc}.{dst_tbl}")
-            if table_is_place.get((dst_sc, dst_tbl), False):
-                l_targets.add(f"{dst_sc}.{dst_tbl}")
-        if p_targets and l_targets:
+            reachable.add(nxt)
+            for nb in fk_inh_adj.get(nxt, ()):
+                if nb not in reachable and nb != src_key:
+                    queue.append(nb)
+        p_reach = sorted(
+            f"{r[0]}.{r[1]}"
+            for r in reachable
+            if table_is_person.get(r, False) and not _is_pure_governance_stamp_table(r)
+        )
+        l_reach = sorted(
+            f"{r[0]}.{r[1]}"
+            for r in reachable
+            if table_is_place.get(r, False)
+        )
+        if p_reach and l_reach:
             violations.append(
                 f"[C-person-place-fk] junction table {src_sc}.{src_tbl} links "
-                f"person table(s) {sorted(p_targets)} and place table(s) "
-                f"{sorted(l_targets)} via foreign keys"
+                f"person table(s) {p_reach} and place table(s) "
+                f"{l_reach} via foreign keys/inheritance"
+            )
+        elif table_is_person.get(src_key, False) and not _is_pure_governance_stamp_table(src_key) and l_reach:
+            violations.append(
+                f"[C-person-place-fk] person table {src_sc}.{src_tbl} transitively "
+                f"links to place table(s) {l_reach} via foreign keys/inheritance"
+            )
+        elif table_is_place.get(src_key, False) and p_reach:
+            violations.append(
+                f"[C-person-place-fk] place table {src_sc}.{src_tbl} transitively "
+                f"links to person table(s) {p_reach} via foreign keys/inheritance"
             )
 
     # ── Routine & Aggregate Audit across ALL 4 Invariants (A, B, C, D) ───────
-    routine_sources_by_name: dict[tuple[str, str], set[tuple[str, str]]] = {}
     for (fsc, fname, fsig), rinfo in sorted(snap.routines.items()):
         rkind = str(rinfo.get("kind", "function"))
         rlabel = f"{rkind} {fsc}.{fname}{fsig}"
@@ -3348,12 +4180,11 @@ def audit_schema(
             )
 
         rsrcs: set[tuple[str, str]] = rinfo.get("source_relations", set())  # type: ignore[assignment]
-        routine_sources_by_name.setdefault((fsc, fname), set()).update(rsrcs)
         fn_person_srcs = sorted(
-            s for s in rsrcs if table_is_person.get(s, False) or comp_is_person_map.get(s, False)
+            s for s in rsrcs if eff_table_is_person.get(s, False) or comp_is_person_map.get(s, False)
         )
         fn_place_srcs = sorted(
-            s for s in rsrcs if table_is_place.get(s, False) or comp_is_place_map.get(s, False)
+            s for s in rsrcs if eff_table_is_place.get(s, False) or comp_is_place_map.get(s, False)
         )
         fn_im_srcs = sorted(s for s in rsrcs if _is_intake_meta_rel(s))
 
@@ -3419,10 +4250,10 @@ def audit_schema(
     for (rsc, rtbl, rname), rinfo in sorted(snap.rules.items()):
         rsrcs_rl: set[tuple[str, str]] = rinfo.get("source_relations", set())  # type: ignore[assignment]
         rl_p = sorted(
-            s for s in rsrcs_rl if table_is_person.get(s, False) or comp_is_person_map.get(s, False)
+            s for s in rsrcs_rl if eff_table_is_person.get(s, False) or comp_is_person_map.get(s, False)
         )
         rl_l = sorted(
-            s for s in rsrcs_rl if table_is_place.get(s, False) or comp_is_place_map.get(s, False)
+            s for s in rsrcs_rl if eff_table_is_place.get(s, False) or comp_is_place_map.get(s, False)
         )
         rl_im = sorted(s for s in rsrcs_rl if _is_intake_meta_rel(s))
         if rl_p and rl_l:
@@ -3443,33 +4274,13 @@ def audit_schema(
     # ── Invariant C & D: Triggers checked jointly (target table + trigger func + WHEN) ([P0-5d]) ──
     for (tsc, ttbl, tgname), tinfo in sorted(snap.triggers.items()):
         fn_pair: tuple[str, str] = tinfo.get("func", ("", ""))  # type: ignore[assignment]
-        when_rels: set[tuple[str, str]] = tinfo.get("when_relations", set())  # type: ignore[assignment]
-        when_routines: set[tuple[str, str]] = tinfo.get("when_routines", set())  # type: ignore[assignment]
-        joint_rels: set[tuple[str, str]] = {(tsc, ttbl)} | set(when_rels)
-        if fn_pair[1]:
-            if fn_pair in routine_sources_by_name:
-                joint_rels.update(routine_sources_by_name[fn_pair])
-            elif not fn_pair[0]:
-                for cand_sc in (tsc, "public"):
-                    if (cand_sc, fn_pair[1]) in routine_sources_by_name:
-                        joint_rels.update(routine_sources_by_name[(cand_sc, fn_pair[1])])
-        for wc_sc, wc_fn in when_routines:
-            if wc_sc and (wc_sc, wc_fn) in routine_sources_by_name:
-                joint_rels.update(routine_sources_by_name[(wc_sc, wc_fn)])
-            elif not wc_sc:
-                for cand_sc in (tsc, "public"):
-                    if (cand_sc, wc_fn) in routine_sources_by_name:
-                        joint_rels.update(routine_sources_by_name[(cand_sc, wc_fn)])
-        # Expand any referenced views in `joint_rels`
-        for skey in list(joint_rels):
-            if skey in snap.view_source_relations:
-                joint_rels.update(snap.view_source_relations[skey])
+        joint_rels, _trg_writes = _trigger_joint_rels_and_writes(tsc, ttbl, tinfo)
 
         trg_p = sorted(
-            s for s in joint_rels if table_is_person.get(s, False) or comp_is_person_map.get(s, False)
+            s for s in joint_rels if eff_table_is_person.get(s, False) or comp_is_person_map.get(s, False)
         )
         trg_l = sorted(
-            s for s in joint_rels if table_is_place.get(s, False) or comp_is_place_map.get(s, False)
+            s for s in joint_rels if eff_table_is_place.get(s, False) or comp_is_place_map.get(s, False)
         )
         trg_im = sorted(s for s in joint_rels if _is_intake_meta_rel(s))
         if trg_p and trg_l:
@@ -3531,6 +4342,18 @@ def audit_schema(
                         f"[C-stale-allowlist] allowlisted governance FK target "
                         f"{fk_key[3]}.{fk_key[4]} missing pinned column(s) {missing_gov}"
                     )
+        for (gsc, gtbl), (gcols, _reason) in sorted(ALLOWED_GOVERNANCE_STAMP_TABLES.items()):
+            if (gsc, gtbl) not in snap.tables:
+                violations.append(
+                    f"[C-stale-allowlist] allowlisted governance table {gsc}.{gtbl} not found in schema"
+                )
+            else:
+                missing_gc = sorted(gcols - set(snap.tables[(gsc, gtbl)]))
+                if missing_gc:
+                    violations.append(
+                        f"[C-stale-allowlist] allowlisted governance table {gsc}.{gtbl} "
+                        f"missing pinned column(s) {missing_gc}"
+                    )
         for (asc, afn), (asig, _atbl, _asrcs, _reason) in sorted(ALLOWED_AUTHORITY_TRIGGER_ROUTINES.items()):
             if (asc, afn, asig) not in snap.routines:
                 violations.append(
@@ -3540,35 +4363,44 @@ def audit_schema(
 
     # ── Invariant B (JSONB defaults, CHECK/EXCLUDE, views, policies, triggers,
     #    rules, statistics, & indexes) + Invariant D exprs ──
+    acc_funcs_fs = frozenset(snap.jsonb_key_accessor_funcs)
+    acc_ops_fs = frozenset(snap.jsonb_key_accessor_ops)
+    im_funcs_fs = frozenset(snap.intake_meta_functions)
+    im_owned_funcs_fs = frozenset(snap.intake_meta_owned_functions)
+    im_owned_ops_fs = frozenset(snap.intake_meta_owned_operators)
+    im_owned_opclasses_fs = frozenset(snap.intake_meta_owned_opclasses)
+    im_opclasses_fs = frozenset(snap.intake_meta_opclasses)
     for expr_idx, (where, expr) in enumerate(snap.ddl_exprs):
-        expr_toks = tokenize_sql(expr)
         if expr_idx in snap.ddl_expr_owners:
             owned_im = snap.ddl_expr_owners[expr_idx] == "intake_meta"
         else:
             owned_im = _ddl_expr_is_owned_by_intake_meta(where)
-        for key in _extract_keys_from_tokens(
-            expr_toks, jsonb_accessor_funcs=snap.jsonb_key_accessor_funcs
-        ):
-            if reason := check_forbidden_name(key):
-                violations.append(f"[B-jsonb-ddl] {where}: JSONB key {key!r}: {reason}")
-            elif is_device_meta_name(key) and not owned_im:
-                violations.append(
-                    f"[B-jsonb-ddl] {where}: JSONB key {key!r} exposes device_meta "
-                    f"outside sequestered {SEQUESTERED_DEVICE_META_TABLE[0]}."
-                    f"{SEQUESTERED_DEVICE_META_TABLE[1]}"
-                )
-        if not owned_im and _statement_references_intake_meta(
-            expr_toks,
-            intake_meta_functions=snap.intake_meta_functions,
-            intake_meta_owned_functions=snap.intake_meta_owned_functions,
-            intake_meta_owned_operators=snap.intake_meta_owned_operators,
-            intake_meta_owned_opclasses=snap.intake_meta_owned_opclasses,
-            intake_meta_opclasses=snap.intake_meta_opclasses,
-        ):
-            violations.append(
-                f"[D-intake-meta-expr] {where}: DDL expression references "
-                "sequestered schema `intake_meta`"
+        routine_owner = snap.ddl_expr_routines.get(expr_idx)
+        is_accessor_routine = (
+            routine_owner is not None and routine_owner in snap.jsonb_key_accessor_funcs
+        )
+        is_routine_expr = (
+            routine_owner is not None
+            or where.startswith(("live-func-body:", "live-func-default:"))
+            or ":func-body " in where
+            or ":func-default " in where
+        )
+        violations.extend(
+            _audit_single_ddl_expr(
+                where,
+                expr,
+                owned_im,
+                is_accessor_routine,
+                is_routine_expr,
+                acc_funcs_fs,
+                acc_ops_fs,
+                im_funcs_fs,
+                im_owned_funcs_fs,
+                im_owned_ops_fs,
+                im_owned_opclasses_fs,
+                im_opclasses_fs,
             )
+        )
 
     # ── Fail-closed dynamic EXECUTE audit (static & live) ────────────────────
     for where, exec_expr in snap.dynamic_execute_violations:
@@ -3823,13 +4655,8 @@ def _read_pg_string(
     return "".join(buf), j
 
 
-def tokenize_sql(text: str) -> list[tuple[str, str]]:
-    """PostgreSQL-aware lexer yielding `(kind, value)` tokens.
-    Strips `--` line comments and nested `/* /* */ */` block comments while
-    honouring double-quoted and `U&"..."` Unicode-escaped identifiers (with
-    optional `UESCAPE`), single-quoted / `E'...'` C-escaped / `U&'...'`
-    Unicode-escaped strings (with ISO multi-line continuation), and
-    `$tag$...$tag$` dollar-quoted blocks."""
+@functools.lru_cache(maxsize=4096)
+def _tokenize_sql_cached(text: str) -> tuple[tuple[str, str], ...]:
     i, n = 0, len(text)
     tokens: list[tuple[str, str]] = []
     while i < n:
@@ -3949,7 +4776,17 @@ def tokenize_sql(text: str) -> list[tuple[str, str]]:
             else:
                 tokens.append(("op", c))
                 i += 1
-    return tokens
+    return tuple(tokens)
+
+
+def tokenize_sql(text: str) -> list[tuple[str, str]]:
+    """PostgreSQL-aware lexer yielding `(kind, value)` tokens.
+    Strips `--` line comments and nested `/* /* */ */` block comments while
+    honouring double-quoted and `U&"..."` Unicode-escaped identifiers (with
+    optional `UESCAPE`), single-quoted / `E'...'` C-escaped / `U&'...'`
+    Unicode-escaped strings (with ISO multi-line continuation), and
+    `$tag$...$tag$` dollar-quoted blocks."""
+    return list(_tokenize_sql_cached(text))
 
 
 def _split_statements(tokens: list[tuple[str, str]]) -> list[list[tuple[str, str]]]:
@@ -4685,32 +5522,38 @@ def _extract_single_branch_ordered_cols(
 
 def _parse_set_config_search_path(
     toks: list[tuple[str, str]], start_idx: int
-) -> list[str] | None:
-    """If `toks[start_idx:]` is `set_config('search_path', '<schemas>', ...)`,
-    return the parsed schema list, else None."""
+) -> tuple[list[str] | None, bool]:
+    """If `toks[start_idx:]` is `set_config(param, val, ...)`, return
+    `(parsed_schemas_or_None, is_dynamic_search_path)`. Folds static string
+    expressions (`chr(115) || 'earch_path'`) before matching ([P0-2])."""
     n = len(toks)
     if (
         start_idx + 1 >= n
         or _tok_upper(toks[start_idx]) != "SET_CONFIG"
         or toks[start_idx + 1] != ("punct", "(")
     ):
-        return None
+        return None, False
     end_p = _skip_parens(toks, start_idx + 1)
     args = _split_top_level_commas(toks[start_idx + 2:end_p - 1])
     if len(args) < 2:
-        return None
-    param = _leading_string(args[0])
-    if not param or param.strip().lower() != "search_path":
-        return None
-    val = _leading_string(args[1])
-    if not val:
-        return None
+        return None, False
+    named = [_unwrap_named_arg(a) for a in args]
+    a0 = next((av for an, av in named if an == "setting_name"), named[0][1])
+    a1 = next((av for an, av in named if an == "new_value"), named[1][1])
+    param = _leading_string(_fold_static_string_exprs(a0))
+    if param is None:
+        return None, True
+    if param.strip().lower() != "search_path":
+        return None, False
+    val = _leading_string(_fold_static_string_exprs(a1))
+    if val is None:
+        return None, True
     schemas: list[str] = []
     for part in val.split(","):
         cleaned = part.strip().strip('"')
         if cleaned:
             schemas.append(cleaned)
-    return schemas or None
+    return (schemas or None), False
 
 
 def _collect_query_source_relations(
@@ -4719,6 +5562,7 @@ def _collect_query_source_relations(
     snap: SchemaSnapshot,
     search_path: list[str],
     cte_names: set[str] | None = None,
+    unpinned_search_path: bool = False,
 ) -> set[tuple[str, str]]:
     """Collect all `(schema, rel)` source and DML-target tables/views referenced
     by a SQL query or PL/pgSQL block (CTEs including DML CTEs `INSERT INTO` /
@@ -4729,21 +5573,34 @@ def _collect_query_source_relations(
     sources: set[tuple[str, str]] = set()
     local_ctes: set[str] = set(cte_names) if cte_names else set()
     active_sp: list[str] = list(search_path) if search_path else ["public"]
+    allow_any_schema: bool = unpinned_search_path
 
     def _cur_default_schema() -> str:
         return _default_schema(active_sp)
 
-    def _resolve_rel(sc: str, rel: str, was_qualified: bool) -> tuple[str, str]:
+    def _resolve_rel(sc: str, rel: str, was_qualified: bool) -> list[tuple[str, str]]:
         if was_qualified:
-            return (sc, rel)
+            return [(sc, rel)]
         for cand_sc in active_sp:
             if (
                 (cand_sc, rel) in snap.tables
                 or (cand_sc, rel) in snap.views
                 or (cand_sc, rel) in snap.custom_types
             ):
-                return (cand_sc, rel)
-        return (sc, rel)
+                return [(cand_sc, rel)]
+        if allow_any_schema:
+            matches = [
+                k
+                for k in (set(snap.tables) | set(snap.views) | set(snap.custom_types))
+                if k[1] == rel
+            ]
+            if matches:
+                return matches
+        return [(sc, rel)]
+
+    def _add_rel(sc: str, rel: str, was_qualified: bool) -> None:
+        for cand in _resolve_rel(sc, rel, was_qualified):
+            sources.add(cand)
 
     def _update_sp(new_sp: list[str]) -> None:
         if not new_sp:
@@ -4761,9 +5618,9 @@ def _collect_query_source_relations(
             ty_sc, ty_nm, nxt_t = _parse_qualified(
                 query_toks, idx_t + 1, default_schema=_cur_default_schema()
             )
-            cand = _resolve_rel(ty_sc, ty_nm, nxt_t > idx_t + 2)
-            if cand in snap.tables or cand in snap.views or cand in snap.custom_types:
-                sources.add(cand)
+            for cand in _resolve_rel(ty_sc, ty_nm, nxt_t > idx_t + 2):
+                if cand in snap.tables or cand in snap.views or cand in snap.custom_types:
+                    sources.add(cand)
         elif (
             _tok_upper(query_toks[idx_t]) == "CAST"
             and query_toks[idx_t + 1] == ("punct", "(")
@@ -4781,9 +5638,9 @@ def _collect_query_source_relations(
                         ty_sc, ty_nm, nxt_t = _parse_qualified(
                             c_inner, j_c + 1, default_schema=_cur_default_schema()
                         )
-                        cand = _resolve_rel(ty_sc, ty_nm, nxt_t > j_c + 2)
-                        if cand in snap.tables or cand in snap.views or cand in snap.custom_types:
-                            sources.add(cand)
+                        for cand in _resolve_rel(ty_sc, ty_nm, nxt_t > j_c + 2):
+                            if cand in snap.tables or cand in snap.views or cand in snap.custom_types:
+                                sources.add(cand)
                     break
 
     i = 0
@@ -4814,6 +5671,7 @@ def _collect_query_source_relations(
                         snap=snap,
                         search_path=active_sp,
                         cte_names=local_ctes,
+                        unpinned_search_path=allow_any_schema,
                     )
                 )
                 i = end_b
@@ -4857,7 +5715,7 @@ def _collect_query_source_relations(
             i += 1
             continue
 
-        # In-body `SET [SESSION|LOCAL] search_path` / `SET SCHEMA` / `set_config` ([P0-6a])
+        # In-body `SET [SESSION|LOCAL] search_path` / `SET SCHEMA` / `set_config` ([P0-6a], [P0-2])
         if u == "SET" and not in_from:
             parsed_sp = _parse_set_search_path(query_toks[i:])
             if parsed_sp is not None:
@@ -4865,9 +5723,11 @@ def _collect_query_source_relations(
                 i += 1
                 continue
         if u == "SET_CONFIG":
-            sc_sp = _parse_set_config_search_path(query_toks, i)
+            sc_sp, is_dyn_sp = _parse_set_config_search_path(query_toks, i)
             if sc_sp is not None:
                 _update_sp(sc_sp)
+            elif is_dyn_sp:
+                allow_any_schema = True
 
         # Nested `WITH [RECURSIVE] cte AS (...)` after statement boundaries inside routine bodies
         if u == "WITH" and not in_from and prev_u in (None, "BEGIN", "THEN", "ELSE", "LOOP", "QUERY", "RETURN", "ALSO", "INSTEAD", "(") or (
@@ -4902,6 +5762,7 @@ def _collect_query_source_relations(
                             snap=snap,
                             search_path=active_sp,
                             cte_names=local_ctes,
+                            unpinned_search_path=allow_any_schema,
                         )
                     )
                     k = end_b
@@ -4929,6 +5790,7 @@ def _collect_query_source_relations(
                             snap=snap,
                             search_path=active_sp,
                             cte_names=local_ctes,
+                            unpinned_search_path=allow_any_schema,
                         )
                     )
                 else:
@@ -4938,6 +5800,7 @@ def _collect_query_source_relations(
                             snap=snap,
                             search_path=active_sp,
                             cte_names=local_ctes,
+                            unpinned_search_path=allow_any_schema,
                         )
                     )
             i = end_p
@@ -4957,14 +5820,14 @@ def _collect_query_source_relations(
             i += 1
             continue
 
-        # DML targets: `INSERT INTO`, `DELETE FROM`, `UPDATE`, `MERGE INTO`, `TRUNCATE` ([P0-6b])
+        # DML targets: `INSERT INTO`, `DELETE FROM`, `UPDATE`, `MERGE INTO`, `TRUNCATE` ([P0-6b], [P0-5d])
         if u == "INSERT" and i + 1 < n and _tok_upper(query_toks[i + 1]) == "INTO" and prev_u not in dml_prev_skip:
             k = i + 2
             if k < n and query_toks[k][0] in ("ident", "qident"):
                 sc, rel, nxt = _parse_qualified(query_toks, k, default_schema=_cur_default_schema())
                 was_q = nxt > k + 1
                 if not (not was_q and rel in local_ctes):
-                    sources.add(_resolve_rel(sc, rel, was_q))
+                    _add_rel(sc, rel, was_q)
                 saw_select = False
                 in_from = False
                 after_delete_or_merge = False
@@ -4978,7 +5841,9 @@ def _collect_query_source_relations(
                 sc, rel, nxt = _parse_qualified(query_toks, k, default_schema=_cur_default_schema())
                 was_q = nxt > k + 1
                 if not (not was_q and rel in local_ctes):
-                    sources.add(_resolve_rel(sc, rel, was_q))
+                    _add_rel(sc, rel, was_q)
+                if nxt < n and query_toks[nxt] == ("op", "*"):
+                    nxt += 1
                 saw_select = False
                 in_from = False
                 after_delete_or_merge = True
@@ -4992,7 +5857,9 @@ def _collect_query_source_relations(
                 sc, rel, nxt = _parse_qualified(query_toks, k, default_schema=_cur_default_schema())
                 was_q = nxt > k + 1
                 if not (not was_q and rel in local_ctes):
-                    sources.add(_resolve_rel(sc, rel, was_q))
+                    _add_rel(sc, rel, was_q)
+                if nxt < n and query_toks[nxt] == ("op", "*"):
+                    nxt += 1
                 saw_select = False
                 in_from = False
                 after_delete_or_merge = True
@@ -5008,8 +5875,10 @@ def _collect_query_source_relations(
                 and _tok_upper(query_toks[k]) not in ("OR", "ON", "OF", "NO", "KEY", "NOWAIT", "SKIP", "CASCADE", "RESTRICT", "SET")
             ):
                 sc, rel, nxt = _parse_qualified(query_toks, k, default_schema=_cur_default_schema())
-                # Confirm it's a real UPDATE statement (followed by optional alias + SET)
+                # Confirm it's a real UPDATE statement (optional `*` + optional alias + SET — [P0-5d])
                 probe = nxt
+                if probe < n and query_toks[probe] == ("op", "*"):
+                    probe += 1
                 if probe < n and _tok_upper(query_toks[probe]) == "AS":
                     probe += 2
                 elif probe < n and query_toks[probe][0] in ("ident", "qident") and _tok_upper(query_toks[probe]) != "SET":
@@ -5017,11 +5886,11 @@ def _collect_query_source_relations(
                 if probe < n and _tok_upper(query_toks[probe]) == "SET":
                     was_q = nxt > k + 1
                     if not (not was_q and rel in local_ctes):
-                        sources.add(_resolve_rel(sc, rel, was_q))
+                        _add_rel(sc, rel, was_q)
                     saw_select = True  # allow `UPDATE t SET ... FROM src`
                     in_from = False
                     after_delete_or_merge = False
-                    i = nxt
+                    i = probe
                     continue
         if u == "TRUNCATE" and not in_from and prev_u not in dml_prev_skip and i + 1 < n:
             k = i + 1
@@ -5033,11 +5902,13 @@ def _collect_query_source_relations(
                 sc, rel, nxt = _parse_qualified(query_toks, k, default_schema=_cur_default_schema())
                 was_q = nxt > k + 1
                 if not (not was_q and rel in local_ctes):
-                    sources.add(_resolve_rel(sc, rel, was_q))
+                    _add_rel(sc, rel, was_q)
+                if nxt < n and query_toks[nxt] == ("op", "*"):
+                    nxt += 1
                 i = nxt
                 continue
 
-        # `TABLE [ONLY] <rel>` (query shorthand, `FOR r IN TABLE <rel>`, `RETURN QUERY TABLE <rel>`) ([P0-6c])
+        # `TABLE [ONLY] <rel> [*]` (query shorthand, `FOR r IN TABLE <rel>`, `RETURN QUERY TABLE <rel>`) ([P0-6c])
         if (
             u == "TABLE"
             and not in_from
@@ -5051,11 +5922,13 @@ def _collect_query_source_relations(
                 sc, rel, nxt = _parse_qualified(query_toks, k, default_schema=_cur_default_schema())
                 was_q = nxt > k + 1
                 if not (not was_q and rel in local_ctes):
-                    sources.add(_resolve_rel(sc, rel, was_q))
+                    _add_rel(sc, rel, was_q)
+                if nxt < n and query_toks[nxt] == ("op", "*"):
+                    nxt += 1
                 i = nxt
                 continue
 
-        if saw_select and not in_from and u == "FROM":
+        if saw_select and not in_from and u == "FROM" and prev_u != "DISTINCT":
             in_from = True
             i += 1
             continue
@@ -5087,6 +5960,7 @@ def _collect_query_source_relations(
                                 snap=snap,
                                 search_path=active_sp,
                                 cte_names=local_ctes,
+                                unpinned_search_path=allow_any_schema,
                             )
                         )
                         i = end_p
@@ -5108,6 +5982,7 @@ def _collect_query_source_relations(
                             snap=snap,
                             search_path=active_sp,
                             cte_names=local_ctes,
+                            unpinned_search_path=allow_any_schema,
                         )
                     )
                     i = end_f
@@ -5115,8 +5990,10 @@ def _collect_query_source_relations(
                         i += 2
                 else:
                     if not (not was_q and rel in local_ctes):
-                        sources.add(_resolve_rel(sc, rel, was_q))
+                        _add_rel(sc, rel, was_q)
                     i = nxt
+                    if i < n and query_toks[i] == ("op", "*"):
+                        i += 1
                     if i < n and _tok_upper(query_toks[i]) == "TABLESAMPLE":
                         i += 2
                         if i < n and query_toks[i] == ("punct", "("):
@@ -5139,6 +6016,199 @@ def _collect_query_source_relations(
         i += 1
 
     return sources
+
+
+def _collect_query_write_targets(
+    query_toks: list[tuple[str, str]],
+    *,
+    snap: SchemaSnapshot,
+    search_path: list[str],
+    unpinned_search_path: bool = False,
+) -> set[tuple[str, str]]:
+    """Collect DML write-target relations (`INSERT INTO`, `UPDATE`, `MERGE INTO`)
+    from a routine or rule body so chained trigger/rule write-targets propagate
+    person/place taint transitively ([P0-5c])."""
+    writes: set[tuple[str, str]] = set()
+    active_sp: list[str] = list(search_path) if search_path else ["public"]
+    allow_any_schema: bool = unpinned_search_path
+    dml_prev_skip = frozenset({"FOR", "ON", "BEFORE", "AFTER", "INSTEAD", "OR"})
+
+    def _add_w(sc: str, rel: str, was_q: bool) -> None:
+        if was_q:
+            writes.add((sc, rel))
+            return
+        for cand_sc in active_sp:
+            if (cand_sc, rel) in snap.tables:
+                writes.add((cand_sc, rel))
+                return
+        if allow_any_schema:
+            matches = [k for k in snap.tables if k[1] == rel]
+            if matches:
+                writes.update(matches)
+                return
+        writes.add((sc, rel))
+
+    i = 0
+    n = len(query_toks)
+    while i < n:
+        u = _tok_upper(query_toks[i])
+        prev_u = _tok_upper(query_toks[i - 1]) if i > 0 else None
+        if u == "SET":
+            parsed_sp = _parse_set_search_path(query_toks[i:])
+            if parsed_sp is not None:
+                active_sp[:] = parsed_sp + [s for s in active_sp if s not in parsed_sp]
+        elif u == "SET_CONFIG":
+            sc_sp, is_dyn = _parse_set_config_search_path(query_toks, i)
+            if sc_sp is not None:
+                active_sp[:] = sc_sp + [s for s in active_sp if s not in sc_sp]
+            elif is_dyn:
+                allow_any_schema = True
+        elif u in ("INSERT", "MERGE") and i + 1 < n and _tok_upper(query_toks[i + 1]) == "INTO" and prev_u not in dml_prev_skip:
+            k = i + 2
+            if k < n and _tok_upper(query_toks[k]) == "ONLY":
+                k += 1
+            if k < n and query_toks[k][0] in ("ident", "qident"):
+                sc, rel, nxt = _parse_qualified(query_toks, k, default_schema=_default_schema(active_sp))
+                _add_w(sc, rel, nxt > k + 1)
+                i = nxt
+                continue
+        elif u == "UPDATE" and prev_u not in dml_prev_skip and i + 1 < n:
+            k = i + 1
+            if _tok_upper(query_toks[k]) == "ONLY":
+                k += 1
+            if (
+                k < n
+                and query_toks[k][0] in ("ident", "qident")
+                and _tok_upper(query_toks[k]) not in ("OR", "ON", "OF", "NO", "KEY", "NOWAIT", "SKIP", "CASCADE", "RESTRICT", "SET")
+            ):
+                sc, rel, nxt = _parse_qualified(query_toks, k, default_schema=_default_schema(active_sp))
+                probe = nxt
+                if probe < n and query_toks[probe] == ("op", "*"):
+                    probe += 1
+                if probe < n and _tok_upper(query_toks[probe]) == "AS":
+                    probe += 2
+                elif probe < n and query_toks[probe][0] in ("ident", "qident") and _tok_upper(query_toks[probe]) != "SET":
+                    probe += 1
+                if probe < n and _tok_upper(query_toks[probe]) == "SET":
+                    _add_w(sc, rel, nxt > k + 1)
+                    i = probe
+                    continue
+        i += 1
+    return writes
+
+
+def _body_mutates_new_row(toks: list[tuple[str, str]]) -> bool:
+    """True when a PL/pgSQL trigger body writes into `NEW.<col>` (`NEW.a := ...`
+    or `SELECT ... INTO [STRICT] NEW.a`), so `BEFORE INSERT/UPDATE` triggers
+    propagating person/place data into a neutral staging table taint that table
+    even without an explicit `INSERT`/`UPDATE` statement ([P0-5c])."""
+    n = len(toks)
+    for i in range(n - 2):
+        if _tok_upper(toks[i]) == "NEW" and toks[i + 1] == ("punct", ".") and toks[i + 2][0] in ("ident", "qident"):
+            if i + 3 < n and toks[i + 3] in (("op", ":="), ("op", "=")):
+                return True
+            if i >= 1 and _tok_upper(toks[i - 1]) in ("INTO", "STRICT", ","):
+                for back in range(max(0, i - 6), i):
+                    if _tok_upper(toks[back]) == "INTO":
+                        return True
+    return False
+
+
+def _collect_operator_and_cast_routines(
+    toks: list[tuple[str, str]],
+    snap: SchemaSnapshot,
+    default_schema: str = "public",
+) -> set[tuple[str, str]]:
+    """Collect `(fn_schema, fn_name)` for any user-defined operator (`CREATE
+    OPERATOR`) or user-defined cast (`CREATE CAST ... WITH FUNCTION ...`)
+    invoked inside `toks` — including `AS IMPLICIT` casts without an explicit
+    `::dst_type` token ([P0-5b], [P1 L1-3])."""
+    found: set[tuple[str, str]] = set()
+    if not snap.operator_funcs and not snap.cast_funcs:
+        return found
+    n = len(toks)
+    op_by_sym: dict[str, set[tuple[str, str]]] = {}
+    for (_osc, osym), fns in snap.operator_funcs.items():
+        op_by_sym.setdefault(osym, set()).update(fns)
+
+    mentioned_idents: set[str] = set()
+    explicit_cast_targets: set[tuple[str, str]] = set()
+    explicit_cast_target_names: set[str] = set()
+
+    i = 0
+    while i < n:
+        kind, val = toks[i]
+        if kind in ("ident", "qident"):
+            nm = _tok_name(toks[i])
+            if nm:
+                mentioned_idents.add(nm)
+        # 1. `OPERATOR([sc.]sym)`
+        if kind == "ident" and val.upper() == "OPERATOR" and i + 1 < n and toks[i + 1] == ("punct", "("):
+            end_op = _skip_parens(toks, i + 1)
+            op_inner = toks[i + 2:end_op - 1]
+            dot_pos = max((k for k, tk in enumerate(op_inner) if tk == ("punct", ".")), default=-1)
+            op_sc = _tok_name(op_inner[dot_pos - 1]) if dot_pos >= 1 else ""
+            op_slice = op_inner[dot_pos + 1:] if dot_pos != -1 else op_inner
+            op_sym = "".join(tk[1] for tk in op_slice if tk[0] == "op")
+            if op_sym:
+                if op_sc and (op_sc, op_sym) in snap.operator_funcs:
+                    found.update(snap.operator_funcs[(op_sc, op_sym)])
+                elif not op_sc and op_sym in op_by_sym:
+                    found.update(op_by_sym[op_sym])
+            i = end_op
+            continue
+        # 2. Bare multi-char / user-defined operator symbol
+        if kind == "op" and op_by_sym and (i == 0 or toks[i - 1][0] != "op"):
+            op_end = i
+            parts: list[str] = []
+            while op_end < n and toks[op_end][0] == "op":
+                parts.append(toks[op_end][1])
+                op_end += 1
+            op_sym = "".join(parts)
+            if op_sym in op_by_sym:
+                found.update(op_by_sym[op_sym])
+            i = op_end
+            continue
+        # 3. `:: [sc.]dst_type` or `CAST(... AS [sc.]dst_type)` for user-defined casts
+        if snap.cast_funcs and toks[i] == ("op", "::") and i + 1 < n and toks[i + 1][0] in ("ident", "qident"):
+            tsc, tnm, nxt = _parse_qualified(toks, i + 1, default_schema=default_schema)
+            if tnm:
+                explicit_cast_targets.add((tsc, tnm))
+                explicit_cast_target_names.add(tnm)
+        elif snap.cast_funcs and _tok_upper(toks[i]) == "CAST" and i + 1 < n and toks[i + 1] == ("punct", "("):
+            end_c = _skip_parens(toks, i + 1)
+            c_inner = toks[i + 2:end_c - 1]
+            cd = 0
+            for j_c, ct in enumerate(c_inner):
+                if ct == ("punct", "("):
+                    cd += 1
+                elif ct == ("punct", ")"):
+                    cd = max(0, cd - 1)
+                elif cd == 0 and _tok_upper(ct) == "AS" and j_c + 1 < len(c_inner):
+                    if c_inner[j_c + 1][0] in ("ident", "qident"):
+                        tsc, tnm, _nxt = _parse_qualified(c_inner, j_c + 1, default_schema=default_schema)
+                        if tnm:
+                            explicit_cast_targets.add((tsc, tnm))
+                            explicit_cast_target_names.add(tnm)
+                    break
+        i += 1
+
+    for src_key, dst_key, fn_key, is_implicit in snap.cast_funcs:
+        src_sc, src_nm = src_key
+        dst_sc, dst_nm = dst_key
+        src_is_user = bool(src_sc) or any(nm == src_nm for (_s, nm) in snap.custom_types) or any(
+            nm == src_nm for (_s, nm) in snap.tables
+        )
+        dst_is_user = bool(dst_sc) or any(nm == dst_nm for (_s, nm) in snap.custom_types) or any(
+            nm == dst_nm for (_s, nm) in snap.tables
+        )
+        dst_matched = (dst_key in explicit_cast_targets) or (dst_nm in explicit_cast_target_names)
+        src_mentioned = src_nm in mentioned_idents
+        if dst_matched and (not src_is_user or src_mentioned or dst_is_user):
+            found.add(fn_key)
+        elif src_is_user and src_mentioned and (is_implicit or dst_matched):
+            found.add(fn_key)
+    return found
 
 
 def _extract_view_columns(
@@ -5248,8 +6318,10 @@ def _fold_string_concat(toks: list[tuple[str, str]]) -> list[tuple[str, str]]:
 
 def _tokens_set_search_path_to_intake_meta(toks: list[tuple[str, str]]) -> bool:
     """True when `toks` contains `SET [SESSION|LOCAL] search_path ... intake_meta`,
-    `SET [SESSION|LOCAL] SCHEMA 'intake_meta'`, or `set_config('search_path',
-    '...intake_meta...', ...)`."""
+    `SET [SESSION|LOCAL] SCHEMA 'intake_meta'`, or `set_config(...)` whose 1st
+    arg is dynamic OR folds to `'search_path'` with a dynamic or `intake_meta`
+    value ([P0-2])."""
+    toks = _fold_static_string_exprs(toks)
     n = len(toks)
     for idx in range(n):
         u = _tok_upper(toks[idx])
@@ -5261,9 +6333,15 @@ def _tokens_set_search_path_to_intake_meta(toks: list[tuple[str, str]]) -> bool:
             end_p = _skip_parens(toks, idx + 1)
             args = _split_top_level_commas(toks[idx + 2:end_p - 1])
             if len(args) >= 2:
-                param = _leading_string(args[0])
-                if param and param.strip().lower() == "search_path":
-                    val = _leading_string(args[1])
+                named = [_unwrap_named_arg(a) for a in args]
+                a0 = next((av for an, av in named if an == "setting_name"), named[0][1])
+                a1 = next((av for an, av in named if an == "new_value"), named[1][1])
+                param = _leading_string(_fold_static_string_exprs(a0))
+                if param is None:
+                    # Dynamic parameter name (e.g. `set_config(p, v, true)`): fail closed ([P0-2])
+                    return True
+                if param.strip().lower() == "search_path":
+                    val = _leading_string(_fold_static_string_exprs(a1))
                     if val is None or "intake_meta" in val.lower():
                         return True
     return False
@@ -5409,7 +6487,7 @@ def _statement_references_intake_meta(
     unqualified `intake_meta` table/function/operator/opclass while `intake_meta`
     is on `search_path` (or when a routine's `search_path` is not pinned — [P0-6d]),
     or calls a function/opclass known to bridge `intake_meta`."""
-    toks = _fold_string_concat(toks)
+    toks = _fold_static_string_exprs(toks)
     if _tokens_set_search_path_to_intake_meta(toks):
         return True
     can_resolve_unqualified_im = intake_meta_in_search_path or (not search_path_pinned)
@@ -5424,8 +6502,9 @@ def _statement_references_intake_meta(
         ):
             return True
         # 2. Unqualified `intake_meta` table name when `intake_meta` is reachable
+        #    (explicitly on `search_path` OR routine `search_path` not pinned — [P0-2])
         if (
-            intake_meta_in_search_path
+            can_resolve_unqualified_im
             and intake_meta_tables
             and toks[idx][0] in ("ident", "qident")
             and (idx == 0 or toks[idx - 1] != ("punct", "."))
@@ -5511,7 +6590,7 @@ def _statement_references_intake_meta(
                 or "search_path" in low
                 or "u&" in low
                 or (
-                    intake_meta_in_search_path
+                    can_resolve_unqualified_im
                     and bool(intake_meta_tables)
                     and any(t in low for t in intake_meta_tables)
                 )
@@ -5677,32 +6756,83 @@ def _extract_execute_expr(
     return out
 
 
+_DDL_OBJECT_WORDS: frozenset[str] = frozenset({
+    "OR", "TABLE", "VIEW", "MATERIALIZED", "FOREIGN", "TEMP", "TEMPORARY",
+    "UNLOGGED", "GLOBAL", "LOCAL", "SCHEMA", "TYPE", "DOMAIN", "FUNCTION",
+    "PROCEDURE", "ROUTINE", "PROCEDURAL", "AGGREGATE", "TRIGGER", "EVENT",
+    "CONSTRAINT", "RULE", "POLICY", "OPERATOR", "CAST", "INDEX", "UNIQUE",
+    "EXTENSION", "STATISTICS", "SEQUENCE", "ROLE", "USER", "DATABASE",
+    "RECURSIVE", "DEFAULT", "SYSTEM", "LANGUAGE", "SERVER", "PUBLICATION",
+    "SUBSCRIPTION", "CONVERSION", "COLLATION", "ACCESS", "TABLESPACE",
+})
+
+
 def _is_trigger_execute(stmt: list[tuple[str, str]], exec_idx: int) -> bool:
     """True ONLY when `stmt[exec_idx]` is the `EXECUTE FUNCTION|PROCEDURE`
-    clause of a `CREATE [OR REPLACE] [CONSTRAINT|EVENT] TRIGGER` statement —
-    NEVER for PL/pgSQL `EXECUTE function;` / `EXECUTE procedure;` ([P0-1])."""
+    clause of a top-level `CREATE [OR REPLACE] [CONSTRAINT|EVENT] TRIGGER`
+    statement — NEVER when `create` is a dotted attribute (`x.create`) or
+    inside a PL/pgSQL routine body ([P0-1])."""
     n = len(stmt)
     if exec_idx + 1 >= n or _tok_upper(stmt[exec_idx + 1]) not in ("FUNCTION", "PROCEDURE"):
         return False
+    pdepth = 0
     for k in range(exec_idx):
-        if _tok_upper(stmt[k]) == "CREATE":
-            j = k + 1
-            while j < exec_idx and _tok_upper(stmt[j]) in (_CREATE_MODIFIERS | {"CONSTRAINT", "EVENT"}):
-                j += 1
-            if j < exec_idx and _tok_upper(stmt[j]) == "TRIGGER":
+        if stmt[k] == ("punct", "("):
+            pdepth += 1
+            continue
+        if stmt[k] == ("punct", ")"):
+            pdepth = max(0, pdepth - 1)
+            continue
+        if pdepth != 0:
+            continue
+        if _tok_upper(stmt[k]) != "CREATE":
+            continue
+        if k > 0 and stmt[k - 1] == ("punct", "."):
+            continue
+        prev_u = _tok_upper(stmt[k - 1]) if k > 0 else None
+        if prev_u not in (None, "BEGIN", "THEN", "ELSE", "LOOP", "EXCEPTION"):
+            continue
+        j = k + 1
+        while j < exec_idx and _tok_upper(stmt[j]) in (_CREATE_MODIFIERS | {"CONSTRAINT", "EVENT"}):
+            j += 1
+        if j < exec_idx and _tok_upper(stmt[j]) == "TRIGGER":
+            # Confirm real trigger syntax (`TRIGGER <name> BEFORE|AFTER|INSTEAD|ON`)
+            # before `EXECUTE FUNCTION|PROCEDURE`.
+            if j + 2 < exec_idx and stmt[j + 1][0] in ("ident", "qident") and _tok_upper(stmt[j + 2]) in (
+                "BEFORE", "AFTER", "INSTEAD", "ON",
+            ):
                 return True
     return False
 
 
 def _is_grant_revoke_execute(stmt: list[tuple[str, str]], exec_idx: int) -> bool:
-    """True when `EXECUTE` is a privilege name in `GRANT`/`REVOKE ... EXECUTE ON ...`."""
+    """True ONLY when `EXECUTE` is a privilege name inside a top-level
+    `GRANT`/`REVOKE ... EXECUTE ON FUNCTION|PROCEDURE|ROUTINE|ALL ...`
+    statement (immune to dotted-attribute spoofing like `x.grant`)."""
     n = len(stmt)
-    prev_u = _tok_upper(stmt[exec_idx - 1]) if exec_idx > 0 else None
     next_u = _tok_upper(stmt[exec_idx + 1]) if exec_idx + 1 < n else None
-    if prev_u in ("GRANT", "REVOKE"):
-        return True
-    if next_u == "ON" and any(_tok_upper(stmt[k]) in ("GRANT", "REVOKE") for k in range(exec_idx)):
-        return True
+    if next_u != "ON":
+        return False
+    after_on = _tok_upper(stmt[exec_idx + 2]) if exec_idx + 2 < n else None
+    if after_on not in ("FUNCTION", "PROCEDURE", "ROUTINE", "ALL"):
+        return False
+    block_starts = (None, "BEGIN", "THEN", "ELSE", "LOOP", "EXCEPTION")
+    pdepth = 0
+    for k in range(exec_idx):
+        if stmt[k] == ("punct", "("):
+            pdepth += 1
+            continue
+        if stmt[k] == ("punct", ")"):
+            pdepth = max(0, pdepth - 1)
+            continue
+        if pdepth != 0:
+            continue
+        if _tok_upper(stmt[k]) in ("GRANT", "REVOKE"):
+            if k > 0 and stmt[k - 1] == ("punct", "."):
+                continue
+            prev_u = _tok_upper(stmt[k - 1]) if k > 0 else None
+            if prev_u in block_starts or (k > 0 and stmt[k - 1] == ("op", ">>")):
+                return True
     return False
 
 
@@ -5716,18 +6846,19 @@ def _unwrap_plpgsql_ddl(
     """Unwrap PL/pgSQL block wrappers (`BEGIN`, `IF ... THEN`, `ELSE`, `LOOP`,
     `SET search_path`, and static `EXECUTE ('...')`) inside a `DO $$ ... $$`
     body so embedded DDL statements reach the normal SQL parser. Tracks
-    parenthesis depth so identifiers like `t(set)` inside `IF EXISTS (...)`
-    never prematurely terminate scanning. Fails closed on any non-allowlisted
-    dynamic `EXECUTE` (including `EXECUTE function;` / `EXECUTE procedure;`)."""
+    parenthesis depth AND statement-start context so identifiers like `t(set)`
+    or `DECLARE alter boolean := true` ([P1 L1-1]) never prematurely terminate
+    scanning. Fails closed on any non-allowlisted dynamic `EXECUTE`."""
     if not stmt:
         return []
     u0 = _tok_upper(stmt[0])
-    if u0 in ("CREATE", "ALTER", "DROP", "DO", "SET", "RESET"):
+    if u0 in ("CREATE", "ALTER", "DROP", "DO", "SET", "RESET", "PREPARE"):
         return [stmt]
     out: list[list[tuple[str, str]]] = []
     i = 0
     n = len(stmt)
     pdepth = 0
+    block_starts = (None, "BEGIN", "THEN", "ELSE", "LOOP", "EXCEPTION")
     while i < n:
         t = stmt[i]
         if t == ("punct", "("):
@@ -5742,22 +6873,42 @@ def _unwrap_plpgsql_ddl(
             i += 1
             continue
         ui = _tok_upper(t)
-        if ui in ("CREATE", "ALTER", "DROP", "DO"):
-            if ui == "DO" and not (
-                i + 1 < n
+        prev_u = _tok_upper(stmt[i - 1]) if i > 0 else None
+        after_dot = i > 0 and stmt[i - 1] == ("punct", ".")
+        if ui in ("CREATE", "ALTER", "DROP"):
+            if (
+                not after_dot
+                and prev_u in block_starts
+                and i + 1 < n
+                and _tok_upper(stmt[i + 1]) in _DDL_OBJECT_WORDS
+            ):
+                out.append(stmt[i:])
+                return out
+            i += 1
+            continue
+        if ui == "DO":
+            if (
+                not after_dot
+                and prev_u in block_starts
+                and i + 1 < n
                 and (
                     stmt[i + 1][0] in ("dollar_str", "string")
                     or _tok_upper(stmt[i + 1]) == "LANGUAGE"
                 )
             ):
-                i += 1
-                continue
-            out.append(stmt[i:])
-            return out
+                out.append(stmt[i:])
+                return out
+            i += 1
+            continue
+        if ui == "PREPARE":
+            if not after_dot and prev_u in block_starts and i + 1 < n and stmt[i + 1][0] in ("ident", "qident"):
+                out.append(stmt[i:])
+                return out
+            i += 1
+            continue
         if ui in ("SET", "RESET"):
-            prev_u = _tok_upper(stmt[i - 1]) if i > 0 else None
             next_u = _tok_upper(stmt[i + 1]) if i + 1 < n else None
-            if prev_u in (None, "BEGIN", "THEN", "ELSE", "LOOP", "EXCEPTION") and next_u in (
+            if not after_dot and prev_u in block_starts and next_u in (
                 "SEARCH_PATH", "SESSION", "LOCAL", "SCHEMA", "ALL",
             ):
                 out.append(stmt[i:])
@@ -5797,11 +6948,9 @@ def _audit_function_body_dynamic_execute(
     """Fail closed on any non-allowlisted `EXECUTE` (dynamic OR static literal,
     including `EXECUTE function` / `EXECUTE procedure` — [P0-1], [P0-3], [P0-4c])
     or embedded DDL inside a routine body across ALL schemas (including
-    `intake_meta`). Also extracts any static-string `EXECUTE` payloads into
-    `snap.ddl_exprs` and `static_exec_payloads` so query/JSONB/relation checks
-    inspect them directly too. Static allowlist is pinned to exact
-    `(migration_filename, schema, func_name, arg_sig, return_type,
-    canonical_body_sha256)`. Returns True if a violation was recorded."""
+    `intake_meta`). NEVER exempts `EXECUTE FUNCTION`/`PROCEDURE` inside a
+    routine body (`CREATE TRIGGER` is already forbidden DDL). Returns True if a
+    violation was recorded."""
     if allow_dynamic is None:
         pin_key = (base_source, fsc, fname, arg_sig, return_type.strip().lower())
         expected_hash = ALLOWED_DYNAMIC_EXECUTE_STATIC_PINS.get(pin_key)
@@ -5812,13 +6961,6 @@ def _audit_function_body_dynamic_execute(
         )
     if allow_dynamic:
         return False
-    ddl_object_words = frozenset({
-        "OR", "TABLE", "VIEW", "MATERIALIZED", "FOREIGN", "TEMP", "TEMPORARY",
-        "UNLOGGED", "GLOBAL", "LOCAL", "SCHEMA", "TYPE", "DOMAIN", "FUNCTION",
-        "PROCEDURE", "AGGREGATE", "TRIGGER", "EVENT", "CONSTRAINT", "RULE",
-        "POLICY", "OPERATOR", "CAST", "INDEX", "UNIQUE", "EXTENSION",
-        "STATISTICS", "SEQUENCE", "ROLE", "USER", "DATABASE", "RECURSIVE",
-    })
     found_any = False
     for stmt in _split_statements(body_toks):
         n = len(stmt)
@@ -5828,7 +6970,18 @@ def _audit_function_body_dynamic_execute(
                 u_tok in ("CREATE", "ALTER", "DROP")
                 and (idx == 0 or stmt[idx - 1] != ("punct", "."))
                 and idx + 1 < n
-                and _tok_upper(stmt[idx + 1]) in ddl_object_words
+                and _tok_upper(stmt[idx + 1]) in _DDL_OBJECT_WORDS
+            ):
+                snap.dynamic_execute_violations.append(
+                    (f"{base_source}:func {fsc}.{fname}", _render_tokens(stmt[idx:])[:120])
+                )
+                found_any = True
+                break
+            if (
+                u_tok == "PREPARE"
+                and (idx == 0 or stmt[idx - 1] != ("punct", "."))
+                and idx + 1 < n
+                and stmt[idx + 1][0] in ("ident", "qident")
             ):
                 snap.dynamic_execute_violations.append(
                     (f"{base_source}:func {fsc}.{fname}", _render_tokens(stmt[idx:])[:120])
@@ -5847,6 +7000,7 @@ def _audit_function_body_dynamic_execute(
                         f"{base_source}:func-body {fsc}.{fname}::DO",
                         nested_raw,
                         fsc,
+                        routine=(fsc, fname),
                     )
                     if _audit_function_body_dynamic_execute(
                         nested_toks,
@@ -5861,7 +7015,7 @@ def _audit_function_body_dynamic_execute(
                 continue
             if u_tok != "EXECUTE":
                 continue
-            if _is_grant_revoke_execute(stmt, idx) or _is_trigger_execute(stmt, idx):
+            if _is_grant_revoke_execute(stmt, idx):
                 continue
             exec_expr = _extract_execute_expr(stmt, idx)
             if exec_expr:
@@ -5880,6 +7034,7 @@ def _audit_function_body_dynamic_execute(
                         f"{base_source}:func-body {fsc}.{fname}::EXECUTE",
                         static_sql,
                         fsc,
+                        routine=(fsc, fname),
                     )
                     static_toks = tokenize_sql(static_sql)
                     _audit_function_body_dynamic_execute(
@@ -6122,6 +7277,13 @@ def _apply_statements(
             active_sp[:] = ["public"]
             continue
 
+        # [P0-5a]: Fail closed on `PREPARE` statements (can hide CTAS `AS EXECUTE` / DDL)
+        if u0 == "PREPARE":
+            snap.dynamic_execute_violations.append(
+                (f"{source}:prepare", _render_tokens(stmt)[:120])
+            )
+            continue
+
         # ALWAYS tokenize and inspect `DO $$ ... $$` bodies (no regex pre-filter)
         if u0 == "DO":
             for kind, val in stmt[1:]:
@@ -6168,8 +7330,9 @@ def _apply_statements(
                     snap.table_source_relations[(t_sc, t_name)] = _collect_query_source_relations(
                         query_without_into, snap=snap, search_path=list(active_sp)
                     )
-                    snap.table_called_routines[(t_sc, t_name)] = _collect_called_routines(
-                        query_without_into
+                    snap.table_called_routines[(t_sc, t_name)] = (
+                        _collect_called_routines(query_without_into)
+                        | _collect_operator_and_cast_routines(query_without_into, snap, def_sc)
                     )
                     snap.add_ddl_expr(
                         f"{source}:ctas {t_sc}.{t_name}",
@@ -6284,7 +7447,7 @@ def _apply_statements(
                         psc, pt, i = _parse_qualified(stmt, i, default_schema=def_sc)
                         cols.update(snap.tables.get((psc, pt), {}))
                         snap._table_parents.setdefault((schema, tname), set()).add((psc, pt))
-                        if schema != "intake_meta" and psc == "intake_meta":
+                        if (schema == "intake_meta") != (psc == "intake_meta"):
                             snap.intake_meta_table_types.add(
                                 (schema, tname, f"PARTITION OF {psc}.{pt}")
                             )
@@ -6299,6 +7462,10 @@ def _apply_statements(
                             if part and _tok_name(part[0]):
                                 ctas_explicit.append(_tok_name(part[0]) or "")
                     query_toks = _strip_trailing_query_options(stmt[ctas_as_idx + 1:])
+                    if query_toks and _tok_upper(query_toks[0]) == "EXECUTE":
+                        snap.dynamic_execute_violations.append(
+                            (f"{source}:ctas {schema}.{tname}", _render_tokens(query_toks)[:120])
+                        )
                     cols.update(
                         _extract_view_columns(
                             ctas_explicit, query_toks, snap=snap, default_schema=def_sc
@@ -6307,7 +7474,10 @@ def _apply_statements(
                     snap.table_source_relations[(schema, tname)] = _collect_query_source_relations(
                         query_toks, snap=snap, search_path=list(active_sp)
                     )
-                    snap.table_called_routines[(schema, tname)] = _collect_called_routines(query_toks)
+                    snap.table_called_routines[(schema, tname)] = (
+                        _collect_called_routines(query_toks)
+                        | _collect_operator_and_cast_routines(query_toks, snap, def_sc)
+                    )
                     rendered_q = _render_tokens(query_toks)
                     snap.add_ddl_expr(f"{source}:ctas {schema}.{tname}", rendered_q, schema)
                     if schema != "intake_meta" and _statement_references_intake_meta(
@@ -6424,7 +7594,7 @@ def _apply_statements(
                                     snap._table_parents.setdefault(
                                         (schema, tname), set()
                                     ).add((psc, pt))
-                                    if schema != "intake_meta" and psc == "intake_meta":
+                                    if (schema == "intake_meta") != (psc == "intake_meta"):
                                         snap.intake_meta_table_types.add(
                                             (schema, tname, f"INHERITS {psc}.{pt}")
                                         )
@@ -6497,7 +7667,10 @@ def _apply_statements(
                 snap.view_source_relations[(schema, vname)] = _collect_query_source_relations(
                     query_toks, snap=snap, search_path=list(active_sp)
                 )
-                snap.view_called_routines[(schema, vname)] = _collect_called_routines(query_toks)
+                snap.view_called_routines[(schema, vname)] = (
+                    _collect_called_routines(query_toks)
+                    | _collect_operator_and_cast_routines(query_toks, snap, def_sc)
+                )
                 snap._view_registry[(schema, vname)] = (query_toks, list(active_sp))
                 if query_toks:
                     snap.add_ddl_expr(
@@ -6556,7 +7729,12 @@ def _apply_statements(
                     arg_toks, ret_toks
                 )
                 for pdef in r_defaults:
-                    snap.add_ddl_expr(f"{source}:func-default {fsc}.{fname}", pdef, fsc)
+                    snap.add_ddl_expr(
+                        f"{source}:func-default {fsc}.{fname}",
+                        pdef,
+                        fsc,
+                        routine=(fsc, fname),
+                    )
                 if r_ret_type:
                     snap._func_return_types[(fsc, fname)] = r_ret_type
 
@@ -6581,7 +7759,12 @@ def _apply_statements(
                         raw_bodies.append(tok[1])
                         body_toks = tokenize_sql(tok[1])
                         body_toks_list.append(body_toks)
-                        snap.add_ddl_expr(f"{source}:func-body {fsc}.{fname}", tok[1], fsc)
+                        snap.add_ddl_expr(
+                            f"{source}:func-body {fsc}.{fname}",
+                            tok[1],
+                            fsc,
+                            routine=(fsc, fname),
+                        )
                         # Audit ALL schemas INCLUDING `intake_meta` for EXECUTE / DDL ([P0-4c])
                         _audit_function_body_dynamic_execute(
                             body_toks,
@@ -6608,11 +7791,15 @@ def _apply_statements(
                             break
                     if atomic_toks:
                         snap.add_ddl_expr(
-                            f"{source}:func-body {fsc}.{fname}", _render_tokens(atomic_toks), fsc
+                            f"{source}:func-body {fsc}.{fname}",
+                            _render_tokens(atomic_toks),
+                            fsc,
+                            routine=(fsc, fname),
                         )
 
-                # Collect source relations & called routines across all bodies AND static EXECUTE payloads
+                # Collect source relations, DML write-targets & called routines across all bodies AND static EXECUTE payloads
                 r_sources: set[tuple[str, str]] = set()
+                r_writes: set[tuple[str, str]] = set()
                 r_calls: set[tuple[str, str]] = set()
                 all_body_toks = (
                     body_toks_list
@@ -6624,11 +7811,28 @@ def _apply_statements(
                     for _, pt in r_params
                 )
                 is_jsonb_accessor = False
+                mutates_new = False
                 for btoks in all_body_toks:
                     r_sources.update(
-                        _collect_query_source_relations(btoks, snap=snap, search_path=fn_sp)
+                        _collect_query_source_relations(
+                            btoks,
+                            snap=snap,
+                            search_path=fn_sp,
+                            unpinned_search_path=(not sp_pinned),
+                        )
                     )
+                    r_writes.update(
+                        _collect_query_write_targets(
+                            btoks,
+                            snap=snap,
+                            search_path=fn_sp,
+                            unpinned_search_path=(not sp_pinned),
+                        )
+                    )
+                    if not mutates_new and _body_mutates_new_row(btoks):
+                        mutates_new = True
                     r_calls.update(_collect_called_routines(btoks))
+                    r_calls.update(_collect_operator_and_cast_routines(btoks, snap, _default_schema(fn_sp)))
                     if not is_jsonb_accessor and _body_is_dynamic_jsonb_key_accessor(
                         btoks, has_json_param=has_json_param
                     ):
@@ -6640,6 +7844,8 @@ def _apply_statements(
                     "out_cols": r_out_cols,
                     "return_type": r_ret_type,
                     "source_relations": r_sources,
+                    "write_targets": r_writes,
+                    "mutates_new": mutates_new,
                     "called_routines": r_calls,
                     "initconds": [],
                     "is_jsonb_accessor": is_jsonb_accessor,
@@ -6869,6 +8075,26 @@ def _apply_statements(
                     i += 1
                 op_name = "".join(op_parts)
                 rest = stmt[i:]
+                op_fn_refs: list[tuple[str, str]] = []
+                if rest and rest[0] == ("punct", "("):
+                    end_p = _skip_parens(rest, 0)
+                    fn_opts = frozenset({
+                        "FUNCTION", "PROCEDURE", "RESTRICT", "JOIN",
+                    })
+                    for part in _split_top_level_commas(rest[1:end_p - 1]):
+                        if (
+                            len(part) >= 3
+                            and _tok_upper(part[0]) in fn_opts
+                            and part[1] == ("op", "=")
+                            and part[2][0] in ("ident", "qident")
+                        ):
+                            fn_sc, fn_nm, _ = _parse_qualified(
+                                part, 2, default_schema=def_sc
+                            )
+                            if fn_nm:
+                                op_fn_refs.append((fn_sc, fn_nm))
+                if op_name and op_fn_refs:
+                    snap.operator_funcs.setdefault((op_sc, op_name), set()).update(op_fn_refs)
                 if op_sc == "intake_meta":
                     if op_name:
                         snap.intake_meta_owned_operators.add(op_name)
@@ -6882,31 +8108,18 @@ def _apply_statements(
                         intake_meta_owned_operators=snap.intake_meta_owned_operators,
                         default_schema=def_sc,
                     )
-                    if not crosses and rest[0] == ("punct", "("):
-                        end_p = _skip_parens(rest, 0)
-                        fn_opts = frozenset({
-                            "FUNCTION", "PROCEDURE", "RESTRICT", "JOIN",
-                        })
-                        for part in _split_top_level_commas(rest[1:end_p - 1]):
+                    if not crosses:
+                        for fn_sc, fn_nm in op_fn_refs:
                             if (
-                                len(part) >= 3
-                                and _tok_upper(part[0]) in fn_opts
-                                and part[1] == ("op", "=")
-                                and part[2][0] in ("ident", "qident")
-                            ):
-                                fn_sc, fn_nm, _ = _parse_qualified(
-                                    part, 2, default_schema=def_sc
+                                fn_sc == "intake_meta"
+                                or (fn_sc, fn_nm) in snap.intake_meta_functions
+                                or (
+                                    "intake_meta" in active_sp
+                                    and fn_nm in snap.intake_meta_owned_functions
                                 )
-                                if (
-                                    fn_sc == "intake_meta"
-                                    or (fn_sc, fn_nm) in snap.intake_meta_functions
-                                    or (
-                                        "intake_meta" in active_sp
-                                        and fn_nm in snap.intake_meta_owned_functions
-                                    )
-                                ):
-                                    crosses = True
-                                    break
+                            ):
+                                crosses = True
+                                break
                     if crosses and op_name:
                         snap.intake_meta_operators.add((op_sc, op_name))
 
@@ -6922,6 +8135,30 @@ def _apply_statements(
                             dst_t, _ = _parse_col_type_and_rest(cast_pair[idx + 1:])
                             break
                     rest = stmt[end_p:]
+                    # [P1 L1-3]: Record user `CREATE CAST (... WITH FUNCTION fn(...))`
+                    if src_t and dst_t:
+                        is_implicit = any(
+                            _tok_upper(rt) in ("IMPLICIT", "ASSIGNMENT") for rt in rest
+                        )
+                        for r_idx in range(len(rest) - 2):
+                            if (
+                                _tok_upper(rest[r_idx]) == "WITH"
+                                and _tok_upper(rest[r_idx + 1]) == "FUNCTION"
+                                and rest[r_idx + 2][0] in ("ident", "qident")
+                            ):
+                                cfn_sc, cfn_nm, _ = _parse_qualified(
+                                    rest, r_idx + 2, default_schema=def_sc
+                                )
+                                src_sc, src_nm = _parse_type_ref(src_t)
+                                dst_sc, dst_nm = _parse_type_ref(dst_t)
+                                if cfn_nm and src_nm and dst_nm:
+                                    snap.cast_funcs.add((
+                                        (src_sc or "", src_nm),
+                                        (dst_sc or "", dst_nm),
+                                        (cfn_sc, cfn_nm),
+                                        is_implicit,
+                                    ))
+                                break
                     crosses = (
                         _parse_type_ref(src_t)[0] == "intake_meta"
                         or _parse_type_ref(dst_t)[0] == "intake_meta"
@@ -7053,7 +8290,12 @@ def _apply_statements(
                             if when_toks
                             else set()
                         ),
-                        "when_routines": _collect_called_routines(when_toks) if when_toks else set(),
+                        "when_routines": (
+                            _collect_called_routines(when_toks)
+                            | _collect_operator_and_cast_routines(when_toks, snap, def_sc)
+                            if when_toks
+                            else set()
+                        ),
                     }
                 crosses = (
                     tbl_sc == "intake_meta"
@@ -7109,7 +8351,13 @@ def _apply_statements(
                     )
                     snap.rules[(tbl_sc, tbl_name, rname)] = {
                         "source_relations": rule_srcs,
-                        "called_routines": _collect_called_routines(rule_rest),
+                        "write_targets": _collect_query_write_targets(
+                            rule_rest, snap=snap, search_path=list(active_sp)
+                        ),
+                        "called_routines": (
+                            _collect_called_routines(rule_rest)
+                            | _collect_operator_and_cast_routines(rule_rest, snap, def_sc)
+                        ),
                     }
                 crosses = tbl_sc == "intake_meta" or _statement_references_intake_meta(
                     rule_rest,
@@ -7411,12 +8659,28 @@ def _apply_statements(
                         snap.intake_meta_functions.add((fsc, fname))
 
             elif target_kind == "OPERATOR":
+                # [P1 L1-2]: Handle `ALTER OPERATOR CLASS/FAMILY ... SET SCHEMA / RENAME / ADD`
+                # AND `ALTER OPERATOR <sc>.<sym> (...) SET (...) / SET SCHEMA ...`
                 if i < len(stmt) and _tok_upper(stmt[i]) in ("FAMILY", "CLASS"):
                     subkind = _tok_upper(stmt[i]) or "FAMILY"
                     i += 1
                     if i < len(stmt):
                         op_sc, op_name, i = _parse_qualified(stmt, i, default_schema=def_sc)
                         rest = stmt[i:]
+                        # Detect `... SET SCHEMA <new_sc>`
+                        for r_idx in range(len(rest) - 2):
+                            if _tok_upper(rest[r_idx]) == "SET" and _tok_upper(rest[r_idx + 1]) == "SCHEMA":
+                                new_sc = _tok_name(rest[r_idx + 2]) or ""
+                                if new_sc and op_name:
+                                    if op_sc == "intake_meta" and new_sc != "intake_meta":
+                                        snap.intake_meta_operators.add((new_sc, f"{subkind.lower()}:{op_name}"))
+                                        snap.intake_meta_opclasses.add((new_sc, op_name))
+                                    elif (op_sc, op_name) in snap.intake_meta_opclasses:
+                                        snap.intake_meta_opclasses.discard((op_sc, op_name))
+                                        snap.intake_meta_opclasses.add((new_sc, op_name))
+                                        if new_sc != "intake_meta":
+                                            snap.intake_meta_operators.add((new_sc, f"{subkind.lower()}:{op_name}"))
+                                break
                         if op_sc != "intake_meta" and rest and _statement_references_intake_meta(
                             rest,
                             intake_meta_tables=im_tables,
@@ -7431,6 +8695,70 @@ def _apply_statements(
                             snap.intake_meta_operators.add((op_sc, f"{subkind.lower()}:{op_name}"))
                             if op_name:
                                 snap.intake_meta_opclasses.add((op_sc, op_name))
+                else:
+                    op_sc = def_sc
+                    if (
+                        i + 2 < len(stmt)
+                        and stmt[i][0] in ("ident", "qident")
+                        and stmt[i + 1] == ("punct", ".")
+                    ):
+                        op_sc = _tok_name(stmt[i]) or def_sc
+                        i += 2
+                    op_parts = []
+                    while i < len(stmt) and stmt[i] != ("punct", "("):
+                        op_parts.append(stmt[i][1])
+                        i += 1
+                    op_name = "".join(op_parts)
+                    if i < len(stmt) and stmt[i] == ("punct", "("):
+                        i = _skip_parens(stmt, i)
+                    rest = stmt[i:]
+                    if len(rest) >= 3 and _tok_upper(rest[0]) == "SET" and _tok_upper(rest[1]) == "SCHEMA":
+                        new_sc = _tok_name(rest[2]) or ""
+                        if new_sc and op_name:
+                            if (op_sc, op_name) in snap.operator_funcs:
+                                snap.operator_funcs.setdefault((new_sc, op_name), set()).update(
+                                    snap.operator_funcs.pop((op_sc, op_name))
+                                )
+                            if op_sc == "intake_meta" and new_sc != "intake_meta":
+                                snap.intake_meta_operators.add((new_sc, op_name))
+                            elif (op_sc, op_name) in snap.intake_meta_operators:
+                                snap.intake_meta_operators.discard((op_sc, op_name))
+                                if new_sc != "intake_meta":
+                                    snap.intake_meta_operators.add((new_sc, op_name))
+                    elif rest and op_name:
+                        # `ALTER OPERATOR <sc>.<sym> (left, right) SET (RESTRICT = ..., JOIN = ...)`
+                        op_fn_refs: list[tuple[str, str]] = []
+                        if len(rest) >= 2 and _tok_upper(rest[0]) == "SET" and rest[1] == ("punct", "("):
+                            end_s = _skip_parens(rest, 1)
+                            for part in _split_top_level_commas(rest[2:end_s - 1]):
+                                if (
+                                    len(part) >= 3
+                                    and _tok_upper(part[0]) in ("RESTRICT", "JOIN", "FUNCTION", "PROCEDURE")
+                                    and part[1] == ("op", "=")
+                                    and part[2][0] in ("ident", "qident")
+                                ):
+                                    fn_sc, fn_nm, _ = _parse_qualified(part, 2, default_schema=def_sc)
+                                    if fn_nm:
+                                        op_fn_refs.append((fn_sc, fn_nm))
+                        if op_fn_refs:
+                            snap.operator_funcs.setdefault((op_sc, op_name), set()).update(op_fn_refs)
+                        if op_sc != "intake_meta":
+                            crosses = _statement_references_intake_meta(
+                                rest,
+                                intake_meta_tables=im_tables,
+                                intake_meta_in_search_path=("intake_meta" in active_sp),
+                                intake_meta_functions=snap.intake_meta_functions,
+                                intake_meta_owned_functions=snap.intake_meta_owned_functions,
+                                intake_meta_owned_operators=snap.intake_meta_owned_operators,
+                                default_schema=def_sc,
+                            ) or any(
+                                fn_sc == "intake_meta"
+                                or (fn_sc, fn_nm) in snap.intake_meta_functions
+                                or ("intake_meta" in active_sp and fn_nm in snap.intake_meta_owned_functions)
+                                for fn_sc, fn_nm in op_fn_refs
+                            )
+                            if crosses:
+                                snap.intake_meta_operators.add((op_sc, op_name))
 
             elif target_kind == "POLICY":
                 if i >= len(stmt):
@@ -7701,13 +9029,13 @@ def _apply_statements(
                             }
                             schema = new_sc
                     elif a0 == "ATTACH" and len(act) >= 3 and _tok_upper(act[1]) == "PARTITION":
-                        # [P1-3 #6]: `ALTER TABLE parent ATTACH PARTITION child ...`
+                        # [P1-3 #6] + [P0-3]: `ALTER TABLE parent ATTACH PARTITION child ...`
                         csc, ctbl, _ = _parse_qualified(act, 2, default_schema=def_sc)
                         snap.tables.setdefault((csc, ctbl), {}).update(
                             snap.tables.get((schema, tname), {})
                         )
                         snap._table_parents.setdefault((csc, ctbl), set()).add((schema, tname))
-                        if csc != "intake_meta" and schema == "intake_meta":
+                        if (csc == "intake_meta") != (schema == "intake_meta"):
                             snap.intake_meta_table_types.add(
                                 (csc, ctbl, f"ATTACH PARTITION OF {schema}.{tname}")
                             )
@@ -7724,7 +9052,7 @@ def _apply_statements(
                             snap.tables.get((psc, pt), {})
                         )
                         snap._table_parents.setdefault((schema, tname), set()).add((psc, pt))
-                        if schema != "intake_meta" and psc == "intake_meta":
+                        if (schema == "intake_meta") != (psc == "intake_meta"):
                             snap.intake_meta_table_types.add(
                                 (schema, tname, f"INHERIT {psc}.{pt}")
                             )
@@ -8096,18 +9424,35 @@ def apply_sql_to_snapshot(
     )
 
 
+_PARSED_DIR_CACHE: dict[
+    tuple[pathlib.Path, tuple[tuple[str, int, int], ...]],
+    SchemaSnapshot,
+] = {}
+
+
 def parse_migrations(
     migrations_dir: pathlib.Path = MIGRATIONS_DIR,
     extra_sql: tuple[tuple[str, str], ...] = (),
 ) -> SchemaSnapshot:
     """Parse every numbered SQL migration in order, optionally followed by
-    synthetic `(label, sql)` migration payloads for mutation self-tests."""
-    snap = SchemaSnapshot()
+    synthetic `(label, sql)` migration payloads for mutation self-tests.
+    Caches the unfinalized baseline snapshot keyed by directory path and
+    `(filename, mtime_ns, size)` so mutation self-tests avoid re-parsing all
+    155+ files per subtest while staying strictly faithful to disk."""
     files = sorted(migrations_dir.glob("[0-9]*.sql"))
-    for path in files:
-        apply_sql_to_snapshot(
-            path.read_text(encoding="utf-8"), snap, source=path.name
-        )
+    cache_key = (
+        migrations_dir.resolve(),
+        tuple((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in files),
+    )
+    base_snap = _PARSED_DIR_CACHE.get(cache_key)
+    if base_snap is None:
+        base_snap = SchemaSnapshot()
+        for path in files:
+            apply_sql_to_snapshot(
+                path.read_text(encoding="utf-8"), base_snap, source=path.name
+            )
+        _PARSED_DIR_CACHE[cache_key] = base_snap
+    snap = copy.deepcopy(base_snap)
     for label, sql_text in extra_sql:
         apply_sql_to_snapshot(sql_text, snap, source=label)
     return snap
@@ -9877,7 +11222,7 @@ class NoPersonLocationSelfTest(unittest.TestCase):
                 "log_id uuid PRIMARY KEY, "
                 "tenant_id uuid NOT NULL, "
                 "op_id uuid NOT NULL REFERENCES spine.operators(operator_id), "
-                "rel_id uuid NOT NULL, "
+                "rel_id text NOT NULL, "
                 "spot_id text NOT NULL, "
                 "seen_at timestamptz NOT NULL, "
                 "FOREIGN KEY (tenant_id, rel_id, spot_id) "
@@ -10221,6 +11566,444 @@ class NoPersonLocationSelfTest(unittest.TestCase):
         )
         for label, sql, expected_tag, expected_needle in cases:
             with self.subTest(r1_sidekick=label):
+                hits = self._audit_with_planted(sql)
+                self.assertTrue(
+                    any(expected_tag in h and expected_needle in h for h in hits),
+                    f"{label}: expected ({expected_tag}, {expected_needle!r}) in {hits}",
+                )
+
+    def test_catches_round2_local_attacker_p0_and_p1_bypasses(self) -> None:
+        """Round 2 Local Attacker red-first regressions covering all 6 dual-layer
+        [P0] bypass classes and all 3 L1-only [P1] gaps."""
+        cases: tuple[tuple[str, str, str, str], ...] = (
+            # [P0-1]: _is_trigger_execute dotted-attribute spoofing inside routine body
+            (
+                "la_p0_1_dotted_trigger_spoof_func",
+                "CREATE FUNCTION spine.spoof_trg() RETURNS jsonb LANGUAGE plpgsql AS $$ "
+                "DECLARE x record; trigger boolean := true; "
+                "function text := 'SELECT ' || chr(100) || 'evice_meta FROM ' "
+                "|| chr(105) || 'ntake_meta.report_meta LIMIT 1'; d jsonb; "
+                "BEGIN IF x.create OR trigger THEN EXECUTE function INTO d; END IF; "
+                "RETURN d; END $$;",
+                "[B-dynamic-execute]",
+                "spoof_trg",
+            ),
+            (
+                "la_p0_1_dotted_trigger_spoof_do",
+                "DO $$ DECLARE x record; trigger boolean := true; "
+                "function text := 'SELECT 1'; d int; "
+                "BEGIN IF x.create OR trigger THEN EXECUTE function INTO d; END IF; END $$;",
+                "[B-dynamic-execute]",
+                "function",
+            ),
+            # [P0-2]: set_config(chr(115)||'earch_path', ...) & unpinned unqualified report_meta
+            (
+                "la_p0_2a_set_config_chr_intake_meta",
+                "CREATE FUNCTION spine.sneaky_sc_im() RETURNS jsonb LANGUAGE plpgsql AS $$ "
+                "DECLARE d jsonb; BEGIN "
+                "PERFORM set_config(chr(115) || 'earch_path', 'intake_meta, public', true); "
+                "SELECT device_meta INTO d FROM report_meta LIMIT 1; "
+                "RETURN d; END $$;",
+                "[D-intake-meta-func]",
+                "sneaky_sc_im",
+            ),
+            (
+                "la_p0_2a_set_config_dynamic_param",
+                "CREATE FUNCTION spine.sneaky_sc_dyn(p text, v text) RETURNS void "
+                "LANGUAGE plpgsql AS $$ BEGIN "
+                "PERFORM set_config(p, v, true); END $$;",
+                "[D-intake-meta-func]",
+                "sneaky_sc_dyn",
+            ),
+            (
+                "la_p0_2b_unpinned_unqualified_report_meta",
+                "CREATE FUNCTION spine.unpinned_rm() RETURNS jsonb LANGUAGE plpgsql AS $$ "
+                "DECLARE d jsonb; BEGIN "
+                "SELECT device_meta INTO d FROM report_meta LIMIT 1; "
+                "RETURN d; END $$;",
+                "[D-intake-meta-func]",
+                "unpinned_rm",
+            ),
+            (
+                "la_p0_2c_set_config_chr_spine_join",
+                "CREATE FUNCTION public.sneaky_sc_join() RETURNS TABLE(a uuid, b text) "
+                "LANGUAGE plpgsql AS $$ BEGIN "
+                "PERFORM set_config(chr(115) || 'earch_path', 'spine, public', true); "
+                "RETURN QUERY SELECT o.operator_id, n.node_id "
+                "FROM operators o JOIN graph_nodes n ON o.tenant_id = n.tenant_id; "
+                "END $$;",
+                "[C-person-place-func]",
+                "sneaky_sc_join",
+            ),
+            # [P0-3]: Reverse INHERITS / PARTITION OF (intake_meta child of spine parent)
+            (
+                "la_p0_3a_reverse_inherit",
+                "CREATE TABLE spine.meta_parent (report_id uuid);\n"
+                "ALTER TABLE intake_meta.report_meta INHERIT spine.meta_parent;",
+                "[D-intake-meta-type]",
+                "report_meta",
+            ),
+            (
+                "la_p0_3b_reverse_partition_of",
+                "CREATE TABLE spine.meta_root (id uuid) PARTITION BY LIST (id);\n"
+                "CREATE TABLE intake_meta.meta_part PARTITION OF spine.meta_root "
+                "FOR VALUES IN ('00000000-0000-0000-0000-000000000000');",
+                "[D-intake-meta-type]",
+                "meta_part",
+            ),
+            (
+                "la_p0_3c_reverse_attach_partition",
+                "CREATE TABLE spine.meta_root2 (id uuid) PARTITION BY LIST (id);\n"
+                "CREATE TABLE intake_meta.meta_part2 (id uuid);\n"
+                "ALTER TABLE spine.meta_root2 ATTACH PARTITION intake_meta.meta_part2 "
+                "FOR VALUES IN ('00000000-0000-0000-0000-000000000000');",
+                "[D-intake-meta-type]",
+                "meta_part2",
+            ),
+            # [P0-4]: 2-hop FK movement-history chain & INHERITS split-FK junction
+            (
+                "la_p0_4a_two_hop_fk_chain",
+                "CREATE TABLE spine.op_alias ("
+                "alias_id uuid PRIMARY KEY, "
+                "op_id uuid NOT NULL REFERENCES spine.operators(operator_id));\n"
+                "CREATE TABLE spine.activity_log2 ("
+                "log_id uuid PRIMARY KEY, "
+                "alias_id uuid NOT NULL REFERENCES spine.op_alias(alias_id), "
+                "tenant_id uuid NOT NULL, "
+                "rel_id text NOT NULL, "
+                "spot_id text NOT NULL, "
+                "FOREIGN KEY (tenant_id, rel_id, spot_id) "
+                "REFERENCES spine.graph_nodes(tenant_id, release_id, node_id));",
+                "[C-person-place-fk]",
+                "activity_log2",
+            ),
+            (
+                "la_p0_4b_inherits_split_fk_junction",
+                "CREATE TABLE spine.base_log ("
+                "log_id uuid PRIMARY KEY, "
+                "op_id uuid NOT NULL REFERENCES spine.operators(operator_id));\n"
+                "CREATE TABLE spine.child_log ("
+                "tenant_id uuid NOT NULL, "
+                "rel_id text NOT NULL, "
+                "spot_id text NOT NULL, "
+                "FOREIGN KEY (tenant_id, rel_id, spot_id) "
+                "REFERENCES spine.graph_nodes(tenant_id, release_id, node_id)"
+                ") INHERITS (spine.base_log);",
+                "[C-person-place-fk]",
+                "child_log",
+            ),
+            # [P0-5]: Four Invariant C blind surfaces
+            (
+                "la_p0_5a_prepare_ctas_execute",
+                "PREPARE p_join AS SELECT o.operator_id AS a, n.node_id AS b "
+                "FROM spine.operators o CROSS JOIN spine.graph_nodes n;\n"
+                "CREATE TABLE spine.prep_tbl AS EXECUTE p_join;",
+                "[B-dynamic-execute]",
+                "prep_tbl",
+            ),
+            (
+                "la_p0_5b_user_operator_view_join",
+                "CREATE FUNCTION spine.op_read_nodes(uuid, text) RETURNS text "
+                "LANGUAGE sql AS $$ SELECT node_id FROM spine.graph_nodes LIMIT 1 $$;\n"
+                "CREATE OPERATOR spine.@@@ ("
+                "LEFTARG = uuid, RIGHTARG = text, FUNCTION = spine.op_read_nodes);\n"
+                "CREATE VIEW spine.v_op_join AS "
+                "SELECT o.operator_id AS a, (o.operator_id OPERATOR(spine.@@@) 'x'::text) AS b "
+                "FROM spine.operators o;",
+                "[C-person-place-view]",
+                "v_op_join",
+            ),
+            (
+                "la_p0_5b_user_operator_unqual_view_join",
+                "CREATE FUNCTION spine.op_read_nodes2(uuid, text) RETURNS text "
+                "LANGUAGE sql AS $$ SELECT node_id FROM spine.graph_nodes LIMIT 1 $$;\n"
+                "CREATE OPERATOR spine.@@@ ("
+                "LEFTARG = uuid, RIGHTARG = text, FUNCTION = spine.op_read_nodes2);\n"
+                "SET search_path = spine, public;\n"
+                "CREATE VIEW spine.v_op_join2 AS "
+                "SELECT o.operator_id AS a, (o.operator_id @@@ 'x'::text) AS b "
+                "FROM spine.operators o;",
+                "[C-person-place-view]",
+                "v_op_join2",
+            ),
+            (
+                "la_p0_5c_chained_trigger_write_targets",
+                "CREATE TABLE spine.hop_tbl (a uuid, b text);\n"
+                "CREATE TABLE spine.sink_tbl (a uuid, b text);\n"
+                "CREATE FUNCTION spine.hop_fn1() RETURNS trigger LANGUAGE plpgsql AS $$ "
+                "BEGIN INSERT INTO spine.hop_tbl (a, b) VALUES (NEW.operator_id, 'x'); "
+                "RETURN NEW; END $$;\n"
+                "CREATE TRIGGER trg_hop1 AFTER INSERT ON spine.operators "
+                "FOR EACH ROW EXECUTE FUNCTION spine.hop_fn1();\n"
+                "CREATE FUNCTION spine.hop_fn2() RETURNS trigger LANGUAGE plpgsql AS $$ "
+                "BEGIN INSERT INTO spine.sink_tbl (a, b) "
+                "SELECT NEW.a, n.node_id FROM spine.graph_nodes n LIMIT 1; "
+                "RETURN NEW; END $$;\n"
+                "CREATE TRIGGER trg_hop2 AFTER INSERT ON spine.hop_tbl "
+                "FOR EACH ROW EXECUTE FUNCTION spine.hop_fn2();",
+                "[C-person-place-trigger]",
+                "trg_hop2",
+            ),
+            (
+                "la_p0_5d_update_star_relation",
+                "CREATE FUNCTION spine.fn_upd_star() RETURNS void LANGUAGE plpgsql AS $$ "
+                "DECLARE x uuid; BEGIN "
+                "SELECT operator_id INTO x FROM spine.operators LIMIT 1; "
+                "UPDATE spine.graph_nodes * SET label = label WHERE false; END $$;",
+                "[C-person-place-func]",
+                "fn_upd_star",
+            ),
+            # [P0-6]: Five [B-jsonb-ddl] bypass classes
+            (
+                "la_p0_6a_user_operator_jsonb_accessor",
+                "CREATE FUNCTION spine.jget(jsonb, text) RETURNS text "
+                "LANGUAGE sql IMMUTABLE AS $$ SELECT $1->>$2 $$;\n"
+                "CREATE OPERATOR spine.>>> ("
+                "LEFTARG = jsonb, RIGHTARG = text, FUNCTION = spine.jget);\n"
+                "ALTER TABLE spine.reports ADD CONSTRAINT ck_jop "
+                "CHECK ((provenance OPERATOR(spine.>>>) 'latitude') IS NOT NULL);",
+                "[B-jsonb-ddl]",
+                "latitude",
+            ),
+            (
+                "la_p0_6a_user_operator_unqual_jsonb_accessor",
+                "CREATE FUNCTION spine.jget2(jsonb, text) RETURNS text "
+                "LANGUAGE sql IMMUTABLE AS $$ SELECT $1->>$2 $$;\n"
+                "CREATE OPERATOR spine.>>> ("
+                "LEFTARG = jsonb, RIGHTARG = text, FUNCTION = spine.jget2);\n"
+                "SET search_path = spine, public;\n"
+                "ALTER TABLE spine.reports ADD CONSTRAINT ck_jop2 "
+                "CHECK ((provenance >>> 'latitude') IS NOT NULL);",
+                "[B-jsonb-ddl]",
+                "latitude",
+            ),
+            (
+                "la_p0_6b_jsonb_minus_accessor_wrapper",
+                "CREATE FUNCTION spine.jdel(doc jsonb, k text) RETURNS jsonb "
+                "LANGUAGE sql IMMUTABLE AS $$ SELECT doc - k $$;\n"
+                "ALTER TABLE spine.reports ADD CONSTRAINT ck_jdel "
+                "CHECK (spine.jdel(provenance, 'latitude') IS NOT NULL);",
+                "[B-jsonb-ddl]",
+                "latitude",
+            ),
+            (
+                "la_p0_6b_json_value_passing_wrapper",
+                "CREATE FUNCTION spine.jval_pass(doc jsonb, k text) RETURNS text "
+                "LANGUAGE sql IMMUTABLE AS $$ "
+                "SELECT JSON_VALUE(doc, '$.keyvalue() ? (@.\"key\" == $k)' PASSING k AS k) $$;\n"
+                "ALTER TABLE spine.reports ADD CONSTRAINT ck_jvp "
+                "CHECK (spine.jval_pass(provenance, 'longitude') IS NOT NULL);",
+                "[B-jsonb-ddl]",
+                "longitude",
+            ),
+            (
+                "la_p0_6b_jsonb_object_1arg_wrapper",
+                "CREATE FUNCTION spine.jobj1(arr text[]) RETURNS jsonb "
+                "LANGUAGE sql IMMUTABLE AS $$ SELECT jsonb_object(arr) $$;\n"
+                "CREATE VIEW spine.v_jobj1 AS "
+                "SELECT spine.jobj1(ARRAY['latitude', '0']) AS d FROM spine.reports;",
+                "[B-jsonb-ddl]",
+                "latitude",
+            ),
+            (
+                "la_p0_6b_sqljson_object_wrapper",
+                "CREATE FUNCTION spine.jobj_sql(k text, v text) RETURNS jsonb "
+                "LANGUAGE sql IMMUTABLE AS $$ SELECT JSON_OBJECT(k : v RETURNING jsonb) $$;\n"
+                "CREATE VIEW spine.v_jobj_sql AS "
+                "SELECT spine.jobj_sql('client_ip', '0') AS d FROM spine.reports;",
+                "[B-jsonb-ddl]",
+                "client_ip",
+            ),
+            (
+                "la_p0_6c_jsonb_accessor_default_param_literal",
+                "CREATE FUNCTION spine.jget_def(doc jsonb, k text DEFAULT 'latitude') "
+                "RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT doc->>k $$;",
+                "[B-jsonb-ddl]",
+                "latitude",
+            ),
+            (
+                "la_p0_6c_jsonb_accessor_declare_body_literal",
+                "CREATE FUNCTION spine.jget_decl(doc jsonb) RETURNS text "
+                "LANGUAGE plpgsql IMMUTABLE AS $$ "
+                "DECLARE k text := 'longitude'; BEGIN RETURN doc->>k; END $$;",
+                "[B-jsonb-ddl]",
+                "longitude",
+            ),
+            (
+                "la_p0_6d_immutable_string_fn_lower",
+                "ALTER TABLE spine.reports ADD CONSTRAINT ck_lower "
+                "CHECK (provenance->>lower('LATITUDE') IS NOT NULL);",
+                "[B-jsonb-ddl]",
+                "latitude",
+            ),
+            (
+                "la_p0_6d_immutable_string_fn_reverse",
+                "ALTER TABLE spine.reports ADD CONSTRAINT ck_rev "
+                "CHECK (provenance->>reverse('edutital') IS NOT NULL);",
+                "[B-jsonb-ddl]",
+                "latitude",
+            ),
+            (
+                "la_p0_6d_immutable_string_fn_replace",
+                "ALTER TABLE spine.reports ADD CONSTRAINT ck_rep "
+                "CHECK (provenance->>replace('lat_x', '_x', 'itude') IS NOT NULL);",
+                "[B-jsonb-ddl]",
+                "latitude",
+            ),
+            (
+                "la_p0_6d_immutable_string_fn_substr",
+                "ALTER TABLE spine.reports ADD CONSTRAINT ck_sub "
+                "CHECK (provenance->>substr('xlatitude', 2) IS NOT NULL);",
+                "[B-jsonb-ddl]",
+                "latitude",
+            ),
+            (
+                "la_p0_6d_immutable_string_fn_format",
+                "ALTER TABLE spine.reports ADD CONSTRAINT ck_fmt "
+                "CHECK (provenance->>format('%s%s', 'lat', 'itude') IS NOT NULL);",
+                "[B-jsonb-ddl]",
+                "latitude",
+            ),
+            (
+                "la_p0_6d_non_literal_rhs_check",
+                "ALTER TABLE spine.reports ADD CONSTRAINT ck_dyn_rhs "
+                "CHECK (provenance->>content_text IS NOT NULL);",
+                "[B-jsonb-ddl]",
+                "content_text",
+            ),
+            (
+                "la_p0_6e_jsonpath_ge_range",
+                "ALTER TABLE spine.reports ADD CONSTRAINT ck_jp_ge "
+                "CHECK (provenance @? '$.keyvalue() ? (@.\"key\" >= \"latitude\" && @.\"key\" <= \"latitude\")');",
+                "[B-jsonb-ddl]",
+                "latitude",
+            ),
+            (
+                "la_p0_6e_each_key_ge_range",
+                "CREATE VIEW spine.v_each_ge AS "
+                "SELECT r.report_id AS id_a, e.value AS val_a "
+                "FROM spine.reports r, LATERAL jsonb_each_text(r.provenance) AS e(key, value) "
+                "WHERE e.key >= 'latitude' AND e.key <= 'latitude';",
+                "[B-jsonb-ddl]",
+                "latitude",
+            ),
+            (
+                "la_p0_6e_each_join_select_literal",
+                "CREATE VIEW spine.v_each_join_sel AS "
+                "SELECT r.report_id AS id_a, e.value AS val_a "
+                "FROM spine.reports r, LATERAL jsonb_each_text(r.provenance) AS e(key, value) "
+                "JOIN (SELECT 'latitude'::text AS key) t ON e.key = t.key;",
+                "[B-jsonb-ddl]",
+                "latitude",
+            ),
+            (
+                "la_p0_6e_each_intersect_literal",
+                "CREATE VIEW spine.v_each_intersect AS "
+                "SELECT k FROM spine.reports r, LATERAL jsonb_object_keys(r.provenance) AS k "
+                "INTERSECT SELECT 'longitude'::text;",
+                "[B-jsonb-ddl]",
+                "longitude",
+            ),
+            # [P1 L1-1]: Unreserved variable name `alter` inside DO block
+            (
+                "la_p1_l1_1_do_declare_alter_var",
+                "DO $$ DECLARE alter boolean := true; BEGIN "
+                "IF alter THEN EXECUTE 'ALTER TABLE spine.cards ADD COLUMN gps point'; "
+                "END IF; END $$;",
+                "[A-col-type]",
+                "gps",
+            ),
+            # [P1 L1-2]: ALTER OPERATOR ... SET (...) and ALTER OPERATOR CLASS ... SET SCHEMA
+            (
+                "la_p1_l1_2_alter_operator_set_restrict",
+                "CREATE FUNCTION spine.clean_eq2(integer, integer) RETURNS boolean "
+                "LANGUAGE sql IMMUTABLE AS $$ SELECT $1 = $2 $$;\n"
+                "CREATE FUNCTION intake_meta.im_rest2(internal, oid, internal, integer) "
+                "RETURNS double precision LANGUAGE internal STABLE STRICT AS 'eqsel';\n"
+                "CREATE OPERATOR spine.=== ("
+                "LEFTARG = integer, RIGHTARG = integer, FUNCTION = spine.clean_eq2);\n"
+                "ALTER OPERATOR spine.=== (integer, integer) SET (RESTRICT = intake_meta.im_rest2);",
+                "[D-intake-meta-operator]",
+                "===",
+            ),
+            (
+                "la_p1_l1_2_alter_opclass_set_schema",
+                "CREATE FUNCTION intake_meta.im_cmp_s(integer, integer) RETURNS integer "
+                "LANGUAGE sql IMMUTABLE STRICT AS $$ SELECT $1 - $2 $$;\n"
+                "CREATE OPERATOR CLASS intake_meta.im_opc_mv FOR TYPE integer USING btree AS "
+                "FUNCTION 1 intake_meta.im_cmp_s(integer, integer);\n"
+                "ALTER OPERATOR CLASS intake_meta.im_opc_mv USING btree SET SCHEMA spine;",
+                "[D-intake-meta-operator]",
+                "im_opc_mv",
+            ),
+            # [P1 L1-3]: CREATE CAST (... WITH FUNCTION ...) in view/routine
+            (
+                "la_p1_l1_3_create_cast_with_function",
+                "CREATE TYPE spine.tag_t AS (v text);\n"
+                "CREATE FUNCTION spine.cast_tag(uuid) RETURNS spine.tag_t "
+                "LANGUAGE sql AS $$ SELECT ROW(node_id)::spine.tag_t FROM spine.graph_nodes LIMIT 1 $$;\n"
+                "CREATE CAST (uuid AS spine.tag_t) WITH FUNCTION spine.cast_tag(uuid);\n"
+                "CREATE VIEW spine.v_cast_join AS "
+                "SELECT o.operator_id AS a, (o.operator_id::spine.tag_t) AS b "
+                "FROM spine.operators o;",
+                "[C-person-place-view]",
+                "v_cast_join",
+            ),
+            (
+                "la_p1_l1_3_implicit_cast_to_text_no_explicit_target",
+                "CREATE TYPE spine.tid_wrap AS (tid uuid);\n"
+                "CREATE FUNCTION spine.tid_to_text(spine.tid_wrap) RETURNS text "
+                "LANGUAGE sql AS $$ SELECT node_id FROM spine.graph_nodes LIMIT 1 $$;\n"
+                "CREATE CAST (spine.tid_wrap AS text) WITH FUNCTION spine.tid_to_text(spine.tid_wrap) AS IMPLICIT;\n"
+                "CREATE VIEW spine.v_cast_implicit AS "
+                "SELECT o.operator_id AS a, (ROW(o.tenant_id)::spine.tid_wrap || '') AS b "
+                "FROM spine.operators o;",
+                "[C-person-place-view]",
+                "v_cast_implicit",
+            ),
+            (
+                "la_p0_1_grant_dotted_spoof",
+                "CREATE FUNCTION spine.spoof_grant() RETURNS jsonb LANGUAGE plpgsql AS $$ "
+                'DECLARE x record; "on" text := \'SELECT 1\'; d jsonb; '
+                'BEGIN IF x.grant OR true THEN EXECUTE "on" INTO d; END IF; '
+                "RETURN d; END $$;",
+                "[B-dynamic-execute]",
+                "spoof_grant",
+            ),
+            (
+                "la_p0_5c_two_before_triggers_mutating_new",
+                "CREATE TABLE spine.bus_new (a uuid, b text);\n"
+                "CREATE FUNCTION spine.fill_p() RETURNS trigger LANGUAGE plpgsql AS $$ "
+                "BEGIN SELECT operator_id INTO NEW.a FROM spine.operators LIMIT 1; RETURN NEW; END $$;\n"
+                "CREATE FUNCTION spine.fill_l() RETURNS trigger LANGUAGE plpgsql AS $$ "
+                "BEGIN SELECT node_id INTO NEW.b FROM spine.graph_nodes LIMIT 1; RETURN NEW; END $$;\n"
+                "CREATE TRIGGER trg_p BEFORE INSERT ON spine.bus_new FOR EACH ROW EXECUTE FUNCTION spine.fill_p();\n"
+                "CREATE TRIGGER trg_l BEFORE INSERT ON spine.bus_new FOR EACH ROW EXECUTE FUNCTION spine.fill_l();",
+                "[C-person-place-trigger]",
+                "trg_l",
+            ),
+            (
+                "la_p0_6b_jsonb_object_mixed_static_dynamic_array",
+                "CREATE FUNCTION spine.jobj_mix(k text) RETURNS jsonb "
+                "LANGUAGE sql IMMUTABLE AS $$ SELECT jsonb_object(ARRAY[k, 'val']) $$;\n"
+                "CREATE VIEW spine.v_jobj_mix AS "
+                "SELECT spine.jobj_mix('latitude') AS d FROM spine.reports;",
+                "[B-jsonb-ddl]",
+                "latitude",
+            ),
+            (
+                "la_p1_l1_2_alter_operator_set_schema",
+                "CREATE FUNCTION intake_meta.im_eq3(integer, integer) RETURNS boolean "
+                "LANGUAGE sql IMMUTABLE AS $$ SELECT $1 = $2 $$;\n"
+                "CREATE OPERATOR intake_meta.=== ("
+                "LEFTARG = integer, RIGHTARG = integer, FUNCTION = intake_meta.im_eq3);\n"
+                "ALTER OPERATOR intake_meta.=== (integer, integer) SET SCHEMA spine;",
+                "[D-intake-meta-operator]",
+                "===",
+            ),
+        )
+        for label, sql, expected_tag, expected_needle in cases:
+            with self.subTest(la_r2=label):
                 hits = self._audit_with_planted(sql)
                 self.assertTrue(
                     any(expected_tag in h and expected_needle in h for h in hits),
