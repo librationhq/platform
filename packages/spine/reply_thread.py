@@ -46,11 +46,22 @@ ponytail: a failure is only logged; an operator-visible failure counter
 waits for the unit in which a reply first reaches a person.
 """
 import logging
+import re
+import uuid
+from collections.abc import Mapping
 from datetime import timedelta
 
+from packages.spine.reasons import is_visible_single_line
 from packages.spine.tenancy import assert_session_tenant
 
 log = logging.getLogger(__name__)
+
+_SMS_CHANNEL = "sms"
+_EXACT_MATCH = "exact"
+_STRICT_UUID_RE = re.compile(
+    r"\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\Z",
+    re.ASCII,
+)
 
 #: PROVISIONAL (ruling 72), register row in exchange/PROVISIONAL_SETTINGS.md
 #: (RP-1 settings). It mirrors the ratified ride-back non-response window
@@ -82,6 +93,9 @@ THREADABLE_STATES = (
 # #2718 (Ruling 161 / 0089): whitelist post-accept active/delivered states so
 # carrier-failed or ambiguous rows retaining write-once `accepted_at` never
 # thread.
+# #2954: anchor both window bounds on live `clock_timestamp()` (never
+# transaction-start `now()`) and enforce `d.accepted_at <= clock_timestamp()`
+# so future-dated rows never thread past the 72h recycled-number window.
 _THREAD_SQL = (
     "SELECT d.delivery_id, d.notice_id, n.card_id "
     "FROM spine.delivery_projections d "
@@ -92,7 +106,8 @@ _THREAD_SQL = (
     "WHERE d.tenant_id = %s AND n.tenant_id = %s AND c.tenant_id = %s "
     "AND d.channel = %s AND d.endpoint = %s "
     "AND d.state = ANY(%s) "
-    "AND d.accepted_at > now() - %s "
+    "AND d.accepted_at > clock_timestamp() - %s "
+    "AND d.accepted_at <= clock_timestamp() "
     "AND (c.implicated_refs IS NULL OR cardinality(c.implicated_refs) = 0) "
     "AND NOT EXISTS ("
     "SELECT 1 FROM spine.reports r "
@@ -101,10 +116,47 @@ _THREAD_SQL = (
     "ORDER BY d.accepted_at DESC, d.delivery_id")
 
 
+def _require_sms_channel(channel: object) -> str:
+    """RP-1 is strictly SMS-only (#2954): refuse email, voice, or non-str."""
+    if type(channel) is not str or channel != _SMS_CHANNEL:
+        raise ValueError("reply_thread supports only channel='sms'")
+    return channel
+
+
+def _require_endpoint(endpoint: object) -> str:
+    """Require a non-empty single-line visible `str` endpoint (#2954)."""
+    if not is_visible_single_line(endpoint):
+        raise ValueError(
+            "reply_thread endpoint must be a non-empty visible single-line string"
+        )
+    return endpoint
+
+
+def _require_canonical_delivery_id(value: object) -> str:
+    """Validate `delivery_id` as a strict UUID and return canonical lowercase
+    hyphenated text (#2954); never echo the rejected value."""
+    if type(value) is uuid.UUID:
+        return str(value)
+    if type(value) is str and _STRICT_UUID_RE.fullmatch(value) is not None:
+        return str(uuid.UUID(value))
+    raise ValueError("reply_thread delivery_id must be a canonical UUID")
+
+
+def _require_exact_match(value: object) -> str:
+    """Validate `match` as exact `'exact'` (#2954); never echo the rejected value."""
+    if type(value) is not str or value != _EXACT_MATCH:
+        raise ValueError("reply_thread match must be 'exact'")
+    return value
+
+
 def thread(cur, *, tenant_id: str, endpoint: str, channel: str) -> list[dict]:
-    """The non-elevated, active/delivered deliveries on `channel` accepted to
-    `endpoint` inside `WINDOW`, each `{"delivery_id", "notice_id", "card_id",
-    "match"}`; `[]` on any failure (logged by class only)."""
+    """The non-elevated, active/delivered SMS deliveries accepted to
+    `endpoint` inside `WINDOW` (and not future-dated), each
+    `{"delivery_id", "notice_id", "card_id", "match"}`; `[]` on any DB
+    failure (logged by class only). Refuses non-`'sms'` channels and
+    blank/non-string endpoints loudly with `ValueError` before touching the DB."""
+    _require_sms_channel(channel)
+    _require_endpoint(endpoint)
     try:
         with cur.connection.transaction():
             assert_session_tenant(cur, tenant_id)
@@ -116,16 +168,34 @@ def thread(cur, *, tenant_id: str, endpoint: str, channel: str) -> list[dict]:
         log.warning("reply thread skipped: %s", type(exc).__name__)
         return []
     return [{"delivery_id": str(d), "notice_id": str(n),
-             "card_id": None if c is None else str(c), "match": "exact"}
+             "card_id": None if c is None else str(c), "match": _EXACT_MATCH}
             for d, n, c in rows]
 
 
 def provenance(threads: list[dict], *, channel: str) -> dict:
-    """`{}` for no threads, else the one sealed `notice_thread` shape."""
+    """`{}` for no threads, else the one sealed `notice_thread` shape.
+
+    Enforces `channel == 'sms'`, strict canonical UUID `delivery_id`
+    (normalized to lowercase hyphenated text), and `match == 'exact'`
+    loudly with `ValueError`."""
+    _require_sms_channel(channel)
+    if not isinstance(threads, (list, tuple)):
+        raise ValueError("reply_thread threads must be a list or tuple")
     if not threads:
         return {}
+    deliveries: list[str] = []
+    matches: list[str] = []
+    for entry in threads:
+        if not isinstance(entry, Mapping):
+            raise ValueError("reply_thread entry must be a mapping")
+        if "delivery_id" not in entry or "match" not in entry:
+            raise ValueError(
+                "reply_thread entry must include 'delivery_id' and 'match'"
+            )
+        deliveries.append(_require_canonical_delivery_id(entry["delivery_id"]))
+        matches.append(_require_exact_match(entry["match"]))
     return {"notice_thread": {
-        "channel": channel,
-        "deliveries": [t["delivery_id"] for t in threads],
-        "matches": [t["match"] for t in threads],
+        "channel": _SMS_CHANNEL,
+        "deliveries": deliveries,
+        "matches": matches,
         "sender_verified": False}}

@@ -24,11 +24,12 @@ real ``POST /webhooks/sms/inbound`` requests, and ``fold_staging`` to prove:
    ``'failed'`` while write-once ``0089`` ``accepted_at`` stays non-NULL —
    both from ``dispatched -> failed`` and from ``gateway_accepted -> failed``.
 6. (#2718) Exhaustive ``0070`` 9-state matrix under ``spine_app`` +
-   ``FORCE RLS``: only ``dispatched``, ``gateway_accepted``,
-   ``carrier_delivered``, and ``confirmed_read`` (on voice) thread; ``failed``,
-   ``outcome_ambiguous`` (including real ``dispatched -> outcome_ambiguous``
-   with write-once ``accepted_at``), ``endpoint_suppressed``, ``sending``, and
-   ``queued`` never thread.
+   ``FORCE RLS``: on SMS, only ``dispatched``, ``gateway_accepted``, and
+   ``carrier_delivered`` thread; ``failed``, ``outcome_ambiguous`` (including
+   real ``dispatched -> outcome_ambiguous`` with write-once ``accepted_at``),
+   ``endpoint_suppressed``, ``sending``, and ``queued`` never thread; and
+   non-SMS channels (such as ``voice``) are refused under #2954's SMS-only
+   scope and never leak into SMS threading.
 
 All fixtures use fictional data only (``555-01xx``, fixed UTC timestamps).
 """
@@ -510,10 +511,11 @@ class ReplyThread2717And2718PgTest(unittest.TestCase):
                 sms_ids["carrier_delivered"],
             },
         )
-        got_voice = {
-            t["delivery_id"] for t in self._thread_as_spine_app(voice_phone, channel="voice")
-        }
-        self.assertEqual(got_voice, {voice_ids["confirmed_read"]})
+        # #2954: RP-1 is strictly SMS-only — non-SMS channels are refused
+        # loudly and voice rows never leak into SMS threading.
+        with self.assertRaises(ValueError):
+            self._thread_as_spine_app(voice_phone, channel="voice")
+        self.assertEqual(self._thread_as_spine_app(voice_phone, channel="sms"), [])
 
 
 if __name__ == "__main__":
