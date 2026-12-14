@@ -2133,14 +2133,102 @@ def _scan_obfuscated_emails(proj: _ProjectedText, norm_marker: str) -> list[_Raw
                 if span_end != tokens[end_tok - 1][2]:
                     break
 
+        # Absorb enclosing nested quoted-email shells (e.g. '"x'*N + 'a@example.org' + '" [at] example.org'*N)
+        # in ONE strict-O(N) sweep so convergence never peels one layer per pass!
+        expanded_nested = False
+        while loc_start_tok > last_emitted_tok and end_tok < tlen:
+            r_char_limit = span_end + 66
+            seen_q: set[str] = set()
+            expanded_step = False
+            r_tok = end_tok
+            while r_tok < tlen and tokens[r_tok][1] < r_char_limit:
+                tk_r = tokens[r_tok][0]
+                if tk_r == _TK_NL:
+                    break
+                if tk_r == _TK_QUOTE:
+                    r_pos = tokens[r_tok][1]
+                    r_bs = 0
+                    r_bp = r_pos - 1
+                    while r_bp >= span_end and s[r_bp] == "\\":
+                        r_bs += 1
+                        r_bp -= 1
+                    if r_bs % 2 == 1:
+                        r_tok += 1
+                        continue
+                    rc = s[r_pos]
+                    if rc not in seen_q:
+                        at_tok = _skip_ws(tokens, r_tok + 1, allow_nl=False)
+                        nxt_at_end = -1
+                        nxt_allow_nl = False
+                        if at_tok < tlen:
+                            tk_at = tokens[at_tok][0]
+                            if tk_at in (_TK_OPEN, _TK_QUOTE):
+                                nxt_at_end = _match_bracketed_at_or_dot(s, tokens, at_tok, "at", _TK_AT)
+                                if nxt_at_end >= 0:
+                                    nxt_allow_nl = True
+                            elif tk_at == _TK_AT:
+                                nxt_is_pct = (tokens[at_tok][2] - tokens[at_tok][1]) > 1
+                                nxt_ws = at_tok + 1 < tlen and tokens[at_tok + 1][0] in (_TK_SPACE, _TK_NL)
+                                if nxt_ws or nxt_is_pct or at_tok == r_tok + 1:
+                                    nxt_at_end = at_tok + 1
+                                    nxt_allow_nl = nxt_ws or nxt_is_pct
+                            elif tk_at == _TK_WORD and s[tokens[at_tok][1]:tokens[at_tok][2]] == "at":
+                                if (
+                                    at_tok + 1 < tlen
+                                    and tokens[at_tok + 1][0] in (_TK_SPACE, _TK_OPEN, _TK_QUOTE)
+                                ):
+                                    nxt_at_end = at_tok + 1
+                                    nxt_allow_nl = False
+
+                        if nxt_at_end >= 0:
+                            l_start_char = tokens[loc_start_tok][1]
+                            l_char_limit = max(tokens[last_emitted_tok][1], l_start_char - 66)
+                            ql = loc_start_tok - 1
+                            found_ql = -1
+                            while ql >= last_emitted_tok and tokens[ql][1] >= l_char_limit:
+                                tk_l = tokens[ql][0]
+                                if tk_l == _TK_NL:
+                                    break
+                                if tk_l == _TK_QUOTE and s[tokens[ql][1]] == rc:
+                                    bs = 0
+                                    bp = tokens[ql][1] - 1
+                                    while bp >= l_char_limit and s[bp] == "\\":
+                                        bs += 1
+                                        bp -= 1
+                                    if bs % 2 == 0:
+                                        found_ql = ql
+                                        break
+                                ql -= 1
+                            if found_ql >= 0:
+                                nxt_dom = _parse_obf_domain(
+                                    s, tokens, nxt_at_end, norm_marker, allow_nl=nxt_allow_nl
+                                )
+                                if nxt_dom is not None:
+                                    loc_start_tok = found_ql
+                                    end_tok = nxt_dom[1]
+                                    span_end = nxt_dom[2]
+                                    expanded_nested = True
+                                    expanded_step = True
+                                    break
+                        seen_q.add(rc)
+                        if len(seen_q) == 2:
+                            break
+                r_tok += 1
+            if not expanded_step:
+                break
+
         span_start = tokens[loc_start_tok][1]
-        obf_dom = ".".join(labels)
-        obf_canon = f"{local_str}@{obf_dom}"
-        obf_extra: list[str] = []
-        if "%" in local_str:
-            dec_local = _unquote_email_local(local_str)
-            if dec_local != local_str:
-                obf_extra.append(f"{dec_local}@{obf_dom}")
+        if expanded_nested:
+            obf_canon = s[span_start:span_end] if (span_end - span_start) <= 256 else ""
+            obf_extra: list[str] = []
+        else:
+            obf_dom = ".".join(labels)
+            obf_canon = f"{local_str}@{obf_dom}"
+            obf_extra = []
+            if "%" in local_str:
+                dec_local = _unquote_email_local(local_str)
+                if dec_local != local_str:
+                    obf_extra.append(f"{dec_local}@{obf_dom}")
         out.append(
             _RawSpan(
                 norm_start=span_start,
@@ -2655,6 +2743,19 @@ def _scan_handles(
     ei = 0
     elen = len(email_spans)
     prev_handle_end = -1
+    marker_head = ""
+    if norm_marker:
+        mlen = len(norm_marker)
+        mh = 0
+        while mh < mlen:
+            mch = norm_marker[mh]
+            if _is_handle_body_char(mch):
+                mh += 1
+            elif mch in (".", "-") and mh + 1 < mlen and _is_handle_body_char(norm_marker[mh + 1]):
+                mh += 1
+            else:
+                break
+        marker_head = norm_marker[:mh]
 
     while pos < n:
         idx = s.find("@", pos)
@@ -2691,29 +2792,18 @@ def _scan_handles(
                 break
 
         body = s[idx + 1:cur]
-        if norm_marker and (
-            body == norm_marker
-            or (s.startswith(norm_marker, idx + 1) and cur <= idx + 1 + len(norm_marker))
-        ):
+        if marker_head and body == marker_head and s.startswith(norm_marker, idx + 1):
             pos = max(cur, idx + 1 + len(norm_marker))
             continue
         effective_body = body
-        if norm_marker:
-            if effective_body.endswith(norm_marker):
-                effective_body = effective_body[:-len(norm_marker)]
-                if effective_body and effective_body[-1] in ("-", ".", "_"):
-                    effective_body = effective_body[:-1]
-            else:
-                marker_tail = norm_marker.rstrip(".-")
-                if (
-                    marker_tail
-                    and len(marker_tail) < len(norm_marker)
-                    and effective_body.endswith(marker_tail)
-                    and s.startswith(norm_marker, idx + 1 + len(effective_body) - len(marker_tail))
-                ):
-                    effective_body = effective_body[:-len(marker_tail)]
-                    if effective_body and effective_body[-1] in ("-", ".", "_"):
-                        effective_body = effective_body[:-1]
+        if (
+            marker_head
+            and effective_body.endswith(marker_head)
+            and s.startswith(norm_marker, idx + 1 + len(effective_body) - len(marker_head))
+        ):
+            effective_body = effective_body[:-len(marker_head)]
+            if effective_body and effective_body[-1] in ("-", ".", "_"):
+                effective_body = effective_body[:-1]
         base_len = sum(1 for c in effective_body if not _is_combining_mark(c))
         has_letter = any(c in _ASCII_LETTERS or (ord(c) >= 128 and c.isalpha()) for c in effective_body)
         if base_len >= 2 and has_letter:

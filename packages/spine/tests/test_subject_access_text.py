@@ -724,6 +724,36 @@ class TestLinearTimeScaling(unittest.TestCase):
                 ("@a" * 800) + "b",
                 "\u2014REDACTED\u2014",
             ),
+            "handle_short_prefix_multiword_custom_marker": (
+                ("@a-" * 200) + "b",
+                ("@a-" * 800) + "b",
+                "REDACTED USER",
+            ),
+            "handle_short_prefix_punct_custom_marker": (
+                ("@a-" * 200) + "b",
+                ("@a-" * 800) + "b",
+                "REDACTED!",
+            ),
+            "nested_quoted_obf_bracket_at_default_marker": (
+                ('"x' * 50) + "a@example.org" + ('" [at] ' + ("a" * 60) + ".org") * 50,
+                ('"x' * 200) + "a@example.org" + ('" [at] ' + ("a" * 60) + ".org") * 200,
+                DEFAULT_REDACTION_MARKER,
+            ),
+            "nested_quoted_obf_spaced_at_default_marker": (
+                ('"x' * 50) + "a@example.org" + ('" @ ' + ("a" * 60) + ".org") * 50,
+                ('"x' * 200) + "a@example.org" + ('" @ ' + ("a" * 60) + ".org") * 200,
+                DEFAULT_REDACTION_MARKER,
+            ),
+            "nested_quoted_obf_pct40_default_marker": (
+                ('"x' * 50) + "a@example.org" + ('" %40 ' + ("a" * 60) + ".org") * 50,
+                ('"x' * 200) + "a@example.org" + ('" %40 ' + ("a" * 60) + ".org") * 200,
+                DEFAULT_REDACTION_MARKER,
+            ),
+            "nested_quoted_obf_inner_outer_plain_default_marker": (
+                ('"x' * 50) + "a [at] example.org" + ('"@' + ("a" * 60) + ".org") * 50,
+                ('"x' * 200) + "a [at] example.org" + ('"@' + ("a" * 60) + ".org") * 200,
+                DEFAULT_REDACTION_MARKER,
+            ),
             "escaped_quote_flood_emails": (
                 ('"\\"' * n_small) + "@example.org",
                 ('"\\"' * n_large) + "@example.org",
@@ -1598,6 +1628,23 @@ class TestRound5LocalAttackerRegressions(unittest.TestCase):
                 out = redact_text(smuggled, redaction_marker="REDACTED")
                 self.assertEqual(out, "REDACTED")
                 self.assertEqual(find_residual_leaks(out, redaction_marker="REDACTED"), ())
+
+        # Multi-word and punctuated custom markers converge cleanly without peeling or leaking real handles
+        for marker in ("REDACTED USER", "REDACTED!", "REDACTED]", "REDACTED)", "REDACTED*", "foo bar"):
+            with self.subTest(marker=marker):
+                out_short = redact_text("@a-@a-@a-b", redaction_marker=marker)
+                self.assertEqual(out_short, f"@a-@a-{marker}")
+                self.assertEqual(find_residual_leaks(out_short, redaction_marker=marker), ())
+                self.assertEqual(redact_text(f"@{marker}", redaction_marker=marker), f"@{marker}")
+                out_real = redact_text(f"@alice-{marker}", redaction_marker=marker)
+                self.assertNotIn("alice", out_real)
+                self.assertEqual(find_residual_leaks(out_real, redaction_marker=marker), ())
+
+        # Mixed plain + obfuscated nested quoted shells redact cleanly in one sweep
+        mixed = ('"x' * 8) + "a@example.org" + ('" [at] example.org"@example.org' * 4)
+        out_mixed = redact_text(mixed)
+        self.assertEqual(out_mixed, DEFAULT_REDACTION_MARKER)
+        self.assertEqual(find_residual_leaks(out_mixed), ())
 
     def test_finding7_p2_quoted_obf_emails_and_quoted_local_with_at_or_escaped_quote(self):
         cases = [
