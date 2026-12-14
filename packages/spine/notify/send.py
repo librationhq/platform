@@ -131,11 +131,12 @@ import secrets
 import sys
 import uuid
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from psycopg.errors import CheckViolation, RaiseException
 
 from packages.spine.notify.aggregate_cap import ThawGrant, _canonical_uuid
-from packages.spine.notify.cascade import plan_channels
+from packages.spine.notify.cascade import OVERRIDES_QUIET, _UNPLACED, plan_channels
 # **THE SEAL'S OWN ARITHMETIC, reused, never re-spelled**: the send
 # recomputes `artifact_hash` over the stored artifact and holds it to
 # `approvals.rendering_hash` — a second spelling of the hash here would be
@@ -144,8 +145,8 @@ from packages.spine.notify.compose import artifact_hash
 from packages.spine.notify.dispatch import (
     NOTICE_IN_FORCE, NOTICE_OPEN_FOR_HANDOFF, NOTICE_UNEXPIRED, EpochStale,
     NotFictional, _NOT_FICTIONAL, _release, _require_fictional, claim_for_send,
-    clear_notice_thaw, prepare_proceed_to_wire, proceed_to_wire,
-    proceed_to_wire_in_tx, renew_notice_thaw, verify_hold_epoch)
+    clear_notice_thaw, prepare_proceed_to_wire, proceed_to_wire_in_tx,
+    renew_notice_thaw, verify_hold_epoch)
 from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.notify.provider import SendNotAttempted, opened
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
@@ -742,6 +743,42 @@ def _enclosure(conn, *, tenant_id, adapters) -> None:
         _require_fictional(cur, tenant_id=tenant_id, lock=False)
 
 
+def _planning_timezone_for_notice(
+    tenant_tz: str | None,
+    *,
+    urgency: str | None,
+    safety_adjacent: bool,
+    harm_correction: bool,
+) -> str | None:
+    """Normalize PG-0075-accepted non-IANA campus timezones (e.g. 'EDT',
+    'PST', '-05') to `None` ONLY for non-held notice classes whose delivery
+    never consults quiet hours (`urgent`, `critical`, `safety_adjacent`,
+    `harm_correction`, `elevated`, or unclassified `urgency=None`).
+
+    Held classes (`routine` without `safety_adjacent` or `harm_correction`)
+    ALWAYS receive `tenant_tz` verbatim so quiet-hours evaluation never
+    silently bypasses or guesses a campus clock (Q-31; #2685).
+    """
+    if tenant_tz is None:
+        return None
+    overrides = (
+        bool(harm_correction)
+        or bool(safety_adjacent)
+        or urgency in OVERRIDES_QUIET
+    )
+    unplaced = None if overrides else _UNPLACED.get(urgency, "") or None
+    held_class = not overrides and unplaced is None
+    if held_class:
+        return tenant_tz
+    if isinstance(tenant_tz, str):
+        try:
+            ZoneInfo(tenant_tz)
+            return tenant_tz
+        except (ZoneInfoNotFoundError, KeyError, ValueError):
+            return None
+    return None
+
+
 def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
              adapter, email_adapter=None,
              send_clock: datetime | None = None, budget=None) -> dict:
@@ -778,11 +815,22 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
                    claimant=claimant, lease_seconds=60,
                    fictional_only=fictional_only)
-    if not fictional_only:
-        proceed_to_wire(conn, tenant_id=tenant_id, outbox_id=outbox_id,
-                        claimant=claimant)
 
     def _mint() -> tuple[str, str, list, list, list]:
+        # #2299 + #2685: validate the authorization epoch at the top of
+        # `_mint()` (before reading `notices JOIN approvals` or planning
+        # channels) so post-claim reassessment/revocation/freeze raises typed
+        # `EpochStale` rather than `ValueError`, while keeping `outbox.state`
+        # at `'claimed'` until `proceed_to_wire_in_tx()` commits atomically
+        # with `notices -> dispatching` and delivery mints below.
+        pinned_approval_id = None
+        _, pinned_epoch = prepare_proceed_to_wire(
+            conn, tenant_id=tenant_id, outbox_id=outbox_id,
+            claimant=claimant, fictional_only=fictional_only)
+        if (isinstance(pinned_epoch, dict)
+                and isinstance(pinned_epoch.get("approval"), dict)):
+            pinned_approval_id = pinned_epoch["approval"].get("approval_id")
+
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             cur.execute("SELECT payload_ref FROM spine.outbox WHERE "
@@ -847,10 +895,16 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
             # F-22) and one law spelled twice is one edit from drifting.
             # `plan_channels` reads the same row-classing: `harm_correction`
             # is passed so the confession is never held and never staggered.
+            effective_tz = _planning_timezone_for_notice(
+                tenant_tz,
+                urgency=urgency,
+                safety_adjacent=safety_adjacent,
+                harm_correction=harm_correction,
+            )
             planning = dict(
                 urgency=urgency, safety_adjacent=safety_adjacent,
                 harm_correction=harm_correction,
-                tenant_timezone=tenant_tz,
+                tenant_timezone=effective_tz,
                 quiet_hours=policy["quiet_hours"],
                 cascade_window_minutes=int(
                     policy["fallback_cascade_window"]["minutes"]))
@@ -939,42 +993,30 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                             "reason": pl.reason, "people": 0})
                         entry["people"] += 1
 
-        pinned_approval_id = None
-        if fictional_only:
-            # #2299: validate epoch before opening the ONE atomic mint+fence
-            # transaction so `outbox.state = 'executed'` never commits before
-            # `notices -> dispatching` + `spine.tenants FOR SHARE`.
-            _, pinned_epoch = prepare_proceed_to_wire(
-                conn, tenant_id=tenant_id, outbox_id=outbox_id,
-                claimant=claimant, fictional_only=True)
-            if (isinstance(pinned_epoch, dict)
-                    and isinstance(pinned_epoch.get("approval"), dict)):
-                pinned_approval_id = pinned_epoch["approval"].get("approval_id")
-
-        # ② the lawful notice move + its seal, one transaction.
+        # ② the lawful fence + notice move + its seal + delivery mints, one transaction.
         cap_refusal = None
         with conn.transaction():
             with conn.cursor() as cur:
-                if fictional_only:
-                    # #2299 + #655: strict acyclic lock order
-                    # `cards -> notices -> advisory_lock -> outbox -> tenants
-                    # FOR SHARE` in ONE atomic transaction so a concurrent
-                    # cutover rolls back outbox (`claimed`), notice
-                    # (`approved`), and all mints, while a Gate-6 aggregate-cap
-                    # hold commits durably (fenced by `tenants FOR SHARE`)
-                    # without transitioning the notice or minting rows.
-                    parent = lock_notice_parent(
-                        cur, tenant_id=tenant_id, notice_id=notice_id)
-                    if parent.card_id != str(card_id):
-                        raise ValueError(
-                            "notice and locked parent disagree on card")
-                    cap_refusal = proceed_to_wire_in_tx(
-                        cur, tenant_id=tenant_id, outbox_id=outbox_id,
-                        claimant=claimant, notice_id=notice_id,
-                        pinned_approval_id=pinned_approval_id,
-                        fictional_only=True)
-                    if cap_refusal is None:
-                        _require_fictional(cur, tenant_id=tenant_id, lock=True)
+                # #2299 + #655 + #2685: strict acyclic lock order
+                # `cards -> notices -> advisory_lock -> outbox [-> tenants
+                # FOR SHARE]` in ONE atomic transaction so any fence, cutover,
+                # or mint refusal rolls back outbox (`claimed`), notice
+                # (`approved`), and all mints, while a Gate-6 aggregate-cap
+                # hold commits durably (fenced by `tenants FOR SHARE` when
+                # `fictional_only`) without transitioning the notice or
+                # minting rows.
+                parent = lock_notice_parent(
+                    cur, tenant_id=tenant_id, notice_id=notice_id)
+                if parent.card_id != str(card_id):
+                    raise ValueError(
+                        "notice and locked parent disagree on card")
+                cap_refusal = proceed_to_wire_in_tx(
+                    cur, tenant_id=tenant_id, outbox_id=outbox_id,
+                    claimant=claimant, notice_id=notice_id,
+                    pinned_approval_id=pinned_approval_id,
+                    fictional_only=fictional_only)
+                if cap_refusal is None and fictional_only:
+                    _require_fictional(cur, tenant_id=tenant_id, lock=True)
                 if cap_refusal is None:
                     # §5.6's triad: an in-flight notice CARRIES its expiry
                     # (the schema's expiry_in_flight CHECK). Nothing upstream
@@ -1065,20 +1107,19 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
             raise cap_refusal
         return notice_id, card_id, signed_people, members, withdrawn
 
-    if fictional_only:
-        try:
-            notice_id, card_id, signed_people, members, withdrawn = _mint()
-        except BaseException:
-            # #2299: transaction rolled back (outbox stayed `claimed`);
-            # durably release `claimed -> pending` outside the tx so the live
-            # campus is never blocked by a stranded outbox item (0097).
-            try:
-                _release(conn, tenant_id, outbox_id, claimant)
-            except Exception:  # noqa: BLE001 — never mask the original refusal
-                pass
-            raise
-    else:
+    try:
         notice_id, card_id, signed_people, members, withdrawn = _mint()
+    except BaseException:
+        # #2299 + #2685: transaction rolled back (outbox stayed `claimed`);
+        # durably release `claimed -> pending` outside the tx so the notice
+        # is never permanently blocked by a stranded outbox item (0097).
+        # `_release` gates on `AND state = 'claimed'`, so a committed
+        # `executed` row is never touched.
+        try:
+            _release(conn, tenant_id, outbox_id, claimant)
+        except Exception:  # noqa: BLE001 — never mask the original refusal
+            pass
+        raise
 
     # ④b the wire — the shared loop `resume_send` re-enters.
     counts = _drive_queued(conn, tenant_id=tenant_id, card_id=card_id,
