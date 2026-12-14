@@ -3,7 +3,7 @@ emergency-handoff reads) and #2578 (ASCII-only SMS consent/help keyword law).
 
 Zero-DB tests driving the real FastAPI/ASGI public entry point
 (`packages.spine.api.app.app`) and `console_api.router` with fictional data
-only (`example.edu`, `+120155501xx`, `555-01xx`).
+only (`example.edu`, `+12015550140`, `555-01xx`).
 """
 from __future__ import annotations
 
