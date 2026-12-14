@@ -727,6 +727,122 @@ class BeatWatch2759Tests(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 3)
         self.assertEqual(ctx.exception.reason, 'journal_identity_mismatch')
 
+    def test_trailing_slash_and_dot_variants_refuse_symlink_state_dir(self):
+        import io
+        from types import SimpleNamespace
+
+        target_dir = self.root / 'populated_target'
+        target_dir.mkdir()
+        self.bw.initialize(self._make_config(target_dir))
+        sym_state = self.root / 'sym_populated'
+        os.symlink(target_dir, sym_state)
+
+        empty_target = self.root / 'empty_target'
+        empty_target.mkdir()
+        sym_init = self.root / 'sym_empty'
+        os.symlink(empty_target, sym_init)
+
+        for suffix in ('/', '/.', '///'):
+            sym_path = f'{sym_state}{suffix}'
+            with self.subTest(read_variant=suffix):
+                # Bypass Config.__post_init__ to prove _open_state_dir / Journal / lifetime_lock
+                # themselves reject trailing slashes and /. segments directly.
+                raw_cfg = SimpleNamespace(
+                    state_dir=sym_path,
+                    observer_id='fictional-observer-2759',
+                    tenant_id=FICTIONAL_TENANT,
+                )
+                for init_flag in (True, False):
+                    with self.assertRaises(self.bw.Refusal) as lock_ctx:
+                        with self.bw.lifetime_lock(raw_cfg, initializing=init_flag):
+                            pass
+                    self.assertEqual(lock_ctx.exception.code, 3)
+                for readonly in (True, False):
+                    with self.assertRaises(self.bw.Refusal) as journal_ctx:
+                        self.bw.Journal(raw_cfg, readonly=readonly)
+                    self.assertEqual(journal_ctx.exception.code, 3)
+
+                # Full CLI path via beat_watch.main(['status', '--config', ...]).
+                cfg_file = self.root / f'status_sym_{len(suffix)}_{suffix.replace("/", "s").replace(".", "d")}.json'
+                raw_dict = self._raw_config()
+                raw_dict['state_dir'] = sym_path
+                cfg_file.write_text(json.dumps(raw_dict), encoding='utf-8')
+                out = io.StringIO()
+                err = io.StringIO()
+                with mock.patch('sys.stdout', out), mock.patch('sys.stderr', err):
+                    rc = self.bw.main(['status', '--config', str(cfg_file)])
+                self.assertIn(rc, (2, 3))
+                self.assertEqual(out.getvalue(), '')
+
+            init_path = f'{sym_init}{suffix}'
+            with self.subTest(init_variant=suffix):
+                init_raw_cfg = SimpleNamespace(
+                    state_dir=init_path,
+                    observer_id='fictional-observer-2759',
+                    tenant_id=FICTIONAL_TENANT,
+                )
+                with self.assertRaises(self.bw.Refusal) as init_ctx:
+                    self.bw.initialize(init_raw_cfg)
+                self.assertEqual(init_ctx.exception.code, 3)
+                self.assertEqual(list(empty_target.iterdir()), [])
+
+                # Also verify Config/main(['init', ...]) refuses without touching empty_target.
+                init_cfg_file = self.root / f'init_sym_{len(suffix)}_{suffix.replace("/", "s").replace(".", "d")}.json'
+                init_dict = self._raw_config()
+                init_dict['state_dir'] = init_path
+                init_cfg_file.write_text(json.dumps(init_dict), encoding='utf-8')
+                out = io.StringIO()
+                err = io.StringIO()
+                with mock.patch('sys.stdout', out), mock.patch('sys.stderr', err):
+                    rc = self.bw.main(['init', '--config', str(init_cfg_file)])
+                self.assertIn(rc, (2, 3))
+                self.assertEqual(list(empty_target.iterdir()), [])
+
+        # Root '/' and '..' traversal segments are refused by Config.
+        for bad_state_dir in ('/', '///', f'{target_dir}/..', f'{target_dir}/.'):
+            with self.subTest(bad_state_dir=bad_state_dir):
+                bad_raw = self._raw_config()
+                bad_raw['state_dir'] = bad_state_dir
+                bad_raw['policy'] = self.bw.Policy(**bad_raw['policy'])
+                with self.assertRaises(self.bw.Refusal) as bad_ctx:
+                    self.bw.Config(**bad_raw)
+                self.assertEqual(bad_ctx.exception.code, 2)
+
+    def test_initialize_state_dir_symlink_swap_toctou_creates_nothing_in_outside_target(self):
+        legit_init = self.root / 'legit_init_toctou'
+        evil_init = self.root / 'evil_init_toctou'
+        aside_init = self.root / 'aside_init_toctou'
+        legit_init.mkdir()
+        evil_init.mkdir()
+        legit_cfg = self._make_config(legit_init)
+
+        swapped = {'done': False}
+
+        def _swap_and_open(*args, **kwargs):
+            if not swapped['done']:
+                swapped['done'] = True
+                os.rename(legit_init, aside_init)
+                os.symlink(evil_init, legit_init)
+            return _open_local_sqlite(*args, **kwargs)
+
+        with mock.patch.object(self.bw.sqlite3, 'connect', side_effect=_swap_and_open):
+            with self.assertRaises(self.bw.Refusal) as ctx:
+                self.bw.initialize(legit_cfg)
+        self.assertEqual(ctx.exception.code, 3)
+        self.assertEqual(ctx.exception.reason, 'required_state_unavailable')
+        self.assertEqual(list(evil_init.iterdir()), [])
+
+        # Special URI characters (#, ?, %, space) in a legitimate state_dir still initialize cleanly.
+        special_dir = self.root / 'state#?% dir'
+        special_dir.mkdir()
+        special_cfg = self._make_config(special_dir)
+        self.bw.initialize(special_cfg)
+        journal = self.bw.Journal(special_cfg, readonly=True)
+        try:
+            self.assertEqual(journal.identity['observer_id'], special_cfg.observer_id)
+        finally:
+            journal.close()
+
 
 if __name__ == '__main__':
     unittest.main()

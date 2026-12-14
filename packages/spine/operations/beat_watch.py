@@ -114,8 +114,13 @@ class Config:
             raise Refusal('invalid_source_context') from None
         if type(self.enabled) is not bool or self.mode not in ('observation_only', 'fictional_local'):
             raise Refusal('explicit_mode_and_expectation_required')
-        if not isinstance(self.state_dir, str) or not Path(self.state_dir).is_absolute():
+        if type(self.state_dir) is not str:
             raise Refusal('absolute_state_directory_required')
+        _normalize_state_dir(
+            self.state_dir,
+            refusal_reason='absolute_state_directory_required',
+            refusal_code=2,
+        )
         if self.mode == 'fictional_local':
             label(self.receiver_id)
             if (not isinstance(self.socket_path, str) or not Path(self.socket_path).is_absolute()
@@ -168,14 +173,33 @@ def _read_regular_file(path, max_bytes=MAX_CONFIG_BYTES):
         os.close(fd)
 
 
+def _normalize_state_dir(state_dir, *, refusal_reason='required_state_unavailable', refusal_code=3):
+    if isinstance(state_dir, Path):
+        raw = os.fspath(state_dir)
+    elif type(state_dir) is str:
+        raw = state_dir
+    else:
+        raise Refusal(refusal_reason, refusal_code)
+    if not raw or '\x00' in raw or not raw.startswith('/'):
+        raise Refusal(refusal_reason, refusal_code)
+    parts = raw.split('/')
+    if any(part in ('.', '..') for part in parts):
+        raise Refusal(refusal_reason, refusal_code)
+    stripped = raw.rstrip('/')
+    if not stripped:
+        raise Refusal(refusal_reason, refusal_code)
+    return Path(re.sub(r'/+', '/', stripped))
+
+
 def _open_state_dir(state_dir):
+    normalized = _normalize_state_dir(state_dir)
     flags = os.O_RDONLY
     if hasattr(os, 'O_DIRECTORY'):
         flags |= os.O_DIRECTORY
     if hasattr(os, 'O_NOFOLLOW'):
         flags |= os.O_NOFOLLOW
     try:
-        fd = os.open(state_dir, flags)
+        fd = os.open(normalized, flags)
     except (OSError, ValueError):
         raise Refusal('required_state_unavailable', 3) from None
     try:
@@ -189,8 +213,9 @@ def _open_state_dir(state_dir):
 
 
 def _verify_state_dir_unchanged(state_dir, dir_st):
+    normalized = _normalize_state_dir(state_dir)
     try:
-        cur = os.lstat(state_dir)
+        cur = os.lstat(normalized)
     except (OSError, ValueError):
         raise Refusal('required_state_unavailable', 3) from None
     if (stat.S_ISLNK(cur.st_mode) or not stat.S_ISDIR(cur.st_mode)
@@ -199,9 +224,10 @@ def _verify_state_dir_unchanged(state_dir, dir_st):
 
 
 def _check_journal_sidecars(state_dir, dir_fd, *, forbid_existing=False):
+    normalized = _normalize_state_dir(state_dir)
     for suffix in _SQLITE_SIDECARS:
         name = 'journal.sqlite' + suffix
-        full = Path(state_dir) / name
+        full = normalized / name
         try:
             dir_side = os.lstat(name, dir_fd=dir_fd)
         except FileNotFoundError:
@@ -309,7 +335,8 @@ def lifetime_lock(config, initializing=False):
 class Journal:
     """One append-only event stream with explicit short FULL-sync commits."""
     def __init__(self, config, readonly=False):
-        dir_fd = _open_state_dir(config.state_dir)
+        state_dir = _normalize_state_dir(config.state_dir)
+        dir_fd = _open_state_dir(state_dir)
         try:
             dir_st = os.fstat(dir_fd)
             try:
@@ -333,12 +360,12 @@ class Journal:
                     raise Refusal('required_state_unavailable', 3)
             finally:
                 os.close(check_fd)
-            _verify_state_dir_unchanged(config.state_dir, dir_st)
-            _check_journal_sidecars(config.state_dir, dir_fd)
-            path = Path(config.state_dir) / 'journal.sqlite'
+            _verify_state_dir_unchanged(state_dir, dir_st)
+            _check_journal_sidecars(state_dir, dir_fd)
+            path = state_dir / 'journal.sqlite'
 
             def _verify_bound_target():
-                _verify_state_dir_unchanged(config.state_dir, dir_st)
+                _verify_state_dir_unchanged(state_dir, dir_st)
                 try:
                     after_dir_st = os.lstat('journal.sqlite', dir_fd=dir_fd)
                     after_path_st = os.lstat(path)
@@ -349,7 +376,7 @@ class Journal:
                         or stat.S_ISLNK(after_path_st.st_mode) or not stat.S_ISREG(after_path_st.st_mode)
                         or (after_path_st.st_dev, after_path_st.st_ino) != (st.st_dev, st.st_ino)):
                     raise Refusal('required_state_unavailable', 3)
-                _check_journal_sidecars(config.state_dir, dir_fd)
+                _check_journal_sidecars(state_dir, dir_fd)
 
             try:
                 self.conn = sqlite3.connect(path.as_uri() + ('?mode=ro' if readonly else '?mode=rw'),
@@ -411,7 +438,7 @@ class Journal:
 
 def initialize(config):
     with lifetime_lock(config, initializing=True):
-        state_dir = Path(config.state_dir)
+        state_dir = _normalize_state_dir(config.state_dir)
         dir_fd = _open_state_dir(state_dir)
         try:
             dir_st = os.fstat(dir_fd)
@@ -435,12 +462,28 @@ def initialize(config):
             fd = os.open(tmp_name, flags, 0o600, dir_fd=dir_fd)
             try:
                 os.fchmod(fd, 0o600)
+                tmp_st = os.fstat(fd)
             finally:
                 os.close(fd)
             try:
                 _verify_state_dir_unchanged(state_dir, dir_st)
-                conn = sqlite3.connect(tmp_path, isolation_level=None)
                 try:
+                    conn = sqlite3.connect(tmp_path.as_uri() + '?mode=rw', uri=True, isolation_level=None)
+                except sqlite3.OperationalError:
+                    _verify_state_dir_unchanged(state_dir, dir_st)
+                    raise
+                try:
+                    _verify_state_dir_unchanged(state_dir, dir_st)
+                    try:
+                        cur_dir_tmp = os.lstat(tmp_name, dir_fd=dir_fd)
+                        cur_path_tmp = os.lstat(tmp_path)
+                    except OSError:
+                        raise Refusal('required_state_unavailable', 3) from None
+                    if (stat.S_ISLNK(cur_dir_tmp.st_mode) or not stat.S_ISREG(cur_dir_tmp.st_mode)
+                            or (cur_dir_tmp.st_dev, cur_dir_tmp.st_ino) != (tmp_st.st_dev, tmp_st.st_ino)
+                            or stat.S_ISLNK(cur_path_tmp.st_mode) or not stat.S_ISREG(cur_path_tmp.st_mode)
+                            or (cur_path_tmp.st_dev, cur_path_tmp.st_ino) != (tmp_st.st_dev, tmp_st.st_ino)):
+                        raise Refusal('required_state_unavailable', 3)
                     conn.execute('PRAGMA journal_mode=DELETE')
                     conn.execute('PRAGMA synchronous=FULL')
                     conn.execute('BEGIN IMMEDIATE')
