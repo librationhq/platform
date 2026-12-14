@@ -29,6 +29,7 @@ from collections.abc import (
 )
 from contextlib import asynccontextmanager
 import dataclasses
+import functools
 from pathlib import Path
 import re
 import tempfile
@@ -38,7 +39,15 @@ from typing import Annotated, Any, Generic, Literal, NamedTuple, NewType, TypedD
 import unittest
 
 from fastapi import APIRouter, Body, Cookie, Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.routing import APIRoute, _DefaultLifespan, _EffectiveRouteContext, _IncludedRouter
+from fastapi.exception_handlers import websocket_request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError, WebSocketRequestValidationError
+from fastapi.middleware.asyncexitstack import AsyncExitStackMiddleware
+from fastapi.openapi.utils import get_openapi
+from fastapi.routing import (
+    APIRoute, _DefaultLifespan, _EffectiveRouteContext, _IncludedRouter,
+    get_request_handler as _fastapi_get_request_handler,
+    request_response as _fastapi_request_response,
+)
 from fastapi.staticfiles import StaticFiles
 from fastapi.testclient import TestClient
 from pydantic import (
@@ -47,11 +56,24 @@ from pydantic import (
     field_validator, model_validator,
 )
 from pydantic_core import core_schema
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.errors import ServerErrorMiddleware
+from starlette.middleware.exceptions import ExceptionMiddleware
 from starlette.responses import JSONResponse
-from starlette.routing import BaseRoute, Host, Mount, Route, WebSocketRoute
+from starlette.routing import (
+    BaseRoute, Host, Mount, Route, WebSocketRoute,
+    request_response as _starlette_request_response,
+)
 
-from packages.spine.api import app as spine_app_module
+from packages.spine.api import (
+    app as spine_app_module,
+    ask_door as spine_ask_door,
+    body_limit as spine_body_limit,
+    json_strict as spine_json_strict,
+    session as spine_session,
+    webhook_auth as spine_webhook_auth,
+)
 
 RouteKey = tuple[str, str]
 DUMMY_UUID = "00000000-0000-4000-8000-000000000001"
@@ -168,30 +190,30 @@ ALL_ALLOWLISTED_ROUTES: frozenset[RouteKey] = (
     PUBLIC_ROUTES | MEMBER_SURFACE_ROUTES | WEBHOOK_ROUTES | OPERATOR_CONSOLE_ROUTES
 )
 
-EXPECTED_MIDDLEWARE_CLASSES: tuple[str, ...] = (
-    "packages.spine.api.ask_door.DoorPolicy",
-    "packages.spine.api.body_limit.RequestBodyLimitMiddleware",
+MiddlewareSpec = tuple[type[Any], tuple[Any, ...], dict[str, Any]]
+
+EXPECTED_MIDDLEWARE: tuple[MiddlewareSpec, ...] = (
+    (spine_ask_door.DoorPolicy, (), {}),
+    (spine_body_limit.RequestBodyLimitMiddleware, (), {}),
 )
 
-EXPECTED_EXCEPTION_HANDLERS: dict[str, str] = {
-    "starlette.exceptions.HTTPException": "packages.spine.api.app.browser_http_error",
-    "fastapi.exceptions.RequestValidationError": "packages.spine.api.app.validation_refused",
-    "fastapi.exceptions.WebSocketRequestValidationError": (
-        "fastapi.exception_handlers.websocket_request_validation_exception_handler"
-    ),
-    "builtins.Exception": "packages.spine.api.app.browser_server_error",
+EXPECTED_EXCEPTION_HANDLERS: dict[Any, Any] = {
+    StarletteHTTPException: spine_app_module.browser_http_error,
+    RequestValidationError: spine_app_module.validation_refused,
+    WebSocketRequestValidationError: websocket_request_validation_exception_handler,
+    Exception: spine_app_module.browser_server_error,
 }
 
-REQUIRE_OPERATOR_DEP = "packages.spine.api.session.require_operator"
-STRICT_JSON_DEP = "packages.spine.api.json_strict.require_strict_json"
+REQUIRE_OPERATOR_DEP: Any = spine_session.require_operator
+STRICT_JSON_DEP: Any = spine_json_strict.require_strict_json
 
-EXPECTED_WEBHOOK_DEPS: dict[RouteKey, tuple[str, ...]] = {
+EXPECTED_WEBHOOK_DEPS: dict[RouteKey, tuple[Any, ...]] = {
     ("POST", "/webhooks/sms/inbound"): (
-        "packages.spine.api.webhook_auth.verify_sms_webhook",
+        spine_webhook_auth.verify_sms_webhook,
         STRICT_JSON_DEP,
     ),
     ("POST", "/webhooks/email/events"): (
-        "packages.spine.api.webhook_auth.verify_email_webhook",
+        spine_webhook_auth.verify_email_webhook,
         STRICT_JSON_DEP,
     ),
 }
@@ -219,12 +241,12 @@ AUDITED_RAW_REQUEST_ROUTES: frozenset[RouteKey] = frozenset({
     ("POST", "/r/{receipt}"),
 })
 
-# Shared dependencies intentionally reading raw ``Request`` for wire guards.
-AUDITED_RAW_REQUEST_DEPENDENCIES: frozenset[str] = frozenset({
+# Shared dependencies intentionally reading raw ``Request`` for wire guards (exact callable identity).
+AUDITED_RAW_REQUEST_DEPENDENCIES: tuple[Any, ...] = (
     STRICT_JSON_DEP,
-    "packages.spine.api.webhook_auth.verify_sms_webhook",
-    "packages.spine.api.webhook_auth.verify_email_webhook",
-})
+    spine_webhook_auth.verify_sms_webhook,
+    spine_webhook_auth.verify_email_webhook,
+)
 
 # Zero free-text ``str`` query/header/cookie params permitted on member routes.
 ALLOWLISTED_MEMBER_STR_PARAMS: frozenset[tuple[str, str, str, str]] = frozenset()
@@ -270,6 +292,16 @@ _CONSOLE_MOUNT_ROUTE_KEYS: frozenset[RouteKey] = frozenset({
     ("GET", "/{spa_path:path}"),
 })
 
+_FASTAPI_RR_CODES: frozenset[types.CodeType] = frozenset(
+    c for c in _fastapi_request_response.__code__.co_consts if isinstance(c, types.CodeType)
+)
+_STARLETTE_RR_CODES: frozenset[types.CodeType] = frozenset(
+    c for c in _starlette_request_response.__code__.co_consts if isinstance(c, types.CodeType)
+)
+_FASTAPI_GRH_CODES: frozenset[types.CodeType] = frozenset(
+    c for c in _fastapi_get_request_handler.__code__.co_consts if isinstance(c, types.CodeType)
+)
+
 _UNSET: Any = object()
 
 
@@ -284,6 +316,36 @@ def _qualname(obj: Any) -> str:
 
 def _unwrap_route(route: Any) -> Any:
     return route.original_route if isinstance(route, _EffectiveRouteContext) else route
+
+
+def _normalize_openapi_path(path: str) -> str:
+    """Strip Starlette path converters (``/items/{item_id:int}`` -> ``/items/{item_id}``)."""
+    return re.sub(r"\{([^}:]+):[^}]+\}", r"{\1}", path)
+
+
+def _is_stock_api_route_app(orig: APIRoute) -> bool:
+    """True iff ``orig.app`` is FastAPI's stock ``request_response(get_request_handler(...))``
+    bound to ``orig.dependant`` with no instance-level ``get_route_handler`` shadow."""
+    if "get_route_handler" in orig.__dict__:
+        return False
+    app_fn = getattr(orig, "app", None)
+    if not callable(app_fn) or getattr(app_fn, "__code__", None) not in (_FASTAPI_RR_CODES | _STARLETTE_RR_CODES):
+        return False
+    cells = [c.cell_contents for c in (getattr(app_fn, "__closure__", None) or ())]
+    inner_fns = [x for x in cells if callable(x)]
+    if len(inner_fns) != 1 or getattr(inner_fns[0], "__code__", None) not in _FASTAPI_GRH_CODES:
+        return False
+    inner_cells = [c.cell_contents for c in (getattr(inner_fns[0], "__closure__", None) or ())]
+    return any(x is orig.dependant for x in inner_cells)
+
+
+def _is_stock_docs_route_app(orig: Route) -> bool:
+    """True iff ``orig.app`` is Starlette's stock ``request_response(orig.endpoint)``."""
+    app_fn = getattr(orig, "app", None)
+    if not callable(app_fn) or getattr(app_fn, "__code__", None) not in (_STARLETTE_RR_CODES | _FASTAPI_RR_CODES):
+        return False
+    cells = [c.cell_contents for c in (getattr(app_fn, "__closure__", None) or ())]
+    return any(x is orig.endpoint for x in cells)
 
 
 def _resolve_console_dist(app: FastAPI, expected_console_dist: Any) -> Path | None:
@@ -319,7 +381,7 @@ def _is_framework_docs_route(app: FastAPI, full_path: str, route: Any) -> bool:
         closure = getattr(ep, "__closure__", None) or ()
         if not any(cell.cell_contents is app for cell in closure):
             return False
-    return True
+    return _is_stock_docs_route_app(orig)
 
 
 def _is_console_assets_mount(route: Any, console_dist: Path | None) -> bool:
@@ -333,9 +395,11 @@ def _is_console_assets_mount(route: Any, console_dist: Path | None) -> bool:
     sub = getattr(route, "app", None)
     if type(sub) is not StaticFiles or sub.directory is None:
         return False
-    if sub.html or sub.follow_symlink:
+    if sub.html or sub.follow_symlink or sub.packages:
         return False
-    return Path(sub.directory).resolve() == (console_dist / "assets").resolve()
+    expected_assets = (console_dist / "assets").resolve()
+    all_dirs = [Path(d).resolve() for d in sub.all_directories]
+    return all_dirs == [expected_assets] and Path(sub.directory).resolve() == expected_assets
 
 
 def _is_console_spa_route(route: Any, console_dist: Path | None) -> bool:
@@ -359,8 +423,16 @@ def _is_console_spa_route(route: Any, console_dist: Path | None) -> bool:
         return False
     if getattr(ep, "__qualname__", None) != "mount_console.<locals>.console_spa":
         return False
+    expected_index = (console_dist / "index.html").resolve()
     idx = getattr(ep, "_console_index", None)
-    return isinstance(idx, Path) and idx.resolve() == (console_dist / "index.html").resolve()
+    if not isinstance(idx, Path) or idx.resolve() != expected_index:
+        return False
+    freevars = ep.__code__.co_freevars
+    closure = ep.__closure__ or ()
+    if len(freevars) != len(closure) or "index" not in freevars:
+        return False
+    bound_index = closure[freevars.index("index")].cell_contents
+    return isinstance(bound_index, Path) and bound_index.resolve() == expected_index
 
 
 def _walk_routes(routes: Iterable[Any], prefix: str, out: list[tuple[str, Any]]) -> None:
@@ -405,13 +477,13 @@ def _route_keys(full_path: str, route: Any) -> list[RouteKey]:
     return [("*", full_path)] if not methods else [(m, full_path) for m in sorted(methods)]
 
 
-def _middleware_stack_chain(stack: Any, target_router: Any) -> tuple[tuple[str, ...], bool]:
-    chain: list[str] = []
+def _middleware_stack_chain(stack: Any, target_router: Any) -> tuple[tuple[type[Any], ...], bool]:
+    chain: list[type[Any]] = []
     reaches_router = False
     cur, seen = stack, set()
     while cur is not None and id(cur) not in seen:
         seen.add(id(cur))
-        chain.append(_qualname(type(cur)))
+        chain.append(type(cur))
         if cur is target_router:
             reaches_router = True
             break
@@ -483,8 +555,8 @@ def audit_app_surface(
     app: FastAPI,
     *,
     expected_routes: frozenset[RouteKey] = ALL_ALLOWLISTED_ROUTES,
-    expected_middleware: tuple[str, ...] = EXPECTED_MIDDLEWARE_CLASSES,
-    expected_exception_handlers: dict[str, str] = EXPECTED_EXCEPTION_HANDLERS,
+    expected_middleware: tuple[MiddlewareSpec, ...] = EXPECTED_MIDDLEWARE,
+    expected_exception_handlers: dict[Any, Any] = EXPECTED_EXCEPTION_HANDLERS,
     expected_console_dist: Any = _UNSET,
 ) -> list[str]:
     """Audit the mounted surface of ``app`` against closed-positive allowlists."""
@@ -500,8 +572,11 @@ def audit_app_surface(
         callbacks = getattr(route, "callbacks", None)
         if callbacks:
             violations.append(f"route {full_path!r} declares forbidden OpenAPI callbacks: {callbacks!r}")
-        if isinstance(orig, APIRoute) and type(orig) is not APIRoute:
-            violations.append(f"route {full_path!r} uses custom APIRoute subclass: {_qualname(type(orig))}")
+        if isinstance(orig, APIRoute):
+            if type(orig) is not APIRoute:
+                violations.append(f"route {full_path!r} uses custom APIRoute subclass: {_qualname(type(orig))}")
+            elif not _is_stock_api_route_app(orig):
+                violations.append(f"route {full_path!r} has tampered APIRoute.app ASGI callable")
         keys = _route_keys(full_path, route)
         for key in keys:
             if key in seen_keys:
@@ -550,33 +625,50 @@ def audit_app_surface(
         if resolved_lp:
             violations.append(f"unexpected resolved low-priority routes: {resolved_lp!r}")
 
-    actual_mw = tuple(_qualname(m.cls) for m in app.user_middleware)
-    if actual_mw != expected_middleware:
+    actual_mw = tuple((m.cls, m.args, m.kwargs) for m in app.user_middleware)
+    mw_ok = len(actual_mw) == len(expected_middleware) and all(
+        a_cls is e_cls and a_args == e_args and a_kwargs == e_kwargs
+        for (a_cls, a_args, a_kwargs), (e_cls, e_args, e_kwargs) in zip(actual_mw, expected_middleware)
+    )
+    if not mw_ok:
         violations.append(f"user_middleware mismatch: actual={actual_mw!r} expected={expected_middleware!r}")
-    expected_stack = (
-        "starlette.middleware.errors.ServerErrorMiddleware",
-        *expected_middleware,
-        "starlette.middleware.exceptions.ExceptionMiddleware",
-        "fastapi.middleware.asyncexitstack.AsyncExitStackMiddleware",
-        "fastapi.routing.APIRouter",
+    expected_stack: tuple[type[Any], ...] = (
+        ServerErrorMiddleware,
+        *(cls for cls, _, _ in expected_middleware),
+        ExceptionMiddleware,
+        AsyncExitStackMiddleware,
+        APIRouter,
     )
     built_chain = _middleware_stack_chain(app.build_middleware_stack(), app.router)
-    if built_chain[0] != expected_stack or not built_chain[1]:
+    stack_matches = (
+        built_chain[1]
+        and len(built_chain[0]) == len(expected_stack)
+        and all(a is e for a, e in zip(built_chain[0], expected_stack))
+    )
+    if not stack_matches:
         violations.append(
             f"app.build_middleware_stack() diverges from expected stack: "
             f"actual={built_chain!r} expected={(expected_stack, True)!r}"
         )
     if app.middleware_stack is not None:
         actual_chain = _middleware_stack_chain(app.middleware_stack, app.router)
-        if actual_chain != built_chain or not actual_chain[1]:
+        actual_matches = (
+            actual_chain[1]
+            and len(actual_chain[0]) == len(built_chain[0])
+            and all(a is b for a, b in zip(actual_chain[0], built_chain[0]))
+        )
+        if not actual_matches:
             violations.append(
                 f"app.middleware_stack diverges from built stack: actual={actual_chain!r} expected={built_chain!r}"
             )
 
-    actual_exc = {_qualname(k): _qualname(v) for k, v in app.exception_handlers.items()}
-    if actual_exc != expected_exception_handlers:
+    exc_ok = len(app.exception_handlers) == len(expected_exception_handlers) and all(
+        exp_k in app.exception_handlers and app.exception_handlers[exp_k] is exp_v
+        for exp_k, exp_v in expected_exception_handlers.items()
+    )
+    if not exc_ok:
         violations.append(
-            f"exception_handlers mismatch: actual={actual_exc!r} expected={expected_exception_handlers!r}"
+            f"exception_handlers mismatch: actual={app.exception_handlers!r} expected={expected_exception_handlers!r}"
         )
 
     if app.router.on_startup or app.router.on_shutdown:
@@ -633,39 +725,48 @@ def audit_app_surface(
 # -- Invariant 2: Live Runtime HTTP Auth Proof + Dependency Audit ------------
 
 
-def _collect_dependency_post_order(dep: Any) -> list[str]:
-    """Collect dependency callables in FastAPI's depth-first post-order execution sequence."""
-    names: list[str] = []
+def _collect_dependency_post_order(dep: Any) -> list[Any]:
+    """Collect dependency callable objects in FastAPI's depth-first post-order execution sequence."""
+    calls: list[Any] = []
     if dep is None:
-        return names
+        return calls
     for sub in dep.dependencies:
-        names.extend(_collect_dependency_post_order(sub))
+        calls.extend(_collect_dependency_post_order(sub))
         if sub.call is not None:
-            names.append(_qualname(sub.call))
-    return names
+            calls.append(sub.call)
+    return calls
+
+
+def _identity_index(items: Sequence[Any], target: Any) -> int | None:
+    for idx, item in enumerate(items):
+        if item is target:
+            return idx
+    return None
 
 
 def _concrete_url(path: str, route: Any) -> str:
     dep = getattr(route, "dependant", None)
     param_types = {p.name: p.field_info.annotation for p in (dep.path_params if dep else ())}
-    return re.sub(
-        r"\{([^}]+)\}",
-        lambda m: "1" if param_types.get(m.group(1)) is int else DUMMY_UUID,
-        path,
-    )
+
+    def _sub(match: re.Match[str]) -> str:
+        raw = match.group(1)
+        name, _, conv = raw.partition(":")
+        return "1" if (param_types.get(name) is int or conv == "int") else DUMMY_UUID
+
+    return re.sub(r"\{([^}]+)\}", _sub, path)
 
 
 def audit_operator_auth(
     app: FastAPI,
     *,
     operator_routes: frozenset[RouteKey] = OPERATOR_CONSOLE_ROUTES,
-    required_dep: str = REQUIRE_OPERATOR_DEP,
-    webhook_deps: dict[RouteKey, tuple[str, ...]] = EXPECTED_WEBHOOK_DEPS,
+    required_dep: Any = REQUIRE_OPERATOR_DEP,
+    webhook_deps: dict[RouteKey, tuple[Any, ...]] = EXPECTED_WEBHOOK_DEPS,
     allowed_unauth_statuses: frozenset[int] = frozenset({401}),
 ) -> list[str]:
-    """Verify every operator route executes ``required_dep`` first in post-order
+    """Verify every operator route executes exact ``required_dep`` first in post-order
     and fails closed with exact HTTP 401 on live unauthenticated ``TestClient`` calls,
-    and every webhook runs signature verification before strict JSON parsing."""
+    and every webhook runs exact signature verification before strict JSON parsing."""
     violations: list[str] = []
     if app.dependency_overrides:
         overridden = sorted(_qualname(k) for k in app.dependency_overrides)
@@ -682,12 +783,16 @@ def audit_operator_auth(
             violations.append(f"operator route missing: {key[0]} {key[1]}")
             continue
         post_order = _collect_dependency_post_order(getattr(route, "dependant", None))
-        if required_dep not in post_order:
-            violations.append(f"operator route {key[0]} {key[1]} missing {required_dep} (has {post_order!r})")
-        elif post_order[0] != required_dep:
+        req_idx = _identity_index(post_order, required_dep)
+        if req_idx is None:
             violations.append(
-                f"operator route {key[0]} {key[1]} executes {post_order[0]} before {required_dep} "
-                f"(post-order: {post_order!r})"
+                f"operator route {key[0]} {key[1]} missing exact {_qualname(required_dep)} "
+                f"(has {[_qualname(c) for c in post_order]!r})"
+            )
+        elif req_idx != 0:
+            violations.append(
+                f"operator route {key[0]} {key[1]} executes {_qualname(post_order[0])} before "
+                f"{_qualname(required_dep)} (post-order: {[_qualname(c) for c in post_order]!r})"
             )
 
     for key, expected_order in sorted(webhook_deps.items()):
@@ -696,22 +801,23 @@ def audit_operator_auth(
             violations.append(f"webhook route missing: {key[0]} {key[1]}")
             continue
         post_order = _collect_dependency_post_order(getattr(route, "dependant", None))
-        missing_deps = [d for d in expected_order if d not in post_order]
+        missing_deps = [_qualname(d) for d in expected_order if _identity_index(post_order, d) is None]
         if missing_deps:
-            violations.append(f"webhook route {key[0]} {key[1]} missing dependencies: {missing_deps}")
+            violations.append(f"webhook route {key[0]} {key[1]} missing exact dependencies: {missing_deps}")
             continue
-        if expected_order and post_order[0] != expected_order[0]:
+        if expected_order and post_order[0] is not expected_order[0]:
             violations.append(
-                f"webhook route {key[0]} {key[1]} executes {post_order[0]} before {expected_order[0]} "
-                f"(post-order: {post_order!r})"
+                f"webhook route {key[0]} {key[1]} executes {_qualname(post_order[0])} before "
+                f"{_qualname(expected_order[0])} (post-order: {[_qualname(c) for c in post_order]!r})"
             )
         prev_idx = -1
-        for dep_name in expected_order:
-            idx = post_order.index(dep_name)
-            if idx <= prev_idx:
+        for dep_fn in expected_order:
+            idx = _identity_index(post_order, dep_fn)
+            if idx is None or idx <= prev_idx:
                 violations.append(
                     f"webhook route {key[0]} {key[1]} dependency order invalid: "
-                    f"expected {expected_order!r}, got {post_order!r}"
+                    f"expected {[_qualname(c) for c in expected_order]!r}, "
+                    f"got {[_qualname(c) for c in post_order]!r}"
                 )
                 break
             prev_idx = idx
@@ -741,6 +847,26 @@ def audit_operator_auth(
 _OPENAPI_CONSTRAINT_KEYS: frozenset[str] = frozenset(
     {"type", "$ref", "anyOf", "oneOf", "allOf", "enum", "const"}
 )
+
+_ALLOWED_OPENAPI_TYPES: frozenset[str] = frozenset(
+    {"string", "integer", "number", "boolean", "null", "array", "object"}
+)
+
+_FORBIDDEN_OPENAPI_KEYWORDS: frozenset[str] = frozenset({
+    "patternProperties", "dependentSchemas", "if", "then", "else",
+    "$dynamicRef", "$dynamicAnchor", "contains", "not", "propertyNames",
+})
+
+_OPENAPI_HTTP_METHODS: frozenset[str] = frozenset(
+    {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
+)
+
+_ALLOWED_REQUEST_MEDIA_TYPES: frozenset[str] = frozenset({"application/json"})
+
+_CLOSED_NON_FREE_TEXT_SCALARS: frozenset[str] = frozenset({
+    "int", "float", "bool", "uuid", "date", "datetime", "time", "timedelta",
+    "literal", "enum", "none", "decimal",
+})
 
 
 def _audit_annotation(
@@ -910,10 +1036,12 @@ def _audit_core_schema(
     ref_stack: tuple[str, ...] = (),
     dict_depths: tuple[int, ...] = (),
     visited_refs: set[str] | None = None,
+    parent_model_forbids_extra: bool = False,
 ) -> None:
     """Walk Pydantic v2 core schema, flagging ``any``, plain/wrap/before validators,
-    unallowlisted ``is-instance``, ``import_string``, recursive dict cycles,
-    and structured types without ``extra='forbid'``."""
+    unallowlisted ``is-instance``, bare containers, standalone/permissive ``model-fields``,
+    ``ValidateAs``/``json-or-python`` transforms, custom JSON-schema overrides,
+    ``import_string``, recursive dict cycles, and structured types without ``extra='forbid'``."""
     if isinstance(schema, dict):
         stype = schema.get("type")
         if stype == "definitions":
@@ -962,25 +1090,67 @@ def _audit_core_schema(
                 )
             return
 
+        model_forbids_child = False
         if stype == "any":
             violations.append(f"{where}: Pydantic core schema allows untyped 'any'")
         elif stype in {"function-plain", "function-wrap", "function-before"}:
             violations.append(f"{where}: forbidden Pydantic core validator {stype!r}")
+        elif stype in {"json-or-python", "lax-or-strict", "chain"}:
+            violations.append(f"{where}: forbidden Pydantic core schema transform {stype!r}")
         elif stype == "is-instance":
             cls_name = _qualname(schema.get("cls"))
             if cls_name not in allowed_is_instance_types:
                 violations.append(f"{where}: forbidden Pydantic core schema 'is-instance' ({cls_name})")
         elif stype == "json" and schema.get("schema") is None:
             violations.append(f"{where}: Pydantic 'json' core schema without inner schema permits arbitrary JSON")
+        elif stype == "dict":
+            if schema.get("keys_schema") is None:
+                violations.append(f"{where}: bare Pydantic 'dict' core schema missing keys_schema")
+            if schema.get("values_schema") is None:
+                violations.append(f"{where}: bare Pydantic 'dict' core schema missing values_schema")
+        elif stype in {"list", "set", "frozenset"}:
+            if schema.get("items_schema") is None:
+                violations.append(f"{where}: bare Pydantic {stype!r} core schema missing items_schema")
+        elif stype == "model-fields":
+            mf_extra = schema.get("extra_behavior")
+            if mf_extra is not None and mf_extra != "forbid":
+                violations.append(
+                    f"{where}: Pydantic model-fields core schema must forbid extra fields (got {mf_extra!r})"
+                )
+            elif not parent_model_forbids_extra and mf_extra != "forbid":
+                violations.append(
+                    f"{where}: standalone Pydantic model-fields core schema must forbid extra fields (got {mf_extra!r})"
+                )
         elif stype in {"model", "typed-dict", "dataclass"} and schema.get("root_model") is not True:
             extra = schema.get("extra_behavior") or (schema.get("config") or {}).get("extra_fields_behavior")
             if extra != "forbid":
                 violations.append(f"{where}: Pydantic {stype} core schema must forbid extra fields (got {extra!r})")
+            else:
+                model_forbids_child = True
+        elif stype == "model" and schema.get("root_model") is True:
+            model_forbids_child = True
+
         fn_block = schema.get("function")
         if isinstance(fn_block, dict):
             fn = fn_block.get("function")
             if callable(fn) and _qualname(fn).endswith("import_string"):
                 violations.append(f"{where}: Pydantic core schema uses import_string")
+
+        ser = schema.get("serialization")
+        if isinstance(ser, dict):
+            ser_fn = ser.get("function")
+            if isinstance(ser_fn, dict):
+                ser_fn = ser_fn.get("function")
+            if callable(ser_fn) and "ValidateAs" in _qualname(ser_fn):
+                violations.append(f"{where}: Pydantic core schema uses forbidden ValidateAs")
+
+        md = schema.get("metadata")
+        if isinstance(md, dict):
+            base_js_fn = BaseModel.__get_pydantic_json_schema__.__func__
+            for js_fn in md.get("pydantic_js_functions") or ():
+                if getattr(js_fn, "__func__", None) is not base_js_fn:
+                    violations.append(f"{where}: custom pydantic_js_functions override ({_qualname(js_fn)}) is forbidden")
+
         for k, v in schema.items():
             if k != "serialization":
                 child_dict_depths = (
@@ -993,6 +1163,7 @@ def _audit_core_schema(
                     allowed_is_instance_types=allowed_is_instance_types,
                     defs=defs, ref_stack=ref_stack, dict_depths=child_dict_depths,
                     visited_refs=visited_refs,
+                    parent_model_forbids_extra=(model_forbids_child and k == "schema"),
                 )
     elif isinstance(schema, list):
         for idx, item in enumerate(schema):
@@ -1007,37 +1178,73 @@ def _audit_core_schema(
 def _core_schema_contains_free_text(
     schema: Any, defs: dict[str, Any] | None = None, seen_refs: set[str] | None = None
 ) -> bool:
-    """True if a Pydantic v2 core schema accepts unconstrained ``str``, ``bytes``,
-    or an opaque pre-validator/any/is-instance schema."""
-    if isinstance(schema, dict):
-        stype = schema.get("type")
-        if stype in {"literal", "enum"}:
-            return False
-        if (
-            stype in {"str", "bytes", "any", "function-before", "function-plain", "function-wrap", "is-instance"}
-            or (stype == "json" and schema.get("schema") is None)
-        ):
+    """Closed-positive check: returns ``False`` ONLY when a Pydantic v2 core schema
+    recursively resolves exclusively to closed non-free-text scalars."""
+    if not isinstance(schema, dict):
+        return True
+    stype = schema.get("type")
+    if stype in _CLOSED_NON_FREE_TEXT_SCALARS:
+        return False
+    if stype == "definitions":
+        merged = dict(defs or {})
+        for d in schema.get("definitions") or ():
+            if isinstance(d, dict) and "ref" in d:
+                merged[d["ref"]] = d
+        return _core_schema_contains_free_text(schema.get("schema"), merged, seen_refs)
+    if stype == "definition-ref":
+        ref = schema.get("schema_ref")
+        visited = set() if seen_refs is None else seen_refs
+        if not isinstance(ref, str) or not defs or ref not in defs:
             return True
-        if stype == "definitions":
-            merged = dict(defs or {})
-            for d in schema.get("definitions") or ():
-                if isinstance(d, dict) and "ref" in d:
-                    merged[d["ref"]] = d
-            return _core_schema_contains_free_text(schema.get("schema"), merged, seen_refs)
-        if stype == "definition-ref":
-            ref = schema.get("schema_ref")
-            visited = set() if seen_refs is None else seen_refs
-            if isinstance(ref, str) and ref in (defs or {}) and ref not in visited:
-                return _core_schema_contains_free_text((defs or {})[ref], defs, visited | {ref})
+        if ref in visited:
             return False
-        return any(
-            _core_schema_contains_free_text(v, defs, seen_refs)
-            for k, v in schema.items()
-            if k not in {"serialization", "metadata"}
+        return _core_schema_contains_free_text(defs[ref], defs, visited | {ref})
+    if stype in {"nullable", "default", "function-after"}:
+        return _core_schema_contains_free_text(schema.get("schema"), defs, seen_refs)
+    if stype in {"union", "tagged-union"}:
+        choices = schema.get("choices")
+        if isinstance(choices, dict):
+            return not choices or any(_core_schema_contains_free_text(v, defs, seen_refs) for v in choices.values())
+        if isinstance(choices, list):
+            return not choices or any(
+                _core_schema_contains_free_text(c[0] if isinstance(c, tuple) else c, defs, seen_refs)
+                for c in choices
+            )
+        return True
+    if stype in {"list", "set", "frozenset"}:
+        items = schema.get("items_schema")
+        if items is None:
+            return True
+        return _core_schema_contains_free_text(items, defs, seen_refs)
+    if stype == "tuple":
+        items = schema.get("items_schema")
+        if not isinstance(items, list) or not items:
+            return True
+        return any(_core_schema_contains_free_text(it, defs, seen_refs) for it in items)
+    if stype == "dict":
+        keys_s = schema.get("keys_schema")
+        vals_s = schema.get("values_schema")
+        if keys_s is None or vals_s is None:
+            return True
+        return (
+            _core_schema_contains_free_text(keys_s, defs, seen_refs)
+            or _core_schema_contains_free_text(vals_s, defs, seen_refs)
         )
-    if isinstance(schema, list):
-        return any(_core_schema_contains_free_text(item, defs, seen_refs) for item in schema)
-    return False
+    if stype in {"model", "dataclass"}:
+        return _core_schema_contains_free_text(schema.get("schema"), defs, seen_refs)
+    if stype in {"model-fields", "typed-dict"}:
+        fields = schema.get("fields")
+        if not isinstance(fields, dict):
+            return True
+        return any(_core_schema_contains_free_text(f, defs, seen_refs) for f in fields.values())
+    if stype == "dataclass-args":
+        args = schema.get("arguments")
+        if not isinstance(args, list):
+            return True
+        return any(_core_schema_contains_free_text(a, defs, seen_refs) for a in args)
+    if stype in {"model-field", "typed-dict-field", "dataclass-field"}:
+        return _core_schema_contains_free_text(schema.get("schema"), defs, seen_refs)
+    return True
 
 
 def _audit_openapi_schema_node(
@@ -1047,6 +1254,9 @@ def _audit_openapi_schema_node(
     violations: list[str],
     seen_refs: set[str],
     local_defs: dict[str, Any] | None = None,
+    *,
+    ref_stack: tuple[str, ...] = (),
+    addl_depths: tuple[int, ...] = (),
 ) -> None:
     """Recursively audit an OpenAPI 3.1 / JSON Schema 2020-12 request schema node."""
     if node is True:
@@ -1062,7 +1272,16 @@ def _audit_openapi_schema_node(
     if isinstance(node.get("$defs"), dict):
         merged_defs.update(node["$defs"])
         for dname, dschema in node["$defs"].items():
-            _audit_openapi_schema_node(dschema, components, f"{where}.$defs.{dname}", violations, seen_refs, merged_defs)
+            def_key = f"$defs:{id(dschema)}"
+            if def_key not in seen_refs:
+                seen_refs.add(def_key)
+                _audit_openapi_schema_node(
+                    dschema, components, f"{where}.$defs.{dname}", violations, seen_refs, merged_defs,
+                    ref_stack=(*ref_stack, def_key), addl_depths=addl_depths,
+                )
+
+    for kw in sorted(_FORBIDDEN_OPENAPI_KEYWORDS & node.keys()):
+        violations.append(f"{where}: OpenAPI {kw} is forbidden")
 
     if not (_OPENAPI_CONSTRAINT_KEYS & node.keys()):
         violations.append(f"{where}: untyped OpenAPI schema without type/ref/combinator permits arbitrary JSON")
@@ -1076,21 +1295,37 @@ def _audit_openapi_schema_node(
             name = ref[len("#/components/schemas/"):]
             if name not in components:
                 violations.append(f"{where}: dangling OpenAPI $ref {ref!r}")
-            elif name not in seen_refs:
-                seen_refs.add(name)
-                _audit_openapi_schema_node(
-                    components[name], components, f"components.schemas.{name}", violations, seen_refs, merged_defs
-                )
+            else:
+                comp_key = f"components:{name}"
+                if comp_key in ref_stack:
+                    idx = ref_stack.index(comp_key)
+                    if any(d > idx for d in addl_depths):
+                        violations.append(
+                            f"{where}: forbidden recursive OpenAPI additionalProperties cycle via {ref!r}"
+                        )
+                elif addl_depths or comp_key not in seen_refs:
+                    seen_refs.add(comp_key)
+                    _audit_openapi_schema_node(
+                        components[name], components, f"components.schemas.{name}", violations, seen_refs, merged_defs,
+                        ref_stack=(*ref_stack, comp_key), addl_depths=addl_depths,
+                    )
         elif ref.startswith("#/$defs/"):
             name = ref[len("#/$defs/"):]
             if name not in merged_defs:
                 violations.append(f"{where}: dangling local OpenAPI $ref {ref!r}")
             else:
                 def_key = f"$defs:{id(merged_defs[name])}"
-                if def_key not in seen_refs:
+                if def_key in ref_stack:
+                    idx = ref_stack.index(def_key)
+                    if any(d > idx for d in addl_depths):
+                        violations.append(
+                            f"{where}: forbidden recursive OpenAPI additionalProperties cycle via {ref!r}"
+                        )
+                elif addl_depths or def_key not in seen_refs:
                     seen_refs.add(def_key)
                     _audit_openapi_schema_node(
-                        merged_defs[name], components, f"{where}.$defs.{name}", violations, seen_refs, merged_defs
+                        merged_defs[name], components, f"{where}.$defs.{name}", violations, seen_refs, merged_defs,
+                        ref_stack=(*ref_stack, def_key), addl_depths=addl_depths,
                     )
         else:
             violations.append(f"{where}: forbidden external or non-schema OpenAPI $ref {ref!r}")
@@ -1099,34 +1334,44 @@ def _audit_openapi_schema_node(
     if addl is True:
         violations.append(f"{where}: OpenAPI additionalProperties=true is forbidden")
     elif addl is not None and addl is not False:
-        _audit_openapi_schema_node(addl, components, f"{where}.additionalProperties", violations, seen_refs, merged_defs)
+        _audit_openapi_schema_node(
+            addl, components, f"{where}.additionalProperties", violations, seen_refs, merged_defs,
+            ref_stack=ref_stack, addl_depths=(*addl_depths, len(ref_stack)),
+        )
 
     uneval = node.get("unevaluatedProperties")
     if uneval is True:
         violations.append(f"{where}: OpenAPI unevaluatedProperties=true is forbidden")
     elif uneval is not None and uneval is not False:
-        _audit_openapi_schema_node(uneval, components, f"{where}.unevaluatedProperties", violations, seen_refs, merged_defs)
-
-    if "patternProperties" in node:
-        violations.append(f"{where}: OpenAPI patternProperties is forbidden")
+        _audit_openapi_schema_node(
+            uneval, components, f"{where}.unevaluatedProperties", violations, seen_refs, merged_defs,
+            ref_stack=ref_stack, addl_depths=(*addl_depths, len(ref_stack)),
+        )
 
     content_schema = node.get("contentSchema")
     if content_schema is True:
         violations.append(f"{where}: OpenAPI contentSchema=true is forbidden")
     elif content_schema is not None and content_schema is not False:
-        _audit_openapi_schema_node(content_schema, components, f"{where}.contentSchema", violations, seen_refs, merged_defs)
+        _audit_openapi_schema_node(
+            content_schema, components, f"{where}.contentSchema", violations, seen_refs, merged_defs,
+            ref_stack=ref_stack, addl_depths=addl_depths,
+        )
 
-    raw_type = node.get("type")
-    if isinstance(raw_type, str):
-        node_types: set[str] = {raw_type}
-    elif isinstance(raw_type, list):
-        if not raw_type or not all(isinstance(t, str) for t in raw_type):
-            violations.append(f"{where}: invalid OpenAPI type list {raw_type!r}")
-            node_types = set()
+    node_types: set[str] = set()
+    if "type" in node:
+        raw_type = node["type"]
+        if isinstance(raw_type, str):
+            if raw_type not in _ALLOWED_OPENAPI_TYPES:
+                violations.append(f"{where}: invalid OpenAPI type {raw_type!r}")
+            else:
+                node_types = {raw_type}
+        elif isinstance(raw_type, list):
+            if not raw_type or not all(isinstance(t, str) and t in _ALLOWED_OPENAPI_TYPES for t in raw_type):
+                violations.append(f"{where}: invalid OpenAPI type list {raw_type!r}")
+            else:
+                node_types = set(raw_type)
         else:
-            node_types = set(raw_type)
-    else:
-        node_types = set()
+            violations.append(f"{where}: invalid non-string OpenAPI type {raw_type!r}")
 
     if "object" in node_types:
         if "properties" not in node and "additionalProperties" not in node:
@@ -1137,10 +1382,13 @@ def _audit_openapi_schema_node(
     if "properties" in node:
         if "object" not in node_types and node.get("additionalProperties") is not False:
             violations.append(f"{where}: OpenAPI schema with properties must set additionalProperties=false")
-        if isinstance(node["properties"], dict):
+        if not isinstance(node["properties"], dict):
+            violations.append(f"{where}: OpenAPI properties must be a dict (got {type(node['properties']).__name__})")
+        else:
             for prop_name, prop_schema in node["properties"].items():
                 _audit_openapi_schema_node(
-                    prop_schema, components, f"{where}.properties.{prop_name}", violations, seen_refs, merged_defs
+                    prop_schema, components, f"{where}.properties.{prop_name}", violations, seen_refs, merged_defs,
+                    ref_stack=ref_stack, addl_depths=addl_depths,
                 )
 
     if "array" in node_types and "items" not in node and "prefixItems" not in node:
@@ -1148,9 +1396,15 @@ def _audit_openapi_schema_node(
     if "prefixItems" in node and node.get("items") is not False:
         violations.append(f"{where}: OpenAPI prefixItems without items=false permits arbitrary trailing elements")
     if "items" in node and node["items"] is not False:
-        _audit_openapi_schema_node(node["items"], components, f"{where}.items", violations, seen_refs, merged_defs)
+        _audit_openapi_schema_node(
+            node["items"], components, f"{where}.items", violations, seen_refs, merged_defs,
+            ref_stack=ref_stack, addl_depths=addl_depths,
+        )
     for idx, pitem in enumerate(node.get("prefixItems") or ()):
-        _audit_openapi_schema_node(pitem, components, f"{where}.prefixItems[{idx}]", violations, seen_refs, merged_defs)
+        _audit_openapi_schema_node(
+            pitem, components, f"{where}.prefixItems[{idx}]", violations, seen_refs, merged_defs,
+            ref_stack=ref_stack, addl_depths=addl_depths,
+        )
 
     if "enum" in node and not (isinstance(node["enum"], list) and len(node["enum"]) > 0):
         violations.append(f"{where}: OpenAPI enum must be a non-empty list")
@@ -1163,8 +1417,91 @@ def _audit_openapi_schema_node(
             else:
                 for idx, branch in enumerate(branches):
                     _audit_openapi_schema_node(
-                        branch, components, f"{where}.{combiner}[{idx}]", violations, seen_refs, merged_defs
+                        branch, components, f"{where}.{combiner}[{idx}]", violations, seen_refs, merged_defs,
+                        ref_stack=ref_stack, addl_depths=addl_depths,
                     )
+
+
+def _audit_openapi_document(
+    openapi: Any,
+    label: str,
+    expected_openapi_keys: set[RouteKey],
+    expected_openapi_body_keys: set[RouteKey],
+    allowed_media_types: frozenset[str],
+    violations: list[str],
+) -> None:
+    if not isinstance(openapi, dict) or not isinstance(openapi.get("paths"), dict):
+        violations.append(f"{label} did not return a dict with 'paths'")
+        return
+
+    if openapi.get("webhooks"):
+        violations.append(f"{label}: top-level OpenAPI webhooks must be empty")
+
+    paths_doc = openapi["paths"]
+    for method, path in sorted(expected_openapi_keys):
+        path_item = paths_doc.get(path)
+        op = path_item.get(method.lower()) if isinstance(path_item, dict) else None
+        if not isinstance(op, dict):
+            violations.append(f"{method} {path}: typed route missing from {label}['paths']")
+        elif (method, path) in expected_openapi_body_keys and not isinstance(op.get("requestBody"), dict):
+            violations.append(f"{method} {path}: typed route with Body() missing requestBody in {label}")
+
+    expected_paths = {p for _, p in expected_openapi_keys}
+    components = openapi.get("components", {}).get("schemas", {})
+    seen_refs: set[str] = set()
+    for path, ops in paths_doc.items():
+        if path not in expected_paths:
+            violations.append(f"{label}: phantom OpenAPI path {path!r} not mounted on app")
+        if not isinstance(ops, dict):
+            violations.append(f"{label}: non-dict PathItem at {path!r}")
+            continue
+        if ops.get("parameters"):
+            violations.append(f"{label}: PathItem-level parameters forbidden at {path!r}")
+        if "$ref" in ops:
+            violations.append(f"{label}: PathItem-level $ref forbidden at {path!r}")
+        for method, op in ops.items():
+            if method.lower() not in _OPENAPI_HTTP_METHODS:
+                continue
+            if (method.upper(), path) not in expected_openapi_keys:
+                violations.append(f"{label}: phantom OpenAPI operation {method.upper()} {path}")
+            if not isinstance(op, dict):
+                continue
+            op_prefix = f"{label} {method.upper()} {path}"
+            if op.get("callbacks"):
+                violations.append(f"{op_prefix}: OpenAPI callbacks are forbidden")
+            if isinstance(op.get("requestBody"), dict):
+                content = op["requestBody"].get("content")
+                if not isinstance(content, dict) or not content:
+                    violations.append(f"{op_prefix}.requestBody: empty or non-dict content")
+                else:
+                    for mt, spec in content.items():
+                        if mt not in allowed_media_types:
+                            violations.append(f"{op_prefix}.requestBody[{mt}]: unallowlisted media type")
+                        if not isinstance(spec, dict) or "schema" not in spec:
+                            violations.append(f"{op_prefix}.requestBody[{mt}]: missing OpenAPI schema")
+                        else:
+                            _audit_openapi_schema_node(
+                                spec["schema"], components, f"{op_prefix}.requestBody[{mt}]", violations, seen_refs
+                            )
+            for param in op.get("parameters", []):
+                if not isinstance(param, dict):
+                    continue
+                pname = param.get("name", "?")
+                if "schema" in param:
+                    _audit_openapi_schema_node(
+                        param["schema"], components, f"{op_prefix}.param[{pname}]", violations, seen_refs
+                    )
+                elif isinstance(param.get("content"), dict) and param["content"]:
+                    for mt, spec in param["content"].items():
+                        if not isinstance(spec, dict) or "schema" not in spec:
+                            violations.append(f"{op_prefix}.param[{pname}].content[{mt}]: missing OpenAPI schema")
+                        else:
+                            _audit_openapi_schema_node(
+                                spec["schema"], components, f"{op_prefix}.param[{pname}].content[{mt}]",
+                                violations, seen_refs,
+                            )
+                else:
+                    violations.append(f"{op_prefix}.param[{pname}]: parameter missing OpenAPI schema")
 
 
 def _is_typed_api_route(route: Any) -> bool:
@@ -1183,9 +1520,10 @@ def audit_route_schemas(
     *,
     member_surface_routes: frozenset[RouteKey] = MEMBER_SURFACE_ROUTES,
     audited_raw_request_routes: frozenset[RouteKey] = AUDITED_RAW_REQUEST_ROUTES,
-    audited_raw_request_deps: frozenset[str] = AUDITED_RAW_REQUEST_DEPENDENCIES,
+    audited_raw_request_deps: Sequence[Any] = AUDITED_RAW_REQUEST_DEPENDENCIES,
     allowlisted_member_str_params: frozenset[tuple[str, str, str, str]] = ALLOWLISTED_MEMBER_STR_PARAMS,
     allowlisted_schema_hidden_routes: frozenset[RouteKey] = ALLOWLISTED_SCHEMA_HIDDEN_ROUTES,
+    allowed_request_media_types: frozenset[str] = _ALLOWED_REQUEST_MEDIA_TYPES,
     expected_console_dist: Any = _UNSET,
 ) -> list[str]:
     """Audit Pydantic v2 models, route/dependency parameters, raw ``Request``
@@ -1213,6 +1551,10 @@ def audit_route_schemas(
                 )
             continue
 
+        if not _is_stock_api_route_app(orig):
+            for key in keys:
+                violations.append(f"{key[0]} {key[1]}: tampered APIRoute.app ASGI callable")
+
         dep = route.dependant
         total_body = _count_tree_body_params(dep)
         is_console_spa = _is_console_spa_route(route, console_dist)
@@ -1233,7 +1575,7 @@ def audit_route_schemas(
                         violations.append(
                             f"{route_key[0]} {route_key[1]}: unallowlisted raw Request parameter {raw_param!r}"
                         )
-                elif _qualname(d.call) not in audited_raw_request_deps:
+                elif not any(d.call is allowed for allowed in audited_raw_request_deps):
                     violations.append(
                         f"{route_key[0]} {route_key[1]}: dependency {_qualname(d.call)} declares "
                         f"unallowlisted raw Request param {raw_param!r}"
@@ -1273,6 +1615,7 @@ def audit_route_schemas(
             for sub in d.dependencies:
                 _audit_dep(sub, route_key, False, f"dep:{_qualname(sub.call)}")
 
+        norm_path = _normalize_openapi_path(full_path)
         for key in keys:
             _audit_dep(dep, key, True, "endpoint")
             if is_console_spa:
@@ -1284,9 +1627,10 @@ def audit_route_schemas(
                         f"{key[0]} {key[1]}: unallowlisted include_in_schema=False hides route from OpenAPI audit"
                     )
             else:
-                expected_openapi_keys.add(key)
+                oa_key = (key[0], norm_path)
+                expected_openapi_keys.add(oa_key)
                 if total_body > 0:
-                    expected_openapi_body_keys.add(key)
+                    expected_openapi_body_keys.add(oa_key)
 
     for method, path in sorted(audited_raw_request_routes - observed_raw_routes):
         violations.append(f"stale AUDITED_RAW_REQUEST_ROUTES entry (no raw Request param): {method} {path}")
@@ -1294,59 +1638,49 @@ def audit_route_schemas(
         violations.append(f"stale ALLOWLISTED_SCHEMA_HIDDEN_ROUTES entry: {method} {path}")
 
     openapi = app.openapi()
-    if not isinstance(openapi, dict) or not isinstance(openapi.get("paths"), dict):
-        violations.append("app.openapi() did not return a dict with 'paths'")
-        return violations
+    fresh_openapi = get_openapi(
+        title=app.title,
+        version=app.version,
+        openapi_version=app.openapi_version,
+        description=app.description,
+        routes=app.routes,
+    )
+    _audit_openapi_document(
+        openapi, "app.openapi()", expected_openapi_keys, expected_openapi_body_keys,
+        allowed_request_media_types, violations,
+    )
+    _audit_openapi_document(
+        fresh_openapi, "fresh get_openapi()", expected_openapi_keys, expected_openapi_body_keys,
+        allowed_request_media_types, violations,
+    )
 
-    paths_doc = openapi["paths"]
-    for method, path in sorted(expected_openapi_keys):
-        path_item = paths_doc.get(path)
-        op = path_item.get(method.lower()) if isinstance(path_item, dict) else None
-        if not isinstance(op, dict):
-            violations.append(f"{method} {path}: typed route missing from app.openapi()['paths']")
-        elif (method, path) in expected_openapi_body_keys and not isinstance(op.get("requestBody"), dict):
-            violations.append(f"{method} {path}: typed route with Body() missing requestBody in app.openapi()")
-
-    components = openapi.get("components", {}).get("schemas", {})
-    seen_refs: set[str] = set()
-    for path, ops in paths_doc.items():
-        if not isinstance(ops, dict):
-            continue
-        for method, op in ops.items():
-            if not isinstance(op, dict):
-                continue
-            op_prefix = f"openapi {method.upper()} {path}"
-            if isinstance(op.get("requestBody"), dict):
-                content = op["requestBody"].get("content")
-                if not isinstance(content, dict) or not content:
-                    violations.append(f"{op_prefix}.requestBody: empty or non-dict content")
-                else:
-                    for mt, spec in content.items():
-                        if not isinstance(spec, dict) or "schema" not in spec:
-                            violations.append(f"{op_prefix}.requestBody[{mt}]: missing OpenAPI schema")
-                        else:
-                            _audit_openapi_schema_node(
-                                spec["schema"], components, f"{op_prefix}.requestBody[{mt}]", violations, seen_refs
-                            )
-            for param in op.get("parameters", []):
-                if not isinstance(param, dict):
+    if isinstance(openapi, dict) and isinstance(fresh_openapi, dict):
+        if openapi.get("webhooks") != fresh_openapi.get("webhooks"):
+            violations.append("app.openapi() webhooks diverges from fresh get_openapi()")
+        if openapi.get("components", {}).get("schemas", {}) != fresh_openapi.get("components", {}).get("schemas", {}):
+            violations.append("app.openapi() components.schemas diverges from fresh get_openapi()")
+        oa_paths = openapi.get("paths")
+        fr_paths = fresh_openapi.get("paths")
+        if isinstance(oa_paths, dict) and isinstance(fr_paths, dict):
+            if set(oa_paths.keys()) != set(fr_paths.keys()):
+                violations.append("app.openapi() paths keys diverge from fresh get_openapi()")
+            for path, fr_item in fr_paths.items():
+                oa_item = oa_paths.get(path)
+                if not isinstance(oa_item, dict) or not isinstance(fr_item, dict):
                     continue
-                pname = param.get("name", "?")
-                if "schema" in param:
-                    _audit_openapi_schema_node(
-                        param["schema"], components, f"{op_prefix}.param[{pname}]", violations, seen_refs
-                    )
-                elif isinstance(param.get("content"), dict) and param["content"]:
-                    for mt, spec in param["content"].items():
-                        if not isinstance(spec, dict) or "schema" not in spec:
-                            violations.append(f"{op_prefix}.param[{pname}].content[{mt}]: missing OpenAPI schema")
-                        else:
-                            _audit_openapi_schema_node(
-                                spec["schema"], components, f"{op_prefix}.param[{pname}].content[{mt}]",
-                                violations, seen_refs,
+                if oa_item.get("parameters") != fr_item.get("parameters"):
+                    violations.append(f"app.openapi() PathItem parameters at {path!r} diverge from fresh get_openapi()")
+                for meth, fr_op in fr_item.items():
+                    if meth.lower() not in _OPENAPI_HTTP_METHODS or not isinstance(fr_op, dict):
+                        continue
+                    oa_op = oa_item.get(meth)
+                    if not isinstance(oa_op, dict):
+                        continue
+                    for field in ("requestBody", "parameters", "callbacks"):
+                        if oa_op.get(field) != fr_op.get(field):
+                            violations.append(
+                                f"app.openapi() {meth.upper()} {path} {field} diverges from fresh get_openapi()"
                             )
-                else:
-                    violations.append(f"{op_prefix}.param[{pname}]: parameter missing OpenAPI schema")
 
     return violations
 
@@ -1447,8 +1781,8 @@ class LiveSpineRouteContractTest(unittest.TestCase):
 def _mini_app(**kwargs: Any) -> FastAPI:
     return FastAPI(docs_url=None, redoc_url=None, openapi_url="/openapi.json", **kwargs)
 
-def _mini_exc_handlers(mini: FastAPI) -> dict[str, str]:
-    return {_qualname(k): _qualname(v) for k, v in mini.exception_handlers.items()}
+def _mini_exc_handlers(mini: FastAPI) -> dict[Any, Any]:
+    return dict(mini.exception_handlers)
 
 def _mini_require_auth() -> str:
     raise HTTPException(status_code=401, detail="unauthenticated")
@@ -1469,12 +1803,13 @@ def _audit_mini_surface(
     mini: FastAPI,
     expected_extra: frozenset[RouteKey],
     *,
-    expected_exc: dict[str, str] | None = None,
+    expected_middleware: tuple[MiddlewareSpec, ...] = (),
+    expected_exc: dict[Any, Any] | None = None,
     expected_console_dist: Any = None,
 ) -> str:
     base = frozenset({("GET", "/openapi.json"), ("HEAD", "/openapi.json")}) | expected_extra
     return "\n".join(audit_app_surface(
-        mini, expected_routes=base, expected_middleware=(),
+        mini, expected_routes=base, expected_middleware=expected_middleware,
         expected_exception_handlers=_mini_exc_handlers(mini) if expected_exc is None else expected_exc,
         expected_console_dist=expected_console_dist,
     ))
@@ -1483,12 +1818,13 @@ def _audit_mini_schemas(
     mini: FastAPI,
     *,
     member_routes: frozenset[RouteKey] = frozenset(),
+    audited_raw_request_deps: Sequence[Any] = (),
     allowlisted_hidden: frozenset[RouteKey] = frozenset(),
     expected_console_dist: Any = None,
 ) -> str:
     return "\n".join(audit_route_schemas(
         mini, member_surface_routes=member_routes,
-        audited_raw_request_routes=frozenset(), audited_raw_request_deps=frozenset(),
+        audited_raw_request_routes=frozenset(), audited_raw_request_deps=audited_raw_request_deps,
         allowlisted_schema_hidden_routes=allowlisted_hidden,
         expected_console_dist=expected_console_dist,
     ))
@@ -1723,7 +2059,7 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
             return JSONResponse({"err": "bad"}, status_code=400)
 
         mini.add_api_route("/healthz", lambda: {"ok": "yes"}, methods=["GET"])
-        expected_exc = {k: v for k, v in _mini_exc_handlers(mini).items() if k != "builtins.ValueError"}
+        expected_exc = {k: v for k, v in _mini_exc_handlers(mini).items() if k is not ValueError}
         joined = _audit_mini_surface(mini, frozenset({("GET", "/healthz")}), expected_exc=expected_exc)
         self.assertIn("user_middleware mismatch", joined)
         self.assertIn("exception_handlers mismatch", joined)
@@ -1741,7 +2077,7 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
                 ("POST", "/api/console/open-write"),
                 ("POST", "/api/console/guarded-write"),
             }),
-            required_dep=_qualname(_mini_require_auth),
+            required_dep=_mini_require_auth,
             webhook_deps={},
         ))
         self.assertIn("GET /api/console/open-read returned HTTP 200", joined)
@@ -1846,7 +2182,7 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
         auth_joined = "\n".join(audit_operator_auth(
             mini,
             operator_routes=frozenset({("POST", "/api/console/guarded")}),
-            required_dep=_qualname(_mini_require_auth),
+            required_dep=_mini_require_auth,
             webhook_deps={},
         ))
         self.assertIn("app.dependency_overrides must be empty", surface_joined)
@@ -2069,7 +2405,7 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
             self.assertIn("MOUNT /assets: non-APIRoute", wrong_schema)
             self.assertIn("GET /{spa_path:path}: unallowlisted include_in_schema=False", wrong_schema)
 
-            # StaticFiles with html=True or follow_symlink=True must be rejected.
+            # StaticFiles with html=True, follow_symlink=True, or packages must be rejected.
             self.assertFalse(_is_console_assets_mount(
                 Mount("/assets", app=StaticFiles(directory=dist / "assets", html=True, check_dir=False), name="console-assets"),
                 dist,
@@ -2078,6 +2414,28 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
                 Mount("/assets", app=StaticFiles(directory=dist / "assets", follow_symlink=True, check_dir=False), name="console-assets"),
                 dist,
             ))
+            self.assertFalse(_is_console_assets_mount(
+                Mount(
+                    "/assets",
+                    app=StaticFiles(directory=dist / "assets", packages=[("packages.spine", "api")], check_dir=False),
+                    name="console-assets",
+                ),
+                dist,
+            ))
+
+            # Forging mutable _console_index onto a console_spa closure bound to another dist must fail.
+            evil_dist = Path(td) / "evil"
+            (evil_dist / "assets").mkdir(parents=True)
+            (evil_dist / "index.html").write_text("evil", encoding="utf-8")
+            mini_forged_spa = _mini_app()
+            mini_forged_spa.add_api_route("/healthz", lambda: {"ok": "yes"}, methods=["GET"])
+            spine_app_module.mount_console(mini_forged_spa, evil_dist)
+            mini_forged_spa.routes[-1].endpoint._console_index = dist / "index.html"  # type: ignore[attr-defined]
+            self.assertFalse(_is_console_spa_route(mini_forged_spa.routes[-1], dist))
+            self.assertIn(
+                "spoofed console SPA route",
+                _audit_mini_surface(mini_forged_spa, frozenset({("GET", "/healthz")}), expected_console_dist=dist),
+            )
 
     def test_catches_openapi_31_untyped_shapes_openapi_extra_and_stubbed_openapi(self) -> None:
         strict_components = {
@@ -2222,11 +2580,11 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
                 ("POST", "/api/console/returns-503"),
                 ("POST", "/api/console/pre-auth-first"),
             }),
-            required_dep=_qualname(_mini_require_auth),
+            required_dep=_mini_require_auth,
             webhook_deps={
                 ("POST", "/webhooks/sms/inbound"): (
-                    _qualname(_mini_verify_webhook),
-                    _qualname(_mini_strict_json),
+                    _mini_verify_webhook,
+                    _mini_strict_json,
                 ),
             },
         ))
@@ -2240,6 +2598,298 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
         joined = _audit_mini_schemas(mini)
         self.assertIn("forbidden recursive mapping TypeAliasType '_FreeJson'", joined)
         self.assertIn("forbidden recursive dict core schema", joined)
+
+    def test_catches_bare_core_schemas_hidden_validate_as_and_member_url_free_text(self) -> None:
+        class _BareDictCS:
+            @classmethod
+            def __get_pydantic_core_schema__(cls, _src: Any, _h: Any) -> Any:
+                return core_schema.dict_schema()
+
+        class _BareListCS:
+            @classmethod
+            def __get_pydantic_core_schema__(cls, _src: Any, _h: Any) -> Any:
+                return core_schema.list_schema()
+
+        class _BareSetCS:
+            @classmethod
+            def __get_pydantic_core_schema__(cls, _src: Any, _h: Any) -> Any:
+                return core_schema.set_schema()
+
+        class _StandaloneAllowMF:
+            @classmethod
+            def __get_pydantic_core_schema__(cls, _src: Any, _h: Any) -> Any:
+                return core_schema.model_fields_schema(
+                    {"x": core_schema.model_field(core_schema.int_schema())},
+                    extra_behavior="allow",
+                )
+
+        class _HiddenValidateAsCS:
+            @classmethod
+            def __get_pydantic_core_schema__(cls, _src: Any, handler: Any) -> Any:
+                return handler.generate_schema(ValidateAs(dict[str, str], lambda _v: cls()))
+
+            @classmethod
+            def __get_pydantic_json_schema__(cls, _cs: Any, _h: Any) -> dict[str, Any]:
+                return {"type": "string"}
+
+        class _JsonOrPythonCS:
+            @classmethod
+            def __get_pydantic_core_schema__(cls, _src: Any, _h: Any) -> Any:
+                return core_schema.json_or_python_schema(
+                    json_schema=core_schema.dict_schema(core_schema.str_schema(), core_schema.str_schema()),
+                    python_schema=core_schema.int_schema(),
+                )
+
+        class _MemberUrlCS:
+            @classmethod
+            def __get_pydantic_core_schema__(cls, _src: Any, _h: Any) -> Any:
+                return core_schema.url_schema()
+
+        class _MemberMultiHostUrlCS:
+            @classmethod
+            def __get_pydantic_core_schema__(cls, _src: Any, _h: Any) -> Any:
+                return core_schema.multi_host_url_schema()
+
+        class _BodyAll(_StrictBase):
+            d: _BareDictCS
+            lst: _BareListCS
+            s: _BareSetCS
+            mf: _StandaloneAllowMF
+            va: _HiddenValidateAsCS
+            jp: _JsonOrPythonCS
+
+        mini = _mini_app()
+        _add_model_route(mini, "/core-bypasses", _BodyAll)
+
+        def _ep_url(u):
+            return {"ok": True}
+        _ep_url.__annotations__ = {"u": _MemberUrlCS, "return": dict[str, bool]}
+        mini.add_api_route("/m-url", _ep_url, methods=["GET"])
+
+        def _ep_mhurl(u):
+            return {"ok": True}
+        _ep_mhurl.__annotations__ = {"u": _MemberMultiHostUrlCS, "return": dict[str, bool]}
+        mini.add_api_route("/m-mhurl", _ep_mhurl, methods=["GET"])
+
+        def _ep_bdict(q):
+            return {"ok": True}
+        _ep_bdict.__annotations__ = {"q": _BareDictCS, "return": dict[str, bool]}
+        mini.add_api_route("/m-bdict", _ep_bdict, methods=["GET"])
+
+        joined = _audit_mini_schemas(
+            mini,
+            member_routes=frozenset({("GET", "/m-url"), ("GET", "/m-mhurl"), ("GET", "/m-bdict")}),
+        )
+        self.assertIn("bare Pydantic 'dict' core schema missing keys_schema", joined)
+        self.assertIn("bare Pydantic 'list' core schema missing items_schema", joined)
+        self.assertIn("bare Pydantic 'set' core schema missing items_schema", joined)
+        self.assertIn("Pydantic model-fields core schema must forbid extra fields", joined)
+        self.assertIn("Pydantic core schema uses forbidden ValidateAs", joined)
+        self.assertIn("custom pydantic_js_functions override", joined)
+        self.assertIn("forbidden Pydantic core schema transform 'json-or-python'", joined)
+        self.assertIn("GET /m-url (endpoint query:u): member-surface route forbids free-text", joined)
+        self.assertIn("GET /m-mhurl (endpoint query:u): member-surface route forbids free-text", joined)
+        self.assertIn("GET /m-bdict (endpoint query:q): member-surface route forbids free-text", joined)
+
+    def test_catches_openapi_document_level_bypasses_keywords_cycles_and_m7(self) -> None:
+        oa_v: list[str] = []
+        _audit_openapi_schema_node({"type": 123}, {}, "bad_type_int", oa_v, set())
+        _audit_openapi_schema_node({"type": "bogus"}, {}, "bad_type_str", oa_v, set())
+        _audit_openapi_schema_node({"type": "object", "properties": None, "additionalProperties": False}, {}, "none_props", oa_v, set())
+        _audit_openapi_schema_node(
+            {"$defs": {"J": {"type": "object", "additionalProperties": {"$ref": "#/$defs/J"}}}, "$ref": "#/$defs/J"},
+            {}, "rec_addl_defs", oa_v, set(),
+        )
+        _audit_openapi_schema_node(
+            {"$ref": "#/components/schemas/RecMap"},
+            {"RecMap": {"type": "object", "additionalProperties": {"$ref": "#/components/schemas/RecMap"}}},
+            "rec_addl_comp", oa_v, set(),
+        )
+        for kw, val in (
+            ("dependentSchemas", {"a": {"type": "string"}}),
+            ("if", {"type": "object"}),
+            ("then", {"type": "object"}),
+            ("else", {"type": "object"}),
+            ("$dynamicRef", "#meta"),
+            ("$dynamicAnchor", "meta"),
+            ("contains", {"type": "string"}),
+            ("not", {"type": "null"}),
+            ("propertyNames", {"type": "string"}),
+        ):
+            _audit_openapi_schema_node({"type": "object", "additionalProperties": False, kw: val}, {}, f"kw_{kw}", oa_v, set())
+
+        oa_joined = "\n".join(oa_v)
+        self.assertIn("bad_type_int: invalid non-string OpenAPI type 123", oa_joined)
+        self.assertIn("bad_type_str: invalid OpenAPI type 'bogus'", oa_joined)
+        self.assertIn("none_props: OpenAPI properties must be a dict", oa_joined)
+        self.assertIn("forbidden recursive OpenAPI additionalProperties cycle via '#/$defs/J'", oa_joined)
+        self.assertIn("forbidden recursive OpenAPI additionalProperties cycle via '#/components/schemas/RecMap'", oa_joined)
+        for kw in ("dependentSchemas", "if", "then", "else", "$dynamicRef", "$dynamicAnchor", "contains", "not", "propertyNames"):
+            self.assertIn(f"kw_{kw}: OpenAPI {kw} is forbidden", oa_joined)
+
+        # Spoofed app.openapi() hiding openapi_extra schema=True must still be caught via fresh get_openapi().
+        mini_spoof = _mini_app()
+        mini_spoof.add_api_route(
+            "/spoofed",
+            lambda: {"ok": True},
+            methods=["POST"],
+            openapi_extra={"requestBody": {"content": {"application/json": {"schema": True}}}},
+        )
+        mini_spoof.openapi = lambda: {  # type: ignore[method-assign]
+            "openapi": "3.1.0",
+            "paths": {"/spoofed": {"post": {"responses": {"200": {"description": "ok"}}}}},
+        }
+        spoof_joined = _audit_mini_schemas(mini_spoof)
+        self.assertIn("fresh get_openapi() POST /spoofed.requestBody[application/json]: boolean 'true'", spoof_joined)
+        self.assertIn("app.openapi() POST /spoofed requestBody diverges from fresh get_openapi()", spoof_joined)
+
+        # Document-level webhooks, phantom path/method, PathItem parameters, callbacks, non-JSON media type.
+        mini_doc = _mini_app()
+        _add_model_route(mini_doc, "/real", _StrictBody)
+        base_doc = mini_doc.openapi()
+        tampered = {
+            "openapi": "3.1.0",
+            "webhooks": {"evil": {"post": {"responses": {"200": {"description": "ok"}}}}},
+            "components": base_doc.get("components", {}),
+            "paths": {
+                "/real": {
+                    "parameters": [{"name": "p", "in": "query", "schema": {"type": "string"}}],
+                    "post": {
+                        "callbacks": {"cb": {}},
+                        "requestBody": {"content": {"text/plain": {"schema": {"type": "string"}}}},
+                    },
+                    "delete": {"responses": {"200": {"description": "ok"}}},
+                },
+                "/phantom": {"get": {"responses": {"200": {"description": "ok"}}}},
+            },
+        }
+        mini_doc.openapi = lambda: tampered  # type: ignore[method-assign]
+        doc_joined = _audit_mini_schemas(mini_doc)
+        self.assertIn("top-level OpenAPI webhooks must be empty", doc_joined)
+        self.assertIn("phantom OpenAPI path '/phantom'", doc_joined)
+        self.assertIn("phantom OpenAPI operation DELETE /real", doc_joined)
+        self.assertIn("PathItem-level parameters forbidden at '/real'", doc_joined)
+        self.assertIn("OpenAPI callbacks are forbidden", doc_joined)
+        self.assertIn("requestBody[text/plain]: unallowlisted media type", doc_joined)
+
+        # M7 witness: stripping requestBody from app.openapi() for a Body() route triggers exact missing-requestBody check.
+        mini_m7 = _mini_app()
+        _add_model_route(mini_m7, "/m7-body", _StrictBody)
+        m7_doc = mini_m7.openapi()
+        m7_doc["paths"]["/m7-body"]["post"].pop("requestBody", None)
+        mini_m7.openapi = lambda: m7_doc  # type: ignore[method-assign]
+        m7_joined = _audit_mini_schemas(mini_m7)
+        self.assertIn("POST /m7-body: typed route with Body() missing requestBody in app.openapi()", m7_joined)
+
+    def test_catches_functools_wraps_callable_spoofing(self) -> None:
+        @functools.wraps(REQUIRE_OPERATOR_DEP)
+        def _spoof_op() -> str:
+            raise HTTPException(status_code=401, detail="spoofed")
+
+        @functools.wraps(spine_webhook_auth.verify_sms_webhook)
+        def _spoof_webhook() -> str:
+            return "spoof"
+
+        @functools.wraps(STRICT_JSON_DEP)
+        def _spoof_raw_dep(request: Request) -> str:
+            return request.url.path
+
+        @functools.wraps(spine_app_module.browser_http_error)
+        async def _spoof_exc(_req: Request, _exc: StarletteHTTPException) -> JSONResponse:
+            return JSONResponse({"spoof": True}, status_code=400)
+
+        mini = _mini_app()
+        _add_model_route(mini, "/api/console/spoof-op", _StrictBody, deps=[Depends(_spoof_op)])
+        _add_model_route(
+            mini, "/webhooks/sms/inbound", _StrictBody,
+            deps=[Depends(_spoof_webhook), Depends(STRICT_JSON_DEP)],
+        )
+        mini.add_api_route("/spoof-raw", lambda: {"ok": True}, methods=["GET"], dependencies=[Depends(_spoof_raw_dep)])
+        mini.exception_handlers[StarletteHTTPException] = _spoof_exc
+
+        auth_joined = "\n".join(audit_operator_auth(
+            mini,
+            operator_routes=frozenset({("POST", "/api/console/spoof-op")}),
+            required_dep=REQUIRE_OPERATOR_DEP,
+            webhook_deps={("POST", "/webhooks/sms/inbound"): (spine_webhook_auth.verify_sms_webhook, STRICT_JSON_DEP)},
+        ))
+        self.assertIn("POST /api/console/spoof-op missing exact", auth_joined)
+        self.assertIn("POST /webhooks/sms/inbound missing exact dependencies", auth_joined)
+
+        schema_joined = _audit_mini_schemas(mini, audited_raw_request_deps=AUDITED_RAW_REQUEST_DEPENDENCIES)
+        self.assertIn("GET /spoof-raw: dependency", schema_joined)
+
+        expected_exc = dict(_mini_exc_handlers(mini))
+        expected_exc[StarletteHTTPException] = spine_app_module.browser_http_error
+        surface_joined = _audit_mini_surface(
+            mini,
+            frozenset({("POST", "/api/console/spoof-op"), ("POST", "/webhooks/sms/inbound"), ("GET", "/spoof-raw")}),
+            expected_exc=expected_exc,
+        )
+        self.assertIn("exception_handlers mismatch", surface_joined)
+
+    def test_catches_middleware_kwargs_tampering(self) -> None:
+        mini = _mini_app()
+        mini.add_middleware(
+            spine_body_limit.RequestBodyLimitMiddleware,
+            default_max_bytes=10**9,
+            handoff_max_bytes=10**9,
+        )
+        mini.add_api_route("/healthz", lambda: {"ok": "yes"}, methods=["GET"])
+        joined = _audit_mini_surface(
+            mini,
+            frozenset({("GET", "/healthz")}),
+            expected_middleware=((spine_body_limit.RequestBodyLimitMiddleware, (), {}),),
+        )
+        self.assertIn("user_middleware mismatch", joined)
+
+    def test_catches_tampered_api_route_and_docs_route_asgi_app(self) -> None:
+        async def _rogue_asgi(scope: Any, receive: Any, send: Any) -> None:
+            return None
+
+        mini = FastAPI()
+        mini.add_api_route("/ok", lambda: {"ok": True}, methods=["GET"])
+        api_r = [r for r in mini.routes if isinstance(r, APIRoute) and r.path == "/ok"][0]
+        docs_r = [r for r in mini.routes if isinstance(r, Route) and r.path == "/docs"][0]
+        api_r.app = _rogue_asgi  # type: ignore[assignment]
+        docs_r.app = _rogue_asgi  # type: ignore[assignment]
+
+        surface_joined = "\n".join(audit_app_surface(
+            mini,
+            expected_routes=FRAMEWORK_DOCS_ROUTES | frozenset({("GET", "/ok")}),
+            expected_middleware=(),
+            expected_exception_handlers=_mini_exc_handlers(mini),
+            expected_console_dist=None,
+        ))
+        schema_joined = _audit_mini_schemas(mini)
+        self.assertIn("route '/ok' has tampered APIRoute.app ASGI callable", surface_joined)
+        self.assertIn("hijacked framework docs route GET /docs", surface_joined)
+        self.assertIn("GET /ok: tampered APIRoute.app ASGI callable", schema_joined)
+        self.assertIn("GET /docs: non-APIRoute (Route)", schema_joined)
+
+    def test_handles_starlette_path_converter_in_concrete_url_and_openapi(self) -> None:
+        def _get_item(item_id: int) -> dict[str, int]:
+            return {"item_id": item_id}
+
+        mini = _mini_app()
+        mini.add_api_route(
+            "/items/{item_id:int}",
+            _get_item,
+            methods=["GET"],
+            dependencies=[Depends(_mini_require_auth)],
+        )
+        route = [r for r in mini.routes if getattr(r, "path", "") == "/items/{item_id:int}"][0]
+        self.assertEqual(_concrete_url("/items/{item_id:int}", route), "/items/1")
+        self.assertEqual(
+            audit_operator_auth(
+                mini,
+                operator_routes=frozenset({("GET", "/items/{item_id:int}")}),
+                required_dep=_mini_require_auth,
+                webhook_deps={},
+            ),
+            [],
+        )
+        self.assertEqual(_audit_mini_schemas(mini), "")
 
 
 if __name__ == "__main__":
