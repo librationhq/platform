@@ -154,7 +154,9 @@ class ConfessionExpiryBoundary(unittest.TestCase):
     def test_authorization_carries_the_same_instant_in_utc(self):
         conn = MagicMock(autocommit=True)
         conn.info.transaction_status = pq.TransactionStatus.IDLE
-        conn.cursor.return_value.__enter__.return_value.fetchone.return_value = (True,)
+        conn.cursor.return_value.__enter__.return_value.fetchone.side_effect = [
+            (TENANT,), (True,),
+        ]
         with patch.object(confession, "_authorize_under_the_lease", return_value=NOTICE) as authorize:
             self.assertEqual(self.authorize(conn, datetime.fromisoformat(WINDOW)), NOTICE)
         expiry = authorize.call_args.kwargs["expiry"]

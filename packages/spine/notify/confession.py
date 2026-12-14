@@ -78,6 +78,7 @@ import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
 from psycopg import pq
 
@@ -1107,6 +1108,35 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
         runner=_authorize_under_the_lease)
 
 
+def _canonical_uuid(value) -> str:
+    """Canonical lowercase hyphenated UUID string, falling back to str(value)
+    for non-UUID values (mirrors `tenancy._canonical`, plus whitespace
+    stripping to match PostgreSQL's `uuid_in`)."""
+    text = str(value).strip()
+    try:
+        return str(UUID(text))
+    except (ValueError, AttributeError, TypeError):
+        return str(value)
+
+
+def _connection_mode_error(autocommit: bool, busy: bool) -> ValueError:
+    return ValueError(
+        "a confession needs an AUTOCOMMIT, IDLE connection "
+        f"(autocommit={autocommit}, idle={not busy}): the "
+        "lease below is SESSION-scoped and this act spans several "
+        "transactions, so on a connection already inside one the "
+        "unlock still fires while every row the act wrote is "
+        "uncommitted — the lease then excludes NOBODY and the "
+        "double-arm guard, which can only read committed rows, "
+        "goes blind: a second caller passes it and seals a SECOND "
+        "irreversible impact_snapshot for one correction (measured, "
+        "the round-3 door). This act manages its own transactions "
+        "(C1a's seal, C1b's, and the expiry+arming); what it needs "
+        "from the caller is a connection that is not already in "
+        "one"
+    )
+
+
 def _run_under_confession_lease(conn, *, tenant_id: str, card_id: str,
                                 correction_event_id: str, expiry: datetime,
                                 authorizer: Mapping[str, str],
@@ -1184,7 +1214,25 @@ def _run_under_confession_lease(conn, *, tenant_id: str, card_id: str,
     # the wait into a loud refusal (that is exactly how the witness
     # drives it); a timeout chosen in here would be a policy no ruling
     # covers.
-    key = f"confession:{tenant_id}:{correction_event_id}"
+    # Check non-autocommit BEFORE touching conn.cursor() or acquiring any lock:
+    # `conn.autocommit` is a connection-mode property (never transiently flipped
+    # by a sibling thread), and running `SELECT spine.current_tenant()` on a
+    # non-autocommit connection would implicitly open an idle-in-transaction.
+    if not conn.autocommit:
+        busy = conn.info.transaction_status != pq.TransactionStatus.IDLE
+        raise _connection_mode_error(conn.autocommit, busy)
+
+    # Enforce session tenant authority BEFORE acquiring the process-global
+    # mutex or any PostgreSQL advisory lock (#2516): an unauthorized or
+    # cross-tenant session must never contend on `_ONE_CONFESSION_AT_A_TIME` or
+    # acquire another tenant's `pg_advisory_lock`.
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+
+    key = (
+        f"confession:{_canonical_uuid(tenant_id)}:"
+        f"{_canonical_uuid(correction_event_id)}"
+    )
     # **THE PYTHON LOCK IS OUTERMOST AND THE PG LEASE IS INNER, AND THE
     # ORDER IS THE WHOLE OF WHY THIS CANNOT DEADLOCK.** Taken this way
     # round, no thread ever waits for the module lock while holding the
@@ -1238,20 +1286,7 @@ def _run_under_confession_lease(conn, *, tenant_id: str, card_id: str,
         # path that runs when a named human has sealed a correction.
         busy = conn.info.transaction_status != pq.TransactionStatus.IDLE
         if not conn.autocommit or busy:
-            raise ValueError(
-                "a confession needs an AUTOCOMMIT, IDLE connection "
-                f"(autocommit={conn.autocommit}, idle={not busy}): the "
-                "lease below is SESSION-scoped and this act spans several "
-                "transactions, so on a connection already inside one the "
-                "unlock still fires while every row the act wrote is "
-                "uncommitted — the lease then excludes NOBODY and the "
-                "double-arm guard, which can only read committed rows, "
-                "goes blind: a second caller passes it and seals a SECOND "
-                "irreversible impact_snapshot for one correction (measured, "
-                "the round-3 door). This act manages its own transactions "
-                "(C1a's seal, C1b's, and the expiry+arming); what it needs "
-                "from the caller is a connection that is not already in "
-                "one")
+            raise _connection_mode_error(conn.autocommit, busy)
         with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_lock(hashtextextended(%s, 0))",
                         (key,))

@@ -221,19 +221,21 @@ class AuthorizeConfessionInTransactionRead(unittest.TestCase):
         cur.rowcount = rowcount
         # Sequence of fetchone/fetchall calls inside _run_under_confession_lease
         # + _authorize_under_the_lease_record:
-        # 1. pg_advisory_lock (no fetchone)
-        # 2. assert_session_tenant -> (TENANT,)
-        # 3. _refuse_under_freeze (patched out)
-        # 4. SELECT literal, actor_type, actor_ref, payload, card_id FROM spine.events
-        # 5. double-arm guard fetchall -> []
-        # 6. SELECT base, protect FROM spine.cards -> ("active", "guiding")
-        # 7. C1a + C1b (patched out)
-        # 8. Step 6 tx: assert_session_tenant -> (TENANT,)
-        # 9. Step 6 tx: UPDATE spine.notices ... RETURNING approval_id -> update_row
-        # 10. Step 6 tx: SELECT a.approver_ref, ... FROM spine.approvals JOIN spine.event_staging -> recorded_row
-        # 11. Step 6 tx: INSERT INTO spine.outbox
-        # 12. finally: pg_advisory_unlock -> (True,)
+        # 1. Pre-lock assert_session_tenant -> (TENANT,)
+        # 2. pg_advisory_lock (no fetchone)
+        # 3. Post-lock assert_session_tenant -> (TENANT,)
+        # 4. _refuse_under_freeze (patched out)
+        # 5. SELECT literal, actor_type, actor_ref, payload, card_id FROM spine.events
+        # 6. double-arm guard fetchall -> []
+        # 7. SELECT base, protect FROM spine.cards -> ("active", "guiding")
+        # 8. C1a + C1b (patched out)
+        # 9. Step 6 tx: assert_session_tenant -> (TENANT,)
+        # 10. Step 6 tx: UPDATE spine.notices ... RETURNING approval_id -> update_row
+        # 11. Step 6 tx: SELECT a.approver_ref, ... FROM spine.approvals JOIN spine.event_staging -> recorded_row
+        # 12. Step 6 tx: INSERT INTO spine.outbox
+        # 13. finally: pg_advisory_unlock -> (True,)
         cur.fetchone.side_effect = [
+            (TENANT,),
             (TENANT,),
             (
                 "correction.issued",
