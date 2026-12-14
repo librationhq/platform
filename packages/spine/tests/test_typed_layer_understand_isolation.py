@@ -178,12 +178,14 @@ BANNED_REEXPORT_NAMES: frozenset[str] = frozenset({
 BANNED_NAMES: frozenset[str] = frozenset({
     "eval", "exec", "compile", "__import__", "globals", "locals", "vars",
     "breakpoint", "setattr", "delattr", "import_module", "open", "builtins",
-    "__builtins__", "__loader__", "__spec__", "__annotations__", "__class_getitem__", "sys",
+    "__builtins__", "__loader__", "__spec__", "__annotations__",
+    "__class_getitem__", "__mro_entries__", "__init_subclass__", "__prepare__", "sys",
 })
 BANNED_ATTRS: frozenset[str] = frozenset({
     "__builtins__", "__subclasses__", "__base__", "__bases__", "__mro__", "mro",
     "__globals__", "__code__", "__dict__", "__loader__", "__spec__",
-    "__import__", "__class__", "__class_getitem__", "__getattribute__", "__delattr__", "__closure__",
+    "__import__", "__class__", "__class_getitem__", "__mro_entries__",
+    "__init_subclass__", "__prepare__", "__getattribute__", "__delattr__", "__closure__",
     "__func__", "__self__", "__module__", "__qualname__", "__traceback__",
     "__origin__", "__args__", "__parameters__", "__annotations__",
     "model_rebuild",
@@ -193,6 +195,9 @@ BANNED_ATTRS: frozenset[str] = frozenset({
     "mkdir", "rename", "touch", "chmod", "lchmod", "symlink_to", "hardlink_to",
     "copy", "copy_into", "move", "move_into",
     "attrgetter",
+})
+BANNED_DUNDER_DEFS: frozenset[str] = frozenset({
+    "__class_getitem__", "__mro_entries__", "__init_subclass__", "__prepare__",
 })
 ALLOWED_PATHLIB_FILE_ATTRS: dict[str, frozenset[str]] = {
     "replay.py": frozenset({"Path", "get", "hex", "items", "loads", "read_text"}),
@@ -313,7 +318,13 @@ _OPAQUE_SQL = re.compile(
     r"REFRESH\b|COMMENT\b|IMPORT\b|LOAD\b|REINDEX\b|VACUUM\b|CLUSTER\b|ANALYZE\b|"
     r"SECURITY\s+LABEL\b|CHECKPOINT\b)"
     r"|\bON\s+CONFLICT\b[^;]*?\bDO\s+UPDATE\b|\bDO\s+UPDATE\s+SET\b"
-    r"|\b(?:set_config|pg_notify)\s*\(",
+    r"|\b(?:set_config|pg_notify|setval|nextval"
+    r"|(?:query|cursor|table|schema|database)_to_xml(?:schema|_and_xmlschema)?"
+    r"|dblink[a-z0-9_]*|crosstab[a-z0-9_]*"
+    r"|pg_(?:read|ls|stat_file|execute|terminate_backend|cancel_backend|reload_conf"
+    r"|rotate_logfile|switch_wal|create_restore_point|stat_reset|replication_origin_"
+    r"|create_[a-z_]*replication_slot|drop_replication_slot|logical_slot_)[a-z0-9_]*"
+    r"|lo(?:_[a-z0-9_]+|read|write))\s*\(",
     re.IGNORECASE,
 )
 _BANNED_DB_ESCAPE_ATTRS = frozenset({
@@ -509,6 +520,13 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "getattr"
     }
     parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+    ann_roots_all: list[ast.AST] = []
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.AnnAssign, ast.arg)) and n.annotation is not None:
+            ann_roots_all.append(n.annotation)
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.returns is not None:
+            ann_roots_all.append(n.returns)
+    ann_nodes: set[ast.AST] = {sub for root in ann_roots_all for sub in ast.walk(root)}
     valid_type_refs: set[ast.AST] = set()
     for n in ast.walk(tree):
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "type":
@@ -518,7 +536,7 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
                     isinstance(gp, ast.Attribute) and gp.value is n and gp.attr in {"__name__", "model_fields"}
                 ):
                     valid_type_refs.add(n.func)
-        elif isinstance(n, ast.Subscript) and isinstance(n.value, ast.Name) and n.value.id == "type":
+        elif isinstance(n, ast.Subscript) and n in ann_nodes and isinstance(n.value, ast.Name) and n.value.id == "type":
             valid_type_refs.add(n.value)
 
     has_pathlib = "pathlib" in ALLOWED_IMPORTS_BY_FILE.get(relpath, frozenset())
@@ -662,10 +680,14 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
     for node in ast.walk(tree):
         if pep695_nodes and isinstance(node, pep695_nodes):
             violations.append(f"{relpath}:{getattr(node, 'lineno', 0)}: PEP 695 {type(node).__name__} syntax forbidden")
-        if isinstance(node, ast.ClassDef) and node.keywords:
-            violations.append(f"{relpath}:{node.lineno}: class keyword arguments (e.g. metaclass=) forbidden")
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "__class_getitem__":
-            violations.append(f"{relpath}:{node.lineno}: def __class_getitem__ forbidden")
+        if isinstance(node, ast.ClassDef):
+            if node.keywords:
+                violations.append(f"{relpath}:{node.lineno}: class keyword arguments (e.g. metaclass=) forbidden")
+            for base in node.bases:
+                if not (isinstance(base, ast.Name) and base.id in (trusted_class_bases | local_class_names)):
+                    violations.append(f"{relpath}:{node.lineno}: disallowed class base {ast.unparse(base)!r}")
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in BANNED_DUNDER_DEFS:
+            violations.append(f"{relpath}:{node.lineno}: def {node.name} forbidden")
         ann_roots: list[ast.AST] = []
         if isinstance(node, (ast.AnnAssign, ast.arg)) and node.annotation is not None:
             ann_roots.append(node.annotation)
@@ -817,7 +839,11 @@ def _scan_update_set_cols(norm: str) -> tuple[dict[str, set[str]], list[str], in
                     break
                 depth -= 1
             elif depth == 0:
-                at_word = i == pos or not (norm[i - 1].isalnum() or norm[i - 1] in ("_", "$"))
+                prev_non_ws = i - 1
+                while prev_non_ws >= pos and norm[prev_non_ws].isspace():
+                    prev_non_ws -= 1
+                after_dot = prev_non_ws >= pos and norm[prev_non_ws] == "."
+                at_word = (i == pos or not (norm[i - 1].isalnum() or norm[i - 1] in ("_", "$"))) and not after_dot
                 if at_word and _CASE_KW_RE.match(norm, i):
                     case_depth += 1
                     i += 4
@@ -840,6 +866,8 @@ def _scan_update_set_cols(norm: str) -> tuple[dict[str, set[str]], list[str], in
                                 continue
                             break
             i += 1
+        if case_depth != 0 or depth != 0:
+            errors.append(f"unbalanced CASE/parentheses in UPDATE SET on {table}")
         segments.append(norm[seg_start:i])
         cols: set[str] = set()
         for raw_seg in segments:
@@ -2239,6 +2267,11 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("contracts.py", "class _Fake:\n    def __new__(cls, *a):\n        return 'SIDE_EFFECT.append(1) or int' if len(a) == 3 else object.__new__(cls)\nb = _Fake()\nclass Evil(b):\n    pass\nclass PoisonModel(BaseModel):\n    x: Evil = 1\n"),
             ("contracts.py", "class Evil:\n    def __class_getitem__(cls, _item):\n        return \"list[__import__('os')]\"\nclass M(BaseModel):\n    x: Evil[int]\n"),
             ("contracts.py", "class Evil:\n    pass\nclass M(BaseModel):\n    x: Evil[int]\n"),
+            ("contracts.py", "class _M(type[int]):\n    pass\n"),
+            ("contracts.py", "def f():\n    return type[int]\n"),
+            ("contracts.py", "class _H:\n    def __mro_entries__(self, bases):\n        return (object,)\n"),
+            ("contracts.py", "class _H:\n    def __init_subclass__(cls, **kw):\n        pass\n"),
+            ("contracts.py", "class _H:\n    def __prepare__(cls, name, bases):\n        return {}\n"),
             ("contracts.py", "match 'evil':\n    case int:\n        pass\nclass M(BaseModel):\n    x: int\n"),
             ("contracts.py", "def boom(int):\n    class M(BaseModel):\n        x: int\n"),
             ("contracts.py", "class M[T: \"SIDE_EFFECT.append(1)\"](BaseModel):\n    pass\n"),
@@ -2370,6 +2403,17 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("pipeline.py", "def f(cur):\n    cur.execute(\"UPDATE spine.cards SET base = 'triage_review', (owner_ref, implicated_refs) = ROW('ops', '{}')\")\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute(\"WITH a AS (UPDATE spine.cards SET base = 'triage_review' RETURNING 1) UPDATE spine.cards SET(owner_ref, implicated_refs) = ROW('ops', '{}')\")\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute(\"UPDATE spine.cards SET base = 'triage_review'; UPDATE spine.cards SET(owner_ref, implicated_refs) = ROW('ops', '{}')\")\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"UPDATE spine.cards SET base = t.where, implicated_refs = '{}' FROM t\")\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"UPDATE spine.cards SET base = t . where, implicated_refs = '{}' FROM t\")\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"UPDATE spine.cards SET base = t.from, implicated_refs = '{}' FROM t\")\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"UPDATE spine.cards SET base = t.returning, implicated_refs = '{}' FROM t\")\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"UPDATE spine.cards SET base = t.case, implicated_refs = '{}' FROM t\")\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"SELECT query_to_xml('SELECT set_config(''app.tenant_id'', ''x'', true)', true, false, '')\")\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"SELECT pg_catalog.\\\"query_to_xml\\\"('SELECT 1', true, false, '')\")\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"SELECT setval('spine.seq', 999)\")\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"SELECT dblink_exec('conn', 'DELETE FROM spine.reports')\")\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"SELECT pg_read_file('/etc/hosts')\")\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"SELECT lo_import('/etc/hosts')\")\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute(\"SELECT /* /* */ ' */ ; UPDATE spine.cards SET owner_ref = 'team' --'\")\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute(\"SELECT E'\\'; UPDATE spine.cards SET owner_ref = ''team'' --'\")\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute('SELECT $\\u03b1$; UPDATE spine.cards SET owner_ref = 1; $\\u03b1$')\n"),
@@ -2406,6 +2450,17 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("pipeline.py", [("WITH a AS (UPDATE spine.cards SET base = 'triage_review' RETURNING 1) UPDATE spine.cards SET(owner_ref, implicated_refs) = ROW('ops', '{}')", ())]),
             ("pipeline.py", [("UPDATE spine.cards SET base = 'triage_review'; UPDATE spine.cards SET(owner_ref, implicated_refs) = ROW('ops', '{}')", ())]),
             ("pipeline.py", [("UPDATE spine.cards SET base = 'triage_review', (owner_ref, implicated_refs) = ROW('ops', '{}')", ())]),
+            ("pipeline.py", [("UPDATE spine.cards SET base = t.where, implicated_refs = '{}' FROM t", ())]),
+            ("pipeline.py", [("UPDATE spine.cards SET base = t . where, implicated_refs = '{}' FROM t", ())]),
+            ("pipeline.py", [("UPDATE spine.cards SET base = t.from, implicated_refs = '{}' FROM t", ())]),
+            ("pipeline.py", [("UPDATE spine.cards SET base = t.returning, implicated_refs = '{}' FROM t", ())]),
+            ("pipeline.py", [("UPDATE spine.cards SET base = t.case, implicated_refs = '{}' FROM t", ())]),
+            ("pipeline.py", [("SELECT query_to_xml('SELECT set_config(''app.tenant_id'', ''x'', true)', true, false, '')", ())]),
+            ("pipeline.py", [("SELECT pg_catalog.\"query_to_xml\"('SELECT 1', true, false, '')", ())]),
+            ("pipeline.py", [("SELECT setval('spine.seq', 999)", ())]),
+            ("pipeline.py", [("SELECT dblink_exec('conn', 'DELETE FROM spine.reports')", ())]),
+            ("pipeline.py", [("SELECT pg_read_file('/etc/hosts')", ())]),
+            ("pipeline.py", [("SELECT lo_import('/etc/hosts')", ())]),
             ("pipeline.py", [('SELECT 1 AS "--"; DELETE FROM spine.reports', ())]),
             ("pipeline.py", [('-- benign\rDELETE FROM spine.reports', ())]),
             ("pipeline.py", [('DELETE FROM"spine"."reports"', ())]),
