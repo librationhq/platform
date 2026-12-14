@@ -102,16 +102,43 @@ def _is_combining_mark(ch: str) -> bool:
 
 
 def _uuid_variants(text: str) -> tuple[str, ...]:
-    """Return compact 32-hex and hyphenated 36-char UUID variants if text is a UUID/reporter-of:UUID."""
-    low = _ascii_lower(text.strip())
-    core = low[12:].strip() if low.startswith("reporter-of:") else low
+    """Return canonical UUID variants for compact/hyphenated/braced/urn:uuid: UUIDs or reporter-of:<uuid>."""
+    core = _ascii_lower(text.strip())
+    if core.startswith("reporter-of:"):
+        core = core[12:].strip()
+    for _ in range(4):
+        if len(core) >= 2 and core[0] == "{" and core[-1] == "}":
+            core = core[1:-1].strip()
+            continue
+        if core.startswith("urn:uuid:"):
+            core = core[9:].strip()
+            continue
+        if core.startswith("uuid:"):
+            core = core[5:].strip()
+            continue
+        break
     if len(core) == 32 and all(c in _HEX_CHARS for c in core):
         hyph = f"{core[0:8]}-{core[8:12]}-{core[12:16]}-{core[16:20]}-{core[20:32]}"
-        return (core, hyph, f"reporter-of:{core}", f"reporter-of:{hyph}")
-    if len(core) == 36 and _is_uuid_at(core, 0, 36):
+        comp = core
+    elif len(core) == 36 and _is_uuid_at(core, 0, 36):
+        hyph = core
         comp = core.replace("-", "")
-        return (core, comp, f"reporter-of:{core}", f"reporter-of:{comp}")
-    return ()
+    else:
+        return ()
+    return (
+        hyph,
+        comp,
+        f"{{{hyph}}}",
+        f"{{{comp}}}",
+        f"urn:uuid:{hyph}",
+        f"urn:uuid:{comp}",
+        f"reporter-of:{hyph}",
+        f"reporter-of:{comp}",
+        f"reporter-of:{{{hyph}}}",
+        f"reporter-of:{{{comp}}}",
+        f"reporter-of:urn:uuid:{hyph}",
+        f"reporter-of:urn:uuid:{comp}",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -348,6 +375,11 @@ class _ProjectedText:
                 cc = "+"
                 pc = "+"
                 is_stealth = True
+            elif cp == 0xFE6B:  # SMALL COMMERCIAL AT
+                nc = "@"
+                cc = "@"
+                pc = "@"
+                is_stealth = True
             elif cp in _COLON_LOOKALIKES:
                 nc = ch
                 cc = ":"
@@ -551,10 +583,26 @@ def _phone_canonical_keys(
             loose.append(idd_rest[1:])
         if ext:
             loose.append(f"+{idd_rest};ext={ext}")
-        if len(groups) >= 2 and groups[0].startswith("00") and len(groups[0]) >= 3 and groups[1].startswith("0"):
+        idd_trunk = ""
+        if (
+            len(groups) >= 2
+            and groups[0].startswith("00")
+            and len(groups[0]) >= 3
+            and groups[1].startswith("0")
+        ):
             idd_trunk = groups[0][2:] + groups[1][1:] + "".join(groups[2:])
+        elif (
+            len(groups) >= 3
+            and groups[0] == "00"
+            and 1 <= len(groups[1]) <= 3
+            and groups[2].startswith("0")
+        ):
+            idd_trunk = groups[1] + groups[2][1:] + "".join(groups[3:])
+        if idd_trunk:
             loose.append(f"+{idd_trunk}")
             loose.append(idd_trunk)
+            if ext:
+                loose.append(f"+{idd_trunk};ext={ext}")
     elif has_plus and len(digits) <= 13:
         loose.append(f"00{digits}")
         if stripped and len(stripped) <= 13:
@@ -573,6 +621,12 @@ def _parse_phone_shape(raw: str) -> tuple[bool, str, tuple[str, ...], int] | Non
     if not pv:
         return None
     has_plus = pv.startswith("+")
+    if not has_plus and pv.startswith("("):
+        k = 1
+        while k < len(pv) and pv[k] == " ":
+            k += 1
+        if k < len(pv) and pv[k] == "+":
+            has_plus = True
     groups: list[str] = []
     cur: list[str] = []
     trunk_idx = -1
@@ -641,6 +695,8 @@ def _trim_url_end(s: str, start: int, end: int) -> int:
     """Trim trailing unbalanced sentence punctuation in strict O(len) time."""
     opens = -1
     closes = -1
+    sq_opens = -1
+    sq_closes = -1
     while end > start and s[end - 1] in _URL_TRIM_RIGHT:
         ch = s[end - 1]
         if ch == ")":
@@ -650,6 +706,13 @@ def _trim_url_end(s: str, start: int, end: int) -> int:
             if opens >= closes:
                 break
             closes -= 1
+        elif ch == "]":
+            if sq_opens < 0:
+                sq_opens = s.count("[", start, end)
+                sq_closes = s.count("]", start, end)
+            if sq_opens >= sq_closes:
+                break
+            sq_closes -= 1
         end -= 1
     return end
 
@@ -903,6 +966,14 @@ def _scan_uris(
                         break
                     url_end = _consume_url_token(s, after, n)
                     if url_end > after:
+                        target_slice = s[after:url_end]
+                        if norm_marker and (
+                            target_slice == norm_marker
+                            or target_slice.strip("()") == norm_marker
+                        ):
+                            pos = url_end
+                            matched_scheme = True
+                            break
                         raw_uri = s[pos:url_end]
                         out.append(
                             _RawSpan(
@@ -1054,6 +1125,100 @@ def _is_email_domain_char(ch: str) -> bool:
     return ch in _EMAIL_DOMAIN_CHARS or (ord(ch) >= 128 and (ch.isalpha() or unicodedata.category(ch) in ("Mn", "Mc")))
 
 
+def _is_tld_letter_or_mark(ch: str) -> bool:
+    return ch in _ASCII_LETTERS or (ord(ch) >= 128 and (ch.isalpha() or _is_combining_mark(ch)))
+
+
+def _decode_pct_domain_char(s: str, pos: int, n: int) -> tuple[str, int] | None:
+    """Decode single (%XX) or double (%25XX) percent-encoded ASCII email domain char."""
+    if pos + 5 <= n and s[pos + 1:pos + 3] == "25" and s[pos + 3] in _HEX_CHARS and s[pos + 4] in _HEX_CHARS:
+        ch = _ascii_lower(chr(int(s[pos + 3:pos + 5], 16)))
+        if ch in _EMAIL_DOMAIN_CHARS:
+            return ch, 5
+    if pos + 3 <= n and s[pos + 1] in _HEX_CHARS and s[pos + 2] in _HEX_CHARS:
+        ch = _ascii_lower(chr(int(s[pos + 1:pos + 3], 16)))
+        if ch in _EMAIL_DOMAIN_CHARS:
+            return ch, 3
+    return None
+
+
+def _parse_plain_email_domain(
+    s: str, dom_start: int, n: int, is_pct: bool
+) -> tuple[int, int, str, bool, bool]:
+    """Scan & validate an email domain starting at dom_start (supports %XX / %25XX & IDN suffixes).
+
+    Returns (dom_end, trim_end, decoded_dom, has_pct_dom, valid).
+    """
+    dom_end = dom_start
+    has_pct_dom = False
+    dom_chars: list[str] = []
+    dom_offsets: list[int] = []
+    while dom_end < n:
+        dch = s[dom_end]
+        if _is_email_domain_char(dch):
+            dom_chars.append(dch)
+            dom_offsets.append(dom_end)
+            dom_end += 1
+        elif dch == "%":
+            dec = _decode_pct_domain_char(s, dom_end, n)
+            if dec is not None:
+                has_pct_dom = True
+                dom_chars.append(dec[0])
+                dom_offsets.append(dom_end)
+                dom_end += dec[1]
+            else:
+                break
+        else:
+            break
+
+    dec_len = len(dom_chars)
+    while dec_len > 0 and dom_chars[dec_len - 1] in (".", "-"):
+        dec_len -= 1
+    trim_end = dom_end if dec_len == len(dom_chars) else dom_offsets[dec_len]
+    dom = "".join(dom_chars[:dec_len]) if has_pct_dom else s[dom_start:trim_end]
+    valid = _is_valid_pct_domain(dom) if is_pct else _is_valid_dotted_domain(dom)
+
+    # Handle domain glued to a hyphenated suffix, phone digits, or trailing non-TLD label
+    # (including non-ASCII IDN TLDs e.g. bob@пример.рф-notes, bob@пример.рф.123, bob@ex%61mple.org-notes)
+    if not valid and "." in dom:
+        last_dot = dom.rfind(".")
+        last_lbl = dom[last_dot + 1:]
+        k = 0
+        while k < len(last_lbl) and _is_tld_letter_or_mark(last_lbl[k]):
+            k += 1
+        if k < len(last_lbl) and _is_valid_tld(last_lbl[:k]):
+            sep_ch = last_lbl[k]
+            tld_cand = last_lbl[:k]
+            tail_len = len(last_lbl) - k
+            if sep_ch == "-" or (
+                sep_ch in _ASCII_DIGITS and (tld_cand in _COMMON_EMAIL_TLDS or tail_len >= 7)
+            ):
+                pref_len = last_dot + 1 + k
+                cand_dom = dom[:pref_len]
+                if _is_valid_dotted_domain(cand_dom):
+                    trim_end = dom_offsets[pref_len] if has_pct_dom else (dom_start + pref_len)
+                    dom = cand_dom
+                    valid = True
+        if not valid:
+            # Single-pass O(len(dom)) longest valid dotted prefix before trailing non-TLD labels
+            labels = dom.split(".")
+            offset = 0
+            best_off = -1
+            for idx_lbl, lbl in enumerate(labels):
+                if not _is_valid_domain_label(lbl):
+                    break
+                end_off = offset + len(lbl)
+                if idx_lbl >= 1 and _is_valid_tld(lbl):
+                    best_off = end_off
+                offset = end_off + 1
+            if best_off > 0:
+                trim_end = dom_offsets[best_off] if has_pct_dom else (dom_start + best_off)
+                dom = dom[:best_off]
+                valid = True
+
+    return dom_end, trim_end, dom, has_pct_dom, valid
+
+
 def _scan_plain_emails(proj: _ProjectedText, norm_marker: str = "") -> list[_RawSpan]:
     s = proj.confusable
     n = len(s)
@@ -1080,17 +1245,15 @@ def _scan_plain_emails(proj: _ProjectedText, norm_marker: str = "") -> list[_Raw
         # Scan left bounded by floor (pairwise disjoint -> strict O(N))
         l_start = pos
         if pos > floor and s[pos - 1] in ('"', "'"):
-            # Quoted local part e.g. "bob"@example.org, 'bob'@example.org, "bob.smith"@example.org
-            # Reject quoted local containing norm_marker to prevent multi-pass resynthesis DoS.
+            # Quoted local part e.g. "bob"@example.org, 'bob'@example.org, "alice[REDACTED]"@example.org
             qch = s[pos - 1]
             q_idx = pos - 2
             limit = max(floor, pos - 66)
             while q_idx >= limit and s[q_idx] not in (qch, "\n"):
                 q_idx -= 1
             if q_idx >= limit and s[q_idx] == qch and q_idx + 1 < pos - 1:
-                if not (norm_marker and norm_marker in s[q_idx + 1:pos - 1]):
-                    l_start = q_idx
-                    is_quoted_local = True
+                l_start = q_idx
+                is_quoted_local = True
         if not is_quoted_local:
             while l_start > floor and _is_email_local_char(s[l_start - 1]):
                 if l_start - 3 >= floor and s[l_start - 3:l_start] == "%40":
@@ -1106,25 +1269,10 @@ def _scan_plain_emails(proj: _ProjectedText, norm_marker: str = "") -> list[_Raw
             pos = floor
             continue
 
-        # Scan right over domain chars (including Unicode letters & combining marks) + %2e / %252e
         dom_start = pos + at_len
-        dom_end = dom_start
-        has_pct_dot = False
-        while dom_end < n:
-            dch = s[dom_end]
-            if _is_email_domain_char(dch):
-                dom_end += 1
-            elif dch == "%":
-                if s.startswith("%2e", dom_end):
-                    has_pct_dot = True
-                    dom_end += 3
-                elif s.startswith("%252e", dom_end):
-                    has_pct_dot = True
-                    dom_end += 5
-                else:
-                    break
-            else:
-                break
+        dom_end, trim_end, dom, has_pct_dom, valid = _parse_plain_email_domain(
+            s, dom_start, n, is_pct
+        )
 
         # Glued email chain (e.g. "a@example.org" * K): consume entire chain in one O(N) sweep!
         if dom_end > dom_start and dom_end < n and (
@@ -1158,7 +1306,7 @@ def _scan_plain_emails(proj: _ProjectedText, norm_marker: str = "") -> list[_Raw
                     saw_valid = True
             while chain_end > l_start and s[chain_end - 1] in ".-":
                 chain_end -= 1
-            if saw_valid or "." in s[dom_start:dom_end] or has_pct_dot:
+            if saw_valid or "." in dom or has_pct_dom:
                 out.append(
                     _RawSpan(
                         norm_start=l_start,
@@ -1172,72 +1320,69 @@ def _scan_plain_emails(proj: _ProjectedText, norm_marker: str = "") -> list[_Raw
             pos = chain_end
             continue
 
-        trim_end = dom_end
-        while trim_end > dom_start:
-            if s[trim_end - 1] in ".-":
-                trim_end -= 1
-            elif trim_end - 3 >= dom_start and s[trim_end - 3:trim_end] == "%2e":
-                trim_end -= 3
-            elif trim_end - 5 >= dom_start and s[trim_end - 5:trim_end] == "%252e":
-                trim_end -= 5
-            else:
-                break
-        raw_dom = s[dom_start:trim_end]
-        dom = raw_dom.replace("%252e", ".").replace("%2e", ".") if has_pct_dot else raw_dom
-        valid = _is_valid_pct_domain(dom) if is_pct else _is_valid_dotted_domain(dom)
-
-        # Handle domain glued to a hyphenated suffix, phone digits, or trailing non-TLD label
-        # (e.g. alice@example.org-555-0142, alice@example.org2015550142, carol%40example.org.reporter-of:...)
-        if not valid and not has_pct_dot and "." in dom:
-            last_dot = dom.rfind(".")
-            last_lbl = dom[last_dot + 1:]
-            k = 0
-            while k < len(last_lbl) and last_lbl[k] in _ASCII_LETTERS:
-                k += 1
-            if 2 <= k <= 24 and k < len(last_lbl):
-                sep_ch = last_lbl[k]
-                tld_cand = last_lbl[:k]
-                tail_len = len(last_lbl) - k
-                if sep_ch == "-" or (
-                    sep_ch in _ASCII_DIGITS and (tld_cand in _COMMON_EMAIL_TLDS or tail_len >= 7)
-                ):
-                    cand_end = dom_start + last_dot + 1 + k
-                    cand_dom = s[dom_start:cand_end]
-                    if _is_valid_dotted_domain(cand_dom):
-                        trim_end = cand_end
-                        dom = cand_dom
-                        valid = True
-            if not valid:
-                # Single-pass O(len(dom)) longest valid dotted prefix before trailing non-TLD labels
-                labels = dom.split(".")
-                offset = 0
-                best_off = -1
-                for idx_lbl, lbl in enumerate(labels):
-                    if not lbl or lbl[0] == "-" or lbl[-1] == "-":
-                        break
-                    end_off = offset + len(lbl)
-                    if idx_lbl >= 1 and 2 <= len(lbl) <= 24 and all(c in _ASCII_LETTERS for c in lbl):
-                        best_off = end_off
-                    offset = end_off + 1
-                if best_off > 0:
-                    trim_end = dom_start + best_off
-                    dom = s[dom_start:trim_end]
-                    valid = True
-
         if valid:
-            local = s[l_start:pos]
-            canon_local = local[1:-1] if is_quoted_local else local
-            canon = f"{canon_local}@{dom}"
-            extra_list: list[str] = []
-            raw_slice = s[l_start:trim_end]
-            if raw_slice != canon:
-                extra_list.append(raw_slice)
-            allowable = (
-                not is_pct
-                and not has_pct_dot
-                and not is_quoted_local
-                and not proj.is_stealth(l_start, trim_end)
-            )
+            # Absorb enclosing nested quoted-email shells (e.g. '"x'*N + 'a@example.org' + '"%40example.org'*N)
+            # in ONE strict-O(N) sweep so convergence never peels one layer per pass!
+            expanded_nested = False
+            while l_start > floor and trim_end < n:
+                r_limit = min(n, trim_end + 66)
+                seen_q: set[str] = set()
+                expanded_step = False
+                r_idx = trim_end
+                while r_idx < r_limit and s[r_idx] != "\n":
+                    rc = s[r_idx]
+                    if rc in ('"', "'") and rc not in seen_q:
+                        nxt_pos = r_idx + 1
+                        nxt_at_len = 0
+                        if nxt_pos < n:
+                            if s[nxt_pos] == "@":
+                                nxt_at_len = 1
+                            elif s[nxt_pos] == "%":
+                                if s.startswith("%40", nxt_pos):
+                                    nxt_at_len = 3
+                                elif s.startswith("%2540", nxt_pos):
+                                    nxt_at_len = 5
+                        if nxt_at_len > 0:
+                            q_lim = max(floor, l_start - 66)
+                            ql = l_start - 1
+                            while ql >= q_lim and s[ql] not in (rc, "\n"):
+                                ql -= 1
+                            if ql >= q_lim and s[ql] == rc:
+                                _, nxt_trim, _, _, nxt_valid = _parse_plain_email_domain(
+                                    s, nxt_pos + nxt_at_len, n, nxt_at_len > 1
+                                )
+                                if nxt_valid:
+                                    l_start = ql
+                                    trim_end = nxt_trim
+                                    is_quoted_local = True
+                                    expanded_nested = True
+                                    expanded_step = True
+                                    break
+                        seen_q.add(rc)
+                        if len(seen_q) == 2:
+                            break
+                    r_idx += 1
+                if not expanded_step:
+                    break
+
+            if expanded_nested:
+                canon = s[l_start:trim_end] if (trim_end - l_start) <= 256 else ""
+                extra_list: list[str] = []
+                allowable = False
+            else:
+                local = s[l_start:pos]
+                canon_local = local[1:-1] if is_quoted_local else local
+                canon = f"{canon_local}@{dom}"
+                extra_list = []
+                raw_slice = s[l_start:trim_end]
+                if raw_slice != canon:
+                    extra_list.append(raw_slice)
+                allowable = (
+                    not is_pct
+                    and not has_pct_dom
+                    and not is_quoted_local
+                    and not proj.is_stealth(l_start, trim_end)
+                )
             out.append(
                 _RawSpan(
                     norm_start=l_start,
@@ -1289,11 +1434,22 @@ def _tokenize_for_obfuscated_email(s: str) -> list[tuple[int, int, int]]:
         elif ch == "%" and s.startswith("%252e", i):
             tokens.append((_TK_DOT, i, i + 5))
             i += 5
+        elif ch == "%" and s.startswith("%40", i):
+            tokens.append((_TK_AT, i, i + 3))
+            i += 3
+        elif ch == "%" and s.startswith("%2540", i):
+            tokens.append((_TK_AT, i, i + 5))
+            i += 5
         elif ch in _WORD_CHARS or (ord(ch) >= 128 and (ch.isalpha() or unicodedata.category(ch) in ("Mn", "Mc"))):
             j = i + 1
             while j < n:
                 cj = s[j]
-                if cj == "%" and (s.startswith("%2e", j) or s.startswith("%252e", j)):
+                if cj == "%" and (
+                    s.startswith("%2e", j)
+                    or s.startswith("%252e", j)
+                    or s.startswith("%40", j)
+                    or s.startswith("%2540", j)
+                ):
                     break
                 if cj in _WORD_CHARS or (ord(cj) >= 128 and (cj.isalpha() or unicodedata.category(cj) in ("Mn", "Mc"))):
                     j += 1
@@ -1381,6 +1537,26 @@ def _match_bracketed_at_or_dot(
     return cur + 1
 
 
+def _decode_obf_domain_label(lbl: str) -> str:
+    """Decode percent-encoded ASCII letters/digits/hyphens in an obfuscated domain label."""
+    if "%" not in lbl:
+        return lbl
+    out: list[str] = []
+    i = 0
+    n = len(lbl)
+    while i < n:
+        if lbl[i] == "%":
+            dec = _decode_pct_domain_char(lbl, i, n)
+            if dec is not None and dec[0] != ".":
+                out.append(dec[0])
+                i += dec[1]
+                continue
+            return lbl
+        out.append(lbl[i])
+        i += 1
+    return "".join(out)
+
+
 def _parse_obf_domain_label(
     s: str, tokens: list[tuple[int, int, int]], idx: int, norm_marker: str
 ) -> tuple[str, int, int] | None:
@@ -1393,8 +1569,8 @@ def _parse_obf_domain_label(
         return None
     tk, a, b = tokens[idx]
     if tk == _TK_WORD:
-        lbl = s[a:b]
-        if norm_marker and lbl == norm_marker:
+        lbl = _decode_obf_domain_label(s[a:b])
+        if norm_marker and (s[a:b] == norm_marker or lbl == norm_marker):
             return None
         if _is_valid_domain_label(lbl):
             return lbl, idx + 1, b
@@ -1408,8 +1584,9 @@ def _parse_obf_domain_label(
             and s[tokens[idx + 2][1]] == qch
         ):
             full_end = tokens[idx + 2][2]
-            lbl = s[tokens[idx + 1][1]:tokens[idx + 1][2]]
-            if norm_marker and (s[a:full_end] == norm_marker or lbl == norm_marker):
+            raw_lbl = s[tokens[idx + 1][1]:tokens[idx + 1][2]]
+            lbl = _decode_obf_domain_label(raw_lbl)
+            if norm_marker and (s[a:full_end] == norm_marker or raw_lbl == norm_marker or lbl == norm_marker):
                 return None
             if _is_valid_domain_label(lbl):
                 return lbl, idx + 3, full_end
@@ -1417,11 +1594,12 @@ def _parse_obf_domain_label(
         close_expected = _BRACKET_MATCH[s[a]]
         cur = _skip_ws(tokens, idx + 1, allow_nl=False)
         if cur < tlen and tokens[cur][0] == _TK_WORD:
-            lbl = s[tokens[cur][1]:tokens[cur][2]]
+            raw_lbl = s[tokens[cur][1]:tokens[cur][2]]
+            lbl = _decode_obf_domain_label(raw_lbl)
             nxt = _skip_ws(tokens, cur + 1, allow_nl=False)
             if nxt < tlen and tokens[nxt][0] == _TK_CLOSE and s[tokens[nxt][1]] == close_expected:
                 full_end = tokens[nxt][2]
-                if norm_marker and (s[a:full_end] == norm_marker or lbl == norm_marker):
+                if norm_marker and (s[a:full_end] == norm_marker or raw_lbl == norm_marker or lbl == norm_marker):
                     return None
                 if _is_valid_domain_label(lbl):
                     return lbl, nxt + 1, full_end
@@ -1493,15 +1671,36 @@ def _parse_obf_domain(
 
         sep_ok = False
         sep_explicit = False
-        if tokens[cur][0] == _TK_DOT and (not had_ws or allow_nl):
-            sep_ok = True
-            sep_explicit = had_ws
-            cur += 1
+        skip_ws_after = False
+        ws_after_allow_nl = True
+        if tokens[cur][0] == _TK_DOT:
+            is_pct_dot = (tokens[cur][2] - tokens[cur][1]) > 1
+            if is_pct_dot:
+                sep_ok = True
+                sep_explicit = True
+                skip_ws_after = True
+                cur += 1
+            elif not had_ws:
+                sep_ok = True
+                cur += 1
+            elif allow_nl:
+                sep_ok = True
+                sep_explicit = True
+                skip_ws_after = True
+                cur += 1
+            else:
+                # Bare lowercase `at` with same-line spaced dot (`example . org`):
+                # allow skipping same-line spaces without disabling the stopword/common-TLD guard.
+                sep_ok = True
+                skip_ws_after = True
+                ws_after_allow_nl = False
+                cur += 1
         else:
             b_end = _match_bracketed_at_or_dot(s, tokens, cur, "dot", _TK_DOT)
             if b_end >= 0:
                 sep_ok = True
                 sep_explicit = True
+                skip_ws_after = True
                 cur = b_end
             elif (
                 had_ws
@@ -1512,14 +1711,15 @@ def _parse_obf_domain(
             ):
                 sep_ok = True
                 sep_explicit = True
+                skip_ws_after = True
                 cur += 1
 
         if not sep_ok:
             cur = saved
             break
 
-        if sep_explicit:
-            cur = _skip_ws(tokens, cur, allow_nl=True)
+        if skip_ws_after:
+            cur = _skip_ws(tokens, cur, allow_nl=ws_after_allow_nl)
         nxt = _parse_obf_domain_label(s, tokens, cur, norm_marker)
         if nxt is None:
             cur = saved
@@ -1533,13 +1733,20 @@ def _parse_obf_domain(
         cur = nxt_tok
 
         if _is_valid_tld(nxt_lbl):
-            best_valid = (list(labels), cur, nxt_end_char, has_explicit_dot)
+            if (
+                best_valid is None
+                or allow_nl
+                or has_explicit_dot
+                or nxt_lbl in _COMMON_EMAIL_TLDS
+                or best_valid[0][-1] not in _COMMON_EMAIL_TLDS
+            ):
+                best_valid = (list(labels), cur, nxt_end_char, has_explicit_dot)
         elif not wrapped and tokens[cur - 1][0] == _TK_WORD:
             # Handle trailing phone digits glued to TLD (e.g. bob[at]example.org2015550142)
             k = 0
-            while k < len(nxt_lbl) and nxt_lbl[k] in _ASCII_LETTERS:
+            while k < len(nxt_lbl) and _is_tld_letter_or_mark(nxt_lbl[k]):
                 k += 1
-            if 2 <= k <= 24 and k < len(nxt_lbl) and nxt_lbl[k] in _ASCII_DIGITS:
+            if k < len(nxt_lbl) and _is_valid_tld(nxt_lbl[:k]) and nxt_lbl[k] in _ASCII_DIGITS:
                 tld_cand = nxt_lbl[:k]
                 if tld_cand in _COMMON_EMAIL_TLDS or (len(nxt_lbl) - k) >= 7:
                     trimmed_labels = labels[:-1] + [tld_cand]
@@ -1703,10 +1910,12 @@ def _scan_obfuscated_emails(proj: _ProjectedText, norm_marker: str) -> list[_Raw
             if at_end >= 0:
                 is_explicit_at = True
         elif tokens[i][0] == _TK_AT:
-            # Spaced `@`: require space/newline AFTER `@` (e.g. `bob @ example.org`),
+            # Spaced `@`: require space/newline AFTER literal `@` (e.g. `bob @ example.org`),
             # never `word @handle.foo` which is a normal handle mention!
+            # Percent-encoded `%40` / `%2540` is always an explicit email `@` separator.
+            is_pct_at = (tokens[i][2] - tokens[i][1]) > 1
             next_ws = i + 1 < tlen and tokens[i + 1][0] in (_TK_SPACE, _TK_NL)
-            if next_ws:
+            if next_ws or is_pct_at:
                 at_end = i + 1
                 is_explicit_at = True
         elif tokens[i][0] == _TK_WORD and s[tokens[i][1]:tokens[i][2]] == "at":
@@ -1877,6 +2086,17 @@ def _is_hex_continuation(norm: str, start_pos: int, end_pos: int, n: int) -> boo
     return (cur - start_pos) >= 16
 
 
+def _can_open_paren_group(has_plus: bool, groups: list[str]) -> bool:
+    """True if '(' may open the next phone group (area code, (+CC), or trunk-zero after +CC / 00 CC)."""
+    if len(groups) == 0:
+        return True
+    if len(groups) == 1:
+        return has_plus or (groups[0].startswith("00") and 3 <= len(groups[0]) <= 5)
+    if len(groups) == 2:
+        return not has_plus and groups[0] == "00" and 1 <= len(groups[1]) <= 3
+    return False
+
+
 def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozenset()) -> list[_RawSpan]:
     pv = proj.phone_view
     norm = proj.norm
@@ -1917,13 +2137,6 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
             ):
                 pos += 1
                 continue
-        elif ch == "(":
-            j = pos + 1
-            while j < n and pv[j] in _ASCII_DIGITS and j - (pos + 1) <= 5:
-                j += 1
-            if not (2 <= j - (pos + 1) <= 5 and j < n and pv[j] == ")"):
-                pos += 1
-                continue
 
         # Parse phone candidate linearly
         cur = pos
@@ -1956,10 +2169,27 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
 
         while cur < n:
             opened = False
+            paren_plus = False
             if pv[cur] == "(":
-                if len(groups) == 0 or (has_plus and len(groups) == 1):
+                if _can_open_paren_group(has_plus, groups):
                     opened = True
                     cur += 1
+                    while cur < n and pv[cur] == " ":
+                        cur += 1
+                    if len(groups) == 0 and not has_plus and cur < n:
+                        if pv[cur] == "+":
+                            has_plus = True
+                            paren_plus = True
+                            cur += 1
+                            while cur < n and pv[cur] == " ":
+                                cur += 1
+                        elif pv[cur] == "%" and norm.startswith("%2b", cur):
+                            has_plus = True
+                            paren_plus = True
+                            is_pct_plus = True
+                            cur += 3
+                            while cur < n and pv[cur] == " ":
+                                cur += 1
                 else:
                     break
 
@@ -1980,7 +2210,10 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
 
             just_closed_paren = False
             if opened:
-                if not (1 <= d_len <= 5 and cur < n and pv[cur] == ")"):
+                while cur < n and pv[cur] == " ":
+                    cur += 1
+                min_paren_digits = 2 if (len(groups) == 0 and not paren_plus and not has_plus) else 1
+                if not (min_paren_digits <= d_len <= 5 and cur < n and pv[cur] == ")"):
                     break
                 cur += 1
                 has_paren = True
@@ -2049,13 +2282,13 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
                         nxt += 1
                 if nxt < n and (
                     pv[nxt] in _ASCII_DIGITS
-                    or (has_plus and len(groups) == 1 and pv[nxt] == "(")
+                    or (_can_open_paren_group(has_plus, groups) and pv[nxt] == "(")
                 ):
                     seps.append(eff_sep)
                     cur = nxt
                     continue
-            elif has_plus and len(groups) == 1 and pv[cur] == "(":
-                # Compact international paren: +CC(AAA)NNN-NNNN, +CC(0AA)NNN-NNNN, +CC(0)AA ...
+            elif _can_open_paren_group(has_plus, groups) and pv[cur] == "(":
+                # Compact international paren: +CC(AAA)NNN-NNNN, +CC(0AA)NNN-NNNN, +CC(0)AA, 00CC(0)AA
                 seps.append("")
                 continue
             elif just_closed_paren and pv[cur] in _ASCII_DIGITS:
@@ -2365,7 +2598,7 @@ def _scan_reporter_refs(
                 else:
                     raw_inner = norm[inner_start:end - (1 if s[end - 1] == close_ch else 0)].strip()
                     canon = f"reporter-of:{raw_inner}"
-                    extra_k = (raw_inner,) if raw_inner else ()
+                    extra_k = (raw_inner, *_uuid_variants(raw_inner)) if raw_inner else ()
                 out.append(
                     _RawSpan(
                         norm_start=idx,
@@ -2734,7 +2967,7 @@ def scan_text_spans(
                 if not k.isascii() and _implicated_fold(k) in implicated_keys:
                     is_implicated = True
                     break
-                if len(k) in (32, 36, 44, 48):
+                if 32 <= len(k) <= 72:
                     if any(uv in implicated_keys for uv in _uuid_variants(k)):
                         is_implicated = True
                         break
