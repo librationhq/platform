@@ -37,27 +37,84 @@ from packages.spine.statespec.model import (
     NoticeObj, OVERLAY_LIVE, Overlay, Protect, Resolve, REFINEMENT,
     TERMINALS, actions, live_notice, obligations_met)
 from packages.spine.store.fold import HUMAN_ACT_LITERALS
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import (
+    _canonical as _canonical_tenant_id,
+    assert_session_tenant,
+)
 
 _HUMAN_ACTOR = "human"
 _ACTOR_TYPES = frozenset({_HUMAN_ACTOR, "ai_run", "system_job"})
 _EMERGENCY_OVERLAYS = frozenset(
     o.value for o in Overlay if o is not Overlay.NONE
 )
+_CARD_LOCK_MODES = frozenset({"FOR UPDATE", "FOR NO KEY UPDATE", "FOR SHARE"})
 
 
 def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
-                             *, lock: bool = False) -> bool:
+                             *, lock: bool = False,
+                             lock_mode: str = "FOR UPDATE",
+                             check_door: bool = True) -> bool:
     """True iff the card carries any §5.1a emergency overlay (`overlay != 'none'`,
     i.e. `engaged`, `contact_attempted`, or `handoff_confirmed` — a confirmed
-    emergency handoff is never a false alarm) OR any report attached to it
+    emergency handoff is never a false alarm), OR any report attached to it
     tripped the deterministic intake floor (`intake_priority =
-    'tripwire_lexicon'`). Kept local to `route/apply.py` so routing never
-    imports `understand` (§5.2) (#2471)."""
-    suffix = " FOR UPDATE" if lock else ""
+    'tripwire_lexicon'`), OR (when `check_door=True`) an anchored tripwire alarm
+    for one of its reports waits in `spine.intake_overflow` (`alarm_waits_for` /
+    `_an_alarm_waits`).
+
+    When `lock=False` and `check_door=True`, all three predicates execute in ONE
+    single SQL statement against one PostgreSQL `READ COMMITTED` MVCC snapshot,
+    preventing a three-statement tear across an atomic overflow drain (#2581).
+
+    When `lock=True`, locks `spine.cards` with `lock_mode` first; when
+    `check_door=True`, also checks the web door's non-blocking shared advisory
+    try-lock via `_an_alarm_waits`, failing tight to `True` if the door is busy.
+    Callers running slow read-only work before committing (`route_card`,
+    `compose_notice`) pass `check_door=False` before the read-only work and
+    probe `_an_alarm_waits` immediately before the committing write (#842,
+    #2581). Kept in `route/apply.py` so routing never imports `understand`
+    (§5.2) (#2471, #2581)."""
+    tenant_id = _canonical_tenant_id(tenant_id)
+    if not lock:
+        if check_door:
+            cur.execute(
+                "SELECT ("
+                "EXISTS (SELECT 1 FROM spine.cards "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND overlay = ANY(%s)) "
+                "OR EXISTS (SELECT 1 FROM spine.reports "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND intake_priority = 'tripwire_lexicon') "
+                "OR (" + _ALARM_WAITS_SQL + ")"
+                ")",
+                (
+                    tenant_id, card_id, sorted(_EMERGENCY_OVERLAYS),
+                    tenant_id, card_id,
+                    tenant_id, card_id,
+                ),
+            )
+        else:
+            cur.execute(
+                "SELECT ("
+                "EXISTS (SELECT 1 FROM spine.cards "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND overlay = ANY(%s)) "
+                "OR EXISTS (SELECT 1 FROM spine.reports "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND intake_priority = 'tripwire_lexicon')"
+                ")",
+                (
+                    tenant_id, card_id, sorted(_EMERGENCY_OVERLAYS),
+                    tenant_id, card_id,
+                ),
+            )
+        row = cur.fetchone()
+        return bool(row and row[0])
+    if lock_mode not in _CARD_LOCK_MODES:
+        raise ValueError(f"unsupported card lock_mode {lock_mode!r}")
     cur.execute(
         "SELECT overlay FROM spine.cards "
-        "WHERE tenant_id = %s AND card_id = %s" + suffix,
+        "WHERE tenant_id = %s AND card_id = %s " + lock_mode,
         (tenant_id, card_id),
     )
     row = cur.fetchone()
@@ -69,7 +126,12 @@ def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
         "AND intake_priority = 'tripwire_lexicon' LIMIT 1",
         (tenant_id, card_id),
     )
-    return cur.fetchone() is not None
+    if cur.fetchone() is not None:
+        return True
+    if not check_door:
+        return False
+    waits = _an_alarm_waits(cur, tenant_id, card_id)
+    return waits is None or bool(waits)
 
 
 def _action(name, max_audiences=1, max_notices=1):
@@ -303,6 +365,7 @@ def _an_alarm_waits(cur, tenant_id, card_id) -> bool | None:
     """Under the card's lock, inside the act's transaction: whether an alarm
     for a report on this card waits in the web door's queue. None when the
     door's channel lock cannot be had at once (a door is writing now)."""
+    tenant_id = _canonical_tenant_id(tenant_id)
     cur.execute("SELECT pg_try_advisory_xact_lock_shared(hashtext(%s))",
                 (f"{tenant_id}:member_web",))
     if not cur.fetchone()[0]:
@@ -866,14 +929,36 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            tenant_id = _canonical_tenant_id(tenant_id)
+            # Lock `spine.cards FOR UPDATE` and check non-door distress first,
+            # then run read-only `resolve()` (and `_card_is_elevated()`) BEFORE
+            # probing the shared `member_web` door lock (#842, #2581) so 911
+            # intake and the overflow drain never wait behind `resolve()`.
             intake_distress = _intake_distress_engaged(
-                cur, tenant_id, card_id, lock=True)
+                cur, tenant_id, card_id, lock=True, check_door=False)
             effective_urgency = "critical" if intake_distress else urgency
             outcome = resolve(cur, tenant_id=tenant_id, issue_class=issue_class,
                               entities=entities, urgency=effective_urgency,
                               calendar_window=calendar_window, now=now)
-        if isinstance(outcome, Assignment) and _card_is_elevated(
-                conn, tenant_id, card_id):
+        elevated = (
+            _card_is_elevated(conn, tenant_id, card_id)
+            if isinstance(outcome, Assignment) else None
+        )
+        if not intake_distress:
+            with conn.cursor() as cur:
+                waits = _an_alarm_waits(cur, tenant_id, card_id)
+                if waits is None or waits:
+                    intake_distress = True
+                    if effective_urgency != "critical":
+                        effective_urgency = "critical"
+                        outcome = resolve(
+                            cur, tenant_id=tenant_id, issue_class=issue_class,
+                            entities=entities, urgency=effective_urgency,
+                            calendar_window=calendar_window, now=now)
+                        if isinstance(outcome, Assignment) and elevated is None:
+                            elevated = _card_is_elevated(
+                                conn, tenant_id, card_id)
+        if isinstance(outcome, Assignment) and elevated:
             # **W6-3's EXISTENCE-SCOPING, the routing half (0038).** The
             # resolved chain — owner + backups, the seats that would have
             # RECEIVED the card — is the PRESUMPTIVE implicated chain of an
