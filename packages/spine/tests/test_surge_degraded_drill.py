@@ -411,7 +411,18 @@ class SurgeDrill(unittest.TestCase):
 
         folded = fold_staging(self.app_conn, tenant_id=SURGE_TENANT)
         self.assertEqual(folded["quarantined"], 0, folded)
-        self.assertEqual(folded["sealed"], expected_total, folded)
+        # Ruling 165 (#2368): each of the 4 throttled overflow submissions
+        # (3 capacity overflow + 1 burst-deferred SMS) atomically seals a
+        # card-free `degrade.entered` audit event alongside the report events.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT literal, count(*) FROM spine.events "
+                "WHERE tenant_id = %s GROUP BY literal",
+                (SURGE_TENANT,))
+            by_literal = dict(cur.fetchall())
+        self.assertEqual(by_literal.get("report.received"), expected_total, by_literal)
+        self.assertEqual(by_literal.get("degrade.entered"), 4, by_literal)
+        self.assertEqual(folded["sealed"], expected_total + 4, folded)
 
 
 class ModelDownDegradedDrill(unittest.TestCase):
