@@ -31,6 +31,7 @@ import contextlib
 import hashlib
 import logging
 import os
+import stat
 import subprocess
 import tempfile
 
@@ -47,6 +48,257 @@ _TIMEOUT = 30
 #: ASN.1 SEQUENCE tag (0x30) to reject obvious non-DER garbage before spawning
 #: an OpenSSL subprocess.
 _MIN_DER_TOKEN_BYTES = 64
+
+#: Upper bound in bytes on a single DER-encoded RFC-3161 TimeStampResp
+#: accepted for storage in INSERT-only `spine.checkpoints`. Real OpenSSL TSRs
+#: with embedded certificate chains are ~2-8 KiB; 128 KiB leaves ample headroom
+#: while rejecting multi-MiB padding payloads (#2476).
+_MAX_DER_TOKEN_BYTES = 131072
+
+#: Upper bound on nested constructed ASN.1 DER elements walked by
+#: `_der_sequence_refusal`. Real RFC-3161 TSRs reach ~12 levels; 32 leaves wide
+#: headroom while blocking pathological nesting bombs.
+_MAX_DER_DEPTH = 32
+
+#: Upper bound in bytes on a pinned PEM CA bundle read from disk or memory.
+_MAX_CA_PEM_BYTES = 1024 * 1024
+
+#: PEM block label permitted inside a pinned X.509 CA bundle. Strictly
+#: `CERTIFICATE` only (rejecting `TRUSTED CERTIFICATE` `X509_CERT_AUX`,
+#: `X509 CERTIFICATE`, `PRIVATE KEY`, etc.).
+_CERT_PEM_LABELS = (b"CERTIFICATE",)
+
+#: Allowed raw bytes in an ASCII PEM CA bundle (printable ASCII, HT, LF, CR).
+_ALLOWED_PEM_BYTES = frozenset(range(0x20, 0x7F)) | {0x09, 0x0A, 0x0D}
+
+
+def _der_sequence_refusal(
+    token_der: bytes,
+    *,
+    min_bytes: int = _MIN_DER_TOKEN_BYTES,
+    max_bytes: int = _MAX_DER_TOKEN_BYTES,
+) -> str | None:
+    """Strictly verify that `token_der` is a single minimal-length definite
+    ASN.1 DER `SEQUENCE` (`0x30`) within `[min_bytes, max_bytes]` with zero
+    trailing or missing bytes, recursively checking every nested constructed
+    ASN.1 element up to `_MAX_DER_DEPTH` (#2476)."""
+    n = len(token_der)
+    if n < min_bytes:
+        return "DER SEQUENCE too short"
+    if n > max_bytes:
+        return f"DER SEQUENCE exceeds {max_bytes} bytes"
+    if token_der[0] != 0x30:
+        return "not a DER SEQUENCE"
+
+    # Explicit stack: (start, end, depth, require_single_element)
+    stack: list[tuple[int, int, int, bool]] = [(0, n, 0, True)]
+    while stack:
+        pos, end, depth, require_single = stack.pop()
+        if depth > _MAX_DER_DEPTH:
+            return f"DER nesting exceeds {_MAX_DER_DEPTH} levels"
+        count = 0
+        while pos < end:
+            tag0 = token_der[pos]
+            is_constructed = bool(tag0 & 0x20)
+            pos += 1
+            if (tag0 & 0x1F) == 0x1F:
+                if pos >= end or token_der[pos] == 0x80:
+                    return "invalid high-tag DER encoding"
+                tag_num = 0
+                while True:
+                    if pos >= end:
+                        return "truncated high-tag DER encoding"
+                    b = token_der[pos]
+                    pos += 1
+                    tag_num = (tag_num << 7) | (b & 0x7F)
+                    if not (b & 0x80):
+                        break
+                if tag_num < 31:
+                    return "non-minimal high-tag DER encoding"
+            if pos >= end:
+                return "truncated DER length"
+            first_len = token_der[pos]
+            pos += 1
+            if first_len == 0x80:
+                return "indefinite-length BER encoding forbidden in DER"
+            if first_len == 0xFF:
+                return "invalid ASN.1 length octet 0xff"
+            if first_len < 0x80:
+                content_len = first_len
+            else:
+                num_len_bytes = first_len & 0x7F
+                if pos + num_len_bytes > end:
+                    return "truncated DER length header"
+                len_bytes = token_der[pos : pos + num_len_bytes]
+                if len_bytes[0] == 0x00:
+                    return "non-minimal DER length encoding"
+                content_len = int.from_bytes(len_bytes, "big")
+                if content_len < 0x80:
+                    return "non-minimal DER length encoding"
+                pos += num_len_bytes
+            val_end = pos + content_len
+            if val_end > end:
+                return "truncated DER SEQUENCE"
+            if is_constructed:
+                stack.append((pos, val_end, depth + 1, False))
+            pos = val_end
+            count += 1
+            if require_single and pos < end:
+                return "trailing bytes after DER SEQUENCE"
+        if require_single and count != 1:
+            return "expected single DER SEQUENCE"
+    return None
+
+
+def _validate_ca_pem(ca_pem: object) -> bytes:
+    """Strictly validate that `ca_pem` is `bytes` or `bytearray` containing one
+    or more valid X.509 PEM `CERTIFICATE` blocks, with no bare CR, control
+    bytes, non-certificate PEM labels, trailing DER bytes, or corrupt blocks,
+    and return OpenSSL-canonicalized LF-only PEM bytes (#2474)."""
+    if not isinstance(ca_pem, (bytes, bytearray)):
+        raise ValueError(
+            "pinned CA must be bytes or bytearray containing PEM X.509 certificate(s)"
+        )
+    pem_bytes = bytes(ca_pem)
+    if not pem_bytes or all(b in b" \t\r\n\v\f" for b in pem_bytes):
+        raise ValueError("pinned CA must not be empty")
+    if len(pem_bytes) > _MAX_CA_PEM_BYTES:
+        raise ValueError(f"pinned CA exceeds {_MAX_CA_PEM_BYTES} bytes")
+    if any(b not in _ALLOWED_PEM_BYTES for b in pem_bytes):
+        raise ValueError("pinned CA contains disallowed control or non-ASCII bytes")
+    normalized = pem_bytes.replace(b"\r\n", b"\n")
+    if b"\r" in normalized:
+        raise ValueError("pinned CA contains bare CR (\\r) line ending")
+
+    canonical_blocks: list[bytes] = []
+    in_block = False
+    body_lines: list[bytes] = []
+    for line in normalized.split(b"\n"):
+        if not in_block:
+            if line == b"-----BEGIN CERTIFICATE-----":
+                in_block = True
+                body_lines = []
+            elif b"-----BEGIN" in line or b"-----END" in line:
+                raise ValueError("pinned CA contains unsupported or malformed PEM boundary")
+        else:
+            if line == b"-----END CERTIFICATE-----":
+                if not body_lines:
+                    raise ValueError("pinned CA contains empty PEM certificate block")
+                b64_payload = b"".join(body_lines)
+                try:
+                    cert_der = base64.b64decode(b64_payload, validate=True)
+                except (TypeError, ValueError):
+                    raise ValueError(
+                        "pinned CA contains invalid base64 in PEM certificate block"
+                    ) from None
+                der_refusal = _der_sequence_refusal(
+                    cert_der, min_bytes=1, max_bytes=_MAX_CA_PEM_BYTES
+                )
+                if der_refusal is not None:
+                    raise ValueError(
+                        f"pinned CA contains invalid certificate DER ({der_refusal})"
+                    )
+                r = subprocess.run(
+                    ["openssl", "x509", "-inform", "DER", "-outform", "PEM"],
+                    input=cert_der,
+                    capture_output=True,
+                    timeout=_TIMEOUT,
+                )
+                if (r.returncode != 0
+                        or not r.stdout.startswith(b"-----BEGIN CERTIFICATE-----\n")
+                        or not r.stdout.endswith(b"-----END CERTIFICATE-----\n")):
+                    raise ValueError(
+                        "pinned CA contains an invalid X.509 PEM certificate"
+                    )
+                canonical_blocks.append(r.stdout)
+                in_block = False
+                body_lines = []
+            elif b"-----BEGIN" in line or b"-----END" in line:
+                raise ValueError("pinned CA contains truncated or nested PEM block")
+            else:
+                body_lines.append(line)
+
+    if in_block:
+        raise ValueError("pinned CA contains unterminated PEM certificate block")
+    if not canonical_blocks:
+        raise ValueError("pinned CA contains no PEM X.509 certificates")
+
+    canonical_pem = b"".join(canonical_blocks)
+    # Confirm OpenSSL loads every canonicalized certificate as a multi-cert CAfile.
+    with tempfile.TemporaryDirectory() as d:
+        bpath = os.path.join(d, "bundle.crt")
+        with open(bpath, "wb") as f:
+            f.write(canonical_pem)
+        st = subprocess.run(
+            ["openssl", "storeutl", "-noout", "-certs", bpath],
+            capture_output=True,
+            text=True,
+            timeout=_TIMEOUT,
+        )
+    expected_total = f"Total found: {len(canonical_blocks)}"
+    if st.returncode != 0 or expected_total not in st.stdout.splitlines():
+        raise ValueError("pinned CA bundle could not be loaded cleanly by OpenSSL")
+    return canonical_pem
+
+
+def _validate_ca_file(ca_path: str | os.PathLike) -> bytes:
+    """Read and strictly validate a regular PEM CA file on disk before passing
+    it to OpenSSL, returning canonicalized PEM bytes. Uses non-blocking open +
+    `fstat` regular-file check and a 1 MiB cap so FIFOs, device nodes, and
+    oversized files fail closed immediately with `ValueError` (#2474)."""
+    if not isinstance(ca_path, (str, os.PathLike)) or not os.fspath(ca_path):
+        raise ValueError("ca_path must name a readable PEM X.509 CA file")
+    path = os.fspath(ca_path)
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+    try:
+        fd = os.open(path, flags)
+    except OSError as exc:
+        raise ValueError(
+            f"cannot read pinned CA file: {type(exc).__name__}"
+        ) from None
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError("pinned CA path must be a regular file")
+        if st.st_size > _MAX_CA_PEM_BYTES:
+            raise ValueError(
+                f"pinned CA file exceeds {_MAX_CA_PEM_BYTES} bytes"
+            )
+        with os.fdopen(fd, "rb") as f:
+            fd = -1
+            ca_bytes = f.read(_MAX_CA_PEM_BYTES + 1)
+    except OSError as exc:
+        raise ValueError(
+            f"cannot read pinned CA file: {type(exc).__name__}"
+        ) from None
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    if len(ca_bytes) > _MAX_CA_PEM_BYTES:
+        raise ValueError(f"pinned CA file exceeds {_MAX_CA_PEM_BYTES} bytes")
+    return _validate_ca_pem(ca_bytes)
+
+
+def _imprint_algorithm_refusal_path(tpath: str) -> str | None:
+    """Verify the verified token at `tpath` carries `Hash Algorithm: sha256`
+    right before its first `Message data:` line (P-2c, door 4501 A1)."""
+    r = subprocess.run(
+        ["openssl", "ts", "-reply", "-in", tpath, "-token_out", "-text"],
+        capture_output=True, text=True, timeout=_TIMEOUT)
+    if (r.returncode != 0
+            or not r.stdout.partition("\nMessage data:\n")[0].endswith(
+                "\nHash Algorithm: sha256")):
+        return "imprint algorithm not sha256"
+    return None
+
+
+def _imprint_algorithm_refusal(token_der: bytes) -> str | None:
+    """Verify a verified DER token's imprint algorithm is sha256 (P-2c)."""
+    with tempfile.TemporaryDirectory() as d:
+        tpath = os.path.join(d, "resp.tsr")
+        with open(tpath, "wb") as f:
+            f.write(token_der)
+        return _imprint_algorithm_refusal_path(tpath)
 
 
 def checkpoint_digest(root_hash: bytes, seq_from: int, seq_to: int) -> bytes:
@@ -100,54 +352,70 @@ def token_refusal(token_der: bytes, digest: bytes,
     not sha256` — or None. `-digest` compares the imprint's BYTES, never its
     algorithm (a sha3-256 or sha512-256 stamp over the digest verified), so
     the VERIFIED token's own `Hash Algorithm:` line — the one right before
-    its first `Message data:` — must say sha256 (P-2c, door 4501 A1)."""
+    its first `Message data:` — must say sha256 (P-2c, door 4501 A1).
+
+    Fails closed with `ValueError` if `ca_path` is missing, unreadable, or not
+    a valid PEM X.509 CA bundle, so `-CAfile` load errors never collapse into
+    a forged-token refusal (#2474)."""
+    canonical_ca_pem = _validate_ca_file(ca_path)
     digest_hex = digest.hex()
     with tempfile.TemporaryDirectory() as d:
         tpath = os.path.join(d, "resp.tsr")
+        cpath = os.path.join(d, "pin.crt")
         with open(tpath, "wb") as f:
             f.write(token_der)
+        with open(cpath, "wb") as f:
+            f.write(canonical_ca_pem)
         r = subprocess.run(
             ["openssl", "ts", "-verify", "-digest", digest_hex, "-in", tpath,
-             "-CAfile", ca_path],
+             "-CAfile", cpath],
             capture_output=True, timeout=_TIMEOUT)
         if (r.returncode != 0
                 or b"Verification: OK" not in r.stdout + r.stderr):
             return "ts-verify failed"
-        text = subprocess.run(
-            ["openssl", "ts", "-reply", "-in", tpath, "-token_out", "-text"],
-            capture_output=True, text=True, timeout=_TIMEOUT).stdout
-    if not text.partition("\nMessage data:\n")[0].endswith(
-            "\nHash Algorithm: sha256"):
-        return "imprint algorithm not sha256"
-    return None
+        return _imprint_algorithm_refusal_path(tpath)
 
 
 def verify_reply(query_der: bytes, reply_der: bytes, ca_path: str) -> bool:
-    """True iff `reply_der` answers THIS query and chains to the CA at
-    `ca_path`. `-queryfile` checks the imprint AND the nonce (`verify_token`'s
-    `-digest` checks no nonce), so a reply to another asking of the same
-    digest returns False. The worker runs it on every token BEFORE one can
-    be stored (door 4460 A1)."""
+    """True iff `reply_der` is a single bounded DER `SEQUENCE` answering THIS
+    query and chaining to the valid PEM CA at `ca_path`. `-queryfile` checks
+    the imprint AND the nonce (`verify_token`'s `-digest` checks no nonce),
+    so a reply to another asking of the same digest returns False. The worker
+    runs it on every token BEFORE one can be stored (door 4460 A1)."""
+    if (not isinstance(reply_der, (bytes, bytearray))
+            or _der_sequence_refusal(bytes(reply_der)) is not None):
+        return False
+    try:
+        canonical_ca_pem = _validate_ca_file(ca_path)
+    except ValueError:
+        return False
     with tempfile.TemporaryDirectory() as d:
         qpath = os.path.join(d, "req.tsq")
         rpath = os.path.join(d, "resp.tsr")
-        for path, der in ((qpath, query_der), (rpath, reply_der)):
+        cpath = os.path.join(d, "pin.crt")
+        for path, raw in ((qpath, query_der), (rpath, reply_der),
+                          (cpath, canonical_ca_pem)):
             with open(path, "wb") as f:
-                f.write(der)
+                f.write(raw)
         r = subprocess.run(
             ["openssl", "ts", "-verify", "-queryfile", qpath, "-in", rpath,
-             "-CAfile", ca_path],
+             "-CAfile", cpath],
             capture_output=True, timeout=_TIMEOUT)
     return r.returncode == 0 and b"Verification: OK" in (r.stdout + r.stderr)
 
 
-def local_tsa_signer(tsa_dir: str):
+def local_tsa_signer(tsa_dir: str, *, load_pin: bool = True):
     """A signer backed by a LOCAL test-TSA — `openssl ts -reply` with the
     CA/cert/key/config in `tsa_dir`. Returns `sign(query_der) ->
     token_der`. For tests and a local-TSA deployment; **PRODUCTION**
     passes a signer that POSTs the query to a trusted third-party TSA
     (RFC-3161 over HTTP) instead, so this repo never hard-codes which
-    authority is trusted."""
+    authority is trusted.
+
+    When `load_pin` is True (default), reads and strictly validates `ca.crt`
+    into `sign.pin` when present. `worker.assemble_signer` passes
+    `load_pin=False` because it reads the single configured pin (`SPINE_TSA_CA`
+    or `ca.crt`) once at boot and validates it via `verify_reply`."""
     # Absolute FIRST: `sign` runs openssl with `cwd=tsa_dir` and names
     # `tsa.cnf` through `tsa_dir`, so a relative spelling is resolved a
     # second time from inside itself and every sign fails (measured, N1).
@@ -169,13 +437,13 @@ def local_tsa_signer(tsa_dir: str):
             with open(rpath, "rb") as f:
                 return f.read()
 
-    # Read `ca.crt` once at construction (same `.pin` contract as
-    # `worker.assemble_signer`) so every local-TSA caller carries the pinned CA
-    # without re-reading disk per call.
-    ca_path = os.path.join(tsa_dir, "ca.crt")
-    if os.path.isfile(ca_path):
-        with open(ca_path, "rb") as f:
-            sign.pin = f.read()
+    # Read and validate `ca.crt` once at construction (same `.pin` contract as
+    # `worker.assemble_signer`) so every direct local-TSA caller carries a
+    # valid pinned CA without re-reading disk per call (#2474).
+    if load_pin:
+        ca_path = os.path.join(tsa_dir, "ca.crt")
+        if os.path.lexists(ca_path):
+            sign.pin = _validate_ca_file(ca_path)
     return sign
 
 
@@ -265,16 +533,24 @@ def tenant_root(row_hashes: list[bytes]) -> bytes:
 
 
 @contextlib.contextmanager
-def _pinned_ca_file(trusted_ca_pem: bytes | None):
-    """Write `trusted_ca_pem` once into a scratch directory for OpenSSL, or
-    yield None when no CA pin was provided."""
-    if trusted_ca_pem is None:
-        yield None
-        return
+def _write_ca_file(pem_bytes: bytes):
+    """Write pre-validated PEM bytes into a scratch directory for OpenSSL."""
     with tempfile.TemporaryDirectory() as d:
         ca_path = os.path.join(d, "pin.crt")
         with open(ca_path, "wb") as f:
-            f.write(trusted_ca_pem)
+            f.write(pem_bytes)
+        yield ca_path
+
+
+@contextlib.contextmanager
+def _pinned_ca_file(trusted_ca_pem: bytes | None):
+    """Validate `trusted_ca_pem` and write it once into a scratch directory for
+    OpenSSL, or yield None when no CA pin was provided (#2474)."""
+    if trusted_ca_pem is None:
+        yield None
+        return
+    pem_bytes = _validate_ca_pem(trusted_ca_pem)
+    with _write_ca_file(pem_bytes) as ca_path:
         yield ca_path
 
 
@@ -326,7 +602,8 @@ def _row_syntax_check(seq_from, seq_to, root_hash, tsa1_ref):
 
 
 def _signed_rows_still_match(
-    cur, tenant_id: str, rows, *, trusted_ca_pem: bytes | None = None
+    cur, tenant_id: str, rows, *, trusted_ca_pem: bytes | None = None,
+    _ca_path: str | None = None,
 ) -> None:
     """Before a tenant row is signed, EVERY genuinely signed row for the
     tenant must still be over the chain the store holds.
@@ -375,6 +652,10 @@ def _signed_rows_still_match(
     that left a row over events the store no longer holds would read here
     as a rewrite, and refuse."""
     from packages.spine.store.merkle import node_hash
+
+    validated_ca: bytes | None = None
+    if _ca_path is None and trusted_ca_pem is not None:
+        validated_ca = _validate_ca_pem(trusted_ca_pem)
 
     def tenant_node(left, right):
         return hashlib.sha256(TENANT_NODE + left + right).digest()
@@ -458,7 +739,16 @@ def _signed_rows_still_match(
     if not mismatched:
         return
 
-    with _pinned_ca_file(trusted_ca_pem) as ca_path:
+    ca_ctx = (
+        contextlib.nullcontext(_ca_path)
+        if _ca_path is not None
+        else (
+            _write_ca_file(validated_ca)
+            if validated_ca is not None
+            else contextlib.nullcontext(None)
+        )
+    )
+    with ca_ctx as ca_path:
         for checkpoint_id, seq_from, seq_to, root_hash, token_der in mismatched:
             refusal = _verify_checkpoint_token(
                 token_der, root_hash, seq_from, seq_to, ca_path)
@@ -475,13 +765,16 @@ def _signed_rows_still_match(
 
 def _has_verified_head_checkpoint(
     cur, tenant_id: str, seq_from: int, seq_to: int, root: bytes,
-    trusted_ca_pem: bytes | None,
+    trusted_ca_pem: bytes | None, *, _ca_path: str | None = None,
 ) -> bool:
     """True iff `spine.checkpoints` already holds a row over
     `(tenant_id, seq_from, seq_to, root)` carrying a valid verified RFC-3161
     token over `checkpoint_digest(root, seq_from, seq_to)` (#2306). Rows with
     NULL, malformed, or unverified `tsa1_ref` are logged and never suppress
     fresh signing."""
+    validated_ca: bytes | None = None
+    if _ca_path is None and trusted_ca_pem is not None:
+        validated_ca = _validate_ca_pem(trusted_ca_pem)
     cur.execute(
         "SELECT checkpoint_id::text, tsa1_ref FROM spine.checkpoints "
         "WHERE tenant_id = %s AND seq_from = %s AND seq_to = %s "
@@ -491,7 +784,16 @@ def _has_verified_head_checkpoint(
     head_rows = cur.fetchall()
     if not head_rows:
         return False
-    with _pinned_ca_file(trusted_ca_pem) as ca_path:
+    ca_ctx = (
+        contextlib.nullcontext(_ca_path)
+        if _ca_path is not None
+        else (
+            _write_ca_file(validated_ca)
+            if validated_ca is not None
+            else contextlib.nullcontext(None)
+        )
+    )
+    with ca_ctx as ca_path:
         for checkpoint_id, tsa1_ref in head_rows:
             token_der, refusal = _decode_token(tsa1_ref)
             if refusal is None:
@@ -503,6 +805,23 @@ def _has_verified_head_checkpoint(
                 "ignoring malformed head checkpoint %r over seq %s..%s: %s",
                 checkpoint_id, seq_from, seq_to, refusal)
     return False
+
+
+def _resolve_trusted_ca_pem(sign, trusted_ca_pem) -> bytes:
+    """Resolve `trusted_ca_pem` (falling back to `sign.pin` when omitted) and
+    strictly validate it as one or more PEM X.509 certificates (#2474)."""
+    if trusted_ca_pem is None:
+        pin = getattr(sign, "pin", None)
+        if pin is None or (isinstance(pin, (bytes, bytearray)) and not pin):
+            raise ValueError(
+                "checkpoint_tenant requires trusted_ca_pem or sign.pin to verify checkpoints"
+            )
+        trusted_ca_pem = pin
+    elif isinstance(trusted_ca_pem, (bytes, bytearray)) and not trusted_ca_pem:
+        raise ValueError(
+            "checkpoint_tenant requires trusted_ca_pem or sign.pin to verify checkpoints"
+        )
+    return _validate_ca_pem(trusted_ca_pem)
 
 
 def checkpoint_tenant(
@@ -559,31 +878,59 @@ def checkpoint_tenant(
     moved, because only the recomputed root tells a tenant row from a card
     row over the same range; a stored tenant frontier (a migration, root's
     number) makes it O(log n) when a campus's chain makes that matter."""
-    if trusted_ca_pem is None:
-        pin = getattr(sign, "pin", None)
-        if isinstance(pin, (bytes, bytearray)):
-            trusted_ca_pem = bytes(pin)
-    if not trusted_ca_pem:
-        raise ValueError(
-            "checkpoint_tenant requires trusted_ca_pem or sign.pin to verify checkpoints"
-        )
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT seq, row_hash, card_id FROM spine.events "
-                    "WHERE tenant_id = %s ORDER BY seq", (tenant_id,))
-        rows = cur.fetchall()
-        if not rows:
-            return None
-        root = tenant_root([bytes(h) for _seq, h, _card in rows])
-        seq_from, seq_to = rows[0][0], rows[-1][0]
-        if _has_verified_head_checkpoint(
-                cur, tenant_id, seq_from, seq_to, root, trusted_ca_pem):
-            return None  # the head is already under a verified tenant row
-        _signed_rows_still_match(
-            cur, tenant_id, rows, trusted_ca_pem=trusted_ca_pem)
-    # signed OUTSIDE the transaction, as `checkpoint_card` signs
-    digest = checkpoint_digest(root, seq_from, seq_to)
-    token_b64 = base64.b64encode(sign(make_query(digest))).decode("ascii")
+    trusted_ca_pem = _resolve_trusted_ca_pem(sign, trusted_ca_pem)
+    with _write_ca_file(trusted_ca_pem) as ca_path:
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute("SELECT seq, row_hash, card_id FROM spine.events "
+                        "WHERE tenant_id = %s ORDER BY seq", (tenant_id,))
+            rows = cur.fetchall()
+            if not rows:
+                return None
+            root = tenant_root([bytes(h) for _seq, h, _card in rows])
+            seq_from, seq_to = rows[0][0], rows[-1][0]
+            if _has_verified_head_checkpoint(
+                    cur, tenant_id, seq_from, seq_to, root, trusted_ca_pem,
+                    _ca_path=ca_path):
+                return None  # the head is already under a verified tenant row
+            _signed_rows_still_match(
+                cur, tenant_id, rows, trusted_ca_pem=trusted_ca_pem,
+                _ca_path=ca_path)
+        # signed AND verified OUTSIDE the transaction, as `checkpoint_card`
+        # signs, so no DB lock is held across OpenSSL and no unverified row
+        # can ever commit into INSERT-only `spine.checkpoints` (#2476).
+        digest = checkpoint_digest(root, seq_from, seq_to)
+        query_der = make_query(digest)
+        token_der = sign(query_der)
+        if not isinstance(token_der, (bytes, bytearray)):
+            raise ValueError(
+                "TSA signer returned non-bytes token; refusing to insert checkpoint"
+            )
+        token_bytes = bytes(token_der)
+        der_refusal = _der_sequence_refusal(token_bytes)
+        if der_refusal is not None:
+            raise ValueError(
+                f"TSA signer returned invalid checkpoint token ({der_refusal}); "
+                "refusing to insert checkpoint"
+            )
+        token_b64 = base64.b64encode(token_bytes).decode("ascii")
+        decoded_der, refusal = _decode_token(token_b64)
+        if refusal is not None:
+            raise ValueError(
+                f"TSA signer returned invalid checkpoint token ({refusal}); "
+                "refusing to insert checkpoint"
+            )
+        if not verify_reply(query_der, decoded_der, ca_path):
+            raise ValueError(
+                "TSA signer returned a token that failed query/CA verification; "
+                "refusing to insert checkpoint"
+            )
+        alg_refusal = _imprint_algorithm_refusal(decoded_der)
+        if alg_refusal is not None:
+            raise ValueError(
+                f"TSA signer returned a token that failed verification ({alg_refusal}); "
+                "refusing to insert checkpoint"
+            )
     with conn.transaction(), conn.cursor() as cur:
         cur.execute(
             "INSERT INTO spine.checkpoints (tenant_id, seq_from, seq_to, "

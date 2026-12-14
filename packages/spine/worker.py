@@ -2875,7 +2875,7 @@ def assemble_signer(env=os.environ):
             f"worker: the pin {ca!r} cannot be read ({type(exc).__name__}) — "
             "a worker told to anchor refuses to run without the authority "
             "it verifies against") from None
-    reply = local_tsa_signer(tsa_dir)
+    reply = local_tsa_signer(tsa_dir, load_pin=False)
 
     def sign(query_der: bytes) -> bytes:
         token = reply(query_der)
