@@ -64,14 +64,26 @@ class TestInputValidation(unittest.TestCase):
 
     def test_rejects_invalid_redaction_marker(self):
         dial = _j("+1", "201", "555", "0142")
-        for bad_marker in ("", "   ", _StrSubclass("[REDACTED]"), 42, "bob@example.org", dial, "@bob"):
+        for bad_marker in (
+            "",
+            "   ",
+            "\u200b",
+            "\u2065",
+            "\ufeff",
+            "[\u200bREDACTED]",
+            _StrSubclass("[REDACTED]"),
+            42,
+            "bob@example.org",
+            dial,
+            "@bob",
+        ):
             with self.subTest(marker=repr(bad_marker)):
                 with self.assertRaises(ValueError):
                     redact_text("hello", redaction_marker=bad_marker)
                 with self.assertRaises(ValueError):
                     scan_text_spans("hello", redaction_marker=bad_marker)
 
-    def test_rejects_bare_string_or_non_str_elements_in_collections(self):
+    def test_rejects_bare_string_mapping_or_non_str_elements_in_collections(self):
         for kw in ("own_identities", "own_report_ids", "implicated_identities"):
             with self.subTest(kw=kw, shape="bare_str"):
                 with self.assertRaises(ValueError):
@@ -79,6 +91,9 @@ class TestInputValidation(unittest.TestCase):
             with self.subTest(kw=kw, shape="bare_bytes"):
                 with self.assertRaises(ValueError):
                     redact_text("hello", **{kw: b"alice@example.org"})
+            with self.subTest(kw=kw, shape="dict_mapping"):
+                with self.assertRaises(ValueError):
+                    redact_text("hello", **{kw: {"alice@example.org": True}})
             with self.subTest(kw=kw, shape="subclass_elem"):
                 with self.assertRaises(ValueError):
                     redact_text("hello", **{kw: (_StrSubclass("alice@example.org"),)})
@@ -600,12 +615,24 @@ class TestLinearTimeScaling(unittest.TestCase):
                 _j("tel:", "555", "0142 ") * n_large,
             ),
             "long_whatsapp_query": (
-                "https://api.whatsapp.com/send?text=" + ("a" * (n_small * 10)) + _j("&phone=1", "201", "555", "0142"),
-                "https://api.whatsapp.com/send?text=" + ("a" * (n_large * 10)) + _j("&phone=1", "201", "555", "0142"),
+                "https://api.whatsapp.com/send?text=" + ("a" * (n_small * 25)) + _j("&phone=1", "201", "555", "0142"),
+                "https://api.whatsapp.com/send?text=" + ("a" * (n_large * 25)) + _j("&phone=1", "201", "555", "0142"),
             ),
             "dot_flood_email_domain": (
-                "a@" + ("1." * n_small) + "1",
-                "a@" + ("1." * n_large) + "1",
+                "a@" + ("1." * (n_small * 4)) + "1",
+                "a@" + ("1." * (n_large * 4)) + "1",
+            ),
+            "trailing_rparen_uri": (
+                _j("tel:", "555", "0142") + (")" * (n_small * 4)),
+                _j("tel:", "555", "0142") + (")" * (n_large * 4)),
+            ),
+            "unclosed_reporter_paren": (
+                "reporter-of:(" * n_small,
+                "reporter-of:(" * n_large,
+            ),
+            "nested_reporter_paren": (
+                ("reporter-of:(" * n_small) + _j("(", "201) ", "555-", "0142") + (")" * n_small),
+                ("reporter-of:(" * n_large) + _j("(", "201) ", "555-", "0142") + (")" * n_large),
             ),
         }
         for name, (small, large) in workloads.items():
@@ -617,6 +644,197 @@ class TestLinearTimeScaling(unittest.TestCase):
                     ratio,
                     6.0,
                     f"{name}: 4x input ratio={ratio:.2f}x (small={t_small:.4f}s, large={t_large:.4f}s) exceeded 6.0x",
+                )
+
+
+class TestRound1AttackerRegressions(unittest.TestCase):
+    """Red-first regressions for all 7 blocking findings from local attacker review."""
+
+    def test_finding2_zero_drift_wrapped_reporter_glued_phone_and_custom_markers(self):
+        phone_paren = _j("(", "201) ", "555-", "0142")
+        bare10 = _j("201", "555", "0142")
+        cases = [
+            f"reporter-of:{phone_paren}",
+            f"reporter-of: {phone_paren}",
+            "reporter-of:(bob) at (example.org)",
+            'reporter-of:"bob" [at] "example" [dot] "org"',
+            f"reporter-of:(reporter-of:{phone_paren})",
+            f"reporter-of:(reporter-of:(reporter-of:(reporter-of:{phone_paren})))",
+            f"alice@example.org{bare10}",
+        ]
+        for marker in (DEFAULT_REDACTION_MARKER, "_REDACTED_", "---REDACTED---"):
+            for text in cases:
+                with self.subTest(marker=marker, text=text):
+                    out = redact_text(text, redaction_marker=marker)
+                    self.assertNotIn("555", out)
+                    self.assertNotIn("0142", out)
+                    self.assertNotIn("bob", out)
+                    self.assertNotIn("alice", out)
+                    self.assertEqual(find_residual_leaks(out, redaction_marker=marker), ())
+
+        # Glued third-party phone after OWN email must NOT leak silently!
+        glued_own = f"bob@example.org{bare10}"
+        out_own = redact_text(glued_own, own_identities=("bob@example.org",))
+        self.assertNotIn(bare10, out_own)
+        self.assertIn(DEFAULT_REDACTION_MARKER, out_own)
+        self.assertEqual(find_residual_leaks(out_own, own_identities=("bob@example.org",)), ())
+
+    def test_finding3_default_ignorable_code_points_dropped_across_all_detectors(self):
+        ignorable_cps = (
+            "\u2065",
+            "\ufff0",
+            "\ufff8",
+            "\U000e0001",
+            "\U000e0fff",
+            "\U00013441",
+            "\U00013442",
+            "\U00016fe4",
+            "\U0001bc9d",
+            "\U0001d159",
+        )
+        dial = _j("+1", "201", "555", "0142")
+        for ig in ignorable_cps:
+            samples = [
+                f"bo{ig}b@example.org",
+                f"t{ig}el:{dial}",
+                _j("201-", "555", ig, "-0142"),
+                f"@al{ig}ice",
+                f"re{ig}porter-of:case-99",
+            ]
+            for s in samples:
+                with self.subTest(cp=hex(ord(ig)), s=repr(s)):
+                    out = redact_text(s)
+                    self.assertEqual(out, DEFAULT_REDACTION_MARKER)
+                    self.assertEqual(find_residual_leaks(out), ())
+
+            # Implicated identity containing reserved Default_Ignorable still overrides own!
+            out_imp = redact_text(
+                "alice@example.org",
+                own_identities=("alice@example.org",),
+                implicated_identities=(f"al{ig}ice@example.org",),
+            )
+            self.assertEqual(out_imp, DEFAULT_REDACTION_MARKER)
+
+    def test_finding4_cyrillic_greek_homoglyphs_in_emails_obf_handles_and_extensions(self):
+        cases = [
+            "bob@\u0435xample.org",
+            "bob [at] \u0435xample [dot] org",
+            "@\u0430lice",
+            _j("201-", "555-", "0142 \u0435xt 42"),
+            _j("201-", "555-", "0142 \u044542"),
+        ]
+        for text in cases:
+            with self.subTest(text=repr(text)):
+                out = redact_text(text)
+                self.assertEqual(out, DEFAULT_REDACTION_MARKER)
+                self.assertEqual(find_residual_leaks(out), ())
+
+    def test_finding5_third_party_bypasses_across_all_five_classes(self):
+        dial = _j("+1", "201", "555", "0142")
+        bare10 = _j("201", "555", "0142")
+        bare11 = _j("1", "201", "555", "0142")
+        cases = [
+            # 1. Unicode Pd dashes in confusable
+            "reporter\u2011of:case-7",
+            "bob@my\u2011example.org",
+            "@alice\u2011smith",
+            # 2. Phones: compact parens, spaced hyphens, double spaces, 3.7 dotted, %2B, hex-letter suffix
+            _j("+1(", "201)", "555-", "0142"),
+            _j("+44(", "020)", "555-", "0199"),
+            _j("+44(", "0)20 ", "555 ", "0199"),
+            _j("201 - ", "555 - ", "0142"),
+            _j("+1  ", "201  ", "555  ", "0142"),
+            _j("201.", "555", "0142"),
+            f"%2B{bare11}",
+            _j("201-", "555-", "0142dad"),
+            # 3. URIs: fragments, :port, www.t.me, telegram.me, tg:/viber:, _/- prefix, parenthesized targets
+            f"whatsapp.com#phone={bare11}",
+            f"wa.me#{bare11}",
+            "t.me#alice_ops",
+            "t.me:443/alice_ops",
+            "www.t.me/alice_ops",
+            "telegram.me/alice_ops",
+            "tg:resolve?domain=alice_ops",
+            f"viber:chat?number={bare11}",
+            "foo-t.me/alice_ops",
+            "foo_skype:alice.ops",
+            "alice@example.org_t.me/bob_ops",
+            _j("tel:(+1) ", "201-", "555-", "0142"),
+            "skype:(alice.ops)",
+            # 4. Emails & obfuscated emails: [@]/spaced @/[.], + in local, wrappers, quoted/non-ASCII, %2e, newline, glued digits
+            "bob [@] example [.] org",
+            "bob (@) example (.) org",
+            "bob @ example.org",
+            "bob+tag [at] example [dot] org",
+            "[bob] [at] [example] [dot] [org]",
+            "<bob> at <example.org>",
+            '"bob.smith" [at] example.org',
+            "bob [dot] smith [at] example [dot] org",
+            "bob@example%2eorg",
+            '"bob"@example.org',
+            "jos\u00e9@example.org",
+            "bob\n[at]\nexample\n[dot]\norg",
+            f"bob[at]example.org{bare10}",
+            # 5. Handles & reporter-of: punctuation/underscore/dash boundaries, wrapped/glued reporter-of
+            "@alice.@bob",
+            "foo_@bob",
+            "foo-@bob",
+            "alice@example.org_@bob",
+            "reporter-of:(other-id)",
+            'reporter-of:"other-id"',
+            "reporter-of:<other-id>",
+            "xreporter-of:other-id",
+            "@alicereporter-of:other-id",
+        ]
+        for text in cases:
+            with self.subTest(text=repr(text)):
+                out = redact_text(text)
+                self.assertIn(DEFAULT_REDACTION_MARKER, out)
+                self.assertNotIn("555", out)
+                self.assertNotIn("0142", out)
+                self.assertNotIn("0199", out)
+                self.assertNotIn("bob", out)
+                self.assertNotIn("alice", out)
+                self.assertNotIn("other-id", out)
+                self.assertNotIn("case-7", out)
+                self.assertNotIn("jos\u00e9", out)
+                self.assertEqual(find_residual_leaks(out), ())
+
+    def test_finding6_implicated_priority_bypasses_and_foreign_country_code_smuggling(self):
+        us_own = _j("+1-", "201-", "555-", "0142")
+        foreign_cc = _j("+20", "1-", "555-", "0142")
+        uk_canon = _j("+44", "20", "555", "0199")
+        uk_compact = _j("+44(", "020)", "555-", "0199")
+        bare11 = _j("1", "201", "555", "0142")
+
+        # Foreign country code (+20...) must NEVER match US own (+1-201-...)!
+        out_foreign = redact_text(f"Call {foreign_cc}", own_identities=(us_own,))
+        self.assertEqual(out_foreign, f"Call {DEFAULT_REDACTION_MARKER}")
+        self.assertEqual(find_residual_leaks(out_foreign, own_identities=(us_own,)), ())
+
+        # All W6-3 implicated-priority bypass witnesses MUST be redacted!
+        imp_cases = [
+            ("https://t.me/alice_ops", ("https://t.me/alice_ops",), ("@alice_ops",)),
+            ("Visit @alice_ops", ("@alice_ops",), ("https://t.me/alice_ops",)),
+            (f"https://whatsapp.com#phone={bare11}", (f"https://whatsapp.com#phone={bare11}",), (us_own,)),
+            (f"https://whatsapp.com#phone%3D{bare11}", (f"https://whatsapp.com#phone%3D{bare11}",), (us_own,)),
+            (f"Call {uk_compact}", (uk_canon,), (uk_canon,)),
+            ("sip:alice@example.org;transport=tcp", ("sip:alice@example.org;transport=tcp",), ("alice@example.org",)),
+            ("Email bob@example.org", ("bob@example.org",), ("bob%40example.org",)),
+            ("Email bob@example.org", ("bob@example.org",), ("bob [at] example [dot] org",)),
+            ("Reach skype:alice_ops", ("skype:alice_ops",), ("@alice_ops",)),
+            ("Ping @alice_ops", ("@alice_ops",), ("skype:alice_ops",)),
+        ]
+        for text, own_ids, imp_ids in imp_cases:
+            with self.subTest(text=text, imp=imp_ids):
+                out = redact_text(text, own_identities=own_ids, implicated_identities=imp_ids)
+                self.assertIn(DEFAULT_REDACTION_MARKER, out)
+                self.assertNotIn("alice", out)
+                self.assertNotIn("bob", out)
+                self.assertNotIn("555", out)
+                self.assertEqual(
+                    find_residual_leaks(out, own_identities=own_ids, implicated_identities=imp_ids),
+                    (),
                 )
 
 
