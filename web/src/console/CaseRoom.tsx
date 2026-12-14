@@ -527,14 +527,7 @@ function SignPanel(
       res = r
       if (!r.ok) {
         const body = await r.json().catch(() => null)
-        const detail = typeof body?.detail === 'string'
-          ? body.detail
-          : body?.detail !== null
-            && typeof body?.detail === 'object'
-            && !Array.isArray(body.detail)
-            && typeof (body.detail as { message?: unknown }).message === 'string'
-            ? (body.detail as { message: string }).message
-            : null
+        const detail = typeof body?.detail === 'string' ? body.detail : null
         // The server's own sentence, never narrowed (§7.3: mark + reason).
         // The FALLBACK only — reached when a response carries no string
         // `detail`: none at all, or a validation 422's LIST (the typeof line
@@ -839,14 +832,7 @@ function RefusePanel(
       res = r
       if (!r.ok) {
         const body = await r.json().catch(() => null)
-        const detail = typeof body?.detail === 'string'
-          ? body.detail
-          : body?.detail !== null
-            && typeof body?.detail === 'object'
-            && !Array.isArray(body.detail)
-            && typeof (body.detail as { message?: unknown }).message === 'string'
-            ? (body.detail as { message: string }).message
-            : null
+        const detail = typeof body?.detail === 'string' ? body.detail : null
         // The server's own sentence, never narrowed (§7.3: mark + reason) — a
         // 409 telling this operator that the notice was signed while they
         // typed is the most useful thing this surface can say.

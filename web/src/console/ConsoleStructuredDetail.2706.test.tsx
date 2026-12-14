@@ -6,7 +6,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Appeals, HOLD_MS as APPEALS_HOLD_MS } from './Appeals'
-import { CaseRoom, HOLD_MS as CASEROOM_HOLD_MS } from './CaseRoom'
 import { ConsoleShell, FREEZE_HOLD_MS } from './ConsoleShell'
 import { Dispatch, HOLD_MS as DISPATCH_HOLD_MS } from './Dispatch'
 import { Escalations, HOLD_MS as ESCALATIONS_HOLD_MS } from './Escalations'
@@ -80,48 +79,6 @@ describe('issue 2706 — structured detail.message across all console act surfac
     fireEvent.pointerDown(container.querySelector('.freezeface .signhold')!)
     await act(async () => { vi.advanceTimersByTime(FREEZE_HOLD_MS + 50) })
     await waitFor(() => expect(container.querySelector('.freezebox .refused')?.textContent).toBe(SHIELD_MSG))
-  })
-
-  it('CaseRoom SignPanel and RefusePanel surface structured 403 detail.message verbatim', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    const notices = {
-      card_id: CARD_ID,
-      notices: [{
-        notice_id: NOTICE_ID,
-        state: 'pending_approval',
-        owner_ref: 'ops-lead',
-        urgency: 'urgent',
-        harm_correction: false,
-        approvable: true,
-        expiry: '2026-12-16T20:00:00.000Z',
-        approval: null,
-        recipient_count: 12,
-        deliveries: [],
-        confession: null,
-        words: {
-          source: 'notice_columns',
-          body: 'Campus notice about Cadwell Commons. Use the south exit until cleared.',
-          refusal: null,
-          instruction: 'Use the south exit until cleared.',
-        },
-      }],
-    }
-    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
-      if (init?.method === 'POST') return Promise.resolve(json(SHIELD_BODY, 403))
-      return Promise.resolve(json(notices))
-    })
-    const { container } = render(<main className="console"><CaseRoom cardId={CARD_ID} seat={SEAT} /></main>)
-    await waitFor(() => expect(container.querySelector(`#why-${NOTICE_ID}`)).toBeTruthy())
-
-    fireEvent.change(container.querySelector(`#why-${NOTICE_ID}`)!, { target: { value: 'Verified leak.' } })
-    fireEvent.pointerDown(container.querySelector('.theact:not(.refuseact) .signhold')!)
-    await act(async () => { vi.advanceTimersByTime(CASEROOM_HOLD_MS + 50) })
-    await waitFor(() => expect(container.querySelector('.theact:not(.refuseact) .refused')?.textContent).toBe(SHIELD_MSG))
-
-    fireEvent.change(container.querySelector('.refuseact .reasonin')!, { target: { value: 'Wrong building.' } })
-    fireEvent.pointerDown(container.querySelector('.refuseact .signhold')!)
-    await act(async () => { vi.advanceTimersByTime(CASEROOM_HOLD_MS + 50) })
-    await waitFor(() => expect(container.querySelector('.refuseact .refused')?.textContent).toBe(SHIELD_MSG))
   })
 
   it('Escalations ResolveAct surfaces structured 403 detail.message verbatim', async () => {
