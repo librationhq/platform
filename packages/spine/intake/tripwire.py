@@ -1213,15 +1213,18 @@ def _threats(content_text: str):
             if tail and not base.endswith(_THREAT_ATTACHING_ENDINGS_ES):
                 continue
             for j in span(i, 1, _THREAT_PHRASE_REACH["es"], "es"):
-                if not any(
-                    v in needs or (v.endswith("s") and v[:-1] in needs)
-                    for v in variants[j]
-                ):
+                is_singular = any(v in needs for v in variants[j])
+                is_plural = any(v.endswith("s") and v[:-1] in needs
+                                for v in variants[j])
+                if not (is_singular or is_plural):
                     continue
-                # Issue #2501: suppress adjacent "de golpe"/"de golpes" ONLY
+                # Issue #2501: suppress adjacent singular "de golpe" ONLY
                 # when not immediately preceded by a Spanish sender/forwarded
                 # clitic (a clitic never precedes the preposition "de").
+                # Plural "de golpes" ("me llenaron de golpes", "me dio un par
+                # de golpes") is never the adverbial idiom "suddenly".
                 if (name == "dar un golpe" and base == "de" and j == i + 1
+                        and not is_plural
                         and not (i > 0 and not barrier[i] and among(
                             i - 1, _THREAT_SENDER_ES + _THREAT_FORWARDED_ES))):
                     continue

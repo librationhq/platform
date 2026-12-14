@@ -93,13 +93,13 @@ _SE_SUBJUNCTIVE_VIOLENCE_ES = (
 #: Benign Spanish facilities reports that previously triggered false §5.8
 #: emergency holds (#2501).
 _BENIGN_SPANISH_FACILITIES = (
-    # "de golpe" ("suddenly") idiom (6)
+    # singular "de golpe" ("suddenly") idiom (6)
     "Se me fue la luz de golpe en el dormitorio",
     "Me cortaron el agua de golpe en Cedar Hall",
     "La puerta se me cerró de golpe",
+    "Se me abrió la ventana de golpe en Cedar Hall",
     "Me enteré de golpe que cerraron la biblioteca",
     "Me desperté de golpe con la alarma del pasillo",
-    "Me asustó el ruido de golpes en la tubería",
     # nominal "parte" + adjective "cara" ("expensive") (7)
     "Me pusieron en la parte más cara del edificio",
     "Me dieron la parte más cara",
@@ -159,6 +159,20 @@ _POSITIVE_THREAT_CONTROLS = (
     ("Temo que me dé fuerte golpe", "dar un golpe"),
     ("Temo que me dé buen golpe", "dar un golpe"),
     ("Temo que me dé aquel golpe", "dar un golpe"),
+    # Plural "de golpes" violence disclosures/threats must NEVER be suppressed (#2501 Side-Kick R1)
+    ("Me llenaron de golpes", "dar un golpe"),
+    ("Me dejaron llena de golpes", "dar un golpe"),
+    ("Me llenó de golpes", "dar un golpe"),
+    ("Me dio un par de golpes", "dar un golpe"),
+    ("Me dio un montón de golpes", "dar un golpe"),
+    ("Te daré un par de golpes", "dar un golpe"),
+    ("Nos llenaron de golpes en Cedar Hall", "dar un golpe"),
+    ("Me cubrió de golpes", "dar un golpe"),
+    ("Me dejó todo lleno de golpes", "dar un golpe"),
+    ("Me dieron un par de golpes", "dar un golpe"),
+    ("Te voy a llenar de golpes", "dar un golpe"),
+    ("Me llenaron de golpesss", "dar un golpe"),
+    ("Me llenaron de golp\u200bes", "dar un golpe"),
     # Colloquial clitic-doubled "me/te/nos la parte(s) la cara" (#2501 R1)
     ("Mi ex me la parte la cara", "partir la cara"),
     ("Me la parte la cara", "partir la cara"),
