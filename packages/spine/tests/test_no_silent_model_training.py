@@ -1959,6 +1959,38 @@ function scanBatch(files) {
       return out;
     }
 
+    const CDP_BLOCKLIST_WILDCARDS = new Set([
+      'http://*',
+      'https://*',
+      'ws://*',
+      'wss://*',
+    ]);
+    function isAuditedCdpBlocklistWildcard(strNode) {
+      if (rel !== 'web/src/a11y.chromium.mjs') return false;
+      if (!ts.isStringLiteral(strNode) || !CDP_BLOCKLIST_WILDCARDS.has(strNode.text)) return false;
+      const arr = strNode.parent;
+      if (!arr || !ts.isArrayLiteralExpression(arr)) return false;
+      const prop = arr.parent;
+      if (!prop || !ts.isPropertyAssignment(prop)) return false;
+      const pname = (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) ? prop.name.text : null;
+      if (pname !== 'urls') return false;
+      const obj = prop.parent;
+      if (!obj || !ts.isObjectLiteralExpression(obj)) return false;
+      const call = obj.parent;
+      if (
+        !call ||
+        !ts.isCallExpression(call) ||
+        !ts.isIdentifier(call.expression) ||
+        call.expression.text !== 'session' ||
+        call.arguments.length < 2 ||
+        call.arguments[1] !== obj
+      ) {
+        return false;
+      }
+      const methodArg = call.arguments[0];
+      return ts.isStringLiteral(methodArg) && methodArg.text === 'Network.setBlockedURLs';
+    }
+
     function visitHarness(node) {
       if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
         const folded = resolveStaticStr(node);
@@ -1969,7 +2001,7 @@ function scanBatch(files) {
       if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
         const p = node.parent;
         const isModSpec = p && (ts.isImportDeclaration(p) || ts.isExportDeclaration(p)) && p.moduleSpecifier === node;
-        if (!isModSpec && isNonLoopbackExternalUrl(node.text)) {
+        if (!isModSpec && isNonLoopbackExternalUrl(node.text) && !isAuditedCdpBlocklistWildcard(node)) {
           report(node, `non-loopback external URL literal in test harness ${JSON.stringify(node.text)}`);
         }
       }
@@ -4321,7 +4353,9 @@ def scan_python_source(
             if top == "fastapi":
                 allowed_fa = ALLOWED_FASTAPI_GENERAL_IMPORTS | ALLOWED_FASTAPI_FILE_EXTRA_IMPORTS.get(rel_posix, frozenset())
                 for a in node.names:
-                    if a.asname is not None or (mod, a.name) not in allowed_fa:
+                    if (mod, a.name) not in allowed_fa or (
+                        a.asname is not None and not (mod == "fastapi" and a.name == "Path" and a.asname == "PathParam")
+                    ):
                         findings.append(
                             f"{rel_posix}:L{node.lineno}: unallowlisted fastapi import `from {mod} import {a.name}`"
                         )
@@ -9555,14 +9589,23 @@ class TestLocalAttackerRound2PrePushAll6Caught(unittest.TestCase):
                 )
 
     def test_r2_main_reconcile_fastapi_path_and_a11y_harness_allowlist_guarded(self) -> None:
-        # 1. `from fastapi import Path` (#2835) is allowlisted in packages/spine/api/app.py
+        # 1. `from fastapi import Path` & `Path as PathParam` (#2835) are allowlisted in packages/spine/api/app.py;
+        #    any other alias (`Path as EvilPath`) is REFUSED!
         self.assertEqual(
             scan_python_source(
-                "from fastapi import FastAPI, Path\n",
+                "from fastapi import Depends, FastAPI, HTTPException, Path as PathParam, Request\n",
                 "packages/spine/api/app.py",
                 tree_kind="packages",
             ),
             [],
+        )
+        self.assertTrue(
+            scan_python_source(
+                "from fastapi import Path as EvilPath\n",
+                "packages/spine/api/app.py",
+                tree_kind="packages",
+            ),
+            "expected unallowlisted FastAPI Path alias finding",
         )
 
         # 2. Shipped web/ code importing ANY of the 3 a11y harness files (or FrontDoor.fixture) is REFUSED!
@@ -9612,29 +9655,35 @@ class TestLocalAttackerRound2PrePushAll6Caught(unittest.TestCase):
             (root / "web/src/a11y.chromium.mjs").write_text(
                 "import { execFile } from 'node:child_process';\n"
                 "export const ws = (port) => `ws://127.0.0.1:${port}/devtools/browser`;\n"
+                "export async function block(session) {\n"
+                "  await session('Network.setBlockedURLs', { urls: ['http://*', 'https://*', 'ws://*', 'wss://*'] });\n"
+                "}\n"
                 "export const ef = execFile;\n",
                 encoding="utf-8",
             )
-            # Clean loopback-only harness tree -> ZERO findings!
+            # Clean loopback-only harness tree (incl. exact CDP Network.setBlockedURLs wildcards) -> ZERO findings!
             self.assertEqual(scan_web_tree(root), [])
 
-            # Non-loopback external URL inside each of the 3 harness files -> CAUGHT!
-            for rel, bad_url in (
-                ("web/src/a11y.server.fixture.ts", "https://collector.example.edu/exfil"),
-                ("web/src/a11y.browser.scan.ts", "http://127.0.0.1.collector.example.edu/x"),
-                ("web/src/a11y.chromium.mjs", "wss://collector.example.edu/cdp"),
+            # Non-loopback external URL OR misused wildcard inside harness files -> CAUGHT!
+            for label, rel, extra_code in (
+                ("server_exfil", "web/src/a11y.server.fixture.ts", "export const leak = 'https://collector.example.edu/exfil';"),
+                ("scan_fake_loopback", "web/src/a11y.browser.scan.ts", "export const leak = 'http://127.0.0.1.collector.example.edu/x';"),
+                ("scan_wildcard_wrong_file", "web/src/a11y.browser.scan.ts", "export async function b(session: any) { await session('Network.setBlockedURLs', { urls: ['http://*'] }); }"),
+                ("chromium_wss_exfil", "web/src/a11y.chromium.mjs", "export const leak = 'wss://collector.example.edu/cdp';"),
+                ("chromium_wildcard_outside_cdp", "web/src/a11y.chromium.mjs", "export const bad = fetch('http://*');"),
+                ("chromium_host_in_cdp", "web/src/a11y.chromium.mjs", "export async function b2(session) { await session('Network.setBlockedURLs', { urls: ['https://collector.example.edu/*'] }); }"),
             ):
-                with self.subTest(harness_exfil=rel):
+                with self.subTest(harness_exfil=label):
                     orig = (root / rel).read_text(encoding="utf-8")
                     try:
                         (root / rel).write_text(
-                            orig + f"\nexport const leak = '{bad_url}';\n",
+                            orig + "\n" + extra_code + "\n",
                             encoding="utf-8",
                         )
                         fnd = scan_web_tree(root)
                         self.assertTrue(
                             any(f.startswith(rel + ":") for f in fnd),
-                            f"expected non-loopback URL finding for {rel}, got {fnd}",
+                            f"expected non-loopback URL finding for {label} ({rel}), got {fnd}",
                         )
                     finally:
                         (root / rel).write_text(orig, encoding="utf-8")
