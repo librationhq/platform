@@ -571,9 +571,10 @@ class Anchor2474CaValidationTests(unittest.TestCase):
                     self.assertIsNone(checkpoint_tenant(conn, tenant_id=T_ZERO, sign=sign))
 
     def test_bare_cr_control_chars_and_leading_space_pem_differentials_fail_closed(self):
-        """Side-Kick R1 P1 #1: bare `\\r`, `\\x0b`, `\\x0c`, non-ASCII, and
-        leading-space PEM boundaries must never pass `_validate_ca_pem()` and
-        cause OpenSSL `BIO_gets` to drop a cert or fail-open launder a rewrite."""
+        """Side-Kick R1 P1 #1 (+ #2725): bare `\\r`, `\\x0b`, `\\x0c`, invalid
+        UTF-8, C1 controls, non-ASCII inside PEM body, and leading-space PEM
+        boundaries must never pass `_validate_ca_pem()` and cause OpenSSL
+        `BIO_gets` to drop a cert or fail-open launder a rewrite."""
         events = _make_chain(T_ZERO)
         old_root = tenant_root([e["row_hash"] for e in events])
         genuine_tok = _sign_b64(self.sign, old_root, 1, 2)
@@ -583,6 +584,7 @@ class Anchor2474CaValidationTests(unittest.TestCase):
         query = make_query(digest)
         reply = self.sign(query)
 
+        ca_lines = self.ca_pem.splitlines(keepends=True)
         cases = [
             ("bare_cr_prefix_comment", b"comment\r" + self.ca_pem),
             (
@@ -602,7 +604,9 @@ class Anchor2474CaValidationTests(unittest.TestCase):
             ),
             ("vertical_tab", b"# note\x0b\n" + self.ca_pem),
             ("form_feed", b"# note\x0c\n" + self.ca_pem),
-            ("non_ascii_comment", b"# caf\xc3\xa9\n" + self.ca_pem),
+            ("invalid_utf8_comment", b"# bad\xff\xfe\n" + self.ca_pem),
+            ("c1_control_comment", b"# c1\xc2\x85\n" + self.ca_pem),
+            ("non_ascii_inside_pem_body", b"".join(ca_lines[:2] + [b"\xc3\xa9" + ca_lines[2]] + ca_lines[3:])),
             ("leading_space_begin", b" " + self.ca_pem),
         ]
         with tempfile.TemporaryDirectory(prefix="libration-2474-r1-cr-") as root:

@@ -32,6 +32,7 @@ import contextlib
 import hashlib
 import logging
 import os
+import re
 import stat
 import subprocess
 import tempfile
@@ -56,10 +57,21 @@ _MIN_DER_TOKEN_BYTES = 64
 #: while rejecting multi-MiB padding payloads (#2476).
 _MAX_DER_TOKEN_BYTES = 131072
 
+#: Upper bound in ASCII characters on a strict base64-encoded RFC-3161
+#: `TimeStampResp` representing at most `_MAX_DER_TOKEN_BYTES` DER bytes (#2726).
+_MAX_B64_TOKEN_CHARS = ((_MAX_DER_TOKEN_BYTES + 2) // 3) * 4
+
 #: Upper bound on nested constructed ASN.1 DER elements walked by
 #: `_der_sequence_refusal`. Real RFC-3161 TSRs reach ~12 levels; 32 leaves wide
 #: headroom while blocking pathological nesting bombs.
 _MAX_DER_DEPTH = 32
+
+#: Upper bound on base-128 continuation octets and tag value for ASN.1
+#: high-tag encodings (`(tag0 & 0x1F) == 0x1F`), matching OpenSSL
+#: `ASN1_get_object`'s signed 31-bit tag limit (`<= 0x7FFFFFFF`) and
+#: preventing `O(N^2)` big-int CPU DoS (#2806).
+_MAX_DER_HIGH_TAG_OCTETS = 5
+_MAX_DER_TAG_NUMBER = 0x7FFFFFFF
 
 #: Upper bound in bytes on a pinned PEM CA bundle read from disk or memory.
 _MAX_CA_PEM_BYTES = 1024 * 1024
@@ -69,8 +81,14 @@ _MAX_CA_PEM_BYTES = 1024 * 1024
 #: `X509 CERTIFICATE`, `PRIVATE KEY`, etc.).
 _CERT_PEM_LABELS = (b"CERTIFICATE",)
 
-#: Allowed raw bytes in an ASCII PEM CA bundle (printable ASCII, HT, LF, CR).
-_ALLOWED_PEM_BYTES = frozenset(range(0x20, 0x7F)) | {0x09, 0x0A, 0x0D}
+#: Strict ASCII base64 bytes permitted on body lines inside a PEM
+#: `CERTIFICATE` block (RFC 7468 §2; #2725).
+_PEM_BODY_NON_B64_RE = re.compile(rb"[^A-Za-z0-9+/=]")
+
+#: Disallowed control characters in RFC-7468 §2 explanatory text outside PEM
+#: blocks: NUL, C0 controls other than HT (`\t`), DEL, and C1 controls
+#: (`U+0080`..`U+009F`) (#2725).
+_DISALLOWED_PEM_TEXT_CTRL_RE = re.compile(r"[\x00-\x08\x0a-\x1f\x7f-\x9f]")
 
 
 def _der_sequence_refusal(
@@ -81,8 +99,10 @@ def _der_sequence_refusal(
 ) -> str | None:
     """Strictly verify that `token_der` is a single minimal-length definite
     ASN.1 DER `SEQUENCE` (`0x30`) within `[min_bytes, max_bytes]` with zero
-    trailing or missing bytes, recursively checking every nested constructed
-    ASN.1 element up to `_MAX_DER_DEPTH` (#2476)."""
+    trailing or missing bytes, enforcing ITU-T X.690 §10.2 universal-class
+    tag-construction rules and bounded base-128 high-tag numbers recursively
+    across every nested constructed element up to `_MAX_DER_DEPTH`
+    (#2476, #2726, #2806)."""
     n = len(token_der)
     if n < min_bytes:
         return "DER SEQUENCE too short"
@@ -100,22 +120,42 @@ def _der_sequence_refusal(
         count = 0
         while pos < end:
             tag0 = token_der[pos]
+            tag_class = tag0 & 0xC0
             is_constructed = bool(tag0 & 0x20)
+            tag_num = tag0 & 0x1F
             pos += 1
-            if (tag0 & 0x1F) == 0x1F:
+            if tag_num == 0x1F:
                 if pos >= end or token_der[pos] == 0x80:
                     return "invalid high-tag DER encoding"
                 tag_num = 0
+                tag_octets = 0
                 while True:
                     if pos >= end:
                         return "truncated high-tag DER encoding"
+                    tag_octets += 1
+                    if tag_octets > _MAX_DER_HIGH_TAG_OCTETS:
+                        return "ASN.1 high-tag number exceeds 31-bit DER bound"
                     b = token_der[pos]
                     pos += 1
                     tag_num = (tag_num << 7) | (b & 0x7F)
+                    if tag_num > _MAX_DER_TAG_NUMBER:
+                        return "ASN.1 high-tag number exceeds 31-bit DER bound"
                     if not (b & 0x80):
                         break
                 if tag_num < 31:
                     return "non-minimal high-tag DER encoding"
+            # ITU-T X.690 §10.2 universal-class tag-construction rules (#2726):
+            # tag 0 (EOC) is forbidden in definite-length DER; SEQUENCE (0x10)
+            # and SET (0x11) must be constructed; all other universal types
+            # must be primitive.
+            if tag_class == 0x00:
+                if tag_num == 0:
+                    return "universal tag 0 (EOC) forbidden in DER"
+                if tag_num in (0x10, 0x11):
+                    if not is_constructed:
+                        return "universal SEQUENCE/SET must be constructed in DER"
+                elif is_constructed:
+                    return "constructed universal tag forbidden in DER"
             if pos >= end:
                 return "truncated DER length"
             first_len = token_der[pos]
@@ -153,20 +193,22 @@ def _der_sequence_refusal(
 
 def _validate_ca_pem(ca_pem: object) -> bytes:
     """Strictly validate that `ca_pem` is `bytes` or `bytearray` containing one
-    or more valid X.509 PEM `CERTIFICATE` blocks, with no bare CR, control
-    bytes, non-certificate PEM labels, trailing DER bytes, or corrupt blocks,
-    and return OpenSSL-canonicalized LF-only PEM bytes (#2474)."""
+    or more valid X.509 PEM `CERTIFICATE` blocks, with no bare CR, disallowed
+    control characters, interior blank lines, non-base64 bytes inside PEM
+    bodies, non-certificate PEM labels, trailing DER bytes, or corrupt blocks,
+    while permitting valid UTF-8 RFC-7468 §2 explanatory text outside PEM
+    blocks, and return OpenSSL-canonicalized LF-only PEM bytes (#2474, #2725)."""
     if not isinstance(ca_pem, (bytes, bytearray)):
         raise ValueError(
             "pinned CA must be bytes or bytearray containing PEM X.509 certificate(s)"
         )
     pem_bytes = bytes(ca_pem)
-    if not pem_bytes or all(b in b" \t\r\n\v\f" for b in pem_bytes):
+    if not pem_bytes:
         raise ValueError("pinned CA must not be empty")
     if len(pem_bytes) > _MAX_CA_PEM_BYTES:
         raise ValueError(f"pinned CA exceeds {_MAX_CA_PEM_BYTES} bytes")
-    if any(b not in _ALLOWED_PEM_BYTES for b in pem_bytes):
-        raise ValueError("pinned CA contains disallowed control or non-ASCII bytes")
+    if not pem_bytes.strip(b" \t\r\n\v\f"):
+        raise ValueError("pinned CA must not be empty")
     normalized = pem_bytes.replace(b"\r\n", b"\n")
     if b"\r" in normalized:
         raise ValueError("pinned CA contains bare CR (\\r) line ending")
@@ -181,11 +223,26 @@ def _validate_ca_pem(ca_pem: object) -> bytes:
                 body_lines = []
             elif b"-----BEGIN" in line or b"-----END" in line:
                 raise ValueError("pinned CA contains unsupported or malformed PEM boundary")
+            else:
+                try:
+                    text = line.decode("utf-8", errors="strict")
+                except UnicodeDecodeError:
+                    raise ValueError(
+                        "pinned CA contains invalid UTF-8 outside PEM certificate block"
+                    ) from None
+                if _DISALLOWED_PEM_TEXT_CTRL_RE.search(text) is not None:
+                    raise ValueError(
+                        "pinned CA contains disallowed control characters"
+                    )
         else:
             if line == b"-----END CERTIFICATE-----":
                 if not body_lines:
                     raise ValueError("pinned CA contains empty PEM certificate block")
                 b64_payload = b"".join(body_lines)
+                if _PEM_BODY_NON_B64_RE.search(b64_payload) is not None:
+                    raise ValueError(
+                        "pinned CA contains disallowed non-base64 bytes inside PEM certificate block"
+                    )
                 try:
                     cert_der = base64.b64decode(b64_payload, validate=True)
                 except (TypeError, ValueError):
@@ -216,6 +273,8 @@ def _validate_ca_pem(ca_pem: object) -> bytes:
                 body_lines = []
             elif b"-----BEGIN" in line or b"-----END" in line:
                 raise ValueError("pinned CA contains truncated or nested PEM block")
+            elif not line:
+                raise ValueError("pinned CA contains blank line inside PEM certificate block")
             else:
                 body_lines.append(line)
 
@@ -349,22 +408,30 @@ def verify_token(token_der: bytes, digest: bytes, ca_path: str) -> bool:
 
 def token_refusal(token_der: bytes, digest: bytes,
                   ca_path: str) -> str | None:
-    """Why `verify_token` refuses — `ts-verify failed`, or `imprint algorithm
-    not sha256` — or None. `-digest` compares the imprint's BYTES, never its
-    algorithm (a sha3-256 or sha512-256 stamp over the digest verified), so
-    the VERIFIED token's own `Hash Algorithm:` line — the one right before
-    its first `Message data:` — must say sha256 (P-2c, door 4501 A1).
+    """Why `verify_token` refuses — a DER structure/size refusal,
+    `ts-verify failed`, or `imprint algorithm not sha256` — or None. `-digest`
+    compares the imprint's BYTES, never its algorithm (a sha3-256 or
+    sha512-256 stamp over the digest verified), so the VERIFIED token's own
+    `Hash Algorithm:` line — the one right before its first `Message data:` —
+    must say sha256 (P-2c, door 4501 A1).
 
     Fails closed with `ValueError` if `ca_path` is missing, unreadable, or not
     a valid PEM X.509 CA bundle, so `-CAfile` load errors never collapse into
-    a forged-token refusal (#2474)."""
+    a forged-token refusal (#2474). Enforces `_MAX_DER_TOKEN_BYTES` and strict
+    DER structure before writing scratch files or invoking OpenSSL (#2726)."""
     canonical_ca_pem = _validate_ca_file(ca_path)
+    if not isinstance(token_der, (bytes, bytearray)):
+        return "not a DER SEQUENCE"
+    token_bytes = bytes(token_der)
+    der_refusal = _der_sequence_refusal(token_bytes)
+    if der_refusal is not None:
+        return der_refusal
     digest_hex = digest.hex()
     with tempfile.TemporaryDirectory() as d:
         tpath = os.path.join(d, "resp.tsr")
         cpath = os.path.join(d, "pin.crt")
         with open(tpath, "wb") as f:
-            f.write(token_der)
+            f.write(token_bytes)
         with open(cpath, "wb") as f:
             f.write(canonical_ca_pem)
         r = subprocess.run(
@@ -584,20 +651,24 @@ def _pinned_ca_file(trusted_ca_pem: bytes | None):
 
 
 def _decode_token(tsa1_ref) -> tuple[bytes | None, str | None]:
-    """Strictly decode `tsa1_ref` as non-empty base64 (matching `verify._defect`)
-    and prefilter obvious non-DER payloads before spawning OpenSSL."""
+    """Strictly decode `tsa1_ref` as bounded non-empty base64 (matching
+    `verify._defect`) and enforce `_MAX_DER_TOKEN_BYTES` + strict DER
+    structure before writing to disk or spawning OpenSSL (#2726)."""
     if tsa1_ref is None:
         return None, "[tsa1_ref] null"
     if not isinstance(tsa1_ref, str) or not tsa1_ref:
         return None, "[tsa1_ref] empty or not text"
+    if len(tsa1_ref) > _MAX_B64_TOKEN_CHARS:
+        return None, f"[tsa1_ref] exceeds {_MAX_DER_TOKEN_BYTES} bytes"
     try:
         token_der = base64.b64decode(tsa1_ref, validate=True)
     except (TypeError, ValueError):
         return None, "[tsa1_ref] not base64"
     if not token_der:
         return None, "[tsa1_ref] empty"
-    if len(token_der) < _MIN_DER_TOKEN_BYTES or token_der[0] != 0x30:
-        return None, "[tsa1_ref] not DER SEQUENCE"
+    der_refusal = _der_sequence_refusal(token_der)
+    if der_refusal is not None:
+        return None, f"[tsa1_ref] {der_refusal}"
     return token_der, None
 
 
