@@ -65,6 +65,9 @@ CONTACT_ID = "00000000-0000-4000-8000-00000000c808"
 T0 = datetime(2026, 12, 14, 12, 0, 0, tzinfo=timezone.utc)
 T1 = T0 + timedelta(hours=1)
 T2 = T0 + timedelta(hours=2)
+T3 = T0 + timedelta(hours=3)
+T1_PLUS_1S = T1 + timedelta(seconds=1)
+T1_NAIVE = datetime(2026, 12, 14, 13, 0, 0)
 
 PHONE_BASE = "+12015550180"
 
@@ -653,6 +656,272 @@ class MemberSignInRuling504UnitTests(unittest.TestCase):
             [_holder("member-departed", source="sis.contacts", current=False)]
         )
         self.assertEqual((report, sent), ({"not_sent_departed": 1}, []))
+
+    def test_2946_same_as_of_mirrored_at_skew_fails_closed(self):
+        """#2946 Defect 1: identical `as_of=T1` MUST NOT be broken in Alice's favor by a later
+        `mirrored_at` (`T1 + 1s`) from routine re-mirroring or batch-sync clock skew."""
+        cases = (
+            (
+                "live_departed_bob_same_as_of_alice_remirrored_1s_later",
+                [
+                    _holder("member-bob", source="sis.contacts", as_of=T1, mirrored_at=T1, current=False),
+                    _holder("member-alice", source="sis.contacts", as_of=T1, mirrored_at=T1_PLUS_1S, current=True),
+                ],
+            ),
+            (
+                "superseded_campus_bob_same_as_of_alice_remirrored_1s_later",
+                [
+                    _holder(
+                        "member-bob",
+                        source="sis.contacts",
+                        as_of=T1,
+                        mirrored_at=T1,
+                        current=True,
+                        superseded=True,
+                    ),
+                    _holder("member-alice", source="sis.contacts", as_of=T1, mirrored_at=T1_PLUS_1S, current=True),
+                ],
+            ),
+            (
+                "sole_non_campus_same_as_of_campus_remirrored_1s_later",
+                [
+                    _holder("member-alice", source="member_sms_start", as_of=T1, mirrored_at=T1, current=True),
+                    _holder("member-alice", source="sis.contacts", as_of=T1, mirrored_at=T1_PLUS_1S, current=True),
+                ],
+            ),
+        )
+        for label, holders in cases:
+            with self.subTest(case=label):
+                report, sent, row, _db = self._run(holders)
+                self.assertEqual(sent, [])
+                self.assertEqual(report, {"not_on_file": 1})
+                self.assertEqual((row["state"], row["outcome"], row["contact_ids"]), ("done", "not_on_file", None))
+
+    def test_2946_later_mirrored_earlier_as_of_reassignment_fails_closed(self):
+        """#2946 Defect 2: a campus reassignment (or sole non-campus row) mirrored later (`mirrored_at=T3 > T2`)
+        with an earlier effective `as_of=T1 < T2` MUST block Alice's `(T2, T2)` row."""
+        cases = (
+            (
+                "live_departed_bob_later_mirrored_earlier_as_of",
+                [
+                    _holder("member-alice", source="sis.contacts", as_of=T2, mirrored_at=T2, current=True),
+                    _holder("member-bob", source="sis.contacts", as_of=T1, mirrored_at=T3, current=False),
+                ],
+            ),
+            (
+                "superseded_campus_bob_later_mirrored_earlier_as_of",
+                [
+                    _holder("member-alice", source="sis.contacts", as_of=T2, mirrored_at=T2, current=True),
+                    _holder(
+                        "member-bob",
+                        source="sis.contacts",
+                        as_of=T1,
+                        mirrored_at=T3,
+                        current=True,
+                        superseded=True,
+                    ),
+                ],
+            ),
+            (
+                "sole_non_campus_later_mirrored_earlier_as_of",
+                [
+                    _holder("member-alice", source="sis.contacts", as_of=T2, mirrored_at=T2, current=True),
+                    _holder("member-alice", source="member_sms_start", as_of=T1, mirrored_at=T3, current=True),
+                ],
+            ),
+        )
+        for label, holders in cases:
+            with self.subTest(case=label):
+                report, sent, row, _db = self._run(holders)
+                self.assertEqual(sent, [])
+                self.assertEqual(report, {"not_on_file": 1})
+                self.assertEqual((row["state"], row["outcome"], row["contact_ids"]), ("done", "not_on_file", None))
+
+    def test_2946_same_batch_valid_reassignment_and_multi_campus_history_succeed(self):
+        """#2946 positive controls:
+        - Same nightly batch `mirrored_at=T2` with strictly newer `as_of=T2 > T1` dominates (`sent`).
+        - Multi-campus history `(T0, T0)` + `(T2, T2)` dominates Bob `(T1, T1)` via `(T2, T2)` (`sent`).
+        """
+        cases = (
+            (
+                "same_batch_superseded_bob_as_of_t1_alice_as_of_t2",
+                [
+                    _holder(
+                        "member-bob",
+                        source="sis.contacts",
+                        as_of=T1,
+                        mirrored_at=T2,
+                        current=False,
+                        superseded=True,
+                    ),
+                    _holder("member-alice", source="sis.contacts", as_of=T2, mirrored_at=T2, current=True),
+                ],
+            ),
+            (
+                "same_batch_live_departed_bob_as_of_t1_alice_as_of_t2",
+                [
+                    _holder("member-bob", source="sis.contacts", as_of=T1, mirrored_at=T2, current=False),
+                    _holder("member-alice", source="sis.contacts", as_of=T2, mirrored_at=T2, current=True),
+                ],
+            ),
+            (
+                "same_batch_sole_non_campus_as_of_t1_campus_as_of_t2",
+                [
+                    _holder("member-alice", source="member_sms_start", as_of=T1, mirrored_at=T2, current=True),
+                    _holder("member-alice", source="sis.contacts", as_of=T2, mirrored_at=T2, current=True),
+                ],
+            ),
+            (
+                "multi_campus_history_alice_t0_and_t2_dominates_live_departed_bob_t1",
+                [
+                    _holder("member-alice", source="sis.contacts", as_of=T0, mirrored_at=T0, current=True),
+                    _holder("member-bob", source="sis.contacts", as_of=T1, mirrored_at=T1, current=False),
+                    _holder("member-alice", source="sis.directory", as_of=T2, mirrored_at=T2, current=True),
+                ],
+            ),
+            (
+                "multi_campus_history_alice_t0_and_t2_dominates_superseded_bob_t1",
+                [
+                    _holder("member-alice", source="sis.contacts", as_of=T0, mirrored_at=T0, current=True),
+                    _holder(
+                        "member-bob",
+                        source="sis.contacts",
+                        as_of=T1,
+                        mirrored_at=T1,
+                        current=True,
+                        superseded=True,
+                    ),
+                    _holder("member-alice", source="sis.directory", as_of=T2, mirrored_at=T2, current=True),
+                ],
+            ),
+        )
+        for label, holders in cases:
+            with self.subTest(case=label):
+                report, sent, row, _db = self._run(holders)
+                self.assertEqual(len(sent), 1)
+                self.assertEqual(report, {"sent": 1})
+                self.assertEqual((row["state"], row["outcome"], row["contact_ids"]), ("done", "sent", None))
+
+    def test_2946_split_timestamps_across_two_campus_rows_fail_closed(self):
+        """#2946 edge case: one single campus row for `sole_member` must dominate EVERY competing row;
+        split timestamps across two campus rows (`(T2, T1)` and `(T1, T2)`) MUST NOT combine to pass."""
+        cases = (
+            (
+                "split_alice_vs_live_departed_bob_t1_t2",
+                [
+                    _holder("member-alice", source="sis.contacts", as_of=T2, mirrored_at=T1, current=True),
+                    _holder("member-alice", source="sis.directory", as_of=T1, mirrored_at=T2, current=True),
+                    _holder("member-bob", source="sis.contacts", as_of=T1, mirrored_at=T2, current=False),
+                ],
+            ),
+            (
+                "split_alice_vs_superseded_bob_t1_t2",
+                [
+                    _holder("member-alice", source="sis.contacts", as_of=T2, mirrored_at=T1, current=True),
+                    _holder("member-alice", source="sis.directory", as_of=T1, mirrored_at=T2, current=True),
+                    _holder(
+                        "member-bob",
+                        source="sis.contacts",
+                        as_of=T1,
+                        mirrored_at=T2,
+                        current=True,
+                        superseded=True,
+                    ),
+                ],
+            ),
+            (
+                "split_alice_vs_two_competing_rows_no_single_dominator",
+                [
+                    _holder("member-alice", source="sis.contacts", as_of=T2, mirrored_at=T1, current=True),
+                    _holder("member-alice", source="sis.directory", as_of=T1, mirrored_at=T2, current=True),
+                    _holder("member-bob", source="sis.contacts", as_of=T0, mirrored_at=T2, current=False),
+                    _holder(
+                        "member-carol",
+                        source="sis.contacts",
+                        as_of=T1,
+                        mirrored_at=T0,
+                        current=False,
+                        superseded=True,
+                    ),
+                ],
+            ),
+        )
+        for label, holders in cases:
+            with self.subTest(case=label):
+                report, sent, row, _db = self._run(holders)
+                self.assertEqual(sent, [])
+                self.assertEqual(report, {"not_on_file": 1})
+                self.assertEqual((row["state"], row["outcome"], row["contact_ids"]), ("done", "not_on_file", None))
+
+    def test_2946_incomparable_and_null_timestamps_fail_closed(self):
+        """#2946 edge case: aware vs naive datetimes or `None` anywhere in checked rows fail closed."""
+        cases = (
+            (
+                "aware_alice_vs_naive_live_departed_bob",
+                [
+                    _holder("member-alice", source="sis.contacts", as_of=T2, mirrored_at=T2, current=True),
+                    _holder("member-bob", source="sis.contacts", as_of=T1_NAIVE, mirrored_at=T1_NAIVE, current=False),
+                ],
+            ),
+            (
+                "aware_alice_vs_naive_superseded_bob",
+                [
+                    _holder("member-alice", source="sis.contacts", as_of=T2, mirrored_at=T2, current=True),
+                    _holder(
+                        "member-bob",
+                        source="sis.contacts",
+                        as_of=T1_NAIVE,
+                        mirrored_at=T1_NAIVE,
+                        current=True,
+                        superseded=True,
+                    ),
+                ],
+            ),
+            (
+                "sole_row_mixed_aware_as_of_and_naive_mirrored_at",
+                [
+                    _holder("member-alice", source="sis.contacts", as_of=T1, mirrored_at=T1_NAIVE, current=True),
+                ],
+            ),
+            (
+                "two_sole_campus_rows_aware_and_naive_no_competing",
+                [
+                    _holder("member-alice", source="sis.contacts", as_of=T2, mirrored_at=T2, current=True),
+                    _holder("member-alice", source="sis.directory", as_of=T1_NAIVE, mirrored_at=T1_NAIVE, current=True),
+                ],
+            ),
+            (
+                "two_sole_campus_rows_first_dominates_second_naive",
+                [
+                    _holder("member-alice", source="sis.contacts", as_of=T2, mirrored_at=T2, current=True),
+                    _holder("member-alice", source="sis.directory", as_of=T1_NAIVE, mirrored_at=T1_NAIVE, current=True),
+                    _holder("member-bob", source="sis.contacts", as_of=T0, mirrored_at=T0, current=False),
+                ],
+            ),
+            (
+                "secondary_sole_campus_row_null_as_of",
+                [
+                    _holder("member-alice", source="sis.contacts", as_of=T2, mirrored_at=T2, current=True),
+                    _holder("member-alice", source="sis.directory", as_of=None, mirrored_at=T0, current=True),
+                ],
+            ),
+            (
+                "sole_non_campus_row_null_mirrored_at",
+                [
+                    _holder("member-alice", source="sis.contacts", as_of=T2, mirrored_at=T2, current=True),
+                    _holder("member-alice", source="member_sms_start", as_of=T0, mirrored_at=None, current=True),
+                ],
+            ),
+        )
+        for label, holders in cases:
+            with self.subTest(case=label):
+                report, sent, row, _db = self._run(holders)
+                self.assertEqual(sent, [])
+                self.assertEqual(report, {"not_on_file": 1})
+                self.assertEqual((row["state"], row["outcome"], row["contact_ids"]), ("done", "not_on_file", None))
+
+        # Direct helper boundary: empty live_holders returns False.
+        self.assertFalse(ms._campus_records_last_gave_to([], [], "member-alice"))
 
 
 if __name__ == "__main__":
