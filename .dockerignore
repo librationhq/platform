@@ -61,6 +61,7 @@ web/tsconfig.tsbuildinfo
 **/*[Dd][Oo][Ss][Ss][Ii][Ee][Rr]*
 **/[Cc][Rr][Uu][Cc][Ii][Bb][Ll][Ee]
 **/[Aa][Nn][Ss][Ww][Ee][Rr][Ss]*
+**/1_[Vv][Ii][Ss][Ii][Oo][Nn]*
 
 # Test suites — zero runtime imports; keeps production image free of test
 # fixtures, fakes, and golden artifacts at any package depth.

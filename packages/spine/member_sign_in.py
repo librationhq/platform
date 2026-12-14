@@ -258,7 +258,8 @@ def _check(cur, tenant_id: str, row) -> tuple[str | None, str | None]:
     if (
         type(sole_member) is not str
         or not has_visible_character(sole_member)
-        or sole_member != sole_member.strip()
+        or sole_member[0].isspace()
+        or sole_member[-1].isspace()
         or any(row[0] == sole_member and not row[5] for row in live_holders)
     ):
         return "not_on_file", None

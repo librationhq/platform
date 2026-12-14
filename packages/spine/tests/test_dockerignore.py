@@ -351,6 +351,11 @@ class TestDockerignoreHardening(unittest.TestCase):
         'ANSWERS.json',
         'packages/spine/ANSWERS.txt',
         'web/answers_2026.csv',
+        # WALL-LAW Vision doc non-Markdown variants (root, nested, mixed case)
+        '1_Vision.txt',
+        'packages/spine/1_Vision.txt',
+        'web/1_Vision.json',
+        'web/1_VISION.pdf',
         # Test suites under packages/**/tests (top-level & nested subpackage, case-insensitive)
         'packages/spine/tests/test_health_seam.py',
         'packages/spine/tests/fixtures/foo.json',
